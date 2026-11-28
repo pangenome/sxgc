@@ -21,6 +21,13 @@ xsa/target/release/xsa build --pfp corpus.bin --docs-map documents -T /scratch -
 xsa/target/release/xsa query corpus.sxi2 --count 'search term'
 ```
 
+That build compiles only the stages this route and the bin/tape chain execute
+and prints one `BUILD_BUNDLE stages=... qualifiers=off` line naming them. The
+qualification verifiers (`stream_vs_bwt`, `sa_check`, `sxi_text_audit`,
+`phi_inverse_heads`, `rpfbwt_endpoints`) are offline arbiters no route runs, so
+they are built only with `XSA_BUILD_QUALIFIERS=1`; that build reports
+`qualifiers=on` and they join the same verified bundle.
+
 Pass the corpus as `corpus.bin` or `--input corpus.bin`, not both. It must be a nonempty regular file. Its writer must be finished. The builder reads it in place. `documents/seps.bin` is an XSEP v1 document map for those bytes; the map may cover a longer stream if the input is its prefix starting at byte zero. The last document ends at the input length. Document boundaries are never guessed from delimiter bytes. As in the existing v10 format, one of the 256 byte values must be unused so the alphabet has a code for END.
 
 `-T DIR` (or `--scratch DIR`) selects an ordinary scratch directory (default: `$TMPDIR`, otherwise the output's parent). `-j N` selects sort workers; the context and container workers also run during emission. `-m SIZE` sets the sort-array budget (binary `K`, `M`, `G`, `T` suffixes), **not** a process RSS limit. It includes the raw mapping and sort arenas but not the other workers, index directories, trie or kernel page cache. The default is `max(256 MiB, 2 × input bytes)`. Use `-v` for diagnostics and phase times. Normally success is silent. Errors go to stderr and return nonzero. An existing output is not overwritten.

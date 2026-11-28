@@ -13,6 +13,9 @@ fn main() {
         println!("cargo:rerun-if-changed={path}");
     }
     println!("cargo:rerun-if-env-changed=BUILD_JOBS");
+    // Flipping the qualification-verifier opt-in must rebuild the bundle:
+    // cargo reuses the previous stage set otherwise.
+    println!("cargo:rerun-if-env-changed=XSA_BUILD_QUALIFIERS");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let status = Command::new("python3").arg("-I").arg("build_tools.py")
         .arg(&out).arg(env::var("CARGO_PKG_VERSION").unwrap())

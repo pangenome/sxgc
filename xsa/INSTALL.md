@@ -2,10 +2,23 @@
 
 `cargo install --locked xsa` builds and installs one self-contained xsa executable.
 `cargo build --release --locked --manifest-path xsa/Cargo.toml` produces the same
-product in a checkout. All pipeline stages, Python scripts, the patched PFP++
-parser with pinned AGC library, patched rpfbwt, seam repair, and agc2flat are
-compiled from the sources shipped in this crate. No upstream repository is
-fetched during either build. The source archives include dependency licenses.
+product in a checkout. The stages the product executes - `pfp_parse`, `pfp_lift`,
+`stream_rank`, `pfp_rows`, `xsa_finish`, `scatter_sort`, `cross_lcp_merge`,
+`chunk_frontend` and `check_pieces` - are compiled from the sources shipped in
+this crate, and the build prints one `BUILD_BUNDLE stages=... qualifiers=...`
+line naming exactly what it bundled. No upstream repository is fetched during
+either build. The source archives include dependency licenses, and the vendored
+upstream sources (PFP++ with the pinned AGC library, rpfbwt, the AGC Rust
+closure) remain in the crate although no stage is built from them today: they
+are the offline build input, and the `ragc` crate is what the AGC adapter will
+use rather than the removed `agc2flat` binary.
+
+The qualification verifiers - `stream_vs_bwt`, `sa_check`, `sxi_text_audit`,
+`phi_inverse_heads` and `rpfbwt_endpoints` - arbitrate a published artifact
+offline and no `xsa` route executes them, so they are opt-in:
+`XSA_BUILD_QUALIFIERS=1 cargo build --release --locked ...` adds them to the same
+manifest-covered bundle and the `BUILD_BUNDLE` line then reports
+`qualifiers=on`.
 
 This selects **in-crate vendoring**, not install-time upstream fetching. Git
 revision and submodule identities are in `vendor/native-provenance.json`. The AGC

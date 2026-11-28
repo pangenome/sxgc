@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,11 @@ def run(*args, cwd=None, env=None):
 SOURCE_TREES = ('runtime', 'vendor', 'src')
 SOURCE_FILES = ('build.rs', 'build_tools.py')
 
+# Product stages are executed by xsa; qualification verifiers are offline
+# arbiters of a published artifact that no route runs. Only the product is
+# built by default: XSA_BUILD_QUALIFIERS=1 opts the verifiers back in.
+QUALIFIERS = os.environ.get('XSA_BUILD_QUALIFIERS') == '1'
+
 def source_tree_digest():
     files = sorted(p for d in SOURCE_TREES for p in (ROOT/d).rglob('*') if p.is_file())
     files += [ROOT/n for n in SOURCE_FILES]
@@ -45,23 +51,16 @@ deps = work/'deps'; deps.mkdir()
 with tarfile.open(ROOT/'vendor/native.tar.xz') as archive:
     archive.extractall(deps, filter='data')
 repo = work/'repo'; shutil.copytree(ROOT/'runtime', repo)
-(repo/'agc2flat/Cargo.toml.in').rename(repo/'agc2flat/Cargo.toml')
-for name, patch in [('pfp', 'pfp_agc.patch'), ('rpfbwt', 'rpfbwt_emit_tails.patch')]:
-    run('patch', '-p1', '--batch', '-i', repo/'bit6/patches'/patch, cwd=deps/name)
-# Fully supplied submodules: upstream initialization must never run Git/network.
-p = deps/'agc/makefile'
-p.write_text(p.read_text().replace('$(call INIT_SUBMODULES)', '# shipped submodules'))
-# Production library build does not configure omitted upstream test fixtures.
-p = deps/'agc/refresh.mk'
-p.write_text(p.read_text().replace('-DZLIB_COMPAT=ON',
-    '-DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DZLIBNG_ENABLE_TESTS=OFF -DWITH_GTEST=OFF'))
+# This build compiles stages, not upstream projects. Only the rpfbwt checkout is
+# configured - for the sdsl/divsufsort trees the bundled finisher links against;
+# its own binary is not a stage. The applied patch keeps that checkout's
+# configure identical to the one that produced those trees.
+run('patch', '-p1', '--batch', '-i', repo/'bit6/patches/rpfbwt_emit_tails.patch', cwd=deps/'rpfbwt')
 # Prevent ambient Git checkout identity from entering version metadata.
-for name in ('pfp', 'rpfbwt'):
-    p = deps/name/'CMakeLists.txt'
-    import re
-    text = re.sub(r'execute_process\(.*?OUTPUT_STRIP_TRAILING_WHITESPACE\)', '', p.read_text(), flags=re.S)
-    pin = json.loads((repo/'tools/upstream.lock.json').read_text())[name]['commit']
-    p.write_text('set(GIT_BRANCH "vendored")\nset(GIT_COMMIT_HASH "'+pin+'")\n'+text)
+p = deps/'rpfbwt/CMakeLists.txt'
+text = re.sub(r'execute_process\(.*?OUTPUT_STRIP_TRAILING_WHITESPACE\)', '', p.read_text(), flags=re.S)
+pin = json.loads((repo/'tools/upstream.lock.json').read_text())['rpfbwt']['commit']
+p.write_text('set(GIT_BRANCH "vendored")\nset(GIT_COMMIT_HASH "'+pin+'")\n'+text)
 jobs = str(max(1, min(4, int(os.environ.get('BUILD_JOBS', os.environ.get('NUM_JOBS', '2'))))))
 env = dict(os.environ, BUILD_JOBS=jobs, CARGO_BUILD_JOBS=jobs,
            SXI_DEPS=str(deps), SXI_RPFBWT_BUILD=str(work/'rpfbwt-build'))
@@ -70,20 +69,13 @@ for name in ('CARGO_MAKEFLAGS', 'MAKEFLAGS', 'MFLAGS', 'CARGO_ENCODED_RUSTFLAGS'
     env.pop(name, None)
 flags = ['-DCMAKE_BUILD_TYPE=Release', '-DFETCHCONTENT_FULLY_DISCONNECTED=ON']
 flags += [f'-DFETCHCONTENT_SOURCE_DIR_{p.name.upper()}={p}' for p in sorted(deps.iterdir())]
-(deps/'htslib/htscodecs/htscodecs/version.h').write_text('#define HTSCODECS_VERSION_TEXT "1.6.7"\n')
-run('make', '-C', deps/'htslib', '-j', jobs, 'libhts.a', env=env)
-run('make', '-C', deps/'agc', '-j', jobs, 'libagc', env=env)
-flags += [f'-DHTSlib_INCLUDE_DIR={deps}/htslib/htslib', f'-DHTSlib_LIBRARY={deps}/htslib/libhts.a']
-run('cmake', '-S', deps/'pfp', '-B', work/'pfp-build', '-DPFP_ENABLE_AGC=ON', f'-DAGC_ROOT={deps}/agc', *flags, env=env)
-run('cmake', '--build', work/'pfp-build', '-j', jobs, '--target', 'pfp++', env=env)
 run('cmake', '-S', deps/'rpfbwt', '-B', work/'rpfbwt-build', *flags, env=env)
-run('cmake', '--build', work/'rpfbwt-build', '-j', jobs, '--target', 'rpfbwt', env=env)
+# Only the dependency libraries, never the rpfbwt binary: xsa_finish links
+# gsacak64.o + libsdsl.a + libdivsufsort{64,}.a out of this tree.
+run('cmake', '--build', work/'rpfbwt-build', '-j', jobs, '--target',
+    'sdsl', 'divsufsort', 'divsufsort64', env=env)
 bundle = work/'bundle'; bundle.mkdir()
-for name, path in [('pfp++', work/'pfp-build/pfp++'), ('rpfbwt', work/'rpfbwt-build/rpfbwt')]:
-    shutil.copyfile(path, bundle/name)
-for name, src in [('rpfbwt_endpoints', 'rpfbwt_endpoints.cpp'), ('slim_dump', 'chi_rspace_dump.cpp')]:
-    run('bash', repo/'tools/build_slim_dump.sh', bundle/name, 'bit6/'+src, env=env)
-# Pile-builder v2 fused finish (xsa_finish): same gate build as slim_dump
+# Pile-builder v2 fused finish (xsa_finish): same gate build as rpfbwt_endpoints
 # (sdsl + divsufsort via the isolated rpfbwt deps); the v2 front door
 # (xsa build --v2-pipeline) runs it concurrent with the v2-emission merge.
 run('bash', repo/'tools/build_slim_dump.sh', bundle/'xsa_finish', 'bit6/xsa_finish.cpp', env=env)
@@ -108,39 +100,44 @@ run('g++', '-O3', '-std=c++17', repo/'bit6/chunk_frontend.cpp', work/'token-libs
     '-o', bundle/'chunk_frontend', env=env)
 run('g++', '-O2', '-mcx16', '-std=c++17', '-pthread', repo/'bit6/cross_lcp_merge.cpp',
     '-o', bundle/'cross_lcp_merge', '-latomic', env=env)
-# THE TAPE PRODUCER (scatter_sort) and its verifiers are bundle tools, not
-# hand-built side binaries: one build produces everything a run needs, and the
-# manifest hashes them. The tape route emits key-ordered bands with --tape-bands
-# (plus --lcp-out for the adjacent-rank LCP column); cross_lcp_merge consumes the
-# stream and xsa_finish builds the container, exactly as for the bin route.
+# THE TAPE PRODUCER (scatter_sort) is a bundle tool, not a hand-built side
+# binary: one build produces everything a run needs, and the manifest hashes it.
+# The tape route emits key-ordered bands with --tape-bands (plus --lcp-out for
+# the adjacent-rank LCP column); cross_lcp_merge consumes the stream and
+# xsa_finish builds the container, exactly as for the bin route.
 run('g++', '-O2', '-std=c++17', '-pthread', repo/'tools/binbwt/scatter_sort.cpp',
     '-o', bundle/'scatter_sort', '-latomic', env=env)
-run('g++', '-O2', '-std=c++17', repo/'tools/binbwt/stream_vs_bwt.cpp',
-    '-o', bundle/'stream_vs_bwt', env=env)
-run('g++', '-O2', '-std=c++17', repo/'tools/binbwt/sa_check.cpp',
-    '-o', bundle/'sa_check', env=env)
-
-with tarfile.open(ROOT/'vendor/agc-cargo.tar.xz') as archive:
-    archive.extractall(work/'agc-vendor', filter='data')
-config = (ROOT/'vendor/agc-cargo-config.toml').read_text().replace('@VENDOR@', str(work/'agc-vendor'))
-config_path = work/'agc-config.toml'; config_path.write_text(config)
-run(os.environ.get('CARGO', 'cargo'), 'build', '--offline', '--locked', '--release',
-    '--manifest-path', repo/'agc2flat/Cargo.toml', '--target-dir', work/'agc-target',
-    '--config', config_path, env=env, cwd=work)
-shutil.copyfile(work/'agc-target/release/agc2flat', bundle/'agc2flat')
+# THE VERIFIERS. Offline arbiters of a published artifact; no xsa route executes
+# them, so they are not part of an ordinary build. XSA_BUILD_QUALIFIERS=1 adds
+# them to the same manifest-covered bundle.
+if QUALIFIERS:
+    run('bash', repo/'tools/build_slim_dump.sh', bundle/'rpfbwt_endpoints',
+        'bit6/rpfbwt_endpoints.cpp', env=env)
+    run('g++', '-O3', '-std=c++17', '-fopenmp', repo/'bit6/sxi_text_audit.cpp',
+        '-o', bundle/'sxi_text_audit', env=env)
+    run('g++', '-O3', '-std=c++17', '-fopenmp', repo/'bit6/phi_inverse_heads.cpp',
+        '-o', bundle/'phi_inverse_heads', env=env)
+    run('g++', '-O2', '-std=c++17', repo/'tools/binbwt/stream_vs_bwt.cpp',
+        '-o', bundle/'stream_vs_bwt', env=env)
+    run('g++', '-O2', '-std=c++17', repo/'tools/binbwt/sa_check.cpp',
+        '-o', bundle/'sa_check', env=env)
 # Retain dependency notices with the installed binary as well as source archives.
-for tree, label in [(deps, 'native'), (work/'agc-vendor', 'rust')]:
-    for p in sorted(tree.rglob('*')):
-        if p.is_file() and p.name.lower().startswith(('license', 'copying', 'notice', 'copyright')):
-            dest = bundle/'licenses'/label/p.relative_to(tree)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(p, dest)
+for p in sorted(deps.rglob('*')):
+    if p.is_file() and p.name.lower().startswith(('license', 'copying', 'notice', 'copyright')):
+        dest = bundle/'licenses'/'native'/p.relative_to(deps)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, dest)
 files = {str(p.relative_to(bundle)): digest(p) for p in sorted(bundle.rglob('*')) if p.is_file()}
 manifest = {'format': 'xsa-install-v1', 'package': {'name': 'xsa', 'version': VERSION},
             'source_sha256': source_tree_digest(),
             'upstreams': json.loads((ROOT/'vendor/native-provenance.json').read_text()),
             'files': files}
 (bundle/'MANIFEST.sha256').write_text(json.dumps(manifest, sort_keys=True, indent=2)+'\n')
+# The bundle says what it contains, so a build log answers "is the verifier in
+# here?" without extracting the cache and reading the manifest.
+stages = ','.join(sorted(n for n in files if '/' not in n and n != 'MANIFEST.sha256'))
+print(f'BUILD_BUNDLE stages={stages} qualifiers='
+      + ('on' if QUALIFIERS else 'off (XSA_BUILD_QUALIFIERS=1 adds the verifiers)'), flush=True)
 # Generated Rust embeds bytes directly; no runtime tar dependency or build paths.
 lines = ['pub const FILES: &[(&str, &[u8], &str)] = &[']
 for p in sorted(bundle.rglob('*')):

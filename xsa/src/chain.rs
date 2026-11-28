@@ -1943,10 +1943,14 @@ fn count_unconsumed_bands(scratch: &Path) -> usize {
         .unwrap_or(0)
 }
 
-/// The bundled native stages (verified by hash on every use).
+/// The bundled native stages this route spawns (verified by hash on every use):
+/// the band sorter and the merge/finish pair. The qualification verifiers
+/// (rpfbwt_endpoints, stream_vs_bwt, sa_check, sxi_text_audit, phi_inverse_heads)
+/// are not executed by any route, so requiring them here only refused builds
+/// for binaries nothing runs.
 fn bundle_tools() -> Result<PathBuf, String> {
     let root = super::bundle::resolve()?;
-    for name in ["chunk_frontend", "cross_lcp_merge", "xsa_finish", "rpfbwt_endpoints", "slim_dump"] {
+    for name in ["chunk_frontend", "scatter_sort", "cross_lcp_merge", "xsa_finish"] {
         let path = root.join(name);
         let ok = fs::metadata(&path).map(|m| m.is_file()).unwrap_or(false);
         if !ok {
