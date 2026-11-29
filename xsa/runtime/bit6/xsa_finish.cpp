@@ -5671,8 +5671,582 @@ static void fp_self_check(SlimFingerprint<CorpusText>& fh, const CorpusText& tex
 #include "stream_run_index.hpp"
 #include "stream_finish.hpp"
 
+// ------------------------------------------------- I1 step 2: THE ASSEMBLER
+// `xsa_finish --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--trailer F]`
+// turns the band-parallel group containers into the one container a
+// single-chain build writes. A group is the container of one contiguous rank
+// range [A,B) written by `--from-rows --rows A:B --carry-out F --chi-shared F`:
+// it holds the SAME members, sliced, and the rules that join them are the ones
+// the row-range contract was gated on (stream_finish.hpp):
+//
+//   m1    payload blocks concatenate and their (payload, bitPos) directory
+//         prefix-sums; the count is the run total, and only the last group may
+//         hold a partial block (every group's run count is a multiple of
+//         M1_BLOCK_RUNS except the last one's, which the group carry enforces);
+//   m5    the groups OR'd their witnesses into ONE shared bitmap and only the
+//         group that ends the stream (header flag 1) encoded it, over the
+//         union, so that group's bytes ARE the member;
+//   m11   the sampled tail positions are keyed by GLOBAL run index: concatenate;
+//   m12   run-start ROWS and run indices are global: concatenate and rebuild the
+//         header and the level-2 index over the whole;
+//   m13   per-symbol entries concatenate; the strides a group could only close
+//         against its OWN end are re-stamped from the carried repairs -- the
+//         carry of the last group holds every one of them, earlier carries are
+//         checked against the groups and ignored for the byte work;
+//   m4/m7/m10 are constants of the corpus (m10 carries no bytes; its count is
+//         the run total);
+//   m20/m15 are the context worker's, and a group consumes rows only, so no
+//         group has them. `--trailer F` attaches the trailer the single-chain
+//         writer reads from stdin (m20 bytes, m20 payload, docs, m15 bytes, m15
+//         payload). Merging per-band m20 SLICES is not reachable from this tool
+//         (the XSLICE02 partial merge lives in xsa/src/ctx.rs): without
+//         --trailer the container stops at m13 and does NOT declare the two
+//         absent members in its flags.
+//
+// Nothing here runs unless `--assemble` is given: the default `--from-rows` and
+// `--chi-parallel` paths are untouched.
+namespace assembler {
+
+struct GroupFile {          // one SXI2 v10 container, opened for random reads
+    std::string path;
+    int fd = -1;
+    uint64_t version = 0, n = 0, k = 0, r = 0, count = 0, flags = 0, length = 0;
+    std::vector<Member> ms;
+    ~GroupFile() { if (fd >= 0) ::close(fd); }
+    const Member* find(unsigned id) const {
+        for (const auto& m : ms) if (m.id == id) return &m;
+        return nullptr;
+    }
+    const Member& at(unsigned id) const {
+        const Member* m = find(id);
+        pf_check(m != nullptr, "group " + path + " has no member m" + std::to_string(id));
+        return *m;
+    }
+};
+
+// Read one container's 64-byte header and its TRAILING 40-byte directory, and
+// check the shape a group has: the v10 members up to m13, the header CRC, and a
+// member set that partitions [64, length-40*count) by physical offset.
+static void open_group(GroupFile& g, const std::string& path) {
+    g.path = path;
+    g.fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    pf_check(g.fd >= 0, "open group container " + path + ": " + std::strerror(errno));
+    struct stat st {};
+    pf_check(::fstat(g.fd, &st) == 0, "stat group container " + path);
+    g.length = uint64_t(st.st_size);
+    unsigned char h[64];
+    pf_check(g.length >= 64 + 40 * 8, "group container " + path + " is " +
+             std::to_string(g.length) + " B, too short to hold a member directory");
+    pf_pread_full(g.fd, h, 64, 0, "group header");
+    pf_check(memcmp(h, "SXI2", 4) == 0, "group container " + path + " is not SXI2");
+    g.version = get(h + 4, 4); g.n = get(h + 8); g.k = get(h + 16); g.r = get(h + 24);
+    g.count = get(h + 32, 4); g.flags = get(h + 48);
+    const uint64_t hs = get(h + 36, 4);
+    pf_check(g.version == 10, "group container " + path + " is SXI2 v" +
+             std::to_string(g.version) + ", this tool assembles v10 group containers");
+    pf_check(g.count >= 7 && g.count <= 10, "group container " + path + " declares " +
+             std::to_string(g.count) + " members; a group has 7 (m1,m4,m7,m10..m13) plus m5 in "
+             "the group that ends the stream");
+    pf_check(hs == 64 + 40 * g.count && get(h + 40) == g.length,
+             "group container " + path + " header disagrees with its length (length=" +
+             std::to_string(g.length) + ", header length=" + std::to_string(get(h + 40)) +
+             ", members=" + std::to_string(g.count) + ")");
+    pf_check(get(h + 60, 4) == 0, "group container " + path + " header reserve is not zero");
+    std::vector<unsigned char> dir(40 * size_t(g.count));
+    pf_pread_full(g.fd, dir.data(), dir.size(), g.length - dir.size(), "group member directory");
+    uint32_t want = uint32_t(get(h + 56, 4));
+    put(h + 56, 0, 4);
+    uint32_t crcState = crc(~0u, h, 64);
+    crcState = crc(crcState, dir.data(), dir.size());
+    pf_check(~crcState == want, "group container " + path + " header CRC does not match its directory");
+    for (uint64_t i = 0; i < g.count; ++i) {
+        const unsigned char* d = dir.data() + 40 * i;
+        g.ms.push_back({uint32_t(get(d, 4)), uint32_t(get(d + 4, 4)), get(d + 8), get(d + 16),
+                        get(d + 24), uint32_t(get(d + 32, 4))});
+    }
+    // THE MEMBER SET: 1,4,[5],7,10,11,12,13 in ID order -- a group is written by
+    // the same `--from-rows` writer, minus the trailer.
+    std::vector<unsigned> ids;
+    for (const auto& m : g.ms) ids.push_back(m.id);
+    std::vector<unsigned> want_ids{1, 4};
+    if (g.find(5)) want_ids.push_back(5);
+    for (unsigned id : {7u, 10u, 11u, 12u, 13u}) want_ids.push_back(id);
+    pf_check(ids == want_ids, "group container " + path + " has members " + [&] {
+                 std::string s; for (unsigned id : ids) s += "m" + std::to_string(id) + " "; return s; }() +
+             "-- a group is m1,m4,[m5],m7,m10..m13 (m15/m20 are the trailer's)");
+    for (const auto& m : g.ms) {
+        const uint64_t codec = m.id == 1 ? PF_M1_CODEC_STREAM : m.id == 5 ? 105 : m.id == 10 ? 110 :
+                               m.id == 11 ? 111 : m.id == 12 ? 112 : m.id == 13 ? 115 : m.id;
+        pf_check(m.codec == codec, "group container " + path + " member m" + std::to_string(m.id) +
+                 " has codec " + std::to_string(m.codec) + ", the v10 shape's is " + std::to_string(codec));
+        pf_check(m.offset <= g.length && m.bytes <= g.length - m.offset,
+                 "group container " + path + " member m" + std::to_string(m.id) + " lies outside the file");
+    }
+    // THE MEMBERS PARTITION [64, length-40*count): 8-aligned, in physical order,
+    // no gap before the trailing directory. This is what makes a truncated or
+    // foreign group refuse here instead of in the product.
+    std::vector<std::pair<uint64_t, uint64_t>> spans;
+    for (const auto& m : g.ms) spans.push_back({m.offset, m.bytes});
+    std::sort(spans.begin(), spans.end());
+    uint64_t end = 64;
+    for (const auto& s : spans) {
+        pf_check(s.first == (end + 7) / 8 * 8, "group container " + path + " member at offset " +
+                 std::to_string(s.first) + " does not follow the previous member's end " +
+                 std::to_string(end) + ": the members must partition the file");
+        end = s.first + s.second;
+    }
+    pf_check(end == g.length - dir.size(), "group container " + path + " has " +
+             std::to_string(g.length - dir.size() - end) + " bytes between its last member and its directory");
+}
+
+// A whole member (bounded by the group's own bytes) into memory. The members the
+// assembler rebuilds are the small ones; m1/m5/m13 are streamed instead.
+static std::vector<unsigned char> member_bytes(const GroupFile& g, unsigned id) {
+    const Member& m = g.at(id);
+    std::vector<unsigned char> b(size_t(m.bytes));
+    if (m.bytes) pf_pread_full(g.fd, b.data(), b.size(), m.offset, "group member");
+    return b;
+}
+static void copy_range(const GroupFile& g, uint64_t off, uint64_t bytes, ContainerOut& out) {
+    std::vector<unsigned char> buf(1 << 20);
+    for (uint64_t pos = 0; pos < bytes;) {
+        const size_t z = size_t(std::min<uint64_t>(buf.size(), bytes - pos));
+        pf_pread_full(g.fd, buf.data(), z, off + pos, "group member copy");
+        out.write(buf.data(), z);
+        pos += z;
+    }
+}
+static void copy_from_fd(int fd, uint64_t bytes, ContainerOut& out, const char* what) {
+    std::vector<unsigned char> buf(1 << 20);
+    for (uint64_t done = 0; done < bytes;) {
+        const size_t z = size_t(std::min<uint64_t>(buf.size(), bytes - done));
+        pf_check(::read(fd, buf.data(), z) == ssize_t(z), std::string(what) + " is short");
+        out.write(buf.data(), z);
+        done += z;
+    }
+}
+
+// m12's header: <stride><entries><runs><row><l2s><l2><head><body>.
+struct M12 { uint64_t stride = 0, cnt = 0, runs = 0, row = 0, l2s = 0, l2 = 0, head = 0, body = 0;
+             std::vector<uint64_t> runstart; };
+static M12 m12_read(const GroupFile& g, bool values) {
+    const auto b = member_bytes(g, 12);
+    pf_check(b.size() >= 64, "group " + g.path + " m12 is " + std::to_string(b.size()) + " B, under its 64-byte header");
+    M12 m;
+    m.stride = get(b.data()); m.cnt = get(b.data() + 8); m.runs = get(b.data() + 16);
+    m.row = get(b.data() + 24); m.l2s = get(b.data() + 32); m.l2 = get(b.data() + 40);
+    m.head = get(b.data() + 48); m.body = get(b.data() + 56);
+    pf_check(m.stride == PF_RUNSTART_STRIDE && m.l2s == PF_RUNSTART_L2 && m.head == 64 &&
+             m.body == 64 + 8 * m.l2 && m.l2 == (m.runs + PF_RUNSTART_L2 - 1) / PF_RUNSTART_L2,
+             "group " + g.path + " m12 header is not the run-start directory layout");
+    pf_check(b.size() == m.body + 8 * m.cnt, "group " + g.path + " m12 is " + std::to_string(b.size()) +
+             " B; its header implies " + std::to_string(m.body + 8 * m.cnt) + " B for " +
+             std::to_string(m.cnt) + " entries");
+    if (values) m.runstart.assign(m.cnt, 0);
+    if (values) for (uint64_t i = 0; i < m.cnt; ++i) m.runstart[size_t(i)] = get(b.data() + m.body + 8 * i);
+    return m;
+}
+
+// m13's header: <occ><gap><nsym><l2s><total><row><runs><entoff><l2off>, then the
+// 256 per-symbol counts, the 257 offsets, the level-2 cells and the entries.
+struct M13 { uint64_t occ = 0, gap = 0, nsym = 0, l2s = 0, total = 0, row = 0, runs = 0,
+             entoff = 0, l2off = 0;
+             std::array<uint64_t, 256> counts{}; std::array<uint64_t, 257> offs{}; };
+static M13 m13_header(const GroupFile& g) {
+    const Member& mem = g.at(13);
+    pf_check(mem.bytes >= 72 + 8 * (256 + 257), "group " + g.path + " m13 is " + std::to_string(mem.bytes) +
+             " B, under its per-symbol directory");
+    std::vector<unsigned char> b(size_t(72 + 8 * (256 + 257)));
+    pf_pread_full(g.fd, b.data(), b.size(), mem.offset, "group m13 header");
+    M13 m;
+    m.occ = get(b.data()); m.gap = get(b.data() + 8); m.nsym = get(b.data() + 16);
+    m.l2s = get(b.data() + 24); m.total = get(b.data() + 32); m.row = get(b.data() + 40);
+    m.runs = get(b.data() + 48); m.entoff = get(b.data() + 56); m.l2off = get(b.data() + 64);
+    pf_check(m.occ == PF_RUNDIR_OCC && m.gap == PF_RUNDIR_GAP && m.nsym == 256 && m.l2s == PF_RUNDIR_L2,
+             "group " + g.path + " m13 header is not the per-symbol directory layout");
+    pf_check(m.l2off == 72 + 8 * (256 + 257) && m.entoff + 24 * m.total == mem.bytes,
+             "group " + g.path + " m13 is " + std::to_string(mem.bytes) + " B; its header implies " +
+             std::to_string(m.entoff + 24 * m.total) + " B for " + std::to_string(m.total) + " entries");
+    for (unsigned c = 0; c < 256; ++c) {
+        m.counts[c] = get(b.data() + 72 + 8 * c);
+        m.offs[c] = get(b.data() + 72 + 8 * (256 + c));
+    }
+    m.offs[256] = get(b.data() + 72 + 8 * 511);
+    pf_check(m.offs[256] == m.total, "group " + g.path + " m13 per-symbol offsets sum to " +
+             std::to_string(m.offs[256]) + ", its header says " + std::to_string(m.total) + " entries");
+    return m;
+}
+
+static std::string num(uint64_t v) { return std::to_string(v); }
+
+// Assemble GROUP0..GROUPk-1 (in rank order) into OUT. Validation happens before
+// the output file EXISTS, so a refusal leaves nothing behind.
+static int assemble(const std::string& outPath, const std::vector<std::string>& groupPaths,
+                    const std::vector<std::string>& carryPaths, const std::string& trailerPath) {
+    pf_check(!groupPaths.empty(), "--assemble needs at least one group container: "
+             "--assemble OUT GROUP0 GROUP1 ...");
+    std::vector<std::unique_ptr<GroupFile>> groups;
+    for (const auto& p : groupPaths) {
+        groups.emplace_back(new GroupFile());
+        open_group(*groups.back(), p);
+    }
+    // ---- the union's identity: n, k, the corpus' constants and the run totals
+    const uint64_t n = groups[0]->n;
+    pf_check(n > 0, "group container " + groups[0]->path + " has no corpus extent (n=0)");
+    uint64_t totalRuns = 0, lastRow = 0;
+    std::vector<uint64_t> rowEnd, runBase;
+    for (size_t i = 0; i < groups.size(); ++i) {
+        const GroupFile& g = *groups[i];
+        const std::string who = "group " + std::to_string(i) + " (" + g.path + ")";
+        pf_check(g.n == n, who + " records corpus extent n=" + num(g.n) + ", group 0 records n=" +
+                 num(n) + ": these containers are not slices of one corpus");
+        pf_check(g.k == 1, who + " records k=" + num(g.k) + ", not 1");
+        pf_check(g.find(20) == nullptr && g.find(15) == nullptr,
+                 who + " carries m20/m15: a group consumes rows only, so a group container "
+                 "cannot hold the trailer");
+        // A group's run totals are recorded THREE times (m1's count, m10's count
+        // and the m12/m13 headers) and its header r is the GLOBAL total through
+        // it, so the group has to agree with itself before it can agree with the
+        // others.
+        const uint64_t localRuns = g.at(10).count;
+        pf_check(g.find(5) == nullptr || (g.flags & 1), who + " has m5 but does not claim the end of the stream");
+        const M12 m12 = m12_read(g, false);
+        const M13 m13 = m13_header(g);
+        pf_check(m12.runs == localRuns && m13.runs == localRuns && g.at(1).count == localRuns,
+                 who + " records " + num(localRuns) + " runs in m10 but " + num(g.at(1).count) +
+                 " in m1, " + num(m12.runs) + " in m12 and " + num(m13.runs) + " in m13");
+        pf_check(m12.row == m13.row, who + " records " + num(m12.row) + " rows in m12 but " +
+                 num(m13.row) + " in m13");
+        pf_check(g.r == totalRuns + localRuns, who + " records R=" + num(g.r) + " globally, but the "
+                 "groups before it end at run " + num(totalRuns) + " and it holds " +
+                 num(localRuns) + " runs of its own");
+        pf_check(m12.row > lastRow || i == 0, who + " ends at row " + num(m12.row) + ", which is not "
+                 "past the previous group's end " + num(lastRow));
+        pf_check(i + 1 == groups.size() ? m12.row == n : (g.flags & 1) == 0,
+                 i + 1 == groups.size() ? who + " ends at row " + num(m12.row) + ", the corpus is n=" + num(n)
+                                        : who + " claims the end of the stream and is not the last group");
+        totalRuns += localRuns; lastRow = m12.row;
+        rowEnd.push_back(m12.row); runBase.push_back(g.r - localRuns);
+        // m1's codebook and the two constant members are properties of the corpus.
+        if (i) {
+            std::vector<unsigned char> a(2336), b(2336);
+            pf_check(groups[0]->at(1).bytes >= 2336 && g.at(1).bytes >= 2336, who + " m1 is shorter than its codebook");
+            pf_pread_full(groups[0]->fd, a.data(), a.size(), groups[0]->at(1).offset, "group 0 m1 codebook");
+            pf_pread_full(g.fd, b.data(), b.size(), g.at(1).offset, "group m1 codebook");
+            pf_check(a == b, who + " was encoded with a different m1 codebook than group 0");
+            pf_check(member_bytes(*groups[0], 4) == member_bytes(g, 4), who + " m4 differs from group 0's");
+            pf_check(member_bytes(*groups[0], 7) == member_bytes(g, 7), who + " m7 differs from group 0's");
+        }
+    }
+    pf_check(groups.back()->flags & 1, "the last group (" + groups.back()->path + ") does not claim the "
+             "end of the stream: the union has no m5 and its run totals are open");
+    pf_check(groups.back()->find(5) != nullptr, "the last group (" + groups.back()->path +
+             ") does not hold m5: the group that ends the stream encodes the chi member over the "
+             "union of every group's shared bitmap");
+    for (size_t i = 0; i + 1 < groups.size(); ++i) {
+        const uint64_t localRuns = groups[i]->at(10).count;
+        pf_check(localRuns % M1_BLOCK_RUNS == 0, "group " + std::to_string(i) + " (" + groups[i]->path +
+                 ") holds " + num(localRuns) + " runs, which is " + num(localRuns % M1_BLOCK_RUNS) +
+                 " past the m1 block grid of " + num(M1_BLOCK_RUNS) + ": its last m1 block is partial, "
+                 "so the groups' payloads cannot concatenate");
+        pf_check((groups[i]->flags & ~1ull) == (groups.back()->flags & ~1ull),
+                 "group " + std::to_string(i) + " and the last group declare different header flags: " +
+                 num(groups[i]->flags) + " vs " + num(groups.back()->flags));
+    }
+    // ---- THE CARRIES: one per boundary, and they are what re-stamps m13
+    pf_check(carryPaths.empty() || carryPaths.size() == groups.size(),
+             num(carryPaths.size()) + " --carry files were given for " + num(groups.size()) +
+             " groups: pass one per group, in group order (each group's own --carry-out)");
+    pf_check(!carryPaths.empty() || groups.size() == 1,
+             "assembling " + num(groups.size()) + " groups needs their carries (--carry F, one per "
+             "group, in group order): each group closed its m13 tail strides against its OWN end "
+             "and only the LAST group's carry lists every repair");
+    std::vector<rowfinish::GroupCarry> carries;
+    for (size_t k = 0; k < carryPaths.size(); ++k) {
+        carries.push_back(rowfinish::GroupCarry::load(carryPaths[k]));
+        const auto& c = carries.back();
+        const std::string who = "carry " + std::to_string(k) + " (" + carryPaths[k] + ")";
+        pf_check(c.n == n, who + " is for corpus n=" + num(c.n) + ", the groups are n=" + num(n));
+        pf_check(c.row_base == rowEnd[k], who + " starts at row " + num(c.row_base) + ", group " +
+                 num(k) + " ends at row " + num(rowEnd[k]));
+        pf_check(c.run_base == groups[k]->r, who + " continues at run " + num(c.run_base) + ", group " +
+                 num(k) + " ends at run " + num(groups[k]->r));
+    }
+    const std::vector<std::array<uint64_t, 4>>& fixes = carries.empty()
+        ? std::vector<std::array<uint64_t, 4>>() : carries.back().fixes;
+    // The owner of a repair is named by its row base; resolve each to a group.
+    std::vector<std::vector<std::array<uint64_t, 4>>> repairs(groups.size());
+    for (const auto& f : fixes) {
+        const uint64_t symbol = f[2];
+        pf_check(symbol < 256, "a carried m13 repair names symbol " + num(symbol));
+        size_t owner = groups.size();
+        for (size_t i = 0; i < groups.size(); ++i) {
+            const uint64_t base = i ? rowEnd[i - 1] : 0;
+            if (base == f[0]) { owner = i; break; }
+        }
+        pf_check(owner < groups.size(), "a carried m13 repair names row base " + num(f[0]) +
+                 ", which is not the start of any group in this list");
+        pf_check(f[1] < groups[owner]->r, "a carried m13 repair names run " + num(f[1]) +
+                 ", outside group " + num(owner) + "'s run range");
+        repairs[owner].push_back(f);
+    }
+    // ---- m13: the per-symbol directories concatenate; the repairs re-stamp the
+    // tail strides of the groups that could only close them against their own end
+    std::vector<M13> m13;
+    for (const auto& g : groups) m13.push_back(m13_header(*g));
+    std::array<uint64_t, 256> counts{};
+    for (unsigned c = 0; c < 256; ++c) for (const auto& m : m13) counts[c] += m.counts[c];
+    const uint64_t m13Total = [&] { uint64_t s = 0; for (uint64_t v : counts) s += v; return s; }();
+    // A repair names (owning group, global run index, symbol). The owner's run
+    // column for that symbol is ascending, so the entry it means is the one whose
+    // run index is the repair's -- resolved here, before the output exists.
+    struct Patch { uint64_t entry, stride; };
+    std::map<uint64_t, std::vector<Patch>> patches;   // key = group*256 + symbol
+    for (size_t gi = 0; gi < groups.size(); ++gi) {
+        for (const auto& f : repairs[gi]) {
+            const unsigned c = unsigned(f[2]);
+            const uint64_t want = f[1], entries = m13[gi].counts[c];
+            const uint64_t base = groups[gi]->at(13).offset + m13[gi].entoff + 24 * m13[gi].offs[c];
+            uint64_t found = entries;
+            std::vector<unsigned char> buf(24 * 4096);
+            for (uint64_t j = 0; j < entries && found == entries;) {
+                const uint64_t take = std::min<uint64_t>(4096, entries - j);
+                pf_pread_full(groups[gi]->fd, buf.data(), size_t(24 * take), base + 24 * j, "group m13 repair scan");
+                for (uint64_t i = 0; i < take; ++i)
+                    if (get(buf.data() + 24 * i + 8) == want) { found = j + i; break; }
+                j += take;
+            }
+            pf_check(found < entries, "the carried repair for symbol " + num(c) + " at run " + num(want) +
+                     " has no entry in group " + num(gi) + "'s m13, which holds " + num(entries) +
+                     " entries for it");
+            patches[uint64_t(gi) * 256 + c].push_back({found, f[3]});
+            fprintf(stderr, "XSA_ASSEMBLE_M13_REPAIR group=%zu sym=%u run=%llu entry=%llu stride=%llu\n",
+                    gi, c, (unsigned long long)want, (unsigned long long)found, (unsigned long long)f[3]);
+        }
+    }
+    // ---- the trailer (m20/m15), opened before the output so a bad path refuses
+    int trailerFd = -1;
+    uint64_t m20Bytes = 0, docs = 0, m15Bytes = 0;
+    if (!trailerPath.empty()) {
+        trailerFd = ::open(trailerPath.c_str(), O_RDONLY | O_CLOEXEC);
+        pf_check(trailerFd >= 0, "open trailer " + trailerPath + ": " + std::strerror(errno));
+        pf_check(::read(trailerFd, &m20Bytes, 8) == 8, "trailer " + trailerPath + " ends before m20's byte count");
+        struct stat st {};
+        pf_check(::fstat(trailerFd, &st) == 0 && m20Bytes <= uint64_t(st.st_size), "trailer " + trailerPath +
+                 " declares an m20 of " + num(m20Bytes) + " B in a file of " + num(uint64_t(st.st_size)) + " B");
+        uint64_t skip = m20Bytes; std::vector<char> drop(1 << 20);
+        while (skip) { const size_t z = size_t(std::min<uint64_t>(skip, drop.size()));
+                       pf_check(::read(trailerFd, drop.data(), z) == ssize_t(z), "trailer " + trailerPath + " ends inside m20");
+                       skip -= z; }
+        pf_check(::read(trailerFd, &docs, 8) == 8, "trailer " + trailerPath + " ends before the document count");
+        pf_check(docs && docs < n, "trailer " + trailerPath + " declares " + num(docs) + " documents for a corpus of n=" + num(n));
+        pf_check(::read(trailerFd, &m15Bytes, 8) == 8, "trailer " + trailerPath + " ends before m15's byte count");
+        pf_check(::lseek(trailerFd, 0, SEEK_SET) == 0, "rewind trailer " + trailerPath);
+    }
+    // ---- m1: payload concatenation with a prefix-summed (payload, bitPos) directory
+    std::vector<std::vector<std::array<uint64_t, 2>>> m1dir(groups.size());
+    std::vector<uint64_t> m1payload(groups.size(), 0);
+    for (size_t i = 0; i < groups.size(); ++i) {
+        const Member& m = groups[i]->at(1);
+        const uint64_t blocks = (groups[i]->at(10).count + M1_BLOCK_RUNS - 1) / M1_BLOCK_RUNS;
+        pf_check(m.bytes >= 2336 + 16 * blocks, "group " + num(i) + " m1 is " + num(m.bytes) + " B, "
+                 "under the " + num(2336 + 16 * blocks) + " B of its header and " + num(blocks) + " blocks");
+        m1payload[i] = m.bytes - 2336 - 16 * blocks;
+        m1dir[i].resize(size_t(blocks));
+        std::vector<unsigned char> d(size_t(16 * blocks));
+        pf_pread_full(groups[i]->fd, d.data(), d.size(), m.offset + m.bytes - d.size(), "group m1 directory");
+        for (uint64_t k = 0; k < blocks; ++k) { m1dir[i][size_t(k)] = {get(d.data() + 16 * k), get(d.data() + 16 * k + 8)}; }
+        if (i) pf_check(m1payload[i] >= 8, "group " + num(i) + " holds no whole m1 block");
+    }
+    std::vector<std::array<uint64_t, 2>> mergedM1dir;
+    {
+        uint64_t base = 0;
+        for (size_t i = 0; i < groups.size(); ++i) {
+            for (size_t k = 0; k < m1dir[i].size(); ++k) {
+                const uint64_t off = m1dir[i][k][0];
+                pf_check(off % 8 == 0, "group " + num(i) + " m1 block " + num(k) + " payload offset " +
+                         num(off) + " is not 8-aligned");
+                mergedM1dir.push_back({off + base, m1dir[i][k][1]});
+            }
+            base += m1payload[i];
+        }
+        pf_check(mergedM1dir.size() == (totalRuns + M1_BLOCK_RUNS - 1) / M1_BLOCK_RUNS,
+                 "the groups' m1 blocks add up to " + num(mergedM1dir.size()) + ", the union's " +
+                 num(totalRuns) + " runs need " + num((totalRuns + M1_BLOCK_RUNS - 1) / M1_BLOCK_RUNS));
+    }
+    // ---- m12: the run-start rows are global; the arrays concatenate
+    std::vector<M12> m12;
+    for (const auto& g : groups) m12.push_back(m12_read(*g, true));
+    std::vector<uint64_t> runstart;
+    for (const auto& m : m12) runstart.insert(runstart.end(), m.runstart.begin(), m.runstart.end());
+    pf_check(runstart.size() == (totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE,
+             "the groups' m12 hold " + num(runstart.size()) + " run-start samples, the union's " +
+             num(totalRuns) + " runs need " + num((totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE));
+    pf_check(runstart.front() == 0, "the first run-start row is " + num(runstart.front()) + ", not 0");
+    for (size_t i = 1; i < runstart.size(); ++i)
+        pf_check(runstart[i] > runstart[i - 1], "run-start rows are not ascending at sample " + num(i) +
+                 " (" + num(runstart[i - 1]) + " then " + num(runstart[i]) + ")");
+    // ---- m11: the sampled tail positions are keyed by global run index
+    std::vector<uint64_t> sparse;
+    for (const auto& g : groups) {
+        const auto b = member_bytes(*g, 11);
+        const uint64_t stride = b.size() >= 8 ? get(b.data()) : 0, cnt = b.size() >= 16 ? get(b.data() + 8) : 0;
+        pf_check(stride == 10 && b.size() == 16 + 8 * cnt, "group " + g->path + " m11 is not the sampled "
+                 "tail directory (stride " + num(stride) + ", " + num(b.size()) + " B for " + num(cnt) + " samples)");
+        for (uint64_t k = 0; k < cnt; ++k) sparse.push_back(get(b.data() + 16 + 8 * k));
+    }
+    pf_check(sparse.size() == (totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE,
+             "the groups' m11 hold " + num(sparse.size()) + " tail samples, the union's " + num(totalRuns) +
+             " runs need " + num((totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE));
+    // ---- EVERYTHING VALIDATED: only now may OUT exist
+    const bool trailer = !trailerPath.empty();
+    const uint64_t members = trailer ? 10 : 8;
+    const uint64_t flags = groups.back()->flags & (trailer ? ~0ull : ~(256ull | 512ull));
+    ContainerOut out(outPath, unsigned(members), true);
+    out.hashDiagnostics = false;
+    {   // m1: header, concatenated payloads, prefix-summed directory
+        out.beginStream(1, PF_M1_CODEC_STREAM, totalRuns);
+        std::vector<unsigned char> head(2336);
+        pf_pread_full(groups[0]->fd, head.data(), head.size(), groups[0]->at(1).offset, "group m1 header");
+        out.append(head.data(), head.size());
+        for (size_t i = 0; i < groups.size(); ++i)
+            copy_range(*groups[i], groups[i]->at(1).offset + 2336, m1payload[i], out);
+        std::vector<unsigned char> d(16 * mergedM1dir.size());
+        for (size_t k = 0; k < mergedM1dir.size(); ++k) {
+            put(d.data() + 16 * k, mergedM1dir[k][0]); put(d.data() + 16 * k + 8, mergedM1dir[k][1]);
+        }
+        out.append(d.data(), d.size());
+        fprintf(stderr, "XSA_ASSEMBLE_M1 groups=%zu payload=%llu blocks=%zu bytes=%llu runs=%llu\n",
+                groups.size(), (unsigned long long)(out.ms[0].bytes - 2336 - d.size()),
+                mergedM1dir.size(), (unsigned long long)out.ms[0].bytes, (unsigned long long)totalRuns);
+    }
+    {   // m5: the group that ends the stream encoded the union of every group's witnesses
+        const Member& m = groups.back()->at(5);
+        out.begin(5, 105, m.count);
+        copy_range(*groups.back(), m.offset, m.bytes, out);
+        fprintf(stderr, "XSA_ASSEMBLE_M5 group=%zu chi=%llu bytes=%llu (from the group that ends the stream)\n",
+                groups.size() - 1, (unsigned long long)m.count, (unsigned long long)m.bytes);
+    }
+    {   // m4, m7, m10: corpus constants, and m10's count is the run total
+        out.begin(4, 4, 0); copy_range(*groups[0], groups[0]->at(4).offset, groups[0]->at(4).bytes, out);
+        out.begin(7, 7, 256); copy_range(*groups[0], groups[0]->at(7).offset, groups[0]->at(7).bytes, out);
+        out.begin(10, 110, totalRuns);
+    }
+    {   // m11
+        out.begin(11, 111, sparse.size());
+        out.num(10); out.num(sparse.size());
+        std::vector<unsigned char> b(8 * sparse.size());
+        for (size_t k = 0; k < sparse.size(); ++k) put(b.data() + 8 * k, sparse[k]);
+        out.write(b.data(), b.size());
+    }
+    {   // m12: header + level-2 index + the concatenated run-start rows
+        const uint64_t l2 = (totalRuns + PF_RUNSTART_L2 - 1) / PF_RUNSTART_L2;
+        out.begin(12, 112, runstart.size());
+        for (uint64_t v : std::array<uint64_t, 8>{PF_RUNSTART_STRIDE, runstart.size(), totalRuns, n,
+                                                  PF_RUNSTART_L2, l2, 64, 64 + 8 * l2}) out.num(v);
+        NumBuf b;
+        for (uint64_t j = 0; j < l2; ++j) b.put(out, runstart.at(j * PF_RUNSTART_L2 / PF_RUNSTART_STRIDE));
+        for (uint64_t v : runstart) b.put(out, v);
+        b.flush(out);
+    }
+    {   // m13: header, per-symbol counts/offsets, level-2 cells, then the entries
+        std::array<uint64_t, 257> offs{};
+        for (unsigned c = 0; c < 256; ++c) offs[c + 1] = offs[c] + counts[c];
+        uint64_t l2total = 0;
+        for (unsigned c = 0; c < 256; ++c) l2total += (counts[c] + PF_RUNDIR_L2 - 1) / PF_RUNDIR_L2;
+        const uint64_t l2off = 72 + 8 * (256 + 257), entoff = l2off + 16 * l2total;
+        out.begin(13, 115, m13Total);
+        for (uint64_t v : std::array<uint64_t, 9>{PF_RUNDIR_OCC, PF_RUNDIR_GAP, 256, PF_RUNDIR_L2, m13Total,
+                                                  n, totalRuns, entoff, l2off}) out.num(v);
+        NumBuf b;
+        for (unsigned c = 0; c < 256; ++c) b.put(out, counts[c]);
+        for (unsigned c = 0; c < 257; ++c) b.put(out, offs[c]);
+        // level-2 cells: the (cum, run) of the first entry of every 512-entry cell,
+        // read from the group that owns that entry of the merged per-symbol array.
+        for (unsigned c = 0; c < 256; ++c) {
+            for (uint64_t j = 0; j < counts[c]; j += PF_RUNDIR_L2) {
+                uint64_t at = j; size_t gi = 0;
+                while (gi + 1 < groups.size() && at >= m13[gi].counts[c]) { at -= m13[gi].counts[c]; ++gi; }
+                unsigned char e[24];
+                pf_pread_full(groups[gi]->fd, e, 24,
+                              groups[gi]->at(13).offset + m13[gi].entoff + 24 * (m13[gi].offs[c] + at),
+                              "group m13 l2 cell");
+                b.put(out, get(e)); b.put(out, get(e + 8));
+            }
+        }
+        b.flush(out);
+        // the entries, per symbol, in group order, with the carried repairs applied
+        std::vector<unsigned char> buf(24 * 4096);
+        for (unsigned c = 0; c < 256; ++c) {
+            for (size_t gi = 0; gi < groups.size(); ++gi) {
+                const uint64_t entries = m13[gi].counts[c];
+                auto found = patches.find(uint64_t(gi) * 256 + c);
+                const std::vector<Patch>* fix = found == patches.end() ? nullptr : &found->second;
+                for (uint64_t j = 0; j < entries;) {
+                    const uint64_t take = std::min<uint64_t>(4096, entries - j);
+                    pf_pread_full(groups[gi]->fd, buf.data(), size_t(24 * take),
+                                  groups[gi]->at(13).offset + m13[gi].entoff + 24 * (m13[gi].offs[c] + j),
+                                  "group m13 entries");
+                    if (fix) for (const auto& p : *fix)
+                        if (p.entry >= j && p.entry < j + take) put(buf.data() + 24 * size_t(p.entry - j) + 16, p.stride);
+                    out.write(buf.data(), size_t(24 * take));
+                    j += take;
+                }
+            }
+        }
+        pf_check(out.ms.back().bytes == entoff + 24 * m13Total, "assembled m13 size");
+    }
+    if (trailer) {
+        // m20/m15: the context worker's trailer for the union, verbatim. A group
+        // has no trailer, and merging per-band m20 partials is not reachable from
+        // this tool.
+        out.begin(20, 20, n - 1);
+        pf_check(::lseek(trailerFd, 8, SEEK_SET) == 8, "rewind trailer " + trailerPath + " to m20");
+        copy_from_fd(trailerFd, m20Bytes, out, "m20 payload");
+        out.begin(15, 15, docs);
+        const off_t m15At = off_t(8 + m20Bytes + 8 + 8);
+        pf_check(::lseek(trailerFd, m15At, SEEK_SET) == m15At, "seek trailer " + trailerPath + " to m15");
+        copy_from_fd(trailerFd, m15Bytes, out, "m15 payload");
+        char extra; pf_check(::read(trailerFd, &extra, 1) == 0, "trailer " + trailerPath + " has trailing bytes");
+        pf_check(::close(trailerFd) == 0, "close trailer " + trailerPath);
+        trailerFd = -1;
+        fprintf(stderr, "XSA_ASSEMBLE_TRAILER m20_bytes=%llu m20_count=%llu docs=%llu m15_bytes=%llu "
+                "(attached verbatim; the per-band m20 slice merge is not reachable here)\n",
+                (unsigned long long)m20Bytes, (unsigned long long)(n - 1), (unsigned long long)docs,
+                (unsigned long long)m15Bytes);
+    }
+    if (trailerFd >= 0) ::close(trailerFd);
+    out.writeVersion = 10;
+    out.finish(n, 1, totalRuns, flags);
+    fprintf(stderr, "XSA_ASSEMBLE groups=%zu rows=%llu runs=%llu members=%llu flags=%llu "
+            "m13_entries=%llu m13_repairs=%zu out=%s\n",
+            groups.size(), (unsigned long long)n, (unsigned long long)totalRuns,
+            (unsigned long long)members, (unsigned long long)flags, (unsigned long long)m13Total,
+            fixes.size(), outPath.c_str());
+    return 0;
+}
+} // namespace assembler
+
 int main(int argc, char** argv) {
     try {
+        if (argc >= 3 && std::string(argv[1]) == "--assemble") {
+            // I1 step 2: --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--trailer F]
+            const std::string outPath = argv[2];
+            std::vector<std::string> groupPaths, carryPaths;
+            std::string trailerPath;
+            for (int i = 3; i < argc; ++i) {
+                const std::string a = argv[i];
+                auto need = [&]() -> std::string {
+                    pf_check(i + 1 < argc, a + " requires a value");
+                    return argv[++i];
+                };
+                if (a == "--carry") carryPaths.push_back(need());
+                else if (a == "--trailer") trailerPath = need();
+                else if (!a.empty() && a[0] == '-') pf_fail("unknown --assemble argument " + a);
+                else groupPaths.push_back(a);
+            }
+            return assembler::assemble(outPath, groupPaths, carryPaths, trailerPath);
+        }
         if (argc >= 3 && std::string(argv[1]) == "--carry-prepass") {
             // I1: the per-band writer carries, computed by ONE sequential
             // state-only prepass instead of by the previous band's writer as it
