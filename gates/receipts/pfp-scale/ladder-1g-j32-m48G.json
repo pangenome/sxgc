@@ -1,0 +1,74 @@
+{
+  "label": "ladder-1g-j32-m48G",
+  "scope": "first 1 GB product from the native (no python, no bash) build-slimmed binary; ladder rung 1",
+  "wall_s": 388.9645450906828,
+  "raw_to_prepared_s": 13.885,
+  "emission_s": 374.842,
+  "output_bytes": 803774600,
+  "sha256": "afb6fb60a8e7d4d21532f86e9216fa5c54f03b81b9a87f845bae332255fd9d86",
+  "previous_pin": "13cab8b6... retired by the approved dtop change",
+  "cgroup_memory_peak": 48543645696,
+  "scratch_logical_sample": 1241626575,
+  "cpu_per_wall_s": 3.812621725340701,
+  "phases": {
+    "order_s": 40.558,
+    "expand_pipe_s": 296.67,
+    "sort_cpu_s": 324.409,
+    "gather_cpu_s": 155.352,
+    "key_cmp": 7421431346
+  },
+  "prior_wall_s": 499.8,
+  "members_vs_historical": {
+    "1": {
+      "new": 343149688,
+      "old": 343149688,
+      "identical": true
+    },
+    "4": {
+      "new": 12,
+      "old": 12,
+      "identical": true
+    },
+    "5": {
+      "new": 133324298,
+      "old": 133324298,
+      "identical": true
+    },
+    "7": {
+      "new": 256,
+      "old": 256,
+      "identical": true
+    },
+    "10": {
+      "new": 0,
+      "old": 0,
+      "identical": true
+    },
+    "11": {
+      "new": 2875304,
+      "old": 2875304,
+      "identical": true
+    },
+    "12": {
+      "new": 2920280,
+      "old": 2920280,
+      "identical": true
+    },
+    "13": {
+      "new": 268197544,
+      "old": 268197544,
+      "identical": true
+    },
+    "15": {
+      "new": 371440,
+      "old": 371440,
+      "identical": true
+    },
+    "20": {
+      "new": 52935304,
+      "old": 54224400,
+      "identical": false
+    }
+  },
+  "verdict": "every member except m20 is byte-identical to the preserved historical 1 GB container (m1 343,149,688, m5 chi 133,324,298, m11, m12, m13 268,197,544, m15 all identical). m20 differs by 1,289,096 B, which is exactly the approved order-independent dtop change. The member check that was outstanding is now established."
+}
