@@ -1,0 +1,70 @@
+{
+  "label": "ladder-10g-j32-m48G",
+  "scope": "ladder rung 10 GB, K=1, native binary",
+  "wall_s": 5338.85546032805,
+  "raw_to_prepared_s": null,
+  "output_bytes": 7373241456,
+  "sha256": "25598aca3ab1551c70197b3f31174bec234fe02cef730708ef0efcbd04268576",
+  "cgroup_memory_peak": 71205838848,
+  "scratch_logical_sample": 13622377161,
+  "cpu_per_wall_s": 3.4137263168911725,
+  "prior_wall_s": 6211.8,
+  "members_vs_historical": {
+    "1": {
+      "new": 3254868712,
+      "old": 3254868712,
+      "identical": true
+    },
+    "4": {
+      "new": 12,
+      "old": 12,
+      "identical": true
+    },
+    "5": {
+      "new": 1294231276,
+      "old": 1294231276,
+      "identical": true
+    },
+    "7": {
+      "new": 256,
+      "old": 256,
+      "identical": true
+    },
+    "10": {
+      "new": 0,
+      "old": 0,
+      "identical": true
+    },
+    "11": {
+      "new": 27147552,
+      "old": 27147552,
+      "identical": true
+    },
+    "12": {
+      "new": 27571784,
+      "old": 27571784,
+      "identical": true
+    },
+    "13": {
+      "new": 2400727096,
+      "old": 2400727096,
+      "identical": true
+    },
+    "15": {
+      "new": 3604040,
+      "old": 3604040,
+      "identical": true
+    },
+    "20": {
+      "new": 365090256,
+      "old": 375639880,
+      "identical": false
+    }
+  },
+  "note": "prepared phases and the member comparison are recorded below; m20 is the only member expected to differ (approved dtop change).",
+  "phase_lines": [
+    "build --pfp: parse 145.925s",
+    "build --pfp: parse P1 3.966s",
+    "PFP_ROW_TIME aligned_s=25.828819 count_s=3.716301 plan_s=0.066129 route_s=22.722179 order_s=1440.819378 expand_pipe_s=3599.691030 gather_cpu_s=2146.159646 sort_cpu_s=4326.613795 key_cmp=86047611467 text_cmp=24083393638 waves=17 tiles=5745412"
+  ]
+}
