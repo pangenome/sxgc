@@ -1,0 +1,13 @@
+{
+  "label": "ladder-100g-j48-m200G",
+  "outcome": "REFUSED at the row stage after 7651 s; not a product",
+  "refusal": "exact two-symbol cell needs 1,804,330,303 dictionary slots, have 1,012,427,185 - increase --sort-memory for the indivisible cell",
+  "what_worked": {
+    "naming_and_P1": "P1 = 3,181,334,488 symbols",
+    "census": "P2 = 102,360,138 words, 98,154,385 distinct, recursion chosen",
+    "P2_rank": "1.707 s direct",
+    "lift_P2_P1": "4522.897 s, 101 ranges, 3,074,358,816 offsets counted/routed/ordered once, posting file 49,189,741,056 B"
+  },
+  "sizing": "with -m 200G the arena affords 1,012,427,185 slots; the largest indivisible cell needs 1,804,330,303. base is about 143 GB (raw mapping + rank tables), so the grant must be >= 143 + 48*1.81G = ~230 GB; relaunched at -m 260G with a 500 GiB cgroup",
+  "note": "first 100 GB attempt to complete the integer recursion end to end; the refusal is the documented indivisible-cell limit, with the number now measured at this scale."
+}
