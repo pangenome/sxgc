@@ -39,6 +39,20 @@ Pass the corpus as `corpus.bin` or `--input corpus.bin`, not both. It must be a 
 3. The context worker uses those positions and the document map to build m20. It forwards the packets to the container writer. After sorter EOF it sends the encoded m20 and m15 down the same pipe. Pipe backpressure bounds how far stages can run ahead of each other.
 4. The writer carries **one open BWT run** across packets. Its first LCP and minimum interior LCP feed the χ sweep; its head, tail and length feed the run samples and m1 encoder. It writes codec blocks into the output as they close. The χ bitmap is one bit per row; its low and high Elias–Fano streams are written directly into m5. Append the directories, m20 and m15 and close the v10 container. There are no piece/slice handoff files, PFCK fingerprint file, checkpoints or verifier processes. Member CRCs belong to the file format. There is **no output read-back** or reference-index input.
 
+`-K/--bands K` (default 1, the single chain above) selects the band-parallel
+route: the row producer cuts the ordered stream into K contiguous rank groups on
+the m1 block grid and writes each group's rows to its own file, ONE state-only
+`--carry-prepass` replay of those files emits the state each band receives, each
+band's group writer (`xsa_finish --from-rows --rows A:B`) then runs beside its own
+context worker over the same rows, the K range-local context partials are merged
+in band order, and `xsa_finish --assemble` rebuilds the one container from the
+groups, their carries and that merged trailer. Each group ORs its χ witnesses
+into one shared bitmap and only the group that ends the stream encodes m5 from
+that bitmap's union, so the writers are a chain in band order while the context
+workers all run from the start; the row groups must also be cut on the 1024-run
+grid, which a stream too small to split refuses with numbers before any writer
+starts.
+
 The output is staged in its own parent directory and published with an atomic no-replace link only after all workers succeed. Ordinary exit, error, Ctrl-C and SIGTERM clean up private temporary directories. SIGKILL or power loss may leave `.xsa-pfp-*` / `.xsa-publish-*` directories; this is a fresh-build tool, not a resumable job manager.
 
 Scratch planning covers live phrase-naming runs, ancestor tapes/refs, child ranks, lift postings, the lower inverse, the histogram and the concurrent χ bitmap. The row producer closes and unlinks its consumed columns **before** allocating postings. There is a 64 KiB logical budget floor for small files. Filesystem metadata, allocation rounding and speculative allocation are filesystem-dependent. There is no mount, image, quota or promise that a logical byte count is a physical one. Disk-full is fatal.

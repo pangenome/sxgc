@@ -6299,6 +6299,13 @@ int main(int argc, char** argv) {
                 else if (a == "--carry-in") range.carry_in = need();
                 else if (a == "--carry-out") range.carry_out = need();
                 else if (a == "--chi-shared") range.chi_shared = need();
+                else if (a == "--end-boundary") {
+                    // `fresh`: the run containing row B starts there; `continue`: it
+                    // continues this group's last run, which stays open for the next.
+                    const std::string v = need();
+                    pf_check(v == "fresh" || v == "continue", "--end-boundary is fresh or continue, not " + v);
+                    range.end_fresh = v == "fresh";
+                }
                 else pf_fail("unknown --from-rows argument " + a);
             }
             return finish_row_stream(argv[2], argv[3], argv[4], range);

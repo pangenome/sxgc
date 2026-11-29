@@ -11,13 +11,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command as Process, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::mpsc;
 use std::time::Instant;
 
-pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY]";
+pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [-K BANDS]";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [-v] [RAW]
+                       [-m SIZE] [-K N] [-v] [RAW]
 
 Build a document-aware v10 suffix index by prefix-free parsing.
 
@@ -37,6 +38,10 @@ options:
   -m, --sort-memory SIZE
                         sort array budget, not total RSS (default: max(256M, 2 x
                         corpus bytes))
+  -K, --bands N         band-parallel emission: the row stream is split into N
+                        contiguous groups, each written beside its own context
+                        worker and assembled into the one container (default: 1,
+                        the single chain)
   -v, --verbose         print stage diagnostics and phase times to stderr
 ";
 
@@ -107,6 +112,7 @@ struct Options {
     tmpdir: Option<PathBuf>,
     threads: usize,
     sort_memory: Option<u64>,
+    bands: usize,
     verbose: bool,
 }
 
@@ -155,6 +161,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut tmpdir = None;
     let mut threads = None;
     let mut sort_memory = None;
+    let mut bands = 1usize;
     let mut verbose = false;
     let mut i = 0;
     while i < args.len() {
@@ -212,6 +219,15 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = v.to_string_lossy();
                 sort_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument -m/--sort-memory: {m}")))?);
             }
+            "-K" | "--bands" => {
+                let v = value(&name)?;
+                let v = v.to_string_lossy();
+                let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument -K/--bands: invalid int value: '{v}'")))?;
+                if !(1..=64).contains(&n) {
+                    return Err(usage(format!("argument -K/--bands: {n} is not 1..64 bands")));
+                }
+                bands = n as usize;
+            }
             "-v" | "--verbose" => verbose = true,
             _ => return Err(usage(format!("unrecognized arguments: {text}"))),
         }
@@ -248,6 +264,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         tmpdir,
         threads,
         sort_memory,
+        bands,
         verbose,
     })
 }
@@ -388,14 +405,103 @@ impl Phases {
         check_signal()?;
         let start = Instant::now();
         if let Err(fail) = pipeline(commands, &self.log) {
-            if let (Some(errors), Fail::Run(_)) = (self.errors.as_mut(), &fail) {
-                let _ = forward_log_tail(errors);
-            }
+            self.report_failure(&fail);
             return Err(fail);
         }
         let elapsed = start.elapsed().as_secs_f64();
         self.note(&format!("build --pfp: {name} {elapsed:.3}s"));
         Ok(())
+    }
+    fn report_failure(&mut self, fail: &Fail) {
+        if let (Some(errors), Fail::Run(_)) = (self.errors.as_mut(), fail) {
+            let _ = forward_log_tail(errors);
+        }
+    }
+    /// A stage group whose members run beside each other: every `ready` stage is
+    /// started at once, and the `chain` stages one at a time, each as its
+    /// predecessor is reaped. Each member's own wall is reported when it ends;
+    /// any failed member cancels the rest. Returns the `Sink::Tail` bytes in
+    /// stage order (ready first, then chain).
+    fn concurrent(&mut self, ready: &[Stage], chain: &[Stage]) -> Result<Vec<Vec<u8>>, Fail> {
+        check_signal()?;
+        let start = Instant::now();
+        let stages: Vec<&Stage> = ready.iter().chain(chain.iter()).collect();
+        let mut children: Vec<Option<Child>> = (0..stages.len()).map(|_| None).collect();
+        let (tx, rx) = mpsc::channel();
+        let mut failure: Option<Fail> = None;
+        let mut next = 0usize; // chain members started so far
+        for i in 0..stages.len().min(ready.len() + usize::from(!chain.is_empty())) {
+            match spawn_stage(stages[i], &self.log, &tx, i) {
+                Ok(child) => children[i] = Some(child),
+                Err(fail) => {
+                    failure = Some(fail);
+                    break;
+                }
+            }
+            if i >= ready.len() {
+                next = 1;
+            }
+        }
+        while failure.is_none() && children.iter().any(|c| c.is_some()) {
+            let mut status: libc::c_int = 0;
+            let pid = unsafe { libc::waitpid(-1, &mut status, 0) };
+            if pid < 0 {
+                let e = io::Error::last_os_error();
+                if e.kind() == io::ErrorKind::Interrupted {
+                    if let Err(fail) = check_signal() {
+                        failure = Some(fail);
+                    }
+                    continue;
+                }
+                failure = Some(Fail::Run(format!("wait for stages: {e}")));
+                break;
+            }
+            let Some(index) = children.iter().position(|c| c.as_ref().is_some_and(|c| c.id() as libc::pid_t == pid)) else { continue };
+            children[index] = None;
+            let wall = start.elapsed().as_secs_f64();
+            let code = exit_code(status);
+            if code != 0 {
+                // Same shape as a pipeline stage's failure.
+                let name = Path::new(&stages[index].argv[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let arg = stages[index].argv.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+                self.note(&format!("build --pfp: {} exited {code} after {wall:.3}s", stages[index].label));
+                failure = Some(Fail::Run(format!("{name} {arg} exited {code}")));
+                break;
+            }
+            self.note(&format!("build --pfp: {} {wall:.3}s", stages[index].label));
+            if index >= ready.len() && next < chain.len() {
+                let i = ready.len() + next;
+                next += 1;
+                match spawn_stage(stages[i], &self.log, &tx, i) {
+                    Ok(child) => children[i] = Some(child),
+                    Err(fail) => failure = Some(fail),
+                }
+            }
+        }
+        for slot in children.iter_mut() {
+            if let Some(mut child) = slot.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+        drop(tx);
+        let mut tails: Vec<Vec<u8>> = (0..stages.len()).map(|_| Vec::new()).collect();
+        for (index, result) in rx {
+            match result {
+                Ok(bytes) => tails[index] = bytes,
+                Err(e) if failure.is_none() => {
+                    failure = Some(Fail::Run(format!("{}: {e}", stages[index].label)));
+                }
+                Err(_) => {}
+            }
+        }
+        match failure {
+            None => Ok(tails),
+            Some(fail) => {
+                self.report_failure(&fail);
+                Err(fail)
+            }
+        }
     }
 }
 
@@ -407,6 +513,63 @@ fn forward_log_tail(errors: &mut File) -> io::Result<()> {
     let mut stderr = io::stderr().lock();
     stderr.write_all(&tail)?;
     stderr.flush()
+}
+
+// ------------------------------------------------------- band-parallel emission
+
+/// One member of a stage group that runs beside its siblings. Both a band's
+/// group writer and its context worker take the band's ROW FILE on stdin; the
+/// context worker echoes those rows before its trailer, so its stdout is drained
+/// here (`echo` = 12 bytes per row) and only the trailer is kept.
+struct Stage {
+    label: String,
+    argv: Vec<OsString>,
+    rows: PathBuf,
+    echo: u64,
+    stdout: Sink,
+    env: Vec<(&'static str, OsString)>,
+}
+
+enum Sink {
+    Log,  // the stage log, or the parent's stderr with -v (the writer's choice)
+    Tail, // piped, drained, and kept as the stage's trailer bytes
+}
+
+fn spawn_stage(s: &Stage, log: &Log, tx: &mpsc::Sender<(usize, io::Result<Vec<u8>>)>, index: usize) -> Result<Child, Fail> {
+    let mut c = Process::new(&s.argv[0]);
+    c.args(&s.argv[1..]);
+    let input = File::open(&s.rows).map_err(|e| Fail::Run(format!("{}: {e}", s.rows.display())))?;
+    c.stdin(Stdio::from(input));
+    match s.stdout {
+        Sink::Log => c.stdout(log.stdout()?),
+        Sink::Tail => c.stdout(Stdio::piped()),
+    };
+    for (key, value) in &s.env {
+        c.env(key, value);
+    }
+    c.stderr(log.stderr()?);
+    let mut child = c.spawn().map_err(|e| Fail::Run(format!("{}: {e}", s.argv[0].to_string_lossy())))?;
+    if let Sink::Tail = s.stdout {
+        let mut out = child.stdout.take().expect("piped stage stdout");
+        let echo = s.echo;
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            let mut discard = vec![0u8; 1 << 20];
+            let mut left = echo;
+            let mut tail = Vec::new();
+            let result = (|| -> io::Result<()> {
+                while left > 0 {
+                    let take = left.min(discard.len() as u64) as usize;
+                    out.read_exact(&mut discard[..take])?;
+                    left -= take as u64;
+                }
+                out.read_to_end(&mut tail)?;
+                Ok(())
+            })();
+            let _ = tx.send((index, result.map(|()| tail)));
+        });
+    }
+    Ok(child)
 }
 
 fn tool(tools: &Path, name: &str) -> OsString {
@@ -573,6 +736,252 @@ fn fsync_dir(dir: &Path) -> Result<(), Fail> {
     Ok(())
 }
 
+/// One band of the split: the rows it owns, the global index of the run containing
+/// its first row, and whether that run starts there (`fresh`) or continues the run
+/// the band before it left open.
+#[derive(Clone, Copy)]
+struct Band {
+    first_row: u64,
+    rows: u64,
+    fresh: bool,
+}
+
+/// The bands `pfp_rows --band-sinks` wrote, in rank order. The producer decides the
+/// cut; this only checks that what it wrote is a contiguous cover of the corpus in
+/// the number of bands that was asked for.
+fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
+    let text = fs::read_to_string(manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let bad = |what: String| Fail::Run(format!("{}: {what}", manifest.display()));
+    let groups = text.find("\"groups\":").ok_or_else(|| bad("no band list".into()))?;
+    let number = |object: &str, key: &str| -> Option<u64> {
+        let key = format!("\"{key}\":");
+        let from = object.find(&key)? + key.len();
+        object[from..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()
+    };
+    let total = number(&text, "rows").unwrap_or(0);
+    let mut split = Vec::new();
+    for object in text[groups..].split('{').skip(1) {
+        let first_row = number(object, "first_row").ok_or_else(|| bad("group without first_row".into()))?;
+        let rows = number(object, "rows").ok_or_else(|| bad("group without rows".into()))?;
+        let fresh = match object.find("\"fresh\":") {
+            Some(at) => match &object[at + 8..] {
+                rest if rest.starts_with("true") => true,
+                rest if rest.starts_with("false") => false,
+                _ => return Err(bad("group with a non-boolean fresh".into())),
+            },
+            None => return Err(bad("group without fresh".into())),
+        };
+        split.push(Band { first_row, rows, fresh });
+    }
+    if split.len() != bands {
+        return Err(bad(format!(
+            "the row producer split the stream into {} band(s) over {total} rows, but --bands {bands} asks for \
+             {bands}: this stream is too small to split on the {M1_BLOCK}-run m1 block grid, so the groups could \
+             not concatenate",
+            split.len()
+        )));
+    }
+    let mut covered = 0u64;
+    for (band, b) in split.iter().enumerate() {
+        if b.rows == 0 {
+            return Err(bad(format!("band {band} is empty ({total} rows split into {bands} bands)")));
+        }
+        if b.first_row != covered {
+            return Err(bad(format!("band {band} starts at row {}, not at {covered}: the bands are not a cover", b.first_row)));
+        }
+        covered += b.rows;
+    }
+    if covered != total {
+        return Err(bad(format!("the bands cover {covered} rows, the stream is {total}")));
+    }
+    Ok(split)
+}
+
+/// The run grid a band cut must land on, named once for the refusals.
+const M1_BLOCK: u64 = 1024;
+
+/// The K context workers each built the range-local XSLICE02 partial for their
+/// own rows and, because they all read the same corpus map, the same document
+/// starts. Merging the partials in band order is the m20 payload the single
+/// chain builds over the whole stream (ctx::merge_slices, byte-identical); the
+/// trailer is the one `xsa_finish --assemble` attaches.
+fn merge_trailers(tails: &[Vec<u8>], out: &Path) -> Result<(), Fail> {
+    let mut merged: Vec<u8> = Vec::new();
+    let (mut docs, mut m15): (u64, Vec<u8>) = (0, Vec::new());
+    for (band, tail) in tails.iter().enumerate() {
+        let short = |what: String| Fail::Run(format!("band {band} context trailer {what}"));
+        if tail.len() < 24 {
+            return Err(short(format!("is {} bytes, under its 8-byte payload length", tail.len())));
+        }
+        let len = u64::from_le_bytes(tail[..8].try_into().unwrap()) as usize;
+        if tail.len() < 24 + len {
+            return Err(short(format!("claims a {len}-byte payload in {} bytes", tail.len())));
+        }
+        let count = u64::from_le_bytes(tail[8 + len..16 + len].try_into().unwrap());
+        let m15_len = u64::from_le_bytes(tail[16 + len..24 + len].try_into().unwrap()) as usize;
+        if tail.len() != 24 + len + m15_len {
+            return Err(short(format!(
+                "is {} bytes; 8 + {len} payload + 16 + {m15_len} documents needs {}",
+                tail.len(),
+                24 + len + m15_len
+            )));
+        }
+        let map = &tail[24 + len..];
+        if band == 0 {
+            docs = count;
+            m15 = map.to_vec();
+        } else if count != docs || map != m15.as_slice() {
+            return Err(short(format!(
+                "reports {count} documents and {} map bytes, band 0 reports {docs} and {}: the bands did not read \
+                 one corpus map",
+                map.len(),
+                m15.len()
+            )));
+        }
+        let payload = &tail[8..8 + len];
+        if band == 0 {
+            merged = payload.to_vec();
+        } else {
+            merged = ctx::merge_slices(&merged, payload);
+        }
+    }
+    let mut trailer = Vec::with_capacity(8 + merged.len() + 16 + m15.len());
+    trailer.extend((merged.len() as u64).to_le_bytes());
+    trailer.extend(&merged);
+    trailer.extend(docs.to_le_bytes());
+    trailer.extend((m15.len() as u64).to_le_bytes());
+    trailer.extend(&m15);
+    fs::write(out, &trailer).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(())
+}
+
+/// THE BAND-PARALLEL PRODUCT. `--bands K` splits the ordered row stream into K
+/// contiguous rank groups (the producer cuts where the byte changes and on the
+/// m1 block grid, and writes each group's rows to its own file), turns those
+/// files into the K carried states with ONE state-only prepass, then runs each
+/// group's writer beside its own context worker over the same row file. The K
+/// group containers, their carries and the merged context trailer assemble into
+/// the container the single chain writes.
+///
+/// THE WRITERS ARE A CHAIN, not a race: each group ORs its witnesses into the
+/// one shared chi bitmap and the group that ends the stream encodes m5 from that
+/// bitmap's UNION (WitnessBitmap::rescan in xsa_finish.cpp), so no band writer
+/// may encode m5 while another band is still adding positions. Band k+1 starts
+/// as band k's writer is reaped; the contexts read rows only and all start at
+/// once.
+#[allow(clippy::too_many_arguments)]
+fn band_product(
+    phases: &mut Phases,
+    tools: &Path,
+    exe: &Path,
+    raw: &Path,
+    docs_map: &Path,
+    hist: &Path,
+    tmp: &Path,
+    index: &Path,
+    bands: usize,
+    workers: &str,
+    mem: u64,
+    cap: u64,
+) -> Result<(), Fail> {
+    let glob = tmp.join("rows.%d");
+    let manifest = tmp.join("bands.json");
+    let rows = |band: usize| tmp.join(format!("rows.{band}"));
+    let groups = tmp.join("groups");
+    let carried = tmp.join("carried");
+    let received = tmp.join("received");
+    for dir in [&groups, &carried, &received] {
+        fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    phases.run(
+        "rows",
+        &[vec![
+            tool(tools, "pfp_rows"),
+            path_arg(raw),
+            path_arg(&tmp.join("columns")),
+            workers.into(),
+            mem.to_string().into(),
+            cap.to_string().into(),
+            "--band-sinks".into(),
+            bands.to_string().into(),
+            "--band-sink-glob".into(),
+            path_arg(&glob),
+            "--band-manifest".into(),
+            path_arg(&manifest),
+        ]],
+    )?;
+    let split = band_split(&manifest, bands)?;
+    // The carried state each band RECEIVES, from one sequential state-only pass
+    // over the band row files (band 0 starts cold). This pass also refuses a cut
+    // that is off the m1 block grid, before any writer exists.
+    let mut prepass = vec![tool(tools, "xsa_finish"), "--carry-prepass".into(), path_arg(&manifest)];
+    for band in 0..bands {
+        prepass.push(path_arg(&rows(band)));
+    }
+    prepass.push("--carries-out".into());
+    prepass.push(path_arg(&received));
+    prepass.push("--histogram".into());
+    prepass.push(path_arg(hist));
+    phases.run("carries", &[prepass])?;
+
+    let bitmap = tmp.join("chi.shared"); // fresh scratch: the union starts empty
+    let mut ready = Vec::with_capacity(bands);
+    let mut chain = Vec::with_capacity(bands);
+    for (band, b) in split.iter().enumerate() {
+        let (first_row, count) = (b.first_row, b.rows);
+        ready.push(Stage {
+            label: format!("band {band} context"),
+            argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map)],
+            rows: rows(band),
+            echo: 12 * count,
+            stdout: Sink::Tail,
+            env: vec![("XSA_CTX_ROWS", format!("{first_row}:{}", first_row + count).into())],
+        });
+        let mut argv = vec![
+            tool(tools, "xsa_finish"),
+            "--from-rows".into(),
+            path_arg(hist),
+            path_arg(&tmp.join(format!("scratch.{band}"))),
+            path_arg(&groups.join(format!("group.{band}"))),
+            "--rows".into(),
+            format!("{first_row}:{}", first_row + count).into(),
+            "--carry-out".into(),
+            path_arg(&carried.join(format!("carry.{band}"))),
+            "--chi-shared".into(),
+            path_arg(&bitmap),
+        ];
+        // The band's END boundary is the next band's: a run that continues across it
+        // stays open here and the next band's writer closes it whole.
+        if let Some(next) = split.get(band + 1) {
+            argv.push("--end-boundary".into());
+            argv.push(if next.fresh { "fresh" } else { "continue" }.into());
+        }
+        if band > 0 {
+            argv.push("--carry-in".into());
+            argv.push(path_arg(&received.join(format!("carry.{band}"))));
+        }
+        chain.push(Stage { label: format!("band {band} writer"), argv, rows: rows(band), echo: 0, stdout: Sink::Log, env: Vec::new() });
+    }
+    let tails = phases.concurrent(&ready, &chain)?;
+    let trailers = Instant::now();
+    let trailer = tmp.join("trailer");
+    // The first `bands` members of the group are the context workers, in band order.
+    merge_trailers(&tails[..bands], &trailer)?;
+    phases.note(&format!("build --pfp: trailers {:.3}s", trailers.elapsed().as_secs_f64()));
+
+    let mut assemble = vec![tool(tools, "xsa_finish"), "--assemble".into(), path_arg(index)];
+    for band in 0..bands {
+        assemble.push(path_arg(&groups.join(format!("group.{band}"))));
+    }
+    for band in 0..bands {
+        assemble.push("--carry".into());
+        assemble.push(path_arg(&carried.join(format!("carry.{band}"))));
+    }
+    assemble.push("--trailer".into());
+    assemble.push(path_arg(&trailer));
+    phases.run("assemble", &[assemble])
+}
+
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
     let raw = fs::canonicalize(&a.corpus).map_err(|e| format!("{}: {e}", a.corpus.display()))?;
@@ -667,27 +1076,31 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // pfp_rows closes AND unlinks tape, inverse and refs before opening its
     // posting file. Count the histogram and simultaneous chi bitmap.
     let cap = budget - reserve - 2048 - bitmap;
-    phases.run(
-        "stream+finish",
-        &[
-            vec![
-                tool(&tools, "pfp_rows"),
-                path_arg(&raw),
-                path_arg(&cols),
-                workers.clone().into(),
-                mem.to_string().into(),
-                cap.to_string().into(),
+    if a.bands > 1 {
+        band_product(&mut phases, &tools, &exe, &raw, &a.docs_map, &hist, tmp, &index, a.bands, &workers, mem, cap)?;
+    } else {
+            phases.run(
+            "stream+finish",
+            &[
+                vec![
+                    tool(&tools, "pfp_rows"),
+                    path_arg(&raw),
+                    path_arg(&cols),
+                    workers.clone().into(),
+                    mem.to_string().into(),
+                    cap.to_string().into(),
+                ],
+                vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
+                vec![
+                    tool(&tools, "xsa_finish"),
+                    "--from-rows".into(),
+                    path_arg(&hist),
+                    path_arg(&tmp.join("stream")),
+                    path_arg(&index),
+                ],
             ],
-            vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
-            vec![
-                tool(&tools, "xsa_finish"),
-                "--from-rows".into(),
-                path_arg(&hist),
-                path_arg(&tmp.join("stream")),
-                path_arg(&index),
-            ],
-        ],
-    )?;
+        )?;
+    }
     drop(phases);
     // Same filesystem, atomic no-replace. No partial product at the public name,
     // even if an upstream worker fails after emitting its last packet.

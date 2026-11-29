@@ -257,6 +257,10 @@ static void member(ContainerOut& out,unsigned id,uint64_t count,uint64_t bytes) 
 // `--rows A:B` as parsed by the caller; `to == 0` means the histogram's extent.
 struct RowRange {
     uint64_t from = 0, to = 0;
+    // Whether the run containing row `to` starts there (the row at `to` opens it)
+    // or continues this group's last run across the boundary. A producer cuts on
+    // the m1 block grid, not on run openings, so most boundaries continue a run.
+    bool end_fresh = true;
     std::string carry_in, carry_out, chi_shared;
 };
 
@@ -292,11 +296,17 @@ struct CorpusCodes {
 // no witnesses -- ChiNullSink) and the run directories' GLOBAL sampling state
 // (StreamRunIndex::observe, the call Blocks::add makes, so the `fixes` are the
 // m13 tail-stride repairs the sequential chain reports).
-struct BandBoundary { uint64_t first_row = 0, rows = 0, first_run = 0; };
+struct BandBoundary {
+    uint64_t first_row = 0, rows = 0, first_run = 0;
+    // `first_run` is the global index of the run CONTAINING the band's first row;
+    // `fresh` says that run starts there instead of continuing the run the band
+    // before it left open.
+    bool fresh = true;
+};
 
-// The manifest pfp_rows writes for `--band-sinks`. Only the three numbers a
-// carry is checked against are read; the band list must be contiguous from row
-// 0 and cover the corpus, which is what makes `first_row` a legal cut.
+// The manifest pfp_rows writes for `--band-sinks`. Only the numbers a carry is
+// checked against are read; the band list must be contiguous from row 0 and cover
+// the corpus, which is what makes `first_row` a legal cut.
 static std::vector<BandBoundary> read_band_manifest(const std::string& path) {
     int fd = ::open(path.c_str(), O_RDONLY|O_CLOEXEC);
     pf_check(fd >= 0, "open band manifest " + path);
@@ -325,8 +335,15 @@ static std::vector<BandBoundary> read_band_manifest(const std::string& path) {
         const auto first_row = field("first_row", at);
         const auto rows = field("rows", first_row.second);
         const auto first_run = field("first_run", rows.second);
-        bands.push_back({first_row.first, rows.first, first_run.first});
-        at = first_run.second;
+        const std::string key = "\"fresh\":";
+        const size_t f = text.find(key, first_run.second);
+        pf_check(f != std::string::npos,
+                 "band manifest " + path + " has no " + key + " after byte " + std::to_string(first_run.second));
+        const bool fresh = text.compare(f + key.size(), 4, "true") == 0;
+        pf_check(fresh || text.compare(f + key.size(), 5, "false") == 0,
+                 "band manifest " + path + " has a non-boolean " + key);
+        bands.push_back({first_row.first, rows.first, first_run.first, fresh});
+        at = f + key.size();
     }
     pf_check(!bands.empty(), "band manifest " + path + " describes no groups");
     return bands;
@@ -361,7 +378,10 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
     std::array<uint64_t,256> sample_group; sample_group.fill(NO_GROUP);
     std::vector<std::array<uint64_t,4>> fixes;
     uint64_t runs = 0, prev = n - 1, top = 0, interior = INF;
-    uint64_t group = 0;                      // the band whose m13 owns the open samples
+    // The band whose m13 owns the samples taken so far. It changes AFTER the row
+    // that starts a band, so the run that ends there is still the previous band's
+    // -- the band whose writer closed it.
+    uint64_t group = 0;
     NRun run{};
     double spend_read = 0, spend_run = 0, spend_carry = 0;
     auto close_run = [&] {
@@ -388,11 +408,15 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
         GroupCarry next;
         next.n = n; next.row_base = bands[k].first_row; next.run_base = runs;
         next.prev = prev;
-        // The row at the band's first_row opens a fresh run (checked below), so
-        // the band before it closed its own last run here: the carry holds no
-        // open run, only the code that run ended with.
-        next.open = false; next.c = run.c; next.len = 0; next.h = 0; next.t = 0;
-        next.top = top; next.interior = interior; next.boundary_fresh = true;
+        // A fresh boundary ends the run before it, so the carry holds only the code
+        // that run ended with. A continued boundary hands the OPEN run over: the
+        // next group closes it, with the length, top and interior it has here.
+        next.open = !bands[k].fresh;
+        next.c = run.c;
+        next.len = next.open ? run.len : 0;
+        next.h = next.open ? run.h : 0;
+        next.t = next.open ? run.t : 0;
+        next.top = top; next.interior = interior; next.boundary_fresh = bands[k].fresh;
         next.first = sweep.first; next.m = sweep.m; next.p = sweep.p;
         next.p_sa_last = sweep.p_sa_last; next.previous_interior = sweep.previous_interior;
         for (unsigned cc=0;cc<256;++cc) {
@@ -409,10 +433,10 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
         const std::string path = outDir + "/carry." + std::to_string(k);
         next.save(path);
         fprintf(stderr,"XSA_FINISH_CARRY_PREPASS_BAND band=%zu row_base=%llu run_base=%llu "
-                       "idx_row=%llu open_code=%u m13_fixes=%zu path=%s\n",
+                       "idx_row=%llu fresh=%u open_code=%u open_run=%llu m13_fixes=%zu path=%s\n",
                 k,(unsigned long long)next.row_base,(unsigned long long)next.run_base,
-                (unsigned long long)next.idx_row,unsigned(next.c),
-                next.fixes.size(),path.c_str());
+                (unsigned long long)next.idx_row,unsigned(next.boundary_fresh),unsigned(next.c),
+                (unsigned long long)next.len,next.fixes.size(),path.c_str());
         spend_carry += now_s() - s;
     };
     std::vector<Frame> packet(131072);
@@ -420,7 +444,6 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
         const int fd = ::open(rowFiles[band].c_str(), O_RDONLY|O_CLOEXEC);
         pf_check(fd >= 0, "open band rows " + rowFiles[band]);
         const uint64_t lo = bands[band].first_row, hi = lo + bands[band].rows;
-        group = lo;
         for (uint64_t rank = lo; rank < hi;) {
             const size_t take = std::min<uint64_t>(packet.size(), hi - rank);
             double s = now_s();
@@ -434,17 +457,22 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
                          h<=n-1-std::max(p,prev),"invalid ordered row");
                 const uint8_t c = b==256?uint8_t(0):codes.map[b];
                 const bool opened = !run.len || run.c!=c;
-                // A band cut is a RUN boundary by construction (the producer
-                // splits the row stream where the byte changes) and the two
-                // writers' m1 blocks only concatenate if the cut run index is on
-                // their grid. Refuse with the numbers, before any writer starts.
+                // A band cut is a JOB boundary: it lands on the m1 block grid but not
+                // necessarily on a run opening. The run containing the band's first
+                // row is the manifest's first_run either way -- a fresh first row
+                // closes the run before it first, a continued one leaves that run
+                // open for this band -- and the run must sit on the grid because the
+                // groups' m1 blocks only concatenate there. Refuse with both sides.
                 if (rank == bands[band].first_row && band) {
-                    pf_check(opened,
-                             "band " + std::to_string(band) + " starts at row " +
-                             std::to_string(rank) + " inside a run (code " + std::to_string(int(c)) +
-                             " continues the " + std::to_string(run.len) + " rows of code " +
-                             std::to_string(int(run.c)) + "): a band cut must be a run boundary");
-                    close_run();
+                    pf_check(opened == bands[band].fresh,
+                             "band " + std::to_string(band) + " starts at row " + std::to_string(rank) +
+                             " with code " + std::to_string(int(c)) + " and the " +
+                             std::to_string(run.len) + " rows before it end in code " +
+                             std::to_string(int(run.c)) + ": fresh=" +
+                             std::string(bands[band].fresh ? "true" : "false") +
+                             " in the manifest, fresh=" + std::string(opened ? "true" : "false") +
+                             " in the row stream");
+                    if (bands[band].fresh) close_run();   // a continued row leaves the run open
                     pf_check(bands[band].first_run == runs,
                              "band " + std::to_string(band) + " starts at global run " +
                              std::to_string(runs) + ", the manifest says " +
@@ -458,6 +486,10 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
                 } else if (opened) {
                     close_run();
                 }
+                // The band whose m13 owns the samples taken from here on. It changes
+                // AFTER the boundary row, so the run that ends there is still the
+                // previous band's -- the band whose writer closed it.
+                if (rank == lo) group = lo;
                 if (opened) {
                     run = {c, 1, p, p}; top = h; interior = INF;
                 } else {
@@ -586,24 +618,40 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         }
         spend_row+=now_s()-s;
     }
-    // A group that does not end the stream ends AT a run boundary: the row at
-    // `to` starts the next group's first run, so this group's own last run is
-    // complete. Close it here, exactly as that row would have, so the runs this
-    // group contributes are all of them and the carry's run_base lands on the m1
-    // block grid the producer cut on.
+    // A group that does not end the stream ends ON the m1 block grid: the runs it
+    // closes are a whole number of blocks, so they concatenate. Whether the run
+    // containing row `to` starts there is the producer's cut, and the manifest says
+    // it: a FRESH boundary closes this group's last run here, exactly as row `to`
+    // would have, and a CONTINUED one leaves that run open for the next group,
+    // which then emits it whole with the length, top and interior of both halves.
     double sweep_finish_s=0;
-    bool boundary_fresh=false;
+    bool boundary_fresh=range.end_fresh;
     unsigned boundary_code=0;
     if (to==n) {
         close_run();double sweep_s=now_s();sweep.finish();blocks.finish(true);
         sweep_finish_s=now_s()-sweep_s;
-    } else {
-        close_run();boundary_code=run.c;run={};boundary_fresh=true;
+    } else if (boundary_fresh) {
+        close_run();boundary_code=run.c;run={};
         blocks.finish(false);
+    } else {
+        pf_check(run.len!=0,"a continued row-range boundary needs an open run at row " +
+                            std::to_string(to-1) + ", this group has none");
+        pf_check((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS==0,
+                 "a continued row-range boundary at row " + std::to_string(to) + " hands the next group global run " +
+                 std::to_string(blocks.run_base+blocks.runs) + ", which is " +
+                 std::to_string((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS) + " past the m1 block grid of " +
+                 std::to_string(M1_BLOCK_RUNS) + " runs: its m1 blocks cannot concatenate");
+        blocks.finish(false);   // the open run is the next group's to close
     }
     if (to==n) pf_check(std::equal(freq.begin(),freq.end(),blocks.samples.cum),"BWT histogram differs from corpus");
     else for(unsigned c=0;c<256;++c)
         pf_check(blocks.samples.cum[c]<=freq[c],"group run histogram overruns the corpus histogram");
+    // The run directories count the rows of the runs they CLOSED, so a group that
+    // leaves its last run open to the next group counts one run short of its range.
+    // m12/m13 record the range's END row (`to`), which is the row the next group
+    // starts at; the carry reports what the directories counted.
+    const uint64_t dir_row=blocks.samples.row;
+    blocks.samples.row=to;
     double s=now_s();
     if (to==n) {
         if (group) bitmap->rescan();   // m5 is one pass over the union of every group
@@ -637,7 +685,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         for (unsigned cc=0;cc<256;++cc) {
             next.rr_len[cc]=sweep.rr_len[cc];next.rr_pos[cc]=sweep.rr_pos[cc];next.rr_act[cc]=sweep.rr_act[cc]?1:0;
         }
-        next.idx_row=blocks.samples.row;
+        next.idx_row=dir_row;
         for(unsigned cc=0;cc<256;++cc) {
             next.occ[cc]=blocks.samples.occ[cc];next.cum[cc]=blocks.samples.cum[cc];
             next.lastSample[cc]=blocks.samples.lastSample[cc];next.lastSampleOcc[cc]=blocks.samples.lastSampleOcc[cc];
