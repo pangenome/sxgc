@@ -1,0 +1,8 @@
+{
+  "label": "ladder-100g-j48-m260G",
+  "outcome": "FAILED at naming after 2456 s; the parse filled its scratch cap to within 16 bytes",
+  "refusal": "pfp: scratch live=187,499,999,984 requested=24 limit=187,500,000,000 - scratch budget exceeded",
+  "reading": "cap = 2n - n/8 = 187.5 GB and the stage charged exactly to the byte, then needed 24 more for a Phrase record. This is the same accounting defect as -j 4 -m 320M at 100 MB (open item 4), not a 100 GB capacity limit: the cap is computed from the same terms it later charges, with no margin for the final records.",
+  "sizing_note": "-m 260G removed the arena refusal (the cell now fits), so the arena item is settled; what remains is the parse scratch accounting and, separately, the two-byte cell that makes any arena floor exist at all.",
+  "next": "item 4 (separate the sort grant from the scratch cap, and reserve a documented margin for the final records) is now a prerequisite for any 100 GB rung."
+}
