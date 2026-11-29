@@ -34,3 +34,7 @@ lean_lib PiWallAxioms
 
 -- PROB-CHI: the verifier that makes a hash-trusted chi certain.
 lean_lib ProbChi
+
+lean_lib PfpRunConcat
+
+lean_lib PfpRangeDecomp
