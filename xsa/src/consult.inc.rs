@@ -885,6 +885,17 @@ fn boundary_answer(
             excluded = true;
             continue;
         }
+        // §2.2 DOCUMENT EXCLUSION (--exclude-doc-source): every occurrence whose
+        // document is the SOURCE DOCUMENT - the document containing the query
+        // position - leaves BEFORE any maximality or support test. This is the
+        // clause position exclusion does not satisfy: a long context that
+        // repeats inside its own document must not "predict" the continuation
+        // it is quoting. Tested on the occurrence's START, so an occurrence that
+        // merely ENDS a document (its continuation is the next document's first
+        // byte) is also an occurrence inside the source document.
+        if it.doc_excl && ds.rank_start(pos).0 == it.docid {
+            continue;
+        }
         // THE END BRANCH: at is a document start - "this context ends a document"
         if ds.rank_start(at).1 == at {
             eof += 1;
@@ -1005,6 +1016,13 @@ fn restricted_answer(
     let mut bytebuf = [0u8; 1];
     for row in l..r {
         let (q, _) = cx.locate_steps(row);
+        if it.doc_excl {
+            // §2.2: a --doc-restrict answer keeps ONLY occurrences inside the
+            // source document, and document exclusion removes every occurrence
+            // inside the source document - the two compose to an empty
+            // histogram, and the row says so (bits 3 and 5).
+            continue;
+        }
         // fully inside the query position's document, continuation byte and all
         if q < it.base {
             continue;
@@ -1117,6 +1135,10 @@ struct ConsultItem {
     restrict: bool,
     /// --exclude-source applies (position inside the container's text)
     excl: bool,
+    /// --exclude-doc-source applies: EVERY occurrence inside the source
+    /// document (`docid`, the document containing the position) leaves before
+    /// any maximality or support test. Distinct from `excl` (§2.1 vs §2.2).
+    doc_excl: bool,
 }
 
 struct ConsultBatch {
@@ -1199,6 +1221,9 @@ fn encode_consult_row_v(
             | (if excluded { 4 } else { 0 })
             | (if restricted { 8 } else { 0 })
             | (if boundary_exact { 0 } else { 16 })
+            // bit 5: §2.2 DOCUMENT exclusion was applied to this row's width,
+            // eof and pairs (--exclude-doc-source)
+            | (if it.doc_excl { 32 } else { 0 })
             // bit 6 exists ONLY in v4 forced records: "this row's answer was
             // proven forced (the width-1 or one-step-verification layer)"
             | 64;
@@ -1227,7 +1252,11 @@ fn encode_consult_row_v(
         // bit 4: the row's histogram is the boundary-UNAWARE conflated answer
         // (no structure, --cross-doc, or an interval past --boundary-cap). The
         // mark is IN THE ROW so a consumer can filter per row, never silently.
-        | (if boundary_exact { 0 } else { 16 });
+        | (if boundary_exact { 0 } else { 16 })
+        // bit 5: §2.2 DOCUMENT exclusion was applied to this row (every
+        // occurrence inside the source document removed before the support
+        // test). Independent of bit 2 (§2.1, --exclude-source).
+        | (if it.doc_excl { 32 } else { 0 });
     out.extend_from_slice(&(branches.len() as u32).to_le_bytes());
     out.extend_from_slice(&ctxlen.to_le_bytes());
     out.extend_from_slice(&flags.to_le_bytes());
@@ -1253,6 +1282,18 @@ fn encode_consult_row_v(
 }
 
 // ---------------------------------------------------------------- the command
+
+/// §2.4: the NAME a support/width/multiplicity statistic carries. The two
+/// exclusions are independent (§2.3), so the label states exactly which ones
+/// were applied - never a bare "support".
+fn support_exclusion_label(exclude_source: bool, exclude_doc_source: bool) -> &'static str {
+    match (exclude_source, exclude_doc_source) {
+        (false, false) => "none",
+        (true, false) => "position",
+        (false, true) => "document",
+        (true, true) => "position+document",
+    }
+}
 
 pub fn consult_command(raw: &[std::ffi::OsString]) {
     let args: Vec<String> = raw
@@ -1283,6 +1324,11 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
     // counting (enumerated; see restricted_answer).
     let mut docs_dir: Option<String> = None;
     let mut exclude_source = false;
+    // §2.2 DOCUMENT exclusion: remove every occurrence inside the SOURCE
+    // DOCUMENT before any maximality or support test. Independent of
+    // --exclude-source (§2.1, the position's own occurrence only), and never
+    // implied by it.
+    let mut exclude_doc_source = false;
     let mut doc_restrict = false;
     let mut doc_restrict_cap = DOC_RESTRICT_CAP_DEFAULT;
     // THE NO-CROSS LAW AT QUERY TIME: the default histogram is boundary-aware
@@ -1364,6 +1410,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
             }
             "--docs" => docs_dir = Some(val!("--docs")),
             "--exclude-source" => exclude_source = true,
+            "--exclude-doc-source" => exclude_doc_source = true,
             "--doc-restrict" => doc_restrict = true,
             "--cross-doc" => cross_doc = true,
             "--boundary-cap" => {
@@ -1718,6 +1765,25 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
     if boundary_cap == 0 {
         die("consult: --boundary-cap must be at least 1");
     }
+    // §2.2 answers by ENUMERATION: the conflated arm has no positions to
+    // filter, so document exclusion without the no-cross law is refused rather
+    // than silently applied to a histogram it cannot touch.
+    if cross_doc && exclude_doc_source {
+        die(
+            "consult: --cross-doc and --exclude-doc-source contradict each other: the first asks \
+             for the conflated crossing-inclusive histogram (no positions to filter), the second \
+             requires every occurrence inside the source document to be removed before the \
+             support test, which enumerates them",
+        );
+    }
+    if exclude_doc_source && docs_ref.is_none() {
+        die(
+            "consult: --exclude-doc-source needs the document structure: the container carries no \
+             member m15 and no --docs DIR was given, so the source document of a position is not \
+             known. Boundaries are METADATA: build with --docs-map DIR (`xsa docstarts embed`) or \
+             pass --docs DIR; the exclusion is refused, never approximated",
+        );
+    }
     if cross_doc && boundary_strict {
         die(
             "consult: --cross-doc and --boundary-strict contradict each other: the first asks for \
@@ -1782,7 +1848,8 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
              corpus_bytes={} text_bytes={} output={} format=rows version={} jobs={} rss_cap_bytes={} cap_gb={} \
              chunk_rows={} left_default={} windows={} windows_bytes={} windows_format={} \
              batch_positions={} arena_bytes={} cache_bytes={} index_rss_cap_bytes={} \
-             docs_source={} docs={} exclude_source={} doc_restrict={} doc_restrict_cap={} \
+             docs_source={} docs={} exclude_source={} exclude_doc_source={} doc_restrict={} \
+             doc_restrict_cap={} \
              boundary_mode={} boundary_cap={} boundary_strict={} trie={} sep_framing_verified={} \
              law=no_match_may_cross_a_document_boundary spine_cut=document_base",
             container,
@@ -1809,6 +1876,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
             docs_source,
             docs.as_ref().map(|d| d.docs).unwrap_or(0),
             u8::from(exclude_source),
+            u8::from(exclude_doc_source),
             u8::from(doc_restrict),
             doc_restrict_cap,
             if cross_doc { "cross-doc" } else { "no-cross-default" },
@@ -1829,6 +1897,24 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
              note=\"verified=0 disables the zero-locate raw layers for the whole run; every row then \
              takes the exact m15-crossing-filtered enumeration\"",
             checked, violations, first_bad, u8::from(sep_framing_verified)
+        ));
+    }
+    // §2.4: the row file's product is a SUPPORT statistic, so every run states
+    // IN THE JOURNAL which exclusion it carries: the two are independent flags
+    // and neither implies the other (§2.3).
+    if start.seq == 0 {
+        let mut j = ConsultJournal::open_append(&journal_path);
+        j.line(&format!(
+            "CONSULT_EXCLUSION exclude_source={} exclude_doc_source={} support_exclusion={} \
+             position_exclusion_row_bit=2 document_exclusion_row_bit=5 \
+             semantics=\"support/width/multiplicity in every row of this run are the {}-\
+             excluded counts: position exclusion removes the query position's own \
+             occurrence, document exclusion removes EVERY occurrence inside the source \
+             document (the document containing the position); neither implies the other\"",
+            u8::from(exclude_source),
+            u8::from(exclude_doc_source),
+            support_exclusion_label(exclude_source, exclude_doc_source),
+            support_exclusion_label(exclude_source, exclude_doc_source),
         ));
     }
     eprintln!(
@@ -2126,8 +2212,12 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                         if !cross_doc_for_threads {
                             if let Some(ds) = docs_for_threads {
                                 // layer 1: the boundary-aware trie answers any
-                                // width within its depth, no locate at all
-                                if let Some(trie) = trie_for_threads {
+                                // width within its depth, no locate at all. NOT
+                                // under --exclude-doc-source (§2.2): the member
+                                // counts over the whole text and cannot subtract
+                                // one document's occurrences, so those rows fall
+                                // through to the exact enumeration below.
+                                if let Some(trie) = trie_for_threads.filter(|_| !it.doc_excl) {
                                     if let Some((width, eof, excluded)) =
                                         trie_boundary_answer(trie, it, ctx, &mut pairs)
                                     {
@@ -2157,7 +2247,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                                     bl.charge(CHI_ABSENT, t0.elapsed().as_nanos() as u64);
                                     continue;
                                 }
-                                if w == 1 {
+                                if w == 1 && !it.doc_excl {
                                     // WIDTH-1 SHORT-CIRCUIT: the only raw
                                     // occurrence IS the query's own (the spine
                                     // is real text cut at the document base),
@@ -2193,6 +2283,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                                 // The cap stays so a too-wide row keeps today's
                                 // MARKED bytes.
                                 if sep_framing_for_threads
+                                    && !it.doc_excl
                                     && !ctx.contains(&SEP_FRAMING)
                                     && w <= boundary_cap_for_threads
                                 {
@@ -2355,6 +2446,26 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                                 // and the doc-start metadata; see CONSULT.md
                                 // §5), so the row falls back MARKED - or is
                                 // refused under --boundary-strict.
+                                if it.doc_excl {
+                                    // §2.2 rows cannot take the conflated
+                                    // fallback: a histogram has no positions, so
+                                    // the source document's occurrences cannot be
+                                    // subtracted from it. Refuse by name (raise
+                                    // the cap and pay), never return a support
+                                    // number that is not document-excluded.
+                                    die(&format!(
+                                        "consult: --exclude-doc-source at position {}: the context \
+                                         of {} bytes has an occurrence interval past --boundary-cap \
+                                         {}; document exclusion enumerates every occurrence (one \
+                                         rank per row) and has no histogram fallback, so the row \
+                                         REFUSES rather than report a support number without the \
+                                         exclusion. Raise --boundary-cap, query a longer context, or \
+                                         drop --exclude-doc-source",
+                                        it.off,
+                                        ctx.len(),
+                                        boundary_cap_for_threads
+                                    ));
+                                }
                                 if boundary_strict_for_threads {
                                     die(&format!(
                                         "consult: --boundary-strict at position {}: the context of {} \
@@ -2612,6 +2723,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                     win_end: k + 1 == u64::from(w.len),
                     restrict: doc_restrict && docid != DOCID_ABSENT,
                     excl: exclude_source,
+                    doc_excl: exclude_doc_source,
                 });
                 if k + 1 == u64::from(w.len) {
                     windows_done += 1;
@@ -2790,11 +2902,15 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
          block_decodes={decodes} drop_epochs={drops} decode_ns={decode_ns} drop_ns={drop_ns} \
          prefetch_calls={prefetch} corpus_remaps={} backpressure_events={backpressure_events} \
          windows_bytes_done={windows_bytes_done} excluded_rows={excluded_rows} \
-         restricted_rows={restricted_rows} boundary_exact_rows={} boundary_inexact_rows={boundary_inexact_rows}",
+         restricted_rows={restricted_rows} boundary_exact_rows={} boundary_inexact_rows={boundary_inexact_rows} \
+         exclude_source={} exclude_doc_source={} support_exclusion={}",
         positions_done as f64 / seconds.max(1e-9),
         gb(peak),
         corpus.remaps,
         positions_done - boundary_inexact_rows,
+        u8::from(exclude_source),
+        u8::from(exclude_doc_source),
+        support_exclusion_label(exclude_source, exclude_doc_source),
     ));
     // THE LOUD FALLBACK LEDGER (the supervisor's contract): every run states how
     // many rows carry the conflated answer, even when the number is zero - the
@@ -2839,6 +2955,7 @@ mod consult_tests {
             win_end: false,
             restrict: false,
             excl: false,
+            doc_excl: false,
         }
     }
 
@@ -2914,6 +3031,30 @@ mod consult_tests {
         let nsym = u32::from_le_bytes(out[0..4].try_into().unwrap());
         let width = u64::from_le_bytes(out[24..32].try_into().unwrap());
         assert_eq!((nsym, width), (0, 0));
+    }
+
+    /// §2.2/§2.3: the DOCUMENT-exclusion flag is its own row bit (5), set and
+    /// cleared independently of the position-exclusion bit (2) - neither flag
+    /// implies the other, and §2.4's naming rides in the same u16.
+    #[test]
+    fn document_exclusion_is_row_bit_5_independent_of_position_bit_2() {
+        let mut bits = |excl: bool, doc_excl: bool| {
+            let mut it = item(0, 5, 2, 0);
+            it.excl = excl;
+            it.doc_excl = doc_excl;
+            let mut out = Vec::new();
+            encode_consult_row(&mut out, &it, 4, 0, 0, &[], false, false, true);
+            let flags = u16::from_le_bytes(out[6..8].try_into().unwrap());
+            (flags & 4 != 0, flags & 32 != 0)
+        };
+        assert_eq!(bits(false, false), (false, false));
+        assert_eq!(bits(true, false), (true, false));
+        assert_eq!(bits(false, true), (false, true));
+        assert_eq!(bits(true, true), (true, true));
+        assert_eq!(support_exclusion_label(true, false), "position");
+        assert_eq!(support_exclusion_label(false, true), "document");
+        assert_eq!(support_exclusion_label(true, true), "position+document");
+        assert_eq!(support_exclusion_label(false, false), "none");
     }
 
     /// A torn journal tail is DISCARDED, a complete record is used, and the

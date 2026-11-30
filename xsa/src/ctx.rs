@@ -48,7 +48,7 @@
 //! order-independent single-document answer survives a row split (see `DocAcc::dtop`).
 //! A document is a run of bytes delimited by 0x1E, counted in the ORIGINAL corpus bytes.
 
-use std::io::Write;
+use std::io::{Read, Write};
 
 use memmap2::Mmap;
 
@@ -235,6 +235,15 @@ impl OwnedStarts {
 pub const END: u16 = 0;
 const NO_NODE: u32 = u32::MAX;
 const DOC_SMALL: usize = 8;
+/// §4.3's "no re-search from the root" made countable: every entry to a descent
+/// that starts at the root (`find`, `descend`) bumps this. A cursor that reports
+/// `root_descends=0` over N positions is therefore a MEASUREMENT of the walk, not
+/// a claim about it.
+static ROOT_DESCENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn root_descends() -> u64 {
+    ROOT_DESCENTS.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 fn need(ok: bool, msg: &str) {
     if !ok {
@@ -1703,6 +1712,7 @@ impl<'a> Trie<'a> {
     }
 
     pub fn find(&self, pat: &[u8]) -> Option<u32> {
+        ROOT_DESCENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if pat.len() as u64 > self.depth {
             return None;
         }
@@ -1734,6 +1744,7 @@ impl<'a> Trie<'a> {
     /// measured price of a locate is ~40 ms/position on the 10 GB container, so the
     /// tail is answered by the caller from `seek` (backward search) or not at all.
     pub fn descend(&self, pat: &[u8]) -> (u32, usize) {
+        ROOT_DESCENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut node = self.root;
         let mut depth = 0usize;
         for &b in pat.iter().take(self.depth as usize) {
@@ -1760,6 +1771,42 @@ impl<'a> Trie<'a> {
             }
         }
         (node, depth)
+    }
+
+    /// THE ROW SPAN of a path a walk has proved exists: the root spans rows
+    /// `[0, n)`, and a node's children are stored in CODE order, which is exactly
+    /// the suffix order, so child k begins where children 0..k end. The sum is over
+    /// ONE node's child list per level, never over the tree.
+    pub fn span_of_path(&self, path: &[u32]) -> (u64, u64) {
+        need(!path.is_empty() && path[0] == self.root, "span_of_path: the path must start at the root");
+        let mut lo = 0u64;
+        let mut hi = self.count(self.root);
+        for w in path.windows(2) {
+            let (parent, child) = (w[0], w[1]);
+            let kids = self.children(parent);
+            let mut at = lo;
+            let mut start = None;
+            for c in &kids {
+                if c.node == Some(child) {
+                    start = Some(at);
+                    break;
+                }
+                at += c.count;
+            }
+            let at = start.unwrap_or_else(|| {
+                die(&format!("span_of_path: node {child} is not a child of node {parent}"))
+            });
+            need(
+                at + self.count(child) <= hi,
+                &format!(
+                    "span_of_path: child {child} of node {parent} runs past its parent's interval \
+                     [{lo}, {hi}) - the child columns and the node counts disagree"
+                ),
+            );
+            lo = at;
+            hi = at + self.count(child);
+        }
+        (lo, hi)
     }
 
     pub fn stat(&self, node: u32) -> Stat {
@@ -3163,6 +3210,196 @@ fn open_reader(path: &str) -> qlite::Reader {
     qlite::Reader::open(path).unwrap_or_else(|e| die(&format!("{e}")))
 }
 
+/// Every non-option argument, skipping the VALUE of each option named in
+/// `value_opts` (an option's value is never mistaken for a positional).
+fn positionals(args: &[String], value_opts: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if value_opts.contains(&args[i].as_str()) {
+            i += 2;
+            continue;
+        }
+        if !args[i].starts_with("--") {
+            out.push(args[i].clone());
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The value after `name` in an argument list, if present.
+fn opt_value(args: &[String], name: &str) -> Option<String> {
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == name {
+            return Some(args.get(i + 1).cloned().unwrap_or_else(|| die(&format!("{name} needs a value"))));
+        }
+        i += 1;
+    }
+    None
+}
+
+/// THE CURSOR (§4.3, §4.4). Drives a text forward one byte at a time and holds,
+/// for each position, the deepest context node ENDING there together with its
+/// ancestor path. Depth is discovered at the position (extend, else relax) and is
+/// never a ladder or a window.
+///
+/// HOW IT AVOIDS THE ROOT SEARCH. m20 stores no suffix links, so the shifted window
+/// cannot be reached from the previous node by descending: it is looked up in the
+/// member's own string set (`node_strings`), which is exact (distinct context,
+/// distinct node). The lookup order is the amortisation: a match of length L at
+/// position p bounds the match at p+1 by L+1 (a longer one would already have been a
+/// longer match at p), so the walk tries L+1 once and then relaxes L, L-1, ... -
+/// every extra probe is paid for by an earlier extend. `Trie::find` is never called
+/// in the loop and `root_descends` is MEASURED, so `root_descends=0` is a fact.
+fn cursor(args: &[String]) {
+    let pos = positionals(args, &["--text", "--start", "--limit", "--tokens-out", "--answers-out"]);
+    need(pos.len() == 1, "usage: xsa trie-member cursor <container> --text FILE [--start POS] [--limit N] [--tokens-out F] [--answers-out F]");
+    let text_path = opt_value(args, "--text").unwrap_or_else(|| "-".to_string());
+    let start: usize = opt_value(args, "--start").map_or(0, |v| {
+        v.parse().unwrap_or_else(|_| die("--start: a byte offset"))
+    });
+    let limit: Option<usize> = opt_value(args, "--limit")
+        .map(|v| v.parse().unwrap_or_else(|_| die("--limit: a position count")));
+    let tokens_out = opt_value(args, "--tokens-out");
+    let answers_out = opt_value(args, "--answers-out");
+    let mut text = Vec::new();
+    if text_path == "-" {
+        std::io::stdin().read_to_end(&mut text).unwrap_or_else(|e| die(&format!("stdin: {e}")));
+    } else {
+        text = std::fs::read(&text_path).unwrap_or_else(|e| die(&format!("read {text_path}: {e}")));
+    }
+    need(start < text.len().max(1), "--start is past the end of the text");
+    let reader = open_reader(&pos[0]);
+    let trie = load_trie(&reader);
+    // §2.4: this walk reports the member's own non-crossing counts and applies NO
+    // position or document exclusion; it says so rather than leaving it implied.
+    trie_boundary_gate(&trie, args.iter().any(|a| a == "--cross-doc"), "the stream cursor's per-position counts");
+    let wall = std::time::Instant::now();
+    let cpu0 = cpu_seconds();
+    let descents0 = root_descends();
+    let sha = container_sha256(&pos[0]);
+    let idx = node_strings(&trie);
+    let dmax = trie.depth as usize;
+    let end = limit.map_or(text.len(), |n| (start + n).min(text.len()));
+    let mut tok_f = tokens_out.as_ref().map(|p| {
+        std::fs::File::create(p).unwrap_or_else(|e| die(&format!("create {p}: {e}")))
+    });
+    let mut ans_f = answers_out.as_ref().map(|p| {
+        std::fs::File::create(p).unwrap_or_else(|e| die(&format!("create {p}: {e}")))
+    });
+    let mut l = 0usize;
+    let mut node = trie.root();
+    let (mut probes, mut relaxes, mut positions) = (0u64, 0u64, 0u64);
+    let (mut dmin, mut dmax_seen) = (u64::MAX, 0u64);
+    for p in start..end {
+        // EXTEND, else RELAX: the window is text[p+1-l..=p], and the longest window
+        // present at p+1 is at most l+1.
+        let top = (l + 1).min(dmax).min(p + 1);
+        let mut k = top;
+        let mut hit = None;
+        while k >= 1 {
+            probes += 1;
+            if let Some(&n) = idx.get(&text[p + 1 - k..p + 1]) {
+                hit = Some((k, n));
+                break;
+            }
+            k -= 1;
+        }
+        match hit {
+            Some((k, n)) => {
+                if k < l {
+                    relaxes += 1;
+                }
+                l = k;
+                node = n;
+            }
+            None => {
+                relaxes += 1;
+                l = 0;
+                node = trie.root();
+            }
+        }
+        // THE ANCESTOR PATH of this window, root first: every prefix of a context
+        // node is a context node, so the path is the window's own prefix list.
+        let w0 = p + 1 - l;
+        let mut path: Vec<u32> = Vec::with_capacity(l + 1);
+        path.push(trie.root());
+        for k in 1..=l {
+            probes += 1;
+            path.push(
+                *idx.get(&text[w0..w0 + k])
+                    .unwrap_or_else(|| die("cursor: a prefix of a node's string is not a node")),
+            );
+        }
+        let support = trie.count(node);
+        let depth = trie.node_depth(node);
+        let tok = token_of_path(&trie, &sha, &path);
+        println!("pos={p} depth={depth} support={support} node={node} ctx_lo={w0}");
+        if let Some(f) = tok_f.as_mut() {
+            writeln!(f, "{}", tok.encode()).unwrap_or_else(|e| die(&format!("write token: {e}")));
+        }
+        if let Some(f) = ans_f.as_mut() {
+            write!(f, "{}", answer_block(&trie, node, &tok)).unwrap_or_else(|e| die(&format!("write answer: {e}")));
+        }
+        dmin = dmin.min(depth);
+        dmax_seen = dmax_seen.max(depth);
+        positions += 1;
+    }
+    let wall_s = wall.elapsed().as_secs_f64();
+    let core_s = cpu_seconds() - cpu0;
+    let per = positions.max(1) as f64;
+    println!(
+        "COST cmd=cursor positions={positions} wall_s={wall_s:.6} core_s={core_s:.6} positions_per_s={:.1} \
+         core_s_per_position={:.9} map_probes={probes} map_probes_per_position={:.3} \
+         relaxes={relaxes} root_descends={} depth_min={} depth_max={dmax_seen} exclusion=none \
+         boundary_aware={} trie_depth={dmax} text_bytes={} start={start}",
+        per / wall_s.max(1e-9),
+        core_s / per,
+        probes as f64 / per,
+        root_descends() - descents0,
+        if positions == 0 { 0 } else { dmin },
+        trie.boundary_aware,
+        text.len()
+    );
+}
+
+/// §3.2's second process: re-open a FILE of tokens against this container and print
+/// the answers `stats` and `branch` would give, in the same block shape the emitting
+/// process wrote - so the two runs are compared byte for byte with `cmp`.
+fn node_answers(args: &[String]) {
+    let pos = positionals(args, &["--tokens"]);
+    need(pos.len() == 1, "usage: xsa trie-member node-answers <container> --tokens FILE");
+    let file = opt_value(args, "--tokens").unwrap_or_else(|| "-".to_string());
+    let body = if file == "-" {
+        let mut s = String::new();
+        std::io::stdin().read_to_string(&mut s).unwrap_or_else(|e| die(&format!("stdin: {e}")));
+        s
+    } else {
+        std::fs::read_to_string(&file).unwrap_or_else(|e| die(&format!("read {file}: {e}")))
+    };
+    let reader = open_reader(&pos[0]);
+    let trie = load_trie(&reader);
+    let wall = std::time::Instant::now();
+    let cpu0 = cpu_seconds();
+    let mut out = String::new();
+    let mut n = 0u64;
+    for line in body.lines().filter(|l| !l.trim().is_empty()) {
+        let tok = NodeToken::decode(line.trim());
+        let node = token_open(&trie, &pos[0], &tok);
+        out.push_str(&answer_block(&trie, node, &tok));
+        n += 1;
+    }
+    print!("{out}");
+    // stderr: the answer stream itself stays byte-comparable.
+    eprintln!(
+        "COST cmd=node-answers tokens={n} wall_s={:.6} core_s={:.6} opened={n} refused=0",
+        wall.elapsed().as_secs_f64(),
+        cpu_seconds() - cpu0
+    );
+}
+
 /// THE QUERY-SIDE OF THE NO-CROSS LAW. A boundary-UNAWARE m20 conflates
 /// cross-boundary continuations with content (an occurrence that ends a
 /// document counts the next document's first byte as a content branch), so a
@@ -3193,6 +3430,199 @@ fn trie_boundary_gate(trie: &Trie, cross_doc: bool, what: &str) {
 
 include!("ctx_workspace.inc.rs");
 
+// ------------------------------------------------------- §3.2 durable node tokens
+//
+// A NODE TOKEN is the handle §3.2 demands: the interval bounds and the depth of
+// one context node, on ONE line of fixed width, so it can be held across calls,
+// written to a journal and re-opened in a later process. It names the container it
+// came from by the sha256 of that container file, which is what §3.3 validates:
+// a token is never reinterpreted against a different container.
+//
+// WHY THE SPAN IS IN THE TOKEN. m20 stores, per node, its depth, its count (the
+// row span's WIDTH) and its children - it stores no row bounds, so the span cannot
+// be read out of the member and must be carried. It is DERIVED, not guessed: the
+// root spans rows [0, n) and a node's children are stored in code order, which is
+// exactly the suffix order, so child k starts where child 0..k end. `span_of_path`
+// does that sum over a path a walk has already proved exists.
+//
+// WHAT A RE-OPEN CHECKS (§3.3): the container sha, that the node id is inside this
+// member, that the recorded depth IS that node's depth, and that the recorded span
+// width equals that node's count. A stale or foreign token fails one of those BY
+// NUMBER; it is never silently mapped onto some other node.
+pub const TOKEN_TAG: &str = "XNT1";
+
+pub struct NodeToken {
+    /// sha256 of the container file the token was emitted from (64 lowercase hex)
+    pub sha: String,
+    pub node: u32,
+    pub depth: u64,
+    pub lo: u64,
+    pub hi: u64,
+}
+
+impl NodeToken {
+    /// THE ONE LINE, fixed width: tag(4) sha(64) node(10) depth(2) lo(20) hi(20).
+    pub fn encode(&self) -> String {
+        format!(
+            "{TOKEN_TAG} {} {:010} {:02} {:020} {:020}",
+            self.sha, self.node, self.depth, self.lo, self.hi
+        )
+    }
+
+    pub fn decode(s: &str) -> NodeToken {
+        let f: Vec<&str> = s.split_whitespace().collect();
+        need(
+            f.len() == 6 && f[0] == TOKEN_TAG,
+            &format!(
+                "TOKEN REFUSED: not a node token: expected '{TOKEN_TAG} <sha256> <node> <depth> <lo> <hi>' \
+                 ({} fields seen, tag {})",
+                f.len(),
+                f.first().copied().unwrap_or("-")
+            ),
+        );
+        let num = |i: usize, what: &str| -> u64 {
+            f[i].parse::<u64>()
+                .unwrap_or_else(|_| die(&format!("TOKEN REFUSED: {what} field '{}' is not a number", f[i])))
+        };
+        need(
+            f[1].len() == 64 && f[1].bytes().all(|b| b.is_ascii_hexdigit()),
+            &format!("TOKEN REFUSED: the container sha256 field '{}' is not 64 hex digits", f[1]),
+        );
+        NodeToken {
+            sha: f[1].to_ascii_lowercase(),
+            node: num(2, "node") as u32,
+            depth: num(3, "depth"),
+            lo: num(4, "lo"),
+            hi: num(5, "hi"),
+        }
+    }
+}
+
+/// sha256 of the container file: the identity §3.3 compares. The container is the
+/// thing a token is valid against, so the digest is over its bytes, once per
+/// process - never over a path or an mtime.
+fn container_sha256(path: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut f = std::fs::File::open(path).unwrap_or_else(|e| die(&format!("open {path}: {e}")));
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let k = f.read(&mut buf).unwrap_or_else(|e| die(&format!("read {path}: {e}")));
+        if k == 0 {
+            break;
+        }
+        h.update(&buf[..k]);
+    }
+    format!("{:x}", h.finalize())
+}
+
+/// §3.3 then §3.2: validate the token against THIS container and return its node.
+fn token_open(trie: &Trie, container: &str, tok: &NodeToken) -> u32 {
+    let have = container_sha256(container);
+    if tok.sha != have {
+        die(&format!(
+            "TOKEN REFUSED (§3.3): this token was emitted from a DIFFERENT container: \
+             token sha256={} container {container} sha256={have} (nothing was answered: a token \
+             names one container and is never reinterpreted against another)",
+            tok.sha
+        ));
+    }
+    need(
+        (tok.node as u64) < trie.nodes,
+        &format!(
+            "TOKEN REFUSED (§3.3): node {} is outside this container's m20 ({} nodes)",
+            tok.node, trie.nodes
+        ),
+    );
+    let depth = trie.node_depth(tok.node);
+    need(
+        tok.depth == depth,
+        &format!(
+            "TOKEN REFUSED (§3.3): token says depth={} but this container's node {} has depth={depth}",
+            tok.depth, tok.node
+        ),
+    );
+    let width = trie.count(tok.node);
+    need(
+        tok.lo < tok.hi && tok.hi <= trie.n,
+        &format!(
+            "TOKEN REFUSED (§3.3): interval [{}, {}) is not inside this container's rows [0, {}); \
+             node {} has count={width}",
+            tok.lo, tok.hi, trie.n, tok.node
+        ),
+    );
+    need(
+        tok.hi - tok.lo == width,
+        &format!(
+            "TOKEN REFUSED (§3.3): token interval [{}, {}) is {} rows wide but node {} has count={width} \
+             in this container (the interval does not describe that node)",
+            tok.lo, tok.hi, tok.hi - tok.lo, tok.node
+        ),
+    );
+    tok.node
+}
+
+/// A token for the deepest node of a path a walk has proved: the span is summed
+/// from the child columns (see `span_of_path`), the depth is the node's own.
+fn token_of_path(trie: &Trie, sha: &str, path: &[u32]) -> NodeToken {
+    let node = *path.last().expect("token_of_path: empty path");
+    let (lo, hi) = trie.span_of_path(path);
+    NodeToken { sha: sha.to_string(), node, depth: trie.node_depth(node), lo, hi }
+}
+
+/// THE CONTEXT-FREE LOOKUP the cursor walks with: every node's string, keyed by the
+/// string. m20 stores no strings, so this is rebuilt from the child columns (one
+/// pass over nodes x depth bytes) and it is EXACT - distinct context, distinct node
+/// - so a hit here is the same node a root descent would reach.
+fn node_strings(trie: &Trie) -> std::collections::HashMap<Vec<u8>, u32> {
+    let mut m: std::collections::HashMap<Vec<u8>, u32> = std::collections::HashMap::new();
+    m.insert(Vec::new(), trie.root());
+    let mut stack = vec![(trie.root(), Vec::new())];
+    while let Some((n, s)) = stack.pop() {
+        for c in trie.children(n) {
+            if let (Some(b), Some(k)) = (c.byte(), c.node) {
+                let mut t = s.clone();
+                t.push(b);
+                m.insert(t.clone(), k);
+                stack.push((k, t));
+            }
+        }
+    }
+    m
+}
+
+/// The two answer surfaces §3.2's gate compares, in the exact shape `trie-stat`
+/// (stats) and `branch-of` (branch) print, so the streaming and re-opened answers
+/// cannot drift apart from the commands they stand for.
+fn stats_line(st: &Stat) -> String {
+    let eof = st.children.iter().find(|c| c.code == END).map_or(0, |c| c.count);
+    let max_count = st.children.iter().map(|c| c.count).max().unwrap_or(0);
+    format!(
+        "present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} max_count={} entropy={:.6}",
+        st.count, st.depth, st.ndocs, u8::from(st.exact_docs),
+        st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len(),
+        eof, max_count, branch_entropy(&st.children)
+    )
+}
+
+fn branch_lines(st: &Stat) -> String {
+    let mut s = String::new();
+    for c in &st.children {
+        s.push_str(&format!(
+            "child {} count={} node={}\n",
+            c.label(),
+            c.count,
+            c.node.map_or("-".to_string(), |n| n.to_string())
+        ));
+    }
+    s
+}
+
+fn answer_block(trie: &Trie, node: u32, tok: &NodeToken) -> String {
+    let st = trie.stat(node);
+    format!("TOKEN {}\n{}\n{}", tok.encode(), stats_line(&st), branch_lines(&st))
+}
+
 pub fn command(cmd: &str, args: &[String]) {
     if cmd == "branch-of" && args.len()==2 && args[1]=="--workspace" {
         return workspace_pages(&args[0]).unwrap_or_else(|e| die(&e.to_string()));
@@ -3210,50 +3640,58 @@ pub fn command(cmd: &str, args: &[String]) {
         "branch-of" if args.iter().any(|a| a == "--batch") => batch("branch-of", args),
         "relax" if args.iter().any(|a| a == "--batch") => batch("relax", args),
         "branch-of" => {
-            let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+            let pos = positionals(args, &["--node"]);
             let cross_doc = args.iter().any(|a| a == "--cross-doc");
-            need(pos.len() == 2, "usage: xsa branch-of <container> <context> [--cross-doc]   (context: text with \\xHH escapes, or hex:...)");
-            let reader = open_reader(pos[0]);
-            let pat = parse_context(pos[1]);
+            let node_tok = opt_value(args, "--node");
+            need(
+                (node_tok.is_some() && pos.len() == 1) || (node_tok.is_none() && pos.len() == 2),
+                "usage: xsa branch-of <container> <context> [--cross-doc]   (context: text with \\xHH escapes, or hex:...)\n       xsa branch-of <container> --node <token> [--cross-doc]   (the node a §3.2 token names)",
+            );
+            let reader = open_reader(&pos[0]);
             let trie = load_trie(&reader);
             trie_boundary_gate(&trie, cross_doc, "the branch histogram");
-            match trie.find(&pat) {
-                None => println!("absent depth={} context_len={}", trie.depth, pat.len()),
+            // A TOKEN names the node directly: no search, no context re-read (§3.2).
+            let found = match &node_tok {
+                Some(t) => {
+                    let tok = NodeToken::decode(&t);
+                    Some(token_open(&trie, &pos[0], &tok))
+                }
+                None => trie.find(&parse_context(&pos[1])),
+            };
+            match found {
+                None => println!("absent depth={} context_len={}", trie.depth, parse_context(&pos[1]).len()),
                 Some(node) => {
                     let st = trie.stat(node);
                     println!("present count={} depth={} children={}", st.count, st.depth, st.children.len());
-                    for c in &st.children {
-                        println!("child {} count={} node={}", c.label(), c.count,
-                            c.node.map_or("-".to_string(), |n| n.to_string()));
-                    }
+                    print!("{}", branch_lines(&st));
                 }
             }
         }
         "trie-stat" => {
             let wall = std::time::Instant::now();
             let cpu0 = cpu_seconds();
-            let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+            let pos = positionals(args, &["--node"]);
             let cross_doc = args.iter().any(|a| a == "--cross-doc");
-            need(pos.len() == 2, "usage: xsa trie-stat <container> <context> [--cross-doc]");
-            let reader = open_reader(pos[0]);
-            let pat = parse_context(pos[1]);
+            let node_tok = opt_value(args, "--node");
+            need(
+                (node_tok.is_some() && pos.len() == 1) || (node_tok.is_none() && pos.len() == 2),
+                "usage: xsa trie-stat <container> <context> [--cross-doc]\n       xsa trie-stat <container> --node <token> [--cross-doc]",
+            );
+            let reader = open_reader(&pos[0]);
             let trie = load_trie(&reader);
             trie_boundary_gate(&trie, cross_doc, "the occurrence count (non-crossing vs conflated)");
-            match trie.find(&pat) {
-                None => println!("absent depth={} context_len={}", trie.depth, pat.len()),
+            let found = match &node_tok {
+                Some(t) => {
+                    let tok = NodeToken::decode(&t);
+                    Some(token_open(&trie, &pos[0], &tok))
+                }
+                None => trie.find(&parse_context(&pos[1])),
+            };
+            match found {
+                None => println!("absent depth={} context_len={}", trie.depth, parse_context(&pos[1]).len()),
                 Some(node) => {
                     let st = trie.stat(node);
-                    // §5.3: the quantities a consumer's gate needs, from this ONE
-                    // call over the child column already in `st` - no second pass.
-                    // `eof` is the END branch (§5.1 keeps it separate), so
-                    // sum(content counts) + eof == count; `max_count` is the
-                    // largest child count; `entropy` is over the content branches.
-                    let eof = st.children.iter().find(|c| c.code == END).map_or(0, |c| c.count);
-                    let max_count = st.children.iter().map(|c| c.count).max().unwrap_or(0);
-                    println!("present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} max_count={} entropy={:.6}",
-                        st.count, st.depth, st.ndocs, u8::from(st.exact_docs),
-                        st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len(),
-                        eof, max_count, branch_entropy(&st.children));
+                    println!("{}", stats_line(&st));
                 }
             }
             println!("COST cmd=trie-stat wall_s={:.6} core_s={:.6}",
@@ -3391,6 +3829,54 @@ pub fn command(cmd: &str, args: &[String]) {
             tap(&a);
         }
         "trie-member" => {
+            // Sub-actions (§3.2/§3.3 tokens, §4.3/§4.4 cursor) are carried by this
+            // already-routed command so that dispatch needs no new subcommand.
+            match args.first().map(|s| s.as_str()) {
+                Some("token") => {
+                    let pos = positionals(&args[1..], &["--text"]);
+                    need(pos.len() == 1, "usage: xsa trie-member token <container> --text <context>");
+                    let ctx = opt_value(args, "--text").unwrap_or_else(|| {
+                        die("usage: xsa trie-member token <container> --text <context>   (context: text with \\xHH escapes, or hex:...)")
+                    });
+                    let reader = open_reader(&pos[0]);
+                    let trie = load_trie(&reader);
+                    let pat = parse_context(&ctx);
+                    let path = trie.path(&pat);
+                    let sha = container_sha256(&pos[0]);
+                    // §4.2's ancestor path is the forward walk's own path: a token
+                    // for a context the trie does not hold is REFUSED by name.
+                    need(
+                        path.len() - 1 == pat.len(),
+                        &format!(
+                            "token: the trie holds this context only up to depth {} of {} (node={} count={}); \
+                             ask for the context it does hold, or `relax` to it first",
+                            path.len() - 1, pat.len(), path[path.len() - 1], trie.count(path[path.len() - 1])
+                        ),
+                    );
+                    println!("{}", token_of_path(&trie, &sha, &path).encode());
+                    return;
+                }
+                Some("token-eq") => {
+                    let pos = positionals(&args[1..], &[]);
+                    need(pos.len() == 3, "usage: xsa trie-member token-eq <container> <token-a> <token-b>");
+                    let a = NodeToken::decode(&pos[1]);
+                    let b = NodeToken::decode(&pos[2]);
+                    let reader = open_reader(&pos[0]);
+                    let trie = load_trie(&reader);
+                    let na = token_open(&trie, &pos[0], &a);
+                    let nb = token_open(&trie, &pos[0], &b);
+                    let same = a.encode() == b.encode() && na == nb;
+                    println!(
+                        "TOKEN_EQ identical={} node_a={na} node_b={nb} depth_a={} depth_b={} \
+                         span_a=[{}, {}) span_b=[{}, {}) sha={}",
+                        u8::from(same), a.depth, b.depth, a.lo, a.hi, b.lo, b.hi, a.sha
+                    );
+                    return;
+                }
+                Some("node-answers") => { node_answers(&args[1..]); return; }
+                Some("cursor") => { cursor(&args[1..]); return; }
+                _ => {}
+            }
             let mut container: Option<String> = None;
             let mut out: Option<String> = None;
             let mut i = 0;

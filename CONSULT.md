@@ -15,6 +15,7 @@ xsa consult --container <sxi2> --windows <jsonl|bin> --output <file>
             [--corpus FILE] [--rss-gb 8] [-j N] [--resume] [--left 1024]
             [--chunk-rows N] [--cache-gb G] [--bin|--jsonl] [--strict]
             [--no-verify-prefix] [--docs DIR] [--exclude-source]
+            [--exclude-doc-source]
             [--doc-restrict] [--doc-restrict-cap N]
 ```
 
@@ -55,6 +56,24 @@ For a position at corpus byte offset `off` inside a document whose first byte is
    Reported `width` then means "occurrences other than the one at this position",
    and the row's flag bit 2 states that the removal was applied
    (their receipted C14 leakage: `RESULT_C14_IN_INDEX_LEAKAGE.md`).
+5. With `--exclude-doc-source` (`docs/agent-requirements.md` §2.2): **every
+   occurrence inside the SOURCE DOCUMENT** — the document containing the query
+   position, from the container's document structure (member m15 / `--docs`) —
+   is removed **before any maximality or support test**, so a long context that
+   repeats inside its own document cannot "predict" the continuation it is
+   quoting. This is NOT position exclusion: 2 removes one occurrence, 5 removes
+   a whole document's worth. The two are independent flags (§2.3), independently
+   journaled, and composable; neither implies the other. The row's flag bit 5
+   states that document exclusion was applied.
+
+   Document exclusion answers by ENUMERATION (every occurrence of the context is
+   located and its document read from m15), so the trie and zero-locate raw
+   layers — which count over the whole text and cannot subtract one document — are
+   skipped, and a row whose interval is past `--boundary-cap` is REFUSED rather
+   than served from the conflated histogram (raise `--boundary-cap`, or drop the
+   flag). It needs the document structure and is refused without it; it composes
+   with `--doc-restrict` to an empty histogram (a restricted answer keeps only the
+   source document's occurrences, and those are what this flag removes).
 
 This is `branch_result`'s answer (`xsa branches --serve -k 256`) with the
 redundant full backward search removed: `consult_answer` calls the *same*
@@ -142,6 +161,10 @@ row:     u32 nsym          number of (byte, count) pairs, 0..=256
                                boundary-UNAWARE conflated answer (see §5.4); a
                                consumer MUST be able to filter per row, and this
                                bit is how
+                           bit5 doc-source-excluded (--exclude-doc-source removed
+                               every occurrence inside the source document before
+                               the support test; §2.2 - independent of bit2,
+                               neither implies the other)
          u64 doc           the window's document id, as given
          u64 off           absolute corpus offset of the position
          u64 width         NON-CROSSING occurrences of the spine (see §5.4):
@@ -212,7 +235,13 @@ Append-only, one record per line, `key=value`, fsync'd per record:
 CONSULT_OPEN      container/index_n/index_r/corpus/text_bytes/output/jobs/rss_cap_bytes/
                   cap_gb/chunk_rows/left_default/windows/windows_format/batch_positions/
                   arena_bytes/cache_bytes/index_rss_cap_bytes/docs_source/docs/exclude_source/
-                  doc_restrict/doc_restrict_cap
+                  exclude_doc_source/doc_restrict/doc_restrict_cap
+CONSULT_EXCLUSION exclude_source=0|1 exclude_doc_source=0|1
+                  support_exclusion=none|position|document|position+document
+                  position_exclusion_row_bit=2 document_exclusion_row_bit=5
+                  semantics="…"   (§2.4: the name every support/width/multiplicity
+                  number in this run's rows carries — the two exclusions are
+                  independent flags, so neither may imply the other)
 CONSULT_RSS       rss_gb=… rss_bytes=… cap_gb=… positions=… reorder_batches=… pending_rows=…
                   backpressure_events=…            (about once a second)
 CONSULT_BACKPRESSURE state=pause|resume positions=… cause=worker_queue_full|rss_budget
