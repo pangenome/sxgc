@@ -58,6 +58,14 @@ pub const SA_STRIDE_DEFAULT: u8 = 6;
 pub const SA_STRIDE_MIN: u8 = 4;
 pub const SA_STRIDE_MAX: u8 = 10;
 
+/// MemAvailable from /proc/meminfo, in bytes (None if unreadable).
+fn mem_available_bytes() -> Option<u64> {
+    let t = fs::read_to_string("/proc/meminfo").ok()?;
+    let line = t.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024)
+}
+
 fn sa_stride() -> Result<u8, Fail> {
     let Some(text) = std::env::var_os("XSA_SA_STRIDE") else {
         return Ok(SA_STRIDE_DEFAULT);
@@ -1211,7 +1219,19 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if fs::symlink_metadata(&a.output).is_ok() {
         return Err(Fail::Usage(format!("output exists: {}", a.output.display())));
     }
-    let mem = a.sort_memory.unwrap_or_else(|| (256 << 20).max(2 * n));
+    // The one memory dial's default. It is deliberately NOT a multiple of the
+    // input length: the indivisible two-symbol cell needs slots proportional to
+    // the dictionary, not to n, and on real text a 1 GB Pile slice needs ~13x n
+    // (>2 GB, ~21.2M cells against 3.6M at 2 GB). A prediction like `2*n` is
+    // therefore wrong by an order of magnitude on exactly the corpora we care
+    // about, and it fails at the front door before any work is done. Every other
+    // stage now spills, refines or shrinks instead of refusing, so the honest
+    // default is the room the box can actually give: three quarters of
+    // MemAvailable, floored at 256 MiB. An explicit -m always wins.
+    let mem = a.sort_memory.unwrap_or_else(|| {
+        let avail = mem_available_bytes().unwrap_or(0);
+        (256 << 20).max(avail.saturating_mul(3) / 4)
+    });
     let workers = a.threads.to_string();
     // Logical planning, NOT a filesystem quota. Include the open key/inverse
     // pair, bitmap, histogram and room for allocation rounding on native files.

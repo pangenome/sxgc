@@ -79,6 +79,9 @@ fn fmt_ratio(num: f64, den: f64) -> String {
 /// `--ri4` stays accepted as a spelling of `--sxi` because the flag names the
 /// historic artifact, not a format: both mean "this container file".
 fn cmd_stats(args: &[String]) {
+    // §7.1: every operation reports its cost in wall- and CPU-seconds.
+    let t0 = std::time::Instant::now();
+    let cpu0 = cpu_seconds_now();
     let mut container: Option<String> = None;
     let mut chi: Option<String> = None;
     let mut i = 0;
@@ -119,6 +122,30 @@ fn cmd_stats(args: &[String]) {
     }
     if let Some(bytes) = index_bytes {
         println!("index bytes  = {}", bytes);
+    }
+    println!(
+        "COST cmd=stats n={} runs={} wall_s={:.6} core_s={:.6} positions_per_s={:.3}",
+        n,
+        r,
+        t0.elapsed().as_secs_f64(),
+        (cpu_seconds_now() - cpu0).max(0.0),
+        n as f64 / t0.elapsed().as_secs_f64().max(1e-9)
+    );
+}
+
+/// This process's CPU time (user+system), the §7.1 cost currency.
+fn cpu_seconds_now() -> f64 {
+    use std::time::Duration;
+    // SAFETY: getrusage only writes into the struct we own.
+    unsafe {
+        let mut ru: libc::rusage = std::mem::zeroed();
+        if libc::getrusage(libc::RUSAGE_SELF, &mut ru) != 0 {
+            return 0.0;
+        }
+        let us = Duration::from_secs(1).as_secs_f64();
+        let _ = us;
+        (ru.ru_utime.tv_sec as f64 + ru.ru_utime.tv_usec as f64 / 1e6)
+            + (ru.ru_stime.tv_sec as f64 + ru.ru_stime.tv_usec as f64 / 1e6)
     }
 }
 
