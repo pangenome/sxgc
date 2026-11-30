@@ -4,6 +4,7 @@
 #include "pages.hpp"
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
+#include <chrono>
 
 namespace pfp {
 namespace {
@@ -106,8 +107,21 @@ struct View {
     }
 };
 
+// Wall clock per phase. Lanes and units are reported from INSIDE the region:
+// a stage that is handed 32 workers but runs a 2-lane team is slower, not
+// parallel, and only the team size shows it.
+struct Ticker {
+    std::chrono::steady_clock::time_point t{std::chrono::steady_clock::now()};
+    double lap() {
+        auto now = std::chrono::steady_clock::now();
+        double s = std::chrono::duration<double>(now - t).count();
+        t = now; return s;
+    }
+};
+
 void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U workers,U memory,U cap) {
     File lower(input),q(child/"parse.u64"),refs(child/"phrases.ref"),inv(child/"inverse"),meta(child/"census");
+    Ticker clock; double t_view=0,t_count=0,t_plan=0,t_route=0,t_sort=0,t_expand=0,t_finish=0;
     Census c{}; check(meta.size()==sizeof(c),"bad ID census wire"); meta.read(0,&c,sizeof(c));
     check(c.n && c.n<(U(1)<<43) && c.m && c.m<=c.n && c.k && c.k<=c.m && c.k<=c.owned && c.owned<=c.n,"bad ID census");
     check(lower.size()==8*c.n && q.size()==8*c.m && inv.size()==8*c.m && refs.size()==sizeof(Phrase)*c.k,"ID column lengths");
@@ -129,11 +143,12 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     U fixed=base+workers*cp*sizeof(Page)+ip*sizeof(IdPage);
     fits(fixed+sizeof(Item),memory,"page caches + one slot");
     U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
-    View view(c,refs,q,inv);
+    View view(c,refs,q,inv); t_view=clock.lap();
     std::vector<Cache> caches; caches.reserve(workers);
     for (U j=0;j<workers;++j) caches.push_back({lower,8*c.n,std::vector<Page>(cp)});
     std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
     view.offsets(caches[0],[&](Offset,U id,U f){auto& cell=cells[bin(id)];++cell.count;cell.mass+=f;++counted;});
+    t_count=clock.lap();
     std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0;
     for (auto& cell:cells) if (cell.count) {
         fits(cell.count,slots,"largest ID cell (descriptor slots)");
@@ -141,6 +156,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         cell.range=ranges.size()-1; ranges.back().count+=cell.count; ranges.back().mass+=cell.mass;
         extent+=cell.count; mass+=cell.mass;
     }
+    t_plan=clock.lap();
     check(extent==c.owned && counted==extent && mass==c.n,"ID range census");
     File post(child/"lift.offsets",true);
     {
@@ -151,32 +167,87 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
             b.data[b.used++]=x;if (b.used==b.data.size()) flush(i);++routed;});
         for (U i=0;i<batches.size();++i) {flush(i);check(batches[i].sent==ranges[i].count,"short ID range");}
     }
+    t_route=clock.lap();
     check(routed==extent && post.size()==wire,"ID posting extent");
     File inverse(dest,true); inverse.resize(8*c.n); Scatter out{inverse,c.n,std::vector<IdPage>(ip)};
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
+    std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
     for (U lo=0,hi;lo<ranges.size();lo=hi) {
         std::array<U,65> at{};hi=lo;
         while (hi<ranges.size() && hi-lo<workers && ranges[hi].count<=slots-at[hi-lo]) {
             at[hi-lo+1]=at[hi-lo]+ranges[hi].count;++hi;
         }
-        int lanes=int(hi-lo);check(lanes>0,"empty ID range wave");
+        int nr=int(hi-lo);check(nr>0,"empty ID range wave");
+        // A range is no longer one lane's private work. Every range in the wave
+        // takes at least one lane, then the remaining lanes go to the ranges with
+        // the largest mass per lane, so one oversized range cannot idle the team.
+        // Each lane sorts a CONTIGUOUS slice; the owner merges the slices back in
+        // lane order below, which is the same total order one lane produced.
+        std::array<U,65> per{};for (int i=0;i<nr;++i) per[i]=1;
+        for (U spare=workers>U(nr)?workers-U(nr):0;spare;--spare) {
+            int worst=-1;double best=0;
+            for (int i=0;i<nr;++i) { double m=double(ranges[lo+i].count)/double(per[i]);
+                if (m>best && per[i]<ranges[lo+i].count) {best=m;worst=i;} }
+            if (worst<0) break;
+            ++per[worst];
+        }
+        std::array<std::array<U,3>,65> plan{};std::array<U,65> first{};int lanes=0;
+        for (int i=0;i<nr;++i) { first[i]=U(lanes);U c=ranges[lo+i].count;
+            for (U k=0;k<per[i];++k) { U b=c*k/per[i],e=c*(k+1)/per[i]; plan[lanes++]={U(i),b,e-b}; } }
+        double t_lane=0;
+        std::fill(lane_wall.begin(),lane_wall.end(),0.0);
         #pragma omp parallel for num_threads(lanes) schedule(static,1) if(lanes>1)
         for (int j=0;j<lanes;++j) {
-            auto r=ranges[lo+j];auto& cache=caches[j];auto* work=arena.data()+at[j];std::array<Offset,256> buf;
-            for (U i=0;i<r.count;) {
-                U take=std::min<U>(buf.size(),r.count-i);post.read((r.start+i)*sizeof(Offset),buf.data(),take*sizeof(Offset));
+            auto t0=std::chrono::steady_clock::now();
+            auto [ri,from,take_all]=plan[j];
+            auto r=ranges[lo+ri];auto& cache=caches[j];auto* work=arena.data()+at[ri]+from;std::array<Offset,256> buf;
+            for (U i=0;i<take_all;) {
+                U take=std::min<U>(buf.size(),take_all-i);post.read((r.start+from+i)*sizeof(Offset),buf.data(),take*sizeof(Offset));
                 for (U z=0;z<take;++z) {auto x=buf[z];work[i++]={x,cache.token(view.words[x.word].start+x.off)};}
             }
-            std::sort(work,work+r.count,[&](const Item& a,const Item& b){return view.compare(a,b,cache)<0;});
+            std::sort(work,work+take_all,[&](const Item& a,const Item& b){return view.compare(a,b,cache)<0;});
+            lane_wall[j]=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count();
+            if (j==0) team_seen+=U(omp_get_num_threads());
         }
-        loaded+=at[lanes];
+        t_lane=clock.lap(); t_sort+=t_lane; ++waves;
+        loaded+=at[nr];
+        // Slices of one range are adjacent in the arena, so merging them in lane
+        // order restores exactly the single-lane sorted range. Equal representatives
+        // are resolved by next rank inside expand(), never by their incoming order.
+        auto cmp=[&](const Item& a,const Item& b){return view.compare(a,b,caches[0])<0;};
         // Single owner of scatter pages. Adjacent ranges never split a first
         // ID, hence never split an equality group. No cross-range merge.
-        for (int j=0;j<lanes;++j) {U before=rank;view.expand(arena.data()+at[j],arena.data()+at[j+1],caches[j],out,rank,shared);
-            check(rank-before==ranges[lo+j].mass,"wrong induced ID range mass");}
+        for (int i=0;i<nr;++i) {
+            std::array<U,66> edge{};for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
+            // Bottom-up merge of the sorted slices: O(n log lanes) comparisons,
+            // not the O(n lanes) a left fold would pay on the hot range.
+            for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
+                U mid=edge[k+step],end=edge[std::min<U>(k+2*step,per[i])];
+                if (edge[k]<mid && mid<end)
+                    std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
+            }
+            U before=rank;view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],out,rank,shared);
+            check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
+        }
+        double t_exp=clock.lap(); t_expand+=t_exp;
+        {   double worst=0,sum=0; U nonempty=0,units=0;
+            std::fprintf(stderr,"PFP_LIFT_LANES wave=%" PRIu64 " requested=%" PRIu64 " lanes=%d units=",waves,workers,lanes);
+            for (int j=0;j<lanes;++j) {
+                std::fprintf(stderr,"%s%" PRIu64,j?",":"",plan[j][2]);
+                if (plan[j][2]) ++nonempty;
+                units+=plan[j][2]; worst=std::max(worst,lane_wall[j]); sum+=lane_wall[j];
+            }
+            std::fprintf(stderr," slots=%" PRIu64 " ranges=%d wave_units=%" PRIu64 " nonempty_lanes=%" PRIu64
+                " lane_wall_max=%.3f lane_wall_mean=%.3f sort_wall=%.3f expand_wall=%.3f\n",
+                slots,nr,units,nonempty,worst,lanes?sum/lanes:0.0,t_lane,t_exp);
+        }
     }
-    out.finish();check(loaded==extent && rank==c.n,"ID lift coverage");
+    out.finish(); t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
+    std::fprintf(stderr,"PFP_LIFT_TIME view=%.3f count=%.3f plan=%.3f route=%.3f sort=%.3f expand=%.3f finish=%.3f"
+        " total=%.3f waves=%" PRIu64 " team_sum=%" PRIu64 " ranges=%zu slots=%" PRIu64 " extent=%" PRIu64 " workers=%" PRIu64 "\n",
+        t_view,t_count,t_plan,t_route,t_sort,t_expand,t_finish,
+        t_view+t_count+t_plan+t_route+t_sort+t_expand+t_finish,waves,team_seen,ranges.size(),slots,extent,workers);
     std::fprintf(stderr,"PFP_LIFT lower=%" PRIu64 " upper=%" PRIu64 " words=%" PRIu64 " ranges=%zu slots=%" PRIu64
         " counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64 " shared_groups=%" PRIu64 " ranks=%" PRIu64
         " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 "\n",c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item));
