@@ -418,18 +418,30 @@ int main(int argc,char** argv) try {
     // No further reads from these columns. Retire them before reserving the
     // posting file; keeping unlinked but still open files wouldn't free space.
     refs.close();parse.close();inverse.close();
-    for (const char* name:{"phrases.ref","parse.u64","inverse"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column");
+    // These columns are also this route's RESUME SPOOLS: the driver adopts them by
+    // sha instead of re-parsing the corpus, so it may ask the stage to keep them.
+    { const char* keep=std::getenv("XSA_PFP_KEEP_COLUMNS"); if (!keep || *keep!='1')
+        for (const char* name:{"phrases.ref","parse.u64","inverse"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
 
     using finiteemit::Emit; using route64::Route;
     U d=view.stats.owned,pg=m+(d-k)/route64::PAGE;
     auto base=Emit::emit_arrays(n,m,t,1,pg,0)+Emit::tile_bytes(0,t);
-    check(base<grant,"PFP row buffers exceed sort memory");
+    // Adapt, don't predict: the crude room/48 estimate is only a starting guess. The
+    // wave is then re-sized against the SAME arena formula Emit::prepare shrinks with
+    // (real slot arrays plus tile bookkeeping), so a grant that fits a smaller wave gets
+    // a smaller wave instead of a refusal on a formula that never measured one. Only a
+    // grant that fits no wave at all (the fixed floor alone) is a real need, and it is
+    // reported here with the floor and the grant.
+    auto need_bytes=[&](U s){return Emit::emit_arrays(n,m,t,1,pg,s)+Emit::tile_bytes(s,t);};
+    U slots=std::min(d,std::max<U>(1,grant>base?grant-base:0)/48),guess=slots;bool shrunk=false;
+    while (slots>1 && need_bytes(slots)>grant) { U drop=U((need_bytes(slots)-grant)/(2*sizeof(finiteemit::Slot)))+1; slots=slots>drop?slots-drop:0; shrunk=true; }
+    {const std::string why="PFP row arena: the fixed floor alone needs "+std::to_string(U(base))+" bytes, sort memory is "+std::to_string(U(grant));check(slots,why.c_str());}
+    std::fprintf(stderr,"PFP_ROW_ARENA base=%llu guess_slots=%llu slots=%llu shrunk=%u arena=%llu grant=%llu\n",
+        (unsigned long long)U(base),(unsigned long long)guess,(unsigned long long)slots,unsigned(shrunk),(unsigned long long)U(need_bytes(slots)),(unsigned long long)U(grant));
     // NO DESCRIPTOR-SLOT CAP AND NO REFUSAL: the slot count is DERIVED from the
     // room the arena has (two slot arrays of 16 B plus the per-slot plan margin,
     // bounded by the dictionary itself), and Emit::prepare shrinks the wave to
     // fit whatever the real plan turns out to need.
-    U room=grant>base?grant-base:0;
-    U slots=std::min(d,std::max<U>(1,room/48));
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);

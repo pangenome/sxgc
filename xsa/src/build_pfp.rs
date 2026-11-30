@@ -13,6 +13,7 @@ use std::process::{Child, ChildStdout, Command as Process, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
+use sha2::{Digest, Sha256};
 
 pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [-K BANDS]";
 
@@ -140,6 +141,186 @@ struct Options {
     sort_memory: Option<u64>,
     bands: usize,
     verbose: bool,
+    no_resume: bool,
+}
+
+/// One stage's receipt in `scratch/checkpoint.journal`: the objects it read (by
+/// sha256), the objects it wrote (by sha256 and size), and the parameters that
+/// change those bytes. A GRANT is deliberately absent - `-m`, `-j` and the
+/// derived budgets change the schedule, never the bytes - so a reissue with a
+/// different grant adopts the same output instead of refusing the resume.
+struct Receipt {
+    name: String,
+    inputs: Vec<(String, String)>,       // path, sha256
+    outputs: Vec<(String, String, u64)>, // path, sha256, size
+    params: Vec<(String, String)>,
+}
+
+/// The append-only resume journal of the `--pfp` route, in the tape route's own
+/// vocabulary and on-disk contract ([RESUME.md](../../RESUME.md)): the filesystem
+/// is the journal - a stage output that is present and hashes to its receipt is
+/// adopted; anything else re-runs THAT stage. The journal records only what a
+/// stage proved about its own bytes, never a prediction of what will fit.
+struct Journal {
+    at: PathBuf,
+    receipt: Vec<Receipt>,
+}
+
+fn sha256_file(path: &Path) -> Result<String, Fail> {
+    let mut file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let got = file.read(&mut buf).map_err(|e| format!("{}: {e}", path.display()))?;
+        if got == 0 {
+            break;
+        }
+        h.update(&buf[..got]);
+    }
+    Ok(format!("{:x}", h.finalize()))
+}
+
+impl Receipt {
+    /// Hash the stage's own outputs after it exited 0. A receipt is written from
+    /// bytes that exist, never from a formula.
+    fn build(name: &str, outputs: &[PathBuf], inputs: &[(PathBuf, String)], params: Vec<(String, String)>) -> Result<Receipt, Fail> {
+        let mut out = Vec::new();
+        for path in outputs {
+            let size = file_len(path)?;
+            out.push((path.to_string_lossy().into_owned(), sha256_file(path)?, size));
+        }
+        Ok(Receipt {
+            name: name.to_string(),
+            inputs: inputs.iter().map(|(p, s)| (p.to_string_lossy().into_owned(), s.clone())).collect(),
+            outputs: out,
+            params,
+        })
+    }
+    fn line(&self) -> String {
+        let list = |v: Vec<String>| v.join(";");
+        format!(
+            "PFP_STAGE\t{}\t{}\t{}\t{}",
+            self.name,
+            list(self.params.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+            list(self.inputs.iter().map(|(p, s)| format!("{s}|{p}")).collect()),
+            list(self.outputs.iter().map(|(p, s, z)| format!("{s}|{z}|{p}")).collect())
+        )
+    }
+    fn parse(text: &str) -> Option<Receipt> {
+        let f: Vec<&str> = text.split('\t').collect();
+        if f.len() != 5 || f[0] != "PFP_STAGE" {
+            return None;
+        }
+        let pair = |e: &str| e.split_once('=').map(|(k, v)| (k.to_string(), v.to_string()));
+        let mut inputs = Vec::new();
+        for e in f[3].split(';').filter(|e| !e.is_empty()) {
+            let mut z = e.splitn(3, '|');
+            inputs.push((z.next()?.to_string(), z.next()?.to_string()));
+            let _ = z.next();
+        }
+        let mut outputs = Vec::new();
+        for e in f[4].split(';').filter(|e| !e.is_empty()) {
+            let mut z = e.splitn(3, '|');
+            let sha = z.next()?.to_string();
+            let size = z.next()?.parse::<u64>().ok()?;
+            outputs.push((z.next()?.to_string(), sha, size));
+        }
+        Some(Receipt {
+            name: f[1].to_string(),
+            params: f[2].split(';').filter(|e| !e.is_empty()).filter_map(pair).collect(),
+            inputs,
+            outputs,
+        })
+    }
+}
+
+impl Journal {
+    /// Open (or start) the journal. `--no-resume` discards the previous scratch
+    /// wholesale, exactly as the tape route's `--no-resume` does.
+    fn open(at: &Path, fresh: bool) -> Result<Journal, Fail> {
+        let mut receipt = Vec::new();
+        if !fresh {
+            match fs::read_to_string(at) {
+                Ok(text) => receipt.extend(text.lines().filter_map(Receipt::parse)),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Fail::Run(format!("{}: {e}", at.display()))),
+            }
+        }
+        Ok(Journal { at: at.to_path_buf(), receipt })
+    }
+    fn append(&mut self, r: Receipt) -> Result<(), Fail> {
+        // One line per stage, published and fsynced before the next stage consumes
+        // its output: a torn tail is never read as a receipt by `Receipt::parse`.
+        let line = r.line();
+        let mut f = fs::OpenOptions::new().create(true).append(true).open(&self.at).map_err(|e| format!("{}: {e}", self.at.display()))?;
+        f.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", self.at.display()))?;
+        f.sync_data().map_err(|e| format!("{}: {e}", self.at.display()))?;
+        self.receipt.push(r);
+        Ok(())
+    }
+    /// Adopt a recorded stage only when every recorded input still hashes the same
+    /// and every recorded output is on disk at its recorded size and sha. Anything
+    /// else re-runs that stage alone, and the line names the object that proved the
+    /// difference (`RESUME_REUSE_REFUSED`) instead of silently reusing stale bytes.
+    fn adopt(&self, name: &str, current: &[(PathBuf, String)], params: &[(&str, String)], phases: &mut Phases) -> bool {
+        let Some(r) = self.receipt.iter().rev().find(|r| r.name == name) else {
+            phases.note(&format!("RESUME_RERUN stage={name} reason=no_receipt"));
+            return false;
+        };
+        for (path, sha) in &r.inputs {
+            match current.iter().find(|(p, _)| p.to_string_lossy() == path.as_str()) {
+                None => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=input_absent path={path}"));
+                    return false;
+                }
+                Some((_, now)) if now != sha => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=input_sha256 path={path} stored={sha} current={now}"));
+                    return false;
+                }
+                Some(_) => {}
+            }
+        }
+        for (path, sha, size) in &r.outputs {
+            let p = Path::new(path);
+            match fs::metadata(p) {
+                Err(_) => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_missing path={path}"));
+                    return false;
+                }
+                Ok(m) if m.is_file() && m.len() == *size => {}
+                Ok(m) => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_size path={path} stored={size} current={}", m.len()));
+                    return false;
+                }
+            }
+            match sha256_file(p) {
+                Ok(now) if now == *sha => {}
+                Ok(now) => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_sha256 path={path} stored={sha} current={now}"));
+                    return false;
+                }
+                Err(_) => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_unreadable path={path}"));
+                    return false;
+                }
+            }
+        }
+        for (k, now) in params {
+            match r.params.iter().find(|(pk, _)| pk == k) {
+                Some((_, stored)) if stored != now => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field={k} stored={stored} current={now}"));
+                    return false;
+                }
+                Some(_) => {}
+                None => {
+                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field={k}_unrecorded"));
+                    return false;
+                }
+            }
+        }
+        phases.note(&format!("RESUME_ADOPT stage={name} outputs={} bytes={}", r.outputs.len(), r.outputs.iter().map(|o| o.2).sum::<u64>()));
+        true
+    }
 }
 
 /// CPUs this process may run on, the quantity `-j` defaults from and is capped by.
@@ -289,6 +470,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         output: output.unwrap(),
         tmpdir,
         threads,
+        no_resume: false,
         sort_memory,
         bands,
         verbose,

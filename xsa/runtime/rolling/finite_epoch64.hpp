@@ -2,15 +2,28 @@
 #include "finite_route64.hpp"
 // Count whole lexical waves first. This policy is fit-only: never begin a partial stream
 // hoping that a later oversized range or a ninth complete walk can be accommodated.
+// The wave is the adaptation: it grows until the scratch cap or the slot budget is
+// reached, and the band that would cross the cap opens the NEXT wave. Only one band
+// alone that does not fit is a real need, and it is reported with its own numbers.
 namespace finiteepoch {
 using namespace route64;
 inline constexpr U LIMIT=8;
 struct Part {U lo=0,hi=0,bytes=0,waves=0;};
 struct Plan {std::vector<Part> part;U size=0,total=0,peak=0,waves=0;};
 template<class Geometry>Plan plan(U bands,U team,U slots,U cap,Geometry shape,U max_parts=LIMIT){need(bands && team && slots && cap,"empty epoch geometry");Plan p;
- for(U lo=0,hi;lo<bands;lo=hi){U used=0,bytes=0;for(hi=lo;hi<bands && hi-lo<team;++hi){auto [d,w]=shape(hi);need(d && w && d<=slots,"epoch range exceeds slots before open");if(d>slots-used)break;used+=d;bytes=narrow(Big(bytes)+w);}
-  need(hi>lo && bytes<=cap,"whole epoch wave exceeds scratch before open");if(!p.size || bytes>cap-p.part[p.size-1].bytes){need(p.size<max_parts,"epoch walk bound before open");p.part.push_back({lo,lo,0,0});++p.size;}
+ for(U lo=0,hi;lo<bands;lo=hi){U used=0,bytes=0;bool capped=false;for(hi=lo;hi<bands && hi-lo<team;++hi){auto [d,w]=shape(hi);need(d && w && d<=slots,"epoch range exceeds slots before open");if(d>slots-used)break;
+   // Adapt, don't predict: the cap closes a wave that has already admitted work, it
+   // does not refuse the epoch before any wave opens. Keep this band for the next wave.
+   if(hi>lo && Big(bytes)+w>cap){capped=true;break;}used+=d;bytes=narrow(Big(bytes)+w);}
+  need(hi>lo,"empty epoch wave");
+  // A wave of ONE band is always admitted. A single band that still exceeds the cap
+  // cannot be split here (the radix cell is indivisible), so that need is real and
+  // names the band and its bytes.
+  if(bytes>cap){std::string why="epoch wave: band "+std::to_string(lo)+" alone needs "+std::to_string(bytes)+" bytes, scratch cap "+std::to_string(cap);refuse(why.c_str());}
+  if(!p.size || bytes>cap-p.part[p.size-1].bytes){need(p.size<max_parts,"epoch walk bound before open");p.part.push_back({lo,lo,0,0});++p.size;}
   auto& z=p.part[p.size-1];z.hi=hi;z.bytes+=bytes;++z.waves;p.peak=std::max(p.peak,z.bytes);p.total=narrow(Big(p.total)+bytes);++p.waves;
+  if(capped)std::fprintf(stderr,"EPOCH_WAVE_ADAPT wave=%llu lo=%llu hi=%llu bytes=%llu cap=%llu next_band_bytes=%llu\n",
+   (unsigned long long)(p.waves-1),(unsigned long long)lo,(unsigned long long)hi,(unsigned long long)bytes,(unsigned long long)cap,(unsigned long long)shape(hi).second);
  }return p;}
 // One producer-created inode. All sequential decoders and publisher lanes have joined
 // before release. Capacity is charged for the ENTIRE experiment, not reclaimed on close.
