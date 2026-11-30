@@ -1773,6 +1773,83 @@ impl<'a> Trie<'a> {
             children: self.children(node),
         }
     }
+
+    /// THE NODE PATH this context actually reaches, root first, deepest last.
+    /// The member has no parent column, so ascent (`ascend`) is only possible
+    /// over a path a forward walk has proved exists: this records it while the
+    /// walk happens instead of storing or scanning for parents.
+    pub fn path(&self, pat: &[u8]) -> Vec<u32> {
+        let mut v = vec![self.root];
+        let mut node = self.root;
+        for &b in pat.iter().take(self.depth as usize) {
+            let (_, nch, _) = self.node(node);
+            let want = 1 + b as u16;
+            let mut lo = 0usize;
+            let mut hi = nch;
+            let mut found = None;
+            while lo < hi {
+                let mid = (lo + hi) / 2;
+                let e = self.edge_at(node, mid);
+                if e.code == want {
+                    found = e.node;
+                    break;
+                }
+                if e.code < want { lo = mid + 1 } else { hi = mid }
+            }
+            match found {
+                Some(n) => {
+                    v.push(n);
+                    node = n;
+                }
+                None => break,
+            }
+        }
+        v
+    }
+
+    /// THE OTHER HALF OF `descend`: walk `path` (root first) from its deepest
+    /// node upward and stop at the nearest ancestor whose support is at least
+    /// `min_support`. Returns (node, levels climbed). Support is non-decreasing
+    /// toward the root, so the FIRST ancestor that satisfies the threshold is
+    /// also the nearest one: there is nothing to search beyond it.
+    pub fn ascend(&self, path: &[u32], min_support: u64) -> Option<(u32, usize)> {
+        for (i, &node) in path.iter().enumerate().rev() {
+            if self.count(node) >= min_support {
+                return Some((node, path.len() - 1 - i));
+            }
+        }
+        None
+    }
+}
+
+/// Shannon entropy in bits of the CONTENT continuation distribution. END is not
+/// a continuation - §5.1 keeps it a separate branch - so it is out of both the
+/// numerator and the normaliser, and a node with no content branch has 0.
+fn branch_entropy(children: &[ChildView]) -> f64 {
+    let total: u64 = children.iter().filter(|c| c.code != END).map(|c| c.count).sum();
+    if total == 0 {
+        return 0.0;
+    }
+    let t = total as f64;
+    -children.iter()
+        .filter(|c| c.code != END && c.count > 0)
+        .map(|c| {
+            let p = c.count as f64 / t;
+            p * p.log2()
+        })
+        .sum::<f64>()
+}
+
+/// §7.1's currency for one CLI operation: CPU seconds this process spent
+/// (`CLOCK_PROCESS_CPUTIME_ID`). A reader command is one thread, so core-seconds
+/// and CPU-seconds are the same number here; `COST` lines print it beside wall.
+fn cpu_seconds() -> f64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
+    if rc != 0 {
+        return f64::NAN;
+    }
+    ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
 }
 
 // --------------------------------------------------------------- SA from the LF cycle
@@ -3153,6 +3230,8 @@ pub fn command(cmd: &str, args: &[String]) {
             }
         }
         "trie-stat" => {
+            let wall = std::time::Instant::now();
+            let cpu0 = cpu_seconds();
             let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
             let cross_doc = args.iter().any(|a| a == "--cross-doc");
             need(pos.len() == 2, "usage: xsa trie-stat <container> <context> [--cross-doc]");
@@ -3164,28 +3243,80 @@ pub fn command(cmd: &str, args: &[String]) {
                 None => println!("absent depth={} context_len={}", trie.depth, pat.len()),
                 Some(node) => {
                     let st = trie.stat(node);
-                    println!("present count={} depth={} documents={} docs_exact={} top_doc={} children={}",
+                    // §5.3: the quantities a consumer's gate needs, from this ONE
+                    // call over the child column already in `st` - no second pass.
+                    // `eof` is the END branch (§5.1 keeps it separate), so
+                    // sum(content counts) + eof == count; `max_count` is the
+                    // largest child count; `entropy` is over the content branches.
+                    let eof = st.children.iter().find(|c| c.code == END).map_or(0, |c| c.count);
+                    let max_count = st.children.iter().map(|c| c.count).max().unwrap_or(0);
+                    println!("present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} max_count={} entropy={:.6}",
                         st.count, st.depth, st.ndocs, u8::from(st.exact_docs),
-                        st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len());
+                        st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len(),
+                        eof, max_count, branch_entropy(&st.children));
                 }
             }
+            println!("COST cmd=trie-stat wall_s={:.6} core_s={:.6}",
+                wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
         }
         "relax" => {
-            let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+            let wall = std::time::Instant::now();
+            let cpu0 = cpu_seconds();
             let cross_doc = args.iter().any(|a| a == "--cross-doc");
-            need(pos.len() == 2, "usage: xsa relax <container> <context> [--cross-doc]   (descend as far as the trie supports it)");
+            let mut pos: Vec<&String> = Vec::new();
+            let mut min_support: Option<u64> = None;
+            let mut i = 0;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--cross-doc" => i += 1,
+                    "--min-support" => {
+                        let v = args.get(i + 1).unwrap_or_else(|| die("--min-support needs a value"));
+                        min_support = Some(v.parse::<u64>()
+                            .unwrap_or_else(|_| die("--min-support: an integer support threshold")));
+                        i += 2;
+                    }
+                    a if a.starts_with("--") => die(&format!("relax: unknown option {a}")),
+                    _ => {
+                        pos.push(&args[i]);
+                        i += 1;
+                    }
+                }
+            }
+            need(pos.len() == 2, "usage: xsa relax <container> <context> [--min-support N] [--cross-doc]   (descend as far as the trie supports it; with --min-support, ascend to the nearest ancestor that supports it)");
             let reader = open_reader(pos[0]);
             let pat = parse_context(pos[1]);
             let trie = load_trie(&reader);
             trie_boundary_gate(&trie, cross_doc, "the relaxed descent (counts and branches)");
-            let (node, reached) = trie.descend(&pat);
+            // §4.2's node argument is this context: the member stores no parent
+            // column, so the ancestor path is the forward walk's own path.
+            let path = trie.path(&pat);
+            let node = path[path.len() - 1];
+            let reached = path.len() - 1;
             let st = trie.stat(node);
-            println!("reached_depth={reached} asked={} count={} documents={} children={}",
+            let mut tail = String::new();
+            if let Some(ms) = min_support {
+                match trie.ascend(&path, ms) {
+                    Some((anc, climbed)) => tail = format!(
+                        " min_support={ms} ancestor_node={anc} ancestor_depth={} \
+                         ancestor_count={} climbed={climbed}",
+                        trie.node_depth(anc), trie.count(anc)),
+                    None => die(&format!(
+                        "relax: REFUSED --min-support {ms} cannot be reached by ascending: the \
+                         ancestor chain root..depth {reached} holds support \
+                         max_ancestor_count={} root_count={} (deepest node count={}), so no \
+                         ancestor of this context satisfies min_support={ms}",
+                        path.iter().map(|&n| trie.count(n)).max().unwrap_or(0),
+                        trie.count(path[0]), st.count)),
+                }
+            }
+            println!("reached_depth={reached} asked={} count={} documents={} children={}{tail}",
                 pat.len(), st.count, st.ndocs, st.children.len());
             for c in &st.children {
                 println!("child {} count={} node={}", c.label(), c.count,
                     c.node.map_or("-".to_string(), |n| n.to_string()));
             }
+            println!("COST cmd=relax wall_s={:.6} core_s={:.6}",
+                wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
         }
         "relax-stat" => relax_stat(args),
         "trie-bench" => trie_bench(args),
