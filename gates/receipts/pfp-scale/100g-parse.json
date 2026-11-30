@@ -1,0 +1,43 @@
+{
+  "label": "100g-parse",
+  "scope": [
+    "This receipt proves the PARSE (naming) stage at 100 GB: the counting pass, the phrase-run construction, the owned-offset extent and the naming sort all completed on a 100,000,000,000-byte tape at -m 260G under a 292G MemoryMax with no swap.",
+    "It is NOT a product receipt. There is no index, no sha256 pin, no rows stage and no lift completion for this rung.",
+    "The LIFT was stopped by the operator after running far too long (effective parallelism was the defect fixed later by ed4d6a27); the ROWS stage was never reached."
+  ],
+  "input_bytes": 100000000000,
+  "grant": "-m 260G",
+  "cgroup": {
+    "MemoryMax": "292G",
+    "swap": "none",
+    "cpu_pinned": 32
+  },
+  "parse_stage": {
+    "stage": "PFP_PARSE",
+    "bytes": 100000000000,
+    "count_passes": 2,
+    "trigger_scans": 1,
+    "occurrences": 3181334488,
+    "words": 2062573925,
+    "owned_offsets": 84966237833,
+    "initial_phrase_runs": 2,
+    "parse_s": 3371.967
+  },
+  "recursive_phases": {
+    "P1_parse_s": 66.335,
+    "P2_parse_s": 2.091,
+    "P2_rank_s": 1.761
+  },
+  "reached": {
+    "parse": "COMPLETE (PFP_PARSE line above)",
+    "lift": "STOPPED by the operator, no completion",
+    "rows": "NOT REACHED"
+  },
+  "supersedes": "ladder-100g-m260G-parse-scratch.json, whose 2,456 s FAILED naming was the scratch accounting defect (pfp: scratch live=187,499,999,984 requested=24 limit=187,500,000,000) removed by ace203da",
+  "provenance": "single session run; PFP_PARSE and phase lines captured to a temporary log (/mnt/nvme2n1/erikg/verify-100g/probe.log) that has since been removed. The fields above are the numbers reported in that session; they were transcribed without re-running the arm, because a second 100 GB run is outside this task's resource gate.",
+  "not_proven": [
+    "the lift at 100 GB (range formation per lane, wall time, or byte-identity of any inverse)",
+    "the rows stage at 100 GB (postings, ordering, emission)",
+    "any product at 100 GB (no index exists)"
+  ]
+}

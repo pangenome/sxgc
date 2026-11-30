@@ -18,6 +18,45 @@ m20 depth=8 min_support=1000 nodes=64,353). `xsa sxi-info` / `docstarts info` / 
 
 ---
 
+## Fresh runnable audit (supersedes any row below it contradicts)
+
+`python3 -B gates/requirements_audit.py --container <v10 100m index>` on this tree, no
+flags changed. Per-check verdicts as printed:
+
+| check | verdict | live evidence printed |
+|---|---|---|
+| 0-container | MET | v10 n=100000504, m1,m4,m5,m7,m10,m11,m12,m13,m15,m20 |
+| 1.1-named-refusal | PARTIAL | no m15-less container on this host; literal case unproven |
+| 1.3-cross-doc | MET | `BRANCH_BOUNDARY mode=cross-doc law=no_match_may_cross_a_document_boundary` |
+| 1.3-flagbit4 | PARTIAL | encoder `consult.inc.rs:1238`, journal `:3002`; no corpus text to read the bit back |
+| 2.1-position-exclusion | PARTIAL | `--exclude-source` `consult.inc.rs:1427`, bit `:1236`; needs a corpus text |
+| **2.2-doc-exclusion** | **MET** | document exclusion at `xsa/src/mem.inc.rs:614` |
+| **3.2-node-token** | **MET** | durable token surface at `xsa/src/ctx.rs:3664` |
+| **4.2-relax-threshold** | **MET** | `relax --min-support` live: `reached_depth=5 asked=5 count=689420 documents=14443 children=108 min_support=5000 ancestor_node=10057` |
+| 4.3-stream-cursor | ABSENT | no stream cursor; window fixed at `consult.inc.rs:104` |
+| 5.1-branch-order | MET | 108 children count-desc/byte-asc, sum+eof=689420=width |
+| 5.2-topk | PARTIAL | top-2 exact `[(115,64268),(99,54803)]`; **no `--mass`/nucleus anywhere** |
+| 5.3-stats-fields | MET | all five fields present |
+| 5.1-exactness-cross | MET | `query --count` = `branches` width = m20 `count` = 689420 |
+| 6.1-project | MET | `xsa project` subcommand exists |
+| 6.4-matches | MET | `xsa matches` subcommand exists |
+| 6.5-read | MET | `xsa read` subcommand exists |
+| 7.1-cost | PARTIAL | present `wall_time`; **missing `core_seconds_per_position`, `arena_probes_per_position`, `block_decodes_per_position`** |
+| 9.2-journal-sha | MET | `consult.inc.rs:368` + `ctx.rs:3767` |
+| 9.3-resume | MET | `--resume` `consult.inc.rs:1410`; gates `consult_a234.sh`, `g4_resume.sh` |
+
+**SUMMARY of these 19 checks: MET=13 PARTIAL=5 ABSENT=1.** Of the MUST rows listed in
+the task brief, this live audit now supports 2.2, 3.2, 4.2, 5.3, 6.1, 6.4, 6.5, 9.2 and
+9.3 as implemented, and keeps 5.2 and 7.1 PARTIAL with the missing members named above.
+Row **4.3 stays ABSENT** (no stream cursor; `consult.inc.rs:104` fixes the window). Every
+row of the table below that still reads ABSENT is stale against the code site named here
+and has NOT been re-verdicted in this pass: 2.2, 2.3, 3.2, 3.3, 4.3, 4.4, 6.2, 7.4, 8.3
+have no entry in the audit's check list, so re-verdicting them needs its own evidence pass
+(2.3 and 3.3 in particular would need the audit extended to the composability and
+container-sha refusal cases).
+
+---
+
 ## The table
 
 | id | class | verdict | code site | acceptance check named by the doc → gate |

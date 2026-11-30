@@ -44,14 +44,16 @@ not a check about the data being sorted:
   `PfpRangeDecomp.prefixFree_ranges_separated`).  Without it the key is unsound —
   `PfpWindowOrder.succ_only_rule_wrong` is the counterexample;
 * `ovl_eq` — the overlap is part of the representative: equal windows start their
-  continuation at the same place.  This fails only where the lower text *ends*
-  (`lift.cpp` handles that case with its `int(ue)-int(ve)` END clause, which is not
-  modelled here; see `docs/lean-recursion.md`);
+  continuation at the same place.  This can fail only where the lower text *ends*
+  (`lift.cpp` handles that case with its `int(ue)-int(ve)` END clause).  END is modelled
+  as a virtual least symbol in `PfpEnd` (`LiftEndHyp` needs `ovl_eq` only for rows that
+  continue, and `PfpEnd.end_terminal_tie_first` settles the terminal tie without it);
 * `rank_lt` — the **recursion hypothesis**: the upper tape's suffix order is the true
   lower suffix order at phrase boundaries.  That is the level-below theorem, not an
-  assumption that the data is sorted; deriving it from "IDs assigned in window-lex
-  order" plus the ID tape's own suffix sort is the level-collapse induction, which is
-  *not* formalized here (see `docs/lean-recursion.md`).
+  assumption that the data is sorted.  It is discharged in `PfpLevels.ranks_correct`
+  (the level collapse, by induction over levels: `PfpLevels.liftHyp_of_upper` derives
+  `rank_lt` from the rung above rather than taking it), so within this file it is the
+  only link left conditional.
 -/
 
 import PfpAssembly
