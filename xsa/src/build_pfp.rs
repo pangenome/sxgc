@@ -1060,7 +1060,11 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             path_arg(&cols),
             workers.clone().into(),
             mem.to_string().into(),
-            (budget - reserve).to_string().into(),
+            // The parse owns the scratch alone: the key/inverse pair and the v10
+            // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
+            // cap and let it price its own peak composition (spilled runs and
+            // columns are live together) instead of inventing a fit check here.
+            budget.to_string().into(),
         ]],
     )?;
     // The bitmap can open before the row producer retires its inputs.

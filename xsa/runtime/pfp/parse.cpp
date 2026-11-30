@@ -123,23 +123,29 @@ template<class Symbol,class Hit> void scan(const File& f,U n,std::array<U,256>& 
     hit(occ(start,n-start,ordinal,true));
 }
 
-// A run is an extent in a single temporary file, or an extent of the final
-// in-memory batch. No file descriptor or resident table per input run.
+// A run is an extent in a single temporary file, or an extent of the resident
+// tail of the batch. No file descriptor or resident table per input run.
+// `mem_base` is the batch index the memory run starts at, so a merge can read
+// the spilled prefix from the file and the resident tail from memory.
 struct Cursor {
-    const File* file; const Occ* memory; U at,end,base=0,fill=0;
+    const File* file; const Occ* memory; U mem_base,at,end,base=0,fill=0;
     std::vector<Occ> buf;
-    Cursor(const File* f,const Occ* mem,U lo,U hi):file(f),memory(mem),at(lo),end(hi),buf(f?FETCH:0) { load(); }
+    Cursor(const File* f,const Occ* mem,U mb,U lo,U hi):file(f),memory(mem),mem_base(mb),at(lo),end(hi),buf(f?FETCH:0) { load(); }
     void load() {
         if (file && at!=end && (!fill || at==base+fill)) {
             fill=std::min(FETCH,end-at); base=at; file->read(at*sizeof(Occ),buf.data(),fill*sizeof(Occ));
         }
     }
-    const Occ& value() const { return file ? buf[at-base] : memory[at]; }
+    const Occ& value() const { return file ? buf[at-base] : memory[at-mem_base]; }
     bool advance() { ++at; load(); return at<end; }
 };
-template<class Symbol,class Emit> void merge(const File* file,const Occ* mem,U lo,U end,U stride,Compare<Symbol>& cmp,Emit emit) {
-    std::vector<Cursor> runs; runs.reserve(ceildiv(end-lo,stride));
-    for (U i=lo;i<end;i+=stride) runs.emplace_back(file,mem,i,std::min(end,i+stride));
+// `file` covers records [lo, file_end); when mem_base < mem_end, the resident
+// batch tail [mem_base, mem_end) is merged as one further run. The caller keeps
+// every run boundary on the same grid, so no run straddles the two sources.
+template<class Symbol,class Emit> void merge(const File* file,U lo,U file_end,const Occ* mem,U mem_base,U mem_end,U stride,Compare<Symbol>& cmp,Emit emit) {
+    std::vector<Cursor> runs; runs.reserve(ceildiv(file_end-lo,stride)+(mem_base<mem_end));
+    for (U i=lo;i<file_end;i+=stride) runs.emplace_back(file,nullptr,0,i,std::min(file_end,i+stride));
+    if (mem && mem_base<mem_end) runs.emplace_back(nullptr,mem,mem_base,mem_base,mem_end);
     auto after=[&](size_t a,size_t b){ return cmp.before(runs[b].value(),runs[a].value()); };
     std::priority_queue<size_t,std::vector<size_t>,decltype(after)> q(after);
     for (size_t i=0;i<runs.size();++i) q.push(i);
@@ -158,18 +164,49 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // a cap smaller than the tape turns every few records into a pread/pwrite.
     U ip=std::min(ceildiv(8*n,PAGE),memory/(8*sizeof(IdPage)));
     U fan=std::min<U>(32,memory/(8*(FETCH*sizeof(Occ)+128)));
-    // Charge even non-overlapping scan and merge buffers. memory is a sort-
-    // workspace budget, not a claim about libc/OpenMP or the OS file cache.
-    U fixed=bytes+BLOCK+(32<<10)+workers*(8192+2*sizeof(Page))+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
+    // memory prices RESIDENT structures only: the page slab, the scan and merge
+    // buffers, and the record batch with its sort target. The input mapping is
+    // NOT charged here: it is read-only, file-backed page cache that the kernel
+    // reclaims, never sort arena. Spilled runs are priced against the scratch
+    // cap below, where they are actually written.
+    U fixed=BLOCK+(32<<10)+workers*(8192+2*sizeof(Page))+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
     check(ip && fan>=2 && memory>fixed && (memory-fixed)/sizeof(Occ)/2>=workers,"insufficient PFP naming workspace");
     U span=std::min(ceildiv(n,workers),(memory-fixed)/sizeof(Occ)/workers/2),batch=span*workers;
     std::vector<Compare<Symbol>> readers; readers.reserve(workers);
     Map mapped; mapped.open(raw,bytes);
     for (U i=0;i<workers;++i) readers.emplace_back(mapped.bytes(),bytes);
-    std::vector<Occ> records; records.reserve(batch);
-    std::unique_ptr<Occ[]> sorted; U sorted_cap=0;   // merge target, sized to the resident chunk
+    std::vector<Occ> records; std::unique_ptr<Occ[]> sorted; U sorted_cap=0;   // merge target, sized to the resident chunk
     std::array<fs::path,2> names{dir/"naming.0",dir/"naming.1"}; int src=0; File spilled;
     Scratch scratch{cap}; U disk_rows=0,m=0,passes=0,sort_calls=0; double sort_s=0,part_s=0,level_s=0,merge_s=0,scan_s=0,name_s=0;
+    std::array<U,256> hist{}; U max_id=0;
+    double t0=omp_get_wtime();
+    // Pass 1 counts occurrences and nothing else: the histogram and max_id belong
+    // to the materialising scan, which is the only one that reports them.
+    {
+        std::array<U,256> count_hist{}; U count_max=0;
+        scan<Symbol>(raw,n,count_hist,count_max,[&](Occ){++m;});
+    }
+    U keep=std::min(m,batch),spilled_rows=m-keep;
+    // The scratch cap prices the peak COMPOSITION, not the larger of two parts:
+    // during naming the spilled occurrences, parse.u64 and phrases.ref are all
+    // live at once, and an external merge pass holds the source and destination
+    // run files together. The final record count is only known once naming runs,
+    // so the ledger reserves its hard upper bound (one word per occurrence) here
+    // and the spill window is placed to leave that margin room, rather than
+    // charging to the byte and dying on the last Phrase record.
+    U cols=8*m+(ids_level?sizeof(Census):sizeof(hist));
+    U margin=sizeof(Phrase)*m;
+    for (U r=batch;ceildiv(spilled_rows,r)>fan;r*=fan) ++passes;
+    U spill_peak=spilled_rows*sizeof(Occ)*(passes?2:1);
+    U required=cols+margin+spill_peak;
+    if (required>cap) {
+        std::fprintf(stderr,"pfp: naming needs %" PRIu64 " scratch bytes: columns=%" PRIu64 " record_margin=%" PRIu64
+            " spill=%" PRIu64 " (occurrences=%" PRIu64 " resident=%" PRIu64 " spilled=%" PRIu64 " merge_passes=%" PRIu64
+            ") granted=%" PRIu64 ": increase --sort-memory to hold more occurrences resident\n",
+            required,cols,margin,spill_peak,m,keep,spilled_rows,passes,cap);
+        fail("insufficient PFP naming scratch");
+    }
+    records.reserve(std::min(batch,m));
     auto order=[&]{
         double started=omp_get_wtime(); ++sort_calls;
         // Sort this whole resident chunk in parallel, then merge pairs level by
@@ -205,25 +242,33 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         U bytes=records.size()*sizeof(Occ); scratch.take(bytes);
         spilled.write(disk_rows*sizeof(Occ),records.data(),bytes); disk_rows+=records.size(); records.clear();
     };
-    std::array<U,256> hist{}; U max_id=0;
-    double t0=omp_get_wtime();
-    scan<Symbol>(raw,n,hist,max_id,[&](Occ x){if (records.size()==batch) spill(); records.push_back(x); ++m;});
-    scan_s=omp_get_wtime()-t0;
+    U seen=0;
+    scan<Symbol>(raw,n,hist,max_id,[&](Occ x){
+        records.push_back(x);
+        // Occurrences [0, spilled_rows) go to disk in sorted chunks; the rest is
+        // the resident tail this grant can still hold, and spilling that too is
+        // exactly the defect this replaces.
+        if (++seen>spilled_rows) return;
+        if (seen==spilled_rows || records.size()==batch) spill();
+    });
+    scan_s=omp_get_wtime()-t0;   // both passes: the count and the materialising scan
     if constexpr (!ids_level) check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
-    U original_runs=ceildiv(m,batch),run=batch;
-    if (spilled.fd<0) { order(); run=m; }
-    else {
-        spill(); check(disk_rows==m,"incomplete naming runs"); std::vector<Occ>().swap(records);
+    // Sorted runs the naming merge reads: the spilled chunks plus the resident tail.
+    U original_runs=ceildiv(spilled_rows,batch)+(spilled_rows<m),run=batch;
+    if (spilled_rows) {
+        check(disk_rows==spilled_rows,"incomplete naming runs");
         t0=omp_get_wtime();
-        while (ceildiv(m,run)>fan) {
-            File dest(names[1-src],true); scratch.take(m*sizeof(Occ)); Writer<Occ> out{dest,{}};
+        while (ceildiv(spilled_rows,run)>fan) {
+            File dest(names[1-src],true); scratch.take(spilled_rows*sizeof(Occ)); Writer<Occ> out{dest,{}};
             U step=run*fan;
-            for (U i=0;i<m;i+=step) merge(&spilled,nullptr,i,std::min(m,i+step),run,readers[0],[&](Occ x){out.put(x);});
-            out.flush(); check(out.pos==m*sizeof(Occ),"short merge pass"); scratch.retire(names[src],spilled);
+            for (U i=0;i<spilled_rows;i+=step)
+                merge(&spilled,i,std::min(spilled_rows,i+step),nullptr,0,0,run,readers[0],[&](Occ x){out.put(x);});
+            out.flush(); check(out.pos==spilled_rows*sizeof(Occ),"short merge pass"); scratch.retire(names[src],spilled);
             src=1-src; spilled=std::move(dest); run=step; ++passes;
         }
         merge_s+=omp_get_wtime()-t0;
     }
+    if (!records.empty()) order();   // the resident tail is its own sorted run
     scratch.take(8*m+(ids_level?sizeof(Census):sizeof(hist))); File ids(dir/"parse.u64",true),dict(dir/"phrases.ref",true);
     ids.resize(8*m);
     if constexpr (!ids_level) File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
@@ -231,7 +276,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     Writer<Phrase> refs{dict,{}}; Occ head{}; U k=0,count=0,owned=0,coverage=0,terms=0,placed=0;
     auto finish_word=[&]{ if (count) { refs.put({head.pos,head.stride,count}); owned+=head.stride; coverage+=head.stride*count; terms+=(head.pos+head.stride==n); } };
     t0=omp_get_wtime();
-    merge(spilled.fd>=0?&spilled:nullptr,records.data(),0,m,run,readers[0],[&](Occ x){
+    merge(spilled.fd>=0?&spilled:nullptr,0,disk_rows,records.data(),spilled_rows,m,run,readers[0],[&](Occ x){
         if (!count || readers[0].word(head,x)) {
             finish_word(); head=x; scratch.take(sizeof(Phrase)); ++k; count=0;
         }
@@ -242,10 +287,11 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     check(terms==1 && placed==m && coverage==n && refs.pos==k*sizeof(Phrase),"PFP naming coverage");
     if (spilled.fd>=0) scratch.retire(names[src],spilled);
     if constexpr (ids_level) { Census c{n,m,k,owned,max_id}; File(dir/"census",true).write(0,&c,sizeof(c)); }
-    std::fprintf(stderr,"%s=%" PRIu64 " trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
+    std::fprintf(stderr,"%s=%" PRIu64 " count_passes=2 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
         " owned_offsets=%" PRIu64 " initial_phrase_runs=%" PRIu64 " external_merge_passes=%" PRIu64
+        " resident_occurrences=%" PRIu64 " spilled_occurrences=%" PRIu64
         " sort_calls=%" PRIu64 " scan_s=%.6f sort_s=%.6f(part=%.6f level=%.6f) merge_s=%.6f name_s=%.6f"
-        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,original_runs,passes,sort_calls,scan_s,sort_s,part_s,level_s,merge_s,name_s,scratch.peak,scratch.live);
+        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,original_runs,passes,keep,spilled_rows,sort_calls,scan_s,sort_s,part_s,level_s,merge_s,name_s,scratch.peak,scratch.live);
 }
 } // namespace pfp
 int main(int argc,char** argv) try {
