@@ -267,6 +267,21 @@ fn usage() -> ! {
     eprintln!("           maximal exact matches of <query>: interval widths + bounded positions;");
     eprintln!("           default is the single longest MEM, --all-mems reports every one;");
     eprintln!("           xsa mem <container> --serve -j N is the framed (u32 len + bytes) mode;");
+    eprintln!("  xsa read <container> --node <token> --corpus FILE [--limit ROWS] [--bytes N]");
+    eprintln!("           §6.5 the node's CONTINUATION TEXT: locate the first rows (m11 anchor + LF");
+    eprintln!("           walk), read the bytes after the context out of the corpus, and say that a");
+    eprintln!("           locate was required and what it cost. The container stores no text, so");
+    eprintln!("           without --corpus this refuses BY NAME; without m15 it refuses (a continuation");
+    eprintln!("           that is the next document's first byte cannot be told from content)");
+    eprintln!("  xsa project <container> --node <token> --docs <set|range> --corpus FILE [--reads N] [--cap ROWS]");
+    eprintln!("           §6.1 support, branches and reads RESTRICTED to a document set: every occurrence");
+    eprintln!("           in the node's interval is located and kept iff rank(pos) is in the set; the");
+    eprintln!("           crossing and END laws apply per §1.2; past --cap the run is REFUSED, never");
+    eprintln!("           returned unrestricted");
+    eprintln!("  xsa matches <container> --doc <id> --corpus FILE [--min-len N] [--limit K] [--positions P]");
+    eprintln!("           [--exclude-doc-source]  §6.4 the document's MAXIMAL EXACT MATCHES against the");
+    eprintln!("           corpus, maximal on both sides inside the document (m15 bounds), each with its");
+    eprintln!("           occurrence count and located positions read back out of the corpus");
     eprintln!("  xsa seeds <container> <text-file|-> [--target-mult T] [--max-len 64] [--min-len 12] [--max-seeds K] [--stride S] [--skip-markup] [--docs DIR] [--limit N]");
     eprintln!("           [--jsonl] [--nearest] [--anchors] [--windows-out FILE --window-len L]");
     eprintln!("           adaptive exact-match seeding: per window the seed LENGTH is solved so");
@@ -366,6 +381,22 @@ fn main() {
         qlite::mem_command(&raw[1..]);
         return;
     }
+    // §6.5 / §6.4 / §6.1: the query path's text and projection surfaces. `read` and
+    // `project` are locate operations on a §3.2 token; `matches` is the MEM
+    // machinery applied to one document's own bytes.
+    if raw.first().is_some_and(|a| a == "read") {
+        qlite::read_command(&raw[1..]);
+        return;
+    }
+    if raw.first().is_some_and(|a| a == "project") {
+        qlite::project_command(&raw[1..]);
+        return;
+    }
+    if raw.first().is_some_and(|a| a == "matches") {
+        qlite::matches_command(&raw[1..]);
+        return;
+    }
+
     if raw.first().is_some_and(|a| a == "seeds") {
         qlite::seeds_command(&raw[1..]);
         return;

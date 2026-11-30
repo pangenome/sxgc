@@ -2936,6 +2936,475 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
     );
 }
 
+// ---------------------------------------------- §6.5 `read` and §6.1 `project`
+//
+// THE CONTAINER STORES NO TEXT. A §3.2 token carries the node's row interval
+// [lo, hi) and its depth, and the only text either command can produce is the
+// CORPUS text AT a located position - m11 anchor plus an LF walk, exactly the
+// locate path `lcp-verify` and `mem` use. Both commands therefore say that they
+// paid a locate and how much it cost, and both REFUSE BY NAME when half of the
+// input that makes the bytes exact is missing:
+//
+//   no `--corpus`      -> there is no text to read at all (§6.5);
+//   no member m15      -> a continuation that is the next document's first byte
+//                         cannot be told from content (§1.1/§1.2);
+//   a CROSSING match   -> the context spans a document end and counts nowhere
+//                         (§1.2), so that occurrence is refused, not clipped;
+//   an interval past `--cap` -> exact document-restricted counting enumerates
+//                         the interval (one LF walk per occurrence); past the cap
+//                         the answer is refused, never silently unrestricted.
+//
+// NEITHER SEARCHES: the interval and the depth come from the token, so `read`
+// costs `--limit` locate walks and `project` costs one per occurrence in range.
+
+const READ_USAGE: &str = "usage: xsa read <container> --node <token> --corpus FILE \
+     [--limit ROWS] [--bytes N]";
+const PROJECT_USAGE: &str = "usage: xsa project <container> --node <token> --docs <set> --corpus FILE \
+     [--reads N] [--bytes N] [--cap ROWS]";
+
+/// A document SET as a union of closed id ranges (`12`, `40:50`, `3,7:9`).
+///
+/// A set is a FILTER over located occurrence positions - support, branches and
+/// reads restricted to a document set are the node's own occurrences kept iff
+/// `rank(pos)` is in the set. Nothing is derived from content bytes (§1.1).
+pub(crate) struct DocSet {
+    ranges: Vec<(u64, u64)>,
+    docs: u64,
+}
+
+impl DocSet {
+    pub(crate) fn parse(spec: &str, docs: u64) -> DocSet {
+        let mut ranges: Vec<(u64, u64)> = Vec::new();
+        for part in spec.split(',') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            let num = |s: &str| -> u64 {
+                s.parse::<u64>()
+                    .unwrap_or_else(|_| die(&format!("--docs {part}: '{s}' is not a document id")))
+            };
+            let (a, b) = match part.split_once(':') {
+                Some((a, b)) => (num(a), num(b)),
+                None => (num(part), num(part)),
+            };
+            if a > b {
+                die(&format!("--docs {part}: empty range (start {a} > end {b})"));
+            }
+            if b >= docs {
+                die(&format!(
+                    "--docs {part}: document {b} is outside this container's {docs} documents \
+                     (m15 doc_count). A document set naming a document the container does not \
+                     have is REFUSED, not clipped"
+                ));
+            }
+            ranges.push((a, b));
+        }
+        if ranges.is_empty() {
+            die("--docs: empty document set (expected e.g. 12,40:50)");
+        }
+        ranges.sort_unstable();
+        DocSet { ranges, docs }
+    }
+
+    pub(crate) fn contains(&self, id: u64) -> bool {
+        // a query names a handful of documents, so a scan over the merged ranges
+        // is exact and needs no per-call allocation
+        self.ranges.iter().any(|&(a, b)| id >= a && id <= b)
+    }
+
+    pub(crate) fn label(&self) -> String {
+        self.ranges
+            .iter()
+            .map(|&(a, b)| if a == b { format!("{a}") } else { format!("{a}:{b}") })
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    pub(crate) fn docs(&self) -> u64 {
+        self.docs
+    }
+}
+
+/// §6.5's first refusal: the container is not a text store.
+fn corpus_refusal(cmd: &str) -> ! {
+    die(&format!(
+        "{cmd} REFUSED (§6.5): this command returns TEXT and the container stores none.\n  \
+         The index is suffix-array rows, chi, the LCP runs, the locate anchors and the document \
+         starts - no bytes. Supply the corpus the container was built from:\n  \
+         --corpus FILE   (the raw tape: text_len = n - 1 bytes)\n  \
+         Nothing is answered rather than answering something inferred from the index."
+    ))
+}
+
+/// §6.1's first refusal: without m15 there is no document end, so a continuation
+/// that is the next document's first byte cannot be told apart from content.
+fn docset_refusal(cmd: &str) -> ! {
+    die(&format!(
+        "{cmd} REFUSED (§6.1): this container carries no member m15 (document starts), so a \
+         document-restricted answer would have to guess which occurrence lies in which document. \
+         Boundaries are METADATA (§1.1): rebuild with `xsa build ... --docs-map DIR` or \
+         `xsa docstarts embed`."
+    ))
+}
+
+/// The corpus a read/project answers from, length-checked against the container's
+/// own text length: a corpus of another length cannot be the tape this index was
+/// built over, so it is refused by name before a single byte is read.
+fn open_corpus_checked(path: &str, text_len: u64) -> File {
+    let f = File::open(path).unwrap_or_else(|e| {
+        die(&format!("cannot open --corpus {path}: {e} (the text to read is this file)"))
+    });
+    let len = f.metadata().map(|m| m.len()).unwrap_or(u64::MAX);
+    if len != text_len {
+        die(&format!(
+            "--corpus {path} is {len} bytes but this container's text is {text_len} bytes \
+             (n - 1: `n` counts the END row, which has no bytes). The corpus must be the tape the \
+             index was built over, else every located offset reads the wrong text."
+        ));
+    }
+    f
+}
+
+fn read_exact_range(f: &File, at: u64, n: usize, what: &str) -> Vec<u8> {
+    use std::os::unix::fs::FileExt as _;
+    let mut buf = vec![0u8; n];
+    f.read_exact_at(&mut buf, at)
+        .unwrap_or_else(|e| die(&format!("corpus read of {n} bytes at {at} ({what}): {e}")));
+    buf
+}
+
+/// Bytes as the operator sees them: printable ASCII verbatim, everything else
+/// escaped, so a continuation is one line and cannot smuggle a separator.
+pub(crate) fn escape_bytes(b: &[u8]) -> String {
+    let mut s = String::with_capacity(b.len());
+    for &c in b {
+        match c {
+            b'\n' => s.push_str("\\n"),
+            b'\r' => s.push_str("\\r"),
+            b'\t' => s.push_str("\\t"),
+            b'\\' => s.push_str("\\\\"),
+            0x20..=0x7e => s.push(c as char),
+            _ => {
+                use std::fmt::Write as _;
+                write!(&mut s, "\\x{c:02x}").unwrap();
+            }
+        }
+    }
+    s
+}
+
+/// The node's own document, and the position one past it: `(docid, base, next)`.
+/// `next == text_len` for the container's last document.
+fn doc_span(ds: &crate::docstarts::DocStarts, pos: u64, text_len: u64) -> (u64, u64, u64) {
+    let (docid, base) = ds.rank_start(pos);
+    let next = if docid + 1 < ds.docs {
+        ds.select(docid + 1)
+    } else {
+        text_len
+    };
+    (docid, base, next)
+}
+
+/// Argument parsing shared by `read` and `project`: the container positional plus
+/// the flag/value pairs each command accepts.
+struct NodeArgs {
+    container: String,
+    tok: crate::ctx::NodeToken,
+    corpus: Option<String>,
+    cap_rows: u64,
+    reads: usize,
+    bytes: usize,
+}
+
+fn node_args(cmd: &str, usage: &str, args: &[String], docset: bool) -> (NodeArgs, Option<String>) {
+    let mut container: Option<String> = None;
+    let mut token: Option<String> = None;
+    let mut corpus = None;
+    let mut set = None;
+    let mut cap_rows = 65536u64;
+    let mut reads = 4usize;
+    let mut bytes = 16usize;
+    let mut i = 0;
+    while i < args.len() {
+        let takes_value = matches!(
+            args[i].as_str(),
+            "--node" | "--corpus" | "--limit" | "--reads" | "--bytes" | "--cap" | "--docs"
+        );
+        if takes_value {
+            let flag = args[i].clone();
+            i += 1;
+            let v = args
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| die(&format!("{cmd}: {flag} needs a value\n{usage}")));
+            match flag.as_str() {
+                "--node" => token = Some(v),
+                "--corpus" => corpus = Some(v),
+                "--docs" => {
+                    if !docset {
+                        die(&format!("{cmd}: {flag} is not an option of this command\n{usage}"));
+                    }
+                    set = Some(v);
+                }
+                "--cap" => {
+                    cap_rows = v.parse().unwrap_or_else(|_| die(&format!("{cmd}: --cap: integer expected")))
+                }
+                "--limit" | "--reads" => {
+                    reads = v.parse().unwrap_or_else(|_| die(&format!("{cmd}: {flag}: integer expected")))
+                }
+                _ => bytes = v.parse().unwrap_or_else(|_| die(&format!("{cmd}: --bytes: integer expected"))),
+            }
+            i += 1;
+            continue;
+        }
+        if args[i].starts_with('-') {
+            die(&format!("{cmd}: unknown option {}\n{usage}", args[i]));
+        }
+        if container.is_some() {
+            die(&format!("{cmd}: one container per invocation\n{usage}"));
+        }
+        container = Some(args[i].clone());
+        i += 1;
+    }
+    let container = container.unwrap_or_else(|| die(usage));
+    let token = token.unwrap_or_else(|| die(&format!("{cmd}: --node <token> is required\n{usage}")));
+    (
+        NodeArgs { container, tok: crate::ctx::NodeToken::decode(&token), corpus, cap_rows, reads, bytes },
+        set,
+    )
+}
+
+/// §3.3 identity plus §3.2 span validity, before any byte is read: the sha names
+/// ONE container and the interval must be a non-empty range of its rows. The
+/// interval's WIDTH is not trusted as the node's count here - `read` proves the
+/// interval is one string by comparing the located context bytes of every row it
+/// reads, which is a content check rather than a `trust me` on the token.
+fn check_node_identity(a: &NodeArgs, n: u64, cmd: &str) -> u64 {
+    let sha = crate::ctx::container_sha256(&a.container);
+    if a.tok.sha != sha {
+        die(&format!(
+            "TOKEN REFUSED (§3.3): this token was emitted from a DIFFERENT container: token \
+             sha256={} container {} sha256={sha} (nothing was answered)",
+            a.tok.sha, a.container
+        ));
+    }
+    let text_len = n - 1;
+    if !(a.tok.lo < a.tok.hi && a.tok.hi <= n) {
+        die(&format!(
+            "TOKEN REFUSED (§3.3): interval [{}, {}) is not a non-empty range of this container's \
+             rows [0, {n})",
+            a.tok.lo, a.tok.hi
+        ));
+    }
+    if a.tok.depth == 0 {
+        die(&format!(
+            "{cmd} REFUSED: depth 0 is the root node - it names no string, so there is no \
+             continuation to read and every row of the container is one of its occurrences."
+        ));
+    }
+    if a.tok.depth > text_len {
+        die(&format!("{cmd} REFUSED: depth {} is longer than the text ({text_len} bytes)", a.tok.depth));
+    }
+    text_len
+}
+
+pub fn read_command(raw: &[std::ffi::OsString]) {
+    let args: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let (a, _) = node_args("read", READ_USAGE, &args, false);
+    let corpus_path = a.corpus.clone().unwrap_or_else(|| corpus_refusal("read"));
+    let wall = std::time::Instant::now();
+    let cpu0 = crate::ctx::cpu_seconds();
+    let reader = Reader::open(&a.container).unwrap_or_else(|e| die(&e));
+    let n = reader.n;
+    let text_len = check_node_identity(&a, n, "read");
+    if reader.members.iter().all(|m| m.id != crate::docstarts::M15) {
+        docset_refusal("read");
+    }
+    let ds = crate::docstarts::DocStarts::from_container(&reader);
+    let corpus = open_corpus_checked(&corpus_path, text_len);
+    let index = Index::open(reader, 1).unwrap_or_else(|e| die(&e));
+    let mut cx = index.ctx();
+    let depth = a.tok.depth as usize;
+    let rows = (a.tok.hi - a.tok.lo).min(a.reads as u64);
+    println!(
+        "READ node={} depth={depth} span=[{}, {}) support={} rows_requested={} rows_located={rows} \
+         locate_walk=required locate_primitive=m11_anchor_plus_lf corpus={corpus_path} \
+         boundary_exact=1 exclusion=none",
+        a.tok.node,
+        a.tok.lo,
+        a.tok.hi,
+        a.tok.hi - a.tok.lo,
+        a.reads
+    );
+    let mut lf_steps = 0u64;
+    let mut first: Option<Vec<u8>> = None;
+    let mut refused_crossing = 0u64;
+    for row in a.tok.lo..a.tok.lo + rows {
+        // THE LOCATE: §6.5's cost, stated per row (m11 anchor + LF walk)
+        let (pos, steps) = cx.locate_steps(row);
+        lf_steps += steps;
+        if pos >= text_len {
+            println!("READ row={row} pos={pos} locate_lf_steps={steps} kind=end_of_text continuation_bytes=0 end_branch=1");
+            continue;
+        }
+        let ctxb = read_exact_range(&corpus, pos, depth, "node context");
+        match &first {
+            Some(f) => {
+                if *f != ctxb {
+                    die(&format!(
+                        "READ REFUSED: rows {} and {row} of the token's interval do not carry the \
+                         same {depth}-byte context, so [{}, {}) is not one node's row span (the \
+                         token does not describe a single string)",
+                        a.tok.lo, a.tok.lo, a.tok.hi
+                    ));
+                }
+            }
+            None => first = Some(ctxb.clone()),
+        }
+        let (docid, base, doc_next) = doc_span(&ds, pos, text_len);
+        let at = pos + a.tok.depth;
+        if at > doc_next {
+            refused_crossing += 1;
+            println!(
+                "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
+                 doc_next={doc_next} ctx_len={depth} kind=crossing_document_boundary \
+                 continuation_bytes=0 refused=crossing_document_boundary"
+            );
+            continue;
+        }
+        let end_branch = at == doc_next || at == text_len;
+        let want = if end_branch { 0 } else { ((doc_next - at) as usize).min(a.bytes) };
+        let cont = read_exact_range(&corpus, at, want, "continuation");
+        println!(
+            "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
+             doc_next={doc_next} ctx_len={depth} continuation_at={at} continuation_bytes={} \
+             end_branch={} continuation={} ctx={}",
+            cont.len(),
+            u8::from(end_branch),
+            escape_bytes(&cont),
+            escape_bytes(&ctxb)
+        );
+    }
+    let wall_s = wall.elapsed().as_secs_f64();
+    let core_s = crate::ctx::cpu_seconds() - cpu0;
+    println!(
+        "COST cmd=read rows={rows} wall_s={wall_s:.6} core_s={core_s:.6} \
+         core_s_per_row={:.9} lf_steps={lf_steps} lf_steps_per_row={:.3} map_probes={} \
+         refused_crossing={refused_crossing}",
+        core_s / rows.max(1) as f64,
+        lf_steps as f64 / rows.max(1) as f64,
+        cx.steps + cx.ranks
+    );
+}
+
+pub fn project_command(raw: &[std::ffi::OsString]) {
+    let args: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let (a, set) = node_args("project", PROJECT_USAGE, &args, true);
+    let set = set.unwrap_or_else(|| {
+        die(&format!(
+            "project: --docs <set> is required (§6.1: a projection names the documents)\n{PROJECT_USAGE}"
+        ))
+    });
+    let corpus_path = a.corpus.clone().unwrap_or_else(|| corpus_refusal("project"));
+    let wall = std::time::Instant::now();
+    let cpu0 = crate::ctx::cpu_seconds();
+    let reader = Reader::open(&a.container).unwrap_or_else(|e| die(&e));
+    let n = reader.n;
+    let text_len = check_node_identity(&a, n, "project");
+    if reader.members.iter().all(|m| m.id != crate::docstarts::M15) {
+        docset_refusal("project");
+    }
+    let ds = crate::docstarts::DocStarts::from_container(&reader);
+    let docset = DocSet::parse(&set, ds.docs);
+    let corpus = open_corpus_checked(&corpus_path, text_len);
+    let index = Index::open(reader, 1).unwrap_or_else(|e| die(&e));
+    let width = a.tok.hi - a.tok.lo;
+    if width > a.cap_rows {
+        die(&format!(
+            "project REFUSED: the node's occurrence interval is {width} rows and --cap is {}; \
+             exact document-restricted support and branches enumerate the interval (one LF walk \
+             per occurrence), so a wider cap costs proportionally. Raise --cap, or query a longer \
+             context (nothing unrestricted is returned in its place)",
+            a.cap_rows
+        ));
+    }
+    // ONE locate per occurrence, in row order: locate_range is the parallel form of
+    // the same m11-anchor+LF walk and returns the identical positions.
+    let (positions, lf_steps, max_steps, lookups) = index.locate_range(a.tok.lo, a.tok.hi);
+    let depth = a.tok.depth;
+    let mut counts = [0u64; 256];
+    let mut support = 0u64;
+    let mut end_branch = 0u64;
+    let mut crossing = 0u64;
+    let mut reads: Vec<String> = Vec::new();
+    for (k, &pos) in positions.iter().enumerate() {
+        if pos >= text_len {
+            continue; // the END row is the empty suffix, not an occurrence
+        }
+        let (docid, base, doc_next) = doc_span(&ds, pos, text_len);
+        if !docset.contains(docid) {
+            continue;
+        }
+        let at = pos + depth;
+        if at > doc_next {
+            crossing += 1; // §1.2: a crossing occurrence counts nowhere
+            continue;
+        }
+        support += 1;
+        if at == doc_next || at == text_len {
+            end_branch += 1;
+            continue;
+        }
+        let b = read_exact_range(&corpus, at, 1, "branch byte")[0];
+        counts[b as usize] += 1;
+        if reads.len() < a.reads {
+            let want = ((doc_next - at) as usize).min(a.bytes);
+            let cont = read_exact_range(&corpus, at, want, "read continuation");
+            reads.push(format!(
+                "PROJECT read row={} pos={pos} docid={docid} doc_base={base} doc_next={doc_next} \
+                 continuation_at={at} continuation_bytes={} end_branch=0 continuation={}",
+                a.tok.lo + k as u64,
+                cont.len(),
+                escape_bytes(&cont)
+            ));
+        }
+    }
+    let mut br: Vec<(u8, u64)> = counts
+        .iter()
+        .enumerate()
+        .filter(|(_, &c)| c > 0)
+        .map(|(b, &c)| (b as u8, c))
+        .collect();
+    br.sort_unstable_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    println!(
+        "PROJECT node={} depth={depth} span=[{}, {}) occurrences={width} docs={} docs_count={} \
+         support={support} end_branch={end_branch} crossing_dropped={crossing} \
+         locate_walk=required locate_primitive=m11_anchor_plus_lf corpus={corpus_path} \
+         exact=1 enumeration=every_occurrence_in_the_interval exclusion=none boundary_exact=1",
+        a.tok.node,
+        a.tok.lo,
+        a.tok.hi,
+        docset.label(),
+        docset.docs()
+    );
+    for (b, c) in &br {
+        println!("PROJECT branch={b} count={c} frac={:.6}", *c as f64 / support.max(1) as f64);
+    }
+    for r in &reads {
+        println!("{r}");
+    }
+    let wall_s = wall.elapsed().as_secs_f64();
+    let core_s = crate::ctx::cpu_seconds() - cpu0;
+    println!(
+        "COST cmd=project rows_located={width} wall_s={wall_s:.6} core_s={core_s:.6} \
+         core_s_per_row={:.9} lf_steps={lf_steps} lf_steps_per_row={:.3} max_steps={max_steps} \
+         block_cache_lookups={lookups}",
+        core_s / width.max(1) as f64,
+        lf_steps as f64 / width.max(1) as f64
+    );
+}
+
 #[cfg(test)]
 mod consult_tests {
     use super::*;

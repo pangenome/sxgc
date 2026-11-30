@@ -590,6 +590,232 @@ const MEM_USAGE: &str = "usage:\n  \
     xsa mem <container> --serve -j N   (frames on stdin/stdout; see SERVING.md)\n  \
   default: the single longest maximal exact match; --all-mems reports every maximal match";
 
+// ------------------------------------------------------- §6.4 `matches(doc)`
+//
+// THE MEM MACHINERY ABOVE, APPLIED TO A DOCUMENT. `mem_scan`'s maximality is
+// defined "within the query"; for `matches(doc)` the query IS the document's own
+// bytes, so the two maximality tests are exactly §6.4's: nothing extends the match
+// left or right INSIDE the document, and a match cannot cross the document end
+// because there is no document byte there to extend into (§1). Document bounds
+// come from member m15 (`select(doc)`, `select(doc+1)`), never from content.
+//
+// WHAT IS EXACT AND WHAT IS REFUSED:
+//   exact   the match set, its occurrence counts (an interval's width, no locate)
+//           and the located positions (m11 anchor + LF walk);
+//   refused no m15: there are no document bounds for a match to be maximal
+//           AGAINST and no document to read - refused by name, never guessed from
+//           bytes; no --corpus: the document's own bytes are corpus bytes and the
+//           container stores none; a document past `--doc-max-bytes` (default
+//           2048 bytes, because `mem_scan` re-searches O(len) per emitted match -
+//           measured at ~1.2 ms per doc byte SQUARED on this container (a 13 KiB
+//           document that is its own whole match cost 213 s). A document past the
+//           bound is REFUSED by name; a linear maximality route is a known gap.
+//
+// `--exclude-doc-source` (§2.2/§6.4) is the prediction arm: every occurrence
+// INSIDE the source document leaves before the count is reported, so
+// `occurrences` becomes the count of sources OUTSIDE the document. It costs one
+// locate per occurrence in the match's interval and the COST line says so.
+/// The match text is shown whole up to this many bytes; a long match says so.
+const TEXT_SHOWN: usize = 64;
+
+const MATCHES_USAGE: &str = "usage: xsa matches <container> --doc <id> --corpus FILE \
+     [--min-len N] [--limit K] [--positions P] [--exclude-doc-source] [--doc-max-bytes N]";
+
+pub fn matches_command(raw: &[std::ffi::OsString]) {
+    let args: Vec<String> = raw.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let mut container: Option<String> = None;
+    let mut doc: Option<u64> = None;
+    let mut corpus_path: Option<String> = None;
+    let mut min_len = 8usize;
+    let mut limit = 16usize;
+    let mut positions_per_match = 2usize;
+    let mut exclude_doc_source = false;
+    let mut doc_max_bytes = 2048u64;
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--exclude-doc-source" {
+            exclude_doc_source = true;
+            i += 1;
+            continue;
+        }
+        if matches!(
+            args[i].as_str(),
+            "--doc" | "--corpus" | "--min-len" | "--limit" | "--positions" | "--doc-max-bytes"
+        ) {
+            let flag = args[i].clone();
+            i += 1;
+            let v = args
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| die(&format!("matches: {flag} needs a value\n{MATCHES_USAGE}")));
+            match flag.as_str() {
+                "--doc" => doc = Some(v.parse().unwrap_or_else(|_| die("matches: --doc: a document id"))),
+                "--corpus" => corpus_path = Some(v),
+                "--min-len" => min_len = v.parse().unwrap_or_else(|_| die("matches: --min-len: integer expected")),
+                "--limit" => limit = v.parse().unwrap_or_else(|_| die("matches: --limit: integer expected")),
+                "--positions" => {
+                    positions_per_match = v.parse().unwrap_or_else(|_| die("matches: --positions: integer expected"))
+                }
+                _ => doc_max_bytes = v.parse().unwrap_or_else(|_| die("matches: --doc-max-bytes: integer expected")),
+            }
+            i += 1;
+            continue;
+        }
+        if args[i].starts_with('-') {
+            die(&format!("matches: unknown option {}\n{MATCHES_USAGE}", args[i]));
+        }
+        if container.is_some() {
+            die(&format!("matches: one container per invocation\n{MATCHES_USAGE}"));
+        }
+        container = Some(args[i].clone());
+        i += 1;
+    }
+    let container = container.unwrap_or_else(|| die(MATCHES_USAGE));
+    let doc = doc.unwrap_or_else(|| {
+        die(&format!(
+            "matches: --doc <id> is required (§6.4 `matches` takes a DOCUMENT)\n{MATCHES_USAGE}"
+        ))
+    });
+    if min_len == 0 {
+        die("matches: --min-len must be >= 1 (the empty match is maximal everywhere and answers nothing)");
+    }
+    let wall = Instant::now();
+    let cpu0 = crate::ctx::cpu_seconds();
+    let reader = Reader::open(&container).unwrap_or_else(|e| die(&e));
+    let n = reader.n;
+    let text_len = n - 1;
+    if reader.members.iter().all(|m| m.id != crate::docstarts::M15) {
+        die(
+            "matches REFUSED (§6.4/§1.1): this container carries no member m15 (document starts), \
+             so there are no document bounds for a match to be maximal AGAINST and no document to \
+             read. Boundaries are METADATA, never content: rebuild with `xsa build ... --docs-map \
+             DIR` or `xsa docstarts embed`.",
+        );
+    }
+    let ds = crate::docstarts::DocStarts::from_container(&reader);
+    if doc >= ds.docs {
+        die(&format!(
+            "matches: --doc {doc} is outside this container's {} documents (m15 doc_count)",
+            ds.docs
+        ));
+    }
+    let base = ds.select(doc);
+    let next = if doc + 1 < ds.docs { ds.select(doc + 1) } else { text_len };
+    let doc_len = next - base;
+    if doc_len == 0 {
+        die(&format!("matches: document {doc} is empty ([{base}, {next})): it has no maximal match"));
+    }
+    if doc_len > doc_max_bytes {
+        die(&format!(
+            "matches REFUSED: document {doc} is {doc_len} bytes and --doc-max-bytes is \
+             {doc_max_bytes}; the MEM scan re-searches O(len) per emitted match, so a document past \
+             the bound is refused rather than truncated (raise --doc-max-bytes)"
+        ));
+    }
+    let corpus_path = corpus_path.unwrap_or_else(|| {
+        die(
+            "matches REFUSED (§6.5/§6.4): the document's own bytes are CORPUS bytes and the \
+             container stores no text. Supply the corpus: --corpus FILE",
+        )
+    });
+    let (corpus_file, text) = {
+        use std::os::unix::fs::FileExt as _;
+        let f = std::fs::File::open(&corpus_path)
+            .unwrap_or_else(|e| die(&format!("matches: open --corpus {corpus_path}: {e}")));
+        let len = f.metadata().map(|m| m.len()).unwrap_or(u64::MAX);
+        if len != text_len {
+            die(&format!(
+                "matches: --corpus {corpus_path} is {len} bytes but this container's text is \
+                 {text_len} bytes (n - 1); the corpus must be the tape the index was built over"
+            ));
+        }
+        let mut buf = vec![0u8; doc_len as usize];
+        f.read_exact_at(&mut buf, base)
+            .unwrap_or_else(|e| die(&format!("matches: corpus read of {doc_len} bytes at {base}: {e}")));
+        (f, buf)
+    };
+    let index = Index::open(reader, 1).unwrap_or_else(|e| die(&e));
+    let sigma = index.reader.sigma;
+    let present: [bool; 256] = std::array::from_fn(|b| {
+        let s = sigma[b] as usize;
+        s != 0 && index.total[s] != 0
+    });
+    let mut cx = index.ctx();
+    let t = Instant::now();
+    let (mems, dropped) = mem_scan(&mut cx, &present, &text, min_len, true);
+    let scan_s = t.elapsed().as_secs_f64();
+    let mut lf_steps = 0u64;
+    let mut excluded_occurrences = 0u64;
+    println!(
+        "MATCHES doc={doc} doc_base={base} doc_next={next} doc_bytes={doc_len} mems={} min_len={min_len} \
+         limit={limit} positions_per_match={positions_per_match} exclude_doc_source={} \
+         maximal=within_document doc_bounded=1 corpus={corpus_path}",
+        mems.len(),
+        u8::from(exclude_doc_source)
+    );
+    for m in mems.iter().take(limit) {
+        let (a, len, l, r) = (m.start as usize, m.len as usize, m.l, m.r);
+        // OCCURRENCES: the interval width is the count (see this file's header).
+        let mut occurrences = r - l;
+        let rows_to_locate = if exclude_doc_source {
+            r - l
+        } else {
+            (r - l).min(positions_per_match as u64)
+        };
+        let mut located: Vec<String> = Vec::new();
+        for row in l..l + rows_to_locate {
+            let (pos, steps) = cx.locate_steps(row);
+            lf_steps += steps;
+            let src_doc = if pos < text_len { Some(ds.rank(pos)) } else { None };
+            if exclude_doc_source && src_doc == Some(doc) {
+                excluded_occurrences += 1;
+                continue;
+            }
+            if pos < text_len {
+                // the located text must BE the match: read it back out of the corpus
+                use std::os::unix::fs::FileExt as _;
+                let mut got = vec![0u8; len];
+                corpus_file
+                    .read_exact_at(&mut got, pos)
+                    .unwrap_or_else(|e| die(&format!("matches: corpus read at {pos}: {e}")));
+                assert_eq!(
+                    got,
+                    text[a..a + len].to_vec(),
+                    "MATCH_LOCATE_DISAGREES doc={doc} row={row} pos={pos} start={a} len={len}"
+                );
+            }
+            if exclude_doc_source {
+                occurrences -= 1;
+            }
+            if located.len() < positions_per_match {
+                located.push(format!(
+                    "pos={pos} row={row} src_doc={}",
+                    src_doc.map(|d| d.to_string()).unwrap_or_else(|| "absent".to_string())
+                ));
+            }
+        }
+        println!(
+            "MATCH doc={doc} start={a} len={len} occurrences={occurrences} rows=[{l}, {r}) \
+             left_maximal=1 right_maximal=1 doc_bounded=1 text_bytes={len} \
+             text_truncated={} text={} located={}",
+            u8::from(len > TEXT_SHOWN),
+            escape_bytes(&text[a..a + len.min(TEXT_SHOWN)]),
+            if located.is_empty() { "-".to_string() } else { located.join(";") }
+        );
+    }
+    let wall_s = wall.elapsed().as_secs_f64();
+    let core_s = crate::ctx::cpu_seconds() - cpu0;
+    println!(
+        "COST cmd=matches doc={doc} mems_shown={} doc_bytes={doc_len} wall_s={wall_s:.6} \
+         core_s={core_s:.6} core_s_per_doc_byte={:.9} mem_scan_s={scan_s:.6} lf_steps={lf_steps} \
+         non_maximal_dropped={dropped} excluded_occurrences={excluded_occurrences} \
+         locate_walk=required exclusions={}",
+        mems.len().min(limit),
+        core_s / doc_len.max(1) as f64,
+        if exclude_doc_source { "document_source" } else { "none" }
+    );
+}
+
 #[cfg(test)]
 mod mem_protocol_tests {
     use super::*;

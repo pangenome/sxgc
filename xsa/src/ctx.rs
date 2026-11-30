@@ -1890,7 +1890,7 @@ fn branch_entropy(children: &[ChildView]) -> f64 {
 /// §7.1's currency for one CLI operation: CPU seconds this process spent
 /// (`CLOCK_PROCESS_CPUTIME_ID`). A reader command is one thread, so core-seconds
 /// and CPU-seconds are the same number here; `COST` lines print it beside wall.
-fn cpu_seconds() -> f64 {
+pub(crate) fn cpu_seconds() -> f64 {
     let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     let rc = unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
     if rc != 0 {
@@ -3254,8 +3254,11 @@ fn opt_value(args: &[String], name: &str) -> Option<String> {
 /// every extra probe is paid for by an earlier extend. `Trie::find` is never called
 /// in the loop and `root_descends` is MEASURED, so `root_descends=0` is a fact.
 fn cursor(args: &[String]) {
-    let pos = positionals(args, &["--text", "--start", "--limit", "--tokens-out", "--answers-out"]);
-    need(pos.len() == 1, "usage: xsa trie-member cursor <container> --text FILE [--start POS] [--limit N] [--tokens-out F] [--answers-out F]");
+    let pos = positionals(
+        args,
+        &["--text", "--start", "--limit", "--tokens-out", "--answers-out", "--corpus", "--docset"],
+    );
+    need(pos.len() == 1, "usage: xsa trie-member cursor <container> --text FILE [--start POS] [--limit N] [--tokens-out F] [--answers-out F] [--docset SET --corpus FILE]");
     let text_path = opt_value(args, "--text").unwrap_or_else(|| "-".to_string());
     let start: usize = opt_value(args, "--start").map_or(0, |v| {
         v.parse().unwrap_or_else(|_| die("--start: a byte offset"))
@@ -3282,6 +3285,40 @@ fn cursor(args: &[String]) {
     let sha = container_sha256(&pos[0]);
     let idx = node_strings(&trie);
     let dmax = trie.depth as usize;
+    // §6.2: the projection composes with the traversal. `--docset` restricts the
+    // ANSWER to positions whose own document (m15 `rank(corpus position)`) is in the
+    // set; the walk is untouched, so an in-set position reports exactly what the
+    // unrestricted walk reports there, and an out-of-set position reports the EMPTY
+    // result (depth 0, support 0) instead of other documents' counts.
+    let text_len = reader.n - 1;
+    let docset: Option<(crate::qlite::DocSet, crate::docstarts::DocStarts)> = opt_value(args, "--docset")
+        .map(|spec| {
+            let corpus = opt_value(args, "--corpus").unwrap_or_else(|| {
+                die(
+                    "cursor REFUSED (§6.1): --docset needs --corpus FILE. A position's document is \
+                     `rank(corpus position)` against member m15, so the walk must know which corpus \
+                     position each text offset is - exactly known only when the text IS the corpus \
+                     and --start is 0.",
+                )
+            });
+            need(
+                text.len() as u64 == text_len && start == 0,
+                &format!(
+                    "cursor REFUSED (§6.1): --docset needs --text to be the corpus itself and --start 0 \
+                     (text {} bytes, --start {start}, container text {text_len} bytes); corpus={corpus}",
+                    text.len()
+                ),
+            );
+            need(
+                reader.members.iter().any(|m| m.id == crate::docstarts::M15),
+                "cursor REFUSED (§6.1): this container carries no member m15 (document starts), so a \
+                 projection onto a document set has no boundaries to project onto",
+            );
+            let ds = crate::docstarts::DocStarts::from_container(&reader);
+            let set = crate::qlite::DocSet::parse(&spec, ds.docs);
+            (set, ds)
+        });
+    let docset_label = docset.as_ref().map(|(s, _)| s.label()).unwrap_or_default();
     let end = limit.map_or(text.len(), |n| (start + n).min(text.len()));
     let mut tok_f = tokens_out.as_ref().map(|p| {
         std::fs::File::create(p).unwrap_or_else(|e| die(&format!("create {p}: {e}")))
@@ -3336,7 +3373,28 @@ fn cursor(args: &[String]) {
         let support = trie.count(node);
         let depth = trie.node_depth(node);
         let tok = token_of_path(&trie, &sha, &path);
-        println!("pos={p} depth={depth} support={support} node={node} ctx_lo={w0}");
+        // the node's own answer is reported unchanged; `--docset` can only ZERO it (a
+        // position outside the set) and never rewrites an in-set answer
+        let mut extra = String::new();
+        let (mut depth_out, mut support_out) = (depth, support);
+        if let Some((set, ds)) = &docset {
+            let (d, inside) = if (p as u64) < text_len {
+                let d = ds.rank(p as u64);
+                (d, set.contains(d))
+            } else {
+                (u64::MAX, false)
+            };
+            extra = if d == u64::MAX {
+                " docid=absent in_docset=0".to_string()
+            } else {
+                format!(" docid={d} in_docset={}", u8::from(inside))
+            };
+            if !inside {
+                depth_out = 0;
+                support_out = 0;
+            }
+        }
+        println!("pos={p} depth={depth_out} support={support_out} node={node} ctx_lo={w0}{extra}");
         if let Some(f) = tok_f.as_mut() {
             writeln!(f, "{}", tok.encode()).unwrap_or_else(|e| die(&format!("write token: {e}")));
         }
@@ -3354,14 +3412,15 @@ fn cursor(args: &[String]) {
         "COST cmd=cursor positions={positions} wall_s={wall_s:.6} core_s={core_s:.6} positions_per_s={:.1} \
          core_s_per_position={:.9} map_probes={probes} map_probes_per_position={:.3} \
          relaxes={relaxes} root_descends={} depth_min={} depth_max={dmax_seen} exclusion=none \
-         boundary_aware={} trie_depth={dmax} text_bytes={} start={start}",
+         boundary_aware={} trie_depth={dmax} text_bytes={} start={start} docset={}",
         per / wall_s.max(1e-9),
         core_s / per,
         probes as f64 / per,
         root_descends() - descents0,
         if positions == 0 { 0 } else { dmin },
         trie.boundary_aware,
-        text.len()
+        text.len(),
+        if docset_label.is_empty() { "none" } else { &docset_label }
     );
 }
 
@@ -3501,7 +3560,7 @@ impl NodeToken {
 /// sha256 of the container file: the identity §3.3 compares. The container is the
 /// thing a token is valid against, so the digest is over its bytes, once per
 /// process - never over a path or an mtime.
-fn container_sha256(path: &str) -> String {
+pub(crate) fn container_sha256(path: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut f = std::fs::File::open(path).unwrap_or_else(|e| die(&format!("open {path}: {e}")));
     let mut h = Sha256::new();

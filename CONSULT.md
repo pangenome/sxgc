@@ -708,3 +708,130 @@ arena earns its share of the budget.
   row-layout parity and is exercised by `--strict`.
 - The RSS governor's cost is real: at `--rss-gb 8` the mapping is pinned at the
   budget and `drop_epochs` runs in the hundreds, each bleeding 1 GiB of PTEs.
+
+## 10. The query path's text and projection surfaces (§6.5, §6.4, §6.1, §6.2)
+
+Four surfaces answer the clauses that had no implementation. All four are on the
+node/query path (`xsa/src/consult.inc.rs`, `xsa/src/mem.inc.rs`, and the cursor in
+`xsa/src/ctx.rs`), all four take a §3.2 node token (`XNT1 ...`, the same token
+`xsa trie-member token` emits), and every one of them prints a `COST` line
+carrying **wall seconds and core-seconds** for the operation itself. New output
+fields are appended; no existing field is reordered.
+
+### 10.1 `read` — §6.5, the node's continuation text
+
+```
+xsa read <container> --node <token> --corpus FILE [--limit ROWS] [--bytes N]
+```
+
+The container stores no text (`consult.inc.rs` header, live refusal), so `read`
+is a **locate** operation and says so in every row and in the header:
+
+* `READ node=… depth=… span=[lo, hi) support=… rows_located=… locate_walk=required
+  locate_primitive=m11_anchor_plus_lf boundary_exact=1 exclusion=none`
+* one `READ row=…` per located row: `pos`, `locate_lf_steps` (the walk to the
+  nearest m11 anchor), `docid`, `doc_base`, `doc_next`, `ctx_len`,
+  `continuation_at`, `continuation_bytes`, `end_branch`, `continuation`, `ctx`
+* `COST cmd=read rows=… wall_s=… core_s=… core_s_per_row=… lf_steps=…
+  lf_steps_per_row=… map_probes=… refused_crossing=…`
+
+The context bytes each row carries are compared with the first row's: an interval
+that is not one string is REFUSED (so the token's span is checked by content, not
+trusted). Refusals by name: **no `--corpus`** (nothing to read); **no member m15**
+(a continuation that is the next document's first byte cannot be told from
+content); **a crossing occurrence** (`at > doc_next`: the context spans the
+document end, §1.2 counts it nowhere) — that row is refused, not clipped; a stale
+token (`sha`/span, §3.3) and depth 0 (the root names no string).
+
+Measured on `run-mJrBMU/100m` (100 MB, m15 16,556 docs): 3 nodes, continuation
+bytes equal to the corpus bytes read independently at the located offsets;
+locate walk required for all 3, 222 / 4,624 / 5,665 LF steps (0.09–0.12 s wall).
+
+### 10.2 `matches` — §6.4, a document's maximal exact matches
+
+```
+xsa matches <container> --doc <id> --corpus FILE [--min-len N] [--limit K]
+            [--positions P] [--exclude-doc-source] [--doc-max-bytes N]
+```
+
+This is `mem_scan` (the MEM machinery, `mem.inc.rs`) applied to the document's
+own bytes: the query IS the document, so its two maximality tests are §6.4's
+"maximal on both sides inside the document", and no match can cross the document
+end because there is no document byte to extend into. Bounds come from m15
+(`select(doc)`, `select(doc+1)`) — never from content (§1.1).
+`--exclude-doc-source` is the prediction arm: every occurrence inside the source
+document leaves before `occurrences` is reported (one locate per occurrence; the
+COST line counts the LF steps).
+
+**What the answer actually is, on this container.** Because a document is a
+substring of the corpus, any internal window `D[a..a+L)` with `a > 0` can be
+extended left (`D[a-1..a+L)` occurs at `a-1`) and any window ending before the
+document end can be extended right — so a document's MEM set against its own
+index is exactly **the whole document**, with `occurrences` = the number of places
+the document text appears (1 for a unique document). That is a correct and
+surprising result, not a truncation: 5 sampled documents of `run-mJrBMU/100m`
+each reported exactly 1 MEM = their whole text, `occurrences=1`, and `xsa query
+--count` on those texts independently reports 1 occurrence. A "shared passages"
+reading (repeats inside a document, or between documents) is *corpus-maximal*
+maximality — a different operation that §6.4 does not define; it is not
+implemented here rather than approximated under the same name.
+
+Refusals by name: no m15 (no bounds to be maximal against), no `--corpus`, a
+document id past `doc_count`, and a document larger than `--doc-max-bytes`
+(default 2048) because `mem_scan` re-searches `O(len)` per emitted match —
+measured ~1.2 ms **per doc byte squared** on this container (a 13 KiB document
+that is its own whole match cost 213 s wall). A linear maximality route is a
+known gap, stated as a gap.
+
+### 10.3 `project` — §6.1, support/branches/reads restricted to a document set
+
+```
+xsa project <container> --node <token> --docs <set|range> --corpus FILE
+             [--reads N] [--bytes N] [--cap ROWS]
+```
+
+A set is `12`, `40:50` or `3,7:9`; a set naming a document the container does not
+have is REFUSED, not clipped. Every occurrence in the node's interval is located
+(`locate_range`, the parallel m11-anchor+LF walk) and kept iff `rank(pos)` is in
+the set; the crossing law and the END branch are §1.2's (`at > doc_next` is
+dropped and counted in `crossing_dropped`, `at == doc_next` is the END branch).
+Output: `PROJECT node=… support=… end_branch=… crossing_dropped=… branches=…
+exact=1 enumeration=every_occurrence_in_the_interval boundary_exact=1`, then
+`PROJECT branch=<byte> count=<n> frac=…` (count-descending, byte-ascending), then
+up to `--reads` `PROJECT read` rows with the actual continuation bytes, then the
+COST line (wall, core-seconds, LF steps, block-cache lookups).
+
+Refusals by name: **no m15** (§6.1), no `--corpus`, a width past `--cap`
+(default 65536 rows: exactness costs one LF walk per occurrence).
+
+Cross-checked on `run-mJrBMU/100m`, docs `0:300`, against an independent
+enumeration (`xsa query --all` offsets mapped to documents with
+`xsa docstarts probe`, continuation bytes read straight out of the corpus):
+
+| node | occurrences | support (project / independent) | branches |
+|---|---|---|---|
+| `" is i"` | 6,399 | 217 / 217 | equal (6 bytes) |
+| `"o per"` | 1,555 | 71 / 71 | equal (8 bytes) |
+| `"ation."` | 10,818 | 408 / 408 | equal (16 bytes) |
+
+Cost of that exactness, stated: 6,399 occurrences cost 17.2 s wall / 94.7 core-s
+(2,803 LF steps per occurrence); 10,818 cost 30.3 s / 155.2 core-s. It is an
+enumerate-and-filter operation, not a member lookup.
+
+### 10.4 The cursor composes with a projection — §6.2
+
+```
+xsa trie-member cursor <container> --text FILE [--limit N] [--docset <set> --corpus FILE]
+```
+
+With `--docset`, each position's own document is `rank(corpus position)` from m15;
+an **in-set** position reports exactly the unrestricted `(depth, support)`, and an
+**out-of-set** position reports the empty result (`depth=0 support=0`) with
+`docid=… in_docset=0` appended. The walk itself is untouched, which is what makes
+the two runs comparable per position. `--docset` requires `--corpus` and
+`--text` = the corpus with `--start 0` (else the text offsets cannot be named as
+corpus positions: REFUSED), and requires m15 (REFUSED by name).
+
+Measured: 20,000 positions from 0 with `--docset 0` — 13,425 in-set positions
+byte-identical to the unrestricted walk, 6,575 out-of-set positions zeroed, 0
+mismatches; 46,425 positions/s unrestricted vs 47,161 restricted.
