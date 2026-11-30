@@ -282,6 +282,17 @@ fn usage() -> ! {
     eprintln!("           [--exclude-doc-source]  §6.4 the document's MAXIMAL EXACT MATCHES against the");
     eprintln!("           corpus, maximal on both sides inside the document (m15 bounds), each with its");
     eprintln!("           occurrence count and located positions read back out of the corpus");
+    eprintln!("  xsa trie-member sample <container> (--node <token> | --text <context>) --k N");
+    eprintln!("           [--corpus FILE] [--bytes N] [--seed-report] [--scheme uniform|first-n]");
+    eprintln!("           §5.4/§5.5 sample(node,k) -> positions -> read: k occurrences chosen UNIFORMLY");
+    eprintln!("           at random from the node's interval by rejection sampling over rank->position");
+    eprintln!("           (seeded from the container sha + node, so the sample is reproducible in any");
+    eprintln!("           process and any order, and the seed is reported). The interval is never");
+    eprintln!("           materialised and the cost is reported as positions/s and core-s/position;");
+    eprintln!("           --corpus prints each sampled position's continuation through the `read` path.");
+    eprintln!("           --scheme first-n is the BIASED control arm (the interval's first k rows: one");
+    eprintln!("           region, usually one document) that §5.5 replaces - it exists so the bias is");
+    eprintln!("           measurable, never as a default");
     eprintln!("  xsa seeds <container> <text-file|-> [--target-mult T] [--max-len 64] [--min-len 12] [--max-seeds K] [--stride S] [--skip-markup] [--docs DIR] [--limit N]");
     eprintln!("           [--jsonl] [--nearest] [--anchors] [--windows-out FILE --window-len L]");
     eprintln!("           adaptive exact-match seeding: per window the seed LENGTH is solved so");

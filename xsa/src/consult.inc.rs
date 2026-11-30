@@ -1916,6 +1916,29 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
             support_exclusion_label(exclude_source, exclude_doc_source),
             support_exclusion_label(exclude_source, exclude_doc_source),
         ));
+        // §8.3: past ~32 bytes a repeating context is deterministic and is
+        // boilerplate or duplication, so a DEEP answer is a quotation unless its
+        // §2.2 state says otherwise. The state is the SAME state this run applies
+        // to every row (there is one exclusion per run, never a per-depth switch):
+        // the row's flag bit 5 says document exclusion was applied and bit 2 says
+        // position exclusion was, so a deep row can be filtered as prediction
+        // (bit 5 set) or quotation (bit 5 clear) from the row alone. The whole-text
+        // trie layer is never used for an excluded run - it cannot subtract one
+        // document's occurrences - so a deep row under --exclude-doc-source is the
+        // exact enumeration, not the member's corpus-wide count.
+        j.line(&format!(
+            "CONSULT_DEEP_EXCLUSION deep_after_bytes=32 exclusion_state=\"row_flag_bits_2_and_5\" \
+             exclude_source={} exclude_doc_source={} support_exclusion={} \
+             document_excluded={} prediction={} \
+             rule=\"every answer past 32 bytes carries the run's §2.2 exclusion state in its own \
+             row flags, so a deep row is a QUOTATION when document excluded=0 and a PREDICTION \
+             when document excluded=1; the state is never implied by the answer's depth\"",
+            u8::from(exclude_source),
+            u8::from(exclude_doc_source),
+            support_exclusion_label(exclude_source, exclude_doc_source),
+            u8::from(exclude_doc_source),
+            u8::from(exclude_doc_source),
+        ));
     }
     eprintln!(
         "CONSULT_READY container={screen_container} candidates={} jobs={jobs} cap_gb={rss_gb} \
@@ -3051,7 +3074,7 @@ fn docset_refusal(cmd: &str) -> ! {
 /// The corpus a read/project answers from, length-checked against the container's
 /// own text length: a corpus of another length cannot be the tape this index was
 /// built over, so it is refused by name before a single byte is read.
-fn open_corpus_checked(path: &str, text_len: u64) -> File {
+pub(crate) fn open_corpus_checked(path: &str, text_len: u64) -> File {
     let f = File::open(path).unwrap_or_else(|e| {
         die(&format!("cannot open --corpus {path}: {e} (the text to read is this file)"))
     });
@@ -3244,46 +3267,31 @@ pub fn read_command(raw: &[std::ffi::OsString]) {
         // THE LOCATE: §6.5's cost, stated per row (m11 anchor + LF walk)
         let (pos, steps) = cx.locate_steps(row);
         lf_steps += steps;
-        if pos >= text_len {
-            println!("READ row={row} pos={pos} locate_lf_steps={steps} kind=end_of_text continuation_bytes=0 end_branch=1");
-            continue;
-        }
-        let ctxb = read_exact_range(&corpus, pos, depth, "node context");
-        match &first {
-            Some(f) => {
-                if *f != ctxb {
-                    die(&format!(
-                        "READ REFUSED: rows {} and {row} of the token's interval do not carry the \
-                         same {depth}-byte context, so [{}, {}) is not one node's row span (the \
-                         token does not describe a single string)",
-                        a.tok.lo, a.tok.lo, a.tok.hi
-                    ));
+        let echo = if pos < text_len {
+            let ctxb = read_exact_range(&corpus, pos, depth, "node context");
+            match &first {
+                Some(f) => {
+                    if *f != ctxb {
+                        die(&format!(
+                            "READ REFUSED: rows {} and {row} of the token's interval do not carry the \
+                             same {depth}-byte context, so [{}, {}) is not one node's row span (the \
+                             token does not describe a single string)",
+                            a.tok.lo, a.tok.lo, a.tok.hi
+                        ));
+                    }
                 }
+                None => first = Some(ctxb.clone()),
             }
-            None => first = Some(ctxb.clone()),
-        }
-        let (docid, base, doc_next) = doc_span(&ds, pos, text_len);
-        let at = pos + a.tok.depth;
-        if at > doc_next {
-            refused_crossing += 1;
-            println!(
-                "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
-                 doc_next={doc_next} ctx_len={depth} kind=crossing_document_boundary \
-                 continuation_bytes=0 refused=crossing_document_boundary"
-            );
-            continue;
-        }
-        let end_branch = at == doc_next || at == text_len;
-        let want = if end_branch { 0 } else { ((doc_next - at) as usize).min(a.bytes) };
-        let cont = read_exact_range(&corpus, at, want, "continuation");
+            if pos + a.tok.depth > doc_span(&ds, pos, text_len).2 {
+                refused_crossing += 1;
+            }
+            Some(ctxb)
+        } else {
+            None
+        };
         println!(
-            "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
-             doc_next={doc_next} ctx_len={depth} continuation_at={at} continuation_bytes={} \
-             end_branch={} continuation={} ctx={}",
-            cont.len(),
-            u8::from(end_branch),
-            escape_bytes(&cont),
-            escape_bytes(&ctxb)
+            "{}",
+            read_line(&ds, &corpus, text_len, row, pos, steps, a.tok.depth, a.bytes, echo.as_deref())
         );
     }
     let wall_s = wall.elapsed().as_secs_f64();
@@ -3296,6 +3304,51 @@ pub fn read_command(raw: &[std::ffi::OsString]) {
         lf_steps as f64 / rows.max(1) as f64,
         cx.steps + cx.ranks
     );
+}
+
+/// ONE §6.5 read of a located row: the continuation bytes after `depth` at
+/// `pos`, the document span they were clipped to, and the refuse-by-name arms
+/// (end of text, crossing occurrence). `read` and the §5.4 `sample` surface both
+/// call this, so the continuation a sampled position reports IS what `read`
+/// reports for that same row - one byte path, two callers.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn read_line(
+    ds: &crate::docstarts::DocStarts,
+    corpus: &File,
+    text_len: u64,
+    row: u64,
+    pos: u64,
+    steps: u64,
+    depth: u64,
+    bytes: usize,
+    ctx_echo: Option<&[u8]>,
+) -> String {
+    if pos >= text_len {
+        return format!(
+            "READ row={row} pos={pos} locate_lf_steps={steps} kind=end_of_text continuation_bytes=0 end_branch=1"
+        );
+    }
+    let (docid, base, doc_next) = doc_span(ds, pos, text_len);
+    let at = pos + depth;
+    if at > doc_next {
+        return format!(
+            "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
+             doc_next={doc_next} ctx_len={depth} kind=crossing_document_boundary \
+             continuation_bytes=0 refused=crossing_document_boundary"
+        );
+    }
+    let end_branch = at == doc_next || at == text_len;
+    let want = if end_branch { 0 } else { ((doc_next - at) as usize).min(bytes) };
+    let cont = read_exact_range(corpus, at, want, "continuation");
+    let echo = ctx_echo.map(|c| format!(" ctx={}", escape_bytes(c))).unwrap_or_default();
+    format!(
+        "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
+         doc_next={doc_next} ctx_len={depth} continuation_at={at} continuation_bytes={} \
+         end_branch={} continuation={}{echo}",
+        cont.len(),
+        u8::from(end_branch),
+        escape_bytes(&cont)
+    )
 }
 
 pub fn project_command(raw: &[std::ffi::OsString]) {

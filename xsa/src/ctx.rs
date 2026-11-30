@@ -3459,6 +3459,234 @@ fn node_answers(args: &[String]) {
     );
 }
 
+/// §5.4/§5.5 — SAMPLE positions of a node: continuations, not counts.
+///
+/// §5.4 asks for a few CONTINUATIONS where a consumer needs text rather than
+/// counts: `sample(node, k)` -> positions -> `read`, and its cost is reported in a
+/// read's currency (positions/s, core-s/position, LF steps/position), not a branch
+/// answer's. §5.5 fixes HOW the k are chosen: when a node has MANY occurrences the
+/// k MUST be RANDOM positions, because the FIRST k rows of the node's interval are
+/// biased - rows are in suffix (lexicographic) order, so an interval's leading rows
+/// are the occurrences whose CONTINUATION is smallest, which is one region of the
+/// corpus and usually one document (boilerplate), never a sample of the support.
+///
+/// THE SCHEME: rejection sampling over rank -> position. One draw is one 64-bit
+/// PRNG word mapped UNBIASEDLY onto the interval by Lemire's multiply-shift with
+/// rejection (`SampleRng::below`: the low half of the 128-bit product decides
+/// whether the high half is accepted, and in the one rare residue class
+/// `lo < (2^64 mod w)` the word is redrawn), so on every draw each row of
+/// `[lo, hi)` is equally likely. A draw that lands on an already-chosen row is
+/// rejected and redrawn. The j-th ACCEPTED row is therefore uniform over the
+/// `W - j` rows not yet chosen, which is exactly the uniform distribution over the
+/// k-subsets of the interval. What that buys over the first-N arm: NOTHING is
+/// materialised - the interval is never enumerated, each accepted row costs ONE
+/// locate (m11 anchor + LF walk) and the working set is the k chosen ranks - so an
+/// interval of 10^9 rows is sampled at the same cost per position as one of 10^3.
+///
+/// THE SEED is the CONTAINER IDENTITY and the NODE, never a clock, a pid or the
+/// order of the calls, so the same container and node give the same sample in any
+/// process and in any invocation order, and the seed is reported. When `k >= W` the
+/// whole (small) interval is returned in row order: §5.5 governs the
+/// many-occurrence case, and returning all positions of a small one is exact.
+const SAMPLE_USAGE: &str = "usage: xsa trie-member sample <container> (--node <token> | --text <context>) \
+     --k N [--corpus FILE] [--bytes N] [--seed-report] [--scheme uniform|first-n]";
+
+/// splitmix64: one 64-bit word per draw, and the ONLY source of randomness in the
+/// sample. `draws` counts every word consumed, including both rejection arms (a
+/// Lemire residue redraw and a duplicate row), so the cost report states what the
+/// uniformity actually cost.
+struct SampleRng {
+    s: u64,
+    draws: u64,
+}
+
+impl SampleRng {
+    fn new(seed: u64) -> SampleRng {
+        SampleRng { s: seed, draws: 0 }
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.s = self.s.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = self.s;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+
+    /// LEMIRE's unbiased mapping of a word onto `[0, w)` for `w >= 1`.
+    fn below(&mut self, w: u64) -> u64 {
+        loop {
+            self.draws += 1;
+            let t = (self.next_u64() as u128) * (w as u128);
+            let lo = t as u64;
+            if lo < w && lo < w.wrapping_neg() % w {
+                continue;
+            }
+            return (t >> 64) as u64;
+        }
+    }
+}
+
+/// §5.5's seed: FNV-1a over the container's sha256 (the identity §3.3 validates
+/// tokens against), finalised with the node id by splitmix64. Two identities, one
+/// 64-bit seed - no clock, no pid and no call order in it.
+fn sample_seed(container_sha: &str, node: u32) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in container_sha.bytes() {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    }
+    let mut z = h ^ (node as u64).wrapping_mul(0x9e3779b97f4a7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    z ^ (z >> 31)
+}
+
+fn sample(args: &[String]) {
+    let pos = positionals(args, &["--node", "--text", "--k", "--corpus", "--bytes", "--scheme"]);
+    need(pos.len() == 1, SAMPLE_USAGE);
+    let k: usize = opt_value(args, "--k")
+        .unwrap_or_else(|| die(SAMPLE_USAGE))
+        .parse()
+        .unwrap_or_else(|_| die("--k: a sample size"));
+    need(k > 0, "--k must be at least 1");
+    let corpus_path = opt_value(args, "--corpus");
+    let bytes: usize = opt_value(args, "--bytes")
+        .map_or(16, |v| v.parse().unwrap_or_else(|_| die("--bytes: a byte count")));
+    let scheme = opt_value(args, "--scheme").unwrap_or_else(|| "uniform".to_string());
+    need(
+        scheme == "uniform" || scheme == "first-n",
+        "--scheme: uniform (the §5.5 sampler) or first-n (the BIASED control arm the §5.5 gate measures)",
+    );
+    let cross_doc = args.iter().any(|a| a == "--cross-doc");
+    let seed_report = args.iter().any(|a| a == "--seed-report");
+    let wall = std::time::Instant::now();
+    let cpu0 = cpu_seconds();
+    let index = crate::qlite::Index::open(open_reader(&pos[0]), 1).unwrap_or_else(|e| die(&e));
+    let trie_member = index
+        .reader
+        .member_bytes(TRIE_CODEC)
+        .unwrap_or_else(|| die(&qlite::trie_required(&index.reader.path)));
+    let trie = Trie::load(trie_member);
+    trie_boundary_gate(&trie, cross_doc, "the sampled continuations (a crossing occurrence has none)");
+    let sha = container_sha256(&pos[0]);
+    let (node, depth, lo, hi) = match opt_value(args, "--node") {
+        Some(t) => {
+            let tok = NodeToken::decode(&t);
+            let n = token_open(&trie, &pos[0], &tok);
+            (n, tok.depth, tok.lo, tok.hi)
+        }
+        None => {
+            let ctx = opt_value(args, "--text").unwrap_or_else(|| die(SAMPLE_USAGE));
+            let pat = parse_context(&ctx);
+            let path = trie.path(&pat);
+            need(
+                path.len() - 1 == pat.len(),
+                &format!(
+                    "sample: the trie holds this context only up to depth {} of {} (node={} count={}); \
+                     ask for the context it does hold, or `relax` to it first",
+                    path.len() - 1,
+                    pat.len(),
+                    path[path.len() - 1],
+                    trie.count(path[path.len() - 1])
+                ),
+            );
+            let tok = token_of_path(&trie, &sha, &path);
+            (tok.node, tok.depth, tok.lo, tok.hi)
+        }
+    };
+    let w = hi - lo;
+    let k = (k as u64).min(w) as usize;
+    let seed = sample_seed(&sha, node);
+    let mut rng = SampleRng::new(seed);
+    let mut rows: Vec<u64> = Vec::with_capacity(k);
+    let (mut rejects, mut whole_interval) = (0u64, false);
+    if scheme == "first-n" {
+        rows.extend(lo..lo + k as u64);
+    } else if w <= k as u64 {
+        // §5.5 governs the MANY-occurrence case: a small interval is returned
+        // whole, in row order, and says so.
+        rows.extend(lo..hi);
+        whole_interval = true;
+    } else {
+        let mut chosen: std::collections::HashSet<u64> =
+            std::collections::HashSet::with_capacity(k * 2);
+        while rows.len() < k {
+            let r = lo + rng.below(w);
+            if chosen.insert(r) {
+                rows.push(r);
+            } else {
+                rejects += 1;
+            }
+        }
+    }
+    let text_len = index.reader.n - 1;
+    let docstarts = index
+        .reader
+        .members
+        .iter()
+        .any(|m| m.id == crate::docstarts::M15)
+        .then(|| crate::docstarts::DocStarts::from_container(&index.reader));
+    let corpus = corpus_path
+        .as_ref()
+        .map(|p| crate::qlite::open_corpus_checked(p, text_len));
+    if corpus.is_some() && docstarts.is_none() {
+        die(
+            "sample REFUSED (§6.5): this container carries no member m15 (document starts), so a \
+             continuation that is the next document's first byte cannot be told from content",
+        );
+    }
+    println!(
+        "SAMPLE node={node} depth={depth} span=[{lo}, {hi}) population={w} k={k} \
+         scheme={scheme} seed=0x{seed:016x} draws={} duplicates_rejected={rejects} \
+         materialised=0 whole_interval={} locate_primitive=m11_anchor_plus_lf corpus={}",
+        rng.draws,
+        u8::from(whole_interval),
+        corpus_path.clone().unwrap_or_else(|| "none".to_string())
+    );
+    if seed_report {
+        println!(
+            "SAMPLE_SEED container_sha={sha} node={node} k={k} seed=0x{seed:016x} \
+             derivation=splitmix64(finalise(fnv1a(container_sha) xor node*0x9e3779b97f4a7c15)) \
+             prng=splitmix64 mapping=lemire_multiply_shift_with_rejection \
+             reproducibility=same_container_and_node_any_process_any_order"
+        );
+    }
+    let (mut cx, mut lf_steps, mut located) = (index.ctx(), 0u64, 0u64);
+    for (i, &row) in rows.iter().enumerate() {
+        let (pos, steps) = cx.locate_steps(row);
+        lf_steps += steps;
+        located += 1;
+        match (&corpus, &docstarts) {
+            (Some(f), Some(ds)) => println!(
+                "{}",
+                crate::qlite::read_line(ds, f, text_len, row, pos, steps, depth, bytes, None)
+            ),
+            _ => {
+                let docid = docstarts
+                    .as_ref()
+                    .map(|ds| ds.rank_start(pos.min(text_len)).0.to_string())
+                    .unwrap_or_else(|| "absent".to_string());
+                println!("SAMPLE i={i} row={row} pos={pos} locate_lf_steps={steps} docid={docid}");
+            }
+        }
+    }
+    let wall_s = wall.elapsed().as_secs_f64();
+    let core_s = cpu_seconds() - cpu0;
+    let per = located.max(1) as f64;
+    println!(
+        "COST cmd=sample positions={located} k_requested={} population={w} wall_s={wall_s:.6} \
+         core_s={core_s:.6} positions_per_s={:.1} core_s_per_position={:.9} \
+         lf_steps={lf_steps} lf_steps_per_position={:.3} map_probes={} draws={} \
+         materialised_positions=0 scheme={scheme} seed=0x{seed:016x}",
+        rows.len(),
+        per / wall_s.max(1e-9),
+        core_s / per,
+        lf_steps as f64 / per,
+        cx.steps + cx.ranks,
+        rng.draws
+    );
+}
+
 /// THE QUERY-SIDE OF THE NO-CROSS LAW. A boundary-UNAWARE m20 conflates
 /// cross-boundary continuations with content (an occurrence that ends a
 /// document counts the next document's first byte as a content branch), so a
@@ -3509,6 +3737,11 @@ include!("ctx_workspace.inc.rs");
 // width equals that node's count. A stale or foreign token fails one of those BY
 // NUMBER; it is never silently mapped onto some other node.
 pub const TOKEN_TAG: &str = "XNT1";
+
+/// §8.3's depth: past ~32 bytes a repeating context is deterministic (boilerplate
+/// or duplication) rather than informative, so an answer at or below it is reported
+/// as a prediction/observation and one past it as a quotation.
+pub const DEEP_BYTES: u64 = 32;
 
 pub struct NodeToken {
     /// sha256 of the container file the token was emitted from (64 lowercase hex)
@@ -3656,11 +3889,37 @@ fn node_strings(trie: &Trie) -> std::collections::HashMap<Vec<u8>, u32> {
 fn stats_line(st: &Stat) -> String {
     let eof = st.children.iter().find(|c| c.code == END).map_or(0, |c| c.count);
     let max_count = st.children.iter().map(|c| c.count).max().unwrap_or(0);
+    // §2.4/§8.3: the statistic names its exclusion, and a deep answer says it is a
+    // quotation of the corpus's own repetitions (§2.2's state was not applied:
+    // the member counts over the whole text)
     format!(
-        "present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} max_count={} entropy={:.6}",
+        "present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} \
+         max_count={} entropy={:.6} support_exclusion=none exclusion=none exclude_source=0 \
+         exclude_doc_source=0 deep={}",
         st.count, st.depth, st.ndocs, u8::from(st.exact_docs),
         st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len(),
-        eof, max_count, branch_entropy(&st.children)
+        eof, max_count, branch_entropy(&st.children),
+        u8::from(st.depth > DEEP_BYTES)
+    )
+}
+
+/// §2.4/§8.3: the exclusion state a §5.1 branch answer carries.
+///
+/// A node answer is counted over the WHOLE text by the member, so it applies no
+/// position exclusion and no document exclusion: the answer is a QUOTATION of the
+/// corpus's own repetitions, not a prediction from outside it. §8.3 makes that
+/// state MANDATORY past ~32 bytes, because a deep repeat is deterministic and is
+/// boilerplate or duplication - so the row names the state and says whether the
+/// answer is a prediction; a consumer never has to infer it from the depth.
+fn exclusion_state_line(node: u32, depth: u64) -> String {
+    let deep = u64::from(depth > DEEP_BYTES);
+    format!(
+        "EXCLUSION node={node} depth={depth} deep={deep} exclude_source=0 exclude_doc_source=0 \
+         support_exclusion=none exclusion=none prediction=0 \
+         semantics=\"counts are the corpus-wide counts of this context: position exclusion (row bit \
+         2) and document exclusion (row bit 5) are NOT applied, so an answer past {DEEP_BYTES} bytes \
+         is a QUOTATION of the corpus's own repetitions, not a prediction; use `consult \
+         --exclude-doc-source` for the §2.2-excluded answer\""
     )
 }
 
@@ -3722,6 +3981,7 @@ pub fn command(cmd: &str, args: &[String]) {
                 Some(node) => {
                     let st = trie.stat(node);
                     println!("present count={} depth={} children={}", st.count, st.depth, st.children.len());
+                    println!("{}", exclusion_state_line(node, st.depth));
                     print!("{}", branch_lines(&st));
                 }
             }
@@ -3751,6 +4011,7 @@ pub fn command(cmd: &str, args: &[String]) {
                 Some(node) => {
                     let st = trie.stat(node);
                     println!("{}", stats_line(&st));
+                    println!("{}", exclusion_state_line(node, st.depth));
                 }
             }
             println!("COST cmd=trie-stat wall_s={:.6} core_s={:.6}",
@@ -3812,6 +4073,7 @@ pub fn command(cmd: &str, args: &[String]) {
                 println!("child {} count={} node={}", c.label(), c.count,
                     c.node.map_or("-".to_string(), |n| n.to_string()));
             }
+            println!("{}", exclusion_state_line(node, st.depth));
             println!("COST cmd=relax wall_s={:.6} core_s={:.6}",
                 wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
         }
@@ -3934,6 +4196,8 @@ pub fn command(cmd: &str, args: &[String]) {
                 }
                 Some("node-answers") => { node_answers(&args[1..]); return; }
                 Some("cursor") => { cursor(&args[1..]); return; }
+                // §5.4/§5.5: sample(node, k) -> positions -> read
+                Some("sample") => { sample(&args[1..]); return; }
                 _ => {}
             }
             let mut container: Option<String> = None;

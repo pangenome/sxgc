@@ -1021,8 +1021,8 @@ pub struct Ctx<'a> {
     /// `steps` LF steps, `ranks` rank() calls, `blocks` block-cache lookups.
     scan_of: u64,
     scan_cum: u64,
-    steps: u64,
-    ranks: u64,
+    pub(crate) steps: u64,
+    pub(crate) ranks: u64,
     blocks: u64,
 }
 fn u64_at(d: &[u8], o: usize) -> u64 {

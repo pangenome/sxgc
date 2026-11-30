@@ -134,6 +134,41 @@ byte-ascending, with the END branch represented separately (§1.2).
 distinct call (`sample(node, k)` → positions → `read`), and its cost MUST be
 reported in a different currency (§7).
 
+5.5 **Sampling is random, reproducible and cheap (MUST).** When a node has MANY
+occurrences, `sample(node, k)` MUST return positions chosen **uniformly at
+random** from the node's interval. It MUST NOT return the interval's first `k`
+rows: rows are in suffix (lexicographic) order, so an interval's leading rows are
+the occurrences whose *continuation* sorts lowest, which is one region of the
+corpus and usually one document — a biased preview presented as a sample. Returning
+all positions when the count is small is fine; this clause governs the
+many-occurrence case.
+
+The sample MUST be **deterministic and reproducible**: seeded from the container
+identity (§3.3's sha) and the node, never from a clock, a pid, or the order of the
+calls, so the same container and node give the same sample in any process and in
+any invocation order. The **seed MUST be reported**, together with the sample
+size, the population (the interval width) and how many draws the uniformity cost.
+
+The scheme MUST be stated and its uniformity justified, and it MUST NOT
+materialise the interval: `rank → position` (one locate per accepted row) with a
+seeded PRNG, not an enumerated position list.
+
+The call MUST **compose with `read`**: a sampled position's continuation bytes are
+the bytes `read` reports at that row (one byte path, two callers), and the cost
+MUST be reported in `read`'s currency (positions/s, core-seconds per position,
+locate steps per position) with the number of draws and whether any position list
+was materialised.
+
+**Acceptance.** On a node with a large population, draw `k = 10,000` and bucket
+the positions by `position / (N/10)`: the bucket counts MUST be within a stated
+tolerance of uniform (report the counts, the tolerance, and the χ²) while the
+first-`k` baseline over the same interval MUST fail that tolerance — that
+contrast is the evidence the change matters. Two processes and two invocation
+orders MUST yield an identical sample (report the seed and the first positions).
+With `--corpus`, every reported continuation MUST equal the corpus bytes at the
+reported position, checked independently of the index. The cost MUST be reported
+for `k = 10,000` and MUST show that the interval was not materialised.
+
 ---
 
 ## 6. Projection and the MEM layer (MUST)
@@ -205,6 +240,14 @@ consultation is a **backoff to the deepest supported ancestor**, which is
 8.3 Past ~32 bytes a repeating context is deterministic and is boilerplate or
 duplication; such answers MUST carry §2.2's exclusion state.
 
+**Acceptance.** A deep answer (> 32 bytes) MUST show its exclusion state in the
+row and in the journal, and the state MUST distinguish a *quotation* (the corpus's
+own repetition, exclusion not applied) from a *prediction* (document exclusion
+applied). The `consult` row's flag bit 5 is that state; `CONSULT_EXCLUSION` and
+`CONSULT_DEEP_EXCLUSION` are the journal's. Run one deep window with
+`--exclude-doc-source` and once without: the rows must differ in bit 5 (and in
+width, where the source document held the only occurrences), never in depth.
+
 ---
 
 ## 9. Determinism, receipts, resumability (MUST)
@@ -257,6 +300,7 @@ xsa branch  <container> --node <token> [--k K | --mass P]
 xsa project <container> --node <token> --docs <set|range> | --pos-range a:b
 xsa matches <container> --doc <id> [--exclude-doc-source]
 xsa read    <container> --node <token> [--limit N]
+xsa sample  <container> --node <token> --k N [--corpus FILE] [--seed-report]
 xsa stream  <container> --text <file> [--rolling] [--ladder D] [--exclude-source|--exclude-doc]
 ```
 
