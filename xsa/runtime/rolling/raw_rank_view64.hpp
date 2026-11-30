@@ -102,7 +102,9 @@ class View {
  U stripe_count(unsigned i)const{return stripe.at(i).count;}
  double stripe_plcp_s(unsigned i)const{return stripe.at(i).plcp_s;}
  Big stripe_extended(unsigned i)const{return stripe.at(i).extended;}
- void build(int inverse,U grant){need(budget(n,m,team)<=grant,"array grant");stop.check();double start=omp_get_wtime();
+ // `grant` sizes the ARENA (emit_arrays); the raw text mapping is read-only
+ // page cache, so it never refuses a build.
+ void build(int inverse,U grant){(void)grant;stop.check();double start=omp_get_wtime();
   Mem marked;U nw=divup(n,64);marked.open(8*Big(nw));U* bits=marked.words();
 #pragma omp parallel num_threads(team)
   {int t=omp_get_thread_num();need(omp_get_num_threads()==team,"runtime team");U c=0;
@@ -144,7 +146,8 @@ class View {
  // lexical intervals of equal first tokens in the parse SA. Within each such
  // interval rank order already IS successor order. Never find triggers again.
  void from_parse(int ids,int refs,U k,int inverse,U grant){
-  need(k && k<=m && budget(n,m,team)<=grant,"PFP column/view grant");double start=omp_get_wtime();
+  (void)grant;   // sizes the arena elsewhere; the mapping is page cache
+  need(k && k<=m,"PFP column/view grant");double start=omp_get_wtime();
   pos.open(m,n);psi.open(m,m);head_mem.open(8*Big(blocks));head=head_mem.words();
   {
    Column stride;stride.open(k,n);Reader words{refs,0,3*k,0,0,{}};
