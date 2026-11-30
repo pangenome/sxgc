@@ -61,12 +61,20 @@ struct File {
         }
     }
 };
+// THE SCRATCH LEDGER IS A LIVE GAUGE, NOT A GATEKEEPER. `limit` is the space
+// this stage was granted; a stage that would overshoot it ADAPTS (a smaller
+// resident batch spills more, a deeper cut shrinks the wave) and the caller
+// refuses only when its own floor - the composition no adaptation can beat -
+// exceeds the grant. The one genuinely unadaptable limit is the filesystem
+// itself: a write that cannot complete fails as ENOSPC/short write, not here.
 struct Scratch {
-    U limit, live = 0, peak = 0;
+    U limit, live = 0, peak = 0, over = 0;
     void take(U n) {
-        if (n > limit-live) { std::fprintf(stderr,"pfp: scratch live=%" PRIu64 " requested=%" PRIu64 " limit=%" PRIu64 "\n", live,n,limit); fail("scratch budget exceeded"); }
         live += n; peak = std::max(peak,live);
+        over = std::max(over,live>limit?live-limit:0);
     }
+    /// Space left before the grant is spent: the dial an adapting stage reads.
+    U room() const { return live<limit?limit-live:0; }
     void retire(const fs::path& name, File& f) {
         auto bytes = f.size(); check(bytes <= live && fs::remove(name), "retire temporary file"); f.close(); live -= bytes;
     }

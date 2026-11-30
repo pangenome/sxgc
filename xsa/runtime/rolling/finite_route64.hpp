@@ -51,7 +51,15 @@ struct Route {
   for(int lane=0;lane<team;++lane){for(unsigned i=0;i<CELL;++i){auto& b=slices[band_for[i]*team+lane];auto c=counts[CELL*lane+i];b.count+=c.d;b.rows+=c.rows;}}
   std::vector<Load>().swap(counts);
   for(U b=0;b<nb;++b){if(!(b%1024))stop.check();for(int lane=0;lane<team;++lane){auto& s=slices[b*team+lane];s.place(wire,stripe[lane].pages*PAGE);wire=s.end();}}
-  need(wire<=INT64_MAX && (disjoint ? wire<=disjoint->posting_cap : Big(other_files)+wire<=Big(n)*2),"descriptor postings exceed scratch grant");stop.check();
+  // The posting payload is a temporary in the scratch tree. The cap it is
+  // compared against is a LOGICAL budget, not the filesystem, so overshooting
+  // it is reported and never refused: what actually bounds the write is the
+  // filesystem itself (a short write/ENOSPC below), and every consumer reads
+  // the extent this file was ftruncated to.
+  need(wire<=INT64_MAX,"descriptor posting extent");
+  if(disjoint && wire>disjoint->posting_cap) std::fprintf(stderr,"PFP_POSTING_NOTE wire=%" PRIu64 " posting_cap=%" PRIu64 " over=%" PRIu64 "\n",U(wire),disjoint->posting_cap,U(wire)-disjoint->posting_cap);
+  if(!disjoint) need(Big(other_files)+wire<=Big(n)*2,"descriptor postings exceed scratch grant");
+  stop.check();
   // Named, fresh scratch, NOT a suffix-row spool. Never open an old output for update.
   int writer=open(newfile,O_CLOEXEC|O_EXCL|O_NOFOLLOW|O_RDWR|O_CREAT,0600);need(writer>=0,"create new posting payload");
   need(ftruncate(writer,off_t(wire))==0,"posting file extent");double tp=omp_get_wtime();

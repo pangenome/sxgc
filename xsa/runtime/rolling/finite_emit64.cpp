@@ -10,7 +10,9 @@ static U decimal(const char* x){U v=0;std::string_view s(x);auto [p,e]=std::from
 static int stream(char** av){
  rawview::Input raw(av[2]),inverse(av[3]);U n=raw.size,m=inverse.size/8,t=decimal(av[5]),memory=decimal(av[6]),cap=decimal(av[7]);
  need(n<(U(1)<<43) && inverse.size%8==0 && t>=1 && t<=64 && t<=U(omp_get_num_procs()),"stream extent or thread count");
- need(rawview::budget(n,m,t)<=memory && cap>0,"raw rank view exceeds sort memory or no posting space");
+ // The raw text mapping is page cache and the posting cap is a logical budget:
+ // neither refuses. `memory` sizes the arena below; the filesystem is the limit.
+ need(cap>0 || memory>0,"row emission extent");
  signal(SIGPIPE,SIG_DFL);omp_set_dynamic(0);rawview::Stop stop{nullptr,0};
  rawview::Mem text;text.open(n,raw.fd);rawview::View view(text.bytes(),n,m,t,stop);view.build(inverse.fd,memory);
  Route ix(view,text.bytes(),n,m,t,stop);routedirect::Direct router(ix);
@@ -38,7 +40,7 @@ int main(int ac,char** av){if(ac==8 && std::string_view(av[1])=="stream")return 
  need(ac==11,"finite_emit64 RAW INVERSE.u64 NEW_POSTINGS WORKERS ARRAY_BYTES OTHER_FILE_BYTES ROW_TARGET TOTAL_DESCRIPTOR_SLOTS STOP DEADLINE > pipe");
  struct stat st{};need(!fstat(STDOUT_FILENO,&st) && S_ISFIFO(st.st_mode),"row sink must be a pipe, not a row file");signal(SIGPIPE,SIG_IGN);omp_set_dynamic(0);
  U t=decimal(av[4]),grant=decimal(av[5]),other=decimal(av[6]),target=decimal(av[7]),slots=decimal(av[8]),end=decimal(av[10]);need(end<=INT64_MAX && t<=U(omp_get_num_procs()),"team/deadline");rawview::Stop stop{av[9],end};stop.check();
- rawview::Input raw(av[1]),inv(av[2]);U n=raw.size,m=inv.size/8;need(!(inv.size%8) && n<(U(1)<<43) && rawview::budget(n,m,t)<=grant && other>=inv.size && Big(other)<=Big(2)*n,"stream geometry/grant/scratch");
+ rawview::Input raw(av[1]),inv(av[2]);U n=raw.size,m=inv.size/8;need(!(inv.size%8) && n<(U(1)<<43) && other>=inv.size && Big(other)<=Big(2)*n,"stream geometry/scratch");
  rawview::Mem text;text.open(n,raw.fd);rawview::View v(text.bytes(),n,m,int(t),stop);v.build(inv.fd,grant);Route ix(v,text.bytes(),n,m,int(t),stop);std::unique_ptr<routedirect::Direct> direct;
  if(sampled){direct=std::make_unique<routedirect::Direct>(ix);if(epochs)direct->prepare(target,grant,other,staged?routedirect::RoutingMemory::staged_epochs:routedirect::RoutingMemory::whole_epoch_index,finiteepoch::route_extra());else direct->build(av[3],target,grant,other);}else ix.build(av[3],target,grant,other);
  auto ranges=[&](){std::fprintf(stderr,"DIRECT_RANGES target_bands=%" PRIu64 " bands=%zu samples=%" PRIu64 " max_range_descriptors=%" PRIu64 " max_range_rows=%" PRIu64 " guaranteed_wire_upper=%" PRIu64 " explicit_write=%" PRIu64 " fragment_bytes=%" PRIu64 " sample_s=%.6f\n",direct->target_bands,ix.bands.size(),direct->samples,direct->max_desc,direct->max_rows,direct->file_upper,direct->explicit_write,direct->fragment_bytes,direct->sample_s);};if(sampled && !epochs)ranges();

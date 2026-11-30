@@ -7,7 +7,7 @@ static U number(const char* x){U v=0;std::string_view s(x);auto [p,e]=std::from_
 int main(int ac,char** av){
  need(ac==10,"finite_route64 RAW INVERSE NEW_PAYLOAD THREADS ARRAY_BYTES OTHER_FILE_BYTES ROW_TARGET STOP DEADLINE");
  U t=number(av[4]),grant=number(av[5]),other=number(av[6]),target=number(av[7]),end=number(av[9]);need(end<=INT64_MAX && t<=U(omp_get_num_procs()),"team/deadline");rawview::Stop stop{av[8],end};stop.check();
- rawview::Input raw(av[1]),inv(av[2]);U n=raw.size,m=inv.size/8;need(!(inv.size%8) && rawview::budget(n,m,t)<=grant && other>=inv.size && Big(other)<=2*Big(n),"input geometry/grant/scratch");
+ rawview::Input raw(av[1]),inv(av[2]);U n=raw.size,m=inv.size/8;need(!(inv.size%8) && other>=inv.size && Big(other)<=2*Big(n),"input geometry/scratch");
  omp_set_dynamic(0);rawview::Mem text;text.open(n,raw.fd);rawview::View v(text.bytes(),n,m,int(t),stop);v.build(inv.fd,grant);
  Route index(v,text.bytes(),n,m,int(t),stop);index.build(av[3],target,grant,other);double proof_start=omp_get_wtime();std::vector<viewproof::Digest> roots(index.bands.size());U oversize=0,largest=0;
 #pragma omp parallel for schedule(dynamic,1) num_threads(t) reduction(+:oversize) reduction(max:largest)

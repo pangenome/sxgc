@@ -409,6 +409,51 @@ struct Options {
     docs_map: Option<DocsMapArg>,
 }
 
+/// RETIRED PUBLIC KNOBS -> INTERNAL CONSTANTS.
+///
+/// The operator surface is ONE memory dial (`-m`/`--memory-gb`) and ONE scratch
+/// location (`--scratch`): the tool owns its own footprint and ADAPTS to it.
+/// Each knob below used to expose an internal size to the operator, which turned
+/// every internal estimate into a command-line contract. Each is now a constant
+/// here, and its FLAG still parses (it warns once and changes nothing) so old
+/// scripts and journals keep running.
+mod retired {
+    /// `--scratch-budget-gb`: the wave budget that sized the band window (60 %)
+    /// and the piece window (40 %) and was the term_bands+term_pieces arm of the
+    /// scratch bound. Now derived from the plan and the filesystem free space.
+    pub const SCRATCH_WAVE_BUDGET_GB: Option<f64> = None;
+    /// `--scratch-reserve-gb`: the FILESYSTEM RESERVE, the one real external
+    /// limit (the box is shared and a full filesystem corrupts every other lane
+    /// on it). `None` = the fixed internal reserve, read with statvfs:
+    /// max(10 % of the filesystem, 500 GB), clamped to half of it.
+    pub const SCRATCH_RESERVE_GB: Option<f64> = None;
+    /// `--scratch-target-gb`: the live target the geometry controller aimed at.
+    /// `None` = the plan's own max_live, so the controller only ever shrinks its
+    /// own position window and never fails a build for exceeding a dial.
+    pub const SCRATCH_LIVE_TARGET_GB: Option<f64> = None;
+    /// `--finish-as-gb`: the finish phase's own address-space cap. `None` = the
+    /// finish inherits `--memory-gb`, the single memory dial.
+    pub const FINISH_AS_GB: Option<u64> = None;
+    /// `--wit-ram-gb`: the finish witness RAM budget. `None` = `--memory-gb / 2`,
+    /// derived from the one memory dial.
+    pub const WIT_RAM_GB: Option<u64> = None;
+    /// `--scratch-free-pct`: a free-space policy on top of the reserve. `0` = no
+    /// policy: the plan reports peak vs free and the reserve is the only bound.
+    pub const SCRATCH_FREE_PCT: u32 = 0;
+    /// `--skip-fit-check` / `--allow-infeasible`: an override of the absolute
+    /// peak-vs-free scratch check. `false` = the check always runs; a build that
+    /// cannot fit is still refused with its numbers.
+    pub const SKIP_FIT_CHECK: bool = false;
+}
+
+/// Warn ONCE per retired flag: it parses (old scripts keep working) and changes
+/// nothing. The constant in `mod retired` names what it used to protect.
+fn retired_knob(seen: &mut std::collections::BTreeSet<&'static str>, flag: &'static str, protected: &str) {
+    if seen.insert(flag) {
+        eprintln!("warning: {flag} is retired and ignored: {protected}");
+    }
+}
+
 /// `--docs-map` names a document map for the build input, and the ARGUMENT'S
 /// SHAPE selects which of the two published contracts is meant. Neither is
 /// ever guessed: a path that is neither shape is a hard parse error.
@@ -489,8 +534,8 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
     let mut trie_docs_min_support = 1_000u64;
     let mut trie_asked = false;
     let mut chi_expect = None;
-    let mut wit_ram_gb = None;
-    let mut finish_as_gb = None;
+    let wit_ram_gb = retired::WIT_RAM_GB;
+    let finish_as_gb = retired::FINISH_AS_GB;
     let mut bin_live_cap = None;
     let mut bin_target_size = None;
     let mut bin_entropy_min = None;
@@ -498,12 +543,14 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
     let mut stripes: Vec<String> = Vec::new();
     // Needs-based by default: the absolute peak-vs-free check is the gate
     // (see disc_verdict / tree_ok). A percentage-of-device rule is opt-in.
-    let mut scratch_free_pct = 0u32;
-    let mut scratch_budget_gb: Option<f64> = None;
-    let mut scratch_reserve_gb: Option<f64> = None;
-    let mut scratch_target_gb: Option<f64> = None;
-    // THE OVERRIDE OF THE ABSOLUTE PEAK-VS-FREE CHECK, and of nothing else.
-    let mut skip_fit_check = false;
+    let scratch_free_pct = retired::SCRATCH_FREE_PCT;
+    let scratch_budget_gb: Option<f64> = retired::SCRATCH_WAVE_BUDGET_GB;
+    let scratch_reserve_gb: Option<f64> = retired::SCRATCH_RESERVE_GB;
+    let scratch_target_gb: Option<f64> = retired::SCRATCH_LIVE_TARGET_GB;
+    // RETIRED KNOBS: the flags only warn (see `retired_knob`); the constants in
+    // `mod retired` are what the plan and the governor actually read.
+    let mut retired: std::collections::BTreeSet<&'static str> = std::collections::BTreeSet::new();
+    let skip_fit_check = retired::SKIP_FIT_CHECK;
     let mut tape = false;
     let mut bin_shape_given = false;
     let mut no_resume = false;
@@ -529,52 +576,28 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
             }
             "--scratch-budget-gb" => {
                 i += 1;
-                // Decimal GB, so a small fixture can exercise the flow control
-                // (a 20 MB corpus never reaches an integer-GB budget).
-                let v = value(args.get(i), "--scratch-budget-gb")?
-                    .parse::<f64>().map_err(|_| "--scratch-budget-gb: number expected".to_string())?;
-                if !(v > 0.0) || !v.is_finite() { return Err("--scratch-budget-gb must be positive".into()); }
-                scratch_budget_gb = Some(v);
+                value(args.get(i), "--scratch-budget-gb")?;
+                retired_knob(&mut retired, "--scratch-budget-gb", "the wave budget is derived from the plan and the filesystem");
             }
             // THE CEILING'S FILESYSTEM ARM: the reserve the build may never touch.
             // Absent = max(10% of the scratch filesystem, 500 GB) from statvfs.
             "--scratch-reserve-gb" => {
                 i += 1;
-                // DECIMAL GB (like --scratch-budget-gb): the reserve is subtracted
-                // from the measured free space, so a fixture can push the ceiling
-                // down to a few tens of MB and exercise the pause/kill ordering
-                // without needing a small filesystem.
-                let v = value(args.get(i), "--scratch-reserve-gb")?
-                    .parse::<f64>().map_err(|_| "--scratch-reserve-gb: number expected".to_string())?;
-                if !(v > 0.0) || !v.is_finite() {
-                    return Err("--scratch-reserve-gb must be positive (omit it for the default: \
-                                max(10% of the scratch filesystem, 500 GB))".into());
-                }
-                if scratch_reserve_gb.replace(v).is_some() {
-                    return Err("specify --scratch-reserve-gb only once".into());
-                }
+                value(args.get(i), "--scratch-reserve-gb")?;
+                retired_knob(&mut retired, "--scratch-reserve-gb", "the filesystem reserve is the internal constant max(10% of the filesystem, 500 GB)");
             }
             // THE LIVE TARGET of the geometry controller (default: the plan's
             // max_live). Decimal GB, like --scratch-budget-gb.
             "--scratch-target-gb" => {
                 i += 1;
-                let v = value(args.get(i), "--scratch-target-gb")?
-                    .parse::<f64>().map_err(|_| "--scratch-target-gb: number expected".to_string())?;
-                if !(v > 0.0) || !v.is_finite() {
-                    return Err("--scratch-target-gb must be positive (omit it for the plan's max_live)".into());
-                }
-                if scratch_target_gb.replace(v).is_some() {
-                    return Err("specify --scratch-target-gb only once".into());
-                }
+                value(args.get(i), "--scratch-target-gb")?;
+                retired_knob(&mut retired, "--scratch-target-gb", "the live target is the plan's own max_live");
             }
             "--snap-1e" => snap_1e = true,
             "--tape" => tape = true,
             "--no-resume" => no_resume = true,
-            "--skip-fit-check" => skip_fit_check = true,
-            // SILENT ALIAS: the pre-rename spelling. It must keep parsing (old
-            // journals and scripts carry it) and must do exactly the same thing -
-            // override the absolute peak-vs-free check and nothing else.
-            "--allow-infeasible" => skip_fit_check = true,
+            "--skip-fit-check" => retired_knob(&mut retired, "--skip-fit-check", "the absolute peak-vs-free scratch check always runs"),
+            "--allow-infeasible" => retired_knob(&mut retired, "--allow-infeasible", "the absolute peak-vs-free scratch check always runs"),
             "--bin" => bin_shape_given = true,
             "--memory-gb" => {
                 i += 1;
@@ -684,25 +707,13 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
             }
             "--wit-ram-gb" => {
                 i += 1;
-                let v = value(args.get(i), "--wit-ram-gb")?
-                    .parse::<u64>().map_err(|_| "--wit-ram-gb: integer expected".to_string())?;
-                if v == 0 {
-                    return Err("--wit-ram-gb must be positive".into());
-                }
-                if wit_ram_gb.replace(v).is_some() {
-                    return Err("specify --wit-ram-gb only once".into());
-                }
+                value(args.get(i), "--wit-ram-gb")?;
+                retired_knob(&mut retired, "--wit-ram-gb", "the witness RAM budget is --memory-gb / 2");
             }
             "--finish-as-gb" => {
                 i += 1;
-                let v = value(args.get(i), "--finish-as-gb")?
-                    .parse::<u64>().map_err(|_| "--finish-as-gb: integer expected".to_string())?;
-                if v == 0 {
-                    return Err("--finish-as-gb must be positive (omit it to inherit --memory-gb)".into());
-                }
-                if finish_as_gb.replace(v).is_some() {
-                    return Err("specify --finish-as-gb only once".into());
-                }
+                value(args.get(i), "--finish-as-gb")?;
+                retired_knob(&mut retired, "--finish-as-gb", "the finish inherits the one memory dial --memory-gb");
             }
             "--bin-live-cap" => {
                 i += 1;
@@ -759,12 +770,8 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
             }
             "--scratch-free-pct" => {
                 i += 1;
-                scratch_free_pct = parse_u32(args.get(i), "--scratch-free-pct")?;
-                eprintln!("warning: --scratch-free-pct {} is deprecated and ignored (the plan reports peak vs free; the only refusal is a build that cannot fit)", scratch_free_pct);
-                scratch_free_pct = 0;   // no policy of any kind: the value is not carried into the plan
-                if scratch_free_pct > 100 {
-                    return Err("--scratch-free-pct must be <= 100 (0 = override hygiene)".into());
-                }
+                value(args.get(i), "--scratch-free-pct")?;
+                retired_knob(&mut retired, "--scratch-free-pct", "the plan reports peak vs free; the filesystem reserve is the only bound");
             }
             "--stripe" => {
                 i += 1;

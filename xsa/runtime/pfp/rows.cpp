@@ -410,7 +410,9 @@ int main(int argc,char** argv) try {
     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
-    check(rawview::budget(n,m,t)<=grant,"PFP rank view exceeds sort memory");
+    // The raw text mapping is read-only file-backed page cache, never sort
+    // arena, so rawview::budget() sizes the arena (Emit::emit_arrays) and never
+    // refuses a build: the kernel reclaims those pages under pressure.
     rawview::Stop stop{nullptr,0};rawview::Mem text;text.open(n,raw.fd);
     rawview::View view(text.bytes(),n,m,int(t),stop);view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant);
     // No further reads from these columns. Retire them before reserving the
@@ -422,8 +424,12 @@ int main(int argc,char** argv) try {
     U d=view.stats.owned,pg=m+(d-k)/route64::PAGE;
     auto base=Emit::emit_arrays(n,m,t,1,pg,0)+Emit::tile_bytes(0,t);
     check(base<grant,"PFP row buffers exceed sort memory");
-    // Two slot arrays: the wave is ranked by a counting sort into the second one.
-    U slots=std::min(d,U((grant-base)/48));check(slots,"no PFP dictionary descriptor slots");
+    // NO DESCRIPTOR-SLOT CAP AND NO REFUSAL: the slot count is DERIVED from the
+    // room the arena has (two slot arrays of 16 B plus the per-slot plan margin,
+    // bounded by the dictionary itself), and Emit::prepare shrinks the wave to
+    // fit whatever the real plan turns out to need.
+    U room=grant>base?grant-base:0;
+    U slots=std::min(d,std::max<U>(1,room/48));
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);

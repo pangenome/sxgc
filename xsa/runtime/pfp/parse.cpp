@@ -190,23 +190,41 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // The scratch cap prices the peak COMPOSITION, not the larger of two parts:
     // during naming the spilled occurrences, parse.u64 and phrases.ref are all
     // live at once, and an external merge pass holds the source and destination
-    // run files together. The final record count is only known once naming runs,
-    // so the ledger reserves its hard upper bound (one word per occurrence) here
-    // and the spill window is placed to leave that margin room, rather than
-    // charging to the byte and dying on the last Phrase record.
+    // run files together.
     U cols=8*m+(ids_level?sizeof(Census):sizeof(hist));
-    U margin=sizeof(Phrase)*m;
-    for (U r=batch;ceildiv(spilled_rows,r)>fan;r*=fan) ++passes;
-    U spill_peak=spilled_rows*sizeof(Occ)*(passes?2:1);
-    U required=cols+margin+spill_peak;
-    if (required>cap) {
-        std::fprintf(stderr,"pfp: naming needs %" PRIu64 " scratch bytes: columns=%" PRIu64 " record_margin=%" PRIu64
-            " spill=%" PRIu64 " (occurrences=%" PRIu64 " resident=%" PRIu64 " spilled=%" PRIu64 " merge_passes=%" PRIu64
-            ") granted=%" PRIu64 ": increase --sort-memory to hold more occurrences resident\n",
-            required,cols,margin,spill_peak,m,keep,spilled_rows,passes,cap);
+    // THE FLOOR no adaptation can beat: the columns, one spilled record and the
+    // first phrase record, which are live at the same moment. Only this refuses.
+    U floor_bytes=cols+sizeof(Occ)+sizeof(Phrase);
+    if (floor_bytes>cap) {
+        std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes (columns=%" PRIu64
+            " occurrence=%zu phrase=%zu occurrences=%" PRIu64 "): granted=%" PRIu64
+            ": a corpus this dense cannot be named in the granted scratch; give --scratch a\n"
+            " larger filesystem or -m/--sort-memory a larger grant\n",
+            floor_bytes,cols,sizeof(Occ),sizeof(Phrase),m,cap);
         fail("insufficient PFP naming scratch");
     }
-    records.reserve(std::min(batch,m));
+    // ADAPTATION, not a refusal: the resident record batch is the dial. Holding
+    // more occurrences resident spills fewer of them, and a spill prices twice
+    // its survivors during an external merge pass, so when the estimate is over
+    // the cap grow the batch into the room the sort arena has (the batch and its
+    // merge target are the two halves of that room).
+    U room=std::max<U>(batch,(memory-fixed)/sizeof(Occ)/2);
+    {
+        auto composition=[&](U held){
+            U chunk=std::max<U>(1,std::min(batch,held)),left=m-held,pass=0;
+            for (U r=chunk;ceildiv(left,r)>fan;r*=fan) ++pass;
+            return cols+left*sizeof(Occ)*(pass?2:1);
+        };
+        const U from=keep;
+        while (composition(keep)>cap && keep<room) {
+            keep=std::min(room,keep+std::max<U>(keep,batch));
+            spilled_rows=m-keep;
+        }
+        if (keep!=from)
+            std::fprintf(stderr,"pfp: naming spill adapted: resident_occurrences=%" PRIu64 " of %" PRIu64
+                " (batch=%" PRIu64 " arena_room=%" PRIu64 " grant=%" PRIu64 ")\n",keep,m,batch,room,cap);
+    }
+    records.reserve(std::min(std::max(batch,keep),m));
     auto order=[&]{
         double started=omp_get_wtime(); ++sort_calls;
         // Sort this whole resident chunk in parallel, then merge pairs level by
@@ -291,7 +309,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         " owned_offsets=%" PRIu64 " initial_phrase_runs=%" PRIu64 " external_merge_passes=%" PRIu64
         " resident_occurrences=%" PRIu64 " spilled_occurrences=%" PRIu64
         " sort_calls=%" PRIu64 " scan_s=%.6f sort_s=%.6f(part=%.6f level=%.6f) merge_s=%.6f name_s=%.6f"
-        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,original_runs,passes,keep,spilled_rows,sort_calls,scan_s,sort_s,part_s,level_s,merge_s,name_s,scratch.peak,scratch.live);
+        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 " scratch_over=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,original_runs,passes,keep,spilled_rows,sort_calls,scan_s,sort_s,part_s,level_s,merge_s,name_s,scratch.peak,scratch.live,scratch.over);
 }
 } // namespace pfp
 int main(int argc,char** argv) try {

@@ -119,8 +119,11 @@ struct Emit {
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
   auto need_bytes=[&](U s){return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
+  // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
+  // undershoot the excess and refuse a wave that does fit. Shrink until it fits:
+  // a smaller wave is the adaptation, not an error.
   Big want=need_bytes(slots);
-  if (want>grant) { U drop=U((want-grant)/sizeof(Slot))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
+  while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}
  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
   std::vector<Slot> arena(slots),sort_tmp(slots);
