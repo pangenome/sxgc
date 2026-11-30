@@ -10,12 +10,12 @@ use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command as Process, Stdio};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [-K BANDS]";
+pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [-K BANDS] [--no-resume]";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
@@ -43,6 +43,10 @@ options:
                         contiguous groups, each written beside its own context
                         worker and assembled into the one container (default: 1,
                         the single chain)
+  --no-resume           discard this build's checkpoint.journal and the stage
+                        outputs it recorded, then build from zero (the file at -o
+                        is never touched); without it the identical command
+                        against the same -T adopts the stages the scratch proves
   -v, --verbose         print stage diagnostics and phase times to stderr
 ";
 
@@ -222,9 +226,9 @@ impl Receipt {
         let pair = |e: &str| e.split_once('=').map(|(k, v)| (k.to_string(), v.to_string()));
         let mut inputs = Vec::new();
         for e in f[3].split(';').filter(|e| !e.is_empty()) {
-            let mut z = e.splitn(3, '|');
-            inputs.push((z.next()?.to_string(), z.next()?.to_string()));
-            let _ = z.next();
+            // sha|path: the path is the remainder, so a path may contain '|'.
+            let (sha, path) = e.split_once('|')?;
+            inputs.push((path.to_string(), sha.to_string()));
         }
         let mut outputs = Vec::new();
         for e in f[4].split(';').filter(|e| !e.is_empty()) {
@@ -243,18 +247,37 @@ impl Receipt {
 }
 
 impl Journal {
-    /// Open (or start) the journal. `--no-resume` discards the previous scratch
-    /// wholesale, exactly as the tape route's `--no-resume` does.
-    fn open(at: &Path, fresh: bool) -> Result<Journal, Fail> {
-        let mut receipt = Vec::new();
-        if !fresh {
-            match fs::read_to_string(at) {
-                Ok(text) => receipt.extend(text.lines().filter_map(Receipt::parse)),
+    fn read(at: &Path) -> Result<Vec<Receipt>, Fail> {
+        match fs::read_to_string(at) {
+            Ok(text) => Ok(text.lines().filter_map(Receipt::parse).collect()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(Fail::Run(format!("{}: {e}", at.display()))),
+        }
+    }
+    /// Open the journal. `--no-resume` discards the previous checkpoint, exactly
+    /// as the tape route's `--no-resume` does: the records go, and with them the
+    /// claim on every stage output they name (the caller unlinks those), so
+    /// nothing stale can be adopted by the attempt that follows.
+    fn open(at: &Path, fresh: bool) -> Result<(Journal, Vec<PathBuf>), Fail> {
+        let previous = Journal::read(at)?;
+        if fresh {
+            let mut stale = Vec::new();
+            for r in &previous {
+                for (path, _, _) in &r.outputs {
+                    stale.push(PathBuf::from(path));
+                }
+            }
+            match fs::remove_file(at) {
+                Ok(()) => {}
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                 Err(e) => return Err(Fail::Run(format!("{}: {e}", at.display()))),
             }
+            return Ok((Journal { at: at.to_path_buf(), receipt: Vec::new() }, stale));
         }
-        Ok(Journal { at: at.to_path_buf(), receipt })
+        Ok((Journal { at: at.to_path_buf(), receipt: previous }, Vec::new()))
+    }
+    fn last(&self, name: &str) -> Option<&Receipt> {
+        self.receipt.iter().rev().find(|r| r.name == name)
     }
     fn append(&mut self, r: Receipt) -> Result<(), Fail> {
         // One line per stage, published and fsynced before the next stage consumes
@@ -266,69 +289,178 @@ impl Journal {
         self.receipt.push(r);
         Ok(())
     }
-    /// Adopt a recorded stage only when every recorded input still hashes the same
-    /// and every recorded output is on disk at its recorded size and sha. Anything
-    /// else re-runs that stage alone, and the line names the object that proved the
-    /// difference (`RESUME_REUSE_REFUSED`) instead of silently reusing stale bytes.
-    fn adopt(&self, name: &str, current: &[(PathBuf, String)], params: &[(&str, String)], phases: &mut Phases) -> bool {
-        let Some(r) = self.receipt.iter().rev().find(|r| r.name == name) else {
-            phases.note(&format!("RESUME_RERUN stage={name} reason=no_receipt"));
-            return false;
+    /// The filesystem's verdict on one stage: adopt it, or say by name why it must
+    /// run again. A stage is adopted when every recorded input still hashes the
+    /// same and every recorded output is on disk at its recorded size and sha; a
+    /// missing or corrupt output re-runs THAT stage alone. An input under the
+    /// scratch root that is simply GONE is a consumed spool, not a difference - the
+    /// stage that unlinked it only does so after its own output is durable, so the
+    /// output, not the spool, is the proof. A difference is named
+    /// (`RESUME_INPUT_CHANGED`, then `RESUME_REUSE_REFUSED`) and never silently
+    /// reused. Grants (`-m`, `-j`) are absent from the records on purpose.
+    fn verdict(&self, name: &str, params: &[(String, String)], scratch: &Path) -> Result<(), String> {
+        let Some(r) = self.last(name) else {
+            return Err(format!("RESUME_RERUN stage={name} reason=no_receipt"));
         };
         for (path, sha) in &r.inputs {
-            match current.iter().find(|(p, _)| p.to_string_lossy() == path.as_str()) {
-                None => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=input_absent path={path}"));
-                    return false;
+            let p = Path::new(path);
+            if !p.is_file() {
+                if p.starts_with(scratch) {
+                    resume_note(&format!("RESUME_INPUT_CONSUMED stage={name} path={path}"));
+                    continue;
                 }
-                Some((_, now)) if now != sha => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=input_sha256 path={path} stored={sha} current={now}"));
-                    return false;
+                return Err(format!("RESUME_RERUN stage={name} reason=input_absent path={path}"));
+            }
+            match sha256_file(p) {
+                Ok(now) if &now == sha => {}
+                Ok(now) => {
+                    resume_note(&format!(
+                        "RESUME_INPUT_CHANGED stage={name} path={path} stored_sha256={sha} current_sha256={now}"
+                    ));
+                    return Err(format!(
+                        "RESUME_REUSE_REFUSED stage={name} field=input_sha256 path={path} stored={sha} current={now}"
+                    ));
                 }
-                Some(_) => {}
+                Err(_) => return Err(format!("RESUME_RERUN stage={name} reason=input_unreadable path={path}")),
             }
         }
         for (path, sha, size) in &r.outputs {
             let p = Path::new(path);
             match fs::metadata(p) {
-                Err(_) => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_missing path={path}"));
-                    return false;
-                }
+                Err(_) => return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_missing path={path}")),
                 Ok(m) if m.is_file() && m.len() == *size => {}
                 Ok(m) => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_size path={path} stored={size} current={}", m.len()));
-                    return false;
+                    return Err(format!(
+                        "RESUME_REUSE_REFUSED stage={name} field=output_size path={path} stored={size} current={}",
+                        m.len()
+                    ))
                 }
             }
             match sha256_file(p) {
-                Ok(now) if now == *sha => {}
+                Ok(now) if &now == sha => {}
                 Ok(now) => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_sha256 path={path} stored={sha} current={now}"));
-                    return false;
+                    return Err(format!(
+                        "RESUME_REUSE_REFUSED stage={name} field=output_sha256 path={path} stored={sha} current={now}"
+                    ))
                 }
-                Err(_) => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field=output_unreadable path={path}"));
-                    return false;
-                }
+                Err(_) => return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_unreadable path={path}")),
             }
         }
         for (k, now) in params {
             match r.params.iter().find(|(pk, _)| pk == k) {
                 Some((_, stored)) if stored != now => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field={k} stored={stored} current={now}"));
-                    return false;
+                    return Err(format!("RESUME_REUSE_REFUSED stage={name} field={k} stored={stored} current={now}"))
                 }
                 Some(_) => {}
-                None => {
-                    phases.note(&format!("RESUME_REUSE_REFUSED stage={name} field={k}_unrecorded"));
-                    return false;
-                }
+                None => return Err(format!("RESUME_REUSE_REFUSED stage={name} field={k}_unrecorded")),
             }
         }
-        phases.note(&format!("RESUME_ADOPT stage={name} outputs={} bytes={}", r.outputs.len(), r.outputs.iter().map(|o| o.2).sum::<u64>()));
-        true
+        Ok(())
     }
+}
+
+/// The resume journal is `-v` only: a quiet build writes nothing to stdout or
+/// stderr, and these lines exist for the operator reissuing the command. They are
+/// the per-stage record of what the scratch proved, so they are printed once per
+/// attempt when asked for - never as a prediction.
+static RESUME_VERBOSE: AtomicBool = AtomicBool::new(false);
+
+fn resume_note(line: &str) {
+    if RESUME_VERBOSE.load(Ordering::Relaxed) {
+        eprintln!("{line}");
+    }
+}
+
+/// Print one stage's disposition. These lines are the per-stage journal the
+/// operator and the gates read, so they are printed once per attempt when `-v`
+/// is given.
+fn report_adopt(journal: &Journal, name: &str) {
+    let r = journal.last(name).expect("an adopted stage has a receipt");
+    resume_note(&format!(
+        "RESUME_ADOPT stage={name} outputs={} bytes={}",
+        r.outputs.len(),
+        r.outputs.iter().map(|o| o.2).sum::<u64>()
+    ));
+}
+
+/// A stage that has no mid-way checkpoint says so by name before it runs again:
+/// its unit of work is a row range the native stage owns from its first row, so a
+/// partial run is never presented as a finished one.
+fn report_rerun(name: &str, reason: &str) {
+    resume_note(reason);
+    resume_note(&format!("RESUME_STAGE_NOT_RESUMABLE stage={name} reason=mid_stage_boundary unit=rows"));
+}
+
+/// The scratch directory of this build, derived from the parts of the command
+/// that change what is built (never from `-m`/`-j`): reissuing the identical
+/// command lands in the same directory and adopts what it proves, while a
+/// different corpus, map, output or band count gets a directory of its own.
+fn scratch_dir(parent: &Path, raw: &Path, map: &Path, output: &Path, bands: usize) -> PathBuf {
+    let mut h = Sha256::new();
+    for part in [raw, map, output] {
+        h.update(part.as_os_str().as_bytes());
+        h.update([0u8]);
+    }
+    h.update((bands as u64).to_le_bytes());
+    let key = format!("{:x}", h.finalize());
+    parent.join(format!(".xsa-pfp-{}", &key[..16]))
+}
+
+/// The persistent scratch lock: a surviving stage of an earlier attempt still
+/// owns the directory, so a second build must not adopt it from underneath.
+fn lock_scratch(dir: &Path) -> Result<File, Fail> {
+    use std::os::fd::AsRawFd;
+    let at = dir.join("lock");
+    let f = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&at)
+        .map_err(|e| format!("{}: {e}", at.display()))?;
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        return Err(Fail::Run(format!(
+            "{}: another build owns this scratch directory (stop the surviving stages of the earlier attempt \
+             before restarting; do not delete the lock inode)",
+            dir.display()
+        )));
+    }
+    Ok(f)
+}
+
+/// Retire the working set of a stage that is about to run again, keeping only the
+/// column spools an adopted earlier stage owns. A re-run must not meet an artifact
+/// of the attempt it replaces - the posting payload refuses to be created over an
+/// existing one, and a stale row group would be folded as if it were this attempt's.
+fn retire_working_set(scratch: &Path, keep: &[&str]) -> Result<(), Fail> {
+    let mut stale: Vec<PathBuf> = Vec::new();
+    let entries = fs::read_dir(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+    for entry in entries {
+        let path = entry.map_err(|e| format!("{}: {e}", scratch.display()))?.path();
+        match path.file_name().and_then(|n| n.to_str()) {
+            Some("checkpoint.journal" | "lock" | "errors.log" | "columns") => {}
+            _ => stale.push(path),
+        }
+    }
+    let cols = scratch.join("columns");
+    if let Ok(entries) = fs::read_dir(&cols) {
+        for entry in entries {
+            let path = entry.map_err(|e| format!("{}: {e}", cols.display()))?.path();
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            if !keep.contains(&name) {
+                stale.push(path);
+            }
+        }
+    }
+    for path in &stale {
+        let gone = match fs::symlink_metadata(path) {
+            Err(_) => continue,
+            Ok(m) if m.is_dir() => fs::remove_dir_all(path),
+            Ok(_) => fs::remove_file(path),
+        };
+        gone.map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
 }
 
 /// CPUs this process may run on, the quantity `-j` defaults from and is capped by.
@@ -378,6 +510,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut sort_memory = None;
     let mut bands = 1usize;
     let mut verbose = false;
+    let mut no_resume = false;
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
@@ -443,6 +576,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 }
                 bands = n as usize;
             }
+            "--no-resume" => no_resume = true,
             "-v" | "--verbose" => verbose = true,
             _ => return Err(usage(format!("unrecognized arguments: {text}"))),
         }
@@ -478,7 +612,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         output: output.unwrap(),
         tmpdir,
         threads,
-        no_resume: false,
+        no_resume,
         sort_memory,
         bands,
         verbose,
@@ -1016,6 +1150,10 @@ fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
 /// The run grid a band cut must land on, named once for the refusals.
 const M1_BLOCK: u64 = 1024;
 
+/// The column spools `parse` and `rank` own: the only files of the scratch that a
+/// re-run of the row producer keeps, because another stage's receipt proves them.
+const PFP_COLUMNS: &[&str] = &["parse.u64", "phrases.ref", "inverse", "histogram"];
+
 /// The K context workers each built the range-local XSLICE02 partial for their
 /// own rows and, because they all read the same corpus map, the same document
 /// starts. Merging the partials in band order is the m20 payload the single
@@ -1099,11 +1237,9 @@ fn band_product(
     workers: &str,
     mem: u64,
     cap: u64,
+    sa_stride: u8,
 ) -> Result<(), Fail> {
     let glob = tmp.join("rows.%d");
-    // The m11 sampling density is ONE build decision: every band writer gets the
-    // same exponent, and the assembler then refuses any group that disagrees.
-    let sa_stride = sa_stride()?;
     eprintln!(
         "build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})",
         1u32 << sa_stride
@@ -1216,9 +1352,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if !a.docs_map.join("seps.bin").is_file() {
         return Err(Fail::Usage("--docs-map must contain seps.bin".into()));
     }
-    if fs::symlink_metadata(&a.output).is_ok() {
-        return Err(Fail::Usage(format!("output exists: {}", a.output.display())));
-    }
     // The one memory dial's default. It is deliberately NOT a multiple of the
     // input length: the indivisible two-symbol cell needs slots proportional to
     // the dictionary, not to n, and on real text a 1 GB Pile slice needs ~13x n
@@ -1257,27 +1390,77 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     };
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
 
-    let scratch = tempfile::Builder::new()
-        .prefix(".xsa-pfp-")
-        .tempdir_in(&tmp_parent)
-        .map_err(|e| format!("scratch in {}: {e}", tmp_parent.display()))?;
-    let stage = tempfile::Builder::new()
-        .prefix(".xsa-publish-")
-        .tempdir_in(&publish_parent)
-        .map_err(|e| format!("staging in {}: {e}", publish_parent.display()))?;
-    let tmp = scratch.path();
+    let tmp = scratch_dir(&tmp_parent, &raw, &a.docs_map, &a.output, a.bands);
+    fs::create_dir_all(&tmp).map_err(|e| format!("scratch {}: {e}", tmp.display()))?;
+    let _scratch_lock = lock_scratch(&tmp)?;
+    resume_note(&format!("PFP_SCRATCH path={}", tmp.display()));
+    RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
     let cols = tmp.join("columns");
-    fs::create_dir(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
+    fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
     let tape = cols.join("parse.u64");
     let refs = cols.join("phrases.ref");
     let hist = cols.join("histogram");
     let inv = cols.join("inverse");
-    let index = stage.path().join("index");
+    // The product is built INSIDE the scratch and hard-linked to -o, so a re-run
+    // rewrites the bytes the next attempt adopts, never the operator's file.
+    let index = tmp.join("index");
+    // The columns are this route's resume spools: with this set, the row producer
+    // keeps parse.u64/phrases.ref/inverse instead of unlinking them, so re-running
+    // one stage never has to re-parse the corpus to get its own input back.
+    std::env::set_var("XSA_PFP_KEEP_COLUMNS", "1");
+
+    let journal_at = tmp.join("checkpoint.journal");
+    let (mut journal, stale) = Journal::open(&journal_at, a.no_resume)?;
+    for path in &stale {
+        let _ = fs::remove_file(path);
+    }
+    if a.no_resume {
+        resume_note(&format!("RESUME_DISCARDED journal={} stage_outputs={}", journal_at.display(), stale.len()));
+    }
+    let raw_id = sha256_file(&raw)?;
+    let map_seps = a.docs_map.join("seps.bin");
+    let map_id = sha256_file(&map_seps)?;
+    let sa_stride = sa_stride()?;
+
+    let parse_out = vec![tape.clone(), refs.clone(), hist.clone()];
+    let rank_out = vec![inv.clone()];
+    let emit_out = vec![index.clone()];
+    let emit_name = if a.bands > 1 { "bands" } else { "emit" };
+    // Only what changes the bytes is recorded. The memory grant and the thread
+    // count are absent on purpose: they change the schedule, not the product, so
+    // reissuing with a different -m or -j adopts the same stage outputs.
+    let no_params: Vec<(String, String)> = Vec::new();
+    let emit_params = vec![
+        ("bands".to_string(), a.bands.to_string()),
+        ("sa_stride".to_string(), sa_stride.to_string()),
+    ];
+
+    let index_name = index.to_string_lossy().into_owned();
+    let product_at_output = match fs::symlink_metadata(&a.output) {
+        Err(_) => None,
+        Ok(_) => {
+            let recorded = journal
+                .last(emit_name)
+                .and_then(|r| r.outputs.iter().find(|o| o.0 == index_name).map(|o| o.1.clone()));
+            let have = sha256_file(&a.output)?;
+            match recorded {
+                Some(sha) if sha == have => Some(have),
+                _ => {
+                    return Err(Fail::Usage(format!(
+                        "output exists: {} (this scratch records no identical product; refusing to overwrite it - \
+                         give a new -o, or --no-resume to discard the scratch)",
+                        a.output.display()
+                    )))
+                }
+            }
+        }
+    };
 
     let errors = fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .create_new(true)
+        .create(true)
+        .truncate(true)
         .open(tmp.join("errors.log"))
         .map_err(|e| format!("create stage log: {e}"))?;
     let log = match a.verbose {
@@ -1287,21 +1470,44 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let mut phases = Phases { verbose: a.verbose, log, errors: if a.verbose { None } else { Some(errors) } };
 
     let start = Instant::now();
-    phases.run(
-        "parse",
-        &[vec![
-            tool(&tools, "pfp_parse"),
-            path_arg(&raw),
-            path_arg(&cols),
-            workers.clone().into(),
-            mem.to_string().into(),
-            // The parse owns the scratch alone: the key/inverse pair and the v10
-            // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
-            // cap and let it price its own peak composition (spilled runs and
-            // columns are live together) instead of inventing a fit check here.
-            budget.to_string().into(),
-        ]],
-    )?;
+    // What does the filesystem already prove? One verdict per stage, taken in plan
+    // order and AFTER the previous stage has settled, because a stage's inputs are
+    // the bytes its producer just wrote: a parse that re-derives identical columns
+    // leaves the rank receipt true, and a parse whose bytes differ names them
+    // (RESUME_INPUT_CHANGED) and takes the rank and the row producer with it.
+    let parse_ok = match journal.verdict("parse", &no_params, &tmp) {
+        Ok(()) => {
+            report_adopt(&journal, "parse");
+            true
+        }
+        Err(why) => {
+            report_rerun("parse", &why);
+            false
+        }
+    };
+    if !parse_ok {
+        // A re-run never inherits the bytes of the attempt it replaces: pfp_parse
+        // (rightly) refuses a column directory that is not empty, so the whole
+        // directory is retired rather than its three recorded files.
+        fs::remove_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
+        fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
+        phases.run(
+            "parse",
+            &[vec![
+                tool(&tools, "pfp_parse"),
+                path_arg(&raw),
+                path_arg(&cols),
+                workers.clone().into(),
+                mem.to_string().into(),
+                // The parse owns the scratch alone: the key/inverse pair and the v10
+                // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
+                // cap and let it price its own peak composition (spilled runs and
+                // columns are live together) instead of inventing a fit check here.
+                budget.to_string().into(),
+            ]],
+        )?;
+        journal.append(Receipt::build("parse", &parse_out, &[(raw.clone(), raw_id.clone())], no_params.clone())?)?;
+    }
     // The bitmap can open before the row producer retires its inputs.
     let bitmap = (n + 8) / 8;
     let tape_len = file_len(&tape)?;
@@ -1309,42 +1515,111 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if 2 * tape_len + refs_len + 2048 + bitmap > budget - reserve {
         return Err(Fail::Run("PFP columns, inverse and v10 bitmap exceed scratch budget".into()));
     }
-    let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
-    rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, mem, free, 1)?;
+    let rank_ok = match journal.verdict("rank", &no_params, &tmp) {
+        Ok(()) => {
+            report_adopt(&journal, "rank");
+            true
+        }
+        Err(why) => {
+            report_rerun("rank", &why);
+            false
+        }
+    };
+    if !rank_ok {
+        for path in &rank_out {
+            let _ = fs::remove_file(path);
+        }
+        let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
+        rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, mem, free, 1)?;
+        let ins = vec![(tape.clone(), sha256_file(&tape)?), (refs.clone(), sha256_file(&refs)?)];
+        journal.append(Receipt::build("rank", &rank_out, &ins, no_params.clone())?)?;
+    }
     let prepared = start.elapsed().as_secs_f64();
-    // pfp_rows closes AND unlinks tape, inverse and refs before opening its
-    // posting file. Count the histogram and simultaneous chi bitmap.
+    // pfp_rows closes its inputs before opening its posting file. Count the
+    // histogram and simultaneous chi bitmap.
     let cap = budget - reserve - 2048 - bitmap;
-    if a.bands > 1 {
-        band_product(&mut phases, &tools, &exe, &raw, &a.docs_map, &hist, tmp, &index, a.bands, &workers, mem, cap)?;
-    } else {
+    let emit_ok = match journal.verdict(emit_name, &emit_params, &tmp) {
+        Ok(()) => {
+            report_adopt(&journal, emit_name);
+            true
+        }
+        Err(why) => {
+            report_rerun(emit_name, &why);
+            false
+        }
+    };
+    if !emit_ok {
+        retire_working_set(&tmp, PFP_COLUMNS)?;
+        if a.bands > 1 {
+            // The band route's carried histogram is its OWN file: parse's spool must
+            // survive, because another attempt adopts it by sha.
+            let carries = tmp.join("histogram.carries");
+            band_product(&mut phases, &tools, &exe, &raw, &a.docs_map, &carries, &tmp, &index, a.bands, &workers, mem, cap, sa_stride)?;
+        } else {
             phases.run(
-            "stream+finish",
-            &[
-                vec![
-                    tool(&tools, "pfp_rows"),
-                    path_arg(&raw),
-                    path_arg(&cols),
-                    workers.clone().into(),
-                    mem.to_string().into(),
-                    cap.to_string().into(),
+                emit_name,
+                &[
+                    vec![
+                        tool(&tools, "pfp_rows"),
+                        path_arg(&raw),
+                        path_arg(&cols),
+                        workers.clone().into(),
+                        mem.to_string().into(),
+                        cap.to_string().into(),
+                    ],
+                    vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
+                    vec![
+                        tool(&tools, "xsa_finish"),
+                        "--from-rows".into(),
+                        path_arg(&hist),
+                        path_arg(&tmp.join("stream")),
+                        path_arg(&index),
+                    ],
                 ],
-                vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
-                vec![
-                    tool(&tools, "xsa_finish"),
-                    "--from-rows".into(),
-                    path_arg(&hist),
-                    path_arg(&tmp.join("stream")),
-                    path_arg(&index),
-                ],
-            ],
-        )?;
+            )?;
+        }
+        let ins = vec![
+            (raw.clone(), raw_id.clone()),
+            (map_seps.clone(), map_id.clone()),
+            (hist.clone(), sha256_file(&hist)?),
+            (tape.clone(), sha256_file(&tape)?),
+            (refs.clone(), sha256_file(&refs)?),
+            (inv.clone(), sha256_file(&inv)?),
+        ];
+        journal.append(Receipt::build(emit_name, &emit_out, &ins, emit_params.clone())?)?;
     }
     drop(phases);
-    // Same filesystem, atomic no-replace. No partial product at the public name,
-    // even if an upstream worker fails after emitting its last packet.
-    fs::hard_link(&index, &a.output).map_err(|e| format!("publish {}: {e}", a.output.display()))?;
-    fsync_dir(&publish_parent)?;
+    // The product this plan builds, by its own bytes.
+    let product = sha256_file(&index)?;
+    match product_at_output {
+        Some(have) if have == product => {
+            resume_note(&format!("BUILD_ALREADY_DONE container={product} path={}", a.output.display()));
+        }
+        Some(have) => {
+            // The file at -o is somebody's product, but not this plan's: the input
+            // changed (the refusal above named it), so the stale bytes are refused
+            // rather than overwritten.
+            return Err(Fail::Run(format!(
+                "OUTPUT_DIFFERS path={} product_sha256={product} current_sha256={have} (this plan builds a \
+                 different product than the file at -o; refusing to overwrite it - give a new -o)",
+                a.output.display()
+            )));
+        }
+        None => {
+            // Same filesystem, atomic no-replace. No partial product at the public
+            // name, even if an upstream worker fails after emitting its last packet.
+            fs::hard_link(&index, &a.output).map_err(|e| {
+                format!(
+                    "publish {} from {}: {e} (the product is published by link, so -T must be on the output's \
+                     filesystem)",
+                    a.output.display(),
+                    index.display()
+                )
+            })?;
+            fsync_dir(&publish_parent)?;
+            resume_note(&format!("BUILD_DONE container={product} path={}", a.output.display()));
+        }
+    }
     if a.verbose {
         let size = file_len(&a.output)?;
         eprintln!(

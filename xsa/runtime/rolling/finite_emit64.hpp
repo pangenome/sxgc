@@ -2,6 +2,7 @@
 #include "finite_emit_refine.hpp"
 #include "finite_tile_pipe64.hpp"
 #include "finite_cache_order64.hpp"
+#include <cstdio>
 #include <functional>
 #include <memory>
 namespace finiteemit {
@@ -96,7 +97,24 @@ struct Emit {
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+CELL*(sizeof(Band)+sizeof(unsigned))+team*sizeof(Stripe);
   return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(Planner::LIMIT)*sizeof(Job)+(2<<20);}
  static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
- void tile_wave(int sink,U lo,int lanes,const std::array<U,65>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks){
+ // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
+ // so a lane that drew cheap work comes back for more instead of idling behind
+ // a static modulo lane. Cost skew inside a full wave is per unit, not per
+ // range, so the queue is over slices and the ranges themselves are untouched.
+ // The queue decides WHO expands a slice, never WHEN its rows leave: the cat
+ // asks for slice i's pipe, drains it to its last packet, and only then asks
+ // for slice i+1, so the stream is in slice index order, not completion order.
+ struct SliceQueue {
+  std::mutex mu;std::condition_variable cv;std::vector<unsigned> owner;U next=0;unsigned refused=0;
+  explicit SliceQueue(U slices):owner(slices,~0u){}
+  U claim(unsigned lane){std::lock_guard<std::mutex> lock(mu);if(next==owner.size()){++refused;return next;}U i=next++;owner[i]=lane;cv.notify_all();return i;}
+  // Owner of slice i, waited for (never guessed): a lane can only be asked for a
+  // slice it actually claimed, and a blocked lane is always blocked on the head
+  // of its own pipe, which is the cat's next slice.
+  unsigned hold(U i,double& wait,rawview::Stop st){std::unique_lock<std::mutex> lock(mu);const double t=omp_get_wtime();
+   while(owner[i]==~0u){st.check();cv.wait_for(lock,std::chrono::milliseconds(50));}wait+=omp_get_wtime()-t;return owner[i];}
+ };
+ void order_wave(int sink,U lo,int lanes,const std::array<U,65>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks){
   double start=omp_get_wtime();std::vector<Tile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
   for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];if(job.exact){work.push_back({lo+j,at[j],job.d,prev,true});prev=job.anchor;continue;}
    for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
@@ -104,14 +122,24 @@ struct Emit {
     while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !cmp(last,span(arena[b]))){++b;if(!(b%16384))stop.check();}
     extended_cuts+=b-wanted;work.push_back({lo+j,a,b-a,prev,b==end});prev=last;a=b;}}
   need(!work.empty() && work.size()<=bound,"tile plan reservation");tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
-  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::array<Counts,64> results{};for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop));
-  // Static modulo lanes, all resident. A later full ring cannot prevent the head tile from running.
-  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");U rows=pipes[i%w]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets);
+  const double wave_start=omp_get_wtime();
+  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::array<Counts,64> results{};std::array<U,64> drawn{};for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop));
+  SliceQueue queue(work.size());double cat_wait=0;
+  // Slice index order is enforced HERE: the cat walks slice i in index order, reads
+  // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
+  // is not slice i, returning after that slice's last packet. Completion order cannot
+  // reach the sink, however the queue hands the slices out.
+  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets);
     need(rows>=z.len,"short tile");max_piece_rows=std::max(max_piece_rows,rows);over_queue+=rows>3*2048;emitted+=rows;if(z.last){need(emitted==mass,"tiled range mass mismatch");emitted=0;}
     if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");});
 #pragma omp parallel num_threads(w)
-  {int j=omp_get_thread_num();need(omp_get_num_threads()==w,"missing tile lane");auto& q=*pipes[j];for(U i=j;i<work.size();i+=w){auto& z=work[i];Counts c;q.begin(i);expand(plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);}q.close();}
-  cat.join();for(int j=0;j<w;++j){pipes[j]->drained();queue_blocked+=pipes[j]->blocked;add(totals,results[j]);}}
+  {int j=omp_get_thread_num();need(omp_get_num_threads()==w,"missing tile lane");auto& q=*pipes[j];
+   for(U i=queue.claim(unsigned(j));i<work.size();i=queue.claim(unsigned(j))){auto& z=work[i];Counts c;q.begin(i);expand(plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);drawn[j]+=z.len;}q.close();}
+  cat.join();for(int j=0;j<w;++j){pipes[j]->drained();queue_blocked+=pipes[j]->blocked;add(totals,results[j]);}
+  // Per-wave imbalance, visible whether the queue balanced the wave or not.
+  {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
+   std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu waves=%llu ranges=%u slices=%zu lanes=%d units=%llu units_per_lane_mean=%.2f units_per_lane_max=%llu wave_wall=%.6f cat_wait=%.6f refused_job=%u\n",
+    (unsigned long long)waves,(unsigned long long)waves,unsigned(lanes),work.size(),w,(unsigned long long)units,double(units)/double(w),(unsigned long long)max_drawn,omp_get_wtime()-wave_start,cat_wait,queue.refused);}}
  void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
   need(ix.bands.capacity()==CELL,"unexpected vector reservation");
   // The per-band layouts, the tile bookkeeping and the arena all scale with the
@@ -138,7 +166,7 @@ struct Emit {
    int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
    for(int j=0;j<lanes;++j)order(jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
-   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){tile_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
+   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
    for(int j=0;j<lanes;++j){edges[j]=prev;prev=jobs[lo+j].exact?jobs[lo+j].anchor:span(arena[at[j+1]-1]);pipes.emplace_back(std::make_unique<Pipe>(stop));}
    // All lanes are live (never a pool queued behind a blocked later range). Cat does no suffix comparisons.
    std::thread cat([&](){for(int j=0;j<lanes;++j)packets+=pipes[j]->cat(sink,jobs[lo+j].rows,sink_stats);});

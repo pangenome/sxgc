@@ -8,6 +8,21 @@ import sys
 import tempfile
 
 xsa = str(Path(sys.argv[1]).resolve())
+
+
+def no_publish_residue(root):
+    """Publication is still atomic: no staging directory ever survives."""
+    return not list(Path(root).glob('.xsa-publish-*'))
+
+
+def scratch_shape(parent):
+    """The retained scratch is keyed directories only: one per plan, each carrying
+    its journal. Anything else (a stray file, a .part, a staging dir) fails here."""
+    entries = sorted(p.name for p in Path(parent).iterdir())
+    assert all(e.startswith('.xsa-pfp-') for e in entries), entries
+    return len(entries)
+
+
 with tempfile.TemporaryDirectory() as directory:
     d = Path(directory)
     raw, index, scratch = d/'corpus', d/'index', d/'scratch dir'
@@ -45,7 +60,7 @@ with tempfile.TemporaryDirectory() as directory:
     small = [xsa, 'build', '--pfp', raw, '--docs-map', d, '-T', scratch, '-o', d/'bands', '-j', '1', '-K', '2']
     quality = run(small, False).stderr
     assert b'build --pfp: ' in quality and b'band' in quality, quality
-    assert not (d/'bands').exists() and not list(scratch.iterdir())
+    assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 1
     build = run(cmd)
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
     first = index.read_bytes()
@@ -55,19 +70,48 @@ with tempfile.TemporaryDirectory() as directory:
     assert int.from_bytes(first[table[20][2]+168:table[20][2]+176],'little')==1
     result=run([xsa,'query',index,'--count','banana']).stdout
     assert str(text.count(b'banana')).encode() in result,result
-    run(cmd,False); assert index.read_bytes()==first  # atomic no overwrite
+    # RESUME.md's contract, on this route: reissuing the IDENTICAL command against
+    # the same scratch adopts what the filesystem proves - byte-identical product,
+    # and no new scratch entry (adoption is not a second build).
+    entries = sorted(scratch.iterdir())
+    again = run([*cmd, '-v'])
+    assert b'BUILD_ALREADY_DONE' in again.stderr, again.stderr
+    assert again.stderr.count(b'RESUME_ADOPT stage=') == 3, again.stderr
+    assert index.read_bytes() == first
+    assert sorted(scratch.iterdir()) == entries, 'a no-work resume grew the scratch'
+    # Adoption must not become "accept whatever is at -o": a different file there
+    # is REFUSED, not adopted and not overwritten.
+    index.write_bytes(first[:-1])
+    foreign = run(cmd, False)
+    assert b'output exists' in foreign.stderr, foreign.stderr
+    assert index.stat().st_size == len(first) - 1
+    index.write_bytes(first)
     index.unlink()
     team = str(min(2,len(os.sched_getaffinity(0))))
+    # --no-resume is the one way to ask for the stages again: it discards this
+    # build's checkpoint and its stage outputs and rebuilds from zero.
     second = run([xsa,'build','--input',raw,'--scratch',scratch,'--pfp',
-                  '--docs-map',d,'--output',index,'--threads',team,'-v'])
+                  '--docs-map',d,'--output',index,'--threads',team,'-v','--no-resume'])
+    assert b'RESUME_DISCARDED' in second.stderr, second.stderr
     assert b'PFP_PARSE' in second.stderr and b'trigger_scans=1' in second.stderr and b'PFP_ROWS' in second.stderr
     assert index.read_bytes()==first  # deterministic across sort workers
-    index.unlink(); raw.write_bytes(bytes(range(256)))
-    assert b'256' in run(cmd,False).stderr and not index.exists()
+    # A changed input is refused BY NAME and its stale product is never adopted.
+    index.unlink()
+    raw.write_bytes(bytes(range(256)))
+    changed = sp.run([*cmd, '-v'], capture_output=True, timeout=120)
+    assert b'RESUME_INPUT_CHANGED' in changed.stderr, changed.stderr
+    assert str(raw).encode() in changed.stderr or b'seps.bin' in changed.stderr, changed.stderr
+    assert not index.exists() or index.read_bytes() != first, 'stale product adopted after the input changed'
+    index.unlink(missing_ok=True)
     raw.write_bytes(text)
-    assert b'workspace' in run([*cmd, '-m', '1K'],False).stderr and not index.exists()
+    assert b'workspace' in run([*cmd, '-m', '1K', '--no-resume'],False).stderr and not index.exists()
     # A downstream map error must cancel the other workers, not publish a short stream.
     (d/'seps.bin').write_bytes(b'bad map')
     run(cmd,False); assert not index.exists()
-    assert not list(scratch.iterdir()) and not list(d.glob('.xsa-publish-*'))
-print('build --pfp: query, document boundaries, deterministic bytes and error cleanup passed')
+    assert no_publish_residue(d)
+    # Two plans were built here (this command and the -K 2 one), so two keyed
+    # directories - one each, no per-run accumulation (checked above).
+    assert scratch_shape(scratch) == 2
+    keyed = [p for p in scratch.iterdir() if p.is_dir()]
+    assert all((p/'checkpoint.journal').is_file() for p in keyed), sorted(str(p) for p in keyed)
+print('build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed')
