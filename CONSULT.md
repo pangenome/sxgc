@@ -232,10 +232,15 @@ IS the adjusted number).
 Append-only, one record per line, `key=value`, fsync'd per record:
 
 ```
-CONSULT_OPEN      container/index_n/index_r/corpus/text_bytes/output/jobs/rss_cap_bytes/
-                  cap_gb/chunk_rows/left_default/windows/windows_format/batch_positions/
-                  arena_bytes/cache_bytes/index_rss_cap_bytes/docs_source/docs/exclude_source/
-                  exclude_doc_source/doc_restrict/doc_restrict_cap
+CONSULT_OPEN      container/container_sha/container_bytes/container_size/index_n/index_r/
+                  population_docs/population_text/corpus/corpus_bytes/text_bytes/output/jobs/
+                  rss_cap_bytes/cap_gb/chunk_rows/left_default/windows/windows_format/
+                  batch_positions/arena_bytes/cache_bytes/index_rss_cap_bytes/docs_source/docs/
+                  exclusion_mode/exclude_source/exclude_doc_source/doc_restrict/doc_restrict_cap
+                  (§9.2 identity: `container_sha` is the sha256 of the container's BYTES,
+                  `container_size` its size, `population_docs` the document population the
+                  evaluated text sits inside, `exclusion_mode` the §2.4 name of the
+                  exclusion every row's support carries)
 CONSULT_EXCLUSION exclude_source=0|1 exclude_doc_source=0|1
                   support_exclusion=none|position|document|position+document
                   position_exclusion_row_bit=2 document_exclusion_row_bit=5
@@ -256,6 +261,47 @@ CONSULT_DONE      positions/windows/seconds/positions_per_s/output_bytes/rows_sh
                   prefetch_calls/corpus_remaps/backpressure_events/windows_bytes_done/
                   excluded_rows/restricted_rows
 ```
+
+### 4.1 §9.2 identity, asserted on resume
+
+The journal names the container it was written against by the sha256 of its
+bytes, its size, its document population and the exclusion mode of its rows.
+`--resume` reads those four fields back out of the `CONSULT_OPEN` record and
+**refuses by name** when any of them disagrees with the container this run just
+opened (or when the journal carries no such field at all) — completed work is
+never continued into another container's bytes, and two exclusion modes are
+never appended into one row file:
+
+```
+xsa: error: consult: --resume REFUSED (§9.2): /tmp/rowsT.journal was written against a DIFFERENT container:
+  journal   container_sha=deadbeef… container_size=87192432
+  this run  container_sha=eac582ca1e51ead51239b60b1506c44cacf9b6713b675b16003f57fc4f3f98bd container_size=87192432
+```
+
+Gate: `gates/requirements_reporting.sh` (B).
+
+## 4a. Cost as a function of depth (§7.1/§7.4)
+
+Every operation that answers at a depth prints its cost on a **depth axis**,
+one `PER_DEPTH` line per depth it actually answered at, in the currency §7.1
+names — positions, `wall_s`, `core_s`, `core_s_per_position`, `block_decodes`,
+`block_decodes_per_position` — followed by one `PER_DEPTH_AXIS` line stating what
+the block-decode column counts (`container_block_cache` for a located answer,
+`member_decoded_once_at_load` for an in-memory member, whose per-position blocks
+are structurally zero):
+
+```
+PER_DEPTH op=cursor depth=8 positions=414 wall_s=0.009623 core_s=0.009640 core_s_per_position=0.000023285 block_decodes=0 block_decodes_per_position=0.000000
+PER_DEPTH_THIN op=cursor depth=1 positions=7 min_positions=32 note="too few samples at this depth to be meaningful (§7.4): …"
+PER_DEPTH_AXIS op=cursor depths=8 positions=3000 min_positions=32 block_decodes_source=member_decoded_once_at_load …
+```
+
+A bucket holding fewer than `min_positions` (32) answers is **stated as too thin
+to be meaningful** in the output (§7.4), never averaged into a rate somebody
+then quotes. The multi-depth operations are the cursor (one bucket per depth the
+walk stood at); `trie-stat`, `branch-of`, `relax`, `sample`, `read` and
+`project` answer at one depth, so their axis has one point — the same line
+shape, so every op's cost reads the same way.
 
 ## 5. Guarantees
 

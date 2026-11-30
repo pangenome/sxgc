@@ -357,6 +357,21 @@ fn journal_field<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .find_map(|kv| kv.strip_prefix(key).and_then(|r| r.strip_prefix('=')))
 }
 
+/// §9.2: the identity a journal names for the container it was written against.
+/// Read back on `--resume` so a resumed run can ASSERT that the container it is
+/// opening is the one the completed work was done on - a sha/size/population or
+/// exclusion mismatch is refused by name, never continued into.
+fn journal_open_field(path: &str, key: &str) -> Option<String> {
+    let data = std::fs::read(path).ok()?;
+    for raw in data.split_inclusive(|&b| b == b'\n') {
+        let line = String::from_utf8_lossy(&raw[..raw.len().saturating_sub(1)]);
+        if line.starts_with("CONSULT_OPEN ") {
+            return journal_field(&line, key).map(|v| v.to_string());
+        }
+    }
+    None
+}
+
 /// Parse the LAST commit record of a journal.
 ///
 /// "Complete" means: the line ends with a newline (so the writer's fsync'd
@@ -1482,6 +1497,13 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
     };
     let journal_path = format!("{output}.journal");
     let row_version = if rows_v4 { CONSULT_VERSION_V4 } else { CONSULT_VERSION };
+    // §9.2 IDENTITY: the container this run opens is named by the digest of its
+    // BYTES, its size and its document population, and the exclusion mode the rows
+    // carry. Computed once, before anything is read from the journal, so a resume
+    // can assert agreement instead of assuming it.
+    let container_sha = crate::ctx::container_sha256(&container);
+    let container_size = std::fs::metadata(&container).map(|m| m.len()).unwrap_or(0);
+    let support_exclusion = support_exclusion_label(exclude_source, exclude_doc_source);
 
     // ---------------- resume: discard the torn tail, verify the committed prefix
     let mut start = ConsultCommit {
@@ -1508,6 +1530,38 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
                 "consult: --resume: output {output} is not there to resume: {e}"
             ))
         });
+        // §9.2: THE JOURNAL NAMES THE CONTAINER, AND A RESUME AGREES WITH IT.
+        // A journal from another container (or another size, or another exclusion
+        // mode) describes work this run cannot continue: refused by name, with both
+        // identities printed, before a single row is appended.
+        let have = |k: &str| {
+            journal_open_field(&journal_path, k).unwrap_or_else(|| {
+                die(&format!(
+                    "consult: --resume REFUSED (§9.2): {journal_path} carries no CONSULT_OPEN \
+                     {k}= field, so the identity of the container the completed work was done on \
+                     is unknown; resume is only sound against a journal that names it"
+                ))
+            })
+        };
+        let (j_sha, j_size, j_excl) =
+            (have("container_sha"), have("container_size"), have("exclusion_mode"));
+        if j_sha != container_sha || j_size != container_size.to_string() {
+            die(&format!(
+                "consult: --resume REFUSED (§9.2): {journal_path} was written against a DIFFERENT \
+                 container:\n  journal   container_sha={j_sha} container_size={j_size}\n  this run  \
+                 container_sha={container_sha} container_size={container_size} ({container})\n\
+                 the completed work is against another container's bytes and is never continued \
+                 into this one"
+            ));
+        }
+        if j_excl != support_exclusion {
+            die(&format!(
+                "consult: --resume REFUSED (§9.2/§2.3): {journal_path} was written with \
+                 exclusion_mode={j_excl} but this run carries exclusion_mode={support_exclusion}; \
+                 the rows of the two runs would not be the same statistic, so they are not appended \
+                 into one file"
+            ));
+        }
         if m.len() < commit.output_bytes {
             die(&format!(
                 "consult: --resume: output {output} is {} bytes but the journal's last commit (seq \
@@ -1844,18 +1898,22 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
     let mut journal = ConsultJournal::open_append(&journal_path);
     if start.seq == 0 {
         journal.line(&format!(
-            "CONSULT_OPEN container={} container_bytes={} index_n={} index_r={} corpus={} \
+            "CONSULT_OPEN container={} container_sha={} container_bytes={} container_size={} \
+             index_n={} index_r={} population_docs={} population_text=in_index corpus={} \
              corpus_bytes={} text_bytes={} output={} format=rows version={} jobs={} rss_cap_bytes={} cap_gb={} \
              chunk_rows={} left_default={} windows={} windows_bytes={} windows_format={} \
              batch_positions={} arena_bytes={} cache_bytes={} index_rss_cap_bytes={} \
-             docs_source={} docs={} exclude_source={} exclude_doc_source={} doc_restrict={} \
+             docs_source={} docs={} exclusion_mode={} exclude_source={} exclude_doc_source={} doc_restrict={} \
              doc_restrict_cap={} \
              boundary_mode={} boundary_cap={} boundary_strict={} trie={} sep_framing_verified={} \
              law=no_match_may_cross_a_document_boundary spine_cut=document_base",
             container,
-            std::fs::metadata(&container).map(|m| m.len()).unwrap_or(0),
+            container_sha,
+            container_size,
+            container_size,
             index_n,
             index_r,
+            docs.as_ref().map(|d| d.docs).unwrap_or(0),
             corpus_path,
             corpus.len,
             text_len,
@@ -1875,6 +1933,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
             index.rss_cap(),
             docs_source,
             docs.as_ref().map(|d| d.docs).unwrap_or(0),
+            support_exclusion,
             u8::from(exclude_source),
             u8::from(exclude_doc_source),
             u8::from(doc_restrict),
@@ -3304,6 +3363,8 @@ pub fn read_command(raw: &[std::ffi::OsString]) {
         lf_steps as f64 / rows.max(1) as f64,
         cx.steps + cx.ranks
     );
+    // §7.1/§7.4: `read` answers at ONE depth (the token's), stated as the depth axis.
+    crate::ctx::report_depth_cost("read", a.tok.depth as u32, rows, wall_s, core_s, 0, false);
 }
 
 /// ONE §6.5 read of a located row: the continuation bytes after `depth` at
@@ -3456,6 +3517,8 @@ pub fn project_command(raw: &[std::ffi::OsString]) {
         core_s / width.max(1) as f64,
         lf_steps as f64 / width.max(1) as f64
     );
+    // §7.1/§7.4: `project` answers at ONE depth (the token's), stated as the depth axis.
+    crate::ctx::report_depth_cost("project", depth as u32, width, wall_s, core_s, 0, false);
 }
 
 #[cfg(test)]

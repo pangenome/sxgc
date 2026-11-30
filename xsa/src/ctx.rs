@@ -1899,6 +1899,111 @@ pub(crate) fn cpu_seconds() -> f64 {
     ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
 }
 
+// --------------------------------------------------- §7.1/§7.4 per-depth cost
+//
+// §7.1 asks every operation for its own cost in wall time, core-seconds and
+// decoded blocks; §7.4 asks for it AS A FUNCTION OF DEPTH, because the
+// information an answer carries is not linear in depth and neither is its cost
+// (§8). One bucket per depth an operation actually answered at, so a consumer
+// can see which depths carried the work instead of one average over a mixed
+// population.
+/// Below this many positions a depth bucket is too thin to quote a rate; the
+/// report says so in the output rather than letting an average imply precision.
+pub(crate) const PER_DEPTH_MIN_POSITIONS: u64 = 32;
+
+#[derive(Default, Clone, Copy)]
+struct DepthBucket {
+    positions: u64,
+    wall_ns: u64,
+    core_ns: u64,
+    decoded_blocks: u64,
+}
+
+/// The depth axis of one operation's cost: `charge` once per answered position.
+pub(crate) struct DepthCost {
+    buckets: std::collections::BTreeMap<u32, DepthBucket>,
+    decoded_blocks_measured: bool,
+}
+
+impl DepthCost {
+    /// `decoded_blocks_measured=false` for an operation whose structure is an
+    /// in-memory member decoded once at load: its per-position block decodes are
+    /// structurally zero and the report says which of the two it is.
+    pub(crate) fn new(decoded_blocks_measured: bool) -> DepthCost {
+        DepthCost { buckets: std::collections::BTreeMap::new(), decoded_blocks_measured }
+    }
+
+    pub(crate) fn charge(&mut self, depth: u32, wall_ns: u64, core_ns: u64, decoded_blocks: u64) {
+        let b = self.buckets.entry(depth).or_default();
+        b.positions += 1;
+        b.wall_ns += wall_ns;
+        b.core_ns += core_ns;
+        b.decoded_blocks += decoded_blocks;
+    }
+
+    /// `op` is the operation name every `COST` line of that operation carries.
+    pub(crate) fn report(&self, op: &str) {
+        let mut total = 0u64;
+        for (depth, b) in &self.buckets {
+            total += b.positions;
+            let per = b.positions as f64;
+            println!(
+                "PER_DEPTH op={op} depth={depth} positions={} wall_s={:.6} core_s={:.6} \
+                 core_s_per_position={:.9} block_decodes={} block_decodes_per_position={:.6}",
+                b.positions,
+                b.wall_ns as f64 * 1e-9,
+                b.core_ns as f64 * 1e-9,
+                b.core_ns as f64 * 1e-9 / per,
+                b.decoded_blocks,
+                b.decoded_blocks as f64 / per,
+            );
+            if b.positions < PER_DEPTH_MIN_POSITIONS {
+                println!(
+                    "PER_DEPTH_THIN op={op} depth={depth} positions={} min_positions={} \
+                     note=\"too few samples at this depth to be meaningful (§7.4): the \
+                     per-position rates on the line above are this bucket's counts, not a rate \
+                     anybody should quote\"",
+                    b.positions, PER_DEPTH_MIN_POSITIONS
+                );
+            }
+        }
+        println!(
+            "PER_DEPTH_AXIS op={op} depths={} positions={} min_positions={} \
+             block_decodes_source={} law=\"cost is reported as a function of depth because the \
+             information an answer carries is not linear in depth and the cost is not either \
+             (§7.4)\"",
+            self.buckets.len(),
+            total,
+            PER_DEPTH_MIN_POSITIONS,
+            if self.decoded_blocks_measured { "container_block_cache" } else { "member_decoded_once_at_load" },
+        );
+    }
+}
+
+/// §7.1/§7.4 for an operation that answers at ONE depth (a node command): the
+/// same `PER_DEPTH` line shape, so every op's cost reads the same way.
+pub(crate) fn report_depth_cost(
+    op: &str,
+    depth: u32,
+    positions: u64,
+    wall_s: f64,
+    core_s: f64,
+    decoded_blocks: u64,
+    decoded_blocks_measured: bool,
+) {
+    let mut c = DepthCost::new(decoded_blocks_measured);
+    c.buckets.insert(
+        depth,
+        DepthBucket {
+            positions,
+            wall_ns: (wall_s * 1e9) as u64,
+            core_ns: (core_s * 1e9) as u64,
+            decoded_blocks,
+        },
+    );
+    c.report(op);
+}
+
 // --------------------------------------------------------------- SA from the LF cycle
 //
 // The ordered stream the builder consumes is the suffix array itself. A lite
@@ -3330,7 +3435,14 @@ fn cursor(args: &[String]) {
     let mut node = trie.root();
     let (mut probes, mut relaxes, mut positions) = (0u64, 0u64, 0u64);
     let (mut dmin, mut dmax_seen) = (u64::MAX, 0u64);
+    // §7.1/§7.4: one bucket per depth this walk actually answered at, charged with
+    // the position's OWN measured wall and process-CPU time. The trie member is
+    // decoded once at load, so a position costs no block decode and the report
+    // names that rather than printing a zero nobody can interpret.
+    let mut depth_cost = DepthCost::new(false);
     for p in start..end {
+        let pos_wall = std::time::Instant::now();
+        let pos_cpu0 = cpu_seconds();
         // EXTEND, else RELAX: the window is text[p+1-l..=p], and the longest window
         // present at p+1 is at most l+1.
         let top = (l + 1).min(dmax).min(p + 1);
@@ -3404,6 +3516,12 @@ fn cursor(args: &[String]) {
         dmin = dmin.min(depth);
         dmax_seen = dmax_seen.max(depth);
         positions += 1;
+        depth_cost.charge(
+            depth as u32,
+            pos_wall.elapsed().as_nanos() as u64,
+            ((cpu_seconds() - pos_cpu0).max(0.0) * 1e9) as u64,
+            0,
+        );
     }
     let wall_s = wall.elapsed().as_secs_f64();
     let core_s = cpu_seconds() - cpu0;
@@ -3422,6 +3540,7 @@ fn cursor(args: &[String]) {
         text.len(),
         if docset_label.is_empty() { "none" } else { &docset_label }
     );
+    depth_cost.report("cursor");
 }
 
 /// §3.2's second process: re-open a FILE of tokens against this container and print
@@ -3652,6 +3771,7 @@ fn sample(args: &[String]) {
         );
     }
     let (mut cx, mut lf_steps, mut located) = (index.ctx(), 0u64, 0u64);
+    let decodes0 = index.cache_stats().2;
     for (i, &row) in rows.iter().enumerate() {
         let (pos, steps) = cx.locate_steps(row);
         lf_steps += steps;
@@ -3684,6 +3804,18 @@ fn sample(args: &[String]) {
         lf_steps as f64 / per,
         cx.steps + cx.ranks,
         rng.draws
+    );
+    // §7.1/§7.4: the sample answers at ONE depth (the node's), so its cost axis has
+    // one point - and when k is below the thin-bucket floor the report says the
+    // per-position rate is not a rate to quote.
+    report_depth_cost(
+        "sample",
+        depth as u32,
+        located,
+        wall_s,
+        core_s,
+        index.cache_stats().2.saturating_sub(decodes0),
+        true,
     );
 }
 
@@ -3959,6 +4091,8 @@ pub fn command(cmd: &str, args: &[String]) {
         "relax" if args.iter().any(|a| a == "--batch") => batch("relax", args),
         "branch-of" => {
             let pos = positionals(args, &["--node"]);
+            let wall = std::time::Instant::now();
+            let cpu0 = cpu_seconds();
             let cross_doc = args.iter().any(|a| a == "--cross-doc");
             let node_tok = opt_value(args, "--node");
             need(
@@ -3983,6 +4117,11 @@ pub fn command(cmd: &str, args: &[String]) {
                     println!("present count={} depth={} children={}", st.count, st.depth, st.children.len());
                     println!("{}", exclusion_state_line(node, st.depth));
                     print!("{}", branch_lines(&st));
+                    let (wall_s, core_s) = (wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
+                    println!("COST cmd=branch-of positions=1 wall_s={wall_s:.6} core_s={core_s:.6}");
+                    // §7.1/§7.4: the top-k of a branch histogram is ONE node's answer,
+                    // so its depth axis is that node's depth.
+                    report_depth_cost("branch-of", st.depth as u32, 1, wall_s, core_s, 0, false);
                 }
             }
         }
@@ -4016,6 +4155,10 @@ pub fn command(cmd: &str, args: &[String]) {
             }
             println!("COST cmd=trie-stat wall_s={:.6} core_s={:.6}",
                 wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
+            // §7.1/§7.4: the depth axis of a one-node answer is the node's own depth.
+            let (wall_s, core_s) = (wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
+            let answered_depth = found.map(|n| trie.node_depth(n)).unwrap_or(0);
+            report_depth_cost("trie-stat", answered_depth as u32, 1, wall_s, core_s, 0, false);
         }
         "relax" => {
             let wall = std::time::Instant::now();
@@ -4076,6 +4219,8 @@ pub fn command(cmd: &str, args: &[String]) {
             println!("{}", exclusion_state_line(node, st.depth));
             println!("COST cmd=relax wall_s={:.6} core_s={:.6}",
                 wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
+            let (wall_s, core_s) = (wall.elapsed().as_secs_f64(), cpu_seconds() - cpu0);
+            report_depth_cost("relax", st.depth as u32, 1, wall_s, core_s, 0, false);
         }
         "relax-stat" => relax_stat(args),
         "trie-bench" => trie_bench(args),
