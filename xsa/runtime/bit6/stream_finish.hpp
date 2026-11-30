@@ -213,7 +213,7 @@ struct Blocks {
                 fixes.push_back({previous_group, previous_run, r.c, samples.lastSampleOcc[r.c] - previous_occ});
             sample_group[r.c] = group;
         }
-        if (!(gk%PF_RUNSTART_STRIDE)) sparse.push_back(r.t);
+        if (!(gk%pf_sa_every())) sparse.push_back(r.t);
         heads.msb(code.codes[r.c],unsigned(code.lens[r.c])); lengths.gamma(r.len);
         if (!(++runs%M1_BLOCK_RUNS)) block();
     }
@@ -660,7 +660,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const double chi_s=now_s()-s;s=now_s();
     out.begin(4,4,0);out.num(0x434e4158,4);out.num(0);
     out.begin(7,7,256);out.write(codes.map,sizeof(codes.map));out.begin(10,110,blocks.runs);
-    out.begin(11,111,blocks.sparse.size());out.num(10);out.num(blocks.sparse.size());out.write(blocks.sparse.data(),8*blocks.sparse.size());
+    out.begin(11,111,blocks.sparse.size());out.num(pf_sa_stride());out.num(blocks.sparse.size());out.write(blocks.sparse.data(),8*blocks.sparse.size());
+    fprintf(stderr,"XSA_FINISH_M11 stride=%u every=%llu samples=%zu runs=%llu source=configured\n",
+            pf_sa_stride(),(unsigned long long)pf_sa_every(),blocks.sparse.size(),(unsigned long long)blocks.runs);
     blocks.samples.write(out,blocks.runs);
     const uint64_t global_runs=blocks.run_base+blocks.runs;
     if (group) {

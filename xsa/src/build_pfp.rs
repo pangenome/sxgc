@@ -45,6 +45,32 @@ options:
   -v, --verbose         print stage diagnostics and phase times to stderr
 ";
 
+/// m11's sampled-SA stride exponent: the build configuration for the locate
+/// anchors, one anchor per `2^k` run tails. Every content-path operation
+/// (`sample`, `read`, `matches`) LF-walks from the nearest anchor, so this
+/// exponent sets its per-position cost. 6 = 1/64 is the operator-approved
+/// default (docs/sa_sample_density.md): it costs 6 % of the index and cuts the
+/// mean walk per locate from ~512 runs to ~32. `XSA_SA_STRIDE` overrides it for
+/// the fixture builds that measure one density against another; the public CLI
+/// has no knob, and each container declares the value it used in m11's header.
+pub const SA_STRIDE_DEFAULT: u8 = 6;
+pub const SA_STRIDE_MIN: u8 = 4;
+pub const SA_STRIDE_MAX: u8 = 10;
+
+fn sa_stride() -> Result<u8, Fail> {
+    let Some(text) = std::env::var_os("XSA_SA_STRIDE") else {
+        return Ok(SA_STRIDE_DEFAULT);
+    };
+    let text = text.to_string_lossy().into_owned();
+    match text.parse::<u8>() {
+        Ok(k) if (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(&k) => Ok(k),
+        _ => Err(Fail::Usage(format!(
+            "XSA_SA_STRIDE must be a decimal exponent in {SA_STRIDE_MIN}..={SA_STRIDE_MAX} \
+             (m11 samples one run tail in 2^k); got '{text}'"
+        ))),
+    }
+}
+
 /// A construction failure, kept distinct so the exit code and the wording stay
 /// the ones the previous orchestrator produced.
 enum Fail {
@@ -885,6 +911,13 @@ fn band_product(
     cap: u64,
 ) -> Result<(), Fail> {
     let glob = tmp.join("rows.%d");
+    // The m11 sampling density is ONE build decision: every band writer gets the
+    // same exponent, and the assembler then refuses any group that disagrees.
+    let sa_stride = sa_stride()?;
+    eprintln!(
+        "build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})",
+        1u32 << sa_stride
+    );
     let manifest = tmp.join("bands.json");
     let rows = |band: usize| tmp.join(format!("rows.{band}"));
     let groups = tmp.join("groups");
@@ -960,7 +993,7 @@ fn band_product(
             argv.push("--carry-in".into());
             argv.push(path_arg(&received.join(format!("carry.{band}"))));
         }
-        chain.push(Stage { label: format!("band {band} writer"), argv, rows: rows(band), echo: 0, stdout: Sink::Log, env: Vec::new() });
+        chain.push(Stage { label: format!("band {band} writer"), argv, rows: rows(band), echo: 0, stdout: Sink::Log, env: vec![("XSA_SA_STRIDE", sa_stride.to_string().into())] });
     }
     let tails = phases.concurrent(&ready, &chain)?;
     let trailers = Instant::now();

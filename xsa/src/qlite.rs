@@ -25,7 +25,7 @@
 //! | m1  | RLBWT runs (codec 116: block-compressed blocks + trailing block directory) and the C table |
 //! | m5  | chi witness set — **not read**: exact matching never needs it |
 //! | m10 | LF starts — **declared, zero bytes** ("derived"); we derive them |
-//! | m11 | locate anchors: the tail SA of every 1024th run |
+//! | m11 | locate anchors: the tail SA of every `2^exponent`-th run (the member's own header) |
 //! | m12, m13 | run starts and the per-symbol run directory (the two-level bisects) |
 //! | m15 | document starts — the no-cross law's structure (never optional here) |
 //! | m20 | the context trie (consult/seeds' top-of-tree arm) |
@@ -105,6 +105,13 @@ const CACHE_SHARDS: usize = 64;
 /// Reader-only: how many blocks the open-time fail-loud audit samples. Shapes
 /// the audit's cost (~2 decodes each), never how a run is addressed.
 const M1_AUDIT_BLOCKS: u64 = 1024;
+/// The m11 sampled-SA exponents this reader supports, one anchor per
+/// `2^exponent` run tails. 4..=10 spans 1/16 (the densest a build may declare)
+/// through 1/1024 (every container built before the 1/64 default). The exponent
+/// is the MEMBER's, read from its header; anything outside this range is
+/// refused by name rather than walked with an assumed interval.
+const M11_STRIDE_MIN: u64 = 4;
+const M11_STRIDE_MAX: u64 = 10;
 /// Reader-only: the RSS governor's budget. A random walk over the container
 /// mapping faults pages of it into this process, so without a governor the RSS
 /// would track the container's size even though nothing is decoded. The budget is
@@ -766,8 +773,8 @@ pub struct Index {
     rd: RunDir,
     /// m11 anchor area inside the mapping: the anchor of run `k` is
     /// `u64_at(map, anchors_off + 16 + 8*(k/stripe))`. Read straight out of the
-    /// mapping - there is no anchor column in RAM (at pile scale that column is
-    /// 245 MB and every locate touches one cell of it).
+    /// mapping - there is no anchor column in RAM (at 1/64 that column is
+    /// 3.9 GB at pile scale and every locate touches one cell of it).
     anchors_off: u64,
     stripe: u64,
     /// THE DECODED-BLOCK CACHE: `CACHE_SHARDS` independently locked LRU caches
@@ -1282,17 +1289,36 @@ impl Index {
             return Err("m13 areas are not 8-byte aligned".into());
         }
 
-        // ---- m11: tail SA of every 1024th run (unchanged by this format change)
+        // ---- m11: tail SA of every `stripe`-th run. The stride is the
+        // CONTAINER's own number (m11 header word 0 is its exponent), so a
+        // container is read at the density it was built with - 1/64 for every
+        // build since docs/sa_sample_density.md, 1/1024 for the older ones. An
+        // exponent this reader does not support is refused BY NAME: the walk it
+        // implies is not one the anchors can serve.
         let m = reader.member(11);
         let a = reader.slice(m.offset, m.bytes);
-        if m.count != (r + 1023) / 1024 || m.bytes != 16 + 8 * m.count {
-            return Err(format!("m11 anchor size {} / count {}", m.bytes, m.count));
+        if m.bytes < 16 {
+            return Err(format!("m11 anchor member is {} bytes, shorter than its header", m.bytes));
         }
         let exponent = u64_at(a, 0);
-        let stripe = 1u64 << exponent;
-        if stripe != 1024 || u64_at(a, 8) != m.count {
+        if !(M11_STRIDE_MIN..=M11_STRIDE_MAX).contains(&exponent) {
             return Err(format!(
-                "m11 anchor header mismatch: stride {stripe}, count field {}, directory {}",
+                "m11 anchor stride 1/{} (exponent {exponent}) is not supported: this reader\n  \
+                 knows exponents {M11_STRIDE_MIN}..={M11_STRIDE_MAX} (one anchor per 2^exponent run\n  \
+                 tails); the container declares its own and is never guessed at",
+                1u64.checked_shl(exponent as u32).unwrap_or(0),
+            ));
+        }
+        let stripe = 1u64 << exponent;
+        if m.count != r.div_ceil(stripe) || m.bytes != 16 + 8 * m.count {
+            return Err(format!(
+                "m11 anchor size {} / count {} does not match stride 1/{stripe} over {r} runs",
+                m.bytes, m.count
+            ));
+        }
+        if u64_at(a, 8) != m.count {
+            return Err(format!(
+                "m11 anchor header mismatch: stride 1/{stripe}, count field {}, directory {}",
                 u64_at(a, 8),
                 m.count
             ));
@@ -1731,6 +1757,11 @@ impl Index {
     pub fn r(&self) -> u64 {
         self.reader.r
     }
+    /// m11's sampled-SA stride and sample count, as the member declares them.
+    #[inline]
+    pub fn anchor_count(&self) -> u64 {
+        self.reader.member(11).count
+    }
     /// A fresh per-pattern working set. All the data a step needs lives in the
     /// shared decoded-block cache, so this is just this pattern's counters.
     pub fn ctx(&self) -> Ctx<'_> {
@@ -2096,12 +2127,15 @@ impl<'a> Ctx<'a> {
     }
     /// `(text position, LF steps walked)` of BWT row `row`.
     ///
-    /// m11 stores the *raw* SA coordinate of the tail row of runs 0, 1024, 2048,
-    /// ... (bit6/xsa_finish.cpp: `if (idx % 1024 == 0) write(v.t)`), in the same
-    /// coordinate system as the container's `n`. LF maps row i to the row whose
-    /// SA is i-1, so walking LF `steps` times RAISES the text position by
-    /// `steps`: `position = anchor + steps (mod n)`. The anchor is read straight
-    /// out of the mapping (m11 is 0.008 n at pile scale and never enters the heap).
+    /// m11 stores the *raw* SA coordinate of the tail row of runs 0, `stripe`,
+    /// 2·`stripe`, ... (bit6: `if (idx % every == 0) write(v.t)`), where `stripe`
+    /// is the MEMBER's header exponent - 64 for a build since
+    /// docs/sa_sample_density.md, 1024 for the containers built before it. It is
+    /// in the same coordinate system as the container's `n`. LF maps row i to the
+    /// row whose SA is i-1, so walking LF `steps` times RAISES the text position
+    /// by `steps`: `position = anchor + steps (mod n)`. The anchor is read
+    /// straight out of the mapping (m11 is 0.06 n at 1/64 and never enters the
+    /// heap), and the walk is therefore bounded by `stripe` runs.
     pub fn locate_steps(&mut self, row: u64) -> (u64, u64) {
         let n = self.idx.reader.n;
         let stripe = self.idx.stripe;
@@ -3142,6 +3176,7 @@ pub fn command(args: &[std::ffi::OsString], byte_certificate: bool) {
     eprintln!(
         "QLITE_BUILD runs={} decoded_bytes={} stages=[{}] build_ms={:.1} n={} threads={} patterns={} \
          m1_block_runs={} m1_blocks={} rundir_l2={} rundir_occ_stride={} rundir_gap={} \
+         m11_stride={} m11_samples={} \
          cache_bytes={} cache_slots={} rss_cap_bytes={}",
         index.r(),
         index.decoded_bytes,
@@ -3155,6 +3190,8 @@ pub fn command(args: &[std::ffi::OsString], byte_certificate: bool) {
         index.rundir_stride,
         index.rd.occ_stride,
         index.rd.run_gap,
+        index.stripe,
+        index.anchor_count(),
         index.cache_bytes(),
         index.cache_slots,
         index.rss_cap

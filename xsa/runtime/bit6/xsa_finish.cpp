@@ -7,7 +7,7 @@
 // in the corpus; no text is ever materialized to disk - supervisor decision
 // 2A, 2026-10-10; the adapter identity is gated byte-exact against the
 // banked 1GB pftext; PFCK uses an independent, exact suffix-hash grid), and produces the PILE LITE container {m1
-// runs, m4 anchors, m5 chi EF, m7 remap, m10 LF, m11 sparse 1/1024 tails}
+// runs, m4 anchors, m5 chi EF, m7 remap, m10 LF, m11 sampled SA anchors}
 // (members 2/8/9 belong to the WARM container; supervisor decision 1A).
 //
 // Bounded scaffolding throughout - no whole-file agg/ssa/ssa_t/head_sa and
@@ -3352,6 +3352,37 @@ static constexpr uint64_t PF_RUNDIR_GAP = 1024;
 // arrays are read whole at open and bisected in cache, and the level-1 window
 // one level below them is what a lookup actually touches.
 static constexpr uint64_t PF_RUNSTART_L2 = 65536;   // runs per m12 level-2 cell
+// m11: the sampled-SA anchors, one per 2^PF_SA_STRIDE run TAILS. `locate`
+// LF-walks from the nearest anchor, so this exponent is the constant that sets
+// the content path's per-position cost (docs/sa_sample_density.md). The value
+// actually used rides m11's header, so a container is read at the stride it was
+// built with; the assembler refuses a stride outside the supported range or
+// groups that disagree on it, and the reader (xsa/src/qlite.rs) refuses an
+// exponent it does not support BY NAME rather than guessing.
+static constexpr unsigned PF_SA_STRIDE_DEFAULT = 6;   // 1/64: ~32 LF steps per locate
+static constexpr unsigned PF_SA_STRIDE_MIN = 4;       // 1/16 (the densest supported)
+static constexpr unsigned PF_SA_STRIDE_MAX = 10;      // 1/1024 (every pre-1/64 container)
+// The build configuration for the exponent. XSA_SA_STRIDE overrides it for the
+// fixture/study builds that measure one density against another; the public CLI
+// has no knob for it, and the containers it produces declare their own value.
+static unsigned pf_sa_stride() {
+    static const unsigned k = [] {
+        const char* e = getenv("XSA_SA_STRIDE");
+        unsigned v = PF_SA_STRIDE_DEFAULT;
+        if (e && *e) {
+            char* end = nullptr;
+            const unsigned long x = std::strtoul(e, &end, 10);
+            pf_check(end && end != e && *end == '\0' && x >= PF_SA_STRIDE_MIN && x <= PF_SA_STRIDE_MAX,
+                     "XSA_SA_STRIDE must be a decimal exponent in [" + std::to_string(PF_SA_STRIDE_MIN) +
+                     "," + std::to_string(PF_SA_STRIDE_MAX) + "] (m11 samples one run tail in 2^k); got '" +
+                     std::string(e) + "'");
+            v = unsigned(x);
+        }
+        return v;
+    }();
+    return k;
+}
+static uint64_t pf_sa_every() { return 1ull << pf_sa_stride(); }
 static constexpr uint64_t PF_RUNDIR_L2 = 512;       // m13 entries per level-2 cell
 // Bytes a block's bit range occupies. A block ALWAYS starts on a byte boundary:
 // its predecessor's close called pad(), which flushes the pending partial byte
@@ -6086,18 +6117,35 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     for (size_t i = 1; i < runstart.size(); ++i)
         pf_check(runstart[i] > runstart[i - 1], "run-start rows are not ascending at sample " + num(i) +
                  " (" + num(runstart[i - 1]) + " then " + num(runstart[i]) + ")");
-    // ---- m11: the sampled tail positions are keyed by global run index
+    // ---- m11: the sampled tail positions are keyed by global run index, and
+    // every group must have sampled at the SAME stride: the union's anchors are
+    // a concatenation only if the sampling grid is one grid (the stride rides
+    // each group's m11 header, and the union records the value it saw).
     std::vector<uint64_t> sparse;
+    uint64_t saStride = 0;
     for (const auto& g : groups) {
         const auto b = member_bytes(*g, 11);
         const uint64_t stride = b.size() >= 8 ? get(b.data()) : 0, cnt = b.size() >= 16 ? get(b.data() + 8) : 0;
-        pf_check(stride == 10 && b.size() == 16 + 8 * cnt, "group " + g->path + " m11 is not the sampled "
+        pf_check(stride >= PF_SA_STRIDE_MIN && stride <= PF_SA_STRIDE_MAX,
+                 "group " + g->path + " m11 declares sampled-SA stride " + num(stride) +
+                 ", outside the supported range [" + num(PF_SA_STRIDE_MIN) + ".." + num(PF_SA_STRIDE_MAX) +
+                 "] (one anchor per 2^stride run tails)");
+        pf_check(saStride == 0 || stride == saStride,
+                 "group " + g->path + " m11 samples every 2^" + num(stride) + " run tails while an earlier "
+                 "group samples every 2^" + num(saStride) + ": mixed strides cannot concatenate");
+        saStride = stride;
+        const uint64_t every = 1ull << stride;
+        pf_check(b.size() == 16 + 8 * cnt && cnt >= 1, "group " + g->path + " m11 is not the sampled "
                  "tail directory (stride " + num(stride) + ", " + num(b.size()) + " B for " + num(cnt) + " samples)");
         for (uint64_t k = 0; k < cnt; ++k) sparse.push_back(get(b.data() + 16 + 8 * k));
     }
-    pf_check(sparse.size() == (totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE,
+    const uint64_t saEvery = 1ull << saStride;
+    pf_check(sparse.size() == (totalRuns + saEvery - 1) / saEvery,
              "the groups' m11 hold " + num(sparse.size()) + " tail samples, the union's " + num(totalRuns) +
-             " runs need " + num((totalRuns + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE));
+             " runs need " + num((totalRuns + saEvery - 1) / saEvery) + " at stride " + num(saStride));
+    fprintf(stderr, "XSA_ASSEMBLE_M11 stride=%llu every=%llu samples=%llu runs=%llu\n",
+            (unsigned long long)saStride, (unsigned long long)saEvery, (unsigned long long)sparse.size(),
+            (unsigned long long)totalRuns);
     // ---- EVERYTHING VALIDATED: only now may OUT exist
     const bool trailer = !trailerPath.empty();
     const uint64_t members = trailer ? 10 : 8;
@@ -6134,7 +6182,7 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     }
     {   // m11
         out.begin(11, 111, sparse.size());
-        out.num(10); out.num(sparse.size());
+        out.num(saStride); out.num(sparse.size());
         std::vector<unsigned char> b(8 * sparse.size());
         for (size_t k = 0; k < sparse.size(); ++k) put(b.data() + 8 * k, sparse[k]);
         out.write(b.data(), b.size());
@@ -7123,10 +7171,10 @@ int main(int argc, char** argv) {
             // only cost the instrument adds to the fold).
             g_pfPhase.store(PF_EMIT, std::memory_order_relaxed);
             // emitOne() has already incremented rNorm: this run's global
-            // index is rNorm-1 (0-based; sparse m11 tails live at indices
-            // 0, 1024, 2048, ...).
+            // index is rNorm-1 (0-based; sparse m11 tails live at indices that
+            // are multiples of the sampled-SA stride, 64 by default).
             uint64_t idx = rs.rNorm - 1;
-            if (idx % 1024 == 0) pf_write_full(sparseFd, &v.t, 8, "sparse tail");
+            if (idx % pf_sa_every() == 0) pf_write_full(sparseFd, &v.t, 8, "sparse tail");
             if (bridge) {
                 pf_write_full(bCharsFd, &v.c, 1, "bridge chars");
                 uint32_t len32 = uint32_t(v.len);
@@ -7780,7 +7828,7 @@ int main(int argc, char** argv) {
                 a.scalar(b->byteCount);finish_spool::file(a,b->fd,b->byteCount);
                 if(a.reading){b->mem.clear();b->spill.clear();b->spillHave=0;b->spillBase=0;}
             }
-            uint64_t sparseBytes=((rs.rNorm+1023)/1024)*8;
+            uint64_t sparseBytes=((rs.rNorm + pf_sa_every() - 1)/pf_sa_every())*8;
             finish_spool::file(a,sparseFd,sparseBytes);
             if(lcpRunsOn){
                 // THE LCP OVER RUNS. The spool is append-only in CLOSED blocks, so
@@ -8359,16 +8407,17 @@ int main(int argc, char** argv) {
         container.write(remapTable, 256);
         container.begin(10, 110, rNorm);
 
-        // ---- m11 sparse 1/1024 tails
+        // ---- m11: the sampled-SA anchors (one run tail in 2^stride runs)
         {
             int fd = ::open(sparsePath.c_str(), O_RDONLY);
             pf_check(fd >= 0, "reopen sparse scratch");
             struct stat st {};
             pf_check(fstat(fd, &st) == 0, "stat sparse");
             uint64_t cnt = uint64_t(st.st_size) / 8;
-            pf_check(cnt == (rNorm + 1023) / 1024, "sparse count");
+            const uint64_t every = pf_sa_every();
+            pf_check(cnt == (rNorm + every - 1) / every, "sparse count");
             container.begin(11, 111, cnt);
-            container.num(10); container.num(cnt);
+            container.num(pf_sa_stride()); container.num(cnt);
             std::array<uint64_t, 8192> vals;
             for (uint64_t pos = 0; pos < cnt;) {
                 size_t take = size_t(std::min<uint64_t>(vals.size(), cnt - pos));
@@ -8377,6 +8426,9 @@ int main(int argc, char** argv) {
                 pos += take;
             }
             ::close(fd);
+            fprintf(stderr, "XSA_FINISH_M11 stride=%u every=%llu samples=%llu runs=%llu source=configured\n",
+                    pf_sa_stride(), (unsigned long long)every, (unsigned long long)cnt,
+                    (unsigned long long)rNorm);
         }
 
         // ---- m14: THE LCP OVER RUNS (the suffix tree's child delimiters) ------
