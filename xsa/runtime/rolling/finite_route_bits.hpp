@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <utility>
 namespace route64 {
-using rawview::U; using rawview::Big; using rawview::need; using rawview::divup;
-constexpr U PAGE=32, ANCHOR=512, CELL=256*257, BUF=512;
+using rawview::U; using rawview::Big; using rawview::need; using rawview::refuse; using rawview::divup;
+constexpr U PAGE=32, ANCHOR=512, BUF=512;
 inline U narrow(Big x){need(x<=UINT64_MAX,"routing integer overflow");return U(x);}
 inline U mask(unsigned b){return b==64?UINT64_MAX:(U(1)<<b)-1;}
 inline U words(Big bits){return narrow((bits+63)/64);}

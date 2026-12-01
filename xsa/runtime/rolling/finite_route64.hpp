@@ -1,5 +1,6 @@
 #pragma once
 #include <cinttypes>
+#include <memory>
 #include "finite_route_bits.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
@@ -19,15 +20,24 @@ struct Route {
  static U root_key(unsigned c){return (1+c/DIGITS)*unit(1)+(c%DIGITS)*unit(2);}
  static unsigned common_depth(U lo,U hi,unsigned width){unsigned i=0;while(i<width && lo/unit(i+1)==(hi-1)/unit(i+1) && ((lo/unit(i+1))&511))++i;return i;}
  // Legacy sampled pivots use dense two-symbol ordinals, not our aligned keys.
- static unsigned cell_at(const uint8_t* raw,U len,U off){return raw[off]*257u+(off+1<len?1u+raw[off+1]:0u);}
+ static unsigned prefix_ordinal(const uint8_t* raw,U len,U off){return raw[off]*257u+(off+1<len?1u+raw[off+1]:0u);}
  template<class F>void heads(const Stripe& s,F visit)const{
   for(U r=s.lo+1;r<=s.hi;++r){if(!(r%8192))stop.check();if(v.is_head(r)){auto w=v.word(r);U owned=w.len-(w.next?8:0);need(owned,"empty representative");visit(r,w,owned);}}}
  template<class F>void offsets(rawview::Word w,U owned,F visit)const{
   const auto* p=text+w.p;
   for(U base=0;base<owned;){U last=base+std::min<U>(owned-base,65536);if(base)stop.check();
-   for(U o=base;o<last;++o)visit(o,cell_at(p,w.len,o));
+   for(U o=base;o<last;++o)visit(o,prefix_ordinal(p,w.len,o));
    base=last;}}
- static Big census_arrays(U n,U m,U team){return Big(rawview::budget(n,m,team))+Big(team)*CELL*sizeof(Load)+team*sizeof(Stripe)+(1<<20);}
+ // Sparse two-digit root census. Allocate a second-digit page only for a
+ // leading byte actually seen in this stripe; it is a histogram, never an
+ // indivisible routing or admission unit.
+ struct RootCounts {
+  using Page=std::array<Load,DIGITS>;
+  std::array<std::unique_ptr<Page>,256> pages;
+  Load& add(unsigned c){auto& p=pages[c/DIGITS];if(!p)p=std::make_unique<Page>();return (*p)[c%DIGITS];}
+  Load get(unsigned c)const{auto& p=pages[c/DIGITS];return p?(*p)[c%DIGITS]:Load{};}
+ };
+ static Big census_arrays(U n,U m,U team){return Big(rawview::budget(n,m,team))+team*sizeof(Stripe)+(1<<20);}
  static Big encoder_bytes(U team,U active_bands){return Big(active_bands)*team*sizeof(Encoder);}
  static Big build_arrays(U n,U m,U team,U nb,U pg,U active_bands){need(active_bands<=nb,"too many active encoders");return census_arrays(n,m,team)+Pages::bytes(pg)+Big(nb)*(team*sizeof(Layout)+sizeof(Band))+encoder_bytes(team,active_bands)+Big(team)*sizeof(InBuf)*2;}
  static Big build_arrays(U n,U m,U team,U nb,U pg){return build_arrays(n,m,team,nb,pg,nb);}
@@ -84,27 +94,26 @@ struct Route {
  }
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
   stop.check();need(target && (disjoint ? disjoint->posting_cap && disjoint->slots : other_files>=8*m && Big(other_files)<=2*Big(n)),"route target/other scratch");
-  Big base=census_arrays(n,m,team);
-  need(base<=arrays,"routing census array grant");double t=omp_get_wtime();
-  std::vector<Load> counts(CELL*team);stripe.resize(team);
+  double t=omp_get_wtime();
+  std::vector<RootCounts> counts(team);stripe.resize(team);
 #pragma omp parallel num_threads(team)
   {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");auto& s=stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=s.hi-s.lo;
-   auto c=counts.data()+CELL*lane;
+   auto& c=counts[lane];
    heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
-    offsets(w,owned,[&](U,unsigned key){++s.counted;++c[key].d;c[key].rows+=freq;});});}
+    offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});}
   double tc=omp_get_wtime();U page_count=0;for(auto& s:stripe){s.base=page_count;page_count=narrow(Big(page_count)+s.pages);}
   need(Big(page_count)*PAGE<=UINT64_MAX,"route token extent");
   Census census;census.seconds=tc-t;census.bytes=2*v.stats.owned-1;U all=0,mass=0;
-  for(unsigned i=0;i<256*DIGITS;++i){Load z;for(int lane=0;lane<team;++lane){auto c=counts[256*DIGITS*lane+i];z.d+=c.d;z.rows+=c.rows;}
+  for(unsigned i=0;i<256*DIGITS;++i){Load z;for(int lane=0;lane<team;++lane){auto c=counts[lane].get(i);z.d+=c.d;z.rows+=c.rows;}
    if(!z.d)continue;add_prefix(bands,root_key(i),ROOT_WIDTH,z,target,disjoint);++census.buckets;
    U weight=disjoint?z.d:z.rows;if(weight<=target)census.max_bucket=std::max(census.max_bucket,weight);all+=z.d;mass+=z.rows;}
   need(all==v.stats.owned && mass==n && !bands.empty(),"route census coverage");
   bands.shrink_to_fit();
   U nb=bands.size(),ns=nb*team;array_bound=narrow(build_arrays(n,m,team,nb,page_count));
   need(array_bound<=arrays,"routing index array grant");slices.resize(ns);pages.allocate(page_count);
-  for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[256*DIGITS*lane+i];if(!c.d)continue;
+  for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[lane].get(i);if(!c.d)continue;
    while(root_key(i)>=bands[j].hi)++j;auto& b=slices[j*team+lane];b.count+=c.d;b.rows+=c.rows;}}
-  std::vector<Load>().swap(counts);
+  std::vector<RootCounts>().swap(counts);
   for(U b=0;b<nb;++b){if(!(b%1024))stop.check();for(int lane=0;lane<team;++lane){auto& s=slices[b*team+lane];s.place(wire,stripe[lane].pages*PAGE);wire=s.end();}}
   // The posting payload is a temporary in the scratch tree. The cap it is
   // compared against is a LOGICAL budget, not the filesystem, so overshooting
