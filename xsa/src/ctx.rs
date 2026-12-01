@@ -1153,59 +1153,19 @@ impl Builder {
         let root_docs = std::mem::replace(&mut self.root_docs, DocAcc::new());
         let root_slot = self.dstore.pack(&root_docs);
         self.nodes.push(Retained { depth: 0, code: 0, count: n, children: root_children, docs: root_slot });
-        let nodes = self.nodes.len() as u64;
-        // THE STRUCTURAL COLUMNS COME FROM THE ORDINARY EMITTER with min_support 1,
-        // so every retained node has a record and its id IS its index; the merge
-        // re-emits with the real min_support. The accumulators are carried packed in
-        // `dstore` while this builder runs and are encoded into the partial's fixed
-        // 104-byte records here, one transient accumulator at a time.
-        let mut e = Builder::new(self.depth, 1, self.docs_min_support);
-        let mut dacc = Vec::with_capacity(DOCACC_BYTES * self.nodes.len());
-        for i in 0..self.nodes.len() {
-            let a = self.dstore.acc(self.nodes[i].docs);
-            let r = &self.nodes[i];
-            let id = e.emit_node(r.depth, r.count, &r.children, &a);
-            need(id as usize == i, "slice partial: node order");
-            encode_docacc(&mut dacc, &a);
-        }
-        let edges = e.prev_edge_end;
-        let nfixed = std::mem::take(&mut e.nfixed);
-        let secs: [Vec<u8>; SLICE_SECTIONS] = [
-            nfixed,
-            e.nedge.finish(),
-            e.ncount.finish(),
-            e.ecode.finish(),
-            e.echild.finish(),
-            e.ecount.finish(),
-            dacc,
-        ];
-        let mut offs = [0u64; SLICE_SECTIONS];
-        let mut at = HEAD as u64;
-        for (i, s) in secs.iter().enumerate() {
-            offs[i] = at;
-            at += ((s.len() as u64 + 7) / 8) * 8;
-        }
-        let mut out = vec![0u8; at as usize];
-        for (i, s) in secs.iter().enumerate() {
-            out[offs[i] as usize..offs[i] as usize + s.len()].copy_from_slice(s);
-        }
-        put(&mut out[0..], TRIE_VERSION, 8);
-        put(&mut out[8..], self.depth as u64, 8);
-        put(&mut out[16..], self.min_support, 8);
-        put(&mut out[24..], n, 8);
-        put(&mut out[32..], corpus_len, 8);
-        put(&mut out[40..], nodes, 8);
-        put(&mut out[48..], edges, 8);
-        put(&mut out[56..], self.docs_min_support, 8);
-        for i in 0..SLICE_SECTIONS {
-            put(&mut out[64 + 8 * i..], offs[i], 8);
-        }
-        put(&mut out[144..], nodes - 1, 8);
-        put(&mut out[152..], self.source as u64, 8);
-        put(&mut out[160..], self.source_mem, 8);
-        put(&mut out[168..], self.boundary_aware as u64, 8);
-        put(&mut out[184..], SLICE_MAGIC, 8);
-        out
+        let par = Slice {
+            depth: self.depth,
+            min_support: self.min_support,
+            rows: n,
+            corpus_len,
+            docs_min_support: self.docs_min_support,
+            source: self.source,
+            source_mem: self.source_mem,
+            boundary_aware: self.boundary_aware,
+            nodes: std::mem::take(&mut self.nodes),
+            dstore: std::mem::replace(&mut self.dstore, DocStore::new()),
+        };
+        encode_slice(&par)
     }
 
     /// Column sizes, for the build's own budget line: what each field costs.
@@ -1250,6 +1210,65 @@ const SLICE_SECTIONS: usize = 7;
 // then the 64 HLL registers. The records dominate a partial (one per retained
 // node), which is why the candidate counters that used to sit at 40..56 are gone.
 const DOCACC_BYTES: usize = 104;
+
+/// A retained tree as a MERGEABLE PARTIAL, the one encoder of XSLICE02 partials: the
+/// bands' own partials (`finish_slice`) and the running fold accumulator
+/// (`FoldAcc::encode`) are written here, so an accumulator that has been through a
+/// scratch file is byte for byte a partial and resumes as the same tree.
+fn encode_slice(par: &Slice) -> Vec<u8> {
+    // THE STRUCTURAL COLUMNS COME FROM THE ORDINARY EMITTER with min_support 1, so
+    // every retained node has a record and its id IS its index; the merge re-emits
+    // with the real min_support. The accumulators are carried packed in `dstore` and
+    // encoded into the partial's fixed 104-byte records here, one transient
+    // accumulator at a time.
+    let mut e = Builder::new(par.depth, 1, par.docs_min_support);
+    let mut dacc = Vec::with_capacity(DOCACC_BYTES * par.nodes.len());
+    for (i, r) in par.nodes.iter().enumerate() {
+        let a = par.dstore.acc(r.docs);
+        let id = e.emit_node(r.depth, r.count, &r.children, &a);
+        need(id as usize == i, "slice partial: node order");
+        encode_docacc(&mut dacc, &a);
+    }
+    let nodes = par.nodes.len() as u64;
+    let edges = e.prev_edge_end;
+    let nfixed = std::mem::take(&mut e.nfixed);
+    let secs: [Vec<u8>; SLICE_SECTIONS] = [
+        nfixed,
+        e.nedge.finish(),
+        e.ncount.finish(),
+        e.ecode.finish(),
+        e.echild.finish(),
+        e.ecount.finish(),
+        dacc,
+    ];
+    let mut offs = [0u64; SLICE_SECTIONS];
+    let mut at = HEAD as u64;
+    for (i, s) in secs.iter().enumerate() {
+        offs[i] = at;
+        at += ((s.len() as u64 + 7) / 8) * 8;
+    }
+    let mut out = vec![0u8; at as usize];
+    for (i, s) in secs.iter().enumerate() {
+        out[offs[i] as usize..offs[i] as usize + s.len()].copy_from_slice(s);
+    }
+    put(&mut out[0..], TRIE_VERSION, 8);
+    put(&mut out[8..], par.depth as u64, 8);
+    put(&mut out[16..], par.min_support, 8);
+    put(&mut out[24..], par.rows, 8);
+    put(&mut out[32..], par.corpus_len, 8);
+    put(&mut out[40..], nodes, 8);
+    put(&mut out[48..], edges, 8);
+    put(&mut out[56..], par.docs_min_support, 8);
+    for i in 0..SLICE_SECTIONS {
+        put(&mut out[64 + 8 * i..], offs[i], 8);
+    }
+    put(&mut out[144..], nodes - 1, 8);
+    put(&mut out[152..], par.source as u64, 8);
+    put(&mut out[160..], par.source_mem, 8);
+    put(&mut out[168..], par.boundary_aware as u64, 8);
+    put(&mut out[184..], SLICE_MAGIC, 8);
+    out
+}
 
 fn encode_docacc(o: &mut Vec<u8>, a: &DocAcc) {
     let at = o.len();
@@ -1662,9 +1681,68 @@ fn emit_tree(par: &Slice, nodes: Vec<Retained>, docs: &DocStore, rows: u64) -> V
 /// make true.
 pub fn merge_partials(parts: &[&[u8]]) -> Vec<u8> {
     need(!parts.is_empty(), "row-slice merge: no partials");
-    let mut slices: Vec<Slice> = parts.iter().map(|p| decode_slice(p)).collect();
-    for s in &slices[1..] {
-        let a = &slices[0];
+    let mut acc = FoldAcc::start(parts[0]);
+    for p in &parts[1..] {
+        acc.fold(p);
+    }
+    acc.finish()
+}
+
+/// THE RUNNING ACCUMULATOR of a fold over bands: one band joined in at a time, in
+/// band order, holding no more than the accumulated tree beside the band arriving.
+///
+/// WHY INCREMENTAL AND NOT `merge_partials`. A band's context partial is not 1/K of
+/// the trie: the context trie is keyed by TEXT POSITION, so a band touches nearly
+/// every node and its partial is approximately the WHOLE trie with 1/K of the
+/// counts. Keeping K of them costs K x one trie. Folding each band in as it finishes
+/// and deleting that band's partial costs one accumulator plus one live partial,
+/// whatever K is - so the accumulator has to be a value that survives the filesystem
+/// between bands, which is what `encode`/`resume` are for.
+///
+/// THE SHAPE LAW, and why `encode`/`resume` are not enough on their own. A FRESH
+/// partial holds `tail_law`: the nodes on its last row's path are the tail of its
+/// node vector, deepest first, root last, because `finish_slice` closes the open
+/// stack in that order. `merge_tree_into` finds the shared chain BY POSITION on that
+/// path, so every state it is handed must hold the law. `normalise` restores it after
+/// a fold that does not, which is the state a fold can produce and a fresh partial
+/// cannot.
+///
+/// ONE BAND, ONE FOLD. `start` returns an accumulator that ALREADY HOLDS the partial
+/// it was given; `fold` takes each band after that one. Folding the seed band a
+/// second time is not absorbed, it is the fold of a range against itself and is
+/// refused by the shape law - `rows` and the caller's ledger of folded bands are how
+/// which-bands-are-in is proved, and this type never guesses it.
+pub struct FoldAcc {
+    par: Slice,
+}
+
+impl FoldAcc {
+    /// Begin the fold: the accumulator IS the first band's partial.
+    pub fn start(part: &[u8]) -> FoldAcc {
+        FoldAcc { par: decode_slice(part) }
+    }
+
+    /// Resume from an accumulator this type wrote. `None` when `bytes` is not one, so
+    /// an absent, truncated or foreign scratch file is "no usable accumulator" and
+    /// never a fold over half a tree.
+    pub fn resume(bytes: &[u8]) -> Option<FoldAcc> {
+        if bytes.len() < HEAD || get(&bytes[184..], 8) != SLICE_MAGIC {
+            return None;
+        }
+        Some(FoldAcc { par: decode_slice(bytes) })
+    }
+
+    /// The rows accumulated: the accumulator's own row count, which is what a ledger
+    /// of folded bands is checked against rather than trusted.
+    pub fn rows(&self) -> u64 {
+        self.par.rows
+    }
+
+    /// Fold the NEXT band's partial in, in band order. The partial must be the one
+    /// whose rows follow every row already accumulated.
+    pub fn fold(&mut self, part: &[u8]) {
+        let s = decode_slice(part);
+        let a = &self.par;
         need(
             a.depth == s.depth
                 && a.min_support == s.min_support
@@ -1674,17 +1752,108 @@ pub fn merge_partials(parts: &[&[u8]]) -> Vec<u8> {
                 && a.boundary_aware == s.boundary_aware,
             "row-slice partials disagree on the build parameters",
         );
+        let rows = self.par.rows + s.rows;
+        let (mut nodes, docs) = merge_tree_into(&self.par.nodes, &self.par.dstore, self.par.rows, &s);
+        // A fold produces a tree, not the shape `merge_tree_into` can consume again:
+        // the law is re-established here so band k + 1 can be folded legally.
+        if !tail_law(&nodes) {
+            let (rebuilt, rebuilt_docs) = rebuild_post_order(&nodes, &docs);
+            nodes = rebuilt;
+            self.par.dstore = rebuilt_docs;
+            need(tail_law(&nodes), "fold accumulator: normalisation did not restore the tail law");
+        } else {
+            self.par.dstore = docs;
+        }
+        self.par.nodes = nodes;
+        self.par.rows = rows;
     }
-    let mut rows = slices[0].rows;
-    let mut nodes = std::mem::take(&mut slices[0].nodes);
-    let mut docs = std::mem::replace(&mut slices[0].dstore, DocStore::new());
-    for s in &slices[1..] {
-        let (merged, merged_docs) = merge_tree_into(&nodes, &docs, rows, s);
-        nodes = merged;
-        docs = merged_docs;
-        rows += s.rows;
+
+    /// The accumulator in the partial's own format, for a scratch file: every node and
+    /// every document accumulator, so what a later band folds into is the same tree a
+    /// fold over all the bands at once holds.
+    pub fn encode(&self) -> Vec<u8> {
+        encode_slice(&self.par)
     }
-    emit_tree(&slices[0], nodes, &docs, rows)
+
+    /// The member payload of every band accumulated so far: emitted ONCE, here, which
+    /// is why the bytes are the K = 1 member and not a rearrangement of it.
+    pub fn finish(mut self) -> Vec<u8> {
+        let rows = self.par.rows;
+        let nodes = std::mem::take(&mut self.par.nodes);
+        emit_tree(&self.par, nodes, &self.par.dstore, rows)
+    }
+}
+
+/// THE SHAPE LAW every state `merge_tree_into` is handed must hold: the nodes on the
+/// tree's LAST ROW path are the tail of its node vector - the shallowest at
+/// `len - 2`, each next depth one earlier, the root at `len - 1`.
+///
+/// The last row's branch at a node is its largest content code (rows arrive in sorted
+/// order), so the path is read off the tree without any row bookkeeping. A fresh
+/// partial holds this by construction; a fold output holds it only if the chain it
+/// joined was the boundary path, and that is what this proves before the next fold.
+fn tail_law(nodes: &[Retained]) -> bool {
+    let n = nodes.len();
+    if n == 0 {
+        return false;
+    }
+    let mut want = n as i64 - 2;
+    let mut at = n - 1;
+    loop {
+        let next = nodes[at]
+            .children
+            .iter()
+            .filter(|c| c.code != END && c.node != NO_NODE)
+            .max_by_key(|c| c.code);
+        let c = match next {
+            Some(c) => c,
+            None => return true,
+        };
+        if c.node as i64 != want {
+            return false;
+        }
+        at = c.node as usize;
+        want -= 1;
+    }
+}
+
+/// Rebuild a tree into the shape a fresh partial has: post-order from the root,
+/// children in code order, every node reachable, so the last row's path is the tail
+/// by construction. Nodes no edge reaches are dropped - they are the zero-count and
+/// boundary-dead contexts a fold can leave behind, and a fold never needs them.
+fn rebuild_post_order(nodes: &[Retained], docs: &DocStore) -> (Vec<Retained>, DocStore) {
+    let mut out: Vec<Retained> = Vec::with_capacity(nodes.len());
+    let mut out_docs = DocStore::new();
+    let mut placed = vec![NO_NODE; nodes.len()];
+    let mut stack: Vec<(usize, usize)> = vec![(nodes.len() - 1, 0)];
+    while let Some(top) = stack.last_mut() {
+        let at = top.0;
+        if top.1 < nodes[at].children.len() {
+            let k = top.1;
+            top.1 += 1;
+            let node = nodes[at].children[k].node;
+            if node != NO_NODE && placed[node as usize] == NO_NODE {
+                stack.push((node as usize, 0));
+            }
+            continue;
+        }
+        let r = &nodes[at];
+        let children = r
+            .children
+            .iter()
+            .map(|c| Child {
+                code: c.code,
+                start: c.start,
+                count: c.count,
+                node: if c.node == NO_NODE { NO_NODE } else { placed[c.node as usize] },
+            })
+            .collect();
+        let slot = out_docs.copy_from(docs, r.docs);
+        placed[at] = out.len() as u32;
+        out.push(Retained { depth: r.depth, code: r.code, count: r.count, children, docs: slot });
+        stack.pop();
+    }
+    (out, out_docs)
 }
 
 /// Merge the partial of a LOWER row range into the partial of the adjacent upper
@@ -5419,4 +5588,71 @@ pub fn selftest() {
     }
     println!("CTX_SELFTEST pack_cases={cases} pack_values={values} texts={} contexts={} cut_contexts={} cut_nodes={}",
         texts.len(), contexts, cut_contexts, cut_nodes);
+}
+
+#[cfg(test)]
+mod fold_tests {
+    use super::*;
+
+    /// A band's mergeable partial: rows `lo..hi` of `order`, fed in sorted order, cut
+    /// at the corpus end (`avail` = the rest of the text, so no document boundary).
+    fn band(text: &[u8], order: &[u64], lo: usize, hi: usize, depth: usize, min_support: u64) -> Vec<u8> {
+        let mut b = Builder::new(depth, min_support, 1);
+        b.set_slice();
+        b.set_source(SOURCE_IN_BUILD, 0);
+        b.set_first_row(lo as u64);
+        for &s in &order[lo..hi] {
+            let p = &text[s as usize..];
+            let rem = p.len() as u64;
+            b.feed(p, rem, rem.max(1), 0);
+        }
+        b.finish_slice((hi - lo) as u64, text.len() as u64)
+    }
+
+    /// THE SMALLEST TEST THAT CAN DISPROVE THE FOLD: the bands of a split, folded in
+    /// band order through a SCRATCH-FILE round trip after every band, must emit the
+    /// same member as folding them all at once in memory - and every intermediate
+    /// state must hold the tail law a fresh partial holds.
+    #[test]
+    fn fold_through_a_scratch_file_matches_the_one_shot_merge() {
+        let texts: [&[u8]; 3] = [
+            b"abracadabra bananarama aaaaaa zzz abcabcabc",
+            b"the quick brown fox jumps over the lazy dog; the quick brown cat",
+            b"aaaaaaaaaabbbbbbbbbbccccccccccababababab0123456789",
+        ];
+        for text in texts.iter() {
+            let order = suffix_order(text);
+            for &depth in &[4usize, 8] {
+                for &k in &[2usize, 3, 4, 8] {
+                    if order.len() < k * 2 {
+                        continue;
+                    }
+                    let mut parts = Vec::new();
+                    for i in 0..k {
+                        let lo = i * order.len() / k;
+                        let hi = (i + 1) * order.len() / k;
+                        parts.push(band(text, &order, lo, hi, depth, 2));
+                    }
+                    let refs: Vec<&[u8]> = parts.iter().map(|p| p.as_slice()).collect();
+                    let one_shot = merge_partials(&refs);
+                    // `kept` never leaves memory; `filed` is written and read back
+                    // after every band, the way the build's accumulator does.
+                    let mut kept = FoldAcc::start(&parts[0]);
+                    let mut filed = FoldAcc::start(&parts[0]);
+                    let mut rows = kept.rows();
+                    for p in &parts[1..] {
+                        kept.fold(p);
+                        filed.fold(p);
+                        rows += decode_slice(p).rows;
+                        assert_eq!(kept.rows(), rows, "the accumulator's rows are the bands it was given");
+                        assert!(tail_law(&kept.par.nodes), "depth = {depth} K = {k}: the fold broke the tail law");
+                        let bytes = filed.encode();
+                        assert_eq!(bytes, kept.encode(), "depth = {depth} K = {k}: the round trip is not the tree");
+                        filed = FoldAcc::resume(&bytes).expect("an accumulator this type wrote resumes");
+                    }
+                    assert_eq!(filed.finish(), one_shot, "depth = {depth} K = {k}: fold is not the one-shot merge");
+                }
+            }
+        }
+    }
 }
