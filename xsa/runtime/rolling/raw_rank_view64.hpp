@@ -7,19 +7,81 @@
 #include <bit>
 #include <cerrno>
 #include <climits>
+#include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <limits>
+#include <string>
 #include <vector>
+#include <dirent.h>
 #include <fcntl.h>
 #include <omp.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/types.h>
 #include <unistd.h>
 namespace rawview {
 using U=uint64_t;using Big=__uint128_t;constexpr U W=xsa_pfp::width,B=64;
 static_assert(sizeof(size_t)==8 && sizeof(off_t)==8 && std::endian::native==std::endian::little);
 [[noreturn]] inline void refuse(const char* s){std::fprintf(stderr,"raw_rank_view64 refused: %s\n",s);std::_Exit(75);}
 inline void need(bool x,const char* s){if(!x)refuse(s);}
+// A scratch-file refusal must name its own cause: a rerun of a large cell costs most of
+// an hour, so the message has to separate EMFILE from ENOSPC, EEXIST and ENOENT without
+// another run. These gather what a bare open() message cannot: the fd limit, how many
+// descriptors this process already holds, and the free space under the path.
+inline const char* io_cause(int e){
+ switch(e){case EMFILE:case ENFILE:return "descriptor exhaustion, not space";
+  case ENOSPC:case EDQUOT:return "filesystem full, not descriptors";
+  case EEXIST:return "a stale file holds the name (O_EXCL)";
+  case ENOENT:return "missing directory component";
+  case EACCES:case EPERM:return "permission";
+  case EROFS:return "read-only filesystem";
+  case EFBIG:case EOVERFLOW:return "extent beyond the filesystem/file limit";
+  default:return "uncategorized io error";}}
+struct FdState {U soft=0,hard=0,live=0;};
+inline FdState fd_state(){
+ FdState s{};struct rlimit r{};
+ if(!getrlimit(RLIMIT_NOFILE,&r)){s.soft=U(r.rlim_cur==RLIM_INFINITY?~U(0):r.rlim_cur);s.hard=U(r.rlim_max==RLIM_INFINITY?~U(0):r.rlim_max);}
+ if(DIR* d=opendir("/proc/self/fd")){while(dirent* e=readdir(d))if(e->d_name[0]!='.')++s.live;closedir(d);}
+ return s;}
+// Raise THIS process's soft descriptor limit toward the hard one; children inherit it.
+// A payload open that lands on the limit is reported, never guessed at.
+inline FdState raise_fd_limit(U want){
+ FdState before=fd_state();struct rlimit r{};
+ if(!getrlimit(RLIMIT_NOFILE,&r) && r.rlim_cur!=RLIM_INFINITY && (r.rlim_max==RLIM_INFINITY || U(r.rlim_cur)<want)){
+  struct rlimit set=r;U top=(r.rlim_max==RLIM_INFINITY)?want:std::min<U>(U(r.rlim_max),want);set.rlim_cur=rlim_t(top);
+  if(setrlimit(RLIMIT_NOFILE,&set))std::fprintf(stderr,"PFP_FD_LIMIT setrlimit failed errno=%d: %s (soft=%llu)\n",errno,std::strerror(errno),(unsigned long long)before.soft);}
+ FdState after=fd_state();
+ std::fprintf(stderr,"PFP_FD_LIMIT soft_before=%llu soft_after=%llu hard=%llu live_fds=%llu want=%llu\n",
+  (unsigned long long)before.soft,(unsigned long long)after.soft,(unsigned long long)after.hard,(unsigned long long)after.live,(unsigned long long)want);
+ return after;}
+struct FsFree {bool known=false;U free_bytes=0,total_bytes=0;};
+inline FsFree fs_free(const char* path){ // statvfs of the DIRECTORY the path lands in
+ FsFree f{};std::string dir(path?path:"");auto slash=dir.rfind('/');
+ dir=slash==std::string::npos?std::string("."):(slash?dir.substr(0,slash):std::string("/"));
+ struct statvfs v{};if(!statvfs(dir.c_str(),&v)){f.known=true;f.free_bytes=U(v.f_bavail)*U(v.f_frsize);f.total_bytes=U(v.f_blocks)*U(v.f_frsize);}
+ return f;}
+inline void io_fields(const char* path,int err,U requested,const char* budget){
+ FdState f=fd_state();FsFree s=fs_free(path);std::string dir(path?path:"");auto slash=dir.rfind('/');
+ dir=slash==std::string::npos?std::string("."):(slash?dir.substr(0,slash):std::string("/"));
+ std::fprintf(stderr,"  cause=%s errno=%d (%s)\n",io_cause(err),err,std::strerror(err));
+ std::fprintf(stderr,"  path=%s\n  scratch_dir=%s\n",path?path:"(null)",dir.c_str());
+ {struct stat p{},q{};const bool d=!stat(dir.c_str(),&p);const bool e=path && !stat(path,&q);
+  std::fprintf(stderr,"  parent_exists=%u parent_is_dir=%u file_already_exists=%u",unsigned(d),unsigned(d&&S_ISDIR(p.st_mode)),unsigned(e));
+  if(e)std::fprintf(stderr," stale_bytes=%llu",(unsigned long long)U(q.st_size));
+  std::fprintf(stderr,"\n");}
+ std::fprintf(stderr,"  fds: rlimit_nofile soft=%llu hard=%llu live=%llu counted=/proc/self/fd\n",
+  (unsigned long long)f.soft,(unsigned long long)f.hard,(unsigned long long)f.live);
+ if(s.known)std::fprintf(stderr,"  space: free=%llu total=%llu bytes at the path's directory (statvfs), requested extent=%llu\n",
+  (unsigned long long)s.free_bytes,(unsigned long long)s.total_bytes,(unsigned long long)requested);
+ else std::fprintf(stderr,"  space: statvfs of the path's directory failed, requested extent=%llu\n",(unsigned long long)requested);
+ std::fprintf(stderr,"  budget: %s\n",budget?budget:"(none)");}
+[[noreturn]] inline void refuse_file(const char* what,const char* path,int err,U requested,const char* budget){
+ std::fprintf(stderr,"raw_rank_view64 refused: %s\n",what);io_fields(path,err,requested,budget);std::_Exit(75);}
+inline void note_file(const char* what,const char* path,int err,U requested,const char* budget){
+ std::fprintf(stderr,"raw_rank_view64 note: %s\n",what);io_fields(path,err,requested,budget);}
 inline U divup(U n,U d){return n/d+U(n%d!=0);}
 inline U cut(U n,U i,U t){return U(Big(n)*i/t);}
 inline unsigned width(U max){return std::max(1u,unsigned(divup(std::bit_width(max),8)));}

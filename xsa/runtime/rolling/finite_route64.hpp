@@ -61,8 +61,40 @@ struct Route {
   if(!disjoint) need(Big(other_files)+wire<=Big(n)*2,"descriptor postings exceed scratch grant");
   stop.check();
   // Named, fresh scratch, NOT a suffix-row spool. Never open an old output for update.
-  int writer=open(newfile,O_CLOEXEC|O_EXCL|O_NOFOLLOW|O_RDWR|O_CREAT,0600);need(writer>=0,"create new posting payload");
-  need(ftruncate(writer,off_t(wire))==0,"posting file extent");double tp=omp_get_wtime();
+  // The name carries THIS attempt: the scratch tree is keyed by corpus and map alone, so a
+  // retry re-enters it, and a payload left by an interrupted attempt must never collide with
+  // O_EXCL. The base name is tried first (it diagnoses the leftover); a stale file is
+  // REPORTED and the attempt continues under ".a<pid>_<open-time-ns>", re-stamped on any
+  // further collision. Each attempt therefore writes a name no earlier attempt can hold.
+  rawview::raise_fd_limit(65536);
+  char budget[320],payload[PATH_MAX];int writer=-1,oerr=0;const U requested=U(wire);bool renamed=false;
+  std::snprintf(budget,sizeof budget,"wire=%" PRIu64 " posting_cap=%" PRIu64 " other_files=%" PRIu64 " soft_fd_limit=%" PRIu64,
+   U(wire),disjoint?disjoint->posting_cap:U(0),other_files,U(rawview::fd_state().soft));
+  { // ftruncate only makes the extent sparse: a filesystem without room fails later as an
+    // ENOSPC inside a write, far from this open. Refuse capacity HERE, by its own name.
+    const rawview::FsFree f=rawview::fs_free(newfile);
+    if(f.known && f.free_bytes<requested)
+     rawview::refuse_file("posting payload does not fit the filesystem (capacity, not descriptors)",newfile,ENOSPC,requested,budget);}
+  for(unsigned attempt=0;attempt<4 && writer<0;++attempt){
+   if(!attempt)std::snprintf(payload,sizeof payload,"%s",newfile);
+   else {timespec now{};clock_gettime(CLOCK_REALTIME,&now);
+    if(std::snprintf(payload,sizeof payload,"%s.a%u_%ld%09ld",newfile,unsigned(getpid()),long(now.tv_sec),long(now.tv_nsec))>=int(sizeof payload))
+     rawview::refuse_file("posting payload name too long for PATH_MAX",newfile,ENAMETOOLONG,requested,budget);
+    renamed=true;}
+   writer=open(payload,O_CLOEXEC|O_EXCL|O_NOFOLLOW|O_RDWR|O_CREAT,0600);oerr=errno;
+   if(writer>=0)break;
+   if(oerr!=EEXIST)rawview::refuse_file("create new posting payload",payload,oerr,requested,budget);
+   std::fprintf(stderr,"PFP_PAYLOAD_STALE attempt=%u action=fresh_name\n",attempt);
+   rawview::note_file("create new posting payload",payload,oerr,requested,budget);}
+  if(writer<0)rawview::refuse_file("create new posting payload: no fresh name after 4 attempts",payload,oerr,requested,budget);
+  if(ftruncate(writer,off_t(wire))!=0){const int e=errno;::close(writer);(void)::unlink(payload);
+   rawview::refuse_file("set posting payload extent",payload,e,requested,budget);}
+  std::fprintf(stderr,"PFP_PAYLOAD path=%s fresh_name=%u extent=%" PRIu64 "\n",payload,unsigned(renamed),requested);
+  // Nothing but this process's descriptor names the private scratch payload, so unlink it
+  // now: the extent stays readable through the fd, and an interrupted attempt leaves no
+  // file behind for a retry to meet.
+  if(disjoint && ::unlink(payload))std::fprintf(stderr,"PFP_PAYLOAD_NOTE unlink failed errno=%d: %s (extent still held by fd)\n",errno,std::strerror(errno));
+  double tp=omp_get_wtime();
 #pragma omp parallel num_threads(team)
   {int lane=omp_get_thread_num();auto& s=stripe[lane];std::vector<Encoder> enc(nb);U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
@@ -71,9 +103,14 @@ struct Route {
   pages.finish(m,stop);for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
   if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;return;} // private scratch; no fsync or reopen
-  need(!fsync(writer),"sync posting payload");
-  struct stat a{},b{};need(!fstat(writer,&a) && U(a.st_size)==wire && a.st_nlink==1,"posting output shape");fd=open(newfile,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
-  need(fd>=0 && !fstat(fd,&b) && a.st_dev==b.st_dev && a.st_ino==b.st_ino && a.st_size==b.st_size && b.st_nlink==1 && !close(writer),"posting handoff");
+  if(fsync(writer)!=0)rawview::refuse_file("sync posting payload",payload,errno,requested,budget);
+  struct stat a{},b{};
+  if(fstat(writer,&a)!=0 || U(a.st_size)!=wire || a.st_nlink!=1)
+   rawview::refuse_file("posting output shape after fsync (size/link count)",payload,errno,requested,budget);
+  fd=open(payload,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+  if(fd<0)rawview::refuse_file("reopen posting payload for the handoff",payload,errno,requested,budget);
+  if(fstat(fd,&b)!=0 || a.st_dev!=b.st_dev || a.st_ino!=b.st_ino || a.st_size!=b.st_size || b.st_nlink!=1 || close(writer)!=0)
+   rawview::refuse_file("posting handoff: reopened file is not the one written",payload,errno,requested,budget);
   stop.check();census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;fsync_s=omp_get_wtime()-te;
  }
  template<class Visit>void visit(U b,Visit action)const{need(b>=active_lo && b<active_hi && b<bands.size() && fd>=0,"route band bounds");stop.check();
