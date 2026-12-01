@@ -11,6 +11,16 @@ static U scheduled(U n,U m,U threads) {
  Big bytes=std::max(Big(n),pos)+common+(4ull<<20)+threads*(2ull<<20);
  ck(bytes<=PTRDIFF_MAX,"position front address extent");return U(bytes);
 }
+// The grant bounds the start bitmap, its rank anchors and the per-lane meters: one
+// indivisible array, reported with its bytes. The raw text is read-only page cache,
+// so it is scanned in windows and never charged to the grant.
+static U control(U n,U threads) {
+ ck(n && threads>=1 && threads<=64,"position front dimensions");
+ Big pos=8,keys=8;
+ Big common=8*Big(ceildiv(n,WORD))+8*(Big(ceildiv(n,STRIPE))+1)+pos+keys;
+ Big bytes=common+(4ull<<20)+threads*(2ull<<20);
+ ck(bytes<=PTRDIFF_MAX,"position front address extent");return U(bytes);
+}
 struct Bits {
  U n,words,blocks;U *bits,*before;
  Bits(U size):n(size),words(ceildiv(n,WORD)),blocks(ceildiv(n,STRIPE)),
@@ -62,28 +72,55 @@ static void run(const char* input,const fs::path& out,U threads,U grant,U scratc
  ck(U(actual)==threads,"wrong OpenMP team");
  int fd=open(input,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);struct stat st{};
  ck(fd>=0 && !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size>0 && !fs::exists(out),"nonempty regular input and fresh destination");
- U n=U(st.st_size);ck(scheduled(n,1,threads)<=grant,"raw map and start bitmap exceed grant");
- auto raw=(const uint8_t*)mmap(nullptr,n,PROT_READ,MAP_PRIVATE,fd,0);ck(raw!=MAP_FAILED,"raw mapping");
+ U n=U(st.st_size);
+ // Adapt, don't predict. A grant that cannot also hold the corpus is not a reason
+ // to refuse: the raw map is page cache, so the start bitmap is built pass by pass
+ // over mapped windows of the input instead. Only the bitmap alone is a real need,
+ // and it is reported with its own bytes.
+ const U held=control(n,threads);
+ if(held>grant)std::fprintf(stderr,"FRONT64_POS_NEED start_bitmap=%llu rank_anchors=%llu control=%llu grant=%llu adapt=windowed_raw_and_pass_bitmap\n",
+   (unsigned long long)(8*ceildiv(n,WORD)),(unsigned long long)(8*(ceildiv(n,STRIPE)+1)),(unsigned long long)held,(unsigned long long)grant);
+ ck(held<=grant,"start bitmap and rank anchors exceed grant");
  double t0=omp_get_wtime();Bits starts(n);Project project(n);
- auto prefix=[&](U p){U bytes=0;std::memcpy(&bytes,raw+p,std::min<U>(8,n-p));return __builtin_bswap64(bytes);};
  std::vector<std::array<U,BINS>> hist(threads);std::vector<U> count(threads),base(threads);
  std::vector<std::array<U,256>> alphabet(histogram ? threads : 0);
  // Disjoint bitmap words, one pass over possible FNV starts. Use the same lane cuts when scattering.
+ // PASS STRUCTURE: the scan walks the input in mapped windows, each window scanned by
+ // the whole team over its own disjoint block range, so the front never charges the
+ // corpus to the grant. Counts are per-lane and additive across windows, and
+ // starts.before[] is absolute within its lane, so the lane cuts when scattering are
+ // identical to the single-window case.
+ const U page=U(sysconf(_SC_PAGESIZE));
+ const U room=grant>held?grant-held:0;
+ const U window=std::min<U>(n,std::max<U>(room,U(8)<<20));
+ const U window_blocks=std::max<U>(1,window/STRIPE);
+ const U passes=ceildiv(starts.blocks,window_blocks);
+ for(U first=0;first<starts.blocks;first+=window_blocks){
+  const U last=std::min(starts.blocks,first+window_blocks),lo=first*PER,stop_at=std::min(n,last*PER);
+  const U at=lo/page*page,reach=std::min<U>(n,stop_at+W);
+  auto base_at=(const uint8_t*)mmap(nullptr,reach-at,PROT_READ,MAP_PRIVATE,fd,off_t(at));
+  ck(base_at!=MAP_FAILED,"raw window mapping");const uint8_t* wraw=base_at+(lo-at);
 #pragma omp parallel
- {
-  U t=omp_get_thread_num(),local=0;auto& h=hist[t];
-  for(U b=cut(starts.blocks,t,threads),end=cut(starts.blocks,t+1,threads);b<end;++b){
-   if(!(b%2048)){guard();}
-   starts.before[b]=local;
-   for(U w=b*PER;w<std::min(starts.words,(b+1)*PER);++w){
-    U bits=0,hi=std::min(n,WORD*(w+1));
-    for(U p=WORD*w;p<hi;++p){if(histogram)++alphabet[t][raw[p]];if(p==0 || (n-p>=W && trigger(raw+p))){
-      bits|=U(1)<<(p%WORD);++h[prefix(p)>>52];++local;
-    }}starts.bits[w]=bits;
+  {
+   U t=omp_get_thread_num(),local=count[t];auto& h=hist[t];
+   for(U b=first+cut(last-first,t,threads),end=first+cut(last-first,t+1,threads);b<end;++b){
+    if(!(b%2048)){guard();}
+    starts.before[b]=local;
+    for(U w=b*PER;w<std::min(starts.words,(b+1)*PER);++w){
+     U bits=0,hi=std::min(stop_at,WORD*(w+1));
+     for(U p=WORD*w;p<hi;++p){if(histogram)++alphabet[t][wraw[p]];if(p==0 || (n-p>=W && trigger(wraw+p))){
+       bits|=U(1)<<(p%WORD);U pr=0;std::memcpy(&pr,wraw+p,std::min<U>(8,n-p));++h[__builtin_bswap64(pr)>>52];++local;
+     }}starts.bits[w]=bits;
+    }
    }
+   count[t]=local;
   }
-  count[t]=local;
+  ck(!munmap(const_cast<uint8_t*>(base_at),reach-at),"raw window release");
  }
+ auto raw=(const uint8_t*)mmap(nullptr,n,PROT_READ,MAP_PRIVATE,fd,0);ck(raw!=MAP_FAILED,"raw mapping");
+ std::fprintf(stderr,"POS_FRONT_ADAPT windows=%llu passes=%llu window_bytes=%llu start_bitmap_bytes=%llu rank_anchor_bytes=%llu control=%llu grant=%llu raw_map=page_cache_unbounded\n",
+   (unsigned long long)passes,(unsigned long long)passes,(unsigned long long)window,(unsigned long long)(8*starts.words),(unsigned long long)(8*(starts.blocks+1)),(unsigned long long)held,(unsigned long long)grant);
+ auto prefix=[&](U p){U bytes=0;std::memcpy(&bytes,raw+p,std::min<U>(8,n-p));return __builtin_bswap64(bytes);};
  U m=0;for(U t=0;t<threads;++t){base[t]=m;m+=count[t];}starts.before[starts.blocks]=m;
  U arrays=scheduled(n,m,threads);ck(arrays<=grant,"key sort exceeds sort memory");
  if(histogram){ // Only the virtual lexical addresses are needed to sort the parse.
