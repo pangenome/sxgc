@@ -1203,10 +1203,16 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 /// starts. Merging the partials in band order is the m20 payload the single
 /// chain builds over the whole stream (ctx::merge_slices, byte-identical); the
 /// trailer is the one `xsa_finish --assemble` attaches.
-fn merge_trailers(tails: &[Vec<u8>], out: &Path) -> Result<(), Fail> {
+///
+/// The tails are FILES, not memory, because a band's trailer is part of what
+/// adoption keeps: a band that re-runs rewrites its own `<received>/tail.<k>`
+/// and the merge re-reads every tail from disk, so no band's context worker has
+/// to run again to rebuild a trailer that has not changed.
+fn merge_trailers(tails: &[PathBuf], out: &Path) -> Result<(), Fail> {
     let mut merged: Vec<u8> = Vec::new();
     let (mut docs, mut m15): (u64, Vec<u8>) = (0, Vec::new());
-    for (band, tail) in tails.iter().enumerate() {
+    for (band, path) in tails.iter().enumerate() {
+        let tail = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let short = |what: String| Fail::Run(format!("band {band} context trailer {what}"));
         if tail.len() < 24 {
             return Err(short(format!("is {} bytes, under its 8-byte payload length", tail.len())));
@@ -1253,6 +1259,24 @@ fn merge_trailers(tails: &[Vec<u8>], out: &Path) -> Result<(), Fail> {
     Ok(())
 }
 
+/// One band sub-stage's disposition. A band is a self-contained job, so the unit
+/// of adoption is the same as the unit of loss: the filesystem says whether this
+/// band's row file, its received carry and the three files its own writers made
+/// are still the bytes they were, and anything else re-runs THAT band alone.
+fn band_stage_adopt(journal: &Journal, name: &str, params: &[(String, String)], scratch: &Path) -> bool {
+    match journal.verdict(name, params, scratch) {
+        Ok(()) => {
+            report_adopt(journal, name);
+            true
+        }
+        Err(why) => {
+            resume_note(&why);
+            resume_note(&format!("RESUME_RERUN stage={name} unit=band reason=scratch_does_not_prove_it"));
+            false
+        }
+    }
+}
+
 /// THE BAND-PARALLEL PRODUCT. `--bands K` splits the ordered row stream into K
 /// contiguous rank groups (the producer cuts where the byte changes and on the
 /// m1 block grid, and writes each group's rows to its own file), turns those
@@ -1267,9 +1291,18 @@ fn merge_trailers(tails: &[Vec<u8>], out: &Path) -> Result<(), Fail> {
 /// may encode m5 while another band is still adding positions. Band k+1 starts
 /// as band k's writer is reaped; the contexts read rows only and all start at
 /// once.
+///
+/// A BREAK COSTS ONE BAND. Every sub-stage here has its own receipt, so a reissue
+/// adopts the row split, the prepass carries, each finished band and the trailer
+/// that nothing has changed, and re-runs only what the scratch no longer proves:
+/// the row files keep the ordering (rows.<k> is what a band's writer and context
+/// both read), a band's own three files are its receipt's outputs, and the shared
+/// chi bitmap is only ever OR'd-into, so the witnesses an adopted band already
+/// contributed are still in the union when the last band re-encodes m5.
 #[allow(clippy::too_many_arguments)]
 fn band_product(
     phases: &mut Phases,
+    journal: &mut Journal,
     tools: &Path,
     exe: &Path,
     raw: &Path,
@@ -1282,6 +1315,7 @@ fn band_product(
     mem: u64,
     cap: u64,
     sa_stride: u8,
+    ins: &[(PathBuf, String)],
 ) -> Result<(), Fail> {
     let glob = tmp.join("rows.%d");
     eprintln!(
@@ -1294,44 +1328,111 @@ fn band_product(
     let carried = tmp.join("carried");
     let received = tmp.join("received");
     for dir in [&groups, &carried, &received] {
-        fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    phases.run(
-        "rows",
-        &[vec![
-            tool(tools, "pfp_rows"),
-            path_arg(raw),
-            path_arg(&tmp.join("columns")),
-            workers.into(),
-            mem.to_string().into(),
-            cap.to_string().into(),
-            "--band-sinks".into(),
-            bands.to_string().into(),
-            "--band-sink-glob".into(),
-            path_arg(&glob),
-            "--band-manifest".into(),
-            path_arg(&manifest),
-        ]],
-    )?;
+    // The two parameters every band sub-stage shares: only these change the bytes
+    // of a split (the grants change the schedule, as everywhere else).
+    let band_params = vec![
+        ("bands".to_string(), bands.to_string()),
+        ("sa_stride".to_string(), sa_stride.to_string()),
+    ];
+    let path_of = |band: usize, dir: &Path, stem: &str| dir.join(format!("{stem}.{band}"));
+    // THE ROW SPLIT. rows.<k> is the one artifact every band's two workers and the
+    // prepass read, so adoption has to keep it for a band to re-run alone.
+    if !band_stage_adopt(journal, "band-rows", &band_params, tmp) {
+        // A split being re-made must not meet the union of the one it replaces:
+        // chi.shared is only ever OR'd into, never zeroed by a writer.
+        let _ = fs::remove_file(tmp.join("chi.shared"));
+        phases.run(
+            "rows",
+            &[vec![
+                tool(tools, "pfp_rows"),
+                path_arg(raw),
+                path_arg(&tmp.join("columns")),
+                workers.into(),
+                mem.to_string().into(),
+                cap.to_string().into(),
+                "--band-sinks".into(),
+                bands.to_string().into(),
+                "--band-sink-glob".into(),
+                path_arg(&glob),
+                "--band-manifest".into(),
+                path_arg(&manifest),
+            ]],
+        )?;
+        let mut outs = vec![manifest.clone()];
+        for band in 0..bands {
+            outs.push(rows(band));
+        }
+        journal.append(Receipt::build("band-rows", &outs, ins, band_params.clone())?)?;
+    }
     let split = band_split(&manifest, bands)?;
+    // Whether the run at band k's END continues into the band after it. The last
+    // band ends the stream.
+    let end_of = |band: usize| match split.get(band + 1) {
+        Some(next) if next.fresh => "fresh",
+        Some(_) => "continue",
+        None => "end",
+    };
     // The carried state each band RECEIVES, from one sequential state-only pass
     // over the band row files (band 0 starts cold). This pass also refuses a cut
     // that is off the m1 block grid, before any writer exists.
-    let mut prepass = vec![tool(tools, "xsa_finish"), "--carry-prepass".into(), path_arg(&manifest)];
-    for band in 0..bands {
-        prepass.push(path_arg(&rows(band)));
+    if !band_stage_adopt(journal, "band-carries", &band_params, tmp) {
+        let mut prepass = vec![tool(tools, "xsa_finish"), "--carry-prepass".into(), path_arg(&manifest)];
+        for band in 0..bands {
+            prepass.push(path_arg(&rows(band)));
+        }
+        prepass.push("--carries-out".into());
+        prepass.push(path_arg(&received));
+        prepass.push("--histogram".into());
+        prepass.push(path_arg(hist));
+        let mut carried_in = Vec::new();
+        for band in 0..bands {
+            carried_in.push((rows(band), sha256_file(&rows(band))?));
+        }
+        let mut outs = Vec::new();
+        for band in 1..bands {
+            outs.push(path_of(band, &received, "carry"));
+        }
+        phases.run("carries", &[prepass])?;
+        journal.append(Receipt::build("band-carries", &outs, &carried_in, band_params.clone())?)?;
     }
-    prepass.push("--carries-out".into());
-    prepass.push(path_arg(&received));
-    prepass.push("--histogram".into());
-    prepass.push(path_arg(hist));
-    phases.run("carries", &[prepass])?;
-
-    let bitmap = tmp.join("chi.shared"); // fresh scratch: the union starts empty
-    let mut ready = Vec::with_capacity(bands);
-    let mut chain = Vec::with_capacity(bands);
-    for (band, b) in split.iter().enumerate() {
+    let bitmap = tmp.join("chi.shared"); // the union: OR'd into by every band, never truncated
+    let mut ready = Vec::new();
+    let mut chain = Vec::new();
+    let mut rerun: Vec<usize> = Vec::new();
+    // What one band's writer must produce, what it read, and what makes its bytes
+    // change: its own range, and whether the run at its END continues into the
+    // band that follows (a continued run is closed there, with its length).
+    let band_spec = |band: usize| -> Result<(Vec<(String, String)>, Vec<PathBuf>, Vec<(PathBuf, String)>), Fail> {
+        let b = split[band];
         let (first_row, count) = (b.first_row, b.rows);
+        let params = vec![
+            band_params[0].clone(),
+            band_params[1].clone(),
+            ("first_row".to_string(), first_row.to_string()),
+            ("rows".to_string(), count.to_string()),
+            ("end_boundary".to_string(), end_of(band).to_string()),
+        ];
+        let outs = vec![
+            path_of(band, &groups, "group"),
+            path_of(band, &carried, "carry"),
+            path_of(band, &received, "tail"),
+        ];
+        let mut inputs = vec![(rows(band), sha256_file(&rows(band))?)];
+        if band > 0 {
+            let carry_in = path_of(band, &received, "carry");
+            inputs.push((carry_in.clone(), sha256_file(&carry_in)?));
+        }
+        Ok((params, outs, inputs))
+    };
+    for band in 0..bands {
+        let (first_row, count) = (split[band].first_row, split[band].rows);
+        let (params, _outs, _ins) = band_spec(band)?;
+        if band_stage_adopt(journal, &format!("band.{band}"), &params, tmp) {
+            continue;
+        }
+        rerun.push(band);
         ready.push(Stage {
             label: format!("band {band} context"),
             argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map)],
@@ -1345,40 +1446,67 @@ fn band_product(
             "--from-rows".into(),
             path_arg(hist),
             path_arg(&tmp.join(format!("scratch.{band}"))),
-            path_arg(&groups.join(format!("group.{band}"))),
+            path_arg(&path_of(band, &groups, "group")),
             "--rows".into(),
             format!("{first_row}:{}", first_row + count).into(),
             "--carry-out".into(),
-            path_arg(&carried.join(format!("carry.{band}"))),
+            path_arg(&path_of(band, &carried, "carry")),
             "--chi-shared".into(),
             path_arg(&bitmap),
         ];
         // The band's END boundary is the next band's: a run that continues across it
         // stays open here and the next band's writer closes it whole.
-        if let Some(next) = split.get(band + 1) {
+        if end_of(band) != "end" {
             argv.push("--end-boundary".into());
-            argv.push(if next.fresh { "fresh" } else { "continue" }.into());
+            argv.push(end_of(band).into());
         }
         if band > 0 {
             argv.push("--carry-in".into());
-            argv.push(path_arg(&received.join(format!("carry.{band}"))));
+            argv.push(path_arg(&path_of(band, &received, "carry")));
         }
-        chain.push(Stage { label: format!("band {band} writer"), argv, rows: rows(band), echo: 0, stdout: Sink::Log, env: vec![("XSA_SA_STRIDE", sa_stride.to_string().into())] });
+        chain.push(Stage {
+            label: format!("band {band} writer"),
+            argv,
+            rows: rows(band),
+            echo: 0,
+            stdout: Sink::Log,
+            env: vec![("XSA_SA_STRIDE", sa_stride.to_string().into())],
+        });
     }
     let tails = phases.concurrent(&ready, &chain)?;
-    let trailers = Instant::now();
+    for (i, &band) in rerun.iter().enumerate() {
+        let (params, outs, inputs) = band_spec(band)?;
+        let tail = path_of(band, &received, "tail");
+        fs::write(&tail, &tails[i]).map_err(|e| format!("{}: {e}", tail.display()))?;
+        journal.append(Receipt::build(&format!("band.{band}"), &outs, &inputs, params)?)?;
+    }
+    // The trailer joins the K context partials; it is a sub-stage of its own so an
+    // adopted band's unchanged partial does not pay the merge again.
     let trailer = tmp.join("trailer");
-    // The first `bands` members of the group are the context workers, in band order.
-    merge_trailers(&tails[..bands], &trailer)?;
-    phases.note(&format!("build --pfp: trailers {:.3}s", trailers.elapsed().as_secs_f64()));
-
+    if !band_stage_adopt(journal, "band-trailer", &band_params, tmp) {
+        let merged_at = Instant::now();
+        let mut tail_files = Vec::new();
+        let mut tail_inputs = Vec::new();
+        for band in 0..bands {
+            let tail = path_of(band, &received, "tail");
+            tail_inputs.push((tail.clone(), sha256_file(&tail)?));
+            tail_files.push(tail);
+        }
+        merge_trailers(&tail_files, &trailer)?;
+        phases.note(&format!("build --pfp: trailers {:.3}s", merged_at.elapsed().as_secs_f64()));
+        journal.append(Receipt::build("band-trailer", &[trailer.clone()], &tail_inputs, band_params.clone())?)?;
+    }
+    // The assembler never clobbers, so the container it is about to rebuild is
+    // unlinked here. It is a scratch artifact: the operator's file at -o is a
+    // HARD LINK to this inode, and dropping this name leaves that link intact.
+    let _ = fs::remove_file(index);
     let mut assemble = vec![tool(tools, "xsa_finish"), "--assemble".into(), path_arg(index)];
     for band in 0..bands {
-        assemble.push(path_arg(&groups.join(format!("group.{band}"))));
+        assemble.push(path_arg(&path_of(band, &groups, "group")));
     }
     for band in 0..bands {
         assemble.push("--carry".into());
-        assemble.push(path_arg(&carried.join(format!("carry.{band}"))));
+        assemble.push(path_arg(&path_of(band, &carried, "carry")));
     }
     assemble.push("--trailer".into());
     assemble.push(path_arg(&trailer));
@@ -1471,7 +1599,21 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let parse_out = vec![tape.clone(), refs.clone(), hist.clone()];
     let rank_out = vec![inv.clone()];
-    let emit_out = vec![index.clone()];
+    // What the emit stage's receipt names. On the band route that is the whole
+    // assembled container AND every band's finished fragment and the merged
+    // trailer: a fragment that is gone is what makes the stage re-run, and it is
+    // band_product's own per-band receipts that then decide which bands really do.
+    let emit_out = match a.bands > 1 {
+        false => vec![index.clone()],
+        true => {
+            let mut outs = vec![index.clone()];
+            for band in 0..a.bands {
+                outs.push(tmp.join("groups").join(format!("group.{band}")));
+            }
+            outs.push(tmp.join("trailer"));
+            outs
+        }
+    };
     let emit_name = if a.bands > 1 { "bands" } else { "emit" };
     // Only what changes the bytes is recorded. The memory grant and the thread
     // count are absent on purpose: they change the schedule, not the product, so
@@ -1595,15 +1737,29 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             false
         }
     };
+    // The bytes this stage reads, by sha. Both routes record them, and the band
+    // route hands them to `band-rows`, because a row split is only as good as the
+    // columns it was ordered from.
+    let emit_ins = vec![
+        (raw.clone(), raw_id.clone()),
+        (map_seps.clone(), map_id.clone()),
+        (hist.clone(), sha256_file(&hist)?),
+        (tape.clone(), sha256_file(&tape)?),
+        (refs.clone(), sha256_file(&refs)?),
+        (inv.clone(), sha256_file(&inv)?),
+    ];
     if !emit_ok {
-        let keep: Vec<&str> = PFP_COLUMNS.to_vec();
-        retire_working_set(&tmp, &keep)?;
         if a.bands > 1 {
-            // The band route's carried histogram is its OWN file: parse's spool must
-            // survive, because another attempt adopts it by sha.
-            let carries = tmp.join("histogram.carries");
-            band_product(&mut phases, &tools, &exe, &raw, &a.docs_map, &carries, &tmp, &index, a.bands, &workers, mem, cap, sa_stride)?;
+            // NOTHING is retired wholesale here: the row split, the carries, each
+            // finished band and the trailer are separate sub-stage receipts, and
+            // retiring them would throw away exactly the work adoption exists to
+            // keep. `band_product` re-runs only what the scratch no longer proves,
+            // and `--no-resume` (which discards the journal and the outputs it
+            // names) is what makes it start over.
+            band_product(&mut phases, &mut journal, &tools, &exe, &raw, &a.docs_map, &hist, &tmp, &index, a.bands, &workers, mem, cap, sa_stride, &emit_ins)?;
         } else {
+            let keep: Vec<&str> = PFP_COLUMNS.to_vec();
+            retire_working_set(&tmp, &keep)?;
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
             // and the container writer consumes it exactly once, so the stream is
             // piped from the producer's stdout into the writer's stdin: no copy of it
@@ -1651,15 +1807,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 ],
             )?;
         }
-        let ins = vec![
-            (raw.clone(), raw_id.clone()),
-            (map_seps.clone(), map_id.clone()),
-            (hist.clone(), sha256_file(&hist)?),
-            (tape.clone(), sha256_file(&tape)?),
-            (refs.clone(), sha256_file(&refs)?),
-            (inv.clone(), sha256_file(&inv)?),
-        ];
-        journal.append(Receipt::build(emit_name, &emit_out, &ins, emit_params.clone())?)?;
+        journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
         // The mid-stage record is a position, not a product: once the receipt names
         // the container it has no further use beyond reporting how far emit got.
         if a.bands == 1 {
