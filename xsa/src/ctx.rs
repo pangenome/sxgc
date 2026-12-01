@@ -599,6 +599,154 @@ impl DocAcc {
     }
 }
 
+// ------------------------------------------------------- the packed accumulator
+//
+// A ROW SLICE retains ONE ACCUMULATOR PER NODE (`Retained.docs`), and a 100 GB
+// build retains ~5.4 G nodes: at 104 B of `DocAcc` each the accumulators alone
+// would be ~560 GB, which does not fit the grant. So the retained form is out of
+// line and variable length, while the index stays a plain array:
+//
+//   slot   blob_off u32 | n_docs u16 | flags u8 | reserved u8 | dtop u32  = 12 B,
+//          aligned to 16 so a slot is one 16-byte row. FIXED width, so `nodes[id]` is one index and one array read. flags
+//          bit0 = the node overflowed; `blob_off` is then a POOL index and
+//          `n_docs` is 0 (the count is the pooled HLL's estimate, read only
+//          there). `dtop` is the slot's own copy of the exact list's minimum, so
+//          the reader's common question costs no blob access, and it is 0 for an
+//          overflowed node, exactly as `DocAcc::dtop` says.
+//   blob   append-only, one varint per EXACT document id, in FIRST-APPEARANCE
+//          ORDER. That order is the member's: `dids` stores the list as the node
+//          met the documents and `merge_docs` reproduces it, so the ids are NOT
+//          delta-encoded against a sort - sorting them would reorder the `dids`
+//          column and change the m20 bytes, which is the one thing this change
+//          may not do.
+//   pool   the whole accumulator of an OVERFLOWED node: its 64 HLL registers plus
+//          the stale id list the 104-byte partial record still carries for it. A
+//          node holding more than DOC_SMALL distinct documents is the rare case.
+//
+// THE ALGEBRA IS NOT REDEFINED HERE. `pack`/`acc` are a lossless round trip and
+// `merge` decodes its two sides and calls the same `merge_docs`, so exact+exact is
+// the linear union in first-appearance order, promotion to the sketch stays
+// monotone (arrival order cannot matter) and sketch+sketch is the register-wise
+// max; `dtop` is min of the exact set, 0 once overflowed. lean/PfpDocAcc.lean
+// proves that monoid (assoc/comm/identity, dtop correctness); this struct is a
+// representation of it, not a second definition.
+const DOC_SLOT_BYTES: usize = 16;
+const DOC_OVERFLOWED: u8 = 1;
+
+#[repr(C, align(16))]
+#[derive(Clone, Copy)]
+struct DocSlot {
+    blob_off: u32,
+    n_docs: u16,
+    flags: u8,
+    reserved: u8,
+    dtop: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<DocSlot>() == DOC_SLOT_BYTES);
+
+fn put_varint(o: &mut Vec<u8>, mut v: u32) {
+    while v >= 0x80 {
+        o.push(v as u8 | 0x80);
+        v >>= 7;
+    }
+    o.push(v as u8);
+}
+
+fn get_varint(b: &[u8], at: &mut usize) -> u32 {
+    let mut v = 0u32;
+    let mut shift = 0;
+    loop {
+        need(*at < b.len(), "doc store: a varint runs past its blob");
+        let byte = b[*at];
+        *at += 1;
+        v |= ((byte & 0x7f) as u32) << shift;
+        if byte & 0x80 == 0 {
+            return v;
+        }
+        shift += 7;
+        need(shift < 32, "doc store: a varint is longer than 5 bytes");
+    }
+}
+
+/// The slots, the blob and the pool of a retained trie's accumulators.
+struct DocStore {
+    slots: Vec<DocSlot>,
+    blob: Vec<u8>,
+    pool: Vec<DocAcc>,
+}
+
+impl DocStore {
+    fn new() -> Self {
+        Self { slots: Vec::new(), blob: Vec::new(), pool: Vec::new() }
+    }
+    fn len(&self) -> usize {
+        self.slots.len()
+    }
+    /// THE ACCUMULATOR FOOTPRINT: slots + blob + pool. A retention report quotes
+    /// `bytes() / len()` as the bytes per node.
+    fn bytes(&self) -> u64 {
+        (self.slots.capacity() * DOC_SLOT_BYTES
+            + self.blob.capacity()
+            + self.pool.capacity() * std::mem::size_of::<DocAcc>()) as u64
+    }
+    /// Take one accumulator of a retained trie out of line; returns its slot.
+    fn pack(&mut self, a: &DocAcc) -> u32 {
+        let slot = if a.over {
+            let at = self.pool.len();
+            need(at < u32::MAX as usize, "doc store: pool index");
+            self.pool.push(a.clone());
+            DocSlot { blob_off: at as u32, n_docs: 0, flags: DOC_OVERFLOWED, reserved: 0, dtop: a.dtop() }
+        } else {
+            let off = self.blob.len();
+            need(off < u32::MAX as usize, "doc store: blob offset");
+            for &d in a.small[..a.n].iter() {
+                put_varint(&mut self.blob, d);
+            }
+            DocSlot { blob_off: off as u32, n_docs: a.n as u16, flags: 0, reserved: 0, dtop: a.dtop() }
+        };
+        self.slots.push(slot);
+        (self.slots.len() - 1) as u32
+    }
+    /// The accumulator a slot stands for: a transient 104-byte value on the stack,
+    /// never a retained one.
+    fn acc(&self, slot: u32) -> DocAcc {
+        let s = self.slots[slot as usize];
+        if s.flags & DOC_OVERFLOWED != 0 {
+            return self.pool[s.blob_off as usize].clone();
+        }
+        let mut a = DocAcc::new();
+        a.n = s.n_docs as usize;
+        let mut at = s.blob_off as usize;
+        for i in 0..a.n {
+            a.small[i] = get_varint(&self.blob, &mut at);
+        }
+        a
+    }
+    /// Copy a slot and its blob bytes into this store: a merge renumbers nodes, so
+    /// its output tree needs its own index space.
+    fn copy_from(&mut self, other: &DocStore, slot: u32) -> u32 {
+        let s = other.slots[slot as usize];
+        if s.flags & DOC_OVERFLOWED != 0 {
+            return self.pack(&other.pool[s.blob_off as usize]);
+        }
+        let off = self.blob.len();
+        need(off < u32::MAX as usize, "doc store: blob offset");
+        let mut at = s.blob_off as usize;
+        for _ in 0..s.n_docs {
+            put_varint(&mut self.blob, get_varint(&other.blob, &mut at));
+        }
+        self.slots.push(DocSlot { blob_off: off as u32, n_docs: s.n_docs, flags: 0, reserved: 0, dtop: s.dtop });
+        (self.slots.len() - 1) as u32
+    }
+    /// The merge of one slot of `x` and one of `y`, appended to this store. The
+    /// merge itself is `merge_docs`, so `dtop` and the first-appearance order come
+    /// out of the proven algebra rather than a second rule.
+    fn merge(&mut self, x: (&DocStore, u32), y: (&DocStore, u32)) -> u32 {
+        self.pack(&merge_docs(&x.0.acc(x.1), &y.0.acc(y.1)))
+    }
+}
+
 // ------------------------------------------------------------------- the builder
 //
 // THE RECORD COST (m20 format 2). A node is 4 fixed bytes (depth u8, child count
@@ -649,7 +797,8 @@ struct Retained {
     code: u16,
     count: u64,
     children: Vec<Child>,
-    docs: DocAcc,
+    /// the node's accumulator in its packed form: a slot of the tree's `DocStore`
+    docs: u32,
 }
 
 pub struct Builder {
@@ -689,6 +838,8 @@ pub struct Builder {
     slice: bool,
     /// the retained trie, in the emit order a member would number it
     nodes: Vec<Retained>,
+    /// the accumulators of `nodes`, out of line (see `DocStore`)
+    dstore: DocStore,
     /// THE NO-CROSS LAW, JOURNALED IN THE MEMBER HEAD: 1 = every suffix fed to
     /// this builder was CUT AT ITS DOCUMENT'S END (a starts table was present at
     /// build time), so node counts are non-crossing occurrence counts and the
@@ -734,6 +885,7 @@ impl Builder {
             boundary_aware: 0,
             slice: false,
             nodes: Vec::new(),
+            dstore: DocStore::new(),
         }
     }
 
@@ -868,7 +1020,8 @@ impl Builder {
             // retain the node whatever `min_support` says: the other slice may be
             // what lifts its count over the threshold
             let id = self.nodes.len() as u32;
-            self.nodes.push(Retained { depth, code, count, children: lv.children, docs: lv.docs });
+            let docs = self.dstore.pack(&lv.docs);
+            self.nodes.push(Retained { depth, code, count, children: lv.children, docs });
             id
         } else {
             if count < self.min_support {
@@ -998,18 +1151,22 @@ impl Builder {
         }
         let root_children = std::mem::take(&mut self.root);
         let root_docs = std::mem::replace(&mut self.root_docs, DocAcc::new());
-        self.nodes.push(Retained { depth: 0, code: 0, count: n, children: root_children, docs: root_docs });
+        let root_slot = self.dstore.pack(&root_docs);
+        self.nodes.push(Retained { depth: 0, code: 0, count: n, children: root_children, docs: root_slot });
         let nodes = self.nodes.len() as u64;
         // THE STRUCTURAL COLUMNS COME FROM THE ORDINARY EMITTER with min_support 1,
         // so every retained node has a record and its id IS its index; the merge
-        // re-emits with the real min_support. The accumulators and the nodes that
-        // `min_support` would have dropped ride in the fixed 104-byte records.
+        // re-emits with the real min_support. The accumulators are carried packed in
+        // `dstore` while this builder runs and are encoded into the partial's fixed
+        // 104-byte records here, one transient accumulator at a time.
         let mut e = Builder::new(self.depth, 1, self.docs_min_support);
         let mut dacc = Vec::with_capacity(DOCACC_BYTES * self.nodes.len());
-        for (i, r) in self.nodes.iter().enumerate() {
-            let id = e.emit_node(r.depth, r.count, &r.children, &r.docs);
+        for i in 0..self.nodes.len() {
+            let a = self.dstore.acc(self.nodes[i].docs);
+            let r = &self.nodes[i];
+            let id = e.emit_node(r.depth, r.count, &r.children, &a);
             need(id as usize == i, "slice partial: node order");
-            encode_docacc(&mut dacc, &r.docs);
+            encode_docacc(&mut dacc, &a);
         }
         let edges = e.prev_edge_end;
         let nfixed = std::mem::take(&mut e.nfixed);
@@ -1177,6 +1334,8 @@ struct Slice {
     source_mem: u64,
     boundary_aware: u8,
     nodes: Vec<Retained>,
+    /// the accumulators of `nodes`, decoded out of the partial's fixed records
+    dstore: DocStore,
 }
 
 fn decode_slice(d: &[u8]) -> Slice {
@@ -1204,6 +1363,7 @@ fn decode_slice(d: &[u8]) -> Slice {
     let echild = PackedView::new(&d[offs[4]..], edges as u64);
     let ecount = PackedView::new(&d[offs[5]..], edges as u64);
     let mut out: Vec<Retained> = Vec::with_capacity(nodes);
+    let mut dstore = DocStore::new();
     let mut codes = vec![0u16; nodes];
     let mut first = 0u64;
     let mut kids: Vec<Vec<Child>> = Vec::with_capacity(nodes);
@@ -1228,13 +1388,14 @@ fn decode_slice(d: &[u8]) -> Slice {
         counts.push(ncount.get(i as u64));
     }
     for i in 0..nodes {
-        let dacc = decode_docacc(&d[offs[6] + DOCACC_BYTES * i..]);
+        let a = decode_docacc(&d[offs[6] + DOCACC_BYTES * i..]);
+        let docs = dstore.pack(&a);
         out.push(Retained {
             depth: nfixed[4 * i] as usize,
             code: codes[i],
             count: counts[i],
             children: std::mem::take(&mut kids[i]),
-            docs: dacc,
+            docs,
         });
     }
     Slice {
@@ -1247,13 +1408,22 @@ fn decode_slice(d: &[u8]) -> Slice {
         source_mem: get(&d[160..], 8),
         boundary_aware: get(&d[168..], 8) as u8,
         nodes: out,
+        dstore,
     }
 }
 
 /// One node of the shared chain, or the root, seen from both halves: the children
 /// concatenate in code order, an equal code is the same subtree (the counts add and
 /// the node is the one merged node), and an END entry on both sides accumulates.
-fn join_node(x: &Retained, y: &Retained, map_x: &dyn Fn(u32) -> u32, map_y: &dyn Fn(u32) -> u32) -> Retained {
+fn join_node(
+    x: &Retained,
+    y: &Retained,
+    xs: &DocStore,
+    ys: &DocStore,
+    map_x: &dyn Fn(u32) -> u32,
+    map_y: &dyn Fn(u32) -> u32,
+    out_docs: &mut DocStore,
+) -> Retained {
     need(x.depth == y.depth && x.code == y.code, "merge: the shared chain does not line up");
     let mut children: Vec<Child> = Vec::with_capacity(x.children.len() + y.children.len());
     let (mut i, mut j) = (0usize, 0usize);
@@ -1309,7 +1479,7 @@ fn join_node(x: &Retained, y: &Retained, map_x: &dyn Fn(u32) -> u32, map_y: &dyn
         code: x.code,
         count: x.count + y.count,
         children,
-        docs: merge_docs(&x.docs, &y.docs),
+        docs: out_docs.merge((xs, x.docs), (ys, y.docs)),
     }
 }
 
@@ -1326,7 +1496,7 @@ fn join_node(x: &Retained, y: &Retained, map_x: &dyn Fn(u32) -> u32, map_y: &dyn
 /// its vector (they were open when it ran out of rows); the upper half's copies close
 /// where its own rows diverge, which is also where one pass closes them, so the upper
 /// half's positions ARE the merged positions and only the lower copies are dropped.
-fn merge_tree_into(a: &[Retained], a_rows: u64, b: &Slice) -> Vec<Retained> {
+fn merge_tree_into(a: &[Retained], a_docs: &DocStore, a_rows: u64, b: &Slice) -> (Vec<Retained>, DocStore) {
     let (na, nb) = (a.len(), b.nodes.len());
     let mut chain: Vec<(usize, usize)> = Vec::new(); // (lower copy, upper copy), deepest last
     let (mut ca, mut cb) = (na - 1, nb - 1);
@@ -1361,6 +1531,7 @@ fn merge_tree_into(a: &[Retained], a_rows: u64, b: &Slice) -> Vec<Retained> {
     };
     let map_b = |i: u32| (ka + i as usize) as u32;
     let mut out: Vec<Retained> = Vec::with_capacity(ka + nb);
+    let mut out_docs = DocStore::new();
     for r in &a[..ka] {
         let children = r
             .children
@@ -1372,11 +1543,15 @@ fn merge_tree_into(a: &[Retained], a_rows: u64, b: &Slice) -> Vec<Retained> {
                 node: if c.node == NO_NODE { NO_NODE } else { map_a(c.node) },
             })
             .collect();
-        out.push(Retained { depth: r.depth, code: r.code, count: r.count, children, docs: r.docs.clone() });
+        let docs = out_docs.copy_from(a_docs, r.docs);
+        out.push(Retained { depth: r.depth, code: r.code, count: r.count, children, docs });
     }
     for i in 0..nb - 1 {
         match chain.iter().find(|&&(_, y)| y == i) {
-            Some(&(x, _)) => out.push(join_node(&a[x], &b.nodes[i], &map_a, &map_b)),
+            Some(&(x, _)) => {
+                let joined = join_node(&a[x], &b.nodes[i], a_docs, &b.dstore, &map_a, &map_b, &mut out_docs);
+                out.push(joined);
+            }
             None => {
                 let r = &b.nodes[i];
                 let children = r
@@ -1389,25 +1564,20 @@ fn merge_tree_into(a: &[Retained], a_rows: u64, b: &Slice) -> Vec<Retained> {
                         node: if c.node == NO_NODE { NO_NODE } else { map_b(c.node) },
                     })
                     .collect();
-                out.push(Retained {
-                    depth: r.depth,
-                    code: r.code,
-                    count: r.count,
-                    children,
-                    docs: r.docs.clone(),
-                });
+                let docs = out_docs.copy_from(&b.dstore, r.docs);
+                out.push(Retained { depth: r.depth, code: r.code, count: r.count, children, docs });
             }
         }
     }
-    let root = join_node(&a[na - 1], &b.nodes[nb - 1], &map_a, &map_b);
-    out.push(Retained { count: a_rows + b.rows, ..root });
-    out
+    let joined = join_node(&a[na - 1], &b.nodes[nb - 1], a_docs, &b.dstore, &map_a, &map_b, &mut out_docs);
+    out.push(Retained { count: a_rows + b.rows, ..joined });
+    (out, out_docs)
 }
 
 /// Emit a member payload from a retained tree, applying `min_support` as one pass
 /// does: a node below it keeps its edge (and count) but gets no record, so its
 /// subtree is unreachable, and the root is always emitted with the range's rows.
-fn emit_tree(par: &Slice, nodes: Vec<Retained>, rows: u64) -> Vec<u8> {
+fn emit_tree(par: &Slice, nodes: Vec<Retained>, docs: &DocStore, rows: u64) -> Vec<u8> {
     let mut e = Builder::new(par.depth, par.min_support, par.docs_min_support);
     e.source = par.source;
     e.source_mem = par.source_mem;
@@ -1419,6 +1589,7 @@ fn emit_tree(par: &Slice, nodes: Vec<Retained>, rows: u64) -> Vec<u8> {
         if i != last && r.count < par.min_support {
             continue;
         }
+        let acc = docs.acc(r.docs);
         kids.clear();
         for c in r.children.iter() {
             kids.push(Child {
@@ -1428,7 +1599,7 @@ fn emit_tree(par: &Slice, nodes: Vec<Retained>, rows: u64) -> Vec<u8> {
                 node: if c.node == NO_NODE { NO_NODE } else { ids[c.node as usize] },
             });
         }
-        ids[i] = e.emit_node(r.depth, r.count, &kids, &r.docs);
+        ids[i] = e.emit_node(r.depth, r.count, &kids, &acc);
     }
     need(nodes[last].count == rows, "merge: the merged root does not hold the range's rows");
     let nnodes = e.nnodes;
@@ -1506,11 +1677,14 @@ pub fn merge_partials(parts: &[&[u8]]) -> Vec<u8> {
     }
     let mut rows = slices[0].rows;
     let mut nodes = std::mem::take(&mut slices[0].nodes);
+    let mut docs = std::mem::replace(&mut slices[0].dstore, DocStore::new());
     for s in &slices[1..] {
-        nodes = merge_tree_into(&nodes, rows, s);
+        let (merged, merged_docs) = merge_tree_into(&nodes, &docs, rows, s);
+        nodes = merged;
+        docs = merged_docs;
         rows += s.rows;
     }
-    emit_tree(&slices[0], nodes, rows)
+    emit_tree(&slices[0], nodes, &docs, rows)
 }
 
 /// Merge the partial of a LOWER row range into the partial of the adjacent upper

@@ -109,9 +109,13 @@ with tempfile.TemporaryDirectory() as directory:
     (d/'seps.bin').write_bytes(b'bad map')
     run(cmd,False); assert not index.exists()
     assert no_publish_residue(d)
-    # Two plans were built here (this command and the -K 2 one), so two keyed
-    # directories - one each, no per-run accumulation (checked above).
-    assert scratch_shape(scratch) == 2
+    # ONE keyed directory even though two plans were built here (this command and
+    # the -K 2 one): the scratch key hashes the corpus and its map ONLY, never -m,
+    # -j, the band count or the output path, because none of those changes a byte
+    # of parse or rank. Sharing one directory is what lets a K change adopt the
+    # banked front half instead of re-parsing it - the test asserted the old
+    # key-per-band-count contract and was stale once that changed.
+    assert scratch_shape(scratch) == 1, sorted(p.name for p in scratch.iterdir())
     keyed = [p for p in scratch.iterdir() if p.is_dir()]
     assert all((p/'checkpoint.journal').is_file() for p in keyed), sorted(str(p) for p in keyed)
 print('build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed')
