@@ -26,20 +26,28 @@ constexpr U M1_BLOCK_RUNS = 1024;
 // -------------------------------------- the emit stage's mid-stage checkpoint
 // The ordered row stream is TRANSIENT: emit writes it and finish reads it once, so
 // the row bytes never become a durable artifact and are never spooled. What this
-// stage records is a POSITION plus its receipt: one fsynced line per committed
-// range boundary, naming the range, the rows emitted through it and the seam (the
-// last emitted key) the next range starts from. That is ~200 bytes per range -
-// tens of kilobytes at 100 GB - against the 12 bytes per row a copy of the stream
-// would cost. No grant and no thread count appears in a record: range boundaries
-// follow the grant, but the position they certify is in the emitted sequence, so a
-// reissue at another -m or -j reads the same records.
+// stage records is a POSITION: one fsynced line per committed range boundary,
+// naming the range, the rows emitted through it and the seam (the last emitted key)
+// the next range starts from. That is ~105 bytes per record - tens of kilobytes at
+// 100 GB - against the 12 bytes per row a copy of the stream would cost. No grant
+// and no thread count appears in a record: range boundaries follow the grant, but
+// the position they certify is in the emitted sequence, so a reissue at another -m
+// or -j reads the same records.
+//
+// THE RECORD IS NOT YET A DURABLE PREFIX, and says so. It certifies a position in
+// the emit walk; the container bytes at that position are written by the DOWNSTREAM
+// writer in the same pipe, so this process can name neither their offset nor their
+// hash, and `durable=none` is the truth until the container writer itself appends,
+// fsyncs and records them. What blocks that is stated at the writer, in
+// xsa/runtime/bit6/stream_finish.hpp above finish_row_stream; the mitigation in the
+// meantime is bands (K>=2), where a break costs at most one band's re-emit.
 struct EmitProgress {
     std::string at;
     unsigned long long records = 0, bytes = 0;
     void write(unsigned long long rows, unsigned long long ranges, finiteemit::Span seam) {
         char line[256];
         const int n = std::snprintf(line, sizeof line,
-            "PFP_EMIT_CHECKPOINT range=%llu rows=%llu seam_p=%llu seam_len=%llu seam_terminal=%u durable=container\n",
+            "PFP_EMIT_CHECKPOINT range=%llu rows=%llu seam_p=%llu seam_len=%llu seam_terminal=%u durable=none writer_state=in_process\n",
             ranges, rows, (unsigned long long)seam.p, (unsigned long long)seam.len, unsigned(seam.terminal));
         pfp::check(n > 0 && size_t(n) < sizeof line, "PFP emit checkpoint line");
         std::FILE* f = std::fopen(at.c_str(), "a");

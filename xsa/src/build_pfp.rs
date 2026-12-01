@@ -1607,14 +1607,23 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
             // and the container writer consumes it exactly once, so the stream is
             // piped from the producer's stdout into the writer's stdin: no copy of it
-            // is ever written to the scratch. The durable artifact is the container
-            // being filled, and the stage's mid-way record is METADATA ONLY - one
+            // is ever written to the scratch. The container being filled is the only
+            // durable artifact, and the stage's mid-way record is METADATA ONLY - one
             // fsynced line per committed range boundary (range, rows, seam), tens of
             // kilobytes at 100 GB instead of 12 bytes per ordered row.
+            //
+            // A break inside this stage therefore still re-runs it: the record names a
+            // position, not a durable prefix of the container (`durable=none` in the
+            // line), because naming one needs the container writer to append, fsync,
+            // record `container_offset` + the prefix's sha256 and truncate-and-continue
+            // on reissue. What the writer holds in memory at a range boundary, and why
+            // m5 and m11/m12/m13 block that, is written above `finish_row_stream` in
+            // xsa/runtime/bit6/stream_finish.hpp. Bands (-K>=2) bound a break to one
+            // band in the meantime.
             let checkpoint = tmp.join(PFP_EMIT_CHECKPOINT);
             let _ = fs::remove_file(&checkpoint);
             resume_note(&format!(
-                "RESUME_EMIT_ONE_PASS rows={} checkpoint={} row_bytes_on_disk=0 durable_artifact=container",
+                "RESUME_EMIT_ONE_PASS rows={} checkpoint={} row_bytes_on_disk=0 durable_prefix=none",
                 n + 1,
                 checkpoint.display()
             ));

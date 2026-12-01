@@ -513,6 +513,47 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
 }
 } // namespace rowfinish
 
+// WHY THIS WRITER IS NOT YET APPEND-THEN-TRUNCATE, named member by member. The
+// emit checkpoint (xsa/runtime/pfp/rows.cpp, EmitProgress) certifies a position in
+// the ordered row walk; to make that position a durable PREFIX of the product this
+// writer would have to append as rows arrive, fsync at a range boundary, record
+// `container_offset` + the prefix's sha256, and on reissue verify, ftruncate to the
+// offset and continue. Nothing here needs a LATER PASS over the whole body: every
+// member's content is accumulated DURING the one row walk. What blocks it is which
+// accumulators are still alive in memory at that boundary:
+//
+//   m1 payload (Blocks::flush -> out.append)      appended as runs arrive; cheap
+//   m1 block directory (Blocks::directory)        16 B per M1_BLOCK_RUNS runs,
+//                                                 serialized once, in Blocks::finish
+//   m5 witnesses (WitnessBitmap)                  already a scratch FILE, but keyed
+//                                                 by text position, not append-only,
+//                                                 and freed by cleanup(); the member
+//                                                 is written after sweep.finish()
+//   m11 samples (Blocks::sparse)                  8 B per run/2^pf_sa_stride, one
+//                                                 in-memory vector, written at close
+//   m12/m13 (Blocks::samples, StreamRunIndex)     a run-start row per 1024 runs and
+//                                                 18 B per run/256 per symbol, all
+//                                                 in-memory, written at close
+//
+// The m1 write state at a block boundary is empty enough to carry (the two BitsOut
+// are closed, the buffer is <1 MiB, the directory is 16 B/block) and the sweep's and
+// the run directories' SAMPLING state is already exactly a GroupCarry (above), which
+// is what the band writers start from. The two blockers are the last three rows:
+//
+//   (1) m11/m12/m13 are the bulk of the side state -- at the 100 MB anchor m13 alone
+//       is 30,095,856 B of a 91,598,584 B product, so at 100 GB they are tens of GB.
+//       Making them resumable means appending them to durable scratch as the walk
+//       proceeds, i.e. a SECOND COPY of those members while the attempt runs. That
+//       is a cost decision (one copy vs a survivable emit), not a coding detail.
+//   (2) m5 cannot be recovered from the committed container at all. Its witnesses
+//       come from each run's LCP with the run before it (`top`/`interior` handed to
+//       SweepImpl::advance), which the emit stage computes and only the row stream
+//       carries -- so no decode of the m1 prefix can rebuild them. This is the one
+//       member that genuinely needs the body's own input, not just its bytes.
+//
+// Until that is decided, this writer is single-attempt: the pipe hands it rows once
+// and a break re-runs emit. Bands (K>=2) bound that to one band. Do not answer with
+// a row spool: 12 B per row is 1.2 TB at 100 GB to duplicate a transient stream.
 static int finish_row_stream(const char* histogram,const char* scratch,const char* output,
                              const rowfinish::RowRange& range = {}) {
     using namespace rowfinish;
