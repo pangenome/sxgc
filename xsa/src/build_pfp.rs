@@ -15,11 +15,11 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [-K BANDS] [--band-concurrency C] [--band-memory SIZE] [--no-resume]";
+pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [-K N] [-v] [RAW]
+                       [-m SIZE] [--shards N] [-v] [RAW]
 
 Build a document-aware v10 suffix index by prefix-free parsing.
 
@@ -44,18 +44,23 @@ options:
                         of a cgroup memory.max when one exists; an explicit size
                         is an upper bound the stages respect, never a required
                         declaration)
-  -K, --bands N         band-parallel emission: the row stream is split into N
-                        contiguous groups, each written beside its own context
-                        worker and assembled into the one container (default: 1,
-                        the single chain)
-  --band-concurrency C  for -K above 1: how many band children run at once
-                        (C <= K). C=K uses the machine; C=1 walks the bands one
-                        at a time, so peak memory is ONE band's however large K
-                        is (default: K)
-  --band-memory SIZE    for -K above 1: the memory share of ONE band child,
-                        overriding -m/C (which is the default). It can only lower
-                        the concurrency: the driver refuses with numbers rather
-                        than let C x share exceed -m
+  --shards N            shard-parallel emission: the row stream is split into N
+                        independent jobs (SHARDS), each written beside its own
+                        context worker and assembled into the one container
+                        (default: 1, the single chain). A shard's radix sort
+                        BUCKETS are not shards: they are always present, even at
+                        one shard
+  --shard-concurrency C for --shards above 1: how many shard children run at
+                        once (C <= N). C=N uses the machine; C=1 walks the shards
+                        one at a time, so peak memory is ONE shard's however large
+                        N is (default: N)
+  --shard-memory SIZE   for --shards above 1: the memory share of ONE shard
+                        child, overriding -m/C (which is the default). It can only
+                        lower the concurrency: the driver refuses with numbers
+                        rather than let C x share exceed -m
+  -K, --bands N         DEPRECATED spelling of --shards; accepted, and warns once
+  --band-concurrency C  DEPRECATED spelling of --shard-concurrency
+  --band-memory SIZE    DEPRECATED spelling of --shard-memory
   --no-resume           discard this build's checkpoint.journal and the stage
                         outputs it recorded, then build from zero (the file at -o
                         is never touched); without it the identical command
@@ -350,7 +355,15 @@ impl Journal {
         Ok((Journal { at: at.to_path_buf(), receipt: previous }, Vec::new()))
     }
     fn last(&self, name: &str) -> Option<&Receipt> {
-        self.receipt.iter().rev().find(|r| r.name == name)
+        if let Some(r) = self.receipt.iter().rev().find(|r| r.name == name) {
+            return Some(r);
+        }
+        let old = pre_rename_label(name)?;
+        let r = self.receipt.iter().rev().find(|r| r.name == old)?;
+        resume_note(&format!(
+            "RESUME_LEGACY_LABEL stage={name} receipt={old} reason=scratch_written_before_the_shards_rename"
+        ));
+        Some(r)
     }
     fn append(&mut self, r: Receipt) -> Result<(), Fail> {
         // One line per stage, published and fsynced before the next stage consumes
@@ -420,8 +433,16 @@ impl Journal {
             }
         }
         for (k, now) in params {
-            match r.params.iter().find(|(pk, _)| pk == k) {
-                Some((_, stored)) if stored != now => {
+            // The split's count was recorded under the pre-rename key `bands`; the
+            // same number under either spelling is the same parameter.
+            let alias = if k == "shards" { Some("bands") } else { None };
+            let recorded = r
+                .params
+                .iter()
+                .find(|(pk, _)| pk == k)
+                .or_else(|| alias.and_then(|a| r.params.iter().find(|(pk, _)| pk == a)));
+            match recorded.map(|(_, v)| v.as_str()) {
+                Some(stored) if stored != now.as_str() => {
                     return Err(format!("RESUME_REUSE_REFUSED stage={name} field={k} stored={stored} current={now}"))
                 }
                 Some(_) => {}
@@ -470,6 +491,19 @@ fn report_rerun(name: &str, reason: &str) {
 fn report_rerun_emit(name: &str, reason: &str) {
     resume_note(reason);
     resume_note(&format!("RESUME_EMIT_MID_STAGE stage={name} unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true"));
+}
+
+/// The stage label a receipt carried BEFORE the shards rename: the split's stages
+/// were `bands`, `band-rows`, `band.<k>` and `band-trailer`. A scratch written then
+/// is still adopted (RESUME_LEGACY_LABEL says so by name) rather than read as if its
+/// receipts were absent - a rename is not a reason to rebuild the stream.
+fn pre_rename_label(name: &str) -> Option<String> {
+    match name {
+        "shards" => Some("bands".into()),
+        "shard-rows" => Some("band-rows".into()),
+        "shard-trailer" => Some("band-trailer".into()),
+        _ => name.strip_prefix("shard.").map(|k| format!("band.{k}")),
+    }
 }
 
 /// The scratch directory of this build, derived from the parts of the command
@@ -589,6 +623,13 @@ fn byte_size(value: &str) -> Result<u64, String> {
     Ok(n as u64)
 }
 
+/// A pre-rename spelling of a flag still works, and says once which flag it is now:
+/// scripts and notes written before the shards rename name `-K`/`--bands`, and a
+/// silent alias would keep the old vocabulary alive.
+fn deprecated_spelling(line: &str) {
+    eprintln!("xsa: {line}");
+}
+
 fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let usage = |m: String| Fail::Usage(m);
     let mut pfp = false;
@@ -660,28 +701,37 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = v.to_string_lossy();
                 sort_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument -m/--sort-memory: {m}")))?);
             }
-            "-K" | "--bands" => {
-                let v = value(&name)?;
+            "--shards" | "-K" | "--bands" => {
+                if name != "--shards" {
+                    deprecated_spelling("--bands/-K is now --shards");
+                }
+                let v = value("--shards")?;
                 let v = v.to_string_lossy();
-                let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument -K/--bands: invalid int value: '{v}'")))?;
+                let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument --shards: invalid int value: '{v}'")))?;
                 if !(1..=64).contains(&n) {
-                    return Err(usage(format!("argument -K/--bands: {n} is not 1..64 bands")));
+                    return Err(usage(format!("argument --shards: {n} is not 1..64 shards")));
                 }
                 bands = n as usize;
             }
-            "--band-concurrency" => {
-                let v = value(&name)?;
+            "--shard-concurrency" | "--band-concurrency" => {
+                if name != "--shard-concurrency" {
+                    deprecated_spelling("--band-concurrency is now --shard-concurrency");
+                }
+                let v = value("--shard-concurrency")?;
                 let v = v.to_string_lossy();
-                let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument --band-concurrency: invalid int value: '{v}'")))?;
+                let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument --shard-concurrency: invalid int value: '{v}'")))?;
                 if !(1..=64).contains(&n) {
-                    return Err(usage(format!("argument --band-concurrency: {n} is not 1..64 bands in flight")));
+                    return Err(usage(format!("argument --shard-concurrency: {n} is not 1..64 shards in flight")));
                 }
                 band_concurrency = Some(n as usize);
             }
-            "--band-memory" => {
-                let v = value(&name)?;
+            "--shard-memory" | "--band-memory" => {
+                if name != "--shard-memory" {
+                    deprecated_spelling("--band-memory is now --shard-memory");
+                }
+                let v = value("--shard-memory")?;
                 let v = v.to_string_lossy();
-                band_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument --band-memory: {m}")))?);
+                band_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument --shard-memory: {m}")))?);
             }
             "--no-resume" => no_resume = true,
             "-v" | "--verbose" => verbose = true,
@@ -1151,7 +1201,7 @@ struct Band {
 fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
     let text = fs::read_to_string(manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
     let bad = |what: String| Fail::Run(format!("{}: {what}", manifest.display()));
-    let groups = text.find("\"groups\":").ok_or_else(|| bad("no band list".into()))?;
+    let groups = text.find("\"groups\":").ok_or_else(|| bad("no shard list".into()))?;
     let number = |object: &str, key: &str| -> Option<u64> {
         let key = format!("\"{key}\":");
         let from = object.find(&key)? + key.len();
@@ -1174,7 +1224,7 @@ fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
     }
     if split.len() != bands {
         return Err(bad(format!(
-            "the row producer split the stream into {} band(s) over {total} rows, but --bands {bands} asks for \
+            "the row producer split the stream into {} shard(s) over {total} rows, but --shards {bands} asks for \
              {bands}: this stream is too small to split on the {M1_BLOCK}-run m1 block grid, so the groups could \
              not concatenate",
             split.len()
@@ -1183,15 +1233,15 @@ fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
     let mut covered = 0u64;
     for (band, b) in split.iter().enumerate() {
         if b.rows == 0 {
-            return Err(bad(format!("band {band} is empty ({total} rows split into {bands} bands)")));
+            return Err(bad(format!("shard {band} is empty ({total} rows split into {bands} shards)")));
         }
         if b.first_row != covered {
-            return Err(bad(format!("band {band} starts at row {}, not at {covered}: the bands are not a cover", b.first_row)));
+            return Err(bad(format!("shard {band} starts at row {}, not at {covered}: the shards are not a cover", b.first_row)));
         }
         covered += b.rows;
     }
     if covered != total {
-        return Err(bad(format!("the bands cover {covered} rows, the stream is {total}")));
+        return Err(bad(format!("the shards cover {covered} rows, the stream is {total}")));
     }
     Ok(split)
 }
@@ -1219,68 +1269,408 @@ fn free_bytes(dir: &Path) -> Option<u64> {
     Some(st.f_bavail as u64 * st.f_frsize as u64)
 }
 
-/// The K context workers each built the range-local XSLICE02 partial for their
-/// own rows and, because they all read the same corpus map, the same document
-/// starts. Merging the partials in band order is the m20 payload the single
-/// chain builds over the whole stream (ctx::merge_slices, byte-identical); the
-/// trailer is the one `xsa_finish --assemble` attaches.
-///
-/// The tails are FILES, not memory, because a band's trailer is part of what
-/// adoption keeps: a band that re-runs rewrites its own `<received>/tail.<k>`
-/// and the merge re-reads every tail from disk, so no band's context worker has
-/// to run again to rebuild a trailer that has not changed.
-fn merge_trailers(tails: &[PathBuf], out: &Path) -> Result<(), Fail> {
-    let mut partials: Vec<Vec<u8>> = Vec::new();
-    let (mut docs, mut m15): (u64, Vec<u8>) = (0, Vec::new());
-    for (band, path) in tails.iter().enumerate() {
-        let tail = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let short = |what: String| Fail::Run(format!("band {band} context trailer {what}"));
-        if tail.len() < 24 {
-            return Err(short(format!("is {} bytes, under its 8-byte payload length", tail.len())));
+// ------------------------------------------------------------ the running fold
+//
+// A BAND'S CONTEXT PARTIAL IS NOT 1/K OF THE TRIE. The context trie is keyed by
+// TEXT POSITION, so every band touches nearly every node and its partial is
+// approximately the WHOLE trie holding 1/K of the counts. Keeping all K of them
+// and folding once at assemble therefore costs K x one trie, and it does not get
+// cheaper as K grows (measured at 100 MB, -m 1G: 206,887,295 B of scratch with
+// no `bands/` at all, and 7,583,147,259 B at K=2 and 7,583,742,561 B at K=8, of
+// which `bands/` was ~6.17 GB both times).
+//
+// So each band is folded IN AS IT IS PROVED: band k's partial joins a running
+// accumulator (`ctx::FoldAcc`, an XSLICE02 partial itself) and is then unlinked,
+// which leaves one accumulator plus one live partial whatever K is. The
+// accumulator is tens of GB at 100 GB of input, so it is a SCRATCH FILE
+// (`fold.acc.<k>`) resumed once per band, never a value held across bands.
+//
+// THE LEDGER is what makes that auditable: one fsynced line per folded band
+// naming the tail bytes it came from and the accumulator it produced. A band
+// whose partial was unlinked is ADOPTED only if the ledger claims it, so a
+// resumed run can never silently drop a band's contribution to the trie.
+const FOLD_LEDGER: &str = "fold.ledger";
+/// The document map every band's tail carries, kept once for the trailer. It is
+/// the trailer's own trailing bytes verbatim: 8-byte document count, 8-byte map
+/// length, the map.
+const FOLD_DOCS: &str = "fold.docs";
+
+fn fold_acc_name(band: usize) -> String {
+    format!("fold.acc.{band}")
+}
+
+/// Discard the fold's own files. `--no-resume` unlinks the outputs its receipts
+/// name; the ledger, the document map and the accumulators are named by the ledger
+/// rather than by a receipt, so an attempt that starts from zero retires them here.
+/// A ledger that outlived the bands it describes would let a stale accumulator
+/// claim a band this attempt runs again.
+fn retire_fold(tmp: &Path) {
+    let _ = fs::remove_file(tmp.join(FOLD_LEDGER));
+    let _ = fs::remove_file(tmp.join(FOLD_DOCS));
+    if let Ok(entries) = fs::read_dir(tmp) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with("fold.acc.") {
+                let _ = fs::remove_file(entry.path());
+            }
         }
-        let len = u64::from_le_bytes(tail[..8].try_into().unwrap()) as usize;
-        if tail.len() < 24 + len {
-            return Err(short(format!("claims a {len}-byte payload in {} bytes", tail.len())));
-        }
-        let count = u64::from_le_bytes(tail[8 + len..16 + len].try_into().unwrap());
-        let m15_len = u64::from_le_bytes(tail[16 + len..24 + len].try_into().unwrap()) as usize;
-        if tail.len() != 24 + len + m15_len {
-            return Err(short(format!(
-                "is {} bytes; 8 + {len} payload + 16 + {m15_len} documents needs {}",
-                tail.len(),
-                24 + len + m15_len
-            )));
-        }
-        let map = &tail[24 + len..];
-        if band == 0 {
-            docs = count;
-            m15 = map.to_vec();
-        } else if count != docs || map != m15.as_slice() {
-            return Err(short(format!(
-                "reports {count} documents and {} map bytes, band 0 reports {docs} and {}: the bands did not read \
-                 one corpus map",
-                map.len(),
-                m15.len()
-            )));
-        }
-        let payload = &tail[8..8 + len];
-        // Collect every band's partial and fold ONCE at the retained-tree level.
-        // `merge_slices` is binary and RETURNS A MEMBER (min_support applied,
-        // document summaries written), so feeding its output back in as a merge
-        // input is invalid - that is what made K=3 fail with "not a row-slice
-        // trie partial". `merge_partials` decodes all K partials and emits the
-        // member once at the end.
-        partials.push(payload.to_vec());
     }
-    let refs: Vec<&[u8]> = partials.iter().map(|p| p.as_slice()).collect();
-    let merged = ctx::merge_partials(&refs);
-    let mut trailer = Vec::with_capacity(8 + merged.len() + 16 + m15.len());
-    trailer.extend((merged.len() as u64).to_le_bytes());
-    trailer.extend(&merged);
-    trailer.extend(docs.to_le_bytes());
-    trailer.extend((m15.len() as u64).to_le_bytes());
-    trailer.extend(&m15);
-    fs::write(out, &trailer).map_err(|e| format!("{}: {e}", out.display()))?;
+}
+
+/// One band's context trailer split into the two things the fold needs: this
+/// band's XSLICE02 partial, and the document map (with its count and length
+/// header) that every band carries identically because they all read one corpus
+/// map.
+fn tail_parts<'a>(bytes: &'a [u8], band: usize) -> Result<(&'a [u8], &'a [u8]), Fail> {
+    let short = |what: String| Fail::Run(format!("shard {band} context trailer {what}"));
+    if bytes.len() < 24 {
+        return Err(short(format!("is {} bytes, under its 8-byte payload length", bytes.len())));
+    }
+    let len = u64::from_le_bytes(bytes[..8].try_into().unwrap()) as usize;
+    if bytes.len() < 24 + len {
+        return Err(short(format!("claims a {len}-byte payload in {} bytes", bytes.len())));
+    }
+    let m15_len = u64::from_le_bytes(bytes[16 + len..24 + len].try_into().unwrap()) as usize;
+    if bytes.len() != 24 + len + m15_len {
+        return Err(short(format!(
+            "is {} bytes; 8 + {len} payload + 16 + {m15_len} documents needs {}",
+            bytes.len(),
+            24 + len + m15_len
+        )));
+    }
+    Ok((&bytes[8..8 + len], &bytes[8 + len..]))
+}
+
+/// One line of the fold ledger: which band went in, the bytes it contributed, and
+/// the accumulator that came out of folding it. The shas are of the files as they
+/// were read and written, not of a formula.
+struct FoldClaim {
+    band: usize,
+    rows: u64,
+    tail_sha256: String,
+    payload_sha256: String,
+    acc_file: String,
+    acc_bytes: u64,
+    acc_sha256: String,
+    acc_rows: u64,
+}
+
+impl FoldClaim {
+    fn line(&self) -> String {
+        format!(
+            "PFP_FOLD\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            self.band,
+            self.rows,
+            self.tail_sha256,
+            self.payload_sha256,
+            self.acc_file,
+            self.acc_bytes,
+            self.acc_sha256,
+            self.acc_rows
+        )
+    }
+    fn parse(text: &str) -> Option<FoldClaim> {
+        let f: Vec<&str> = text.split('\t').collect();
+        if f.len() != 9 || f[0] != "PFP_FOLD" {
+            return None;
+        }
+        Some(FoldClaim {
+            band: f[1].parse().ok()?,
+            rows: f[2].parse().ok()?,
+            tail_sha256: f[3].to_string(),
+            payload_sha256: f[4].to_string(),
+            acc_file: f[5].to_string(),
+            acc_bytes: f[6].parse().ok()?,
+            acc_sha256: f[7].to_string(),
+            acc_rows: f[8].parse().ok()?,
+        })
+    }
+}
+
+/// THE ACCUMULATOR AND ITS LEDGER, opened from the scratch and advanced one band
+/// at a time. Every refusal here is by band name: a band whose contribution the
+/// accumulator does not claim is never quietly assumed in, and a fold is never
+/// applied twice (folding a range into itself is the `CONTEXT_TRIE: merge: the
+/// lower chain is not the tail of its vector` failure).
+struct BandFold {
+    tmp: PathBuf,
+    docs: PathBuf,
+    ledger: PathBuf,
+    claims: Vec<FoldClaim>,
+}
+
+impl BandFold {
+    fn open(tmp: &Path) -> Result<BandFold, Fail> {
+        let ledger = tmp.join(FOLD_LEDGER);
+        let claims = match fs::read_to_string(&ledger) {
+            Ok(text) => {
+                let mut out: Vec<FoldClaim> = Vec::new();
+                for line in text.lines().filter(|l| !l.is_empty()) {
+                    let c = FoldClaim::parse(line).ok_or_else(|| {
+                        Fail::Run(format!("FOLD_LEDGER_REFUSED field=line path={} text='{line}'", ledger.display()))
+                    })?;
+                    // The accumulator is a PREFIX of the bands: no gaps, no reordering.
+                    if c.band != out.len() {
+                        return Err(Fail::Run(format!(
+                            "FOLD_LEDGER_REFUSED shard={} reason=not_prefix folded={} path={}",
+                            c.band,
+                            out.len(),
+                            ledger.display()
+                        )));
+                    }
+                    let rows: u64 = out.iter().map(|p| p.rows).sum::<u64>() + c.rows;
+                    if rows != c.acc_rows {
+                        return Err(Fail::Run(format!(
+                            "FOLD_LEDGER_REFUSED shard={} reason=rows field=acc_rows stored={} shards_sum={rows}",
+                            c.band, c.acc_rows
+                        )));
+                    }
+                    out.push(c);
+                }
+                out
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(Fail::Run(format!("{}: {e}", ledger.display()))),
+        };
+        if let Some(last) = claims.last() {
+            let at = tmp.join(&last.acc_file);
+            let len = fs::metadata(&at).map(|m| m.len()).unwrap_or(0);
+            if len != last.acc_bytes {
+                return Err(Fail::Run(format!(
+                    "FOLD_LEDGER_REFUSED shard={} reason=accumulator_size path={} stored={} current={len}",
+                    last.band,
+                    at.display(),
+                    last.acc_bytes
+                )));
+            }
+        }
+        Ok(BandFold { tmp: tmp.to_path_buf(), docs: tmp.join(FOLD_DOCS), ledger, claims })
+    }
+
+    /// What the ledger says band `band` contributed to the accumulator.
+    fn claim(&self, band: usize) -> Option<&FoldClaim> {
+        self.claims.iter().find(|c| c.band == band)
+    }
+
+    /// The accumulator a resume reads: the file the last ledger line names.
+    fn acc(&self) -> Option<PathBuf> {
+        self.claims.last().map(|c| self.tmp.join(&c.acc_file))
+    }
+
+    /// THE FOLD, for band `band` in band order. Called once per band, after the
+    /// band's fragment is committed and its receipt is in the journal.
+    ///
+    /// Three dispositions, all decided from the ledger:
+    ///  - the band's tail is gone and the ledger claims the band: the accumulator
+    ///    already holds it (adoption). Nothing to read, nothing to fold.
+    ///  - the band's tail is gone and the ledger does not claim it: REFUSED by
+    ///    name. A resumed run must not lose a band's contribution to the trie.
+    ///  - the band's tail is on disk: it is the seed (band 0 - `FoldAcc::start`
+    ///    ALREADY holds it, so it is never folded into itself) or the next band to
+    ///    fold in. Then the tail is unlinked, because the accumulator has it.
+    fn absorb(&mut self, band: usize, tail: &Path) -> Result<(), Fail> {
+        if !tail.is_file() {
+            return match self.claim(band) {
+                Some(c) => {
+                    eprintln!(
+                        "build --pfp: FOLD_ADOPT shard={band} rows={} acc_rows={} tail={} reason=accumulator_already_holds_it",
+                        c.rows, c.acc_rows, c.tail_sha256
+                    );
+                    Ok(())
+                }
+                None => Err(Fail::Run(format!(
+                    "FOLD_LEDGER_REFUSED shard={band} reason=partial_absent_and_not_in_accumulator \
+                     folded={} path={} (adopting this band would drop its contribution to the context trie; \
+                     re-run the band, or --no-resume to rebuild from zero)",
+                    self.claims.len(),
+                    tail.display()
+                ))),
+            };
+        }
+        let bytes = fs::read(tail).map_err(|e| format!("{}: {e}", tail.display()))?;
+        let (payload, docs) = tail_parts(&bytes, band)?;
+        let tail_sha = format!("{:x}", Sha256::digest(&bytes));
+        let payload_sha = format!("{:x}", Sha256::digest(payload));
+        // The map is one corpus map or this is not a band split of one stream.
+        match fs::read(&self.docs) {
+            Ok(kept) if kept != docs => {
+                return Err(Fail::Run(format!(
+                    "shard {band} context trailer reports {} document bytes, the fold's {}: the shards did not read \
+                     one corpus map",
+                    docs.len(),
+                    kept.len()
+                )))
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                write_durable(&self.docs, docs)?;
+            }
+            Err(e) => return Err(Fail::Run(format!("{}: {e}", self.docs.display()))),
+        }
+        // A BAND THE ACCUMULATOR ALREADY HOLDS IS NEVER FOLDED AGAIN. A re-run band
+        // re-writes its tail (its fragment was deleted, the rows did not change), so
+        // the bytes must be the ones the ledger recorded; anything else means the
+        // accumulator below it is stale and cannot be repaired band by band.
+        if let Some(c) = self.claim(band) {
+            if c.payload_sha256 != payload_sha {
+                return Err(Fail::Run(format!(
+                    "FOLD_LEDGER_REFUSED shard={band} reason=folded_partial_differs stored={} current={payload_sha} \
+                     (the accumulator holds a different partial for this band; --no-resume rebuilds from zero)",
+                    c.payload_sha256
+                )));
+            }
+            fs::remove_file(tail).map_err(|e| format!("{}: {e}", tail.display()))?;
+            eprintln!(
+                "build --pfp: FOLD_KEEP shard={band} rows={} tail_sha256={tail_sha} reason=accumulator_already_holds_it",
+                c.rows
+            );
+            return Ok(());
+        }
+        if band != self.claims.len() {
+            return Err(Fail::Run(format!(
+                "FOLD_LEDGER_REFUSED shard={band} reason=accumulator_does_not_reach_it folded={} (shards fold in \
+                 shard order into one accumulator; the shards below this one have not been folded)",
+                self.claims.len()
+            )));
+        }
+        {
+            let mut acc = match self.acc() {
+                None => {
+                    // THE SEED RULE: band 0's partial IS the accumulator - `start`
+                    // already holds it - so band 0 is never folded into the
+                    // accumulator it seeded. Folding it again is the fold of a range
+                    // against itself and the shape law refuses it.
+                    ctx::FoldAcc::start(payload)
+                }
+                Some(at) => {
+                    let last = self.claims.last().expect("an accumulator has a ledger line");
+                    let bytes = fs::read(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+                    let sha = format!("{:x}", Sha256::digest(&bytes));
+                    if sha != last.acc_sha256 {
+                        return Err(Fail::Run(format!(
+                            "FOLD_LEDGER_REFUSED shard={band} reason=accumulator_sha field={} stored={} current={sha}",
+                            at.display(),
+                            last.acc_sha256
+                        )));
+                    }
+                    let mut acc = ctx::FoldAcc::resume(&bytes).ok_or_else(|| {
+                        Fail::Run(format!("FOLD_LEDGER_REFUSED shard={band} reason=accumulator_unreadable path={}", at.display()))
+                    })?;
+                    drop(bytes);
+                    if acc.rows() != last.acc_rows {
+                        return Err(Fail::Run(format!(
+                            "FOLD_LEDGER_REFUSED shard={band} reason=accumulator_rows stored={} current={}",
+                            last.acc_rows,
+                            acc.rows()
+                        )));
+                    }
+                    acc.fold(payload);
+                    acc
+                }
+            };
+            let rows = acc.rows();
+            let encoded = acc.encode();
+            let name = fold_acc_name(band);
+            let acc_sha = format!("{:x}", Sha256::digest(&encoded));
+            write_durable(&self.tmp.join(&name), &encoded)?;
+            let claim = FoldClaim {
+                band,
+                rows: payload_rows(payload),
+                tail_sha256: tail_sha.clone(),
+                payload_sha256: payload_sha.clone(),
+                acc_file: name,
+                acc_bytes: encoded.len() as u64,
+                acc_sha256: acc_sha,
+                acc_rows: rows,
+            };
+            drop(encoded);
+            // THE LEDGER LINE GOES IN BEFORE THE TAIL DOES: the accumulator's name,
+            // length and sha are on disk before the only other copy of this band's
+            // partial is removed, so a break here costs re-running the fold of one
+            // band, never its contribution.
+            let mut f = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&self.ledger)
+                .map_err(|e| format!("{}: {e}", self.ledger.display()))?;
+            f.write_all(format!("{}\n", claim.line()).as_bytes())
+                .and_then(|()| f.sync_data())
+                .map_err(|e| format!("{}: {e}", self.ledger.display()))?;
+            eprintln!(
+                "build --pfp: FOLD shard={band} rows={} acc_rows={rows} acc_bytes={} tail_sha256={} payload_sha256={}",
+                claim.rows, claim.acc_bytes, tail_sha, payload_sha
+            );
+            self.claims.push(claim);
+        }
+        // The accumulator holds this band now, so this band's partial is dead weight
+        // (it is ~a whole trie at large K): that unlink IS the space saving.
+        fs::remove_file(tail).map_err(|e| format!("{}: {e}", tail.display()))?;
+        // Only the accumulator a resume would read is kept.
+        for band_done in 0..band {
+            let _ = fs::remove_file(self.tmp.join(fold_acc_name(band_done)));
+        }
+        Ok(())
+    }
+
+    /// The ledger's claim on a band must agree with that band's receipt: the rows
+    /// the receipt was written for are the rows the ledger says went in. This is
+    /// the tie between the fold and the journal, and it is what an adopted band is
+    /// checked against.
+    fn check_receipt(&self, journal: &Journal, band: usize) -> Result<(), Fail> {
+        let Some(c) = self.claim(band) else { return Ok(()) };
+        let Some(r) = journal.last(&format!("shard.{band}")) else {
+            return Err(Fail::Run(format!(
+                "FOLD_LEDGER_REFUSED shard={band} reason=no_receipt rows={} (the accumulator claims a shard the \
+                 journal has no receipt for)",
+                c.rows
+            )));
+        };
+        let Some((_, stored)) = r.params.iter().find(|(k, _)| k == "rows") else {
+            return Err(Fail::Run(format!("FOLD_LEDGER_REFUSED shard={band} reason=receipt_has_no_rows")));
+        };
+        if stored.parse::<u64>().ok() != Some(c.rows) {
+            return Err(Fail::Run(format!(
+                "FOLD_LEDGER_REFUSED shard={band} reason=receipt_rows receipt={stored} ledger={}",
+                c.rows
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// The rows a partial holds, read from its own header rather than assumed.
+fn payload_rows(payload: &[u8]) -> u64 {
+    u64::from_le_bytes(payload[24..32].try_into().expect("a partial carries its row count"))
+}
+
+/// Write a file and its directory entry before anything names it.
+fn write_durable(at: &Path, bytes: &[u8]) -> Result<(), Fail> {
+    let mut f = File::create(at).map_err(|e| format!("{}: {e}", at.display()))?;
+    f.write_all(bytes).and_then(|()| f.sync_data()).map_err(|e| format!("{}: {e}", at.display()))?;
+    if let Some(dir) = at.parent() {
+        fsync_dir(dir)?;
+    }
+    Ok(())
+}
+
+/// The trailer `xsa_finish --assemble` attaches: the member payload and the
+/// document map every band carried.
+///
+/// THE MEMBER IS EMITTED FROM THE ACCUMULATOR, not from a fold of K partials. The
+/// accumulator is a PARTIAL (it has to be, to be foldable again), so the member is
+/// emitted once here by `FoldAcc::finish` - the same single emission the K = 1
+/// route performs, which is why the bytes are identical.
+fn assemble_trailer(acc: &Path, docs: &Path, out: &Path) -> Result<(), Fail> {
+    let bytes = fs::read(acc).map_err(|e| format!("{}: {e}", acc.display()))?;
+    let folded = ctx::FoldAcc::resume(&bytes)
+        .ok_or_else(|| Fail::Run(format!("FOLD_LEDGER_REFUSED reason=accumulator_unreadable path={}", acc.display())))?;
+    drop(bytes);
+    let merged = folded.finish();
+    let map = fs::read(docs).map_err(|e| format!("{}: {e}", docs.display()))?;
+    let mut f = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(&(merged.len() as u64).to_le_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(&merged).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(&map).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.sync_data().map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(())
 }
 
@@ -1296,10 +1686,30 @@ fn band_stage_adopt(journal: &Journal, name: &str, params: &[(String, String)], 
         }
         Err(why) => {
             resume_note(&why);
-            resume_note(&format!("RESUME_RERUN stage={name} unit=band reason=scratch_does_not_prove_it"));
+            resume_note(&format!("RESUME_RERUN stage={name} unit=shard reason=scratch_does_not_prove_it"));
             false
         }
     }
+}
+
+/// THE SHARD TREE'S DIRECTORY NAME. The split was called a "band" until this
+/// rename, so a scratch written before it holds `bands/<k>/` and its receipts name
+/// paths under that tree. A tree that already exists is REUSED under its own name
+/// (RESUME_LEGACY_DIR, `-v`) instead of being re-partitioned under a new one: the
+/// rename changes no byte of any file, so it is no reason to rebuild the stream. A
+/// scratch with no tree yet gets `shards/`.
+fn shard_root(tmp: &Path) -> &'static str {
+    if tmp.join("shards").is_dir() || !tmp.join("bands").is_dir() {
+        return "shards";
+    }
+    static NOTE: std::sync::Once = std::sync::Once::new();
+    NOTE.call_once(|| {
+        resume_note(
+            "RESUME_LEGACY_DIR dir=bands reused=1 new_name=shards \
+             reason=scratch_written_before_the_shards_rename",
+        )
+    });
+    "bands"
 }
 
 /// One band's private directory under the scratch: its fragment, its own carry,
@@ -1307,7 +1717,7 @@ fn band_stage_adopt(journal: &Journal, name: &str, params: &[(String, String)], 
 /// writes lives here, so a band that dies leaves exactly one directory of
 /// partial work and no band's proof names a file in it.
 fn band_fragment_dir(tmp: &Path, band: usize) -> PathBuf {
-    tmp.join("bands").join(band.to_string())
+    tmp.join(shard_root(tmp)).join(band.to_string())
 }
 
 /// THE PLAN FOR -K. `K` is the SPLIT: it fixes the durability unit (which
@@ -1321,7 +1731,7 @@ fn band_fragment_dir(tmp: &Path, band: usize) -> PathBuf {
 /// context worker and its writer) and the writers stay a chain (each waits for
 /// the previous band's carry), so the slots the grant is divided over are C+1. That
 /// division SIZES C and nothing else: there is no address-space limit on a child
-/// (`address_space_limit=none` in the BAND_PROCESSES line), because a limit that
+/// (`address_space_limit=none` in the SHARD_PROCESSES line), because a limit that
 /// binds converts "this band does not fit" into an opaque allocation abort.
 struct BandPlan {
     concurrent: usize, // context workers in flight
@@ -1331,18 +1741,18 @@ struct BandPlan {
 fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, total: u64) -> Result<BandPlan, Fail> {
     let asked = requested.unwrap_or(bands);
     if asked < 1 || asked > bands {
-        return Err(Fail::Usage(format!("--band-concurrency {asked} is not 1..={bands} (bands in flight cannot exceed the -K split)")));
+        return Err(Fail::Usage(format!("--shard-concurrency {asked} is not 1..={bands} (shards in flight cannot exceed the --shards split)")));
     }
     let slots = asked + 1; // C contexts plus the one chained writer
     let per_child = match per_child {
         Some(g) if g > 0 => g,
-        Some(_) => return Err(Fail::Usage("--band-memory must be a positive size".into())),
+        Some(_) => return Err(Fail::Usage("--shard-memory must be a positive size".into())),
         None => total / slots as u64,
     };
     if per_child == 0 {
         return Err(Fail::Run(format!(
-            "BAND_GRANT_REFUSED bands={bands} concurrency={asked} total_grant={total}: dividing the grant over \
-             {slots} band children gives 0 bytes each; raise -m or lower --band-concurrency"
+            "SHARD_GRANT_REFUSED shards={bands} concurrency={asked} total_grant={total}: dividing the grant over \
+             {slots} shard children gives 0 bytes each; raise -m or lower --band-concurrency"
         )));
     }
     // A per-band override can only LOWER the concurrency. It never raises it, and
@@ -1350,7 +1760,7 @@ fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, tot
     let fits = (total / per_child) as usize;
     if fits < 2 {
         return Err(Fail::Run(format!(
-            "BAND_GRANT_REFUSED bands={bands} per_child_share={per_child} total_grant={total}: one band's two \
+            "SHARD_GRANT_REFUSED shards={bands} per_child_share={per_child} total_grant={total}: one shard's two \
              children alone would exceed the total grant ({per_child} x 2 > {total}), so there is no concurrency \
              that keeps C x share <= the total; raise -m or lower --band-memory"
         )));
@@ -1358,7 +1768,7 @@ fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, tot
     let concurrent = asked.min(fits - 1).max(1);
     if concurrent != asked {
         eprintln!(
-            "build --pfp: BAND_GRANT_REDUCED bands={bands} asked_concurrency={asked} concurrency={concurrent} \
+            "build --pfp: SHARD_GRANT_REDUCED shards={bands} asked_concurrency={asked} concurrency={concurrent} \
              per_child_share={per_child} total_grant={total} reason=concurrency_x_share_would_exceed_total"
         );
     }
@@ -1407,16 +1817,18 @@ fn reap_measured() -> Result<(libc::pid_t, libc::c_int, u64), io::Error> {
     }
 }
 
-/// THE BAND-PARALLEL PRODUCT. `--bands K` splits the ordered row stream into K
-/// contiguous rank groups (the producer cuts where the byte changes and on the
-/// m1 block grid, and writes each group's rows to its own file), turns those
+/// THE SHARD-PARALLEL PRODUCT. `--shards K` splits the ordered row stream into K
+/// contiguous rank groups. A SHARD IS AN INDEPENDENT JOB; THE RADIX BINS INSIDE A
+/// SHARD ARE ITS SORT BUCKETS - DO NOT CALL EITHER OF THEM BANDS. The producer cuts
+/// where the byte changes and on the m1 block grid, and writes each group's rows to
+/// its own file, turns those
 /// files into the K carried states with ONE state-only prepass, then runs each
-/// band's work as CHILD PROCESSES of its own: its context worker beside its
+/// shard's work as CHILD PROCESSES of its own: its context worker beside its
 /// writer, over the same row file. No child carries an address-space limit; the
 /// grant only decides how many run at once.
 ///
-/// THE BANDS ARE PROCESSES, not threads of one arena. Each band owns
-/// `bands/<k>/` (its fragment, its carry, its trailer partial, its writer spool)
+/// THE SHARDS ARE PROCESSES, not threads of one arena. Each shard owns
+/// `shards/<k>/` (its fragment, its carry, its trailer partial, its writer spool)
 /// and its own share of the `-m` grant, so (a) peak memory is C bands' peaks
 /// instead of the whole split's, (b) a band that runs out of memory says so from
 /// its own code path (an allocation abort, an exit status), which the driver
@@ -1480,12 +1892,12 @@ fn band_product(
     // The two parameters every band sub-stage shares: only these change the bytes
     // of a split (the grants change the schedule, as everywhere else).
     let band_params = vec![
-        ("bands".to_string(), bands.to_string()),
+        ("shards".to_string(), bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
     // THE ROW SPLIT. rows.<k> is the one artifact every band's two workers read,
     // so adoption has to keep it for a band to re-run alone.
-    if !band_stage_adopt(journal, "band-rows", &band_params, tmp) {
+    if !band_stage_adopt(journal, "shard-rows", &band_params, tmp) {
         phases.run(
             "rows",
             &[vec![
@@ -1507,7 +1919,7 @@ fn band_product(
         for band in 0..bands {
             outs.push(rows(band));
         }
-        journal.append(Receipt::build("band-rows", &outs, ins, band_params.clone())?)?;
+        journal.append(Receipt::build("shard-rows", &outs, ins, band_params.clone())?)?;
     }
     let split = band_split(&manifest, bands)?;
     // Whether the run at band k's END continues into the band after it. The last
@@ -1534,7 +1946,12 @@ fn band_product(
             ("rows".to_string(), count.to_string()),
             ("end_boundary".to_string(), end_of(band).to_string()),
         ];
-        let outs = vec![frag(band), chi_frag(band), carry_out(band), tail_of(band)];
+        // The band's context TRAILER is deliberately absent: it is folded into the
+        // running accumulator and unlinked as soon as its fold is durable, so a
+        // receipt that named it would re-run the band on every resume. What proves
+        // the band's partial is in the member is the fold ledger, checked against
+        // this receipt's `rows` (BandFold::check_receipt).
+        let outs = vec![frag(band), chi_frag(band), carry_out(band)];
         let mut inputs = vec![(rows(band), sha256_file(&rows(band))?)];
         if band > 0 {
             let carry_in = carry_out(band - 1);
@@ -1551,11 +1968,11 @@ fn band_product(
     // only ever names shas that were observed.
     let adopt_band = |journal: &Journal, band: usize| -> bool {
         if band > 0 && !carry_out(band - 1).is_file() {
-            resume_note(&format!("RESUME_RERUN stage=band.{band} reason=predecessor_carry_not_yet_produced"));
+            resume_note(&format!("RESUME_RERUN stage=shard.{band} reason=predecessor_carry_not_yet_produced"));
             return false;
         }
         let params = band_spec(band).map(|(params, _, _)| params).unwrap_or_default();
-        band_stage_adopt(journal, &format!("band.{band}"), &params, tmp)
+        band_stage_adopt(journal, &format!("shard.{band}"), &params, tmp)
     };
     // One band's two children, built at its turn: the context worker echoes the
     // band's rows and keeps its trailer, the writer turns the same rows into the
@@ -1564,7 +1981,7 @@ fn band_product(
     let band_stages = |band: usize| -> (Stage, Stage) {
         let (first_row, count) = (split[band].first_row, split[band].rows);
         let ctx = Stage {
-            label: format!("band {band} context"),
+            label: format!("shard {band} context"),
             argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map)],
             rows: rows(band),
             echo: 12 * count,
@@ -1595,7 +2012,7 @@ fn band_product(
             argv.push(path_arg(&carry_out(band - 1)));
         }
         let writer = Stage {
-            label: format!("band {band} writer"),
+            label: format!("shard {band} writer"),
             argv,
             rows: rows(band),
             echo: 0,
@@ -1616,10 +2033,20 @@ fn band_product(
     // carry: that is the same wire the prepass used to build ahead of time, now
     // resolved as the run goes. A band's own two children still run side by side.
     let mut peaks: Vec<(u64, u64)> = (0..bands).map(|_| (0u64, 0u64)).collect();
+    let mut fold = BandFold::open(tmp)?;
+    if !fold.claims.is_empty() {
+        eprintln!(
+            "build --pfp: FOLD_LEDGER folded={} acc={} acc_rows={} acc_bytes={}",
+            fold.claims.len(),
+            fold.claims.last().map(|c| c.acc_file.clone()).unwrap_or_default(),
+            fold.claims.last().map(|c| c.acc_rows).unwrap_or(0),
+            fold.claims.last().map(|c| c.acc_bytes).unwrap_or(0)
+        );
+    }
     let plan = band_plan(bands, concurrency, per_band_override, mem)?;
     eprintln!(
-        "build --pfp: BAND_PROCESSES bands={bands} concurrency={} per_child_share={} total_grant={mem} \
-         address_space_limit=none bands_in_flight=1 reason=carry_chain",
+        "build --pfp: SHARD_PROCESSES shards={bands} concurrency={} per_child_share={} total_grant={mem} \
+         address_space_limit=none shards_in_flight=1 reason=carry_chain",
         plan.concurrent, plan.per_child
     );
     let (tx, rx) = mpsc::channel::<(usize, io::Result<Vec<u8>>)>();
@@ -1633,6 +2060,12 @@ fn band_product(
         }
         if adopt_band(journal, band) {
             adopted += 1;
+            // An adopted band's partial was unlinked after its fold, so this is
+            // where the ledger proves the accumulator still holds it.
+            if let Err(fail) = fold.check_receipt(journal, band).and_then(|()| fold.absorb(band, &tail_of(band))) {
+                failure = Some(fail);
+                break;
+            }
             continue;
         }
         rerun.push(band);
@@ -1654,7 +2087,7 @@ fn band_product(
             let (pid, status, peak_kb) = match reap_measured() {
                 Ok(v) => v,
                 Err(e) => {
-                    failure = Some(Fail::Run(format!("wait for band children: {e}")));
+                    failure = Some(Fail::Run(format!("wait for shard children: {e}")));
                     break;
                 }
             };
@@ -1669,7 +2102,7 @@ fn band_product(
                 // into a limit the driver guessed: the death is the child's own, and
                 // the driver names the band, the stage, the exit status and the
                 // signal. An allocation abort or an OOM kill is called that
-                // (BAND_ALLOC_FAILED), never left as a bare -6. The bands already
+                // (SHARD_ALLOC_FAILED), never left as a bare -6. The bands already
                 // proved have their fragments, trailers and receipts on disk, so
                 // reissuing the identical command adopts them.
                 let why = match code < 0 {
@@ -1677,14 +2110,14 @@ fn band_product(
                     false => format!("exit={code}"),
                 };
                 eprintln!(
-                    "build --pfp: BAND_REFUSAL band={band} stage={} {why} rows={} per_child_share={} \
+                    "build --pfp: SHARD_REFUSAL shard={band} stage={} {why} rows={} per_child_share={} \
                      total_grant={mem} wall={wall:.3}s peak_kb={peak_kb}",
                     stage.label, split[band].rows, plan.per_child
                 );
                 if let Some(sig) = allocation_signal(code) {
                     eprintln!(
-                        "build --pfp: BAND_ALLOC_FAILED band={band} stage={} exit={code} signal={sig} \
-                         memory_enforced=none adopted_bands={adopted} pending_bands={}",
+                        "build --pfp: SHARD_ALLOC_FAILED shard={band} stage={} exit={code} signal={sig} \
+                         memory_enforced=none adopted_shards={adopted} pending_shards={}",
                         stage.label,
                         bands - band - 1
                     );
@@ -1704,7 +2137,7 @@ fn band_product(
                         Ok((index, v)) if index == band => break v,
                         Ok(_) => continue,
                         Err(_) => {
-                            break Err(io::Error::new(io::ErrorKind::BrokenPipe, "band context output reader is gone"))
+                            break Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone"))
                         }
                     }
                 };
@@ -1723,7 +2156,7 @@ fn band_product(
         }
         let tail = match tail_bytes.take() {
             Some(v) => v,
-            None => Err(io::Error::new(io::ErrorKind::BrokenPipe, "band context output reader is gone")),
+            None => Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone")),
         };
         // A BAND IS PUBLISHED THE MOMENT IT IS PROVED, not at the end of the
         // split: another band's failure then cannot cost this one its receipt,
@@ -1739,16 +2172,24 @@ fn band_product(
         };
         let at = tail_of(band);
         let published = tail
-            .map_err(|e| Fail::Run(format!("band {band} context: {e}")))
+            .map_err(|e| Fail::Run(format!("shard {band} context: {e}")))
             .and_then(|tail| fs::write(&at, &tail).map_err(|e| Fail::Run(format!("{}: {e}", at.display()))))
-            .and_then(|()| Receipt::build(&format!("band.{band}"), &outs, &inputs, params))
+            .and_then(|()| Receipt::build(&format!("shard.{band}"), &outs, &inputs, params))
             .and_then(|r| journal.append(r));
         if let Err(fail) = published {
             failure = Some(fail);
             break;
         }
+        // THE FOLD, the moment the band is proved: its fragment is committed and its
+        // receipt is in the journal, so its partial can join the accumulator and the
+        // partial itself can go. Folding here rather than at assemble is what keeps
+        // K partials of a whole trie off the disk.
+        if let Err(fail) = fold.check_receipt(journal, band).and_then(|()| fold.absorb(band, &tail_of(band))) {
+            failure = Some(fail);
+            break;
+        }
         eprintln!(
-            "build --pfp: BAND_PEAK band={band} rows={} ctx_kb={} writer_kb={} band_kb={}",
+            "build --pfp: SHARD_PEAK shard={band} rows={} ctx_kb={} writer_kb={} shard_kb={}",
             split[band].rows,
             peaks[band].0,
             peaks[band].1,
@@ -1760,8 +2201,8 @@ fn band_product(
     let sum_kb: u64 = rerun.iter().map(|&b| peaks[b].0 + peaks[b].1).sum();
     let max_band_kb: u64 = rerun.iter().map(|&b| peaks[b].0 + peaks[b].1).max().unwrap_or(0);
     eprintln!(
-        "build --pfp: BAND_MEMORY bands={bands} concurrency={} per_child_share={} total_grant={mem} \
-         max_band_kb={max_band_kb} band_peak_sum_kb={sum_kb} rerun={} adopted={adopted}",
+        "build --pfp: SHARD_MEMORY shards={bands} concurrency={} per_child_share={} total_grant={mem} \
+         max_shard_kb={max_band_kb} shard_peak_sum_kb={sum_kb} rerun={} adopted={adopted}",
         plan.concurrent,
         plan.per_child,
         rerun.len()
@@ -1771,21 +2212,31 @@ fn band_product(
         phases.report_failure(&fail);
         return Err(fail);
     }
-    // The trailer joins the K context partials; it is a sub-stage of its own so an
-    // adopted band's unchanged partial does not pay the merge again.
+    // The trailer is emitted from the FOLDED ACCUMULATOR, once: it is a sub-stage of
+    // its own so an adopted band's unchanged accumulator does not emit the member
+    // again. Its inputs are the accumulator, its ledger and the document map, which
+    // are the bytes it was built from (the band tails they replaced are consumed).
+    if fold.claims.len() != bands {
+        let fail = Fail::Run(format!(
+            "FOLD_LEDGER_REFUSED shards={bands} folded={} (the accumulator does not hold every shard, so there is no \
+             member to emit)",
+            fold.claims.len()
+        ));
+        phases.report_failure(&fail);
+        return Err(fail);
+    }
     let trailer = tmp.join("trailer");
-    if !band_stage_adopt(journal, "band-trailer", &band_params, tmp) {
+    let acc = fold.acc().expect("every shard is folded");
+    let trailer_inputs = vec![
+        (acc.clone(), sha256_file(&acc)?),
+        (fold.ledger.clone(), sha256_file(&fold.ledger)?),
+        (fold.docs.clone(), sha256_file(&fold.docs)?),
+    ];
+    if !band_stage_adopt(journal, "shard-trailer", &band_params, tmp) {
         let merged_at = Instant::now();
-        let mut tail_files = Vec::new();
-        let mut tail_inputs = Vec::new();
-        for band in 0..bands {
-            let tail = tail_of(band);
-            tail_inputs.push((tail.clone(), sha256_file(&tail)?));
-            tail_files.push(tail);
-        }
-        merge_trailers(&tail_files, &trailer)?;
+        assemble_trailer(&acc, &fold.docs, &trailer)?;
         phases.note(&format!("build --pfp: trailers {:.3}s", merged_at.elapsed().as_secs_f64()));
-        journal.append(Receipt::build("band-trailer", &[trailer.clone()], &tail_inputs, band_params.clone())?)?;
+        journal.append(Receipt::build("shard-trailer", &[trailer.clone()], &trailer_inputs, band_params.clone())?)?;
     }
     // The assembler never clobbers, so the container it is about to rebuild is
     // unlinked here. It is a scratch artifact: the operator's file at -o is a
@@ -1897,8 +2348,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if a.no_resume {
         resume_note(&format!("RESUME_DISCARDED journal={} stage_outputs={}", journal_at.display(), stale.len()));
         // The mid-stage emit record is not a receipt, so `Journal::open` cannot name
-        // it: --no-resume discards it here.
+        // it: --no-resume discards it here, and the fold's ledger with it.
         let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
+        retire_fold(&tmp);
     }
     let raw_id = sha256_file(&raw)?;
     let map_seps = a.docs_map.join("seps.bin");
@@ -1922,13 +2374,13 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             outs
         }
     };
-    let emit_name = if a.bands > 1 { "bands" } else { "emit" };
+    let emit_name = if a.bands > 1 { "shards" } else { "emit" };
     // Only what changes the bytes is recorded. The memory grant and the thread
     // count are absent on purpose: they change the schedule, not the product, so
     // reissuing with a different -m or -j adopts the same stage outputs.
     let no_params: Vec<(String, String)> = Vec::new();
     let emit_params = vec![
-        ("bands".to_string(), a.bands.to_string()),
+        ("shards".to_string(), a.bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
 
@@ -2078,7 +2530,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 a.band_concurrency,
                 a.band_memory,
                 &workers,
-                grant.at("bands"),
+                grant.at("shards"),
                 cap,
                 sa_stride,
                 &emit_ins,
