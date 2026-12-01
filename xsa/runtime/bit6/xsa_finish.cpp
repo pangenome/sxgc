@@ -2813,29 +2813,50 @@ static int selftest_sweep_monoid() {
 // by text position, not suffix rank. Ascending set bits feed the existing m5
 // Elias-Fano codec without an O(chi) vector or external comparison sort.
 //
-// SHARED_FILE is the I1 group mode: K row groups OR their witnesses into ONE
-// named file, so it is created if absent but never truncated and never removed
-// here, and the counts it holds are this process's only. The group that ends the
-// stream calls rescan() to take the union's count before m5 is encoded.
+// OWN_FILE is the single-chain writer's own spool. SPARSE_FILE is the band mode:
+// one group's witnesses as ITS OWN append-only array of 8-byte text positions in
+// its band directory, and --assemble places every band's array into ONE bitmap
+// (xsa_finish.cpp, assembler::place_witnesses) and rescans it once, there.
+//
+// WHY THE FRAGMENT IS A POSITION ARRAY AND NOT A BIT RANGE OF A SHARED BITMAP.
+// The membership index is the TEXT POSITION, not the suffix rank (see the note
+// above this struct), so a group's witnesses are the positions of the rows whose
+// RANK is in its range -- spread over the whole [0,n). Two groups therefore set
+// bits in the same bytes, and the union is a genuine OR of unordered sets, not a
+// placement of disjoint bit ranges into a byte-aligned bitmap.
+//
+// THE RMW RACE the old SHARED_FILE shape depended on being serialized away: a set
+// is `bits[v>>3] |= mask`, a read-modify-write of a byte two processes can share,
+// so two writers that touch one byte concurrently lose a bit. Writers were only
+// ever safe because they ran one at a time; per-band ownership is what makes them
+// independent, and a sparse array needs no read-modify-write at all.
 struct WitnessBitmap {
-    enum Shape { OWN_FILE, SHARED_FILE };
+    enum Shape { OWN_FILE, SPARSE_FILE };
     uint64_t n, bytes, totalValues = 0, duplicates = 0;
     std::string path;
     int fd = -1;
     bool owns = true;
+    bool sparse = false;          // SPARSE_FILE: `fd` appends positions, there is no mapping
     uint8_t* bits = nullptr;
     std::vector<uint64_t> delta;
+    std::vector<uint64_t> pending;   // SPARSE_FILE's write buffer, flushed at 4096 positions
     WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true)
         : n(size), bytes(enabled ? size / 8 + (size % 8 != 0) : 0),
           path(prefix + ".chi-bitmap") {
         if (!bytes) return;
         open_bitmap(finish_spool::enabled() ? O_TRUNC : O_EXCL, true);
     }
+    // A band's own witness fragment: this group's text positions, in emission
+    // order, as they arrive. Truncated here, so a re-run of the band replaces its
+    // own fragment, and never unlinked by cleanup() -- adoption keeps it.
     WitnessBitmap(uint64_t size, const std::string& file, Shape shape)
         : n(size), bytes(size / 8 + (size % 8 != 0)), path(file) {
-        pf_check(shape == SHARED_FILE, "a witness bitmap is either owned or shared");
-        if (!bytes) return;
-        open_bitmap(0, false);
+        pf_check(shape == SPARSE_FILE, "a witness fragment is a sparse position array");
+        sparse = true; bytes = 0; owns = false;
+        fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        pf_check(fd >= 0, "create chi fragment " + path);
+        pending.reserve(4096);
+        journal();
     }
     void open_bitmap(int exclusive, bool owner) {
         owns = owner;
@@ -2853,7 +2874,13 @@ struct WitnessBitmap {
     WitnessBitmap& operator=(const WitnessBitmap&) = delete;
     ~WitnessBitmap() { cleanup(); }
     bool add(uint64_t v) {
-        pf_check(bits && v < n, "witness out of bitmap range");
+        pf_check(v < n, "witness out of range");
+        if (sparse) {
+            pending.push_back(v); ++totalValues;
+            if (pending.size() == pending.capacity()) flushFragment();
+            return true;
+        }
+        pf_check(bits, "witness bitmap is not mapped");
         const uint8_t mask = uint8_t(1u << (v & 7));
         if (bits[v >> 3] & mask) { ++duplicates; return false; }
         bits[v >> 3] |= mask;
@@ -2876,6 +2903,13 @@ struct WitnessBitmap {
         }
         pf_check(count == totalValues, "chi bitmap popcount mismatch");
     }
+    // The fragment is written by the group's own writer and read by --assemble;
+    // nothing in this process reads it back (a band has no m5 of its own).
+    void flushFragment() {
+        if (!sparse || pending.empty()) return;
+        pf_write_full(fd, pending.data(), pending.size() * 8, "chi fragment");
+        pending.clear();
+    }
     void journal() const {
         struct rusage ru {};
         pf_check(::getrusage(RUSAGE_SELF, &ru) == 0, "chi getrusage");
@@ -2883,9 +2917,9 @@ struct WitnessBitmap {
                 (unsigned long long)bytes, (unsigned long long)ru.ru_maxrss,
                 (unsigned long long)totalValues, (unsigned long long)duplicates);
     }
-    // The union's count, for the group that ends the stream: every group has
-    // already ORed its witnesses into this file, and the per-process duplicate
-    // counter means nothing across writers.
+    // The union's count, for --assemble after it has placed every band's fragment
+    // into this bitmap: no group OR'd into it, so the popcount is the union's size
+    // and the per-process duplicate counter means nothing here.
     void rescan() {
         pf_check(bits && bytes, "rescan of an empty chi bitmap");
         pf_check(::madvise(bits, size_t(bytes), MADV_SEQUENTIAL) == 0, "advise chi bitmap sequential");
@@ -2898,6 +2932,29 @@ struct WitnessBitmap {
         if (fd >= 0) { ::close(fd); fd = -1; if (owns) ::unlink(path.c_str()); }
     }
 };
+
+// Place ONE band's witness fragment into the union bitmap. Setting a bit is
+// idempotent, so a position two bands both selected -- or one band selected twice
+// -- is one witness in the union, exactly as the shared-file OR made it. The
+// fragment is this band's own file, read once, sequentially, by --assemble.
+static uint64_t place_witnesses(WitnessBitmap& unionBits, const std::string& fragment) {
+    int fd = ::open(fragment.c_str(), O_RDONLY | O_CLOEXEC);
+    pf_check(fd >= 0, "open chi fragment " + fragment + ": " + std::strerror(errno));
+    struct stat st {};
+    pf_check(::fstat(fd, &st) == 0, "stat chi fragment " + fragment);
+    pf_check(uint64_t(st.st_size) % 8 == 0, "chi fragment " + fragment + " is " +
+             std::to_string(st.st_size) + " B, not a whole number of 8-byte positions");
+    std::vector<uint64_t> buf(1 << 14);
+    uint64_t read = 0;
+    for (uint64_t done = 0; done < uint64_t(st.st_size);) {
+        const size_t z = size_t(std::min<uint64_t>(buf.size(), (uint64_t(st.st_size) - done) / 8));
+        pf_pread_full(fd, buf.data(), z * 8, off_t(done), "chi fragment");
+        for (size_t i = 0; i < z; ++i) unionBits.add(buf[i]);
+        done += z * 8; read += z;
+    }
+    pf_check(::close(fd) == 0, "close chi fragment " + fragment);
+    return read;
+}
 
 struct WitnessBatch {
     WitnessBitmap* bitmap;
@@ -5703,10 +5760,10 @@ static void fp_self_check(SlimFingerprint<CorpusText>& fh, const CorpusText& tex
 #include "stream_finish.hpp"
 
 // ------------------------------------------------- I1 step 2: THE ASSEMBLER
-// `xsa_finish --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--trailer F]`
+// `xsa_finish --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--chi F]... [--chi-union P] [--trailer F]`
 // turns the band-parallel group containers into the one container a
 // single-chain build writes. A group is the container of one contiguous rank
-// range [A,B) written by `--from-rows --rows A:B --carry-out F --chi-shared F`:
+// range [A,B) written by `--from-rows --rows A:B --carry-out F --chi-fragment F`:
 // it holds the SAME members, sliced, and the rules that join them are the ones
 // the row-range contract was gated on (stream_finish.hpp):
 //
@@ -5714,9 +5771,12 @@ static void fp_self_check(SlimFingerprint<CorpusText>& fh, const CorpusText& tex
 //         prefix-sums; the count is the run total, and only the last group may
 //         hold a partial block (every group's run count is a multiple of
 //         M1_BLOCK_RUNS except the last one's, which the group carry enforces);
-//   m5    the groups OR'd their witnesses into ONE shared bitmap and only the
-//         group that ends the stream (header flag 1) encoded it, over the
-//         union, so that group's bytes ARE the member;
+//   m5    NO group holds it. Each group wrote ITS OWN witness fragment -- the
+//         text positions it selected, as an array of 8-byte positions in its
+//         band directory -- and this tool PLACES every fragment into one bitmap,
+//         rescans that bitmap once, and encodes m5 from it here. The index is the
+//         text position, not the rank, so the fragments are not byte ranges of one
+//         bitmap and cannot be concatenated: placing them is the union.
 //   m11   the sampled tail positions are keyed by GLOBAL run index: concatenate;
 //   m12   run-start ROWS and run indices are global: concatenate and rebuild the
 //         header and the level-2 index over the whole;
@@ -5913,7 +5973,8 @@ static std::string num(uint64_t v) { return std::to_string(v); }
 // Assemble GROUP0..GROUPk-1 (in rank order) into OUT. Validation happens before
 // the output file EXISTS, so a refusal leaves nothing behind.
 static int assemble(const std::string& outPath, const std::vector<std::string>& groupPaths,
-                    const std::vector<std::string>& carryPaths, const std::string& trailerPath) {
+                    const std::vector<std::string>& carryPaths, const std::vector<std::string>& chiPaths,
+                    const std::string& chiUnion, const std::string& trailerPath) {
     pf_check(!groupPaths.empty(), "--assemble needs at least one group container: "
              "--assemble OUT GROUP0 GROUP1 ...");
     std::vector<std::unique_ptr<GroupFile>> groups;
@@ -5940,7 +6001,8 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
         // it, so the group has to agree with itself before it can agree with the
         // others.
         const uint64_t localRuns = g.at(10).count;
-        pf_check(g.find(5) == nullptr || (g.flags & 1), who + " has m5 but does not claim the end of the stream");
+        pf_check(g.find(5) == nullptr, who + " holds m5: a group writes no chi member, only its "
+                 "own witness fragment (--chi). m5 is placed and encoded here.");
         const M12 m12 = m12_read(g, false);
         const M13 m13 = m13_header(g);
         pf_check(m12.runs == localRuns && m13.runs == localRuns && g.at(1).count == localRuns,
@@ -5970,10 +6032,12 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
         }
     }
     pf_check(groups.back()->flags & 1, "the last group (" + groups.back()->path + ") does not claim the "
-             "end of the stream: the union has no m5 and its run totals are open");
-    pf_check(groups.back()->find(5) != nullptr, "the last group (" + groups.back()->path +
-             ") does not hold m5: the group that ends the stream encodes the chi member over the "
-             "union of every group's shared bitmap");
+             "end of the stream: the union's run totals are open");
+    pf_check(chiPaths.size() == groups.size(),
+             num(chiPaths.size()) + " --chi witness fragments were given for " + num(groups.size()) +
+             " groups: pass one per group, in group order (each group's own --chi-fragment)");
+    pf_check(!chiUnion.empty(), "--assemble needs --chi-union PATH for the bitmap the fragments are "
+             "placed into; the path is scratch and is removed here");
     for (size_t i = 0; i + 1 < groups.size(); ++i) {
         const uint64_t localRuns = groups[i]->at(10).count;
         pf_check(localRuns % M1_BLOCK_RUNS == 0, "group " + std::to_string(i) + " (" + groups[i]->path +
@@ -6168,12 +6232,23 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
                 groups.size(), (unsigned long long)(out.ms[0].bytes - 2336 - d.size()),
                 mergedM1dir.size(), (unsigned long long)out.ms[0].bytes, (unsigned long long)totalRuns);
     }
-    {   // m5: the group that ends the stream encoded the union of every group's witnesses
-        const Member& m = groups.back()->at(5);
-        out.begin(5, 105, m.count);
-        copy_range(*groups.back(), m.offset, m.bytes, out);
-        fprintf(stderr, "XSA_ASSEMBLE_M5 group=%zu chi=%llu bytes=%llu (from the group that ends the stream)\n",
-                groups.size() - 1, (unsigned long long)m.count, (unsigned long long)m.bytes);
+    {   // m5: PLACE every band's witness fragment into one bitmap, rescan it once,
+        // and encode the member from that union. Each fragment is that band's own
+        // file, so no writer ever touched another band's witnesses and none of them
+        // shared a read-modify-write on a bitmap byte.
+        // The union bitmap is this tool's scratch: it is not a receipt input, so a
+        // stale one from a dead attempt is dropped rather than refusing here.
+        ::unlink((chiUnion + ".chi-bitmap").c_str());
+        WitnessBitmap unionBits(n, chiUnion);
+        uint64_t placed = 0;
+        for (const auto& f : chiPaths) placed += place_witnesses(unionBits, f);
+        unionBits.rescan();
+        rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
+        fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu "
+                "bitmap_bytes=%llu (placed into one bitmap and rescanned once)\n",
+                groups.size(), chiPaths.size(), (unsigned long long)placed,
+                (unsigned long long)unionBits.totalValues, (unsigned long long)out.ms.back().bytes,
+                (unsigned long long)(n / 8 + (n % 8 != 0)));
     }
     {   // m4, m7, m10: corpus constants, and m10's count is the run total
         out.begin(4, 4, 0); copy_range(*groups[0], groups[0]->at(4).offset, groups[0]->at(4).bytes, out);
@@ -6280,8 +6355,8 @@ int main(int argc, char** argv) {
         if (argc >= 3 && std::string(argv[1]) == "--assemble") {
             // I1 step 2: --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--trailer F]
             const std::string outPath = argv[2];
-            std::vector<std::string> groupPaths, carryPaths;
-            std::string trailerPath;
+            std::vector<std::string> groupPaths, carryPaths, chiPaths;
+            std::string chiUnion, trailerPath;
             for (int i = 3; i < argc; ++i) {
                 const std::string a = argv[i];
                 auto need = [&]() -> std::string {
@@ -6289,11 +6364,13 @@ int main(int argc, char** argv) {
                     return argv[++i];
                 };
                 if (a == "--carry") carryPaths.push_back(need());
+                else if (a == "--chi") chiPaths.push_back(need());
+                else if (a == "--chi-union") chiUnion = need();
                 else if (a == "--trailer") trailerPath = need();
                 else if (!a.empty() && a[0] == '-') pf_fail("unknown --assemble argument " + a);
                 else groupPaths.push_back(a);
             }
-            return assembler::assemble(outPath, groupPaths, carryPaths, trailerPath);
+            return assembler::assemble(outPath, groupPaths, carryPaths, chiPaths, chiUnion, trailerPath);
         }
         if (argc >= 3 && std::string(argv[1]) == "--carry-prepass") {
             // I1: the per-band writer carries, computed by ONE sequential
@@ -6321,7 +6398,7 @@ int main(int argc, char** argv) {
             return rowfinish::carry_prepass(histogram, manifest, rows, outDir);
         }
         if (argc >= 5 && std::string(argv[1]) == "--from-rows") {
-            // I1 group runs: --rows A:B --carry-in F --carry-out F --chi-shared F.
+            // I1 group runs: --rows A:B --carry-in F --carry-out F --chi-fragment F.
             // No option at all is the single-group path (`--rows 0:n`).
             rowfinish::RowRange range;
             auto amount = [](const std::string& v) {
@@ -6346,7 +6423,7 @@ int main(int argc, char** argv) {
                 }
                 else if (a == "--carry-in") range.carry_in = need();
                 else if (a == "--carry-out") range.carry_out = need();
-                else if (a == "--chi-shared") range.chi_shared = need();
+                else if (a == "--chi-fragment") range.chi_fragment = need();
                 else if (a == "--end-boundary") {
                     // `fresh`: the run containing row B starts there; `continue`: it
                     // continues this group's last run, which stays open for the next.

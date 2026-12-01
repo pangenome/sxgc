@@ -20,8 +20,12 @@
 //         of the OBSERVED stream. For a group that is the group's own end, so a
 //         continued group reports the stride write() would have written for the
 //         previous boundary's entry and the merge re-stamps those bytes;
-//   m5    the groups OR their witnesses into one SHARED bitmap file and the
-//         group that ends the stream writes the member once, over the union;
+//   m5    NO group writes it. Its witnesses are keyed by TEXT POSITION, not by
+//         rank, so the groups' witness sets overlap and no group's positions are a
+//         byte range of one bitmap: each group appends ITS OWN positions to a
+//         fragment file in its band directory (`--chi-fragment`) and `xsa_finish
+//         --assemble` places every fragment into one bitmap, rescans it once and
+//         encodes m5 there. Writers therefore share no chi state at all;
 //   m20/m15  a group consumes rows only: its trailer belongs to the context
 //         worker and is not part of this contract yet.
 #include <chrono>
@@ -261,7 +265,7 @@ struct RowRange {
     // or continues this group's last run across the boundary. A producer cuts on
     // the m1 block grid, not on run openings, so most boundaries continue a run.
     bool end_fresh = true;
-    std::string carry_in, carry_out, chi_shared;
+    std::string carry_in, carry_out, chi_fragment;
 };
 
 // THE CORPUS' CODE ASSIGNMENT, in one place: a run's symbol is the v10 code of
@@ -596,14 +600,17 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_check(!range.carry_in.empty() || from==0, "a group that does not start at row 0 needs --carry-in");
         pf_check(!carried || !carry.boundary_fresh || !carry.open,
                  "row-range carry " + range.carry_in + " claims a run boundary AND an open run");
-        pf_check(!range.chi_shared.empty(), "a group run ORs its witnesses into a shared bitmap: pass --chi-shared PATH");
+        pf_check(!range.chi_fragment.empty(), "a group writes its own witness fragment: pass --chi-fragment PATH");
         pf_check(!range.carry_out.empty(), "a group run reports its continuation state: pass --carry-out PATH");
     }
     ContainerOut out(output,10,true); out.hashDiagnostics=false;
     Blocks blocks(out,freq);
     blocks.restore(carry,from);   // the default carry is a cold writer
     std::optional<WitnessBitmap> bitmap;
-    if (group) bitmap.emplace(n,range.chi_shared,WitnessBitmap::SHARED_FILE);
+    // A group owns its fragment: an append-only array of the text positions IT
+    // selected. Nothing is placed, scanned or encoded here -- the union is
+    // --assemble's, over every band's fragment.
+    if (group) bitmap.emplace(n,range.chi_fragment,WitnessBitmap::SPARSE_FILE);
     else bitmap.emplace(n,scratch);
     SweepImpl<WitnessBatch> sweep(n,WitnessBatch{&*bitmap,-1});
     if (carried) {
@@ -694,10 +701,12 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const uint64_t dir_row=blocks.samples.row;
     blocks.samples.row=to;
     double s=now_s();
-    if (to==n) {
-        if (group) bitmap->rescan();   // m5 is one pass over the union of every group
-        write_chi(out,*bitmap,n,group?bitmap->totalValues:sweep.chi);
-    }
+    // A group's m5 is not its own: --assemble places every band's fragment into
+    // one bitmap and encodes it there. EVERY group closes its fragment here, not
+    // only the one that ends the stream -- a group's positions are its own bytes
+    // and the last of them are still in the writer's buffer.
+    if (group) bitmap->flushFragment();
+    if (to==n && !group) write_chi(out,*bitmap,n,sweep.chi);
     const double chi_s=now_s()-s;s=now_s();
     out.begin(4,4,0);out.num(0x434e4158,4);out.num(0);
     out.begin(7,7,256);out.write(codes.map,sizeof(codes.map));out.begin(10,110,blocks.runs);

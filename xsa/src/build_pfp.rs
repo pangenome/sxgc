@@ -1318,8 +1318,8 @@ fn band_fragment_dir(tmp: &Path, band: usize) -> PathBuf {
 /// modest grant (trading time for memory) without changing what is durable.
 ///
 /// The law is C x share <= the total `-m` grant. A band is two children (its
-/// context worker and its writer) and the writers stay a chain (they OR into one
-/// shared chi bitmap), so the slots the grant is divided over are C+1. That
+/// context worker and its writer) and the writers stay a chain (each waits for
+/// the previous band's carry), so the slots the grant is divided over are C+1. That
 /// division SIZES C and nothing else: there is no address-space limit on a child
 /// (`address_space_limit=none` in the BAND_PROCESSES line), because a limit that
 /// binds converts "this band does not fit" into an opaque allocation abort.
@@ -1425,12 +1425,15 @@ fn reap_measured() -> Result<(libc::pid_t, libc::c_int, u64), io::Error> {
 /// independence claim is measured rather than asserted. K=1 never comes here: the
 /// single chain above is its own path.
 ///
-/// THE WRITERS ARE A CHAIN, not a race: each group ORs its witnesses into the
-/// one shared chi bitmap and the group that ends the stream encodes m5 from that
-/// bitmap's UNION (WitnessBitmap::rescan in xsa_finish.cpp), so no band writer
-/// may encode m5 while another band is still adding positions. Band k+1 starts
-/// as band k's writer is reaped; the contexts read rows only and all start at
-/// once.
+/// NO WRITER SHARES A CHI BITMAP. Each band appends the text positions IT
+/// selected to its own fragment (`bands/<k>/chi`) and `--assemble` places every
+/// fragment into one bitmap, rescans it once and encodes m5 from it. The old
+/// design had all K writers OR into one SHARED_FILE, which was only safe because
+/// the writers were serialized: a set is `bits[v>>3] |= mask`, a read-modify-write
+/// of a byte two processes can share, so two writers touching one byte at once
+/// lose a witness. Band k+1 starts as band k's writer is reaped because it still
+/// needs band k's CARRY; ownership of the chi fragments is what will let the
+/// writers overlap once the carries are chained ahead of them.
 ///
 /// A BREAK COSTS ONE BAND. Every sub-stage here has its own receipt, so a reissue
 /// adopts the row split, the prepass carries, each finished band and the trailer
@@ -1467,6 +1470,7 @@ fn band_product(
     let manifest = tmp.join("bands.json");
     let rows = |band: usize| tmp.join(format!("rows.{band}"));
     let frag = |band: usize| band_fragment_dir(tmp, band).join("group");
+    let chi_frag = |band: usize| band_fragment_dir(tmp, band).join("chi");
     let carry_out = |band: usize| band_fragment_dir(tmp, band).join("carry");
     let tail_of = |band: usize| band_fragment_dir(tmp, band).join("tail");
     for band in 0..bands {
@@ -1482,9 +1486,6 @@ fn band_product(
     // THE ROW SPLIT. rows.<k> is the one artifact every band's two workers read,
     // so adoption has to keep it for a band to re-run alone.
     if !band_stage_adopt(journal, "band-rows", &band_params, tmp) {
-        // A split being re-made must not meet the union of the one it replaces:
-        // chi.shared is only ever OR'd into, never zeroed by a writer.
-        let _ = fs::remove_file(tmp.join("chi.shared"));
         phases.run(
             "rows",
             &[vec![
@@ -1516,7 +1517,9 @@ fn band_product(
         Some(_) => "continue",
         None => "end",
     };
-    let bitmap = tmp.join("chi.shared"); // the union: OR'd into by every band, never truncated
+    // THE UNION IS BUILT AT ASSEMBLE, from the bands' fragments. It is scratch, not
+    // a receipt input, so a dead attempt's copy is simply replaced.
+    let chi_union = tmp.join("chi.union");
     let mut rerun: Vec<usize> = Vec::new();
     // What one band's writer must produce, what it read, and what makes its bytes
     // change: its own range, and whether the run at its END continues into the
@@ -1531,7 +1534,7 @@ fn band_product(
             ("rows".to_string(), count.to_string()),
             ("end_boundary".to_string(), end_of(band).to_string()),
         ];
-        let outs = vec![frag(band), carry_out(band), tail_of(band)];
+        let outs = vec![frag(band), chi_frag(band), carry_out(band), tail_of(band)];
         let mut inputs = vec![(rows(band), sha256_file(&rows(band))?)];
         if band > 0 {
             let carry_in = carry_out(band - 1);
@@ -1578,8 +1581,8 @@ fn band_product(
             format!("{first_row}:{}", first_row + count).into(),
             "--carry-out".into(),
             path_arg(&carry_out(band)),
-            "--chi-shared".into(),
-            path_arg(&bitmap),
+            "--chi-fragment".into(),
+            path_arg(&chi_frag(band)),
         ];
         // The band's END boundary is the next band's: a run that continues across it
         // stays open here and the next band's writer closes it whole.
@@ -1796,6 +1799,12 @@ fn band_product(
         assemble.push("--carry".into());
         assemble.push(path_arg(&carry_out(band)));
     }
+    for band in 0..bands {
+        assemble.push("--chi".into());
+        assemble.push(path_arg(&chi_frag(band)));
+    }
+    assemble.push("--chi-union".into());
+    assemble.push(path_arg(&chi_union));
     assemble.push("--trailer".into());
     assemble.push(path_arg(&trailer));
     phases.run("assemble", &[assemble])
