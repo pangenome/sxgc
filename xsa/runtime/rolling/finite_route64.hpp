@@ -34,6 +34,54 @@ struct Route {
  // For the PFP handoff, partition by exact dictionary-offset counts and
  // admit only ranges that can be consumed ONCE. No epoch or replay path.
  struct Disjoint {U posting_cap,slots;};
+ // Close only between occupied prefixes. An over-target prefix occupies its own
+ // range, which is the only posting stream examined at the next digit.
+ static void add_prefix(std::vector<Band>& dst,U k,unsigned width,Load z,U target,bool by_slots){
+  U weight=by_slots?z.d:z.rows,prev=dst.empty()?0:(by_slots?dst.back().load.d:dst.back().load.rows);
+  if(!prev || prev>target || weight>target-prev)dst.push_back({k,k,{}});
+  auto& b=dst.back();b.hi=k+unit(width);b.load.d+=z.d;b.load.rows+=z.rows;b.depth=common_depth(b.lo,b.hi,width);
+ }
+ struct Census {U buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,over=0;unsigned width=ROOT_WIDTH;double seconds=0;};
+ // Repartition just a heavy parent's monotone posting streams. Two bounded
+ // sequential decodes: count the next digit, then distribute to the new EF
+ // intervals. No scan of unrelated dictionary offsets, even at mixed depths.
+ void refine(int writer,U target,bool by_slots,U arrays,U other_files,Census& c){
+  auto weight=[&](Load z){return by_slots?z.d:z.rows;};
+  for(unsigned width=ROOT_WIDTH+1;width<=MAX_DEPTH;++width){
+   if(std::none_of(bands.begin(),bands.end(),[&](auto b){return weight(b.load)>target;}))break;
+   c.width=width;std::vector<Band> next;std::vector<Layout> layouts;
+   for(U i=0;i<bands.size();++i){const Band parent=bands[i];auto src=slices.data()+i*team;
+    if(weight(parent.load)<=target){next.push_back(parent);layouts.insert(layouts.end(),src,src+team);continue;}
+    need(parent.hi-parent.lo==unit(width-1),"over-target range is not one radix prefix");
+    auto scan=[&](int lane,auto visit){auto& s=stripe[lane];decode(writer,src[lane],s.pages*PAGE,stop,[&](U rel){
+     auto [rank,off]=pages.locate(s.base*PAGE+rel);auto w=v.word(rank);visit(rel,rank,digit(text+w.p,w.len,off,width-1));});};
+    double t=omp_get_wtime();std::vector<std::array<Load,DIGITS>> hist(team);U bytes=0;
+#pragma omp parallel for num_threads(team) reduction(+:bytes)
+    for(int lane=0;lane<team;++lane){scan(lane,[&](U,U r,unsigned d){auto& z=hist[lane][d];++z.d;z.rows+=v.after_head(r)-r;bytes+=d!=0;});}
+    c.seconds+=omp_get_wtime()-t;c.bytes+=bytes;c.visits+=parent.load.d;
+    for(int lane=0;lane<team;++lane)c.posting_read+=8*(src[lane].fmt.low+src[lane].used_high);
+    std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;--c.buckets;
+    for(unsigned d=0;d<DIGITS;++d){Load z;for(auto& h:hist){z.d+=h[d].d;z.rows+=h[d].rows;}if(!z.d)continue;
+     add_prefix(children,parent.lo+U(d)*unit(width),width,z,target,by_slots);child[d]=children.size()-1;
+     total.d+=z.d;total.rows+=z.rows;++c.buckets;if(width==MAX_DEPTH || weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));}
+    need(total.d==parent.load.d && total.rows==parent.load.rows,"radix child coverage");
+    U begin=layouts.size();layouts.resize(begin+children.size()*team);auto dest=layouts.data()+begin;
+    if(children.size()==1){std::copy(src,src+team,dest);}else{
+     for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){auto& z=dest[child[d]*team+lane];z.count+=hist[lane][d].d;z.rows+=hist[lane][d].rows;}
+     for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[j*team+lane];z.place(wire,stripe[lane].pages*PAGE);wire=z.end();}
+     need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
+     need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
+#pragma omp parallel for num_threads(team)
+     for(int lane=0;lane<team;++lane){std::vector<Encoder> enc(children.size());scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
+      for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);}
+    }
+    next.insert(next.end(),children.begin(),children.end());
+   }
+   bands.swap(next);slices.swap(layouts);
+  }
+  for(auto& b:bands)if(weight(b.load)>target)++c.over;
+  bands.shrink_to_fit();slices.shrink_to_fit();
+ }
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
   stop.check();need(target && (disjoint ? disjoint->posting_cap && disjoint->slots : other_files>=8*m && Big(other_files)<=2*Big(n)),"route target/other scratch");
   Big base=census_arrays(n,m,team);
@@ -46,13 +94,11 @@ struct Route {
     offsets(w,owned,[&](U,unsigned key){++s.counted;++c[key].d;c[key].rows+=freq;});});}
   double tc=omp_get_wtime();U page_count=0;for(auto& s:stripe){s.base=page_count;page_count=narrow(Big(page_count)+s.pages);}
   need(Big(page_count)*PAGE<=UINT64_MAX,"route token extent");
-  Band band{};U all=0,mass=0;
+  Census census;census.seconds=tc-t;census.bytes=2*v.stats.owned-1;U all=0,mass=0;
   for(unsigned i=0;i<256*DIGITS;++i){Load z;for(int lane=0;lane<team;++lane){auto c=counts[256*DIGITS*lane+i];z.d+=c.d;z.rows+=c.rows;}
-   if(!z.d)continue;U k=root_key(i),load=disjoint?band.load.d:band.load.rows,addition=disjoint?z.d:z.rows;
-   if(load && (load>target || addition>target-load)){bands.push_back(band);band={};}
-   if(!band.load.d)band.lo=k;band.hi=k+unit(2);band.load.d+=z.d;band.load.rows+=z.rows;all+=z.d;mass+=z.rows;}
-  bands.push_back(band);need(all==v.stats.owned && mass==n && band.load.d,"route census coverage");
-  for(auto& z:bands)z.depth=common_depth(z.lo,z.hi,ROOT_WIDTH);
+   if(!z.d)continue;add_prefix(bands,root_key(i),ROOT_WIDTH,z,target,disjoint);++census.buckets;
+   U weight=disjoint?z.d:z.rows;if(weight<=target)census.max_bucket=std::max(census.max_bucket,weight);all+=z.d;mass+=z.rows;}
+  need(all==v.stats.owned && mass==n && !bands.empty(),"route census coverage");
   bands.shrink_to_fit();
   U nb=bands.size(),ns=nb*team;array_bound=narrow(build_arrays(n,m,team,nb,page_count));
   need(array_bound<=arrays,"routing index array grant");slices.resize(ns);pages.allocate(page_count);
@@ -109,7 +155,11 @@ struct Route {
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);}
-  pages.finish(m,stop);for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
+  pages.finish(m,stop);refine(writer,target,disjoint,arrays,other_files,census);
+  if(census.over)std::fprintf(stderr,"PFP_RADIX_NOTE over_target=%" PRIu64 " target=%" PRIu64 " action=keep_whole\n",census.over,target);
+  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 "\n",
+   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire);
+  for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
   if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;return;} // private scratch; no fsync or reopen
   if(fsync(writer)!=0)rawview::refuse_file("sync posting payload",payload,errno,requested,budget);
