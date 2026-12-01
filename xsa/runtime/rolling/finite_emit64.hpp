@@ -59,7 +59,7 @@ struct Emit {
   while(h<len && text[a.p+h]==text[b.p+h])++h;
   // Proper-prefix exhaustion between DIFFERENT finite keys can only be the EOF suffix.
   need((h==a.len && a.terminal && h<b.len) || (h<len && text[a.p+h]<text[b.p+h]),"unordered/split finite key seam");return h;}
- U skip(U b)const{if(learned)return learned->at(b);const auto& z=ix.bands[b];return z.hi==z.lo+1 && z.lo%257!=0?2:(z.lo/257==(z.hi-1)/257?1:0);}
+ U skip(U b)const{if(learned)return learned->at(b);return ix.bands[b].depth;}
  // Rank by the 8-byte slot key with a counting sort (four 16-bit digits, LSD),
  // then break the remaining equal-key runs with the exact comparator. The key is
  // an unsigned 64-bit word, so this replaces ~2.7e11 comparison calls on the
@@ -106,7 +106,7 @@ struct Emit {
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
  }
- static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+CELL*(sizeof(Band)+sizeof(unsigned))+team*sizeof(Stripe);
+ static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
   return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(Planner::LIMIT)*sizeof(Job)+(2<<20);}
  static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
  // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
@@ -153,12 +153,12 @@ struct Emit {
    std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu waves=%llu ranges=%u slices=%zu lanes=%d units=%llu units_per_lane_mean=%.2f units_per_lane_max=%llu wave_wall=%.6f cat_wait=%.6f refused_job=%u\n",
     (unsigned long long)waves,(unsigned long long)waves,unsigned(lanes),work.size(),w,(unsigned long long)units,double(units)/double(w),(unsigned long long)max_drawn,omp_get_wtime()-wave_start,cat_wait,queue.refused);}}
  void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
-  need(ix.bands.capacity()==CELL,"unexpected vector reservation");
+
   // The per-band layouts, the tile bookkeeping and the arena all scale with the
   // REAL range count and slot count, which the caller's pre-plan cannot know.
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
-  auto need_bytes=[&](U s){return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
+  auto need_bytes=[&](U s){return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.bands.capacity()-ix.bands.size())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
   // undershoot the excess and refuse a wave that does fit. Shrink until it fits:
   // a smaller wave is the adaptation, not an error.

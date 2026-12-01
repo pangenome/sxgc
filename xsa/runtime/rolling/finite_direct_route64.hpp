@@ -4,7 +4,9 @@
 // Direct monotone postings to learned finite-key ranges. Sampling sets boundaries, NOT counts or equality.
 namespace routedirect {
 using namespace route64;
-constexpr U OVER=64,MAX_BANDS=16384;
+// The sampled router narrows its pivot search by a dense two-digit ordinal.
+// This directory indexes pivots; it never limits a range or the slot arena.
+constexpr U PIVOT_PREFIXES=256*257,OVER=64,MAX_BANDS=16384;
 inline Big upper(U v,U d,U bands,U team){need(v>=d && d && bands && team,"direct dimensions");Big best=Big(d)+Big(bands)*(v-1);
  for(unsigned l=1;l<64;++l)best=std::min(best,Big(d)*(l+1)+Big(bands)*((v-1)>>l));
  return (best+7)/8+Big(16)*bands*team;}
@@ -49,26 +51,26 @@ struct Direct {
   std::array<U,viewproof::shards+1> owned{};for(unsigned j=0;j<viewproof::shards;++j)owned[j+1]=owned[j]+view.shard(j).owned;need(owned.back()==d,"sample head extents");
 #pragma omp parallel for num_threads(team) schedule(static)
   for(unsigned j=0;j<viewproof::shards;++j){Stripe part;part.lo=viewproof::boundary(m,j);part.hi=viewproof::boundary(m,j+1);U pos=owned[j],i=std::lower_bound(ord.begin(),ord.end(),pos)-ord.begin();
-   ix.heads(part,[&](U,auto w,U stride){U end=pos+stride;while(i<samples && ord[i]<end){U off=ord[i]-pos;sample[i]=key(w,off,Route::cell_at(raw+w.p,w.len,off));++i;}pos=end;});need(pos==owned[j+1],"sample stripe drift");}
+   ix.heads(part,[&](U,auto w,U stride){U end=pos+stride;while(i<samples && ord[i]<end){U off=ord[i]-pos;sample[i]=key(w,off,Route::prefix_ordinal(raw+w.p,w.len,off));++i;}pos=end;});need(pos==owned[j+1],"sample stripe drift");}
   U compares=0;std::sort(sample.begin(),sample.end(),[&](auto& a,auto& b){if(!(++compares%32768))stop.check();return cmp(a,b)<0;});pivots.reserve(target_bands);
   for(U i=1;i<target_bands;++i){auto& k=sample[rawview::cut(samples,i,target_bands)];auto& last=pivots.empty()?sample.front():pivots.back();if(cmp(last,k)<0)pivots.push_back(k);}
-  cells.resize(CELL);unsigned after=0;for(unsigned c=0;c<CELL;++c){unsigned first=after;while(after<pivots.size() && pivots[after].cell==c)++after;cells[c]={first,after};}need(after==pivots.size(),"unsorted sample cells");
+  cells.resize(PIVOT_PREFIXES);unsigned after=0;for(unsigned c=0;c<PIVOT_PREFIXES;++c){unsigned first=after;while(after<pivots.size() && pivots[after].cell==c)++after;cells[c]={first,after};}need(after==pivots.size(),"unsorted sample cells");
   skip.resize(pivots.size()+1);for(U i=1;i<pivots.size();++i)skip[i]=lcp(pivots[i-1],pivots[i]);
  }
- static Big work_arrays(U n,U m,U w,U nb,U pg,U sample,U active_bands){return Route::build_arrays(n,m,w,nb,pg,active_bands)+Big(nb)*(sizeof(Key)+8)+Big(sample)*(sizeof(Key)+8)+Big(CELL)*sizeof(Bounds)+Big(nb)*w*sizeof(Load)+(1<<20);}
+ static Big work_arrays(U n,U m,U w,U nb,U pg,U sample,U active_bands){return Route::build_arrays(n,m,w,nb,pg,active_bands)+Big(nb)*(sizeof(Key)+8)+Big(sample)*(sizeof(Key)+8)+Big(PIVOT_PREFIXES)*sizeof(Bounds)+Big(nb)*w*sizeof(Load)+(1<<20);}
  static Big work_arrays(U n,U m,U w,U nb,U pg,U sample){return work_arrays(n,m,w,nb,pg,sample,nb);}
  Big retained()const{return Big(pivots.capacity())*sizeof(Key)+Big(cells.capacity())*sizeof(Bounds);}
  void prepare(U target,U arrays,U other,RoutingMemory mode=RoutingMemory::whole_file,Big extra=0,U scratch=0){double t=omp_get_wtime();stop.check();bool epochs=mode!=RoutingMemory::whole_file;need(!target_bands && target && other>=8*m && Big(other)<(scratch?Big(scratch):Big(2)*n) && d>=view.stats.groups,"direct scratch inputs");
   U pg=narrow(Big(m)+(d-view.stats.groups)/PAGE),vmax=narrow(Big(pg)*PAGE);target_bands=epochs?std::min(MAX_BANDS,divup(d,target)):allowed(vmax,d,target,team,narrow(2*Big(n)-other));file_upper=narrow(upper(vmax,d,target_bands,team));
   charged_encoder_bands=mode==RoutingMemory::staged_epochs?0:target_bands;
   ix.array_bound=narrow(work_arrays(n,m,team,target_bands,pg,std::min(d,OVER*target_bands),charged_encoder_bands)+extra);need(ix.array_bound<=arrays,"direct splitter/EF array grant");learn();double ts=omp_get_wtime();sample_s=ts-t;U nb=pivots.size()+1;
-  ix.stripe.resize(team);ix.bands.reserve(CELL);ix.bands.resize(nb);std::vector<Load> counts(team*nb);
+  ix.stripe.resize(team);ix.bands.resize(nb);std::vector<Load> counts(team*nb);
 #pragma omp parallel num_threads(team)
   {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"direct census team");auto& s=ix.stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=s.hi-s.lo;auto* local=counts.data()+lane*nb;
    ix.heads(s,[&](U r,auto w,U stride){s.longest=std::max(s.longest,stride);s.pages+=(stride-1)/PAGE;U freq=view.after_head(r)-r;
     ix.offsets(w,stride,[&](U o,unsigned c){auto& z=local[classify(w,o,c)];++z.d;z.rows+=freq;});});}
   double tc=omp_get_wtime();U pages=0;for(auto& s:ix.stripe){s.base=pages;pages+=s.pages;}need(pages<=pg,"actual page geometry");ix.pages.allocate(pages);ix.slices.resize(nb*team);U found=0,mass=0;
-  for(U b=0;b<nb;++b){auto& z=ix.bands[b];z.lo=0;z.hi=CELL;for(int lane=0;lane<team;++lane){auto c=counts[lane*nb+b];z.load.d+=c.d;z.load.rows+=c.rows;auto& s=ix.slices[b*team+lane];s.count=c.d;s.rows=c.rows;s.fmt=shape(ix.stripe[lane].pages*PAGE,c.d);}need(z.load.d,"empty learned range");found+=z.load.d;mass+=z.load.rows;max_desc=std::max(max_desc,z.load.d);max_rows=std::max(max_rows,z.load.rows);}
+  for(U b=0;b<nb;++b){auto& z=ix.bands[b];for(int lane=0;lane<team;++lane){auto c=counts[lane*nb+b];z.load.d+=c.d;z.load.rows+=c.rows;auto& s=ix.slices[b*team+lane];s.count=c.d;s.rows=c.rows;s.fmt=shape(ix.stripe[lane].pages*PAGE,c.d);}need(z.load.d,"empty learned range");found+=z.load.d;mass+=z.load.rows;max_desc=std::max(max_desc,z.load.d);max_rows=std::max(max_rows,z.load.rows);}
   need(found==d && mass==n,"learned range coverage");ix.census_s=tc-ts;ix.plan_s=omp_get_wtime()-tc;}
  U band_wire(U b)const{Big z=0;for(int lane=0;lane<team;++lane){auto& s=ix.slices.at(b*team+lane);z+=8*(Big(s.fmt.low)+s.fmt.high);}return narrow(z);}
  U layout(U lo,U hi,U& boundary){need(lo<hi && hi<=ix.bands.size() && ix.fd==-1,"direct layout/lifetime");ix.active_lo=lo;ix.active_hi=hi;return place(std::span(ix.slices).subspan(lo*team,(hi-lo)*team),boundary);}

@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <utility>
 namespace route64 {
-using rawview::U; using rawview::Big; using rawview::need; using rawview::divup;
-constexpr U PAGE=32, ANCHOR=512, CELL=256*257, BUF=512;
+using rawview::U; using rawview::Big; using rawview::need; using rawview::refuse; using rawview::divup;
+constexpr U PAGE=32, ANCHOR=512, BUF=512;
 inline U narrow(Big x){need(x<=UINT64_MAX,"routing integer overflow");return U(x);}
 inline U mask(unsigned b){return b==64?UINT64_MAX:(U(1)<<b)-1;}
 inline U words(Big bits){return narrow((bits+63)/64);}
@@ -29,13 +29,14 @@ struct Layout {
  U end()const{return narrow(Big(high_at)+8*Big(fmt.high));}
  void place(U at,U universe){fmt=shape(universe,count);low_at=at;high_at=narrow(Big(at)+8*Big(fmt.low));}
 };
-struct OutBuf {
- std::array<U,BUF> buf; U used=0,sent=0;
+template<unsigned N> struct PostingBuffer {
+ std::array<U,N> buf; U used=0,sent=0;
  void flush(int fd,U at){if(used){transfer(fd,true,at+8*sent,buf.data(),8*used);sent+=used;used=0;}}
- void put(int fd,U at,U cap,U x){need(sent+used<cap,"EF slice overflow");buf[used++]=x;if(used==BUF)flush(fd,at);}
+ void put(int fd,U at,U cap,U x){need(sent+used<cap,"EF slice overflow");buf[used++]=x;if(used==N)flush(fd,at);}
 };
-struct Encoder {
- OutBuf low,high;U seen=0,prev=0,low_word=0,high_word=0,hi_index=0;unsigned filled=0;
+using OutBuf=PostingBuffer<BUF>;
+template<unsigned N> struct PostingEncoder {
+ PostingBuffer<N> low,high;U seen=0,prev=0,low_word=0,high_word=0,hi_index=0;unsigned filled=0;
  void put(int fd,const Layout& s,U universe,U x,const rawview::Stop& stop){
   need(x<universe && (!seen || prev<x) && seen<s.count,"posting order/extent");prev=x;
   unsigned l=s.fmt.l;if(l){U v=x&mask(l);unsigned room=64-filled;low_word|=v<<filled;
@@ -52,6 +53,7 @@ struct Encoder {
   if(s.high_tail==UINT64_MAX || high.sent<s.fmt.high/BUF*BUF)high.flush(fd,s.high_at);
   s.used_high=high.sent+high.used;need(low.sent+low.used==s.fmt.low && s.used_high<=s.fmt.high,"EF extents");}
 };
+using Encoder=PostingEncoder<BUF>;
 struct InBuf {
  int fd;U pos=0,end,at,full,tail;std::array<U,BUF> buf;U index=0,size=0;
  InBuf(int file,U start,U used,U capacity,U fragment):fd(file),end(used),at(start),full(fragment==UINT64_MAX?capacity:capacity/BUF*BUF),tail(fragment){need(used<=capacity,"read outside posting slice");}

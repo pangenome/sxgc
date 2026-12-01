@@ -7,7 +7,7 @@ namespace finiteepoch {
 // Persistent job plan coexists with later encoders. Span table, SHA readback buffer and
 // fixed control allowances are separate from the emit arena (destroyed between epochs).
 inline Big route_extra(){return 2*Big(finiteemit::Planner::LIMIT)*sizeof(finiteemit::Job)+(1<<20);}
-inline Big emit_extra(U bands){return Big(bands)*sizeof(routedirect::Key)+Big(CELL)*sizeof(routedirect::Bounds)+(1<<20);}
+inline Big emit_extra(U bands){return Big(bands)*sizeof(routedirect::Key)+Big(routedirect::PIVOT_PREFIXES)*sizeof(routedirect::Bounds)+(1<<20);}
 inline std::string digest(int reader,U wire,rawview::Stop guard){viewproof::Sha h;std::array<uint8_t,65536> buf;for(U at=0;at<wire;){guard.check();U bytes=std::min<U>(buf.size(),wire-at);transfer(reader,false,at,buf.data(),bytes);h.put(buf.data(),bytes);at+=bytes;}return viewproof::hex(h.finish());}
 inline U emit(int sink,const char* file,finiteemit::Emit& e,routedirect::Direct& d,U slots,U grant,U other,U temporary_cap=0){auto& ix=d.ix;U limit=temporary_cap?temporary_cap:narrow(2*Big(ix.n)-other);double start=omp_get_wtime();
  auto p=plan(ix.bands.size(),ix.team,std::min(slots,d.d),limit,[&](U b){return std::pair(ix.bands[b].load.d,d.band_wire(b));},temporary_cap?ix.bands.size():LIMIT);need(p.total<=d.file_upper && p.peak<=limit,"epoch simultaneous or total file proof");
