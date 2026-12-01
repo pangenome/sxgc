@@ -53,13 +53,15 @@ with tempfile.TemporaryDirectory() as directory:
     refused = run([xsa,'build','--fasta',raw],False).stderr
     assert b'INPUT_ADAPTER_REFUSED' in refused and b'NOTHING WAS WRITTEN' in refused, refused
     assert not index.exists() and not list(scratch.iterdir())
-    # -K/--bands selects the band-parallel route. A stream this small cannot be
-    # split into two groups on the m1 block grid, so the build must refuse with
-    # the numbers it did the splitting with and leave nothing behind.
-    assert b'1..64 bands' in run([*cmd, '-K', '0'], False).stderr
+    # --shards selects the shard-parallel route (-K/--bands is the deprecated
+    # spelling of it and warns once). A stream this small cannot be split into two
+    # groups on the m1 block grid, so the build must refuse with the numbers it did
+    # the splitting with and leave nothing behind.
+    assert b'1..64 shards' in run([*cmd, '--shards', '0'], False).stderr
+    assert b'--bands/-K is now --shards' in run([*cmd, '-K', '0'], False).stderr
     small = [xsa, 'build', '--pfp', raw, '--docs-map', d, '-T', scratch, '-o', d/'bands', '-j', '1', '-K', '2']
     quality = run(small, False).stderr
-    assert b'build --pfp: ' in quality and b'band' in quality, quality
+    assert b'build --pfp: ' in quality and b'shard' in quality, quality
     assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 1
     build = run(cmd)
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
