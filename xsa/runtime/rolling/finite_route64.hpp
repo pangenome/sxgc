@@ -1,7 +1,9 @@
 #pragma once
+#include <cinttypes>
 #include "finite_route_bits.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
+// Half-open intervals of seven left-aligned 9-bit digits; 0 is END, 1..256 are bytes.
 struct Band {U lo=0,hi=0; Load load;unsigned depth=0;};
 struct Stripe {U lo=0,hi=0,base=0,pages=0,longest=0,counted=0,routed=0;}; // rank-1 slices; virtual coordinates concatenated in same order
 struct Route {
@@ -10,6 +12,13 @@ struct Route {
  int fd=-1;U active_lo=0,active_hi=UINT64_MAX,wire=0,transferred=0,array_bound=0;double census_s=0,plan_s=0,encode_s=0,fsync_s=0;
  Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
  Route(const Route&)=delete;~Route(){if(fd!=-1)close(fd);}
+ static constexpr unsigned DIGITS=257,MAX_DEPTH=7,ROOT_WIDTH=2;
+ static constexpr U unit(unsigned width){return U(1)<<(9*(MAX_DEPTH-width));}
+ static unsigned digit(const uint8_t* raw,U len,U off,unsigned at){return at<len-off?1u+raw[off+at]:0;}
+ static U aligned_key(const uint8_t* raw,U len,U off,unsigned width){U k=0;for(unsigned i=0;i<width;++i)k+=U(digit(raw,len,off,i))*unit(i+1);return k;}
+ static U root_key(unsigned c){return (1+c/DIGITS)*unit(1)+(c%DIGITS)*unit(2);}
+ static unsigned common_depth(U lo,U hi,unsigned width){unsigned i=0;while(i<width && lo/unit(i+1)==(hi-1)/unit(i+1) && ((lo/unit(i+1))&511))++i;return i;}
+ // Legacy sampled pivots use dense two-symbol ordinals, not our aligned keys.
  static unsigned cell_at(const uint8_t* raw,U len,U off){return raw[off]*257u+(off+1<len?1u+raw[off+1]:0u);}
  template<class F>void heads(const Stripe& s,F visit)const{
   for(U r=s.lo+1;r<=s.hi;++r){if(!(r%8192))stop.check();if(v.is_head(r)){auto w=v.word(r);U owned=w.len-(w.next?8:0);need(owned,"empty representative");visit(r,w,owned);}}}
@@ -37,19 +46,18 @@ struct Route {
     offsets(w,owned,[&](U,unsigned key){++s.counted;++c[key].d;c[key].rows+=freq;});});}
   double tc=omp_get_wtime();U page_count=0;for(auto& s:stripe){s.base=page_count;page_count=narrow(Big(page_count)+s.pages);}
   need(Big(page_count)*PAGE<=UINT64_MAX,"route token extent");
-  Band band{0,0,{}};U all=0,mass=0;
-  for(unsigned i=0;i<CELL;++i){Load cell;for(int lane=0;lane<team;++lane){auto c=counts[CELL*lane+i];cell.d+=c.d;cell.rows+=c.rows;}
-   // Never cut a cell. A single over-target cell is a real oversize band, not proof of fit.
-   U load=disjoint?band.load.d:band.load.rows,addition=disjoint?cell.d:cell.rows;
-   if(load && addition && (load>target || addition>target-load)){
-    band.hi=i;bands.push_back(band);band={i,0,{}};}
-   band.load.d+=cell.d;band.load.rows+=cell.rows;all+=cell.d;mass+=cell.rows;}
-  band.hi=CELL;bands.push_back(band);need(all==v.stats.owned && mass==n && band.load.d,"route census coverage");
-  for(auto& z:bands)z.depth=z.hi==z.lo+1 && z.lo%257!=0?2:(z.lo/257==(z.hi-1)/257?1:0);
+  Band band{};U all=0,mass=0;
+  for(unsigned i=0;i<256*DIGITS;++i){Load z;for(int lane=0;lane<team;++lane){auto c=counts[256*DIGITS*lane+i];z.d+=c.d;z.rows+=c.rows;}
+   if(!z.d)continue;U k=root_key(i),load=disjoint?band.load.d:band.load.rows,addition=disjoint?z.d:z.rows;
+   if(load && (load>target || addition>target-load)){bands.push_back(band);band={};}
+   if(!band.load.d)band.lo=k;band.hi=k+unit(2);band.load.d+=z.d;band.load.rows+=z.rows;all+=z.d;mass+=z.rows;}
+  bands.push_back(band);need(all==v.stats.owned && mass==n && band.load.d,"route census coverage");
+  for(auto& z:bands)z.depth=common_depth(z.lo,z.hi,ROOT_WIDTH);
   bands.shrink_to_fit();
   U nb=bands.size(),ns=nb*team;array_bound=narrow(build_arrays(n,m,team,nb,page_count));
   need(array_bound<=arrays,"routing index array grant");slices.resize(ns);pages.allocate(page_count);
-  for(int lane=0;lane<team;++lane){for(U j=0;j<nb;++j)for(U i=bands[j].lo;i<bands[j].hi;++i){auto& b=slices[j*team+lane];auto c=counts[CELL*lane+i];b.count+=c.d;b.rows+=c.rows;}}
+  for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[256*DIGITS*lane+i];if(!c.d)continue;
+   while(root_key(i)>=bands[j].hi)++j;auto& b=slices[j*team+lane];b.count+=c.d;b.rows+=c.rows;}}
   std::vector<Load>().swap(counts);
   for(U b=0;b<nb;++b){if(!(b%1024))stop.check();for(int lane=0;lane<team;++lane){auto& s=slices[b*team+lane];s.place(wire,stripe[lane].pages*PAGE);wire=s.end();}}
   // The posting payload is a temporary in the scratch tree. The cap it is
@@ -99,7 +107,7 @@ struct Route {
 #pragma omp parallel num_threads(team)
   {int lane=omp_get_thread_num();auto& s=stripe[lane];std::vector<Encoder> enc(nb);U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
-    U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),key,[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
+    U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);}
   pages.finish(m,stop);for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
