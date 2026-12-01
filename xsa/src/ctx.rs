@@ -1313,29 +1313,35 @@ fn join_node(x: &Retained, y: &Retained, map_x: &dyn Fn(u32) -> u32, map_y: &dyn
     }
 }
 
-/// The merged tree in the emit order a single pass numbers it.
+/// The tree of `a` (a LOWER range's nodes, `a_rows` rows) with the partial of the
+/// adjacent upper range folded in, in the emit order a single pass numbers it.
 ///
-/// THE SHARED CHAIN is found by PATH, not by position: under a node both halves
-/// hold, the lower half's last content child and the upper half's first content
-/// child carry the same code exactly when they are the boundary continuation, and
-/// that pair is the next shared node. The lower half's copies end up at the tail of
+/// THE SHARED CHAIN is found by PATH: under a node both halves hold, the upper
+/// half's first content child is the boundary continuation and the lower half's
+/// child carrying that same code is the next shared node. Taking the code from the
+/// upper half is what makes this work for a FOLD over any number of bands: a fresh
+/// partial's boundary child is the first content child of its parent, but an
+/// already-folded lower tree's children are in code order across two ranges, so its
+/// boundary child is not at a fixed end. The lower half's copies end up at the tail of
 /// its vector (they were open when it ran out of rows); the upper half's copies close
 /// where its own rows diverge, which is also where one pass closes them, so the upper
 /// half's positions ARE the merged positions and only the lower copies are dropped.
-fn merge_trees(a: &Slice, b: &Slice) -> Vec<Retained> {
-    let (na, nb) = (a.nodes.len(), b.nodes.len());
+fn merge_tree_into(a: &[Retained], a_rows: u64, b: &Slice) -> Vec<Retained> {
+    let (na, nb) = (a.len(), b.nodes.len());
     let mut chain: Vec<(usize, usize)> = Vec::new(); // (lower copy, upper copy), deepest last
     let (mut ca, mut cb) = (na - 1, nb - 1);
     loop {
-        let x = a.nodes[ca].children.iter().rev().find(|c| c.code != END && c.node != NO_NODE);
         let y = b.nodes[cb].children.iter().find(|c| c.code != END && c.node != NO_NODE);
-        let (x, y) = match (x, y) {
-            (Some(x), Some(y)) => (x.node as usize, y.node as usize),
-            _ => break,
+        let y = match y {
+            Some(y) => y,
+            None => break,
         };
-        if a.nodes[x].code != b.nodes[y].code {
-            break;
-        }
+        let x = a[ca].children.iter().find(|c| c.code == y.code && c.node != NO_NODE);
+        let x = match x {
+            Some(x) => x.node as usize,
+            None => break,
+        };
+        let y = y.node as usize;
         chain.push((x, y));
         ca = x;
         cb = y;
@@ -1345,7 +1351,8 @@ fn merge_trees(a: &Slice, b: &Slice) -> Vec<Retained> {
     let mut in_chain = vec![NO_NODE; na];
     for (k, &(x, y)) in chain.iter().enumerate() {
         need(x + 2 + k == na, "merge: the lower chain is not the tail of its vector");
-        need(a.nodes[x].depth == b.nodes[y].depth, "merge: the shared chain depths differ");
+        need(a[x].depth == b.nodes[y].depth, "merge: the shared chain depths differ");
+        need(a[x].code == b.nodes[y].code, "merge: the shared chain does not line up");
         in_chain[x] = y as u32;
     }
     let map_a = |i: u32| match in_chain.get(i as usize) {
@@ -1354,7 +1361,7 @@ fn merge_trees(a: &Slice, b: &Slice) -> Vec<Retained> {
     };
     let map_b = |i: u32| (ka + i as usize) as u32;
     let mut out: Vec<Retained> = Vec::with_capacity(ka + nb);
-    for r in &a.nodes[..ka] {
+    for r in &a[..ka] {
         let children = r
             .children
             .iter()
@@ -1369,7 +1376,7 @@ fn merge_trees(a: &Slice, b: &Slice) -> Vec<Retained> {
     }
     for i in 0..nb - 1 {
         match chain.iter().find(|&&(_, y)| y == i) {
-            Some(&(x, _)) => out.push(join_node(&a.nodes[x], &b.nodes[i], &map_a, &map_b)),
+            Some(&(x, _)) => out.push(join_node(&a[x], &b.nodes[i], &map_a, &map_b)),
             None => {
                 let r = &b.nodes[i];
                 let children = r
@@ -1392,8 +1399,8 @@ fn merge_trees(a: &Slice, b: &Slice) -> Vec<Retained> {
             }
         }
     }
-    let root = join_node(&a.nodes[na - 1], &b.nodes[nb - 1], &map_a, &map_b);
-    out.push(Retained { count: a.rows + b.rows, ..root });
+    let root = join_node(&a[na - 1], &b.nodes[nb - 1], &map_a, &map_b);
+    out.push(Retained { count: a_rows + b.rows, ..root });
     out
 }
 
@@ -1471,23 +1478,46 @@ fn emit_tree(par: &Slice, nodes: Vec<Retained>, rows: u64) -> Vec<u8> {
     out
 }
 
+/// Fold the partials of a K-way split of one ordered stream - in BAND ORDER, the
+/// order the rows have - into the member payload of the whole stream.
+///
+/// THE FOLD STAYS IN THE PARTIAL'S OWN FORM UNTIL THE LAST BAND. A merge result cannot
+/// be a member and be merged again: `emit_tree` applies `min_support` (a node the lower
+/// range alone did not reach is dropped, with its subtree) and the member keeps document
+/// SUMMARIES, not the accumulators a later band's counts would have to join. So the
+/// accumulation is the retained tree, and the member is emitted once, here. That is why
+/// this is one call over all the bands rather than K-1 calls of `merge_slices`: feeding
+/// a merge's output back in asks a member to be a partial, which no length of K can
+/// make true.
+pub fn merge_partials(parts: &[&[u8]]) -> Vec<u8> {
+    need(!parts.is_empty(), "row-slice merge: no partials");
+    let mut slices: Vec<Slice> = parts.iter().map(|p| decode_slice(p)).collect();
+    for s in &slices[1..] {
+        let a = &slices[0];
+        need(
+            a.depth == s.depth
+                && a.min_support == s.min_support
+                && a.docs_min_support == s.docs_min_support
+                && a.corpus_len == s.corpus_len
+                && a.source == s.source
+                && a.boundary_aware == s.boundary_aware,
+            "row-slice partials disagree on the build parameters",
+        );
+    }
+    let mut rows = slices[0].rows;
+    let mut nodes = std::mem::take(&mut slices[0].nodes);
+    for s in &slices[1..] {
+        nodes = merge_tree_into(&nodes, rows, s);
+        rows += s.rows;
+    }
+    emit_tree(&slices[0], nodes, rows)
+}
+
 /// Merge the partial of a LOWER row range into the partial of the adjacent upper
-/// range and return the member payload of the whole range.
+/// range and return the member payload of the whole range. Two bands are the K = 2
+/// case of `merge_partials`, which is the same fold.
 pub fn merge_slices(lower: &[u8], upper: &[u8]) -> Vec<u8> {
-    let a = decode_slice(lower);
-    let b = decode_slice(upper);
-    need(
-        a.depth == b.depth
-            && a.min_support == b.min_support
-            && a.docs_min_support == b.docs_min_support
-            && a.corpus_len == b.corpus_len
-            && a.source == b.source
-            && a.boundary_aware == b.boundary_aware,
-        "row-slice partials disagree on the build parameters",
-    );
-    let rows = a.rows + b.rows;
-    let nodes = merge_trees(&a, &b);
-    emit_tree(&a, nodes, rows)
+    merge_partials(&[lower, upper])
 }
 
 // -------------------------------------------------------------------- the reader

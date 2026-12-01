@@ -8,7 +8,6 @@ use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command as Process, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -35,11 +34,16 @@ options:
                         prefix truncation)
   -o, --output INDEX    new index; never overwrites
   -T, --tmpdir, --scratch DIR
-                        scratch parent (default: TMPDIR or output directory)
+                        scratch parent (default: the -o directory, so the scratch
+                        and the product are one filesystem; -v journals its
+                        statvfs as PFP_SCRATCH free= used= projected=)
   -j, --threads N       sort workers (default: up to 4)
   -m, --sort-memory SIZE
-                        sort array budget, not total RSS (default: max(256M, 2 x
-                        corpus bytes))
+                        sort array budget, not total RSS (default: what the box
+                        can give at THAT STAGE'S start - 3/4 of MemAvailable, and
+                        of a cgroup memory.max when one exists; an explicit size
+                        is an upper bound the stages respect, never a required
+                        declaration)
   -K, --bands N         band-parallel emission: the row stream is split into N
                         contiguous groups, each written beside its own context
                         worker and assembled into the one container (default: 1,
@@ -48,10 +52,10 @@ options:
                         (C <= K). C=K uses the machine; C=1 walks the bands one
                         at a time, so peak memory is ONE band's however large K
                         is (default: K)
-  --band-memory SIZE    for -K above 1: the address-space grant of ONE band
-                        child, overriding -m/C (which is the default). It can
-                        only lower the concurrency: the driver refuses with
-                        numbers rather than let C x grant exceed -m
+  --band-memory SIZE    for -K above 1: the memory share of ONE band child,
+                        overriding -m/C (which is the default). It can only lower
+                        the concurrency: the driver refuses with numbers rather
+                        than let C x share exceed -m
   --no-resume           discard this build's checkpoint.journal and the stage
                         outputs it recorded, then build from zero (the file at -o
                         is never touched); without it the identical command
@@ -77,6 +81,42 @@ fn mem_available_bytes() -> Option<u64> {
     let line = t.lines().find(|l| l.starts_with("MemAvailable:"))?;
     let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
     Some(kb * 1024)
+}
+
+/// This process's cgroup v2 `memory.max`, when a limit actually binds. `max` and a
+/// missing file both mean "no cgroup limit", never zero bytes.
+fn cgroup_memory_max() -> Option<u64> {
+    let cgroups = fs::read_to_string("/proc/self/cgroup").ok()?;
+    let path = cgroups.lines().find_map(|l| l.strip_prefix("0::"))?;
+    let at = Path::new("/sys/fs/cgroup").join(path.trim_start_matches('/')).join("memory.max");
+    let text = fs::read_to_string(at).ok()?;
+    let text = text.trim();
+    if text == "max" {
+        return None;
+    }
+    text.parse::<u64>().ok().filter(|bytes| *bytes > 0)
+}
+
+/// The last resort when neither /proc/meminfo nor a cgroup limit can be read: not
+/// a predicted fit, just a floor so the stages are never handed zero bytes.
+const MEMORY_FLOOR: u64 = 256 << 20;
+
+/// WHAT THE BOX CAN GIVE, read at the moment a stage starts: three quarters of
+/// MemAvailable, and three quarters of a cgroup `memory.max` when one exists. This
+/// is a grant, not a prediction of what the corpus needs - no bytes-per-position
+/// constant enters it.
+fn grant_from_box() -> (u64, String) {
+    let (given, source) = match (mem_available_bytes(), cgroup_memory_max()) {
+        (Some(a), Some(c)) => (a.min(c), format!("min(memavailable={a},cgroup_memory_max={c})")),
+        (Some(a), None) => (a, format!("memavailable={a} cgroup_memory_max=none")),
+        (None, Some(c)) => (c, format!("memavailable=unreadable cgroup_memory_max={c}")),
+        (None, None) => (0, "memavailable=unreadable cgroup_memory_max=none".to_string()),
+    };
+    if given == 0 {
+        return (MEMORY_FLOOR, format!("{source} unreadable floor={MEMORY_FLOOR}"));
+    }
+    let bytes = given.saturating_mul(3) / 4;
+    (bytes, format!("{source} of_which_3_4={bytes}"))
 }
 
 fn sa_stride() -> Result<u8, Fail> {
@@ -150,6 +190,28 @@ pub fn command(args: &[OsString]) -> ! {
         }
         Err(Fail::Run(msg)) => die(&format!("build --pfp: {msg}")),
         Err(Fail::Signal(sig)) => std::process::exit(128 + sig),
+    }
+}
+
+/// THE MEMORY A STAGE STARTS WITH. `-m` is the operator's upper bound and wins;
+/// without it the number is READ FROM THE BOX AT THE STAGE'S START, because
+/// MemAvailable moves during a long run. Nothing is enforced by an address-space
+/// limit: the only memory control is how many band children are in flight (C) plus
+/// the stages' own spill/shrink logic, so a stage that cannot fit refuses from its
+/// own code path instead of dying on a limit this driver guessed.
+struct Grant(Option<u64>);
+
+impl Grant {
+    fn at(&self, stage: &str) -> u64 {
+        let (bytes, source, discovered) = match self.0 {
+            Some(m) => (m, "-m".to_string(), 0),
+            None => {
+                let (bytes, source) = grant_from_box();
+                (bytes, source, 1)
+            }
+        };
+        resume_note(&format!("PFP_GRANT stage={stage} bytes={bytes} source={source} discovered={discovered}"));
+        bytes
     }
 }
 
@@ -786,7 +848,7 @@ fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>]) -> Re
             // Same shape as before: the stage binary's name and its first argument.
             let name = Path::new(&commands[index][0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let arg = commands[index].get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-            return Err(Fail::Run(format!("{name} {arg} exited {code}")));
+            return Err(Fail::Run(format!("{name} {arg} {}", describe_code(code))));
         }
     }
 }
@@ -856,19 +918,18 @@ enum Sink {
     Tail, // piped, drained, and kept as the stage's trailer bytes
 }
 
-/// Spawn one band stage with its OWN address-space grant: the limit is applied
-/// between fork and exec, so the child - not the driver - is the process that
-/// cannot exceed it, and a band that does not fit its range dies by its own name.
+/// Spawn one band stage. No address-space limit is installed: the child is bounded
+/// by the work it was given (its row range) and by its own spill/shrink logic, so a
+/// band that runs out of memory reports that itself (an exit status or a signal the
+/// driver names) instead of being killed by a limit derived from a prediction.
 fn spawn_stage(
     s: &Stage,
     log: &Log,
     tx: &mpsc::Sender<(usize, io::Result<Vec<u8>>)>,
     index: usize,
-    grant: u64,
 ) -> Result<Child, Fail> {
     let mut c = Process::new(&s.argv[0]);
     c.args(&s.argv[1..]);
-    unsafe { c.pre_exec(move || cap_address_space(grant)) };
     let input = File::open(&s.rows).map_err(|e| Fail::Run(format!("{}: {e}", s.rows.display())))?;
     c.stdin(Stdio::from(input));
     match s.stdout {
@@ -1162,7 +1223,7 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 /// and the merge re-reads every tail from disk, so no band's context worker has
 /// to run again to rebuild a trailer that has not changed.
 fn merge_trailers(tails: &[PathBuf], out: &Path) -> Result<(), Fail> {
-    let mut merged: Vec<u8> = Vec::new();
+    let mut partials: Vec<Vec<u8>> = Vec::new();
     let (mut docs, mut m15): (u64, Vec<u8>) = (0, Vec::new());
     for (band, path) in tails.iter().enumerate() {
         let tail = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1196,12 +1257,16 @@ fn merge_trailers(tails: &[PathBuf], out: &Path) -> Result<(), Fail> {
             )));
         }
         let payload = &tail[8..8 + len];
-        if band == 0 {
-            merged = payload.to_vec();
-        } else {
-            merged = ctx::merge_slices(&merged, payload);
-        }
+        // Collect every band's partial and fold ONCE at the retained-tree level.
+        // `merge_slices` is binary and RETURNS A MEMBER (min_support applied,
+        // document summaries written), so feeding its output back in as a merge
+        // input is invalid - that is what made K=3 fail with "not a row-slice
+        // trie partial". `merge_partials` decodes all K partials and emits the
+        // member once at the end.
+        partials.push(payload.to_vec());
     }
+    let refs: Vec<&[u8]> = partials.iter().map(|p| p.as_slice()).collect();
+    let merged = ctx::merge_partials(&refs);
     let mut trailer = Vec::with_capacity(8 + merged.len() + 16 + m15.len());
     trailer.extend((merged.len() as u64).to_le_bytes());
     trailer.extend(&merged);
@@ -1238,25 +1303,25 @@ fn band_fragment_dir(tmp: &Path, band: usize) -> PathBuf {
     tmp.join("bands").join(band.to_string())
 }
 
-/// THE GRANT PLAN FOR -K. `K` is the SPLIT: it fixes the durability unit (which
+/// THE PLAN FOR -K. `K` is the SPLIT: it fixes the durability unit (which
 /// fragments exist to re-make), the merge arity, and each band's row count. `C`
 /// is how many band children may run at once: it fixes the memory and CPU
 /// pressure, and it is the only quantity a grant may lower. They are separate
 /// numbers on purpose - C=1 walks a 100 GB build's bands one at a time on a
 /// modest grant (trading time for memory) without changing what is durable.
 ///
-/// The law is C x grant <= the total `-m` grant. A band is two children (its
+/// The law is C x share <= the total `-m` grant. A band is two children (its
 /// context worker and its writer) and the writers stay a chain (they OR into one
-/// shared chi bitmap), so the driver may hold `C` contexts AND the one writer:
-/// the slots it divides the grant over are C+1, and the per-child address-space
-/// limit is what makes a band that cannot fit fail ITSELF.
+/// shared chi bitmap), so the slots the grant is divided over are C+1. That
+/// division SIZES C and nothing else: there is no address-space limit on a child
+/// (`address_space_limit=none` in the BAND_PROCESSES line), because a limit that
+/// binds converts "this band does not fit" into an opaque allocation abort.
 struct BandPlan {
     concurrent: usize, // context workers in flight
-    per_child: u64,    // address-space grant of one band child
-    limit: u64,        // per_child plus the shared read-only mappings
+    per_child: u64,    // one band child's SHARE of the grant: a schedule number
 }
 
-fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, total: u64, corpus: u64) -> Result<BandPlan, Fail> {
+fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, total: u64) -> Result<BandPlan, Fail> {
     let asked = requested.unwrap_or(bands);
     if asked < 1 || asked > bands {
         return Err(Fail::Usage(format!("--band-concurrency {asked} is not 1..={bands} (bands in flight cannot exceed the -K split)")));
@@ -1278,36 +1343,42 @@ fn band_plan(bands: usize, requested: Option<usize>, per_child: Option<u64>, tot
     let fits = (total / per_child) as usize;
     if fits < 2 {
         return Err(Fail::Run(format!(
-            "BAND_GRANT_REFUSED bands={bands} per_child_grant={per_child} total_grant={total}: one band's two \
+            "BAND_GRANT_REFUSED bands={bands} per_child_share={per_child} total_grant={total}: one band's two \
              children alone would exceed the total grant ({per_child} x 2 > {total}), so there is no concurrency \
-             that keeps C x grant <= the total; raise -m or lower --band-memory"
+             that keeps C x share <= the total; raise -m or lower --band-memory"
         )));
     }
     let concurrent = asked.min(fits - 1).max(1);
     if concurrent != asked {
         eprintln!(
             "build --pfp: BAND_GRANT_REDUCED bands={bands} asked_concurrency={asked} concurrency={concurrent} \
-             per_child_grant={per_child} total_grant={total} reason=concurrency_x_grant_would_exceed_total"
+             per_child_share={per_child} total_grant={total} reason=concurrency_x_share_would_exceed_total"
         );
     }
-    // The corpus mapping and the stage binaries are read-only and shared, not a
-    // band's private footprint; they are in the limit so a band is refused for
-    // its own working set and not for the mmap it inherits.
-    let limit = per_child.saturating_add(corpus).saturating_add(1 << 28);
-    Ok(BandPlan { concurrent, per_child, limit })
+    Ok(BandPlan { concurrent, per_child })
 }
 
-/// The child's own address-space grant, applied between fork and exec.
-fn cap_address_space(bytes: u64) -> io::Result<()> {
-    let mut cur: libc::rlimit = unsafe { std::mem::zeroed() };
-    if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut cur) } != 0 {
-        return Err(io::Error::last_os_error());
+/// A death that means "the memory ran out", NAMED. Rust aborts when an allocation
+/// fails (SIGABRT), the kernel OOM killer sends SIGKILL, and a stage that walks off
+/// its own arena faults. Anything else is the stage's own refusal and is reported
+/// with the exit status it gave.
+fn allocation_signal(code: i32) -> Option<&'static str> {
+    match -code {
+        libc::SIGABRT => Some("SIGABRT"),
+        libc::SIGKILL => Some("SIGKILL"),
+        libc::SIGSEGV => Some("SIGSEGV"),
+        _ => None,
     }
-    let lim = libc::rlimit { rlim_cur: bytes.min(cur.rlim_max), rlim_max: cur.rlim_max };
-    if unsafe { libc::setrlimit(libc::RLIMIT_AS, &lim) } != 0 {
-        return Err(io::Error::last_os_error());
+}
+
+/// One child's exit, spelled out: the status AND, when it died on a signal, which
+/// one - an allocation abort is never reported as a bare -6.
+fn describe_code(code: i32) -> String {
+    match allocation_signal(code) {
+        Some(sig) => format!("exited {code} (signal {sig}: the stage's own allocation failed)"),
+        None if code < 0 => format!("exited {code} (signal {})", -code),
+        None => format!("exited {code}"),
     }
-    Ok(())
 }
 
 /// Reap ANY child with its own resource accounting: `wait4` returns the rusage of
@@ -1334,16 +1405,18 @@ fn reap_measured() -> Result<(libc::pid_t, libc::c_int, u64), io::Error> {
 /// m1 block grid, and writes each group's rows to its own file), turns those
 /// files into the K carried states with ONE state-only prepass, then runs each
 /// band's work as CHILD PROCESSES of its own: its context worker beside its
-/// writer, over the same row file, each under its own address-space grant.
+/// writer, over the same row file. No child carries an address-space limit; the
+/// grant only decides how many run at once.
 ///
 /// THE BANDS ARE PROCESSES, not threads of one arena. Each band owns
 /// `bands/<k>/` (its fragment, its carry, its trailer partial, its writer spool)
-/// and its own `-m` grant, so (a) peak memory is C bands' peaks instead of the
-/// whole split's, (b) a band that cannot fit its row range dies alone with a
-/// named refusal, and (c) a band's exit status is its own. The driver reports
-/// every child's peak RSS from its own rusage, so the independence claim is
-/// measured rather than asserted. K=1 never comes here: the single chain above is
-/// its own path.
+/// and its own share of the `-m` grant, so (a) peak memory is C bands' peaks
+/// instead of the whole split's, (b) a band that runs out of memory says so from
+/// its own code path (an allocation abort, an exit status), which the driver
+/// reports by band, stage, status and signal, and (c) a band's exit status is its
+/// own. The driver reports every child's peak RSS from its own rusage, so the
+/// independence claim is measured rather than asserted. K=1 never comes here: the
+/// single chain above is its own path.
 ///
 /// THE WRITERS ARE A CHAIN, not a race: each group ORs its witnesses into the
 /// one shared chi bitmap and the group that ends the stream encodes m5 from that
@@ -1536,20 +1609,19 @@ fn band_product(
     }
     // ---------------------------------------------------------- the band driver
     // ONE PROCESS PER BAND, C IN FLIGHT. Every child below is a stage binary with
-    // its own address space, its own address-space grant and its own exit status;
-    // nothing in this loop shares an arena with a band. What the children run is
-    // exactly what they ran before this driver existed (`stream-context` over the
-    // band's row file with XSA_CTX_ROWS, and `xsa_finish --from-rows` with the
-    // band's range, carry-in, carry-out and end boundary).
+    // its own address space and its own exit status; nothing in this loop shares an
+    // arena with a band. What the children run is exactly what they ran before this
+    // driver existed (`stream-context` over the band's row file with XSA_CTX_ROWS,
+    // and `xsa_finish --from-rows` with the band's range, carry-in, carry-out and
+    // end boundary).
     let mut peaks: Vec<(u64, u64)> = (0..bands).map(|_| (0u64, 0u64)).collect();
     if !rerun.is_empty() {
-        let plan = band_plan(bands, concurrency, per_band_override, mem, file_len(raw)?)?;
+        let plan = band_plan(bands, concurrency, per_band_override, mem)?;
         eprintln!(
-            "build --pfp: BAND_PROCESSES bands={bands} concurrency={} per_child_grant={} child_limit={} \
-             total_grant={mem} rerun={} adopted={}",
+            "build --pfp: BAND_PROCESSES bands={bands} concurrency={} per_child_share={} total_grant={mem} \
+             address_space_limit=none rerun={} adopted={}",
             plan.concurrent,
             plan.per_child,
-            plan.limit,
             rerun.len(),
             bands - rerun.len()
         );
@@ -1568,7 +1640,7 @@ fn band_product(
                 break;
             }
             while failure.is_none() && ctx_live < plan.concurrent && next_ctx < ready.len() {
-                match spawn_stage(&ready[next_ctx], &phases.log, &tx, next_ctx, plan.limit) {
+                match spawn_stage(&ready[next_ctx], &phases.log, &tx, next_ctx) {
                     Ok(child) => {
                         live.push((child.id() as libc::pid_t, next_ctx, false));
                         ctx_live += 1;
@@ -1582,7 +1654,7 @@ fn band_product(
             // its union (WitnessBitmap::rescan). The contexts read rows only, so
             // they are the ones the concurrency knob multiplies.
             if failure.is_none() && !live.iter().any(|c| c.2) && next_writer < chain.len() {
-                match spawn_stage(&chain[next_writer], &phases.log, &tx, ready.len() + next_writer, plan.limit) {
+                match spawn_stage(&chain[next_writer], &phases.log, &tx, ready.len() + next_writer) {
                     Ok(child) => {
                         live.push((child.id() as libc::pid_t, next_writer, true));
                         next_writer += 1;
@@ -1613,22 +1685,35 @@ fn band_product(
                 ctx_live -= 1;
             }
             if code != 0 {
-                // A BAND THAT CANNOT FIT FAILS ITSELF, BY NAME. The limit this child
-                // was given is the one it exceeded, and the driver's own promise is
-                // untouched: the other bands' fragments and receipts stay on disk,
-                // so reissuing the identical command adopts them.
+                // A BAND THAT DIES SAYS SO BY NAME. No child here carries an
+                // address-space limit, so nothing converts "this band does not fit"
+                // into a limit the driver guessed: the death is the child's own, and
+                // the driver names the band, the stage, the exit status and the
+                // signal. An allocation abort or an OOM kill is called that
+                // (BAND_ALLOC_FAILED), never left as a bare -6. The other bands'
+                // fragments, trailers and receipts are already on disk, so reissuing
+                // the identical command adopts them.
                 let why = match code < 0 {
                     true => format!("signal={}", -code),
                     false => format!("exit={code}"),
                 };
                 eprintln!(
-                    "build --pfp: BAND_REFUSAL band={band} stage={} {why} child_limit={} per_child_grant={} \
-                     wall={wall:.3}s peak_kb={peak_kb}",
-                    stage.label, plan.limit, plan.per_child
+                    "build --pfp: BAND_REFUSAL band={band} stage={} {why} rows={} per_child_share={} \
+                     total_grant={mem} wall={wall:.3}s peak_kb={peak_kb}",
+                    stage.label, split[band].rows, plan.per_child
                 );
+                if let Some(sig) = allocation_signal(code) {
+                    eprintln!(
+                        "build --pfp: BAND_ALLOC_FAILED band={band} stage={} exit={code} signal={sig} \
+                         memory_enforced=none adopted_bands={} pending_bands={}",
+                        stage.label,
+                        bands - rerun.len(),
+                        rerun.iter().filter(|b| !writer_done[**b]).count()
+                    );
+                }
                 let name = Path::new(&stage.argv[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let arg = stage.argv.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-                failure = Some(Fail::Run(format!("{name} {arg} exited {code}")));
+                failure = Some(Fail::Run(format!("{name} {arg} {}", describe_code(code))));
                 break;
             }
             phases.note(&format!("build --pfp: {} {wall:.3}s", stage.label));
@@ -1709,7 +1794,7 @@ fn band_product(
         let sum_kb: u64 = ran.iter().map(|&b| peaks[b].0 + peaks[b].1).sum();
         let max_band_kb: u64 = ran.iter().map(|&b| peaks[b].0 + peaks[b].1).max().unwrap_or(0);
         eprintln!(
-            "build --pfp: BAND_MEMORY bands={bands} concurrency={} per_child_grant={} total_grant={mem} \
+            "build --pfp: BAND_MEMORY bands={bands} concurrency={} per_child_share={} total_grant={mem} \
              max_band_kb={max_band_kb} band_peak_sum_kb={sum_kb}",
             plan.concurrent, plan.per_child
         );
@@ -1762,36 +1847,30 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if !a.docs_map.join("seps.bin").is_file() {
         return Err(Fail::Usage("--docs-map must contain seps.bin".into()));
     }
-    // The one memory dial's default. It is deliberately NOT a multiple of the
-    // input length: the indivisible two-symbol cell needs slots proportional to
-    // the dictionary, not to n, and on real text a 1 GB Pile slice needs ~13x n
-    // (>2 GB, ~21.2M cells against 3.6M at 2 GB). A prediction like `2*n` is
-    // therefore wrong by an order of magnitude on exactly the corpora we care
-    // about, and it fails at the front door before any work is done. Every other
-    // stage now spills, refines or shrinks instead of refusing, so the honest
-    // default is the room the box can actually give: three quarters of
-    // MemAvailable, floored at 256 MiB. An explicit -m always wins.
-    let mem = a.sort_memory.unwrap_or_else(|| {
-        let avail = mem_available_bytes().unwrap_or(0);
-        (256 << 20).max(avail.saturating_mul(3) / 4)
-    });
+    // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
+    // stage asks the box what it can give at the moment that stage starts
+    // (three quarters of MemAvailable, and of a cgroup memory.max when one exists),
+    // because availability moves during a long run. An explicit -m is an upper
+    // bound the stages respect, never a required declaration. Note what is NOT here:
+    // no multiple of the input length and no bytes-per-position constant. The
+    // indivisible two-symbol cell needs slots proportional to the dictionary, not to
+    // n (a 1 GB Pile slice needs ~13x n), so a predicted default would be wrong by
+    // an order of magnitude on exactly the corpora we care about.
+    let grant = Grant(a.sort_memory);
     let workers = a.threads.to_string();
     // Logical planning, NOT a filesystem quota. Include the open key/inverse
     // pair, bitmap, histogram and room for allocation rounding on native files.
     let budget = 65536.max(2 * n);
     let reserve = 16384.max(n / 8);
-    let tmp_parent = a
-        .tmpdir
-        .clone()
-        .or_else(|| std::env::var_os("TMPDIR").map(PathBuf::from).filter(|p| !p.as_os_str().is_empty()))
-        .unwrap_or_else(|| match a.output.parent() {
-            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
-            _ => PathBuf::from("."),
-        });
     let publish_parent = match a.output.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
     };
+    // THE SCRATCH IS THE OUTPUT'S OWN FILESYSTEM. A bare invocation names no scratch
+    // path: -o's directory is derived, and the product is published into it by hard
+    // link, so the scratch and the product are one filesystem by construction rather
+    // than by a declaration the operator has to make correctly.
+    let tmp_parent = a.tmpdir.clone().unwrap_or_else(|| publish_parent.clone());
     // This path never resumes or imports experimental finish settings.
     std::env::remove_var("XSA_FINISH_SPOOL");
     let tools = match std::env::var_os("XSA_PFP_TOOLS") {
@@ -1803,8 +1882,25 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let tmp = scratch_dir(&tmp_parent, &raw, &a.docs_map, &a.output, a.bands);
     fs::create_dir_all(&tmp).map_err(|e| format!("scratch {}: {e}", tmp.display()))?;
     let _scratch_lock = lock_scratch(&tmp)?;
-    resume_note(&format!("PFP_SCRATCH path={}", tmp.display()));
     RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
+    // WHAT THE SCRATCH HAS, read from the filesystem itself (statvfs), not predicted
+    // from the knobs: `free` is what an unprivileged writer can still write there,
+    // `used` is what this scratch already holds (a resume's adopted stages), and
+    // `projected` is the logical cap the columns and the v10 bitmap are priced at
+    // below. A scratch shorter than its projection does not refuse - the stages spill,
+    // refine and shrink instead - because only the filesystem is genuinely unable to
+    // adapt: an ENOSPC is the refusal.
+    let free = free_bytes(&tmp).unwrap_or(0);
+    let used = crate::scratchgov::sample(&tmp).live();
+    resume_note(&format!(
+        "PFP_SCRATCH free={free} used={used} projected={budget} path={}",
+        tmp.display()
+    ));
+    if free < budget {
+        resume_note(&format!(
+            "PFP_SCRATCH_SHORT free={free} projected={budget} note=stages spill/shrink; only ENOSPC refuses"
+        ));
+    }
     let cols = tmp.join("columns");
     fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
     let tape = cols.join("parse.u64");
@@ -1925,7 +2021,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 path_arg(&raw),
                 path_arg(&cols),
                 workers.clone().into(),
-                mem.to_string().into(),
+                grant.at("parse").to_string().into(),
                 // The parse owns the scratch alone: the key/inverse pair and the v10
                 // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
                 // cap and let it price its own peak composition (spilled runs and
@@ -1957,7 +2053,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             let _ = fs::remove_file(path);
         }
         let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
-        rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, mem, free, 1)?;
+        rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
         let ins = vec![(tape.clone(), sha256_file(&tape)?), (refs.clone(), sha256_file(&refs)?)];
         journal.append(Receipt::build("rank", &rank_out, &ins, no_params.clone())?)?;
     }
@@ -2008,7 +2104,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 a.band_concurrency,
                 a.band_memory,
                 &workers,
-                mem,
+                grant.at("bands"),
                 cap,
                 sa_stride,
                 &emit_ins,
@@ -2047,7 +2143,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                         path_arg(&raw),
                         path_arg(&cols),
                         workers.clone().into(),
-                        mem.to_string().into(),
+                        grant.at("emit").to_string().into(),
                         cap.to_string().into(),
                         "--checkpoint".into(),
                         path_arg(&checkpoint),
