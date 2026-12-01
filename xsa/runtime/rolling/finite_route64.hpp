@@ -1,6 +1,7 @@
 #pragma once
 #include <cinttypes>
 #include <memory>
+#include <map>
 #include "finite_route_bits.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
@@ -51,11 +52,42 @@ struct Route {
   if(!prev || prev>target || weight>target-prev)dst.push_back({k,k,{}});
   auto& b=dst.back();b.hi=k+unit(width);b.load.d+=z.d;b.load.rows+=z.rows;b.depth=common_depth(b.lo,b.hi,width);
  }
- struct Census {U buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,over=0;unsigned width=ROOT_WIDTH;double seconds=0;};
+ struct Census {U buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,over=0,peak_wire=0;unsigned width=ROOT_WIDTH;double seconds=0;};
+ // A parent remains readable until all its child streams close. Reuse retired
+ // extents before extending the file, coalescing adjacent holes. Each level
+ // handles disjoint parents: no more than MAX_DEPTH-1 generations of EF bytes
+ // can ever be appended (no raw text, key, or per-occurrence row spools).
+ struct PostingSpace {
+  std::map<U,U> free; // start -> exclusive end
+  void release(U lo,U hi,U& extent){if(lo==hi)return;auto it=free.lower_bound(lo);
+   if(it!=free.begin()){auto prev=std::prev(it);if(prev->second==lo){lo=prev->first;free.erase(prev);}}
+   if(it!=free.end() && hi==it->first){hi=it->second;free.erase(it);}
+   if(hi==extent)extent=lo;else free.emplace(lo,hi);}
+  void place(Layout& s,U universe,U& extent){s.place(0,universe);U len=s.end();if(!len)return;
+   for(auto i=free.begin();i!=free.end();++i){U at=i->first,end=i->second;if(end-at<len)continue;
+    free.erase(i);if(at+len<end)free.emplace(at+len,end);s.low_at=at;s.high_at+=at;return;}
+   s.low_at=extent;s.high_at+=extent;extent=s.end();}
+ };
+ // The byte grant buys concurrent encoding stripes, not permanently live
+ // 4 KiB buffers for every (range,stripe). Short-buffer mode has exactly the
+ // same contiguous bit streams. Sampled/fragmented files retain BUF writers.
+ template<class Work>void encode_stripes(U ranges,Big fixed,U grant,Work work){
+  auto run=[&]<unsigned N>(){using E=PostingEncoder<N>;Big per=Big(ranges)*sizeof(E)+2*sizeof(InBuf);
+   if(fixed+per>grant)return false;
+   int lanes=int(std::min<Big>(team,(grant-fixed)/per));array_bound=std::max(array_bound,narrow(fixed+lanes*per));
+#pragma omp parallel for num_threads(lanes) schedule(static)
+   for(int lane=0;lane<team;++lane){std::vector<E> enc(ranges);work(lane,enc);}
+   return true;};
+  if(run.template operator()<BUF>() || run.template operator()<8>())return;
+  if(!run.template operator()<1>()){
+   std::fprintf(stderr,"PFP_RADIX_FLOOR fixed=%" PRIu64 " stripe=%" PRIu64 " ranges=%" PRIu64 " grant=%" PRIu64 "\n",narrow(fixed),narrow(Big(ranges)*sizeof(PostingEncoder<1>)+2*sizeof(InBuf)),ranges,grant);
+   rawview::refuse("one compact posting stripe exceeds routing grant");}
+ }
  // Repartition just a heavy parent's monotone posting streams. Two bounded
  // sequential decodes: count the next digit, then distribute to the new EF
  // intervals. No scan of unrelated dictionary offsets, even at mixed depths.
  void refine(int writer,U target,bool by_slots,U arrays,U other_files,Census& c){
+  PostingSpace space;c.peak_wire=wire;
   auto weight=[&](Load z){return by_slots?z.d:z.rows;};
   for(unsigned width=ROOT_WIDTH+1;width<=MAX_DEPTH;++width){
    if(std::none_of(bands.begin(),bands.end(),[&](auto b){return weight(b.load)>target;}))break;
@@ -78,18 +110,22 @@ struct Route {
     U begin=layouts.size();layouts.resize(begin+children.size()*team);auto dest=layouts.data()+begin;
     if(children.size()==1){std::copy(src,src+team,dest);}else{
      for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){auto& z=dest[child[d]*team+lane];z.count+=hist[lane][d].d;z.rows+=hist[lane][d].rows;}
-     for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[j*team+lane];z.place(wire,stripe[lane].pages*PAGE);wire=z.end();}
+     for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[j*team+lane];space.place(z,stripe[lane].pages*PAGE,wire);}
      need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
-     need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
-#pragma omp parallel for num_threads(team)
-     for(int lane=0;lane<team;++lane){std::vector<Encoder> enc(children.size());scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
-      for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);}
+     c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
+     Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+next.capacity()+children.capacity())*sizeof(Band)
+      +Big(slices.capacity()+layouts.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
+     encode_stripes(children.size(),fixed,arrays,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
+      for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);});
+     for(int lane=0;lane<team;++lane)space.release(src[lane].low_at,src[lane].end(),wire);
     }
     next.insert(next.end(),children.begin(),children.end());
    }
    bands.swap(next);slices.swap(layouts);
   }
-  for(auto& b:bands)if(weight(b.load)>target)++c.over;
+  need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
+  for(auto& b:bands)if(weight(b.load)>target){++c.over;
+   std::fprintf(stderr,"PFP_RADIX_NOTE w=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole\n",MAX_DEPTH,b.lo,b.hi,weight(b.load),target);}
   bands.shrink_to_fit();slices.shrink_to_fit();
  }
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
@@ -109,8 +145,7 @@ struct Route {
    U weight=disjoint?z.d:z.rows;if(weight<=target)census.max_bucket=std::max(census.max_bucket,weight);all+=z.d;mass+=z.rows;}
   need(all==v.stats.owned && mass==n && !bands.empty(),"route census coverage");
   bands.shrink_to_fit();
-  U nb=bands.size(),ns=nb*team;array_bound=narrow(build_arrays(n,m,team,nb,page_count));
-  need(array_bound<=arrays,"routing index array grant");slices.resize(ns);pages.allocate(page_count);
+  U nb=bands.size(),ns=nb*team;slices.resize(ns);pages.allocate(page_count);
   for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[lane].get(i);if(!c.d)continue;
    while(root_key(i)>=bands[j].hi)++j;auto& b=slices[j*team+lane];b.count+=c.d;b.rows+=c.rows;}}
   std::vector<RootCounts>().swap(counts);
@@ -158,16 +193,15 @@ struct Route {
   // now: the extent stays readable through the fd, and an interrupted attempt leaves no
   // file behind for a retry to meet.
   if(disjoint && ::unlink(payload))std::fprintf(stderr,"PFP_PAYLOAD_NOTE unlink failed errno=%d: %s (extent still held by fd)\n",errno,std::strerror(errno));
-  double tp=omp_get_wtime();
-#pragma omp parallel num_threads(team)
-  {int lane=omp_get_thread_num();auto& s=stripe[lane];std::vector<Encoder> enc(nb);U extra=0;
+  double tp=omp_get_wtime();Big fixed=census_arrays(n,m,team)+Pages::bytes(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
+  encode_stripes(nb,fixed,arrays,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
-   need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);}
+   need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
   pages.finish(m,stop);refine(writer,target,disjoint,arrays,other_files,census);
-  if(census.over)std::fprintf(stderr,"PFP_RADIX_NOTE over_target=%" PRIu64 " target=%" PRIu64 " action=keep_whole\n",census.over,target);
-  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 "\n",
-   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire);
+  if(disjoint && census.peak_wire>disjoint->posting_cap)std::fprintf(stderr,"PFP_POSTING_NOTE peak=%" PRIu64 " posting_cap=%" PRIu64 "\n",census.peak_wire,disjoint->posting_cap);
+  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 "\n",
+   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire);
   for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
   if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;return;} // private scratch; no fsync or reopen
