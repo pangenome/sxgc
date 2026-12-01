@@ -473,16 +473,23 @@ fn report_rerun_emit(name: &str, reason: &str) {
 }
 
 /// The scratch directory of this build, derived from the parts of the command
-/// that change what is built (never from `-m`/`-j`): reissuing the identical
-/// command lands in the same directory and adopts what it proves, while a
-/// different corpus, map, output or band count gets a directory of its own.
-fn scratch_dir(parent: &Path, raw: &Path, map: &Path, output: &Path, bands: usize) -> PathBuf {
+/// that change what is built (never from `-m`/`-j`, and never from the band
+/// COUNT): reissuing the identical command lands in the same directory and
+/// adopts what it proves.
+///
+/// Only the CORPUS and its DOCUMENT MAP are in the key. Deliberately not in it:
+/// `-m`, `-j`, the band COUNT, and the OUTPUT PATH - none of them changes a byte
+/// of parse or rank, and folding any of them in throws away the banked work the
+/// journal exists to preserve. That cost us twice tonight: once when K went 1 -> 8
+/// and the parse had to re-run, once when the output path moved. Band receipts
+/// live under band.<k> inside this one directory, so a different K adopts parse
+/// and rank and re-partitions only the band stages.
+fn scratch_dir(parent: &Path, raw: &Path, map: &Path, _output: &Path, _bands: usize) -> PathBuf {
     let mut h = Sha256::new();
-    for part in [raw, map, output] {
+    for part in [raw, map] {
         h.update(part.as_os_str().as_bytes());
         h.update([0u8]);
     }
-    h.update((bands as u64).to_le_bytes());
     let key = format!("{:x}", h.finalize());
     parent.join(format!(".xsa-pfp-{}", &key[..16]))
 }
