@@ -632,39 +632,74 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     auto close_run=[&]{if(run.len){double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);spend_add+=m-s;spend_sweep+=now_s()-m;}};
     double t_begin=now_s(),spend_read=0,spend_row=0;
     std::vector<Frame> packet(131072);   // 1.5 MiB per read: fewer syscalls, deeper readahead
-    for(uint64_t rank=from;rank<to;) {
-        size_t take=std::min<uint64_t>(packet.size(),to-rank);double s=now_s();
-        pf_read_full(0,packet.data(),take*sizeof(Frame),"ordered rows");
-        spend_read+=now_s()-s;s=now_s();
-        for(size_t j=0;j<take;++j,++rank) {
-            auto f=packet[j];unsigned b=f.tag&511;
-            uint64_t p=f.pos | uint64_t((f.tag>>9)&2047)<<32;
-            uint64_t h=f.lcp | uint64_t((f.tag>>20)&2047)<<32;
-            pf_check(f.tag>>31 && p<n && (p==n-1)==(rank==0) && b<=256 && (b==256)==(p==0) && h<=n-1-std::max(p,prev),"invalid ordered row");
-            auto c=b==256?uint8_t(0):map[b];prev=p;
-            const bool opened = !run.len || run.c!=c;
-            if(opened) {close_run();run={c,1,p,p};top=h;interior=INF;}
-            else {++run.len;run.t=p;interior=std::min(interior,h);}
-            // The carried run ends at row from-1: this row either continues it
-            // (the boundary falls inside a run) or closes it and opens a new one
-            // (the boundary falls between runs). Nothing else continues the
-            // stream, so the first inherited run always ends between these rows.
-            if (carried && rank==from && carry.open)
-                pf_check(run.c==carry.c ? (run.len==carry.len+1 && run.t==p) : (run.len==1 && run.c==c),
-                         "row " + std::to_string(rank) + " neither continues the carried run (code " +
-                         std::to_string(int(carry.c)) + ", " + std::to_string(carry.len) +
-                         " rows) nor opens a new one (code " + std::to_string(int(c)) + ", " +
-                         std::to_string(run.len) + " rows)");
-            // A producer cuts on a byte change, so the group before this one
-            // closed its own last run and this row must open a different one.
-            if (carried && rank==from && carry.boundary_fresh)
-                pf_check(run.len==1 && run.c!=carry.c,
-                         "row " + std::to_string(rank) + " does not open a fresh run: the group carry "
-                         "declares a run boundary after code " + std::to_string(int(carry.c)) +
-                         " but this row's code is " + std::to_string(int(c)) + " (" +
-                         std::to_string(run.len) + " rows in the open run)");
+    // Rows that ARRIVED. The single-stream arm is told its count (`--rows 0:n` is the
+    // whole corpus) and reads exactly to `to`; a BAND's rows end at EOF, because the
+    // cut that ends a band happens after the band's writer is spawned, so its count is
+    // not a spawn-time fact. The count the fold published is compared with `arrived`
+    // AFTER the stream closes either way.
+    uint64_t arrived=0;
+    auto row=[&](const Frame& f,uint64_t rank) {
+        auto fr=f;unsigned b=fr.tag&511;
+        uint64_t p=fr.pos | uint64_t((fr.tag>>9)&2047)<<32;
+        uint64_t h=fr.lcp | uint64_t((fr.tag>>20)&2047)<<32;
+        pf_check(fr.tag>>31 && p<n && (p==n-1)==(rank==0) && b<=256 && (b==256)==(p==0) && h<=n-1-std::max(p,prev),"invalid ordered row");
+        auto c=b==256?uint8_t(0):map[b];prev=p;
+        const bool opened = !run.len || run.c!=c;
+        if(opened) {close_run();run={c,1,p,p};top=h;interior=INF;}
+        else {++run.len;run.t=p;interior=std::min(interior,h);}
+        // The carried run ends at row from-1: this row either continues it
+        // (the boundary falls inside a run) or closes it and opens a new one
+        // (the boundary falls between runs). Nothing else continues the
+        // stream, so the first inherited run always ends between these rows.
+        if (carried && rank==from && carry.open)
+            pf_check(run.c==carry.c ? (run.len==carry.len+1 && run.t==p) : (run.len==1 && run.c==c),
+                     "row " + std::to_string(rank) + " neither continues the carried run (code " +
+                     std::to_string(int(carry.c)) + ", " + std::to_string(carry.len) +
+                     " rows) nor opens a new one (code " + std::to_string(int(c)) + ", " +
+                     std::to_string(run.len) + " rows)");
+        // A producer cuts on a byte change, so the group before this one
+        // closed its own last run and this row must open a different one.
+        if (carried && rank==from && carry.boundary_fresh)
+            pf_check(run.len==1 && run.c!=carry.c,
+                     "row " + std::to_string(rank) + " does not open a fresh run: the group carry "
+                     "declares a run boundary after code " + std::to_string(int(carry.c)) +
+                     " but this row's code is " + std::to_string(int(c)) + " (" +
+                     std::to_string(run.len) + " rows in the open run)");
+        ++arrived;
+    };
+    if (!group) {
+        for(uint64_t rank=from;rank<to;) {
+            size_t take=std::min<uint64_t>(packet.size(),to-rank);double s=now_s();
+            pf_read_full(0,packet.data(),take*sizeof(Frame),"ordered rows");
+            spend_read+=now_s()-s;s=now_s();
+            for(size_t j=0;j<take;++j,++rank) row(packet[j],rank);
+            spend_row+=now_s()-s;
         }
-        spend_row+=now_s()-s;
+    } else {
+        // THE BAND ARM IS EOF-TERMINATED. Read whole rows until end of file, then hold
+        // the arrived count against the fold's. Trailing bytes that are not whole rows,
+        // or whole rows past the fold's count, still refuse: the input must end exactly
+        // where the rows end, and nothing after them is tolerated.
+        size_t fill=0;   // bytes of a partial row at the tail of `packet`
+        for(;;) {
+            double s=now_s();
+            ssize_t z;
+            do { z=::read(STDIN_FILENO,reinterpret_cast<char*>(packet.data())+fill,
+                          packet.size()*sizeof(Frame)-fill); } while (z<0 && errno==EINTR);
+            spend_read+=now_s()-s;s=now_s();
+            pf_check(z>=0,std::string("read band rows: ")+std::strerror(errno));
+            const size_t whole=(fill+size_t(z))/sizeof(Frame);
+            for(size_t j=0;j<whole;++j) row(packet[j],from+arrived);
+            fill=(fill+size_t(z))-whole*sizeof(Frame);
+            if(fill) std::memmove(packet.data(),reinterpret_cast<char*>(packet.data())+whole*sizeof(Frame),fill);
+            spend_row+=now_s()-s;
+            if(!z) break;
+        }
+        pf_check(!fill,"a band's row stream ended inside a row (" + std::to_string(fill) + " trailing bytes)");
+        pf_check(arrived==to-from,
+                 "band rows " + std::to_string(from) + ":" + std::to_string(to) + ": the fold's cut says " +
+                 std::to_string(to-from) + " rows, " + std::to_string(arrived) +
+                 " arrived before end of file");
     }
     // A group that does not end the stream ends ON the m1 block grid: the runs it
     // closes are a whole number of blocks, so they concatenate. Whether the run

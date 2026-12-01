@@ -204,17 +204,27 @@ struct Router {
 // the row bytes), and every band has its own forwarder thread, so band r's rows are
 // counted and forwarded while band r+1 is still being produced.
 //
-// A band boundary is a JOB boundary, so it may fall inside a run. It may not fall
-// inside an m1 block: a group's first GLOBAL run index must be a multiple of
+// A band boundary is a JOB boundary, and the plan's jobs are partitioned into K
+// contiguous groups by dictionary load. The cut then moves from that intended row
+// to the first ROW THAT OPENS A RUN at or past it whose run index is on the m1
+// block grid: a group's first GLOBAL run index must be a multiple of
 // M1_BLOCK_RUNS=1024 (each m1 block carries its own padded bit streams), so the
-// group before it closes a whole number of blocks. The plan's jobs are partitioned
-// into K contiguous groups by dictionary load and the cut then moves from that
-// intended row to the first row at or past it whose run index is on the grid. That
-// row need not OPEN a run -- when the intended row is itself inside a grid run the
-// cut lands there and the run spans it, with its length, top and interior split
-// between the two groups' writers -- so every group records `fresh`: whether the
-// byte of its first row differs from the byte of the row before it. Every moved cut
-// is counted and reported.
+// group before it closes a whole number of blocks.
+//
+// WHY THE CUT IS A RUN OPENING AND NOT MERELY A GRID ROW. A cut inside a run makes
+// the shard's writer depend on a fact that only exists at the NEXT band's cut (does
+// the run at my end continue?), which cannot be known at the band's own start --
+// that is the ordering hazard that keeps a per-band row PIPE from being spawnable.
+// Cutting on a run opening makes `fresh=1` a property of the cut itself: the band's
+// own rows end where the next band's rows begin, its END boundary is `fresh` at its
+// own start, and EOF can terminate its rows because no count is needed. The price is
+// that band sizes are approximate instead of exactly n/K, which costs nothing (a
+// short final band was always accepted). Every moved cut is counted and reported,
+// together with each band's deviation from the exact n/K share.
+//
+// The grid is still the tighter constraint: a run opening is a cut candidate only
+// when its global run index is divisible by 1024, so cuts are on 1024-run multiples
+// AND on run boundaries, and the cut moves forward to the next such row.
 namespace pfprows {
 struct BandGroup {
     U first_row = 0;        // absolute index of its first row in the whole stream
@@ -248,13 +258,14 @@ struct BandFold {
     std::vector<char> go;                     // set when band r may write its group
     std::mutex mu; std::condition_variable cv;
     std::vector<U> moves_of;                  // per band: cuts the grid moved
-    // THE GATE HOOK for the continued boundary. The cut moves to the OPENING of the
-    // first grid run at or past the intended row, which is a fresh boundary; with
-    // this set it moves one row further, into that run, so the run spans the cut and
-    // the next band's writer closes it whole. Only the cut ROW moves: the product is
-    // identical either way, which is what the gate checks.
+    // THE GATE HOOK for the cut the run-aligned rule refuses. The cut moves to the
+    // OPENING of the first grid run at or past the intended row; with this set the
+    // opening is skipped and the cut is attempted one row inside that run, which is
+    // the reverted continued boundary, so the refusal below fires.
     bool cut_inside = false;
     U moves = 0, max_rows_moved = 0, rows_total = 0, runs_total = 0;
+    // Filled by report(): the largest deviation of a band's row count from n/K.
+    mutable U max_share_dev = 0;
     unsigned long long io_bytes = 0;
 
     // Rows go out in the largest stretches the buffer allows: a group boundary is
@@ -265,19 +276,34 @@ struct BandFold {
         while (left) {
             ssize_t z = ::write(fd, p, left);
             if (z > 0) { p += z; left -= size_t(z); continue; }
-            pfp::check(z < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK), "PFP band sink closed");
+            pfp::check(z < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK), "PFP shard sink closed");
             pollfd want{fd, POLLOUT, 0}; ::poll(&want, 1, 100);
         }
     }
     void start(U g, U row, U run, unsigned byte, bool fresh) {
+        // A band never starts inside a run. `fresh=0` would mean the run before the
+        // band must be carried into it, which cannot be known here: refuse by name
+        // rather than publish a band whose writer cannot be told its boundary.
+        const std::string why = "PFP shard g=" + std::to_string(g) + " would start at row " + std::to_string(row) +
+                                " inside global run " + std::to_string(run) + " (first byte " + std::to_string(byte) +
+                                "): a shard cut must fall on a run boundary, never inside one";
+        pfp::check(fresh, why.c_str());
         group[g].first_row = row; group[g].first_run = run; group[g].first_byte = byte;
         group[g].fresh = fresh; group[g].started = true;
+        // Published BEFORE this band's first row byte is written (the caller writes the
+        // previous group's tail, stamps this group here and only then forwards a row of
+        // it), so a driver that spawns a writer per band can read the band's name, start
+        // row, run index and --end-boundary off the record instead of the later manifest.
+        std::fprintf(stderr, "PFP_SHARD_START g=%llu first_row=%llu first_run=%llu fresh=%u first_byte=%u\n",
+                     (unsigned long long)g, (unsigned long long)row, (unsigned long long)run,
+                     unsigned(fresh), byte);
     }
 
     U run(size_t r) {
         { std::unique_lock<std::mutex> lock(mu); cv.wait(lock, [&] { return go[r] != 0; }); }
         U gi = group_of[r], outfd = out[gi];
-        U seen = 0, rows_g = 0, moved = 0, offset = 0, r0 = 0, cur = 0;
+        U seen = 0, rows_g = 0, moved = 0, offset = 0, r0 = 0, cur = 0, run_open_row = 0;
+        bool opened_as_candidate = false;
         // `base[r]` is the run index a fresh first row would open, so a first row
         // whose byte continues band r-1's last row stays in the run before it: the
         // numbering is global and continuous across the band boundary either way.
@@ -287,7 +313,7 @@ struct BandFold {
         size_t fill = 0, from = 0;
         for (;;) {
             ssize_t z = ::read(in[r], buf.data() + fill, buf.size() - fill);
-            if (z < 0) { pfp::check(errno == EINTR, "PFP band forward read"); continue; }
+            if (z < 0) { pfp::check(errno == EINTR, "PFP shard forward read"); continue; }
             if (!z) break;
             io_bytes += (unsigned long long)z;
             fill += size_t(z);
@@ -296,27 +322,53 @@ struct BandFold {
             for (size_t i = 0; i < whole; ++i) {
                 const unsigned byte = unsigned(rows[i].tag & 511);
                 const bool opens = byte != prev;               // this row starts a new run
+                // `base[r]` is the run index a FRESH first row opens, so a first row whose
+                // byte continues band r-1's last row stays in the run before it: the numbering
+                // is global and continuous across the band boundary either way. A band (a
+                // transport PIPE) may start inside a run; a GROUP may not, and start() refuses it.
                 if (!started) { r0 = r ? (opens ? base[r] : base[r] - 1) : 0; started = true; }
                 else if (opens) ++offset;
                 cur = r0 + offset;                             // global index of the run this row is in
                 const U at = first_row[r] + seen;
-                if (gi + 1 < out.size() && at >= group[gi].intended_row && !(cur % M1_BLOCK_RUNS) &&
-                    (!cut_inside || !opens)) {
-                    // This row starts the next group: the first row at or past the
-                    // intended boundary whose run is on the m1 block grid. It need not
-                    // open that run: a cut inside the grid run leaves the run to span
-                    // the boundary, which the manifest's `fresh` says.
-                    put(outfd, rows + from, i - from);
-                    from = i;
-                    group[gi].rows += rows_g;
-                    if (at != group[gi].intended_row) { ++moved; max_rows_moved = std::max(max_rows_moved, at - group[gi].intended_row); }
-                    if (outfd != STDOUT_FILENO) ::close(outfd);
-                    ++gi;
-                    pfp::check(gi < out.size(), "PFP band groups exceed the sink count");
-                    outfd = out[gi];
-                    rows_g = 0;
-                    start(gi, at, cur, byte, opens);
-                } else if (!group[gi].started) {
+                // A CUT CANDIDATE sits on the m1 block grid at or past the group's
+                // intended end, and the cut is taken only when the row OPENS that run.
+                const bool candidate = gi + 1 < out.size() && at >= group[gi].intended_row && !(cur % M1_BLOCK_RUNS);
+                if (opens) {
+                    // Whether this run opened as a candidate -- i.e. whether a cut was
+                    // possible at its opening. A grid run that opened BEFORE the intended
+                    // end is simply skipped: the next grid opening is 1024 runs later and
+                    // is the cut. A grid run that opened as a candidate and did not cut
+                    // there can only be the forced hook below, which no band may start
+                    // from: that is the mid-run cut the run-aligned rule refuses.
+                    opened_as_candidate = candidate;
+                    if (candidate && !cut_inside) {
+                        // This row starts the next group: the first row at or past the
+                        // intended boundary that OPENS a run whose global index is on the
+                        // m1 block grid. The old group's tail is written first, so the
+                        // new group's record is published before its first row byte.
+                        put(outfd, rows + from, i - from);
+                        from = i;
+                        group[gi].rows += rows_g;
+                        if (at != group[gi].intended_row) { ++moved; max_rows_moved = std::max(max_rows_moved, at - group[gi].intended_row); }
+                        if (outfd != STDOUT_FILENO) ::close(outfd);
+                        ++gi;
+                        pfp::check(gi < out.size(), "PFP shard groups exceed the sink count");
+                        outfd = out[gi];
+                        rows_g = 0;
+                        start(gi, at, cur, byte, true);
+                    }
+                } else if (candidate && opened_as_candidate) {
+                    const std::string why = "PFP shard cut refused: row " + std::to_string(at) + " is " +
+                                            std::to_string(at - run_open_row) + " rows into global run " +
+                                            std::to_string(cur) + " which opened at row " +
+                                            std::to_string(run_open_row) + " (on the m1 block grid of " +
+                                            std::to_string(M1_BLOCK_RUNS) + " runs): a shard cut must fall on a run " +
+                                            "boundary, so shard " + std::to_string(gi + 1) + " would otherwise start " +
+                                            "inside that run";
+                    pfp::check(false, why.c_str());
+                }
+                if (opens) run_open_row = at;
+                if (!group[gi].started) {
                     // The group this band starts in: only the band that opens it
                     // records its first row, run and byte; a band that continues an
                     // earlier band's group must not restamp them.
@@ -329,7 +381,7 @@ struct BandFold {
             fill -= whole * sizeof(finiteemit::Row);
             if (fill) std::memmove(buf.data(), buf.data() + whole * sizeof(finiteemit::Row), fill);
         }
-        pfp::check(!fill, "PFP band forward ended inside a row");
+        pfp::check(!fill, "PFP shard forward ended inside a row");
         group[gi].rows += rows_g;
         // `cur` is the global index of the LAST row's run, so the run a fresh
         // first row of the next band opens is cur+1, and the stream's run count is
@@ -365,7 +417,7 @@ struct BandFold {
     }
     void save(const std::string& to) const {
         FILE* f = std::fopen(to.c_str(), "w");
-        pfp::check(f, "write PFP band manifest");
+        pfp::check(f, "write PFP shard manifest");
         std::fprintf(f, "{\"rows\":%llu,\"runs\":%llu,\"m1_block_runs\":%llu,\"sinks\":%zu,\"bands\":%zu,\"moved_cuts\":%llu,"
                      "\"max_rows_moved\":%llu,\"groups\":[",
                      (unsigned long long)rows_total, (unsigned long long)runs_total, (unsigned long long)M1_BLOCK_RUNS,
@@ -376,26 +428,42 @@ struct BandFold {
                          (unsigned long long)group[i].first_run, group[i].fresh ? "true" : "false",
                          (unsigned long long)group[i].runs, group[i].first_byte, (unsigned long long)group[i].intended_row);
         std::fprintf(f, "]}\n");
-        pfp::check(std::fclose(f) == 0, "close PFP band manifest");
+        pfp::check(std::fclose(f) == 0, "close PFP shard manifest");
     }
     void report(const std::string& manifest) const {
-        std::fprintf(stderr, "PFP_BAND_SPLIT bands=%zu groups=%zu rows=%llu runs=%llu m1_block_runs=%llu moved_cuts=%llu"
+        std::fprintf(stderr, "PFP_SHARD_SPLIT shards=%zu groups=%zu rows=%llu runs=%llu m1_block_runs=%llu moved_cuts=%llu"
                      " max_rows_moved=%llu cut_inside_run=%u manifest=%s io_bytes=%llu\n", in.size(), group.size(),
                      (unsigned long long)rows_total, (unsigned long long)runs_total, (unsigned long long)M1_BLOCK_RUNS,
                      (unsigned long long)moves, (unsigned long long)max_rows_moved, unsigned(cut_inside),
                      manifest.c_str(), io_bytes);
-        for (size_t i = 0; i < group.size(); ++i)
-            std::fprintf(stderr, "PFP_BAND_GROUP g=%zu first_row=%llu rows=%llu first_run=%llu fresh=%u runs=%llu"
-                         " first_byte=%u intended_row=%llu moved=%llu\n", i, (unsigned long long)group[i].first_row,
-                         (unsigned long long)group[i].rows, (unsigned long long)group[i].first_run, unsigned(group[i].fresh),
+        // Deviation from the EXACT n/K share: the bands are cut on 1024-run multiples
+        // and run openings, and the plan partitions jobs by dictionary load, so neither
+        // the intended rows nor the delivered rows are n/K. Both are reported per band.
+        const U share = rows_total / (group.empty() ? 1 : U(group.size()));
+        for (size_t i = 0; i < group.size(); ++i) {
+            const long long dev = (long long)group[i].rows - (long long)share;
+            max_share_dev = std::max(max_share_dev, U(dev < 0 ? -dev : dev));
+            // The intended END row is the plan's, the delivered rows are the
+            // manifest's: their difference is what the grid moved the cut by (the
+            // `dev_from_share` line above is the dictionary-load partition's, not
+            // the cut's, and it is the larger of the two).
+            std::fprintf(stderr, "PFP_SHARD_GROUP g=%zu first_row=%llu rows=%llu first_run=%llu fresh=%u runs=%llu"
+                         " first_byte=%u intended_row=%llu dev_from_intended=%+lld share=%llu dev_from_share=%+lld\n", i,
+                         (unsigned long long)group[i].first_row, (unsigned long long)group[i].rows,
+                         (unsigned long long)group[i].first_run, unsigned(group[i].fresh),
                          (unsigned long long)group[i].runs, group[i].first_byte, (unsigned long long)group[i].intended_row,
-                         (unsigned long long)(group[i].first_row - group[i].intended_row));
+                         (long long)group[i].rows - (long long)(group[i].intended_row - group[i].first_row),
+                         (unsigned long long)share, dev);
+        }
+        std::fprintf(stderr, "PFP_SHARD_DEV max_rows_moved=%llu max_dev_from_share=%llu share=%llu shards=%zu"
+                     " grid_runs=%llu\n", (unsigned long long)max_rows_moved, (unsigned long long)max_share_dev,
+                     (unsigned long long)share, group.size(), (unsigned long long)M1_BLOCK_RUNS);
         for (size_t i = 0; i < in.size(); ++i)
-            std::fprintf(stderr, "PFP_BAND b=%zu first_row=%llu end_row=%llu first_run=%llu\n", i,
+            std::fprintf(stderr, "PFP_SHARD b=%zu first_row=%llu end_row=%llu first_run=%llu\n", i,
                          (unsigned long long)first_row[i], (unsigned long long)end_row[i], (unsigned long long)base[i]);
     }
     static std::string path(const std::string& glob, U k) {
-        pfp::check(glob.find('%') != std::string::npos, "PFP --band-sink-glob needs a %d band index");
+        pfp::check(glob.find('%') != std::string::npos, "PFP --band-sink-glob needs a %d shard index");
         char name[4096];
         pfp::check(std::snprintf(name, sizeof name, glob.c_str(), int(k)) > 0, "PFP --band-sink-glob path too long");
         return name;
@@ -491,7 +559,7 @@ int main(int argc,char** argv) try {
     // formation is band-local and the members are cat'd afterwards.
     if (band_sinks>1 || !band_manifest.empty()) {
         check(band_glob.size() && band_manifest.size(),"PFP --band-sinks needs --band-sink-glob and --band-manifest");
-        check(band_sinks>=2 && band_sinks<=64,"PFP band sink count");
+        check(band_sinks>=2 && band_sinks<=64,"PFP shard sink count");
         const auto& jobs=e.plan.jobs;
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
         std::vector<U> cumd(jobs.size()+1,0),cumr(jobs.size()+1,0);
@@ -509,15 +577,15 @@ int main(int argc,char** argv) try {
         std::vector<int> write_end(nb),read_end(nb);
         for (U r=0;r<nb;++r) {
             const U b0=bound[r],b1=bound[r+1];
-            std::fprintf(stderr,"PFP_BAND_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)b0,(unsigned long long)b1,(unsigned long long)(r?1+cumr[b0]:0),(unsigned long long)(1+cumr[b1]));
+            std::fprintf(stderr,"PFP_SHARD_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)b0,(unsigned long long)b1,(unsigned long long)(r?1+cumr[b0]:0),(unsigned long long)(1+cumr[b1]));
             fold.first_row[r]=r?1+cumr[b0]:0;fold.end_row[r]=1+cumr[b1];   // row 0 is the sentinel before job 0
             fold.group[r].intended_row=fold.end_row[r];
-            int to[2];check(::pipe(to)==0,"PFP band drain pipe");
-            const int flags=fcntl(to[1],F_GETFL);check(flags>=0 && !fcntl(to[1],F_SETFL,flags|O_NONBLOCK),"nonblocking band sink");
+            int to[2];check(::pipe(to)==0,"PFP shard drain pipe");
+            const int flags=fcntl(to[1],F_GETFL);check(flags>=0 && !fcntl(to[1],F_SETFL,flags|O_NONBLOCK),"nonblocking shard sink");
             read_end[r]=to[0];write_end[r]=to[1];
             const std::string name=pfprows::BandFold::path(band_glob,r);
             const int fd=::open(name.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0666);
-            check(fd>=0,"open PFP band group sink");
+            check(fd>=0,"open PFP shard group sink");
             const int of=fcntl(fd,F_GETFL);check(of>=0 && !fcntl(fd,F_SETFL,of|O_NONBLOCK),"nonblocking band group sink");
             fold.out.push_back(fd);
         }
@@ -539,11 +607,11 @@ int main(int argc,char** argv) try {
         ::close(write_end[nb-1]);
         for (auto& t:forward) t.join();
         fold.rows_total=1+cumr[jobs.size()];
-        U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_BAND_NOTE g=%llu empty\n",(unsigned long long)g);
-            if (fold.group[g].first_run%pfprows::M1_BLOCK_RUNS) std::fprintf(stderr,"PFP_BAND_NOTE g=%llu first_run=%llu off_grid=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_run,(unsigned long long)(fold.group[g].first_run%pfprows::M1_BLOCK_RUNS));
-            if (fold.group[g].first_row!=cover) std::fprintf(stderr,"PFP_BAND_NOTE g=%llu first_row=%llu cover=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_row,(unsigned long long)cover);
+        U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu empty\n",(unsigned long long)g);
+            if (fold.group[g].first_run%pfprows::M1_BLOCK_RUNS) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_run=%llu off_grid=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_run,(unsigned long long)(fold.group[g].first_run%pfprows::M1_BLOCK_RUNS));
+            if (fold.group[g].first_row!=cover) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_row=%llu cover=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_row,(unsigned long long)cover);
             cover+=fold.group[g].rows;}
-        if (cover!=fold.rows_total) std::fprintf(stderr,"PFP_BAND_NOTE rows cover=%llu total=%llu\n",(unsigned long long)cover,(unsigned long long)fold.rows_total);
+        if (cover!=fold.rows_total) std::fprintf(stderr,"PFP_SHARD_NOTE rows cover=%llu total=%llu\n",(unsigned long long)cover,(unsigned long long)fold.rows_total);
         fold.close_runs();fold.save(band_manifest);fold.report(band_manifest);
     } else if (sinks==1 && manifest.empty()) {
         // ONE PASS. The ordered rows go straight down stdout into the container
