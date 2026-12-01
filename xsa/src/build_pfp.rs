@@ -396,7 +396,7 @@ fn report_rerun(name: &str, reason: &str) {
 /// adopts the committed prefix instead of replaying the ordered walk.
 fn report_rerun_emit(name: &str, reason: &str) {
     resume_note(reason);
-    resume_note(&format!("RESUME_EMIT_MID_STAGE stage={name} unit=ranges checkpoint=<scratch>/emit.checkpoint"));
+    resume_note(&format!("RESUME_EMIT_MID_STAGE stage={name} unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true"));
 }
 
 /// The scratch directory of this build, derived from the parts of the command
@@ -680,8 +680,8 @@ fn pipeline(commands: &[Vec<OsString>], log: &Log) -> Result<(), Fail> {
 }
 
 /// The same chain, with the first stage's stdin taken from a FILE instead of the
-/// parent: the emit stage's downstream reads the ordered row spool, which is what
-/// lets the row producer finish (and be checkpointed) before it runs.
+/// parent. The emit stage does not use it: its rows are piped straight into the
+/// container writer in one pass, so the stream is never a file.
 fn pipeline_from(commands: &[Vec<OsString>], log: &Log, input: Option<&Path>) -> Result<(), Fail> {
     let mut children: Vec<Option<Child>> = commands.iter().map(|_| None).collect();
     let mut previous: Option<ChildStdout> = None;
@@ -1182,20 +1182,11 @@ const M1_BLOCK: u64 = 1024;
 /// re-run of the row producer keeps, because another stage's receipt proves them.
 const PFP_COLUMNS: &[&str] = &["parse.u64", "phrases.ref", "inverse", "histogram"];
 
-/// The emit stage's own mid-stage journal: the ordered row spool and the checkpoint
-/// records that certify a prefix of it. They are this stage's products while it is
-/// mid-way, so a re-run of emit keeps them (and nothing else).
-const PFP_EMIT_SPOOL: &[&str] = &["emit.rows", "emit.checkpoint"];
-
-/// The last committed row position in the emit checkpoint, if any. Only records that
-/// the writer terminated with a newline were fully written and fsynced, so a torn
-/// tail is not state.
-fn emit_checkpoint_rows(at: &Path) -> Option<u64> {
-    let text = fs::read_to_string(at).ok()?;
-    let line = text.lines().filter(|l| l.starts_with("PFP_EMIT_CHECKPOINT ")).last()?;
-    let field = line.split(' ').find_map(|kv| kv.strip_prefix("rows="))?;
-    field.parse().ok()
-}
+/// The emit stage's mid-stage record: METADATA ONLY, one fsynced line per committed
+/// range boundary (range, rows, seam). The ordered row stream itself is transient -
+/// emit writes it and the container writer reads it in one pass - so there is no
+/// row file to keep, or to lose.
+const PFP_EMIT_CHECKPOINT: &str = "emit.checkpoint";
 
 /// Free bytes on the filesystem holding `dir` (None when it cannot be read).
 fn free_bytes(dir: &Path) -> Option<u64> {
@@ -1469,11 +1460,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     }
     if a.no_resume {
         resume_note(&format!("RESUME_DISCARDED journal={} stage_outputs={}", journal_at.display(), stale.len()));
-        // The mid-stage emit journal is not a receipt, so `Journal::open` cannot name
-        // it: --no-resume discards it here, and with it any claim on the row spool.
-        for name in PFP_EMIT_SPOOL {
-            let _ = fs::remove_file(tmp.join(name));
-        }
+        // The mid-stage emit record is not a receipt, so `Journal::open` cannot name
+        // it: --no-resume discards it here.
+        let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
     }
     let raw_id = sha256_file(&raw)?;
     let map_seps = a.docs_map.join("seps.bin");
@@ -1607,10 +1596,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         }
     };
     if !emit_ok {
-        let mut keep: Vec<&str> = PFP_COLUMNS.to_vec();
-        if a.bands == 1 {
-            keep.extend_from_slice(PFP_EMIT_SPOOL);
-        }
+        let keep: Vec<&str> = PFP_COLUMNS.to_vec();
         retire_working_set(&tmp, &keep)?;
         if a.bands > 1 {
             // The band route's carried histogram is its OWN file: parse's spool must
@@ -1618,77 +1604,33 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             let carries = tmp.join("histogram.carries");
             band_product(&mut phases, &tools, &exe, &raw, &a.docs_map, &carries, &tmp, &index, a.bands, &workers, mem, cap, sa_stride)?;
         } else {
-            // EMIT, IN TWO PHASES, so a break inside it costs the ranges that had not
-            // been committed. The ordered row stream is the sink that carries the
-            // stage's checkpoint: pfp_rows appends to it and records a position in the
-            // EMITTED SEQUENCE after every fully written range boundary, and on a
-            // reissue the stage verifies that prefix's sha256, truncates the sink to
-            // it, and continues. The product chain then reads the spool, so it is
-            // re-run from the spool's start rather than from a re-ordered stream.
-            let spool = tmp.join("emit.rows");
-            let checkpoint = tmp.join("emit.checkpoint");
-            let need = 12 * (n + 1);
-            let free = free_bytes(&tmp);
+            // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
+            // and the container writer consumes it exactly once, so the stream is
+            // piped from the producer's stdout into the writer's stdin: no copy of it
+            // is ever written to the scratch. The durable artifact is the container
+            // being filled, and the stage's mid-way record is METADATA ONLY - one
+            // fsynced line per committed range boundary (range, rows, seam), tens of
+            // kilobytes at 100 GB instead of 12 bytes per ordered row.
+            let checkpoint = tmp.join(PFP_EMIT_CHECKPOINT);
+            let _ = fs::remove_file(&checkpoint);
             resume_note(&format!(
-                "RESUME_EMIT_SPOOL path={} bytes={need} scratch_free={} one_copy_of_the_ordered_row_stream=true",
-                spool.display(),
-                free.map_or("unknown".to_string(), |f| f.to_string())
+                "RESUME_EMIT_ONE_PASS rows={} checkpoint={} row_bytes_on_disk=0 durable_artifact=container",
+                n + 1,
+                checkpoint.display()
             ));
-            if let Some(free) = free {
-                if free < need {
-                    return Err(Fail::Run(format!(
-                        "the emit row spool needs {need} bytes (12 per ordered row, {} rows) and {} has \
-                         {free} free: a mid-stage emit checkpoint costs exactly one copy of the committed \
-                         row stream, and that does not fit here (give -T a larger filesystem, or accept a \
-                         re-ordered emit)",
-                        n + 1,
-                        tmp.display()
-                    )));
-                }
-            }
-            match emit_checkpoint_rows(&checkpoint) {
-                Some(rows) if rows == n + 1 => {
-                    resume_note(&format!("RESUME_EMIT_ROWS_COMPLETE checkpoint={} rows={rows}", checkpoint.display()));
-                }
-                Some(rows) => {
-                    resume_note(&format!("RESUME_EMIT_ROWS_PARTIAL checkpoint={} rows={rows} of {}", checkpoint.display(), n + 1));
-                    phases.run(
-                        emit_name,
-                        &[vec![
-                            tool(&tools, "pfp_rows"),
-                            path_arg(&raw),
-                            path_arg(&cols),
-                            workers.clone().into(),
-                            mem.to_string().into(),
-                            cap.to_string().into(),
-                            "--sink".into(),
-                            path_arg(&spool),
-                            "--checkpoint".into(),
-                            path_arg(&checkpoint),
-                        ]],
-                    )?;
-                }
-                None => {
-                    phases.run(
-                        emit_name,
-                        &[vec![
-                            tool(&tools, "pfp_rows"),
-                            path_arg(&raw),
-                            path_arg(&cols),
-                            workers.clone().into(),
-                            mem.to_string().into(),
-                            cap.to_string().into(),
-                            "--sink".into(),
-                            path_arg(&spool),
-                            "--checkpoint".into(),
-                            path_arg(&checkpoint),
-                        ]],
-                    )?;
-                }
-            }
-            phases.run_from(
-                "emit product",
+            phases.run(
+                emit_name,
                 &[
+                    vec![
+                        tool(&tools, "pfp_rows"),
+                        path_arg(&raw),
+                        path_arg(&cols),
+                        workers.clone().into(),
+                        mem.to_string().into(),
+                        cap.to_string().into(),
+                        "--checkpoint".into(),
+                        path_arg(&checkpoint),
+                    ],
                     vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
                     vec![
                         tool(&tools, "xsa_finish"),
@@ -1698,7 +1640,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                         path_arg(&index),
                     ],
                 ],
-                Some(&spool),
             )?;
         }
         let ins = vec![
@@ -1710,12 +1651,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             (inv.clone(), sha256_file(&inv)?),
         ];
         journal.append(Receipt::build(emit_name, &emit_out, &ins, emit_params.clone())?)?;
-        // The spool and its checkpoint are the stage's mid-way journal, not its output:
-        // once the receipt names the product they are dead weight (12 bytes per row).
+        // The mid-stage record is a position, not a product: once the receipt names
+        // the container it has no further use beyond reporting how far emit got.
         if a.bands == 1 {
-            for name in PFP_EMIT_SPOOL {
-                let _ = fs::remove_file(tmp.join(name));
-            }
+            let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
         }
     }
     drop(phases);
