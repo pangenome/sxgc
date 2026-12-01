@@ -42,3 +42,6 @@ lean_lib PfpRangeDecomp
 lean_lib PfpLift
 lean_lib PfpLevels
 lean_lib PfpEnd
+
+-- m20's document accumulator: the DocAcc merge laws and `dtop` correctness.
+lean_lib PfpDocAcc
