@@ -71,7 +71,7 @@ struct Route {
  // The byte grant buys concurrent encoding stripes, not permanently live
  // 4 KiB buffers for every (range,stripe). Short-buffer mode has exactly the
  // same contiguous bit streams. Sampled/fragmented files retain BUF writers.
- template<class Work>void encode_stripes(int writer,U ranges,Big fixed,U grant,U& peak,Work work){
+ template<class Work>void encode_stripes(int writer,U ranges,Big fixed,U grant,Big scratch_limit,U& peak,Work work){
   auto run=[&]<unsigned N>(){using E=PostingEncoder<N>;Big per=Big(ranges)*sizeof(E)+2*sizeof(InBuf);
    if(fixed+per>grant)return false;
    int lanes=int(std::min<Big>(team,(grant-fixed)/per));array_bound=std::max(array_bound,narrow(fixed+lanes*per));
@@ -89,7 +89,7 @@ struct Route {
   struct Cursor {int fd;U start,id=UINT64_MAX;E state{};
    E& operator[](U i){if(i!=id){if(id!=UINT64_MAX)transfer(fd,true,start+id*sizeof(E),&state,sizeof(E));
      transfer(fd,false,start+i*sizeof(E),&state,sizeof(E));id=i;}return state;}};
-  U end=narrow(Big(wire)+Big(ranges)*sizeof(E));need(end<=INT64_MAX,"posting cursor scratch extent");
+  U end=narrow(Big(wire)+Big(ranges)*sizeof(E));need(end<=INT64_MAX && end<=scratch_limit,"posting cursor scratch extent");
   array_bound=std::max(array_bound,narrow(floor));peak=std::max(peak,end);
   for(int lane=0;lane<team;++lane){need(!ftruncate(writer,wire) && !ftruncate(writer,end),"new posting cursor tail");Cursor cursor{writer,wire};work(lane,cursor);}
   need(!ftruncate(writer,wire),"retire posting cursor tail");
@@ -126,7 +126,7 @@ struct Route {
      c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
      Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+next.capacity()+children.capacity())*sizeof(Band)
       +Big(slices.capacity()+layouts.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
-     encode_stripes(writer,children.size(),fixed,arrays,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
+     encode_stripes(writer,children.size(),fixed,arrays,by_slots?Big(INT64_MAX):2*Big(n)-other_files,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
       for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);});
      for(int lane=0;lane<team;++lane)space.release(src[lane].low_at,src[lane].end(),wire);
     }
@@ -150,6 +150,8 @@ struct Route {
     offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});}
   double tc=omp_get_wtime();U page_count=0;for(auto& s:stripe){s.base=page_count;page_count=narrow(Big(page_count)+s.pages);}
   need(Big(page_count)*PAGE<=UINT64_MAX,"route token extent");
+  // Logical source bytes, not mmap faults: every root reads two bytes except
+  // the final byte of the unique terminal phrase, whose second digit is END.
   Census census;census.seconds=census.root_s=tc-t;census.bytes=2*v.stats.owned-1;U all=0,mass=0;
   for(unsigned i=0;i<256*DIGITS;++i){Load z;for(int lane=0;lane<team;++lane){auto c=counts[lane].get(i);z.d+=c.d;z.rows+=c.rows;}
    if(!z.d)continue;
@@ -207,7 +209,7 @@ struct Route {
   // file behind for a retry to meet.
   if(disjoint && ::unlink(payload))std::fprintf(stderr,"PFP_PAYLOAD_NOTE unlink failed errno=%d: %s (extent still held by fd)\n",errno,std::strerror(errno));
   double tp=omp_get_wtime();Big fixed=census_arrays(n,m,team)+Pages::bytes(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
-  encode_stripes(writer,nb,fixed,arrays,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
+  encode_stripes(writer,nb,fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
