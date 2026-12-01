@@ -23,6 +23,144 @@ namespace pfprows {
 using pfp::U;
 constexpr U M1_BLOCK_RUNS = 1024;
 
+// -------------------------------------- the emit stage's mid-stage checkpoint
+// Dependency-free SHA-256 (no build dependency is added for a stage receipt).
+namespace pfpsha {
+using U32 = uint32_t; using U64 = uint64_t;
+inline U32 ror(U32 x, int n) { return (x >> n) | (x << (32 - n)); }
+constexpr U32 K[64] = {
+    0x428a2f98u,0x71374491u,0xb5c0fbcfu,0xe9b5dba5u,0x3956c25bu,0x59f111f1u,0x923f82a4u,0xab1c5ed5u,
+    0xd807aa98u,0x12835b01u,0x243185beu,0x550c7dc3u,0x72be5d74u,0x80deb1feu,0x9bdc06a7u,0xc19bf174u,
+    0xe49b69c1u,0xefbe4786u,0x0fc19dc6u,0x240ca1ccu,0x2de92c6fu,0x4a7484aau,0x5cb0a9dcu,0x76f988dau,
+    0x983e5152u,0xa831c66du,0xb00327c8u,0xbf597fc7u,0xc6e00bf3u,0xd5a79147u,0x06ca6351u,0x14292967u,
+    0x27b70a85u,0x2e1b2138u,0x4d2c6dfcu,0x53380d13u,0x650a7354u,0x766a0abbu,0x81c2c92eu,0x92722c85u,
+    0xa2bfe8a1u,0xa81a664bu,0xc24b8b70u,0xc76c51a3u,0xd192e819u,0xd6990624u,0xf40e3585u,0x106aa070u,
+    0x19a4c116u,0x1e376c08u,0x2748774cu,0x34b0bcb5u,0x391c0cb3u,0x4ed8aa4au,0x5b9cca4fu,0x682e6ff3u,
+    0x748f82eeu,0x78a5636fu,0x84c87814u,0x8cc70208u,0x90befffau,0xa4506cebu,0xbef9a3f7u,0xc67178f2u};
+struct Sha256 {
+    U32 h[8] = {0x6a09e667u,0xbb67ae85u,0x3c6ef372u,0xa54ff53au,0x510e527fu,0x9b05688cu,0x1f83d9abu,0x5be0cd19u};
+    unsigned char buf[64]{}; size_t fill = 0; U64 total = 0;
+    void block(const unsigned char* p) {
+        U32 w[64];
+        for (int i = 0; i < 16; ++i) w[i] = (U32(p[4*i]) << 24) | (U32(p[4*i+1]) << 16) | (U32(p[4*i+2]) << 8) | U32(p[4*i+3]);
+        for (int i = 16; i < 64; ++i) {
+            const U32 s0 = ror(w[i-15], 7) ^ ror(w[i-15], 18) ^ (w[i-15] >> 3);
+            const U32 s1 = ror(w[i-2], 17) ^ ror(w[i-2], 19) ^ (w[i-2] >> 10);
+            w[i] = w[i-16] + s0 + w[i-7] + s1;
+        }
+        U32 a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+        for (int i = 0; i < 64; ++i) {
+            const U32 t1 = k + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i];
+            const U32 t2 = (ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+            k = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
+    }
+    void put(const void* data, size_t n) {
+        const unsigned char* p = static_cast<const unsigned char*>(data); total += n;
+        while (n) { const size_t k = std::min(n, sizeof buf - fill); std::memcpy(buf + fill, p, k); fill += k; p += k; n -= k;
+            if (fill == sizeof buf) { block(buf); fill = 0; } }
+    }
+    std::string hex() {
+        const U64 bits = total * 8; unsigned char pad[72];
+        const size_t padn = fill < 56 ? 56 - fill : 120 - fill;
+        std::memset(pad, 0, padn + 8); pad[0] = 0x80; total -= fill;      // padding is not message
+        put(pad, padn);
+        unsigned char len[8]; for (int i = 0; i < 8; ++i) len[i] = (unsigned char)(bits >> (56 - 8 * i));
+        put(len, 8);
+        unsigned char out[32];
+        for (int i = 0; i < 8; ++i) { out[4*i] = (unsigned char)(h[i] >> 24); out[4*i+1] = (unsigned char)(h[i] >> 16);
+                                      out[4*i+2] = (unsigned char)(h[i] >> 8); out[4*i+3] = (unsigned char)h[i]; }
+        char s[65]; for (int i = 0; i < 32; ++i) std::snprintf(s + 2 * i, 3, "%02x", out[i]); return std::string(s, 64);
+    }
+};
+} // namespace pfpsha
+
+// The emit checkpoint is one append-only record per COMMITTED RANGE BOUNDARY of the
+// ordered walk. It names a position in the emitted sequence - rows in the sink, the
+// sink's byte offset, the sha256 of that prefix and the seam (last emitted key) the
+// next range starts from - and never a wave index, because wave composition follows
+// the grant and the slot count. A torn tail is never recovery state.
+struct EmitCheckpoint {
+    bool present = false;
+    unsigned long long rows = 0, offset = 0, ranges = 0, seam_p = 0, seam_len = 0;
+    unsigned seam_terminal = 0;
+    std::string sha;
+};
+
+inline EmitCheckpoint read_emit_checkpoint(const std::string& at) {
+    EmitCheckpoint cp;
+    std::FILE* f = std::fopen(at.c_str(), "r");
+    if (!f) return cp;
+    std::string text; char buf[4096]; size_t got;
+    while ((got = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, got);
+    std::fclose(f);
+    // Only a record terminated by a newline was ever fully written and fsynced.
+    const size_t end = text.find_last_of('\n');
+    if (end == std::string::npos) return cp;
+    const size_t start = end == 0 ? std::string::npos : text.find_last_of('\n', end - 1);
+    const size_t from = start == std::string::npos ? 0 : start + 1;
+    const std::string line = text.substr(from, end - from);
+    static const std::string tag = "PFP_EMIT_CHECKPOINT ";
+    if (line.compare(0, tag.size(), tag) != 0) return cp;
+    auto field = [&](const char* key) -> std::string {
+        const std::string k = std::string(" ") + key + "=";
+        const size_t at = line.find(k);
+        if (at == std::string::npos) return std::string();
+        const size_t b = at + k.size(), e = line.find(' ', b);
+        return line.substr(b, e == std::string::npos ? std::string::npos : e - b);
+    };
+    auto number = [&](const char* key, unsigned long long& out) {
+        const std::string v = field(key);
+        if (v.empty() || v.find_first_not_of("0123456789") != std::string::npos) return false;
+        out = std::strtoull(v.c_str(), nullptr, 10); return true;
+    };
+    if (!number("rows", cp.rows) || !number("offset", cp.offset) || !number("ranges", cp.ranges)) return cp;
+    cp.sha = field("sha256");
+    if (cp.sha.size() != 64) return cp;
+    (void)number("seam_p", cp.seam_p); (void)number("seam_len", cp.seam_len);
+    unsigned long long term = 0; (void)number("seam_terminal", term); cp.seam_terminal = unsigned(term);
+    cp.present = true;
+    return cp;
+}
+
+// The sink is append-only and is truncated to a committed boundary on resume; this
+// keeps the running sha256 of the committed prefix and publishes each new boundary
+// only after the bytes it certifies are durable (fsync sink -> append record -> fsync
+// record), so a reissue never adopts a prefix the disk did not have.
+struct EmitJournal {
+    int sink = -1;
+    std::string at;
+    unsigned long long committed = 0;
+    pfpsha::Sha256 sha;
+    void absorb(unsigned long long bytes) {
+        std::vector<char> buf(1u << 20);
+        while (committed < bytes) {
+            const size_t want = size_t(std::min<unsigned long long>(buf.size(), bytes - committed));
+            const ssize_t z = ::pread(sink, buf.data(), want, off_t(committed));
+            pfp::check(z == ssize_t(want), "read back PFP emit row sink prefix");
+            sha.put(buf.data(), want);
+            committed += want;
+        }
+    }
+    void write(unsigned long long rows, unsigned long long bytes, unsigned long long ranges, finiteemit::Span seam) {
+        absorb(bytes);
+        const std::string digest = sha.hex();
+        pfp::check(::fsync(sink) == 0, "fsync PFP emit row sink");
+        char line[512];
+        const int n = std::snprintf(line, sizeof line,
+            "PFP_EMIT_CHECKPOINT rows=%llu offset=%llu sha256=%s ranges=%llu seam_p=%llu seam_len=%llu seam_terminal=%u\n",
+            rows, bytes, digest.c_str(), ranges, (unsigned long long)seam.p, (unsigned long long)seam.len, unsigned(seam.terminal));
+        pfp::check(n > 0 && size_t(n) < sizeof line, "PFP emit checkpoint line");
+        std::FILE* f = std::fopen(at.c_str(), "a");
+        pfp::check(f, "append PFP emit checkpoint");
+        pfp::check(std::fwrite(line, 1, size_t(n), f) == size_t(n), "write PFP emit checkpoint");
+        pfp::check(std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0, "fsync PFP emit checkpoint");
+        pfp::check(std::fclose(f) == 0, "close PFP emit checkpoint");
+        std::fprintf(stderr, "%s", line);
+    }
+};
+
 struct Group {
     U first_row = 0;        // index of its first row in the whole stream
     U rows = 0;             // rows it owns; the groups' sum is n+1
@@ -373,6 +511,9 @@ int main(int argc,char** argv) try {
     path dir=argv[2]; U t=pfp::number(argv[3]), grant=pfp::number(argv[4]), cap=pfp::number(argv[5]);
     // I1 step 2: route the ordered stream to K sinks, one group per sink.
     U sinks=1,split_runs=0; std::string glob,manifest;
+    // Mid-stage emit resume: the ordered row sink and its checkpoint journal. The
+    // stage reads its own record and truncates the sink to the committed boundary.
+    std::string sink_path,checkpoint_path;
     // K band sinks (I1 step 2b): jobs -> contiguous groups by dictionary load,
     // each group's rows to its own sink, each band forwarded by its own thread.
     U band_sinks=1; std::string band_glob,band_manifest;
@@ -386,6 +527,8 @@ int main(int argc,char** argv) try {
         else if (key=="--band-sinks") band_sinks=pfp::number(argv[++i]);
         else if (key=="--band-sink-glob") band_glob=argv[++i];
         else if (key=="--band-manifest") band_manifest=argv[++i];
+        else if (key=="--sink") sink_path=argv[++i];
+        else if (key=="--checkpoint") checkpoint_path=argv[++i];
         else check(false,"unknown pfp_rows option");
     }
     check(t && t<=64 && t<=U(omp_get_num_procs()) && cap,"PFP row worker/scratch extent");
@@ -505,7 +648,76 @@ int main(int argc,char** argv) try {
             cover+=fold.group[g].rows;}
         if (cover!=fold.rows_total) std::fprintf(stderr,"PFP_BAND_NOTE rows cover=%llu total=%llu\n",(unsigned long long)cover,(unsigned long long)fold.rows_total);
         fold.close_runs();fold.save(band_manifest);fold.report(band_manifest);
-    } else if (sinks==1 && manifest.empty()) e.emit_to(STDOUT_FILENO,e.plan.jobs.size(),true);
+    } else if (sinks==1 && manifest.empty() && sink_path.empty()) e.emit_to(STDOUT_FILENO,e.plan.jobs.size(),true);
+    else if (sinks==1 && manifest.empty()) {
+        // THE ORDERED ROW SPOOL. Emit's product is the ordered row stream, so the
+        // stream itself is the sink that carries a mid-stage checkpoint: a break
+        // inside emit costs the ranges that were not committed, not the whole
+        // 10-hour walk. The grant is not part of the record - the row bytes do not
+        // depend on it - so a reissue at another -m adopts the same prefix.
+        const auto& jobs=e.plan.jobs;
+        check(!checkpoint_path.empty(),"PFP --sink needs --checkpoint");
+        const U bytes=12*(n+1);
+        std::fprintf(stderr,"PFP_EMIT_SPOOL path=%s rows=%llu bytes=%llu corpus_bytes=%llu corpus_ratio=%.2f extra_copies=0 basis=ordered_row_stream\n",
+            sink_path.c_str(),(unsigned long long)(n+1),(unsigned long long)bytes,(unsigned long long)n,double(bytes)/double(n?n:1));
+        std::vector<U> cum(jobs.size()+1,0);
+        for (U j=0;j<jobs.size();++j) cum[j+1]=cum[j]+jobs[j].rows;
+        check(cum.back()==n,"PFP emit range row cover");
+        const int fd=::open(sink_path.c_str(),O_RDWR|O_CREAT|O_CLOEXEC,0666);
+        check(fd>=0,"open PFP emit row sink");
+        pfprows::EmitJournal journal;journal.sink=fd;journal.at=checkpoint_path;
+        const pfprows::EmitCheckpoint cp=pfprows::read_emit_checkpoint(checkpoint_path);
+        U resume=0,keep=0;bool have_seam=false; finiteemit::Span seam{};
+        if (cp.present) {
+            check(cp.offset==12*cp.rows,"PFP emit checkpoint offset and rows disagree");
+            check(::lseek(fd,0,SEEK_END)>=off_t(cp.offset),"PFP emit row sink is shorter than its own checkpoint");
+            // VERIFY BEFORE ADOPTING: a reissue must never continue onto a prefix this
+            // record did not certify.
+            journal.absorb(cp.offset);
+            const std::string digest=journal.sha.hex();
+            if (digest!=cp.sha) {
+                std::fprintf(stderr,"PFP_EMIT_PREFIX_MISMATCH path=%s offset=%llu stored_sha256=%s current_sha256=%s\n",
+                    sink_path.c_str(),cp.offset,cp.sha.c_str(),digest.c_str());
+                pfp::fail("PFP emit row sink: the committed prefix is not the bytes this checkpoint certified (refusing to continue onto a corrupt prefix; no product was written)");
+            }
+            // Where that position sits in THIS plan: range boundaries follow the grant
+            // through the slot count, so the committed row position is mapped onto the
+            // ranges the current plan cuts there. A position that is a range boundary
+            // here is adopted exactly, with the seam the record carries.
+            const U want=cp.rows;                       // rows in the sink, row-0 sentinel included
+            check(want>=1 && want<=n+1,"PFP emit checkpoint row position");
+            resume=U(std::upper_bound(cum.begin(),cum.end(),want-1)-cum.begin())-1;
+            if (cum[resume]==want-1) {
+                keep=cp.offset;have_seam=true;seam.p=cp.seam_p;seam.len=cp.seam_len;seam.terminal=cp.seam_terminal!=0;
+            } else {
+                // The range containing the committed position is the atomic unit of the
+                // ordered walk (a range's expansion has no restart point inside it), so
+                // the sink is truncated to the START of that range and the range is
+                // emitted whole. Named, and bounded by one range, never by the stage.
+                keep=12*(1+cum[resume]);
+            }
+            std::fprintf(stderr,"PFP_EMIT_RESUME checkpoint=%s committed_rows=%llu committed_offset=%llu sha256=%s resume_range=%llu ranges=%zu sink_rows=%llu sink_offset=%llu exact_range_boundary=%u\n",
+                checkpoint_path.c_str(),cp.rows,cp.offset,cp.sha.c_str(),(unsigned long long)resume,jobs.size(),
+                (unsigned long long)(keep/12),(unsigned long long)keep,unsigned(have_seam));
+            if (keep!=cp.offset)
+                std::fprintf(stderr,"PFP_EMIT_RESUME_COARSE range=%llu reemitted_rows=%llu reason=the_range_is_the_atomic_expansion_unit (the committed position is not a range boundary of this plan; the ranges after it are re-derived, nothing before it is re-emitted)\n",
+                    (unsigned long long)resume,(unsigned long long)(cp.rows-1-cum[resume]));
+            if (keep!=cp.offset) {journal.sha=pfprows::pfpsha::Sha256();journal.committed=0;journal.absorb(keep);}
+        } else {
+            std::fprintf(stderr,"PFP_EMIT_FRESH sink=%s reason=%s\n",sink_path.c_str(),"no_committed_emit_checkpoint");
+        }
+        check(::ftruncate(fd,off_t(keep))==0,"truncate PFP emit row sink to its committed boundary");
+        check(::lseek(fd,off_t(keep),SEEK_SET)==off_t(keep),"seek PFP emit row sink");
+        e.adopted=keep/12;e.next_job=resume;e.prev=seam;e.seam_pending=!have_seam && resume>0;
+        if (e.adopted==n+1) {
+            std::fprintf(stderr,"PFP_EMIT_ROWS_COMPLETE rows=%llu offset=%llu sha256=%s ranges=%llu the_ordered_stream_is_fully_committed\n",
+                (unsigned long long)e.adopted,(unsigned long long)keep,cp.sha.c_str(),(unsigned long long)jobs.size());
+        } else {
+            e.checkpoint=[&](U rows,U written,U ranges,finiteemit::Span last){journal.write(rows,written,ranges,last);};
+            try {e.emit_to(fd,jobs.size(),true);} catch (...) {::close(fd);throw;}
+        }
+        ::close(fd);
+    }
     else {
         pfprows::Router router(out,split_runs,n+1);
         int drain[2];check(::pipe(drain)==0,"PFP row group drain pipe");
@@ -516,7 +728,7 @@ int main(int argc,char** argv) try {
         router.report(manifest);
     }
     U counted=0,routed=0;for (auto& stripe:ix.stripe) {counted+=stripe.counted;routed+=stripe.routed;}
-    check(counted==d && routed==d && e.totals.loaded==d && e.totals.rows==n,"PFP dictionary/output coverage");
+    check(counted==d && routed==d && (e.adopted?e.totals.loaded<=d:e.totals.loaded==d) && (e.adopted?e.adopted-1:0)+e.totals.rows==n,"PFP dictionary/output coverage");
     // Producer wall intervals, not additive with concurrent context/writer CPU.
     std::fprintf(stderr,"PFP_ROW_TIME aligned_s=%.6f count_s=%.6f plan_s=%.6f route_s=%.6f order_s=%.6f expand_pipe_s=%.6f"
         " gather_cpu_s=%.6f sort_cpu_s=%.6f key_cmp=%" PRIu64 " text_cmp=%" PRIu64 " waves=%" PRIu64 " tiles=%" PRIu64 "\n",

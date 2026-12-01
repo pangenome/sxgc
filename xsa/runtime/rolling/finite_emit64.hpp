@@ -23,6 +23,18 @@ struct Emit {
  // each band's forwarder sees EOF at its own boundary.
  struct BandTap {std::function<int(U job,U rows)>* tile=nullptr;int fd=STDOUT_FILENO;};
  BandTap band;
+ // MID-STAGE RESUME OF EMIT. The stage's products are the ordered row stream, and
+ // the checkpoint of that stream is a POSITION IN THE EMITTED SEQUENCE: rows in the
+ // sink, the sink's byte offset and the last emitted key (the seam the next range's
+ // expansion starts from), never a wave index -- wave composition depends on the
+ // grant and on the slot count, so a wave index would make a reissue at another -m
+ // resume in the wrong place. `adopted` is the number of rows already in the sink
+ // when this attempt starts, `seam_pending` says the sink was truncated back to a
+ // range start whose seam this attempt must re-derive (by ordering the range before
+ // it), and `checkpoint` is asked, after each fully written range boundary, to make
+ // the sink prefix durable and record what it certifies.
+ U adopted=0;bool seam_pending=false;
+ std::function<void(U rows,U bytes,U ranges,Span seam)> checkpoint;
  U tiles=0,extended_cuts=0,max_piece=0,max_piece_rows=0,over_queue=0,slots=0,next_job=0;Span prev{};
  static Big tile_bytes(U slots,U team){return Big(divup(slots,GRAIN)+team)*sizeof(Tile)+team*(sizeof(TilePipe)>sizeof(Pipe)?sizeof(TilePipe)-sizeof(Pipe):0);}
  explicit Emit(const Route& index,const std::vector<U>* prefixes=nullptr):ix(index),learned(prefixes),plan(index),v(index.v),text(index.text),n(index.n),m(index.m),team(index.team),stop(index.stop){
@@ -161,20 +173,31 @@ struct Emit {
     lo=(lo+pg-1)&~(uintptr_t)(pg-1); hi&=~(uintptr_t)(pg-1);
     if(hi>lo) (void)madvise((void*)lo,size_t(hi-lo),MADV_HUGEPAGE); }
   std::vector<Marks> marks;marks.reserve(team);for(int i=0;i<team;++i)marks.emplace_back(m);
+  // A resumed attempt starts at a RANGE boundary: the row-0 sentinel is already in
+  // the adopted prefix, and the seam of the range it starts at comes either from the
+  // checkpoint (exact boundary) or from ordering the range that ends there.
+  const U head=std::max<U>(adopted,1);      // rows in the sink before this run's ranges
+  if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
+   if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
+   std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
   if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,text[n-1]);send(sink,&first,1,stop,sink_stats);}
   for(U lo=next_job,hi;lo<through;lo=hi){std::array<U,65> at{};hi=lo;while(hi<through && hi-lo<U(team)){U i=hi-lo,d=jobs[hi].exact?0:jobs[hi].d;if(d>slots-at[i])break;at[i+1]=at[i]+d;++hi;}
    int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
    for(int j=0;j<lanes;++j)order(jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
-   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
+   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
+    // Every range of this wave is fully written: the sink prefix is complete and its
+    // boundaries are known, so this is a checkpoint point (and the only one).
+    if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
    for(int j=0;j<lanes;++j){edges[j]=prev;prev=jobs[lo+j].exact?jobs[lo+j].anchor:span(arena[at[j+1]-1]);pipes.emplace_back(std::make_unique<Pipe>(stop));}
    // All lanes are live (never a pool queued behind a blocked later range). Cat does no suffix comparisons.
    std::thread cat([&](){for(int j=0;j<lanes;++j)packets+=pipes[j]->cat(sink,jobs[lo+j].rows,sink_stats);});
 #pragma omp parallel num_threads(lanes)
    {int j=omp_get_thread_num();need(omp_get_num_threads()==lanes,"missing emission lane");expand(jobs[lo+j],arena.data()+at[j],edges[j],marks[j],*pipes[j],stats[j],jobs[lo+j].d);}
    cat.join();stream_wall+=omp_get_wtime()-ts;for(auto& p:pipes)queue_blocked+=p->blocked;
-   for(auto& c:stats)add(totals,c);}
-  next_job=through;stop.check();need(sink_stats.bytes==12*(totals.rows+1) && (through<jobs.size()?totals.rows<n:totals.rows==n),"incomplete byte rows");}
+   for(auto& c:stats)add(totals,c);if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);}
+  next_job=through;stop.check();const U done=(adopted?adopted-1:0)+totals.rows;
+  need(sink_stats.bytes==12*(totals.rows+(adopted?0:1)) && (through<jobs.size()?done<n:done==n),"incomplete byte rows");}
  void run(int sink,U max_slots,U grant,bool tiled=false,bool cache_order=false){prepare(max_slots,grant,tiled,cache_order);emit_to(sink,plan.jobs.size(),tiled);}
 };
 }
