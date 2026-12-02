@@ -6,13 +6,8 @@ use std::ffi::OsString;
 /// The genomic source formats this build does NOT read. Their adapters are
 /// being ported to Rust; until they land the refusal names the working route.
 const ADAPTER_REFUSAL: &str = "\
-1. `xsa build --agc|--fasta|--fastq` was REMOVED: the genomic source pipeline\n   \
-   (the bundled bit6/sxi_pipeline.py and the shell sequence readers it drove)\n   \
-   is gone from this build, which runs no interpreter and no shell.\n\
-2. The AGC / FASTA / FASTQ -> raw-tape adapters are being ported to Rust. When\n   \
-   they land they will emit the same raw input the chain already consumes.\n\
-3. NOTHING WAS WRITTEN: no output file, no scratch tree, no log. Until the\n   \
-   adapters land, feed the chain directly:\n   \
+The --fasta and --fastq source adapters are not yet ported to Rust.\n\
+NOTHING WAS WRITTEN: no output file, no scratch tree, no log. Use:\n   \
    xsa build --input <raw-file> --scratch <dir> [--docs-map <dir>]\n   \
    xsa build --pfp <raw-file> --docs-map <dir> -T <scratch> -o <index>";
 
@@ -23,6 +18,12 @@ pub fn command(raw: &[OsString]) {
     if flags.clone().any(|a| a == "--pfp") {
         if let Some(other) = flags.find(|a| matches!(*a, "--tape" | "--bin" | "--agc" | "--fasta" | "--fastq" | "--selftest")) {
             super::die(&format!("build: --pfp and {other} are mutually exclusive"));
+        }
+        super::build_pfp::command(raw);
+    }
+    if flags.clone().any(|a| a == "--agc" || a.starts_with("--agc=")) {
+        if let Some(other) = flags.find(|a| matches!(a.split('=').next(), Some("--input" | "--tape" | "--bin" | "--selftest" | "--fasta" | "--fastq"))) {
+            super::die(&format!("build: --agc and {other} are mutually exclusive"));
         }
         super::build_pfp::command(raw);
     }
@@ -38,7 +39,7 @@ pub fn command(raw: &[OsString]) {
         println!("usage: {}\n       See `xsa build --pfp --help` for PFP options.\n\n{}", super::build_pfp::USAGE, super::chain::USAGE);
         return;
     }
-    if args.iter().any(|a| matches!(a.as_str(), "--agc" | "--fasta" | "--fastq")) {
+    if args.iter().any(|a| matches!(a.as_str(), "--fasta" | "--fastq")) {
         super::die(&format!("build: INPUT_ADAPTER_REFUSED\n{ADAPTER_REFUSAL}"));
     }
     super::die(&format!("build: unknown option {} (try --help)", args.first().map(String::as_str).unwrap_or("")));

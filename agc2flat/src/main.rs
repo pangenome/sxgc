@@ -27,26 +27,12 @@
 // Uses targeted per-contig extraction (get_contig / get_contig_range) —
 // never get_sample (which decompresses every contig of a sample at once).
 use anyhow::{Context, Result};
-use ragc_core::{Decompressor, DecompressorConfig, CNV_NUM};
+use ragc_core::{Decompressor, DecompressorConfig};
+use agc2flat::{ascii_of, visit_sample};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
-
-fn ascii_of(numeric: &[u8], upper: bool, sep: u8) -> Result<Vec<u8>> {
-    let mut v = Vec::with_capacity(numeric.len());
-    for &b in numeric {
-        anyhow::ensure!(b != 0x1e, "corpus contract: reserved separator 0x1E must never appear in sequence content");
-        let c = if b < 16 { CNV_NUM[b as usize] } else { b'N' };
-        if c == 0 || c == 1 || c == 2 {
-            anyhow::bail!("forbidden byte {c} after conversion");
-        }
-        let c = if upper && c.is_ascii_lowercase() { c - 32 } else { c };
-        anyhow::ensure!(c != 0x1e && c != sep, "corpus contract: reserved separator 0x{sep:02X} must never appear in sequence content");
-        v.push(c);
-    }
-    Ok(v)
-}
 
 /// contig group key: the part after the LAST '#' of the stored contig name
 /// (PanSN names may be sample#contig or sample#hap#contig).
@@ -397,17 +383,15 @@ fn main() -> Result<()> {
     let mut offset: u64 = 0;
     let mut n_contigs: u64 = 0;
     for (si, s) in samples.iter().enumerate() {
-        let names = dec.list_contigs(s)?;
-        for cname in &names {
-            let numeric = dec.get_contig(s, cname)?;
-            let seq = ascii_of(&numeric, args.upper, args.sep)?;
+        visit_sample(&mut dec, s, args.upper, args.sep, |cname, seq| {
             let start = offset;
-            text.write_all(&seq)?;
+            text.write_all(seq)?;
             text.write_all(&[args.sep])?;
             offset += seq.len() as u64 + 1;
             writeln!(tsv, "{cname}\t{start}\t{}", seq.len())?;
             n_contigs += 1;
-        }
+            Ok(())
+        })?;
         if (si + 1) % 20 == 0 || si + 1 == samples.len() {
             eprintln!("[{}/{}] samples, {n_contigs} contigs, offset {offset}", si + 1, samples.len());
         }
