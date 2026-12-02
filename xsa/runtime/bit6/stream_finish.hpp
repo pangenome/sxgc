@@ -341,6 +341,61 @@ struct CorpusCodes {
     }
 };
 
+// Row43 -> closed BWT runs. The first row of the next run (or exact EOF) is
+// the only lookahead. A long repeat needs one open record, not a row buffer.
+struct RunScanner {
+    NRun run{};
+    uint64_t top=0, interior=INF, prev;
+    explicit RunScanner(uint64_t previous) : prev(previous) {}
+
+    template<class Closed>
+    void push(Frame f, uint64_t rank, const CorpusCodes& codes, Closed&& closed) {
+        const unsigned b=f.tag&511;
+        const uint64_t p=f.pos | uint64_t((f.tag>>9)&2047)<<32;
+        const uint64_t h=f.lcp | uint64_t((f.tag>>20)&2047)<<32;
+        if (!(f.tag>>31 && p<codes.n && (p==codes.n-1)==(rank==0) && b<=256 &&
+              (b==256)==(p==0) && h<=codes.n-1-std::max(p,prev)))
+            pf_fail("invalid ordered row at rank " + std::to_string(rank) + " positions " +
+                    std::to_string(prev) + ":" + std::to_string(p) + " lcp=" + std::to_string(h));
+        const uint8_t c=b==256?uint8_t(0):codes.map[b];
+        if (!run.len || run.c!=c) {
+            if (run.len) closed(run,top,interior);
+            run={c,1,p,p}; top=h; interior=INF;
+        } else {
+            ++run.len; run.t=p; interior=std::min(interior,h);
+        }
+        prev=p;
+    }
+};
+
+// Qualification only. Time formation without the writer or its per-run clocks.
+// The checksum makes all five fields of each closed run observable; the normal
+// builder never runs this pass or materializes its input a second time.
+static int measure_run_formation(const char* histogram) {
+    const CorpusCodes codes(histogram);
+    RunScanner scan(codes.n-1);
+    uint64_t rows=0, runs=0, checksum=0;
+    std::array<uint64_t,256> counts{};
+    auto closed=[&](const NRun& r,uint64_t top,uint64_t interior) {
+        ++runs; counts[r.c]+=r.len; checksum+=r.h+3*r.t+5*top+7*interior+11*r.len+13*r.c;
+    };
+    std::vector<Frame> frames(131072);
+    double form=0, start=now_s();
+    while (rows<codes.n) {
+        const size_t take=std::min<uint64_t>(frames.size(),codes.n-rows);
+        pf_read_full(0,frames.data(),sizeof(Frame)*take,"formation input");
+        double s=now_s();
+        for (size_t j=0;j<take;++j) scan.push(frames[j],rows++,codes,closed);
+        form+=now_s()-s;
+    }
+    closed(scan.run,scan.top,scan.interior);
+    char extra;
+    pf_check(::read(0,&extra,1)==0 && counts==codes.freq,"formation EOF or histogram");
+    fprintf(stderr,"XSA_RUN_FORMATION rows=%" PRIu64 " runs=%" PRIu64 " checksum=%" PRIu64
+            " form_s=%.6f ns_per_row=%.3f wall_s=%.6f\n",rows,runs,checksum,form,form*1e9/rows,now_s()-start);
+    return 0;
+}
+
 // ------------------------------------------------------------ carry prepass
 // THE BANDS' INDEPENDENCE WIRE. A group writer starts from the state the writer
 // before it would have left (GroupCarry), and the only producer of that state is
@@ -618,7 +673,6 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const double t_entry=now_s();
     CorpusCodes codes(histogram);
     const auto& freq = codes.freq;
-    const uint8_t* const map = codes.map;
     const uint64_t n = codes.n;
     // ---- the row range and the carried state a continued group starts from
     const uint64_t from=range.from, to=range.to?range.to:n;
@@ -689,7 +743,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         // above the threshold and its witnesses are emitted in ascending order.
         sweep.heapInit();
     }
-    NRun run{};uint64_t top=0,interior=INF,prev=n-1;
+    RunScanner scan(n-1);
+    auto& run=scan.run;
+    auto& top=scan.top; auto& interior=scan.interior; auto& prev=scan.prev;
     if (carried) {
         prev=carry.prev;
         if (carry.open) { run={carry.c,carry.len,carry.h,carry.t}; top=carry.top; interior=carry.interior; }
@@ -715,23 +771,16 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     // AFTER the stream closes either way.
     uint64_t arrived=0;
     auto row=[&](const Frame& f,uint64_t rank) {
-        auto fr=f;unsigned b=fr.tag&511;
-        uint64_t p=fr.pos | uint64_t((fr.tag>>9)&2047)<<32;
-        uint64_t h=fr.lcp | uint64_t((fr.tag>>20)&2047)<<32;
-        pf_check(fr.tag>>31 && p<n && (p==n-1)==(rank==0) && b<=256 && (b==256)==(p==0) && h<=n-1-std::max(p,prev),"invalid ordered row");
-        auto c=b==256?uint8_t(0):map[b];prev=p;
-        const bool opened = !run.len || run.c!=c;
-        if(opened) {close_run();run={c,1,p,p};top=h;interior=INF;}
-        else {++run.len;run.t=p;interior=std::min(interior,h);}
+        scan.push(f,rank,codes,[&](const NRun&,uint64_t,uint64_t){close_run();});
         // The carried run ends at row from-1: this row either continues it
         // (the boundary falls inside a run) or closes it and opens a new one
         // (the boundary falls between runs). Nothing else continues the
         // stream, so the first inherited run always ends between these rows.
         if (carried && rank==from && carry.open)
-            pf_check(run.c==carry.c ? (run.len==carry.len+1 && run.t==p) : (run.len==1 && run.c==c),
+            pf_check(run.c==carry.c ? (run.len==carry.len+1 && run.t==prev) : run.len==1,
                      "row " + std::to_string(rank) + " neither continues the carried run (code " +
                      std::to_string(int(carry.c)) + ", " + std::to_string(carry.len) +
-                     " rows) nor opens a new one (code " + std::to_string(int(c)) + ", " +
+                     " rows) nor opens a new one (code " + std::to_string(int(run.c)) + ", " +
                      std::to_string(run.len) + " rows)");
         // A producer cuts on a byte change, so the group before this one
         // closed its own last run and this row must open a different one.
@@ -739,7 +788,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             pf_check(run.len==1 && run.c!=carry.c,
                      "row " + std::to_string(rank) + " does not open a fresh run: the group carry "
                      "declares a run boundary after code " + std::to_string(int(carry.c)) +
-                     " but this row's code is " + std::to_string(int(c)) + " (" +
+                     " but this row's code is " + std::to_string(int(run.c)) + " (" +
                      std::to_string(run.len) + " rows in the open run)");
         ++arrived;
     };

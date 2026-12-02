@@ -6383,6 +6383,8 @@ int main(int argc, char** argv) {
             }
             return assembler::assemble(outPath, groupPaths, carryPaths, chiPaths, chiUnion, trailerPath);
         }
+        if (argc == 3 && std::string(argv[1]) == "--measure-run-formation")
+            return rowfinish::measure_run_formation(argv[2]);
         if (argc >= 3 && std::string(argv[1]) == "--carry-prepass") {
             // I1: the per-band writer carries, computed by ONE sequential
             // state-only prepass instead of by the previous band's writer as it
