@@ -1,6 +1,7 @@
 // One trigger scan. External naming sorts finite phrase occurrences, never
-// corpus suffixes. Only references leave memory. The ranker consumes parse.u64
-// directly; phrases.ref is its lexical alphabet with exact occurrence counts.
+// corpus suffixes. The durable columns are IDs and references. Only ambiguous
+// tails that exceed their arena use a temporary byte spill. The ranker consumes
+// parse.u64 directly; phrases.ref is its lexical alphabet with exact counts.
 #include "pages.hpp"
 #include <sys/mman.h>
 #include <tuple>
@@ -15,7 +16,8 @@ constexpr U W = xsa_pfp::width, BLOCK = 65536, FETCH = 128;
 // finite window [pos, pos+stride+W) (the first two symbols at an ID level),
 // big-endian and zero-padded past the window or past the end of the file. A
 // proper prefix therefore compares smaller unless the longer window continues
-// with zero bytes, and that tie falls through to the exact comparator.
+// with zero bytes, and that tie falls through to the exact comparator. After
+// the prefix pass the same two slots hold its ordered group tag and tail offset.
 struct Occ { U pos, stride, ordinal, k1, k2; };
 static_assert(sizeof(Occ) == 40);
 
