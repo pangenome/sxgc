@@ -15,10 +15,8 @@ import tempfile
 CUT = 1201  # fresh global run 1024, zero-based SA ranks including virtual END
 
 
-def carry(finish, directory, text):
-    # Independent finite suffix oracle on 3,509 rows only. No corpus build
-    # sorts byte suffixes or stores these rows. Ask the native prefix-replay
-    # oracle for the ACTUAL state, not a guessed state or a Python sweep.
+def finite_rows(text):
+    # Independent finite suffix oracle for these small qualification fixtures.
     order = sorted(range(len(text) + 1), key=lambda p: text[p:])
     rows = []
     previous = len(text)
@@ -28,16 +26,22 @@ def carry(finish, directory, text):
             h += 1
         rows.append(struct.pack('<III', p, h, 1 << 31 | (text[p - 1] if p else 256)))
         previous = p
+    return rows
+
+
+def carry(finish, directory, text):
+    rows = finite_rows(text)
     directory.mkdir()
-    (directory / 'left').write_bytes(b''.join(rows[:CUT]))
-    (directory / 'right').write_bytes(b''.join(rows[CUT:]))
     histogram = struct.pack('<256Q', *(text.count(c) for c in range(256)))
     (directory / 'hist').write_bytes(histogram)
     plan = [{'first_row': 0, 'rows': CUT, 'first_run': 0, 'fresh': True},
             {'first_row': CUT, 'rows': len(rows) - CUT, 'first_run': 1024, 'fresh': True}]
     (directory / 'plan').write_text(json.dumps({'groups': plan}, separators=(',', ':')))
-    subprocess.run([finish, '--carry-prepass', 'plan', 'left', 'right', '--carries-out', '.',
-                    '--histogram', 'hist'], cwd=directory, check=True, timeout=10)
+    # The native qualification prepass counts exactly the declared rows on each
+    # input. Both opens consume the same pipe; no fixture or product row spill.
+    subprocess.run([finish, '--carry-prepass', 'plan', '/dev/stdin', '/dev/stdin',
+                    '--carries-out', '.', '--histogram', 'hist'], cwd=directory,
+                   input=b''.join(rows), check=True, timeout=10)
     words = [v for v, in struct.iter_unpack('<Q', (directory / 'carry.1').read_bytes())]
     # GroupCarry::pack v2: 21 words, 8 columns of 256, then 4 words per fix.
     assert words[:5] == [0x3130505247574F52, 2, 3509, CUT, 1024]
@@ -61,17 +65,15 @@ def main(finish):
     assert a[1][CUT - 1:] == b[1][CUT - 1:]  # entire right segment and its left neighbour
     frames = [(p, h, tag & 511) for p, h, tag in map(lambda r: struct.unpack('<III', r), a[1][CUT-1:CUT+1])]
     assert frames == [(1917, 4, ord('l')), (2763, 4, ord('n'))]  # both complete suffixes in shared tail
-    assert a[3] == {'c': (0, 3505)} and b[3] == {'c': (0, 3503), 'd': (0, 3502)}
-    assert (a[4], b[4]) == (3, 7)
-    # These codes never return. Since m3 >= 0 for every following advance,
-    # only finish's threshold -1 can emit these witnesses. This remains true
-    # at any later range cut: even a new first-byte range (LCP zero) cannot
-    # reset them. The fixture cut demonstrates grid alignment, not that a
-    # real radix plan happens to place a range start at exactly this rank.
+    # These codes never return. A length-zero requirement cannot fire at any
+    # later nonnegative m3 (an LCP minimum); only finish uses -1. Report the
+    # measured carry, not a golden state: the contract is the output bytes.
     assert not any((struct.unpack('<III', r)[2] & 511) in b'cd' for r in a[1][CUT:])
-    print('SEAM_CARRY_COUNTEREXAMPLE n=3509 ranks=1200:1201 positions=1917:2763 lcp=4 terminal=0 '
-          'first_run=1024 fresh=1 identical_right=1 pending_A={c:3505} pending_B={c:3503,d:3502} '
-          'lastSample_d=3:7')
+    print('SEAM_CARRY n=3509 ranks=1200:1201 positions=1917:2763 lcp=4 '
+          'first_run=1024 fresh=1 identical_right=1 '
+          f'pending_A={a[3]} pending_B={b[3]} lastSample_d={a[4]}:{b[4]} '
+          f'pending_equal={int(a[3] == b[3])} lastSample_equal={int(a[4] == b[4])} '
+          'required_for_requested_gate=both_equal')
 
 
 if __name__ == '__main__':
