@@ -49,7 +49,7 @@ pub fn visit_archive(
     archive: &str,
     mut visit: impl FnMut(&str, &str, &[u8]) -> Result<()>,
 ) -> Result<()> {
-    let mut dec = Decompressor::open(archive, DecompressorConfig::default())?;
+    let mut dec = Decompressor::open(archive, DecompressorConfig { verbosity: 0 })?;
     for sample in dec.list_samples() {
         visit_sample(&mut dec, &sample, false, 0x1e, |name, seq| {
             visit(&sample, name, seq)

@@ -15,6 +15,8 @@ path = "src/main.rs"
 opt-level = 3
 
 [dependencies]
+agc2flat = { path = "../agc2flat" }
+anyhow = "1"
 libc = "0.2"
 rayon = "1.11"
 flate2 = "1.1"

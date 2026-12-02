@@ -15,11 +15,13 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
+pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
                        [-m SIZE] [--shards N] [-v] [RAW]
+
+       xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]
 
 Build a document-aware v10 suffix index by prefix-free parsing.
 
@@ -29,6 +31,8 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --pfp                 selects this route (already in the command)
+  --agc ARCHIVE         decode corpus.bin, seps.bin and names.tsv in scratch, then
+                        build by PFP; supplies its own document map
   --input RAW           raw corpus instead of positional RAW
   --docs-map DIR        XSEP map of the corpus (or of the same stream before
                         prefix truncation)
@@ -220,9 +224,13 @@ impl Grant {
     }
 }
 
+enum Source {
+    Raw { corpus: PathBuf, docs_map: PathBuf },
+    Agc(PathBuf),
+}
+
 struct Options {
-    corpus: PathBuf,
-    docs_map: PathBuf,
+    source: Source,
     output: PathBuf,
     tmpdir: Option<PathBuf>,
     threads: usize,
@@ -635,6 +643,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut pfp = false;
     let mut corpus: Option<PathBuf> = None;
     let mut input: Option<PathBuf> = None;
+    let mut agc = None;
     let mut docs_map = None;
     let mut output = None;
     let mut tmpdir = None;
@@ -686,6 +695,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                     return Err(usage("argument --input: not allowed with argument RAW".into()));
                 }
                 input = Some(PathBuf::from(v));
+            }
+            "--agc" => {
+                if agc.replace(PathBuf::from(value("--agc")?)).is_some() {
+                    return Err(usage("supply only one --agc archive".into()));
+                }
             }
             "--docs-map" => docs_map = Some(PathBuf::from(value("--docs-map")?)),
             "-o" | "--output" => output = Some(PathBuf::from(value("-o/--output")?)),
@@ -740,10 +754,18 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         i += 1;
     }
     let mut missing: Vec<&str> = Vec::new();
-    if !pfp {
+    if agc.is_some() {
+        if pfp || input.is_some() || corpus.is_some() {
+            return Err(usage("--agc is mutually exclusive with --pfp, --input and positional RAW".into()));
+        }
+        if docs_map.is_some() {
+            return Err(usage("--agc supplies its own document map: --docs-map is not allowed".into()));
+        }
+    }
+    if !pfp && agc.is_none() {
         missing.push("--pfp");
     }
-    if docs_map.is_none() {
+    if docs_map.is_none() && agc.is_none() {
         missing.push("--docs-map");
     }
     if output.is_none() {
@@ -752,10 +774,12 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if !missing.is_empty() {
         return Err(usage(format!("the following arguments are required: {}", missing.join(", "))));
     }
-    let corpus = match (input, corpus) {
-        (Some(i), _) => i,
-        (None, Some(c)) => c,
-        (None, None) => return Err(usage("one of the arguments RAW --input is required".into())),
+    let source = match agc {
+        Some(path) => Source::Agc(path),
+        None => Source::Raw {
+            corpus: input.or(corpus).ok_or_else(|| usage("one of the arguments RAW --input is required".into()))?,
+            docs_map: docs_map.unwrap(),
+        },
     };
     let cpus = affinity();
     let threads = match threads {
@@ -764,8 +788,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         None => 4.min(cpus),
     };
     Ok(Options {
-        corpus,
-        docs_map: docs_map.unwrap(),
+        source,
         output: output.unwrap(),
         tmpdir,
         threads,
@@ -2261,17 +2284,43 @@ fn band_product(
     phases.run("assemble", &[assemble])
 }
 
+/// The decoder owns a separate, content-checked stage. Keep its lock until PFP
+/// has finished reading: another adapter must not replace these inputs mid-build.
+fn agc_source(archive: &Path, parent: &Path, fresh: bool) -> Result<(PathBuf, PathBuf, File), Fail> {
+    let archive = fs::canonicalize(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    if !archive.is_file() {
+        return Err(Fail::Usage("--agc requires a regular archive file".into()));
+    }
+    let key = format!("{:x}", Sha256::digest(archive.as_os_str().as_bytes()));
+    let dir = parent.join(format!(".xsa-agc-{}", &key[..16]));
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let dir = fs::canonicalize(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let lock = lock_scratch(&dir)?;
+    let (mut journal, _) = Journal::open(&dir.join("checkpoint.journal"), fresh)?;
+    match journal.verdict("agc", &[], &dir) {
+        Ok(()) => report_adopt(&journal, "agc"),
+        Err(why) => {
+            resume_note(&why);
+            let archive_id = sha256_file(&archive)?;
+            let at = Instant::now();
+            let result = crate::agc_adapter::decode(&archive, &dir, || TERM_SIGNAL.load(Ordering::Relaxed) != 0);
+            check_signal()?;
+            let (docs, bytes) = result.map_err(|e| format!("AGC {}: {e:#}", archive.display()))?;
+            let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
+            let outputs = crate::agc_adapter::FILES.map(|f| dir.join(f));
+            let receipt = Receipt::build("agc", &outputs, &[(archive.clone(), archive_id)], vec![
+                ("contigs".into(), docs.to_string()), ("decode_seconds".into(), seconds.clone()),
+            ])?;
+            resume_note(&format!("AGC_ADAPTER archive={} contigs={docs} corpus_bytes={bytes} separators_stripped={docs} names_count={docs} names={} decode_seconds={seconds} bytes_written={}",
+                archive.display(), dir.join("names.tsv").display(), receipt.outputs.iter().map(|o| o.2).sum::<u64>()));
+            journal.append(receipt)?;
+        }
+    }
+    Ok((dir.join("corpus.bin"), dir, lock))
+}
+
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
-    let raw = fs::canonicalize(&a.corpus).map_err(|e| format!("{}: {e}", a.corpus.display()))?;
-    let metadata = fs::metadata(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
-    let n = metadata.len();
-    if !metadata.is_file() || n == 0 || n >= 1 << 43 {
-        return Err(Fail::Usage("corpus must be a nonempty regular file shorter than 2^43 bytes".into()));
-    }
-    if !a.docs_map.join("seps.bin").is_file() {
-        return Err(Fail::Usage("--docs-map must contain seps.bin".into()));
-    }
     // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
     // stage asks the box what it can give at the moment that stage starts
     // (three quarters of MemAvailable, and of a cgroup memory.max when one exists),
@@ -2283,10 +2332,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // an order of magnitude on exactly the corpora we care about.
     let grant = Grant(a.sort_memory);
     let workers = a.threads.to_string();
-    // Logical planning, NOT a filesystem quota. Include the open key/inverse
-    // pair, bitmap, histogram and room for allocation rounding on native files.
-    let budget = 65536.max(2 * n);
-    let reserve = 16384.max(n / 8);
     let publish_parent = match a.output.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
@@ -2296,6 +2341,27 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // link, so the scratch and the product are one filesystem by construction rather
     // than by a declaration the operator has to make correctly.
     let tmp_parent = a.tmpdir.clone().unwrap_or_else(|| publish_parent.clone());
+    RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
+    let (corpus, docs_map, _source_lock) = match a.source {
+        Source::Raw { corpus, docs_map } => (corpus, docs_map, None),
+        Source::Agc(path) => {
+            let (corpus, map, lock) = agc_source(&path, &tmp_parent, a.no_resume)?;
+            (corpus, map, Some(lock))
+        }
+    };
+    let raw = fs::canonicalize(&corpus).map_err(|e| format!("{}: {e}", corpus.display()))?;
+    let metadata = fs::metadata(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
+    let n = metadata.len();
+    if !metadata.is_file() || n == 0 || n >= 1 << 43 {
+        return Err(Fail::Usage("corpus must be a nonempty regular file shorter than 2^43 bytes".into()));
+    }
+    if !docs_map.join("seps.bin").is_file() {
+        return Err(Fail::Usage("--docs-map must contain seps.bin".into()));
+    }
+    // Logical planning, NOT a filesystem quota. Include the open key/inverse
+    // pair, bitmap, histogram and room for allocation rounding on native files.
+    let budget = 65536.max(2 * n);
+    let reserve = 16384.max(n / 8);
     // This path never resumes or imports experimental finish settings.
     std::env::remove_var("XSA_FINISH_SPOOL");
     let tools = match std::env::var_os("XSA_PFP_TOOLS") {
@@ -2304,10 +2370,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     };
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
 
-    let tmp = scratch_dir(&tmp_parent, &raw, &a.docs_map, &a.output, a.bands);
+    let tmp = scratch_dir(&tmp_parent, &raw, &docs_map, &a.output, a.bands);
     fs::create_dir_all(&tmp).map_err(|e| format!("scratch {}: {e}", tmp.display()))?;
     let _scratch_lock = lock_scratch(&tmp)?;
-    RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
     // WHAT THE SCRATCH HAS, read from the filesystem itself (statvfs), not predicted
     // from the knobs: `free` is what an unprivileged writer can still write there,
     // `used` is what this scratch already holds (a resume's adopted stages), and
@@ -2353,7 +2418,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         retire_fold(&tmp);
     }
     let raw_id = sha256_file(&raw)?;
-    let map_seps = a.docs_map.join("seps.bin");
+    let map_seps = docs_map.join("seps.bin");
     let map_id = sha256_file(&map_seps)?;
     let sa_stride = sa_stride()?;
 
@@ -2526,7 +2591,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 &tools,
                 &exe,
                 &raw,
-                &a.docs_map,
+                &docs_map,
                 &hist,
                 &tmp,
                 &index,
@@ -2581,7 +2646,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                         "--witness-budget-file".into(),
                         path_arg(&witness_budget),
                     ],
-                    vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
+                    vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&docs_map)],
                     vec![
                         tool(&tools, "xsa_finish"),
                         "--from-rows".into(),
