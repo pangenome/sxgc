@@ -13,18 +13,20 @@ import tempfile
 from stream_finish_seam import finite_rows
 
 
-def build(xsa, root, text):
-    directory = root / text.decode('ascii')
+def members(index):
+    assert index[:8] == b'SXI2\x0a\0\0\0'
+    return {mid: (offset, index[offset:offset+size], count)
+            for mid, _, offset, size, count, _ in struct.iter_unpack('<IIQQQQ', index[-400:])}
+
+
+def build(xsa, directory, text):
     directory.mkdir()
     (directory / 'raw').write_bytes(text)
     (directory / 'seps.bin').write_bytes(struct.pack('<4sIII4QIQ', b'XSEP', 1, 0, 1,
                                                      1, len(text), 1, 0, 0, 0))
     subprocess.run([xsa, 'build', '--pfp', 'raw', '--docs-map', '.', '-T', 'scratch',
                     '-o', 'index', '-m', '256M', '-j', '1'], cwd=directory, check=True, timeout=30)
-    index = (directory / 'index').read_bytes()
-    assert index[:8] == b'SXI2\x0a\0\0\0'
-    return {mid: (offset, index[offset:offset+size], count)
-            for mid, _, offset, size, count, _ in struct.iter_unpack('<IIQQQQ', index[-400:])}
+    return members((directory / 'index').read_bytes())
 
 
 def witnesses(member):
@@ -55,7 +57,7 @@ def witness_case(xsa, root):
     for stream in (a, b):
         assert stream[4][2] != stream[5][2] and all(p != 1 for p, _, _ in stream[:6])
         assert sum(x[2] != y[2] for x, y in zip(stream[:6], stream[1:6])) == 4
-    left, right = [build(xsa, root, text)[5] for text in texts]
+    left, right = [build(xsa, root / text.decode(), text)[5] for text in texts]
     sets = witnesses(left), witnesses(right)
     assert sets == ([2, 3, 4, 5], [2, 3, 4, 5, 7]), sets
     # Any one-run predicate must either keep 7 in both or drop it in both.
@@ -74,7 +76,7 @@ def sample_case(xsa, root):
     assert sorted(texts[0]) == sorted(texts[1])
     assert all(x[2] != y[2] for stream in (a, b) for x, y in zip(stream, stream[1:]))
     assert a[3:6] == b[3:6] == [(0, 0, 256), (2, 1, ord('a')), (3, 1, ord('b'))]
-    products = [build(xsa, root, text) for text in texts]
+    products = [build(xsa, root / text.decode(), text) for text in texts]
     assert products[0][5] == products[1][5]  # m5 can't explain this decision
     entries = []
     for product in products:

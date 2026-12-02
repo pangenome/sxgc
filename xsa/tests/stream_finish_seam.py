@@ -55,12 +55,16 @@ def carry(finish, directory, text):
     return histogram, rows, words[:21], pending, last_sample[codes.index(ord('d'))]
 
 
-def main(finish):
+def seam_texts():
     rng = random.Random(83)
     tail = bytes(rng.choice(b'jklmnop') for _ in range(3500))
+    return b'aaacdbbe' + tail, b'aababcde' + tail
+
+
+def main(finish):
     with tempfile.TemporaryDirectory() as tmp:
-        a = carry(finish, Path(tmp) / 'A', b'aaacdbbe' + tail)
-        b = carry(finish, Path(tmp) / 'B', b'aababcde' + tail)
+        a, b = [carry(finish, Path(tmp) / label, text)
+                for label, text in zip(('A', 'B'), seam_texts())]
     assert a[0] == b[0] and a[2] == b[2]  # histogram and ALL scalar carry fields
     assert a[1][CUT - 1:] == b[1][CUT - 1:]  # entire right segment and its left neighbour
     frames = [(p, h, tag & 511) for p, h, tag in map(lambda r: struct.unpack('<III', r), a[1][CUT-1:CUT+1])]
