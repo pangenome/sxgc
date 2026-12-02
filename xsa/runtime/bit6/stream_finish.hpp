@@ -265,7 +265,7 @@ struct RowRange {
     // or continues this group's last run across the boundary. A producer cuts on
     // the m1 block grid, not on run openings, so most boundaries continue a run.
     bool end_fresh = true;
-    std::string carry_in, carry_out, chi_fragment;
+    std::string carry_in, carry_out, chi_fragment, witness_budget_file;
 };
 
 // THE CORPUS' CODE ASSIGNMENT, in one place: a run's symbol is the v10 code of
@@ -610,8 +610,20 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     // A group owns its fragment: an append-only array of the text positions IT
     // selected. Nothing is placed, scanned or encoded here -- the union is
     // --assemble's, over every band's fragment.
+    Frame first_frame{};
+    uint64_t witness_budget=0;
+    if (!range.witness_budget_file.empty()) {
+        pf_check(!group,"a witness reservation needs a single row stream");
+        // Receipt of a row orders this read after the producer's final arena
+        // admission. The reservation is not resume state or part of the ABI.
+        pf_read_full(0,&first_frame,sizeof(first_frame),"first ordered row");
+        const int fd=::open(range.witness_budget_file.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+        pf_check(fd>=0,"open witness reservation");
+        pf_read_full(fd,&witness_budget,sizeof(witness_budget),"witness reservation");
+        pf_check(!::close(fd) && (!witness_budget || witness_budget==(n+7)/8),"invalid witness reservation");
+    }
     if (group) bitmap.emplace(n,range.chi_fragment,WitnessBitmap::SPARSE_FILE);
-    else bitmap.emplace(n,scratch);
+    else bitmap.emplace(n,scratch,true,witness_budget);
     SweepImpl<WitnessBatch> sweep(n,WitnessBatch{&*bitmap,-1});
     if (carried) {
         sweep.m=carry.m; sweep.p=carry.p; sweep.p_sa_last=carry.p_sa_last;
@@ -668,7 +680,8 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         ++arrived;
     };
     if (!group) {
-        for(uint64_t rank=from;rank<to;) {
+        if (!range.witness_budget_file.empty()) row(first_frame,0);
+        for(uint64_t rank=from+arrived;rank<to;) {
             size_t take=std::min<uint64_t>(packet.size(),to-rank);double s=now_s();
             pf_read_full(0,packet.data(),take*sizeof(Frame),"ordered rows");
             spend_read+=now_s()-s;s=now_s();

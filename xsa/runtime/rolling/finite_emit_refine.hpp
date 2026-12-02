@@ -8,7 +8,7 @@ struct Job {U band=0,d=0,rows=0;Span anchor{};U depth=0;unsigned lo=0,hi=256;boo
 // not keys or rows. Spill them beside the postings, never into a global /tmp.
 class PlanJobs {
  const Route& ix;std::vector<Job> prefix;U count=0;int fd=-1;bool from_bands=false;
- void open_tail(){char link[64],path[PATH_MAX];std::snprintf(link,sizeof link,"/proc/self/fd/%d",ix.fd);
+ void open_tail(){char link[64],path[PATH_MAX];std::snprintf(link,sizeof link,"/proc/self/fd/%d",ix.scratch_fd());
   ssize_t len=readlink(link,path,sizeof(path)-1);need(len>0 && size_t(len)<sizeof(path)-1,"locate planner scratch next to posting file");path[len]=0;
   std::string name(path);name.resize(name.rfind('/')+1);name+=".emit-plan-XXXXXX";
   fd=mkostemp(name.data(),O_CLOEXEC);if(fd<0)rawview::refuse_file("create planner overflow metadata",name.c_str(),errno,sizeof(Job),"one job per excess leaf");

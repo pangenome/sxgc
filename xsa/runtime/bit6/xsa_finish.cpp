@@ -2840,10 +2840,19 @@ struct WitnessBitmap {
     uint8_t* bits = nullptr;
     std::vector<uint64_t> delta;
     std::vector<uint64_t> pending;   // SPARSE_FILE's write buffer, flushed at 4096 positions
-    WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true)
+    WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true, uint64_t resident_budget = 0)
         : n(size), bytes(enabled ? size / 8 + (size % 8 != 0) : 0),
           path(prefix + ".chi-bitmap") {
         if (!bytes) return;
+        if (bytes <= resident_budget) {
+            void* map = ::mmap(nullptr, size_t(bytes), PROT_READ | PROT_WRITE,
+                               MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            if (map != MAP_FAILED) {
+                bits = static_cast<uint8_t*>(map);
+                journal();
+                return;
+            }
+        }
         open_bitmap(finish_spool::enabled() ? O_TRUNC : O_EXCL, true);
     }
     // A band's own witness fragment: this group's text positions, in emission
@@ -2913,9 +2922,10 @@ struct WitnessBitmap {
     void journal() const {
         struct rusage ru {};
         pf_check(::getrusage(RUSAGE_SELF, &ru) == 0, "chi getrusage");
-        fprintf(stderr, "XSA_FINISH_CHI_BITMAP bytes=%llu mmap=1 peak_rss_kb=%llu entries=%llu duplicates=%llu\n",
-                (unsigned long long)bytes, (unsigned long long)ru.ru_maxrss,
-                (unsigned long long)totalValues, (unsigned long long)duplicates);
+        fprintf(stderr, "XSA_FINISH_CHI_BITMAP bytes=%llu mmap=%d peak_rss_kb=%llu entries=%llu duplicates=%llu storage=%s\n",
+                (unsigned long long)bytes, int(bits != nullptr), (unsigned long long)ru.ru_maxrss,
+                (unsigned long long)totalValues, (unsigned long long)duplicates,
+                sparse ? "fragment" : fd < 0 ? "anonymous" : "file");
     }
     // The union's count, for --assemble after it has placed every band's fragment
     // into this bitmap: no group OR'd into it, so the popcount is the union's size
@@ -2978,8 +2988,9 @@ static int selftest_witness_batch() {
     pf_check(::mkdtemp(dir) != nullptr, "bitmap selftest directory");
     const std::string prefix = std::string(dir) + "/test";
     for (uint64_t n : {1ull, 2ull, 7ull, 8ull, 9ull, 17ull, 65535ull, 100003ull}) {
-        {
-            WitnessBitmap bitmap(n, prefix);
+        for (uint64_t budget : {uint64_t(0), (n+7)/8}) {
+            WitnessBitmap bitmap(n, prefix, true, budget);
+            pf_check((bitmap.fd < 0) == (budget != 0), "bitmap selftest backing");
             WitnessBatch sink{&bitmap, -1};
             for (uint64_t i = n; i > 0; --i) { sink(i - 1); sink(i - 1); }
             sink.flush();
@@ -6424,6 +6435,7 @@ int main(int argc, char** argv) {
                 else if (a == "--carry-in") range.carry_in = need();
                 else if (a == "--carry-out") range.carry_out = need();
                 else if (a == "--chi-fragment") range.chi_fragment = need();
+                else if (a == "--witness-budget-file") range.witness_budget_file = need();
                 else if (a == "--end-boundary") {
                     // `fresh`: the run containing row B starts there; `continue`: it
                     // continues this group's last run, which stays open for the next.
