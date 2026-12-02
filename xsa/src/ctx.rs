@@ -898,15 +898,16 @@ impl Builder {
         self.slice = true;
     }
 
-    /// The global rank of the first row this builder is fed. Node row numbers, and
-    /// the debug anchors that carry them, are then the whole range's, not the
-    /// slice's.
+    /// Retain both ends of a sorted in-process window, even below support.
     pub fn set_window(&mut self, first: u64) {
         self.set_slice();
         self.set_first_row(first);
         self.window_first = Some(first);
     }
 
+    /// The global rank of the first row this builder is fed. Node row numbers, and
+    /// the debug anchors that carry them, are then the whole range's, not the
+    /// slice's.
     pub fn set_first_row(&mut self, row: u64) {
         self.row = row;
     }

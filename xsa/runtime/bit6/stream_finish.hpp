@@ -175,8 +175,8 @@ struct GroupCarry {
 
 struct Blocks {
     ContainerOut& out;
-    unsigned sa_stride;
-    M1Code code;
+    const unsigned sa_stride;
+    const M1Code code;
     BitsOut heads, lengths;
     // The m1 block grid, the m12 run-start rows and the m13 run indices are all
     // global: `run_base` is the index of the first run this writer closes.
@@ -352,7 +352,10 @@ struct RunEncoders {
     void finish() {
         filling.runs.insert(filling.runs.end(),pending.begin(),pending.end()); pending.clear();
         submit(); while (drained<sent) drain();
-        pf_check(encoded_runs==blocks.runs && rows==blocks.samples.row,"run encoder coverage");
+        if (encoded_runs!=blocks.runs || rows!=blocks.samples.row)
+            pf_fail("run encoder coverage at row " + std::to_string(rows) + ": encoded " +
+                    std::to_string(encoded_runs) + " runs, scanner observed " + std::to_string(blocks.runs) +
+                    " runs covering " + std::to_string(blocks.samples.row) + " rows");
         fprintf(stderr,"XSA_RUN_ENCODERS consumers=%zu jobs=%" PRIu64 " rows=%" PRIu64 " runs=%" PRIu64
                 " row_cap=%zu run_cap=%zu row_cap_jobs=%" PRIu64 " max_live_jobs=%zu\n",
                 lanes.size(),sent,rows,encoded_runs,ROW_CAP,RUN_CAP,cap_jobs,lanes.size()+1);
@@ -1064,10 +1067,18 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         fprintf(stderr,"XSA_FINISH_ROWS from=%llu to=%llu carried=%d run_base=%llu runs=%llu open_run=%llu\n",
                 (unsigned long long)from,(unsigned long long)to,int(carried),
                 (unsigned long long)blocks.run_base,(unsigned long long)blocks.runs,(unsigned long long)run.len);
-    fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f rows=%.6f add=%.6f sweep=%.6f"
-        " sweep_finish=%.6f chi=%.6f tail=%.6f runs=%llu rows_n=%llu\n",
-        now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,spend_add,spend_sweep,sweep_finish_s,chi_s,
-        now_s()-s,blocks.runs,n);
+    // The parallel arm times packets, not individual runs; add/sweep=0 would
+    // incorrectly report that the scanner had done neither operation.
+    if (enc) {
+        fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f scan_dispatch=%.6f"
+                " drain_finish=%.6f chi=%.6f tail=%.6f runs=%" PRIu64 " rows_n=%" PRIu64 "\n",
+                now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,sweep_finish_s,chi_s,now_s()-s,blocks.runs,n);
+    } else {
+        fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f rows=%.6f add=%.6f sweep=%.6f"
+            " sweep_finish=%.6f chi=%.6f tail=%.6f runs=%llu rows_n=%llu\n",
+            now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,spend_add,spend_sweep,sweep_finish_s,chi_s,
+            now_s()-s,(unsigned long long)blocks.runs,(unsigned long long)n);
+    }
     return 0;
 }
 

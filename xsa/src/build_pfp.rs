@@ -49,7 +49,7 @@ options:
                         is an upper bound the stages respect, never a required
                         declaration)
   --consumers C         in-process run encoding on one unsharded product; omit for
-                        the original piped single chain
+                        the original piped single chain (1..64, limited by CPU affinity)
   --shards N            shard-parallel emission: the row stream is split into N
                         independent jobs (SHARDS), each written beside its own
                         context worker and assembled into the one container
@@ -870,9 +870,10 @@ fn pipeline(commands: &[Vec<OsString>], log: &Log) -> Result<(), Fail> {
 fn pipeline_from(commands: &[Vec<OsString>], log: &Log, input: Option<&Path>) -> Result<(), Fail> {
     let mut children: Vec<Option<Child>> = commands.iter().map(|_| None).collect();
     let mut previous: Option<ChildStdout> = None;
+    let started = Instant::now();
     let mut result = spawn_stages(commands, log, &mut children, &mut previous, input);
     if result.is_ok() {
-        result = wait_stages(commands, &mut children);
+        result = wait_stages(commands, &mut children, started);
     }
     drop(previous);
     for slot in children.iter_mut() {
@@ -919,14 +920,15 @@ fn spawn_stages(
     Ok(())
 }
 
-fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>]) -> Result<(), Fail> {
+fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>], started: Instant) -> Result<(), Fail> {
     loop {
         check_signal()?;
         if children.iter().all(|c| c.is_none()) {
             return Ok(());
         }
         let mut status: libc::c_int = 0;
-        let pid = unsafe { libc::waitpid(-1, &mut status, 0) };
+        let mut usage = std::mem::MaybeUninit::<libc::rusage>::uninit();
+        let pid = unsafe { libc::wait4(-1, &mut status, 0, usage.as_mut_ptr()) };
         if pid < 0 {
             let e = io::Error::last_os_error();
             if e.kind() == io::ErrorKind::Interrupted {
@@ -937,6 +939,18 @@ fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>]) -> Re
         let index = children.iter().position(|c| c.as_ref().is_some_and(|c| c.id() as libc::pid_t == pid));
         let Some(index) = index else { continue };
         children[index] = None;
+        // pfp_rows is the first child; wall starts just before pipeline spawn.
+        // wait4 accounts every producer thread without a /proc sampling race.
+        let producer = Path::new(&commands[index][0]).file_name().is_some_and(|s| s=="pfp_rows");
+        let fused = commands[index].get(1).is_some_and(|s| s=="stream-finish");
+        if producer || fused {
+            let u = unsafe { usage.assume_init() };
+            let cpu = (u.ru_utime.tv_sec+u.ru_stime.tv_sec) as f64 +
+                (u.ru_utime.tv_usec+u.ru_stime.tv_usec) as f64*1e-6;
+            let wall = started.elapsed().as_secs_f64();
+            resume_note(&format!("PFP_CHILD_USAGE stage={} cpu_s={cpu:.6} pipeline_elapsed_s={wall:.6} cores={:.3} peak_rss_kib={}",
+                                if producer {"pfp_rows"} else {"stream-finish"}, cpu/wall, u.ru_maxrss));
+        }
         let code = exit_code(status);
         if code != 0 {
             // Same shape as before: the stage binary's name and its first argument.
