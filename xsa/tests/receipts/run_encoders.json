@@ -330,6 +330,62 @@
       "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
       "matches_pin": true,
       "producer_sampled_peak_rss_kib": 909236
+    },
+    {
+      "arm": "finalshard",
+      "C": 1,
+      "shards": 2,
+      "corpus": "100m",
+      "threads": 8,
+      "sort_grant_bytes": 1073741824,
+      "cpus": "56-63",
+      "binary": "parallel",
+      "checkout_head_at_launch": "528f896d9e9db26dbcf93d22e859e0f8204be1a4",
+      "tracked_diff_at_launch": true,
+      "command": "/home/erikg/worktrees/sxgc-bfull/target/bfull/parallel build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -j 8 -m 1G -T /home/erikg/worktrees/sxgc-bfull/target/bfull/finalshard/scratch -o /home/erikg/worktrees/sxgc-bfull/target/bfull/finalshard/index --shards 2 -v",
+      "raw_to_prepared_s": 2.852,
+      "emission_s": null,
+      "raw_to_product_s": 211.422,
+      "producer_cpu_s": 68.17,
+      "producer_sampled_cores": 5.137,
+      "consumer_peak_rss_kib": null,
+      "consumer_rss_source": null,
+      "product_bytes": 91598584,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "matches_pin": true,
+      "producer_sampled_peak_rss_kib": 922436,
+      "reported_max_shard_peak_kib": 27123048
     }
-  ]
+  ],
+  "validation": {
+    "cmp_byte_identical": [
+      [
+        "fused1g",
+        "par4g1"
+      ],
+      [
+        "m100",
+        "exact4m100"
+      ],
+      [
+        "exact1m100",
+        "finalshard"
+      ]
+    ],
+    "over_cap_repeat": {
+      "text_bytes": 131200,
+      "row_cap": 65536,
+      "closed_runs": 2,
+      "whole_product_matches": true
+    },
+    "acgt_partitions": [
+      1,
+      2,
+      4
+    ],
+    "compact_fold_orders": [
+      "left",
+      "pairwise"
+    ]
+  }
 }
