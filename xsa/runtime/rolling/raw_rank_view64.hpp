@@ -6,6 +6,7 @@
 #include <array>
 #include <bit>
 #include <cerrno>
+#include <cinttypes>
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -233,13 +234,33 @@ class View {
   double grouped=omp_get_wtime();stats.scatter=grouped-start;finish_aligned(start,grouped);
  }
  private:
+ // This check runs BEFORE the byte radix planner. The slices that exist here
+ // are the text-order PLCP stripes, not ordered byte-row ranges.
+ [[noreturn]] void adjacent_mismatch(U rank,U p,U q,U carry,U h)const{
+  struct Slice {int id;U lo,hi;};
+  auto slice=[&](U at){Slice s{-1,0,n};for(int i=0;i<team;++i)if(stripe[i].count){
+   U lo=position(stripe[i].first);if(lo>at){s.hi=lo;break;}s={i,lo,n};}return s;};
+  auto left=slice(q),right=slice(p);
+  // A bad inverse can invalidate the PLCP carry itself. Report the actual
+  // first difference independently; -1 denotes the finite end, not a byte.
+  U diff=extend(p,q,0);auto byte=[&](U at,U off){return off==n-at?-1:int(text[at+off]);};
+  std::string boundary="none";
+  if(left.id!=right.id)boundary=std::to_string(q<p?left.hi:left.lo);
+  std::fprintf(stderr,"raw_rank_view64 refused: raw adjacent suffix mismatch stage=aligned_plcp emit_range=not_planned"
+   " prev_rank=%" PRIu64 " prev_pos=%" PRIu64 " rank=%" PRIu64 " pos=%" PRIu64
+   " carry=%" PRIu64 " checked_lcp=%" PRIu64 " checked_prev=%d checked_curr=%d"
+   " raw_lcp=%" PRIu64 " first_diff=%s prev_byte=%d curr_byte=%d end_code=-1"
+   " prev_slice=%d:[%" PRIu64 ",%" PRIu64 ") curr_slice=%d:[%" PRIu64 ",%" PRIu64 ") first_crossed_slice_boundary=%s\n",
+   rank-1,q,rank,p,carry,h,byte(q,h),byte(p,h),diff,p==q?"none":std::to_string(diff).c_str(),byte(q,diff),byte(p,diff),
+   left.id,left.lo,left.hi,right.id,right.lo,right.hi,boundary.c_str());std::_Exit(75);
+ }
  void finish_aligned(double start,double grouped){
   aligned.open(m,n);
 #pragma omp parallel for schedule(static,1) num_threads(team)
   for(int t=0;t<team;++t){auto& s=stripe[t];U rank=s.first,h=0;double lane_start=omp_get_wtime();
    for(U j=0;j<s.count;++j){if(!(j%16384))stop.check();U p=position(rank),next=successor(rank);
     if(rank==1){need(!h,"carry on first rank");}else{U q=position(rank-1),prior=h;h=extend(p,q,h);s.extended+=h-prior;s.carried+=prior;
-     need(p!=q && (q+h==n || (p+h<n && text[q+h]<text[p+h])),"raw adjacent suffix mismatch");}
+     if(!(p!=q && (q+h==n || (p+h<n && text[q+h]<text[p+h]))))adjacent_mismatch(rank,p,q,prior,h);}
     aligned.set(rank-1,h);s.max_h=std::max(s.max_h,h);
     if(next){U stride=position(next)-p;h=(h>=stride && h-stride>=W)?h-stride:0;}rank=next;
    }
