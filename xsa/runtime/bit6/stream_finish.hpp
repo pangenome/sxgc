@@ -29,6 +29,7 @@
 //   m20/m15  a group consumes rows only: its trailer belongs to the context
 //         worker and is not part of this contract yet.
 #include <chrono>
+#include <cinttypes>
 #include <optional>
 namespace rowfinish {
 // Wall intervals for the three consumers of this stage. Reporting only.
@@ -231,6 +232,59 @@ struct Blocks {
         if (!buffer.empty()) flush();
         out.append(directory.data(),16*directory.size()); out.ms[0].count = runs;
         std::vector<std::array<uint64_t,2>>().swap(directory);
+    }
+};
+
+// Qualification only: observe the live witness columns of the real sweep after
+// each CLOSED run. One rr_pos per active non-END code is retained, not a queue
+// of all rows since it was selected. Its age is in SA ranks, not text offsets.
+struct PendingWitnessProbe {
+    std::array<uint64_t,256> position, origin{}, selected_at_crossing{};
+    uint64_t live=0, peak=0, previous_chi=0, crossings=0, last_crossing=0;
+    uint64_t max_gap=0, max_age=0, oldest_from=0, oldest_until=0, crossings_during_oldest=0;
+    uint64_t peak_by_gap[4]{};
+    PendingWitnessProbe() { position.fill(UINT64_MAX); }
+    void retire(unsigned c,uint64_t row,uint64_t before) {
+        const uint64_t age=row-origin[c];
+        if (age>max_age) {
+            max_age=age; oldest_from=origin[c]; oldest_until=row;
+            crossings_during_oldest=before-selected_at_crossing[c];
+        }
+        position[c]=UINT64_MAX; --live;
+    }
+    // A crossing is a run opening at which threshold_reset DELIVERS at least one
+    // active witness. Measure occupancy just before each advance by rows since
+    // the previous such opening (or row zero), excluding the artificial EOF -1.
+    void observe(const SweepImpl<WitnessBatch>& sweep,const NRun& run,uint64_t row) {
+        const uint64_t gap=row-last_crossing, before=crossings;
+        const unsigned bin=gap<=1?0:gap<=16?1:gap<=256?2:3;
+        peak_by_gap[bin]=std::max(peak_by_gap[bin],live);
+        if (previous_chi!=sweep.chi) {
+            ++crossings; max_gap=std::max(max_gap,gap); last_crossing=row; previous_chi=sweep.chi;
+        }
+        for (unsigned c=1;c<256;++c) {
+            const uint64_t next=sweep.rr_act[c]?sweep.rr_pos[c]:UINT64_MAX;
+            if (next==position[c]) continue;
+            if (position[c]!=UINT64_MAX) retire(c,row,before);
+            if (next!=UINT64_MAX) {
+                // advance selects only the current run head or the previous run tail.
+                position[c]=next; origin[c]=c==run.c?row:row-1; selected_at_crossing[c]=crossings;
+                ++live;
+            }
+        }
+        peak=std::max(peak,live);
+    }
+    void report(uint64_t rows) {
+        const uint64_t at_eof=live;
+        for (unsigned c=1;c<256;++c) if(position[c]!=UINT64_MAX) retire(c,rows,crossings);
+        std::fprintf(stderr,"XSA_FINISH_PENDING rows=%" PRIu64 " peak_entries=%" PRIu64
+                     " peak_retained_rows=%" PRIu64 " at_eof=%" PRIu64 " oldest_rows=%" PRIu64
+                     " oldest_from=%" PRIu64 " oldest_until=%" PRIu64 " oldest_crossings=%" PRIu64
+                     " live_crossings=%" PRIu64 " max_fire_gap_rows=%" PRIu64
+                     " peak_at_gap_0_1=%" PRIu64 " peak_at_gap_2_16=%" PRIu64
+                     " peak_at_gap_17_256=%" PRIu64 " peak_at_gap_gt256=%" PRIu64 "\n",
+                     rows,peak,peak,at_eof,max_age,oldest_from,oldest_until,crossings_during_oldest,
+                     crossings,max_gap,peak_by_gap[0],peak_by_gap[1],peak_by_gap[2],peak_by_gap[3]);
     }
 };
 
@@ -640,8 +694,18 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         prev=carry.prev;
         if (carry.open) { run={carry.c,carry.len,carry.h,carry.t}; top=carry.top; interior=carry.interior; }
     }
+    std::unique_ptr<PendingWitnessProbe> pending_probe;
+    const char* probe=std::getenv("XSA_FINISH_PENDING_PROBE");
+    if (probe && !std::strcmp(probe,"1")) {
+        pf_check(!group && !carried,"pending witness measurement needs the whole row stream");
+        pending_probe=std::make_unique<PendingWitnessProbe>();
+    }
     double spend_add=0,spend_sweep=0;
-    auto close_run=[&]{if(run.len){double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);spend_add+=m-s;spend_sweep+=now_s()-m;}};
+    auto close_run=[&]{if(run.len){
+        double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);
+        if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
+        spend_add+=m-s;spend_sweep+=now_s()-m;
+    }};
     double t_begin=now_s(),spend_read=0,spend_row=0;
     std::vector<Frame> packet(131072);   // 1.5 MiB per read: fewer syscalls, deeper readahead
     // Rows that ARRIVED. The single-stream arm is told its count (`--rows 0:n` is the
@@ -725,6 +789,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     unsigned boundary_code=0;
     if (to==n) {
         close_run();double sweep_s=now_s();sweep.finish();blocks.finish(true);
+        if (pending_probe) pending_probe->report(n);
         sweep_finish_s=now_s()-sweep_s;
     } else if (boundary_fresh) {
         close_run();boundary_code=run.c;run={};
