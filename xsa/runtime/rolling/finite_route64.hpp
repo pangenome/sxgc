@@ -8,9 +8,34 @@ struct Load {U d=0,rows=0;};
 // Half-open intervals of seven left-aligned 9-bit digits; 0 is END, 1..256 are bytes.
 struct Band {U lo=0,hi=0; Load load;unsigned depth=0;};
 struct Stripe {U lo=0,hi=0,base=0,pages=0,longest=0,counted=0,routed=0;}; // rank-1 slices; virtual coordinates concatenated in same order
+// Same packed EF offsets on either backing. Keep the already-unlinked scratch
+// fd for fallback: a larger refinement or a tighter metadata floor can move
+// the live extent there once, before any concurrent readers/writers start.
+struct PostingRam {
+ int scratch=-1; U limit=0;
+ ~PostingRam(){if(scratch>=0)close(scratch);}
+ U charge(U bytes)const{return scratch<0?0:divup(bytes,4096)*4096;}
+ void open(int& fd,U bytes,U cap){
+  if(divup(bytes,4096)*4096>cap)return;
+  int ram=memfd_create("pfp-postings",MFD_CLOEXEC);
+  if(ram<0)return;
+  if(ftruncate(ram,off_t(bytes))){close(ram);return;}
+  scratch=fd;fd=ram;limit=cap;
+ }
+ void spill(int& fd){if(scratch<0)return;
+  struct stat st{};need(!fstat(fd,&st) && st.st_size>=0,"resident posting extent");
+  U bytes=U(st.st_size);need(!ftruncate(scratch,st.st_size),"spill posting extent");
+  std::array<char,65536> buf;
+  for(U at=0;at<bytes;){U n=std::min<U>(buf.size(),bytes-at);
+   transfer(fd,false,at,buf.data(),n);transfer(scratch,true,at,buf.data(),n);at+=n;}
+  close(fd);fd=scratch;scratch=-1;
+  std::fprintf(stderr,"PFP_POSTING_SPILL bytes=%" PRIu64 " limit=%" PRIu64 "\n",bytes,limit);
+ }
+};
 struct Route {
  const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
  std::vector<Stripe> stripe;std::vector<Band> bands;std::vector<Layout> slices;Pages pages;
+ PostingRam resident;
  int fd=-1;U active_lo=0,active_hi=UINT64_MAX,wire=0,transferred=0,array_bound=0;double census_s=0,plan_s=0,encode_s=0,fsync_s=0;
  Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
  Route(const Route&)=delete;~Route(){if(fd!=-1)close(fd);}
@@ -44,7 +69,7 @@ struct Route {
  static Big build_arrays(U n,U m,U team,U nb,U pg){return build_arrays(n,m,team,nb,pg,nb);}
  // For the PFP handoff, partition by exact dictionary-offset counts and
  // admit only ranges that can be consumed ONCE. No epoch or replay path.
- struct Disjoint {U posting_cap,slots;};
+ struct Disjoint {U posting_cap,slots,resident_limit=0;};
  // Close only between occupied prefixes. An over-target prefix occupies its own
  // range, which is the only posting stream examined at the next digit.
  static void add_prefix(std::vector<Band>& dst,U k,unsigned width,Load z,U target,bool by_slots){
@@ -71,7 +96,9 @@ struct Route {
  // The byte grant buys concurrent encoding stripes, not permanently live
  // 4 KiB buffers for every (range,stripe). Short-buffer mode has exactly the
  // same contiguous bit streams. Sampled/fragmented files retain BUF writers.
- template<class Work>void encode_stripes(int writer,U ranges,Big fixed,U grant,Big scratch_limit,U& peak,Work work){
+ template<class Work>void encode_stripes(int& writer,U ranges,Big fixed,U grant,Big scratch_limit,U& peak,Work work){
+  if(fixed+sizeof(PostingEncoder<1>)+2*sizeof(InBuf)+resident.charge(wire)>grant)resident.spill(writer);
+  fixed+=resident.charge(wire);
   auto run=[&]<unsigned N>(){using E=PostingEncoder<N>;Big per=Big(ranges)*sizeof(E)+2*sizeof(InBuf);
    if(fixed+per>grant)return false;
    int lanes=int(std::min<Big>(team,(grant-fixed)/per));array_bound=std::max(array_bound,narrow(fixed+lanes*per));
@@ -89,6 +116,7 @@ struct Route {
   struct Cursor {int fd;U start,id=UINT64_MAX;E state{};
    E& operator[](U i){if(i!=id){if(id!=UINT64_MAX)transfer(fd,true,start+id*sizeof(E),&state,sizeof(E));
      transfer(fd,false,start+i*sizeof(E),&state,sizeof(E));id=i;}return state;}};
+  resident.spill(writer); // cursor tails are sparse disk workspace, never unpriced RAM
   U end=narrow(Big(wire)+Big(ranges)*sizeof(E));need(end<=INT64_MAX && end<=scratch_limit,"posting cursor scratch extent");
   array_bound=std::max(array_bound,narrow(floor));peak=std::max(peak,end);
   for(int lane=0;lane<team;++lane){need(!ftruncate(writer,wire) && !ftruncate(writer,end),"new posting cursor tail");Cursor cursor{writer,wire};work(lane,cursor);}
@@ -97,7 +125,7 @@ struct Route {
  // Repartition just a heavy parent's monotone posting streams. Two bounded
  // sequential decodes: count the next digit, then distribute to the new EF
  // intervals. No scan of unrelated dictionary offsets, even at mixed depths.
- void refine(int writer,U target,bool by_slots,U arrays,U other_files,Census& c){
+ void refine(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c){
   PostingSpace space;c.peak_wire=std::max(c.peak_wire,wire);
   auto weight=[&](Load z){return by_slots?z.d:z.rows;};
   for(unsigned width=ROOT_WIDTH+1;width<=MAX_DEPTH;++width){
@@ -123,6 +151,7 @@ struct Route {
      for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){auto& z=dest[child[d]*team+lane];z.count+=hist[lane][d].d;z.rows+=hist[lane][d].rows;}
      for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[j*team+lane];space.place(z,stripe[lane].pages*PAGE,wire);}
      need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
+     if(resident.charge(wire)>resident.limit)resident.spill(writer);
      c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
      Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+next.capacity()+children.capacity())*sizeof(Band)
       +Big(slices.capacity()+layouts.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
@@ -208,6 +237,7 @@ struct Route {
   // now: the extent stays readable through the fd, and an interrupted attempt leaves no
   // file behind for a retry to meet.
   if(disjoint && ::unlink(payload))std::fprintf(stderr,"PFP_PAYLOAD_NOTE unlink failed errno=%d: %s (extent still held by fd)\n",errno,std::strerror(errno));
+  if(disjoint && disjoint->resident_limit)resident.open(writer,wire,disjoint->resident_limit);
   double tp=omp_get_wtime();Big fixed=census_arrays(n,m,team)+Pages::bytes(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
   encode_stripes(writer,nb,fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;

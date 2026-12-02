@@ -553,9 +553,20 @@ int main(int argc,char** argv) try {
     // fit whatever the real plan turns out to need.
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
+    // Buy the private EF payload only out of the unused half-wave. Growing
+    // postings never grow this allowance. Preserve routing parallelism and
+    // the old file backing on tight grants or after an oversized refinement.
+    const U half=std::max<U>(1,slots/2);
+    if(need_bytes(half)<grant)budget.resident_limit=grant-U(need_bytes(half));
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
     Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
-    e.prepare(slots,grant,true,false,0,witness_budget_path.empty()?nullptr:&witness_bytes);
+    U posting_ram=ix.resident.charge(ix.wire);
+    const auto half_wave=Emit::emit_arrays(n,m,t,ix.bands.capacity(),ix.pages.count,half)+Emit::tile_bytes(half,t);
+    // Give the random-write bitmap priority over the much cheaper EF spool.
+    const U witness=!witness_budget_path.empty() && half_wave+witness_bytes<=grant?witness_bytes:0;
+    if(half_wave+posting_ram+witness>grant){ix.resident.spill(ix.fd);posting_ram=0;}
+    std::fprintf(stderr,"PFP_POSTING_RAM bytes=%" PRIu64 " limit=%" PRIu64 " extent=%" PRIu64 "\n",posting_ram,budget.resident_limit,ix.wire);
+    e.prepare(slots,grant,true,false,posting_ram,witness_budget_path.empty()?nullptr:&witness_bytes);
     // Publish before the first row. The finisher only reads this decision
     // AFTER receiving a row, so no polling, durability or rename is needed.
     if(!witness_budget_path.empty()) {

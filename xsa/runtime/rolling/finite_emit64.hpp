@@ -185,9 +185,8 @@ struct Emit {
   // The single-stream finisher can use part of this arena for its volatile
   // witness bitmap. Check the REAL layouts, not a forecast. Preserve at
   // least half a wave; if it does not fit, the old file-backed path wins.
-  if(witness_reserve){U bytes=*witness_reserve;
-   if(need_bytes(std::max<U>(1,slots/2))+bytes<=grant)extra+=bytes;
-   else *witness_reserve=0;}
+  if(witness_reserve){extra+=*witness_reserve;
+   if(need_bytes(std::max<U>(1,slots/2))>grant){extra-=*witness_reserve;*witness_reserve=0;}}
   Big want=need_bytes(slots);
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}
