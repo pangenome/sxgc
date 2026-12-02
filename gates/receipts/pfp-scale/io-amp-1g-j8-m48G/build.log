@@ -1,0 +1,82 @@
+PFP_SCRATCH free=1297215283200 used=0 projected=2000001330 path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=parse reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=parse bytes=51539607552 source=-m discovered=0
+PFP_PARSE bytes=1000000665 count_passes=2 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=31784026 spilled_occurrences=0 sort_calls=1 scan_s=11.188877 sort_s=2.890873(part=0.722164 level=1.492038) merge_s=0.000000 name_s=4.991374 scratch_peak=862354072 scratch_final=862354072 scratch_over=0
+build --pfp: parse 19.513s
+RESUME_RERUN stage=rank reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=rank reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=rank bytes=51539607552 source=-m discovered=0
+PFP_ID_PARSE symbols=31784026 count_passes=2 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=1023982 spilled_occurrences=0 sort_calls=1 scan_s=0.438569 sort_s=0.056047(part=0.015871 level=0.019956) merge_s=0.000000 name_s=0.111123 scratch_peak=32632128 scratch_final=32632128 scratch_over=0
+build --pfp: parse P1 0.636s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1292332560
+HEAD rows=31784026 tiles=256 distinct=25336659 max_group=32183 unresolved=7922266 radix_passes=4 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=2651104 max_group=31628
+REFINE depth=4 unresolved=1123043 max_group=30571
+REFINE depth=8 unresolved=683794 max_group=28506
+REFINE depth=16 unresolved=409304 max_group=24707
+REFINE depth=32 unresolved=244604 max_group=17448
+REFINE depth=64 unresolved=146441 max_group=4733
+REFINE depth=128 unresolved=88515 max_group=932
+REFINE depth=256 unresolved=52363 max_group=387
+REFINE depth=512 unresolved=27972 max_group=350
+REFINE depth=1024 unresolved=12271 max_group=277
+REFINE depth=2048 unresolved=3739 max_group=131
+REFINE depth=4096 unresolved=0 max_group=0
+build --pfp: rank P1 0.796s
+RESUME_RERUN stage=emit reason=no_receipt
+RESUME_EMIT_MID_STAGE stage=emit unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true
+RESUME_EMIT_ONE_PASS rows=1000000666 checkpoint=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/scratch/.xsa-pfp-88afe00515761d2a/emit.checkpoint row_bytes_on_disk=0 durable_prefix=none
+PFP_GRANT stage=emit bytes=51539607552 source=-m discovered=0
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=125000084 mmap=1 peak_rss_kb=14336 entries=0 duplicates=0
+PFP_ROW_ARENA base=1463158521 guess_slots=938179281 slots=938179281 shrunk=0 arena=46529968473 grant=51539607552
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=5 want=65536
+PFP_PAYLOAD path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/scratch/.xsa-pfp-88afe00515761d2a/columns/postings fresh_name=0 extent=790797120
+PFP_RADIX w=2 buckets=25871 ranges=17 max_bucket=21884117 depth_passes=1 grant=51539607552 dictionary=25336659 census_bytes=1876358561 census_s=1.801708 refined_offsets=0 census_posting_bytes=0 posting_extent=790797120 posting_peak=790797120 source=rank_view_heads root_offsets=938179281 root_census_s=1.801708 census_unit=logical_key_bytes
+PFP_ORDER_WAVE wave=1 waves=1 ranges=8 slices=285597 lanes=8 units=445391421 units_per_lane_mean=55673927.62 units_per_lane_max=55807373 wave_wall=175.124528 cat_wait=0.014289 refused_job=8
+PFP_EMIT_CHECKPOINT range=8 rows=475756050 seam_p=460619283 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=2 waves=2 ranges=8 slices=287612 lanes=8 units=446960005 units_per_lane_mean=55870000.62 units_per_lane_max=55966732 wave_wall=144.140800 cat_wait=0.014454 refused_job=8
+PFP_EMIT_CHECKPOINT range=16 rows=951359147 seam_p=335751804 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=3 waves=3 ranges=1 slices=29625 lanes=8 units=45827855 units_per_lane_mean=5728481.88 units_per_lane_max=5752736 wave_wall=17.224553 cat_wait=0.001413 refused_job=8
+PFP_EMIT_CHECKPOINT range=17 rows=1000000666 seam_p=403378410 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_EMIT_CHECKPOINT_FILE path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/scratch/.xsa-pfp-88afe00515761d2a/emit.checkpoint records=3 bytes=378 ranges=17 rows=1000000666 basis=metadata_only no_row_bytes=1
+PFP_ROW_TIME aligned_s=3.243987 count_s=1.801708 plan_s=0.008132 route_s=7.808452 order_s=94.110086 expand_pipe_s=338.499525 gather_cpu_s=100.815887 sort_cpu_s=368.578187 key_cmp=8270710899 text_cmp=1793618333 waves=3 tiles=602834
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=1463158521 slots=938179281 ranges=17 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=790797120
+SWEEP_STATS advances=368036626 char_changes=368036626 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=283296927 chi=283296927
+PILE_CONTAINER_BEGIN id=5 codec=105 count=283296927 offset=343149752
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=343149752 count=283296927
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=476474056
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=476474056 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=476474072
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=476474072 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=368036627 offset=476474328
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=476474328 count=368036627
+PILE_CONTAINER_BEGIN id=11 codec=111 count=5750573 offset=476474328
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=476474328 count=5750573
+XSA_FINISH_M11 stride=6 every=64 samples=5750573 runs=368036627 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=359411 offset=522478928
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=522478928 count=359411
+PILE_CONTAINER_BEGIN id=13 codec=115 count=11160101 offset=525399208
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=525399208 count=11160101
+PILE_CONTAINER_BEGIN id=20 codec=20 count=1000000665 offset=793596752
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=793596752 count=1000000665
+PILE_CONTAINER_BEGIN id=15 codec=15 count=165626 offset=846532056
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=846532056 count=165626
+STREAM_CONTEXT_TIME total=480.170464 read=170.114983 feed=179.031660 write=119.798273 tail=11.225549 rows=1000000666 first=0
+SXI2_MEMBER id=1 codec=116 count=368036627 bytes=343149688
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=283296927 bytes=133324298
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=368036627 bytes=0
+SXI2_MEMBER id=11 codec=111 count=5750573 bytes=46004600
+SXI2_MEMBER id=12 codec=112 count=359411 bytes=2920280
+SXI2_MEMBER id=13 codec=115 count=11160101 bytes=268197544
+SXI2_MEMBER id=15 codec=15 count=165626 bytes=371440
+SXI2_MEMBER id=20 codec=20 count=1000000665 bytes=52935304
+SXI2_PASS bytes=846903896 lite=1 members=10
+XSA_FINISH_TIME total=480.365571 pre=0.000311 read=359.031897 rows=113.761940 add=21.460514 sweep=70.148097 sweep_finish=0.019452 chi=5.926264 tail=1.622544 runs=368036627 rows_n=1000000666
+build --pfp: emit 480.403s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/index.sxi2
+build --pfp: /home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-1g-j8-m48G/index.sxi2 (846903896 bytes); raw-to-prepared 22.426s

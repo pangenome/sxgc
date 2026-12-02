@@ -1,0 +1,106 @@
+PFP_SCRATCH free=1289952485376 used=0 projected=200001006 path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_RERUN stage=parse reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=parse reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=4330844 page_faults_maj=0 occurrences_gathered=4330844 gathered_bytes=89481948 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=89919488 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=2 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=3170531 spilled_occurrences=0 sort_calls=1 scan_s=1.571367 sort_s=0.512838(part=0.240665 level=0.186641) merge_s=0.000000 name_s=0.657822 scratch_peak=89913504 scratch_final=89913504 scratch_over=0
+build --pfp: parse 2.807s
+RESUME_RERUN stage=rank reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=rank reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=rank bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=8778 page_faults_maj=0 occurrences_gathered=8778 gathered_bytes=1820428 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=3256320 corpus_bytes=25364248 amplification=0.000
+PFP_ID_PARSE symbols=3170531 count_passes=2 trigger_scans=1 occurrences=101950 words=101527 owned_offsets=3162312 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=101950 spilled_occurrences=0 sort_calls=1 scan_s=0.062625 sort_s=0.109310(part=0.027768 level=0.079072) merge_s=0.000000 name_s=0.028422 scratch_peak=3252288 scratch_final=3252288 scratch_over=0
+build --pfp: parse P1 0.227s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101527 owned=3162312 direct_bytes=147792760 lift_scratch=80029128 free=97587440 descend=0
+PFP_LEAF level=1 symbols=3170531 alphabet=2689467 array_bound=147792760
+HEAD rows=3170531 tiles=256 distinct=2689467 max_group=3367 unresolved=627785 radix_passes=3 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=212120 max_group=3309
+REFINE depth=4 unresolved=95729 max_group=3209
+REFINE depth=8 unresolved=58393 max_group=3031
+REFINE depth=16 unresolved=35774 max_group=2745
+REFINE depth=32 unresolved=22810 max_group=2185
+REFINE depth=64 unresolved=15008 max_group=1112
+REFINE depth=128 unresolved=10046 max_group=345
+REFINE depth=256 unresolved=5448 max_group=86
+REFINE depth=512 unresolved=2136 max_group=2
+REFINE depth=1024 unresolved=272 max_group=2
+REFINE depth=2048 unresolved=0 max_group=0
+build --pfp: rank P1 0.463s
+RESUME_RERUN stage=emit reason=no_receipt
+RESUME_EMIT_MID_STAGE stage=emit unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true
+RESUME_EMIT_ONE_PASS rows=100000504 checkpoint=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/scratch/.xsa-pfp-09e4e778c8b3b753/emit.checkpoint row_bytes_on_disk=0 durable_prefix=none
+PFP_GRANT stage=emit bytes=1073741824 source=-m discovered=0
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=12500063 mmap=1 peak_rss_kb=14336 entries=0 duplicates=0
+PFP_ROW_ARENA base=168352944 guess_slots=18862268 slots=18847940 shrunk=1 arena=1073741240 grant=1073741824
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=5 want=65536
+PFP_PAYLOAD path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/scratch/.xsa-pfp-09e4e778c8b3b753/columns/postings fresh_name=0 extent=108434384
+PFP_RADIX_NOTE w=7 lo=595638507272421921 hi=595638507272421922 bucket=1474417 target=1177997 action=keep_whole
+PFP_RADIX w=7 buckets=20183 ranges=109 max_bucket=1474417 depth_passes=6 grant=1073741824 dictionary=2689467 census_bytes=210786814 census_s=1.270450 refined_offsets=19917783 census_posting_bytes=20830336 posting_extent=111736464 posting_peak=111736464 source=rank_view_heads root_offsets=95434516 root_census_s=0.327450 census_unit=logical_key_bytes
+PFP_ORDER_WAVE wave=1 waves=1 ranges=8 slices=1800 lanes=8 units=2766735 units_per_lane_mean=345841.88 units_per_lane_max=362931 wave_wall=1.065338 cat_wait=0.000080 refused_job=8
+PFP_EMIT_CHECKPOINT range=8 rows=2930239 seam_p=85225599 seam_len=29 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=2 waves=2 ranges=8 slices=3031 lanes=8 units=4664693 units_per_lane_mean=583086.62 units_per_lane_max=590599 wave_wall=2.573075 cat_wait=0.003166 refused_job=8
+PFP_EMIT_CHECKPOINT range=16 rows=7847740 seam_p=86515779 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=3 waves=3 ranges=8 slices=4068 lanes=8 units=6289402 units_per_lane_mean=786175.25 units_per_lane_max=803732 wave_wall=3.015021 cat_wait=0.000180 refused_job=8
+PFP_EMIT_CHECKPOINT range=24 rows=14386216 seam_p=48411534 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=4 waves=4 ranges=8 slices=4498 lanes=8 units=6944508 units_per_lane_mean=868063.50 units_per_lane_max=876008 wave_wall=2.664239 cat_wait=0.001708 refused_job=8
+PFP_EMIT_CHECKPOINT range=32 rows=21628656 seam_p=22692848 seam_len=42 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=5 waves=5 ranges=8 slices=5998 lanes=8 units=9221630 units_per_lane_mean=1152703.75 units_per_lane_max=1188525 wave_wall=3.211676 cat_wait=0.000281 refused_job=8
+PFP_EMIT_CHECKPOINT range=40 rows=31434541 seam_p=29177497 seam_len=83 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=6 waves=6 ranges=8 slices=5579 lanes=8 units=8586177 units_per_lane_mean=1073272.12 units_per_lane_max=1091829 wave_wall=2.667298 cat_wait=0.000283 refused_job=8
+PFP_EMIT_CHECKPOINT range=48 rows=40414324 seam_p=58603054 seam_len=81 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=7 waves=7 ranges=8 slices=4566 lanes=8 units=7030799 units_per_lane_mean=878849.88 units_per_lane_max=890329 wave_wall=2.330675 cat_wait=0.000219 refused_job=8
+PFP_EMIT_CHECKPOINT range=56 rows=47771926 seam_p=35107908 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=8 waves=8 ranges=8 slices=4687 lanes=8 units=7210973 units_per_lane_mean=901371.62 units_per_lane_max=924726 wave_wall=2.123755 cat_wait=0.000233 refused_job=8
+PFP_EMIT_CHECKPOINT range=64 rows=55303555 seam_p=78039565 seam_len=34 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=9 waves=9 ranges=8 slices=4597 lanes=8 units=7069961 units_per_lane_mean=883745.12 units_per_lane_max=908413 wave_wall=2.150589 cat_wait=0.000230 refused_job=8
+PFP_EMIT_CHECKPOINT range=72 rows=62704246 seam_p=84406020 seam_len=51 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=10 waves=10 ranges=8 slices=5312 lanes=8 units=8168518 units_per_lane_mean=1021064.75 units_per_lane_max=1032638 wave_wall=2.406148 cat_wait=0.000262 refused_job=8
+PFP_EMIT_CHECKPOINT range=80 rows=71252150 seam_p=82939251 seam_len=14 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=11 waves=11 ranges=8 slices=5198 lanes=8 units=7995073 units_per_lane_mean=999384.12 units_per_lane_max=1019293 wave_wall=2.288839 cat_wait=0.000251 refused_job=8
+PFP_EMIT_CHECKPOINT range=88 rows=79616713 seam_p=97223694 seam_len=13 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=12 waves=12 ranges=8 slices=4579 lanes=8 units=7043890 units_per_lane_mean=880486.25 units_per_lane_max=892679 wave_wall=2.464592 cat_wait=0.000219 refused_job=8
+PFP_EMIT_CHECKPOINT range=96 rows=86982644 seam_p=14356293 seam_len=84 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=13 waves=13 ranges=8 slices=5129 lanes=8 units=7898020 units_per_lane_mean=987252.50 units_per_lane_max=997130 wave_wall=2.660067 cat_wait=0.000247 refused_job=8
+PFP_EMIT_CHECKPOINT range=104 rows=95255119 seam_p=50323228 seam_len=59 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=14 waves=14 ranges=5 slices=2958 lanes=8 units=4544137 units_per_lane_mean=568017.12 units_per_lane_max=578199 wave_wall=1.434668 cat_wait=0.003245 refused_job=8
+PFP_EMIT_CHECKPOINT range=109 rows=100000504 seam_p=38898418 seam_len=34 seam_terminal=0 durable=none writer_state=in_process
+SWEEP_STATS advances=38647520 char_changes=38647520 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29716347 chi=29716347
+PILE_CONTAINER_BEGIN id=5 codec=105 count=29716347 offset=35967768
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=35967768 count=29716347
+PFP_EMIT_CHECKPOINT_FILE path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/scratch/.xsa-pfp-09e4e778c8b3b753/emit.checkpoint records=14 bytes=1735 ranges=109 rows=100000504 basis=metadata_only no_row_bytes=1
+PFP_ROW_TIME aligned_s=0.540298 count_s=0.327450 plan_s=0.016050 route_s=3.582105 order_s=8.415525 expand_pipe_s=33.127932 gather_cpu_s=17.108319 sort_cpu_s=19.480881 key_cmp=467962339 text_cmp=90928589 waves=14 tiles=62000
+PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=168352944 slots=18847940 ranges=109 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=111736464
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=49646912
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=49646912 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=49646928
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=49646928 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=38647521 offset=49647184
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=49647184 count=38647521
+PILE_CONTAINER_BEGIN id=11 codec=111 count=603868 offset=49647184
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=49647184 count=603868
+XSA_FINISH_M11 stride=6 every=64 samples=603868 runs=38647521 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=37742 offset=54478144
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=54478144 count=37742
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1252110 offset=54784864
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=54784864 count=1252110
+PILE_CONTAINER_BEGIN id=20 codec=20 count=100000503 offset=84880720
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=84880720 count=100000503
+STREAM_CONTEXT_TIME total=47.489087 read=17.448548 feed=16.653689 write=12.497609 tail=0.889241 rows=100000504 first=0
+PILE_CONTAINER_BEGIN id=15 codec=15 count=16556 offset=91560992
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=91560992 count=16556
+SXI2_MEMBER id=1 codec=116 count=38647521 bytes=35967704
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=38647521 bytes=0
+SXI2_MEMBER id=11 codec=111 count=603868 bytes=4830960
+SXI2_MEMBER id=12 codec=112 count=37742 bytes=306720
+SXI2_MEMBER id=13 codec=115 count=1252110 bytes=30095856
+SXI2_MEMBER id=15 codec=15 count=16556 bytes=37192
+SXI2_MEMBER id=20 codec=20 count=100000503 bytes=6680272
+SXI2_PASS bytes=91598584 lite=1 members=10
+XSA_FINISH_TIME total=47.519451 pre=0.000385 read=34.748665 rows=11.857722 add=2.293538 sweep=7.254022 sweep_finish=0.004827 chi=0.695303 tail=0.209255 runs=38647521 rows_n=100000504
+build --pfp: emit 47.542s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/index.sxi2
+build --pfp: /home/erikg/sxgc/gates/receipts/pfp-scale/io-amp-100m-j8-m1G/index.sxi2 (91598584 bytes); raw-to-prepared 3.730s
