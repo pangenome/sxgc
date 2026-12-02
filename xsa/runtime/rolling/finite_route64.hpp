@@ -38,6 +38,7 @@ struct Route {
  PostingRam resident;
  int fd=-1;U active_lo=0,active_hi=UINT64_MAX,wire=0,transferred=0,array_bound=0;double census_s=0,plan_s=0,encode_s=0,fsync_s=0;
  Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
+ int scratch_fd()const{return resident.scratch>=0?resident.scratch:fd;}
  Route(const Route&)=delete;~Route(){if(fd!=-1)close(fd);}
  static constexpr unsigned DIGITS=257,MAX_DEPTH=7,ROOT_WIDTH=2;
  static constexpr U unit(unsigned width){return U(1)<<(9*(MAX_DEPTH-width));}
