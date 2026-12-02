@@ -10,11 +10,10 @@
 
 namespace pfp {
 constexpr U W = xsa_pfp::width, BLOCK = 65536, FETCH = 128;
-// Pages of comparison text each worker keeps resident. Sizing this in pages and
-// not in occurrences is the whole point: a worker asks for the SAME occurrence's
-// window once per comparison it takes part in, and its page answers every one of
-// them, so the corpus is walked page by page instead of once per operand.
-constexpr U TEXT_PAGES = 128;
+// Comparison text is not copied: the kernel page cache is the resident copy, and a
+// private copy of it (tried at 128 pages per worker) only added wall time where the
+// corpus already fits in cache. What is left of the gather is the number of text
+// accesses, which PFP_GATHER reports.
 // One phrase occurrence. k1/k2 are the first two eight-byte words of the
 // finite window [pos, pos+stride+W) (the first two symbols at an ID level),
 // big-endian and zero-padded past the window or past the end of the file. A
@@ -40,62 +39,28 @@ struct Map {
     const uint8_t* bytes()const{return (const uint8_t*)ptr;}
 };
 
-// Comparison text, one page at a time. A page resident here answers every window
-// that lands in it, which is what turns "one cold 4 KiB fetch per occurrence"
-// into "one fetch per page touched". Counters are per worker, so the parse can
-// state how many pages it gathered and how much text that cost.
+// Comparison text is read straight from the mapping: the kernel page cache is the
+// resident copy, so the cost of a comparison is the cost of the pages it touches.
+// The counters are per worker so a parse states how much text its comparisons
+// gathered.
 struct Text {
     const uint8_t* base; U bytes;
-    std::vector<uint8_t> buf; std::vector<U> tag;
-    U faults=0, gathers=0, gathered_bytes=0;
-    Text(const uint8_t* p,U n,size_t pages)
-        :base(p),bytes(n),buf(std::max<size_t>(pages,1)*PAGE),tag(std::max<size_t>(pages,1),UINT64_MAX) {}
-    uint8_t byte(U p) {
-        U key=p/PAGE; size_t slot=key%tag.size();
-        if (tag[slot]!=key) load(slot,key);
-        return buf[slot*PAGE+p%PAGE];
-    }
-    void load(size_t slot,U key) {
-        U off=key*PAGE,len=std::min<U>(PAGE,bytes-off);
-        std::memcpy(buf.data()+slot*PAGE,base+off,len); tag[slot]=key; ++faults;
-    }
-    // The bytes [p,p+n) when one page holds all of them; nullptr when the run
-    // straddles a page boundary and has to be walked instead.
-    const uint8_t* line(U p,U n) {
-        if (!n || p%PAGE+n>PAGE) return nullptr;
-        U key=p/PAGE; size_t slot=key%tag.size();
-        if (tag[slot]!=key) load(slot,key);
-        return buf.data()+slot*PAGE+p%PAGE;
-    }
+    U pages=0, gathers=0, gathered_bytes=0;
+    Text(const uint8_t* p,U n,size_t=0):base(p),bytes(n) {}
+    const uint8_t* at(U p,U n) { ++pages; ++gathers; gathered_bytes+=n; return base+p; }
 };
+
 template<class Symbol> struct Compare {
     Text text; U bytes;
-    Compare(const uint8_t* p,U n,size_t pages=TEXT_PAGES):text(p,n,pages),bytes(n) {}
+    Compare(const uint8_t* p,U n,size_t pages=0):text(p,n,pages),bytes(n) {}
     // Byte/symbol walk over `inside` bytes from two absolute offsets, through the
     // resident pages. Only the bytes the keys did NOT already settle are read.
     int lexical(U pa,U pb,U inside) {
         constexpr U S=sizeof(Symbol);
-        ++text.gathers; text.gathered_bytes+=inside;
-        // One resident page on each side is the ordinary case: the exact same
-        // memcmp as before, over bytes a private cache already holds. Two offsets
-        // that share a cache slot must not be served that way: the second load
-        // would evict the first.
-        U ka=pa/PAGE,kb=pb/PAGE; size_t sa=ka%text.tag.size(),sb=kb%text.tag.size();
-        if (sa!=sb || ka==kb)
-        if (const uint8_t* a=text.line(pa,inside)) if (const uint8_t* b=text.line(pb,inside)) {
-            if constexpr (S==1) return std::memcmp(a,b,inside);
-            for (U j=0;j<inside;j+=S) {
-                Symbol v,w; std::memcpy(&v,a+j,S); std::memcpy(&w,b+j,S);
-                if (v!=w) return v<w ? -1:1;
-            }
-            return 0;
-        }
-        if constexpr (S==1) {
-            for (U j=0;j<inside;++j) { int c=int(text.byte(pa+j))-int(text.byte(pb+j)); if (c) return c; }
-        } else for (U j=0;j<inside;j+=S) {
-            uint8_t a[S],b[S];
-            for (U i=0;i<S;++i) { a[i]=text.byte(pa+j+i); b[i]=text.byte(pb+j+i); }
-            Symbol v,w; std::memcpy(&v,a,S); std::memcpy(&w,b,S);
+        const uint8_t* a=text.at(pa,inside); const uint8_t* b=text.at(pb,inside);
+        if constexpr (S==1) return std::memcmp(a,b,inside);
+        for (U j=0;j<inside;j+=S) {
+            Symbol v,w; std::memcpy(&v,a+j,S); std::memcpy(&w,b+j,S);
             if (v!=w) return v<w ? -1:1;
         }
         return 0;
@@ -233,7 +198,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // NOT charged here: it is read-only, file-backed page cache that the kernel
     // reclaims, never sort arena. Spilled runs are priced against the scratch
     // cap below, where they are actually written.
-    U fixed=BLOCK+(32<<10)+workers*(8192+2*sizeof(Page)+TEXT_PAGES*PAGE)+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
+    U fixed=BLOCK+(32<<10)+workers*(8192+2*sizeof(Page))+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
     check(ip && fan>=2 && memory>fixed && (memory-fixed)/sizeof(Occ)/2>=workers,"insufficient PFP naming workspace");
     U span=std::min(ceildiv(n,workers),(memory-fixed)/sizeof(Occ)/workers/2),batch=span*workers;
     std::vector<Compare<Symbol>> readers; readers.reserve(workers);
@@ -373,7 +338,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // parse, and holding it only evicts the dictionary the next stage reads.
     raw.drop_cache(0,0,"input");
     U pages_touched=0,gathers=0,gathered_bytes=0;
-    for (auto& r:readers) { pages_touched+=r.text.faults; gathers+=r.text.gathers; gathered_bytes+=r.text.gathered_bytes; }
+    for (auto& r:readers) { pages_touched+=r.text.pages; gathers+=r.text.gathers; gathered_bytes+=r.text.gathered_bytes; }
     U io_end=proc_io("read_bytes"), io_write_end=proc_io("write_bytes");
     U io=io_end>io_start?io_end-io_start:0, wrote=io_write_end>io_write_start?io_write_end-io_write_start:0;
     std::fprintf(stderr,"PFP_GATHER pages_touched=%" PRIu64 " page_faults_maj=%" PRIu64
