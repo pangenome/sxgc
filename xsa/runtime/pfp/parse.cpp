@@ -10,6 +10,10 @@
 
 namespace pfp {
 constexpr U W = xsa_pfp::width, BLOCK = 65536, FETCH = 128;
+// Comparison text is not copied: the kernel page cache is the resident copy, and a
+// private copy of it (tried at 128 pages per worker) only added wall time where the
+// corpus already fits in cache. What is left of the gather is the number of text
+// accesses, which PFP_GATHER reports.
 // One phrase occurrence. k1/k2 are the first two eight-byte words of the
 // finite window [pos, pos+stride+W) (the first two symbols at an ID level),
 // big-endian and zero-padded past the window or past the end of the file. A
@@ -27,37 +31,62 @@ struct Map {
     void* ptr=MAP_FAILED; U size=0;
     Map()=default; Map(const Map&)=delete;
     ~Map(){ if(ptr!=MAP_FAILED) munmap(ptr,size); }
-    void open(const File& f,U bytes){ size=bytes; ptr=mmap(nullptr,size,PROT_READ,MAP_PRIVATE,f.fd,0); check(ptr!=MAP_FAILED,"map input"); }
+    void open(const File& f,U bytes){ size=bytes; ptr=mmap(nullptr,size,PROT_READ,MAP_PRIVATE,f.fd,0); check(ptr!=MAP_FAILED,"map input");
+        // The comparison walk revisits the corpus many times; SEQUENTIAL declares
+        // that pattern. Refusal is reported, never fatal.
+        if (::madvise(ptr,size,MADV_SEQUENTIAL))
+            std::fprintf(stderr,"pfp: PFP_ADVISE madvise(MADV_SEQUENTIAL) failed: %s (continuing)\n",std::strerror(errno)); }
     const uint8_t* bytes()const{return (const uint8_t*)ptr;}
 };
 
-// Positions/strides are always in *symbols*. Only the map offset uses bytes.
+// Comparison text is read straight from the mapping: the kernel page cache is the
+// resident copy, so the cost of a comparison is the cost of the pages it touches.
+// The counters are per worker so a parse states how much text its comparisons
+// gathered.
+struct Text {
+    const uint8_t* base; U bytes;
+    U pages=0, gathers=0, gathered_bytes=0;
+    Text(const uint8_t* p,U n,size_t=0):base(p),bytes(n) {}
+    const uint8_t* at(U p,U n) { ++pages; ++gathers; gathered_bytes+=n; return base+p; }
+};
+
 template<class Symbol> struct Compare {
-    const uint8_t* text; U bytes;
-    Compare(const uint8_t* p,U n):text(p),bytes(n) {}
+    Text text; U bytes;
+    Compare(const uint8_t* p,U n,size_t pages=0):text(p,n,pages),bytes(n) {}
+    // Byte/symbol walk over `inside` bytes from two absolute offsets. Only the
+    // bytes the keys did NOT already settle are read.
+    int lexical(U pa,U pb,U inside) {
+        constexpr U S=sizeof(Symbol);
+        const uint8_t* a=text.at(pa,inside); const uint8_t* b=text.at(pb,inside);
+        if constexpr (S==1) return std::memcmp(a,b,inside);
+        for (U j=0;j<inside;j+=S) {
+            Symbol v,w; std::memcpy(&v,a+j,S); std::memcpy(&w,b+j,S);
+            if (v!=w) return v<w ? -1:1;
+        }
+        return 0;
+    }
     // The order of a phrase is the order of its finite window [pos, pos+stride+W).
     // Two different key words decide that order with no text access at all; equal
     // keys fall back to the exact comparison. The key is a filter, never the
     // definition.
     int word(Occ a,Occ b) {
         if (a.pos==b.pos) return 0;
-        constexpr U BAD=~U(0);
+        constexpr U BAD=~U(0), S=sizeof(Symbol), KEY=2*W/S;   // symbols the two keys cover
+        U n=bytes/S;
+        bool ae = a.pos+a.stride==n, be = b.pos+b.stride==n;
+        U al=a.stride+(ae?0:W),bl=b.stride+(be?0:W),from=0;
         if (a.k1!=BAD && b.k1!=BAD) {
             if (a.k1!=b.k1) return a.k1<b.k1 ? -1:1;
             if (a.k2!=b.k2) return a.k2<b.k2 ? -1:1;
+            // Equal keys settle every symbol they cover, so those are never re-read.
+            // When they cover the whole window on both sides the windows are
+            // provably identical and no comparison text is touched at all.
+            if (ae==be && al==bl && al<=KEY) return 0;
+            from=KEY;
         }
-        constexpr U S=sizeof(Symbol); U n=bytes/S;
-        bool ae = a.pos+a.stride==n, be = b.pos+b.stride==n;
-        U pa=S*a.pos,pb=S*b.pos,al=a.stride+(ae?0:W),bl=b.stride+(be?0:W);
-        U la=pa<bytes?bytes-pa:0, lb=pb<bytes?bytes-pb:0;
+        U pa=S*a.pos,pb=S*b.pos,la=pa<bytes?bytes-pa:0,lb=pb<bytes?bytes-pb:0;
         U inside=std::min({S*std::min(al,bl),la,lb});
-        if (inside) {
-            if constexpr (S==1) { int c=std::memcmp(text+pa,text+pb,inside); if (c) return c; }
-            else for (U j=0;j<inside;j+=S) {
-                Symbol v,w; std::memcpy(&v,text+pa+j,S); std::memcpy(&w,text+pb+j,S);
-                if (v!=w) return v<w ? -1:1;
-            }
-        }
+        if (inside>from) { int c=lexical(pa+from,pb+from,inside-from); if (c) return c; }
         if (al!=bl) return al<bl ? -1:1;
         return int(ae)-int(be); // raw tie: finite word vs same bytes followed by virtual END
     }
@@ -178,6 +207,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     std::vector<Occ> records; std::unique_ptr<Occ[]> sorted; U sorted_cap=0;   // merge target, sized to the resident chunk
     std::array<fs::path,2> names{dir/"naming.0",dir/"naming.1"}; int src=0; File spilled;
     Scratch scratch{cap}; U disk_rows=0,m=0,passes=0,sort_calls=0; double sort_s=0,part_s=0,level_s=0,merge_s=0,scan_s=0,name_s=0;
+    U io_start=proc_io("read_bytes"), io_write_start=proc_io("write_bytes"), maj_start=major_faults();
     std::array<U,256> hist{}; U max_id=0;
     double t0=omp_get_wtime();
     // Pass 1 counts occurrences and nothing else: the histogram and max_id belong
@@ -304,6 +334,18 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     name_s=omp_get_wtime()-t0;
     check(terms==1 && placed==m && coverage==n && refs.pos==k*sizeof(Phrase),"PFP naming coverage");
     if (spilled.fd>=0) scratch.retire(names[src],spilled);
+    // The corpus has been walked; its page cache is no longer useful to this
+    // parse, and holding it only evicts the dictionary the next stage reads.
+    raw.drop_cache(0,0,"input");
+    U pages_touched=0,gathers=0,gathered_bytes=0;
+    for (auto& r:readers) { pages_touched+=r.text.pages; gathers+=r.text.gathers; gathered_bytes+=r.text.gathered_bytes; }
+    U io_end=proc_io("read_bytes"), io_write_end=proc_io("write_bytes");
+    U io=io_end>io_start?io_end-io_start:0, wrote=io_write_end>io_write_start?io_write_end-io_write_start:0;
+    std::fprintf(stderr,"PFP_GATHER pages_touched=%" PRIu64 " page_faults_maj=%" PRIu64
+        " occurrences_gathered=%" PRIu64 " gathered_bytes=%" PRIu64
+        " bytes_read_at_start=%" PRIu64 " bytes_read_at_end=%" PRIu64 " bytes_written=%" PRIu64
+        " corpus_bytes=%" PRIu64 " amplification=%.3f\n",pages_touched,major_faults()-maj_start,gathers,gathered_bytes,
+        io_start,io_end,wrote,bytes,bytes?double(io)/double(bytes):0.0);
     if constexpr (ids_level) { Census c{n,m,k,owned,max_id}; File(dir/"census",true).write(0,&c,sizeof(c)); }
     std::fprintf(stderr,"%s=%" PRIu64 " count_passes=2 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
         " owned_offsets=%" PRIu64 " initial_phrase_runs=%" PRIu64 " external_merge_passes=%" PRIu64

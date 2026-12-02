@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include <fcntl.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -31,6 +32,23 @@ inline U number(std::string_view s) {
     return x;
 }
 inline U ceildiv(U x, U y) { return x / y + (x % y != 0); }
+/// One counter out of /proc/self/io. A parse states the storage it actually read
+/// instead of leaving amplification to be inferred from a monitor.
+inline U proc_io(std::string_view field) {
+    int fd = ::open("/proc/self/io", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char b[2048]; auto got = ::read(fd, b, sizeof b - 1); ::close(fd);
+    if (got <= 0) return 0;
+    std::string_view s(b, size_t(got));
+    auto at = s.find(field);
+    if (at == std::string_view::npos) return 0;
+    at += field.size();
+    while (at < s.size() && (s[at] == ' ' || s[at] == ':')) ++at;
+    U x = 0;
+    while (at < s.size() && s[at] >= '0' && s[at] <= '9') x = x * 10 + U(s[at++] - '0');
+    return x;
+}
+inline U major_faults() { struct rusage r{}; return getrusage(RUSAGE_SELF, &r) ? 0 : U(r.ru_majflt); }
 struct File {
     int fd = -1;
     File() = default;
@@ -46,6 +64,12 @@ struct File {
     ~File() { close(); }
     U size() const { struct stat s{}; check(!fstat(fd, &s) && S_ISREG(s.st_mode) && s.st_size >= 0, "expected regular file"); return s.st_size; }
     void resize(U n) const { check(n <= INT64_MAX && !ftruncate(fd, n), "size file"); }
+    /// Cache advice is never load-bearing: a kernel that refuses it changes no
+    /// column, so the failure is reported once and the read continues.
+    void drop_cache(U off, U n, const char* why) const {
+        if (::posix_fadvise(fd, off_t(off), off_t(n), POSIX_FADV_DONTNEED))
+            std::fprintf(stderr, "pfp: PFP_ADVISE posix_fadvise(DONTNEED %s) failed: %s (continuing)\n", why, std::strerror(errno));
+    }
     void read(U pos, void* dst, U n) const {
         auto* p = static_cast<char*>(dst);
         while (n) { auto got = pread(fd, p, std::min<U>(n, 1<<26), pos);
