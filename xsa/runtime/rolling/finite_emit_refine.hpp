@@ -29,7 +29,7 @@ class PlanJobs {
 struct Planner {
  // The legacy sampled epoch estimator charges this resident cache size.
  static constexpr U LIMIT=PlanJobs::RESIDENT,WORK=16;
- const Route& ix;PlanJobs jobs;U scans=0,exact=0,decodes=0,max_stack=0;double seconds=0;
+ const Route& ix;PlanJobs jobs;bool local_passes=false;U scans=0,exact=0,decodes=0,max_stack=0;double seconds=0;
  explicit Planner(const Route& i):ix(i),jobs(i){}
  Span span(U r,U off)const{auto w=ix.v.word(r);need(off<w.len-(w.next?8:0),"finite offset exceeds owned stride");return {w.p+off,w.len-off,!w.next};}
  unsigned code(Span s,U h)const{need(h<=s.len,"split depth exceeds key");return h==s.len?0:1u+ix.text[s.p+h];}
@@ -38,7 +38,12 @@ struct Planner {
    h+=8;if(!(h%65536))ix.stop.check();}while(h<n && ix.text[a.p+h]==ix.text[b.p+h])++h;return h;}
  template<class F>void visit(const Job& j,F action)const{U got=0;ix.visit(j.band,[&](U r,U off,U token){auto s=span(r,off);
    if(j.filter){if(s.len<j.depth || prefix(s,j.anchor,j.depth)!=j.depth)return;unsigned c=code(s,j.depth);if(c<j.lo || c>j.hi)return;}++got;action(r,off,token,s);});need(got==j.d,"local descriptor interval coverage");}
- void charge(U d){need(Big(decodes)+d<=Big(WORK)*ix.v.stats.owned,"local replay work bound");decodes=narrow(Big(decodes)+d);}
+ void charge(U d){Big sum=Big(decodes)+d;
+  // The sampled-route qualification has a separate replay-work contract. PFP
+  // allows passes over the deficient posting, not over the dictionary.
+  if(!local_passes)need(sum<=Big(WORK)*ix.v.stats.owned,"local replay work bound");
+  if(sum>UINT64_MAX && decodes!=UINT64_MAX)std::fprintf(stderr,"PFP_PLAN_NOTE decoded counter saturated\n");
+  decodes=U(std::min<Big>(UINT64_MAX,sum));}
  void build(U slots){double t=omp_get_wtime();need(slots,"empty planner arena");PlanJobs pending(ix);
   if(std::all_of(ix.bands.begin(),ix.bands.end(),[&](const Band& b){return b.load.d<=slots;})){
    jobs.use_bands();charge(ix.v.stats.owned);

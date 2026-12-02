@@ -553,8 +553,9 @@ int main(int argc,char** argv) try {
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
-    Emit e(ix); e.prepare(slots,grant,true,false);
-    check(!e.plan.scans && e.plan.jobs.size()==ix.bands.size(),"PFP ranges require replay");
+    Emit e(ix); e.plan.local_passes=true; e.prepare(slots,grant,true,false);
+    if(e.plan.scans)std::fprintf(stderr,"PFP_LOCAL_PLAN bands=%zu leaves=%zu scans=%" PRIu64 " equal_classes=%" PRIu64 " realized_slots=%" PRIu64 "\n",
+        ix.bands.size(),e.plan.jobs.size(),e.plan.scans,e.plan.exact,e.slots);
     // K band sinks: the cat writes a tile straight to its band's sink, so run
     // formation is band-local and the members are cat'd afterwards.
     if (band_sinks>1 || !band_manifest.empty()) {
@@ -562,8 +563,7 @@ int main(int argc,char** argv) try {
         check(band_sinks>=2 && band_sinks<=64,"PFP shard sink count");
         const auto& jobs=e.plan.jobs;
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
-        std::vector<U> cumd(jobs.size()+1,0),cumr(jobs.size()+1,0);
-        for (U j=0;j<jobs.size();++j) {cumd[j+1]=cumd[j]+jobs[j].d;cumr[j+1]=cumr[j]+jobs[j].rows;}
+
         pfprows::BandFold fold;
         fold.group.resize(nb);fold.go.assign(nb,0);fold.group_of.assign(nb,0);fold.base.assign(nb,0);
         fold.last_byte.assign(nb,512);fold.moves_of.assign(nb,0);fold.first_row.resize(nb);fold.end_row.resize(nb);
@@ -572,13 +572,17 @@ int main(int argc,char** argv) try {
         // walks of the load profile put the band's last job and its end row one
         // job apart, which shifted a band's row base by that job's rows.
         std::vector<U> bound(nb+1,jobs.size());
-        { bound[0]=0;U j=0;for (U r=1;r<=nb;++r) {const U share=cumd[jobs.size()]*r/nb;U b=j;while (b<jobs.size() && (b==j || cumd[b]<share)) ++b;j=b;bound[r]=b;}
+        { bound[0]=0;U j=0,mass=0;for (U r=1;r<=nb;++r) {const U share=d*r/nb;
+            do {if(j==jobs.size())break;mass+=jobs[j++].d;} while(mass<share);bound[r]=j;}
           bound[nb]=jobs.size();for (U r=nb;r;--r) if (bound[r-1]>=bound[r]) bound[r-1]=bound[r]-1; }
+        // Only shard cuts, not all job prefixes, need a resident row count.
+        std::vector<U> row_at(nb+1);for(U r=0;r<nb;++r){U end=row_at[r];
+            for(U j=bound[r];j<bound[r+1];++j)end+=jobs[j].rows;row_at[r+1]=end;}
         std::vector<int> write_end(nb),read_end(nb);
         for (U r=0;r<nb;++r) {
             const U b0=bound[r],b1=bound[r+1];
-            std::fprintf(stderr,"PFP_SHARD_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)b0,(unsigned long long)b1,(unsigned long long)(r?1+cumr[b0]:0),(unsigned long long)(1+cumr[b1]));
-            fold.first_row[r]=r?1+cumr[b0]:0;fold.end_row[r]=1+cumr[b1];   // row 0 is the sentinel before job 0
+            std::fprintf(stderr,"PFP_SHARD_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)b0,(unsigned long long)b1,(unsigned long long)(r?1+row_at[r]:0),(unsigned long long)(1+row_at[r+1]));
+            fold.first_row[r]=r?1+row_at[r]:0;fold.end_row[r]=1+row_at[r+1];   // row 0 is the sentinel before job 0
             fold.group[r].intended_row=fold.end_row[r];
             int to[2];check(::pipe(to)==0,"PFP shard drain pipe");
             const int flags=fcntl(to[1],F_GETFL);check(flags>=0 && !fcntl(to[1],F_SETFL,flags|O_NONBLOCK),"nonblocking shard sink");
@@ -606,7 +610,7 @@ int main(int argc,char** argv) try {
         try {e.emit_to(write_end[0],jobs.size(),true);} catch (...) {for (U k=0;k<nb;++k) ::close(write_end[k]);for (auto& t:forward) t.join();throw;}
         ::close(write_end[nb-1]);
         for (auto& t:forward) t.join();
-        fold.rows_total=1+cumr[jobs.size()];
+        fold.rows_total=1+row_at.back();
         U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu empty\n",(unsigned long long)g);
             if (fold.group[g].first_run%pfprows::M1_BLOCK_RUNS) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_run=%llu off_grid=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_run,(unsigned long long)(fold.group[g].first_run%pfprows::M1_BLOCK_RUNS));
             if (fold.group[g].first_row!=cover) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_row=%llu cover=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_row,(unsigned long long)cover);

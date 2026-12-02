@@ -92,8 +92,28 @@ struct Emit {
   if(num<=small.size()){for(U i=0;i<num;++i){unsigned best=streams;for(unsigned j=0;j<streams;++j){
     if(begin[j]<end_at[j] && (best==streams || small[begin[j]]<small[begin[best]]))best=j;
    }need(best!=streams,"short continuation lists");emit(small[begin[best]++]);}}else{++c.bitmaps;marks.drain(emit);}need(c.rows-start==num,"lost tie occurrences");}
+ // Equal representatives cannot be cut in descriptor order: their occurrence
+ // lists interleave. Split in *successor rank* order instead. Each pass visits
+ // only this coarse posting, marks at most `slots` ranks, and resumes at the
+ // smallest remaining rank. Carry previous across passes for the seam LCP.
+ template<class Out>void exact_windows(const Job& job,Span prev,Marks& marks,Out& out,Counts& c)const{
+  const Span key=job.anchor;need(!key.terminal && key.len>8,"shared EOF/short ordinary key");
+  U previous=0,first_lcp=seam(prev,key),left=key.len-8,passes=0,peak=0;
+  for(U lo=1;lo<=m;){U hi=std::min(m+1,lo+slots),next=m+1,start=c.rows;
+   plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform rank-window class");
+    U end=v.after_head(head),a=head,b=end;while(a<b){U mid=a+(b-a)/2;if(v.successor(mid)<lo)a=mid+1;else b=mid;}
+    for(U r=a;r<end;++r){if(!(r%16384))stop.check();U rank=v.successor(r);if(rank>=hi){next=std::min(next,rank);break;}marks.add(rank);}});
+   marks.drain([&](U rank){if(!(c.rows%16384))stop.check();need(rank>previous && v.position(rank)>=left,"rank-window successor order");
+    U p=v.position(rank)-left,h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
+     need(aligned>=8,"rank-window continuations miss trigger");h=left+aligned;}
+    out.put(row(p,h,v.predecessor(p)));++c.rows;previous=rank;});
+   ++passes;peak=std::max(peak,c.rows-start);lo=next;
+  }
+  c.loaded+=job.d;++c.multi;++c.bitmaps;
+  std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
+ }
  template<class Out>void expand(const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
-  if(job.exact){auto key=job.anchor;union_group(key,seam(prev,key),marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+  if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job,prev,marks,out,c);else union_group(key,seam(prev,key),marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
   for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !cmp(key,span(a[j]))){if(!(j%16384))stop.check();++j;}
@@ -107,7 +127,7 @@ struct Emit {
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
  }
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
-  return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(Planner::LIMIT)*sizeof(Job)+(2<<20);}
+  return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobs::RESIDENT)*sizeof(Job)+(2<<20);}
  static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
  // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
  // so a lane that drew cheap work comes back for more instead of idling behind
