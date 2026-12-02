@@ -47,12 +47,12 @@ template<class Symbol> struct Tails {
     U n; const uint8_t* data=nullptr; SpillOperands* spill_operands=nullptr;
     bool terminal(Occ x) const {return x.pos+x.stride==n;}
     U length(Occ x) const {return x.stride+(terminal(x)?0:W);}
-    // Preserve the installed ID-level comparator's byte offset and native
-    // unaligned symbol loads. Do not silently change the integer alphabet.
-    U from(U tag) const {return tag&UNKEYED?0:2*W/sizeof(Symbol);}
+    // The prefix is two eight-byte words: 16 bytes at BOTH levels. At the
+    // ID level it covers two whole symbols, not two bytes of the first ID.
+    U skip_bytes(U tag) const {return tag&UNKEYED?0:2*W;}
     U size(Occ x) const {
-        U end=length(x)*sizeof(Symbol),skip=from(x.k1);
-        return !(x.k1&NEED) || end<=skip?0:ceildiv(end-skip,sizeof(Symbol))*sizeof(Symbol);
+        U end=length(x)*sizeof(Symbol),skip=skip_bytes(x.k1);
+        return !(x.k1&NEED) || end<=skip?0:end-skip;
     }
     int word(Occ a,Occ b) const {
         if (a.k1!=b.k1) return a.k1<b.k1?-1:1;
@@ -106,13 +106,14 @@ template<class Symbol,class Hit> void scan(const File& f,U n,std::array<U,256>& 
 }
 
 // Requests arrive in original occurrence order. Fetch each requested source
-// page once. Two adjacent pages suffice for the trigger overlap (including
-// the integer comparator's partial trailing symbol), even for a giant phrase.
+// page once. Two adjacent pages suffice for the trigger overlap, even for a
+// giant phrase. A tail ends at the finite word boundary, not in the next ID.
 struct PositionGather {
     const Map& map; std::array<Page,2> hot; U next=0,pages=0,bytes=0,occurrences=0;
     void copy(U at,U count,uint8_t* dst) {
+        check(at<=map.size && count<=map.size-at,"phrase tail outside input");
         if(count) ++occurrences;
-        while(count && at<map.size) {
+        while(count) {
             U key=at/PAGE,base=key*PAGE,used=std::min(PAGE,map.size-base);
             Page& page=hot[key%hot.size()];
             if(page.key!=key) {
@@ -122,7 +123,6 @@ struct PositionGather {
             U take=std::min(count,used-(at-base)); std::memcpy(dst,page.bytes.data()+at-base,take);
             dst+=take; at+=take; count-=take;
         }
-        if(count) std::memset(dst,0,count);
     }
 };
 // A run is an extent in a single temporary file, or an extent of the resident
@@ -305,7 +305,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
             U take=std::min(K,m-i);ends.read(8*i,stop.data(),8*take);ids.read(8*i,tag.data(),8*take);
             for(U j=0;j<take;++j) {
                 Occ x{pos,stop[j]-pos,i+j,tag[j],offset};U amount=tails.size(x);
-                if(amount) gather.copy(sizeof(Symbol)*pos+tails.from(x.k1),amount,
+                if(amount) gather.copy(sizeof(Symbol)*pos+tails.skip_bytes(x.k1),amount,
                     (on_disk?static_cast<uint8_t*>(tail_map.ptr):resident.get())+offset);
                 offset+=amount;append(x);pos=stop[j];
             }

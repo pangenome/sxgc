@@ -2379,6 +2379,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // count are absent on purpose: they change the schedule, not the product, so
     // reissuing with a different -m or -j adopts the same stage outputs.
     let no_params: Vec<(String, String)> = Vec::new();
+    // A legacy recursive inverse may have been induced from phrases compared
+    // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
+    // bytes, not their order. The byte parse columns themselves are unaffected.
+    let rank_params = vec![("id_phrase_order".to_string(), "whole_u64".to_string())];
     let emit_params = vec![
         ("shards".to_string(), a.bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
@@ -2464,7 +2468,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if 2 * tape_len + refs_len + 2048 + bitmap > budget - reserve {
         return Err(Fail::Run("PFP columns, inverse and v10 bitmap exceed scratch budget".into()));
     }
-    let rank_ok = match journal.verdict("rank", &no_params, &tmp) {
+    let rank_ok = match journal.verdict("rank", &rank_params, &tmp) {
         Ok(()) => {
             report_adopt(&journal, "rank");
             true
@@ -2481,7 +2485,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
         rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
         let ins = vec![(tape.clone(), sha256_file(&tape)?), (refs.clone(), sha256_file(&refs)?)];
-        journal.append(Receipt::build("rank", &rank_out, &ins, no_params.clone())?)?;
+        journal.append(Receipt::build("rank", &rank_out, &ins, rank_params)?)?;
     }
     let prepared = start.elapsed().as_secs_f64();
     // pfp_rows closes its inputs before opening its posting file. Count the
