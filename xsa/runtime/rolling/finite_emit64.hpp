@@ -172,7 +172,7 @@ struct Emit {
   {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
    std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu waves=%llu ranges=%u slices=%zu lanes=%d units=%llu units_per_lane_mean=%.2f units_per_lane_max=%llu wave_wall=%.6f cat_wait=%.6f refused_job=%u\n",
     (unsigned long long)waves,(unsigned long long)waves,unsigned(lanes),work.size(),w,(unsigned long long)units,double(units)/double(w),(unsigned long long)max_drawn,omp_get_wtime()-wave_start,cat_wait,queue.refused);}}
- void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
+ void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0,U* witness_reserve=nullptr){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
 
   // The per-band layouts, the tile bookkeeping and the arena all scale with the
   // REAL range count and slot count, which the caller's pre-plan cannot know.
@@ -182,6 +182,12 @@ struct Emit {
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
   // undershoot the excess and refuse a wave that does fit. Shrink until it fits:
   // a smaller wave is the adaptation, not an error.
+  // The single-stream finisher can use part of this arena for its volatile
+  // witness bitmap. Check the REAL layouts, not a forecast. Preserve at
+  // least half a wave; if it does not fit, the old file-backed path wins.
+  if(witness_reserve){U bytes=*witness_reserve;
+   if(need_bytes(std::max<U>(1,slots/2))+bytes<=grant)extra+=bytes;
+   else *witness_reserve=0;}
   Big want=need_bytes(slots);
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}

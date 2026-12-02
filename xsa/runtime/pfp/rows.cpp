@@ -479,7 +479,7 @@ int main(int argc,char** argv) try {
     // I1 step 2: route the ordered stream to K sinks, one group per sink.
     U sinks=1,split_runs=0; std::string glob,manifest;
     // The mid-stage checkpoint: metadata only, one record per committed range.
-    std::string checkpoint_path;
+    std::string checkpoint_path, witness_budget_path;
     // K band sinks (I1 step 2b): jobs -> contiguous groups by dictionary load,
     // each group's rows to its own sink, each band forwarded by its own thread.
     U band_sinks=1; std::string band_glob,band_manifest;
@@ -493,6 +493,7 @@ int main(int argc,char** argv) try {
         else if (key=="--band-sinks") band_sinks=pfp::number(argv[++i]);
         else if (key=="--band-sink-glob") band_glob=argv[++i];
         else if (key=="--band-manifest") band_manifest=argv[++i];
+        else if (key=="--witness-budget-file") witness_budget_path=argv[++i];
         else if (key=="--checkpoint") checkpoint_path=argv[++i];
         else check(false,"unknown pfp_rows option");
     }
@@ -553,7 +554,14 @@ int main(int argc,char** argv) try {
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
-    Emit e(ix); e.plan.local_passes=true; e.prepare(slots,grant,true,false);
+    Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
+    e.prepare(slots,grant,true,false,0,witness_budget_path.empty()?nullptr:&witness_bytes);
+    // Publish before the first row. The finisher only reads this decision
+    // AFTER receiving a row, so no polling, durability or rename is needed.
+    if(!witness_budget_path.empty()) {
+        File(witness_budget_path,true).write(0,&witness_bytes,sizeof(witness_bytes));
+        std::fprintf(stderr,"PFP_WITNESS_RESERVE bytes=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",witness_bytes,e.arrays,grant);
+    }
     if(e.plan.scans)std::fprintf(stderr,"PFP_LOCAL_PLAN bands=%zu leaves=%zu scans=%" PRIu64 " equal_classes=%" PRIu64 " realized_slots=%" PRIu64 "\n",
         ix.bands.size(),e.plan.jobs.size(),e.plan.scans,e.plan.exact,e.slots);
     // K band sinks: the cat writes a tile straight to its band's sink, so run

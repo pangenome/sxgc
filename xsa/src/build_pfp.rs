@@ -2554,6 +2554,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             // m5 and m11/m12/m13 block that, is written above `finish_row_stream` in
             // xsa/runtime/bit6/stream_finish.hpp. Bands (-K>=2) bound a break to one
             // band in the meantime.
+            let witness_budget = tmp.join("witness.reserve");
             let checkpoint = tmp.join(PFP_EMIT_CHECKPOINT);
             let _ = fs::remove_file(&checkpoint);
             resume_note(&format!(
@@ -2573,6 +2574,8 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                         cap.to_string().into(),
                         "--checkpoint".into(),
                         path_arg(&checkpoint),
+                        "--witness-budget-file".into(),
+                        path_arg(&witness_budget),
                     ],
                     vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&a.docs_map)],
                     vec![
@@ -2581,9 +2584,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                         path_arg(&hist),
                         path_arg(&tmp.join("stream")),
                         path_arg(&index),
+                        "--witness-budget-file".into(),
+                        path_arg(&witness_budget),
                     ],
                 ],
             )?;
+            fs::remove_file(&witness_budget).map_err(|e| format!("{}: {e}", witness_budget.display()))?;
         }
         journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
         // The mid-stage record is a position, not a product: once the receipt names
