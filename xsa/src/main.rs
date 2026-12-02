@@ -387,9 +387,26 @@ fn usage() -> ! {
     exit(2);
 }
 
+/// Build identity recorded by build.rs (short git describe plus a dirty flag).
+/// Falls back to "unknown" when the build did not run the script.
+const BUILD_ID: &str = match option_env!("XSA_BUILD_ID") {
+    Some(v) => v,
+    None => "unknown",
+};
+
 fn main() {
     let raw: Vec<_> = std::env::args_os().skip(1).collect();
     match raw.first().and_then(|a| a.to_str()) {
+        // `xsa --version` / `xsa version` answer what this binary is, so an
+        // installed copy can be identified without guessing from a path. The
+        // value is the crate version plus the build's git describe when the
+        // build script recorded one, because a version alone cannot tell two
+        // builds of the same tree apart - and product identity has depended on
+        // build-time choices (m11 stride, for one) more than once.
+        Some("--version" | "-V" | "version") => {
+            print!("xsa {} ({})\n", env!("CARGO_PKG_VERSION"), BUILD_ID);
+            return;
+        }
         Some("build") => return build::command(&raw[1..]),
         Some(old @ ("build-pfp" | "build-stream")) => {
             die(&format!("{old} was removed; use `xsa build --pfp` with the same arguments"));

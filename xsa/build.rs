@@ -23,6 +23,21 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=row_finish");
     println!("cargo:rustc-link-lib=static=sdsl");
+
+    // Build identity: short git describe plus a dirty marker. Recorded so
+    // `xsa --version` can distinguish two builds of the same crate version, and
+    // so a receipt can name the binary that produced a product.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let describe = std::process::Command::new("git")
+        .arg("-C").arg(&root)
+        .args(["describe", "--always", "--dirty", "--tags", "--abbrev=12"])
+        .output().ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_else(|| "unknown".into());
+    println!("cargo:rustc-env=XSA_BUILD_ID={describe}");
+    println!("cargo:rerun-if-changed=../.git/HEAD");
     println!("cargo:rustc-link-lib=dylib=stdc++");
     assert!(status.success(), "xsa native stage build failed; inspect Cargo build output");
 }
