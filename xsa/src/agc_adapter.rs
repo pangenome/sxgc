@@ -112,26 +112,29 @@ mod tests {
     #[test]
     fn forward_contigs_have_no_framing_and_stride_one_starts() {
         let dir = tempfile::tempdir().unwrap();
-        let mut out = Records::create(dir.path()).unwrap();
-        out.push("A#1#chr1", b"acGTN").unwrap();
-        out.push("CM086560.1", b"CC").unwrap();
-        assert_eq!(out.finish(dir.path()).unwrap(), (2, 7));
-        assert_eq!(fs::read(dir.path().join("corpus.bin")).unwrap(), b"acGTNCC");
+        // AGC 3.2.1: agc create -t 1 -d -o two-contigs.agc sample.fa.
+        let archive =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../agc2flat/tests/data/two-contigs.agc");
+        assert_eq!(decode(&archive, dir.path(), || false).unwrap(), (2, 45));
+        assert_eq!(
+            fs::read(dir.path().join("corpus.bin")).unwrap(),
+            b"ACGTACGTACGTACGTACGTACGTACGTACGTNNACGTNNNNNNN"
+        );
         assert_eq!(
             fs::read(dir.path().join("names.tsv")).unwrap(),
-            b"0\tA#1#chr1\n1\tCM086560.1\n"
+            b"0\tchrOne\n1\tchrTwo\n"
         );
         let mut expected = b"XSEP".to_vec();
         for n in [1u32, 0, 1] {
             expected.extend(n.to_le_bytes());
         }
-        for n in [2u64, 7, 2, 0] {
+        for n in [2u64, 45, 2, 0] {
             expected.extend(n.to_le_bytes());
         }
-        for n in [0u32, 5] {
+        for n in [0u32, 32] {
             expected.extend(n.to_le_bytes());
         }
-        for n in [0u64, 5] {
+        for n in [0u64, 32] {
             expected.extend(n.to_le_bytes());
         }
         assert_eq!(fs::read(dir.path().join("seps.bin")).unwrap(), expected);
