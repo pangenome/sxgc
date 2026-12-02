@@ -328,3 +328,25 @@ being an engineering question.
 Everything so far: [`gates/receipts/pfp-scale/`](../gates/receipts/pfp-scale/).
 New arms go there as `<rung>-<ticket>-<grants>.json` with the decision line in
 the README, so the list above can be closed ticket by ticket.
+
+## Settled: do not re-benchmark these
+
+**SHARDS (`--shards N`) ARE A RESUMABILITY FEATURE, NOT A THROUGHPUT PATH.**
+Measured at 1 GB: K=1 501.67 s / 45.4 GB RSS; K=2 888.62 s / **171.1 GB RSS**
+(receipt: gates/receipts/bands/1g-k1-vs-k2.md). The shards ran concurrently inside one
+process, so each took an arena of its own and the peaks added - 3.8x the memory for a
+slower build. The trie replication that compounded it is fixed (incremental fold) and
+process-per-shard with K/C separated exists, but the memory argument stands: shards buy
+*finer units of loss*, not speed. A future proposal to re-run the K=1-vs-K>1 wall
+comparison FOR THROUGHPUT is closed.
+
+**The throughput lever is CONSUMER parallelism, and it is measured.**
+One consumer chain absorbed about a fifth of what the producer produced: tiled expansion
+333.44 s to real consumers vs 62.25 s to /dev/null for the same 12.00 GB of rows,
+producer concurrency 2.14 -> 7.35. Fusing context+finish into one process changed nothing
+(453.183 s fused C=1 vs 442.018 s piped), so transport was not the cost - the per-row
+encoder work was. C encoder workers behind ONE sequential scanner, byte-identical:
+  100 MB   41.353 s (C=1) -> 20.268 s (C=4)   2.04x
+  1 GB    453.183 s (C=1) -> 246.035 s (C=4)  1.84x   peak RSS 1,480,412 -> 2,161,260 KiB
+Receipt: xsa/tests/receipts/run_encoders.json. The consumer is still the limiter at C=4
+(producer 2.12 -> 3.85 cores, not 7.35).
