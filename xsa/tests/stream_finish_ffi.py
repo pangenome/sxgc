@@ -6,6 +6,7 @@ Usage: stream_finish_ffi.py XSA XSA_FINISH [C ...]
 import os
 from pathlib import Path
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -31,8 +32,8 @@ def check(root, text, frames, stride, chains):
 
     def run(args, data, inherited):
         return subprocess.run(args, input=data, cwd=root, env={**os.environ, 'XSA_SA_STRIDE': str(inherited)},
-                              capture_output=True, check=True, timeout=30).stdout
-    stream = run([XSA, 'stream-context', 'raw', '.'], frames, stride)
+                              capture_output=True, check=True, timeout=30)
+    stream = run([XSA, 'stream-context', 'raw', '.'], frames, stride).stdout
     assert stream[:len(frames)] == frames
     trailer = stream[len(frames):]
     m20len, = struct.unpack_from('<Q', trailer)
@@ -42,8 +43,12 @@ def check(root, text, frames, stride, chains):
     assert docs == 2 and len(m15) == m15len
     run([FINISH, '--from-rows', 'hist', 'plain.scratch', 'plain'], stream, stride)
     for c in chains:
-        run([XSA, 'stream-finish', 'raw', '.', 'hist', 'fused.scratch', 'fused', 'reserve', c, str(stride)],
+        result = run([XSA, 'stream-finish', 'raw', '.', 'hist', 'fused.scratch', 'fused', 'reserve', c, str(stride)],
             frames, 6 if stride == 10 else 10)  # argv, never inherited product configuration
+        if c != '1' and text == b'a'*n:
+            log = result.stderr.decode()
+            assert re.search(r'XSA_RUN_ENCODERS .* runs=2 ', log), log
+            assert int(re.search(r'row_cap_jobs=(\d+)', log)[1]) >= 2, log
         fused = (root/'fused').read_bytes()
         assert member(fused, 20) == m20 and member(fused, 15) == m15, 'FFI trailer borrow differs'
         assert struct.unpack_from('<Q', member(fused, 11)) == (stride,)

@@ -722,7 +722,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
             "--consumers" => {
                 let v = value("--consumers")?;
                 let c = v.to_str().and_then(|s| s.parse::<usize>().ok())
-                    .filter(|&n| n == 1).ok_or_else(|| usage("--consumers requires 1".into()))?;
+                    .filter(|n| (1..=64.min(affinity())).contains(n)).ok_or_else(|| usage("--consumers exceeds available CPUs or is outside 1..64".into()))?;
                 consumers = Some(c);
             }
             "--shards" | "-K" | "--bands" => {
@@ -2770,32 +2770,71 @@ struct ContextHooks {
     state: *mut std::ffi::c_void,
     rows: unsafe extern "C" fn(*mut std::ffi::c_void, u64, *const RowFrame, usize),
     finish: unsafe extern "C" fn(*mut std::ffi::c_void, *mut ContextTrailer),
+    source: *const std::ffi::c_void,
+    encode: unsafe extern "C" fn(*const std::ffi::c_void, u64, *const RowFrame, usize) -> *mut std::ffi::c_void,
+    join: unsafe extern "C" fn(*mut std::ffi::c_void, u64, usize, *mut std::ffi::c_void),
 }
 extern "C" {
     fn xsa_finish_context(hist: *const libc::c_char, scratch: *const libc::c_char, out: *const libc::c_char,
-        budget: *const libc::c_char, stride: u32, hooks: *const ContextHooks) -> libc::c_int;
+        budget: *const libc::c_char, stride: u32, consumers: u32, hooks: *const ContextHooks) -> libc::c_int;
 }
-struct FusedContext {
-    text: memmap2::Mmap, docs: Docs, trie: Option<ctx::Builder>, rows: u64, m20: Vec<u8>, m15: Vec<u8>,
+struct ContextSource { text: memmap2::Mmap, docs: Docs }
+struct FusedContext<'a> {
+    input: &'a ContextSource, trie: Option<ctx::Builder>, rows: u64, m20: Vec<u8>, m15: Vec<u8>,
+    forest: Vec<Option<ctx::FoldAcc>>,
+}
+fn context_builder() -> ctx::Builder {
+    let mut trie = ctx::Builder::new(8, 1000, 1000);
+    trie.set_source(ctx::SOURCE_IN_BUILD, 0); trie.set_boundary_aware();
+    trie
+}
+fn feed_batch(source: &ContextSource, trie: &mut ctx::Builder, batch: &[RowFrame]) {
+    for row in batch {
+        let p = row.pos as usize | (((row.tag as usize >> 9) & 2047) << 32);
+        if p > source.text.len() { die("stream-finish: row position exceeds mapped corpus"); }
+        context_position(trie, &source.text, &source.docs, p);
+    }
 }
 unsafe extern "C" fn fused_rows(state: *mut std::ffi::c_void, first: u64, batch: *const RowFrame, len: usize) {
     let f = &mut *state.cast::<FusedContext>();
     if first != f.rows { die("stream-finish: noncontiguous row batch"); }
-    let trie = f.trie.as_mut().unwrap();
-    for row in std::slice::from_raw_parts(batch, len) {
-        let p = row.pos as usize | (((row.tag as usize >> 9) & 2047) << 32);
-        if p > f.text.len() { die("stream-finish: row position exceeds mapped corpus"); }
-        context_position(trie, &f.text, &f.docs, p);
-    }
+    feed_batch(f.input,f.trie.as_mut().unwrap(),std::slice::from_raw_parts(batch,len));
     f.rows += len as u64;
+}
+unsafe extern "C" fn encode_context_window(source: *const std::ffi::c_void, first: u64, batch: *const RowFrame,
+                                           len: usize) -> *mut std::ffi::c_void {
+    let input = &*source.cast::<ContextSource>();
+    let mut trie = context_builder(); trie.set_window(first);
+    feed_batch(input,&mut trie,std::slice::from_raw_parts(batch,len));
+    Box::into_raw(Box::new(trie.finish_window(len as u64,input.text.len() as u64))).cast()
+}
+unsafe extern "C" fn join_context_window(state: *mut std::ffi::c_void, first: u64, len: usize, part: *mut std::ffi::c_void) {
+    let f = &mut *state.cast::<FusedContext>();
+    let mut upper = *Box::from_raw(part.cast::<ctx::FoldAcc>());
+    if f.rows != first || upper.rows()!=len as u64 { die("stream-finish: context windows are not a cover"); }
+    f.rows += len as u64;
+    for slot in &mut f.forest {
+        match slot.take() {
+            None => { *slot=Some(upper); return; }
+            Some(mut lower) => { lower.fold_window(upper); upper=lower; }
+        }
+    }
+    f.forest.push(Some(upper));
 }
 unsafe extern "C" fn fused_finish(state: *mut std::ffi::c_void, trailer: *mut ContextTrailer) {
     let f = &mut *state.cast::<FusedContext>();
-    let n = f.text.len() as u64;
+    let n = f.input.text.len() as u64;
     if f.rows != n+1 { die("stream-finish: missing context rows"); }
-    f.m20 = f.trie.take().unwrap().finish(f.rows, n).0;
-    let count = f.docs.starts.len()-1;
-    let m15 = docstarts::encode(&mut f.docs.starts[..count].iter().copied(), n,
+    f.m20 = if f.forest.is_empty() {
+        f.trie.take().unwrap().finish(f.rows, n).0
+    } else {
+        let mut parts = f.forest.drain(..).rev().flatten();
+        let mut lower = parts.next().unwrap();
+        for upper in parts { lower.fold_window(upper); }
+        lower.finish()
+    };
+    let count = f.input.docs.starts.len()-1;
+    let m15 = docstarts::encode(&mut f.input.docs.starts[..count].iter().copied(), n,
                                 docstarts::SAMPLE_STRIDE, Some(count as u64));
     f.m15 = m15.bytes;
     *trailer = ContextTrailer { m20: f.m20.as_ptr(), m20_size: f.m20.len(), m15: f.m15.as_ptr(),
@@ -2810,17 +2849,19 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
     };
     let stride = stride.parse::<u8>().ok().filter(|k| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(k))
         .ok_or_else(|| io::Error::other("invalid stream-finish m11 stride"))?;
-    if consumers != "1" { return Err(io::Error::other("stream-finish requires C=1")); }
+    let c = consumers.parse::<u32>().ok().filter(|c| (1..=64).contains(c))
+        .ok_or_else(|| io::Error::other("stream-finish requires 1..64 consumers"))?;
     let text = unsafe { memmap2::Mmap::map(&File::open(raw)?)? };
     let docs = Docs::load(map, text.len());
-    let mut trie = ctx::Builder::new(8, 1000, 1000);
-    trie.set_source(ctx::SOURCE_IN_BUILD, 0); trie.set_boundary_aware();
-    let mut state = FusedContext { text, docs, trie: Some(trie), rows: 0, m20: vec![], m15: vec![] };
-    let hooks = ContextHooks { state: (&mut state as *mut FusedContext).cast(), rows: fused_rows, finish: fused_finish };
+    let source = ContextSource { text, docs };
+    let mut state = FusedContext { input: &source, trie: (c==1).then(context_builder), rows: 0,
+        m20: vec![], m15: vec![], forest: vec![] };
+    let hooks = ContextHooks { state: (&mut state as *mut FusedContext).cast(), rows: fused_rows, finish: fused_finish,
+                               source: (&source as *const ContextSource).cast(), encode: encode_context_window, join: join_context_window };
     let paths: Vec<_> = [hist,scratch,out,budget].iter().map(|p| std::ffi::CString::new(p.as_bytes()))
         .collect::<Result<_,_>>()?;
     let rc = unsafe { xsa_finish_context(paths[0].as_ptr(),paths[1].as_ptr(),paths[2].as_ptr(),
-                                         paths[3].as_ptr(),stride.into(), &hooks) };
+                                         paths[3].as_ptr(),stride.into(),c, &hooks) };
     if rc != 0 { return Err(io::Error::other(format!("row finisher returned {rc}"))); }
     Ok(())
 }

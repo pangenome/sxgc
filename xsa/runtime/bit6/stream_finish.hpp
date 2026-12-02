@@ -52,6 +52,12 @@ struct ContextHooks {
     void* state;
     void (*rows)(void*,uint64_t,const Frame*,size_t);
     void (*finish)(void*,ContextTrailer*);
+    // Worker callbacks borrow ONLY immutable source and their own frame batch.
+    // encode returns one opaque Rust-owned partial; drain passes it exactly once
+    // to join on the scanner thread. No row pointer survives a callback.
+    const void* source;
+    void* (*encode)(const void*,uint64_t,const Frame*,size_t);
+    void (*join)(void*,uint64_t,size_t,void*);
 };
 
 // --------------------------------------------------------------- group carry
@@ -197,7 +203,11 @@ struct Blocks {
         out.append(header.data(),header.size());
     }
     void flush() { out.append(buffer.data(),buffer.size()); buffer.clear(); }
-    void block() {
+    static void encode_run(const M1Code& code,BitsOut& heads,BitsOut& lengths,uint8_t c,uint64_t len) {
+        heads.msb(code.codes[c],unsigned(code.lens[c])); lengths.gamma(len);
+    }
+    static void encode_block(BitsOut& heads,BitsOut& lengths,std::vector<uint8_t>& buffer,
+                             std::vector<std::array<uint64_t,2>>& directory,uint64_t& payload) {
         heads.pad(); lengths.pad();
         pf_check(heads.bitPos<=65535 && lengths.bitPos<=65535,"v10 block bit counts overflow");
         directory.push_back({payload,heads.bitPos | lengths.bitPos<<32});
@@ -206,6 +216,9 @@ struct Blocks {
         size_t bytes = heads.mem.size()+lengths.mem.size(), pad = (0-bytes)&7;
         buffer.insert(buffer.end(),pad,0); payload += bytes+pad;
         heads.mem.clear(); lengths.mem.clear(); heads.bitPos = lengths.bitPos = 0;
+    }
+    void block() {
+        encode_block(heads,lengths,buffer,directory,payload);
         if (buffer.size()>=1<<20) flush();
     }
     // Continue the writer that produced this carry: its global run index, the
@@ -220,8 +233,8 @@ struct Blocks {
             samples.lastSample[c] = g.lastSample[c]; samples.lastSampleOcc[c] = g.lastSampleOcc[c];
         }
     }
-    void add(const NRun& r) {
-        const uint64_t gk = run_base + runs;                 // this run's global index
+    void observe(const NRun& r) {
+        const uint64_t gk = run_base + runs++;                 // this run's global index
         const uint64_t previous_occ = samples.lastSampleOcc[r.c], previous_group = sample_group[r.c];
         const uint64_t previous_run = samples.lastSample[r.c];
         samples.observe(gk,r.c,r.len);
@@ -235,19 +248,114 @@ struct Blocks {
             sample_group[r.c] = group;
         }
         if (!(gk%(1ULL<<sa_stride))) sparse.push_back(r.t);
-        heads.msb(code.codes[r.c],unsigned(code.lens[r.c])); lengths.gamma(r.len);
-        if (!(++runs%M1_BLOCK_RUNS)) block();
     }
-    void finish(bool last) {
+    void add(const NRun& r) {
+        observe(r); encode_run(code,heads,lengths,r.c,r.len);
+        if (!(runs%M1_BLOCK_RUNS)) block();
+    }
+    void finish(bool last,bool encoded=false) {
         // The stream ends here: every entry an earlier group left open is closed
         // by the final symbol counts, exactly as write() closes this group's own.
         if (last) for (unsigned c=0; c<256; ++c)
             if (sample_group[c] != NO_GROUP && sample_group[c] != group)
                 fixes.push_back({sample_group[c], samples.lastSample[c], c, samples.occ[c] - samples.lastSampleOcc[c]});
-        if (runs%M1_BLOCK_RUNS) block();
+        if (!encoded && runs%M1_BLOCK_RUNS) block();
         if (!buffer.empty()) flush();
         out.append(directory.data(),16*directory.size()); out.ms[0].count = runs;
         std::vector<std::array<uint64_t,2>>().swap(directory);
+    }
+};
+
+// The scanner owns SweepImpl and StreamRunIndex for the entire product. Only
+// closed runs enter the m1 jobs. Up to one incomplete block stays here across
+// jobs; context for a long open run can leave in capped batches before its
+// single record is known. Each lane owns one job, with one more being filled.
+struct RunEncoders {
+    static constexpr size_t ROW_CAP=65536, RUN_CAP=16*M1_BLOCK_RUNS;
+    struct Record { uint64_t len, head, tail, top, interior; uint8_t code; };
+    struct Job {
+        uint64_t first=0;
+        std::vector<Frame> rows;
+        std::vector<Record> runs;
+        std::vector<uint8_t> bytes;
+        std::vector<std::array<uint64_t,2>> directory;
+        void* partial=nullptr;
+    };
+    struct Lane {
+        Job job;
+        std::mutex mu;
+        std::condition_variable cv;
+        bool work=false, done=false, stop=false;
+        std::thread thread;
+    };
+    Blocks& blocks; const ContextHooks& ctx;
+    std::vector<Lane> lanes;
+    Job filling;
+    std::vector<Record> pending;
+    uint64_t sent=0,drained=0,rows=0,encoded_runs=0,cap_jobs=0;
+
+    RunEncoders(unsigned c,Blocks& b,const ContextHooks& hooks) : blocks(b),ctx(hooks),lanes(c) {
+        for (auto& lane:lanes) lane.thread=std::thread([this,&lane]{
+            std::unique_lock<std::mutex> lock(lane.mu);
+            for (;;) {
+                lane.cv.wait(lock,[&]{return lane.work||lane.stop;});
+                if (lane.stop) return;
+                lock.unlock();
+                Job& j=lane.job;
+                BitsOut heads,lengths; uint64_t bytes=0;
+                for (size_t i=0;i<j.runs.size();++i) {
+                    const auto& r=j.runs[i];
+                    Blocks::encode_run(blocks.code,heads,lengths,r.code,r.len);
+                    if ((i+1)%M1_BLOCK_RUNS==0 || i+1==j.runs.size())
+                        Blocks::encode_block(heads,lengths,j.bytes,j.directory,bytes);
+                }
+                if (!j.rows.empty())
+                    j.partial=ctx.encode(ctx.source,j.first,j.rows.data(),j.rows.size());
+                lock.lock(); lane.work=false; lane.done=true; lane.cv.notify_one();
+            }
+        });
+    }
+    ~RunEncoders() {
+        for (auto& l:lanes) {std::lock_guard<std::mutex> lock(l.mu); l.stop=true; l.cv.notify_one();}
+        for (auto& l:lanes) l.thread.join();
+    }
+    void drain() {
+        Lane& l=lanes[drained%lanes.size()];
+        std::unique_lock<std::mutex> lock(l.mu); l.cv.wait(lock,[&]{return l.done;});
+        auto& j=l.job;
+        for (auto d:j.directory) { d[0]+=blocks.payload; blocks.directory.push_back(d); }
+        blocks.buffer.insert(blocks.buffer.end(),j.bytes.begin(),j.bytes.end());
+        blocks.payload+=j.bytes.size(); encoded_runs+=j.runs.size();
+        if (blocks.buffer.size()>=1<<20) blocks.flush();
+        if (j.partial) ctx.join(ctx.state,j.first,j.rows.size(),j.partial);
+        j.partial=nullptr; j.rows.clear(); j.runs.clear(); j.bytes.clear(); j.directory.clear();
+        l.done=false; ++drained;
+    }
+    void submit() {
+        if (filling.rows.empty() && filling.runs.empty()) return;
+        if (sent-drained==lanes.size()) drain();
+        Lane& l=lanes[sent%lanes.size()];
+        std::lock_guard<std::mutex> lock(l.mu);
+        filling.first=rows-filling.rows.size(); std::swap(l.job,filling);
+        ++sent; l.work=true; l.cv.notify_one();
+    }
+    void row(Frame f) {
+        filling.rows.push_back(f); ++rows;
+        if (filling.rows.size()==ROW_CAP) { ++cap_jobs; submit(); }
+    }
+    void closed(const NRun& r,uint64_t top,uint64_t interior) {
+        pending.push_back({r.len,r.h,r.t,top,interior,r.c});
+        if (pending.size()!=M1_BLOCK_RUNS) return;
+        filling.runs.insert(filling.runs.end(),pending.begin(),pending.end()); pending.clear();
+        if (filling.runs.size()==RUN_CAP) submit();
+    }
+    void finish() {
+        filling.runs.insert(filling.runs.end(),pending.begin(),pending.end()); pending.clear();
+        submit(); while (drained<sent) drain();
+        pf_check(encoded_runs==blocks.runs && rows==blocks.samples.row,"run encoder coverage");
+        fprintf(stderr,"XSA_RUN_ENCODERS consumers=%zu jobs=%" PRIu64 " rows=%" PRIu64 " runs=%" PRIu64
+                " row_cap=%zu run_cap=%zu row_cap_jobs=%" PRIu64 " max_live_jobs=%zu\n",
+                lanes.size(),sent,rows,encoded_runs,ROW_CAP,RUN_CAP,cap_jobs,lanes.size()+1);
     }
 };
 
@@ -685,7 +793,7 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
 // a row spool: 12 B per row is 1.2 TB at 100 GB to duplicate a transient stream.
 static int finish_row_stream(const char* histogram,const char* scratch,const char* output,
                              const rowfinish::RowRange& range = {},
-                             const rowfinish::ContextHooks* ctx = nullptr, unsigned sa_stride = pf_sa_stride()) {
+                             const rowfinish::ContextHooks* ctx = nullptr, unsigned sa_stride = pf_sa_stride(), unsigned consumers=1) {
     using namespace rowfinish;
     const double t_entry=now_s();
     CorpusCodes codes(histogram);
@@ -730,6 +838,8 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     }
     ContainerOut out(output,10,true); out.hashDiagnostics=false;
     Blocks blocks(out,freq,sa_stride);
+    std::unique_ptr<RunEncoders> enc;
+    if (consumers>1) enc=std::make_unique<RunEncoders>(consumers,blocks,*ctx);
     blocks.restore(carry,from);   // the default carry is a cold writer
     std::optional<WitnessBitmap> bitmap;
     // A group owns its fragment: an append-only array of the text positions IT
@@ -775,6 +885,11 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     }
     double spend_add=0,spend_sweep=0;
     auto close_run=[&]{if(run.len){
+        if (enc) {
+            blocks.observe(run); sweep.advance(run,top,interior); enc->closed(run,top,interior);
+            if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
+            return;
+        }
         double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);
         if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
         spend_add+=m-s;spend_sweep+=now_s()-m;
@@ -807,12 +922,13 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
                      "declares a run boundary after code " + std::to_string(int(carry.c)) +
                      " but this row's code is " + std::to_string(int(run.c)) + " (" +
                      std::to_string(run.len) + " rows in the open run)");
+        if (enc) enc->row(f);
         ++arrived;
     };
     if (!group) {
         if (!range.witness_budget_file.empty()) {
             row(first_frame,0);
-            if(ctx) ctx->rows(ctx->state,0,&first_frame,1);
+            if(ctx && !enc) ctx->rows(ctx->state,0,&first_frame,1);
         }
         for(uint64_t rank=from+arrived;rank<to;) {
             size_t take=std::min<uint64_t>(packet.size(),to-rank);double s=now_s();
@@ -820,7 +936,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             spend_read+=now_s()-s;s=now_s();
             for(size_t j=0;j<take;++j,++rank) row(packet[j],rank);
             spend_row+=now_s()-s;
-            if(ctx) ctx->rows(ctx->state,rank-take,packet.data(),take);
+            if(ctx && !enc) ctx->rows(ctx->state,rank-take,packet.data(),take);
         }
     } else {
         // THE BAND ARM IS EOF-TERMINATED. Read whole rows until end of file, then hold
@@ -858,7 +974,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     bool boundary_fresh=range.end_fresh;
     unsigned boundary_code=0;
     if (to==n) {
-        close_run();double sweep_s=now_s();sweep.finish();blocks.finish(true);
+        close_run();double sweep_s=now_s();sweep.finish();
+        if (enc) enc->finish();
+        blocks.finish(true,enc!=nullptr);
         if (pending_probe) pending_probe->report(n);
         sweep_finish_s=now_s()-sweep_s;
     } else if (boundary_fresh) {
@@ -955,11 +1073,11 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
 
 #ifdef XSA_ROW_LIBRARY
 extern "C" int xsa_finish_context(const char* hist,const char* scratch,const char* output,
-                                  const char* budget,unsigned stride,const rowfinish::ContextHooks* ctx) {
+                                  const char* budget,unsigned stride,unsigned consumers,const rowfinish::ContextHooks* ctx) {
     try {
         pf_check(stride>=PF_SA_STRIDE_MIN && stride<=PF_SA_STRIDE_MAX,"invalid fused m11 stride");
         rowfinish::RowRange range; range.witness_budget_file=budget;
-        return finish_row_stream(hist,scratch,output,range,ctx,stride);
+        return finish_row_stream(hist,scratch,output,range,ctx,stride,consumers);
     } catch(const std::exception& e) {
         fprintf(stderr,"FATAL stream-finish: %s\n",e.what()); return 1;
     }
