@@ -53,8 +53,8 @@ struct Text {
 template<class Symbol> struct Compare {
     Text text; U bytes;
     Compare(const uint8_t* p,U n,size_t pages=0):text(p,n,pages),bytes(n) {}
-    // Byte/symbol walk over `inside` bytes from two absolute offsets, through the
-    // resident pages. Only the bytes the keys did NOT already settle are read.
+    // Byte/symbol walk over `inside` bytes from two absolute offsets. Only the
+    // bytes the keys did NOT already settle are read.
     int lexical(U pa,U pb,U inside) {
         constexpr U S=sizeof(Symbol);
         const uint8_t* a=text.at(pa,inside); const uint8_t* b=text.at(pb,inside);
