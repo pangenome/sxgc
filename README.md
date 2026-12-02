@@ -1,7 +1,7 @@
 # sxgc — χ marks the fork
 
-**Suffixient-array (χ) indexes at pangenome scale: built from scratch in one
-command, proven correct in Lean, and bounded from below for the first time.**
+**Suffixient-array (χ) indexes at pangenome scale: built in one command, proved in
+Lean, and bounded from below for the first time.**
 
 Almost every byte of a corpus is *forced* — given its left context, only one
 continuation occurs. The freedom is a sparse skeleton of *forks*, and χ (the
@@ -14,23 +14,52 @@ position-answering system *must* consult.
 
 ## What you can do today
 
+The crate is **not published**; install from a checkout:
+
 ```sh
-cargo install xsa                                # complete product, all stages vendored
-xsa build --tape -i pile.txt -s /scratch/pile \
-           --docs-map pilemap/ --trie-depth 8 --trie-min-support 1000
-                                                  # ONE command: corpus in, one container out;
-                                                  # trie + document structure embedded IN-BUILD
-xsa query  pile.sxi2 --count "the "               # instant counts, straight from mmap
-xsa consult --container pile.sxi2 --windows w.jsonl --output rows.tsv
-                                                  # bounded batch contexts (the Emender surface)
-xsa branch-of pile.sxi2 "the qu" --batch         # trie-backed continuation branches
-xsa search pile.sxi2 --pattern " function " --corpus
-                                                  # every occurrence, boundary law enforced,
-                                                  # --exclude-source to leave a document out
-xsa mem    pile.sxi2 "the quick brown fox"          # maximal exact matches (widths + positions)
+cargo install --path xsa --offline --locked   # from this repository
+xsa --version                                 # version + git describe of that build
 ```
 
-**Builder design:** [The parse is the tape](TAPE_VISION.md). The target for `xsa build` is to sort the integer prefix-free parse and stream the byte-level index from that order. The existing `--tape` rehearsal sorted raw positions. [`xsa build --pfp`](docs/build-pfp.md) constructs a lexical overlapping PFP tape, recursively ranks its IDs when the census warrants another level, and induces v10 rows from parse ranks and dictionary representatives. Its current rank/row-view workspace limits and the earlier rolling measurements are separate from qualification of the target `xsa build`.
+One command, corpus in, one container out:
+
+```sh
+xsa build --pfp corpus.bin  --docs-map map/ -o pile.sxi2    # raw bytes + XSEP map
+xsa build --agc yeast235.agc -o yeast.sxi2                   # AGC archive, adapter in Rust
+```
+
+`--pfp` is the product path (`--tape`, `--bin` select the raw routes). `-m` and `-T`
+are optional and discovered from the machine when omitted; only genuinely
+unadaptable limits refuse (an existing output, an unreadable input, ENOSPC).
+`--consumers N` parallelises emission. `--shards N` is a **resumability** feature,
+not a throughput one (see `docs/pfp-emission-speedups.md`).
+
+Then, over the finished container:
+
+```sh
+xsa stats pile.sxi2                     # header, member table, χ/r law check
+xsa query pile.sxi2 "the "              # counts straight from mmap
+xsa mem   pile.sxi2 "the quick brown"   # maximal exact matches: widths + positions
+xsa matches pile.sxi2 --doc 42 --corpus pile.bin     # every occurrence in one document
+xsa read  pile.sxi2 --node <token> --corpus pile.bin # continuation text at a trie node
+xsa branches pile.sxi2 --contexts ctx.txt           # trie-backed continuation branches
+xsa consult --container pile.sxi2 --windows w.jsonl --output rows.tsv
+```
+
+## State of the build — measured, not aspirational
+
+- **Byte-reproducible products**: 100 MB `ee8d83b1…`, 1 GB `5aa10baceb…`,
+  10 GB `5f133df3…`; regenerated on every change that touches the bytes.
+- **Parse is ONE pass** (`count_passes=1`), one text access per page
+  (`PFP_GATHER`), 0 spilled at a 380 GiB grant on 100 GB.
+- **Ordering** fills 32 lanes at ~2% spread; the adaptive w-byte radix replaced the
+  indivisible two-byte cell, so `-m 256M` produces the same product as `-m 2G`.
+- **Emission**: `--consumers 4` is **2.55×** at 10 GB with peak RSS flat
+  (`gates/receipts/pfp-scale/consumers-10g.md`).
+- **Genomic adapter**: `--agc` decodes in Rust, no interpreter in the path; 89 MB
+  AGC → 3.34 GB corpus, 9,901 contigs, byte-identical to the manual conversion.
+- **Formal**: the ordering spine, the recursion, END handling and the document
+  accumulator's monoid laws are proved in `lean/` — no `sorry`, no new axioms.
 
 ### One container format, and nothing else
 
