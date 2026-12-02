@@ -15,11 +15,11 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
+pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [--shards N] [-v] [RAW]
+                       [-m SIZE] [--consumers C] [--shards N] [-v] [RAW]
 
        xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]
 
@@ -48,6 +48,8 @@ options:
                         of a cgroup memory.max when one exists; an explicit size
                         is an upper bound the stages respect, never a required
                         declaration)
+  --consumers C         in-process run encoding on one unsharded product; omit for
+                        the original piped single chain (1..64, limited by CPU affinity)
   --shards N            shard-parallel emission: the row stream is split into N
                         independent jobs (SHARDS), each written beside its own
                         context worker and assembled into the one container
@@ -236,6 +238,7 @@ struct Options {
     threads: usize,
     sort_memory: Option<u64>,
     bands: usize,
+    consumers: Option<usize>,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
     verbose: bool,
@@ -650,6 +653,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut threads = None;
     let mut sort_memory = None;
     let mut bands = 1usize;
+    let mut consumers = None;
     let mut band_concurrency = None;
     let mut band_memory = None;
     let mut verbose = false;
@@ -714,6 +718,12 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = value(&name)?;
                 let v = v.to_string_lossy();
                 sort_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument -m/--sort-memory: {m}")))?);
+            }
+            "--consumers" => {
+                let v = value("--consumers")?;
+                let c = v.to_str().and_then(|s| s.parse::<usize>().ok())
+                    .filter(|n| (1..=64.min(affinity())).contains(n)).ok_or_else(|| usage("--consumers exceeds available CPUs or is outside 1..64".into()))?;
+                consumers = Some(c);
             }
             "--shards" | "-K" | "--bands" => {
                 if name != "--shards" {
@@ -787,7 +797,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         Some(_) => return Err(usage("thread count exceeds available CPUs or the 64-worker limit".into())),
         None => 4.min(cpus),
     };
+    if bands > 1 && consumers.is_some() {
+        return Err(usage("--consumers selects the unsharded stream; omit it with --shards > 1".into()));
+    }
     Ok(Options {
+        consumers,
         source,
         output: output.unwrap(),
         tmpdir,
@@ -856,9 +870,10 @@ fn pipeline(commands: &[Vec<OsString>], log: &Log) -> Result<(), Fail> {
 fn pipeline_from(commands: &[Vec<OsString>], log: &Log, input: Option<&Path>) -> Result<(), Fail> {
     let mut children: Vec<Option<Child>> = commands.iter().map(|_| None).collect();
     let mut previous: Option<ChildStdout> = None;
+    let started = Instant::now();
     let mut result = spawn_stages(commands, log, &mut children, &mut previous, input);
     if result.is_ok() {
-        result = wait_stages(commands, &mut children);
+        result = wait_stages(commands, &mut children, started);
     }
     drop(previous);
     for slot in children.iter_mut() {
@@ -905,14 +920,15 @@ fn spawn_stages(
     Ok(())
 }
 
-fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>]) -> Result<(), Fail> {
+fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>], started: Instant) -> Result<(), Fail> {
     loop {
         check_signal()?;
         if children.iter().all(|c| c.is_none()) {
             return Ok(());
         }
         let mut status: libc::c_int = 0;
-        let pid = unsafe { libc::waitpid(-1, &mut status, 0) };
+        let mut usage = std::mem::MaybeUninit::<libc::rusage>::uninit();
+        let pid = unsafe { libc::wait4(-1, &mut status, 0, usage.as_mut_ptr()) };
         if pid < 0 {
             let e = io::Error::last_os_error();
             if e.kind() == io::ErrorKind::Interrupted {
@@ -923,6 +939,18 @@ fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>]) -> Re
         let index = children.iter().position(|c| c.as_ref().is_some_and(|c| c.id() as libc::pid_t == pid));
         let Some(index) = index else { continue };
         children[index] = None;
+        // pfp_rows is the first child; wall starts just before pipeline spawn.
+        // wait4 accounts every producer thread without a /proc sampling race.
+        let producer = Path::new(&commands[index][0]).file_name().is_some_and(|s| s=="pfp_rows");
+        let fused = commands[index].get(1).is_some_and(|s| s=="stream-finish");
+        if producer || fused {
+            let u = unsafe { usage.assume_init() };
+            let cpu = (u.ru_utime.tv_sec+u.ru_stime.tv_sec) as f64 +
+                (u.ru_utime.tv_usec+u.ru_stime.tv_usec) as f64*1e-6;
+            let wall = started.elapsed().as_secs_f64();
+            resume_note(&format!("PFP_CHILD_USAGE stage={} cpu_s={cpu:.6} pipeline_elapsed_s={wall:.6} cores={:.3} peak_rss_kib={}",
+                                if producer {"pfp_rows"} else {"stream-finish"}, cpu/wall, u.ru_maxrss));
+        }
         let code = exit_code(status);
         if code != 0 {
             // Same shape as before: the stage binary's name and its first argument.
@@ -2631,33 +2659,29 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 n + 1,
                 checkpoint.display()
             ));
-            phases.run(
-                emit_name,
-                &[
-                    vec![
-                        tool(&tools, "pfp_rows"),
-                        path_arg(&raw),
-                        path_arg(&cols),
-                        workers.clone().into(),
-                        grant.at("emit").to_string().into(),
-                        cap.to_string().into(),
-                        "--checkpoint".into(),
-                        path_arg(&checkpoint),
-                        "--witness-budget-file".into(),
-                        path_arg(&witness_budget),
-                    ],
-                    vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&docs_map)],
-                    vec![
-                        tool(&tools, "xsa_finish"),
-                        "--from-rows".into(),
-                        path_arg(&hist),
-                        path_arg(&tmp.join("stream")),
-                        path_arg(&index),
-                        "--witness-budget-file".into(),
-                        path_arg(&witness_budget),
-                    ],
-                ],
-            )?;
+            let mut pipeline = vec![vec![
+                tool(&tools, "pfp_rows"),
+                path_arg(&raw),
+                path_arg(&cols),
+                workers.clone().into(),
+                grant.at("emit").to_string().into(),
+                cap.to_string().into(),
+                "--checkpoint".into(),
+                path_arg(&checkpoint),
+                "--witness-budget-file".into(),
+                path_arg(&witness_budget),
+            ]];
+            if let Some(c) = a.consumers {
+                phases.note(&format!("build --pfp: stream-finish consumers={c} sa_stride={sa_stride}"));
+                pipeline.push(vec![exe.into_os_string(), "stream-finish".into(), path_arg(&raw),
+                    path_arg(&docs_map), path_arg(&hist), path_arg(&tmp.join("stream")),
+                    path_arg(&index), path_arg(&witness_budget), c.to_string().into(), sa_stride.to_string().into()]);
+            } else {
+                pipeline.push(vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&docs_map)]);
+                pipeline.push(vec![tool(&tools, "xsa_finish"), "--from-rows".into(), path_arg(&hist),
+                    path_arg(&tmp.join("stream")), path_arg(&index), "--witness-budget-file".into(), path_arg(&witness_budget)]);
+            }
+            phases.run(emit_name, &pipeline)?;
             fs::remove_file(&witness_budget).map_err(|e| format!("{}: {e}", witness_budget.display()))?;
         }
         journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
@@ -2743,6 +2767,119 @@ impl Docs {
     }
 }
 
+// Same prefix and document-clamp operation in the legacy pipe and fused callback.
+fn context_position(trie: &mut ctx::Builder, text: &[u8], docs: &Docs, p: usize) {
+    let rem = text.len() - p;
+    let (doc, avail) = if rem == 0 { (0, u64::MAX) } else { docs.at(p) };
+    trie.feed(&text[p..p + rem.min(9)], rem as u64, avail, doc);
+}
+
+// Mirrors rowfinish::{Frame,ContextTrailer,ContextHooks} in stream_finish.hpp.
+#[repr(C)]
+struct RowFrame { pos: u32, lcp: u32, tag: u32 }
+#[repr(C)]
+struct ContextTrailer { m20: *const u8, m20_size: usize, m15: *const u8, m15_size: usize, docs: u64 }
+#[repr(C)]
+struct ContextHooks {
+    state: *mut std::ffi::c_void,
+    rows: unsafe extern "C" fn(*mut std::ffi::c_void, u64, *const RowFrame, usize),
+    finish: unsafe extern "C" fn(*mut std::ffi::c_void, *mut ContextTrailer),
+    source: *const std::ffi::c_void,
+    encode: unsafe extern "C" fn(*const std::ffi::c_void, u64, *const RowFrame, usize) -> *mut std::ffi::c_void,
+    join: unsafe extern "C" fn(*mut std::ffi::c_void, u64, usize, *mut std::ffi::c_void),
+}
+extern "C" {
+    fn xsa_finish_context(hist: *const libc::c_char, scratch: *const libc::c_char, out: *const libc::c_char,
+        budget: *const libc::c_char, stride: u32, consumers: u32, hooks: *const ContextHooks) -> libc::c_int;
+}
+struct ContextSource { text: memmap2::Mmap, docs: Docs }
+struct FusedContext<'a> {
+    input: &'a ContextSource, trie: Option<ctx::Builder>, rows: u64, m20: Vec<u8>, m15: Vec<u8>,
+    forest: Vec<Option<ctx::FoldAcc>>,
+}
+fn context_builder() -> ctx::Builder {
+    let mut trie = ctx::Builder::new(8, 1000, 1000);
+    trie.set_source(ctx::SOURCE_IN_BUILD, 0); trie.set_boundary_aware();
+    trie
+}
+fn feed_batch(source: &ContextSource, trie: &mut ctx::Builder, batch: &[RowFrame]) {
+    for row in batch {
+        let p = row.pos as usize | (((row.tag as usize >> 9) & 2047) << 32);
+        if p > source.text.len() { die("stream-finish: row position exceeds mapped corpus"); }
+        context_position(trie, &source.text, &source.docs, p);
+    }
+}
+unsafe extern "C" fn fused_rows(state: *mut std::ffi::c_void, first: u64, batch: *const RowFrame, len: usize) {
+    let f = &mut *state.cast::<FusedContext>();
+    if first != f.rows { die("stream-finish: noncontiguous row batch"); }
+    feed_batch(f.input,f.trie.as_mut().unwrap(),std::slice::from_raw_parts(batch,len));
+    f.rows += len as u64;
+}
+unsafe extern "C" fn encode_context_window(source: *const std::ffi::c_void, first: u64, batch: *const RowFrame,
+                                           len: usize) -> *mut std::ffi::c_void {
+    let input = &*source.cast::<ContextSource>();
+    let mut trie = context_builder(); trie.set_window(first);
+    feed_batch(input,&mut trie,std::slice::from_raw_parts(batch,len));
+    Box::into_raw(Box::new(trie.finish_window(len as u64,input.text.len() as u64))).cast()
+}
+unsafe extern "C" fn join_context_window(state: *mut std::ffi::c_void, first: u64, len: usize, part: *mut std::ffi::c_void) {
+    let f = &mut *state.cast::<FusedContext>();
+    let mut upper = *Box::from_raw(part.cast::<ctx::FoldAcc>());
+    if f.rows != first || upper.rows()!=len as u64 { die("stream-finish: context windows are not a cover"); }
+    f.rows += len as u64;
+    for slot in &mut f.forest {
+        match slot.take() {
+            None => { *slot=Some(upper); return; }
+            Some(mut lower) => { lower.fold_window(upper); upper=lower; }
+        }
+    }
+    f.forest.push(Some(upper));
+}
+unsafe extern "C" fn fused_finish(state: *mut std::ffi::c_void, trailer: *mut ContextTrailer) {
+    let f = &mut *state.cast::<FusedContext>();
+    let n = f.input.text.len() as u64;
+    if f.rows != n+1 { die("stream-finish: missing context rows"); }
+    f.m20 = if f.forest.is_empty() {
+        f.trie.take().unwrap().finish(f.rows, n).0
+    } else {
+        let mut parts = f.forest.drain(..).rev().flatten();
+        let mut lower = parts.next().unwrap();
+        for upper in parts { lower.fold_window(upper); }
+        lower.finish()
+    };
+    let count = f.input.docs.starts.len()-1;
+    let m15 = docstarts::encode(&mut f.input.docs.starts[..count].iter().copied(), n,
+                                docstarts::SAMPLE_STRIDE, Some(count as u64));
+    f.m15 = m15.bytes;
+    *trailer = ContextTrailer { m20: f.m20.as_ptr(), m20_size: f.m20.len(), m15: f.m15.as_ptr(),
+                                m15_size: f.m15.len(), docs: m15.docs };
+}
+
+/// Private argv: RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE. Native code
+/// reads the producer pipe exactly once. Both memory owners live until it returns.
+pub fn stream_finish(args: &[String]) -> io::Result<()> {
+    let [raw, map, hist, scratch, out, budget, consumers, stride] = args else {
+        return Err(io::Error::other("stream-finish requires RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE"));
+    };
+    let stride = stride.parse::<u8>().ok().filter(|k| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(k))
+        .ok_or_else(|| io::Error::other("invalid stream-finish m11 stride"))?;
+    let c = consumers.parse::<u32>().ok().filter(|c| (1..=64).contains(c))
+        .ok_or_else(|| io::Error::other("stream-finish requires 1..64 consumers"))?;
+    let text = unsafe { memmap2::Mmap::map(&File::open(raw)?)? };
+    let docs = Docs::load(map, text.len());
+    let source = ContextSource { text, docs };
+    let mut state = FusedContext { input: &source, trie: (c==1).then(context_builder), rows: 0,
+        m20: vec![], m15: vec![], forest: vec![] };
+    let hooks = ContextHooks { state: (&mut state as *mut FusedContext).cast(), rows: fused_rows, finish: fused_finish,
+                               source: (&source as *const ContextSource).cast(), encode: encode_context_window, join: join_context_window };
+    let paths: Vec<_> = [hist,scratch,out,budget].iter().map(|p| std::ffi::CString::new(p.as_bytes()))
+        .collect::<Result<_,_>>()?;
+    let rc = unsafe { xsa_finish_context(paths[0].as_ptr(),paths[1].as_ptr(),paths[2].as_ptr(),
+                                         paths[3].as_ptr(),stride.into(),c, &hooks) };
+    if rc != 0 { return Err(io::Error::other(format!("row finisher returned {rc}"))); }
+    Ok(())
+}
+
 pub fn context(raw: &str, map: &str) -> io::Result<()> {
     let file = File::open(raw)?;
     let text = unsafe { memmap2::Mmap::map(&file)? }; // writer has closed the corpus
@@ -2801,9 +2938,7 @@ pub fn context(raw: &str, map: &str) -> io::Result<()> {
                     "row position exceeds corpus",
                 ));
             }
-            let rem = n - p;
-            let (doc, avail) = if rem == 0 { (0, u64::MAX) } else { docs.at(p) };
-            trie.feed(&text[p..p + rem.min(9)], rem as u64, avail, doc);
+            context_position(&mut trie, &text, &docs, p);
         }
         feed_s += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();

@@ -836,6 +836,7 @@ pub struct Builder {
     /// partial instead of a member. A member drops nodes below `min_support` and
     /// only stores summaries, neither of which a merge can undo.
     slice: bool,
+    window_first: Option<u64>,
     /// the retained trie, in the emit order a member would number it
     nodes: Vec<Retained>,
     /// the accumulators of `nodes`, out of line (see `DocStore`)
@@ -884,6 +885,7 @@ impl Builder {
             source_mem: 0,
             boundary_aware: 0,
             slice: false,
+            window_first: None,
             nodes: Vec::new(),
             dstore: DocStore::new(),
         }
@@ -894,6 +896,13 @@ impl Builder {
     /// the member the same rows produce in one pass.
     pub fn set_slice(&mut self) {
         self.slice = true;
+    }
+
+    /// Retain both ends of a sorted in-process window, even below support.
+    pub fn set_window(&mut self, first: u64) {
+        self.set_slice();
+        self.set_first_row(first);
+        self.window_first = Some(first);
     }
 
     /// The global rank of the first row this builder is fed. Node row numbers, and
@@ -944,7 +953,7 @@ impl Builder {
         let top = m.min(self.depth);
         need(keep <= top, "builder: keep above top");
         while self.stack.len() > keep {
-            self.close_one();
+            self.close_one(false);
         }
         need(self.stack.len() == keep, "builder: stack/prefix invariant");
         for d in (keep + 1)..=top {
@@ -995,7 +1004,7 @@ impl Builder {
         self.row += 1;
     }
 
-    fn close_one(&mut self) {
+    fn close_one(&mut self, right_edge: bool) {
         let lv = self.stack.pop().expect("builder: close on empty stack");
         let depth = self.stack.len() + 1;
         let count = lv.count;
@@ -1015,6 +1024,12 @@ impl Builder {
                 return;
             }
             last.count = count;
+        }
+        // A sorted prefix closed strictly inside this window cannot recur in
+        // either neighbour. Its count is already on the parent edge above.
+        // Preserve both edge paths even below support: only they can grow.
+        if self.window_first.is_some_and(|first| lv.start != first) && !right_edge && count < self.min_support {
+            return;
         }
         let id = if self.slice {
             // retain the node whatever `min_support` says: the other slice may be
@@ -1091,7 +1106,7 @@ impl Builder {
 
     /// Close the root and serialise the member payload.
     pub fn finish(mut self, n: u64, corpus_len: u64) -> (Vec<u8>, [u64; TRIE_SECTIONS]) {        while !self.stack.is_empty() {
-            self.close_one();
+            self.close_one(false);
         }
         let root_children = std::mem::take(&mut self.root);
         let root_docs = std::mem::replace(&mut self.root_docs, DocAcc::new());
@@ -1145,9 +1160,17 @@ impl Builder {
 
     /// Close the root and serialise a MERGEABLE PARTIAL of the rows fed so far
     /// (see `merge_slices`). `n` is the slice's row count.
-    pub fn finish_slice(mut self, n: u64, corpus_len: u64) -> Vec<u8> {
+    pub fn finish_slice(self, n: u64, corpus_len: u64) -> Vec<u8> {
+        encode_slice(&self.finish_retained(n, corpus_len))
+    }
+
+    pub fn finish_window(self, n: u64, corpus_len: u64) -> FoldAcc {
+        FoldAcc { par: self.finish_retained(n, corpus_len) }
+    }
+
+    fn finish_retained(mut self, n: u64, corpus_len: u64) -> Slice {
         while !self.stack.is_empty() {
-            self.close_one();
+            self.close_one(true);
         }
         let root_children = std::mem::take(&mut self.root);
         let root_docs = std::mem::replace(&mut self.root_docs, DocAcc::new());
@@ -1165,7 +1188,7 @@ impl Builder {
             nodes: std::mem::take(&mut self.nodes),
             dstore: std::mem::replace(&mut self.dstore, DocStore::new()),
         };
-        encode_slice(&par)
+        par
     }
 
     /// Column sizes, for the build's own budget line: what each field costs.
@@ -1741,7 +1764,10 @@ impl FoldAcc {
     /// Fold the NEXT band's partial in, in band order. The partial must be the one
     /// whose rows follow every row already accumulated.
     pub fn fold(&mut self, part: &[u8]) {
-        let s = decode_slice(part);
+        self.fold_tree(&decode_slice(part));
+    }
+
+    fn fold_tree(&mut self, s: &Slice) {
         let a = &self.par;
         need(
             a.depth == s.depth
@@ -1753,7 +1779,7 @@ impl FoldAcc {
             "row-slice partials disagree on the build parameters",
         );
         let rows = self.par.rows + s.rows;
-        let (mut nodes, docs) = merge_tree_into(&self.par.nodes, &self.par.dstore, self.par.rows, &s);
+        let (mut nodes, docs) = merge_tree_into(&self.par.nodes, &self.par.dstore, self.par.rows, s);
         // A fold produces a tree, not the shape `merge_tree_into` can consume again:
         // the law is re-established here so band k + 1 can be folded legally.
         if !tail_law(&nodes) {
@@ -1766,6 +1792,37 @@ impl FoldAcc {
         }
         self.par.nodes = nodes;
         self.par.rows = rows;
+    }
+
+    // In-process adjacent windows: no encode/decode of XSLICE02. Once the
+    // two edge paths meet, unsupported interior nodes cannot recur. Keep the
+    // count on their incoming edge, just as Builder::close_one does.
+    pub fn fold_window(&mut self, next: FoldAcc) {
+        self.fold_tree(&next.par);
+        drop(next);
+        let tree = &mut self.par;
+        let mut map = vec![NO_NODE; tree.nodes.len()];
+        for left in [true, false] {
+            let mut at = tree.nodes.len() - 1;
+            loop {
+                map[at] = 0;
+                let kids = &tree.nodes[at].children;
+                let child = if left { kids.iter().find(|c| c.node != NO_NODE) }
+                            else { kids.iter().rev().find(|c| c.node != NO_NODE) };
+                match child { Some(c) => at=c.node as usize, None => break }
+            }
+        }
+        let mut docs = DocStore::new();
+        let (mut i, mut out) = (0,0u32);
+        tree.nodes.retain_mut(|r| {
+            let old=i; i+=1;
+            if map[old]==NO_NODE && r.count<tree.min_support { return false; }
+            map[old]=out; out+=1;
+            for c in &mut r.children { if c.node!=NO_NODE { c.node=map[c.node as usize]; } }
+            r.docs=docs.copy_from(&tree.dstore,r.docs);
+            true
+        });
+        tree.dstore=docs;
     }
 
     /// The accumulator in the partial's own format, for a scratch file: every node and
@@ -5607,6 +5664,48 @@ mod fold_tests {
             b.feed(p, rem, rem.max(1), 0);
         }
         b.finish_slice((hi - lo) as u64, text.len() as u64)
+    }
+
+    #[test]
+    fn compact_context_windows_match_serial_in_both_fold_orders() {
+        // Many below-support interior contexts, repeated prefixes crossing
+        // windows, and metadata cuts unrelated to the suffix order.
+        let mut rng = 91u64;
+        let seed: Vec<u8> = (0..3500).map(|_| {
+            rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17;
+            b"ACGT"[(rng % 4) as usize]
+        }).collect();
+        let text = [seed.as_slice(), &seed[..2000], &seed[111..2400]].concat();
+        let order = suffix_order(&text);
+        let feed = |b: &mut Builder, positions: &[u64]| {
+            for &p in positions {
+                let tail = &text[p as usize..];
+                let avail = if tail.is_empty() { u64::MAX } else { (53-p%53).min(tail.len() as u64) };
+                b.feed(tail,tail.len() as u64,avail,(p/53) as u32);
+            }
+        };
+        for support in [3, 29, 1000] {
+            let builder = || { let mut b = Builder::new(8,support,3); b.set_boundary_aware(); b };
+            let mut serial = builder(); feed(&mut serial,&order);
+            let want = serial.finish(order.len() as u64,text.len() as u64).0;
+            for step in [37, 444] {
+                let parts = || order.chunks(step).enumerate().map(|(i, rows)| {
+                    let mut b=builder(); b.set_window((i*step) as u64); feed(&mut b,rows);
+                    b.finish_window(rows.len() as u64,text.len() as u64)
+                });
+                let join = |mut lo: FoldAcc, hi: FoldAcc| {lo.fold_window(hi); lo};
+                let sequential = parts().reduce(join).unwrap().finish();
+                assert!(sequential==want,"left fold at step {step} support {support}");
+                let mut level: Vec<_> = parts().collect();
+                while level.len()>1 {
+                    let mut it=level.into_iter(); level=Vec::new();
+                    while let Some(lo)=it.next() {
+                        level.push(match it.next() {Some(hi)=>join(lo,hi),None=>lo});
+                    }
+                }
+                assert!(level.pop().unwrap().finish()==want,"pair fold at step {step} support {support}");
+            }
+        }
     }
 
     /// THE SMALLEST TEST THAT CAN DISPROVE THE FOLD: the bands of a split, folded in

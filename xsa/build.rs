@@ -20,5 +20,9 @@ fn main() {
     let status = Command::new("python3").arg("-I").arg("build_tools.py")
         .arg(&out).arg(env::var("CARGO_PKG_VERSION").unwrap())
         .status().expect("xsa requires Python 3 to build its bundled stages");
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=row_finish");
+    println!("cargo:rustc-link-lib=static=sdsl");
+    println!("cargo:rustc-link-lib=dylib=stdc++");
     assert!(status.success(), "xsa native stage build failed; inspect Cargo build output");
 }
