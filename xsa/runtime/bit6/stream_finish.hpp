@@ -39,6 +39,21 @@ static inline double now_s() {
 struct Frame { uint32_t pos, lcp, tag; };
 static_assert(sizeof(Frame)==12);
 
+// Private C ABI for the fused context/writer subprocess. `state` is Rust-owned
+// until xsa_finish_context returns. Row batches are aligned, contiguous row43
+// frames, borrowed by rows() only for that call; they must not be retained.
+// finish() lends the two payloads back until xsa_finish_context returns; C++
+// writes them synchronously and neither retains nor frees either pointer.
+struct ContextTrailer {
+    const uint8_t* m20; size_t m20_size;
+    const uint8_t* m15; size_t m15_size; uint64_t docs;
+};
+struct ContextHooks {
+    void* state;
+    void (*rows)(void*,uint64_t,const Frame*,size_t);
+    void (*finish)(void*,ContextTrailer*);
+};
+
 // --------------------------------------------------------------- group carry
 // The state of a row writer at one row boundary: the open run neither m1 nor the
 // chi sweep has seen yet, the sweep's 256-entry running maxima (SweepImpl) with
@@ -154,6 +169,7 @@ struct GroupCarry {
 
 struct Blocks {
     ContainerOut& out;
+    unsigned sa_stride;
     M1Code code;
     BitsOut heads, lengths;
     // The m1 block grid, the m12 run-start rows and the m13 run indices are all
@@ -167,7 +183,7 @@ struct Blocks {
     std::array<uint64_t,256> sample_group{};
     std::vector<std::array<uint64_t,4>> fixes;
 
-    Blocks(ContainerOut& o, const std::array<uint64_t,256>& freq) : out(o), code(canonical_huffman_m1(freq)) {
+    Blocks(ContainerOut& o, const std::array<uint64_t,256>& freq, unsigned stride) : out(o), sa_stride(stride), code(canonical_huffman_m1(freq)) {
         sample_group.fill(NO_GROUP);
         out.beginStream(1, PF_M1_CODEC_STREAM, 0);
         std::array<uint8_t,2336> header{};
@@ -218,7 +234,7 @@ struct Blocks {
                 fixes.push_back({previous_group, previous_run, r.c, samples.lastSampleOcc[r.c] - previous_occ});
             sample_group[r.c] = group;
         }
-        if (!(gk%pf_sa_every())) sparse.push_back(r.t);
+        if (!(gk%(1ULL<<sa_stride))) sparse.push_back(r.t);
         heads.msb(code.codes[r.c],unsigned(code.lens[r.c])); lengths.gamma(r.len);
         if (!(++runs%M1_BLOCK_RUNS)) block();
     }
@@ -369,7 +385,7 @@ struct RunScanner {
 };
 
 // Qualification only. Time formation without the writer or its per-run clocks.
-// The checksum makes all five fields of each closed run observable; the normal
+// The checksum makes the endpoints, LCPs, length and code observable; the normal
 // builder never runs this pass or materializes its input a second time.
 static int measure_run_formation(const char* histogram) {
     const CorpusCodes codes(histogram);
@@ -668,7 +684,8 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
 // and a break re-runs emit. Bands (K>=2) bound that to one band. Do not answer with
 // a row spool: 12 B per row is 1.2 TB at 100 GB to duplicate a transient stream.
 static int finish_row_stream(const char* histogram,const char* scratch,const char* output,
-                             const rowfinish::RowRange& range = {}) {
+                             const rowfinish::RowRange& range = {},
+                             const rowfinish::ContextHooks* ctx = nullptr, unsigned sa_stride = pf_sa_stride()) {
     using namespace rowfinish;
     const double t_entry=now_s();
     CorpusCodes codes(histogram);
@@ -712,7 +729,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_check(!range.carry_out.empty(), "a group run reports its continuation state: pass --carry-out PATH");
     }
     ContainerOut out(output,10,true); out.hashDiagnostics=false;
-    Blocks blocks(out,freq);
+    Blocks blocks(out,freq,sa_stride);
     blocks.restore(carry,from);   // the default carry is a cold writer
     std::optional<WitnessBitmap> bitmap;
     // A group owns its fragment: an append-only array of the text positions IT
@@ -793,13 +810,17 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         ++arrived;
     };
     if (!group) {
-        if (!range.witness_budget_file.empty()) row(first_frame,0);
+        if (!range.witness_budget_file.empty()) {
+            row(first_frame,0);
+            if(ctx) ctx->rows(ctx->state,0,&first_frame,1);
+        }
         for(uint64_t rank=from+arrived;rank<to;) {
             size_t take=std::min<uint64_t>(packet.size(),to-rank);double s=now_s();
             pf_read_full(0,packet.data(),take*sizeof(Frame),"ordered rows");
             spend_read+=now_s()-s;s=now_s();
             for(size_t j=0;j<take;++j,++rank) row(packet[j],rank);
             spend_row+=now_s()-s;
+            if(ctx) ctx->rows(ctx->state,rank-take,packet.data(),take);
         }
     } else {
         // THE BAND ARM IS EOF-TERMINATED. Read whole rows until end of file, then hold
@@ -872,15 +893,22 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const double chi_s=now_s()-s;s=now_s();
     out.begin(4,4,0);out.num(0x434e4158,4);out.num(0);
     out.begin(7,7,256);out.write(codes.map,sizeof(codes.map));out.begin(10,110,blocks.runs);
-    out.begin(11,111,blocks.sparse.size());out.num(pf_sa_stride());out.num(blocks.sparse.size());out.write(blocks.sparse.data(),8*blocks.sparse.size());
+    out.begin(11,111,blocks.sparse.size());out.num(sa_stride);out.num(blocks.sparse.size());out.write(blocks.sparse.data(),8*blocks.sparse.size());
     fprintf(stderr,"XSA_FINISH_M11 stride=%u every=%llu samples=%zu runs=%llu source=configured\n",
-            pf_sa_stride(),(unsigned long long)pf_sa_every(),blocks.sparse.size(),(unsigned long long)blocks.runs);
+            sa_stride,1ULL<<sa_stride,blocks.sparse.size(),(unsigned long long)blocks.runs);
     blocks.samples.write(out,blocks.runs);
     const uint64_t global_runs=blocks.run_base+blocks.runs;
     if (group) {
         // A group consumes rows only: the m20/m15 trailer is the context
         // worker's and a group has no trailer of its own yet.
         char extra;pf_check(::read(0,&extra,1)==0,"a group's rows must end the input");
+    } else if (ctx) {
+        char extra; pf_check(::read(0,&extra,1)==0,"extra ordered rows before fused context trailer");
+        ContextTrailer t{};
+        ctx->finish(ctx->state,&t);
+        pf_check(t.docs && t.docs<n && t.m20 && t.m15,"invalid fused context trailer");
+        out.begin(20,20,n-1); out.write(t.m20,t.m20_size);
+        out.begin(15,15,t.docs); out.write(t.m15,t.m15_size);
     } else {
         // The context worker sends these only after EXACT EOF on the sorter's pipe.
         member(out,20,n-1,word());uint64_t docs=word();pf_check(docs && docs<n,"document count");member(out,15,docs,word());
@@ -924,3 +952,16 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         now_s()-s,blocks.runs,n);
     return 0;
 }
+
+#ifdef XSA_ROW_LIBRARY
+extern "C" int xsa_finish_context(const char* hist,const char* scratch,const char* output,
+                                  const char* budget,unsigned stride,const rowfinish::ContextHooks* ctx) {
+    try {
+        pf_check(stride>=PF_SA_STRIDE_MIN && stride<=PF_SA_STRIDE_MAX,"invalid fused m11 stride");
+        rowfinish::RowRange range; range.witness_budget_file=budget;
+        return finish_row_stream(hist,scratch,output,range,ctx,stride);
+    } catch(const std::exception& e) {
+        fprintf(stderr,"FATAL stream-finish: %s\n",e.what()); return 1;
+    }
+}
+#endif

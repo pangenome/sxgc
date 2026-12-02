@@ -79,6 +79,16 @@ bundle = work/'bundle'; bundle.mkdir()
 # (sdsl + divsufsort via the isolated rpfbwt deps); the v2 front door
 # (xsa build --v2-pipeline) runs it concurrent with the v2-emission merge.
 run('bash', repo/'tools/build_slim_dump.sh', bundle/'xsa_finish', 'bit6/xsa_finish.cpp', env=env)
+# Link only the ordered-row entry of the very same finisher into stream-finish.
+# The CLI main is excluded, so unrelated piece-based stages are not pulled into Rust.
+includes = [repo/'bit6/pfp_ds_vendor', deps/'pfp_ds/include', deps/'spdlog/include',
+            deps/'gsacak', deps/'teratools/src/include', deps/'sdsl/include',
+            work/'rpfbwt-build/_deps/divsufsort-build/include']
+run('g++', '-DM64=1', '-DXSA_ROW_LIBRARY', '-O2', '-std=c++17', '-fPIC',
+    *['-I'+str(p) for p in includes], '-c', repo/'bit6/xsa_finish.cpp',
+    '-o', work/'row_finish.o', env=env)
+run('ar', 'rcs', OUT/'librow_finish.a', work/'row_finish.o')
+shutil.copyfile(work/'rpfbwt-build/_deps/sdsl-build/lib/libsdsl.a', OUT/'libsdsl.a')
 # Bounded phrase naming: raw -> text-order lexical IDs + dictionary refs/census.
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/parse.cpp', '-o', bundle/'pfp_parse', env=env)
 # Sort only the deepest ID tape; lift through the measured parse levels.

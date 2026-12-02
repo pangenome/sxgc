@@ -6361,6 +6361,7 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
 }
 } // namespace assembler
 
+#ifndef XSA_ROW_LIBRARY
 int main(int argc, char** argv) {
     try {
         if (argc >= 3 && std::string(argv[1]) == "--assemble") {
@@ -8984,3 +8985,5 @@ int main(int argc, char** argv) {
         return 1;
     }
 }
+
+#endif // XSA_ROW_LIBRARY

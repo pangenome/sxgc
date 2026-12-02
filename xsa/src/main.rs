@@ -467,6 +467,9 @@ fn main() {
     }
     let args: Vec<String> = raw.into_iter().map(|a| a.into_string().unwrap_or_else(|_| die("arguments must be UTF-8"))).collect();
     match args.first().map(|s| s.as_str()) {
+        // Private: stream-finish RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE.
+        Some("stream-finish") => build_pfp::stream_finish(&args[1..])
+            .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
         Some("stream-context") if args.len() == 3 => build_pfp::context(&args[1], &args[2])
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
         Some("sxi-info") => sxi::command(&args[1..]),
