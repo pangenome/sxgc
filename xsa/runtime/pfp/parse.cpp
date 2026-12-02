@@ -171,7 +171,7 @@ struct Cursor {
 // `file` covers records [lo, file_end); when mem_base < mem_end, the resident
 // batch tail [mem_base, mem_end) is merged as one further run. The caller keeps
 // every run boundary on the same grid, so no run straddles the two sources.
-template<class Symbol,class Emit> void merge(const File* file,U lo,U file_end,const Occ* mem,U mem_base,U mem_end,U stride,Compare<Symbol>& cmp,Emit emit) {
+template<class Comparator,class Emit> void merge(const File* file,U lo,U file_end,const Occ* mem,U mem_base,U mem_end,U stride,Comparator& cmp,Emit emit) {
     std::vector<Cursor> runs; runs.reserve(ceildiv(file_end-lo,stride)+(mem_base<mem_end));
     for (U i=lo;i<file_end;i+=stride) runs.emplace_back(file,nullptr,0,i,std::min(file_end,i+stride));
     if (mem && mem_base<mem_end) runs.emplace_back(nullptr,mem,mem_base,mem_base,mem_end);
@@ -255,12 +255,18 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
                 " (batch=%" PRIu64 " arena_room=%" PRIu64 " grant=%" PRIu64 ")\n",keep,m,batch,room,cap);
     }
     records.reserve(std::min(std::max(batch,keep),m));
+    U original_runs=ceildiv(spilled_rows,batch)+(spilled_rows<m);
+    // Each pass consumes a position-ordered occurrence stream and returns the
+    // same bounded resident/external runs in comparison order.
+    auto ordered_pass=[&](auto& readers,auto input,auto emit){
+    records.clear(); disk_rows=0;
     auto order=[&]{
         double started=omp_get_wtime(); ++sort_calls;
         // Sort this whole resident chunk in parallel, then merge pairs level by
         // level (each pair independent). One sorted run per chunk, so the naming
         // merge never re-reads the text for a comparison the key already settles.
         U count=records.size(), parts=std::min<U>(4*workers,count), step=ceildiv(count,parts);
+        parts=ceildiv(count,step);
         if (sorted_cap<count) { sorted=std::make_unique<Occ[]>(count); sorted_cap=count; }
         double mid=omp_get_wtime();
         #pragma omp parallel for schedule(static) num_threads(workers) if(parts>1)
@@ -291,7 +297,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         spilled.write(disk_rows*sizeof(Occ),records.data(),bytes); disk_rows+=records.size(); records.clear();
     };
     U seen=0;
-    scan<Symbol>(raw,n,hist,max_id,[&](Occ x){
+    input([&](Occ x){
         records.push_back(x);
         // Occurrences [0, spilled_rows) go to disk in sorted chunks; the rest is
         // the resident tail this grant can still hold, and spilling that too is
@@ -299,13 +305,11 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         if (++seen>spilled_rows) return;
         if (seen==spilled_rows || records.size()==batch) spill();
     });
-    scan_s=omp_get_wtime()-t0;   // both passes: the count and the materialising scan
-    if constexpr (!ids_level) check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
     // Sorted runs the naming merge reads: the spilled chunks plus the resident tail.
-    U original_runs=ceildiv(spilled_rows,batch)+(spilled_rows<m),run=batch;
+    U run=batch;
     if (spilled_rows) {
         check(disk_rows==spilled_rows,"incomplete naming runs");
-        t0=omp_get_wtime();
+        double merge_start=omp_get_wtime();
         while (ceildiv(spilled_rows,run)>fan) {
             File dest(names[1-src],true); scratch.take(spilled_rows*sizeof(Occ)); Writer<Occ> out{dest,{}};
             U step=run*fan;
@@ -314,26 +318,33 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
             out.flush(); check(out.pos==spilled_rows*sizeof(Occ),"short merge pass"); scratch.retire(names[src],spilled);
             src=1-src; spilled=std::move(dest); run=step; ++passes;
         }
-        merge_s+=omp_get_wtime()-t0;
+        merge_s+=omp_get_wtime()-merge_start;
     }
     if (!records.empty()) order();   // the resident tail is its own sorted run
+    merge(spilled.fd>=0?&spilled:nullptr,0,disk_rows,records.data(),spilled_rows,m,run,readers[0],emit);
+    if (spilled.fd>=0) scratch.retire(names[src],spilled);
+    };
     scratch.take(8*m+(ids_level?sizeof(Census):sizeof(hist))); File ids(dir/"parse.u64",true),dict(dir/"phrases.ref",true);
     ids.resize(8*m);
     if constexpr (!ids_level) File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
     Scatter tape{ids,m,std::vector<IdPage>(std::min(ip,ceildiv(8*m,PAGE)))};
     Writer<Phrase> refs{dict,{}}; Occ head{}; U k=0,count=0,owned=0,coverage=0,terms=0,placed=0;
     auto finish_word=[&]{ if (count) { refs.put({head.pos,head.stride,count}); owned+=head.stride; coverage+=head.stride*count; terms+=(head.pos+head.stride==n); } };
-    t0=omp_get_wtime();
-    merge(spilled.fd>=0?&spilled:nullptr,0,disk_rows,records.data(),spilled_rows,m,run,readers[0],[&](Occ x){
+    auto input=[&](auto append){
+        scan<Symbol>(raw,n,hist,max_id,append);
+    scan_s=omp_get_wtime()-t0;   // both passes: the count and the materialising scan
+    if constexpr (!ids_level) check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
+    };
+    double name_start=omp_get_wtime();
+    ordered_pass(readers,input,[&](Occ x){
         if (!count || readers[0].word(head,x)) {
             finish_word(); head=x; scratch.take(sizeof(Phrase)); ++k; count=0;
         }
         tape.set(x.ordinal,k-1); ++count; ++placed;
     });
     finish_word(); refs.flush(); tape.finish();
-    name_s=omp_get_wtime()-t0;
+    name_s=omp_get_wtime()-name_start;
     check(terms==1 && placed==m && coverage==n && refs.pos==k*sizeof(Phrase),"PFP naming coverage");
-    if (spilled.fd>=0) scratch.retire(names[src],spilled);
     // The corpus has been walked; its page cache is no longer useful to this
     // parse, and holding it only evicts the dictionary the next stage reads.
     raw.drop_cache(0,0,"input");
