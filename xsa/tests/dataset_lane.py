@@ -149,6 +149,16 @@ bad_names.write_bytes(broken)
 for cmd in [['stats', '--sxi', bad_names], ['query', bad_names, '--count', 'first']]:
     msg = run([XSA, *cmd], ok=False).stderr
     assert 'm16 names count 2' in msg and 'm15 document count 3' in msg, msg
+# A mismatched source must not be published either. A refusal reached after
+# emission cannot modify the previous output inode in the reused scratch.
+(b_map/'names.tsv').write_bytes(b'0\tfirst\n1\tsecond\n')
+wrong = WORK/'wrong-count.sxi2'
+msg = run([XSA, 'build', '--pfp', WORK/'b-corpus.bin', '--docs-map', b_map,
+           '-T', WORK/'b-ref-scratch', '-o', wrong, *OPTS], ok=False).stderr
+assert 'm16 names count 2' in msg and 'm15 document count 3' in msg, msg
+assert not wrong.exists()
+check_additive(b_out, ref_b, [os.fsencode(n) for n in order])
+(b_map/'names.tsv').unlink()
 print('stats, journal, named/unnamed matches and valid-CRC count tamper OK')
 # names.tsv matches the filenames in order
 b_ds = next((WORK / 'b-scratch').glob('.xsa-dataset-*'))
