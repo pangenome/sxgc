@@ -281,6 +281,18 @@ fn usage() -> ! {
     eprintln!();
     eprintln!("usage:");
     eprintln!("  {}", build_pfp::USAGE);
+    eprintln!("  xsa build --input FILE -o OUT.sxi2      THE DATASET LANE, degenerate inputs:");
+    eprintln!("              one document (the file's bytes verbatim, name = basename, starts=[0]);");
+    eprintln!("              no other ceremony, no --docs-map");
+    eprintln!("  xsa build --input DIR -o OUT.sxi2       one document per regular file, concatenated");
+    eprintln!("              in ascending file-name BYTE order ('10' < '2' < 'a'), depth 1 only");
+    eprintln!("              (subdirectories, symlinks and empty files are refused by name);");
+    eprintln!("              both lanes materialize corpus.bin + seps.bin + names.tsv +");
+    eprintln!("              MANIFEST.json in the scratch, then run the unchanged --pfp path");
+    eprintln!("  xsa build --dataset DIR -o OUT.sxi2      build from a canonical dataset dir:");
+    eprintln!("              corpus.bin (pure bytes, no in-band framing), seps.bin (XSEP v1),");
+    eprintln!("              names.tsv, MANIFEST.json - all four validated against the manifest,");
+    eprintln!("              then the same PFP path; no format sniffing anywhere");
     eprintln!("  xsa build --tape --input <file> --scratch <dir> [--threads N] [--memory-gb N]");
     eprintln!("             [--docs-map X]  X is a DIR holding seps.bin: embed m15, the document");
     eprintln!("              starts (SXI2 v10, boundaries as METADATA); X is a PREFIX holding");

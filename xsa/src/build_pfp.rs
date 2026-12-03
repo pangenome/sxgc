@@ -15,7 +15,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]";
+pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
@@ -34,8 +34,22 @@ options:
   --agc ARCHIVE         decode corpus.bin, seps.bin and names.tsv in scratch, then
                         build by PFP; supplies its own document map
   --input RAW           raw corpus instead of positional RAW
+  --dataset DIR         build from a canonical dataset dir (corpus.bin, seps.bin,
+                        names.tsv, MANIFEST.json): all four pieces are validated
+                        against the manifest, then the unchanged PFP path runs
+  --input FILE          with NO --docs-map: ONE document, the file's bytes
+                        verbatim, name = basename, seps = [0]; no other ceremony
+  --input DIR           with NO --docs-map: one document per regular file,
+                        concatenated in ascending file-name BYTE order ('10' <
+                        '2' < 'a'); depth 1 only: subdirectories, symlinks and
+                        empty files are refused by name; names = file names.
+                        Both lanes materialize the dataset in the scratch and
+                        then run this same PFP path; plain bytes are the default
+                        interpretation and no bytes are ever sniffed
   --docs-map DIR        XSEP map of the corpus (or of the same stream before
-                        prefix truncation)
+                        prefix truncation); the explicit raw contract with --pfp;
+                        refused with --input FILE/DIR or --dataset (two sources
+                        of document truth)
   -o, --output INDEX    new index; never overwrites
   -T, --tmpdir, --scratch DIR
                         scratch parent (default: the -o directory, so the scratch
@@ -229,6 +243,13 @@ impl Grant {
 enum Source {
     Raw { corpus: PathBuf, docs_map: PathBuf },
     Agc(PathBuf),
+    /// `--dataset DIR`: a pre-built canonical dataset, validated against its
+    /// manifest before anything is built.
+    Dataset(PathBuf),
+    /// `--input FILE` with no --docs-map: one document, the file's bytes.
+    InputFile(PathBuf),
+    /// `--input DIR` with no --docs-map: one document per regular file.
+    InputDir(PathBuf),
 }
 
 struct Options {
@@ -647,6 +668,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut corpus: Option<PathBuf> = None;
     let mut input: Option<PathBuf> = None;
     let mut agc = None;
+    let mut dataset: Option<PathBuf> = None;
     let mut docs_map = None;
     let mut output = None;
     let mut tmpdir = None;
@@ -703,6 +725,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
             "--agc" => {
                 if agc.replace(PathBuf::from(value("--agc")?)).is_some() {
                     return Err(usage("supply only one --agc archive".into()));
+                }
+            }
+            "--dataset" => {
+                if dataset.replace(PathBuf::from(value("--dataset")?)).is_some() {
+                    return Err(usage("supply only one --dataset directory".into()));
                 }
             }
             "--docs-map" => docs_map = Some(PathBuf::from(value("--docs-map")?)),
@@ -771,11 +798,43 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         if docs_map.is_some() {
             return Err(usage("--agc supplies its own document map: --docs-map is not allowed".into()));
         }
+        if dataset.is_some() {
+            return Err(usage("--agc and --dataset are mutually exclusive".into()));
+        }
     }
-    if !pfp && agc.is_none() {
+    if dataset.is_some() {
+        if corpus.is_some() {
+            return Err(usage("--dataset supplies its own corpus: positional RAW is not allowed with --dataset".into()));
+        }
+        if input.is_some() {
+            return Err(usage("--dataset and --input are two sources of documents; pass one".into()));
+        }
+        if docs_map.is_some() {
+            return Err(usage(
+                "--dataset and --docs-map are two sources of document truth: --dataset DIR carries its \
+                 own seps.bin; pass either --dataset DIR or RAW --docs-map DIR".into(),
+            ));
+        }
+    }
+    if input.is_some() && docs_map.is_some() && !pfp {
+        return Err(usage(format!(
+            "--input {} and --docs-map {} are two sources of document truth: the explicit raw \
+             contract is --pfp --input RAW --docs-map DIR; without --pfp, --input FILE|DIR \
+             defines its own documents and --docs-map must not be passed",
+            input.as_ref().unwrap().display(),
+            docs_map.as_ref().unwrap().display()
+        )));
+    }
+    // THE DEGENERATE LANE: --input with NO --docs-map is the document source
+    // itself (one document for a file, one per file for a directory). With
+    // --docs-map the input is the explicit raw corpus instead - and a directory
+    // there is refused, because it would name its own documents next to the
+    // map's: two sources of document truth never take silent precedence.
+    let degenerate = agc.is_none() && dataset.is_none() && docs_map.is_none() && input.is_some();
+    if !pfp && agc.is_none() && dataset.is_none() && !degenerate {
         missing.push("--pfp");
     }
-    if docs_map.is_none() && agc.is_none() {
+    if docs_map.is_none() && agc.is_none() && dataset.is_none() && !degenerate {
         missing.push("--docs-map");
     }
     if output.is_none() {
@@ -784,12 +843,38 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if !missing.is_empty() {
         return Err(usage(format!("the following arguments are required: {}", missing.join(", "))));
     }
-    let source = match agc {
-        Some(path) => Source::Agc(path),
-        None => Source::Raw {
-            corpus: input.or(corpus).ok_or_else(|| usage("one of the arguments RAW --input is required".into()))?,
-            docs_map: docs_map.unwrap(),
-        },
+    let source = match (agc, dataset, docs_map, input, corpus) {
+        (Some(path), ..) => Source::Agc(path),
+        (None, Some(dir), ..) => Source::Dataset(dir),
+        (None, None, Some(map), Some(p), _) => {
+            if p.is_dir() {
+                return Err(usage(format!(
+                    "--input {} is a directory and --docs-map {} are two sources of document truth: \
+                     pass --input DIR alone (one document per file) or RAW --docs-map DIR",
+                    p.display(),
+                    map.display()
+                )));
+            }
+            Source::Raw { corpus: p, docs_map: map }
+        }
+        (None, None, Some(map), None, Some(raw)) => Source::Raw { corpus: raw, docs_map: map },
+        (None, None, None, Some(p), _) => {
+            let md = fs::metadata(&p)
+                .map_err(|e| Fail::Usage(format!("--input {}: {e}", p.display())))?;
+            if md.is_dir() {
+                Source::InputDir(p)
+            } else if md.is_file() {
+                Source::InputFile(p)
+            } else {
+                return Err(usage(format!(
+                    "--input {} is neither a regular file nor a directory",
+                    p.display()
+                )));
+            }
+        }
+        // Positional RAW or nothing, with no map and no other lane: the
+        // `missing` list above has already refused both.
+        _ => return Err(usage("one of the arguments RAW --input is required".into())),
     };
     let cpus = affinity();
     let threads = match threads {
@@ -2347,6 +2432,79 @@ fn agc_source(archive: &Path, parent: &Path, fresh: bool) -> Result<(PathBuf, Pa
     Ok((dir.join("corpus.bin"), dir, lock))
 }
 
+/// The degenerate/dataset lane's materializer: `--input FILE` or `--input DIR`
+/// becomes the canonical dataset (corpus.bin + seps.bin + names.tsv +
+/// MANIFEST.json) inside the scratch parent, with its own resume receipt like
+/// the AGC decoder's. The lock is held until PFP has finished reading.
+fn input_dataset_source(
+    input: &Path,
+    dir_input: bool,
+    parent: &Path,
+    fresh: bool,
+) -> Result<(PathBuf, PathBuf, File, Option<(String, crate::corpus::DatasetInfo)>), Fail> {
+    let abs = fs::canonicalize(input).map_err(|e| format!("--input {}: {e}", input.display()))?;
+    if dir_input {
+        if !abs.is_dir() {
+            return Err(Fail::Usage(format!("--input {} is not a directory", abs.display())));
+        }
+    } else if !abs.is_file() {
+        return Err(Fail::Usage(format!("--input {} is not a regular file", abs.display())));
+    }
+    let key = format!("{:x}", Sha256::digest(abs.as_os_str().as_bytes()));
+    let dir = parent.join(format!(".xsa-dataset-{}", &key[..16]));
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let dir = fs::canonicalize(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let lock = lock_scratch(&dir)?;
+    let (mut journal, _) = Journal::open(&dir.join("checkpoint.journal"), fresh)?;
+    let fresh_info = match journal.verdict("dataset", &[], &dir) {
+        Ok(()) => {
+            report_adopt(&journal, "dataset");
+            None
+        }
+        Err(why) => {
+            resume_note(&why);
+            for f in crate::corpus::DATASET_FILES {
+                let _ = fs::remove_file(dir.join(f));
+            }
+            let at = Instant::now();
+            let result = if dir_input {
+                crate::corpus::materialize_dir_dataset(&abs, &dir)
+            } else {
+                crate::corpus::materialize_file_dataset(&abs, &dir)
+            };
+            check_signal()?;
+            let info = result.map_err(Fail::Run)?;
+            let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
+            let outputs = crate::corpus::DATASET_FILES.map(|f| dir.join(f));
+            let inputs: Vec<(PathBuf, String)> = info
+                .sources
+                .iter()
+                .map(|(p, s, _)| (PathBuf::from(p), s.clone()))
+                .collect();
+            let receipt = Receipt::build("dataset", &outputs, &inputs, vec![
+                ("kind".into(), info.kind.clone()),
+                ("docs".into(), info.doc_count.to_string()),
+                ("names".into(), info.names_count.to_string()),
+                ("corpus_bytes".into(), info.corpus_bytes.to_string()),
+                ("materialize_seconds".into(), seconds.clone()),
+            ])?;
+            resume_note(&format!(
+                "DATASET dir={} kind={} docs={} names={} corpus_bytes={} corpus_sha256={} sources={} materialize_seconds={seconds}",
+                dir.display(),
+                info.kind,
+                info.doc_count,
+                info.names_count,
+                info.corpus_bytes,
+                info.corpus_sha256,
+                info.sources.len(),
+            ));
+            journal.append(receipt)?;
+            Some((info.corpus_sha256.clone(), info))
+        }
+    };
+    Ok((dir.join("corpus.bin"), dir, lock, fresh_info))
+}
+
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
     // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
@@ -2370,10 +2528,35 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // than by a declaration the operator has to make correctly.
     let tmp_parent = a.tmpdir.clone().unwrap_or_else(|| publish_parent.clone());
     RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
+    // The dataset lane's proof, journaled into the build's own journal below.
+    let mut dataset_note: Option<(PathBuf, crate::corpus::DatasetInfo)> = None;
+    let mut corpus_sha_pre: Option<String> = None;
     let (corpus, docs_map, _source_lock) = match a.source {
         Source::Raw { corpus, docs_map } => (corpus, docs_map, None),
         Source::Agc(path) => {
             let (corpus, map, lock) = agc_source(&path, &tmp_parent, a.no_resume)?;
+            (corpus, map, Some(lock))
+        }
+        Source::Dataset(dir) => {
+            let info = crate::corpus::validate_dataset(&dir).map_err(Fail::Run)?;
+            corpus_sha_pre = Some(info.corpus_sha256.clone());
+            dataset_note = Some((dir.clone(), info));
+            (dir.join("corpus.bin"), dir, None)
+        }
+        Source::InputFile(path) => {
+            let (corpus, map, lock, info) = input_dataset_source(&path, false, &tmp_parent, a.no_resume)?;
+            if let Some((sha, info)) = info {
+                corpus_sha_pre = Some(sha);
+                dataset_note = Some((map.clone(), info));
+            }
+            (corpus, map, Some(lock))
+        }
+        Source::InputDir(path) => {
+            let (corpus, map, lock, info) = input_dataset_source(&path, true, &tmp_parent, a.no_resume)?;
+            if let Some((sha, info)) = info {
+                corpus_sha_pre = Some(sha);
+                dataset_note = Some((map.clone(), info));
+            }
             (corpus, map, Some(lock))
         }
     };
@@ -2438,6 +2621,26 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     for path in &stale {
         let _ = fs::remove_file(path);
     }
+    // THE DATASET LANE'S JOURNAL RECORD: the run's own receipt of the manifest
+    // it validated (A1) or materialized (A2) - the manifest's sha as the input,
+    // and the values the four pieces agreed on as the parameters. Nothing is
+    // adopted from this line; it is the record of the document truth.
+    if let Some((ds_dir, info)) = &dataset_note {
+        let manifest = ds_dir.join("MANIFEST.json");
+        let manifest_id = sha256_file(&manifest)?;
+        journal.append(Receipt::build(
+            "dataset",
+            &[],
+            &[(manifest, manifest_id)],
+            vec![
+                ("kind".into(), info.kind.clone()),
+                ("docs".into(), info.doc_count.to_string()),
+                ("names".into(), info.names_count.to_string()),
+                ("corpus_bytes".into(), info.corpus_bytes.to_string()),
+                ("corpus_sha256".into(), info.corpus_sha256.clone()),
+            ],
+        )?)?;
+    }
     if a.no_resume {
         resume_note(&format!("RESUME_DISCARDED journal={} stage_outputs={}", journal_at.display(), stale.len()));
         // The mid-stage emit record is not a receipt, so `Journal::open` cannot name
@@ -2445,7 +2648,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
         retire_fold(&tmp);
     }
-    let raw_id = sha256_file(&raw)?;
+    let raw_id = match corpus_sha_pre {
+        // The dataset lane already hashed the corpus byte for byte (the copy's
+        // own hash, or the manifest check); the receipt names the same bytes.
+        Some(sha) => sha,
+        None => sha256_file(&raw)?,
+    };
     let map_seps = docs_map.join("seps.bin");
     let map_id = sha256_file(&map_seps)?;
     let sa_stride = sa_stride()?;

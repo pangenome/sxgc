@@ -1343,6 +1343,445 @@ fn run(dump: &str, out: &str, sep_mode: bool, t0: Instant) {
     crate::trace_since("corpus_wall", t0);
 }
 
+// ---------------------------------------------------------------------------
+// THE CANONICAL DATASET (`xsa build --input FILE|DIR`, `xsa build --dataset DIR`)
+//
+// Every input the builder accepts becomes a DATASET DIR with exactly four
+// pieces; nothing else is looked for and nothing else is required:
+//
+//   corpus.bin    the pure byte stream. NO in-band framing is added and none is
+//                 required: XSEP owns the documents, never suffix order, so
+//                 separator bytes never participate in the sort.
+//   seps.bin      XSEP v1 (the layout at the top of this file), flags = 0
+//                 (no separator is emitted), anchor_stride 64, base 0.
+//   names.tsv     doc_index TAB name, one line per document, in order.
+//   MANIFEST.json kind, the source paths, per-source sha256+bytes, the corpus
+//                 sha256+bytes, doc_count and names_count. Deterministic: no
+//                 timestamps, so the same sources yield the same manifest.
+//
+// `--input FILE` is ONE document: the file's bytes verbatim, name = basename,
+// starts = [0]. `--input DIR` is one document per regular file, concatenated
+// in ascending file-name BYTE order, depth 1 only (subdirectories, symlinks
+// and zero-byte files are refused by name). `--dataset DIR` builds from an
+// existing dataset after validating every piece against its manifest. All
+// three lanes then run the UNCHANGED --pfp path; plain bytes are the default
+// interpretation everywhere and no bytes are ever sniffed.
+// ---------------------------------------------------------------------------
+
+/// The four pieces of a dataset dir, by name: a missing one is refused BY NAME.
+pub const DATASET_FILES: [&str; 4] = ["corpus.bin", "seps.bin", "names.tsv", "MANIFEST.json"];
+
+/// What a materialized or validated dataset proves about itself.
+pub struct DatasetInfo {
+    pub kind: String,
+    pub corpus_bytes: u64,
+    pub corpus_sha256: String,
+    pub doc_count: u64,
+    pub names_count: u64,
+    /// (path, sha256, bytes) of every source, in document order.
+    pub sources: Vec<(String, String, u64)>,
+}
+
+/// Copy `src` into `out` while hashing: the corpus is written once and the
+/// MANIFEST's source and corpus digests come from the same bytes.
+fn copy_hashing(src: &Path, out: &mut impl Write) -> std::io::Result<(u64, String)> {
+    let mut f = File::open(src)?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut n = 0u64;
+    loop {
+        let got = f.read(&mut buf)?;
+        if got == 0 {
+            break;
+        }
+        h.update(&buf[..got]);
+        out.write_all(&buf[..got])?;
+        n += got as u64;
+    }
+    Ok((n, format!("{:x}", h.finalize())))
+}
+
+fn hash_bytes(b: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(b))
+}
+
+/// XSEP v1 writer: 48-byte header, u32 deltas, then every-`stride`-th absolute
+/// start. The same layout every existing map carries, so the build path reads
+/// degenerate datasets with the one decoder it already has.
+fn write_xsep(path: &Path, starts: &[u64], corpus_bytes: u64, stride: u64) -> std::io::Result<u64> {
+    let anchors = starts.iter().enumerate().filter(|(i, _)| *i as u64 % stride == 0).count() as u64;
+    let mut b = Vec::with_capacity(48 + 4 * starts.len() + 8 * anchors as usize);
+    b.extend_from_slice(b"XSEP");
+    b.extend_from_slice(&1u32.to_le_bytes()); // version
+    b.extend_from_slice(&0u32.to_le_bytes()); // flags: no separator emitted
+    b.extend_from_slice(&(stride as u32).to_le_bytes());
+    b.extend_from_slice(&(starts.len() as u64).to_le_bytes());
+    b.extend_from_slice(&corpus_bytes.to_le_bytes());
+    b.extend_from_slice(&anchors.to_le_bytes());
+    b.extend_from_slice(&0u64.to_le_bytes()); // base: document 0 starts at 0
+    for (i, &s) in starts.iter().enumerate() {
+        let d = if i == 0 { s } else { s - starts[i - 1] };
+        b.extend_from_slice(&u32::try_from(d).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "document gap exceeds u32")
+        })?.to_le_bytes());
+    }
+    for (i, &s) in starts.iter().enumerate() {
+        if i as u64 % stride == 0 {
+            b.extend_from_slice(&s.to_le_bytes());
+        }
+    }
+    std::fs::write(path, &b)?;
+    Ok(b.len() as u64)
+}
+
+fn name_ok(name: &str) -> Result<(), String> {
+    if name.contains(['\t', '\r', '\n']) {
+        return Err(format!(
+            "document name {name:?} contains a tab, CR or LF and cannot be a names.tsv line"
+        ));
+    }
+    Ok(())
+}
+
+/// Write the four pieces of a finished dataset (called with every document's
+/// start already known). The MANIFEST is fully deterministic.
+fn write_dataset(
+    dir: &Path,
+    kind: &str,
+    order: Option<&str>,
+    sources: &[(String, String, u64)],
+    starts: &[u64],
+    names: &[String],
+    corpus_bytes: u64,
+    corpus_sha256: &str,
+) -> Result<(u64, String, u64, String), String> {
+    let wr = |name: &str| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .open(dir.join(name))
+            .map_err(|e| format!("create {}: {}", dir.join(name).display(), e))
+    };
+    let mut names_f = std::io::BufWriter::new(wr("names.tsv")?);
+    for (i, n) in names.iter().enumerate() {
+        writeln!(names_f, "{i}\t{n}").map_err(|e| format!("write names.tsv: {e}"))?;
+    }
+    names_f.flush().map_err(|e| format!("write names.tsv: {e}"))?;
+    let seps_bytes = write_xsep(&dir.join("seps.bin"), starts, corpus_bytes, ANCHOR_STRIDE)
+        .map_err(|e| format!("write seps.bin: {e}"))?;
+    let seps_sha = hash_bytes(&std::fs::read(dir.join("seps.bin")).map_err(|e| format!("read seps.bin: {e}"))?);
+    let names_bytes = std::fs::metadata(dir.join("names.tsv")).map_err(|e| format!("stat names.tsv: {e}"))?.len();
+    let names_sha = hash_bytes(&std::fs::read(dir.join("names.tsv")).map_err(|e| format!("read names.tsv: {e}"))?);
+    let mut manifest = serde_json::json!({
+        "tool": "xsa build",
+        "manifest_version": 1,
+        "kind": kind,
+        "sources": sources.iter().map(|(p, s, z)| serde_json::json!({
+            "path": p, "sha256": s, "bytes": z,
+        })).collect::<Vec<_>>(),
+        "doc_count": starts.len(),
+        "names_count": names.len(),
+        "corpus_bin": { "bytes": corpus_bytes, "sha256": corpus_sha256 },
+        "seps_bin": { "bytes": seps_bytes, "sha256": seps_sha,
+                      "doc_count": starts.len(), "anchor_stride": ANCHOR_STRIDE,
+                      "corpus_bytes": corpus_bytes },
+        "names_tsv": { "bytes": names_bytes, "sha256": names_sha, "lines": names.len() },
+        "layout": {
+            "corpus.bin": "the pure byte stream: no in-band framing; XSEP owns the documents",
+            "seps.bin": "XSEP v1: 48B header (b\"XSEP\", u32 version=1, u32 flags=0, u32 anchor_stride, u64 doc_count, u64 corpus_bytes, u64 anchor_count, u64 base=0), then doc_count*u32 LE deltas, then anchor_count*u64 LE absolute starts",
+            "names.tsv": "doc_index TAB name, one line per document, in order",
+        },
+    });
+    if let Some(rule) = order {
+        manifest["order"] = serde_json::json!(rule);
+    }
+    let body = serde_json::to_string_pretty(&manifest).map_err(|e| format!("serialise manifest: {e}"))? + "\n";
+    std::fs::write(dir.join("MANIFEST.json"), body.as_bytes())
+        .map_err(|e| format!("write MANIFEST.json: {e}"))?;
+    Ok((seps_bytes, seps_sha, names_bytes, names_sha))
+}
+
+/// `--input FILE`: one document, the file's bytes verbatim, name = basename,
+/// starts = [0]. No other ceremony.
+pub fn materialize_file_dataset(src: &Path, dir: &Path) -> Result<DatasetInfo, String> {
+    let md = std::fs::metadata(src).map_err(|e| format!("--input {}: {e}", src.display()))?;
+    if !md.is_file() {
+        return Err(format!("--input {}: not a regular file", src.display()));
+    }
+    if md.len() == 0 {
+        return Err(format!(
+            "--input {}: the file is empty: the corpus must be nonempty",
+            src.display()
+        ));
+    }
+    let name = src
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| src.display().to_string());
+    name_ok(&name)?;
+    let mut corpus = std::io::BufWriter::new(
+        std::fs::File::create(dir.join("corpus.bin"))
+            .map_err(|e| format!("create {}: {e}", dir.join("corpus.bin").display()))?,
+    );
+    let (corpus_bytes, corpus_sha) = copy_hashing(src, &mut corpus)
+        .map_err(|e| format!("--input {}: {e}", src.display()))?;
+    corpus.flush().map_err(|e| format!("write corpus.bin: {e}"))?;
+    let sources = vec![(src.display().to_string(), corpus_sha.clone(), corpus_bytes)];
+    write_dataset(dir, "single-file", None, &sources, &[0], &[name], corpus_bytes, &corpus_sha)?;
+    Ok(DatasetInfo {
+        kind: "single-file".to_string(),
+        corpus_bytes,
+        corpus_sha256: corpus_sha,
+        doc_count: 1,
+        names_count: 1,
+        sources,
+    })
+}
+
+/// The directory lane's order rule, stated once: file-name bytes, ascending.
+pub const DIR_ORDER_RULE: &str = "documents are the directory's direct regular files concatenated \
+    in ascending file-name byte order (depth 1: subdirectories, symlinks and empty \
+    files are refused by name)";
+
+/// `--input DIR`: one document per regular file, concatenated in ascending
+/// file-name byte order, starts recorded, names = file names.
+pub fn materialize_dir_dataset(src: &Path, dir: &Path) -> Result<DatasetInfo, String> {
+    let what = format!("--input {}:", src.display());
+    let mut files: Vec<(std::ffi::OsString, PathBuf)> = Vec::new();
+    for entry in std::fs::read_dir(src).map_err(|e| format!("{what} {e}"))? {
+        let entry = entry.map_err(|e| format!("{what} {e}"))?;
+        let path = entry.path();
+        let md = match std::fs::metadata(&path) {
+            Ok(md) => md,
+            Err(e) => return Err(format!("{what} cannot read {}: {e}", path.display())),
+        };
+        if md.is_dir() {
+            return Err(format!(
+                "{what} {} is a subdirectory: the directory lane reads exactly its direct \
+                 regular files (depth 1); recursion is not implemented",
+                path.display()
+            ));
+        }
+        if !md.is_file() {
+            return Err(format!(
+                "{what} {} is not a regular file (symlinks are refused: pass the file itself)",
+                path.display()
+            ));
+        }
+        if md.len() == 0 {
+            return Err(format!(
+                "{what} {} is empty: every file is one document and two documents cannot \
+                 start at the same byte",
+                path.display()
+            ));
+        }
+        files.push((entry.file_name(), path));
+    }
+    if files.is_empty() {
+        return Err(format!("{what} the directory holds no regular files: refusing an empty document set"));
+    }
+    // THE ORDER RULE: file-name BYTES, ascending - '10' < '2' < 'a', no locale,
+    // no numeric cleverness, stated in --help.
+    files.sort_by(|a, b| a.0.as_encoded_bytes().cmp(b.0.as_encoded_bytes()));
+    let mut corpus = std::io::BufWriter::new(
+        std::fs::File::create(dir.join("corpus.bin"))
+            .map_err(|e| format!("create {}: {e}", dir.join("corpus.bin").display()))?,
+    );
+    let mut starts: Vec<u64> = Vec::with_capacity(files.len());
+    let mut names: Vec<String> = Vec::with_capacity(files.len());
+    let mut sources: Vec<(String, String, u64)> = Vec::with_capacity(files.len());
+    let mut cum = 0u64;
+    for (fname, path) in &files {
+        let name = fname.to_string_lossy().into_owned();
+        name_ok(&name).map_err(|e| format!("{what} {}: {e}", path.display()))?;
+        starts.push(cum);
+        let (bytes, sha) = copy_hashing(path, &mut corpus)
+            .map_err(|e| format!("{what} {}: {e}", path.display()))?;
+        cum += bytes;
+        names.push(name);
+        sources.push((path.display().to_string(), sha, bytes));
+    }
+    let corpus_bytes = cum;
+    corpus.flush().map_err(|e| format!("write corpus.bin: {e}"))?;
+    let corpus_sha = hash_file(&dir.join("corpus.bin"));
+    write_dataset(dir, "directory", Some(DIR_ORDER_RULE), &sources, &starts, &names, corpus_bytes, &corpus_sha)?;
+    Ok(DatasetInfo {
+        kind: "directory".to_string(),
+        corpus_bytes,
+        corpus_sha256: corpus_sha,
+        doc_count: starts.len() as u64,
+        names_count: names.len() as u64,
+        sources,
+    })
+}
+
+/// `--dataset DIR`: validate the four pieces against MANIFEST.json and return
+/// what the manifest and the files agree on. Every disagreement is REFUSED
+/// with both values, and every missing piece is refused BY NAME.
+pub fn validate_dataset(dir: &Path) -> Result<DatasetInfo, String> {
+    let what = format!("dataset {}:", dir.display());
+    for f in DATASET_FILES {
+        let p = dir.join(f);
+        if !p.is_file() {
+            return Err(format!(
+                "{what} {f} is missing (the four pieces are corpus.bin, seps.bin, names.tsv, MANIFEST.json)"
+            ));
+        }
+    }
+    let manifest: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("MANIFEST.json"))
+            .map_err(|e| format!("{what} read MANIFEST.json: {e}"))?,
+    )
+    .map_err(|e| format!("{what} MANIFEST.json is not valid JSON: {e}"))?;
+    let u64_field = |v: &serde_json::Value, k: &str| -> Result<u64, String> {
+        v.get(k).and_then(|x| x.as_u64()).ok_or_else(|| format!("{what} MANIFEST.json has no integer '{k}'"))
+    };
+    let doc_count = u64_field(&manifest, "doc_count")?;
+    let names_count = u64_field(&manifest, "names_count")?;
+    if doc_count == 0 {
+        return Err(format!("{what} MANIFEST.json records doc_count 0"));
+    }
+    if doc_count != names_count {
+        return Err(format!(
+            "{what} MANIFEST.json disagrees with itself: doc_count {doc_count} but names_count {names_count}"
+        ));
+    }
+    let corpus_entry = manifest
+        .get("corpus_bin")
+        .ok_or_else(|| format!("{what} MANIFEST.json has no 'corpus_bin' entry"))?;
+    let rec_sha = corpus_entry
+        .get("sha256")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("{what} MANIFEST.json has no 'corpus_bin.sha256'"))?;
+    let rec_bytes = u64_field(corpus_entry, "bytes")?;
+    let act_bytes = std::fs::metadata(dir.join("corpus.bin"))
+        .map_err(|e| format!("{what} stat corpus.bin: {e}"))?
+        .len();
+    if act_bytes != rec_bytes {
+        return Err(format!(
+            "{what} corpus.bin disagrees with MANIFEST.json: the manifest records bytes {rec_bytes}, the file is {act_bytes}"
+        ));
+    }
+    let act_sha = hash_file(&dir.join("corpus.bin"));
+    if act_sha != rec_sha {
+        return Err(format!(
+            "{what} corpus.bin disagrees with MANIFEST.json: the manifest records sha256 {rec_sha}, the file hashes to {act_sha}"
+        ));
+    }
+    // Optional sidecar entries, verified when the manifest carries them.
+    for (key, file) in [("seps_bin", "seps.bin"), ("names_tsv", "names.tsv")] {
+        if let Some(entry) = manifest.get(key) {
+            let rec = u64_field(entry, "bytes")?;
+            let act = std::fs::metadata(dir.join(file))
+                .map_err(|e| format!("{what} stat {file}: {e}"))?
+                .len();
+            if act != rec {
+                return Err(format!(
+                    "{what} {file} disagrees with MANIFEST.json: the manifest records bytes {rec}, the file is {act}"
+                ));
+            }
+            if let Some(rec_sha) = entry.get("sha256").and_then(|v| v.as_str()) {
+                let act = hash_bytes(&std::fs::read(dir.join(file))
+                    .map_err(|e| format!("{what} read {file}: {e}"))?);
+                if act != rec_sha {
+                    return Err(format!(
+                        "{what} {file} disagrees with MANIFEST.json: the manifest records sha256 {rec_sha}, the file hashes to {act}"
+                    ));
+                }
+            }
+        }
+    }
+    // The XSEP header's corpus_bytes must be the corpus on disk, byte for byte:
+    // a map that claims a longer stream would silently drop documents past the
+    // end at embed time.
+    let seps = std::fs::read(dir.join("seps.bin")).map_err(|e| format!("{what} read seps.bin: {e}"))?;
+    if seps.len() < 48 || &seps[..4] != b"XSEP" {
+        return Err(format!("{what} seps.bin is not an XSEP file"));
+    }
+    let header_docs = u64::from_le_bytes(seps[16..24].try_into().unwrap());
+    let header_bytes = u64::from_le_bytes(seps[24..32].try_into().unwrap());
+    if header_docs != doc_count {
+        return Err(format!(
+            "{what} seps.bin disagrees with MANIFEST.json: the manifest records doc_count {doc_count}, seps.bin declares {header_docs}"
+        ));
+    }
+    if header_bytes != act_bytes {
+        return Err(format!(
+            "{what} seps.bin declares corpus_bytes {header_bytes}, corpus.bin is {act_bytes}"
+        ));
+    }
+    // Full XSEP validation with the build's own decoder (fail-loud on any bad
+    // delta, anchor or out-of-range start), plus the manifest's doc count.
+    let mut docs = 0u64;
+    let mut last_start = 0u64;
+    {
+        let source = crate::docstarts::Source::DocsMap(dir.display().to_string());
+        let mut it = crate::docstarts::StartsIter::open(&source, None);
+        while let Some(s) = it.next() {
+            last_start = s;
+            docs += 1;
+        }
+    }
+    if docs != doc_count {
+        return Err(format!(
+            "{what} seps.bin disagrees with MANIFEST.json: the manifest records doc_count {doc_count}, the delta stream yields {docs}"
+        ));
+    }
+    if last_start >= act_bytes {
+        return Err(format!(
+            "{what} seps.bin's last document starts at {last_start}, at or past corpus.bin's {act_bytes} bytes"
+        ));
+    }
+    // names.tsv: one line per document, in order, indexed from 0.
+    let names_text = std::fs::read_to_string(dir.join("names.tsv"))
+        .map_err(|e| format!("{what} read names.tsv: {e}"))?;
+    let lines: Vec<&str> = names_text.lines().filter(|l| !l.is_empty()).collect();
+    if lines.len() as u64 != names_count {
+        return Err(format!(
+            "{what} names.tsv disagrees with MANIFEST.json: the manifest records names_count {names_count}, the file has {} lines",
+            lines.len()
+        ));
+    }
+    for (i, line) in lines.iter().enumerate() {
+        let want = format!("{i}\t");
+        if !line.starts_with(&want) {
+            return Err(format!(
+                "{what} names.tsv line {} does not start with '{want}': {line:?}",
+                i + 1
+            ));
+        }
+    }
+    let kind = manifest
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .unwrap_or("dataset")
+        .to_string();
+    let sources = manifest
+        .get("sources")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| {
+                    Some((
+                        s.get("path")?.as_str()?.to_string(),
+                        s.get("sha256")?.as_str()?.to_string(),
+                        s.get("bytes")?.as_u64()?,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(DatasetInfo {
+        kind,
+        corpus_bytes: act_bytes,
+        corpus_sha256: act_sha,
+        doc_count,
+        names_count,
+        sources,
+    })
+}
+
 fn now_unix() -> i64 {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
         Ok(d) => d.as_secs() as i64,
