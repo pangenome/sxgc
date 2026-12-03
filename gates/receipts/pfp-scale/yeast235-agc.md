@@ -26,9 +26,11 @@ sha256 921f20cfccc097f3f5c94d14687ff716e4b2c22799ddf7925843554f1f315304
 
 ## The --agc adapter (merged 4a7433bc)
 Reproduced corpus, XSEP, parse tape, phrase references, histogram and inverse
-BYTE-IDENTICAL in 39.727 s. The full-size container through `--agc` was NOT verified
-end to end (the bounded run timed out in emit; no differing member was observed), so
-the 1,434.89 s wall above is the BUILD-PATH number, not an end-to-end `--agc` timing.
+BYTE-IDENTICAL in 39.727 s. VERIFIED END TO END (a later run, 8 cores, -m 120G):
+`xsa build --agc yeast235.agc` completed in 1,231.59 s with peak RSS 17,028,120 KiB
+and produced the SAME container, sha 921f20cfccc097f3... (MATCH=YES against this
+receipt's product). The 1,434.89 s wall above is the earlier 16-core build-path
+timing; both routes now stand verified.
 
 ## What repetitive genomic data actually changes - the corrected story
 - occurrences per byte are the SAME as the Pile (~0.032), but owned offsets per byte

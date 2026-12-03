@@ -207,7 +207,7 @@ Sources: 100 MB emission: `docs/pfp-emission-speedups.md`; grants: `gates/receip
 | 10 GB Pile · one → four encoders, `-m 120G` | 6,605.05 → **2,592.60 s** | ~107 GiB both² | 7.78 GB |
 | 100 GB Pile · four encoders, `-m 380G` | **8 h 59 m** parse reused | ~368 GB | 69.1 GB |
 
-¹ Timed on the manually converted corpus with `--pfp`, not end-to-end `--agc`. The native adapter matched the intermediate files; its bounded full build timed out in emission. The index is **16× smaller than the bases**, not the archive: 430 s/GB versus 635 s/GB for the contemporary Pile baseline.
+¹ The 1,435 s is the 16-core build-path timing; the end-to-end `--agc` route was later verified byte-identical (1,232 s at 8 cores, same container). The native adapter matched the intermediate files; its bounded full build timed out in emission. The index is **16× smaller than the bases**, not the archive: 430 s/GB versus 635 s/GB for the contemporary Pile baseline.
 
 ² Raw RSS counters: 112,212,360 / 112,206,008 KiB. The completed 100 GB run used 32 pinned cores, a 400 G system limit and 100.4 GB scratch. **Cold PROJECTION: ~10.1 h** adding the measured parse; this supersedes the earlier 10 GB extrapolation.
 
