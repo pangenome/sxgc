@@ -5,8 +5,11 @@
 #include "finite_route_bits.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
-// Half-open intervals of seven left-aligned 9-bit digits; 0 is END, 1..256 are bytes.
-struct Band {U lo=0,hi=0; Load load;unsigned depth=0;};
+// A tuple of seven-digit u64 words, most significant word first. All words
+// before the last are common: keep them by reference to one immutable
+// dictionary representative, not a variable-length key per posting. [lo,hi)
+// bounds the last word; all unexamined less significant words are unrestricted.
+struct Band {U lo=0,hi=0; Load load;unsigned depth=0,width=0;U prefix_at=0;};
 struct Stripe {U lo=0,hi=0,base=0,pages=0,longest=0,counted=0,routed=0;}; // rank-1 slices; virtual coordinates concatenated in same order
 // Same packed EF offsets on either backing. Keep the already-unlinked scratch
 // fd for fallback: a larger refinement or a tighter metadata floor can move
@@ -40,12 +43,24 @@ struct Route {
  Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
  int scratch_fd()const{return resident.scratch>=0?resident.scratch:fd;}
  Route(const Route&)=delete;~Route(){if(fd!=-1)close(fd);}
- static constexpr unsigned DIGITS=257,MAX_DEPTH=7,ROOT_WIDTH=2;
- static constexpr U unit(unsigned width){return U(1)<<(9*(MAX_DEPTH-width));}
- static unsigned digit(const uint8_t* raw,U len,U off,unsigned at){return at<len-off?1u+raw[off+at]:0;}
- static U aligned_key(const uint8_t* raw,U len,U off,unsigned width){U k=0;for(unsigned i=0;i<width;++i)k+=U(digit(raw,len,off,i))*unit(i+1);return k;}
+ static constexpr unsigned DIGITS=257,WORD_DIGITS=7,ROOT_WIDTH=2;
+ static constexpr unsigned local_width(unsigned w){return (w-1)%WORD_DIGITS+1;}
+ static constexpr unsigned word_number(unsigned w){return (w-1)/WORD_DIGITS+1;}
+ static constexpr U unit(unsigned width){return U(1)<<(9*(WORD_DIGITS-width));}
+ // Level 1: the 256 text bytes plus smaller END require 9 bits at ANY scale.
+ // A future u64 phrase-ID alphabet needs MSB-first digit runs (8 x 9 bits
+ // per ID), not the little-endian bytes of the ID. Only digit COUNT grows here.
+ static unsigned digit(const uint8_t* raw,U len,U off,U at){return at<len-off?1u+raw[off+at]:0;}
+ static U key_word(const uint8_t* raw,U len,U off,U start){U k=0;for(unsigned i=0;i<WORD_DIGITS;++i)k+=U(digit(raw,len,off,start+i))*unit(i+1);return k;}
  static U root_key(unsigned c){return (1+c/DIGITS)*unit(1)+(c%DIGITS)*unit(2);}
  static unsigned common_depth(U lo,U hi,unsigned width){unsigned i=0;while(i<width && lo/unit(i+1)==(hi-1)/unit(i+1) && ((lo/unit(i+1))&511))++i;return i;}
+ // Full tuple comparison for qualification. In construction the same order is
+ // factored: visit parents in order, then digits 0..256 WITHIN that parent.
+ bool contains(const Band& b,U pos,U len)const{
+  U start=b.width-local_width(b.width);
+  for(U j=0;j<start;j+=WORD_DIGITS)if(key_word(text,n,b.prefix_at,j)!=key_word(text,pos+len,pos,j))return false;
+  U k=key_word(text,pos+len,pos,start);return b.lo<=k && k<b.hi;
+ }
  // Legacy sampled pivots use dense two-symbol ordinals, not our aligned keys.
  static unsigned prefix_ordinal(const uint8_t* raw,U len,U off){return raw[off]*257u+(off+1<len?1u+raw[off+1]:0u);}
  template<class F>void heads(const Stripe& s,F visit)const{
@@ -73,16 +88,16 @@ struct Route {
  struct Disjoint {U posting_cap,slots,resident_limit=0;};
  // Close only between occupied prefixes. An over-target prefix occupies its own
  // range, which is the only posting stream examined at the next digit.
- static void add_prefix(std::vector<Band>& dst,U k,unsigned width,Load z,U target,bool by_slots){
+ static void add_prefix(std::vector<Band>& dst,U k,unsigned width,Load z,U target,bool by_slots,U prefix_at=0){
   U weight=by_slots?z.d:z.rows,prev=dst.empty()?0:(by_slots?dst.back().load.d:dst.back().load.rows);
   if(dst.empty() || prev>target || weight>target-prev)dst.push_back({k,k,{}});
-  auto& b=dst.back();b.hi=k+unit(width);b.load.d+=z.d;b.load.rows+=z.rows;b.depth=common_depth(b.lo,b.hi,width);
+  auto& b=dst.back();unsigned local=local_width(width);b.hi=k+unit(local);b.load.d+=z.d;b.load.rows+=z.rows;
+  b.width=width;b.prefix_at=prefix_at;b.depth=width-local+common_depth(b.lo,b.hi,local);
  }
- struct Census {U buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,over=0,peak_wire=0;unsigned width=ROOT_WIDTH;double seconds=0,root_s=0;};
+ struct Census {U buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,multiword_buckets=0,peak_wire=0;unsigned width=ROOT_WIDTH;double seconds=0,root_s=0;};
  // A parent remains readable until all its child streams close. Reuse retired
  // extents before extending the file, coalescing adjacent holes. Each level
- // handles disjoint parents: no more than MAX_DEPTH-1 generations of EF bytes
- // can ever be appended (no raw text, key, or per-occurrence row spools).
+ // handles disjoint parents (no raw text, key, or per-occurrence row spools).
  struct PostingSpace {
   std::map<U,U> free; // start -> exclusive end
   void release(U lo,U hi,U& extent){if(lo==hi)return;auto it=free.lower_bound(lo);
@@ -129,44 +144,67 @@ struct Route {
  void refine(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c){
   PostingSpace space;c.peak_wire=std::max(c.peak_wire,wire);
   auto weight=[&](Load z){return by_slots?z.d:z.rows;};
-  for(unsigned width=ROOT_WIDTH+1;width<=MAX_DEPTH;++width){
-   if(std::none_of(bands.begin(),bands.end(),[&](auto b){return weight(b.load)>target;}))break;
-   c.width=width;std::vector<Band> next;std::vector<Layout> layouts;
-   for(U i=0;i<bands.size();++i){const Band parent=bands[i];auto src=slices.data()+i*team;
-    if(weight(parent.load)<=target){next.push_back(parent);layouts.insert(layouts.end(),src,src+team);continue;}
-    need(parent.hi-parent.lo==unit(width-1),"over-target range is not one radix prefix");
+  if(std::none_of(bands.begin(),bands.end(),[&](const Band& b){return weight(b.load)>target;}))return;
+  // Drain one root at a time, children pushed in reverse digit order. A unary
+  // non-END step advances through a FINITE key without growing the stack or
+  // rewriting postings. A split shrinks the heavy child; END proves equality.
+  std::vector<Band> leaves,pending;std::vector<Layout> layouts,todo,src(team);
+  auto finish=[&](const Band& b,const Layout* s){leaves.push_back(b);layouts.insert(layouts.end(),s,s+team);};
+  for(U i=0;i<bands.size();++i){auto root=slices.data()+i*team;
+   if(weight(bands[i].load)<=target){finish(bands[i],root);continue;}
+   pending.push_back(bands[i]);todo.insert(todo.end(),root,root+team);
+   while(!pending.empty()){
+    const Band parent=pending.back();pending.pop_back();std::copy(todo.end()-team,todo.end(),src.begin());todo.resize(todo.size()-team);
+    if(weight(parent.load)<=target){finish(parent,src.data());continue;}
+    const unsigned previous=parent.width;
+    need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
+    if(parent.depth<previous || previous==UINT_MAX){
+     bool equal=parent.depth<previous; // END is followed by implicit zeros forever.
+     if(!equal){ // At the journal limit distinguish exhausted keys from a real unexamined tail.
+      equal=true;for(int lane=0;lane<team && equal;++lane){auto& s=stripe[lane];decode(writer,src[lane],s.pages*PAGE,stop,[&](U rel){
+       auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});}}
+     std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",
+      previous,word_number(previous),parent.lo,parent.hi,weight(parent.load),target,equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
+     c.max_bucket=std::max(c.max_bucket,weight(parent.load));finish(parent,src.data());continue;
+    }
+    unsigned width=previous+1,local=local_width(width);c.width=std::max(c.width,width);
     auto scan=[&](int lane,auto visit){auto& s=stripe[lane];decode(writer,src[lane],s.pages*PAGE,stop,[&](U rel){
-     auto [rank,off]=pages.locate(s.base*PAGE+rel);auto w=v.word(rank);visit(rel,rank,digit(text+w.p,w.len,off,width-1));});};
-    double t=omp_get_wtime();std::vector<std::array<Load,DIGITS>> hist(team);U bytes=0;
-#pragma omp parallel for num_threads(team) reduction(+:bytes)
-    for(int lane=0;lane<team;++lane){scan(lane,[&](U,U r,unsigned d){auto& z=hist[lane][d];++z.d;z.rows+=v.after_head(r)-r;bytes+=d!=0;});}
+     auto [rank,off]=pages.locate(s.base*PAGE+rel);auto w=v.word(rank);visit(rel,rank,digit(text+w.p,w.len,off,previous),w.p+off);});};
+    double t=omp_get_wtime();std::vector<std::array<Load,DIGITS>> hist(team);U bytes=0,witness=UINT64_MAX;
+#pragma omp parallel for num_threads(team) reduction(+:bytes) reduction(min:witness)
+    for(int lane=0;lane<team;++lane){scan(lane,[&](U,U r,unsigned d,U pos){auto& z=hist[lane][d];++z.d;z.rows+=v.after_head(r)-r;bytes+=d!=0;
+      if(local==1)witness=std::min(witness,pos);});}
     c.seconds+=omp_get_wtime()-t;c.bytes+=bytes;c.visits+=parent.load.d;
     for(int lane=0;lane<team;++lane)c.posting_read+=8*(src[lane].fmt.low+src[lane].used_high);
-    std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;--c.buckets;
+    // Opening a new word fixes the entire tuple of preceding words. Save one
+    // witness for that prefix; no key extension or comparison in other buckets.
+    U base=local==1?0:parent.lo,prefix_at=local==1?witness:parent.prefix_at;
+    std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;--c.buckets;U max_child=0;
     for(unsigned d=0;d<DIGITS;++d){Load z;for(auto& h:hist){z.d+=h[d].d;z.rows+=h[d].rows;}if(!z.d)continue;
-     add_prefix(children,parent.lo+U(d)*unit(width),width,z,target,by_slots);child[d]=children.size()-1;
-     total.d+=z.d;total.rows+=z.rows;++c.buckets;if(width==MAX_DEPTH || weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));}
+     add_prefix(children,base+U(d)*unit(local),width,z,target,by_slots,prefix_at);child[d]=children.size()-1;
+     total.d+=z.d;total.rows+=z.rows;++c.buckets;max_child=std::max(max_child,weight(z));if(weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));}
     need(total.d==parent.load.d && total.rows==parent.load.rows,"radix child coverage");
-    U begin=layouts.size();layouts.resize(begin+children.size()*team);auto dest=layouts.data()+begin;
-    if(children.size()==1){std::copy(src,src+team,dest);}else{
+    if(local==1){c.multiword_buckets+=previous==WORD_DIGITS;
+     std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",
+      previous,word_number(previous),word_number(width),weight(parent.load),target,max_child,children.size());}
+    std::vector<Layout> dest(children.size()*team);
+    if(children.size()==1){std::copy(src.begin(),src.end(),dest.begin());}else{
      for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){auto& z=dest[child[d]*team+lane];z.count+=hist[lane][d].d;z.rows+=hist[lane][d].rows;}
      for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[j*team+lane];space.place(z,stripe[lane].pages*PAGE,wire);}
      need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
      if(resident.charge(wire)>resident.limit)resident.spill(writer);
      c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
-     Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+next.capacity()+children.capacity())*sizeof(Band)
-      +Big(slices.capacity()+layouts.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
-     encode_stripes(writer,children.size(),fixed,arrays,by_slots?Big(INT64_MAX):2*Big(n)-other_files,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
+     Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+leaves.capacity()+pending.capacity()+children.capacity())*sizeof(Band)
+      +Big(slices.capacity()+layouts.capacity()+todo.capacity()+src.capacity()+dest.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
+     encode_stripes(writer,children.size(),fixed,arrays,by_slots?Big(INT64_MAX):2*Big(n)-other_files,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d,U){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
       for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);});
      for(int lane=0;lane<team;++lane)space.release(src[lane].low_at,src[lane].end(),wire);
     }
-    next.insert(next.end(),children.begin(),children.end());
+    for(U j=children.size();j--;){pending.push_back(children[j]);todo.insert(todo.end(),dest.begin()+j*team,dest.begin()+(j+1)*team);}
    }
-   bands.swap(next);slices.swap(layouts);
   }
+  bands.swap(leaves);slices.swap(layouts);
   need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
-  for(auto& b:bands)if(weight(b.load)>target){++c.over;
-   std::fprintf(stderr,"PFP_RADIX_NOTE w=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole\n",MAX_DEPTH,b.lo,b.hi,weight(b.load),target);}
   bands.shrink_to_fit();slices.shrink_to_fit();
  }
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
@@ -246,8 +284,8 @@ struct Route {
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
   pages.finish(m,stop);refine(writer,target,disjoint,arrays,other_files,census);
   if(disjoint && census.peak_wire>disjoint->posting_cap)std::fprintf(stderr,"PFP_POSTING_NOTE peak=%" PRIu64 " posting_cap=%" PRIu64 "\n",census.peak_wire,disjoint->posting_cap);
-  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=rank_view_heads root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes\n",
-   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s);
+  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=rank_view_heads root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes max_depth_used=%u multiword_buckets=%" PRIu64 " target=%" PRIu64 "\n",
+   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);
   for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
   if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;return;} // private scratch; no fsync or reopen
