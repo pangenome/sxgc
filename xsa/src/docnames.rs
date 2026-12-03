@@ -222,12 +222,17 @@ impl Reader {
 
     /// JSON strings cannot carry invalid UTF-8. Use the original octets as a
     /// JSON byte array in that case rather than losing information to U+FFFD.
+    pub fn json_document_name(&self, doc: u64) -> Option<serde_json::Value> {
+        let bytes = self.document_name(doc)?;
+        Some(match std::str::from_utf8(bytes) {
+            Ok(name) => serde_json::json!(name),
+            Err(_) => serde_json::json!(bytes),
+        })
+    }
+
     pub fn add_document_name(&self, object: &mut serde_json::Value, doc: u64) {
-        if let Some(bytes) = self.document_name(doc) {
-            object["name"] = match std::str::from_utf8(bytes) {
-                Ok(name) => serde_json::json!(name),
-                Err(_) => serde_json::json!(bytes),
-            };
+        if let Some(name) = self.json_document_name(doc) {
+            object["name"] = name;
         }
     }
 }

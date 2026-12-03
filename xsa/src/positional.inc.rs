@@ -118,7 +118,12 @@ pub fn positional_worker(args: &[std::ffi::OsString]) -> std::io::Result<()> {
             let after = index.cache_stats();
             let done = cx.diag();
             let (decode, drop, _) = index.wall_stats();
-            rows.push(json!({"status":if r-l>8 {"overcap"} else {"complete"},"raw":r-l,"hits":hits,"lf":lf,"ranks":ranks,"search_ns":search_ns,"locate_ns":locate_ns,"bounds_ns":bounds_ns,"verify_ns":verify_ns,"block_lookups":done.4-before.4,"scan_of":done.0-before.0,"scan_cum":done.1-before.1,"decode_ns":decode-walls.0,"drop_ns":drop-walls.1,"cache_hits":after.0-cache.0,"cache_misses":after.1-cache.1}));
+            let mut answer = json!({"status":if r-l>8 {"overcap"} else {"complete"},"raw":r-l,"hits":hits,"lf":lf,"ranks":ranks,"search_ns":search_ns,"locate_ns":locate_ns,"bounds_ns":bounds_ns,"verify_ns":verify_ns,"block_lookups":done.4-before.4,"scan_of":done.0-before.0,"scan_cum":done.1-before.1,"decode_ns":decode-walls.0,"drop_ns":drop-walls.1,"cache_hits":after.0-cache.0,"cache_misses":after.1-cache.1});
+            if index.reader.member_bytes(crate::docnames::M16).is_some() {
+                // Keep the fixed numeric [pos, doc, offset] hit triples intact.
+                answer["names"] = hits.iter().map(|h| index.reader.json_document_name(h[1])).collect();
+            }
+            rows.push(answer);
         }
         let t = Instant::now();
         writeln!(out, "{}", json!({"rows":rows,"receive_ns":receive_ns}))?;

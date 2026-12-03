@@ -26,7 +26,8 @@ locations as `name:offset` (or `doc N, +offset` without names). Trie statistics
 carry `top_name` alongside `top_doc` when known. Fixed-width binary records,
 TSV columns and numeric IDs keep their meanings. JSON document objects in
 `mem`, `seeds` and `fanout` additionally carry `name`: a JSON string for UTF-8,
-or an array of the original octets for a non-UTF-8 name. Absolute-offset-only
+or an array of the original octets for a non-UTF-8 name. The positional worker
+keeps its numeric hit triples and supplies a parallel `names` list. Absolute-offset-only
 answers do not acquire coordinates in another reference system.
 
 ```sh

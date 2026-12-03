@@ -23,10 +23,10 @@ with tempfile.TemporaryDirectory() as tmp:
     files = d / "files"
     files.mkdir()
     # Enough repetitions to retain depth 1 in the actual in-build m20.
-    unit = b"abc " * 1300
+    unit = b"abc " * 1299 + b"!tag"
     (files / "chrI").write_bytes(unit)
     name = b"chrII\xff"
-    (files / os.fsdecode(name)).write_bytes(b"xyz " * 1300)
+    (files / os.fsdecode(name)).write_bytes(b"xyz " * 1298 + b"two!two!")
     ix = d / "named"
     run("build", "--input", files, "-o", ix, "-j", "1", "-m", "256M")
     dataset, = d.glob(".xsa-dataset-*")
@@ -67,5 +67,26 @@ with tempfile.TemporaryDirectory() as tmp:
         (hit,) = obj["docs"]
         assert type(hit["doc_id"]) is int and hit["doc_id"] == doc and hit["name"] == expected, hit
         assert hit["title"] == "AB"[doc] and hit["offset"] == hit["pos"] - doc * len(unit), hit
+
+    text.write_bytes(b"two!")
+    seeds = list(map(json.loads, run("seeds", ix, text, "--jsonl", "--min-len", "3",
+                                     "--target-mult", "2", "--limit", "1", "--docs", sidecars).splitlines()))
+    assert seeds and all(s["docs"][0]["doc_id"] == 1 and s["docs"][0]["name"] == list(name) for s in seeds), seeds
+    fanout = list(map(json.loads, run("fanout", ix, text, "--jsonl", "--min-len", "3", "--docs", sidecars,
+                                      "--max-rows", "4", "--keep-source").splitlines()))
+    for kind in ["document", "region"]:
+        ranked = [hit for hit in fanout if hit.get("kind") == kind]
+        assert ranked and all(hit["doc_id"] == 1 and hit["name"] == list(name) for hit in ranked), fanout
+
+    # The worker packs numeric hit triples, not JSON hit objects. Optional
+    # names must line up with these tuples without changing their shape.
+    pattern = b"!tag"
+    payload = struct.pack("<BH", 1, len(pattern)) + pattern
+    wire = struct.pack("<I", len(payload)) + payload
+    p = subprocess.run([xsa, "positional-worker", ix, corpus], input=wire,
+                       capture_output=True, timeout=60, check=True)
+    _, answers, _ = map(json.loads, p.stdout.splitlines())
+    (row,) = answers["rows"]
+    assert row["hits"] == [[len(unit)-4, 0, len(unit)-4]] and row["names"] == ["chrI"], row
 
 print("docnames: cursor, trie-stat, read, project, sample, JSON numeric IDs and verbatim filename bytes passed")
