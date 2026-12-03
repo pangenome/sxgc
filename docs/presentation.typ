@@ -7,7 +7,7 @@
 #let mist = rgb("e3f0ee")
 #let paper = rgb("fbfaf6")
 #set page(width: 960pt, height: 540pt, margin: (x: 45pt, top: 26pt, bottom: 20pt), fill: paper)
-#set text(font: "DejaVu Sans", size: 17pt, fill: ink, lang: "en")
+#set text(font: "DejaVu Sans", size: 20pt, fill: ink, lang: "en")
 #set par(leading: 0.49em, spacing: 0.78em)
 #set list(indent: 14pt, body-indent: 8pt, spacing: 11pt, marker: text(teal)[▪])
 #show raw: set text(font: "DejaVu Sans Mono", size: 0.92em)
@@ -19,13 +19,13 @@
   #v(6pt)
   #line(length: 100%, stroke: 0.8pt + teal)
 ]
-#let title(body) = block(below: 12pt)[#text(size: 33pt, weight: "bold", body)]
+#let title(body) = block(below: 12pt)[#text(size: 34pt, weight: "bold", body)]
 #let callout(body) = block(width: 100%, fill: mist, inset: (x: 15pt, y: 10pt), stroke: (left: 3pt + teal), body)
 #let codebox(body) = block(width: 100%, fill: rgb("193741"), inset: (x: 14pt, y: 9pt))[
   #text(size: 16pt, fill: white, body)
 ]
 #let matrix(columns, ..cells) = block(width: 100%)[
-  #set text(size: 15.2pt)
+  #set text(size: 17pt)
   #set par(leading: 0.4em)
   #table(columns: columns, stroke: none, align: left + horizon,
     inset: (x: 8pt, y: 6pt),
@@ -38,7 +38,7 @@
   block(width: 100%, above: 10pt)[
     #line(length: 100%, stroke: 0.5pt + rgb("aebebd"))
     #v(2pt)
-    #set text(size: 10pt, fill: slate)
+    #set text(size: 10.5pt, fill: slate)
     #set par(leading: 0.3em)
     #text(weight: "bold", fill: teal)[Sources]  #body
   ]
@@ -52,7 +52,9 @@
 #text(size: 28pt)[*A sequence compressor: raw bytes or an AGC genome archive in, one self-contained suffixient-array (χ) index out, in one command.*]
 #v(12pt)
 
-The output is searchable. Ask how often a string occurs, where it matches, or which bytes followed a context in the corpus.
+`bytes` → `phrase names` → `ordered suffix rows` → `searchable index`
+
+Ask how often a string occurs, where it matches, or which bytes followed a context in the corpus.
 
 #callout[On the first 100 GB of the Pile text collection, XSA built a 69.1 GB index in 8 h 59 m *with the parse reused*. Starting from raw bytes adds about 68 min.]
 
@@ -63,7 +65,7 @@ The output is searchable. Ask how often a string occurs, where it matches, or wh
 #strap([THE IDEA], [02 / 17])
 #title[Keep witnesses to the forks]
 
-In `cabin cabal`, the context `ca` forces `b`; after `cab`, either `i` or `a` occurs. A *witness* is a text position where a particular extension ends. One position can witness several contexts ending there.
+Most continuations in repetitive text are forced once enough left context is known. In `cabin cabal`, the context `ca` forces `b`; after `cab`, either `i` or `a` occurs. A *witness* is a text position where a particular extension ends. One position can witness several contexts ending there.
 
 *χ* is the size of the smallest set of positions covering every observed extension of a branching context (including end-of-text cases). It counts witnesses, *not* ambiguous bytes or compressed bytes.
 
@@ -87,13 +89,13 @@ Pile: 24,185,339,204 witnesses / 100,000,000,001 suffix rows. The genomic figure
 
 #codebox[#raw("xsa build --pfp corpus.bin --docs-map map/ -o index.sxi2", block: false)]
 
-*Genome archive.* AGC stores assembled genome sequences compactly. A native Rust adapter decodes the archive to bytes, writes the map and contig names, then enters the same builder. No interpreter is in the build path.
+*Genome archive.* AGC stores assembled genome sequences compactly. A native Rust adapter decodes the archive to bytes, writes the map and contig names, then enters the same builder. No interpreter is in the build path. On yeast235 the adapter decoded in 39.7 s; its corpus and map matched manual conversion byte for byte.
 
 #codebox[#raw("xsa build --agc yeast235.agc -o index.sxi2", block: false)]
 
 #callout[Document starts limit context at query time. They do not inject separator bytes into the sort: the text has one virtual end marker, END.]
 
-#sources[README.md · TAPE\_VISION.md]
+#sources[README.md · TAPE\_VISION.md · gates/receipts/pfp-scale/yeast235-agc.md]
 
 #pagebreak()
 
@@ -102,7 +104,7 @@ Pile: 24,185,339,204 witnesses / 100,000,000,001 suffix rows. The genomic figure
 
 A *suffix* is the text from a position to its end. Sort the suffixes like words in a dictionary: all matches to a pattern now form one contiguous range.
 
-*Example: `banana`*, with `$` standing for END. Read the rows from left to right:
+*Example: `banana`*, with `$` standing for END. Read the rows from left to right; the first text position takes END as its predecessor:
 
 #codebox[#raw("suffix in order   $   a$   ana$   anana$   banana$   na$   nana$\npreceding byte    a   n    n      b        $         a     a", block: false)]
 
@@ -137,13 +139,15 @@ A *member* is a named section of the container. Together these sections connect 
 #strap([CONSTRUCTION   /   1 OF 7   /   PARSE], [06 / 17])
 #title[Replace occurrences with phrase names]
 
-Slide an *8-symbol window* through the bytes. A fixed hash rule marks phrase starts; accept every trigger, even when windows overlap. A phrase extends through the overlap at the next trigger.
+Slide an *8-symbol window* through the bytes. A fixed hash marks phrase starts; accept even overlapping triggers. Each phrase extends through the next trigger window.
 
-Gather references to equal phrases, count their occurrences exactly, and assign consecutive IDs in *lexical* order. Write those IDs in *text* order. This integer sequence is the _parse tape_; every original start position belongs to one phrase despite the overlap.
+Count occurrences exactly. Give each distinct phrase a consecutive ID in *lexical order*; write the IDs in *text order*. This is the _parse tape_. Despite the overlap, each byte position has one owner.
 
-#callout[*100 GB:* 3.18 billion phrase occurrences; 85.0 billion owned offsets (distinct dictionary-phrase positions to expand). The one-pass gather replaced 223× text rereading: *68 min*, `count_passes=1`, one counted text access per 4 KiB page, no occurrences spilled to disk.]
+#callout[*100 GB Pile:* 3.18 billion occurrences; 85.0 billion owned offsets (dictionary positions to expand). *68 min*, `count_passes=1`, one counted text access per 4 KiB page, zero spills. The old gather reread the text 223×.]
 
-#sources[TAPE\_VISION.md · gates/receipts/pfp-scale/100g-parse.json (extents) · gates/receipts/pfp-scale/100g-product.md (later, one-pass timing)]
+*What repetition changes:* yeast and Pile both have \~0.032 occurrences/byte. Short, reused yeast phrases account for 2.5 owned offsets per occurrence versus 26.7 on Pile: *0.079 vs 0.85 offsets/byte*. Ties cost more per offset on yeast, but \~11× fewer offsets still reduce wall time per GB.
+
+#sources[TAPE\_VISION.md · gates/receipts/pfp-scale/yeast235-agc.md · gates/receipts/pfp-scale/100g-parse.json (extents) · gates/receipts/pfp-scale/100g-product.md (later, one-pass timing)]
 
 #pagebreak()
 
@@ -184,7 +188,7 @@ A *radix digit* is the next symbol of a representative. Count dictionary offsets
 
 Encode a byte or END as one of *257 symbols in 9 bits*; END sorts first. Read deeper while needed, opening another machine word when the first one fills. Identical complete keys stay together.
 
-#callout[*100 GB:* depth *174*; *2,058* ranges. Largest bucket *80,667,855*, below target *80,789,656*; no unsplittable buckets remained. Radix census: *2,109 s*, 315.5 GB reported.]
+#callout[*100 GB:* depth *174*; *2,058* ranges. Largest bucket *80,667,855*, below target *80,789,656*; no unsplittable buckets remained. Radix census: *2,109 s*, 315.5 GB reported memory.]
 
 Invariant: every key in an earlier range precedes every key in a later one. Concatenating internally ordered ranges *is* global order; there is no final merge.
 
@@ -245,7 +249,7 @@ The journal names the work: `PFP_PARSE` / `PFP_GATHER` record naming and text vi
   [1 GB · one shard, `-m 48G`], [501.67 s *whole build*], [45.4 GB as reported], [846.9 MB],
 )
 
-The 256M and 2G grants produced the same 100 MB anchor. *256M is not an RSS cap.* A shard is a unit of work that can be resumed; adding shards is not the encoder speedup.
+The 256M and 2G grants produced the same file. *256M is not an RSS cap.* The 1 GB shard (resumable work unit) comparison is distinct from a later radix check: 694.36 s with one encoder, 401.73 s with four.
 
 #sources[100 MB emission: docs/pfp-emission-speedups.md; grants: gates/receipts/pfp-scale/radix-multiword.md; 1 GB: gates/receipts/bands/1g-k1-vs-k2.md; sizes: gates/receipts/pfp-scale/io-amp-100m-j8-m1G/build.log and gates/receipts/pfp-scale/io-amp-1g-j8-m48G/build.log]
 
@@ -256,16 +260,16 @@ The 256M and 2G grants produced the same 100 MB anchor. *256M is not an RSS cap.
 
 #matrix((2.25fr, 1.65fr, 1.3fr, 1fr),
   label[Corpus / configuration], label[Elapsed], label[Peak RSS], label[Product],
-  [yeast235 · 89 MB AGC → 3.34 GB of bases], [\~24 min¹], [not recorded¹], [\~208 MB¹],
+  [yeast235 · 89 MB AGC → 3.34 GB of bases], [*1,435 s* build path¹], [17,140,580 KiB], [208 MB],
   [10 GB Pile · one → four encoders, `-m 120G`], [6,605.05 → *2,592.60 s*], [\~107 GiB both²], [7.78 GB],
   [100 GB Pile · four encoders, `-m 380G`], [*8 h 59 m* parse reused], [\~368 GB], [69.1 GB],
 )
 
-¹ Yeast's measured *430 s/GB* and *16×* corpus-to-index reduction imply the rounded wall and size. No peak RSS or separate AGC-to-product clock in that receipt. The index is smaller than the decoded bases, *not* the archive.
+¹ Timed on the manually converted corpus with `--pfp`, not end-to-end `--agc`. The native adapter matched the intermediate files; its bounded full build timed out in emission. The index is *16× smaller than the bases*, not the archive: 430 s/GB versus 635 s/GB for the contemporary Pile baseline.
 
 ² Raw RSS counters: 112,212,360 / 112,206,008 KiB. The completed 100 GB run used 32 pinned cores, a 400 G system limit and 100.4 GB scratch. *Cold PROJECTION: \~10.1 h* adding the measured parse; this supersedes the earlier 10 GB extrapolation.
 
-#sources[yeast archive: README.md at 1c8279ed; yeast rate/ratio and 10 GB: gates/receipts/pfp-scale/consumers-10g.md; 100 GB: gates/receipts/pfp-scale/100g-product.md]
+#sources[yeast: gates/receipts/pfp-scale/yeast235-agc.md; 10 GB: gates/receipts/pfp-scale/consumers-10g.md; 100 GB: gates/receipts/pfp-scale/100g-product.md]
 
 #pagebreak()
 
