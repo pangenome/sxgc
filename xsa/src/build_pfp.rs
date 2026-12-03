@@ -2684,11 +2684,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
     let rank_params = vec![("id_phrase_order".to_string(), "whole_u64".to_string())];
-    let emit_params = vec![
+    let mut emit_params = vec![
         ("shards".to_string(), a.bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
 
+    let names_path = docs_map.join("names.tsv");
+    let names = if names_path.try_exists().map_err(|e| format!("{}: {e}", names_path.display()))? {
+        let (count, payload) = crate::docnames::scan(&names_path, |_| Ok(()))?;
+        emit_params.push(("names_count".into(), count.to_string()));
+        emit_params.push(("names_bytes".into(), crate::docnames::member_size(count, payload).to_string()));
+        Some((count, payload))
+    } else { None };
     let index_name = index.to_string_lossy().into_owned();
     let product_at_output = match fs::symlink_metadata(&a.output) {
         Err(_) => None,
@@ -2805,7 +2812,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // The bytes this stage reads, by sha. Both routes record them, and the band
     // route hands them to `band-rows`, because a row split is only as good as the
     // columns it was ordered from.
-    let emit_ins = vec![
+    let mut emit_ins = vec![
         (raw.clone(), raw_id.clone()),
         (map_seps.clone(), map_id.clone()),
         (hist.clone(), sha256_file(&hist)?),
@@ -2891,6 +2898,13 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             }
             phases.run(emit_name, &pipeline)?;
             fs::remove_file(&witness_budget).map_err(|e| format!("{}: {e}", witness_budget.display()))?;
+        }
+        if let Some((count, payload)) = names {
+            let sha = sha256_file(&names_path)?;
+            crate::docnames::append(&index, &names_path, count, payload)?;
+            if sha256_file(&names_path)? != sha { return Err(Fail::Run("names.tsv changed during build".into())); }
+            phases.note(&format!("DOCNAMES member=16 count={count} bytes={}", crate::docnames::member_size(count, payload)));
+            emit_ins.push((names_path.clone(), sha));
         }
         journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
         // The mid-stage record is a position, not a product: once the receipt names

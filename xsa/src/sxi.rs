@@ -24,7 +24,7 @@ fn u64at(b: &[u8], o: usize) -> u64 {
 pub(crate) fn header_run_count(b: &[u8]) -> u64 { u64at(b, 24) }
 /// IEEE CRC32 of a byte slice (the container's member/header checksum).
 pub fn crc32_of(b: &[u8]) -> u32 { !crc(!0, b) }
-fn crc(mut v: u32, b: &[u8]) -> u32 {
+pub(crate) fn crc(mut v: u32, b: &[u8]) -> u32 {
     static TABLE: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {
         let mut t = [0; 256];
@@ -66,6 +66,7 @@ impl Container {
         for m in &self.members {
             println!("member={} count={} bytes={} crc32={:08x}",
                 m.id, m.count, m.bytes, m.checksum);
+            if m.id == crate::docnames::M16 { println!("document_names={} bytes={}", m.count, m.bytes); }
         }
         let m = self.member(5);
         println!("chi_complete={}", self.complete);
@@ -117,12 +118,12 @@ impl Container {
         // two members the query surface is built on DECLARED by their flags
         // (bit 8 = m20, bit 9 = m15). Anything else is refused, not tolerated.
         need(
-            (9..=11).contains(&count) && hs == 64 + 40 * count
+            (9..=12).contains(&count) && hs == 64 + 40 * count
                 && u64at(&b, 40) == length
                 && flags & !(1 | 8 | 16 | 32 | 128 | 256 | 512) == 0
                 && flags & 256 != 0 && flags & 512 != 0
                 && u32at(&b, 60) == 0,
-            "invalid header (not the supported SXI2 v10 shape: m15+m20 declared, 9..=11 members)",
+            "invalid header (not the supported SXI2 v10 shape: m15+m20 declared, 9..=11 base members, optional m16 names)",
         );
         let expected = u32at(&b, 56);
         b[56..60].fill(0);
@@ -154,25 +155,6 @@ impl Container {
             // optional), 15 (document starts), 20 (context trie) - each present
             // iff its flag bit is set (128/512/256). The m6/m7 split is the one
             // remaining optionality and is inferred from the count.
-            let expected_id = {
-                let ext = u64::from(flags & 128 != 0)
-                    + u64::from(flags & 256 != 0)
-                    + u64::from(flags & 512 != 0);
-                let opt67 = count as u64 - 7 - ext; // 10, 11, 12, 13 are 4 slots
-                let mut ids: Vec<u32> = Vec::with_capacity(count as usize);
-                ids.extend_from_slice(&[1, 4, 5]);
-                if opt67 == 1 {
-                    ids.push(if flags & 16 != 0 { 7 } else { 6 });
-                } else if opt67 == 2 {
-                    ids.extend_from_slice(&[6, 7]);
-                }
-                ids.extend_from_slice(&[10, 11, 12, 13]);
-                if flags & 128 != 0 { ids.push(14); }
-                if flags & 512 != 0 { ids.push(15); }
-                if flags & 256 != 0 { ids.push(20); }
-                need(ids.len() == count as usize, "member count vs flags");
-                ids[i as usize]
-            };
             // THE ONE SHAPE's codecs. A member whose codec is not this shape's is
             // a different shape, not a variant to be sniffed.
             let expected_codec = match m.id {
@@ -184,14 +166,39 @@ impl Container {
                 13 => 115,
                 _ => m.id,
             };
-            need(m.id==expected_id && m.codec==expected_codec && u32at(&d,36)==0,
-                &format!("unsupported/duplicate member: slot {i} has id {} codec {} (expected id {expected_id} codec {expected_codec}), version {version} count {count} flags {flags}",
+            need(m.codec==expected_codec && u32at(&d,36)==0,
+                &format!("unsupported/duplicate member: slot {i} has id {} codec {} (expected codec {expected_codec}), version {version} count {count} flags {flags}",
                     m.id, m.codec));
             need(m.offset <= length && m.bytes <= length - m.offset,
                 "overlapping/out-of-bounds member");
             members.push(m);
         }
         need(!hc == expected, "header CRC or trailing bytes");
+        let has_names = members.iter().any(|m| m.id == crate::docnames::M16);
+        let base_count = count - u32::from(has_names);
+        let mut expected_ids = vec![1, 4, 5];
+        let extensions = u32::from(flags & 128 != 0) + 2; // m14?, m15, m20
+        match base_count.checked_sub(7 + extensions) {
+            Some(0) => (),
+            Some(1) => expected_ids.push(if flags & 16 != 0 { 7 } else { 6 }),
+            Some(2) => expected_ids.extend([6, 7]),
+            _ => die("SXI: member count vs flags"),
+        }
+        expected_ids.extend([10, 11, 12, 13]);
+        if flags & 128 != 0 { expected_ids.push(14); }
+        expected_ids.push(15);
+        if has_names { expected_ids.push(crate::docnames::M16); }
+        expected_ids.push(20);
+        need((9..=11).contains(&base_count) && members.iter().map(|m| m.id).eq(expected_ids), "unsupported/duplicate members");
+        if has_names {
+            // stats/export performs the full member audit; normal query open
+            // checks dimensions and validates each requested offset pair lazily.
+            let reader = crate::qlite::Reader::open(path).unwrap_or_else(|e| die(&e));
+            let names = reader.member_bytes(crate::docnames::M16).unwrap();
+            for doc in 0..reader.member(crate::docnames::M16).count {
+                crate::docnames::lookup(names, doc);
+            }
+        }
         // The directory lists members in ID order, which is NOT the order the
         // writer had to place them in: the pile lite writer (bit6/xsa_finish.cpp
         // ContainerOut::finish) emits m5/m4/m7/m10/m11 streaming and m1 last, then
