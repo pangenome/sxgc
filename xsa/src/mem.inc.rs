@@ -427,12 +427,14 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
                 let mut list = Vec::with_capacity(positions.len());
                 for p in &positions {
                     let (d, off, title) = docs.lookup(*p).unwrap_or_else(|e| die(&e));
-                    list.push(serde_json::json!({
+                    let mut hit = serde_json::json!({
                         "doc_id": d,
                         "offset": off,
                         "title": String::from_utf8_lossy(title),
                         "pos": p,
-                    }));
+                    });
+                    index.reader.add_document_name(&mut hit, d as u64);
+                    list.push(hit);
                 }
                 obj["docs"] = serde_json::json!(list);
             }
@@ -746,10 +748,11 @@ pub fn matches_command(raw: &[std::ffi::OsString]) {
     let scan_s = t.elapsed().as_secs_f64();
     let mut lf_steps = 0u64;
     let mut excluded_occurrences = 0u64;
+    let document = index.reader.document_label(doc);
     println!(
         "MATCHES doc={doc} doc_base={base} doc_next={next} doc_bytes={doc_len} mems={} min_len={min_len} \
          limit={limit} positions_per_match={positions_per_match} exclude_doc_source={} \
-         maximal=within_document doc_bounded=1 corpus={corpus_path}",
+         maximal=within_document doc_bounded=1 corpus={corpus_path} document={document}",
         mems.len(),
         u8::from(exclude_doc_source)
     );
@@ -766,7 +769,8 @@ pub fn matches_command(raw: &[std::ffi::OsString]) {
         for row in l..l + rows_to_locate {
             let (pos, steps) = cx.locate_steps(row);
             lf_steps += steps;
-            let src_doc = if pos < text_len { Some(ds.rank(pos)) } else { None };
+            let src = (pos < text_len).then(|| ds.rank_start(pos));
+            let src_doc = src.map(|(d, _)| d);
             if exclude_doc_source && src_doc == Some(doc) {
                 excluded_occurrences += 1;
                 continue;
@@ -789,18 +793,20 @@ pub fn matches_command(raw: &[std::ffi::OsString]) {
             }
             if located.len() < positions_per_match {
                 located.push(format!(
-                    "pos={pos} row={row} src_doc={}",
-                    src_doc.map(|d| d.to_string()).unwrap_or_else(|| "absent".to_string())
+                    "pos={pos} row={row} src_doc={}{}",
+                    src_doc.map(|d| d.to_string()).unwrap_or_else(|| "absent".to_string()),
+                    src.map(|(d, start)| format!(" location={}", index.reader.document_location(d, pos - start))).unwrap_or_default()
                 ));
             }
         }
         println!(
             "MATCH doc={doc} start={a} len={len} occurrences={occurrences} rows=[{l}, {r}) \
              left_maximal=1 right_maximal=1 doc_bounded=1 text_bytes={len} \
-             text_truncated={} text={} located={}",
+             text_truncated={} text={} located={} location={}",
             u8::from(len > TEXT_SHOWN),
             escape_bytes(&text[a..a + len.min(TEXT_SHOWN)]),
-            if located.is_empty() { "-".to_string() } else { located.join(";") }
+            if located.is_empty() { "-".to_string() } else { located.join(";") },
+            index.reader.document_location(doc, a as u64)
         );
     }
     let wall_s = wall.elapsed().as_secs_f64();

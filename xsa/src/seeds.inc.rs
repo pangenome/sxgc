@@ -1261,12 +1261,14 @@ pub fn seeds_command(raw: &[std::ffi::OsString]) {
                     .iter()
                     .zip(positions.iter())
                     .map(|((d_id, off, title), p)| {
-                        serde_json::json!({
+                        let mut hit = serde_json::json!({
                             "doc_id": d_id,
                             "offset": off,
                             "title": String::from_utf8_lossy(title),
                             "pos": p,
-                        })
+                        });
+                        index.reader.add_document_name(&mut hit, *d_id as u64);
+                        hit
                     })
                     .collect();
                 obj["docs"] = serde_json::json!(list);

@@ -168,3 +168,40 @@ pub fn append(index: &Path, names: &Path, count: u64, payload: u64) -> Result<()
     Reader::open(path)?;
     Ok(())
 }
+
+impl Reader {
+    pub fn document_name(&self, doc: u64) -> Option<&[u8]> {
+        lookup(self.member_bytes(M16)?, doc)
+    }
+
+    /// Display only: leave printable UTF-8 readable, but never let a name
+    /// introduce an extra output line. The on-disk name is always verbatim.
+    pub fn document_label(&self, doc: u64) -> String {
+        match self.document_name(doc) {
+            None => format!("doc {doc}"),
+            Some(bytes) => match std::str::from_utf8(bytes) {
+                Ok(s) if !s.chars().any(char::is_control) => s.to_owned(),
+                _ => crate::qlite::escape_bytes(bytes),
+            },
+        }
+    }
+
+    pub fn document_location(&self, doc: u64, offset: u64) -> String {
+        if self.member_bytes(M16).is_some() {
+            format!("{}:{offset}", self.document_label(doc))
+        } else {
+            format!("doc {doc}, +{offset}")
+        }
+    }
+
+    /// JSON strings cannot carry invalid UTF-8. Use the original octets as a
+    /// JSON byte array in that case rather than losing information to U+FFFD.
+    pub fn add_document_name(&self, object: &mut serde_json::Value, doc: u64) {
+        if let Some(bytes) = self.document_name(doc) {
+            object["name"] = match std::str::from_utf8(bytes) {
+                Ok(name) => serde_json::json!(name),
+                Err(_) => serde_json::json!(bytes),
+            };
+        }
+    }
+}
