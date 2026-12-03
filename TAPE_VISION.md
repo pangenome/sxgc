@@ -2,6 +2,8 @@
 
 Adopted 2026-11-20. This is the **target algorithm for `xsa build`**, not a description of everything that currently runs. [Amendments 6 and 7b](TAPE_BINS.md#amendment-6--the-sort-sorts-the-parse-the-radix-system-completed-2026-11-19) record the operator's distinction: **the parse is the tape**. One public builder; the workspace and thread settings change the schedule, not what gets sorted.
 
+**Status, 2026-11-25: this is no longer aspirational.** The shipped `xsa build` implements items 1-4 as one command, and qualification milestones 1-3 are receipts, not targets — dial-invariance is pinned, and the 100 GB head's container is built and certified (`gates/receipts/pfp-scale/100g-product.md`, `100g-certification.md`). The one remaining milestone is 4: the Pile at 1.31 TB. The prototype caveat in the evidence table applies to historical receipts, not to the installed path.
+
 1. **Parse and name.** One sequential parse of the immutable corpus. Keep dictionary phrases by reference. Deduplicate, assign IDs in lexical order, and count occurrences in bounded pieces. The new tape `P` is those integer IDs **in original text order**. Storing an ID tape is intended; storing another copy of the raw text is not.
 2. **Sort suffixes of `P`.** These are suffixes starting at phrase boundaries, not one sort record per byte of the corpus. When another level is warranted, its input is this ID tape; sort at the smaller level and induce back down.
 3. **Expand by prefix-free representative.** Under the PFP convention, each byte suffix has a representative ending at the next trigger including the overlap (handle END explicitly). Distinct eligible representatives are prefix-free, so their dictionary order is their final group order. Within an equal group, use the already-sorted *next* parse suffixes. Establish or reuse representative order **as dictionary work**, not by comparing text suffixes for every occurrence. This is the [PFP ordering guarantee](https://doi.org/10.4230/LIPIcs.WABI.2018.2); a changed trigger or forced boundary needs its own justification, not just the name “PFP”.
@@ -69,7 +71,7 @@ anything; we choose the level of the onion with a census.
   and dial-invariant outputs); SS_DONE or VOID; denominators on every
   number.
 
-## Original qualification milestones (targets, not completed results or launch instructions)
+## Qualification milestones — 1-3 done with receipts; 4 remains (a target, not a launch instruction)
 
 1. THE 3 GB PROOF under the one-mode law: streaming parse seeds, census
    bins, parse-space sorts, concat emit — fast (minutes per phase),

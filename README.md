@@ -97,4 +97,4 @@ Receipts for every claim live under `gates/receipts/`; the design is in
 [TAPE_VISION.md](TAPE_VISION.md) and [docs/pfp-emission-speedups.md](docs/pfp-emission-speedups.md).
 Run `xsa` with no arguments for the full command list — and the binary carries
 its own documentation, embedded from the tree it was built from: `xsa readme`
-and `xsa vision`.
+and `xsa algorithm`.

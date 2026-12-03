@@ -399,10 +399,11 @@ fn usage() -> ! {
     eprintln!("  .sA is a chi export (u64 LE), not an index.");
     eprintln!();
     eprintln!("SELF-DESCRIPTION (docs embedded from the tree this binary was built from):");
-    eprintln!("  xsa readme    the README: install, the five input routes, the container,");
-    eprintln!("                the command surface, measured state");
-    eprintln!("  xsa vision    TAPE_VISION.md: the design law - invariants, the parse/order/");
-    eprintln!("                lift/emit chain, what may never change without the operator");
+    eprintln!("  xsa readme     the README: install, the five input routes, the container,");
+    eprintln!("                 the command surface, measured state");
+    eprintln!("  xsa algorithm  TAPE_VISION.md: the operator-approved algorithm - the chain");
+    eprintln!("                 `xsa build` implements and is held to, the non-negotiable");
+    eprintln!("                 laws, and the one remaining milestone (the Pile)");
     exit(2);
 }
 
@@ -525,7 +526,7 @@ fn main() {
             print!("{}", include_str!("../../README.md"));
             exit(0)
         }
-        Some("vision") => {
+        Some("algorithm") => {
             print!("{}", include_str!("../../TAPE_VISION.md"));
             exit(0)
         }
