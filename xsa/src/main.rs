@@ -397,6 +397,12 @@ fn usage() -> ! {
     eprintln!("  an artifact in an older shape is UNSUPPORTED and must be rebuilt with");
     eprintln!("  `xsa build` - this build has no second reader and no --legacy-* escape hatch.");
     eprintln!("  .sA is a chi export (u64 LE), not an index.");
+    eprintln!();
+    eprintln!("SELF-DESCRIPTION (docs embedded from the tree this binary was built from):");
+    eprintln!("  xsa readme    the README: install, the five input routes, the container,");
+    eprintln!("                the command surface, measured state");
+    eprintln!("  xsa vision    TAPE_VISION.md: the design law - invariants, the parse/order/");
+    eprintln!("                lift/emit chain, what may never change without the operator");
     exit(2);
 }
 
@@ -510,6 +516,19 @@ fn main() {
         | Some("ctx-tap") | Some("trie-member") | Some("ctx-tap-selftest") => ctx::command(&args[0], &args[1..]),
         Some("stats") => cmd_stats(&args[1..]),
         Some("tags") => cmd_tags(&args[1..]),
+
+        // Self-description: the binary carries the docs of the exact tree it was
+        // built from (the banner names that tree), so an agent - or a user on a
+        // machine with no checkout - reads the contract from the artifact itself,
+        // never from a nearby file that may belong to a different revision.
+        Some("readme") => {
+            print!("{}", include_str!("../../README.md"));
+            exit(0)
+        }
+        Some("vision") => {
+            print!("{}", include_str!("../../TAPE_VISION.md"));
+            exit(0)
+        }
 
         // FORWARD-ONLY: `query-legacy`, `mems`, `serve`, `witness-build`,
         // `forks`, `build-anchors` and `chi-rspace` are GONE with the phi-era

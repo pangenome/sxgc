@@ -29,9 +29,15 @@ fn main() {
     // so a receipt can name the binary that produced a product.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    // The banner names the COMMIT, deliberately without a build-time --dirty
+    // marker: build.rs reruns only on watched-path changes (now every commit,
+    // via the reflog), so a build-time dirty flag would be stale-clean for a
+    // tree with uncommitted edits. The authoritative dirty record is the
+    // runtime journal (XSA_SOURCE git_commit=... git_dirty=...), computed
+    // when the binary actually runs.
     let describe = std::process::Command::new("git")
         .arg("-C").arg(&root)
-        .args(["describe", "--always", "--dirty", "--tags", "--abbrev=12"])
+        .args(["describe", "--always", "--tags", "--abbrev=12"])
         .output().ok()
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())

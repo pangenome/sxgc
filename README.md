@@ -1,8 +1,8 @@
 # sxgc — χ marks the fork
 
 A **sequence compressor**: given raw bytes, a directory of files, or an AGC genome
-archive, it builds one self-contained suffixient-array (χ) index of the corpus in
-a single command.
+archive, it builds in one command a suffixient-array (χ) index — the rows that
+decide every maximal exact match — as one self-contained container.
 
 ## Install
 
@@ -46,9 +46,14 @@ columns on reissue.
 A single SXI2 v10 file: the block-compressed run stream (m1 with its m12/m13
 directories), locate anchors (m11), χ (m5), document starts (m15), document
 names (m16, when the input had names), the context trie (m20), and the LCP over
-runs (m14, where emitted). One format, one reader, no `--legacy` modes: any other
-file is refused by name with the rebuild instruction. Positions, ranges and
-matches land in the same corpus-offset space for text and pangenomes alike.
+runs (m14 — opt-in, omitted by default; `lcp-verify` requires it). One format,
+one reader, no `--legacy` modes: any other file is refused by name with the
+rebuild instruction. Positions, ranges and matches land in the same
+corpus-offset space for text and pangenomes alike.
+
+The container stores **no text**: counting and matching need nothing else, and
+commands that print bytes (`read`, `matches`, …) take `--corpus FILE` and refuse
+by name without it.
 
 ## What you can do with it
 
@@ -90,4 +95,6 @@ and the `BUILD_BUNDLE` manifest line naming exactly what any binary bundled.
 
 Receipts for every claim live under `gates/receipts/`; the design is in
 [TAPE_VISION.md](TAPE_VISION.md) and [docs/pfp-emission-speedups.md](docs/pfp-emission-speedups.md).
-Run `xsa` with no arguments for the full command list.
+Run `xsa` with no arguments for the full command list — and the binary carries
+its own documentation, embedded from the tree it was built from: `xsa readme`
+and `xsa vision`.
