@@ -11,7 +11,8 @@ import tempfile
 import time
 
 # Deliberate pin: changing it for a format, member layout or byte-changing default (e.g. m11 stride) is a decision, not a fix for a red test.
-PIN = 'db1275738f3fbd7124ec0780f94e99609350f85b9eb11faeddd136f7b2118de7'
+RAW_PIN = 'db1275738f3fbd7124ec0780f94e99609350f85b9eb11faeddd136f7b2118de7'
+PIN = 'e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76'
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'agc2flat/tests/data/two-contigs.agc'
 XSA = Path(sys.argv[1]).resolve()
@@ -56,12 +57,23 @@ with tempfile.TemporaryDirectory() as tmp:
     (d/'seps.bin').write_bytes(seps)
     run([XSA, 'build', '--pfp', '--input', d/'corpus.bin', '--docs-map', d,
          '-T', d/'control-scratch', '-o', control, *opts])
-    assert direct.read_bytes() == control.read_bytes(), 'AGC and manual containers differ'
+    assert hashlib.sha256(control.read_bytes()).hexdigest() == RAW_PIN
+    # Independent name source: the FASTA used to make the two-contig archive.
+    names = [line[1:] for line in (FIXTURE.parent/'sample.fa').read_bytes().splitlines()
+             if line.startswith(b'>')]
+    (d/'names.tsv').write_bytes(b''.join(str(i).encode() + b'\t' + name + b'\n'
+                                       for i, name in enumerate(names)))
+    named_control = d/'named-control.sxi2'
+    run([XSA, 'build', '--pfp', d/'corpus.bin', '--docs-map', d,
+         '-T', d/'control-scratch', '-o', named_control, *opts])
+    assert direct.read_bytes() == named_control.read_bytes(), 'AGC and named manual containers differ'
+    assert hashlib.sha256(control.read_bytes()).hexdigest() == RAW_PIN, 'resume changed a published inode'
     digest = hashlib.sha256(direct.read_bytes()).hexdigest()
     assert digest == PIN, digest
     stats = run([XSA, 'stats', '--sxi', direct]).stdout
     # m15 counts contigs; header n is the 45 corpus bytes PLUS the virtual END.
     assert re.search(r'^member=15 count=2 ', stats, re.M), stats
+    assert re.search(r'^member=16 count=2 bytes=48 ', stats, re.M), stats
     assert re.search(r'^n\s+= 46$', stats, re.M), stats
 
     for flag, value in [('--docs-map', d), ('--input', d/'corpus.bin')]:
