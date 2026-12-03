@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
 """THE DATASET LANE GATES (a)-(d): degenerate inputs and --dataset.
 
-Byte identity is the gate everywhere: each lane must produce the SAME
-container sha as the manual reference (a hand-written XSEP map built through
-the explicit --pfp RAW --docs-map contract, which gate (e) separately pins).
-
-  (a) --input FILE == hand-written single-doc XSEP build of the same bytes
-  (b) --input DIR  == manual cat-in-sorted-order + hand-written XSEP build;
-      names.tsv matches the filenames in order
-  (c) --dataset DIR (hand-built for the same fixture) == (b)
-  (d) a tampered MANIFEST (corpus sha flipped) is REFUSED naming both the
-      recorded and the actual sha
+The manual nameless XSEP reference must have exactly the same base members;
+file/directory/dataset sources add m16. Check the names independently from the
+writer, the public matches output, and a count disagreement with valid CRCs.
 
 Usage: dataset_lane.py PATH/TO/xsa
 """
@@ -22,6 +15,7 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 XSA = Path(sys.argv[1]).resolve()
@@ -69,6 +63,34 @@ def check(tag, a, b):
     print(f'{tag}: sha256={sha(a)} OK')
 
 
+def members(data):
+    count, = struct.unpack_from('<I', data, 32)
+    return {m[0]: m for m in struct.iter_unpack('<IIQQQII', data[-40 * count:])}
+
+
+def check_additive(named, raw, names):
+    new, old = named.read_bytes(), raw.read_bytes()
+    nm, om = members(new), members(old)
+    assert set(nm) - {16} == set(om) and 16 not in om
+    # All base directory fields (including offsets, codec and checksum), all
+    # bytes including inter-member padding, and all fixed header fields.
+    assert all(nm[k] == om[k] for k in om)
+    end = len(old) - 40 * len(om)
+    assert new[64:end] == old[64:end]
+    assert new[:32] == old[:32] and new[48:56] == old[48:56] and new[60:64] == old[60:64]
+    _, codec, at, size, docs, crc, reserved = nm[16]
+    assert codec == 16 and at == end and docs == len(names) and reserved == 0
+    blob = new[at:at+size]
+    count, = struct.unpack_from('<Q', blob)
+    assert count == docs and zlib.crc32(blob) == crc
+    offsets = struct.unpack_from(f'<{count+1}Q', blob, 8)
+    payload = blob[16 + count*8:]
+    assert offsets[0] == 0 and [payload[a:b] for a, b in zip(offsets, offsets[1:])] == names
+    assert payload[offsets[-1]:] == bytes((-offsets[-1]) % 8)
+    assert len(new) - len(old) == 40 + size
+    print(f'{named.name} names={names!r} bytes={size} named={sha(named)} raw={sha(raw)}')
+
+
 # ---------------------------------------------------------------- gate (a)
 single = WORK / 'single.txt'
 single.write_bytes(b'hello world, hello tape reader\n' * 7)
@@ -78,7 +100,7 @@ ref_map = hand_map(WORK / 'a-map', [0], single.stat().st_size)
 ref_a = WORK / 'a-ref.sxi2'
 run([XSA, 'build', '--pfp', single, '--docs-map', ref_map,
      '-T', WORK / 'a-ref-scratch', '-o', ref_a, *OPTS])
-check('gate-a single-file == hand-written single-doc XSEP', a_out, ref_a)
+check_additive(a_out, ref_a, [os.fsencode(single.name)])
 
 # ---------------------------------------------------------------- gate (b)
 files = WORK / 'three'
@@ -101,7 +123,33 @@ b_map = hand_map(WORK / 'b-map', starts, len(corpus))
 ref_b = WORK / 'b-ref.sxi2'
 run([XSA, 'build', '--pfp', WORK / 'b-corpus.bin', '--docs-map', b_map,
      '-T', WORK / 'b-ref-scratch', '-o', ref_b, *OPTS])
-check('gate-b dir == cat-in-sorted-order + hand-written XSEP', b_out, ref_b)
+check_additive(b_out, ref_b, [os.fsencode(n) for n in order])
+stats = run([XSA, 'stats', '--sxi', b_out]).stdout
+assert 'member=16 count=3 bytes=56 ' in stats and 'document_names=3 bytes=56' in stats
+journal, = (WORK / 'b-scratch').glob('.xsa-pfp-*/checkpoint.journal')
+assert 'names_count=3;names_bytes=56' in journal.read_text()
+for ix, want in [(ref_b, 'doc 1, +0'), (b_out, '2.txt:0')]:
+    matches = run([XSA, 'matches', ix, '--doc', '1', '--corpus', WORK/'b-corpus.bin']).stdout
+    assert any(line.startswith('MATCH ') and f'location={want}' in line for line in matches.splitlines()), matches
+
+# Lie in both count fields and repair the checksums: this must be a named
+# semantic refusal, not a CRC failure (in both the query and the stats reader).
+broken = bytearray(b_out.read_bytes())
+entries = members(broken)
+_, _, at, size, _, _, _ = entries[16]
+dir_start = len(broken) - 40 * len(entries)
+entry_at = dir_start + 40 * list(entries).index(16)
+struct.pack_into('<Q', broken, at, 2)
+struct.pack_into('<Q', broken, entry_at+24, 2)
+struct.pack_into('<I', broken, entry_at+32, zlib.crc32(broken[at:at+size]))
+struct.pack_into('<I', broken, 56, 0)
+struct.pack_into('<I', broken, 56, zlib.crc32(broken[:64] + broken[dir_start:]))
+bad_names = WORK/'bad-names.sxi2'
+bad_names.write_bytes(broken)
+for cmd in [['stats', '--sxi', bad_names], ['query', bad_names, '--count', 'first']]:
+    msg = run([XSA, *cmd], ok=False).stderr
+    assert 'm16 names count 2' in msg and 'm15 document count 3' in msg, msg
+print('stats, journal, named/unnamed matches and valid-CRC count tamper OK')
 # names.tsv matches the filenames in order
 b_ds = next((WORK / 'b-scratch').glob('.xsa-dataset-*'))
 names = (b_ds / 'names.tsv').read_text().splitlines()
@@ -165,5 +213,15 @@ r = run([XSA, 'build', '--dataset', ds, '--docs-map', b_map,
          '-T', WORK / 'd-scratch', '-o', WORK / 'd4.sxi2', *OPTS], ok=False).stderr
 assert '--dataset' in r and '--docs-map' in r, r
 print('two-sources refusals name both flags: OK')
+
+# An external dataset's names are byte strings, not UTF-8 text. Preserve
+# empty names, extra TAB, CR and non-UTF8 bytes after the indexed TSV prefix.
+raw_names = [b'', b'chr\xff\t', b' spaced \r']
+(ds/'names.tsv').write_bytes(b''.join(str(i).encode() + b'\t' + name + b'\n'
+                                   for i, name in enumerate(raw_names)))
+new_out = WORK/'raw-names.sxi2'
+run([XSA, 'build', '--dataset', ds, '-T', WORK/'c-scratch', '-o', new_out, *OPTS])
+check_additive(new_out, ref_b, raw_names)
+check('published old inode unchanged after rename', c_out, b_out)
 
 print(f'dataset lane gates (a)-(d) passed; wall_s={time.monotonic() - start:.3f}')
