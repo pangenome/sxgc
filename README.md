@@ -1,63 +1,93 @@
 # sxgc — χ marks the fork
 
-A **sequence compressor**: given raw bytes or an AGC genome archive, it builds one
-self-contained suffixient-array (χ) index of the corpus in a single command.
+A **sequence compressor**: given raw bytes, a directory of files, or an AGC genome
+archive, it builds one self-contained suffixient-array (χ) index of the corpus in
+a single command.
 
-Inputs and outputs:
+## Install
 
-- **Raw** — `xsa build --pfp corpus.bin --docs-map map/ -o index.sxi2`, where
-  `corpus.bin` is a pure byte stream and `map/` holds `seps.bin`, an XSEP v1 file of
-  document starts.
-- **AGC archive** — `xsa build --agc yeast235.agc -o index.sxi2`. The adapter is
-  Rust, no interpreter in the path; it writes the corpus, the document map and
-  contig names, then enters the same `--pfp` path.
-- **Output** — one container, SXI2 v10: the block-compressed run stream (m1 with
-  its m12/m13 directories), locate anchors (m11), χ (m5), document starts (m15)
-  and the context trie (m20). One format, one reader, no `--legacy` modes.
-
-Run it on plain text (Pile-style corpora) or pangenomes — the bytes are the same
-contract either way, so positions, ranges and matches land in the same
-corpus-offset space for both. `-m` and `-T` are optional and discovered from the
-machine; `--consumers N` parallelises emission (2.55× at 10 GB, measured); `--shards
-N` is for resumability, not throughput.
-
-## Install and build
-
-The crate is not published; install from a checkout:
+Linux x86_64, with a Rust toolchain, a C++ toolchain and Python 3 — the build
+compiles bundled native stages from the sources shipped in the repo. One line,
+from a checkout:
 
 ```sh
 cargo install --path xsa --offline --locked
-xsa --version      # version + git describe of that build
+xsa --version      # crate version + git describe of that build
 ```
 
-## What you can do with the index
+or without a checkout: `cargo install --git https://github.com/pangenome/sxgc --path xsa --locked`.
+The crate is **not on crates.io** (a sibling-path dependency blocks `cargo package`;
+see `xsa/INSTALL.md` for the vendoring and packaging details).
+
+## Inputs — one command, five routes
+
+| route | command | documents |
+|---|---|---|
+| single file | `xsa build --input novel.txt -o i.sxi2` | the whole file is one document |
+| directory | `xsa build --input dir/ -o i.sxi2` | one document per file, concatenated in ascending file-name byte order; names are the filenames |
+| dataset dir | `xsa build --dataset d/ -o i.sxi2` | the canonical form: `corpus.bin` + `seps.bin` (XSEP v1 starts) + `names.tsv` + `MANIFEST.json`; a manifest that disagrees with its files is refused quoting both shas |
+| raw + map | `xsa build --pfp raw.bin --docs-map map/ -o i.sxi2` | the explicit raw contract — unchanged, and the reference for every other route |
+| AGC archive | `xsa build --agc pangenome.agc -o i.sxi2` | the adapter decodes to corpus + map + contig names in scratch, then enters the same path; verified end-to-end byte-identical |
+
+Every route produces the same container; byte-identity gates hold each one to the
+raw contract. Names, when present, ride into the container and queries answer
+`chrIII:91233` instead of `doc 4182, +91233`.
+
+**Not yet**: JSONL, FASTA/FASTQ (refused by name — never sniffed), compressed
+inputs. Plain bytes are always the default interpretation.
+
+`-m` and `-T` are optional and discovered from the machine. `--consumers N`
+parallelises emission (2.55× at 10 GB, measured). `--shards N` is for
+resumability, not throughput. A killed build resumes: the journal adopts banked
+columns on reissue.
+
+## The output — one container
+
+A single SXI2 v10 file: the block-compressed run stream (m1 with its m12/m13
+directories), locate anchors (m11), χ (m5), document starts (m15), document
+names (m16, when the input had names), the context trie (m20), and the LCP over
+runs (m14, where emitted). One format, one reader, no `--legacy` modes: any other
+file is refused by name with the rebuild instruction. Positions, ranges and
+matches land in the same corpus-offset space for text and pangenomes alike.
+
+## What you can do with it
 
 ```sh
-xsa stats   index.sxi2                  # header, members, χ/r law check
-xsa query   index.sxi2 "the "           # counts straight from mmap
-xsa mem     index.sxi2 "the quick brown fox"   # maximal exact matches
-xsa matches index.sxi2 --doc 42 --corpus corpus.bin
-xsa read    index.sxi2 --node <token> --corpus corpus.bin
-xsa branches index.sxi2 --contexts contexts.txt
-xsa consult --container index.sxi2 --windows windows.jsonl --output rows.tsv
+xsa query   index.sxi2 "the "                # counts straight from mmap
+xsa mem     index.sxi2 "the quick brown fox" # maximal exact matches
+xsa matches index.sxi2 --doc 42 --corpus c.bin
+xsa read    index.sxi2 --node <token> --corpus c.bin
+xsa stats   index.sxi2                        # header, members, χ/r law check
 ```
 
-Run `xsa` with no arguments for the full command list.
+The rest of the surface: `project` (occurrences restricted to a document set),
+`branches`, `trie-member sample` (uniform reproducible samples from a node),
+`seeds` and `fanout` (adaptive seeding and rarity-weighted scoring),
+`tags` (first-appearance attribution), `sxi-info`, and `consult` (bounded-memory
+streaming extraction, resumable — see `CONSULT.md`). `corpus --wikipedia` /
+`--pile-map` prepare inputs from their native sources.
+
+**Serve modes** (`mem --serve`, `seeds --serve`, `branches --serve`): the index is
+opened once, then u32-length-prefixed byte frames flow on stdin and results on
+stdout — for streaming service use, no argv-per-query ceremony.
+
+Verification: `lcp-verify` (the correctness gate — every sampled run's stored LCP
+against a brute-force LCE over the corpus), `lcp --audit`, `docstarts verify`,
+and the `BUILD_BUNDLE` manifest line naming exactly what any binary bundled.
 
 ## State of the build (measured)
 
 - Byte-reproducible products: 100 MB `ee8d83b1…`, 1 GB `5aa10bac…`, 10 GB
-  `5f133df3…`, **100 GB `312958d1…` (69.1 GB, built in 9 h)**, regenerated on every
-  byte-touching change.
-- The parse is **one pass** over the text, one access per page, at 0 spilled on
+  `5f133df3…`, **100 GB `312958d1…` (69.1 GB, built in 9 h, certified)**, and
+  yeast235 `921f20cf…` — regenerated on every byte-touching change.
+- The parse is **one pass** over the text, one access per page, 0 spilled on
   100 GB with a 380 GiB grant.
-- Ordering fills 32 lanes at ~2 % spread; the adaptive w-byte radix means
-  `-m 256M` and `-m 2G` produce identical products.
+- `-m 256M` and `-m 2G` produce identical products (adaptive radix).
 - `--consumers 4`: **2.55× emission at 10 GB**, byte-identical, peak RSS flat
   (`gates/receipts/pfp-scale/consumers-10g.md`).
 - The ordering spine, the recursion, END handling and the document accumulator's
   monoid laws are proved in `lean/` — no `sorry`, no new axioms.
 
-Receipts for every claim live under `gates/receipts/`; the build and its design
-notes are in [TAPE_VISION.md](TAPE_VISION.md) and
-[docs/pfp-emission-speedups.md](docs/pfp-emission-speedups.md).
+Receipts for every claim live under `gates/receipts/`; the design is in
+[TAPE_VISION.md](TAPE_VISION.md) and [docs/pfp-emission-speedups.md](docs/pfp-emission-speedups.md).
+Run `xsa` with no arguments for the full command list.

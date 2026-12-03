@@ -1,6 +1,11 @@
 # Complete Cargo installation
 
-`cargo install --locked xsa` builds and installs one self-contained xsa executable.
+`cargo install --path xsa --offline --locked` (from a checkout) or `cargo install
+--git <this repository> --path xsa --locked` builds and installs one self-contained
+xsa executable. The crate is **not published on crates.io**: the `agc2flat`
+sibling dependency is referenced by path outside the package, which `cargo
+package`/`publish` cannot carry — publishing requires the inlining decision
+recorded in the packaging notes, and until then install from a checkout or git.
 `cargo build --release --locked --manifest-path xsa/Cargo.toml` produces the same
 product in a checkout. The stages the product executes - `pfp_parse`, `pfp_lift`,
 `stream_rank`, `pfp_rows`, `xsa_finish`, `scatter_sort`, `cross_lcp_merge`,
