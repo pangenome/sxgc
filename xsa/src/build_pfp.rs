@@ -49,7 +49,9 @@ options:
   --docs-map DIR        XSEP map of the corpus (or of the same stream before
                         prefix truncation); the explicit raw contract with --pfp;
                         refused with --input FILE/DIR or --dataset (two sources
-                        of document truth)
+                        of document truth). When the map carries names.tsv, embed its
+                        indexed names as m16; its count must match m15. No
+                        names.tsv means no m16 on the explicit raw route.
   -o, --output INDEX    new index; never overwrites
   -T, --tmpdir, --scratch DIR
                         scratch parent (default: the -o directory, so the scratch
@@ -2531,6 +2533,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // The dataset lane's proof, journaled into the build's own journal below.
     let mut dataset_note: Option<(PathBuf, crate::corpus::DatasetInfo)> = None;
     let mut corpus_sha_pre: Option<String> = None;
+    let names_required = !matches!(&a.source, Source::Raw { .. });
     let (corpus, docs_map, _source_lock) = match a.source {
         Source::Raw { corpus, docs_map } => (corpus, docs_map, None),
         Source::Agc(path) => {
@@ -2690,12 +2693,17 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     ];
 
     let names_path = docs_map.join("names.tsv");
-    let names = if names_path.try_exists().map_err(|e| format!("{}: {e}", names_path.display()))? {
-        let (count, payload) = crate::docnames::scan(&names_path, |_| Ok(()))?;
-        emit_params.push(("names_count".into(), count.to_string()));
-        emit_params.push(("names_bytes".into(), crate::docnames::member_size(count, payload).to_string()));
-        Some((count, payload))
-    } else { None };
+    let names = match fs::symlink_metadata(&names_path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound && !names_required => None,
+        Err(e) => return Err(Fail::Run(format!("{}: {e}", names_path.display()))),
+        Ok(_) if !names_path.is_file() => return Err(Fail::Run(format!("{} is not a regular names.tsv file", names_path.display()))),
+        Ok(_) => {
+            let tsv = crate::docnames::NamesTsv::read(&names_path)?;
+            emit_params.push(("names_count".into(), tsv.count.to_string()));
+            emit_params.push(("names_bytes".into(), tsv.member_bytes().to_string()));
+            Some(tsv)
+        }
+    };
     let index_name = index.to_string_lossy().into_owned();
     let product_at_output = match fs::symlink_metadata(&a.output) {
         Err(_) => None,
@@ -2899,12 +2907,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             phases.run(emit_name, &pipeline)?;
             fs::remove_file(&witness_budget).map_err(|e| format!("{}: {e}", witness_budget.display()))?;
         }
-        if let Some((count, payload)) = names {
-            let sha = sha256_file(&names_path)?;
-            crate::docnames::append(&index, &names_path, count, payload)?;
-            if sha256_file(&names_path)? != sha { return Err(Fail::Run("names.tsv changed during build".into())); }
-            phases.note(&format!("DOCNAMES member=16 count={count} bytes={}", crate::docnames::member_size(count, payload)));
-            emit_ins.push((names_path.clone(), sha));
+        if let Some(tsv) = names {
+            crate::docnames::append(&index, &names_path, &tsv)?;
+            phases.note(&format!("DOCNAMES member=16 count={} bytes={}", tsv.count, tsv.member_bytes()));
+            emit_ins.push((names_path, tsv.sha256));
         }
         journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
         // The mid-stage record is a position, not a product: once the receipt names

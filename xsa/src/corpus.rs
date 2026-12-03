@@ -1732,7 +1732,7 @@ pub fn validate_dataset(dir: &Path) -> Result<DatasetInfo, String> {
         ));
     }
     // names.tsv: one line per document, in order, indexed from 0.
-    let (lines, _) = crate::docnames::scan(&dir.join("names.tsv"), |_| Ok(()))?;
+    let lines = crate::docnames::NamesTsv::read(&dir.join("names.tsv"))?.count;
     if lines != names_count {
         return Err(format!("{what} names.tsv disagrees with MANIFEST.json: the manifest records names_count {names_count}, the file has {lines} lines"));
     }

@@ -3,19 +3,38 @@
 //! offsets (first zero, last payload length), concatenated name bytes, 0..7 zero
 //! pad bytes for the trailing directory. Offsets are relative to the payload.
 use crate::{docstarts::M15, qlite::Reader, sxi};
+use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
 pub const M16: u32 = 16;
 
+#[derive(PartialEq, Eq)]
+pub struct NamesTsv {
+    pub count: u64,
+    payload_bytes: u64,
+    pub sha256: String,
+}
+
+impl NamesTsv {
+    pub fn member_bytes(&self) -> u64 {
+        member_size(self.count, self.payload_bytes)
+    }
+
+    pub fn read(path: &Path) -> Result<Self, String> {
+        scan(path, |_| Ok(()))
+    }
+}
+
 /// Strip ONLY the record framing and ordinal; in particular CR and non-UTF8
 /// bytes in the name are not trimmed or replaced. Hold at most one TSV record.
-pub fn scan(
+fn scan(
     path: &Path,
     mut visit: impl FnMut(&[u8]) -> std::io::Result<()>,
-) -> Result<(u64, u64), String> {
+) -> Result<NamesTsv, String> {
     let mut f = BufReader::new(File::open(path).map_err(|e| format!("{}: {e}", path.display()))?);
+    let mut hash = Sha256::new();
     let mut line = Vec::new();
     let (mut count, mut bytes) = (0, 0);
     loop {
@@ -26,6 +45,7 @@ pub fn scan(
         {
             break;
         }
+        hash.update(&line);
         let row = line.strip_suffix(b"\n").unwrap_or(&line);
         let ordinal = format!("{count}\t");
         let name = row
@@ -35,10 +55,14 @@ pub fn scan(
         count += 1;
         bytes += name.len() as u64;
     }
-    Ok((count, bytes))
+    Ok(NamesTsv {
+        count,
+        payload_bytes: bytes,
+        sha256: format!("{:x}", hash.finalize()),
+    })
 }
 
-pub fn member_size(count: u64, payload: u64) -> u64 {
+fn member_size(count: u64, payload: u64) -> u64 {
     (16 + count * 8 + payload).next_multiple_of(8)
 }
 
@@ -94,8 +118,10 @@ pub fn lookup(bytes: &[u8], doc: u64) -> Option<&[u8]> {
 
 /// Extend only the unpublished emit inode. Existing payloads and directory
 /// entries stay byte-for-byte unchanged. Assemble the two columns in sequential
-/// passes over the TSV, without buffering a document-sized table in memory.
-pub fn append(index: &Path, names: &Path, count: u64, payload: u64) -> Result<(), String> {
+/// passes over the TSV, without buffering the offsets or the concatenated names in memory. Each
+/// pass hashes its own source bytes, so it cannot join new names to old offsets.
+pub fn append(index: &Path, names: &Path, tsv: &NamesTsv) -> Result<(), String> {
+    let count = tsv.count;
     let path = index.to_str().ok_or("m16 names: non-UTF8 index path")?;
     let reader = Reader::open(path)?;
     let docs = reader.member(M15).count;
@@ -112,7 +138,7 @@ pub fn append(index: &Path, names: &Path, count: u64, payload: u64) -> Result<()
     let mut directory = reader.map()[at..].to_vec();
     let mut header = reader.map()[..64].to_vec();
     drop(reader);
-    let member_bytes = member_size(count, payload);
+    let member_bytes = tsv.member_bytes();
     let mut file = File::options()
         .write(true)
         .open(index)
@@ -128,14 +154,14 @@ pub fn append(index: &Path, names: &Path, count: u64, payload: u64) -> Result<()
     emit(&count.to_le_bytes()).map_err(|e| e.to_string())?;
     emit(&0u64.to_le_bytes()).map_err(|e| e.to_string())?;
     let mut end = 0u64;
-    let sizes = scan(names, |name| {
+    let offsets_pass = scan(names, |name| {
         end += name.len() as u64;
         emit(&end.to_le_bytes())
     })?;
-    if sizes != (count, payload) || scan(names, |name| emit(name))? != sizes {
+    if offsets_pass != *tsv || scan(names, |name| emit(name))? != *tsv {
         return Err("names.tsv changed during build".into());
     }
-    emit(&[0; 8][..((8 - payload % 8) % 8) as usize]).map_err(|e| e.to_string())?;
+    emit(&[0; 8][..((8 - tsv.payload_bytes % 8) % 8) as usize]).map_err(|e| e.to_string())?;
     let mut entry = Vec::with_capacity(40);
     for v in [M16, M16] {
         entry.extend_from_slice(&v.to_le_bytes());

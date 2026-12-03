@@ -527,10 +527,9 @@ impl Reader {
         // and its two directories (m1, m12, m13), the locate anchors (m11), chi
         // (m5), the record/byte members (m4, m6|m7), the empty LF declaration
         // (m10) and the two members the whole query surface is built on: m15
-        // (document starts) and m20 (the context trie). m14 (LCP over runs) is
-        // the one OPTIONAL member: `xsa build --with-lcp-runs` adds it, and the
-        // shape stays supported either way. 9..=11 slots is the arithmetic of
-        // that statement (10 + the optional m14 + the m6/m7 split).
+        // (document starts) and m20 (the context trie). The base shape has
+        // 9..=11 slots including optional m14. Document names add at most one
+        // slot, declared solely by the m16 entry (not a header flag).
         if !(9..=12).contains(&count) || length < 64 + 40 * count as u64 || hs != 64 + 40 * count as usize {
             return Err(refuse(
                 path,

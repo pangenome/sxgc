@@ -4501,7 +4501,7 @@ fn branch_lines(st: &Stat) -> String {
 
 fn answer_block(reader: &qlite::Reader, trie: &Trie, node: u32, tok: &NodeToken) -> String {
     let st = trie.stat(node);
-    format!("TOKEN {}\n{}\n{}", tok.encode(), stats_line(&reader, &st), branch_lines(&st))
+    format!("TOKEN {}\n{}\n{}", tok.encode(), stats_line(reader, &st), branch_lines(&st))
 }
 
 pub fn command(cmd: &str, args: &[String]) {

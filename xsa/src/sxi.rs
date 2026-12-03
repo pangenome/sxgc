@@ -114,9 +114,9 @@ impl Container {
             "invalid n/k/r",
         );
         // The supported shape's member set: m1, m4, m5, m6|m7, m10, m11, m12,
-        // m13, m15, m20 and the optional m14 - 9..=11 directory slots, with the
+        // m13, m15, m20 and the optional m14 - 9..=11 base slots, with the
         // two members the query surface is built on DECLARED by their flags
-        // (bit 8 = m20, bit 9 = m15). Anything else is refused, not tolerated.
+        // (bit 8 = m20, bit 9 = m15). Optional m16 adds one directory slot.
         need(
             (9..=12).contains(&count) && hs == 64 + 40 * count
                 && u64at(&b, 40) == length
@@ -150,11 +150,6 @@ impl Container {
                 count: u64at(&d, 24),
                 checksum: u32at(&d, 32),
             };
-            // THE ONE SHAPE's member order: the directory is SORTED BY ID, so
-            // the extension members follow m13 in ID order - 14 (LCP over runs,
-            // optional), 15 (document starts), 20 (context trie) - each present
-            // iff its flag bit is set (128/512/256). The m6/m7 split is the one
-            // remaining optionality and is inferred from the count.
             // THE ONE SHAPE's codecs. A member whose codec is not this shape's is
             // a different shape, not a variant to be sniffed.
             let expected_codec = match m.id {
@@ -176,6 +171,8 @@ impl Container {
         need(!hc == expected, "header CRC or trailing bytes");
         let has_names = members.iter().any(|m| m.id == crate::docnames::M16);
         let base_count = count - u32::from(has_names);
+        // The m6/m7 split is inferred from the BASE count. The optional
+        // names member does not claim a flag or change any base-member codec.
         let mut expected_ids = vec![1, 4, 5];
         let extensions = u32::from(flags & 128 != 0) + 2; // m14?, m15, m20
         match base_count.checked_sub(7 + extensions) {
@@ -190,15 +187,6 @@ impl Container {
         if has_names { expected_ids.push(crate::docnames::M16); }
         expected_ids.push(20);
         need((9..=11).contains(&base_count) && members.iter().map(|m| m.id).eq(expected_ids), "unsupported/duplicate members");
-        if has_names {
-            // stats/export performs the full member audit; normal query open
-            // checks dimensions and validates each requested offset pair lazily.
-            let reader = crate::qlite::Reader::open(path).unwrap_or_else(|e| die(&e));
-            let names = reader.member_bytes(crate::docnames::M16).unwrap();
-            for doc in 0..reader.member(crate::docnames::M16).count {
-                crate::docnames::lookup(names, doc);
-            }
-        }
         // The directory lists members in ID order, which is NOT the order the
         // writer had to place them in: the pile lite writer (bit6/xsa_finish.cpp
         // ContainerOut::finish) emits m5/m4/m7/m10/m11 streaming and m1 last, then
@@ -236,6 +224,16 @@ impl Container {
             sigma: std::array::from_fn(|i| i as u8),
             members,
         };
+        if has_names {
+            // stats/export audits every offset; ordinary query open only needs
+            // dimensions and validates each requested offset pair lazily.
+            let map = unsafe { memmap2::Mmap::map(f.get_ref()) }.unwrap_or_else(|e| die(&format!("mmap {path}: {e}")));
+            let bytes = |m: &Member| &map[m.offset as usize..(m.offset + m.bytes) as usize];
+            let m = c.member(crate::docnames::M16);
+            let starts = c.member(crate::docstarts::M15);
+            crate::docnames::validate(m, bytes(m), starts, bytes(starts)).unwrap_or_else(|e| die(&e));
+            for doc in 0..m.count { crate::docnames::lookup(bytes(m), doc); }
+        }
         need(
             c.member(1).count == r
                 && (version!=1 || c.member(1).bytes == 2048 + 5 * r)

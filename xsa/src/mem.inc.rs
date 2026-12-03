@@ -795,7 +795,7 @@ pub fn matches_command(raw: &[std::ffi::OsString]) {
                 located.push(format!(
                     "pos={pos} row={row} src_doc={}{}",
                     src_doc.map(|d| d.to_string()).unwrap_or_else(|| "absent".to_string()),
-                    src.map(|(d, start)| format!(" location={}", index.reader.document_location(d, pos - start))).unwrap_or_default()
+                    src.map(|(d, start)| format!(" src_location={}", index.reader.document_location(d, pos - start))).unwrap_or_default()
                 ));
             }
         }
