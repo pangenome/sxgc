@@ -37,7 +37,12 @@ fn main() {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_else(|| "unknown".into());
     println!("cargo:rustc-env=XSA_BUILD_ID={describe}");
+    // .git/HEAD's CONTENT ("ref: refs/heads/main") does not change on commit, so
+    // watching it alone freezes the banner at the first build in a target dir.
+    // The reflog file's mtime advances on every commit and every checkout, which
+    // is what actually identifies the tree the binary came from.
     println!("cargo:rerun-if-changed=../.git/HEAD");
+    println!("cargo:rerun-if-changed=../.git/logs/HEAD");
     println!("cargo:rustc-link-lib=dylib=stdc++");
     assert!(status.success(), "xsa native stage build failed; inspect Cargo build output");
 }

@@ -57,7 +57,7 @@ xsa query   index.sxi2 "the "                # counts straight from mmap
 xsa mem     index.sxi2 "the quick brown fox" # maximal exact matches
 xsa matches index.sxi2 --doc 42 --corpus c.bin
 xsa read    index.sxi2 --node <token> --corpus c.bin
-xsa stats   index.sxi2                        # header, members, χ/r law check
+xsa stats   --sxi index.sxi2                   # header, members, χ/r law check
 ```
 
 The rest of the surface: `project` (occurrences restricted to a document set),
