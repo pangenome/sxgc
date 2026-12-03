@@ -47,7 +47,8 @@ Run `xsa` with no arguments for the full command list.
 ## State of the build (measured)
 
 - Byte-reproducible products: 100 MB `ee8d83b1…`, 1 GB `5aa10bac…`, 10 GB
-  `5f133df3…`, regenerated on every byte-touching change.
+  `5f133df3…`, **100 GB `312958d1…` (69.1 GB, built in 9 h)**, regenerated on every
+  byte-touching change.
 - The parse is **one pass** over the text, one access per page, at 0 spilled on
   100 GB with a 380 GiB grant.
 - Ordering fills 32 lanes at ~2 % spread; the adaptive w-byte radix means
