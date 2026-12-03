@@ -1434,8 +1434,8 @@ fn write_xsep(path: &Path, starts: &[u64], corpus_bytes: u64, stride: u64) -> st
     Ok(b.len() as u64)
 }
 
-fn name_ok(name: &str) -> Result<(), String> {
-    if name.contains(['\t', '\r', '\n']) {
+fn name_ok(name: &[u8]) -> Result<(), String> {
+    if name.iter().any(|b| matches!(b, b'\t' | b'\r' | b'\n')) {
         return Err(format!(
             "document name {name:?} contains a tab, CR or LF and cannot be a names.tsv line"
         ));
@@ -1451,7 +1451,7 @@ fn write_dataset(
     order: Option<&str>,
     sources: &[(String, String, u64)],
     starts: &[u64],
-    names: &[String],
+    names: &[&[u8]],
     corpus_bytes: u64,
     corpus_sha256: &str,
 ) -> Result<(u64, String, u64, String), String> {
@@ -1465,7 +1465,8 @@ fn write_dataset(
     };
     let mut names_f = std::io::BufWriter::new(wr("names.tsv")?);
     for (i, n) in names.iter().enumerate() {
-        writeln!(names_f, "{i}\t{n}").map_err(|e| format!("write names.tsv: {e}"))?;
+        write!(names_f, "{i}\t").and_then(|_| names_f.write_all(n)).and_then(|_| names_f.write_all(b"\n"))
+            .map_err(|e| format!("write names.tsv: {e}"))?;
     }
     names_f.flush().map_err(|e| format!("write names.tsv: {e}"))?;
     let seps_bytes = write_xsep(&dir.join("seps.bin"), starts, corpus_bytes, ANCHOR_STRIDE)
@@ -1515,11 +1516,8 @@ pub fn materialize_file_dataset(src: &Path, dir: &Path) -> Result<DatasetInfo, S
             src.display()
         ));
     }
-    let name = src
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| src.display().to_string());
-    name_ok(&name)?;
+    let name = src.file_name().ok_or("--input file has no basename")?.as_encoded_bytes();
+    name_ok(name)?;
     let mut corpus = std::io::BufWriter::new(
         std::fs::File::create(dir.join("corpus.bin"))
             .map_err(|e| format!("create {}: {e}", dir.join("corpus.bin").display()))?,
@@ -1589,12 +1587,12 @@ pub fn materialize_dir_dataset(src: &Path, dir: &Path) -> Result<DatasetInfo, St
             .map_err(|e| format!("create {}: {e}", dir.join("corpus.bin").display()))?,
     );
     let mut starts: Vec<u64> = Vec::with_capacity(files.len());
-    let mut names: Vec<String> = Vec::with_capacity(files.len());
+    let mut names = Vec::with_capacity(files.len());
     let mut sources: Vec<(String, String, u64)> = Vec::with_capacity(files.len());
     let mut cum = 0u64;
     for (fname, path) in &files {
-        let name = fname.to_string_lossy().into_owned();
-        name_ok(&name).map_err(|e| format!("{what} {}: {e}", path.display()))?;
+        let name = fname.as_encoded_bytes();
+        name_ok(name).map_err(|e| format!("{what} {}: {e}", path.display()))?;
         starts.push(cum);
         let (bytes, sha) = copy_hashing(path, &mut corpus)
             .map_err(|e| format!("{what} {}: {e}", path.display()))?;
@@ -1734,23 +1732,9 @@ pub fn validate_dataset(dir: &Path) -> Result<DatasetInfo, String> {
         ));
     }
     // names.tsv: one line per document, in order, indexed from 0.
-    let names_text = std::fs::read_to_string(dir.join("names.tsv"))
-        .map_err(|e| format!("{what} read names.tsv: {e}"))?;
-    let lines: Vec<&str> = names_text.lines().filter(|l| !l.is_empty()).collect();
-    if lines.len() as u64 != names_count {
-        return Err(format!(
-            "{what} names.tsv disagrees with MANIFEST.json: the manifest records names_count {names_count}, the file has {} lines",
-            lines.len()
-        ));
-    }
-    for (i, line) in lines.iter().enumerate() {
-        let want = format!("{i}\t");
-        if !line.starts_with(&want) {
-            return Err(format!(
-                "{what} names.tsv line {} does not start with '{want}': {line:?}",
-                i + 1
-            ));
-        }
+    let lines = crate::docnames::NamesTsv::read(&dir.join("names.tsv"))?.count;
+    if lines != names_count {
+        return Err(format!("{what} names.tsv disagrees with MANIFEST.json: the manifest records names_count {names_count}, the file has {lines} lines"));
     }
     let kind = manifest
         .get("kind")

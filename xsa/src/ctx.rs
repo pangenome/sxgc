@@ -3929,7 +3929,7 @@ fn cursor(args: &[String]) {
             extra = if d == u64::MAX {
                 " docid=absent in_docset=0".to_string()
             } else {
-                format!(" docid={d} in_docset={}", u8::from(inside))
+                format!(" docid={d} in_docset={} location={}", u8::from(inside), reader.document_location(d, p as u64 - ds.select(d)))
             };
             if !inside {
                 depth_out = 0;
@@ -3941,7 +3941,7 @@ fn cursor(args: &[String]) {
             writeln!(f, "{}", tok.encode()).unwrap_or_else(|e| die(&format!("write token: {e}")));
         }
         if let Some(f) = ans_f.as_mut() {
-            write!(f, "{}", answer_block(&trie, node, &tok)).unwrap_or_else(|e| die(&format!("write answer: {e}")));
+            write!(f, "{}", answer_block(&reader, &trie, node, &tok)).unwrap_or_else(|e| die(&format!("write answer: {e}")));
         }
         dmin = dmin.min(depth);
         dmax_seen = dmax_seen.max(depth);
@@ -3996,7 +3996,7 @@ fn node_answers(args: &[String]) {
     for line in body.lines().filter(|l| !l.trim().is_empty()) {
         let tok = NodeToken::decode(line.trim());
         let node = token_open(&trie, &pos[0], &tok);
-        out.push_str(&answer_block(&trie, node, &tok));
+        out.push_str(&answer_block(&reader, &trie, node, &tok));
         n += 1;
     }
     print!("{out}");
@@ -4209,14 +4209,14 @@ fn sample(args: &[String]) {
         match (&corpus, &docstarts) {
             (Some(f), Some(ds)) => println!(
                 "{}",
-                crate::qlite::read_line(ds, f, text_len, row, pos, steps, depth, bytes, None)
+                crate::qlite::read_line(&index.reader, ds, f, text_len, row, pos, steps, depth, bytes, None)
             ),
             _ => {
-                let docid = docstarts
-                    .as_ref()
-                    .map(|ds| ds.rank_start(pos.min(text_len)).0.to_string())
-                    .unwrap_or_else(|| "absent".to_string());
-                println!("SAMPLE i={i} row={row} pos={pos} locate_lf_steps={steps} docid={docid}");
+                let label = docstarts.as_ref().filter(|_| pos < text_len).map(|ds| {
+                    let (doc, start) = ds.rank_start(pos);
+                    format!("docid={doc} location={}", index.reader.document_location(doc, pos - start))
+                }).unwrap_or_else(|| "docid=absent".to_string());
+                println!("SAMPLE i={i} row={row} pos={pos} locate_lf_steps={steps} {label}");
             }
         }
     }
@@ -4448,7 +4448,7 @@ fn node_strings(trie: &Trie) -> std::collections::HashMap<Vec<u8>, u32> {
 /// The two answer surfaces §3.2's gate compares, in the exact shape `trie-stat`
 /// (stats) and `branch-of` (branch) print, so the streaming and re-opened answers
 /// cannot drift apart from the commands they stand for.
-fn stats_line(st: &Stat) -> String {
+fn stats_line(reader: &qlite::Reader, st: &Stat) -> String {
     let eof = st.children.iter().find(|c| c.code == END).map_or(0, |c| c.count);
     let max_count = st.children.iter().map(|c| c.count).max().unwrap_or(0);
     // §2.4/§8.3: the statistic names its exclusion, and a deep answer says it is a
@@ -4457,11 +4457,12 @@ fn stats_line(st: &Stat) -> String {
     format!(
         "present count={} depth={} documents={} docs_exact={} top_doc={} children={} eof={} \
          max_count={} entropy={:.6} support_exclusion=none exclusion=none exclude_source=0 \
-         exclude_doc_source=0 deep={}",
+         exclude_doc_source=0 deep={}{}",
         st.count, st.depth, st.ndocs, u8::from(st.exact_docs),
         st.top_doc.map_or("-".to_string(), |d| d.to_string()), st.children.len(),
         eof, max_count, branch_entropy(&st.children),
-        u8::from(st.depth > DEEP_BYTES)
+        u8::from(st.depth > DEEP_BYTES),
+        st.top_doc.filter(|&d| reader.document_name(d as u64).is_some()).map(|d| format!(" top_name={}", reader.document_label(d as u64))).unwrap_or_default()
     )
 }
 
@@ -4498,9 +4499,9 @@ fn branch_lines(st: &Stat) -> String {
     s
 }
 
-fn answer_block(trie: &Trie, node: u32, tok: &NodeToken) -> String {
+fn answer_block(reader: &qlite::Reader, trie: &Trie, node: u32, tok: &NodeToken) -> String {
     let st = trie.stat(node);
-    format!("TOKEN {}\n{}\n{}", tok.encode(), stats_line(&st), branch_lines(&st))
+    format!("TOKEN {}\n{}\n{}", tok.encode(), stats_line(reader, &st), branch_lines(&st))
 }
 
 pub fn command(cmd: &str, args: &[String]) {
@@ -4579,7 +4580,7 @@ pub fn command(cmd: &str, args: &[String]) {
                 None => println!("absent depth={} context_len={}", trie.depth, parse_context(&pos[1]).len()),
                 Some(node) => {
                     let st = trie.stat(node);
-                    println!("{}", stats_line(&st));
+                    println!("{}", stats_line(&reader, &st));
                     println!("{}", exclusion_state_line(node, st.depth));
                 }
             }

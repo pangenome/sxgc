@@ -30,6 +30,7 @@ mod corpus;
 mod pilemap;
 mod corpusv2;
 mod docstarts;
+mod docnames;
 mod names;
 
 use std::fs::File;

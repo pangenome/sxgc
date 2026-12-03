@@ -3350,7 +3350,7 @@ pub fn read_command(raw: &[std::ffi::OsString]) {
         };
         println!(
             "{}",
-            read_line(&ds, &corpus, text_len, row, pos, steps, a.tok.depth, a.bytes, echo.as_deref())
+            read_line(&index.reader, &ds, &corpus, text_len, row, pos, steps, a.tok.depth, a.bytes, echo.as_deref())
         );
     }
     let wall_s = wall.elapsed().as_secs_f64();
@@ -3374,6 +3374,7 @@ pub fn read_command(raw: &[std::ffi::OsString]) {
 /// reports for that same row - one byte path, two callers.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn read_line(
+    reader: &Reader,
     ds: &crate::docstarts::DocStarts,
     corpus: &File,
     text_len: u64,
@@ -3390,12 +3391,13 @@ pub(crate) fn read_line(
         );
     }
     let (docid, base, doc_next) = doc_span(ds, pos, text_len);
+    let location = reader.document_location(docid, pos - base);
     let at = pos + depth;
     if at > doc_next {
         return format!(
             "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
              doc_next={doc_next} ctx_len={depth} kind=crossing_document_boundary \
-             continuation_bytes=0 refused=crossing_document_boundary"
+             continuation_bytes=0 refused=crossing_document_boundary location={location}"
         );
     }
     let end_branch = at == doc_next || at == text_len;
@@ -3405,7 +3407,7 @@ pub(crate) fn read_line(
     format!(
         "READ row={row} pos={pos} locate_lf_steps={steps} docid={docid} doc_base={base} \
          doc_next={doc_next} ctx_len={depth} continuation_at={at} continuation_bytes={} \
-         end_branch={} continuation={}{echo}",
+         end_branch={} continuation={}{echo} location={location}",
         cont.len(),
         u8::from(end_branch),
         escape_bytes(&cont)
@@ -3477,10 +3479,11 @@ pub fn project_command(raw: &[std::ffi::OsString]) {
             let cont = read_exact_range(&corpus, at, want, "read continuation");
             reads.push(format!(
                 "PROJECT read row={} pos={pos} docid={docid} doc_base={base} doc_next={doc_next} \
-                 continuation_at={at} continuation_bytes={} end_branch=0 continuation={}",
+                 continuation_at={at} continuation_bytes={} end_branch=0 continuation={} location={}",
                 a.tok.lo + k as u64,
                 cont.len(),
-                escape_bytes(&cont)
+                escape_bytes(&cont),
+                index.reader.document_location(docid, pos - base)
             ));
         }
     }

@@ -527,15 +527,14 @@ impl Reader {
         // and its two directories (m1, m12, m13), the locate anchors (m11), chi
         // (m5), the record/byte members (m4, m6|m7), the empty LF declaration
         // (m10) and the two members the whole query surface is built on: m15
-        // (document starts) and m20 (the context trie). m14 (LCP over runs) is
-        // the one OPTIONAL member: `xsa build --with-lcp-runs` adds it, and the
-        // shape stays supported either way. 9..=11 slots is the arithmetic of
-        // that statement (10 + the optional m14 + the m6/m7 split).
-        if !(9..=11).contains(&count) || hs != 64 + 40 * count as usize {
+        // (document starts) and m20 (the context trie). The base shape has
+        // 9..=11 slots including optional m14. Document names add at most one
+        // slot, declared solely by the m16 entry (not a header flag).
+        if !(9..=12).contains(&count) || length < 64 + 40 * count as u64 || hs != 64 + 40 * count as usize {
             return Err(refuse(
                 path,
                 &format!("directory holds {count} members ({hs} header+directory bytes); the \
-                          supported shape holds 9..=11"),
+                          supported shape holds 9..=11 base members plus optional m16 names"),
             ));
         }
         if n == 0 || r == 0 || r > n {
@@ -636,6 +635,15 @@ impl Reader {
                 &format!("v10 container whose flags {flags:#x} do not declare m15 (bit 512)"),
             ));
         }
+        let mut names = members.iter().filter(|m| m.id == crate::docnames::M16);
+        if let Some(m) = names.next() {
+            if names.next().is_some() { return Err(format!("{path}: duplicate m16 names")); }
+            let starts = members.iter().find(|m| m.id == crate::docstarts::M15).unwrap();
+            let bytes = |m: &sxi::Member| &map[m.offset as usize..(m.offset + m.bytes) as usize];
+            crate::docnames::validate(m, bytes(m), starts, bytes(starts)).map_err(|e| format!("{path}: {e}"))?;
+        }
+        let base_count = count - u32::from(members.iter().any(|m| m.id == crate::docnames::M16));
+        if !(9..=11).contains(&base_count) { return Err(refuse(path, "expected 9..=11 base members")); }
         Ok(Reader {
             path: path.to_string(),
             n,

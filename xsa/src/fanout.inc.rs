@@ -535,7 +535,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
     let stdout = std::io::stdout();
     let mut w: Box<dyn Write> = Box::new(BufWriter::with_capacity(1 << 20, stdout.lock()));
     if json {
-        let summary = serde_json::json!({
+        let mut summary = serde_json::json!({
             "kind": "summary",
             "documents": big_d,
             "text_bytes": text.len(),
@@ -559,6 +559,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
             "scan_ms": scan_ms,
             "locate_ms": locate_ms,
         });
+        if let Some(d) = source { index.reader.add_document_name(&mut summary, d as u64); }
         writeln!(w, "{summary}").unwrap();
         for (rank, row) in doc_rows.iter().take(top).enumerate() {
             let ts: Vec<_> = top_seeds(row)
@@ -567,7 +568,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
                     serde_json::json!({"seed_id": s, "weight": wt, "occurrences": mult, "seed": txt})
                 })
                 .collect();
-            let obj = serde_json::json!({
+            let mut obj = serde_json::json!({
                 "kind": "document",
                 "rank": rank + 1,
                 "doc_id": row.doc,
@@ -578,6 +579,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
                 "score": row.score,
                 "top_seeds": ts,
             });
+            index.reader.add_document_name(&mut obj, row.doc as u64);
             writeln!(w, "{obj}").unwrap();
         }
         for (rank, row) in region_rows.iter().take(top).enumerate() {
@@ -587,7 +589,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
                     serde_json::json!({"seed_id": s, "weight": wt, "occurrences": mult, "seed": txt})
                 })
                 .collect();
-            let obj = serde_json::json!({
+            let mut obj = serde_json::json!({
                 "kind": "region",
                 "rank": rank + 1,
                 "doc_id": row.doc,
@@ -601,6 +603,7 @@ pub fn fanout_command(raw: &[std::ffi::OsString]) {
                 "score": row.score,
                 "top_seeds": ts,
             });
+            index.reader.add_document_name(&mut obj, row.doc as u64);
             writeln!(w, "{obj}").unwrap();
         }
     } else {
