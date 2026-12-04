@@ -1,0 +1,8 @@
+END_REMAP present=211 order_preserving=1 end_symbol=0 end_code=none alphabet=1..211 unused_symbols=44 end_cell_byte=0xff
+END_REMAP_WRITTEN path=/mnt/nvme2n1/erikg/chi-optional/n3/remap alphabet=211 ends_in_sentinel=1 end_code=none end_symbol=0
+{"reason": "deadline", "returncodes": [-15, -15, -15], "wall": 610.5426415768452, "band_percent": 0.2137741248846831, "chi_present": false}
+Traceback (most recent call last):
+  File "/home/erikg/chi-optional/tools/binbwt/optional_chi_gate.py", line 39, in <module>
+    if matches:
+    ^^^^^^^^^^^^
+KeyboardInterrupt

@@ -1,0 +1,2 @@
+P1_RUN tag=p1-100g-local20gb strategy=local pos_budget=20000000000 start=2026-11-14T03:23:09+00:00
+P1_RUN_DONE tag=p1-100g-local20gb wall_s=21484 sha=02206c870acffab225b83cbab293900a6b6af5fa47be556f71ad10344f320504 peak=19065091920 windows=55

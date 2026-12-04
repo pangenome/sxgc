@@ -1,0 +1,26 @@
+=== G2 CASE g2a: doc 0 of 4, position 16014, doc span [0,30012), spine 256 B
+G2_BYTES g2a spine_tail=b'nalpharunalpharunalpharunalpharunalpharun\x1ebetaru' own_byte=110 first_byte_past_boundary=b'U'
+G2_HISTOGRAM g2a arm=BEFORE_old_0x1e_cut_build cut_len=6 width=2000 eof=0 pairs=[(110, 2000)]
+G2_HISTOGRAM g2a arm=UNRESTRICTED width=1 eof=0 pairs=[(110, 1)]
+G2_HISTOGRAM g2a arm=DOC_RESTRICTED width=1 eof=0 pairs=[(110, 1)]
+G2_HISTOGRAM g2a arm=RESTRICTED_EXCLUDED width=0 eof=0 pairs=[]
+G2_BEFORE g2a old_binary ctxlen=6 width=2000 eof=0 pairs=[(110, 2000)] parity=exact
+G2_WHOLEDOC g2a resolved_windows=3 rows=78034 result=exact
+=== G2 CASE g2b: doc 0 of 3, position 24318, doc span [0,30329), spine 256 B
+G2_BYTES g2b spine_tail=b'UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU' own_byte=68 first_byte_past_boundary=b'U'
+G2_HISTOGRAM g2b arm=BEFORE_old_0x1e_cut_build cut_len=256 width=90 eof=0 pairs=[(85, 88), (68, 1), (69, 1)]
+G2_HISTOGRAM g2b arm=UNRESTRICTED width=90 eof=0 pairs=[(85, 88), (68, 1), (69, 1)]
+G2_HISTOGRAM g2b arm=DOC_RESTRICTED width=45 eof=0 pairs=[(85, 44), (68, 1)]
+G2_HISTOGRAM g2b arm=RESTRICTED_EXCLUDED width=44 eof=0 pairs=[(85, 44)]
+G2_BEFORE g2b old_binary ctxlen=256 width=90 eof=0 pairs=[(85, 88), (68, 1), (69, 1)] parity=exact
+G2_WHOLEDOC g2b resolved_windows=2 rows=78658 result=exact
+=== G2 CASE g2c: doc 2 of 4, position 44114, doc span [38059,56128), spine 256 B
+G2_BYTES g2c spine_tail=b'SPANTESTssssssssssssssssssssssssssssssssssssssss' own_byte=97 first_byte_past_boundary=b't'
+G2_HISTOGRAM g2c arm=BEFORE_old_0x1e_cut_build cut_len=256 width=2 eof=0 pairs=[(97, 1), (103, 1)]
+G2_HISTOGRAM g2c arm=UNRESTRICTED width=2 eof=0 pairs=[(97, 1), (103, 1)]
+G2_HISTOGRAM g2c arm=DOC_RESTRICTED width=1 eof=0 pairs=[(97, 1)]
+G2_HISTOGRAM g2c arm=RESTRICTED_EXCLUDED width=0 eof=0 pairs=[]
+G2_BEFORE g2c old_binary ctxlen=256 width=2 eof=0 pairs=[(97, 1), (103, 1)] parity=exact
+G2_WHOLEDOC g2c resolved_windows=3 rows=56128 result=exact
+G3_EXCLUSION positions=120 width_on_equals_width_off_minus_1=120 both_directions=1 result=PASS
+G2_G3_RESULT PASS

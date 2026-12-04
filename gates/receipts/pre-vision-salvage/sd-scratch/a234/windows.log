@@ -1,0 +1,3 @@
+CONSULT_WINDOWS out=/mnt/nvme2n1/erikg/sd-scratch/a234/w1m.jsonl windows=489 positions=1001472 len=2048 left=1024 offset=3000000512
+CONSULT_WINDOWS out=/mnt/nvme2n1/erikg/sd-scratch/a234/w50k.jsonl windows=25 positions=51200 len=2048 left=1024 offset=3000000512
+CONSULT_WINDOWS out=/mnt/nvme2n1/erikg/sd-scratch/a234/w50k.bin windows=25 positions=51200 len=2048 left=1024 offset=3000000512

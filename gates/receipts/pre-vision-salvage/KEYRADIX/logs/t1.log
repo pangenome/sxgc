@@ -1,0 +1,9 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_LEAF_SORT arm=radix key_bytes=32 rounds_max=4 key_row_bytes=32 covered_bytes=504 ext_window=2097152 source=default rule=MSD-radix-8bit-digits-bucket0-is-END
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=98 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=1
+SS_LCP_ARM lcp_source=none slices=0
+END_SYMBOL mode=virtual position=30 multiplicity=1 rank=0
+END_FORMAT k=8 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_CONFIG per_band_rows=1 < floor=31 budget_bytes=200000000 bytes_per_row=41 bands_in_flight=1 attempt=0
+scatter_sort: TAPE_BUDGET_TOO_SMALL: the scratch budget cannot hold one band of 31 rows at 41 B/disk-row x 4 x K=1 in flight. This is a CONFIGURATION error, not a data-dependent shrink: raise --scratch-budget-gb (the unit is a percentage of it), lower --threads (K is the in-flight band count), or shard the corpus

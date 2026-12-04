@@ -1,0 +1,16 @@
+{
+  "band": 45,
+  "state": "sort",
+  "elapsed_state_seconds": 297.3082666397095,
+  "row_bound": [
+    "TAPE_ROW_BOUND wave=0 band=45 rows=8384125 target=10558004 ok=1"
+  ],
+  "diagnostics": [
+    "SS_DIAGNOSTIC queue=band capacity=32 reservations=32 next=94 wall_s=180.006"
+  ],
+  "last_waits": [
+    "SS_WAIT producer=scatter_sort blocks_on=band.queue band=62 reservations=32 wall_s=2.006",
+    "SS_WAIT producer=scatter_sort blocks_on=band.queue band=63 reservations=32 wall_s=2.007",
+    "SS_WAIT producer=scatter_sort blocks_on=band.queue band=94 reservations=32 wall_s=2.004"
+  ]
+}

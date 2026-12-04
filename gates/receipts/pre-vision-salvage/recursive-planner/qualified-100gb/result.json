@@ -1,0 +1,88 @@
+{
+  "reason": "operator-interrupt",
+  "seconds": 489.76174265891314,
+  "returncodes": [
+    -15,
+    -15,
+    -15
+  ],
+  "max_observed_wait_s": 180.006,
+  "max_completed_wait_s": 26.92658,
+  "top5_sort": [
+    {
+      "band": 78,
+      "rows": 8240782,
+      "read_s": 1.138715,
+      "sort_s": 47.974206,
+      "write_s": 0.088271
+    },
+    {
+      "band": 28,
+      "rows": 8559010,
+      "read_s": 1.121279,
+      "sort_s": 47.918004,
+      "write_s": 0.052821
+    },
+    {
+      "band": 44,
+      "rows": 5949921,
+      "read_s": 0.688131,
+      "sort_s": 39.828847,
+      "write_s": 0.110231
+    },
+    {
+      "band": 88,
+      "rows": 8846123,
+      "read_s": 1.118158,
+      "sort_s": 31.607037,
+      "write_s": 0.058936
+    },
+    {
+      "band": 87,
+      "rows": 8246131,
+      "read_s": 1.236123,
+      "sort_s": 24.938546,
+      "write_s": 0.052394
+    }
+  ],
+  "published_bands": 93,
+  "consumed_bands": 62,
+  "splits": [],
+  "finish_done": [],
+  "incomplete_waits": true,
+  "depth_histogram": {
+    "24": 144,
+    "48": 0,
+    "72": 0,
+    "96": 0,
+    "120": 0,
+    "144": 0,
+    "168": 0,
+    "192": 0
+  },
+  "order_analytic_leaves": 0,
+  "tape_leaf_at_cap": 0,
+  "sort_median_s": 9.692489,
+  "sort_p99_s": 47.974206,
+  "sort_p99_median_ratio": 4.949627077214119,
+  "max_estimated_band_rows": 8432751,
+  "max_completed_band_rows": 9686482,
+  "row_bound_violations": 0,
+  "stalled_band": {
+    "band": 45,
+    "state": "sort",
+    "elapsed_state_seconds": 297.3082666397095,
+    "row_bound": [
+      "TAPE_ROW_BOUND wave=0 band=45 rows=8384125 target=10558004 ok=1"
+    ],
+    "diagnostics": [
+      "SS_DIAGNOSTIC queue=band capacity=32 reservations=32 next=94 wall_s=180.006"
+    ],
+    "last_waits": [
+      "SS_WAIT producer=scatter_sort blocks_on=band.queue band=62 reservations=32 wall_s=2.006",
+      "SS_WAIT producer=scatter_sort blocks_on=band.queue band=63 reservations=32 wall_s=2.007",
+      "SS_WAIT producer=scatter_sort blocks_on=band.queue band=94 reservations=32 wall_s=2.004"
+    ]
+  },
+  "measurement_note": "Maximum observed wait includes periodic diagnostic lines; in-progress waits are lower bounds."
+}

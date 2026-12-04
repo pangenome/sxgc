@@ -1,0 +1,52 @@
+{
+  "reason": "operator-interrupt",
+  "seconds": 246.6580460863188,
+  "returncodes": [
+    -15,
+    -15,
+    -15
+  ],
+  "max_completed_wait_s": 31.890992,
+  "top5_sort": [
+    {
+      "band": 28,
+      "rows": 8559010,
+      "read_s": 0.440687,
+      "sort_s": 44.338326,
+      "write_s": 0.046307
+    },
+    {
+      "band": 17,
+      "rows": 8499453,
+      "read_s": 0.589052,
+      "sort_s": 23.699761,
+      "write_s": 0.061851
+    },
+    {
+      "band": 16,
+      "rows": 8335978,
+      "read_s": 0.665714,
+      "sort_s": 22.082811,
+      "write_s": 0.137672
+    },
+    {
+      "band": 8,
+      "rows": 7980829,
+      "read_s": 0.613088,
+      "sort_s": 18.626168,
+      "write_s": 0.110665
+    },
+    {
+      "band": 27,
+      "rows": 8184510,
+      "read_s": 0.537771,
+      "sort_s": 15.487333,
+      "write_s": 0.056654
+    }
+  ],
+  "published_bands": 48,
+  "consumed_bands": 45,
+  "splits": [],
+  "finish_done": [],
+  "incomplete_waits": true
+}

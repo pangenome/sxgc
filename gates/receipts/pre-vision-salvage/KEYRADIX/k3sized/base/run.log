@@ -1,0 +1,680 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=120 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=12
+SS_LCP_ARM lcp_source=column-file slices=0
+END_SYMBOL mode=virtual position=3000000000 multiplicity=1 rank=0
+END_FORMAT k=241 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=19756096560 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=3000000001 row_bytes=32 sort_row_bytes=90 cap_bytes=60000000000 (20.00n) rows_per_wave=878048736 waves=4 ram_gb=1.00 rows_per_band=18292682 par_bands=12 threads=12 in_band_arena_bytes=19756096560 (6.585n)
+SS_TAPE_BUDGET memory_gb=48.00 budget_bytes=48000000000 scratch_budget_bytes=60000000000 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=12 rows_per_band=18292682 rows_per_band_budget=18292682 rows_per_band_window=37109375 binding=budget bands=48 waves=4 rows_per_wave=878048736 arena_bytes=38632912845 arena_planned_rows=219512184 arena_needed_bytes=19756096560 band_window_bytes=35999998176 piece_window=1100 piece_window_bytes=2955673600 cap_rows=429254587 fixed_bytes=149514256 stage_bytes=2400000000 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=12 live_rows=219512184 budget_rows=533333333 ratio=0.4116
+ (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands), (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; band_window + piece_window are the two in-flight DISK terms and they add to the measured peak)
+SS_SURVEY samples=4000000 stride=750 prefix_bytes=128 run_cap=255 pages=4000000 chunks=256 chunk_bytes=11718750 blob_bytes=544524288 sha256=f229f8f80e0a5cf98188c21de746ce0508ed679001fd7249f646edb975cf06c5 bytes_read=3000000000 rule=one_pass_all_top_level_bins
+SS_SURVEY_TIME wall=3.08 threads_note=does_not_enter_the_line
+SS_SURVEY_COUNTS sum=3000000001 n=3000000001 chunks=256 rule=exact_per_chunk_per_top_level_bin
+SS_SAMPLE samples=4000000 stride=750 wall=0.02
+SS_SUBDIV_WAVEGOAL wave_goal=702438988 band_goal=702438988 position_budget_bytes=12000000000 position_goal_rows=1425000000 binding=band-plan rule=no_local_wave_may_carry_more_positions_than_one_window_holds
+SS_SUBDIV_COVERAGE_SATURATED wave=0 depth=1 page_fraction=1.0003 rows=701247272 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=0 depth=1 bytes=[0,50) rows=701247272 coverage=0.000715 page_fraction=1.0003 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=1 depth=1 page_fraction=1.0003 rows=545880780 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=1 depth=1 bytes=[50,101) rows=545880780 coverage=0.000715 page_fraction=1.0003 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=2 depth=1 page_fraction=1.0003 rows=688283880 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=2 depth=1 bytes=[101,109) rows=688283880 coverage=0.000715 page_fraction=1.0003 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=3 depth=1 page_fraction=1.0003 rows=666997843 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=3 depth=1 bytes=[109,116) rows=666997843 coverage=0.000715 page_fraction=1.0003 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=4 depth=1 page_fraction=1.0003 rows=397582972 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=4 depth=1 bytes=[116,256) rows=397582972 coverage=0.000715 page_fraction=1.0003 strategy=global leaf=0 class=<root>
+SS_PLAN waves=5 local=0 global=5 cache_depth=128 cache_misses=0 stalls=0 saturated=5 samples=4000000 stride=750 corpus_reads=0 corpus_read_calls=0 rule=answer_from_prefix_cache
+SS_WAVES count=5 (recursive prefix-class waves)
+SS_SUBDIV_POSBUDGET position_budget_bytes=12000000000 window_rows=1425000000 bytes_per_row=8 safety_pct=95 window_target_bytes=11400000000 scratch_margin_bytes=53687091200 local_waves=0 global_waves=5 local_rows_est=0 projected_passes=0 rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=48 depth48=2 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=14634000 target=18292682 plan_target=14634145
+SS_SUBDIV_LEAF wave=0 band=0 rows_est=14634000 samples=19512 pages=2836 page_footprint_bytes=2973761536 coverage=0.000709 page_fraction=0.9913 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=1 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=2 rows_est=9324750 samples=12433 pages=2752 page_footprint_bytes=2885681152 coverage=0.000688 page_fraction=0.9619 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=3 rows_est=14634000 samples=19512 pages=2286 page_footprint_bytes=2397044736 coverage=0.000571 page_fraction=0.7990 cap=0.0500 ok=0 depth=48
+SS_SUBDIV_LEAF wave=0 band=4 rows_est=2366250 samples=3155 pages=1560 page_footprint_bytes=1635778560 coverage=0.000390 page_fraction=0.5453 cap=0.0500 ok=0 depth=48
+SS_SUBDIV_LEAF wave=0 band=5 rows_est=14634000 samples=19512 pages=2687 page_footprint_bytes=2817523712 coverage=0.000672 page_fraction=0.9392 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=6 rows_est=14634000 samples=19512 pages=2718 page_footprint_bytes=2850029568 coverage=0.000679 page_fraction=0.9500 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=7 rows_est=14632500 samples=19510 pages=2744 page_footprint_bytes=2877292544 coverage=0.000686 page_fraction=0.9591 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=8 rows_est=14634000 samples=19512 pages=2818 page_footprint_bytes=2954887168 coverage=0.000705 page_fraction=0.9850 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=9 rows_est=14634000 samples=19512 pages=2829 page_footprint_bytes=2966421504 coverage=0.000707 page_fraction=0.9888 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=10 rows_est=14634000 samples=19512 pages=2843 page_footprint_bytes=2981101568 coverage=0.000711 page_fraction=0.9937 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=11 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=12 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=13 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=14 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=15 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=16 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=17 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=18 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=19 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=20 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=21 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=22 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=23 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=24 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=25 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=26 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=27 rows_est=14634000 samples=19512 pages=2848 page_footprint_bytes=2986344448 coverage=0.000712 page_fraction=0.9954 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=28 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=29 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=30 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=31 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=32 rows_est=14634000 samples=19512 pages=2845 page_footprint_bytes=2983198720 coverage=0.000711 page_fraction=0.9944 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=33 rows_est=14634000 samples=19512 pages=2834 page_footprint_bytes=2971664384 coverage=0.000709 page_fraction=0.9906 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=34 rows_est=14634000 samples=19512 pages=2847 page_footprint_bytes=2985295872 coverage=0.000712 page_fraction=0.9951 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=35 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=36 rows_est=14631000 samples=19508 pages=2847 page_footprint_bytes=2985295872 coverage=0.000712 page_fraction=0.9951 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=37 rows_est=14634000 samples=19512 pages=2844 page_footprint_bytes=2982150144 coverage=0.000711 page_fraction=0.9941 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=38 rows_est=14634000 samples=19512 pages=2803 page_footprint_bytes=2939158528 coverage=0.000701 page_fraction=0.9797 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=39 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=40 rows_est=14634000 samples=19512 pages=2819 page_footprint_bytes=2955935744 coverage=0.000705 page_fraction=0.9853 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=41 rows_est=14634000 samples=19512 pages=2842 page_footprint_bytes=2980052992 coverage=0.000710 page_fraction=0.9934 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=42 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=43 rows_est=10830000 samples=14440 pages=2805 page_footprint_bytes=2941255680 coverage=0.000701 page_fraction=0.9804 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=44 rows_est=14634000 samples=19512 pages=2822 page_footprint_bytes=2959081472 coverage=0.000705 page_fraction=0.9864 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=45 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=46 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=47 rows_est=14634000 samples=19512 pages=2814 page_footprint_bytes=2950692864 coverage=0.000704 page_fraction=0.9836 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=48 rows_est=14634000 samples=19512 pages=2810 page_footprint_bytes=2946498560 coverage=0.000702 page_fraction=0.9822 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=49 rows_est=5728500 samples=7638 pages=2563 page_footprint_bytes=2687500288 coverage=0.000641 page_fraction=0.8958 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=0 depth=1 rows=701247272 coverage=0.000715 page_fraction=1.0003 strategy=global bytes_read=3000000000 passes=1 bands=50 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=0 band=0 rows=14550077 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=14757812 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=9363888 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=14726480 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=2265201 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=14492434 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=14660262 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=14732906 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=14622329 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=14639635 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=14534072 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=11 rows=14738547 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=12 rows=14539448 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=13 rows=14484760 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=14 rows=14564031 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=15 rows=14746155 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=16 rows=14723293 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=17 rows=14689044 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=18 rows=14669007 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=19 rows=14706315 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=20 rows=14676259 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=21 rows=14434108 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=22 rows=14571299 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=23 rows=14730019 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=24 rows=14615164 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=25 rows=14925475 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=26 rows=14678851 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=27 rows=14744971 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=28 rows=14483205 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=29 rows=14466789 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=30 rows=14649662 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=31 rows=14591356 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=32 rows=14752863 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=33 rows=14466613 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=34 rows=14703086 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=35 rows=14564208 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=36 rows=14517729 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=37 rows=14647688 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=38 rows=14789399 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=39 rows=14831847 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=40 rows=14584555 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=41 rows=14686098 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=42 rows=14864243 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=43 rows=10822055 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=44 rows=14377301 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=45 rows=14590440 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=46 rows=14586019 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=47 rows=14414175 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=48 rows=14537557 target=18292682 ok=1
+TAPE_ROW_BOUND wave=0 band=49 rows=5743233 target=18292682 ok=1
+SS_BAND band=0 rows=14550077 read_s=1.374611 sort_s=7.862963 write_s=0.735872
+SS_BAND band=1 rows=14757812 read_s=0.932277 sort_s=8.435576 write_s=0.776998
+SS_BAND band=2 rows=9363888 read_s=0.641933 sort_s=8.856220 write_s=0.655805
+SS_BAND band=4 rows=2265201 read_s=0.171079 sort_s=28.359628 write_s=0.018206
+SS_BAND band=3 rows=14726480 read_s=1.260324 sort_s=27.262998 write_s=0.073148
+SS_BAND band=6 rows=14660262 read_s=1.071640 sort_s=27.675713 write_s=0.107278
+SS_BAND band=5 rows=14492434 read_s=1.033959 sort_s=27.614375 write_s=0.228084
+SS_BAND band=7 rows=14732906 read_s=1.324176 sort_s=27.522264 write_s=0.104629
+SS_BAND band=8 rows=14622329 read_s=1.107306 sort_s=27.901989 write_s=0.109418
+SS_BAND band=9 rows=14639635 read_s=1.038892 sort_s=28.168852 write_s=0.158951
+SS_BAND band=10 rows=14534072 read_s=0.961917 sort_s=28.364688 write_s=0.114566
+SS_BAND band=11 rows=14738547 read_s=1.045901 sort_s=28.530743 write_s=0.233820
+SS_BAND band=12 rows=14539448 read_s=0.908797 sort_s=18.774787 write_s=0.105502
+SS_BAND band=13 rows=14484760 read_s=0.824559 sort_s=18.911292 write_s=0.106984
+SS_BAND band=14 rows=14564031 read_s=1.030856 sort_s=18.873777 write_s=0.111982
+SS_BAND band=15 rows=14746155 read_s=0.872929 sort_s=5.345713 write_s=0.106690
+SS_BAND band=16 rows=14723293 read_s=0.984658 sort_s=5.307143 write_s=0.103412
+SS_BAND band=17 rows=14689044 read_s=1.117079 sort_s=5.683209 write_s=0.101370
+SS_BAND band=18 rows=14669007 read_s=0.966299 sort_s=5.858587 write_s=0.101265
+SS_BAND band=19 rows=14706315 read_s=1.259949 sort_s=5.672215 write_s=0.100733
+SS_BAND band=20 rows=14676259 read_s=0.872092 sort_s=6.046396 write_s=0.102079
+SS_BAND band=21 rows=14434108 read_s=0.996086 sort_s=5.821549 write_s=0.095832
+SS_BAND band=22 rows=14571299 read_s=1.033478 sort_s=5.940311 write_s=0.100087
+SS_BAND band=23 rows=14730019 read_s=1.280043 sort_s=5.417661 write_s=0.102223
+SS_BAND band=24 rows=14615164 read_s=1.256427 sort_s=5.662801 write_s=0.106490
+SS_BAND band=25 rows=14925475 read_s=0.897967 sort_s=5.986256 write_s=0.103184
+SS_BAND band=26 rows=14678851 read_s=0.822108 sort_s=5.999474 write_s=0.105156
+SS_BAND band=27 rows=14744971 read_s=1.080127 sort_s=5.406478 write_s=0.108997
+SS_BAND band=28 rows=14483205 read_s=0.868379 sort_s=5.525052 write_s=0.103866
+SS_BAND band=29 rows=14466789 read_s=1.073467 sort_s=5.378697 write_s=0.101199
+SS_BAND band=30 rows=14649662 read_s=1.039005 sort_s=5.393761 write_s=0.103330
+SS_BAND band=31 rows=14591356 read_s=0.893551 sort_s=5.478899 write_s=0.100297
+SS_BAND band=32 rows=14752863 read_s=0.938943 sort_s=5.915859 write_s=0.102690
+SS_BAND band=33 rows=14466613 read_s=0.977605 sort_s=5.944018 write_s=0.098403
+SS_BAND band=34 rows=14703086 read_s=1.065187 sort_s=5.745726 write_s=0.100038
+SS_BAND band=35 rows=14564208 read_s=1.249519 sort_s=5.693860 write_s=0.102336
+SS_BAND band=36 rows=14517729 read_s=0.938343 sort_s=5.723641 write_s=0.104729
+SS_BAND band=37 rows=14647688 read_s=1.040652 sort_s=5.580838 write_s=0.103531
+SS_BAND band=38 rows=14789399 read_s=0.815620 sort_s=5.739104 write_s=0.109741
+SS_BAND band=39 rows=14831847 read_s=0.896798 sort_s=5.275105 write_s=0.107391
+SS_BAND band=40 rows=14584555 read_s=0.775375 sort_s=6.005413 write_s=0.107569
+SS_BAND band=41 rows=14686098 read_s=1.247334 sort_s=7.614559 write_s=0.100943
+SS_BAND band=42 rows=14864243 read_s=1.381128 sort_s=7.430245 write_s=0.100965
+SS_BAND band=43 rows=10822055 read_s=0.875167 sort_s=7.933793 write_s=0.071456
+SS_BAND band=44 rows=14377301 read_s=1.242652 sort_s=51.611750 write_s=0.089344
+SS_BAND band=45 rows=14590440 read_s=1.064180 sort_s=51.768582 write_s=0.096934
+SS_BAND band=46 rows=14586019 read_s=0.919255 sort_s=51.843688 write_s=0.238682
+SS_BAND band=47 rows=14414175 read_s=0.931347 sort_s=51.717830 write_s=0.243818
+SS_BAND band=49 rows=5743233 read_s=0.403588 sort_s=52.483256 write_s=0.038959
+SS_BAND band=48 rows=14537557 read_s=0.942448 sort_s=51.980371 write_s=0.251523
+SS_WAVE w=1/5 bands=50 wall=105.85 scan=8.67 | band_sum read=49.75 sort=815.05 write=7.56 | band_max read=1.38 sort=52.48 write=0.78 | fd_live=12 fd_peak=27 depth=1 sliced=0
+TAPE_DEPTH_HISTOGRAM wave=1 depth24=38 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=14634000 target=18292682 plan_target=14634145
+SS_SUBDIV_LEAF wave=1 band=0 rows_est=14634000 samples=19512 pages=2826 page_footprint_bytes=2963275776 coverage=0.000706 page_fraction=0.9878 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=1 rows_est=14634000 samples=19512 pages=2826 page_footprint_bytes=2963275776 coverage=0.000706 page_fraction=0.9878 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=2 rows_est=14634000 samples=19512 pages=2827 page_footprint_bytes=2964324352 coverage=0.000707 page_fraction=0.9881 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=3 rows_est=14634000 samples=19512 pages=2808 page_footprint_bytes=2944401408 coverage=0.000702 page_fraction=0.9815 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=4 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=5 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=6 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=7 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=8 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=9 rows_est=14634000 samples=19512 pages=2847 page_footprint_bytes=2985295872 coverage=0.000712 page_fraction=0.9951 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=10 rows_est=14634000 samples=19512 pages=2848 page_footprint_bytes=2986344448 coverage=0.000712 page_fraction=0.9954 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=11 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=12 rows_est=14634000 samples=19512 pages=2704 page_footprint_bytes=2835349504 coverage=0.000676 page_fraction=0.9451 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=13 rows_est=14634000 samples=19512 pages=2824 page_footprint_bytes=2961178624 coverage=0.000706 page_fraction=0.9871 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=14 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=15 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=16 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=17 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=18 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=19 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=20 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=21 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=22 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=23 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=24 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=25 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=26 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=27 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=28 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=29 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=30 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=31 rows_est=14634000 samples=19512 pages=2849 page_footprint_bytes=2987393024 coverage=0.000712 page_fraction=0.9958 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=32 rows_est=14634000 samples=19512 pages=2846 page_footprint_bytes=2984247296 coverage=0.000712 page_fraction=0.9947 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=33 rows_est=14634000 samples=19512 pages=2847 page_footprint_bytes=2985295872 coverage=0.000712 page_fraction=0.9951 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=34 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=35 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=36 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=37 rows_est=4291500 samples=5722 pages=2438 page_footprint_bytes=2556428288 coverage=0.000610 page_fraction=0.8521 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=1 depth=1 rows=545880780 coverage=0.000715 page_fraction=1.0003 strategy=global bytes_read=3000000000 passes=1 bands=38 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=1 band=0 rows=14849666 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=1 rows=14421611 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=2 rows=14660484 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=3 rows=14607091 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=4 rows=14758436 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=5 rows=14679894 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=6 rows=14659957 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=7 rows=14634678 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=8 rows=14743038 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=9 rows=14777874 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=10 rows=14638640 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=11 rows=14575100 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=12 rows=14608159 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=13 rows=14765499 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=14 rows=14638108 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=15 rows=14588437 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=16 rows=14658067 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=17 rows=14707141 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=18 rows=14766916 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=19 rows=14824511 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=20 rows=14634002 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=21 rows=14607378 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=22 rows=14492037 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=23 rows=14606203 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=24 rows=14672626 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=25 rows=14602618 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=26 rows=14586599 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=27 rows=14587090 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=28 rows=14605718 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=29 rows=14699700 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=30 rows=14595051 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=31 rows=14626553 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=32 rows=14490586 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=33 rows=14577574 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=34 rows=14408395 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=35 rows=14684738 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=36 rows=14526701 target=18292682 ok=1
+TAPE_ROW_BOUND wave=1 band=37 rows=4313904 target=18292682 ok=1
+SS_BAND band=0 rows=14849666 read_s=1.102744 sort_s=9.395763 write_s=0.117808
+SS_BAND band=1 rows=14421611 read_s=1.257250 sort_s=9.322075 write_s=0.098339
+SS_BAND band=2 rows=14660484 read_s=1.220051 sort_s=9.474906 write_s=0.098676
+SS_BAND band=3 rows=14607091 read_s=1.406925 sort_s=9.412251 write_s=0.102563
+SS_BAND band=4 rows=14758436 read_s=1.283047 sort_s=9.710967 write_s=0.105145
+SS_BAND band=5 rows=14679894 read_s=1.257681 sort_s=9.830007 write_s=0.103325
+SS_BAND band=6 rows=14659957 read_s=1.253765 sort_s=10.210201 write_s=0.106480
+SS_BAND band=7 rows=14634678 read_s=1.225524 sort_s=10.340999 write_s=0.104335
+SS_BAND band=8 rows=14743038 read_s=1.058709 sort_s=10.711270 write_s=0.106899
+SS_BAND band=9 rows=14777874 read_s=1.280370 sort_s=10.693351 write_s=0.108546
+SS_BAND band=10 rows=14638640 read_s=1.308122 sort_s=10.785997 write_s=0.104427
+SS_BAND band=11 rows=14575100 read_s=1.196827 sort_s=11.075855 write_s=0.104447
+SS_BAND band=12 rows=14608159 read_s=1.282639 sort_s=5.701621 write_s=0.122507
+SS_BAND band=13 rows=14765499 read_s=1.270686 sort_s=5.775551 write_s=0.114894
+SS_BAND band=14 rows=14638108 read_s=1.271368 sort_s=7.998997 write_s=0.099565
+SS_BAND band=15 rows=14588437 read_s=0.982431 sort_s=8.237198 write_s=0.100559
+SS_BAND band=16 rows=14658067 read_s=0.955260 sort_s=8.152553 write_s=0.102915
+SS_BAND band=17 rows=14707141 read_s=1.064076 sort_s=8.053098 write_s=0.099344
+SS_BAND band=18 rows=14766916 read_s=0.997548 sort_s=7.817332 write_s=0.099538
+SS_BAND band=20 rows=14634002 read_s=0.978914 sort_s=7.721922 write_s=0.102661
+SS_BAND band=19 rows=14824511 read_s=1.082274 sort_s=7.707712 write_s=0.238740
+SS_BAND band=21 rows=14607378 read_s=0.877624 sort_s=7.628994 write_s=0.100368
+SS_BAND band=22 rows=14492037 read_s=0.894852 sort_s=7.618280 write_s=0.095783
+SS_BAND band=23 rows=14606203 read_s=0.772772 sort_s=7.745140 write_s=0.111231
+SS_BAND band=24 rows=14672626 read_s=0.844936 sort_s=5.442835 write_s=0.114269
+SS_BAND band=25 rows=14602618 read_s=0.880561 sort_s=5.311523 write_s=0.145413
+SS_BAND band=26 rows=14586599 read_s=1.071104 sort_s=5.195709 write_s=0.101018
+SS_BAND band=27 rows=14587090 read_s=1.427760 sort_s=5.295300 write_s=0.096602
+SS_BAND band=28 rows=14605718 read_s=1.176578 sort_s=5.616783 write_s=0.101563
+SS_BAND band=29 rows=14699700 read_s=1.094715 sort_s=5.668480 write_s=0.099103
+SS_BAND band=30 rows=14595051 read_s=1.134938 sort_s=5.622898 write_s=0.097208
+SS_BAND band=31 rows=14626553 read_s=1.317212 sort_s=5.334507 write_s=0.308830
+SS_BAND band=32 rows=14490586 read_s=1.181011 sort_s=5.479567 write_s=0.245401
+SS_BAND band=33 rows=14577574 read_s=1.010740 sort_s=5.677527 write_s=0.243824
+SS_BAND band=34 rows=14408395 read_s=0.886986 sort_s=5.817938 write_s=0.197138
+SS_BAND band=35 rows=14684738 read_s=1.127643 sort_s=5.515934 write_s=0.171354
+SS_BAND band=37 rows=4313904 read_s=0.308866 sort_s=5.762680 write_s=0.047983
+SS_BAND band=36 rows=14526701 read_s=0.836799 sort_s=5.363840 write_s=0.104624
+SS_WAVE w=2/5 bands=38 wall=36.31 scan=5.61 | band_sum read=41.58 sort=288.23 write=4.72 | band_max read=1.43 sort=11.08 write=0.31 | fd_live=12 fd_peak=28 depth=1 sliced=0
+TAPE_DEPTH_HISTOGRAM wave=2 depth24=48 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=14634000 target=18292682 plan_target=14634145
+SS_SUBDIV_LEAF wave=2 band=0 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=1 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=2 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=3 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=4 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=5 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=6 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=7 rows_est=14634000 samples=19512 pages=2841 page_footprint_bytes=2979004416 coverage=0.000710 page_fraction=0.9930 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=8 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=9 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=10 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=11 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=12 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=13 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=14 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=15 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=16 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=17 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=18 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=19 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=20 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=21 rows_est=14634000 samples=19512 pages=2859 page_footprint_bytes=2997878784 coverage=0.000715 page_fraction=0.9993 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=22 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=23 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=24 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=25 rows_est=14634000 samples=19512 pages=2848 page_footprint_bytes=2986344448 coverage=0.000712 page_fraction=0.9954 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=26 rows_est=14634000 samples=19512 pages=2845 page_footprint_bytes=2983198720 coverage=0.000711 page_fraction=0.9944 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=27 rows_est=14634000 samples=19512 pages=2849 page_footprint_bytes=2987393024 coverage=0.000712 page_fraction=0.9958 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=28 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=29 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=30 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=31 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=32 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=33 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=34 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=35 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=36 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=37 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=38 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=39 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=40 rows_est=14634000 samples=19512 pages=2849 page_footprint_bytes=2987393024 coverage=0.000712 page_fraction=0.9958 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=41 rows_est=14634000 samples=19512 pages=2859 page_footprint_bytes=2997878784 coverage=0.000715 page_fraction=0.9993 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=42 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=43 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=44 rows_est=14634000 samples=19512 pages=2859 page_footprint_bytes=2997878784 coverage=0.000715 page_fraction=0.9993 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=45 rows_est=14634000 samples=19512 pages=2859 page_footprint_bytes=2997878784 coverage=0.000715 page_fraction=0.9993 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=46 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=2 band=47 rows_est=456750 samples=609 pages=496 page_footprint_bytes=520093696 coverage=0.000124 page_fraction=0.1734 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=2 depth=1 rows=688283880 coverage=0.000715 page_fraction=1.0003 strategy=global bytes_read=3000000000 passes=1 bands=48 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=2 band=0 rows=14584811 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=1 rows=14604599 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=2 rows=14502215 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=3 rows=14672710 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=4 rows=14613399 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=5 rows=14654487 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=6 rows=14780536 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=7 rows=14629199 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=8 rows=14684069 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=9 rows=14666726 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=10 rows=14620838 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=11 rows=14774083 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=12 rows=14702984 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=13 rows=14504423 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=14 rows=14540846 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=15 rows=14644556 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=16 rows=14625311 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=17 rows=14510509 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=18 rows=14513161 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=19 rows=14540382 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=20 rows=14760076 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=21 rows=14703708 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=22 rows=14664681 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=23 rows=14777657 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=24 rows=14666096 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=25 rows=14588090 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=26 rows=14639357 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=27 rows=14504541 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=28 rows=14642610 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=29 rows=14712588 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=30 rows=14709434 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=31 rows=14678870 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=32 rows=14669020 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=33 rows=14648426 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=34 rows=14817129 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=35 rows=14487616 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=36 rows=14677675 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=37 rows=14748001 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=38 rows=14796769 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=39 rows=14392463 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=40 rows=14520491 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=41 rows=14513644 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=42 rows=14535523 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=43 rows=14603316 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=44 rows=14687711 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=45 rows=14703094 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=46 rows=14642534 target=18292682 ok=1
+TAPE_ROW_BOUND wave=2 band=47 rows=422916 target=18292682 ok=1
+SS_BAND band=0 rows=14584811 read_s=1.054734 sort_s=5.742904 write_s=0.241562
+SS_BAND band=1 rows=14604599 read_s=1.001573 sort_s=6.030971 write_s=0.134078
+SS_BAND band=2 rows=14502215 read_s=0.890759 sort_s=6.349195 write_s=0.094943
+SS_BAND band=3 rows=14672710 read_s=0.981500 sort_s=6.365731 write_s=0.122406
+SS_BAND band=4 rows=14613399 read_s=1.203781 sort_s=6.305034 write_s=0.477052
+SS_BAND band=5 rows=14654487 read_s=1.167524 sort_s=6.531333 write_s=0.609703
+SS_BAND band=8 rows=14684069 read_s=1.110481 sort_s=7.042227 write_s=0.659222
+SS_BAND band=6 rows=14780536 read_s=1.403128 sort_s=6.433734 write_s=1.435072
+SS_BAND band=7 rows=14629199 read_s=1.166734 sort_s=6.792428 write_s=1.400440
+SS_BAND band=9 rows=14666726 read_s=1.109563 sort_s=7.168924 write_s=1.129149
+SS_BAND band=10 rows=14620838 read_s=1.301448 sort_s=7.142711 write_s=1.129402
+SS_BAND band=11 rows=14774083 read_s=1.099682 sort_s=7.528353 write_s=0.948780
+SS_BAND band=12 rows=14702984 read_s=1.139934 sort_s=4.982852 write_s=0.117249
+SS_BAND band=13 rows=14504423 read_s=1.149796 sort_s=5.272476 write_s=0.117410
+SS_BAND band=14 rows=14540846 read_s=0.988432 sort_s=5.377006 write_s=0.117846
+SS_BAND band=15 rows=14644556 read_s=1.528721 sort_s=5.225833 write_s=0.116050
+SS_BAND band=16 rows=14625311 read_s=1.322455 sort_s=5.551818 write_s=0.103477
+SS_BAND band=17 rows=14510509 read_s=1.194476 sort_s=5.387430 write_s=0.106986
+SS_BAND band=18 rows=14513161 read_s=1.046878 sort_s=5.707712 write_s=0.111082
+SS_BAND band=19 rows=14540382 read_s=1.151588 sort_s=5.488600 write_s=0.174946
+SS_BAND band=20 rows=14760076 read_s=1.086802 sort_s=5.517207 write_s=0.122870
+SS_BAND band=21 rows=14703708 read_s=1.325556 sort_s=5.303387 write_s=0.123307
+SS_BAND band=22 rows=14664681 read_s=0.805734 sort_s=5.881424 write_s=0.105056
+SS_BAND band=23 rows=14777657 read_s=0.858248 sort_s=5.966654 write_s=0.107488
+SS_BAND band=24 rows=14666096 read_s=0.918962 sort_s=5.102439 write_s=0.111519
+SS_BAND band=25 rows=14588090 read_s=1.026799 sort_s=5.381188 write_s=0.111407
+SS_BAND band=26 rows=14639357 read_s=0.965646 sort_s=5.436819 write_s=0.170975
+SS_BAND band=27 rows=14504541 read_s=0.880498 sort_s=5.101989 write_s=0.106517
+SS_BAND band=28 rows=14642610 read_s=1.007861 sort_s=5.324840 write_s=0.100871
+SS_BAND band=29 rows=14712588 read_s=1.242800 sort_s=5.335148 write_s=0.111735
+SS_BAND band=30 rows=14709434 read_s=1.017035 sort_s=5.305449 write_s=0.100716
+SS_BAND band=31 rows=14678870 read_s=1.082003 sort_s=5.012404 write_s=0.104912
+SS_BAND band=32 rows=14669020 read_s=1.057297 sort_s=5.080517 write_s=0.104362
+SS_BAND band=33 rows=14648426 read_s=0.960537 sort_s=5.179823 write_s=0.105399
+SS_BAND band=34 rows=14817129 read_s=0.945596 sort_s=5.262644 write_s=0.106994
+SS_BAND band=35 rows=14487616 read_s=0.811333 sort_s=5.318737 write_s=0.102647
+SS_BAND band=36 rows=14677675 read_s=0.990217 sort_s=5.594961 write_s=0.108600
+SS_BAND band=37 rows=14748001 read_s=1.265835 sort_s=5.083851 write_s=0.103333
+SS_BAND band=38 rows=14796769 read_s=0.829989 sort_s=5.426259 write_s=0.104087
+SS_BAND band=39 rows=14392463 read_s=0.933182 sort_s=5.379675 write_s=0.102513
+SS_BAND band=40 rows=14520491 read_s=1.010156 sort_s=4.860544 write_s=0.103854
+SS_BAND band=41 rows=14513644 read_s=1.332108 sort_s=5.219225 write_s=0.109407
+SS_BAND band=42 rows=14535523 read_s=0.868505 sort_s=5.348527 write_s=0.105007
+SS_BAND band=43 rows=14603316 read_s=1.152181 sort_s=5.032003 write_s=0.099339
+SS_BAND band=44 rows=14687711 read_s=0.858950 sort_s=5.293640 write_s=0.097678
+SS_BAND band=45 rows=14703094 read_s=0.905330 sort_s=5.313052 write_s=0.357311
+SS_BAND band=47 rows=422916 read_s=0.013925 sort_s=6.341259 write_s=0.003657
+SS_BAND band=46 rows=14642534 read_s=1.090210 sort_s=5.365790 write_s=0.095630
+SS_WAVE w=3/5 bands=48 wall=38.14 scan=8.62 | band_sum read=50.26 sort=272.20 write=12.53 | band_max read=1.53 sort=7.53 write=1.44 | fd_live=12 fd_peak=28 depth=1 sliced=0
+TAPE_DEPTH_HISTOGRAM wave=3 depth24=46 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=14634000 target=18292682 plan_target=14634145
+SS_SUBDIV_LEAF wave=3 band=0 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=1 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=2 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=3 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=4 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=5 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=6 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=7 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=8 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=9 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=10 rows_est=14634000 samples=19512 pages=2860 page_footprint_bytes=2998927360 coverage=0.000715 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=11 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=12 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=13 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=14 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=15 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=16 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=17 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=18 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=19 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=20 rows_est=14634000 samples=19512 pages=2848 page_footprint_bytes=2986344448 coverage=0.000712 page_fraction=0.9954 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=21 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=22 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=23 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=24 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=25 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=26 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=27 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=28 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=29 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=30 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=31 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=32 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=33 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=34 rows_est=14634000 samples=19512 pages=2859 page_footprint_bytes=2997878784 coverage=0.000715 page_fraction=0.9993 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=35 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=36 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=37 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=38 rows_est=14634000 samples=19512 pages=2849 page_footprint_bytes=2987393024 coverage=0.000712 page_fraction=0.9958 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=39 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=40 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=41 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=42 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=43 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=44 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=3 band=45 rows_est=7983750 samples=10645 pages=2778 page_footprint_bytes=2912944128 coverage=0.000695 page_fraction=0.9710 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=3 depth=1 rows=666997843 coverage=0.000715 page_fraction=1.0003 strategy=global bytes_read=3000000000 passes=1 bands=46 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=3 band=0 rows=14892816 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=1 rows=14920681 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=2 rows=14452171 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=3 rows=14564709 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=4 rows=14601610 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=5 rows=14387146 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=6 rows=14708665 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=7 rows=14737669 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=8 rows=14686673 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=9 rows=14703763 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=10 rows=14518687 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=11 rows=14841816 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=12 rows=14476104 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=13 rows=14713588 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=14 rows=14649546 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=15 rows=14564717 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=16 rows=14470442 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=17 rows=14603960 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=18 rows=14368367 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=19 rows=14691989 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=20 rows=14544826 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=21 rows=14607272 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=22 rows=14773496 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=23 rows=14623972 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=24 rows=14677618 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=25 rows=14636247 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=26 rows=14614808 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=27 rows=14696588 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=28 rows=14720925 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=29 rows=14843478 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=30 rows=14624973 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=31 rows=14517069 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=32 rows=14620161 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=33 rows=14560330 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=34 rows=14733652 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=35 rows=14752471 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=36 rows=14663129 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=37 rows=14699090 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=38 rows=14612057 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=39 rows=14857380 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=40 rows=14622418 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=41 rows=14843421 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=42 rows=14593807 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=43 rows=14668758 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=44 rows=14411131 target=18292682 ok=1
+TAPE_ROW_BOUND wave=3 band=45 rows=7923647 target=18292682 ok=1
+SS_BAND band=0 rows=14892816 read_s=1.253660 sort_s=5.345903 write_s=0.192320
+SS_BAND band=1 rows=14920681 read_s=1.151211 sort_s=5.693846 write_s=0.127225
+SS_BAND band=2 rows=14452171 read_s=0.998219 sort_s=5.954009 write_s=0.104278
+SS_BAND band=3 rows=14564709 read_s=1.099085 sort_s=5.939218 write_s=0.098370
+SS_BAND band=4 rows=14601610 read_s=1.547693 sort_s=5.607769 write_s=0.097478
+SS_BAND band=5 rows=14387146 read_s=1.207659 sort_s=6.075093 write_s=0.123101
+SS_BAND band=6 rows=14708665 read_s=1.213342 sort_s=6.208687 write_s=0.119233
+SS_BAND band=7 rows=14737669 read_s=1.291448 sort_s=6.276732 write_s=0.146161
+SS_BAND band=8 rows=14686673 read_s=1.237804 sort_s=6.503062 write_s=0.146886
+SS_BAND band=9 rows=14703763 read_s=1.255187 sort_s=6.630079 write_s=0.107296
+SS_BAND band=10 rows=14518687 read_s=1.234496 sort_s=6.800983 write_s=0.188879
+SS_BAND band=11 rows=14841816 read_s=1.263635 sort_s=6.991865 write_s=0.161004
+SS_BAND band=12 rows=14476104 read_s=1.244459 sort_s=5.672029 write_s=0.098187
+SS_BAND band=13 rows=14713588 read_s=1.153868 sort_s=5.666844 write_s=0.101145
+SS_BAND band=14 rows=14649546 read_s=0.918810 sort_s=5.918531 write_s=0.099637
+SS_BAND band=15 rows=14564717 read_s=1.233956 sort_s=5.694582 write_s=0.100234
+SS_BAND band=16 rows=14470442 read_s=1.674566 sort_s=5.253890 write_s=0.095278
+SS_BAND band=17 rows=14603960 read_s=1.207902 sort_s=5.699816 write_s=0.107101
+SS_BAND band=18 rows=14368367 read_s=1.094525 sort_s=5.902216 write_s=0.096801
+SS_BAND band=19 rows=14691989 read_s=1.248966 sort_s=5.760259 write_s=0.101084
+SS_BAND band=20 rows=14544826 read_s=1.158111 sort_s=5.819539 write_s=0.099204
+SS_BAND band=21 rows=14607272 read_s=1.050835 sort_s=5.931176 write_s=0.098616
+SS_BAND band=22 rows=14773496 read_s=1.058525 sort_s=5.866198 write_s=0.108110
+SS_BAND band=23 rows=14623972 read_s=0.910474 sort_s=5.973929 write_s=0.106557
+SS_BAND band=24 rows=14677618 read_s=1.197054 sort_s=5.755932 write_s=0.098593
+SS_BAND band=25 rows=14636247 read_s=1.200351 sort_s=5.752893 write_s=0.097053
+SS_BAND band=26 rows=14614808 read_s=1.544418 sort_s=5.473792 write_s=0.096704
+SS_BAND band=27 rows=14696588 read_s=1.591816 sort_s=5.739042 write_s=0.100835
+SS_BAND band=28 rows=14720925 read_s=1.038934 sort_s=6.256137 write_s=0.101830
+SS_BAND band=29 rows=14843478 read_s=0.981862 sort_s=6.254535 write_s=0.107827
+SS_BAND band=30 rows=14624973 read_s=1.073718 sort_s=6.121920 write_s=0.096997
+SS_BAND band=31 rows=14517069 read_s=1.074638 sort_s=6.102260 write_s=0.103295
+SS_BAND band=32 rows=14620161 read_s=1.047355 sort_s=6.129961 write_s=0.102018
+SS_BAND band=33 rows=14560330 read_s=1.029029 sort_s=6.112597 write_s=0.102796
+SS_BAND band=34 rows=14733652 read_s=1.078012 sort_s=6.061144 write_s=0.107253
+SS_BAND band=35 rows=14752471 read_s=0.944125 sort_s=6.204543 write_s=0.298632
+SS_BAND band=36 rows=14663129 read_s=0.900666 sort_s=4.780185 write_s=0.107006
+SS_BAND band=37 rows=14699090 read_s=1.056723 sort_s=5.301422 write_s=0.099216
+SS_BAND band=38 rows=14612057 read_s=0.808179 sort_s=5.502961 write_s=0.097564
+SS_BAND band=39 rows=14857380 read_s=1.095401 sort_s=5.239751 write_s=0.118317
+SS_BAND band=40 rows=14622418 read_s=1.316610 sort_s=5.272290 write_s=0.098077
+SS_BAND band=41 rows=14843421 read_s=1.162642 sort_s=5.347981 write_s=0.098360
+SS_BAND band=42 rows=14593807 read_s=0.974995 sort_s=5.523157 write_s=0.138877
+SS_BAND band=43 rows=14668758 read_s=1.094037 sort_s=5.463397 write_s=0.095438
+SS_BAND band=44 rows=14411131 read_s=1.077810 sort_s=5.421648 write_s=0.093179
+SS_BAND band=45 rows=7923647 read_s=0.879882 sort_s=5.559757 write_s=0.057107
+SS_WAVE w=4/5 bands=46 wall=36.87 scan=7.71 | band_sum read=52.88 sort=268.56 write=5.24 | band_max read=1.67 sort=6.99 write=0.30 | fd_live=12 fd_peak=28 depth=1 sliced=0
+TAPE_DEPTH_HISTOGRAM wave=4 depth24=28 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=14634000 target=18292682 plan_target=14634145
+SS_SUBDIV_LEAF wave=4 band=0 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=1 rows_est=14634000 samples=19512 pages=2850 page_footprint_bytes=2988441600 coverage=0.000713 page_fraction=0.9961 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=2 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=3 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=4 rows_est=14634000 samples=19512 pages=2853 page_footprint_bytes=2991587328 coverage=0.000713 page_fraction=0.9972 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=5 rows_est=14634000 samples=19512 pages=2846 page_footprint_bytes=2984247296 coverage=0.000712 page_fraction=0.9947 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=6 rows_est=14634000 samples=19512 pages=2843 page_footprint_bytes=2981101568 coverage=0.000711 page_fraction=0.9937 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=7 rows_est=14634000 samples=19512 pages=2839 page_footprint_bytes=2976907264 coverage=0.000710 page_fraction=0.9923 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=8 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=9 rows_est=14634000 samples=19512 pages=2852 page_footprint_bytes=2990538752 coverage=0.000713 page_fraction=0.9968 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=10 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=11 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=12 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=13 rows_est=14634000 samples=19512 pages=2858 page_footprint_bytes=2996830208 coverage=0.000714 page_fraction=0.9989 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=14 rows_est=14634000 samples=19512 pages=2857 page_footprint_bytes=2995781632 coverage=0.000714 page_fraction=0.9986 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=15 rows_est=14629500 samples=19506 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=16 rows_est=14634000 samples=19512 pages=2855 page_footprint_bytes=2993684480 coverage=0.000714 page_fraction=0.9979 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=17 rows_est=14634000 samples=19512 pages=2856 page_footprint_bytes=2994733056 coverage=0.000714 page_fraction=0.9982 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=18 rows_est=14634000 samples=19512 pages=2854 page_footprint_bytes=2992635904 coverage=0.000714 page_fraction=0.9975 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=19 rows_est=14634000 samples=19512 pages=2847 page_footprint_bytes=2985295872 coverage=0.000712 page_fraction=0.9951 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=20 rows_est=14634000 samples=19512 pages=2848 page_footprint_bytes=2986344448 coverage=0.000712 page_fraction=0.9954 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=21 rows_est=14634000 samples=19512 pages=2841 page_footprint_bytes=2979004416 coverage=0.000710 page_fraction=0.9930 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=22 rows_est=14634000 samples=19512 pages=2851 page_footprint_bytes=2989490176 coverage=0.000713 page_fraction=0.9965 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=23 rows_est=14634000 samples=19512 pages=2831 page_footprint_bytes=2968518656 coverage=0.000708 page_fraction=0.9895 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=24 rows_est=14634000 samples=19512 pages=2775 page_footprint_bytes=2909798400 coverage=0.000694 page_fraction=0.9699 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=25 rows_est=14634000 samples=19512 pages=2742 page_footprint_bytes=2875195392 coverage=0.000686 page_fraction=0.9584 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=26 rows_est=14634000 samples=19512 pages=2710 page_footprint_bytes=2841640960 coverage=0.000678 page_fraction=0.9472 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=4 band=27 rows_est=2959500 samples=3946 pages=1432 page_footprint_bytes=1501560832 coverage=0.000358 page_fraction=0.5005 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=4 depth=1 rows=397582972 coverage=0.000715 page_fraction=1.0003 strategy=global bytes_read=3000000000 passes=1 bands=28 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=4 band=0 rows=14507338 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=1 rows=14778162 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=2 rows=14762169 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=3 rows=14702612 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=4 rows=14553761 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=5 rows=14654643 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=6 rows=14646969 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=7 rows=14711563 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=8 rows=14675033 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=9 rows=14829533 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=10 rows=14483560 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=11 rows=14507969 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=12 rows=14627874 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=13 rows=14490231 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=14 rows=14607019 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=15 rows=14594706 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=16 rows=14516809 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=17 rows=14599772 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=18 rows=14570992 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=19 rows=14464554 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=20 rows=14464189 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=21 rows=14556380 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=22 rows=14590427 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=23 rows=14623136 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=24 rows=14643417 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=25 rows=14704373 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=26 rows=14673094 target=18292682 ok=1
+TAPE_ROW_BOUND wave=4 band=27 rows=3045250 target=18292682 ok=1
+SS_BAND band=0 rows=14507338 read_s=1.005268 sort_s=5.188230 write_s=0.095648
+SS_BAND band=1 rows=14778162 read_s=0.934253 sort_s=5.364656 write_s=0.094325
+SS_BAND band=2 rows=14762169 read_s=0.955365 sort_s=5.532997 write_s=0.113162
+SS_BAND band=3 rows=14702612 read_s=1.103309 sort_s=5.589313 write_s=0.278080
+SS_BAND band=4 rows=14553761 read_s=1.336080 sort_s=5.566559 write_s=0.100247
+SS_BAND band=5 rows=14654643 read_s=0.837960 sort_s=6.149426 write_s=0.114141
+SS_BAND band=6 rows=14646969 read_s=1.183749 sort_s=5.950240 write_s=0.101079
+SS_BAND band=7 rows=14711563 read_s=1.495176 sort_s=5.773595 write_s=0.125343
+SS_BAND band=8 rows=14675033 read_s=1.141296 sort_s=6.263462 write_s=0.101783
+SS_BAND band=9 rows=14829533 read_s=1.139041 sort_s=6.428107 write_s=0.103670
+SS_BAND band=10 rows=14483560 read_s=1.133367 sort_s=6.564578 write_s=0.114393
+SS_BAND band=11 rows=14507969 read_s=1.106374 sort_s=6.758380 write_s=0.105353
+SS_BAND band=12 rows=14627874 read_s=1.554058 sort_s=5.116250 write_s=0.104404
+SS_BAND band=13 rows=14490231 read_s=1.050674 sort_s=5.636882 write_s=0.104484
+SS_BAND band=14 rows=14607019 read_s=1.155081 sort_s=5.545408 write_s=0.106522
+SS_BAND band=15 rows=14594706 read_s=0.999766 sort_s=5.544991 write_s=0.095477
+SS_BAND band=16 rows=14516809 read_s=1.016937 sort_s=5.609000 write_s=0.099419
+SS_BAND band=17 rows=14599772 read_s=1.125865 sort_s=5.613217 write_s=0.103263
+SS_BAND band=18 rows=14570992 read_s=1.087196 sort_s=5.603897 write_s=0.096807
+SS_BAND band=19 rows=14464554 read_s=1.029747 sort_s=5.572709 write_s=0.101096
+SS_BAND band=20 rows=14464189 read_s=1.198683 sort_s=5.488666 write_s=0.105199
+SS_BAND band=21 rows=14556380 read_s=1.133900 sort_s=5.574552 write_s=0.101560
+SS_BAND band=22 rows=14590427 read_s=0.984387 sort_s=5.686182 write_s=0.114798
+SS_BAND band=23 rows=14623136 read_s=1.131676 sort_s=6.125888 write_s=0.120534
+SS_BAND band=24 rows=14643417 read_s=1.497408 sort_s=4.189453 write_s=0.103910
+SS_BAND band=25 rows=14704373 read_s=1.298658 sort_s=4.363764 write_s=0.105773
+SS_BAND band=27 rows=3045250 read_s=0.182149 sort_s=5.182996 write_s=0.038304
+SS_BAND band=26 rows=14673094 read_s=1.223113 sort_s=4.335741 write_s=0.102126
+SS_WAVE w=5/5 bands=28 wall=23.14 scan=3.76 | band_sum read=31.04 sort=156.32 write=3.05 | band_max read=1.55 sort=6.76 write=0.28 | fd_live=12 fd_peak=28 depth=1 sliced=0
+SS_SUBDIV_SWEEPS corpus_sweeps_scatter=0 corpus_sweeps_global_arm=5 total_corpus_sweeps=5 windows=0 window_fallback_sweeps=0 local_waves=0 global_waves=5 rule=one_sweep_per_window_plus_the_plan's_own_global_classes,none_inside_a_window
+SS_SUBDIV_SCATTER passes=0 bytes_read=0 positions=0 position_budget_bytes=12000000000 window_rows=1425000000 windows=0 peak_total=0 peak_window=0 position_dir_final_bytes=0 rule=the_only_repeated_global_pass_and_it_is_the_position_column
+SS_TAPE_FD_PEAK live_fds_peak=28 fd_soft=1048576 fd_hard=1048576 fd_wanted=120 bands_in_flight=12 threads=12 (peak of /proc/self/fd: one open part file per scan thread, one band at a time per worker, no descriptor held for a band already read)
+SS_TAPE_PEAK peak_rss_kb=19193332 budget_ratio=0.3469 budget_bytes=48000000000 peak_anon_kb=16260032 peak_file_kb=2933664 peak_total_kb=19193696 total_ratio=0.4095 arena_peak_rows=176291490 arena_peak_bytes=15866234100 arena_model_bytes=38632912845 cap_rows=429254587 rows_per_band=18292682 arena_planned_bytes=19756096560 bands_in_flight=12 waves_actual=5 gate_waits=0 memory_gb=48.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+SS_TAPE_PARALLEL parallel_bands=12 rows_per_band=18292682 live_rows=219512184 budget_rows=533333333 ratio=0.4116 bound=0.90
+SS_WAVE_DEPTH depth_hist=1:5 max_class_rows=701247272 wave_budget_rows=878048736 point_mass_splits=0 wave_goal_rows=702438988 depth_cap=none cache_depth=128 samples=4000000 stride=750 corpus_passes=0 (the descent censuses the prefix cache, not the corpus; the only global passes are the survey and the position window)
+SS_DONE n=3000000001 waves=5 ties=476099280 sample_s=0.02 waves_s=317.80 total_s=319.80

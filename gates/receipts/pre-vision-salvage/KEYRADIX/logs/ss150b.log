@@ -1,0 +1,143 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=144 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=24
+SS_LCP_ARM lcp_source=sorter-bands slices=1
+END_SYMBOL mode=virtual position=150000000 multiplicity=1 rank=0
+END_FORMAT k=211 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=200389680 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=150000001 row_bytes=32 sort_row_bytes=90 cap_bytes=300000002 (2.00n) rows_per_wave=8906208 waves=17 ram_gb=1.00 rows_per_band=92773 par_bands=24 threads=24 in_band_arena_bytes=200389680 (1.336n)
+SS_TAPE_BUDGET memory_gb=24.00 budget_bytes=12000000000 scratch_budget_bytes=24000000000 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=24 rows_per_band=92773 rows_per_band_budget=3658536 rows_per_band_window=92773 binding=scratch-window bands=96 waves=17 rows_per_wave=8906208 arena_bytes=9520068255 arena_planned_rows=2226552 arena_needed_bytes=200389680 band_window_bytes=365154528 piece_window=1100 piece_window_bytes=2955673600 cap_rows=105778536 fixed_bytes=199919632 stage_bytes=600000000 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=24 live_rows=2226552 budget_rows=133333333 ratio=0.0167
+ (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands), (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; band_window + piece_window are the two in-flight DISK terms and they add to the measured peak)
+SS_SURVEY samples=4054055 stride=37 prefix_bytes=128 run_cap=255 pages=4054055 chunks=256 chunk_bytes=585938 blob_bytes=551875768 sha256=f083db4ad0631162951a9f03541c134e7b084f0a75cb08c8e65a60acd6cd3823 bytes_read=150000000 rule=one_pass_all_top_level_bins
+SS_SURVEY_TIME wall=2.79 threads_note=does_not_enter_the_line
+SS_SURVEY_COUNTS sum=150000001 n=150000001 chunks=256 rule=exact_per_chunk_per_top_level_bin
+SS_SAMPLE samples=4054054 stride=37 wall=0.02
+SS_SUBDIV_WAVEGOAL wave_goal=7124966 band_goal=7124966 position_budget_bytes=4800000000 position_goal_rows=570000000 binding=band-plan rule=no_local_wave_may_carry_more_positions_than_one_window_holds
+SS_SUBDIV_COVERAGE_SATURATED wave=0 depth=1 page_fraction=1.0066 rows=1800778 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=0 depth=1 bytes=[0,8) rows=1800778 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=1 depth=2 page_fraction=1.0066 rows=7110512 class=\x08 note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=1 depth=2 bytes=[0,55) rows=7110512 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\x08
+SS_SUBDIV_COVERAGE_SATURATED wave=2 depth=2 page_fraction=1.0066 rows=6906864 class=\x08 note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=2 depth=2 bytes=[55,80) rows=6906864 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\x08
+SS_SUBDIV_COVERAGE_SATURATED wave=3 depth=2 page_fraction=1.0066 rows=6877301 class=\x08 note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=3 depth=2 bytes=[80,92) rows=6877301 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\x08
+SS_SUBDIV_COVERAGE_SATURATED wave=4 depth=2 page_fraction=1.0066 rows=4279642 class=\x08 note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=4 depth=2 bytes=[92,256) rows=4279642 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\x08
+SS_SUBDIV_COVERAGE_SATURATED wave=5 depth=1 page_fraction=1.0066 rows=7123953 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=5 depth=1 bytes=[9,24) rows=7123953 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=6 depth=1 page_fraction=1.0066 rows=6779958 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=6 depth=1 bytes=[24,49) rows=6779958 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=7 depth=1 page_fraction=1.0066 rows=4811357 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=7 depth=1 bytes=[49,73) rows=4811357 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=8 depth=2 page_fraction=1.0066 rows=6502380 class=I note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=8 depth=2 bytes=[0,92) rows=6502380 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=I
+SS_SUBDIV_COVERAGE_SATURATED wave=9 depth=2 page_fraction=1.0066 rows=1831611 class=I note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=9 depth=2 bytes=[92,256) rows=1831611 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=I
+SS_SUBDIV_COVERAGE_SATURATED wave=10 depth=1 page_fraction=1.0066 rows=4933788 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=10 depth=1 bytes=[74,76) rows=4933788 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=11 depth=1 page_fraction=1.0066 rows=3926909 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=11 depth=1 bytes=[76,77) rows=3926909 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=12 depth=2 page_fraction=1.0066 rows=6738699 class=M note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=12 depth=2 bytes=[0,84) rows=6738699 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=M
+SS_SUBDIV_COVERAGE_SATURATED wave=13 depth=2 page_fraction=1.0066 rows=5953041 class=M note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=13 depth=2 bytes=[84,256) rows=5953041 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=M
+SS_SUBDIV_COVERAGE_SATURATED wave=14 depth=1 page_fraction=1.0066 rows=4328918 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=14 depth=1 bytes=[78,80) rows=4328918 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=15 depth=1 page_fraction=1.0066 rows=4368164 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=15 depth=1 bytes=[80,81) rows=4368164 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=16 depth=2 page_fraction=1.0066 rows=6490133 class=Q note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=16 depth=2 bytes=[0,92) rows=6490133 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=Q
+SS_SUBDIV_COVERAGE_SATURATED wave=17 depth=2 page_fraction=1.0066 rows=1161430 class=Q note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=17 depth=2 bytes=[92,256) rows=1161430 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=Q
+SS_SUBDIV_COVERAGE_SATURATED wave=18 depth=1 page_fraction=1.0066 rows=5226410 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=18 depth=1 bytes=[82,85) rows=5226410 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=19 depth=1 page_fraction=1.0066 rows=2646883 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=19 depth=1 bytes=[85,86) rows=2646883 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=20 depth=2 page_fraction=1.0066 rows=7109957 class=V note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=20 depth=2 bytes=[0,93) rows=7109957 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=V
+SS_SUBDIV_COVERAGE_SATURATED wave=21 depth=2 page_fraction=1.0066 rows=246457 class=V note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=21 depth=2 bytes=[93,256) rows=246457 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=V
+SS_SUBDIV_COVERAGE_SATURATED wave=22 depth=2 page_fraction=1.0066 rows=6478700 class=W note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=22 depth=2 bytes=[0,93) rows=6478700 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=W
+SS_SUBDIV_COVERAGE_SATURATED wave=23 depth=2 page_fraction=1.0066 rows=1188403 class=W note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=23 depth=2 bytes=[93,256) rows=1188403 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=W
+SS_SUBDIV_COVERAGE_SATURATED wave=24 depth=1 page_fraction=1.0066 rows=2537621 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=24 depth=1 bytes=[88,90) rows=2537621 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=25 depth=1 page_fraction=1.0066 rows=6536725 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=25 depth=1 bytes=[90,91) rows=6536725 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=26 depth=1 page_fraction=1.0066 rows=6610933 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=26 depth=1 bytes=[91,92) rows=6610933 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=27 depth=2 page_fraction=1.0066 rows=7108773 class=\ note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=27 depth=2 bytes=[0,87) rows=7108773 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\
+SS_SUBDIV_COVERAGE_SATURATED wave=28 depth=2 page_fraction=1.0066 rows=2145038 class=\ note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=28 depth=2 bytes=[87,256) rows=2145038 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=\
+SS_SUBDIV_COVERAGE_SATURATED wave=29 depth=1 page_fraction=1.0066 rows=5989914 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=29 depth=1 bytes=[93,97) rows=5989914 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=30 depth=1 page_fraction=1.0066 rows=4300406 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=30 depth=1 bytes=[97,256) rows=4300406 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_PLAN waves=31 local=0 global=31 cache_depth=128 cache_misses=0 stalls=0 saturated=31 samples=4054055 stride=37 corpus_reads=0 corpus_read_calls=0 rule=answer_from_prefix_cache
+SS_WAVES count=31 (recursive prefix-class waves)
+SS_SUBDIV_POSBUDGET position_budget_bytes=4800000000 window_rows=570000000 bytes_per_row=8 safety_pct=95 window_target_bytes=4560000000 scratch_margin_bytes=53687091200 local_waves=0 global_waves=31 local_rows_est=0 projected_passes=0 rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus
+SS_TAPE K=8 packed_row_bytes=8 wave_cap=300000002
+SS_TAPE_CREDIT sa_window=8 lcp_window0=8 lcp_credit_rows0=524296 rows_per_band=92773 wait_timeout_s=1800 grow_s=30
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=25 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=74185 target=92773 plan_target=74218
+SS_SUBDIV_LEAF wave=0 band=0 rows_est=74185 samples=2005 pages=111 page_footprint_bytes=116391936 coverage=0.000027 page_fraction=0.7759 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=1 rows_est=74185 samples=2005 pages=119 page_footprint_bytes=124780544 coverage=0.000029 page_fraction=0.8319 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=2 rows_est=74185 samples=2005 pages=133 page_footprint_bytes=139460608 coverage=0.000033 page_fraction=0.9297 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=3 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=4 rows_est=74185 samples=2005 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=5 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=6 rows_est=74185 samples=2005 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=7 rows_est=74185 samples=2005 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=8 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=9 rows_est=74185 samples=2005 pages=141 page_footprint_bytes=147849216 coverage=0.000035 page_fraction=0.9857 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=10 rows_est=74148 samples=2004 pages=135 page_footprint_bytes=141557760 coverage=0.000033 page_fraction=0.9437 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=11 rows_est=74185 samples=2005 pages=137 page_footprint_bytes=143654912 coverage=0.000034 page_fraction=0.9577 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=12 rows_est=74185 samples=2005 pages=138 page_footprint_bytes=144703488 coverage=0.000034 page_fraction=0.9647 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=13 rows_est=74185 samples=2005 pages=142 page_footprint_bytes=148897792 coverage=0.000035 page_fraction=0.9927 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=14 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=15 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=16 rows_est=74111 samples=2003 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=17 rows_est=74185 samples=2005 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=18 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=19 rows_est=74185 samples=2005 pages=143 page_footprint_bytes=149946368 coverage=0.000035 page_fraction=0.9996 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=20 rows_est=74185 samples=2005 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=21 rows_est=74185 samples=2005 pages=142 page_footprint_bytes=148897792 coverage=0.000035 page_fraction=0.9927 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=22 rows_est=74185 samples=2005 pages=138 page_footprint_bytes=144703488 coverage=0.000034 page_fraction=0.9647 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=23 rows_est=74185 samples=2005 pages=141 page_footprint_bytes=147849216 coverage=0.000035 page_fraction=0.9857 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=24 rows_est=16724 samples=452 pages=133 page_footprint_bytes=139460608 coverage=0.000033 page_fraction=0.9297 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=0 depth=1 rows=1800778 coverage=0.000036 page_fraction=1.0066 strategy=global bytes_read=150000000 passes=1 bands=25 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=0 band=0 rows=75210 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=75539 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=69654 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=72138 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=71543 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=74340 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=73831 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=76891 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=75435 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=76145 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=77300 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=11 rows=73412 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=12 rows=75740 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=13 rows=73333 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=14 rows=74222 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=15 rows=74603 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=16 rows=75992 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=17 rows=75378 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=18 rows=73002 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=19 rows=74434 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=20 rows=72788 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=21 rows=72825 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=22 rows=73123 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=23 rows=76431 target=92773 ok=1
+TAPE_ROW_BOUND wave=0 band=24 rows=17484 target=92773 ok=1
+SS_BAND band=0 rows=75210 read_s=0.001459 sort_s=0.017659 write_s=0.000809
+SS_BAND band=1 rows=75539 read_s=0.003150 sort_s=0.026638 write_s=0.000820
+SS_BAND band=2 rows=69654 read_s=0.002138 sort_s=0.031821 write_s=0.000737
+SS_BAND band=3 rows=72138 read_s=0.002564 sort_s=0.032783 write_s=0.000708
+SS_BAND band=4 rows=71543 read_s=0.001389 sort_s=0.035496 write_s=0.000711
+SS_BAND band=5 rows=74340 read_s=0.001909 sort_s=0.035852 write_s=0.001011
+SS_BAND band=6 rows=73831 read_s=0.001670 sort_s=0.037017 write_s=0.000893
+SS_BAND band=7 rows=76891 read_s=0.001944 sort_s=0.037747 write_s=0.000728
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=ssortB/bands/band_0.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0

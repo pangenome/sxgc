@@ -1,0 +1,5 @@
+{"reason": "deadline", "returncodes": [-15, -15, -15], "wall": 851.1383645921014, "band_percent": 0.5364322833630042, "chi_present": false}
+Traceback (most recent call last):
+  File "/home/erikg/chi-optional/tools/binbwt/optional_chi_gate.py", line 45, in <module>
+    time.sleep(2)
+KeyboardInterrupt

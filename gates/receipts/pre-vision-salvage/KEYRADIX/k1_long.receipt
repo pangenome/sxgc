@@ -1,0 +1,5 @@
+K1_POLICY timeout=none corpus=/mnt/nvme2n1/erikg/pile-head100.txt corpus_bytes=100000000000 flags=--threads 24 --budget-bytes 48000000000 --scratch-budget-bytes 60000000000 --memory-gb 48 --scratch-cap-gb 60
+K1 tag=new VOID rc=143 wall=13920s bands_completed=2903 rows_completed=20878751555
+K1 tag=base VOID rc=143 wall=18654s bands_completed= rows_completed=0
+K1_VERDICT sa_equal=0 lcp_equal=0
+K1LONG_DONE

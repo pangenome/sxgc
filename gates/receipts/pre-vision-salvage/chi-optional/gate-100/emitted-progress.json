@@ -1,0 +1,6 @@
+{
+  "source_rows_emitted_lower_bound": 7715941448,
+  "source_percent_emitted_lower_bound": 7.7087003214404275,
+  "merge_state": "pid=221229 phase=publish band=921 processed_rows=0 copied_rows=8538549 total_rows=8538549 inflight=921 window_first=898 window_bands=32 copied_window_rows=267926118 row_capacity=268435456 piece_next=46045 piece_consumed=44947",
+  "epoch": 1793507098.5434608
+}

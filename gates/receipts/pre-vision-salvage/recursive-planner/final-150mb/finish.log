@@ -1,0 +1,84 @@
+XSA_FINISH_M1_ARM route-b one-pass (corpus-histogram codebook, no rlebwt)
+END_REMAP_TABLE path=/mnt/nvme2n1/erikg/wip-lce150/remap-256.bin sha_checked_by_caller=1 ends_in_sentinel=1 end_code=none
+END_REMAP present=211 order_preserving=1 end_symbol=0 end_code=none alphabet=1..211 unused_symbols=44 end_cell_byte=0xff
+XSA_FINISH_CORPUS path=/dev/shm/t150m.txt bytes=150000001 remap_identity=0 read_only=1 rotation=0 derivation=T[i]=REMAP[corpus[i]] mmap=1
+XSA_FINISH_PFCK path=/mnt/nvme2n1/erikg/recursive-planner/final-150mb/frag.pfck2 n=150000002 tau=22 count=6818182 bytes=54545496 wall=0.114 workers=8 segments=32 worker_bytes=1572864 source=corpus_adapter fixed_grid=1
+XSA_FINISH_DEBUG_ARTIFACTS enabled=0 product_dump_scratch_bytes=0
+XSA_FINISH_KASAI arm=off audit=0 lcp_source=none column=none
+XSA_FINISH_CYCLIC=1 has_rs=1 has_nl=1 k=1
+XSA_FINISH_PFCK_WAIT wall=0.000 overlapped=1
+XSA_FINISH_PHASE readiness-pfck wall=0.778 cumulative=0.779
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+XSA_FINISH_TIER lce_trust=0 claims_dir=- lce_fault=0 probe_degrees=0 tier=T0-full constructor=byte-verifies-every-answer
+XSA_FINISH_PHASE fingerprints wall=0.002 cumulative=0.781
+SEAM_PHASE build=0.000 classes=0 rows=0
+XSA_FINISH_PHASE seam-classes wall=0.000 cumulative=0.781
+XSA_FINISH_M1_CODEBOOK arm=route-b source=corpus_byte_histogram symbols=256 observed_symbols=212 min_len=3 max_len=27 pseudo_count=1 weights_sum=150000002
+PFP_TERMINAL row=0 sentinel_symbol=0 predecessor=0x07 raw_n=150000002 raw_r=150000002
+XSA_FINISH_PROGRESS band=1/2289 runs=131070 chi_so_far=50216 repair_wall=0.7 lce_wall=0.1 lce_wait=0.1 advance_wall=0.0 wit_spills=0
+XSA_FINISH_PROGRESS band=65/2289 runs=4325374 chi_so_far=3394233 repair_wall=13.1 lce_wall=15.1 lce_wait=1.8 advance_wall=0.8 wit_spills=0
+XSA_FINISH_PROGRESS band=129/2289 runs=8519678 chi_so_far=6729294 repair_wall=14.0 lce_wall=18.3 lce_wait=3.6 advance_wall=1.4 wit_spills=0
+XSA_FINISH_PROGRESS band=193/2289 runs=12713982 chi_so_far=10062808 repair_wall=14.9 lce_wall=21.3 lce_wait=5.1 advance_wall=2.0 wit_spills=0
+XSA_FINISH_PROGRESS band=257/2289 runs=16908286 chi_so_far=13403513 repair_wall=15.7 lce_wall=24.9 lce_wait=7.3 advance_wall=2.5 wit_spills=0
+XSA_FINISH_PROGRESS band=321/2289 runs=21102590 chi_so_far=16786397 repair_wall=17.5 lce_wall=28.1 lce_wait=8.3 advance_wall=3.0 wit_spills=0
+XSA_FINISH_PROGRESS band=385/2289 runs=25296894 chi_so_far=20002272 repair_wall=19.4 lce_wall=31.3 lce_wait=9.1 advance_wall=3.4 wit_spills=0
+XSA_FINISH_PROGRESS band=449/2289 runs=29491198 chi_so_far=23125127 repair_wall=22.5 lce_wall=35.1 lce_wait=9.5 advance_wall=3.8 wit_spills=0
+XSA_FINISH_PROGRESS band=513/2289 runs=33685502 chi_so_far=26344750 repair_wall=24.5 lce_wall=38.0 lce_wait=10.0 advance_wall=4.1 wit_spills=0
+XSA_FINISH_PROGRESS band=577/2289 runs=37879806 chi_so_far=29496360 repair_wall=29.0 lce_wall=43.3 lce_wait=10.4 advance_wall=4.5 wit_spills=0
+XSA_FINISH_PROGRESS band=641/2289 runs=42074110 chi_so_far=32640117 repair_wall=31.1 lce_wall=46.6 lce_wait=11.0 advance_wall=5.1 wit_spills=0
+XSA_FINISH_PROGRESS band=705/2289 runs=46268414 chi_so_far=35730382 repair_wall=35.9 lce_wall=52.5 lce_wait=11.7 advance_wall=5.4 wit_spills=0
+XSA_FINISH_PROGRESS band=769/2289 runs=50462718 chi_so_far=38867748 repair_wall=39.6 lce_wall=57.5 lce_wait=12.8 advance_wall=5.7 wit_spills=0
+XSA_FINISH_PROGRESS band=833/2289 runs=54657022 chi_so_far=42012035 repair_wall=41.0 lce_wall=60.3 lce_wait=13.7 advance_wall=6.0 wit_spills=0
+XSA_FINISH_CACHE_RESIDENCY label=finish sampled_pages=573 resident_pages=573 resident_pct=100.00 stride_pages=64 corpus_gb=0.150 resident_gb=0.150 meminfo_cached_gb=572.56 meminfo_dirty_gb=38.83 meminfo_free_gb=322.29 meminfo_shmem_gb=126.68 populate_ranges=0 willneed_ranges=0 willneed_bytes=0 willneed_failed=0 cold_drops=0 cold_bytes=0 cold_wall=0.000
+XSA_FINISH_COLD_CORPUS enabled=0 every_bands=0 drops=0 bytes=0 wall=0.000 corpus_gb=0.000
+ENDPOINT_STREAM_PASS n=150000002 k=1 r=57279194 sentinel_rows=1 seam_classes=0
+XSA_FINISH_KASAI_CLOSURE bands=876 rank_holes=0 disorder=0 noncontiguous_runs=0 walk_fallbacks=0 max_rank_end=150000002 n=150000002
+SWEEP_STATS advances=57279193 char_changes=57279193 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=44034230 chi=44034230
+SWEEP_CYCLES phase=repair enabled=1 inputs=57279194 samples=55936 sample_stride_mean=1024 exclusive=1 probe_overhead_included=1 read_decode=58.49 raw=157.47 coalescing=283.64 seamSplice=0.00 stamping=96.37 require_stream_run=27.58 output_staging=149.23 units=tsc_ticks_per_input
+SWEEP_PHASE_WALLS repair=41.577136 lce=61.430590 advance_witness=6.230569 lce_threads=8
+XSA_FINISH_REGION piece-wait wall=29.719 cpu=3.933 minflt=97 majflt=0 dev_read=0 units=875 bands_ns=33964243.62
+XSA_FINISH_REGION readband wall=1.675 cpu=15.017 minflt=105953 majflt=0 dev_read=0 units=57279194 raw_runs_ns=29.25
+XSA_FINISH_REGION repair-feed wall=10.073 cpu=89.025 minflt=18690 majflt=0 dev_read=0 units=57279194 raw_runs_ns=175.85
+XSA_FINISH_REGION lce wall=0.000 cpu=0.000 minflt=0 majflt=0 dev_read=0 units=57279194 runs_ns=0.00
+XSA_FINISH_REGION advance-witness wall=6.231 cpu=51.323 minflt=120188 majflt=0 dev_read=0 units=57279194 runs_ns=108.78
+XSA_FINISH_REGION lce-span wall=61.431 waited=14.129 overlapped=47.301 units=57279194 runs_ns=1072.48
+XSA_FINISH_OVERLAP feed_spans=40.842 lce_spans=61.431 exposed_lce=14.129 serial_fold=32.108
+XSA_FINISH_SWEEP_ANATOMY piecewait=29.719 readband=1.675 feed=10.073 repair_total=41.577 raw_runs=57279194 bands=875 rlebwt_wait=0.000 ns_per_raw_run=175.85
+XSA_FINISH_CORPUS_ACCESS phase=sweep calls=0 page_hops=0 hop_rate=0.0000 ns_per_call=0.00
+SLIM_FP pile-finish-corpus tau=22 bytes=54545456 queries=73868862 verified_symbols=1752194321 hash_probes=68286296 mean_verified=23.720337278 max_verified=69632 max_requested_lce=69631 verification_work=1950169905 hash_probe_charges=273145696 suffix_symbol_reads=2867802916 total_work=2223315601 total_limit=19200000256 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+SLIM_FP pile-finish-seam tau=22 bytes=54545456 queries=0 verified_symbols=0 hash_probes=0 mean_verified=0.000000000 max_verified=0 max_requested_lce=0 verification_work=0 hash_probe_charges=512 suffix_symbol_reads=5384 total_work=512 total_limit=2400000032 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+XSA_FINISH_PHASE sweep wall=62.268 cumulative=63.049
+xsa chi-rspace: chi = 44034230 (N=150000002, R=57279194) stream-agg=1 fused=1 corpus_lce=1
+SLIM_SEEDS queries=0 lce_wall=61.4 repair_wall=41.6 wit_ram_values=44034230 wit_spills=0 wit_disc_bytes=0
+XSA_FINISH_REGION m5-sort wall=0.262 cpu=2.097 minflt=32571 majflt=0 dev_read=0 units=44034230 witnesses_ns=5.96
+XSA_FINISH_REGION m5-encode wall=0.397 cpu=1.829 minflt=1250 majflt=0 dev_read=0 units=44034230 witnesses_ns=9.02
+XSA_FINISH_WITNESS_PATH resident=1 buckets=4096 spilled=0 values=44034230 cache_release_calls=0 cache_released_bytes=0
+PILE_CONTAINER_BEGIN id=5 codec=105 count=44034230 offset=384
+XSA_FINISH_REGION m5-ef wall=0.723 cpu=3.989 minflt=34153 majflt=0 dev_read=0 units=44034230 witnesses_ns=16.41
+XSA_FINISH_PHASE m5-ef wall=0.728 cumulative=63.777
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=20383968
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=20383984
+PILE_CONTAINER_BEGIN id=10 codec=110 count=57279194 offset=20384240
+PILE_CONTAINER_BEGIN id=11 codec=111 count=55937 offset=20384240
+XSA_FINISH_M1_HISTOGRAM cells=256 agreement=exact weights=corpus_byte_histogram rlebwt_absent=1 runs=57279194
+PILE_CONTAINER_BEGIN id=1 codec=102 count=57279194 offset=20831752
+XSA_FINISH_M1_BLOCKS codec=102 runs=57279194 block_runs=1024 blocks=55937 dir_bytes=447496 payload_bytes=52494976 m1_bytes=52944808
+PILE_CONTAINER_BEGIN id=12 codec=112 count=55937 offset=73776560
+XSA_FINISH_M12_RUNSTARTS stride=1024 samples=55937 l2_stride=65536 l2_entries=875 bytes=454560
+PILE_CONTAINER_BEGIN id=13 codec=113 count=1839535 offset=74231120
+XSA_FINISH_M13_RUNDIR occ_stride=256 gap=1024 entries=1839535 l2_stride=512 l2_entries=3716 bytes=29496192
+XSA_FINISH_REGION m1-runs wall=0.318 cpu=0.318 minflt=2978 majflt=0 dev_read=0 units=57279194 runs_ns=5.55
+XSA_FINISH_PHASE m1-runs wall=0.418 cumulative=64.195
+SXI2_MEMBER id=1 codec=102 count=57279194 bytes=52944808
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=44034230 bytes=20383582
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=57279194 bytes=0
+SXI2_MEMBER id=11 codec=111 count=55937 bytes=447512
+SXI2_MEMBER id=12 codec=112 count=55937 bytes=454560
+SXI2_MEMBER id=13 codec=113 count=1839535 bytes=29496192
+SXI2_PASS bytes=103727312 lite=1 members=8
+XSA_FINISH_PHASE publish wall=0.167 cumulative=64.362
+XSA_FINISH_RLEBWT_NEVER_WRITTEN arm=route-b
+XSA_FINISH_DONE chi=44034230 n=150000002 r=57279194 container=/mnt/nvme2n1/erikg/recursive-planner/final-150mb/product.sxi2

@@ -1,0 +1,1 @@
+{"reason": "Same final binary rerun with K=32 rather than K=8 to expose more independent sorting work within the unchanged arena budget.", "replacement": "gate-10"}

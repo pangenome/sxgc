@@ -1,0 +1,2 @@
+SA_CHECK corpus_n=10000000001 sa_entries=10000000001 rows=10000000001 dollar=1 convention=virtual-END corpus_bytes=10000000000
+SA_CHECK_PASS entries=10000000001 dollar=1

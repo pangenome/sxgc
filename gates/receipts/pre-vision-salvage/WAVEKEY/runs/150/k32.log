@@ -1,0 +1,676 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_WAVE_KEY_KNOB run_cap=65536 key_bytes=32 rounds=5 covered_bytes=992 record_bytes=46 fallback_walk_max=4294967296 source=default rule=keys-captured-during-the-wave-sweep;ties-get-doubling-windows;residual-to-LCE
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=144 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=24
+SS_LCP_ARM lcp_source=column-file slices=0
+END_SYMBOL mode=virtual position=150000000 multiplicity=1 rank=0
+END_FORMAT k=211 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=11999998080 mechanism=anon fallback=0 role=reservation-probe
+SS_WAVE_ARENA rows_per_wave=117134562 arena_bytes=19210068255 bytes_per_row=164 record_bytes=46 arena_rule=117134562 disk_rule=292682880 binding=arena waves=2 rule=arena/(8+K+work):a_wave's_rows_and_keys_fit_in_memory_at_once
+SS_START n=150000001 row_bytes=46 sort_row_bytes=164 cap_bytes=20000000000 (133.33n) rows_per_wave=117134562 waves=2 ram_gb=1.00 rows_per_band=3048780 par_bands=24 threads=24 in_band_arena_bytes=11999998080 (80.000n)
+SS_TAPE_BUDGET memory_gb=48.00 budget_bytes=24000000000 scratch_budget_bytes=20000000000 bytes_per_row=164 bpr_terms=rows:46+pingpong:46+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=24 rows_per_band=3048780 rows_per_band_budget=3048780 rows_per_band_window=4302536 binding=budget bands=39 waves=2 rows_per_wave=117134562 rows_per_wave_arena=117134562 rows_per_wave_disk=292682880 rows_per_wave_binding=arena wave_derivation=arena/(8+K+work)  arena_bytes=19210068255 arena_planned_rows=73170720 arena_needed_bytes=11999998080 band_window_bytes=4874999220 piece_window=1100 piece_window_bytes=2955673600 cap_rows=117134562 fixed_bytes=199919632 stage_bytes=1200000000 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=24 live_rows=73170720 budget_rows=146341463 ratio=0.5000
+ (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands), (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; band_window + piece_window are the two in-flight DISK terms and they add to the measured peak)
+SS_SURVEY samples=4054055 stride=37 prefix_bytes=128 run_cap=255 pages=4054055 chunks=256 chunk_bytes=585938 blob_bytes=551875768 sha256=45476b423c08bc7ef88b8c73492cdb00459bfa0beaec22118436444a6c3dc2c4 bytes_read=150000000 rule=one_pass_all_top_level_bins
+SS_SURVEY_TIME wall=2.25 threads_note=does_not_enter_the_line
+SS_SURVEY_COUNTS sum=150000001 n=150000001 chunks=256 rule=exact_per_chunk_per_top_level_bin
+SS_SAMPLE samples=4054054 stride=37 wall=0.02
+SS_SUBDIV_WAVEGOAL wave_goal=93707649 band_goal=93707649 position_budget_bytes=4000000000 position_goal_rows=475000000 binding=band-plan rule=no_local_wave_may_carry_more_positions_than_one_window_holds
+SS_SUBDIV_COVERAGE_SATURATED wave=0 depth=1 page_fraction=1.0066 rows=92738917 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=0 depth=1 bytes=[0,108) rows=92738917 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_SUBDIV_COVERAGE_SATURATED wave=1 depth=1 page_fraction=1.0066 rows=57260987 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=1 depth=1 bytes=[108,256) rows=57260987 coverage=0.000036 page_fraction=1.0066 strategy=global leaf=0 class=<root>
+SS_PLAN waves=2 local=0 global=2 cache_depth=128 cache_misses=0 stalls=0 saturated=2 samples=4054055 stride=37 corpus_reads=0 corpus_read_calls=0 rule=answer_from_prefix_cache
+SS_WAVES count=2 (recursive prefix-class waves)
+SS_SUBDIV_POSBUDGET position_budget_bytes=4000000000 window_rows=475000000 bytes_per_row=8 safety_pct=95 window_target_bytes=3800000000 scratch_margin_bytes=53687091200 local_waves=0 global_waves=2 local_rows_est=0 projected_passes=0 rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=39 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=2439003 target=3048780 plan_target=2439024
+SS_SUBDIV_LEAF wave=0 band=0 rows_est=1937949 samples=52377 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=1 rows_est=2439003 samples=65919 pages=138 page_footprint_bytes=144703488 coverage=0.000034 page_fraction=0.9647 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=2 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=3 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=4 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=5 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=6 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=7 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=8 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=9 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=10 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=11 rows_est=2438966 samples=65918 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=12 rows_est=2438892 samples=65916 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=13 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=14 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=15 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=16 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=17 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=18 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=19 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=20 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=21 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=22 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=23 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=24 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=25 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=26 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=27 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=28 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=29 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=30 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=31 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=32 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=33 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=34 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=35 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=36 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=37 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=38 rows_est=565434 samples=15282 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=0 depth=1 rows=92738917 coverage=0.000036 page_fraction=1.0066 strategy=global bytes_read=150000000 passes=1 bands=39 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=0 band=0 rows=1938318 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=2449168 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=2444702 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=2442491 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=2448144 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=2435080 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=2431622 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=2436980 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=2444247 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=2435910 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=2428833 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=11 rows=2436146 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=12 rows=2441745 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=13 rows=2445788 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=14 rows=2425803 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=15 rows=2448697 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=16 rows=2438797 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=17 rows=2426166 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=18 rows=2432978 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=19 rows=2438300 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=20 rows=2437430 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=21 rows=2438172 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=22 rows=2433697 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=23 rows=2440890 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=24 rows=2448127 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=25 rows=2449248 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=26 rows=2442758 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=27 rows=2435094 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=28 rows=2456396 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=29 rows=2435921 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=30 rows=2412533 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=31 rows=2438441 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=32 rows=2447911 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=33 rows=2431210 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=34 rows=2431588 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=35 rows=2429962 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=36 rows=2444315 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=37 rows=2445285 target=3048780 ok=1
+TAPE_ROW_BOUND wave=0 band=38 rows=570043 target=3048780 ok=1
+SORT_RUNKEY band=0 rows=1938313 tie_rows=363649 families=233422/0/1704891 l_hist=1282118/596575/59620/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=15 rows=2448696 tie_rows=386251 families=1861067/0/587629 l_hist=2230869/145015/72812/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=20 rows=2437428 tie_rows=176379 families=0/0/2437428 l_hist=2437428/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=17 rows=2426165 tie_rows=347525 families=863649/0/1562516 l_hist=2381090/45011/64/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=0 round=1 off=32 k=32 rows_in=363649 rows_tied=186379 bytes_read=49165028 syscalls=8172 shrink=1
+SORT_ROUND band=15 round=1 off=32 k=32 rows_in=386251 rows_tied=183477 bytes_read=43368104 syscalls=7108 shrink=1
+SORT_ROUND band=20 round=1 off=32 k=32 rows_in=176379 rows_tied=93472 bytes_read=53623264 syscalls=8437 shrink=1
+SORT_RUNKEY band=3 rows=2442490 tie_rows=248599 families=0/0/2442490 l_hist=2442490/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=20 round=2 off=64 k=64 rows_in=93472 rows_tied=57863 bytes_read=18566559 syscalls=5595 shrink=1
+SORT_RUNKEY band=11 rows=2436146 tie_rows=344427 families=479343/0/1956803 l_hist=2368292/65065/2789/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=0 round=2 off=64 k=64 rows_in=186379 rows_tied=103561 bytes_read=21290050 syscalls=5631 shrink=1
+SORT_ROUND band=15 round=2 off=64 k=64 rows_in=183477 rows_tied=100541 bytes_read=17978686 syscalls=4822 shrink=1
+SORT_ROUND band=17 round=1 off=32 k=32 rows_in=347525 rows_tied=190442 bytes_read=54586742 syscalls=8508 shrink=1
+SORT_RUNKEY band=22 rows=2433697 tie_rows=192519 families=279792/0/2153905 l_hist=2416674/17015/8/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=20 round=3 off=128 k=128 rows_in=57863 rows_tied=36581 bytes_read=8825781 syscalls=3040 shrink=1
+SORT_ROUND band=3 round=1 off=32 k=32 rows_in=248599 rows_tied=126442 bytes_read=61179183 syscalls=8317 shrink=1
+SORT_RUNKEY band=14 rows=2425803 tie_rows=359458 families=1088924/0/1336879 l_hist=2159777/255996/10030/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=20 round=4 off=256 k=256 rows_in=36581 rows_tied=23233 bytes_read=4753048 syscalls=1435 shrink=1
+SORT_RUNKEY band=16 rows=2438796 tie_rows=329682 families=643897/0/1794899 l_hist=2407451/28562/2783/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=0 round=3 off=128 k=128 rows_in=103561 rows_tied=61667 bytes_read=10047948 syscalls=3001 shrink=1
+SORT_RUNKEY band=23 rows=2440890 tie_rows=203703 families=558208/0/1882682 l_hist=2380902/59890/98/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=22 round=1 off=32 k=32 rows_in=192519 rows_tied=100022 bytes_read=56717623 syscalls=8399 shrink=1
+SORT_ROUND band=15 round=3 off=128 k=128 rows_in=100541 rows_tied=61513 bytes_read=8238408 syscalls=2594 shrink=1
+SORT_ROUND band=11 round=1 off=32 k=32 rows_in=344427 rows_tied=165065 bytes_read=53145126 syscalls=7692 shrink=1
+SORT_ROUND band=17 round=2 off=64 k=64 rows_in=190442 rows_tied=125705 bytes_read=18801699 syscalls=5525 shrink=1
+SORT_ROUND band=3 round=2 off=64 k=64 rows_in=126442 rows_tied=75939 bytes_read=19961435 syscalls=5658 shrink=1
+SORT_RUNKEY band=4 rows=2448143 tie_rows=192184 families=0/0/2448143 l_hist=2448143/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=7 rows=2436980 tie_rows=153416 families=0/0/2436980 l_hist=2436980/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=18 rows=2432977 tie_rows=409323 families=1025365/0/1407612 l_hist=2378387/41198/13392/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=13 rows=2445788 tie_rows=552000 families=1621167/0/824621 l_hist=1880743/123634/441411/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=21 rows=2438172 tie_rows=184592 families=0/0/2438172 l_hist=2438172/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=10 rows=2428833 tie_rows=139673 families=0/0/2428833 l_hist=2428833/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=9 rows=2435910 tie_rows=164749 families=0/0/2435910 l_hist=2435910/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=20 round=5 off=512 k=512 rows_in=23233 rows_tied=15864 bytes_read=2535329 syscalls=598 shrink=1
+SORT_RUNKEY band=5 rows=2435080 tie_rows=163820 families=0/0/2435080 l_hist=2435080/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=22 round=2 off=64 k=64 rows_in=100022 rows_tied=61838 bytes_read=19491445 syscalls=5667 shrink=1
+SORT_RUNKEY band=19 rows=2438300 tie_rows=188123 families=588726/0/1849574 l_hist=2432510/4985/805/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=3 round=3 off=128 k=128 rows_in=75939 rows_tied=45770 bytes_read=9199030 syscalls=3063 shrink=1
+SORT_RUNKEY band=12 rows=2441745 tie_rows=299861 families=1808654/0/633091 l_hist=2250438/165965/25342/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=0 round=4 off=256 k=256 rows_in=61667 rows_tied=38014 bytes_read=5787149 syscalls=1588 shrink=1
+SORT_RUNKEY band=2 rows=2444702 tie_rows=510784 families=0/0/2444702 l_hist=1265622/1179080/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=7 round=1 off=32 k=32 rows_in=153416 rows_tied=74956 bytes_read=56476338 syscalls=8877 shrink=1
+SORT_ROUND band=11 round=2 off=64 k=64 rows_in=165065 rows_tied=87517 bytes_read=21731348 syscalls=5419 shrink=1
+SORT_ROUND band=23 round=1 off=32 k=32 rows_in=203703 rows_tied=105195 bytes_read=58172810 syscalls=8189 shrink=1
+SORT_ROUND band=17 round=3 off=128 k=128 rows_in=125705 rows_tied=81779 bytes_read=8822550 syscalls=3001 shrink=1
+SORT_RUNKEY band=6 rows=2431622 tie_rows=155287 families=0/0/2431622 l_hist=2431622/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=14 round=1 off=32 k=32 rows_in=359458 rows_tied=187862 bytes_read=41526281 syscalls=6724 shrink=1
+SORT_ROUND band=4 round=1 off=32 k=32 rows_in=192184 rows_tied=93052 bytes_read=62363079 syscalls=8342 shrink=1
+SORT_ROUND band=3 round=4 off=256 k=256 rows_in=45770 rows_tied=28489 bytes_read=4931912 syscalls=1540 shrink=1
+SORT_ROUND band=15 round=4 off=256 k=256 rows_in=61513 rows_tied=39785 bytes_read=4517586 syscalls=1333 shrink=1
+SORT_ROUND band=16 round=1 off=32 k=32 rows_in=329682 rows_tied=170883 bytes_read=58493774 syscalls=8338 shrink=1
+SORT_ROUND band=22 round=3 off=128 k=128 rows_in=61838 rows_tied=39308 bytes_read=9227535 syscalls=3111 shrink=1
+SORT_ROUND band=10 round=1 off=32 k=32 rows_in=139673 rows_tied=71323 bytes_read=50124174 syscalls=9040 shrink=1
+SORT_ROUND band=21 round=1 off=32 k=32 rows_in=184592 rows_tied=92470 bytes_read=57087833 syscalls=8422 shrink=1
+SORT_ROUND band=9 round=1 off=32 k=32 rows_in=164749 rows_tied=73921 bytes_read=63118413 syscalls=8487 shrink=1
+SORT_ROUND band=7 round=2 off=64 k=64 rows_in=74956 rows_tied=48310 bytes_read=15152776 syscalls=5403 shrink=1
+SORT_ROUND band=5 round=1 off=32 k=32 rows_in=163820 rows_tied=82299 bytes_read=58030328 syscalls=8605 shrink=1
+SORT_ROUND band=19 round=1 off=32 k=32 rows_in=188123 rows_tied=99621 bytes_read=55944458 syscalls=8369 shrink=1
+SORT_ROUND band=0 round=5 off=512 k=512 rows_in=38014 rows_tied=24451 bytes_read=3115388 syscalls=746 shrink=1
+WAVE_KEY band=20 rows=2437428 key_bytes=77997696 rounds=6 tie_rows=387528 extra_passes=5 bytes_read=88303981 syscalls=19105 fallback_rows=15864 no_shrink=0 sort_s=2.6686 radix_s=2.5919 ext_s=0.0643 fb_s=0.1232
+SORT_ROUND band=11 round=3 off=128 k=128 rows_in=87517 rows_tied=49510 bytes_read=9682553 syscalls=3068 shrink=1
+SORT_ROUND band=23 round=2 off=64 k=64 rows_in=105195 rows_tied=62395 bytes_read=19696132 syscalls=5836 shrink=1
+SORT_ROUND band=4 round=2 off=64 k=64 rows_in=93052 rows_tied=56462 bytes_read=18897170 syscalls=5806 shrink=1
+SORT_ROUND band=10 round=2 off=64 k=64 rows_in=71323 rows_tied=46040 bytes_read=13962304 syscalls=5056 shrink=1
+SORT_ROUND band=7 round=3 off=128 k=128 rows_in=48310 rows_tied=31135 bytes_read=7361974 syscalls=2871 shrink=1
+SORT_ROUND band=3 round=5 off=512 k=512 rows_in=28489 rows_tied=18709 bytes_read=2686994 syscalls=701 shrink=1
+SORT_RUNKEY band=8 rows=2444247 tie_rows=166417 families=0/0/2444247 l_hist=2444247/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=17 round=4 off=256 k=256 rows_in=81779 rows_tied=54981 bytes_read=4913819 syscalls=1517 shrink=1
+SORT_ROUND band=6 round=1 off=32 k=32 rows_in=155287 rows_tied=80875 bytes_read=55570880 syscalls=8985 shrink=1
+SORT_ROUND band=9 round=2 off=64 k=64 rows_in=73921 rows_tied=46640 bytes_read=15654849 syscalls=5432 shrink=1
+SORT_ROUND band=21 round=2 off=64 k=64 rows_in=92470 rows_tied=55927 bytes_read=19141593 syscalls=5744 shrink=1
+SORT_ROUND band=22 round=4 off=256 k=256 rows_in=39308 rows_tied=25095 bytes_read=4896369 syscalls=1509 shrink=1
+SORT_ROUND band=12 round=1 off=32 k=32 rows_in=299861 rows_tied=144412 bytes_read=50524649 syscalls=7946 shrink=1
+SORT_ROUND band=18 round=1 off=32 k=32 rows_in=409323 rows_tied=185908 bytes_read=58827439 syscalls=7902 shrink=1
+SORT_ROUND band=7 round=4 off=256 k=256 rows_in=31135 rows_tied=19272 bytes_read=4056449 syscalls=1370 shrink=1
+SORT_ROUND band=5 round=2 off=64 k=64 rows_in=82299 rows_tied=52449 bytes_read=16196210 syscalls=5410 shrink=1
+SORT_ROUND band=16 round=2 off=64 k=64 rows_in=170883 rows_tied=108530 bytes_read=19958045 syscalls=5840 shrink=1
+SORT_ROUND band=10 round=3 off=128 k=128 rows_in=46040 rows_tied=30313 bytes_read=6994117 syscalls=2732 shrink=1
+WAVE_KEY band=3 rows=2442490 key_bytes=78159680 rounds=6 tie_rows=525239 extra_passes=5 bytes_read=97958554 syscalls=19279 fallback_rows=18709 no_shrink=0 sort_s=2.6815 radix_s=2.7549 ext_s=0.0912 fb_s=0.0371
+SORT_ROUND band=19 round=2 off=64 k=64 rows_in=99621 rows_tied=62050 bytes_read=19281416 syscalls=5646 shrink=1
+SORT_ROUND band=11 round=4 off=256 k=256 rows_in=49510 rows_tied=25970 bytes_read=5117230 syscalls=1551 shrink=1
+SORT_ROUND band=23 round=3 off=128 k=128 rows_in=62395 rows_tied=38070 bytes_read=9257654 syscalls=3152 shrink=1
+SORT_ROUND band=4 round=3 off=128 k=128 rows_in=56462 rows_tied=35205 bytes_read=8389475 syscalls=3048 shrink=1
+SORT_ROUND band=9 round=3 off=128 k=128 rows_in=46640 rows_tied=30159 bytes_read=7238214 syscalls=2839 shrink=1
+WAVE_KEY band=0 rows=1938313 key_bytes=62026016 rounds=6 tie_rows=753270 extra_passes=5 bytes_read=89405563 syscalls=19138 fallback_rows=24451 no_shrink=0 sort_s=2.8033 radix_s=2.7804 ext_s=0.1064 fb_s=0.0874
+SORT_ROUND band=7 round=5 off=512 k=512 rows_in=19272 rows_tied=12109 bytes_read=2218659 syscalls=550 shrink=1
+SORT_ROUND band=6 round=2 off=64 k=64 rows_in=80875 rows_tied=52147 bytes_read=15925612 syscalls=5342 shrink=1
+SORT_ROUND band=21 round=3 off=128 k=128 rows_in=55927 rows_tied=34607 bytes_read=9043324 syscalls=3058 shrink=1
+SORT_ROUND band=14 round=2 off=64 k=64 rows_in=187862 rows_tied=117492 bytes_read=16771719 syscalls=4585 shrink=1
+WAVE_KEY band=7 rows=2436980 key_bytes=77983360 rounds=6 tie_rows=327089 extra_passes=5 bytes_read=85266196 syscalls=19071 fallback_rows=12109 no_shrink=0 sort_s=2.8128 radix_s=2.7844 ext_s=0.0774 fb_s=0.0207
+SORT_ROUND band=10 round=4 off=256 k=256 rows_in=30313 rows_tied=19448 bytes_read=3899506 syscalls=1349 shrink=1
+SORT_ROUND band=8 round=1 off=32 k=32 rows_in=166417 rows_tied=77532 bytes_read=59369710 syscalls=8294 shrink=1
+SORT_ROUND band=9 round=4 off=256 k=256 rows_in=30159 rows_tied=19207 bytes_read=3957330 syscalls=1394 shrink=1
+SORT_ROUND band=4 round=4 off=256 k=256 rows_in=35205 rows_tied=20793 bytes_read=4672246 syscalls=1506 shrink=1
+SORT_ROUND band=23 round=4 off=256 k=256 rows_in=38070 rows_tied=22308 bytes_read=5012502 syscalls=1563 shrink=1
+SS_BAND band=0 rows=1938318 read_s=0.224880 sort_s=2.844863 write_s=0.015030
+SORT_ROUND band=5 round=3 off=128 k=128 rows_in=52449 rows_tied=34156 bytes_read=7633858 syscalls=2887 shrink=1
+SORT_ROUND band=17 round=5 off=512 k=512 rows_in=54981 rows_tied=40456 bytes_read=2612572 syscalls=691 shrink=1
+SORT_ROUND band=11 round=5 off=512 k=512 rows_in=25970 rows_tied=14255 bytes_read=2547538 syscalls=667 shrink=1
+SORT_ROUND band=2 round=1 off=32 k=32 rows_in=510784 rows_tied=268159 bytes_read=43376168 syscalls=6688 shrink=1
+SORT_ROUND band=22 round=5 off=512 k=512 rows_in=25095 rows_tied=16542 bytes_read=2659081 syscalls=638 shrink=1
+SORT_ROUND band=19 round=3 off=128 k=128 rows_in=62050 rows_tied=38398 bytes_read=9060497 syscalls=3070 shrink=1
+SORT_ROUND band=6 round=3 off=128 k=128 rows_in=52147 rows_tied=34914 bytes_read=7635451 syscalls=2837 shrink=1
+SORT_ROUND band=10 round=5 off=512 k=512 rows_in=19448 rows_tied=12424 bytes_read=2207292 syscalls=636 shrink=1
+SORT_ROUND band=21 round=4 off=256 k=256 rows_in=34607 rows_tied=20724 bytes_read=4947294 syscalls=1546 shrink=1
+SORT_ROUND band=16 round=3 off=128 k=128 rows_in=108530 rows_tied=69653 bytes_read=9115781 syscalls=3063 shrink=1
+SORT_ROUND band=12 round=2 off=64 k=64 rows_in=144412 rows_tied=72216 bytes_read=20166283 syscalls=5325 shrink=1
+SORT_ROUND band=9 round=5 off=512 k=512 rows_in=19207 rows_tied=12332 bytes_read=2245340 syscalls=637 shrink=1
+WAVE_KEY band=11 rows=2436146 key_bytes=77956672 rounds=6 tie_rows=672489 extra_passes=5 bytes_read=92223795 syscalls=18397 fallback_rows=14255 no_shrink=0 sort_s=2.8605 radix_s=2.8751 ext_s=0.1036 fb_s=0.0171
+SORT_ROUND band=18 round=2 off=64 k=64 rows_in=185908 rows_tied=99091 bytes_read=22258472 syscalls=5587 shrink=1
+SORT_ROUND band=8 round=2 off=64 k=64 rows_in=77532 rows_tied=48591 bytes_read=15650489 syscalls=5467 shrink=1
+SORT_ROUND band=15 round=5 off=512 k=512 rows_in=39785 rows_tied=27957 bytes_read=2410563 syscalls=582 shrink=1
+SORT_ROUND band=23 round=5 off=512 k=512 rows_in=22308 rows_tied=13982 bytes_read=2650665 syscalls=711 shrink=1
+SORT_ROUND band=4 round=5 off=512 k=512 rows_in=20793 rows_tied=13173 bytes_read=2446716 syscalls=696 shrink=1
+WAVE_KEY band=10 rows=2428833 key_bytes=77722656 rounds=6 tie_rows=306797 extra_passes=5 bytes_read=77187393 syscalls=18813 fallback_rows=12424 no_shrink=0 sort_s=2.7644 radix_s=2.8951 ext_s=0.0760 fb_s=0.0235
+WAVE_KEY band=9 rows=2435910 key_bytes=77949120 rounds=6 tie_rows=334676 extra_passes=5 bytes_read=92214146 syscalls=18789 fallback_rows=12332 no_shrink=0 sort_s=2.7845 radix_s=2.8935 ext_s=0.0882 fb_s=0.0227
+SORT_ROUND band=21 round=5 off=512 k=512 rows_in=20724 rows_tied=12913 bytes_read=2497873 syscalls=625 shrink=1
+SORT_ROUND band=5 round=4 off=256 k=256 rows_in=34156 rows_tied=22398 bytes_read=4182098 syscalls=1391 shrink=1
+SORT_ROUND band=19 round=4 off=256 k=256 rows_in=38398 rows_tied=22842 bytes_read=4918746 syscalls=1541 shrink=1
+WAVE_KEY band=23 rows=2440890 key_bytes=78108480 rounds=6 tie_rows=431671 extra_passes=5 bytes_read=94789763 syscalls=19451 fallback_rows=13982 no_shrink=0 sort_s=2.7982 radix_s=2.9304 ext_s=0.0873 fb_s=0.0239
+SORT_ROUND band=8 round=3 off=128 k=128 rows_in=48591 rows_tied=30991 bytes_read=7383706 syscalls=2848 shrink=1
+WAVE_KEY band=4 rows=2448143 key_bytes=78340576 rounds=6 tie_rows=397696 extra_passes=5 bytes_read=96768686 syscalls=19398 fallback_rows=13173 no_shrink=0 sort_s=2.8816 radix_s=2.9123 ext_s=0.0863 fb_s=0.0242
+SORT_ROUND band=6 round=4 off=256 k=256 rows_in=34914 rows_tied=23108 bytes_read=4221614 syscalls=1379 shrink=1
+WAVE_KEY band=21 rows=2438172 key_bytes=78021504 rounds=6 tie_rows=388320 extra_passes=5 bytes_read=92717917 syscalls=19395 fallback_rows=12913 no_shrink=0 sort_s=2.8071 radix_s=2.8827 ext_s=0.0923 fb_s=0.0212
+WAVE_KEY band=17 rows=2426165 key_bytes=77637280 rounds=6 tie_rows=800432 extra_passes=5 bytes_read=89737382 syscalls=19242 fallback_rows=40456 no_shrink=0 sort_s=2.9206 radix_s=2.8425 ext_s=0.1420 fb_s=0.0953
+SORT_ROUND band=12 round=3 off=128 k=128 rows_in=72216 rows_tied=40026 bytes_read=9616160 syscalls=3027 shrink=1
+SORT_ROUND band=8 round=4 off=256 k=256 rows_in=30991 rows_tied=19219 bytes_read=4021750 syscalls=1371 shrink=1
+SORT_ROUND band=16 round=4 off=256 k=256 rows_in=69653 rows_tied=46296 bytes_read=5100137 syscalls=1560 shrink=1
+SORT_ROUND band=18 round=3 off=128 k=128 rows_in=99091 rows_tied=57468 bytes_read=10031994 syscalls=3146 shrink=1
+SORT_ROUND band=19 round=5 off=512 k=512 rows_in=22842 rows_tied=14458 bytes_read=2654880 syscalls=696 shrink=1
+SORT_ROUND band=8 round=5 off=512 k=512 rows_in=19219 rows_tied=11993 bytes_read=2227747 syscalls=559 shrink=1
+WAVE_KEY band=22 rows=2433697 key_bytes=77878304 rounds=6 tie_rows=418782 extra_passes=5 bytes_read=92992053 syscalls=19324 fallback_rows=16542 no_shrink=0 sort_s=3.0069 radix_s=2.9034 ext_s=0.0840 fb_s=0.1496
+SORT_ROUND band=14 round=3 off=128 k=128 rows_in=117492 rows_tied=84352 bytes_read=7899944 syscalls=2396 shrink=1
+WAVE_KEY band=8 rows=2444247 key_bytes=78215904 rounds=6 tie_rows=342750 extra_passes=5 bytes_read=88653402 syscalls=18539 fallback_rows=11993 no_shrink=0 sort_s=2.9106 radix_s=3.0277 ext_s=0.0769 fb_s=0.0191
+SORT_ROUND band=2 round=2 off=64 k=64 rows_in=268159 rows_tied=144113 bytes_read=19948956 syscalls=4856 shrink=1
+SORT_ROUND band=5 round=5 off=512 k=512 rows_in=22398 rows_tied=15116 bytes_read=2343522 syscalls=561 shrink=1
+SORT_ROUND band=12 round=4 off=256 k=256 rows_in=40026 rows_tied=22921 bytes_read=4875509 syscalls=1548 shrink=1
+SORT_ROUND band=13 round=1 off=32 k=32 rows_in=552000 rows_tied=310041 bytes_read=55606994 syscalls=8108 shrink=1
+SORT_ROUND band=18 round=4 off=256 k=256 rows_in=57468 rows_tied=33141 bytes_read=5387754 syscalls=1613 shrink=1
+WAVE_KEY band=19 rows=2438300 key_bytes=78025600 rounds=6 tie_rows=411034 extra_passes=5 bytes_read=91859997 syscalls=19322 fallback_rows=14458 no_shrink=0 sort_s=2.9105 radix_s=3.0375 ext_s=0.0983 fb_s=0.0554
+SORT_ROUND band=16 round=5 off=512 k=512 rows_in=46296 rows_tied=33973 bytes_read=2673568 syscalls=691 shrink=1
+SORT_ROUND band=6 round=5 off=512 k=512 rows_in=23108 rows_tied=15920 bytes_read=2368881 syscalls=564 shrink=1
+WAVEKEY_FALLBACK_PROGRESS band=15 rows_so_far=25056 walked_bytes=1311253573 span=[359145,359562) walk_from=1024 budget=9600000000
+SORT_ROUND band=18 round=5 off=512 k=512 rows_in=33141 rows_tied=21657 bytes_read=2881492 syscalls=709 shrink=1
+WAVE_KEY band=16 rows=2438796 key_bytes=78041472 rounds=6 tie_rows=725044 extra_passes=5 bytes_read=95341305 syscalls=19492 fallback_rows=33973 no_shrink=0 sort_s=3.1010 radix_s=3.0772 ext_s=0.1388 fb_s=0.0740
+SORT_ROUND band=12 round=5 off=512 k=512 rows_in=22921 rows_tied=13661 bytes_read=2590510 syscalls=707 shrink=1
+WAVE_KEY band=18 rows=2432977 key_bytes=77855264 rounds=6 tie_rows=784931 extra_passes=5 bytes_read=99387151 syscalls=18957 fallback_rows=21657 no_shrink=0 sort_s=3.0351 radix_s=3.0893 ext_s=0.1254 fb_s=0.0546
+WAVE_KEY band=12 rows=2441745 key_bytes=78135840 rounds=6 tie_rows=579436 extra_passes=5 bytes_read=87773111 syscalls=18553 fallback_rows=13661 no_shrink=0 sort_s=3.0722 radix_s=3.1574 ext_s=0.1223 fb_s=0.0238
+WAVE_KEY band=5 rows=2435080 key_bytes=77922560 rounds=6 tie_rows=355122 extra_passes=5 bytes_read=88386016 syscalls=18854 fallback_rows=15116 no_shrink=0 sort_s=3.0930 radix_s=3.0438 ext_s=0.1082 fb_s=0.1480
+WAVE_KEY band=15 rows=2448696 key_bytes=78358272 rounds=6 tie_rows=771567 extra_passes=5 bytes_read=76513347 syscalls=16439 fallback_rows=27957 no_shrink=0 sort_s=3.0487 radix_s=2.9295 ext_s=0.0991 fb_s=0.3109
+SORT_ROUND band=2 round=3 off=128 k=128 rows_in=144113 rows_tied=85739 bytes_read=9359980 syscalls=2811 shrink=1
+WAVE_KEY band=6 rows=2431622 key_bytes=77811904 rounds=6 tie_rows=346331 extra_passes=5 bytes_read=85722438 syscalls=19107 fallback_rows=15920 no_shrink=0 sort_s=3.2582 radix_s=3.1002 ext_s=0.0906 fb_s=0.1667
+SORT_RUNKEY band=1 rows=2449168 tie_rows=1563935 families=356338/0/2092830 l_hist=0/517285/1931883/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=13 round=2 off=64 k=64 rows_in=310041 rows_tied=167545 bytes_read=19711709 syscalls=5657 shrink=1
+SORT_ROUND band=14 round=4 off=256 k=256 rows_in=84352 rows_tied=61895 bytes_read=4514992 syscalls=1304 shrink=1
+SORT_ROUND band=2 round=4 off=256 k=256 rows_in=85739 rows_tied=49814 bytes_read=4922738 syscalls=1453 shrink=1
+SORT_ROUND band=13 round=3 off=128 k=128 rows_in=167545 rows_tied=102335 bytes_read=8291048 syscalls=2955 shrink=1
+SORT_ROUND band=2 round=5 off=512 k=512 rows_in=49814 rows_tied=34327 bytes_read=2537475 syscalls=692 shrink=1
+SORT_ROUND band=13 round=4 off=256 k=256 rows_in=102335 rows_tied=63423 bytes_read=4434132 syscalls=1446 shrink=1
+SORT_ROUND band=13 round=5 off=512 k=512 rows_in=63423 rows_tied=41393 bytes_read=2332720 syscalls=642 shrink=1
+WAVEKEY_FALLBACK_PROGRESS band=2 rows_so_far=30576 walked_bytes=1210638644 span=[2214304,2214721) walk_from=1024 budget=9600000000
+WAVE_KEY band=13 rows=2445788 key_bytes=78265216 rounds=6 tie_rows=1195344 extra_passes=5 bytes_read=90376603 syscalls=18808 fallback_rows=41393 no_shrink=0 sort_s=3.9204 radix_s=3.7626 ext_s=0.1687 fb_s=0.1114
+SORT_ROUND band=14 round=5 off=512 k=512 rows_in=61895 rows_tied=49535 bytes_read=2383771 syscalls=626 shrink=1
+WAVE_KEY band=2 rows=2444702 key_bytes=78230464 rounds=6 tie_rows=1058609 extra_passes=5 bytes_read=80145317 syscalls=16500 fallback_rows=34327 no_shrink=0 sort_s=3.9359 radix_s=3.6532 ext_s=0.1418 fb_s=0.3693
+WAVEKEY_FALLBACK_PROGRESS band=14 rows_so_far=28346 walked_bytes=1224698224 span=[735020,735437) walk_from=1024 budget=9600000000
+WAVEKEY_FALLBACK_PROGRESS band=14 rows_so_far=33023 walked_bytes=2482301134 span=[1192395,1192812) walk_from=1024 budget=9600000000
+SORT_RUNKEY band=24 rows=2448126 tie_rows=161656 families=1516046/0/932080 l_hist=2448126/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=1 round=1 off=32 k=32 rows_in=1563935 rows_tied=959178 bytes_read=13267995 syscalls=2434 shrink=1
+WAVEKEY_FALLBACK_PROGRESS band=14 rows_so_far=40089 walked_bytes=3713488847 span=[1431246,1431663) walk_from=1024 budget=9600000000
+SORT_ROUND band=24 round=1 off=32 k=32 rows_in=161656 rows_tied=82758 bytes_read=53462053 syscalls=8345 shrink=1
+SORT_ROUND band=24 round=2 off=64 k=64 rows_in=82758 rows_tied=50931 bytes_read=17582213 syscalls=5605 shrink=1
+SORT_ROUND band=24 round=3 off=128 k=128 rows_in=50931 rows_tied=31900 bytes_read=8309619 syscalls=3015 shrink=1
+WAVEKEY_FALLBACK_PROGRESS band=14 rows_so_far=44441 walked_bytes=4864529775 span=[1858424,1858841) walk_from=1024 budget=9600000000
+SORT_ROUND band=24 round=4 off=256 k=256 rows_in=31900 rows_tied=19392 bytes_read=4674301 syscalls=1493 shrink=1
+SORT_ROUND band=24 round=5 off=512 k=512 rows_in=19392 rows_tied=12236 bytes_read=2454518 syscalls=607 shrink=1
+WAVE_KEY band=24 rows=2448126 key_bytes=78340032 rounds=6 tie_rows=346637 extra_passes=5 bytes_read=86482704 syscalls=19065 fallback_rows=12236 no_shrink=0 sort_s=1.7765 radix_s=1.7843 ext_s=0.0531 fb_s=0.0175
+WAVEKEY_FALLBACK_PROGRESS band=14 rows_so_far=48701 walked_bytes=6016188817 span=[2144424,2144841) walk_from=1024 budget=9600000000
+WAVE_KEY band=14 rows=2425803 key_bytes=77625696 rounds=6 tie_rows=811059 extra_passes=5 bytes_read=73096707 syscalls=15635 fallback_rows=49535 no_shrink=0 sort_s=4.7872 radix_s=4.0638 ext_s=0.1144 fb_s=0.9100
+SORT_ROUND band=1 round=2 off=64 k=64 rows_in=959178 rows_tied=558904 bytes_read=8026797 syscalls=1889 shrink=1
+SORT_ROUND band=1 round=3 off=128 k=128 rows_in=558904 rows_tied=319556 bytes_read=4203826 syscalls=1013 shrink=1
+SORT_ROUND band=1 round=4 off=256 k=245 rows_in=319556 rows_tied=163819 bytes_read=2188258 syscalls=472 shrink=1
+SORT_ROUND band=1 round=5 off=501 k=478 rows_in=163819 rows_tied=72868 bytes_read=1068410 syscalls=174 shrink=1
+WAVE_KEY band=1 rows=2449168 key_bytes=78373376 rounds=6 tie_rows=3565392 extra_passes=5 bytes_read=28755286 syscalls=5982 fallback_rows=72868 no_shrink=0 sort_s=9.0882 radix_s=8.5774 ext_s=0.4806 fb_s=0.1763
+SS_BAND band=1 rows=2449168 read_s=0.338516 sort_s=9.113329 write_s=0.019594
+SS_BAND band=2 rows=2444702 read_s=0.341155 sort_s=9.114152 write_s=0.019068
+SS_BAND band=3 rows=2442491 read_s=0.329297 sort_s=9.138448 write_s=0.017843
+SS_BAND band=4 rows=2448144 read_s=0.299282 sort_s=9.172909 write_s=0.021578
+SS_BAND band=5 rows=2435080 read_s=0.355909 sort_s=9.121677 write_s=0.022305
+SS_BAND band=6 rows=2431622 read_s=0.243168 sort_s=9.265016 write_s=0.018745
+SS_BAND band=9 rows=2435910 read_s=0.368517 sort_s=9.178874 write_s=0.018385
+SS_BAND band=8 rows=2444247 read_s=0.367971 sort_s=9.176729 write_s=0.024372
+SS_BAND band=10 rows=2428833 read_s=0.375155 sort_s=9.174846 write_s=0.021774
+SS_BAND band=7 rows=2436980 read_s=0.248428 sort_s=9.293493 write_s=0.033096
+SS_BAND band=11 rows=2436146 read_s=0.264456 sort_s=9.304152 write_s=0.019155
+SS_BAND band=12 rows=2441745 read_s=0.359971 sort_s=9.211566 write_s=0.024231
+SS_BAND band=13 rows=2445788 read_s=0.261162 sort_s=9.315158 write_s=0.022516
+SS_BAND band=14 rows=2425803 read_s=0.385885 sort_s=9.194402 write_s=0.020870
+SS_BAND band=16 rows=2438797 read_s=0.293306 sort_s=9.329706 write_s=0.019161
+SS_BAND band=15 rows=2448697 read_s=0.410797 sort_s=9.172988 write_s=0.024670
+SS_BAND band=17 rows=2426166 read_s=0.285813 sort_s=9.390610 write_s=0.022013
+SS_BAND band=18 rows=2432978 read_s=0.390988 sort_s=9.313310 write_s=0.019905
+SS_BAND band=19 rows=2438300 read_s=0.397461 sort_s=9.317449 write_s=0.018422
+SS_BAND band=20 rows=2437430 read_s=0.266915 sort_s=9.466868 write_s=0.019603
+SS_BAND band=21 rows=2438172 read_s=0.387475 sort_s=9.426420 write_s=0.035546
+SS_BAND band=22 rows=2433697 read_s=0.256149 sort_s=9.580940 write_s=0.027669
+SS_BAND band=23 rows=2440890 read_s=0.370621 sort_s=9.488716 write_s=0.020189
+SS_BAND band=24 rows=2448127 read_s=0.149781 sort_s=6.617212 write_s=0.036148
+SORT_RUNKEY band=38 rows=570043 tie_rows=42361 families=435652/0/134391 l_hist=568102/1941/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=38 round=1 off=32 k=32 rows_in=42361 rows_tied=25275 bytes_read=14027681 syscalls=5445 shrink=1
+SORT_ROUND band=38 round=2 off=64 k=64 rows_in=25275 rows_tied=15821 bytes_read=7288021 syscalls=2687 shrink=1
+SORT_ROUND band=38 round=3 off=128 k=128 rows_in=15821 rows_tied=9592 bytes_read=4478198 syscalls=1472 shrink=1
+SORT_ROUND band=38 round=4 off=256 k=256 rows_in=9592 rows_tied=5148 bytes_read=2821586 syscalls=795 shrink=1
+SORT_ROUND band=38 round=5 off=512 k=512 rows_in=5148 rows_tied=3244 bytes_read=1666284 syscalls=343 shrink=1
+WAVE_KEY band=38 rows=570043 key_bytes=18241376 rounds=6 tie_rows=98197 extra_passes=5 bytes_read=30281770 syscalls=10742 fallback_rows=3244 no_shrink=0 sort_s=0.4248 radix_s=0.3519 ext_s=0.0251 fb_s=0.0064
+SORT_RUNKEY band=26 rows=2442758 tie_rows=155237 families=2442758/0/0 l_hist=2442758/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=32 rows=2447911 tie_rows=189884 families=1339120/0/1108791 l_hist=2420971/26940/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=25 rows=2449248 tie_rows=206247 families=699352/0/1749896 l_hist=2399935/49313/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=27 rows=2435093 tie_rows=190938 families=2435093/0/0 l_hist=2435093/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=28 rows=2456395 tie_rows=185293 families=1200022/0/1256373 l_hist=2181278/275111/6/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=29 rows=2435921 tie_rows=178027 families=0/0/2435921 l_hist=2435921/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=30 rows=2412533 tie_rows=191935 families=0/0/2412533 l_hist=2412533/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=37 rows=2445284 tie_rows=176046 families=183272/0/2262012 l_hist=2445086/198/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=26 round=1 off=32 k=32 rows_in=155237 rows_tied=75393 bytes_read=58540452 syscalls=8595 shrink=1
+SORT_RUNKEY band=35 rows=2429961 tie_rows=187239 families=1434773/0/995188 l_hist=2425744/4201/16/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=32 round=1 off=32 k=32 rows_in=189884 rows_tied=99478 bytes_read=53342901 syscalls=8364 shrink=1
+SORT_RUNKEY band=34 rows=2431588 tie_rows=173369 families=1256845/0/1174743 l_hist=2430575/1007/6/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=25 round=1 off=32 k=32 rows_in=206247 rows_tied=107990 bytes_read=57019702 syscalls=8244 shrink=1
+SORT_ROUND band=27 round=1 off=32 k=32 rows_in=190938 rows_tied=100853 bytes_read=54530109 syscalls=8511 shrink=1
+SORT_ROUND band=28 round=1 off=32 k=32 rows_in=185293 rows_tied=92765 bytes_read=56899874 syscalls=8202 shrink=1
+SORT_RUNKEY band=36 rows=2444315 tie_rows=184095 families=0/0/2444315 l_hist=2444315/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=26 round=2 off=64 k=64 rows_in=75393 rows_tied=47275 bytes_read=15957370 syscalls=5479 shrink=1
+SORT_ROUND band=29 round=1 off=32 k=32 rows_in=178027 rows_tied=92311 bytes_read=55345921 syscalls=8398 shrink=1
+SORT_ROUND band=37 round=1 off=32 k=32 rows_in=176046 rows_tied=89972 bytes_read=55751116 syscalls=8568 shrink=1
+SORT_ROUND band=30 round=1 off=32 k=32 rows_in=191935 rows_tied=97531 bytes_read=57667772 syscalls=8388 shrink=1
+SORT_ROUND band=32 round=2 off=64 k=64 rows_in=99478 rows_tied=61600 bytes_read=18873306 syscalls=5608 shrink=1
+SORT_ROUND band=26 round=3 off=128 k=128 rows_in=47275 rows_tied=30498 bytes_read=7341174 syscalls=2911 shrink=1
+SORT_RUNKEY band=31 rows=2438441 tie_rows=206760 families=1180741/0/1257700 l_hist=2310830/127031/580/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=25 round=2 off=64 k=64 rows_in=107990 rows_tied=64912 bytes_read=19904439 syscalls=5778 shrink=1
+SORT_ROUND band=28 round=2 off=64 k=64 rows_in=92765 rows_tied=55162 bytes_read=18820924 syscalls=5776 shrink=1
+SORT_ROUND band=27 round=2 off=64 k=64 rows_in=100853 rows_tied=59960 bytes_read=18539301 syscalls=5559 shrink=1
+SORT_ROUND band=35 round=1 off=32 k=32 rows_in=187239 rows_tied=91616 bytes_read=57906258 syscalls=8175 shrink=1
+SORT_ROUND band=34 round=1 off=32 k=32 rows_in=173369 rows_tied=90174 bytes_read=53073005 syscalls=8784 shrink=1
+SORT_ROUND band=26 round=4 off=256 k=256 rows_in=30498 rows_tied=19081 bytes_read=4000068 syscalls=1399 shrink=1
+SORT_ROUND band=37 round=2 off=64 k=64 rows_in=89972 rows_tied=54844 bytes_read=17844500 syscalls=5744 shrink=1
+SORT_ROUND band=36 round=1 off=32 k=32 rows_in=184095 rows_tied=92157 bytes_read=57908057 syscalls=8227 shrink=1
+SORT_ROUND band=29 round=2 off=64 k=64 rows_in=92311 rows_tied=56254 bytes_read=18298858 syscalls=5605 shrink=1
+SORT_ROUND band=30 round=2 off=64 k=64 rows_in=97531 rows_tied=57599 bytes_read=19183264 syscalls=5787 shrink=1
+SORT_ROUND band=32 round=3 off=128 k=128 rows_in=61600 rows_tied=38623 bytes_read=9037872 syscalls=3090 shrink=1
+SORT_ROUND band=26 round=5 off=512 k=512 rows_in=19081 rows_tied=11728 bytes_read=2223337 syscalls=643 shrink=1
+SORT_RUNKEY band=33 rows=2431210 tie_rows=162699 families=2431210/0/0 l_hist=2431210/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=27 round=3 off=128 k=128 rows_in=59960 rows_tied=37406 bytes_read=8797832 syscalls=3022 shrink=1
+SORT_ROUND band=28 round=3 off=128 k=128 rows_in=55162 rows_tied=34237 bytes_read=8644426 syscalls=3017 shrink=1
+SORT_ROUND band=25 round=3 off=128 k=128 rows_in=64912 rows_tied=39968 bytes_read=9583717 syscalls=3176 shrink=1
+SORT_ROUND band=37 round=3 off=128 k=128 rows_in=54844 rows_tied=33848 bytes_read=8544802 syscalls=3090 shrink=1
+SORT_ROUND band=35 round=2 off=64 k=64 rows_in=91616 rows_tied=54461 bytes_read=19333690 syscalls=5804 shrink=1
+WAVE_KEY band=26 rows=2442758 key_bytes=78168256 rounds=6 tie_rows=327484 extra_passes=5 bytes_read=88062401 syscalls=19027 fallback_rows=11728 no_shrink=0 sort_s=2.0327 radix_s=1.5145 ext_s=0.0659 fb_s=0.0203
+SORT_ROUND band=34 round=2 off=64 k=64 rows_in=90174 rows_tied=55770 bytes_read=17840077 syscalls=5706 shrink=1
+SORT_ROUND band=36 round=2 off=64 k=64 rows_in=92157 rows_tied=56492 bytes_read=18835363 syscalls=5748 shrink=1
+SORT_ROUND band=29 round=3 off=128 k=128 rows_in=56254 rows_tied=34480 bytes_read=8687422 syscalls=3080 shrink=1
+SORT_ROUND band=30 round=3 off=128 k=128 rows_in=57599 rows_tied=35273 bytes_read=8870749 syscalls=3096 shrink=1
+SORT_ROUND band=32 round=4 off=256 k=256 rows_in=38623 rows_tied=23813 bytes_read=5019707 syscalls=1533 shrink=1
+SORT_ROUND band=31 round=1 off=32 k=32 rows_in=206760 rows_tied=104816 bytes_read=58516601 syscalls=8158 shrink=1
+SORT_ROUND band=27 round=4 off=256 k=256 rows_in=37406 rows_tied=23132 bytes_read=4747018 syscalls=1526 shrink=1
+SORT_ROUND band=28 round=4 off=256 k=256 rows_in=34237 rows_tied=20317 bytes_read=4650712 syscalls=1469 shrink=1
+SORT_ROUND band=25 round=4 off=256 k=256 rows_in=39968 rows_tied=23836 bytes_read=5205038 syscalls=1561 shrink=1
+SORT_ROUND band=37 round=4 off=256 k=256 rows_in=33848 rows_tied=20521 bytes_read=4626546 syscalls=1504 shrink=1
+SORT_ROUND band=35 round=3 off=128 k=128 rows_in=54461 rows_tied=34257 bytes_read=8919934 syscalls=3152 shrink=1
+SORT_ROUND band=34 round=3 off=128 k=128 rows_in=55770 rows_tied=35838 bytes_read=8504931 syscalls=3064 shrink=1
+SORT_ROUND band=30 round=4 off=256 k=256 rows_in=35273 rows_tied=21691 bytes_read=4710591 syscalls=1477 shrink=1
+SORT_ROUND band=33 round=1 off=32 k=32 rows_in=162699 rows_tied=74735 bytes_read=59165553 syscalls=8637 shrink=1
+SORT_ROUND band=29 round=4 off=256 k=256 rows_in=34480 rows_tied=20254 bytes_read=4790988 syscalls=1480 shrink=1
+SORT_ROUND band=36 round=3 off=128 k=128 rows_in=56492 rows_tied=35657 bytes_read=8941410 syscalls=3154 shrink=1
+SORT_ROUND band=27 round=5 off=512 k=512 rows_in=23132 rows_tied=14619 bytes_read=2629012 syscalls=694 shrink=1
+SORT_ROUND band=28 round=5 off=512 k=512 rows_in=20317 rows_tied=12631 bytes_read=2549924 syscalls=692 shrink=1
+SORT_ROUND band=37 round=5 off=512 k=512 rows_in=20521 rows_tied=12780 bytes_read=2505787 syscalls=611 shrink=1
+SORT_ROUND band=25 round=5 off=512 k=512 rows_in=23836 rows_tied=14595 bytes_read=2738098 syscalls=713 shrink=1
+SORT_ROUND band=32 round=5 off=512 k=512 rows_in=23813 rows_tied=15407 bytes_read=2582457 syscalls=651 shrink=1
+SORT_ROUND band=35 round=4 off=256 k=256 rows_in=34257 rows_tied=21064 bytes_read=4799775 syscalls=1527 shrink=1
+SORT_ROUND band=30 round=5 off=512 k=512 rows_in=21691 rows_tied=13816 bytes_read=2570643 syscalls=707 shrink=1
+SORT_ROUND band=31 round=2 off=64 k=64 rows_in=104816 rows_tied=63485 bytes_read=19704332 syscalls=5703 shrink=1
+WAVE_KEY band=28 rows=2456395 key_bytes=78604640 rounds=6 tie_rows=387774 extra_passes=5 bytes_read=91565860 syscalls=19156 fallback_rows=12631 no_shrink=0 sort_s=2.1159 radix_s=1.6010 ext_s=0.0875 fb_s=0.0214
+SORT_ROUND band=29 round=5 off=512 k=512 rows_in=20254 rows_tied=12554 bytes_read=2470252 syscalls=678 shrink=1
+WAVE_KEY band=27 rows=2435093 key_bytes=77922976 rounds=6 tie_rows=412289 extra_passes=5 bytes_read=89243272 syscalls=19312 fallback_rows=14619 no_shrink=0 sort_s=2.0448 radix_s=1.6034 ext_s=0.0902 fb_s=0.0250
+SORT_ROUND band=36 round=4 off=256 k=256 rows_in=35657 rows_tied=21964 bytes_read=4872883 syscalls=1518 shrink=1
+SORT_ROUND band=34 round=4 off=256 k=256 rows_in=35838 rows_tied=23099 bytes_read=4656252 syscalls=1530 shrink=1
+SORT_ROUND band=33 round=2 off=64 k=64 rows_in=74735 rows_tied=46454 bytes_read=15707829 syscalls=5346 shrink=1
+WAVE_KEY band=37 rows=2445284 key_bytes=78249088 rounds=6 tie_rows=375231 extra_passes=5 bytes_read=89272751 syscalls=19517 fallback_rows=12780 no_shrink=0 sort_s=1.9776 radix_s=1.6254 ext_s=0.0765 fb_s=0.0213
+WAVE_KEY band=25 rows=2449248 key_bytes=78375936 rounds=6 tie_rows=442953 extra_passes=5 bytes_read=94450994 syscalls=19472 fallback_rows=14595 no_shrink=0 sort_s=2.0733 radix_s=1.6226 ext_s=0.0895 fb_s=0.0227
+WAVE_KEY band=30 rows=2412533 key_bytes=77201056 rounds=6 tie_rows=404029 extra_passes=5 bytes_read=93003019 syscalls=19455 fallback_rows=13816 no_shrink=0 sort_s=2.0930 radix_s=1.6483 ext_s=0.0770 fb_s=0.0216
+WAVE_KEY band=29 rows=2435921 key_bytes=77949472 rounds=6 tie_rows=381326 extra_passes=5 bytes_read=89593441 syscalls=19241 fallback_rows=12554 no_shrink=0 sort_s=2.1442 radix_s=1.6509 ext_s=0.0756 fb_s=0.0202
+SS_BAND band=25 rows=2449248 read_s=0.305054 sort_s=2.080510 write_s=0.017563
+SS_BAND band=26 rows=2442758 read_s=0.203402 sort_s=2.176902 write_s=0.017621
+WAVE_KEY band=32 rows=2447911 key_bytes=78333152 rounds=6 tie_rows=413398 extra_passes=5 bytes_read=88856243 syscalls=19246 fallback_rows=15407 no_shrink=0 sort_s=2.0962 radix_s=1.6441 ext_s=0.0716 fb_s=0.0569
+SORT_ROUND band=35 round=5 off=512 k=512 rows_in=21064 rows_tied=13254 bytes_read=2568957 syscalls=712 shrink=1
+SS_BAND band=27 rows=2435094 read_s=0.297398 sort_s=2.099253 write_s=0.017426
+SORT_ROUND band=36 round=5 off=512 k=512 rows_in=21964 rows_tied=13940 bytes_read=2530370 syscalls=657 shrink=1
+SORT_ROUND band=33 round=3 off=128 k=128 rows_in=46454 rows_tied=29334 bytes_read=7359275 syscalls=2827 shrink=1
+SS_BAND band=28 rows=2456396 read_s=0.208719 sort_s=2.183080 write_s=0.017515
+WAVE_KEY band=35 rows=2429961 key_bytes=77758752 rounds=6 tie_rows=388637 extra_passes=5 bytes_read=93528614 syscalls=19370 fallback_rows=13254 no_shrink=0 sort_s=2.0614 radix_s=1.6958 ext_s=0.0996 fb_s=0.0233
+SS_BAND band=29 rows=2435921 read_s=0.223401 sort_s=2.188635 write_s=0.018143
+SORT_ROUND band=34 round=5 off=512 k=512 rows_in=23099 rows_tied=14920 bytes_read=2505077 syscalls=635 shrink=1
+SORT_ROUND band=31 round=3 off=128 k=128 rows_in=63485 rows_tied=40006 bytes_read=9315916 syscalls=3071 shrink=1
+WAVE_KEY band=36 rows=2444315 key_bytes=78218080 rounds=6 tie_rows=390365 extra_passes=5 bytes_read=93088083 syscalls=19304 fallback_rows=13940 no_shrink=0 sort_s=2.1189 radix_s=1.6853 ext_s=0.1283 fb_s=0.0214
+SS_BAND band=30 rows=2412533 read_s=0.240764 sort_s=2.188675 write_s=0.017962
+WAVE_KEY band=34 rows=2431588 key_bytes=77810816 rounds=6 tie_rows=378250 extra_passes=5 bytes_read=86579342 syscalls=19719 fallback_rows=14920 no_shrink=0 sort_s=2.0716 radix_s=1.7080 ext_s=0.1157 fb_s=0.0272
+SORT_ROUND band=33 round=4 off=256 k=256 rows_in=29334 rows_tied=18193 bytes_read=4058878 syscalls=1333 shrink=1
+SORT_ROUND band=31 round=4 off=256 k=256 rows_in=40006 rows_tied=25539 bytes_read=5147944 syscalls=1534 shrink=1
+SORT_ROUND band=33 round=5 off=512 k=512 rows_in=18193 rows_tied=11635 bytes_read=2281371 syscalls=637 shrink=1
+WAVE_KEY band=33 rows=2431210 key_bytes=77798720 rounds=6 tie_rows=331415 extra_passes=5 bytes_read=88572906 syscalls=18780 fallback_rows=11635 no_shrink=0 sort_s=2.0732 radix_s=1.7794 ext_s=0.1180 fb_s=0.0208
+SORT_ROUND band=31 round=5 off=512 k=512 rows_in=25539 rows_tied=17326 bytes_read=2733449 syscalls=619 shrink=1
+WAVE_KEY band=31 rows=2438441 key_bytes=78030112 rounds=6 tie_rows=440606 extra_passes=5 bytes_read=95418242 syscalls=19085 fallback_rows=17326 no_shrink=0 sort_s=2.3926 radix_s=1.9305 ext_s=0.1305 fb_s=0.1741
+SS_BAND band=31 rows=2438441 read_s=0.387209 sort_s=2.399727 write_s=0.017389
+SS_BAND band=32 rows=2447911 read_s=0.209202 sort_s=2.581111 write_s=0.017519
+SS_BAND band=33 rows=2431210 read_s=0.412166 sort_s=2.380179 write_s=0.019022
+SS_BAND band=34 rows=2431588 read_s=0.304339 sort_s=2.479981 write_s=0.019230
+SS_BAND band=38 rows=570043 read_s=0.048371 sort_s=2.711757 write_s=0.008336
+SS_BAND band=35 rows=2429962 read_s=0.253261 sort_s=2.531941 write_s=0.019541
+SS_BAND band=36 rows=2444315 read_s=0.208592 sort_s=2.570459 write_s=0.020651
+SS_BAND band=37 rows=2445285 read_s=0.227707 sort_s=2.544725 write_s=0.024839
+SS_WAVE w=1/2 bands=39 wall=15.37 scan=2.89 | band_sum read=11.50 sort=255.84 write=0.81 | band_max read=0.41 sort=9.58 write=0.04 | fd_live=12 fd_peak=49 depth=1 sliced=0
+TAPE_DEPTH_HISTOGRAM wave=1 depth24=24 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=2439003 target=3048780 plan_target=2439024
+SS_SUBDIV_LEAF wave=1 band=0 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=1 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=2 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=3 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=4 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=5 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=6 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=7 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=8 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=9 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=10 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=11 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=12 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=13 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=14 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=15 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=16 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=17 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=18 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=19 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=20 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=21 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=22 rows_est=2439003 samples=65919 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=1 band=23 rows_est=1156583 samples=31259 pages=144 page_footprint_bytes=150994944 coverage=0.000036 page_fraction=1.0066 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=1 depth=1 rows=57260987 coverage=0.000036 page_fraction=1.0066 strategy=global bytes_read=150000000 passes=1 bands=24 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=1 band=0 rows=2457285 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=1 rows=2442416 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=2 rows=2439406 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=3 rows=2424471 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=4 rows=2431696 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=5 rows=2434453 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=6 rows=2437980 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=7 rows=2439110 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=8 rows=2445366 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=9 rows=2443000 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=10 rows=2426790 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=11 rows=2451218 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=12 rows=2441475 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=13 rows=2441164 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=14 rows=2445839 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=15 rows=2434713 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=16 rows=2451264 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=17 rows=2434210 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=18 rows=2431379 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=19 rows=2425499 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=20 rows=2440898 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=21 rows=2430605 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=22 rows=2447911 target=3048780 ok=1
+TAPE_ROW_BOUND wave=1 band=23 rows=1162917 target=3048780 ok=1
+SORT_RUNKEY band=23 rows=1162917 tie_rows=86351 families=983613/0/179304 l_hist=1161840/1077/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=23 round=1 off=32 k=32 rows_in=86351 rows_tied=29166 bytes_read=9060416 syscalls=3022 shrink=1
+SORT_ROUND band=23 round=2 off=64 k=64 rows_in=29166 rows_tied=12803 bytes_read=3264941 syscalls=1377 shrink=1
+SORT_ROUND band=23 round=3 off=128 k=128 rows_in=12803 rows_tied=6117 bytes_read=1722253 syscalls=610 shrink=1
+SORT_ROUND band=23 round=4 off=256 k=256 rows_in=6117 rows_tied=3145 bytes_read=1008069 syscalls=303 shrink=1
+SORT_ROUND band=23 round=5 off=512 k=512 rows_in=3145 rows_tied=1869 bytes_read=651695 syscalls=124 shrink=1
+WAVE_KEY band=23 rows=1162917 key_bytes=37213344 rounds=6 tie_rows=137582 extra_passes=5 bytes_read=15707374 syscalls=5436 fallback_rows=1869 no_shrink=0 sort_s=1.0220 radix_s=1.4497 ext_s=0.0246 fb_s=0.0024
+SORT_RUNKEY band=15 rows=2434713 tie_rows=168244 families=1312632/0/1122081 l_hist=2434713/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=22 rows=2447911 tie_rows=284029 families=2000298/0/447613 l_hist=2394272/52827/812/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=15 round=1 off=32 k=32 rows_in=168244 rows_tied=87021 bytes_read=53153295 syscalls=8620 shrink=1
+SORT_RUNKEY band=11 rows=2451218 tie_rows=198623 families=2451218/0/0 l_hist=2451218/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=15 round=2 off=64 k=64 rows_in=87021 rows_tied=53848 bytes_read=17900040 syscalls=5573 shrink=1
+SORT_ROUND band=22 round=1 off=32 k=32 rows_in=284029 rows_tied=128443 bytes_read=48124622 syscalls=7889 shrink=1
+SORT_ROUND band=15 round=3 off=128 k=128 rows_in=53848 rows_tied=33054 bytes_read=8742235 syscalls=3074 shrink=1
+SORT_ROUND band=11 round=1 off=32 k=32 rows_in=198623 rows_tied=97421 bytes_read=60669884 syscalls=8129 shrink=1
+SORT_ROUND band=15 round=4 off=256 k=256 rows_in=33054 rows_tied=20156 bytes_read=4643145 syscalls=1533 shrink=1
+SORT_ROUND band=22 round=2 off=64 k=64 rows_in=128443 rows_tied=64249 bytes_read=19944268 syscalls=5374 shrink=1
+SORT_ROUND band=11 round=2 off=64 k=64 rows_in=97421 rows_tied=56382 bytes_read=19722679 syscalls=5837 shrink=1
+SORT_ROUND band=15 round=5 off=512 k=512 rows_in=20156 rows_tied=12541 bytes_read=2487979 syscalls=617 shrink=1
+WAVE_KEY band=15 rows=2434713 key_bytes=77910816 rounds=6 tie_rows=362323 extra_passes=5 bytes_read=86926694 syscalls=19417 fallback_rows=12541 no_shrink=0 sort_s=1.7766 radix_s=2.0835 ext_s=0.0638 fb_s=0.0200
+SORT_ROUND band=11 round=3 off=128 k=128 rows_in=56382 rows_tied=34620 bytes_read=9034849 syscalls=3168 shrink=1
+SORT_ROUND band=22 round=3 off=128 k=128 rows_in=64249 rows_tied=34565 bytes_read=8801015 syscalls=2919 shrink=1
+SORT_ROUND band=11 round=4 off=256 k=256 rows_in=34620 rows_tied=20375 bytes_read=4756356 syscalls=1534 shrink=1
+SORT_ROUND band=22 round=4 off=256 k=256 rows_in=34565 rows_tied=16717 bytes_read=4718986 syscalls=1425 shrink=1
+SORT_ROUND band=22 round=5 off=512 k=512 rows_in=16717 rows_tied=9836 bytes_read=2416246 syscalls=625 shrink=1
+SORT_ROUND band=11 round=5 off=512 k=512 rows_in=20375 rows_tied=12291 bytes_read=2526059 syscalls=633 shrink=1
+WAVE_KEY band=22 rows=2447911 key_bytes=78333152 rounds=6 tie_rows=528003 extra_passes=5 bytes_read=84005137 syscalls=18232 fallback_rows=9836 no_shrink=0 sort_s=1.7765 radix_s=1.1964 ext_s=0.0768 fb_s=0.0126
+WAVE_KEY band=11 rows=2451218 key_bytes=78438976 rounds=6 tie_rows=407421 extra_passes=5 bytes_read=96709827 syscalls=19301 fallback_rows=12291 no_shrink=0 sort_s=1.8868 radix_s=2.1791 ext_s=0.0734 fb_s=0.0178
+SORT_RUNKEY band=1 rows=2442416 tie_rows=176170 families=1136803/0/1305613 l_hist=1950389/491969/58/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=1 round=1 off=32 k=32 rows_in=176170 rows_tied=93788 bytes_read=51082348 syscalls=8316 shrink=1
+SORT_ROUND band=1 round=2 off=64 k=64 rows_in=93788 rows_tied=57153 bytes_read=18374540 syscalls=5415 shrink=1
+SORT_RUNKEY band=7 rows=2439110 tie_rows=190688 families=1921278/0/517832 l_hist=2258594/180141/375/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=16 rows=2451263 tie_rows=226718 families=2451263/0/0 l_hist=2451263/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=8 rows=2445366 tie_rows=170570 families=0/0/2445366 l_hist=2445366/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=10 rows=2426789 tie_rows=189600 families=2278317/0/148472 l_hist=2425832/957/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=12 rows=2441475 tie_rows=193535 families=1439641/0/1001834 l_hist=2320416/121035/24/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=20 rows=2440898 tie_rows=179707 families=2406526/0/34372 l_hist=2439014/1884/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=1 round=3 off=128 k=128 rows_in=57153 rows_tied=35861 bytes_read=8965383 syscalls=2938 shrink=1
+SORT_RUNKEY band=4 rows=2431696 tie_rows=164277 families=2431696/0/0 l_hist=2431696/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=7 round=1 off=32 k=32 rows_in=190688 rows_tied=98508 bytes_read=56684196 syscalls=8491 shrink=1
+SORT_RUNKEY band=17 rows=2434210 tie_rows=170209 families=2434210/0/0 l_hist=2434210/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=8 round=1 off=32 k=32 rows_in=170570 rows_tied=89627 bytes_read=54129377 syscalls=8879 shrink=1
+SORT_ROUND band=1 round=4 off=256 k=256 rows_in=35861 rows_tied=22519 bytes_read=4834095 syscalls=1374 shrink=1
+SORT_ROUND band=16 round=1 off=32 k=32 rows_in=226718 rows_tied=116598 bytes_read=56129902 syscalls=8370 shrink=1
+SORT_ROUND band=10 round=1 off=32 k=32 rows_in=189600 rows_tied=101367 bytes_read=54323907 syscalls=8305 shrink=1
+SORT_RUNKEY band=3 rows=2424471 tie_rows=166701 families=2424471/0/0 l_hist=2424471/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=2 rows=2439405 tie_rows=202032 families=1717747/0/721658 l_hist=2354825/84504/76/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=9 rows=2443000 tie_rows=228638 families=1725470/0/717530 l_hist=2308936/134064/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=13 rows=2441164 tie_rows=164758 families=2441164/0/0 l_hist=2441164/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=21 rows=2430604 tie_rows=168123 families=2415092/0/15512 l_hist=2410899/19653/52/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=12 round=1 off=32 k=32 rows_in=193535 rows_tied=99300 bytes_read=57832608 syscalls=8373 shrink=1
+SORT_RUNKEY band=0 rows=2457285 tie_rows=204775 families=2457285/0/0 l_hist=2457285/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=20 round=1 off=32 k=32 rows_in=179707 rows_tied=95163 bytes_read=54786464 syscalls=8568 shrink=1
+SORT_RUNKEY band=19 rows=2425498 tie_rows=198005 families=1925420/0/500078 l_hist=2302535/122960/3/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=7 round=2 off=64 k=64 rows_in=98508 rows_tied=61235 bytes_read=18593031 syscalls=5819 shrink=1
+SORT_ROUND band=1 round=5 off=512 k=512 rows_in=22519 rows_tied=14541 bytes_read=2556649 syscalls=608 shrink=1
+SORT_ROUND band=8 round=2 off=64 k=64 rows_in=89627 rows_tied=55816 bytes_read=17547479 syscalls=5668 shrink=1
+SORT_RUNKEY band=14 rows=2445839 tie_rows=195186 families=2359344/0/86495 l_hist=2124896/320733/210/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=17 round=1 off=32 k=32 rows_in=170209 rows_tied=78003 bytes_read=59765472 syscalls=8422 shrink=1
+SORT_RUNKEY band=5 rows=2434452 tie_rows=191966 families=547286/0/1887166 l_hist=2360931/73518/3/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=18 rows=2431379 tie_rows=186121 families=2431379/0/0 l_hist=2411133/20246/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_RUNKEY band=6 rows=2437980 tie_rows=168625 families=2437980/0/0 l_hist=2437980/0/0/0 run_cap=65536 rule=order=(sigma,family,L,t,key[1..K))
+SORT_ROUND band=4 round=1 off=32 k=32 rows_in=164277 rows_tied=87965 bytes_read=50833207 syscalls=8445 shrink=1
+SORT_ROUND band=10 round=2 off=64 k=64 rows_in=101367 rows_tied=61958 bytes_read=18794475 syscalls=5678 shrink=1
+WAVE_KEY band=1 rows=2442416 key_bytes=78157312 rounds=6 tie_rows=385491 extra_passes=5 bytes_read=85813015 syscalls=18651 fallback_rows=14541 no_shrink=0 sort_s=2.3179 radix_s=2.4961 ext_s=0.0780 fb_s=0.0268
+SORT_ROUND band=16 round=2 off=64 k=64 rows_in=116598 rows_tied=67391 bytes_read=20487550 syscalls=5823 shrink=1
+SORT_ROUND band=12 round=2 off=64 k=64 rows_in=99300 rows_tied=60682 bytes_read=19418578 syscalls=5874 shrink=1
+SORT_ROUND band=20 round=2 off=64 k=64 rows_in=95163 rows_tied=58679 bytes_read=18459286 syscalls=5651 shrink=1
+SORT_ROUND band=8 round=3 off=128 k=128 rows_in=55816 rows_tied=35594 bytes_read=8203680 syscalls=3063 shrink=1
+SORT_ROUND band=17 round=2 off=64 k=64 rows_in=78003 rows_tied=48507 bytes_read=16322323 syscalls=5358 shrink=1
+SORT_ROUND band=3 round=1 off=32 k=32 rows_in=166701 rows_tied=84699 bytes_read=54648723 syscalls=8487 shrink=1
+SORT_ROUND band=13 round=1 off=32 k=32 rows_in=164758 rows_tied=86692 bytes_read=53985970 syscalls=8573 shrink=1
+SORT_ROUND band=7 round=3 off=128 k=128 rows_in=61235 rows_tied=39903 bytes_read=8867698 syscalls=3156 shrink=1
+SORT_ROUND band=21 round=1 off=32 k=32 rows_in=168123 rows_tied=89649 bytes_read=50372531 syscalls=8596 shrink=1
+SORT_ROUND band=2 round=1 off=32 k=32 rows_in=202032 rows_tied=101112 bytes_read=56822568 syscalls=8300 shrink=1
+SORT_ROUND band=0 round=1 off=32 k=32 rows_in=204775 rows_tied=107455 bytes_read=56940177 syscalls=8198 shrink=1
+SORT_ROUND band=19 round=1 off=32 k=32 rows_in=198005 rows_tied=100803 bytes_read=56653067 syscalls=8273 shrink=1
+SORT_ROUND band=10 round=3 off=128 k=128 rows_in=61958 rows_tied=38937 bytes_read=9023021 syscalls=3148 shrink=1
+SORT_ROUND band=9 round=1 off=32 k=32 rows_in=228638 rows_tied=111739 bytes_read=60361148 syscalls=7953 shrink=1
+SORT_ROUND band=16 round=3 off=128 k=128 rows_in=67391 rows_tied=39920 bytes_read=9621058 syscalls=3224 shrink=1
+SORT_ROUND band=4 round=2 off=64 k=64 rows_in=87965 rows_tied=54655 bytes_read=17215182 syscalls=5581 shrink=1
+SORT_ROUND band=8 round=4 off=256 k=256 rows_in=35594 rows_tied=22119 bytes_read=4627892 syscalls=1483 shrink=1
+SORT_ROUND band=12 round=3 off=128 k=128 rows_in=60682 rows_tied=37997 bytes_read=9093011 syscalls=3174 shrink=1
+SORT_ROUND band=20 round=3 off=128 k=128 rows_in=58679 rows_tied=35967 bytes_read=8825864 syscalls=3118 shrink=1
+SORT_ROUND band=17 round=3 off=128 k=128 rows_in=48507 rows_tied=30794 bytes_read=7516022 syscalls=2861 shrink=1
+SORT_ROUND band=6 round=1 off=32 k=32 rows_in=168625 rows_tied=86834 bytes_read=55363168 syscalls=8477 shrink=1
+SORT_ROUND band=14 round=1 off=32 k=32 rows_in=195186 rows_tied=104270 bytes_read=54268602 syscalls=8422 shrink=1
+SORT_ROUND band=18 round=1 off=32 k=32 rows_in=186121 rows_tied=94021 bytes_read=58588040 syscalls=8344 shrink=1
+SORT_ROUND band=5 round=1 off=32 k=32 rows_in=191966 rows_tied=99315 bytes_read=57065221 syscalls=8290 shrink=1
+SORT_ROUND band=13 round=2 off=64 k=64 rows_in=86692 rows_tied=54506 bytes_read=17717281 syscalls=5598 shrink=1
+SORT_ROUND band=3 round=2 off=64 k=64 rows_in=84699 rows_tied=51096 bytes_read=17924272 syscalls=5519 shrink=1
+SORT_ROUND band=21 round=2 off=64 k=64 rows_in=89649 rows_tied=57193 bytes_read=17406946 syscalls=5392 shrink=1
+SORT_ROUND band=8 round=5 off=512 k=512 rows_in=22119 rows_tied=14064 bytes_read=2431304 syscalls=625 shrink=1
+SORT_ROUND band=2 round=2 off=64 k=64 rows_in=101112 rows_tied=59611 bytes_read=19911535 syscalls=5793 shrink=1
+SORT_ROUND band=17 round=4 off=256 k=256 rows_in=30794 rows_tied=19222 bytes_read=4325329 syscalls=1345 shrink=1
+SORT_ROUND band=7 round=4 off=256 k=256 rows_in=39903 rows_tied=26151 bytes_read=4864058 syscalls=1535 shrink=1
+SORT_ROUND band=20 round=4 off=256 k=256 rows_in=35967 rows_tied=21240 bytes_read=4930687 syscalls=1515 shrink=1
+SORT_ROUND band=16 round=4 off=256 k=256 rows_in=39920 rows_tied=23494 bytes_read=5127367 syscalls=1578 shrink=1
+SORT_ROUND band=12 round=4 off=256 k=256 rows_in=37997 rows_tied=24588 bytes_read=4719587 syscalls=1493 shrink=1
+SORT_ROUND band=10 round=4 off=256 k=256 rows_in=38937 rows_tied=24896 bytes_read=4928254 syscalls=1522 shrink=1
+SORT_ROUND band=0 round=2 off=64 k=64 rows_in=107455 rows_tied=63971 bytes_read=20501421 syscalls=5823 shrink=1
+SORT_ROUND band=19 round=2 off=64 k=64 rows_in=100803 rows_tied=60367 bytes_read=19655457 syscalls=5710 shrink=1
+SORT_ROUND band=4 round=3 off=128 k=128 rows_in=54655 rows_tied=34974 bytes_read=8462607 syscalls=2994 shrink=1
+SORT_ROUND band=6 round=2 off=64 k=64 rows_in=86834 rows_tied=54081 bytes_read=17402226 syscalls=5596 shrink=1
+WAVE_KEY band=8 rows=2445366 key_bytes=78251712 rounds=6 tie_rows=373726 extra_passes=5 bytes_read=86939732 syscalls=19718 fallback_rows=14064 no_shrink=0 sort_s=2.4319 radix_s=2.6746 ext_s=0.0781 fb_s=0.0217
+SORT_ROUND band=18 round=2 off=64 k=64 rows_in=94021 rows_tied=56984 bytes_read=18583071 syscalls=5805 shrink=1
+SORT_ROUND band=9 round=2 off=64 k=64 rows_in=111739 rows_tied=65266 bytes_read=20668456 syscalls=5852 shrink=1
+SORT_ROUND band=13 round=3 off=128 k=128 rows_in=54506 rows_tied=34452 bytes_read=8773211 syscalls=3046 shrink=1
+SORT_ROUND band=3 round=3 off=128 k=128 rows_in=51096 rows_tied=31617 bytes_read=8667247 syscalls=3048 shrink=1
+SORT_ROUND band=14 round=2 off=64 k=64 rows_in=104270 rows_tied=63835 bytes_read=18761546 syscalls=5608 shrink=1
+SORT_ROUND band=21 round=3 off=128 k=128 rows_in=57193 rows_tied=37574 bytes_read=8664758 syscalls=2946 shrink=1
+SORT_ROUND band=17 round=5 off=512 k=512 rows_in=19222 rows_tied=12088 bytes_read=2302112 syscalls=639 shrink=1
+SORT_ROUND band=20 round=5 off=512 k=512 rows_in=21240 rows_tied=12986 bytes_read=2557718 syscalls=642 shrink=1
+SORT_ROUND band=5 round=2 off=64 k=64 rows_in=99315 rows_tied=61961 bytes_read=19069397 syscalls=5838 shrink=1
+SORT_ROUND band=2 round=3 off=128 k=128 rows_in=59611 rows_tied=35706 bytes_read=9293866 syscalls=3118 shrink=1
+SORT_ROUND band=16 round=5 off=512 k=512 rows_in=23494 rows_tied=14563 bytes_read=2599862 syscalls=654 shrink=1
+SORT_ROUND band=3 round=4 off=256 k=256 rows_in=31617 rows_tied=19170 bytes_read=4510661 syscalls=1480 shrink=1
+SORT_ROUND band=12 round=5 off=512 k=512 rows_in=24588 rows_tied=16367 bytes_read=2553684 syscalls=707 shrink=1
+WAVE_KEY band=17 rows=2434210 key_bytes=77894720 rounds=6 tie_rows=346735 extra_passes=5 bytes_read=90231258 syscalls=18625 fallback_rows=12088 no_shrink=0 sort_s=2.4609 radix_s=2.7172 ext_s=0.0706 fb_s=0.0211
+SORT_ROUND band=0 round=3 off=128 k=128 rows_in=63971 rows_tied=39784 bytes_read=9496883 syscalls=3172 shrink=1
+SORT_ROUND band=6 round=3 off=128 k=128 rows_in=54081 rows_tied=35230 bytes_read=8406376 syscalls=2995 shrink=1
+SORT_ROUND band=19 round=3 off=128 k=128 rows_in=60367 rows_tied=36738 bytes_read=9340103 syscalls=3156 shrink=1
+SORT_ROUND band=18 round=3 off=128 k=128 rows_in=56984 rows_tied=35139 bytes_read=8849459 syscalls=3141 shrink=1
+SORT_ROUND band=4 round=4 off=256 k=256 rows_in=34974 rows_tied=21809 bytes_read=4798268 syscalls=1512 shrink=1
+WAVE_KEY band=20 rows=2440898 key_bytes=78108736 rounds=6 tie_rows=390756 extra_passes=5 bytes_read=89560019 syscalls=19494 fallback_rows=12986 no_shrink=0 sort_s=2.4465 radix_s=2.7136 ext_s=0.0861 fb_s=0.0211
+SORT_ROUND band=13 round=4 off=256 k=256 rows_in=34452 rows_tied=21804 bytes_read=4837579 syscalls=1481 shrink=1
+SORT_ROUND band=9 round=3 off=128 k=128 rows_in=65266 rows_tied=39100 bytes_read=9645803 syscalls=3263 shrink=1
+SORT_ROUND band=21 round=4 off=256 k=256 rows_in=37574 rows_tied=23482 bytes_read=4910391 syscalls=1497 shrink=1
+WAVE_KEY band=16 rows=2451263 key_bytes=78440416 rounds=6 tie_rows=474121 extra_passes=5 bytes_read=93965739 syscalls=19649 fallback_rows=14563 no_shrink=0 sort_s=2.4715 radix_s=2.7230 ext_s=0.1033 fb_s=0.0233
+SORT_ROUND band=10 round=5 off=512 k=512 rows_in=24896 rows_tied=16410 bytes_read=2669407 syscalls=726 shrink=1
+SORT_ROUND band=14 round=3 off=128 k=128 rows_in=63835 rows_tied=39095 bytes_read=9009143 syscalls=3083 shrink=1
+SORT_ROUND band=2 round=4 off=256 k=256 rows_in=35706 rows_tied=20323 bytes_read=4914908 syscalls=1513 shrink=1
+WAVE_KEY band=12 rows=2441475 key_bytes=78127200 rounds=6 tie_rows=416102 extra_passes=5 bytes_read=93617468 syscalls=19621 fallback_rows=16367 no_shrink=0 sort_s=2.4477 radix_s=1.7331 ext_s=0.1017 fb_s=0.0262
+SORT_ROUND band=3 round=5 off=512 k=512 rows_in=19170 rows_tied=12187 bytes_read=2435617 syscalls=622 shrink=1
+SORT_ROUND band=7 round=5 off=512 k=512 rows_in=26151 rows_tied=17811 bytes_read=2651048 syscalls=692 shrink=1
+SORT_ROUND band=5 round=3 off=128 k=128 rows_in=61961 rows_tied=40438 bytes_read=9151902 syscalls=3162 shrink=1
+SORT_ROUND band=18 round=4 off=256 k=256 rows_in=35139 rows_tied=21925 bytes_read=4718735 syscalls=1490 shrink=1
+SORT_ROUND band=6 round=4 off=256 k=256 rows_in=35230 rows_tied=22547 bytes_read=4564680 syscalls=1469 shrink=1
+SORT_ROUND band=13 round=5 off=512 k=512 rows_in=21804 rows_tied=13993 bytes_read=2519941 syscalls=635 shrink=1
+SORT_ROUND band=19 round=4 off=256 k=256 rows_in=36738 rows_tied=21610 bytes_read=5019405 syscalls=1548 shrink=1
+SORT_ROUND band=4 round=5 off=512 k=512 rows_in=21809 rows_tied=13890 bytes_read=2486274 syscalls=689 shrink=1
+SORT_ROUND band=0 round=4 off=256 k=256 rows_in=39784 rows_tied=24031 bytes_read=5155757 syscalls=1563 shrink=1
+WAVE_KEY band=3 rows=2424471 key_bytes=77583072 rounds=6 tie_rows=353283 extra_passes=5 bytes_read=88186520 syscalls=19156 fallback_rows=12187 no_shrink=0 sort_s=2.5698 radix_s=2.7811 ext_s=0.1003 fb_s=0.0200
+SORT_ROUND band=9 round=4 off=256 k=256 rows_in=39100 rows_tied=22421 bytes_read=5034327 syscalls=1547 shrink=1
+SORT_ROUND band=2 round=5 off=512 k=512 rows_in=20323 rows_tied=12514 bytes_read=2539724 syscalls=682 shrink=1
+SORT_ROUND band=14 round=4 off=256 k=256 rows_in=39095 rows_tied=22547 bytes_read=4879352 syscalls=1519 shrink=1
+SORT_ROUND band=21 round=5 off=512 k=512 rows_in=23482 rows_tied=15595 bytes_read=2614331 syscalls=615 shrink=1
+WAVE_KEY band=13 rows=2441164 key_bytes=78117248 rounds=6 tie_rows=362212 extra_passes=5 bytes_read=87833982 syscalls=19333 fallback_rows=13993 no_shrink=0 sort_s=2.5784 radix_s=2.8187 ext_s=0.0824 fb_s=0.0241
+WAVE_KEY band=4 rows=2431696 key_bytes=77814272 rounds=6 tie_rows=363680 extra_passes=5 bytes_read=83795538 syscalls=19221 fallback_rows=13890 no_shrink=0 sort_s=2.5849 radix_s=2.7973 ext_s=0.1045 fb_s=0.0252
+WAVE_KEY band=2 rows=2439405 key_bytes=78060960 rounds=6 tie_rows=418784 extra_passes=5 bytes_read=93482601 syscalls=19406 fallback_rows=12514 no_shrink=0 sort_s=2.5297 radix_s=2.8442 ext_s=0.0858 fb_s=0.0200
+SORT_ROUND band=18 round=5 off=512 k=512 rows_in=21925 rows_tied=14014 bytes_read=2504324 syscalls=616 shrink=1
+SORT_ROUND band=19 round=5 off=512 k=512 rows_in=21610 rows_tied=13180 bytes_read=2609177 syscalls=708 shrink=1
+WAVE_KEY band=21 rows=2430604 key_bytes=77779328 rounds=6 tie_rows=376021 extra_passes=5 bytes_read=83968957 syscalls=19046 fallback_rows=15595 no_shrink=0 sort_s=2.6624 radix_s=2.8288 ext_s=0.0965 fb_s=0.0325
+SORT_ROUND band=6 round=5 off=512 k=512 rows_in=22547 rows_tied=14921 bytes_read=2425498 syscalls=612 shrink=1
+SORT_ROUND band=9 round=5 off=512 k=512 rows_in=22421 rows_tied=13709 bytes_read=2624255 syscalls=703 shrink=1
+SORT_ROUND band=14 round=5 off=512 k=512 rows_in=22547 rows_tied=13853 bytes_read=2576693 syscalls=699 shrink=1
+SORT_ROUND band=0 round=5 off=512 k=512 rows_in=24031 rows_tied=15547 bytes_read=2631510 syscalls=658 shrink=1
+WAVE_KEY band=18 rows=2431379 key_bytes=77804128 rounds=6 tie_rows=394190 extra_passes=5 bytes_read=93243629 syscalls=19396 fallback_rows=14014 no_shrink=0 sort_s=2.5717 radix_s=2.8661 ext_s=0.0857 fb_s=0.0230
+SORT_ROUND band=5 round=4 off=256 k=256 rows_in=40438 rows_tied=26260 bytes_read=4981540 syscalls=1530 shrink=1
+WAVE_KEY band=10 rows=2426789 key_bytes=77657248 rounds=6 tie_rows=416758 extra_passes=5 bytes_read=89739064 syscalls=19379 fallback_rows=16410 no_shrink=0 sort_s=2.6829 radix_s=2.7952 ext_s=0.0731 fb_s=0.1174
+WAVE_KEY band=19 rows=2425498 key_bytes=77615936 rounds=6 tie_rows=417523 extra_passes=5 bytes_read=93277209 syscalls=19395 fallback_rows=13180 no_shrink=0 sort_s=2.5873 radix_s=2.8648 ext_s=0.1144 fb_s=0.0202
+WAVE_KEY band=9 rows=2443000 key_bytes=78176000 rounds=6 tie_rows=467164 extra_passes=5 bytes_read=98333989 syscalls=19318 fallback_rows=13709 no_shrink=0 sort_s=2.6340 radix_s=2.8737 ext_s=0.1016 fb_s=0.0201
+WAVE_KEY band=6 rows=2437980 key_bytes=78015360 rounds=6 tie_rows=367317 extra_passes=5 bytes_read=88161948 syscalls=19149 fallback_rows=14921 no_shrink=0 sort_s=2.6290 radix_s=2.8674 ext_s=0.1006 fb_s=0.0257
+WAVE_KEY band=14 rows=2445839 key_bytes=78266848 rounds=6 tie_rows=424933 extra_passes=5 bytes_read=89495336 syscalls=19331 fallback_rows=13853 no_shrink=0 sort_s=2.6293 radix_s=2.8958 ext_s=0.0849 fb_s=0.0229
+WAVE_KEY band=0 rows=2457285 key_bytes=78633120 rounds=6 tie_rows=440016 extra_passes=5 bytes_read=94725748 syscalls=19414 fallback_rows=15547 no_shrink=0 sort_s=2.6804 radix_s=2.8834 ext_s=0.1081 fb_s=0.0568
+SS_BAND band=0 rows=2457285 read_s=0.212987 sort_s=2.687277 write_s=0.018558
+SS_BAND band=1 rows=2442416 read_s=0.143728 sort_s=2.758842 write_s=0.018918
+SS_BAND band=2 rows=2439406 read_s=0.270445 sort_s=2.634510 write_s=0.018330
+WAVE_KEY band=7 rows=2439110 key_bytes=78051520 rounds=6 tie_rows=416485 extra_passes=5 bytes_read=91660031 syscalls=19693 fallback_rows=17811 no_shrink=0 sort_s=2.7548 radix_s=2.8256 ext_s=0.0718 fb_s=0.1800
+SS_BAND band=3 rows=2424471 read_s=0.192521 sort_s=2.720881 write_s=0.019807
+SS_BAND band=4 rows=2431696 read_s=0.205892 sort_s=2.711700 write_s=0.018970
+SORT_ROUND band=5 round=5 off=512 k=512 rows_in=26260 rows_tied=18385 bytes_read=2591575 syscalls=676 shrink=1
+WAVE_KEY band=5 rows=2434452 key_bytes=77902464 rounds=6 tie_rows=419940 extra_passes=5 bytes_read=92859635 syscalls=19496 fallback_rows=18385 no_shrink=0 sort_s=2.9701 radix_s=3.0381 ext_s=0.1100 fb_s=0.1825
+SS_BAND band=5 rows=2434453 read_s=0.212376 sort_s=2.988830 write_s=0.017491
+SS_BAND band=6 rows=2437980 read_s=0.243366 sort_s=2.970229 write_s=0.018229
+SS_BAND band=7 rows=2439110 read_s=0.173726 sort_s=3.042091 write_s=0.018860
+SS_BAND band=8 rows=2445366 read_s=0.194758 sort_s=3.034239 write_s=0.018566
+SS_BAND band=9 rows=2443000 read_s=0.226068 sort_s=3.005442 write_s=0.025151
+SS_BAND band=10 rows=2426790 read_s=0.157472 sort_s=3.076686 write_s=0.024930
+SS_BAND band=12 rows=2441475 read_s=0.276343 sort_s=2.969547 write_s=0.018034
+SS_BAND band=11 rows=2451218 read_s=0.192024 sort_s=3.051556 write_s=0.034420
+SS_BAND band=13 rows=2441164 read_s=0.203699 sort_s=3.096825 write_s=0.017183
+SS_BAND band=14 rows=2445839 read_s=0.250536 sort_s=3.052159 write_s=0.017622
+SS_BAND band=16 rows=2451264 read_s=0.238248 sort_s=3.089166 write_s=0.018213
+SS_BAND band=17 rows=2434210 read_s=0.216777 sort_s=3.112881 write_s=0.019041
+SS_BAND band=18 rows=2431379 read_s=0.261265 sort_s=3.070489 write_s=0.020115
+SS_BAND band=15 rows=2434713 read_s=0.184018 sort_s=3.141286 write_s=0.033139
+SS_BAND band=19 rows=2425499 read_s=0.264073 sort_s=3.069879 write_s=0.027455
+SS_BAND band=20 rows=2440898 read_s=0.243912 sort_s=3.108643 write_s=0.018849
+SS_BAND band=23 rows=1162917 read_s=0.097137 sort_s=3.264974 write_s=0.010339
+SS_BAND band=22 rows=2447911 read_s=0.294262 sort_s=3.066917 write_s=0.019029
+SS_BAND band=21 rows=2430605 read_s=0.151328 sort_s=3.203855 write_s=0.027143
+SS_WAVE w=2/2 bands=24 wall=5.20 scan=1.78 | band_sum read=5.11 sort=71.93 write=0.50 | band_max read=0.29 sort=3.26 write=0.03 | fd_live=12 fd_peak=49 depth=1 sliced=0
+SS_SUBDIV_SWEEPS corpus_sweeps_scatter=0 corpus_sweeps_global_arm=2 total_corpus_sweeps=2 windows=0 window_fallback_sweeps=0 local_waves=0 global_waves=2 rule=one_sweep_per_window_plus_the_plan's_own_global_classes,none_inside_a_window
+SS_SUBDIV_SCATTER passes=0 bytes_read=0 positions=0 position_budget_bytes=4000000000 window_rows=475000000 windows=0 peak_total=0 peak_window=0 position_dir_final_bytes=0 rule=the_only_repeated_global_pass_and_it_is_the_position_column
+SS_TAPE_FD_PEAK live_fds_peak=49 fd_soft=1048576 fd_hard=1048576 fd_wanted=144 bands_in_flight=24 threads=24 (peak of /proc/self/fd: one open part file per scan thread, one band at a time per worker, no descriptor held for a band already read)
+SS_TAPE_PEAK peak_rss_kb=9397904 budget_ratio=0.3930 budget_bytes=24000000000 peak_anon_kb=9211328 peak_file_kb=150536 peak_total_kb=9361736 total_ratio=0.4010 arena_peak_rows=58529993 arena_peak_bytes=9598918852 arena_model_bytes=19210068255 cap_rows=117134562 rows_per_band=3048780 arena_planned_bytes=11999998080 bands_in_flight=24 waves_actual=2 gate_waits=0 memory_gb=48.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+SS_TAPE_PARALLEL parallel_bands=24 rows_per_band=3048780 live_rows=73170720 budget_rows=146341463 ratio=0.5000 bound=0.90
+SS_WAVE_DEPTH depth_hist=1:2 max_class_rows=92738917 wave_budget_rows=117134562 point_mass_splits=0 wave_goal_rows=93707649 depth_cap=none cache_depth=128 samples=4054054 stride=37 corpus_passes=0 (the descent censuses the prefix cache, not the corpus; the only global passes are the survey and the position window)
+SS_IO rchar=12822096484 read_bytes=393216 syscr=1166941 wchar=8428294897 write_bytes=8431312896 syscw=1771658 corpus_bytes=150000000 rows=150000001 rchar_per_row=85.480643 read_bytes_per_row=0.002621 rule=rchar_asked;read_bytes_from_the_device;both_over_the_rows_this_run_emitted
+WAVE_KEY totals rows=149999977 key_bytes=4799999264 tie_rows=31669765 rounds=378 rounds_max=6 extra_passes=315 bytes_read=5465816201 syscalls=1164958 fallback_rows=1081908 no_shrink=0 bands=63 run_family0=74093569 run_family_unknown=0 run_family1=75906408 run_capped=0 run_cap=65536 bytes_read_per_row=36.4388 tie_rows_per_row=0.2111 rule=extra_passes_are_proportional_to_tie_rows_never_to_n
+SS_DONE n=150000001 waves=2 ties=10278754 sample_s=0.02 waves_s=23.92 total_s=26.29

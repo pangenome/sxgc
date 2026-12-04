@@ -1,0 +1,3 @@
+END_REMAP present=187 order_preserving=1 end_symbol=0 end_code=none alphabet=1..187 unused_symbols=68 end_cell_byte=0xff
+END_REMAP_WRITTEN path=/mnt/nvme2n1/erikg/chi-optional/final-8/remap alphabet=187 ends_in_sentinel=1 end_code=none end_symbol=0
+{"reason": "complete", "returncodes": [0, 0, 0], "wall": 4.004927779082209, "band_percent": 0.8130081300813008, "chi_present": false, "container_bytes": 4650776}

@@ -1,0 +1,1610 @@
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=160 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=32
+SS_LCP_ARM lcp_source=sorter-bands slices=1
+END_SYMBOL mode=virtual position=10000017258 multiplicity=1 rank=0
+END_FORMAT k=243 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=41784808320 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=10000017259 row_bytes=32 sort_row_bytes=90 cap_bytes=20000034518 (2.00n) rows_per_wave=580344560 waves=18 ram_gb=1.00 rows_per_band=14508614 par_bands=32 threads=32 in_band_arena_bytes=41784808320 (4.178n)
+SS_TAPE_BUDGET memory_gb=96.00 budget_bytes=51539607552 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 bands_in_flight=32 rows_per_band=14508614 rows_per_band_budget=14508614 rows_per_band_window=14508614 binding=budget bands=40 waves=18 rows_per_wave=580344560 arena_bytes=41784810510 arena_planned_rows=464275648 cap_rows=464275672 fixed_bytes=233523216 stage_bytes=2147483648 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=32 live_rows=464275648 budget_rows=572662306 ratio=0.8107
+ (rows_per_band = arena/(bpr x parallel_bands): the work unit is derived from the envelope, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; live_rows = parallel_bands x rows_per_band, budget_rows = envelope/bpr, ratio = live_rows x bpr / envelope)
+SS_WAVES count=25 (byte-range waves)
+SS_SAMPLE samples=4000007 stride=2500 wall=0.04
+SS_TAPE K=8 packed_row_bytes=8 wave_cap=20000034518
+SS_TAPE_CREDIT sa_window=8 lcp_window0=8 lcp_credit_rows0=524296 rows_per_band=14508614 wait_timeout_s=1800 grow_s=30
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=11 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=0 band=0 rows=11740304 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=11559617 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=11579792 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=11455260 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=11567155 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=11698317 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=11644703 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=12156242 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=11456127 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=11727153 target=14508614 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=4360482 target=14508614 ok=1
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_0.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=0 rows=11740304 read_s=0.760924 sort_s=11.327474 write_s=0.104235
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_0.consumed wall_s=12.276
+SS_BAND band=1 rows=11559617 read_s=0.860501 sort_s=12.220352 write_s=0.091434
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_1.consumed wall_s=0.887
+SS_BAND band=2 rows=11579792 read_s=0.893063 sort_s=12.518058 write_s=0.099180
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_2.consumed wall_s=0.262
+SS_BAND band=3 rows=11455260 read_s=0.842318 sort_s=12.938953 write_s=0.091089
+SS_BAND band=4 rows=11567155 read_s=0.780019 sort_s=14.424309 write_s=0.098628
+SS_BAND band=5 rows=11698317 read_s=0.925080 sort_s=15.393298 write_s=0.110083
+SS_BAND band=6 rows=11644703 read_s=0.656637 sort_s=16.266248 write_s=0.090288
+SS_BAND band=7 rows=12156242 read_s=0.966160 sort_s=16.334767 write_s=0.207419
+SS_BAND band=8 rows=11456127 read_s=0.483836 sort_s=5.472375 write_s=0.088749
+SS_BAND band=9 rows=11727153 read_s=0.627315 sort_s=6.666201 write_s=0.096129
+SS_BAND band=10 rows=4360482 read_s=0.236480 sort_s=5.714089 write_s=0.035838
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_0.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_1.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_2.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_3.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_4.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_5.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_6.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_7.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_8.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_9.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_10.consumed wall_s=0.081
+SS_WAVE w=1/25 bands=11 wall=22.59 scan=1.50 | band_sum read=8.03 sort=129.28 write=1.11 | band_max read=0.97 sort=16.33 write=0.21 | fd_live=6 fd_peak=41
+TAPE_DEPTH_HISTOGRAM wave=1 depth24=42 depth48=3 depth72=2 depth96=2 depth120=2 depth144=3 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=1 band=0 rows=8660670 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=1 rows=3375550 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=2 rows=2411474 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=3 rows=1745906 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=4 rows=1289813 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=5 rows=975544 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=6 rows=11640275 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=7 rows=332691 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=8 rows=1559191 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=9 rows=2668098 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=10 rows=6348009 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=11 rows=11938533 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=12 rows=10229134 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=13 rows=11563686 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=14 rows=11674320 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=15 rows=11719276 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=16 rows=11929705 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=17 rows=11858349 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=18 rows=11330382 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=19 rows=11595914 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=20 rows=11453367 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=21 rows=11620931 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=22 rows=11803038 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=23 rows=11507153 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=24 rows=11486827 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=25 rows=11790437 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=26 rows=11770339 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=27 rows=11498272 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=28 rows=11627952 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=29 rows=11623757 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=30 rows=11457320 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=31 rows=11577636 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=32 rows=11528858 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=33 rows=11734493 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=34 rows=11563447 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=35 rows=11454217 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=36 rows=11625108 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=37 rows=11800472 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=38 rows=11514085 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=39 rows=11597600 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=40 rows=11470112 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=41 rows=11907261 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=42 rows=11460375 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=43 rows=11580290 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=44 rows=11443891 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=45 rows=11683565 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=46 rows=11598279 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=47 rows=11321687 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=48 rows=11448001 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=49 rows=11674812 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=50 rows=11814059 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=51 rows=11876404 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=52 rows=11423177 target=14508614 ok=1
+TAPE_ROW_BOUND wave=1 band=53 rows=279964 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_3.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_4.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_5.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_6.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_7.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_8.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_9.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_10.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_11.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=11 rows=8660670 read_s=0.581288 sort_s=6.131625 write_s=0.063533
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_11.consumed wall_s=2.513
+SS_BAND band=12 rows=3375550 read_s=0.156660 sort_s=6.857405 write_s=0.022433
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_12.consumed wall_s=0.181
+SS_BAND band=13 rows=2411474 read_s=0.141352 sort_s=7.156621 write_s=0.015192
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_13.consumed wall_s=0.040
+SS_BAND band=14 rows=1745906 read_s=0.108901 sort_s=7.458990 write_s=0.011497
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_14.consumed wall_s=0.191
+SS_BAND band=15 rows=1289813 read_s=0.073212 sort_s=7.769303 write_s=0.008557
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_15.consumed wall_s=0.000
+SS_BAND band=16 rows=975544 read_s=0.044498 sort_s=7.272764 write_s=0.007793
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_16.consumed wall_s=0.212
+SS_LCP_CREDIT_GROW rows=524296 -> 1048593 window=8 waited_s=30.0 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=1048593 -> 2097187 window=8 waited_s=30.0 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=2097187 -> 4194375 window=8 waited_s=30.0 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=4194375 -> 8388751 window=8 waited_s=30.0 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=8388751 -> 16777503 window=8 waited_s=30.0 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=16777503 -> 33555007 window=8 waited_s=30.1 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=33555007 -> 67110015 window=8 waited_s=30.1 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_LCP_CREDIT_GROW rows=67110015 -> 134220031 window=11 waited_s=30.1 blocked_on=band_16.lcp.consumed writer=finish(xsa_finish fold)
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_17.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=17 rows=11640275 read_s=0.728069 sort_s=60.251149 write_s=0.069907
+SS_BAND band=18 rows=332691 read_s=0.019163 sort_s=58.687917 write_s=0.005280
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_17.consumed wall_s=24.912
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_18.consumed wall_s=0.081
+SS_BAND band=19 rows=1559191 read_s=0.091075 sort_s=56.333887 write_s=0.010080
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_19.consumed wall_s=0.141
+SS_BAND band=20 rows=2668098 read_s=0.161460 sort_s=56.228562 write_s=0.017758
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_20.consumed wall_s=0.393
+SS_BAND band=21 rows=6348009 read_s=0.340347 sort_s=56.728110 write_s=0.041348
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_21.consumed wall_s=0.827
+SS_BAND band=22 rows=11938533 read_s=0.669598 sort_s=56.958135 write_s=0.076626
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_22.consumed wall_s=1.119
+SS_BAND band=23 rows=10229134 read_s=0.657033 sort_s=57.973261 write_s=0.065371
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_23.consumed wall_s=0.988
+SS_BAND band=24 rows=11563686 read_s=0.742939 sort_s=28.846052 write_s=0.078025
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_24.consumed wall_s=1.284
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_25.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=25 rows=11674320 read_s=0.674344 sort_s=14.665176 write_s=0.078418
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_25.consumed wall_s=10.654
+SS_BAND band=26 rows=11719276 read_s=0.667712 sort_s=16.356586 write_s=0.089518
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_26.consumed wall_s=1.785
+SS_BAND band=27 rows=11929705 read_s=0.708698 sort_s=17.935240 write_s=0.087486
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_27.consumed wall_s=1.762
+SS_BAND band=28 rows=11858349 read_s=0.671050 sort_s=19.370636 write_s=0.124937
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_28.consumed wall_s=1.836
+SS_BAND band=29 rows=11330382 read_s=0.630151 sort_s=19.906870 write_s=0.195900
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_29.consumed wall_s=1.381
+SS_BAND band=30 rows=11595914 read_s=0.617658 sort_s=20.089721 write_s=0.200917
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_30.consumed wall_s=1.301
+SS_BAND band=31 rows=11453367 read_s=0.619781 sort_s=20.435595 write_s=0.201606
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_31.consumed wall_s=1.328
+SS_BAND band=32 rows=11620931 read_s=0.635183 sort_s=20.465674 write_s=0.206609
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_32.consumed wall_s=1.332
+SS_BAND band=33 rows=11803038 read_s=0.657195 sort_s=11.054713 write_s=0.096664
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_33.consumed wall_s=1.160
+SS_BAND band=34 rows=11507153 read_s=0.713752 sort_s=9.995924 write_s=0.094671
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_34.consumed wall_s=0.775
+SS_BAND band=35 rows=11486827 read_s=0.634610 sort_s=9.701623 write_s=0.097565
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_35.consumed wall_s=1.391
+SS_BAND band=36 rows=11790437 read_s=0.644597 sort_s=8.999964 write_s=0.096165
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_36.consumed wall_s=1.157
+SS_BAND band=37 rows=11770339 read_s=0.656862 sort_s=8.654494 write_s=0.099338
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_37.consumed wall_s=1.038
+SS_BAND band=38 rows=11498272 read_s=0.508248 sort_s=8.239165 write_s=0.094105
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_38.consumed wall_s=0.736
+SS_BAND band=39 rows=11627952 read_s=0.588121 sort_s=7.322098 write_s=0.100131
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_39.consumed wall_s=0.493
+SS_BAND band=40 rows=11623757 read_s=0.592747 sort_s=6.416891 write_s=0.096970
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_40.consumed wall_s=0.374
+SS_BAND band=41 rows=11457320 read_s=0.585291 sort_s=6.027259 write_s=0.093354
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_41.consumed wall_s=0.767
+SS_BAND band=42 rows=11577636 read_s=0.705161 sort_s=5.577560 write_s=0.096608
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_42.consumed wall_s=0.454
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_43.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=43 rows=11528858 read_s=0.532771 sort_s=6.523909 write_s=0.094164
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_43.consumed wall_s=2.158
+SS_BAND band=44 rows=11734493 read_s=0.551148 sort_s=5.730861 write_s=0.094879
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_44.consumed wall_s=0.384
+SS_BAND band=45 rows=11563447 read_s=0.567777 sort_s=5.071841 write_s=0.090506
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_45.consumed wall_s=0.000
+SS_BAND band=46 rows=11454217 read_s=0.581301 sort_s=5.762254 write_s=0.091887
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_46.consumed wall_s=0.000
+SS_BAND band=47 rows=11625108 read_s=0.674181 sort_s=8.287070 write_s=0.100020
+SS_BAND band=48 rows=11800472 read_s=0.713521 sort_s=8.286138 write_s=0.098639
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_47.consumed wall_s=0.000
+SS_BAND band=49 rows=11514085 read_s=0.687537 sort_s=7.960981 write_s=0.094025
+SS_BAND band=50 rows=11597600 read_s=0.657525 sort_s=7.957552 write_s=0.093171
+SS_BAND band=51 rows=11470112 read_s=0.722121 sort_s=6.269625 write_s=0.092109
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_48.consumed wall_s=0.000
+SS_BAND band=52 rows=11907261 read_s=0.709801 sort_s=5.918449 write_s=0.093671
+SS_BAND band=53 rows=11460375 read_s=0.698799 sort_s=4.726474 write_s=0.089225
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_49.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_50.consumed wall_s=0.000
+SS_BAND band=54 rows=11580290 read_s=0.646189 sort_s=5.947883 write_s=0.090544
+SS_BAND band=55 rows=11443891 read_s=0.578182 sort_s=5.310852 write_s=0.091125
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_51.consumed wall_s=0.000
+SS_BAND band=56 rows=11683565 read_s=0.683475 sort_s=5.294266 write_s=0.091617
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_52.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_53.consumed wall_s=0.000
+SS_BAND band=57 rows=11598279 read_s=0.749132 sort_s=5.543944 write_s=0.091139
+SS_BAND band=58 rows=11321687 read_s=0.635465 sort_s=5.011920 write_s=0.089534
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_54.consumed wall_s=0.000
+SS_BAND band=59 rows=11448001 read_s=0.738568 sort_s=5.172534 write_s=0.088977
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_55.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_56.consumed wall_s=0.000
+SS_BAND band=60 rows=11674812 read_s=0.747820 sort_s=7.264002 write_s=0.104017
+SS_BAND band=61 rows=11814059 read_s=0.658821 sort_s=6.006581 write_s=0.103819
+SS_BAND band=62 rows=11876404 read_s=0.612678 sort_s=5.997602 write_s=0.111352
+SS_BAND band=64 rows=279964 read_s=0.009035 sort_s=5.002882 write_s=0.003288
+SS_BAND band=63 rows=11423177 read_s=0.582519 sort_s=6.162509 write_s=0.105535
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_11.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_12.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_13.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_14.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_15.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_16.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_17.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_18.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_19.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_20.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_21.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_22.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_23.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_24.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_25.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_26.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_27.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_28.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_29.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_30.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_31.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_32.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_33.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_34.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_35.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_36.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_37.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_38.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_39.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_40.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_41.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_42.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_43.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_44.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_45.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_46.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_47.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_48.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_49.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_50.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_51.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_52.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_53.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_54.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_55.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_56.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_57.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_58.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_59.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_60.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_61.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_62.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_63.consumed wall_s=0.040
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_64.consumed wall_s=0.222
+SS_WAVE w=2/25 bands=54 wall=134.11 scan=3.14 | band_sum read=29.77 sort=841.08 write=4.65 | band_max read=0.75 sort=60.25 write=0.21 | fd_live=6 fd_peak=43
+TAPE_DEPTH_HISTOGRAM wave=2 depth24=50 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=2 band=0 rows=11596358 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=1 rows=11789711 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=2 rows=11756206 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=3 rows=11411073 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=4 rows=11476529 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=5 rows=11502921 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=6 rows=11472716 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=7 rows=12025718 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=8 rows=11603486 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=9 rows=11461947 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=10 rows=11540492 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=11 rows=11800054 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=12 rows=11760224 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=13 rows=11606425 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=14 rows=11565410 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=15 rows=11397157 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=16 rows=11554876 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=17 rows=11390893 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=18 rows=11467081 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=19 rows=11659521 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=20 rows=11446702 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=21 rows=11873857 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=22 rows=11595596 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=23 rows=11870315 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=24 rows=11521854 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=25 rows=11758964 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=26 rows=11728206 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=27 rows=11635866 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=28 rows=11461360 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=29 rows=11563924 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=30 rows=11482582 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=31 rows=11765217 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=32 rows=11590161 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=33 rows=11504782 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=34 rows=11637090 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=35 rows=11756363 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=36 rows=11606045 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=37 rows=11633067 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=38 rows=11655202 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=39 rows=11525810 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=40 rows=11758969 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=41 rows=11219689 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=42 rows=11737403 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=43 rows=12077827 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=44 rows=11581172 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=45 rows=11499651 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=46 rows=11746936 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=47 rows=11698990 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=48 rows=11725928 target=14508614 ok=1
+TAPE_ROW_BOUND wave=2 band=49 rows=8766490 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_57.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_58.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_59.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_60.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_61.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_62.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_63.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_64.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_65.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=65 rows=11596358 read_s=1.015005 sort_s=5.803176 write_s=0.108818
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_65.consumed wall_s=2.279
+SS_BAND band=66 rows=11789711 read_s=0.833929 sort_s=6.280624 write_s=0.092324
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_66.consumed wall_s=0.353
+SS_BAND band=67 rows=11756206 read_s=0.806108 sort_s=6.637055 write_s=0.090593
+SS_BAND band=68 rows=11411073 read_s=0.567869 sort_s=7.207418 write_s=0.088628
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_67.consumed wall_s=0.000
+SS_BAND band=69 rows=11476529 read_s=0.767941 sort_s=7.477112 write_s=0.240524
+SS_BAND band=70 rows=11502921 read_s=0.648601 sort_s=6.468822 write_s=0.224866
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_68.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_69.consumed wall_s=0.000
+SS_BAND band=71 rows=11472716 read_s=0.619604 sort_s=7.027557 write_s=0.089867
+SS_BAND band=72 rows=12025718 read_s=0.659091 sort_s=7.303988 write_s=0.092322
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_70.consumed wall_s=0.000
+SS_BAND band=73 rows=11603486 read_s=0.719563 sort_s=7.611505 write_s=0.131760
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_71.consumed wall_s=0.000
+SS_BAND band=74 rows=11461947 read_s=0.665484 sort_s=7.076184 write_s=0.111983
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_72.consumed wall_s=0.000
+SS_BAND band=75 rows=11540492 read_s=0.810010 sort_s=7.065194 write_s=0.177561
+SS_BAND band=76 rows=11800054 read_s=0.893938 sort_s=7.516706 write_s=0.177517
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_73.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_74.consumed wall_s=0.000
+SS_BAND band=77 rows=11760224 read_s=1.143542 sort_s=8.279979 write_s=0.299342
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_75.consumed wall_s=0.000
+SS_BAND band=78 rows=11606425 read_s=0.960208 sort_s=9.406960 write_s=0.138994
+SS_BAND band=79 rows=11565410 read_s=1.001650 sort_s=7.483373 write_s=0.103322
+SS_BAND band=80 rows=11397157 read_s=0.784740 sort_s=6.443594 write_s=0.190260
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_76.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_77.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_78.consumed wall_s=0.000
+SS_BAND band=81 rows=11554876 read_s=0.671496 sort_s=9.060884 write_s=0.256550
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_79.consumed wall_s=0.000
+SS_BAND band=82 rows=11390893 read_s=1.042011 sort_s=9.036969 write_s=0.191292
+SS_BAND band=83 rows=11467081 read_s=1.078178 sort_s=8.180308 write_s=0.168936
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_80.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_81.consumed wall_s=0.000
+SS_BAND band=84 rows=11659521 read_s=1.143941 sort_s=9.184244 write_s=0.163613
+SS_BAND band=85 rows=11446702 read_s=0.760211 sort_s=7.674861 write_s=0.218967
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_82.consumed wall_s=0.000
+SS_BAND band=86 rows=11873857 read_s=1.066767 sort_s=7.777992 write_s=0.170554
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_83.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_84.consumed wall_s=0.000
+SS_BAND band=87 rows=11595596 read_s=0.842084 sort_s=8.342523 write_s=0.216813
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_85.consumed wall_s=0.000
+SS_BAND band=88 rows=11870315 read_s=0.647934 sort_s=9.830124 write_s=0.116000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_86.consumed wall_s=0.000
+SS_BAND band=89 rows=11521854 read_s=1.102642 sort_s=9.053668 write_s=0.165331
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_87.consumed wall_s=0.000
+SS_BAND band=90 rows=11758964 read_s=0.664452 sort_s=7.826517 write_s=0.095481
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_88.consumed wall_s=0.000
+SS_BAND band=91 rows=11728206 read_s=1.032584 sort_s=8.667442 write_s=0.182742
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_89.consumed wall_s=0.000
+SS_BAND band=92 rows=11635866 read_s=1.137900 sort_s=9.948765 write_s=0.126434
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_90.consumed wall_s=0.000
+SS_BAND band=93 rows=11461360 read_s=1.455028 sort_s=8.249329 write_s=0.176404
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_91.consumed wall_s=0.000
+SS_BAND band=94 rows=11563924 read_s=0.698473 sort_s=8.853485 write_s=0.125564
+SS_BAND band=95 rows=11482582 read_s=0.906596 sort_s=7.811465 write_s=0.087469
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_92.consumed wall_s=0.000
+SS_BAND band=96 rows=11765217 read_s=0.881972 sort_s=6.891810 write_s=0.090220
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_93.consumed wall_s=0.000
+SS_BAND band=97 rows=11590161 read_s=1.059808 sort_s=5.641368 write_s=0.218065
+SS_BAND band=98 rows=11504782 read_s=0.902993 sort_s=5.788442 write_s=0.095766
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_94.consumed wall_s=0.000
+SS_BAND band=99 rows=11637090 read_s=0.740254 sort_s=5.534339 write_s=0.090719
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_95.consumed wall_s=0.000
+SS_BAND band=100 rows=11756363 read_s=0.758278 sort_s=5.810467 write_s=0.091601
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_96.consumed wall_s=0.000
+SS_BAND band=101 rows=11606045 read_s=0.623150 sort_s=5.545540 write_s=0.099789
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_97.consumed wall_s=0.000
+SS_BAND band=102 rows=11633067 read_s=0.831242 sort_s=6.081715 write_s=0.124845
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_98.consumed wall_s=0.000
+SS_BAND band=103 rows=11655202 read_s=0.506373 sort_s=6.543626 write_s=0.142388
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_99.consumed wall_s=0.000
+SS_BAND band=104 rows=11525810 read_s=0.728034 sort_s=6.783931 write_s=0.120975
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_100.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_101.consumed wall_s=0.000
+SS_BAND band=105 rows=11758969 read_s=0.853034 sort_s=7.504019 write_s=0.140037
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_102.consumed wall_s=0.000
+SS_BAND band=106 rows=11219689 read_s=0.899976 sort_s=7.504290 write_s=0.134174
+SS_BAND band=107 rows=11737403 read_s=0.636125 sort_s=6.077045 write_s=0.128253
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_103.consumed wall_s=0.000
+SS_BAND band=108 rows=12077827 read_s=0.867892 sort_s=5.268612 write_s=0.122492
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_104.consumed wall_s=0.000
+SS_BAND band=109 rows=11581172 read_s=0.850074 sort_s=5.791626 write_s=0.117601
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_105.consumed wall_s=0.000
+SS_BAND band=110 rows=11499651 read_s=1.013905 sort_s=5.551343 write_s=0.115387
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_106.consumed wall_s=0.000
+SS_BAND band=111 rows=11746936 read_s=0.787540 sort_s=6.197653 write_s=0.109540
+SS_BAND band=112 rows=11698990 read_s=0.895153 sort_s=6.001184 write_s=0.119985
+SS_BAND band=113 rows=11725928 read_s=0.570442 sort_s=5.358862 write_s=0.090453
+SS_BAND band=114 rows=8766490 read_s=0.602521 sort_s=3.797329 write_s=0.067296
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_65.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_66.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_67.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_68.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_69.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_70.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_71.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_72.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_73.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_74.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_75.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_76.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_77.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_78.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_79.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_80.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_81.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_82.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_83.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_84.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_85.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_86.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_87.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_88.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_89.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_90.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_91.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_92.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_93.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_94.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_95.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_96.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_97.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_98.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_99.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_100.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_101.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_102.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_103.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_104.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_105.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_106.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_107.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_108.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_109.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_110.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_111.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_112.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_113.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_114.consumed wall_s=1.148
+SS_WAVE w=3/25 bands=50 wall=109.52 scan=3.19 | band_sum read=42.16 sort=358.26 write=7.04 | band_max read=1.46 sort=9.95 write=0.30 | fd_live=6 fd_peak=43
+TAPE_DEPTH_HISTOGRAM wave=3 depth24=48 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=3 band=0 rows=11696890 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=1 rows=11557623 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=2 rows=11780800 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=3 rows=11349255 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=4 rows=11643225 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=5 rows=11716346 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=6 rows=11711343 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=7 rows=11585609 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=8 rows=11655529 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=9 rows=11532262 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=10 rows=11740248 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=11 rows=11712259 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=12 rows=11648983 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=13 rows=11583170 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=14 rows=11554392 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=15 rows=11448665 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=16 rows=11385116 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=17 rows=11641226 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=18 rows=11889661 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=19 rows=11637413 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=20 rows=11382680 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=21 rows=11307997 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=22 rows=11635064 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=23 rows=11614847 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=24 rows=11712792 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=25 rows=11817664 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=26 rows=11463768 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=27 rows=11788115 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=28 rows=11969430 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=29 rows=11487481 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=30 rows=11362204 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=31 rows=11387589 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=32 rows=11291735 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=33 rows=11451277 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=34 rows=11547491 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=35 rows=11650478 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=36 rows=11532716 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=37 rows=11596715 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=38 rows=11725669 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=39 rows=11611393 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=40 rows=11498517 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=41 rows=11889219 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=42 rows=11561415 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=43 rows=11650054 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=44 rows=11321669 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=45 rows=11758546 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=46 rows=11407877 target=14508614 ok=1
+TAPE_ROW_BOUND wave=3 band=47 rows=8861219 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_107.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_108.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_109.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_110.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_111.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_112.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_113.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_114.consumed wall_s=0.000
+SS_BAND band=115 rows=11696890 read_s=0.659648 sort_s=6.775022 write_s=0.145744
+SS_BAND band=116 rows=11557623 read_s=0.870893 sort_s=6.960715 write_s=0.107335
+SS_BAND band=117 rows=11780800 read_s=0.782820 sort_s=7.381510 write_s=0.108828
+SS_BAND band=118 rows=11349255 read_s=0.701083 sort_s=7.767135 write_s=0.106406
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_115.consumed wall_s=0.000
+SS_BAND band=119 rows=11643225 read_s=0.894077 sort_s=6.872669 write_s=0.126807
+SS_BAND band=120 rows=11716346 read_s=0.813145 sort_s=6.187894 write_s=0.090207
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_116.consumed wall_s=0.000
+SS_BAND band=121 rows=11711343 read_s=0.770977 sort_s=5.449633 write_s=0.092233
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_117.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_118.consumed wall_s=0.000
+SS_BAND band=122 rows=11585609 read_s=0.796396 sort_s=5.951028 write_s=0.117388
+SS_BAND band=123 rows=11655529 read_s=0.749414 sort_s=5.011596 write_s=0.091998
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_119.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_120.consumed wall_s=0.000
+SS_BAND band=124 rows=11532262 read_s=0.811525 sort_s=6.181072 write_s=0.127087
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_121.consumed wall_s=0.000
+SS_BAND band=125 rows=11740248 read_s=0.514666 sort_s=5.361152 write_s=0.089501
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_122.consumed wall_s=0.000
+SS_BAND band=126 rows=11712259 read_s=0.598562 sort_s=5.569380 write_s=0.091604
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_123.consumed wall_s=0.000
+SS_BAND band=127 rows=11648983 read_s=0.644201 sort_s=6.294903 write_s=0.095211
+SS_BAND band=128 rows=11583170 read_s=0.764007 sort_s=5.262668 write_s=0.096728
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_124.consumed wall_s=0.000
+SS_BAND band=129 rows=11554392 read_s=0.649246 sort_s=5.390874 write_s=0.095383
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_125.consumed wall_s=0.000
+SS_BAND band=130 rows=11448665 read_s=0.698209 sort_s=5.791605 write_s=0.087806
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_126.consumed wall_s=0.000
+SS_BAND band=131 rows=11385116 read_s=0.709926 sort_s=4.417277 write_s=0.089203
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_127.consumed wall_s=0.000
+SS_BAND band=132 rows=11641226 read_s=0.705037 sort_s=4.974347 write_s=0.090755
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_128.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_129.consumed wall_s=0.000
+SS_BAND band=133 rows=11889661 read_s=0.956347 sort_s=6.191845 write_s=0.120415
+SS_BAND band=134 rows=11637413 read_s=0.698049 sort_s=5.261361 write_s=0.091144
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_130.consumed wall_s=0.000
+SS_BAND band=135 rows=11382680 read_s=0.475142 sort_s=5.145426 write_s=0.113501
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_131.consumed wall_s=0.000
+SS_BAND band=136 rows=11307997 read_s=0.736256 sort_s=5.478724 write_s=0.086933
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_132.consumed wall_s=0.000
+SS_BAND band=137 rows=11635064 read_s=0.729824 sort_s=5.269391 write_s=0.089120
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_133.consumed wall_s=0.000
+SS_BAND band=138 rows=11614847 read_s=0.708522 sort_s=5.067117 write_s=0.088947
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_134.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_135.consumed wall_s=0.000
+SS_BAND band=139 rows=11712792 read_s=0.826003 sort_s=6.402879 write_s=0.114132
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_136.consumed wall_s=0.000
+SS_BAND band=140 rows=11817664 read_s=0.698992 sort_s=6.017496 write_s=0.091480
+SS_BAND band=141 rows=11463768 read_s=0.481177 sort_s=5.944390 write_s=0.090325
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_137.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_138.consumed wall_s=0.000
+SS_BAND band=142 rows=11788115 read_s=0.725834 sort_s=6.216078 write_s=0.092553
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_139.consumed wall_s=0.000
+SS_BAND band=143 rows=11969430 read_s=0.731181 sort_s=6.199168 write_s=0.091923
+SS_BAND band=144 rows=11487481 read_s=0.479811 sort_s=5.837272 write_s=0.087990
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_140.consumed wall_s=0.000
+SS_BAND band=145 rows=11362204 read_s=0.512155 sort_s=5.568530 write_s=0.087528
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_141.consumed wall_s=0.000
+SS_BAND band=146 rows=11387589 read_s=0.695909 sort_s=5.245201 write_s=0.088478
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_142.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_143.consumed wall_s=0.000
+SS_BAND band=147 rows=11291735 read_s=0.816773 sort_s=5.998823 write_s=0.114271
+SS_BAND band=148 rows=11451277 read_s=0.658776 sort_s=4.905986 write_s=0.089392
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_144.consumed wall_s=0.000
+SS_BAND band=149 rows=11547491 read_s=0.711749 sort_s=5.169471 write_s=0.088065
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_145.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_146.consumed wall_s=0.000
+SS_BAND band=150 rows=11650478 read_s=0.766303 sort_s=5.727461 write_s=0.174636
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_147.consumed wall_s=0.000
+SS_BAND band=151 rows=11532716 read_s=0.850213 sort_s=5.739568 write_s=0.201939
+SS_BAND band=152 rows=11596715 read_s=0.589935 sort_s=6.052510 write_s=0.091456
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_148.consumed wall_s=0.000
+SS_BAND band=153 rows=11725669 read_s=0.723671 sort_s=5.596425 write_s=0.095393
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_149.consumed wall_s=0.000
+SS_BAND band=154 rows=11611393 read_s=0.676447 sort_s=5.504541 write_s=0.118844
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_150.consumed wall_s=0.000
+SS_BAND band=155 rows=11498517 read_s=0.714110 sort_s=5.529748 write_s=0.088008
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_151.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_152.consumed wall_s=0.000
+SS_BAND band=156 rows=11889219 read_s=0.900873 sort_s=5.764781 write_s=0.137991
+SS_BAND band=157 rows=11561415 read_s=0.470982 sort_s=5.453186 write_s=0.098241
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_153.consumed wall_s=0.000
+SS_BAND band=158 rows=11650054 read_s=0.817205 sort_s=5.695989 write_s=0.117055
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_154.consumed wall_s=0.000
+SS_BAND band=159 rows=11321669 read_s=0.726785 sort_s=5.657919 write_s=0.088066
+SS_BAND band=160 rows=11758546 read_s=0.706997 sort_s=5.937658 write_s=0.102268
+SS_BAND band=161 rows=11407877 read_s=0.566681 sort_s=6.990392 write_s=0.090734
+SS_BAND band=162 rows=8861219 read_s=0.428833 sort_s=5.018785 write_s=0.070502
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_115.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_116.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_117.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_118.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_119.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_120.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_121.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_122.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_123.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_124.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_125.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_126.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_127.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_128.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_129.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_130.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_131.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_132.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_133.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_134.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_135.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_136.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_137.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_138.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_139.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_140.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_141.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_142.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_143.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_144.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_145.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_146.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_147.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_148.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_149.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_150.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_151.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_152.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_153.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_154.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_155.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_156.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_157.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_158.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_159.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_160.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_161.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_162.consumed wall_s=0.030
+SS_WAVE w=4/25 bands=48 wall=105.73 scan=3.21 | band_sum read=33.72 sort=278.19 write=4.95 | band_max read=0.96 sort=7.77 write=0.20 | fd_live=6 fd_peak=46
+TAPE_DEPTH_HISTOGRAM wave=4 depth24=47 depth48=2 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=4 band=0 rows=11568279 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=1 rows=11491707 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=2 rows=11608150 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=3 rows=12015132 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=4 rows=11369438 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=5 rows=11726516 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=6 rows=11371373 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=7 rows=11759038 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=8 rows=11619784 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=9 rows=11783817 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=10 rows=11460246 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=11 rows=11597119 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=12 rows=11301398 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=13 rows=11512936 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=14 rows=11402706 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=15 rows=11448890 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=16 rows=11564338 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=17 rows=11601171 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=18 rows=11937708 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=19 rows=11756146 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=20 rows=11316594 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=21 rows=11674568 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=22 rows=11484582 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=23 rows=11509635 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=24 rows=11485098 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=25 rows=3820723 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=26 rows=7110244 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=27 rows=9260481 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=28 rows=11565907 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=29 rows=11638316 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=30 rows=11387126 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=31 rows=11555758 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=32 rows=11618814 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=33 rows=11826158 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=34 rows=11446573 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=35 rows=11804479 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=36 rows=11380472 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=37 rows=11556930 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=38 rows=11925175 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=39 rows=11570666 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=40 rows=11575728 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=41 rows=11533428 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=42 rows=11673725 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=43 rows=11647896 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=44 rows=11641825 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=45 rows=11797453 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=46 rows=11412529 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=47 rows=11408132 target=14508614 ok=1
+TAPE_ROW_BOUND wave=4 band=48 rows=10062121 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_155.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_156.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_157.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_158.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_159.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_160.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_161.consumed wall_s=0.000
+SS_BAND band=163 rows=11568279 read_s=0.544043 sort_s=6.053771 write_s=0.091939
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_162.consumed wall_s=0.000
+SS_BAND band=164 rows=11491707 read_s=0.714202 sort_s=7.381210 write_s=0.093719
+SS_BAND band=165 rows=11608150 read_s=0.805149 sort_s=8.090285 write_s=0.116677
+SS_BAND band=166 rows=12015132 read_s=0.750392 sort_s=8.495698 write_s=0.095993
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_163.consumed wall_s=0.000
+SS_BAND band=167 rows=11369438 read_s=0.874880 sort_s=6.398262 write_s=0.116957
+SS_BAND band=168 rows=11726516 read_s=0.511376 sort_s=5.024235 write_s=0.099189
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_164.consumed wall_s=0.000
+SS_BAND band=169 rows=11371373 read_s=0.756466 sort_s=4.438545 write_s=0.119589
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_165.consumed wall_s=0.000
+SS_BAND band=170 rows=11759038 read_s=0.789018 sort_s=5.401984 write_s=0.095981
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_166.consumed wall_s=0.000
+SS_BAND band=171 rows=11619784 read_s=0.712011 sort_s=4.787517 write_s=0.096172
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_167.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_168.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_169.consumed wall_s=0.000
+SS_BAND band=172 rows=11783817 read_s=0.654687 sort_s=6.172179 write_s=0.114066
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_170.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_171.consumed wall_s=0.000
+SS_BAND band=173 rows=11460246 read_s=0.668965 sort_s=6.647968 write_s=0.106187
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_172.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_173.consumed wall_s=0.000
+SS_BAND band=174 rows=11597119 read_s=0.683685 sort_s=6.082002 write_s=0.102086
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_174.consumed wall_s=0.000
+SS_BAND band=175 rows=11301398 read_s=0.669661 sort_s=5.888774 write_s=0.099016
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_175.consumed wall_s=0.000
+SS_BAND band=176 rows=11512936 read_s=0.665346 sort_s=6.790972 write_s=0.123674
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_176.consumed wall_s=0.725
+SS_BAND band=177 rows=11402706 read_s=0.602507 sort_s=6.586058 write_s=0.100931
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_177.consumed wall_s=0.000
+SS_BAND band=178 rows=11448890 read_s=0.567402 sort_s=6.108069 write_s=0.103988
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_178.consumed wall_s=0.000
+SS_BAND band=179 rows=11564338 read_s=0.649118 sort_s=6.667412 write_s=0.104842
+SS_BAND band=180 rows=11601171 read_s=0.628070 sort_s=6.064579 write_s=0.107237
+SS_BAND band=181 rows=11937708 read_s=0.734188 sort_s=5.759810 write_s=0.101461
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_179.consumed wall_s=0.000
+SS_BAND band=182 rows=11756146 read_s=0.777855 sort_s=6.434123 write_s=0.099541
+SS_BAND band=183 rows=11316594 read_s=0.675677 sort_s=6.231243 write_s=0.090069
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_180.consumed wall_s=0.000
+SS_BAND band=184 rows=11674568 read_s=0.721558 sort_s=6.032464 write_s=0.089729
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_181.consumed wall_s=0.000
+SS_BAND band=185 rows=11484582 read_s=0.788994 sort_s=5.327141 write_s=0.090411
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_182.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_183.consumed wall_s=0.000
+SS_BAND band=186 rows=11509635 read_s=0.738734 sort_s=5.359536 write_s=0.098570
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_184.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_185.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_186.consumed wall_s=0.000
+SS_BAND band=187 rows=11485098 read_s=0.768144 sort_s=9.305481 write_s=0.094668
+SS_BAND band=188 rows=3820723 read_s=0.255208 sort_s=8.895605 write_s=0.028158
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_187.consumed wall_s=0.000
+SS_BAND band=189 rows=7110244 read_s=0.440815 sort_s=10.236275 write_s=0.046275
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_188.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_189.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_190.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=190 rows=9260481 read_s=0.447496 sort_s=59.354669 write_s=0.056958
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_190.consumed wall_s=44.972
+SS_BAND band=191 rows=11565907 read_s=0.676028 sort_s=57.578163 write_s=0.090914
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_191.consumed wall_s=0.494
+SS_BAND band=192 rows=11638316 read_s=0.697550 sort_s=55.989383 write_s=0.116316
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_192.consumed wall_s=0.604
+SS_BAND band=193 rows=11387126 read_s=0.634648 sort_s=54.512485 write_s=0.091008
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_193.consumed wall_s=0.443
+SS_BAND band=194 rows=11555758 read_s=0.730284 sort_s=52.707309 write_s=0.092411
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_194.consumed wall_s=0.342
+SS_BAND band=195 rows=11618814 read_s=0.525202 sort_s=51.124109 write_s=0.093768
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_195.consumed wall_s=0.474
+SS_BAND band=196 rows=11826158 read_s=0.889608 sort_s=48.730702 write_s=0.122818
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_196.consumed wall_s=0.393
+SS_BAND band=197 rows=11446573 read_s=0.697547 sort_s=46.984525 write_s=0.095593
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_197.consumed wall_s=0.000
+SS_BAND band=198 rows=11804479 read_s=0.760210 sort_s=5.501827 write_s=0.120859
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_198.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_198.consumed wall_s=2.068
+SS_BAND band=199 rows=11380472 read_s=0.892311 sort_s=5.747341 write_s=0.115048
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_199.consumed wall_s=0.091
+SS_BAND band=200 rows=11556930 read_s=0.817586 sort_s=6.852340 write_s=0.091908
+SS_BAND band=201 rows=11925175 read_s=0.674001 sort_s=6.972103 write_s=0.094666
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_200.consumed wall_s=0.000
+SS_BAND band=202 rows=11570666 read_s=0.557192 sort_s=7.644769 write_s=0.097812
+SS_BAND band=203 rows=11575728 read_s=0.593080 sort_s=8.276964 write_s=0.092953
+SS_BAND band=204 rows=11533428 read_s=0.545882 sort_s=8.621878 write_s=0.091658
+SS_BAND band=205 rows=11673725 read_s=0.545077 sort_s=7.973019 write_s=0.094456
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_201.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_202.consumed wall_s=0.000
+SS_BAND band=206 rows=11647896 read_s=0.762264 sort_s=8.296436 write_s=0.092475
+SS_BAND band=207 rows=11641825 read_s=0.591812 sort_s=6.773290 write_s=0.093621
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_203.consumed wall_s=0.000
+SS_BAND band=208 rows=11797453 read_s=0.899048 sort_s=8.463446 write_s=0.264709
+SS_BAND band=209 rows=11412529 read_s=0.611772 sort_s=6.394923 write_s=0.123875
+SS_BAND band=210 rows=11408132 read_s=0.564281 sort_s=5.337135 write_s=0.091022
+SS_BAND band=211 rows=10062121 read_s=0.698003 sort_s=4.110564 write_s=0.080954
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_163.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_164.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_165.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_166.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_167.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_168.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_169.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_170.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_171.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_172.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_173.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_174.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_175.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_176.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_177.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_178.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_179.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_180.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_181.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_182.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_183.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_184.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_185.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_186.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_187.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_188.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_189.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_190.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_191.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_192.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_193.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_194.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_195.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_196.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_197.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_198.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_199.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_200.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_201.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_202.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_203.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_204.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_205.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_206.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_207.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_208.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_209.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_210.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_211.consumed wall_s=0.030
+SS_WAVE w=5/25 bands=49 wall=127.25 scan=2.46 | band_sum read=32.96 sort=700.61 write=4.93 | band_max read=0.90 sort=59.35 write=0.26 | fd_live=6 fd_peak=46
+TAPE_DEPTH_HISTOGRAM wave=5 depth24=50 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=5 band=0 rows=11662121 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=1 rows=11600036 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=2 rows=11548563 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=3 rows=11754071 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=4 rows=11820415 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=5 rows=11687676 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=6 rows=11472571 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=7 rows=11419128 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=8 rows=11787636 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=9 rows=11722441 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=10 rows=11565849 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=11 rows=11800488 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=12 rows=11691850 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=13 rows=11572872 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=14 rows=11499057 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=15 rows=11741747 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=16 rows=11405244 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=17 rows=11611632 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=18 rows=11938411 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=19 rows=11292062 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=20 rows=11587851 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=21 rows=11308590 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=22 rows=11632490 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=23 rows=11497963 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=24 rows=11576388 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=25 rows=11226214 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=26 rows=11576867 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=27 rows=11561593 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=28 rows=11742751 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=29 rows=11748637 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=30 rows=11261614 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=31 rows=12014660 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=32 rows=11691008 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=33 rows=11547479 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=34 rows=11488817 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=35 rows=11507592 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=36 rows=11643371 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=37 rows=11430828 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=38 rows=11830025 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=39 rows=11711825 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=40 rows=11508007 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=41 rows=11581144 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=42 rows=11642141 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=43 rows=11793045 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=44 rows=11775279 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=45 rows=11736133 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=46 rows=11716500 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=47 rows=11741941 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=48 rows=12109222 target=14508614 ok=1
+TAPE_ROW_BOUND wave=5 band=49 rows=7151335 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_204.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_205.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_206.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_207.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_208.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_209.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_210.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_211.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_212.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=212 rows=11662121 read_s=0.637295 sort_s=5.338098 write_s=0.095532
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_212.consumed wall_s=2.199
+SS_BAND band=213 rows=11600036 read_s=0.557886 sort_s=5.884349 write_s=0.093160
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_213.consumed wall_s=0.464
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_214.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=214 rows=11548563 read_s=0.779349 sort_s=8.839249 write_s=0.116740
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_214.consumed wall_s=2.751
+SS_BAND band=215 rows=11754071 read_s=0.595739 sort_s=9.473450 write_s=0.093620
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_215.consumed wall_s=0.434
+SS_BAND band=216 rows=11820415 read_s=0.611738 sort_s=9.961561 write_s=0.096184
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_216.consumed wall_s=0.504
+SS_BAND band=217 rows=11687676 read_s=0.558860 sort_s=8.810931 write_s=0.093382
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_217.consumed wall_s=0.000
+SS_BAND band=218 rows=11472571 read_s=0.536967 sort_s=8.355544 write_s=0.091294
+SS_BAND band=219 rows=11419128 read_s=0.503404 sort_s=7.613273 write_s=0.092365
+SS_BAND band=220 rows=11787636 read_s=0.543209 sort_s=5.838094 write_s=0.092517
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_218.consumed wall_s=0.000
+SS_BAND band=221 rows=11722441 read_s=0.506067 sort_s=5.465600 write_s=0.093221
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_219.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_220.consumed wall_s=0.000
+SS_BAND band=222 rows=11565849 read_s=0.549248 sort_s=7.626452 write_s=0.092359
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_221.consumed wall_s=0.000
+SS_BAND band=223 rows=11800488 read_s=0.566122 sort_s=7.773492 write_s=0.095091
+SS_BAND band=224 rows=11691850 read_s=0.556737 sort_s=7.442678 write_s=0.097627
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_222.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_223.consumed wall_s=0.000
+SS_BAND band=225 rows=11572872 read_s=0.772486 sort_s=8.535515 write_s=0.121750
+SS_BAND band=226 rows=11499057 read_s=0.544949 sort_s=8.401814 write_s=0.094079
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_224.consumed wall_s=0.000
+SS_BAND band=227 rows=11741747 read_s=0.621210 sort_s=8.247766 write_s=0.093739
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_225.consumed wall_s=0.000
+SS_BAND band=228 rows=11405244 read_s=0.570103 sort_s=7.462484 write_s=0.091656
+SS_BAND band=229 rows=11611632 read_s=0.692213 sort_s=5.817190 write_s=0.094814
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_226.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_227.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_228.consumed wall_s=0.000
+SS_BAND band=230 rows=11938411 read_s=0.697544 sort_s=9.285902 write_s=0.122792
+SS_BAND band=231 rows=11292062 read_s=0.730109 sort_s=7.681887 write_s=0.165752
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_229.consumed wall_s=0.000
+SS_BAND band=232 rows=11587851 read_s=0.630983 sort_s=6.276675 write_s=0.096846
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_230.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_231.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_232.consumed wall_s=0.000
+SS_BAND band=233 rows=11308590 read_s=0.649806 sort_s=7.325464 write_s=0.093361
+SS_BAND band=234 rows=11632490 read_s=0.569743 sort_s=6.636502 write_s=0.094338
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_233.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_234.consumed wall_s=0.000
+SS_BAND band=235 rows=11497963 read_s=0.552220 sort_s=6.431443 write_s=0.115928
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_235.consumed wall_s=0.000
+SS_BAND band=236 rows=11576388 read_s=0.648896 sort_s=6.481270 write_s=0.098547
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_236.consumed wall_s=0.050
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_237.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=237 rows=11226214 read_s=0.536100 sort_s=10.357915 write_s=0.091688
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_237.consumed wall_s=4.786
+SS_BAND band=238 rows=11576867 read_s=0.657259 sort_s=10.475585 write_s=0.094152
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_238.consumed wall_s=0.706
+SS_BAND band=239 rows=11561593 read_s=0.534648 sort_s=10.750962 write_s=0.097896
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_239.consumed wall_s=0.624
+SS_BAND band=240 rows=11742751 read_s=0.697840 sort_s=9.906530 write_s=0.097136
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_240.consumed wall_s=0.726
+SS_BAND band=241 rows=11748637 read_s=0.705848 sort_s=9.094217 write_s=0.096604
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_241.consumed wall_s=0.454
+SS_BAND band=242 rows=11261614 read_s=0.731887 sort_s=8.580411 write_s=0.089677
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_242.consumed wall_s=0.444
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_243.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=243 rows=12014660 read_s=0.908299 sort_s=9.751386 write_s=0.129854
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_243.consumed wall_s=2.261
+SS_BAND band=244 rows=11691008 read_s=0.554137 sort_s=9.631725 write_s=0.093064
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_244.consumed wall_s=0.362
+SS_BAND band=245 rows=11547479 read_s=0.567314 sort_s=6.821507 write_s=0.097703
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_245.consumed wall_s=1.997
+SS_BAND band=246 rows=11488817 read_s=0.706799 sort_s=6.625632 write_s=0.118960
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_246.consumed wall_s=0.666
+SS_BAND band=247 rows=11507592 read_s=0.574577 sort_s=6.731299 write_s=0.099236
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_247.consumed wall_s=0.575
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_248.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=248 rows=11643371 read_s=0.673244 sort_s=8.115502 write_s=0.098721
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_248.consumed wall_s=2.248
+SS_BAND band=249 rows=11430828 read_s=0.539695 sort_s=8.594881 write_s=0.094581
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_249.consumed wall_s=0.767
+SS_BAND band=250 rows=11830025 read_s=0.485235 sort_s=9.045684 write_s=0.099205
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_250.consumed wall_s=0.847
+SS_BAND band=251 rows=11711825 read_s=0.701284 sort_s=7.273020 write_s=0.097427
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_251.consumed wall_s=0.694
+SS_BAND band=252 rows=11508007 read_s=0.562880 sort_s=7.868751 write_s=0.133857
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_252.consumed wall_s=0.858
+SS_BAND band=253 rows=11581144 read_s=0.573844 sort_s=6.731964 write_s=0.096889
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_253.consumed wall_s=0.837
+SS_BAND band=254 rows=11642141 read_s=0.578492 sort_s=7.595009 write_s=0.100155
+SS_BAND band=255 rows=11793045 read_s=0.738034 sort_s=7.347215 write_s=0.105025
+SS_BAND band=256 rows=11775279 read_s=0.721544 sort_s=8.167352 write_s=0.095304
+SS_BAND band=257 rows=11736133 read_s=0.721501 sort_s=8.731725 write_s=0.119431
+SS_BAND band=258 rows=11716500 read_s=0.715837 sort_s=8.255683 write_s=0.091959
+SS_BAND band=259 rows=11741941 read_s=0.576329 sort_s=8.444862 write_s=0.093557
+SS_BAND band=260 rows=12109222 read_s=0.585649 sort_s=8.193125 write_s=0.096879
+SS_BAND band=261 rows=7151335 read_s=0.289494 sort_s=7.959668 write_s=0.056180
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_212.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_213.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_214.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_215.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_216.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_217.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_218.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_219.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_220.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_221.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_222.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_223.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_224.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_225.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_226.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_227.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_228.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_229.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_230.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_231.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_232.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_233.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_234.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_235.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_236.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_237.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_238.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_239.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_240.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_241.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_242.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_243.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_244.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_245.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_246.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_247.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_248.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_249.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_250.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_251.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_252.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_253.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_254.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_255.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_256.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_257.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_258.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_259.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_260.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_261.consumed wall_s=0.050
+SS_WAVE w=6/25 bands=50 wall=72.14 scan=2.52 | band_sum read=30.82 sort=398.06 write=5.01 | band_max read=0.91 sort=10.75 write=0.17 | fd_live=6 fd_peak=48
+TAPE_DEPTH_HISTOGRAM wave=6 depth24=8 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=6 band=0 rows=11520174 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=1 rows=12085409 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=2 rows=11330040 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=3 rows=11509533 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=4 rows=11469986 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=5 rows=12137876 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=6 rows=11710522 target=14508614 ok=1
+TAPE_ROW_BOUND wave=6 band=7 rows=6417912 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_254.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_255.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_256.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_257.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_258.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_259.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_260.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_261.consumed wall_s=0.000
+SS_BAND band=262 rows=11520174 read_s=0.836286 sort_s=7.562785 write_s=0.104686
+SS_BAND band=263 rows=12085409 read_s=0.858116 sort_s=8.007206 write_s=0.103366
+SS_BAND band=264 rows=11330040 read_s=0.860945 sort_s=8.374921 write_s=0.119329
+SS_BAND band=265 rows=11509533 read_s=0.757096 sort_s=9.084792 write_s=0.096951
+SS_BAND band=266 rows=11469986 read_s=0.665892 sort_s=9.621693 write_s=0.092782
+SS_BAND band=267 rows=12137876 read_s=0.716813 sort_s=10.181515 write_s=0.104538
+SS_BAND band=268 rows=11710522 read_s=0.710673 sort_s=11.088151 write_s=0.105513
+SS_BAND band=269 rows=6417912 read_s=0.564490 sort_s=11.531765 write_s=0.066484
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_262.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_263.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_264.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_265.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_266.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_267.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_268.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_269.consumed wall_s=0.061
+SS_WAVE w=7/25 bands=8 wall=13.51 scan=1.25 | band_sum read=5.97 sort=75.45 write=0.79 | band_max read=0.86 sort=11.53 write=0.12 | fd_live=6 fd_peak=48
+TAPE_DEPTH_HISTOGRAM wave=7 depth24=48 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=7 band=0 rows=11603308 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=1 rows=11633824 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=2 rows=11655717 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=3 rows=11619725 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=4 rows=11820614 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=5 rows=11699544 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=6 rows=11532344 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=7 rows=11387799 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=8 rows=11471918 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=9 rows=11296030 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=10 rows=11558033 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=11 rows=11436570 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=12 rows=11797313 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=13 rows=11934754 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=14 rows=11523770 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=15 rows=11704862 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=16 rows=11466445 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=17 rows=11544006 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=18 rows=11502631 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=19 rows=11593654 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=20 rows=11683393 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=21 rows=11991485 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=22 rows=11810546 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=23 rows=11727856 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=24 rows=11580752 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=25 rows=11779753 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=26 rows=11566471 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=27 rows=11659500 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=28 rows=11804265 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=29 rows=11215962 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=30 rows=11734024 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=31 rows=11709910 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=32 rows=11814312 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=33 rows=11745401 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=34 rows=11565383 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=35 rows=11322797 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=36 rows=11473633 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=37 rows=11717570 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=38 rows=11611331 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=39 rows=11601161 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=40 rows=11628634 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=41 rows=11879977 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=42 rows=11520575 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=43 rows=11649769 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=44 rows=11814649 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=45 rows=11619889 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=46 rows=11792685 target=14508614 ok=1
+TAPE_ROW_BOUND wave=7 band=47 rows=11348161 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_262.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_263.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_264.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_265.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_266.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_267.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_268.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_269.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_270.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=270 rows=11603308 read_s=0.896375 sort_s=5.147374 write_s=0.092838
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_270.consumed wall_s=6.233
+SS_BAND band=271 rows=11633824 read_s=0.722532 sort_s=5.661179 write_s=0.090884
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_271.consumed wall_s=0.323
+SS_BAND band=272 rows=11655717 read_s=0.697457 sort_s=5.984324 write_s=0.088913
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_272.consumed wall_s=0.303
+SS_BAND band=273 rows=11619725 read_s=0.628216 sort_s=7.747904 write_s=0.094338
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_273.consumed wall_s=1.705
+SS_BAND band=274 rows=11820614 read_s=0.657053 sort_s=9.117524 write_s=0.096762
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_274.consumed wall_s=1.402
+SS_BAND band=275 rows=11699544 read_s=0.786616 sort_s=9.360639 write_s=0.104707
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_275.consumed wall_s=0.363
+SS_BAND band=276 rows=11532344 read_s=0.810754 sort_s=9.984756 write_s=0.096195
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_276.consumed wall_s=0.646
+SS_BAND band=277 rows=11387799 read_s=0.848830 sort_s=10.231642 write_s=0.092080
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_277.consumed wall_s=0.272
+SS_BAND band=278 rows=11471918 read_s=0.716456 sort_s=4.982317 write_s=0.093526
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_278.consumed wall_s=0.856
+SS_BAND band=279 rows=11296030 read_s=0.553142 sort_s=5.173431 write_s=0.094698
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_279.consumed wall_s=0.352
+SS_BAND band=280 rows=11558033 read_s=0.561848 sort_s=5.590247 write_s=0.095397
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_280.consumed wall_s=0.737
+SS_BAND band=281 rows=11436570 read_s=0.646520 sort_s=5.020053 write_s=0.094944
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_281.consumed wall_s=1.218
+SS_BAND band=282 rows=11797313 read_s=0.701310 sort_s=4.921013 write_s=0.097241
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_282.consumed wall_s=1.362
+SS_BAND band=283 rows=11934754 read_s=0.529842 sort_s=5.232920 write_s=0.095642
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_283.consumed wall_s=0.494
+SS_BAND band=284 rows=11523770 read_s=0.552554 sort_s=4.933241 write_s=0.094413
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_284.consumed wall_s=0.393
+SS_BAND band=285 rows=11704862 read_s=0.689418 sort_s=5.120143 write_s=0.099112
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_285.consumed wall_s=0.574
+SS_BAND band=286 rows=11466445 read_s=0.719470 sort_s=4.854192 write_s=0.091245
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_286.consumed wall_s=0.615
+SS_BAND band=287 rows=11544006 read_s=0.474567 sort_s=5.403225 write_s=0.095433
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_287.consumed wall_s=0.665
+SS_BAND band=288 rows=11502631 read_s=0.657317 sort_s=5.164650 write_s=0.097841
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_288.consumed wall_s=0.413
+SS_BAND band=289 rows=11593654 read_s=0.546354 sort_s=5.570320 write_s=0.096226
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_289.consumed wall_s=0.292
+SS_BAND band=290 rows=11683393 read_s=0.731331 sort_s=5.284569 write_s=0.092981
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_290.consumed wall_s=0.645
+SS_BAND band=291 rows=11991485 read_s=0.768696 sort_s=5.831365 write_s=0.124849
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_291.consumed wall_s=0.634
+SS_BAND band=292 rows=11810546 read_s=0.888464 sort_s=5.633820 write_s=0.120496
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_292.consumed wall_s=0.302
+SS_BAND band=293 rows=11727856 read_s=0.697874 sort_s=5.559845 write_s=0.093883
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_293.consumed wall_s=0.000
+SS_BAND band=294 rows=11580752 read_s=0.820322 sort_s=5.876130 write_s=0.124579
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_294.consumed wall_s=0.231
+SS_BAND band=295 rows=11779753 read_s=0.621821 sort_s=5.484412 write_s=0.098123
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_295.consumed wall_s=0.000
+SS_BAND band=296 rows=11566471 read_s=0.712814 sort_s=4.797199 write_s=0.094443
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_296.consumed wall_s=0.000
+SS_BAND band=297 rows=11659500 read_s=0.717480 sort_s=5.314871 write_s=0.097115
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_297.consumed wall_s=0.997
+SS_BAND band=298 rows=11804265 read_s=0.752046 sort_s=5.654880 write_s=0.099789
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_298.consumed wall_s=1.502
+SS_BAND band=299 rows=11215962 read_s=0.697297 sort_s=5.455159 write_s=0.112229
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_299.consumed wall_s=0.373
+SS_BAND band=300 rows=11734024 read_s=0.775395 sort_s=5.620214 write_s=0.093935
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_300.consumed wall_s=0.936
+SS_BAND band=301 rows=11709910 read_s=0.776307 sort_s=5.237160 write_s=0.097191
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_301.consumed wall_s=0.363
+SS_BAND band=302 rows=11814312 read_s=0.723754 sort_s=5.021623 write_s=0.100068
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_302.consumed wall_s=0.665
+SS_BAND band=303 rows=11745401 read_s=0.593945 sort_s=5.143756 write_s=0.100278
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_303.consumed wall_s=0.877
+SS_BAND band=304 rows=11565383 read_s=0.712653 sort_s=5.478423 write_s=0.096804
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_304.consumed wall_s=0.656
+SS_BAND band=305 rows=11322797 read_s=0.592819 sort_s=4.920724 write_s=0.092389
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_305.consumed wall_s=0.313
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_306.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=306 rows=11473633 read_s=0.787369 sort_s=5.623418 write_s=0.093267
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_306.consumed wall_s=2.417
+SS_BAND band=307 rows=11717570 read_s=0.859231 sort_s=5.595941 write_s=0.119331
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_307.consumed wall_s=0.434
+SS_BAND band=308 rows=11611331 read_s=0.838916 sort_s=5.728114 write_s=0.114207
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_308.consumed wall_s=1.039
+SS_BAND band=309 rows=11601161 read_s=0.645112 sort_s=5.931597 write_s=0.093799
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_309.consumed wall_s=0.363
+SS_BAND band=310 rows=11628634 read_s=0.493414 sort_s=5.796518 write_s=0.094564
+SS_BAND band=311 rows=11879977 read_s=0.821465 sort_s=5.508219 write_s=0.098159
+SS_BAND band=312 rows=11520575 read_s=0.522129 sort_s=5.869228 write_s=0.096499
+SS_BAND band=313 rows=11649769 read_s=0.688398 sort_s=5.753930 write_s=0.090666
+SS_BAND band=314 rows=11814649 read_s=0.594189 sort_s=4.931235 write_s=0.092365
+SS_BAND band=315 rows=11619889 read_s=0.581846 sort_s=5.259008 write_s=0.090516
+SS_BAND band=316 rows=11792685 read_s=0.598806 sort_s=4.830019 write_s=0.090922
+SS_BAND band=317 rows=11348161 read_s=0.770636 sort_s=4.642332 write_s=0.088186
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_270.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_271.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_272.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_273.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_274.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_275.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_276.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_277.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_278.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_279.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_280.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_281.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_282.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_283.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_284.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_285.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_286.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_287.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_288.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_289.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_290.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_291.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_292.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_293.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_294.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_295.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_296.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_297.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_298.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_299.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_300.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_301.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_302.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_303.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_304.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_305.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_306.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_307.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_308.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_309.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_310.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_311.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_312.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_313.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_314.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_315.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_316.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_317.consumed wall_s=0.050
+SS_WAVE w=8/25 bands=48 wall=45.94 scan=2.83 | band_sum read=33.18 sort=276.98 write=4.70 | band_max read=0.90 sort=10.23 write=0.12 | fd_live=6 fd_peak=48
+TAPE_DEPTH_HISTOGRAM wave=8 depth24=29 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=8 band=0 rows=11280833 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=1 rows=11552670 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=2 rows=11408788 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=3 rows=11443210 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=4 rows=11470965 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=5 rows=11839459 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=6 rows=11391081 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=7 rows=11438718 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=8 rows=11480259 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=9 rows=11471779 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=10 rows=11656850 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=11 rows=11415637 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=12 rows=11743023 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=13 rows=11884447 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=14 rows=11679592 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=15 rows=11554789 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=16 rows=11466517 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=17 rows=11460514 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=18 rows=11633693 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=19 rows=11542618 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=20 rows=11508269 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=21 rows=11697366 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=22 rows=11616188 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=23 rows=11531146 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=24 rows=11545794 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=25 rows=11471705 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=26 rows=11457880 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=27 rows=11448717 target=14508614 ok=1
+TAPE_ROW_BOUND wave=8 band=28 rows=5202131 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_310.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_311.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_312.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_313.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_314.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_315.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_316.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_317.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_318.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=318 rows=11280833 read_s=0.960262 sort_s=5.378844 write_s=0.116387
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_318.consumed wall_s=6.535
+SS_BAND band=319 rows=11552670 read_s=0.706256 sort_s=6.106538 write_s=0.115192
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_319.consumed wall_s=0.494
+SS_BAND band=320 rows=11408788 read_s=1.154598 sort_s=5.970260 write_s=0.113774
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_320.consumed wall_s=0.292
+SS_BAND band=321 rows=11443210 read_s=0.638839 sort_s=6.794444 write_s=0.090776
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_321.consumed wall_s=0.282
+SS_BAND band=322 rows=11470965 read_s=0.859702 sort_s=6.978090 write_s=0.094923
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_322.consumed wall_s=0.414
+SS_BAND band=323 rows=11839459 read_s=0.715612 sort_s=7.558907 write_s=0.096530
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_323.consumed wall_s=0.434
+SS_BAND band=324 rows=11391081 read_s=0.897455 sort_s=7.733544 write_s=0.094949
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_324.consumed wall_s=0.353
+SS_BAND band=325 rows=11438718 read_s=0.887423 sort_s=8.243873 write_s=0.126419
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_325.consumed wall_s=0.535
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_326.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=326 rows=11480259 read_s=0.704796 sort_s=5.557546 write_s=0.099705
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_326.consumed wall_s=3.650
+SS_BAND band=327 rows=11471779 read_s=0.532508 sort_s=5.749256 write_s=0.100988
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_327.consumed wall_s=0.503
+SS_BAND band=328 rows=11656850 read_s=0.623259 sort_s=5.735083 write_s=0.111102
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_328.consumed wall_s=0.383
+SS_BAND band=329 rows=11415637 read_s=0.493416 sort_s=5.938014 write_s=0.107457
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_329.consumed wall_s=0.353
+SS_BAND band=330 rows=11743023 read_s=0.800147 sort_s=5.603809 write_s=0.100883
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_330.consumed wall_s=0.383
+SS_BAND band=331 rows=11884447 read_s=0.745601 sort_s=5.650994 write_s=0.102079
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_331.consumed wall_s=0.424
+SS_BAND band=332 rows=11679592 read_s=0.687926 sort_s=5.941700 write_s=0.101457
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_332.consumed wall_s=0.585
+SS_BAND band=333 rows=11554789 read_s=0.580666 sort_s=5.850507 write_s=0.104019
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_333.consumed wall_s=0.333
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_334.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=334 rows=11466517 read_s=0.496932 sort_s=5.069056 write_s=0.095368
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_334.consumed wall_s=2.793
+SS_BAND band=335 rows=11460514 read_s=0.625954 sort_s=5.383010 write_s=0.096635
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_335.consumed wall_s=0.958
+SS_BAND band=336 rows=11633693 read_s=0.691675 sort_s=5.249245 write_s=0.095163
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_336.consumed wall_s=0.282
+SS_BAND band=337 rows=11542618 read_s=0.605840 sort_s=6.471367 write_s=0.096843
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_337.consumed wall_s=1.501
+SS_BAND band=338 rows=11508269 read_s=0.770127 sort_s=6.352838 write_s=0.102170
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_338.consumed wall_s=0.434
+SS_BAND band=339 rows=11697366 read_s=0.637499 sort_s=6.470071 write_s=0.098480
+SS_BAND band=340 rows=11616188 read_s=0.697298 sort_s=6.225452 write_s=0.103623
+SS_BAND band=341 rows=11531146 read_s=0.762106 sort_s=6.198637 write_s=0.098011
+SS_BAND band=342 rows=11545794 read_s=0.766774 sort_s=5.148886 write_s=0.093126
+SS_BAND band=343 rows=11471705 read_s=0.751278 sort_s=5.322386 write_s=0.115650
+SS_BAND band=344 rows=11457880 read_s=0.595628 sort_s=5.548401 write_s=0.089654
+SS_BAND band=345 rows=11448717 read_s=0.618100 sort_s=5.626097 write_s=0.103990
+SS_BAND band=346 rows=5202131 read_s=0.347585 sort_s=5.607139 write_s=0.051915
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_318.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_319.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_320.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_321.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_322.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_323.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_324.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_325.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_326.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_327.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_328.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_329.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_330.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_331.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_332.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_333.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_334.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_335.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_336.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_337.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_338.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_339.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_340.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_341.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_342.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_343.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_344.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_345.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_346.consumed wall_s=0.141
+SS_WAVE w=9/25 bands=29 wall=30.18 scan=2.08 | band_sum read=20.36 sort=175.46 write=2.92 | band_max read=1.15 sort=8.24 write=0.13 | fd_live=6 fd_peak=48
+TAPE_DEPTH_HISTOGRAM wave=9 depth24=23 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=9 band=0 rows=11635741 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=1 rows=11894991 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=2 rows=11508220 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=3 rows=11349288 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=4 rows=11694557 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=5 rows=11584680 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=6 rows=11616028 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=7 rows=11962931 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=8 rows=11735201 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=9 rows=11620159 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=10 rows=11252906 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=11 rows=11740630 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=12 rows=11680130 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=13 rows=11366642 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=14 rows=11784062 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=15 rows=11461063 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=16 rows=11348865 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=17 rows=11675205 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=18 rows=11567202 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=19 rows=11735466 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=20 rows=11900084 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=21 rows=11364053 target=14508614 ok=1
+TAPE_ROW_BOUND wave=9 band=22 rows=7074166 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_339.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_340.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_341.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_342.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_343.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_344.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_345.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_346.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_347.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=347 rows=11635741 read_s=1.555043 sort_s=5.455327 write_s=0.118666
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_347.consumed wall_s=7.205
+SS_BAND band=348 rows=11894991 read_s=1.034718 sort_s=6.296203 write_s=0.095045
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_348.consumed wall_s=0.302
+SS_BAND band=349 rows=11508220 read_s=1.189841 sort_s=6.456335 write_s=0.089345
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_349.consumed wall_s=0.313
+SS_BAND band=350 rows=11349288 read_s=1.125034 sort_s=6.816004 write_s=0.088897
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_350.consumed wall_s=0.282
+SS_BAND band=351 rows=11694557 read_s=1.317124 sort_s=6.918803 write_s=0.100419
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_351.consumed wall_s=0.322
+SS_BAND band=352 rows=11584680 read_s=1.169469 sort_s=7.404348 write_s=0.108964
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_352.consumed wall_s=0.352
+SS_BAND band=353 rows=11616028 read_s=1.236263 sort_s=7.696348 write_s=0.104240
+SS_BAND band=354 rows=11962931 read_s=1.276053 sort_s=7.952180 write_s=0.104304
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_353.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_354.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_355.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=355 rows=11735201 read_s=0.724396 sort_s=5.670042 write_s=0.098459
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_355.consumed wall_s=2.306
+SS_BAND band=356 rows=11620159 read_s=0.739933 sort_s=5.784925 write_s=0.093655
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_356.consumed wall_s=0.414
+SS_BAND band=357 rows=11252906 read_s=0.793470 sort_s=5.826442 write_s=0.091669
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_357.consumed wall_s=0.403
+SS_BAND band=358 rows=11740630 read_s=0.636327 sort_s=6.301233 write_s=0.113512
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_358.consumed wall_s=0.363
+SS_BAND band=359 rows=11680130 read_s=0.689331 sort_s=6.392239 write_s=0.118587
+SS_BAND band=360 rows=11366642 read_s=0.582201 sort_s=5.753261 write_s=0.138920
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_359.consumed wall_s=0.000
+SS_BAND band=361 rows=11784062 read_s=0.575247 sort_s=5.432328 write_s=0.111373
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_360.consumed wall_s=0.000
+SS_BAND band=362 rows=11461063 read_s=0.538279 sort_s=5.614422 write_s=0.097694
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_361.consumed wall_s=0.000
+SS_BAND band=363 rows=11348865 read_s=0.634864 sort_s=5.512021 write_s=0.098504
+SS_BAND band=364 rows=11675205 read_s=0.762769 sort_s=5.907040 write_s=0.145823
+SS_BAND band=365 rows=11567202 read_s=0.653344 sort_s=6.573007 write_s=0.108508
+SS_BAND band=366 rows=11735466 read_s=0.678412 sort_s=6.312630 write_s=0.106802
+SS_BAND band=367 rows=11900084 read_s=0.768734 sort_s=6.036100 write_s=0.116104
+SS_BAND band=368 rows=11364053 read_s=0.688717 sort_s=6.411303 write_s=0.256532
+SS_BAND band=369 rows=7074166 read_s=0.374410 sort_s=5.293272 write_s=0.077359
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_347.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_348.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_349.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_350.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_351.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_352.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_353.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_354.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_355.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_356.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_357.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_358.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_359.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_360.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_361.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_362.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_363.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_364.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_365.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_366.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_367.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_368.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_369.consumed wall_s=0.202
+SS_WAVE w=10/25 bands=23 wall=29.13 scan=2.80 | band_sum read=19.74 sort=143.82 write=2.58 | band_max read=1.56 sort=7.95 write=0.26 | fd_live=6 fd_peak=48
+TAPE_DEPTH_HISTOGRAM wave=10 depth24=51 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=11605000 target=14508614 plan_target=11606891
+TAPE_ROW_BOUND wave=10 band=0 rows=11479975 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=1 rows=11535346 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=2 rows=11455659 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=3 rows=11469638 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=4 rows=11984948 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=5 rows=11519622 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=6 rows=11556756 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=7 rows=11433871 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=8 rows=11399787 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=9 rows=11647754 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=10 rows=11258010 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=11 rows=11152828 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=12 rows=11552579 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=13 rows=11630257 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=14 rows=11603698 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=15 rows=11801032 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=16 rows=11396144 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=17 rows=11691972 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=18 rows=11768509 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=19 rows=11744437 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=20 rows=11753287 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=21 rows=11510810 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=22 rows=11785542 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=23 rows=11452978 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=24 rows=11428742 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=25 rows=11482667 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=26 rows=11240689 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=27 rows=11445013 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=28 rows=11928347 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=29 rows=11617017 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=30 rows=11687518 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=31 rows=11631633 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=32 rows=11512482 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=33 rows=11340287 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=34 rows=11745387 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=35 rows=11788398 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=36 rows=11447625 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=37 rows=11668081 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=38 rows=11355524 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=39 rows=11385830 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=40 rows=11764307 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=41 rows=11974671 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=42 rows=11627786 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=43 rows=11904152 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=44 rows=11629844 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=45 rows=11370109 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=46 rows=11663490 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=47 rows=11727007 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=48 rows=11458436 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=49 rows=11605635 target=14508614 ok=1
+TAPE_ROW_BOUND wave=10 band=50 rows=791054 target=14508614 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_362.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_363.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_364.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_365.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_366.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_367.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_368.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_369.consumed wall_s=0.000
+SS_WAIT producer=scatter_sort blocks_on=band.consumed path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_370.consumed writer=emit-tape(cross_lcp_merge) wall_s=2.0
+SS_BAND band=370 rows=11479975 read_s=0.987304 sort_s=6.243468 write_s=0.123705
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_370.consumed wall_s=7.441
+SS_BAND band=371 rows=11535346 read_s=0.867856 sort_s=6.872982 write_s=0.137925
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_371.consumed wall_s=0.524
+SS_BAND band=372 rows=11455659 read_s=0.743647 sort_s=7.397396 write_s=0.093709
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_372.consumed wall_s=0.352
+SS_BAND band=373 rows=11469638 read_s=0.865118 sort_s=7.605735 write_s=0.099889
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_373.consumed wall_s=0.342
+SS_BAND band=374 rows=11984948 read_s=0.929303 sort_s=7.900602 write_s=0.101099
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_374.consumed wall_s=0.353
+SS_BAND band=375 rows=11519622 read_s=0.551959 sort_s=8.572769 write_s=0.095766
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_375.consumed wall_s=0.010
+SS_BAND band=376 rows=11556756 read_s=0.894508 sort_s=8.539406 write_s=0.095438
+SS_BAND band=377 rows=11433871 read_s=1.019775 sort_s=8.717405 write_s=0.127010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_376.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/n2/bands/band_377.consumed wall_s=0.000

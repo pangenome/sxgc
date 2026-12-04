@@ -1,0 +1,116 @@
+XSA_SOURCE git_commit=967f6e31391b4e95836c56a2ebd259bd52a7f46b git_dirty=1 branch=feat/structural-docs
+XSA_PLAN v=6 pipeline=v2tape (tape shape: band sorter -> ordered band merge -> decomposed fused finish; the RAM term is the band arena, the scratch peak is the measured 0.789n envelope x 1.00) corpus_bytes=150000000 chunks=1 kway=1 threads=32 cap_gb=8 cores=256 cx16=true mem_available_gb=697
+XSA_PLAN_TAPE envelope_gb=4.00 memory_gb=8 bytes_per_row=90 bands_in_flight=32 rows_per_band=69580 rows_per_band_budget=982080 binding=scratch-window bands=128 waves=17 rows_per_wave=8906240 arena_gb=3.05 fixed_gb=0.22 stage_gb=0.20 peak_gb=3.46 peak_ratio_pct=86 bound=90 arena_planned_gb=0.19 arena_needed_gb=0.19 ram_ok=1 headroom_pct=85 scratch_budget_gb=8.000 band_window_gb=0.34 piece_window_gb=2.75 piece_window=1100 rule=rows_per_band=min(band_share%*budget/(disk_row_bytes x oversub x threads), (2n-window)/oversub, arena/(bytes_per_row x threads)); the envelope no longer SIZES the unit, it must only HOLD it n_is_in_no_numerator=1 n=150000001 lcp_runs=absent member=m14 lcp_runs_version=7 lcp_runs_price=measured(0.27n@150MB,0.256n@10GB,5.89bits/run)
+XSA_PLAN_TAPE_SHAPE phase_table=none wall_model=none note=this route's scratch peak is the measured band window (XSA_PLAN_DISC_MODEL below), not a per-phase sum; the bin shape's per-term table is printed by `--bin --plan-only` and appears here only as a labelled alternative
+XSA_PLAN_DISC_MODEL shape=tape factor=1.00 measured_basis=0.789n@pile-head-100GB base=peak_scratch_measured measured_n_bytes=100093934467 
+measured_peak_scratch_bytes=78880730679 measured_ratio=0.789 measured_ratio_arithmetic=78880730679/100093934467=0.788 (the 
+same peak is 0.789 of the 100000000001-byte pile-head-100 gate corpus, where it was 78880730679 B) covers=band-window+piece-window+journal container_inside_scratch_peak=1 n_bytes=150000000 peak_bytes=150000000 peak_gb=0.1 peak_n=1.000 free_gb=8426.2 rule=peak=budget (with --scratch-budget-gb) else TAPE_DISC_FACTOR x n (the measured band-window envelope; the container is itself inside the scratch peak, and the journal is the term the factor carries beside it)
+XSA_PLAN_DISC FEASIBLE shape=tape: peak 0.1 GiB (150000000 B) = 1.000n fits 8426.2 GiB free (9047554289664 B); headroom 8426.1 GiB
+XSA_PLAN_RAM FEASIBLE shape=tape: the band arena is 3.0 GiB = 32 bands in flight x 69580 rows x 90 B/row + 0.2 GiB fixed + 0.2 GiB staging = peak RSS 3.46 GiB, 86% of the 4.00 GiB envelope (--memory-gb 8, the bound is 90%); the unit is the DISK budget's: 8.000 GiB x 60% band share / (41 B/disk-row x 128 bands in flight) = 69580 rows, so the band window is 0.3 GiB and the piece window (1100) is 2.8 GiB of a 8.0 GiB peak-scratch cap; 128 bands per wave, 17 waves; the producer asserts the same numbers at exit (SS_TAPE_BUDGET/SS_TAPE_PEAK) and the front door refuses the run if the two plans disagree
+XSA_PLAN_ALTERNATIVE shape=bin all_phase_peak_gb=4.6 = 32.925n free_gb=8426.2 verdict=FITS note=this is the BIN shape's peak, NOT this run's gating number (--tape runs the band sorter, priced by XSA_PLAN_DISC_MODEL above); `--bin --plan-only` prints its whole per-term table
+KNOB POS_COLUMN none (bin shape: positions live in the transient arena pair only; full_SA=0 persistent_positions=0)
+XSA_BUILD START input=/mnt/nvme2n1/erikg/sd-scratch/pile150.txt scratch=/mnt/nvme2n1/erikg/sd-scratch/p150-new memory_gb=8 threads=32 chunks=- kway=- remap=derived-from-corpus pipeline=v2bin
+CONTAINER_CORPUS_SIDECARS dir="/mnt/nvme2n1/erikg/sd-scratch" seps=seps.bin titles=titles.bin docs=0 corpus_bytes=150000000
+RAW_BYTES n=150000000 terminal=virtual-END transformation=none
+REMAP /mnt/nvme2n1/erikg/sd-scratch/p150-new/remap-256.bin sha256=94c04591691a9751b814e5a7be392c1c2e844bd93ab102bd06f11407a6523016 source=corpus present=211 order_preserving=1 bijection=1 end_code=none end_symbol=0 unused_symbols=44
+CORPUS_PRESENT_BYTES count=211 hex=0108090a0c0d1e202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdde0e1e2e3e4e5e6e7e8e9eaebecedeeeff0 container_source=m7+m1 rule=nonzero-symbol-with-positive-count end_symbol=0
+BUNDLE_TOOL name=cross_lcp_merge path=/home/erikg/.cache/xsa/7e2e2e009918bfa56f205e64766d7ffee1c1720533a6721417ff02bd45fde94c/cross_lcp_merge bytes=1140128 sha256=7571daf5eba713e7bad3e37c1eb33ed80b6e8650c7596ed99b7e1bdd9973539b verified=1
+BUNDLE_TOOL name=xsa_finish path=/home/erikg/.cache/xsa/7e2e2e009918bfa56f205e64766d7ffee1c1720533a6721417ff02bd45fde94c/xsa_finish bytes=12245816 sha256=bb929a7092cfeba7faa7c37ca999b71563e3af782d73fe693d1a35f5ecdbaaa9 verified=1
+V2_BIN_CAP live_cap_slots=150000000 windows=1 source=auto from --memory-gb (the plan's pick; the producer re-checks it against the phase RLIMIT_AS)
+V2_PHRASE armed=0 (--phrase-radix absent: no parse, no dictionary, byte radix only)
+V2_TIMEOUT none (NO TIMEOUT and NO WATCHDOG: no `timeout` wrapper on any phase and no supervisor process; base ulimit -v 8388608 KiB. A run ends when it exits, fails, or a human stops it)
+V2_BIN_SHAPE sweep->256 byte-bins->ordered stitch; bin_live_cap=150000000 slots (the plan's pick); NO chunk phase, NO merge walk, NO position column
+V2_EMISSION CROSS_V2_PIECES=1 band=65536 window=1100
+SCRATCH_BUDGET source=derived budget_bytes=8589934592 budget_gb=8.000 free_bytes=9047576031232 derived_cap_bytes=8589934592 plan_memory_gb=8 (min(0.8 x free, 2 x band window) when derived; the budget SIZES the wave (60% band window + 40% piece window) and --memory-gb only has to HOLD the unit; a pause never kills, never fails)
+SCRATCH_BUDGET_PLAN budget_gb_ceil=8 source=derived band_window_bytes=365155840 piece_window=1100 piece_window_bytes=2955673600 arena_needed_bytes=200390400 ram_ok=1 needed_memory_gb=2 (the plan block printed the same numbers on XSA_PLAN_RAM; the producer journals them on SS_TAPE_BUDGET and the front door refuses any disagreement)
+V2_PIECE_WINDOW pieces=1100 rows_per_piece=65536 bytes_per_piece=2686976 window_bytes=2955673600 source=plan (the piece window is the SECOND in-flight disk term: it is sized from the same scratch budget that sizes the band window, capped at the measured default 1100; it changes when a piece is produced, never its bytes)
+KNOB CROSS_POOL_SLOTS=2097152 (corpus text page pool: ~1.1 GB RAM/pool; covers ~358% of the corpus text; bounded by --memory)
+V2_WITNESS ram_budget_bytes=4294967296 (witnesses beyond the budget spill as sorted varint-delta disc runs; the product is unchanged)
+TAPE_ROUTE route=tape source=explicit lcp_source=sorter-bands pending_bands_k=8 parallel_bands_p=threads lcp_column=none (slices only for lcp_source=sorter-bands)
+EMIT_TAPE phase=emit-tape job=band-concat order=rank tool=cross_lcp_merge cross_lcp=0 seam_pass=none lcp_source=sorter-bands (concatenate the sorter's rank-ordered band slices into the merged stream; the LCP column arrives as band slices and is folded by the finish)
+FINISH_POLL_TIMEOUT seconds=1000000000 (the finish never gives up on a live producer)
+CHI_POLICY present=true member=m5
+LCP_RUNS_POLICY present=false member=m14 codec=117 container_version=7 default=off flag=--with-lcp-runs price=measured(0.27n@150MB,0.256n@10GB,5.89 bits/run; ~354GB at the full Pile) buys=middle-band(top-of-tree-trie handles wide, locate-and-scan handles narrow) headline=LCP-over-runs
+CONTEXT_TRIE_POLICY present=false route=tape depth=8 min_support=1000 docs_min_support=1000 source=absent (m20 is built from the sorter's band slices while the container is built: the band stream IS the suffix array in rank order, so the builder rides along instead of replaying it - no LF cycle, no 5 B/row SA column)
+PHASE order-tape START /home/erikg/.cache/xsa/7e2e2e009918bfa56f205e64766d7ffee1c1720533a6721417ff02bd45fde94c/scatter_sort --corpus /mnt/nvme2n1/erikg/sd-scratch/pile150.txt --remap /mnt/nvme2n1/erikg/sd-scratch/p150-new/remap-256.bin --scratch /mnt/nvme2n1/erikg/sd-scratch/p150-new/waves-tape --tape-bands /mnt/nvme2n1/erikg/sd-scratch/p150-new/bands-tape --pending-bands 8 --budget-bytes 4294967296 --scratch-budget-bytes 8589934592 --memory-gb 8 --threads 32 env=CROSS_V2_PIECES=1 CROSS_V2_PIECE_WINDOW=1100 CROSS_POOL_SLOTS=2097152 CROSS_BIN_CAP_SOURCE=auto rlimit_as_kb=8388608
+PHASE emit-tape START /home/erikg/.cache/xsa/7e2e2e009918bfa56f205e64766d7ffee1c1720533a6721417ff02bd45fde94c/cross_lcp_merge --binbwt /mnt/nvme2n1/erikg/sd-scratch/pile150.txt --remap /mnt/nvme2n1/erikg/sd-scratch/p150-new/remap-256.bin --out-prefix /mnt/nvme2n1/erikg/sd-scratch/p150-new/merged/frag --threads 32 --tape-bands /mnt/nvme2n1/erikg/sd-scratch/p150-new/bands-tape rlimit_as_kb=8388608
+PHASE finish-v2 START /home/erikg/.cache/xsa/7e2e2e009918bfa56f205e64766d7ffee1c1720533a6721417ff02bd45fde94c/xsa_finish --prefix /mnt/nvme2n1/erikg/sd-scratch/p150-new/merged/frag --corpus /mnt/nvme2n1/erikg/sd-scratch/pile150.txt --remap /mnt/nvme2n1/erikg/sd-scratch/p150-new/remap-256.bin --output /mnt/nvme2n1/erikg/sd-scratch/p150-new/pile150.sxi2 --threads 32 --poll-timeout 1000000000 --wit-ram-budget 4294967296 --with-chi --no-lcp-runs --lcp-bands /mnt/nvme2n1/erikg/sd-scratch/p150-new/bands-tape env=XSA_WORK_ROOT=driver rlimit_as_kb=8388608
+SCRATCH_SAMPLE live_gb=0.077 output_gb=0.001 budget_gb=8.000 peak_gb=0.077 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.333 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.321 output_gb=0.002 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.276 output_gb=0.004 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.237 output_gb=0.008 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.133 output_gb=0.016 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.213 output_gb=0.031 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.115 output_gb=0.031 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.113 output_gb=0.031 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.297 output_gb=0.031 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.108 output_gb=0.031 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.292 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.081 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.183 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.135 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.265 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+SCRATCH_SAMPLE live_gb=0.184 output_gb=0.062 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+PHASE emit-tape END rc=0 wall=1:31.16 peak_rss_kb=286720 disc_scratch_bytes=75375688
+PHASE order-tape END rc=0 wall=1:31.29 peak_rss_kb=612652 disc_scratch_bytes=75037025
+SCRATCH_SAMPLE live_gb=0.012 output_gb=0.125 budget_gb=8.000 peak_gb=0.333 paused=0 allocated_bytes=1
+PHASE finish-v2 END rc=0 wall=1:33.38 peak_rss_kb=135024 disc_scratch_bytes=120293813
+SCRATCH_BACKPRESSURE_SUMMARY budget_gb=8.000 peak_gb=0.333 floor_gb=0.000 pauses=0 resumes=0 paused_ms=0 last_live_bytes=13058048 output_gb=0.125 accounting=scratch_excludes_container
+CONTEXT_TRIE_POLICY present=false reason=--no-trie (the product container is byte-identical to a build without this feature)
+DOCSTARTS_POLICY present=false reason=no-docs-map (the product container is byte-identical to a build without this feature; document boundaries stay METADATA the caller supplies - never inferred from content bytes)
+TAPE_PRODUCER_BUDGET SS_TAPE_BUDGET memory_gb=8.00 budget_bytes=4294967296 scratch_budget_bytes=8589934592 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=32 rows_per_band=69580 rows_per_band_budget=982080 rows_per_band_window=69580 binding=scratch-window bands=128 waves=17 rows_per_wave=8906240 arena_bytes=3269691345 arena_planned_rows=2226560 arena_needed_bytes=200390400 band_window_bytes=365155840 piece_window=1100 piece_window_bytes=2955673600 cap_rows=36329903 fixed_bytes=233523216 stage_bytes=214748360 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=32 live_rows=2226560 budget_rows=47721858 ratio=0.0467
+TAPE_PRODUCER_PEAK SS_TAPE_PEAK peak_rss_kb=612652 budget_ratio=0.1139 budget_bytes=4294967296 peak_anon_kb=477624 peak_file_kb=150496 peak_total_kb=628120 total_ratio=0.1461 arena_peak_rows=502621 arena_peak_bytes=45235890 arena_model_bytes=3269691345 cap_rows=36329903 rows_per_band=69580 arena_planned_bytes=200390400 bands_in_flight=32 waves_actual=31 gate_waits=0 memory_gb=8.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+TAPE_BUDGET_OK rows_per_band=69580 bytes_per_row=90 bands_in_flight=32 plan=run=1 budget_ratio=0.1139 bound=0.90
+SCRATCH_MODEL_CHECK predicted_bytes=3320829440 band_window_bytes=365155840 piece_window_bytes=2955673600 measured_peak_bytes=344149927 budget_bytes=8589934592 overshoot_pct=-96.0 note=peak is sampled every 2s (allocated bytes, container excluded); the between-sample peak is not observed
+TAPE_PRODUCER SS_LCP_ARM lcp_source=sorter-bands slices=1
+TAPE_LCP_STREAM SS_LCP_STREAM mode=sorter-bands slices=2722 rows=150000001 escapes=1763155 bytes=178210481 max_live_lcp_slice_bytes=2326573 slice_bytes_per_row=1.188070 K=8
+V2_FINISH_LCP_BANDS XSA_FINISH_LCP_BANDS_DONE dir=/mnt/nvme2n1/erikg/sd-scratch/p150-new/bands-tape slices=2722 retired=2722 empty=0 loads=876 preads=3597 staged_bytes=150000876 escapes=1763155 max_lcp=69631 max_slice_bytes=2326573 max_live_lcp_slice_bytes=5395224 wait_ms=0 live=1 bytes_per_rank=1.000006
+TAPE_LCP_RESIDENCY max_live_lcp_slice_bytes=2326573 n=150000000 ratio=0.015510 bound=one_band_slice (K=8 slices in flight, deleted as folded)
+V2_FINISH_COUNTER XSA_FINISH_PFCK path=/mnt/nvme2n1/erikg/sd-scratch/p150-new/merged/frag.pfck2 n=150000001 tau=22 count=6818182 bytes=54545496 wall=0.037 workers=32 segments=128 worker_bytes=1572864 source=corpus_adapter fixed_grid=1
+V2_FINISH_COUNTER XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=55712 entries=0 duplicates=0
+V2_FINISH_COUNTER SLIM_FP pile-finish-corpus tau=22 bytes=54545456 queries=0 verified_symbols=0 hash_probes=0 mean_verified=0.000000000 max_verified=0 max_requested_lce=0 verification_work=0 hash_probe_charges=512 suffix_symbol_reads=5344 total_work=512 total_limit=19200000128 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+V2_FINISH_COUNTER SLIM_FP pile-finish-seam tau=22 bytes=54545456 queries=0 verified_symbols=0 hash_probes=0 mean_verified=0.000000000 max_verified=0 max_requested_lce=0 verification_work=0 hash_probe_charges=512 suffix_symbol_reads=5344 total_work=512 total_limit=2400000016 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+V2_FINISH_COUNTER SLIM_SEEDS queries=0 lce_wall=89.5 repair_wall=83.9 wit_values=44034229 wit_spills=0 wit_bitmap_bytes=18750001
+V2_FINISH_COUNTER XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=135024 entries=44034229 duplicates=0
+V2_FINISH_COUNTER XSA_FINISH_CHI_PEAK peak_bytes=138264576 scope=process_rss stage=before_publish
+V2_FINISH_COUNTER XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=135024 entries=44034229 duplicates=0
+V2_FINISH_COUNTER XSA_FINISH_CHI_PUBLISHED entries=44034229 bytes=20383582 bits_per_entry=3.703225
+V2_FINISH_COUNTER XSA_FINISH_M12_RUNSTARTS stride=1024 samples=55937 l2_stride=65536 l2_entries=875 bytes=454560
+V2_FINISH_COUNTER XSA_FINISH_M13_RUNDIR occ_stride=256 gap=1024 entries=1839531 l2_stride=512 l2_entries=3716 bytes=44212376
+V2_FINISH_COUNTER XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=135024 entries=44034229 duplicates=0
+V2_FINISH_COUNTER XSA_FINISH_PEAK_RSS kib=135024
+V2_CONTAINER_PUBLISHED path=/mnt/nvme2n1/erikg/sd-scratch/p150-new/pile150.sxi2 bytes=118891216
+PEAK_DISC_USED_BYTES 344149927 (du-sampled every 2s across the concurrent producer+finish window)
+PEAK_INTERMEDIATE peak_bytes=344149927 n=150000000 peak_intermediate_over_n=2.2943 lcp_source=sorter-bands pending_bands=8
+XSA_SPOOL_INVENTORY_EMIT rows=150000001 runs=57279193 corpus_bytes=150000000 sort_rows=150000001 scheme=1
+SCRATCH_CLEANED bands_bytes=27445 waves_bytes=0
+XSA_BUILD_DONE chi=44034229 pipeline=v2tape container=/mnt/nvme2n1/erikg/sd-scratch/p150-new/pile150.sxi2

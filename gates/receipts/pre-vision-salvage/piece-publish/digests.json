@@ -1,0 +1,8 @@
+{
+  "bit6/cross_lcp_merge.cpp": "5bf75085439f7ef3acd3b009b82cfd5697997aeb3272b2cde8734d248f1df58e",
+  "bit6/binbwt_slice.h": "6df9ce94065d17b1b20bfd698f7e548df924bad706bf761150c3f8965a7b6136",
+  "xsa/runtime/tools/binbwt/scatter_sort.cpp": "9626e2066851aa0f65a77cbdefb20732565b058e9cecf70d8a0c26b3b4278e83",
+  "/mnt/nvme2n1/erikg/piece-publish/bin/merge": "cd392181f6e5bed8f498185795647a2d6d9c0e22766619cfcd59133c2f2ab978",
+  "/mnt/nvme2n1/erikg/recursive-planner/bin/scatter_sort.release": "f4d01c5ddff124bcc591e66a11b79302e6b7dec841151ff4353ccd5b198049ef",
+  "/home/erikg/.cache/xsa/740bd49b53f63f8e978625026bd3b62201053132b9191cb521e8de64c55dda72/xsa_finish": "f4f9b5cb73fa6341867212c8ca021af5c15a989f5ea46c2a7e19c2bc4449627b"
+}

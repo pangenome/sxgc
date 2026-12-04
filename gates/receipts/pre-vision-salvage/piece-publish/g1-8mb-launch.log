@@ -1,0 +1,74 @@
+{
+  "reason": "complete",
+  "seconds": 5.012071968987584,
+  "returncodes": [
+    0,
+    0,
+    0
+  ],
+  "max_observed_wait_s": 0.02,
+  "max_completed_wait_s": 0.02,
+  "top5_sort": [
+    {
+      "band": 10,
+      "rows": 379263,
+      "read_s": 0.028719,
+      "sort_s": 0.055878,
+      "write_s": 0.005388
+    },
+    {
+      "band": 26,
+      "rows": 381521,
+      "read_s": 0.018532,
+      "sort_s": 0.046525,
+      "write_s": 0.003431
+    },
+    {
+      "band": 30,
+      "rows": 380327,
+      "read_s": 0.015287,
+      "sort_s": 0.045754,
+      "write_s": 0.004479
+    },
+    {
+      "band": 14,
+      "rows": 380534,
+      "read_s": 0.012754,
+      "sort_s": 0.045655,
+      "write_s": 0.003182
+    },
+    {
+      "band": 22,
+      "rows": 380068,
+      "read_s": 0.021921,
+      "sort_s": 0.045554,
+      "write_s": 0.002852
+    }
+  ],
+  "published_bands": 35,
+  "consumed_bands": 35,
+  "splits": [],
+  "finish_done": [
+    "XSA_FINISH_DONE chi=6544643 n=8000002 r=7966303 container=/mnt/nvme2n1/erikg/piece-publish/g1-8mb/product.sxi2"
+  ],
+  "incomplete_waits": false,
+  "depth_histogram": {
+    "24": 35,
+    "48": 0,
+    "72": 0,
+    "96": 0,
+    "120": 0,
+    "144": 0,
+    "168": 0,
+    "192": 0
+  },
+  "order_analytic_leaves": 0,
+  "tape_leaf_at_cap": 0,
+  "sort_median_s": 0.013745,
+  "sort_p99_s": 0.055878,
+  "sort_p99_median_ratio": 4.065332848308476,
+  "max_estimated_band_rows": 380000,
+  "max_completed_band_rows": 381521,
+  "row_bound_violations": 0,
+  "product_sha256": "2beb35a0d37a6ff6453b108c4d0a99e8eff4af91cf2875643ae6af86c9539f57"
+}

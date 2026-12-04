@@ -1,0 +1,74 @@
+{
+  "reason": "complete",
+  "seconds": 1636.746805481147,
+  "returncodes": [
+    0,
+    0,
+    0
+  ],
+  "max_observed_wait_s": 83.966951,
+  "max_completed_wait_s": 83.966951,
+  "top5_sort": [
+    {
+      "band": 262,
+      "rows": 5760468,
+      "read_s": 0.467508,
+      "sort_s": 115.221183,
+      "write_s": 0.042266
+    },
+    {
+      "band": 24,
+      "rows": 8441764,
+      "read_s": 0.897064,
+      "sort_s": 67.94759,
+      "write_s": 0.048234
+    },
+    {
+      "band": 378,
+      "rows": 8587759,
+      "read_s": 0.99636,
+      "sort_s": 22.115349,
+      "write_s": 0.049395
+    },
+    {
+      "band": 31,
+      "rows": 8818011,
+      "read_s": 1.037102,
+      "sort_s": 20.072604,
+      "write_s": 0.049194
+    },
+    {
+      "band": 30,
+      "rows": 6348009,
+      "read_s": 0.71088,
+      "sort_s": 17.013734,
+      "write_s": 0.035112
+    }
+  ],
+  "published_bands": 1211,
+  "consumed_bands": 1211,
+  "splits": [],
+  "finish_done": [
+    "XSA_FINISH_DONE chi=2676929445 n=10000017259 r=3474889847 container=/mnt/nvme2n1/erikg/recursive-planner/qualified-10gb/product.sxi2"
+  ],
+  "incomplete_waits": false,
+  "depth_histogram": {
+    "24": 1190,
+    "48": 6,
+    "72": 4,
+    "96": 2,
+    "120": 2,
+    "144": 2,
+    "168": 2,
+    "192": 3
+  },
+  "order_analytic_leaves": 0,
+  "tape_leaf_at_cap": 0,
+  "sort_median_s": 3.601568,
+  "sort_p99_s": 10.896901,
+  "sort_p99_median_ratio": 3.025599127935388,
+  "max_estimated_band_rows": 8445000,
+  "max_completed_band_rows": 8975987,
+  "row_bound_violations": 0,
+  "product_sha256": "97dbf45dc6ad42aaf124a566061a818d0a7f1bc72cc91368b883546d71f899bf"
+}

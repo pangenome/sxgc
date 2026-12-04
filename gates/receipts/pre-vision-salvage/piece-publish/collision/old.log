@@ -1,0 +1,6 @@
+CORPUS_RAM_CACHE bytes=200001 budget_bytes=536870912 immutable=1 remapped=1 doubled=0
+CROSS_SEAM_DISCOVERED n=200001 depth=1 raw_classes=0 aggregate_occurrences=0 unique_targets=0 limit=1000 work_limit=100000000 before_walk=1 bounded=1
+TAPE_EMIT_START n=200001 targets=0 chunk=4194304 prefix=/mnt/nvme2n1/erikg/piece-publish/collision/frag
+TAPE_BAND_READ band=0 rows=200001 released_before_publish=1
+CROSS_PIECE_COLLISION path=/mnt/nvme2n1/erikg/piece-publish/collision/frag.pieces/p-0-0 existed_at_start=0 piece_runs=[0,65536) source_band=0 source_band_runs=[0,65536) pid=3271656
+CROSS_LCP_FATAL piece exists; refusing to clobber

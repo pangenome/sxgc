@@ -1,0 +1,49 @@
+XSA_FINISH_M1_ARM route-b one-pass (corpus-histogram codebook, no rlebwt)
+END_REMAP_TABLE path=/mnt/nvme2n1/erikg/wbuild-before-phase-as-bf7cf09/remap-256.bin sha_checked_by_caller=1 ends_in_sentinel=1 end_code=none
+END_REMAP present=211 order_preserving=1 end_symbol=0 end_code=none alphabet=1..211 unused_symbols=44 end_cell_byte=0xff
+XSA_FINISH_CORPUS_WINDOWED regions=4 region_bytes=25023483904 mapped_cap=100093935616 need_windows=4 pinned=4
+XSA_FINISH_CORPUS path=/mnt/nvme2n1/erikg/wiki/corpus.bin bytes=100093934466 remap_identity=0 read_only=1 rotation=0 derivation=T[i]=REMAP[corpus[i]] mmap=0
+XSA_FINISH_PFCK path=/mnt/nvme2n1/erikg/recursive-planner/r3-100gb/frag.pfck2 n=100093934467 tau=22 count=4549724294 bytes=36397794392 wall=22.856 workers=96 segments=384 worker_bytes=1572864 source=corpus_adapter fixed_grid=1
+XSA_FINISH_DEBUG_ARTIFACTS enabled=0 product_dump_scratch_bytes=0
+XSA_FINISH_KASAI arm=off audit=0 lcp_source=none column=none
+XSA_FINISH_CYCLIC=1 has_rs=1 has_nl=1 k=1
+XSA_FINISH_PFCK_WAIT wall=0.000 overlapped=1
+XSA_FINISH_PHASE readiness-pfck wall=142.236 cumulative=142.237
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+XSA_FINISH_TIER lce_trust=0 claims_dir=- lce_fault=0 probe_degrees=0 tier=T0-full constructor=byte-verifies-every-answer
+XSA_FINISH_PHASE fingerprints wall=0.003 cumulative=142.240
+SEAM_PHASE build=0.000 classes=0 rows=0
+XSA_FINISH_PHASE seam-classes wall=0.000 cumulative=142.240
+XSA_FINISH_M1_CODEBOOK arm=route-b source=corpus_byte_histogram symbols=256 observed_symbols=212 min_len=3 max_len=33 pseudo_count=1 weights_sum=100093934467
+PFP_TERMINAL row=0 sentinel_symbol=0 predecessor=0x03 raw_n=100093934467 raw_r=100093934467
+XSA_FINISH_PROGRESS band=1/1527313 runs=131070 chi_so_far=51259 repair_wall=7.8 lce_wall=0.1 lce_wait=0.0 advance_wall=0.0 wit_spills=0
+XSA_FINISH_PROGRESS band=65/1527313 runs=4325374 chi_so_far=3417829 repair_wall=9.2 lce_wall=2.9 lce_wait=0.8 advance_wall=0.6 wit_spills=0
+XSA_FINISH_PROGRESS band=129/1527313 runs=8519678 chi_so_far=6682287 repair_wall=10.3 lce_wall=4.7 lce_wait=1.0 advance_wall=1.1 wit_spills=0
+XSA_FINISH_PROGRESS band=193/1527313 runs=12713982 chi_so_far=9814585 repair_wall=11.4 lce_wall=7.7 lce_wait=2.3 advance_wall=1.6 wit_spills=0
+XSA_FINISH_PROGRESS band=257/1527313 runs=16908286 chi_so_far=12929693 repair_wall=12.6 lce_wall=9.9 lce_wait=2.8 advance_wall=2.1 wit_spills=0
+XSA_FINISH_PROGRESS band=321/1527313 runs=21102590 chi_so_far=16068021 repair_wall=13.8 lce_wall=11.9 lce_wait=3.1 advance_wall=2.6 wit_spills=0
+XSA_FINISH_PROGRESS band=385/1527313 runs=25296894 chi_so_far=19222100 repair_wall=14.9 lce_wall=14.0 lce_wait=3.5 advance_wall=3.1 wit_spills=0
+XSA_FINISH_PROGRESS band=449/1527313 runs=29491198 chi_so_far=22468968 repair_wall=20.2 lce_wall=20.5 lce_wait=4.2 advance_wall=3.6 wit_spills=0
+XSA_FINISH_PROGRESS band=513/1527313 runs=33685502 chi_so_far=25580981 repair_wall=21.4 lce_wall=22.1 lce_wait=4.3 advance_wall=3.9 wit_spills=0
+XSA_FINISH_PROGRESS band=577/1527313 runs=37879806 chi_so_far=28670827 repair_wall=22.5 lce_wall=23.7 lce_wait=4.3 advance_wall=4.3 wit_spills=0
+XSA_FINISH_PROGRESS band=641/1527313 runs=42074110 chi_so_far=31774366 repair_wall=23.6 lce_wall=25.3 lce_wait=4.3 advance_wall=4.7 wit_spills=0
+XSA_FINISH_PROGRESS band=705/1527313 runs=46268414 chi_so_far=34887865 repair_wall=24.9 lce_wall=27.0 lce_wait=4.4 advance_wall=5.1 wit_spills=0
+XSA_FINISH_PROGRESS band=769/1527313 runs=50462718 chi_so_far=38134060 repair_wall=26.1 lce_wall=28.9 lce_wait=4.7 advance_wall=5.5 wit_spills=0
+XSA_FINISH_PROGRESS band=833/1527313 runs=54657022 chi_so_far=41449614 repair_wall=27.4 lce_wall=31.1 lce_wait=5.1 advance_wall=6.0 wit_spills=0
+XSA_FINISH_PROGRESS band=897/1527313 runs=58851326 chi_so_far=44892351 repair_wall=28.7 lce_wall=33.4 lce_wait=5.6 advance_wall=6.5 wit_spills=0
+XSA_FINISH_PROGRESS band=961/1527313 runs=63045630 chi_so_far=48399885 repair_wall=30.0 lce_wall=35.7 lce_wait=6.0 advance_wall=7.0 wit_spills=0
+XSA_FINISH_PROGRESS band=1025/1527313 runs=67239934 chi_so_far=51918285 repair_wall=31.3 lce_wall=37.9 lce_wait=6.3 advance_wall=7.6 wit_spills=0
+XSA_FINISH_PROGRESS band=1089/1527313 runs=71434238 chi_so_far=55397331 repair_wall=32.6 lce_wall=40.2 lce_wait=6.9 advance_wall=8.1 wit_spills=0
+XSA_FINISH_PROGRESS band=1153/1527313 runs=75628542 chi_so_far=58928261 repair_wall=33.8 lce_wall=42.8 lce_wait=7.7 advance_wall=8.5 wit_spills=0
+XSA_FINISH_PROGRESS band=1217/1527313 runs=79822846 chi_so_far=62269819 repair_wall=35.0 lce_wall=45.5 lce_wait=8.7 advance_wall=9.0 wit_spills=0
+XSA_FINISH_PROGRESS band=1281/1527313 runs=84017150 chi_so_far=65678141 repair_wall=61.2 lce_wall=72.7 lce_wait=9.2 advance_wall=9.4 wit_spills=0
+XSA_FINISH_PROGRESS band=1345/1527313 runs=88211454 chi_so_far=69119979 repair_wall=62.6 lce_wall=75.1 lce_wait=9.7 advance_wall=10.0 wit_spills=0
+XSA_FINISH_PROGRESS band=1409/1527313 runs=92405758 chi_so_far=72538775 repair_wall=63.9 lce_wall=77.8 lce_wait=10.4 advance_wall=10.6 wit_spills=0
+XSA_FINISH_PROGRESS band=1473/1527313 runs=96600062 chi_so_far=75954117 repair_wall=65.2 lce_wall=80.5 lce_wait=11.3 advance_wall=11.1 wit_spills=0
+XSA_FINISH_PROGRESS band=1537/1527313 runs=100794366 chi_so_far=79171227 repair_wall=66.5 lce_wall=83.0 lce_wait=11.8 advance_wall=11.7 wit_spills=0
+XSA_FINISH_PROGRESS band=1601/1527313 runs=104988670 chi_so_far=82406015 repair_wall=67.8 lce_wall=84.8 lce_wait=11.9 advance_wall=12.2 wit_spills=0
+XSA_FINISH_PROGRESS band=1665/1527313 runs=109182974 chi_so_far=85838029 repair_wall=69.0 lce_wall=86.7 lce_wait=11.9 advance_wall=12.7 wit_spills=0
+XSA_FINISH_PROGRESS band=1729/1527313 runs=113377278 chi_so_far=89291949 repair_wall=70.0 lce_wall=88.3 lce_wait=12.0 advance_wall=13.3 wit_spills=0
+XSA_FINISH_PROGRESS band=1793/1527313 runs=117571582 chi_so_far=92756199 repair_wall=71.1 lce_wall=90.0 lce_wait=12.0 advance_wall=13.8 wit_spills=0
+XSA_FINISH_PROGRESS band=1857/1527313 runs=121765886 chi_so_far=96224791 repair_wall=72.3 lce_wall=91.8 lce_wait=12.0 advance_wall=14.3 wit_spills=0

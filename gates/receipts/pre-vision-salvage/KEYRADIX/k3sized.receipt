@@ -1,0 +1,8 @@
+K3_POLICY timeout=none every run ends by its own exit; a deliberate stop is logged as void
+K3_MEM tag=base MemTotal: 1056599340 kB MemAvailable: 854225716 kB Cached: 673529932 kB 
+K3 tag=base corpus=/mnt/nvme2n1/erikg/KEYRADIX/c3g.txt corpus_bytes=3000000000 rc=0 completed=1 wall=327s bands_completed=210 rows_completed=3000000001 read_bytes=3000217600 rchar=114001184014 read_bytes_per_row=1.0001 rchar_per_row=38.0 sa=bb28b228f9b607da2601cdd8324b2e455de6f5a58213c50338cf6b70383021f4 SS_DONE n=3000000001 waves=5 ties=476099280 sample_s=0.02 waves_s=317.80 total_s=319.80
+K3_MEM tag=new MemTotal: 1056599340 kB MemAvailable: 865382808 kB Cached: 537180392 kB 
+K3 tag=new corpus=/mnt/nvme2n1/erikg/KEYRADIX/c3g.txt corpus_bytes=3000000000 rc=0 completed=1 wall=494s bands_completed=210 rows_completed=3000000001 read_bytes=3000492032 rchar=554064464132 read_bytes_per_row=1.0002 rchar_per_row=184.7 sa=bb28b228f9b607da2601cdd8324b2e455de6f5a58213c50338cf6b70383021f4 SS_DONE n=3000000001 waves=5 ties=476099280 sample_s=0.02 waves_s=485.12 total_s=487.05
+K3_MEM tag=base10g MemTotal: 1056599340 kB MemAvailable: 812449808 kB Cached: 541610660 kB 
+K3 tag=base10g corpus=/mnt/nvme2n1/erikg/pf-10gb.txt corpus_bytes=10000000000 rc=0 completed=1 wall=1174s bands_completed=701 rows_completed=10000000001 read_bytes=10000224256 rchar=530005320960 read_bytes_per_row=1.0000 rchar_per_row=53.0 sa=a37dbe2a3d1fbb99ec2bf17f821fdb0d284c0279b92d89a5de7a5cc5c6efc3db SS_DONE n=10000000001 waves=20 ties=1979147470 sample_s=0.02 waves_s=1160.66 total_s=1162.65
+K3SIZED_DONE

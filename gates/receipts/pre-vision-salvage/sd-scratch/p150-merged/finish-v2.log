@@ -1,0 +1,1224 @@
+PHASE_CAP_KB=8388608
+XSA_FINISH_M1_ARM route-b one-pass (corpus-histogram codebook, no rlebwt)
+XSA_FINISH_RSS_AT stage=start rss_kb=6832 anon_kb=2904
+END_REMAP_TABLE path=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/remap-256.bin sha_checked_by_caller=1 ends_in_sentinel=1 end_code=none
+END_REMAP present=211 order_preserving=1 end_symbol=0 end_code=none alphabet=1..211 unused_symbols=44 end_cell_byte=0xff
+CONTAINER_STREAM mode=declare version=7 member_order=stream trailing_directory=1 m1_codec=116 header_bytes=64
+XSA_FINISH_CORPUS path=/mnt/nvme2n1/erikg/sd-scratch/pile150.txt bytes=150000000 remap_identity=0 read_only=1 rotation=0 derivation=T[i]=REMAP[corpus[i]] mmap=1
+XSA_FINISH_PFCK path=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/merged/frag.pfck2 n=150000001 tau=22 count=6818182 bytes=54545496 wall=0.036 workers=32 segments=128 worker_bytes=1572864 source=corpus_adapter fixed_grid=1
+XSA_FINISH_DEBUG_ARTIFACTS enabled=0 product_dump_scratch_bytes=0
+XSA_FINISH_LCP_BANDS dir=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/bands-tape n=150000001 mode=stream
+XSA_FINISH_KASAI arm=on audit=0 lcp_source=sorter-bands column=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/bands-tape
+XSA_FINISH_CYCLIC=1 terminal=virtual-END content_classification=none k=1
+XSA_FINISH_PFCK_WAIT wall=0.000 overlapped=1
+XSA_FINISH_PHASE readiness-pfck wall=0.305 cumulative=0.308
+XSA_FINISH_RSS_AT stage=readiness-pfck rss_kb=63088 anon_kb=58840
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+SLIM_PF_SELF_CHECK checks=256 passed=1 source=corpus_adapter
+XSA_FINISH_TIER lce_trust=0 claims_dir=- lce_fault=0 probe_degrees=0 tier=T0-full constructor=byte-verifies-every-answer
+XSA_FINISH_PHASE fingerprints wall=0.003 cumulative=0.310
+SEAM_PHASE build=0.000 classes=0 rows=0
+XSA_FINISH_PHASE seam-classes wall=0.000 cumulative=0.310
+XSA_FINISH_RSS_AT stage=repair-state rss_kb=112392 anon_kb=58928
+XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=57804 entries=0 duplicates=0
+XSA_FINISH_RSS_AT stage=chi-bitmap-allocated rss_kb=112392 anon_kb=58928
+LCP_RUNS member=absent reason=disabled-by-flag
+CHI_POLICY present=1 member=m5 construction=enabled
+XSA_FINISH_RSS_AT stage=band-arrays-allocated rss_kb=112420 anon_kb=58956
+XSA_FINISH_M1_CODEBOOK arm=route-b source=corpus_byte_histogram symbols=256 observed_symbols=212 min_len=3 max_len=27 pseudo_count=1 weights_sum=150000001
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_M1_STREAM_HEAD bytes=2336 payload_off=2336 block_runs=1024 nblocks=derived rnorm=member_count
+XSA_FINISH_RSS_AT stage=run-stream-first-band-decoded rss_kb=122380 anon_kb=68948
+PFP_TERMINAL row=0 sentinel_symbol=0 predecessor=0x31 raw_n=150000001 raw_r=150000001
+XSA_FINISH_RSS_AT stage=first-band-repaired rss_kb=140852 anon_kb=82956
+XSA_FINISH_RSS_AT stage=sweep-progress rss_kb=140852 anon_kb=82956
+XSA_FINISH_PROGRESS band=1/2289 runs=131070 chi_so_far=50216 repair_wall=1.4 lce_wall=0.0 lce_wait=0.0 advance_wall=0.0 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=316400 blocks=256 payload_bytes=314064 head_bits=2012049 len_bits=491538
+CONTAINER_STREAM mode=incremental member=m1 off=621672 blocks=512 payload_bytes=619336 head_bits=3982944 len_bits=954388
+CONTAINER_STREAM mode=incremental member=m1 off=915096 blocks=768 payload_bytes=912760 head_bits=5802132 len_bits=1473674
+CONTAINER_STREAM mode=incremental member=m1 off=1219968 blocks=1024 payload_bytes=1217632 head_bits=7373658 len_bits=2332216
+CONTAINER_STREAM mode=incremental member=m1 off=1501744 blocks=1280 payload_bytes=1499408 head_bits=8886430 len_bits=3064688
+CONTAINER_STREAM mode=incremental member=m1 off=1743488 blocks=1536 payload_bytes=1741152 head_bits=10422641 len_bits=3453586
+CONTAINER_STREAM mode=incremental member=m1 off=2011040 blocks=1792 payload_bytes=2008704 head_bits=12128319 len_bits=3879756
+CONTAINER_STREAM mode=incremental member=m1 off=2264232 blocks=2048 payload_bytes=2261896 head_bits=13734484 len_bits=4289996
+CONTAINER_STREAM mode=incremental member=m1 off=2522080 blocks=2304 payload_bytes=2519744 head_bits=15356867 len_bits=4721554
+CONTAINER_STREAM mode=incremental member=m1 off=2759760 blocks=2560 payload_bytes=2757424 head_bits=16842610 len_bits=5128460
+CONTAINER_STREAM mode=incremental member=m1 off=3002880 blocks=2816 payload_bytes=3000544 head_bits=18361116 len_bits=5545862
+CONTAINER_STREAM mode=incremental member=m1 off=3246792 blocks=3072 payload_bytes=3244456 head_bits=19897274 len_bits=5952278
+CONTAINER_STREAM mode=incremental member=m1 off=3488888 blocks=3328 payload_bytes=3486552 head_bits=21411857 len_bits=6365576
+CONTAINER_STREAM mode=incremental member=m1 off=3730296 blocks=3584 payload_bytes=3727960 head_bits=22922048 len_bits=6777782
+CONTAINER_STREAM mode=incremental member=m1 off=3994128 blocks=3840 payload_bytes=3991792 head_bits=24549871 len_bits=7251336
+CONTAINER_STREAM mode=incremental member=m1 off=4210512 blocks=4096 payload_bytes=4208176 head_bits=25902389 len_bits=7621106
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=4313560 unsynced_bytes=4313560
+PIECE_ABSORBED idx=0 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=1 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=2 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=3 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=4 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=5 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=6 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=7 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=8 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=9 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=10 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=11 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=12 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=13 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=14 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=15 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=16 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=17 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=18 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=19 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=20 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=21 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=22 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=23 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=24 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=25 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=26 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=27 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=28 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=29 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=30 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=31 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=32 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=33 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=34 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=35 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=36 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=37 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=38 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=39 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=40 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=41 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=42 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=43 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=44 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=45 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=46 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=47 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=48 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=49 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=50 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=51 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=52 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=53 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=54 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=55 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=56 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=57 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=58 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=59 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=60 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=61 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=62 container_off=4313560 bytes=786476
+PIECE_ABSORBED idx=63 container_off=4313560 bytes=786476
+XSA_FINISH_PROGRESS band=65/2289 runs=4325374 chi_so_far=3394233 repair_wall=63.4 lce_wall=62.6 lce_wait=0.0 advance_wall=0.6 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=4420320 blocks=4352 payload_bytes=4417984 head_bits=27204830 len_bits=7988520
+CONTAINER_STREAM mode=incremental member=m1 off=4639608 blocks=4608 payload_bytes=4637272 head_bits=28572278 len_bits=8366654
+CONTAINER_STREAM mode=incremental member=m1 off=4866112 blocks=4864 payload_bytes=4863776 head_bits=30008272 len_bits=8733314
+CONTAINER_STREAM mode=incremental member=m1 off=5083992 blocks=5120 payload_bytes=5081656 head_bits=31368293 len_bits=9107042
+CONTAINER_STREAM mode=incremental member=m1 off=5297984 blocks=5376 payload_bytes=5295648 head_bits=32709405 len_bits=9469280
+CONTAINER_STREAM mode=incremental member=m1 off=5506344 blocks=5632 payload_bytes=5504008 head_bits=33982515 len_bits=9854302
+CONTAINER_STREAM mode=incremental member=m1 off=5725744 blocks=5888 payload_bytes=5723408 head_bits=35326009 len_bits=10257448
+CONTAINER_STREAM mode=incremental member=m1 off=5938648 blocks=6144 payload_bytes=5936312 head_bits=36647093 len_bits=10630860
+CONTAINER_STREAM mode=incremental member=m1 off=6148448 blocks=6400 payload_bytes=6146112 head_bits=37942910 len_bits=11004662
+CONTAINER_STREAM mode=incremental member=m1 off=6361296 blocks=6656 payload_bytes=6358960 head_bits=39256370 len_bits=11385292
+CONTAINER_STREAM mode=incremental member=m1 off=6573872 blocks=6912 payload_bytes=6571536 head_bits=40566313 len_bits=11766824
+CONTAINER_STREAM mode=incremental member=m1 off=6785648 blocks=7168 payload_bytes=6783312 head_bits=41873935 len_bits=12144498
+CONTAINER_STREAM mode=incremental member=m1 off=6998120 blocks=7424 payload_bytes=6995784 head_bits=43181893 len_bits=12526772
+CONTAINER_STREAM mode=incremental member=m1 off=7210048 blocks=7680 payload_bytes=7207712 head_bits=44501568 len_bits=12893986
+CONTAINER_STREAM mode=incremental member=m1 off=7421440 blocks=7936 payload_bytes=7419104 head_bits=45811438 len_bits=13266250
+CONTAINER_STREAM mode=incremental member=m1 off=7632960 blocks=8192 payload_bytes=7630624 head_bits=47127537 len_bits=13633626
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=7738784 unsynced_bytes=3425224
+PIECE_ABSORBED idx=64 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=65 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=66 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=67 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=68 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=69 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=70 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=71 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=72 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=73 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=74 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=75 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=76 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=77 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=78 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=79 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=80 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=81 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=82 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=83 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=84 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=85 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=86 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=87 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=88 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=89 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=90 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=91 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=92 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=93 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=94 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=95 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=96 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=97 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=98 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=99 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=100 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=101 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=102 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=103 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=104 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=105 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=106 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=107 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=108 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=109 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=110 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=111 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=112 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=113 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=114 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=115 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=116 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=117 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=118 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=119 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=120 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=121 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=122 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=123 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=124 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=125 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=126 container_off=7738784 bytes=786476
+PIECE_ABSORBED idx=127 container_off=7738784 bytes=786476
+XSA_FINISH_PROGRESS band=129/2289 runs=8519678 chi_so_far=6729295 repair_wall=64.5 lce_wall=64.2 lce_wait=0.0 advance_wall=1.1 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=7844664 blocks=8448 payload_bytes=7842328 head_bits=48452434 len_bits=13993568
+CONTAINER_STREAM mode=incremental member=m1 off=8059432 blocks=8704 payload_bytes=8057096 head_bits=49791155 len_bits=14363954
+CONTAINER_STREAM mode=incremental member=m1 off=8269600 blocks=8960 payload_bytes=8267264 head_bits=51100726 len_bits=14726436
+CONTAINER_STREAM mode=incremental member=m1 off=8483680 blocks=9216 payload_bytes=8481344 head_bits=52441922 len_bits=15089076
+CONTAINER_STREAM mode=incremental member=m1 off=8698840 blocks=9472 payload_bytes=8696504 head_bits=53782770 len_bits=15460164
+CONTAINER_STREAM mode=incremental member=m1 off=8910296 blocks=9728 payload_bytes=8907960 head_bits=55084306 len_bits=15841450
+CONTAINER_STREAM mode=incremental member=m1 off=9123400 blocks=9984 payload_bytes=9121064 head_bits=56405413 len_bits=16216464
+CONTAINER_STREAM mode=incremental member=m1 off=9338536 blocks=10240 payload_bytes=9336200 head_bits=57743408 len_bits=16590684
+CONTAINER_STREAM mode=incremental member=m1 off=9550840 blocks=10496 payload_bytes=9548504 head_bits=59031498 len_bits=16992286
+CONTAINER_STREAM mode=incremental member=m1 off=9753944 blocks=10752 payload_bytes=9751608 head_bits=60267627 len_bits=17372380
+CONTAINER_STREAM mode=incremental member=m1 off=9959560 blocks=11008 payload_bytes=9957224 head_bits=61538030 len_bits=17738624
+CONTAINER_STREAM mode=incremental member=m1 off=10173896 blocks=11264 payload_bytes=10171560 head_bits=62871001 len_bits=18110776
+CONTAINER_STREAM mode=incremental member=m1 off=10387728 blocks=11520 payload_bytes=10385392 head_bits=64197355 len_bits=18486244
+CONTAINER_STREAM mode=incremental member=m1 off=10598104 blocks=11776 payload_bytes=10595768 head_bits=65494294 len_bits=18863072
+CONTAINER_STREAM mode=incremental member=m1 off=10809368 blocks=12032 payload_bytes=10807032 head_bits=66796528 len_bits=19241966
+CONTAINER_STREAM mode=incremental member=m1 off=11022872 blocks=12288 payload_bytes=11020536 head_bits=68112595 len_bits=19625376
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=11127984 unsynced_bytes=3389200
+PIECE_ABSORBED idx=128 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=129 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=130 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=131 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=132 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=133 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=134 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=135 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=136 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=137 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=138 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=139 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=140 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=141 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=142 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=143 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=144 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=145 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=146 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=147 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=148 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=149 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=150 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=151 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=152 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=153 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=154 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=155 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=156 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=157 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=158 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=159 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=160 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=161 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=162 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=163 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=164 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=165 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=166 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=167 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=168 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=169 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=170 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=171 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=172 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=173 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=174 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=175 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=176 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=177 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=178 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=179 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=180 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=181 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=182 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=183 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=184 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=185 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=186 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=187 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=188 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=189 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=190 container_off=11127984 bytes=786476
+PIECE_ABSORBED idx=191 container_off=11127984 bytes=786476
+XSA_FINISH_PROGRESS band=193/2289 runs=12713982 chi_so_far=10062808 repair_wall=65.3 lce_wall=65.5 lce_wait=0.0 advance_wall=1.5 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=11234720 blocks=12544 payload_bytes=11232384 head_bits=69424591 len_bits=19998990
+CONTAINER_STREAM mode=incremental member=m1 off=11446224 blocks=12800 payload_bytes=11443888 head_bits=70737943 len_bits=20369210
+CONTAINER_STREAM mode=incremental member=m1 off=11657920 blocks=13056 payload_bytes=11655584 head_bits=72044318 len_bits=20747110
+CONTAINER_STREAM mode=incremental member=m1 off=11866416 blocks=13312 payload_bytes=11864080 head_bits=73338459 len_bits=21111490
+CONTAINER_STREAM mode=incremental member=m1 off=12077816 blocks=13568 payload_bytes=12075480 head_bits=74665702 len_bits=21466906
+CONTAINER_STREAM mode=incremental member=m1 off=12287264 blocks=13824 payload_bytes=12284928 head_bits=75976974 len_bits=21822420
+CONTAINER_STREAM mode=incremental member=m1 off=12496440 blocks=14080 payload_bytes=12494104 head_bits=77286258 len_bits=22177656
+CONTAINER_STREAM mode=incremental member=m1 off=12709688 blocks=14336 payload_bytes=12707352 head_bits=78622972 len_bits=22538602
+CONTAINER_STREAM mode=incremental member=m1 off=12921056 blocks=14592 payload_bytes=12918720 head_bits=79942844 len_bits=22901272
+CONTAINER_STREAM mode=incremental member=m1 off=13127792 blocks=14848 payload_bytes=13125456 head_bits=81235592 len_bits=23253408
+CONTAINER_STREAM mode=incremental member=m1 off=13339592 blocks=15104 payload_bytes=13337256 head_bits=82547043 len_bits=23627488
+CONTAINER_STREAM mode=incremental member=m1 off=13553872 blocks=15360 payload_bytes=13551536 head_bits=83875171 len_bits=24004372
+CONTAINER_STREAM mode=incremental member=m1 off=13771360 blocks=15616 payload_bytes=13769024 head_bits=85234786 len_bits=24376074
+CONTAINER_STREAM mode=incremental member=m1 off=13987592 blocks=15872 payload_bytes=13985256 head_bits=86588318 len_bits=24743382
+CONTAINER_STREAM mode=incremental member=m1 off=14211600 blocks=16128 payload_bytes=14209264 head_bits=87976680 len_bits=25138338
+CONTAINER_STREAM mode=incremental member=m1 off=14499064 blocks=16384 payload_bytes=14496728 head_bits=89808256 len_bits=25597866
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=14646648 unsynced_bytes=3518664
+PIECE_ABSORBED idx=192 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=193 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=194 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=195 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=196 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=197 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=198 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=199 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=200 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=201 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=202 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=203 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=204 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=205 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=206 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=207 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=208 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=209 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=210 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=211 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=212 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=213 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=214 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=215 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=216 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=217 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=218 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=219 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=220 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=221 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=222 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=223 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=224 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=225 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=226 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=227 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=228 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=229 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=230 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=231 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=232 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=233 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=234 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=235 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=236 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=237 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=238 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=239 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=240 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=241 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=242 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=243 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=244 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=245 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=246 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=247 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=248 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=249 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=250 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=251 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=252 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=253 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=254 container_off=14646648 bytes=786476
+PIECE_ABSORBED idx=255 container_off=14646648 bytes=786476
+XSA_FINISH_PROGRESS band=257/2289 runs=16908286 chi_so_far=13403513 repair_wall=66.3 lce_wall=67.0 lce_wait=0.0 advance_wall=2.0 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=14792808 blocks=16640 payload_bytes=14790472 head_bits=91605915 len_bits=26141536
+CONTAINER_STREAM mode=incremental member=m1 off=15046184 blocks=16896 payload_bytes=15043848 head_bits=93105776 len_bits=26659674
+CONTAINER_STREAM mode=incremental member=m1 off=15330176 blocks=17152 payload_bytes=15327840 head_bits=95018243 len_bits=27010128
+CONTAINER_STREAM mode=incremental member=m1 off=15626208 blocks=17408 payload_bytes=15623872 head_bits=96940953 len_bits=27446394
+CONTAINER_STREAM mode=incremental member=m1 off=15886888 blocks=17664 payload_bytes=15884552 head_bits=98636971 len_bits=27827554
+CONTAINER_STREAM mode=incremental member=m1 off=16104880 blocks=17920 payload_bytes=16102544 head_bits=100031042 len_bits=28168944
+CONTAINER_STREAM mode=incremental member=m1 off=16320528 blocks=18176 payload_bytes=16318192 head_bits=101403722 len_bits=28512800
+CONTAINER_STREAM mode=incremental member=m1 off=16554112 blocks=18432 payload_bytes=16551776 head_bits=102908269 len_bits=28868126
+CONTAINER_STREAM mode=incremental member=m1 off=16835000 blocks=18688 payload_bytes=16832664 head_bits=104574944 len_bits=29439816
+CONTAINER_STREAM mode=incremental member=m1 off=17060720 blocks=18944 payload_bytes=17058384 head_bits=106029612 len_bits=29782486
+CONTAINER_STREAM mode=incremental member=m1 off=17286096 blocks=19200 payload_bytes=17283760 head_bits=107487309 len_bits=30118728
+CONTAINER_STREAM mode=incremental member=m1 off=17514040 blocks=19456 payload_bytes=17511704 head_bits=108975061 len_bits=30445780
+CONTAINER_STREAM mode=incremental member=m1 off=17756848 blocks=19712 payload_bytes=17754512 head_bits=110537902 len_bits=30816906
+CONTAINER_STREAM mode=incremental member=m1 off=18042960 blocks=19968 payload_bytes=18040624 head_bits=112337794 len_bits=31297186
+CONTAINER_STREAM mode=incremental member=m1 off=18363880 blocks=20224 payload_bytes=18361544 head_bits=114409466 len_bits=31784362
+CONTAINER_STREAM mode=incremental member=m1 off=18667520 blocks=20480 payload_bytes=18665184 head_bits=116357776 len_bits=32256066
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=18815144 unsynced_bytes=4168496
+PIECE_ABSORBED idx=256 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=257 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=258 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=259 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=260 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=261 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=262 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=263 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=264 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=265 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=266 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=267 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=268 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=269 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=270 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=271 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=272 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=273 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=274 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=275 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=276 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=277 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=278 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=279 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=280 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=281 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=282 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=283 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=284 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=285 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=286 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=287 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=288 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=289 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=290 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=291 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=292 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=293 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=294 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=295 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=296 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=297 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=298 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=299 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=300 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=301 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=302 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=303 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=304 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=305 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=306 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=307 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=308 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=309 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=310 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=311 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=312 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=313 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=314 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=315 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=316 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=317 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=318 container_off=18815144 bytes=786476
+PIECE_ABSORBED idx=319 container_off=18815144 bytes=786476
+XSA_FINISH_PROGRESS band=321/2289 runs=21102590 chi_so_far=16786397 repair_wall=68.0 lce_wall=69.3 lce_wait=0.0 advance_wall=2.6 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=18965976 blocks=20736 payload_bytes=18963640 head_bits=118257374 len_bits=32735428
+CONTAINER_STREAM mode=incremental member=m1 off=19266224 blocks=20992 payload_bytes=19263888 head_bits=120212895 len_bits=33173080
+CONTAINER_STREAM mode=incremental member=m1 off=19571000 blocks=21248 payload_bytes=19568664 head_bits=122231132 len_bits=33584240
+CONTAINER_STREAM mode=incremental member=m1 off=19878176 blocks=21504 payload_bytes=19875840 head_bits=124275281 len_bits=33988848
+CONTAINER_STREAM mode=incremental member=m1 off=20190272 blocks=21760 payload_bytes=20187936 head_bits=126364347 len_bits=34387764
+CONTAINER_STREAM mode=incremental member=m1 off=20473032 blocks=22016 payload_bytes=20470696 head_bits=128165731 len_bits=34839662
+CONTAINER_STREAM mode=incremental member=m1 off=20745488 blocks=22272 payload_bytes=20743152 head_bits=129837039 len_bits=35339110
+CONTAINER_STREAM mode=incremental member=m1 off=21044048 blocks=22528 payload_bytes=21041712 head_bits=131631986 len_bits=35923748
+CONTAINER_STREAM mode=incremental member=m1 off=21351264 blocks=22784 payload_bytes=21348928 head_bits=133471987 len_bits=36531854
+CONTAINER_STREAM mode=incremental member=m1 off=21642368 blocks=23040 payload_bytes=21640032 head_bits=135170333 len_bits=37153590
+CONTAINER_STREAM mode=incremental member=m1 off=21941568 blocks=23296 payload_bytes=21939232 head_bits=136951123 len_bits=37757306
+CONTAINER_STREAM mode=incremental member=m1 off=22243992 blocks=23552 payload_bytes=22241656 head_bits=138739277 len_bits=38379748
+CONTAINER_STREAM mode=incremental member=m1 off=22545280 blocks=23808 payload_bytes=22542944 head_bits=140525122 len_bits=38995724
+CONTAINER_STREAM mode=incremental member=m1 off=22834656 blocks=24064 payload_bytes=22832320 head_bits=142228945 len_bits=39597778
+CONTAINER_STREAM mode=incremental member=m1 off=23127784 blocks=24320 payload_bytes=23125448 head_bits=143988893 len_bits=40174642
+CONTAINER_STREAM mode=incremental member=m1 off=23437840 blocks=24576 payload_bytes=23435504 head_bits=145953411 len_bits=40682152
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=23563552 unsynced_bytes=4748408
+PIECE_ABSORBED idx=320 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=321 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=322 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=323 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=324 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=325 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=326 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=327 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=328 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=329 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=330 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=331 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=332 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=333 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=334 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=335 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=336 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=337 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=338 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=339 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=340 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=341 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=342 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=343 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=344 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=345 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=346 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=347 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=348 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=349 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=350 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=351 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=352 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=353 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=354 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=355 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=356 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=357 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=358 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=359 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=360 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=361 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=362 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=363 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=364 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=365 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=366 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=367 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=368 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=369 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=370 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=371 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=372 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=373 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=374 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=375 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=376 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=377 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=378 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=379 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=380 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=381 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=382 container_off=23563552 bytes=786476
+PIECE_ABSORBED idx=383 container_off=23563552 bytes=786476
+XSA_FINISH_PROGRESS band=385/2289 runs=25296894 chi_so_far=20002273 repair_wall=69.6 lce_wall=71.4 lce_wait=0.0 advance_wall=3.0 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=23680336 blocks=24832 payload_bytes=23678000 head_bits=147333632 len_bits=41233476
+CONTAINER_STREAM mode=incremental member=m1 off=23925992 blocks=25088 payload_bytes=23923656 head_bits=148718899 len_bits=41804242
+CONTAINER_STREAM mode=incremental member=m1 off=24169128 blocks=25344 payload_bytes=24166792 head_bits=150101037 len_bits=42358304
+CONTAINER_STREAM mode=incremental member=m1 off=24393728 blocks=25600 payload_bytes=24391392 head_bits=151403671 len_bits=42843384
+CONTAINER_STREAM mode=incremental member=m1 off=24635536 blocks=25856 payload_bytes=24633200 head_bits=152779092 len_bits=43393826
+CONTAINER_STREAM mode=incremental member=m1 off=24892288 blocks=26112 payload_bytes=24889952 head_bits=154172269 len_bits=44045512
+CONTAINER_STREAM mode=incremental member=m1 off=25150192 blocks=26368 payload_bytes=25147856 head_bits=155619824 len_bits=44652320
+CONTAINER_STREAM mode=incremental member=m1 off=25401648 blocks=26624 payload_bytes=25399312 head_bits=156972421 len_bits=45302400
+CONTAINER_STREAM mode=incremental member=m1 off=25629248 blocks=26880 payload_bytes=25626912 head_bits=158337421 len_bits=45749608
+CONTAINER_STREAM mode=incremental member=m1 off=25877512 blocks=27136 payload_bytes=25875176 head_bits=159780960 len_bits=46283202
+CONTAINER_STREAM mode=incremental member=m1 off=26130456 blocks=27392 payload_bytes=26128120 head_bits=161110990 len_bits=46967720
+CONTAINER_STREAM mode=incremental member=m1 off=26365256 blocks=27648 payload_bytes=26362920 head_bits=162305794 len_bits=47642448
+CONTAINER_STREAM mode=incremental member=m1 off=26588304 blocks=27904 payload_bytes=26585968 head_bits=163485217 len_bits=48238574
+CONTAINER_STREAM mode=incremental member=m1 off=26827672 blocks=28160 payload_bytes=26825336 head_bits=164699084 len_bits=48930814
+CONTAINER_STREAM mode=incremental member=m1 off=27047352 blocks=28416 payload_bytes=27045016 head_bits=165844023 len_bits=49535022
+CONTAINER_STREAM mode=incremental member=m1 off=27259880 blocks=28672 payload_bytes=27257544 head_bits=166957141 len_bits=50113198
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=27363136 unsynced_bytes=3799584
+PIECE_ABSORBED idx=384 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=385 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=386 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=387 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=388 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=389 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=390 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=391 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=392 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=393 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=394 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=395 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=396 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=397 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=398 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=399 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=400 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=401 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=402 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=403 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=404 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=405 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=406 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=407 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=408 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=409 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=410 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=411 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=412 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=413 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=414 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=415 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=416 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=417 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=418 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=419 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=420 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=421 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=422 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=423 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=424 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=425 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=426 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=427 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=428 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=429 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=430 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=431 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=432 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=433 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=434 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=435 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=436 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=437 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=438 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=439 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=440 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=441 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=442 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=443 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=444 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=445 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=446 container_off=27363136 bytes=786476
+PIECE_ABSORBED idx=447 container_off=27363136 bytes=786476
+XSA_FINISH_PROGRESS band=449/2289 runs=29491198 chi_so_far=23125126 repair_wall=71.4 lce_wall=73.6 lce_wait=0.0 advance_wall=3.4 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=27471128 blocks=28928 payload_bytes=27468792 head_bits=168064180 len_bits=50687476
+CONTAINER_STREAM mode=incremental member=m1 off=27686744 blocks=29184 payload_bytes=27684408 head_bits=169246011 len_bits=51222300
+CONTAINER_STREAM mode=incremental member=m1 off=27920216 blocks=29440 payload_bytes=27917880 head_bits=170461396 len_bits=51865852
+CONTAINER_STREAM mode=incremental member=m1 off=28146224 blocks=29696 payload_bytes=28143888 head_bits=171746059 len_bits=52380210
+CONTAINER_STREAM mode=incremental member=m1 off=28381432 blocks=29952 payload_bytes=28379096 head_bits=173166053 len_bits=52832634
+CONTAINER_STREAM mode=incremental member=m1 off=28619120 blocks=30208 payload_bytes=28616784 head_bits=174577427 len_bits=53313766
+CONTAINER_STREAM mode=incremental member=m1 off=28852368 blocks=30464 payload_bytes=28850032 head_bits=175991835 len_bits=53756288
+CONTAINER_STREAM mode=incremental member=m1 off=29084128 blocks=30720 payload_bytes=29081792 head_bits=177384500 len_bits=54208992
+CONTAINER_STREAM mode=incremental member=m1 off=29320392 blocks=30976 payload_bytes=29318056 head_bits=178790175 len_bits=54684246
+CONTAINER_STREAM mode=incremental member=m1 off=29549984 blocks=31232 payload_bytes=29547648 head_bits=180208185 len_bits=55093842
+CONTAINER_STREAM mode=incremental member=m1 off=29782296 blocks=31488 payload_bytes=29779960 head_bits=181627702 len_bits=55523784
+CONTAINER_STREAM mode=incremental member=m1 off=29999760 blocks=31744 payload_bytes=29997424 head_bits=182993090 len_bits=55889320
+CONTAINER_STREAM mode=incremental member=m1 off=30266272 blocks=32000 payload_bytes=30263936 head_bits=184492962 len_bits=56512990
+CONTAINER_STREAM mode=incremental member=m1 off=30487992 blocks=32256 payload_bytes=30485656 head_bits=185860073 len_bits=56910682
+CONTAINER_STREAM mode=incremental member=m1 off=30700024 blocks=32512 payload_bytes=30697688 head_bits=187177095 len_bits=57281370
+CONTAINER_STREAM mode=incremental member=m1 off=30945792 blocks=32768 payload_bytes=30943456 head_bits=188599885 len_bits=57816274
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=31077464 unsynced_bytes=3714328
+PIECE_ABSORBED idx=448 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=449 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=450 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=451 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=452 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=453 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=454 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=455 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=456 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=457 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=458 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=459 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=460 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=461 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=462 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=463 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=464 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=465 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=466 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=467 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=468 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=469 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=470 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=471 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=472 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=473 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=474 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=475 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=476 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=477 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=478 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=479 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=480 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=481 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=482 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=483 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=484 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=485 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=486 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=487 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=488 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=489 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=490 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=491 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=492 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=493 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=494 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=495 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=496 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=497 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=498 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=499 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=500 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=501 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=502 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=503 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=504 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=505 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=506 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=507 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=508 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=509 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=510 container_off=31077464 bytes=786476
+PIECE_ABSORBED idx=511 container_off=31077464 bytes=786476
+XSA_FINISH_PROGRESS band=513/2289 runs=33685502 chi_so_far=26344749 repair_wall=72.9 lce_wall=75.6 lce_wait=0.0 advance_wall=3.8 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=31201112 blocks=33024 payload_bytes=31198776 head_bits=190045915 len_bits=58403682
+CONTAINER_STREAM mode=incremental member=m1 off=31442072 blocks=33280 payload_bytes=31439736 head_bits=191448649 len_bits=58919348
+CONTAINER_STREAM mode=incremental member=m1 off=31689696 blocks=33536 payload_bytes=31687360 head_bits=192856743 len_bits=59483648
+CONTAINER_STREAM mode=incremental member=m1 off=31920256 blocks=33792 payload_bytes=31917920 head_bits=194258830 len_bits=59917250
+CONTAINER_STREAM mode=incremental member=m1 off=32170784 blocks=34048 payload_bytes=32168448 head_bits=195723925 len_bits=60447216
+CONTAINER_STREAM mode=incremental member=m1 off=32394240 blocks=34304 payload_bytes=32391904 head_bits=197093165 len_bits=60857140
+CONTAINER_STREAM mode=incremental member=m1 off=32613528 blocks=34560 payload_bytes=32611192 head_bits=198427693 len_bits=61268292
+CONTAINER_STREAM mode=incremental member=m1 off=32872248 blocks=34816 payload_bytes=32869912 head_bits=199885652 len_bits=61871276
+CONTAINER_STREAM mode=incremental member=m1 off=33135624 blocks=35072 payload_bytes=33133288 head_bits=201247473 len_bits=62607718
+CONTAINER_STREAM mode=incremental member=m1 off=33392840 blocks=35328 payload_bytes=33390504 head_bits=202510405 len_bits=63393438
+CONTAINER_STREAM mode=incremental member=m1 off=33628408 blocks=35584 payload_bytes=33626072 head_bits=203721221 len_bits=64058006
+CONTAINER_STREAM mode=incremental member=m1 off=33872896 blocks=35840 payload_bytes=33870560 head_bits=205035019 len_bits=64691306
+CONTAINER_STREAM mode=incremental member=m1 off=34164536 blocks=36096 payload_bytes=34162200 head_bits=206536117 len_bits=65514798
+CONTAINER_STREAM mode=incremental member=m1 off=34427608 blocks=36352 payload_bytes=34425272 head_bits=207932054 len_bits=66215150
+CONTAINER_STREAM mode=incremental member=m1 off=34684504 blocks=36608 payload_bytes=34682168 head_bits=209355125 len_bits=66838422
+CONTAINER_STREAM mode=incremental member=m1 off=34920960 blocks=36864 payload_bytes=34918624 head_bits=210709378 len_bits=67366858
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=35045376 unsynced_bytes=3967912
+PIECE_ABSORBED idx=512 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=513 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=514 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=515 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=516 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=517 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=518 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=519 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=520 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=521 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=522 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=523 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=524 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=525 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=526 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=527 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=528 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=529 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=530 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=531 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=532 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=533 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=534 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=535 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=536 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=537 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=538 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=539 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=540 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=541 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=542 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=543 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=544 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=545 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=546 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=547 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=548 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=549 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=550 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=551 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=552 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=553 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=554 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=555 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=556 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=557 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=558 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=559 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=560 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=561 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=562 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=563 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=564 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=565 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=566 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=567 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=568 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=569 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=570 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=571 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=572 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=573 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=574 container_off=35045376 bytes=786476
+PIECE_ABSORBED idx=575 container_off=35045376 bytes=786476
+XSA_FINISH_PROGRESS band=577/2289 runs=37879806 chi_so_far=29496359 repair_wall=75.1 lce_wall=78.2 lce_wait=0.0 advance_wall=4.3 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=35167776 blocks=37120 payload_bytes=35165440 head_bits=212114624 len_bits=67927316
+CONTAINER_STREAM mode=incremental member=m1 off=35426216 blocks=37376 payload_bytes=35423880 head_bits=213511215 len_bits=68589504
+CONTAINER_STREAM mode=incremental member=m1 off=35667224 blocks=37632 payload_bytes=35664888 head_bits=214902009 len_bits=69117734
+CONTAINER_STREAM mode=incremental member=m1 off=35885928 blocks=37888 payload_bytes=35883592 head_bits=216271534 len_bits=69489410
+CONTAINER_STREAM mode=incremental member=m1 off=36123576 blocks=38144 payload_bytes=36121240 head_bits=217601723 len_bits=70051648
+CONTAINER_STREAM mode=incremental member=m1 off=36373320 blocks=38400 payload_bytes=36370984 head_bits=218869206 len_bits=70773440
+CONTAINER_STREAM mode=incremental member=m1 off=36623776 blocks=38656 payload_bytes=36621440 head_bits=220269511 len_bits=71368220
+CONTAINER_STREAM mode=incremental member=m1 off=36864024 blocks=38912 payload_bytes=36861688 head_bits=221627049 len_bits=71923614
+CONTAINER_STREAM mode=incremental member=m1 off=37084336 blocks=39168 payload_bytes=37082000 head_bits=222852265 len_bits=72451206
+CONTAINER_STREAM mode=incremental member=m1 off=37304776 blocks=39424 payload_bytes=37302440 head_bits=224036094 len_bits=73021710
+CONTAINER_STREAM mode=incremental member=m1 off=37546928 blocks=39680 payload_bytes=37544592 head_bits=225382789 len_bits=73603048
+CONTAINER_STREAM mode=incremental member=m1 off=37788240 blocks=39936 payload_bytes=37785904 head_bits=226744228 len_bits=74163394
+CONTAINER_STREAM mode=incremental member=m1 off=38019688 blocks=40192 payload_bytes=38017352 head_bits=227966413 len_bits=74784006
+CONTAINER_STREAM mode=incremental member=m1 off=38249112 blocks=40448 payload_bytes=38246776 head_bits=229236050 len_bits=75340800
+CONTAINER_STREAM mode=incremental member=m1 off=38466144 blocks=40704 payload_bytes=38463808 head_bits=230496454 len_bits=75808012
+CONTAINER_STREAM mode=incremental member=m1 off=38688936 blocks=40960 payload_bytes=38686600 head_bits=231687074 len_bits=76390884
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=38795760 unsynced_bytes=3750384
+PIECE_ABSORBED idx=576 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=577 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=578 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=579 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=580 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=581 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=582 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=583 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=584 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=585 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=586 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=587 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=588 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=589 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=590 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=591 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=592 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=593 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=594 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=595 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=596 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=597 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=598 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=599 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=600 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=601 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=602 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=603 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=604 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=605 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=606 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=607 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=608 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=609 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=610 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=611 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=612 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=613 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=614 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=615 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=616 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=617 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=618 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=619 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=620 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=621 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=622 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=623 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=624 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=625 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=626 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=627 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=628 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=629 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=630 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=631 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=632 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=633 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=634 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=635 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=636 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=637 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=638 container_off=38795760 bytes=786476
+PIECE_ABSORBED idx=639 container_off=38795760 bytes=786476
+XSA_FINISH_PROGRESS band=641/2289 runs=42074110 chi_so_far=32640116 repair_wall=76.4 lce_wall=80.1 lce_wait=0.0 advance_wall=4.7 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=38920504 blocks=41216 payload_bytes=38918168 head_bits=232929561 len_bits=76991660
+CONTAINER_STREAM mode=incremental member=m1 off=39141512 blocks=41472 payload_bytes=39139176 head_bits=234115607 len_bits=77565270
+CONTAINER_STREAM mode=incremental member=m1 off=39356488 blocks=41728 payload_bytes=39354152 head_bits=235277761 len_bits=78114288
+CONTAINER_STREAM mode=incremental member=m1 off=39570320 blocks=41984 payload_bytes=39567984 head_bits=236441967 len_bits=78652298
+CONTAINER_STREAM mode=incremental member=m1 off=39791296 blocks=42240 payload_bytes=39788960 head_bits=237624023 len_bits=79229708
+CONTAINER_STREAM mode=incremental member=m1 off=40033320 blocks=42496 payload_bytes=40030984 head_bits=238848308 len_bits=79932690
+CONTAINER_STREAM mode=incremental member=m1 off=40267384 blocks=42752 payload_bytes=40265048 head_bits=240024189 len_bits=80620010
+CONTAINER_STREAM mode=incremental member=m1 off=40502952 blocks=43008 payload_bytes=40500616 head_bits=241245528 len_bits=81274198
+CONTAINER_STREAM mode=incremental member=m1 off=40733840 blocks=43264 payload_bytes=40731504 head_bits=242383475 len_bits=81974368
+CONTAINER_STREAM mode=incremental member=m1 off=40977192 blocks=43520 payload_bytes=40974856 head_bits=243671667 len_bits=82624054
+CONTAINER_STREAM mode=incremental member=m1 off=41240656 blocks=43776 payload_bytes=41238320 head_bits=245133371 len_bits=83260988
+CONTAINER_STREAM mode=incremental member=m1 off=41490104 blocks=44032 payload_bytes=41487768 head_bits=246421088 len_bits=83959994
+CONTAINER_STREAM mode=incremental member=m1 off=41748248 blocks=44288 payload_bytes=41745912 head_bits=247808478 len_bits=84629096
+CONTAINER_STREAM mode=incremental member=m1 off=41996720 blocks=44544 payload_bytes=41994384 head_bits=249185652 len_bits=85230322
+CONTAINER_STREAM mode=incremental member=m1 off=42268248 blocks=44800 payload_bytes=42265912 head_bits=250697435 len_bits=85881644
+CONTAINER_STREAM mode=incremental member=m1 off=42527984 blocks=45056 payload_bytes=42525648 head_bits=252155435 len_bits=86493024
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=42650192 unsynced_bytes=3854432
+PIECE_ABSORBED idx=640 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=641 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=642 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=643 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=644 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=645 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=646 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=647 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=648 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=649 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=650 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=651 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=652 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=653 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=654 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=655 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=656 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=657 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=658 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=659 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=660 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=661 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=662 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=663 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=664 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=665 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=666 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=667 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=668 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=669 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=670 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=671 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=672 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=673 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=674 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=675 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=676 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=677 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=678 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=679 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=680 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=681 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=682 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=683 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=684 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=685 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=686 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=687 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=688 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=689 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=690 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=691 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=692 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=693 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=694 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=695 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=696 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=697 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=698 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=699 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=700 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=701 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=702 container_off=42650192 bytes=786476
+PIECE_ABSORBED idx=703 container_off=42650192 bytes=786476
+XSA_FINISH_PROGRESS band=705/2289 runs=46268414 chi_so_far=35730381 repair_wall=78.9 lce_wall=83.1 lce_wait=0.0 advance_wall=5.3 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=42775592 blocks=45312 payload_bytes=42773256 head_bits=253537240 len_bits=87083292
+CONTAINER_STREAM mode=incremental member=m1 off=43034400 blocks=45568 payload_bytes=43032064 head_bits=254875185 len_bits=87806812
+CONTAINER_STREAM mode=incremental member=m1 off=43259560 blocks=45824 payload_bytes=43257224 head_bits=256071124 len_bits=88403660
+CONTAINER_STREAM mode=incremental member=m1 off=43470496 blocks=46080 payload_bytes=43468160 head_bits=257189091 len_bits=88964172
+CONTAINER_STREAM mode=incremental member=m1 off=43701456 blocks=46336 payload_bytes=43699120 head_bits=258424966 len_bits=89566990
+CONTAINER_STREAM mode=incremental member=m1 off=43926312 blocks=46592 payload_bytes=43923976 head_bits=259647400 len_bits=90134698
+CONTAINER_STREAM mode=incremental member=m1 off=44171672 blocks=46848 payload_bytes=44169336 head_bits=260959461 len_bits=90776422
+CONTAINER_STREAM mode=incremental member=m1 off=44410800 blocks=47104 payload_bytes=44408464 head_bits=262218050 len_bits=91422296
+CONTAINER_STREAM mode=incremental member=m1 off=44655600 blocks=47360 payload_bytes=44653264 head_bits=263488695 len_bits=92101618
+CONTAINER_STREAM mode=incremental member=m1 off=44873976 blocks=47616 payload_bytes=44871640 head_bits=264730767 len_bits=92598046
+CONTAINER_STREAM mode=incremental member=m1 off=45085168 blocks=47872 payload_bytes=45082832 head_bits=266010806 len_bits=92998974
+CONTAINER_STREAM mode=incremental member=m1 off=45302288 blocks=48128 payload_bytes=45299952 head_bits=267328535 len_bits=93409546
+CONTAINER_STREAM mode=incremental member=m1 off=45515552 blocks=48384 payload_bytes=45513216 head_bits=268616287 len_bits=93819088
+CONTAINER_STREAM mode=incremental member=m1 off=45727352 blocks=48640 payload_bytes=45725016 head_bits=269896110 len_bits=94224650
+CONTAINER_STREAM mode=incremental member=m1 off=45933728 blocks=48896 payload_bytes=45931392 head_bits=271148490 len_bits=94614238
+CONTAINER_STREAM mode=incremental member=m1 off=46140240 blocks=49152 payload_bytes=46137904 head_bits=272418699 len_bits=94986716
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=46238968 unsynced_bytes=3588776
+PIECE_ABSORBED idx=704 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=705 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=706 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=707 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=708 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=709 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=710 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=711 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=712 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=713 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=714 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=715 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=716 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=717 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=718 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=719 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=720 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=721 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=722 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=723 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=724 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=725 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=726 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=727 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=728 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=729 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=730 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=731 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=732 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=733 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=734 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=735 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=736 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=737 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=738 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=739 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=740 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=741 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=742 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=743 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=744 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=745 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=746 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=747 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=748 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=749 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=750 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=751 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=752 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=753 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=754 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=755 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=756 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=757 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=758 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=759 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=760 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=761 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=762 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=763 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=764 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=765 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=766 container_off=46238968 bytes=786476
+PIECE_ABSORBED idx=767 container_off=46238968 bytes=786476
+XSA_FINISH_PROGRESS band=769/2289 runs=50462718 chi_so_far=38867748 repair_wall=80.9 lce_wall=85.6 lce_wait=0.0 advance_wall=5.7 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=46353808 blocks=49408 payload_bytes=46351472 head_bits=273679103 len_bits=95426240
+CONTAINER_STREAM mode=incremental member=m1 off=46574936 blocks=49664 payload_bytes=46572600 head_bits=274906599 len_bits=95958744
+CONTAINER_STREAM mode=incremental member=m1 off=46804496 blocks=49920 payload_bytes=46802160 head_bits=276110649 len_bits=96582978
+CONTAINER_STREAM mode=incremental member=m1 off=47027736 blocks=50176 payload_bytes=47025400 head_bits=277283722 len_bits=97187096
+CONTAINER_STREAM mode=incremental member=m1 off=47258376 blocks=50432 payload_bytes=47256040 head_bits=278495476 len_bits=97811466
+CONTAINER_STREAM mode=incremental member=m1 off=47467528 blocks=50688 payload_bytes=47465192 head_bits=279724860 len_bits=98246502
+CONTAINER_STREAM mode=incremental member=m1 off=47681208 blocks=50944 payload_bytes=47678872 head_bits=280993864 len_bits=98678052
+CONTAINER_STREAM mode=incremental member=m1 off=47891976 blocks=51200 payload_bytes=47889640 head_bits=282232840 len_bits=99116978
+CONTAINER_STREAM mode=incremental member=m1 off=48103216 blocks=51456 payload_bytes=48100880 head_bits=283487717 len_bits=99543112
+CONTAINER_STREAM mode=incremental member=m1 off=48325560 blocks=51712 payload_bytes=48323224 head_bits=284713151 len_bits=100087576
+CONTAINER_STREAM mode=incremental member=m1 off=48538520 blocks=51968 payload_bytes=48536184 head_bits=285872874 len_bits=100623028
+CONTAINER_STREAM mode=incremental member=m1 off=48776544 blocks=52224 payload_bytes=48774208 head_bits=287121284 len_bits=101270090
+CONTAINER_STREAM mode=incremental member=m1 off=48997008 blocks=52480 payload_bytes=48994672 head_bits=288298688 len_bits=101847186
+CONTAINER_STREAM mode=incremental member=m1 off=49211448 blocks=52736 payload_bytes=49209112 head_bits=289489218 len_bits=102363442
+CONTAINER_STREAM mode=incremental member=m1 off=49446104 blocks=52992 payload_bytes=49443768 head_bits=290661636 len_bits=103059718
+CONTAINER_STREAM mode=incremental member=m1 off=49659752 blocks=53248 payload_bytes=49657416 head_bits=291846819 len_bits=103574430
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=49784176 unsynced_bytes=3545208
+PIECE_ABSORBED idx=768 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=769 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=770 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=771 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=772 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=773 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=774 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=775 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=776 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=777 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=778 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=779 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=780 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=781 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=782 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=783 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=784 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=785 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=786 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=787 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=788 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=789 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=790 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=791 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=792 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=793 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=794 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=795 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=796 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=797 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=798 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=799 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=800 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=801 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=802 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=803 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=804 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=805 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=806 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=807 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=808 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=809 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=810 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=811 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=812 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=813 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=814 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=815 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=816 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=817 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=818 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=819 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=820 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=821 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=822 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=823 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=824 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=825 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=826 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=827 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=828 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=829 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=830 container_off=49784176 bytes=786476
+PIECE_ABSORBED idx=831 container_off=49784176 bytes=786476
+XSA_FINISH_PROGRESS band=833/2289 runs=54657022 chi_so_far=42012034 repair_wall=82.8 lce_wall=88.1 lce_wait=0.0 advance_wall=6.3 wit_spills=0
+CONTAINER_STREAM mode=incremental member=m1 off=49924928 blocks=53504 payload_bytes=49922592 head_bits=293309537 len_bits=104224478
+CONTAINER_STREAM mode=incremental member=m1 off=50186184 blocks=53760 payload_bytes=50183848 head_bits=294710439 len_bits=104904442
+CONTAINER_STREAM mode=incremental member=m1 off=50442776 blocks=54016 payload_bytes=50440440 head_bits=296125351 len_bits=105533574
+CONTAINER_STREAM mode=incremental member=m1 off=50672352 blocks=54272 payload_bytes=50670016 head_bits=297319023 len_bits=106168020
+CONTAINER_STREAM mode=incremental member=m1 off=50924552 blocks=54528 payload_bytes=50922216 head_bits=298575018 len_bits=106920166
+CONTAINER_STREAM mode=incremental member=m1 off=51149080 blocks=54784 payload_bytes=51146744 head_bits=299895505 len_bits=107387616
+CONTAINER_STREAM mode=incremental member=m1 off=51370000 blocks=55040 payload_bytes=51367664 head_bits=301195244 len_bits=107846316
+CONTAINER_STREAM mode=incremental member=m1 off=51598928 blocks=55296 payload_bytes=51596592 head_bits=302505442 len_bits=108358572
+CONTAINER_STREAM mode=incremental member=m1 off=51905872 blocks=55552 payload_bytes=51903536 head_bits=304371977 len_bits=108938762
+CONTAINER_STREAM mode=incremental member=m1 off=52298440 blocks=55808 payload_bytes=52296104 head_bits=306934138 len_bits=109508192
+XSA_FINISH_CACHE_RESIDENCY label=finish sampled_pages=573 resident_pages=573 resident_pct=100.00 stride_pages=64 corpus_gb=0.150 resident_gb=0.150 meminfo_cached_gb=648.01 meminfo_dirty_gb=0.03 meminfo_free_gb=303.77 meminfo_shmem_gb=173.95 populate_ranges=0 willneed_ranges=0 willneed_bytes=0 willneed_failed=0 cold_drops=0 cold_bytes=0 cold_wall=0.000
+XSA_FINISH_COLD_CORPUS enabled=0 every_bands=0 drops=0 bytes=0 wall=0.000 corpus_gb=0.000
+ENDPOINT_STREAM_PASS n=150000001 k=1 r=57279193 sentinel_rows=1 seam_classes=0
+XSA_FINISH_KASAI_CLOSURE bands=876 rank_holes=0 disorder=0 noncontiguous_runs=0 walk_fallbacks=0 max_rank_end=150000001 n=150000001
+SWEEP_STATS advances=57279192 char_changes=57279192 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=44034229 chi=44034229
+XSA_FINISH_LCP_COLUMN_READS preads=3597 staged_bytes=150000876 escapes=1763155 max_lcp=69631 audit=0 arm=kasai
+XSA_FINISH_LCP_BANDS_DONE dir=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/bands-tape slices=2722 retired=2722 empty=0 loads=876 preads=3597 staged_bytes=150000876 escapes=1763155 max_lcp=69631 max_slice_bytes=2326573 max_live_lcp_slice_bytes=5395224 wait_ms=0 live=1 bytes_per_rank=1.000006
+LCP_SLICE_CONSUMER max_live_bytes=5395224 slices=2722 retired=2722 peak_over_n=0.035968 staged_bytes=150000876 bytes_per_rank=1.000006 escapes=1763155 max_slice_bytes=2326573 empty_slices=0 wait_ms=0
+SWEEP_CYCLES phase=repair enabled=1 inputs=57279193 samples=55936 sample_stride_mean=1024 exclusive=1 probe_overhead_included=1 read_decode=31.13 raw=253.10 coalescing=384.95 seamSplice=0.00 stamping=89.65 require_stream_run=26.03 output_staging=139.17 units=tsc_ticks_per_input
+SWEEP_PHASE_WALLS repair=83.725560 lce=89.410530 advance_witness=6.607598 lce_threads=32
+XSA_FINISH_REGION piece-wait wall=70.271 cpu=1.646 minflt=980 majflt=0 dev_read=0 units=875 bands_ns=80309767.83
+XSA_FINISH_REGION readband wall=0.892 cpu=5.454 minflt=17123 majflt=0 dev_read=0 units=57279193 raw_runs_ns=15.57
+XSA_FINISH_REGION repair-feed wall=12.473 cpu=14.830 minflt=15145 majflt=0 dev_read=0 units=57279193 raw_runs_ns=217.76
+XSA_FINISH_REGION lce wall=0.000 cpu=0.000 minflt=0 majflt=0 dev_read=0 units=57279193 runs_ns=0.00
+XSA_FINISH_REGION advance-witness wall=6.608 cpu=164.550 minflt=48507 majflt=4577 dev_read=253952 units=57279193 runs_ns=115.36
+XSA_FINISH_REGION lce-span wall=89.411 waited=0.005 overlapped=89.406 units=57279193 runs_ns=1560.96
+XSA_FINISH_OVERLAP feed_spans=82.325 lce_spans=89.411 exposed_lce=0.005 serial_fold=19.978
+XSA_FINISH_SWEEP_ANATOMY piecewait=70.271 readband=0.892 feed=12.473 repair_total=83.726 raw_runs=57279193 bands=875 rlebwt_wait=0.000 ns_per_raw_run=217.76
+XSA_FINISH_CORPUS_ACCESS phase=sweep calls=0 page_hops=0 hop_rate=0.0000 ns_per_call=0.00
+SLIM_FP pile-finish-corpus tau=22 bytes=54545456 queries=0 verified_symbols=0 hash_probes=0 mean_verified=0.000000000 max_verified=0 max_requested_lce=0 verification_work=0 hash_probe_charges=512 suffix_symbol_reads=5344 total_work=512 total_limit=19200000128 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+SLIM_FP pile-finish-seam tau=22 bytes=54545456 queries=0 verified_symbols=0 hash_probes=0 mean_verified=0.000000000 max_verified=0 max_requested_lce=0 verification_work=0 hash_probe_charges=512 suffix_symbol_reads=5344 total_work=512 total_limit=2400000016 verification_limit=67108864 probe_limit=22 hash_trust=0 claimed_symbols=0 exact_fast=0 probe_degrees=0
+XSA_FINISH_PHASE sweep wall=90.904 cumulative=91.214
+XSA_FINISH_RSS_AT stage=chi-bitmap-populated rss_kb=203344 anon_kb=131540
+xsa chi-rspace: chi = 44034229 (N=150000001, R=57279193) stream-agg=1 fused=1 corpus_lce=1
+SLIM_SEEDS queries=0 lce_wall=89.4 repair_wall=83.7 wit_values=44034229 wit_spills=0 wit_bitmap_bytes=18750001
+XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=133020 entries=44034229 duplicates=0
+XSA_FINISH_CHI_PEAK peak_bytes=136212480 scope=process_rss stage=before_publish
+CONTAINER_SYNC why=pre-close member=m1 member_bytes=52496312 unsynced_bytes=2712136
+PIECE_ABSORBED idx=832 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=833 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=834 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=835 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=836 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=837 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=838 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=839 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=840 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=841 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=842 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=843 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=844 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=845 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=846 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=847 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=848 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=849 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=850 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=851 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=852 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=853 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=854 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=855 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=856 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=857 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=858 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=859 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=860 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=861 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=862 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=863 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=864 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=865 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=866 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=867 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=868 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=869 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=870 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=871 container_off=52496312 bytes=786476
+PIECE_ABSORBED idx=872 container_off=52496312 bytes=786476
+XSA_FINISH_M1_STREAM codec=116 runs=57279193 block_runs=1024 blocks=55937 dir_bytes=894992 payload_bytes=52495200 m1_bytes=53392528 trailing_directory=1
+CONTAINER_SYNC why=piece-release member=m1 member_bytes=53392528 unsynced_bytes=896216
+PIECE_ABSORBED idx=873 container_off=53392528 bytes=786476
+PIECE_ABSORBED idx=874 container_off=53392528 bytes=8793
+XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=133020 entries=44034229 duplicates=0
+PILE_CONTAINER_BEGIN id=5 codec=105 count=44034229 offset=53392592
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=53392592 count=44034229
+XSA_FINISH_CHI_PUBLISHED entries=44034229 bytes=20383582 bits_per_entry=3.703225
+XSA_FINISH_REGION m5-ef wall=1.192 cpu=1.192 minflt=552 majflt=1 dev_read=0 units=44034229 witnesses_ns=27.06
+XSA_FINISH_PHASE m5-ef wall=1.209 cumulative=92.424
+XSA_FINISH_RSS_AT stage=published-chi rss_kb=154824 anon_kb=133904
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=73776176
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=73776176 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=73776192
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=73776192 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=57279193 offset=73776448
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=73776448 count=57279193
+PILE_CONTAINER_BEGIN id=11 codec=111 count=55937 offset=73776448
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=73776448 count=55937
+XSA_FINISH_M1_HISTOGRAM cells=256 agreement=exact weights=corpus_byte_histogram rlebwt_absent=1 runs=57279193
+PILE_CONTAINER_BEGIN id=12 codec=112 count=55937 offset=74223960
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=74223960 count=55937
+XSA_FINISH_M12_RUNSTARTS stride=1024 samples=55937 l2_stride=65536 l2_entries=875 bytes=454560
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1839531 offset=74678520
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=74678520 count=1839531
+XSA_FINISH_M13_RUNDIR occ_stride=256 gap=1024 entries=1839531 l2_stride=512 l2_entries=3716 bytes=44212376
+XSA_FINISH_REGION m1-runs wall=0.149 cpu=0.149 minflt=178 majflt=0 dev_read=0 units=57279193 runs_ns=2.60
+XSA_FINISH_PHASE m1-runs wall=0.236 cumulative=92.660
+SXI2_MEMBER id=1 codec=116 count=57279193 bytes=53392528
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=44034229 bytes=20383582
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=57279193 bytes=0
+SXI2_MEMBER id=11 codec=111 count=55937 bytes=447512
+SXI2_MEMBER id=12 codec=112 count=55937 bytes=454560
+SXI2_MEMBER id=13 codec=115 count=1839531 bytes=44212376
+CONTAINER_FINAL bytes=118891216 sha256=871c904f3a67856943a652d1bad743b826cf6892e2265852d9b4f619ff1f98d5 members=8
+SXI2_PASS bytes=118891216 lite=1 members=8
+XSA_FINISH_PHASE publish wall=0.519 cumulative=93.178
+XSA_FINISH_CHI_BITMAP bytes=18750001 mmap=1 peak_rss_kb=133020 entries=44034229 duplicates=0
+XSA_FINISH_RLEBWT_NEVER_WRITTEN arm=route-b
+XSA_FINISH_DONE chi=44034229 n=150000001 r=57279193 container=/mnt/nvme2n1/erikg/sd-scratch/p150-merged/pile150.sxi2
+XSA_FINISH_PEAK_RSS kib=133020
+XSA_FINISH_RSS_AT stage=peak_sampled_100ms rss_kb=203344 anon_kb=131540

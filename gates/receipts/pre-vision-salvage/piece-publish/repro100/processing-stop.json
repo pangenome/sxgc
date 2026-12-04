@@ -1,0 +1,13 @@
+{
+  "runner_pid": 3262533,
+  "native_pids": [
+    3262536,
+    3262537,
+    3262538
+  ],
+  "condition": "merge processed band 401 (state band >= 402)",
+  "native_stages_paused": false,
+  "reason": "processed-band-401",
+  "state": "pid=3262537 phase=publish band=402 processed_rows=0 copied_rows=7829794 total_rows=7829794 inflight=402 window_first=400 window_bands=8 copied_window_rows=64725504 row_capacity=268435456 piece_next=15817 piece_consumed=15748\n",
+  "monitor_seconds": 776.0557548250072
+}

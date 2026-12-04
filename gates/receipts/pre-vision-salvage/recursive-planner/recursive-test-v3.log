@@ -1,0 +1,14 @@
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=4 depth48=4 depth72=2 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=560 target=700 plan_target=560
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=4 depth48=4 depth72=2 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=558 target=700 plan_target=560
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=1777 target=2000 plan_target=1600
+TAPE_LEAF_AT_CAP rows=1618 wave=0 depth=192
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=1 depth48=2 depth72=2 depth96=2 depth120=2 depth144=2 depth168=2 depth192=3 max_estimated_rows=1618 target=1200 plan_target=960
+TAPE_LEAF_AT_CAP rows=418 wave=0 depth=192
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=1 depth48=1 depth72=1 depth96=1 depth120=1 depth144=1 depth168=1 depth192=2 max_estimated_rows=418 target=300 plan_target=240
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=0 target=100 plan_target=80
+PASS rows=4961 stride=1 deep=1 analytic=0 cap=0
+PASS rows=4961 stride=3 deep=1 analytic=0 cap=0
+PASS rows=1801 stride=1 deep=0 analytic=1 cap=0
+PASS rows=2002 stride=1 deep=1 analytic=0 cap=1
+PASS rows=803 stride=1 deep=1 analytic=0 cap=1
+PASS rows=5 stride=1 deep=0 analytic=0 cap=0

@@ -1,0 +1,208 @@
+PHASE_CAP_KB=100663296
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=112 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=8
+SS_LCP_ARM lcp_source=sorter-bands slices=1
+END_SYMBOL mode=virtual position=8000001 multiplicity=1 rank=0
+END_FORMAT k=187 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=342000000 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=8000002 row_bytes=32 sort_row_bytes=90 cap_bytes=16000004 (2.00n) rows_per_wave=475000 waves=17 ram_gb=1.00 rows_per_band=475000 par_bands=8 threads=8 in_band_arena_bytes=342000000 (42.750n)
+SS_TAPE_BUDGET memory_gb=96.00 budget_bytes=51539607552 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 bands_in_flight=8 rows_per_band=475000 rows_per_band_budget=58153471 rows_per_band_window=475000 binding=scratch-window bands=1 waves=17 rows_per_wave=475000 arena_bytes=41870499690 arena_planned_rows=475000 cap_rows=465227774 fixed_bytes=132712464 stage_bytes=2147483648 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=8 live_rows=3800000 budget_rows=572662306 ratio=0.0066
+ (rows_per_band = arena/(bpr x parallel_bands): the work unit is derived from the envelope, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; live_rows = parallel_bands x rows_per_band, budget_rows = envelope/bpr, ratio = live_rows x bpr / envelope)
+SS_WAVES count=22 (byte-range waves)
+SS_SAMPLE samples=3999989 stride=2 wall=0.03
+SS_TAPE K=8 packed_row_bytes=8 wave_cap=16000004
+SS_TAPE_CREDIT sa_window=8 lcp_window0=8 lcp_credit_rows0=524296 rows_per_band=475000 wait_timeout_s=1800 grow_s=30
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=103616 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=0 band=0 rows=103480 target=475000 ok=1
+SS_BAND band=0 rows=103480 read_s=0.002415 sort_s=0.020324 write_s=0.001185
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_0.consumed wall_s=0.010
+SS_WAVE w=1/22 bands=1 wall=0.08 scan=0.05 | band_sum read=0.00 sort=0.02 write=0.00 | band_max read=0.00 sort=0.02 write=0.00 | fd_live=7 fd_peak=9
+TAPE_DEPTH_HISTOGRAM wave=1 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=1 band=0 rows=380044 target=475000 ok=1
+TAPE_ROW_BOUND wave=1 band=1 rows=93582 target=475000 ok=1
+SS_BAND band=2 rows=93582 read_s=0.001833 sort_s=0.854811 write_s=0.001215
+SS_BAND band=1 rows=380044 read_s=0.018441 sort_s=0.836599 write_s=0.003937
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_1.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_2.consumed wall_s=0.010
+SS_WAVE w=2/22 bands=2 wall=1.02 scan=0.14 | band_sum read=0.02 sort=1.69 write=0.01 | band_max read=0.02 sort=0.85 write=0.00 | fd_live=7 fd_peak=11
+TAPE_DEPTH_HISTOGRAM wave=2 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=2 band=0 rows=380273 target=475000 ok=1
+TAPE_ROW_BOUND wave=2 band=1 rows=82854 target=475000 ok=1
+SS_BAND band=4 rows=82854 read_s=0.000813 sort_s=0.117249 write_s=0.001240
+SS_BAND band=3 rows=380273 read_s=0.023549 sort_s=0.093673 write_s=0.003607
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_3.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_4.consumed wall_s=0.010
+SS_WAVE w=3/22 bands=2 wall=0.30 scan=0.16 | band_sum read=0.02 sort=0.21 write=0.00 | band_max read=0.02 sort=0.12 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=3 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=3 band=0 rows=380310 target=475000 ok=1
+TAPE_ROW_BOUND wave=3 band=1 rows=79480 target=475000 ok=1
+SS_BAND band=6 rows=79480 read_s=0.001039 sort_s=0.079426 write_s=0.000992
+SS_BAND band=5 rows=380310 read_s=0.003769 sort_s=0.076006 write_s=0.003570
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_5.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_6.consumed wall_s=0.010
+SS_WAVE w=4/22 bands=2 wall=0.24 scan=0.14 | band_sum read=0.00 sort=0.16 write=0.00 | band_max read=0.00 sort=0.08 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=4 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=72234 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=4 band=0 rows=72393 target=475000 ok=1
+SS_BAND band=7 rows=72393 read_s=0.002010 sort_s=0.013251 write_s=0.000893
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_7.consumed wall_s=0.010
+SS_WAVE w=5/22 bands=1 wall=0.08 scan=0.05 | band_sum read=0.00 sort=0.01 write=0.00 | band_max read=0.00 sort=0.01 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=5 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=5 band=0 rows=378934 target=475000 ok=1
+TAPE_ROW_BOUND wave=5 band=1 rows=91860 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_0.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_1.consumed wall_s=0.000
+SS_BAND band=9 rows=91860 read_s=0.002172 sort_s=0.135565 write_s=0.001134
+SS_BAND band=8 rows=378934 read_s=0.015702 sort_s=0.121298 write_s=0.004589
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_8.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_9.consumed wall_s=0.010
+SS_WAVE w=6/22 bands=2 wall=0.31 scan=0.14 | band_sum read=0.02 sort=0.26 write=0.01 | band_max read=0.02 sort=0.14 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=6 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=6 band=0 rows=380999 target=475000 ok=1
+TAPE_ROW_BOUND wave=6 band=1 rows=72138 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_2.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_3.consumed wall_s=0.000
+SS_BAND band=11 rows=72138 read_s=0.000850 sort_s=0.107832 write_s=0.001084
+SS_BAND band=10 rows=380999 read_s=0.016811 sort_s=0.090625 write_s=0.004203
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_10.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_11.consumed wall_s=0.010
+SS_WAVE w=7/22 bands=2 wall=0.27 scan=0.14 | band_sum read=0.02 sort=0.20 write=0.01 | band_max read=0.02 sort=0.11 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=7 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=99620 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=7 band=0 rows=98769 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_4.consumed wall_s=0.000
+SS_BAND band=12 rows=98769 read_s=0.000903 sort_s=0.021764 write_s=0.001267
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_12.consumed wall_s=0.010
+SS_WAVE w=8/22 bands=1 wall=0.09 scan=0.05 | band_sum read=0.00 sort=0.02 write=0.00 | band_max read=0.00 sort=0.02 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=8 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=8 band=0 rows=379193 target=475000 ok=1
+TAPE_ROW_BOUND wave=8 band=1 rows=62986 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_5.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_6.consumed wall_s=0.000
+SS_BAND band=14 rows=62986 read_s=0.000600 sort_s=0.101289 write_s=0.001000
+SS_BAND band=13 rows=379193 read_s=0.019200 sort_s=0.081555 write_s=0.004409
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_13.consumed wall_s=0.020
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_14.consumed wall_s=0.010
+SS_WAVE w=9/22 bands=2 wall=0.27 scan=0.13 | band_sum read=0.02 sort=0.18 write=0.01 | band_max read=0.02 sort=0.10 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=9 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=9 band=0 rows=380536 target=475000 ok=1
+TAPE_ROW_BOUND wave=9 band=1 rows=72053 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_7.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_8.consumed wall_s=0.000
+SS_BAND band=16 rows=72053 read_s=0.001695 sort_s=0.104726 write_s=0.001272
+SS_BAND band=15 rows=380536 read_s=0.014830 sort_s=0.090287 write_s=0.003856
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_15.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_16.consumed wall_s=0.010
+SS_WAVE w=10/22 bands=2 wall=0.34 scan=0.21 | band_sum read=0.02 sort=0.20 write=0.01 | band_max read=0.01 sort=0.10 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=10 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=10 band=0 rows=380031 target=475000 ok=1
+TAPE_ROW_BOUND wave=10 band=1 rows=58064 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_9.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_10.consumed wall_s=0.000
+SS_BAND band=18 rows=58064 read_s=0.001229 sort_s=0.091440 write_s=0.001048
+SS_BAND band=17 rows=380031 read_s=0.021017 sort_s=0.070978 write_s=0.003242
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_17.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_18.consumed wall_s=0.000
+SS_WAVE w=11/22 bands=2 wall=0.29 scan=0.18 | band_sum read=0.02 sort=0.16 write=0.00 | band_max read=0.02 sort=0.09 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=11 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=192760 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=11 band=0 rows=192232 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_11.consumed wall_s=0.000
+SS_BAND band=19 rows=192232 read_s=0.012745 sort_s=0.033808 write_s=0.002010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_19.consumed wall_s=0.010
+SS_WAVE w=12/22 bands=1 wall=0.15 scan=0.09 | band_sum read=0.01 sort=0.03 write=0.00 | band_max read=0.01 sort=0.03 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=12 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=12 band=0 rows=381284 target=475000 ok=1
+TAPE_ROW_BOUND wave=12 band=1 rows=84294 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_12.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_13.consumed wall_s=0.000
+SS_BAND band=21 rows=84294 read_s=0.002044 sort_s=0.084545 write_s=0.001021
+SS_BAND band=20 rows=381284 read_s=0.012734 sort_s=0.072791 write_s=0.003273
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_20.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_21.consumed wall_s=0.010
+SS_WAVE w=13/22 bands=2 wall=0.24 scan=0.13 | band_sum read=0.01 sort=0.16 write=0.00 | band_max read=0.01 sort=0.08 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=13 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=13 band=0 rows=379301 target=475000 ok=1
+TAPE_ROW_BOUND wave=13 band=1 rows=53526 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_14.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_15.consumed wall_s=0.000
+SS_BAND band=23 rows=53526 read_s=0.001332 sort_s=0.067276 write_s=0.000945
+SS_BAND band=22 rows=379301 read_s=0.002966 sort_s=0.064633 write_s=0.003566
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_22.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_23.consumed wall_s=0.010
+SS_WAVE w=14/22 bands=2 wall=0.21 scan=0.12 | band_sum read=0.00 sort=0.13 write=0.00 | band_max read=0.00 sort=0.07 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=14 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=14 band=0 rows=379522 target=475000 ok=1
+TAPE_ROW_BOUND wave=14 band=1 rows=2193 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_16.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_17.consumed wall_s=0.000
+SS_BAND band=25 rows=2193 read_s=0.000125 sort_s=0.090618 write_s=0.000283
+SS_BAND band=24 rows=379522 read_s=0.005248 sort_s=0.085212 write_s=0.004990
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_24.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_25.consumed wall_s=0.010
+SS_WAVE w=15/22 bands=2 wall=0.26 scan=0.14 | band_sum read=0.01 sort=0.18 write=0.01 | band_max read=0.01 sort=0.09 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=15 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=379984 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=15 band=0 rows=380368 target=475000 ok=1
+TAPE_ROW_BOUND wave=15 band=1 rows=823 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_18.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_19.consumed wall_s=0.000
+SS_BAND band=27 rows=823 read_s=0.000132 sort_s=0.109348 write_s=0.000205
+SS_BAND band=26 rows=380368 read_s=0.019195 sort_s=0.090057 write_s=0.005082
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_26.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_27.consumed wall_s=0.010
+SS_WAVE w=16/22 bands=2 wall=0.32 scan=0.19 | band_sum read=0.02 sort=0.20 write=0.01 | band_max read=0.02 sort=0.11 write=0.01 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=16 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=16 band=0 rows=380342 target=475000 ok=1
+TAPE_ROW_BOUND wave=16 band=1 rows=24782 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_20.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_21.consumed wall_s=0.000
+SS_BAND band=29 rows=24782 read_s=0.000405 sort_s=0.099569 write_s=0.000661
+SS_BAND band=28 rows=380342 read_s=0.013977 sort_s=0.085196 write_s=0.004936
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_28.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_29.consumed wall_s=0.010
+SS_WAVE w=17/22 bands=2 wall=0.31 scan=0.19 | band_sum read=0.01 sort=0.18 write=0.01 | band_max read=0.01 sort=0.10 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=17 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=17 band=0 rows=379546 target=475000 ok=1
+TAPE_ROW_BOUND wave=17 band=1 rows=90009 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_22.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_23.consumed wall_s=0.000
+SS_BAND band=31 rows=90009 read_s=0.001478 sort_s=0.090067 write_s=0.001595
+SS_BAND band=30 rows=379546 read_s=0.003453 sort_s=0.086822 write_s=0.004740
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_30.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_31.consumed wall_s=0.010
+SS_WAVE w=18/22 bands=2 wall=0.34 scan=0.22 | band_sum read=0.00 sort=0.18 write=0.01 | band_max read=0.00 sort=0.09 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=18 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=352238 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=18 band=0 rows=352284 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_24.consumed wall_s=0.000
+SS_BAND band=32 rows=352284 read_s=0.009957 sort_s=0.092020 write_s=0.004580
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_32.consumed wall_s=0.020
+SS_WAVE w=19/22 bands=1 wall=0.33 scan=0.20 | band_sum read=0.01 sort=0.09 write=0.00 | band_max read=0.01 sort=0.09 write=0.00 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=19 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=19 band=0 rows=379748 target=475000 ok=1
+TAPE_ROW_BOUND wave=19 band=1 rows=89770 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_25.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_26.consumed wall_s=0.000
+SS_BAND band=34 rows=89770 read_s=0.001177 sort_s=0.148323 write_s=0.001872
+SS_BAND band=33 rows=379748 read_s=0.007840 sort_s=0.135574 write_s=0.006009
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_33.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_34.consumed wall_s=0.020
+SS_WAVE w=20/22 bands=2 wall=0.47 scan=0.29 | band_sum read=0.01 sort=0.28 write=0.01 | band_max read=0.01 sort=0.15 write=0.01 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=20 depth24=2 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=380000 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=20 band=0 rows=380294 target=475000 ok=1
+TAPE_ROW_BOUND wave=20 band=1 rows=94524 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_27.consumed wall_s=0.000
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_28.consumed wall_s=0.000
+SS_BAND band=36 rows=94524 read_s=0.001115 sort_s=0.123539 write_s=0.003250
+SS_BAND band=35 rows=380294 read_s=0.005332 sort_s=0.118025 write_s=0.005684
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_35.consumed wall_s=0.010
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_36.consumed wall_s=0.020
+SS_WAVE w=21/22 bands=2 wall=0.35 scan=0.18 | band_sum read=0.01 sort=0.24 write=0.01 | band_max read=0.01 sort=0.12 write=0.01 | fd_live=7 fd_peak=14
+TAPE_DEPTH_HISTOGRAM wave=21 depth24=1 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=47118 target=475000 plan_target=380000
+TAPE_ROW_BOUND wave=21 band=0 rows=47181 target=475000 ok=1
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_29.consumed wall_s=0.000
+SS_BAND band=37 rows=47181 read_s=0.000710 sort_s=0.013049 write_s=0.000844
+SS_WAIT_DONE path=/mnt/nvme2n1/erikg/chi-optional/production-8/bands-tape/band_37.consumed wall_s=0.011
+SS_WAVE w=22/22 bands=1 wall=0.09 scan=0.07 | band_sum read=0.00 sort=0.01 write=0.00 | band_max read=0.00 sort=0.01 write=0.00 | fd_live=7 fd_peak=14
+SS_LCP_STREAM mode=sorter-bands slices=38 rows=8000002 escapes=154749 bytes=10475986 max_live_lcp_slice_bytes=2243852 slice_bytes_per_row=1.309498 K=8
+LCP_SLICE max_live_bytes=3520368 slices=38 peak_over_n=0.440046 live_slices_peak=8 slice_bytes_total=10475986 rows=8000002 escapes=154749 rows_per_run=2.5043 lcp_window_final=8 max_slice_bytes=2243852
+SS_TAPE_FD_PEAK live_fds_peak=14 fd_soft=1048576 fd_hard=1048576 fd_wanted=112 bands_in_flight=8 threads=8 (peak of /proc/self/fd: one open part file per scan thread, one band at a time per worker, no descriptor held for a band already read)
+SS_TAPE_PEAK peak_rss_kb=291672 budget_ratio=0.0057 budget_bytes=51539607552 peak_anon_kb=288848 peak_file_kb=11820 peak_total_kb=300668 total_ratio=0.0058 arena_peak_rows=474818 arena_peak_bytes=42733620 arena_model_bytes=41870499690 cap_rows=465227774 rows_per_band=475000 arena_planned_bytes=42750000 bands_in_flight=8 waves_actual=22 gate_waits=0 memory_gb=96.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+SS_TAPE_PARALLEL parallel_bands=8 rows_per_band=475000 live_rows=3800000 budget_rows=572662306 ratio=0.0066 bound=0.90
+SS_DONE n=8000002 waves=22 ties=693153 sample_s=0.03 waves_s=6.45 total_s=6.49

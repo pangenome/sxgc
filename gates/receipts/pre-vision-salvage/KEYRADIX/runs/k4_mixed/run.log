@@ -1,0 +1,122 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_LEAF_SORT arm=radix key_bytes=32 rounds_max=5 key_row_bytes=32 covered_bytes=1016 ext_window=2097152 source=default rule=MSD-radix-8bit-digits-bucket0-is-END
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=144 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=24
+SS_LCP_ARM lcp_source=column-file slices=0
+END_SYMBOL mode=virtual position=6291456 multiplicity=1 rank=0
+END_FORMAT k=39 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=1785365568 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=6291457 row_bytes=32 sort_row_bytes=122 cap_bytes=2000000000 (317.89n) rows_per_wave=58536576 waves=1 ram_gb=1.00 rows_per_band=609756 par_bands=24 threads=24 in_band_arena_bytes=1785365568 (283.776n)
+SS_TAPE_BUDGET memory_gb=48.00 budget_bytes=3000000000 scratch_budget_bytes=4000000000 bytes_per_row=122 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=24 rows_per_band=609756 rows_per_band_budget=609756 rows_per_band_window=618489 binding=budget bands=96 waves=1 rows_per_wave=58536576 arena_bytes=2269767070 arena_planned_rows=14634144 arena_needed_bytes=1785365568 band_window_bytes=2399999616 piece_window=595 piece_window_bytes=1598750720 cap_rows=18604648 fixed_bytes=179685768 stage_bytes=150000000 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=24 live_rows=14634144 budget_rows=24590163 ratio=0.5951
+ (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands), (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; band_window + piece_window are the two in-flight DISK terms and they add to the measured peak)
+SS_SURVEY samples=6291456 stride=1 prefix_bytes=85 run_cap=255 pages=6291456 chunks=256 chunk_bytes=24576 blob_bytes=585629696 sha256=89e3c125b6ccdd8c67c1c696fdd5b713add9b0c833206b860aa3e99a760ac099 bytes_read=6291456 rule=one_pass_all_top_level_bins
+SS_SURVEY_TIME wall=2.45 threads_note=does_not_enter_the_line
+SS_SURVEY_COUNTS sum=6291457 n=6291457 chunks=256 rule=exact_per_chunk_per_top_level_bin
+SS_SAMPLE samples=6291433 stride=1 wall=0.03
+SS_SUBDIV_WAVEGOAL wave_goal=46829260 band_goal=46829260 position_budget_bytes=800000000 position_goal_rows=95000000 binding=band-plan rule=no_local_wave_may_carry_more_positions_than_one_window_holds
+SS_SUBDIV_COVERAGE_SATURATED wave=0 depth=1 page_fraction=1.0000 rows=6291456 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=0 depth=1 bytes=[0,256) rows=6291456 coverage=0.000001 page_fraction=1.0000 strategy=global leaf=0 class=<root>
+SS_PLAN waves=1 local=0 global=1 cache_depth=85 cache_misses=0 stalls=0 saturated=1 samples=6291456 stride=1 corpus_reads=0 corpus_read_calls=0 rule=answer_from_prefix_cache
+SS_WAVES count=1 (recursive prefix-class waves)
+SS_SUBDIV_POSBUDGET position_budget_bytes=800000000 window_rows=95000000 bytes_per_row=8 safety_pct=95 window_target_bytes=760000000 scratch_margin_bytes=53687091200 local_waves=0 global_waves=1 local_rows_est=0 projected_passes=0 rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=13 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=487804 target=609756 plan_target=487804
+SS_SUBDIV_LEAF wave=0 band=0 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=1 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=2 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=3 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=4 rows_est=481966 samples=481966 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=5 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=6 rows_est=485760 samples=485760 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=7 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=8 rows_est=487783 samples=487783 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=9 rows_est=487048 samples=487048 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=10 rows_est=487804 samples=487804 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=11 rows_est=487705 samples=487705 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=12 rows_est=446543 samples=446543 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=0 depth=1 rows=6291456 coverage=0.000001 page_fraction=1.0000 strategy=global bytes_read=6291456 passes=1 bands=13 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=0 band=0 rows=487805 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=487804 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=487804 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=487803 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=481968 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=487810 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=485765 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=487805 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=487787 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=487054 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=487802 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=11 rows=487706 target=609756 ok=1
+TAPE_ROW_BOUND wave=0 band=12 rows=446544 target=609756 ok=1
+SORT_ROUND band=2 round=1 off=24 k=32 rows_in=78036 rows_tied=8288 bytes_read=6290540 syscalls=3 shrink=1
+SORT_ROUND band=0 round=1 off=24 k=32 rows_in=77710 rows_tied=8205 bytes_read=6290054 syscalls=3 shrink=1
+SORT_ROUND band=2 round=2 off=56 k=64 rows_in=8288 rows_tied=2 bytes_read=5985675 syscalls=64 shrink=1
+SORT_ROUND band=1 round=1 off=24 k=32 rows_in=79813 rows_tied=8700 bytes_read=6290723 syscalls=3 shrink=1
+SORT_ROUND band=3 round=1 off=24 k=32 rows_in=76082 rows_tied=8178 bytes_read=6290334 syscalls=3 shrink=1
+SORT_ROUND band=2 round=3 off=120 k=128 rows_in=2 rows_tied=0 bytes_read=256 syscalls=2 shrink=1
+SORT_ROUND band=0 round=2 off=56 k=64 rows_in=8205 rows_tied=2 bytes_read=5481933 syscalls=156 shrink=1
+SORT_ROUND band=0 round=3 off=120 k=128 rows_in=2 rows_tied=0 bytes_read=256 syscalls=2 shrink=1
+SORT_ARM band=2 arm=radix rows=487804 d_known=0 k=32 rounds=3 tie_rows=86326 tie_bytes=3027840 ext_bytes=12276471 ext_syscalls=69 ext_clusters=69 fallback_spans=0 fallback_rows=0 sort_s=0.0825 p1_s=0.0489 ext_s=0.0113 radix_s=0.0179 fb_s=0.0000 col_s=0.0010
+SORT_ARM band=0 arm=radix rows=487804 d_known=0 k=32 rounds=3 tie_rows=85917 tie_bytes=3012096 ext_bytes=11772243 ext_syscalls=161 ext_clusters=161 fallback_spans=0 fallback_rows=0 sort_s=0.0841 p1_s=0.0492 ext_s=0.0116 radix_s=0.0191 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=1 round=2 off=56 k=64 rows_in=8700 rows_tied=0 bytes_read=6036334 syscalls=52 shrink=1
+SORT_ROUND band=3 round=2 off=56 k=64 rows_in=8178 rows_tied=2 bytes_read=5737448 syscalls=107 shrink=1
+SORT_ROUND band=3 round=3 off=120 k=128 rows_in=2 rows_tied=0 bytes_read=256 syscalls=2 shrink=1
+SORT_ARM band=1 arm=radix rows=487804 d_known=0 k=32 rounds=2 tie_rows=88513 tie_bytes=3110816 ext_bytes=12327057 ext_syscalls=55 ext_clusters=55 fallback_spans=0 fallback_rows=0 sort_s=0.0855 p1_s=0.0493 ext_s=0.0121 radix_s=0.0195 fb_s=0.0000 col_s=0.0011
+SORT_ARM band=3 arm=radix rows=487803 d_known=0 k=32 rounds=3 tie_rows=84262 tie_bytes=2958272 ext_bytes=12028038 ext_syscalls=112 ext_clusters=112 fallback_spans=0 fallback_rows=0 sort_s=0.0818 p1_s=0.0489 ext_s=0.0085 radix_s=0.0193 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=4 round=1 off=24 k=32 rows_in=258802 rows_tied=94996 bytes_read=6291367 syscalls=3 shrink=1
+SORT_ROUND band=12 round=1 off=24 k=32 rows_in=351855 rows_tied=135820 bytes_read=6291369 syscalls=3 shrink=1
+SORT_ROUND band=4 round=2 off=56 k=64 rows_in=94996 rows_tied=175 bytes_read=6291265 syscalls=3 shrink=1
+SORT_ROUND band=4 round=3 off=120 k=128 rows_in=175 rows_tied=0 bytes_read=53058 syscalls=145 shrink=1
+SORT_ROUND band=8 round=1 off=24 k=32 rows_in=371600 rows_tied=141536 bytes_read=6291235 syscalls=3 shrink=1
+SORT_ARM band=4 arm=radix rows=481965 d_known=0 k=32 rounds=3 tie_rows=353973 tie_bytes=14383808 ext_bytes=12635690 ext_syscalls=151 ext_clusters=151 fallback_spans=0 fallback_rows=0 sort_s=0.2459 p1_s=0.0412 ext_s=0.0354 radix_s=0.1646 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=11 round=1 off=24 k=32 rows_in=380839 rows_tied=147003 bytes_read=6291442 syscalls=3 shrink=1
+SS_BAND band=0 rows=487805 read_s=0.021913 sort_s=0.094981 write_s=0.169868
+SORT_ROUND band=6 round=1 off=24 k=32 rows_in=331991 rows_tied=120743 bytes_read=6291446 syscalls=3 shrink=1
+SORT_ROUND band=9 round=1 off=24 k=32 rows_in=345276 rows_tied=123128 bytes_read=6291436 syscalls=3 shrink=1
+SORT_ROUND band=12 round=2 off=56 k=64 rows_in=135820 rows_tied=230 bytes_read=6290603 syscalls=3 shrink=1
+SORT_ROUND band=12 round=3 off=120 k=128 rows_in=230 rows_tied=0 bytes_read=17638 syscalls=74 shrink=1
+SORT_ARM band=12 arm=radix rows=446544 d_known=0 k=32 rounds=3 tie_rows=487905 tie_bytes=19981280 ext_bytes=12599610 ext_syscalls=80 ext_clusters=80 fallback_spans=0 fallback_rows=0 sort_s=0.2721 p1_s=0.0327 ext_s=0.0509 radix_s=0.1850 fb_s=0.0000 col_s=0.0009
+SORT_ROUND band=8 round=2 off=56 k=64 rows_in=141536 rows_tied=391 bytes_read=6290471 syscalls=3 shrink=1
+SORT_ROUND band=8 round=3 off=120 k=128 rows_in=391 rows_tied=0 bytes_read=65124 syscalls=148 shrink=1
+SORT_ARM band=8 arm=radix rows=487783 d_known=0 k=32 rounds=3 tie_rows=513527 tie_bytes=20999552 ext_bytes=12646830 ext_syscalls=154 ext_clusters=154 fallback_spans=0 fallback_rows=0 sort_s=0.2859 p1_s=0.0374 ext_s=0.0515 radix_s=0.1921 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=10 round=1 off=24 k=32 rows_in=370330 rows_tied=142275 bytes_read=6291437 syscalls=3 shrink=1
+SORT_ROUND band=11 round=2 off=56 k=64 rows_in=147003 rows_tied=285 bytes_read=6290604 syscalls=3 shrink=1
+SORT_ROUND band=11 round=3 off=120 k=128 rows_in=285 rows_tied=0 bytes_read=30984 syscalls=92 shrink=1
+SORT_ARM band=11 arm=radix rows=487706 d_known=0 k=32 rounds=3 tie_rows=528127 tie_bytes=21631520 ext_bytes=12613030 ext_syscalls=98 ext_clusters=98 fallback_spans=0 fallback_rows=0 sort_s=0.2963 p1_s=0.0361 ext_s=0.0560 radix_s=0.2012 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=6 round=2 off=56 k=64 rows_in=120743 rows_tied=174 bytes_read=6290796 syscalls=3 shrink=1
+SORT_ROUND band=6 round=3 off=120 k=128 rows_in=174 rows_tied=0 bytes_read=32528 syscalls=101 shrink=1
+SORT_ARM band=6 arm=radix rows=485759 d_known=0 k=32 rounds=3 tie_rows=452908 tie_bytes=18373536 ext_bytes=12614770 ext_syscalls=107 ext_clusters=107 fallback_spans=0 fallback_rows=0 sort_s=0.2980 p1_s=0.0398 ext_s=0.0467 radix_s=0.2064 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=9 round=2 off=56 k=64 rows_in=123128 rows_tied=193 bytes_read=6290334 syscalls=3 shrink=1
+SORT_ROUND band=9 round=3 off=120 k=128 rows_in=193 rows_tied=0 bytes_read=29856 syscalls=110 shrink=1
+SORT_ARM band=9 arm=radix rows=487049 d_known=0 k=32 rounds=3 tie_rows=468597 tie_bytes=18953728 ext_bytes=12611626 ext_syscalls=116 ext_clusters=116 fallback_spans=0 fallback_rows=0 sort_s=0.3051 p1_s=0.0410 ext_s=0.0476 radix_s=0.2106 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=5 round=1 off=24 k=32 rows_in=389014 rows_tied=154064 bytes_read=6291237 syscalls=3 shrink=1
+SORT_ROUND band=7 round=1 off=24 k=32 rows_in=403774 rows_tied=160235 bytes_read=6291371 syscalls=3 shrink=1
+SORT_ROUND band=10 round=2 off=56 k=64 rows_in=142275 rows_tied=315 bytes_read=6290607 syscalls=3 shrink=1
+SORT_ROUND band=10 round=3 off=120 k=128 rows_in=315 rows_tied=0 bytes_read=63734 syscalls=161 shrink=1
+SORT_ARM band=10 arm=radix rows=487802 d_known=0 k=32 rounds=3 tie_rows=512920 tie_bytes=20996480 ext_bytes=12645778 ext_syscalls=167 ext_clusters=167 fallback_spans=0 fallback_rows=0 sort_s=0.3483 p1_s=0.0375 ext_s=0.0543 radix_s=0.2526 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=5 round=2 off=56 k=64 rows_in=154064 rows_tied=535 bytes_read=6291210 syscalls=3 shrink=1
+SORT_ROUND band=5 round=3 off=120 k=128 rows_in=535 rows_tied=0 bytes_read=99722 syscalls=187 shrink=1
+SORT_ARM band=5 arm=radix rows=487806 d_known=0 k=32 rounds=3 tie_rows=543613 tie_bytes=22377024 ext_bytes=12682169 ext_syscalls=193 ext_clusters=193 fallback_spans=0 fallback_rows=0 sort_s=0.3856 p1_s=0.0367 ext_s=0.0541 radix_s=0.2901 fb_s=0.0000 col_s=0.0010
+SORT_ROUND band=7 round=2 off=56 k=64 rows_in=160235 rows_tied=487 bytes_read=6290783 syscalls=3 shrink=1
+SORT_ROUND band=7 round=3 off=120 k=128 rows_in=487 rows_tied=0 bytes_read=94390 syscalls=205 shrink=1
+SORT_ARM band=7 arm=radix rows=487804 d_known=0 k=32 rounds=3 tie_rows=564496 tie_bytes=23238144 ext_bytes=12676544 ext_syscalls=211 ext_clusters=211 fallback_spans=0 fallback_rows=0 sort_s=0.3989 p1_s=0.0355 ext_s=0.0584 radix_s=0.2999 fb_s=0.0000 col_s=0.0010
+SS_BAND band=4 rows=481968 read_s=0.029884 sort_s=0.250385 write_s=0.201735
+SS_BAND band=3 rows=487803 read_s=0.027866 sort_s=0.090769 write_s=0.459198
+SS_BAND band=1 rows=487804 read_s=0.023868 sort_s=0.093568 write_s=0.622583
+SS_BAND band=2 rows=487804 read_s=0.023256 sort_s=0.094722 write_s=0.735015
+SS_BAND band=9 rows=487054 read_s=0.027605 sort_s=0.398598 write_s=0.524650
+SS_BAND band=10 rows=487802 read_s=0.023811 sort_s=0.403136 write_s=0.610473
+SS_BAND band=12 rows=446544 read_s=0.027910 sort_s=0.400602 write_s=0.715280
+SS_BAND band=8 rows=487787 read_s=0.033870 sort_s=0.391597 write_s=0.808276
+SS_BAND band=7 rows=487805 read_s=0.023518 sort_s=0.401630 write_s=0.917832
+SS_BAND band=6 rows=485765 read_s=0.031148 sort_s=0.388162 write_s=1.011211
+SS_BAND band=5 rows=487810 read_s=0.028247 sort_s=0.390481 write_s=1.104852
+SS_BAND band=11 rows=487706 read_s=0.029377 sort_s=0.398297 write_s=1.191923
+SS_WAVE w=1/1 bands=13 wall=7.35 scan=5.73 | band_sum read=0.35 sort=3.80 write=9.07 | band_max read=0.03 sort=0.40 write=1.19 | fd_live=12 fd_peak=47 depth=1 sliced=0
+SS_SUBDIV_SWEEPS corpus_sweeps_scatter=0 corpus_sweeps_global_arm=1 total_corpus_sweeps=1 windows=0 window_fallback_sweeps=0 local_waves=0 global_waves=1 rule=one_sweep_per_window_plus_the_plan's_own_global_classes,none_inside_a_window
+SS_SUBDIV_SCATTER passes=0 bytes_read=0 positions=0 position_budget_bytes=800000000 window_rows=95000000 windows=0 peak_total=0 peak_window=0 position_dir_final_bytes=0 rule=the_only_repeated_global_pass_and_it_is_the_position_column
+SS_TAPE_FD_PEAK live_fds_peak=47 fd_soft=1048576 fd_hard=1048576 fd_wanted=144 bands_in_flight=24 threads=24 (peak of /proc/self/fd: one open part file per scan thread, one band at a time per worker, no descriptor held for a band already read)
+SS_TAPE_PEAK peak_rss_kb=1469864 budget_ratio=0.5026 budget_bytes=3000000000 peak_anon_kb=1472320 peak_file_kb=10220 peak_total_kb=1477228 total_ratio=0.5017 arena_peak_rows=6291457 arena_peak_bytes=767557754 arena_model_bytes=2269767070 cap_rows=18604648 rows_per_band=609756 arena_planned_bytes=1785365568 bands_in_flight=24 waves_actual=1 gate_waits=0 memory_gb=48.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+SS_TAPE_PARALLEL parallel_bands=24 rows_per_band=609756 live_rows=14634144 budget_rows=24590163 ratio=0.5951 bound=0.90
+SS_WAVE_DEPTH depth_hist=1:1 max_class_rows=6291456 wave_budget_rows=58536576 point_mass_splits=0 wave_goal_rows=46829260 depth_cap=none cache_depth=85 samples=6291433 stride=1 corpus_passes=0 (the descent censuses the prefix cache, not the corpus; the only global passes are the survey and the position window)
+SS_DONE n=6291457 waves=1 ties=3365745 sample_s=0.03 waves_s=8.40 total_s=10.57
+SS_SORT_IO arm=radix key_bytes=32 tie_rows=4771084 tie_bytes=193044096 ext_bytes=162129856 ext_syscalls=1674 fallback_rows=0 no_shrink_rounds=0 tie_bytes_per_tie_row=40.461 ext_bytes_per_row=25.770 rule=tie_bytes=tie_rows x K x rounds; ext_bytes=what the streaming extraction asked the kernel for (ascending positions)

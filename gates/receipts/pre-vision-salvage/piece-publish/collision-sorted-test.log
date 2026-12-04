@@ -1,0 +1,2 @@
+CROSS_PIECE_COLLISION path=/mnt/nvme2n1/erikg/piece-publish/collision-sorted/frag.pieces/p-0-0 existed_at_start=0 piece_runs=[0,65536) source_band=0 source_band_runs=[0,65536) pid=3310024
+PASS replaced scratch reproduces piece collision with an ordered input stream

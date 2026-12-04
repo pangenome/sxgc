@@ -1,0 +1,11 @@
+{
+  "reason": "deadline",
+  "returncodes": [
+    -15,
+    -15,
+    -15
+  ],
+  "wall": 165.07925228774548,
+  "band_percent": 1.7203074926764053,
+  "chi_present": false
+}

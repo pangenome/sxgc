@@ -1,0 +1,39 @@
+SS_SUBDIV_KNOBS strategy=auto position_budget_bytes=0 leaf_coverage_pct=5.00 source=default
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=104 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=4
+SS_LCP_ARM lcp_source=column-file slices=0
+END_SYMBOL mode=virtual position=6291456 multiplicity=1 rank=0
+END_FORMAT k=33 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=1317072960 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=6291457 row_bytes=32 sort_row_bytes=90 cap_bytes=2000000000 (317.89n) rows_per_wave=58536576 waves=1 ram_gb=1.00 rows_per_band=3658536 par_bands=4 threads=4 in_band_arena_bytes=1317072960 (209.343n)
+SS_TAPE_BUDGET memory_gb=4.00 budget_bytes=3000000000 scratch_budget_bytes=4000000000 bytes_per_row=90 bpr_terms=rows:32+pingpong:32+lcp:16+slice:1+stage:9 safety=0.85 disk_row_bytes=41 band_share_pct=60 piece_share_pct=40 bands_in_flight=4 rows_per_band=3658536 rows_per_band_budget=3658536 rows_per_band_window=3710937 binding=budget bands=16 waves=1 rows_per_wave=58536576 arena_bytes=2341174635 arena_planned_rows=14634144 arena_needed_bytes=1317072960 band_window_bytes=2399999616 piece_window=595 piece_window_bytes=1598750720 cap_rows=26013051 fixed_bytes=95676808 stage_bytes=150000000 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=4 live_rows=14634144 budget_rows=33333333 ratio=0.4390
+ (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands), (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; band_window + piece_window are the two in-flight DISK terms and they add to the measured peak)
+SS_SURVEY samples=6291456 stride=1 prefix_bytes=85 run_cap=255 pages=6291456 chunks=256 chunk_bytes=24576 blob_bytes=585629696 sha256=b7f4f7115b7fecde867d9fdeb5f5ddb39bb12ae38a35bbbed0f798e8157afd30 bytes_read=6291456 rule=one_pass_all_top_level_bins
+SS_SURVEY_TIME wall=3.12 threads_note=does_not_enter_the_line
+SS_SURVEY_COUNTS sum=6291457 n=6291457 chunks=256 rule=exact_per_chunk_per_top_level_bin
+SS_SAMPLE samples=6291433 stride=1 wall=0.04
+SS_SUBDIV_WAVEGOAL wave_goal=46829260 band_goal=46829260 position_budget_bytes=800000000 position_goal_rows=95000000 binding=band-plan rule=no_local_wave_may_carry_more_positions_than_one_window_holds
+SS_SUBDIV_COVERAGE_SATURATED wave=0 depth=1 page_fraction=1.0000 rows=6291456 class=<root> note=the_class_footprint_is_the_corpus
+SS_WAVE_PLAN wave=0 depth=1 bytes=[0,256) rows=6291456 coverage=0.000001 page_fraction=1.0000 strategy=global leaf=0 class=<root>
+SS_PLAN waves=1 local=0 global=1 cache_depth=85 cache_misses=0 stalls=0 saturated=1 samples=6291456 stride=1 corpus_reads=0 corpus_read_calls=0 rule=answer_from_prefix_cache
+SS_WAVES count=1 (recursive prefix-class waves)
+SS_SUBDIV_POSBUDGET position_budget_bytes=800000000 window_rows=95000000 bytes_per_row=8 safety_pct=95 window_target_bytes=760000000 scratch_margin_bytes=53687091200 local_waves=0 global_waves=1 local_rows_est=0 projected_passes=0 rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=3 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=2926828 target=3658536 plan_target=2926828
+SS_SUBDIV_LEAF wave=0 band=0 rows_est=2926828 samples=2926828 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=1 rows_est=2926828 samples=2926828 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_LEAF wave=0 band=2 rows_est=437777 samples=437777 pages=6 page_footprint_bytes=6291456 coverage=0.000001 page_fraction=1.0000 cap=0.0500 ok=0 depth=24
+SS_SUBDIV_STRATEGY class=<root> wave=0 depth=1 rows=6291456 coverage=0.000001 page_fraction=1.0000 strategy=global bytes_read=6291456 passes=1 bands=3 rule=both_arms_route_the_same_bytes_against_the_same_fences
+TAPE_ROW_BOUND wave=0 band=0 rows=2926852 target=3658536 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=2926828 target=3658536 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=437777 target=3658536 ok=1
+SS_BAND band=2 rows=437777 read_s=0.014883 sort_s=2.805234 write_s=0.003113
+SS_BAND band=0 rows=2926852 read_s=0.174025 sort_s=2.643564 write_s=0.020522
+SS_BAND band=1 rows=2926828 read_s=0.122641 sort_s=2.697047 write_s=0.025332
+SS_WAVE w=1/1 bands=3 wall=8.93 scan=6.07 | band_sum read=0.31 sort=8.15 write=0.05 | band_max read=0.17 sort=2.81 write=0.03 | fd_live=12 fd_peak=17 depth=1 sliced=0
+SS_SUBDIV_SWEEPS corpus_sweeps_scatter=0 corpus_sweeps_global_arm=1 total_corpus_sweeps=1 windows=0 window_fallback_sweeps=0 local_waves=0 global_waves=1 rule=one_sweep_per_window_plus_the_plan's_own_global_classes,none_inside_a_window
+SS_SUBDIV_SCATTER passes=0 bytes_read=0 positions=0 position_budget_bytes=800000000 window_rows=95000000 windows=0 peak_total=0 peak_window=0 position_dir_final_bytes=0 rule=the_only_repeated_global_pass_and_it_is_the_position_column
+SS_TAPE_FD_PEAK live_fds_peak=17 fd_soft=1048576 fd_hard=1048576 fd_wanted=104 bands_in_flight=4 threads=4 (peak of /proc/self/fd: one open part file per scan thread, one band at a time per worker, no descriptor held for a band already read)
+SS_TAPE_PEAK peak_rss_kb=1199816 budget_ratio=0.4049 budget_bytes=3000000000 peak_anon_kb=1186104 peak_file_kb=10180 peak_total_kb=1196284 total_ratio=0.4095 arena_peak_rows=6291457 arena_peak_bytes=566231130 arena_model_bytes=2341174635 cap_rows=26013051 rows_per_band=3658536 arena_planned_bytes=1317072960 bands_in_flight=4 waves_actual=1 gate_waits=0 memory_gb=4.00 (budget_ratio = peak OWNED RSS / envelope, asserted <= 0.90; peak_file_kb is the CLEAN reclaimable corpus mapping, reported, never counted)
+SS_TAPE_PARALLEL parallel_bands=4 rows_per_band=3658536 live_rows=14634144 budget_rows=33333333 ratio=0.4390 bound=0.90
+SS_WAVE_DEPTH depth_hist=1:1 max_class_rows=6291456 wave_budget_rows=58536576 point_mass_splits=0 wave_goal_rows=46829260 depth_cap=none cache_depth=85 samples=6291433 stride=1 corpus_passes=0 (the descent censuses the prefix cache, not the corpus; the only global passes are the survey and the position window)
+SS_DONE n=6291457 waves=1 ties=1462452 sample_s=0.04 waves_s=9.03 total_s=11.60

@@ -1,0 +1,12 @@
+{
+  "reason": "complete",
+  "returncodes": [
+    0,
+    0,
+    0
+  ],
+  "wall": 6.005703920964152,
+  "band_percent": 0.8130081300813008,
+  "chi_present": true,
+  "container_bytes": 5763688
+}

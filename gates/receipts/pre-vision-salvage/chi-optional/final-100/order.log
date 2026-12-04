@@ -1,0 +1,222 @@
+SS_TAPE_FDS soft=1048576 hard=1048576 wanted=288 soft0=1048576 fd_ceiling=1048576 rule=raise to wanted, bounded by min(hard,1048576) bands_per_wave_max=32 threads=96
+SS_LCP_ARM lcp_source=none slices=0
+END_SYMBOL mode=virtual position=100093934466 multiplicity=1 rank=0
+END_FORMAT k=211 ends_in_sentinel=1 end_code=none
+TAIL_GROUP rows=24
+SS_TAPE_ARENA bytes=41556303744 mechanism=anon fallback=0 role=reservation-probe
+SS_START n=100093934467 row_bytes=32 sort_row_bytes=41 cap_bytes=200187868934 (2.00n) rows_per_wave=4054273536 waves=25 ram_gb=1.00 rows_per_band=10558004 par_bands=96 threads=96 in_band_arena_bytes=41556303744 (0.415n)
+SS_TAPE_BUDGET memory_gb=96.00 budget_bytes=51539607552 bytes_per_row=41 bpr_terms=rows:32+pingpong:0+lcp:0+slice:0+stage:9 safety=0.85 bands_in_flight=96 rows_per_band=10558004 rows_per_band_budget=10558004 rows_per_band_window=10558004 binding=budget bands=384 waves=25 rows_per_wave=4054273536 arena_bytes=41556306200 arena_planned_rows=1013568384 cap_rows=1013568443 fixed_bytes=502351888 stage_bytes=2147483648 source=operator --budget-bytes k_source=thread count (P = --threads; K=--pending-bands is the tape window) fd_soft=1048576 fd_hard=1048576 parallel_bands=96 live_rows=1013568384 budget_rows=1257063598 ratio=0.8063
+ (rows_per_band = arena/(bpr x parallel_bands): the work unit is derived from the envelope, n is in NO numerator; parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands) bounds band FILES, never live arenas; live_rows = parallel_bands x rows_per_band, budget_rows = envelope/bpr, ratio = live_rows x bpr / envelope)
+SS_WAVES count=35 (byte-range waves)
+SS_SAMPLE samples=4000078 stride=25023 wall=0.03
+SS_TAPE K=8 packed_row_bytes=8 wave_cap=200187868934
+SS_TAPE_CREDIT sa_window=8 lcp_window0=8 lcp_credit_rows0=524296 rows_per_band=10558004 wait_timeout_s=1800 grow_s=30
+TAPE_DEPTH_HISTOGRAM wave=0 depth24=144 depth48=0 depth72=0 depth96=0 depth120=0 depth144=0 depth168=0 depth192=0 max_estimated_rows=8432751 target=10558004 plan_target=8446403
+TAPE_ROW_BOUND wave=0 band=0 rows=8664141 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=1 rows=8346261 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=2 rows=8245349 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=3 rows=8296184 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=4 rows=8870244 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=5 rows=8764407 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=6 rows=9139263 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=7 rows=9329778 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=8 rows=7980829 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=9 rows=8500679 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=10 rows=8313492 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=11 rows=8748199 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=12 rows=7841255 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=13 rows=8420982 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=14 rows=9166888 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=15 rows=8589504 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=16 rows=8335978 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=17 rows=8499453 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=18 rows=7995425 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=19 rows=7860276 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=20 rows=8512959 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=21 rows=7854510 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=22 rows=8148078 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=23 rows=8864967 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=24 rows=8435667 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=25 rows=8302929 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=26 rows=7837280 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=27 rows=8184510 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=28 rows=8559010 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=29 rows=9227580 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=30 rows=7787294 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=31 rows=8247307 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=32 rows=7797703 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=33 rows=8323971 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=34 rows=7912811 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=35 rows=7743266 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=36 rows=8244211 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=37 rows=8008119 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=38 rows=9021623 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=39 rows=8359529 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=40 rows=8603350 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=41 rows=8220460 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=42 rows=7553189 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=43 rows=7472076 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=44 rows=5949921 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=45 rows=8384125 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=46 rows=8563808 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=47 rows=7589911 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=48 rows=8002311 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=49 rows=9686482 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=50 rows=8035197 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=51 rows=9133470 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=52 rows=8183581 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=53 rows=8743600 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=54 rows=8483888 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=55 rows=8652768 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=56 rows=8625079 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=57 rows=8784532 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=58 rows=7921451 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=59 rows=8684419 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=60 rows=9029640 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=61 rows=8523822 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=62 rows=7114834 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=63 rows=8904771 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=64 rows=8796663 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=65 rows=8075758 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=66 rows=8853078 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=67 rows=8268827 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=68 rows=7698644 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=69 rows=8585968 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=70 rows=8769759 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=71 rows=9080976 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=72 rows=8463376 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=73 rows=8906595 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=74 rows=8133043 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=75 rows=8039296 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=76 rows=8992413 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=77 rows=7722636 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=78 rows=8240782 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=79 rows=8168333 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=80 rows=9358555 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=81 rows=8148185 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=82 rows=7979392 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=83 rows=8251531 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=84 rows=8722719 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=85 rows=8747942 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=86 rows=8180928 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=87 rows=8246131 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=88 rows=8846123 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=89 rows=9054906 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=90 rows=6723371 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=91 rows=7822350 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=92 rows=8045793 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=93 rows=8817393 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=94 rows=8282739 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=95 rows=8319860 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=96 rows=8084792 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=97 rows=7999716 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=98 rows=8332425 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=99 rows=8427298 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=100 rows=8240463 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=101 rows=8504779 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=102 rows=7943257 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=103 rows=8176646 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=104 rows=6536814 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=105 rows=8952328 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=106 rows=8489893 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=107 rows=8394422 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=108 rows=8193323 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=109 rows=8654933 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=110 rows=7786384 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=111 rows=7193226 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=112 rows=8715731 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=113 rows=8708442 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=114 rows=8214702 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=115 rows=8417477 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=116 rows=8508210 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=117 rows=9029270 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=118 rows=8938836 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=119 rows=8375891 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=120 rows=8473220 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=121 rows=8787473 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=122 rows=7621549 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=123 rows=8366891 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=124 rows=8549868 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=125 rows=8629473 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=126 rows=8238052 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=127 rows=8435702 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=128 rows=8278405 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=129 rows=8328832 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=130 rows=8854062 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=131 rows=8644791 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=132 rows=8609431 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=133 rows=8334161 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=134 rows=9057763 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=135 rows=7834384 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=136 rows=8246198 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=137 rows=8270688 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=138 rows=8459932 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=139 rows=8974976 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=140 rows=8425873 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=141 rows=8419562 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=142 rows=8059446 target=10558004 ok=1
+TAPE_ROW_BOUND wave=0 band=143 rows=3485233 target=10558004 ok=1
+SS_REORDER_WINDOW first=0 bands=8 rows=69655627 row_limit=268435456 bytes=557245016 ratio=0.259487
+SS_REORDER_WINDOW first=8 bands=8 rows=67561828 row_limit=268435456 bytes=540494624 ratio=0.251687
+SS_REORDER_WINDOW first=16 bands=8 rows=66071646 row_limit=268435456 bytes=528573168 ratio=0.246136
+SS_REORDER_WINDOW first=24 bands=8 rows=66581577 row_limit=268435456 bytes=532652616 ratio=0.248036
+SS_REORDER_WINDOW first=32 bands=8 rows=65411233 row_limit=268435456 bytes=523289864 ratio=0.243676
+SS_REORDER_WINDOW first=40 bands=8 rows=62336840 row_limit=268435456 bytes=498694720 ratio=0.232223
+SS_REORDER_WINDOW first=48 bands=8 rows=68921297 row_limit=268435456 bytes=551370376 ratio=0.256752
+SS_REORDER_WINDOW first=56 bands=8 rows=67588548 row_limit=268435456 bytes=540708384 ratio=0.251787
+SS_REORDER_WINDOW first=64 bands=8 rows=68129673 row_limit=268435456 bytes=545037384 ratio=0.253803
+SS_REORDER_WINDOW first=72 bands=8 rows=66666474 row_limit=268435456 bytes=533331792 ratio=0.248352
+SS_REORDER_WINDOW first=80 bands=8 rows=67635383 row_limit=268435456 bytes=541083064 ratio=0.251961
+SS_REORDER_WINDOW first=88 bands=8 rows=65912535 row_limit=268435456 bytes=527300280 ratio=0.245543
+SS_REORDER_WINDOW first=96 bands=8 rows=65709376 row_limit=268435456 bytes=525675008 ratio=0.244787
+SS_REORDER_WINDOW first=104 bands=8 rows=64201323 row_limit=268435456 bytes=513610584 ratio=0.239169
+SS_REORDER_WINDOW first=112 bands=8 rows=68908559 row_limit=268435456 bytes=551268472 ratio=0.256704
+SS_REORDER_WINDOW first=120 bands=8 rows=67102228 row_limit=268435456 bytes=536817824 ratio=0.249975
+SS_REORDER_WINDOW first=128 bands=8 rows=67941829 row_limit=268435456 bytes=543534632 ratio=0.253103
+SS_REORDER_WINDOW first=136 bands=8 rows=62341908 row_limit=268435456 bytes=498735264 ratio=0.232242
+SS_WAIT_DONE queue=band band=0 wall_s=0.000000
+SS_WAIT_DONE queue=band band=1 wall_s=0.000001
+SS_WAIT_DONE queue=band band=2 wall_s=0.000000
+SS_WAIT_DONE queue=band band=3 wall_s=0.000000
+SS_WAIT_DONE queue=band band=4 wall_s=0.000000
+SS_WAIT_DONE queue=band band=5 wall_s=0.000000
+SS_WAIT_DONE queue=band band=6 wall_s=0.000000
+SS_WAIT_DONE queue=band band=7 wall_s=0.000001
+SS_WAIT producer=scatter_sort blocks_on=band.queue band=8 reservations=8 wall_s=2.009
+SS_BAND band=3 rows=8296184 read_s=0.518506 sort_s=4.998786 write_s=0.055992
+SS_BAND band=5 rows=8764407 read_s=0.703594 sort_s=5.345038 write_s=0.068426
+SS_BAND band=6 rows=9139263 read_s=0.779477 sort_s=6.631585 write_s=0.074617
+SS_BAND band=2 rows=8245349 read_s=0.563280 sort_s=7.154774 write_s=0.070306
+SS_BAND band=1 rows=8346261 read_s=0.487333 sort_s=8.777482 write_s=0.070392
+SS_BAND band=4 rows=8870244 read_s=0.592439 sort_s=9.610885 write_s=0.056512
+SS_BAND band=7 rows=9329778 read_s=0.682012 sort_s=10.324382 write_s=0.071069
+SS_BAND band=0 rows=8664141 read_s=0.716222 sort_s=11.939530 write_s=0.057683
+SS_WAIT_DONE queue=band band=8 wall_s=23.302388
+SS_WAIT_DONE queue=band band=9 wall_s=0.040374
+SS_WAIT_DONE queue=band band=10 wall_s=0.040366
+SS_WAIT_DONE queue=band band=11 wall_s=0.040417
+SS_WAIT_DONE queue=band band=12 wall_s=0.050489
+SS_WAIT_DONE queue=band band=13 wall_s=0.040339
+SS_WAIT_DONE queue=band band=14 wall_s=0.040345
+SS_WAIT_DONE queue=band band=15 wall_s=0.051028
+SS_WAIT producer=scatter_sort blocks_on=band.queue band=16 reservations=8 wall_s=2.001
+SS_BAND band=9 rows=8500679 read_s=0.672812 sort_s=2.854796 write_s=0.065428
+SS_WAIT_DONE queue=band band=16 wall_s=3.384665
+SS_BAND band=10 rows=8313492 read_s=0.503992 sort_s=3.798614 write_s=0.058812
+SS_WAIT_DONE queue=band band=17 wall_s=0.816375
+SS_BAND band=11 rows=8748199 read_s=0.600684 sort_s=3.990506 write_s=0.065722
+SS_WAIT_DONE queue=band band=18 wall_s=0.332948
+SS_WAIT producer=scatter_sort blocks_on=band.queue band=19 reservations=8 wall_s=2.009
+SS_BAND band=12 rows=7841255 read_s=0.600130 sort_s=6.585547 write_s=0.049931
+SS_WAIT_DONE queue=band band=19 wall_s=2.625062
+SS_BAND band=13 rows=8420982 read_s=0.502646 sort_s=8.012868 write_s=0.054616
+SS_WAIT_DONE queue=band band=20 wall_s=1.374640
+SS_BAND band=15 rows=8589504 read_s=0.537500 sort_s=8.411237 write_s=0.066596
+SS_WAIT_DONE queue=band band=21 wall_s=0.535558
+SS_BAND band=18 rows=7995425 read_s=0.408904 sort_s=5.950591 write_s=0.054327
+SS_WAIT producer=scatter_sort blocks_on=band.queue band=22 reservations=8 wall_s=2.008
+SS_BAND band=14 rows=9166888 read_s=0.639273 sort_s=11.209782 write_s=0.054686
+SS_WAIT_DONE queue=band band=22 wall_s=2.845756
+SS_BAND band=19 rows=7860276 read_s=0.489040 sort_s=6.183376 write_s=0.058754
+SS_WAIT producer=scatter_sort blocks_on=band.queue band=23 reservations=8 wall_s=2.002
+SS_BAND band=8 rows=7980829 read_s=0.628230 sort_s=14.677591 write_s=0.052773

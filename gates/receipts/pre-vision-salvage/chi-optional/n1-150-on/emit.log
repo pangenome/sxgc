@@ -1,0 +1,46 @@
+CORPUS_RAM_CACHE bytes=150000002 budget_bytes=17179869184 immutable=1 remapped=1 doubled=0
+CROSS_SEAM_DISCOVERED n=150000002 depth=1 raw_classes=0 aggregate_occurrences=0 unique_targets=0 limit=150000 work_limit=2400000032 before_walk=1 bounded=1
+TAPE_EMIT_START n=150000002 targets=0 chunk=4194304 prefix=/mnt/nvme2n1/erikg/chi-optional/n1-150-on/frag
+TAPE_BAND_READ band=0 rows=1800798 released_before_publish=1
+TAPE_BAND_READ band=1 rows=7133175 released_before_publish=1
+TAPE_BAND_READ band=2 rows=1163694 released_before_publish=1
+TAPE_BAND_READ band=3 rows=7117056 released_before_publish=1
+TAPE_BAND_READ band=4 rows=1522160 released_before_publish=1
+TAPE_BAND_READ band=5 rows=7124606 released_before_publish=1
+TAPE_BAND_READ band=6 rows=1119872 released_before_publish=1
+TAPE_BAND_READ band=7 rows=7124915 released_before_publish=1
+TAPE_BAND_READ band=8 rows=1360421 released_before_publish=1
+TAPE_BAND_READ band=9 rows=7117615 released_before_publish=1
+TAPE_BAND_READ band=10 rows=1646014 released_before_publish=1
+TAPE_BAND_READ band=11 rows=1466303 released_before_publish=1
+TAPE_BAND_READ band=12 rows=7117328 released_before_publish=1
+TAPE_BAND_READ band=13 rows=1204440 released_before_publish=1
+TAPE_BAND_READ band=14 rows=7143986 released_before_publish=1
+TAPE_BAND_READ band=15 rows=1716711 released_before_publish=1
+TAPE_BAND_READ band=16 rows=7144248 released_before_publish=1
+TAPE_BAND_READ band=17 rows=1714319 released_before_publish=1
+TAPE_BAND_READ band=18 rows=3819343 released_before_publish=1
+TAPE_BAND_READ band=19 rows=7124726 released_before_publish=1
+TAPE_BAND_READ band=20 rows=1572356 released_before_publish=1
+TAPE_BAND_READ band=21 rows=7120135 released_before_publish=1
+TAPE_BAND_READ band=22 rows=1364716 released_before_publish=1
+TAPE_BAND_READ band=23 rows=7036875 released_before_publish=1
+TAPE_BAND_READ band=24 rows=7093386 released_before_publish=1
+TAPE_BAND_READ band=25 rows=233154 released_before_publish=1
+TAPE_BAND_READ band=26 rows=7136333 released_before_publish=1
+TAPE_BAND_READ band=27 rows=538723 released_before_publish=1
+TAPE_BAND_READ band=28 rows=2537621 released_before_publish=1
+TAPE_BAND_READ band=29 rows=6536725 released_before_publish=1
+TAPE_BAND_READ band=30 rows=6610933 released_before_publish=1
+TAPE_BAND_READ band=31 rows=7127419 released_before_publish=1
+TAPE_BAND_READ band=32 rows=1625029 released_before_publish=1
+TAPE_BAND_READ band=33 rows=494469 released_before_publish=1
+TAPE_BAND_READ band=34 rows=7108047 released_before_publish=1
+TAPE_BAND_READ band=35 rows=1787941 released_before_publish=1
+TAPE_BAND_READ band=36 rows=1394410 released_before_publish=1
+TAPE_EMIT_END_ROWS rows=1 symbol=0 expected=1
+CROSS_RLEBWT_ABSENT arm=route-b producer=bin-band-sink runs=57279194 meta_absent=1
+TAPE_EMIT_RUNEXC path=/mnt/nvme2n1/erikg/chi-optional/n1-150-on/frag.runexc count=0
+TAPE_EMIT_STATS slot_wait_s=0.00 flow_wait_s=0.01 row_loop_s=2.10 writers=5
+TAPE_EMIT_DONE rows=150000002 runs=57279194 hits=0 wall=54.46 read_s=1.30 word_s=0.10 publish_s=2.11 finish_s=0.00
+CORPUS_CACHE_STATS bytes=150000002 hits=0 demand_misses=0 preload_bytes=150000002

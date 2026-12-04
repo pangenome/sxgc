@@ -1,0 +1,18 @@
+[
+  {
+    "pgid": 2758118,
+    "command": "/usr/bin/time -v -o /mnt/nvme2n1/erikg/wbuild/emit-tape.time /usr/bin/timeout --foreground -k 120 68000 /home/erikg/.cache/xsa/e48f12c0447af92d14733897cc8fe84d476356dc8bca4c598b1f991f88f70560/cross_lcp_merge --binbwt /mnt/nvme2n1/erikg/wiki/corpus.bin --remap /mnt/nvme2n1/erikg/wbuild/remap-256.bin --out-prefix /mnt/nvme2n1/erikg/wbuild/merged/frag --threads 96 --tape-bands /mnt/nvme2n1/erikg/wbuild/bands-tape "
+  },
+  {
+    "pgid": 2758119,
+    "command": "/usr/bin/time -v -o /mnt/nvme2n1/erikg/wbuild/finish-v2.time /usr/bin/timeout --foreground -k 120 68000 /home/erikg/.cache/xsa/e48f12c0447af92d14733897cc8fe84d476356dc8bca4c598b1f991f88f70560/xsa_finish --prefix /mnt/nvme2n1/erikg/wbuild/merged/frag --corpus /mnt/nvme2n1/erikg/wiki/corpus.bin --remap /mnt/nvme2n1/erikg/wbuild/remap-256.bin --output /mnt/nvme2n1/erikg/wbuild/corpus.sxi2 --threads 96 --poll-timeout 68000 --wit-ram-budget 51539607552 "
+  },
+  {
+    "pgid": 3084619,
+    "command": "/usr/bin/time -v -o /mnt/nvme2n1/erikg/wbuild/order-tape.time /usr/bin/timeout --foreground -k 120 68000 /home/erikg/.cache/xsa/740bd49b53f63f8e978625026bd3b62201053132b9191cb521e8de64c55dda72/scatter_sort --corpus /mnt/nvme2n1/erikg/wiki/corpus.bin --remap /mnt/nvme2n1/erikg/wbuild/remap-256.bin --scratch /mnt/nvme2n1/erikg/wbuild/waves-tape --tape-bands /mnt/nvme2n1/erikg/wbuild/bands-tape --pending-bands 8 --budget-bytes 51539607552 --memory-gb 96 --threads 96 --no-lcp-slices "
+  },
+  {
+    "pgid": 3084621,
+    "command": "/usr/bin/time -v -o /mnt/nvme2n1/erikg/wbuild/finish-v2.time /usr/bin/timeout --foreground -k 120 68000 /home/erikg/.cache/xsa/740bd49b53f63f8e978625026bd3b62201053132b9191cb521e8de64c55dda72/xsa_finish --prefix /mnt/nvme2n1/erikg/wbuild/merged/frag --corpus /mnt/nvme2n1/erikg/wiki/corpus.bin --remap /mnt/nvme2n1/erikg/wbuild/remap-256.bin --output /mnt/nvme2n1/erikg/wbuild/corpus.sxi2 --threads 96 --poll-timeout 68000 --wit-ram-budget 51539607552 "
+  }
+]

@@ -1,0 +1,17 @@
+CROSS_SEAM_DISCOVERED n=100093934467 depth=1 raw_classes=0 aggregate_occurrences=0 unique_targets=0 limit=67108864 work_limit=1601502951472 before_walk=1 bounded=1
+TAPE_EMIT_START n=100093934467 targets=0 chunk=4194304 prefix=/mnt/nvme2n1/erikg/chi-optional/final-100/frag
+TAPE_BAND_READ band=0 rows=8664141 released_before_publish=1
+TAPE_BAND_READ band=1 rows=8346261 released_before_publish=1
+TAPE_BAND_READ band=2 rows=8245349 released_before_publish=1
+TAPE_BAND_READ band=3 rows=8296184 released_before_publish=1
+TAPE_BAND_READ band=4 rows=8870244 released_before_publish=1
+TAPE_BAND_READ band=5 rows=8764407 released_before_publish=1
+TAPE_BAND_READ band=6 rows=9139263 released_before_publish=1
+TAPE_BAND_READ band=7 rows=9329778 released_before_publish=1
+TAPE_BAND_READ band=9 rows=8500679 released_before_publish=1
+TAPE_BAND_READ band=10 rows=8313492 released_before_publish=1
+TAPE_BAND_READ band=11 rows=8748199 released_before_publish=1
+TAPE_BAND_READ band=12 rows=7841255 released_before_publish=1
+TAPE_BAND_READ band=13 rows=8420982 released_before_publish=1
+TAPE_BAND_READ band=15 rows=8589504 released_before_publish=1
+TAPE_BAND_READ band=14 rows=9166888 released_before_publish=1

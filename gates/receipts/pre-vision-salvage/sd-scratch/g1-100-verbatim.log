@@ -1,0 +1,6 @@
+DOCSTARTS_PARITY positions=10268 internal_1e_positions=268 select_checks=10000 disagreements=0 disagreements_tol=0 method="member rank/select (delta-varint+sampled-absolutes) vs seps.bin XSEP-v1 anchor-bisect+delta-scan; both cross-checked against gates/docstarts_oracle.c" range=[0,100000000000) text_len=100000000000 docs_member=16119767 docs_map=210607728
+DOCSTARTS_PARITY result=PASS
+G1_PARITY member_vs_map disagreements=0 result=PASS
+G1_ORACLE_POSITIONS random=10000 internal_0x1e_docs=268 total=10268 text_len=100000000000
+G1_ORACLE_DIFF member_vs_c_oracle identical=1 lines=10268 result=PASS
+G1_RESULT PASS

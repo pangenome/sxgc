@@ -1,0 +1,470 @@
+{
+  "build_command": "xsa corpus --pile-map --pile /mnt/nvme2n1/erikg/pile.txt --shards /mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train --out /mnt/nvme2n1/erikg/KEYRADIX/map150 --limit-bytes 150000000",
+  "construction": "zstdcat pile/EleutherAI_ThePile_v1/pile/train/*.zst | json2bytes --null-delim - > pile.txt",
+  "corpus_bytes": 150000000,
+  "doc_count": 25454,
+  "document_layout": "for shard 00..29 in filename order, for each record in file order: the JSON-unescaped <text> value followed by one 0x1E byte. A text may itself contain 0x1E, so doc i's boundaries come from the shard accounting, never from scanning the pile for 0x1E. doc i's text is [offset, offset+length); its framing 0x1E, when present, is at offset+length",
+  "documents_owning_separator": 25453,
+  "finished_at_unix": 1794716860,
+  "internal_separator_by_component": [
+    {
+      "bytes": 28384511,
+      "docs": 6383,
+      "internal_0x1e": 0,
+      "pile_set_name": "Pile-CC"
+    },
+    {
+      "bytes": 11694016,
+      "docs": 2203,
+      "internal_0x1e": 0,
+      "pile_set_name": "Github"
+    },
+    {
+      "bytes": 15081138,
+      "docs": 3908,
+      "internal_0x1e": 0,
+      "pile_set_name": "OpenWebText2"
+    },
+    {
+      "bytes": 7842992,
+      "docs": 3545,
+      "internal_0x1e": 0,
+      "pile_set_name": "StackExchange"
+    },
+    {
+      "bytes": 6499963,
+      "docs": 2039,
+      "internal_0x1e": 0,
+      "pile_set_name": "Wikipedia (en)"
+    },
+    {
+      "bytes": 4770391,
+      "docs": 3585,
+      "internal_0x1e": 0,
+      "pile_set_name": "PubMed Abstracts"
+    },
+    {
+      "bytes": 5471830,
+      "docs": 1355,
+      "internal_0x1e": 0,
+      "pile_set_name": "USPTO Backgrounds"
+    },
+    {
+      "bytes": 8848627,
+      "docs": 579,
+      "internal_0x1e": 0,
+      "pile_set_name": "FreeLaw"
+    },
+    {
+      "bytes": 22606509,
+      "docs": 677,
+      "internal_0x1e": 0,
+      "pile_set_name": "PubMed Central"
+    },
+    {
+      "bytes": 137596,
+      "docs": 112,
+      "internal_0x1e": 0,
+      "pile_set_name": "Enron Emails"
+    },
+    {
+      "bytes": 726688,
+      "docs": 188,
+      "internal_0x1e": 0,
+      "pile_set_name": "HackerNews"
+    },
+    {
+      "bytes": 476968,
+      "docs": 210,
+      "internal_0x1e": 0,
+      "pile_set_name": "NIH ExPorter"
+    },
+    {
+      "bytes": 16151570,
+      "docs": 25,
+      "internal_0x1e": 0,
+      "pile_set_name": "Books3"
+    },
+    {
+      "bytes": 11894950,
+      "docs": 254,
+      "internal_0x1e": 0,
+      "pile_set_name": "ArXiv"
+    },
+    {
+      "bytes": 1991142,
+      "docs": 243,
+      "internal_0x1e": 0,
+      "pile_set_name": "DM Mathematics"
+    },
+    {
+      "bytes": 2093314,
+      "docs": 70,
+      "internal_0x1e": 0,
+      "pile_set_name": "OpenSubtitles"
+    },
+    {
+      "bytes": 1952502,
+      "docs": 5,
+      "internal_0x1e": 0,
+      "pile_set_name": "BookCorpus2"
+    },
+    {
+      "bytes": 532997,
+      "docs": 6,
+      "internal_0x1e": 0,
+      "pile_set_name": "Ubuntu IRC"
+    },
+    {
+      "bytes": 566151,
+      "docs": 35,
+      "internal_0x1e": 0,
+      "pile_set_name": "YoutubeSubtitles"
+    },
+    {
+      "bytes": 1198162,
+      "docs": 16,
+      "internal_0x1e": 0,
+      "pile_set_name": "EuroParl"
+    },
+    {
+      "bytes": 436546,
+      "docs": 12,
+      "internal_0x1e": 0,
+      "pile_set_name": "PhilPapers"
+    },
+    {
+      "bytes": 615984,
+      "docs": 4,
+      "internal_0x1e": 0,
+      "pile_set_name": "Gutenberg (PG-19)"
+    }
+  ],
+  "internal_separator_bytes": 0,
+  "jobs": 32,
+  "kind": "pile-document-map",
+  "layout": {
+    "meta.bin": "68B header: b\"XPM1\", u32 version=1, u64 doc_count, u64 corpus_bytes, u64 shard_count, u64 name_count, u64 name_payload, u64 shard_payload, u32 row_bytes=34, u64 partial_tail; then set-name payload, name_count*u32 offsets, name_count*u16 lengths; then shard-name payload, shard_count*u32 offsets, shard_count*u16 lengths; then doc_count rows of {u64 offset, u64 length, u16 shard, u32 set_name, u64 record, u32 internal_0x1e}",
+    "seps.bin": "48B header: b\"XSEP\", u32 version=1, u32 flags(bit0=0x1E emitted), u32 anchor_stride=64, u64 doc_count, u64 corpus_bytes, u64 anchor_count, u64 base; then doc_count*u32 LE start deltas; then anchor_count*u64 LE absolute starts of every 64th document",
+    "titles.bin": "20B header: b\"XTIT\", u32 version=1, u32 doc_count, u64 payload_bytes; then concatenated pile_set_names; then doc_count*u32 LE offsets; then doc_count*u16 LE lengths"
+  },
+  "limit_bytes": 150000000,
+  "limit_trailing_bytes": 0,
+  "manifest_version": 1,
+  "partial_tail": true,
+  "partial_tail_meaning": "the last document is cut by --limit-bytes (a head slice of the file); it has no trailing 0x1E inside the range",
+  "peak_rss_kb": 391760,
+  "pile_bytes_on_disk": 1307910802540,
+  "pile_path": "/mnt/nvme2n1/erikg/pile.txt",
+  "pile_sha256_file": null,
+  "pile_sha256_note": "sha256 of the whole pile file, so a later run can prove it is the same bytes (sha256sum comparable); pass --pile-sha256 to record it. The covered range is pinned independently by content_digest_sha256",
+  "query": "xsa query <container> --docs <this dir> <pattern>  ->  TSV pattern_id, doc_id, offset_in_doc, pile_set_name, global_offset",
+  "separator": "0x1e",
+  "separator_byte": 30,
+  "separator_count": 25453,
+  "separator_identity": "separator_count == documents_owning_separator + internal_separator_bytes (asserted during the pass)",
+  "set_names": [
+    "Pile-CC",
+    "Github",
+    "OpenWebText2",
+    "StackExchange",
+    "Wikipedia (en)",
+    "PubMed Abstracts",
+    "USPTO Backgrounds",
+    "FreeLaw",
+    "PubMed Central",
+    "Enron Emails",
+    "HackerNews",
+    "NIH ExPorter",
+    "Books3",
+    "ArXiv",
+    "DM Mathematics",
+    "OpenSubtitles",
+    "BookCorpus2",
+    "Ubuntu IRC",
+    "YoutubeSubtitles",
+    "EuroParl",
+    "PhilPapers",
+    "Gutenberg (PG-19)"
+  ],
+  "shard_count": 30,
+  "shards": [
+    {
+      "bytes": 15240542576,
+      "index": 0,
+      "name": "00.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/00.jsonl.zst",
+      "sha256_expected": "15202e860ccd6311a3ab862958a59df9a9c16200205e7897d956007546aa5c38",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15213826121,
+      "index": 1,
+      "name": "01.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/01.jsonl.zst",
+      "sha256_expected": "907f1dc9d5d10637943411b634da776be20b9a0b243cb68df35529c42b8e4b12",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15206478430,
+      "index": 2,
+      "name": "02.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/02.jsonl.zst",
+      "sha256_expected": "08268e67aca7744a4d731b88432d7efb51f3b62329abda1fc3621f9454956d31",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15192808107,
+      "index": 3,
+      "name": "03.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/03.jsonl.zst",
+      "sha256_expected": "5dd899329852f74e4d726793e8258fca55a295a888d00420f96eac56a6a7853f",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15185851603,
+      "index": 4,
+      "name": "04.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/04.jsonl.zst",
+      "sha256_expected": "e3e874c1a985977e321d38effeb8ef17974d6f97765c6ee68890511244762654",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15212827627,
+      "index": 5,
+      "name": "05.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/05.jsonl.zst",
+      "sha256_expected": "87983f2e1ea64f76ff39509f9fb049cb75c16d9463eebbb3b8c55dd3bbdaceab",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15256748981,
+      "index": 6,
+      "name": "06.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/06.jsonl.zst",
+      "sha256_expected": "4d7e3342dee440d3b48e3d2a63e4128f234963e709bfeee54ff0fd9fadd4f495",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15309606649,
+      "index": 7,
+      "name": "07.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/07.jsonl.zst",
+      "sha256_expected": "f9c5dd18007860dc64d970215d1a195aea8f9442c059aeb2d8200f1734bdd45b",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15230393244,
+      "index": 8,
+      "name": "08.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/08.jsonl.zst",
+      "sha256_expected": "535c2b94560a4ef9e186f136bda236def014b14c38aab24ffbfc8fda4462099b",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15224032048,
+      "index": 9,
+      "name": "09.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/09.jsonl.zst",
+      "sha256_expected": "81673724c2991b6ab884c763bacd4d398fcb53d1ee6bc6873533c7ce54fddef5",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15228149551,
+      "index": 10,
+      "name": "10.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/10.jsonl.zst",
+      "sha256_expected": "ead60faf3327b90e6220b085aea4a329309187ef0d5338cc4d830a01a624cc32",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15224461477,
+      "index": 11,
+      "name": "11.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/11.jsonl.zst",
+      "sha256_expected": "0620e4e3389481d0ee924ad907d97164aa6cbc86c21c79545c38a43af5b1f2a8",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15260161127,
+      "index": 12,
+      "name": "12.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/12.jsonl.zst",
+      "sha256_expected": "1603fe64a34a94bca984d1b7d3c4747114a5ef74d93cb1236673afe32bab8650",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15208246978,
+      "index": 13,
+      "name": "13.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/13.jsonl.zst",
+      "sha256_expected": "0addedc5ffcba599684e3003266c96ce3a83f3883eb086034151ed638cbf90b0",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15217956455,
+      "index": 14,
+      "name": "14.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/14.jsonl.zst",
+      "sha256_expected": "33a83ed9f6dd9ef684fe8a43dfa9d0095e4c18dc59551be5caf609c6d40f8dce",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15276796998,
+      "index": 15,
+      "name": "15.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/15.jsonl.zst",
+      "sha256_expected": "761e59aa85d51fc6869edea019c4cb85aa546d6a26dcf67df7cdbd0fcfa30a7d",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15273744623,
+      "index": 16,
+      "name": "16.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/16.jsonl.zst",
+      "sha256_expected": "dff936fe96b25eaa049ac5b0215fc441730bb5b4c30aff3281521cd322201fd0",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15313655872,
+      "index": 17,
+      "name": "17.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/17.jsonl.zst",
+      "sha256_expected": "41c092901b399739df04d1f3fbcd4ba6ef3692d48ca4f4eb1281bbe74b3f33e5",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15308582674,
+      "index": 18,
+      "name": "18.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/18.jsonl.zst",
+      "sha256_expected": "b3566f866b467bf134dbddbb490d895560fe32d7ecc681a3ab6ec6777183f293",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15279096441,
+      "index": 19,
+      "name": "19.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/19.jsonl.zst",
+      "sha256_expected": "393ceb7f53eabe4d579470164093807a1dfeb925b90c052ac7fc4d9e1d64a1da",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15209947917,
+      "index": 20,
+      "name": "20.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/20.jsonl.zst",
+      "sha256_expected": "8b9b849aacbf27110e625f6fe8c835bd6d807b458750de7b44721ee9d3b12332",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15311248597,
+      "index": 21,
+      "name": "21.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/21.jsonl.zst",
+      "sha256_expected": "4f1b936435209cb57ad5de1c255588082d19481bc65fb61c647861f0135bfe8e",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15299690537,
+      "index": 22,
+      "name": "22.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/22.jsonl.zst",
+      "sha256_expected": "af0ee9bf2d1f4b7308fc6fff42c69d8d3a989853bfdfb2eaf057f00ffbce1796",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15293953191,
+      "index": 23,
+      "name": "23.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/23.jsonl.zst",
+      "sha256_expected": "aac743419feffe4b78cd9e39f30b0efd9b31d6d05dbc6e78af53171111438493",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15193934462,
+      "index": 24,
+      "name": "24.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/24.jsonl.zst",
+      "sha256_expected": "7c0ab53491f7e4fe43838c00030da10a6818404bbec7d605250fecc64bb48b70",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15198629367,
+      "index": 25,
+      "name": "25.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/25.jsonl.zst",
+      "sha256_expected": "22667ee84a85558f1adb0e4eb00c8a4447769944df2ea7258f38581e3e323fb9",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15200998151,
+      "index": 26,
+      "name": "26.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/26.jsonl.zst",
+      "sha256_expected": "ba4e71ec600387819640c4739b7fa938779f6c66d16c2fb82b5d7903ecf1919f",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15216321939,
+      "index": 27,
+      "name": "27.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/27.jsonl.zst",
+      "sha256_expected": "e2f3ca67e218217bbc8b73b19efe28e1b908f878eb32dd17398653e047ae2221",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15219852363,
+      "index": 28,
+      "name": "28.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/28.jsonl.zst",
+      "sha256_expected": "2b56a18e56103d1352779861f5c2778c58e1bad231b6fd66091ee1a04d73affb",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    },
+    {
+      "bytes": 15218355549,
+      "index": 29,
+      "name": "29.jsonl.zst",
+      "path": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train/29.jsonl.zst",
+      "sha256_expected": "8b94cc8dbaa4406dfb276ae775bdb78da5388a9b3cca18b9a2fc85d3419037fd",
+      "sha256_note": "from the release's SHA256SUMS.txt; the compressed file is not re-hashed here, but every decoded record of it is checked byte for byte against the pile"
+    }
+  ],
+  "shards_dir": "/mnt/nvme2n1/erikg/pile/EleutherAI_ThePile_v1/pile/train",
+  "shards_used": 1,
+  "sidecars": {
+    "meta.bin": {
+      "bytes": 866426,
+      "format": "XPM1 v1",
+      "row_bytes": 34,
+      "sha256": "07112162cdf91694ab82e194905e732eca0f70f5380b29616aeccf1f8189588e"
+    },
+    "seps.bin": {
+      "anchor_stride": 64,
+      "bytes": 105048,
+      "format": "XSEP v1",
+      "sha256": "4d797d3ce93236699963311b5aff9a9d302a0bb9fde660bec6f77b251b27a6a6"
+    },
+    "titles.bin": {
+      "bytes": 438563,
+      "column": "pile_set_name",
+      "format": "XTIT v1",
+      "sha256": "dee347d45336c93709da822de84e9f05e23950ca4aeb0e51e33b8d4deb6f08f2"
+    }
+  },
+  "timings_ms": {
+    "pile_verify": 279.027059,
+    "shards_decode": 498.393213,
+    "sidecars": 44.275053,
+    "total": 1163.605135
+  },
+  "tool": "xsa corpus --pile-map",
+  "trailing_bytes_uncovered": 1307760802540,
+  "verification": {
+    "content_digest_meaning": "SHA-256 over the concatenation of the per-document SHA-256s in doc_id order: with seps.bin+meta.bin it pins every byte of the covered pile range",
+    "content_digest_sha256": "afdb0eee5d8075d232c5aa600fa2507e88eef7152012922d542a5d7d4981fdf0",
+    "documents_compared": 25454,
+    "mismatches": 0,
+    "mode": "every document: pile[offset, offset+length) SHA-256 == shard record text SHA-256, and pile[offset+length] == 0x1E"
+  }
+}

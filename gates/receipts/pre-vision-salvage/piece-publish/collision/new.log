@@ -1,0 +1,10 @@
+CORPUS_RAM_CACHE bytes=200001 budget_bytes=536870912 immutable=1 remapped=1 doubled=0
+CROSS_SEAM_DISCOVERED n=200001 depth=1 raw_classes=0 aggregate_occurrences=0 unique_targets=0 limit=1000 work_limit=100000000 before_walk=1 bounded=1
+TAPE_EMIT_START n=200001 targets=0 chunk=4194304 prefix=/mnt/nvme2n1/erikg/piece-publish/collision/frag
+TAPE_BAND_READ band=0 rows=200001 released_before_publish=1
+TAPE_EMIT_END_ROWS rows=1 symbol=0 expected=1
+CROSS_RLEBWT_ABSENT arm=route-b producer=bin-band-sink runs=199166 meta_absent=1
+TAPE_EMIT_RUNEXC path=/mnt/nvme2n1/erikg/piece-publish/collision/frag.runexc count=0
+TAPE_EMIT_STATS slot_wait_s=0.00 flow_wait_s=0.00 row_loop_s=0.01 writers=1
+TAPE_EMIT_DONE rows=200001 runs=199166 hits=0 wall=0.14 read_s=0.00 word_s=0.00 publish_s=0.01 finish_s=0.09
+CORPUS_CACHE_STATS bytes=200001 hits=0 demand_misses=0 preload_bytes=200001
