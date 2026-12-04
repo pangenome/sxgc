@@ -1,5 +1,11 @@
 # Amendment 8: byte type table, two anchors (2026-12-04)
 
+**Headline — fresh 1 GB / `-m 256M`, four consumers: 244,354 → 169,763
+whole-command major page faults (−74,591; −30.5%), 25m21s → 11m27.25s**
+(operator-supplied pre-vocab numbers). Not a collapse to near zero. The 48G
+and 256M products not only have the repository pin but compare byte-for-byte
+identical (`cmp`). No `RESUME_ADOPT` in either run. See `1g-256m.log`.
+
 **At these anchors the complete type table is larger than RAW.** This is not
 an occurrence spool: its size is determined by the lexical alphabet. These
 inputs have only 1.18 and 1.25 occurrences per distinct type. Don't extrapolate
@@ -130,3 +136,10 @@ census bytes. The 1,709,898,584 B peak posting extent overshot its advisory
 process already had 156,214 major faults and no RAW mapping. `stream-finish`
 did have a RAW mapping. These are *per-process samples*, not the whole-command
 before/after metric; no attempt to attribute faults to individual VMAs.
+
+The completed low-dial run spent 254.660 s from raw to prepared and 430.531 s
+on emit/finish. Whole-command wait4 maximum RSS 3,133,912 KiB and zero swaps;
+there was no 256 MiB RSS limit. Linux time(1) reported 2,449,840 filesystem
+input blocks and 30,925,368 output blocks. These are not raw-text read bytes;
+there is no matched pre-vocab physical traffic measurement. Pins and locality,
+not a proportional reduction in NVMe traffic, are the conclusions here.

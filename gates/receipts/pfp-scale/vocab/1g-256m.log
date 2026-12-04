@@ -1,0 +1,64 @@
+PFP_SCRATCH free=6861131198464 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=11 external_merge_passes=0 resident_occurrences=2474106 spilled_occurrences=29309920 sort_calls=22 scan_s=7.107785 sort_s=2.851294(part=0.986871 level=1.747151) merge_s=0.000001 name_s=77.530045 scratch_peak=2387598753 scratch_final=862354072 scratch_over=387597423
+build --pfp: parse 156.800s
+RESUME_RERUN stage=rank reason=no_receipt
+build --pfp: parse P1 0.759s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=1
+build --pfp: parse P2 0.028s
+PFP_CENSUS level=2 lower=1023982 upper=33272 words=33255 owned=1023763 direct_bytes=61930800 lift_scratch=25902576 free=980015047 descend=0
+PFP_LEAF level=2 symbols=1023982 alphabet=1018343 array_bound=61930800
+PFP_LIFT_TIME view=0.077 count=3.497 plan=0.000 route=2.786 sort=14.969 expand=68.496 finish=0.035 total=89.859 waves=24 team_sum=192 ranges=190 slots=3143922 extent=31691760 workers=8
+build --pfp: lift P2->P1 89.949s
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=243730 source_bytes=998317209
+build --pfp: vocab 4.214s
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_POSTING_NOTE wire=1313832456 posting_cap=406433290 over=907399166
+PFP_POSTING_NOTE peak=1709898584 posting_cap=406433290
+PFP_RADIX w=449 buckets=173468 ranges=5580 max_bucket=339699 depth_passes=448 grant=268435456 dictionary=25336659 census_bytes=4177090530 census_s=60.946717 refined_offsets=2300731969 census_posting_bytes=3245493104 posting_extent=1709898584 posting_peak=1709898584 source=rank_view_heads root_offsets=938179281 root_census_s=2.067747 census_unit=logical_key_bytes max_depth_used=449 multiword_buckets=13 target=339938
+PFP_ROW_TIME aligned_s=6.180202 count_s=2.067747 plan_s=0.005242 route_s=133.965936 order_s=133.235145 expand_pipe_s=144.576315 gather_cpu_s=379.714402 sort_cpu_s=248.285685 key_cmp=4597452832 text_cmp=1035116589 waves=698 tiles=605606
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=7151152 slots=5438995 ranges=5580 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=1709898584
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=2249.849180 pipeline_elapsed_s=421.233063 cores=5.341 peak_rss_kib=2357012
+PFP_CHILD_USAGE stage=stream-finish cpu_s=322.081818 pipeline_elapsed_s=430.531237 cores=0.748 peak_rss_kib=2090884
+build --pfp: emit 430.531s
+build --pfp: /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/index (846903896 bytes); raw-to-prepared 254.660s
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/index
+PASS cmp c/index d/index
+	Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/scratch -o /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/index -m 256M -j 8 -v --consumers 4"
+	User time (seconds): 2613.74
+	System time (seconds): 316.02
+	Percent of CPU this job got: 426%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 11:27.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3133912
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 169763
+	Minor (reclaiming a frame) page faults: 2842674
+	Voluntary context switches: 686864
+	Involuntary context switches: 6314
+	Swaps: 0
+	File system inputs: 2449840
+	File system outputs: 30925368
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+Fri Dec  4 04:29:15 PM UTC 2026 process=pfp_rows pid=2250116
+Cpus_allowed_list:	0-47
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/scratch/.xsa-pfp-88afe00515761d2a/columns/parse.u64
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/d/scratch/.xsa-pfp-88afe00515761d2a/columns/vocab
+majflt_sample=156214
+Fri Dec  4 04:29:15 PM UTC 2026 process=stream-finish pid=2250117
+Cpus_allowed_list:	0-47
+r--s /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw
+majflt_sample=0
+Fri Dec  4 04:32:14 PM UTC 2026 process=pfp_rows pid=2250116
+majflt_sample=164102
+Fri Dec  4 04:32:14 PM UTC 2026 process=stream-finish pid=2250117
+majflt_sample=0
