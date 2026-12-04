@@ -1,0 +1,5 @@
+Unchanged script: de7f23bf7513f368d543ec1eed00e608c7f44bcb
+FAIL row=1 p=30002813 occurrence=945059 own_start=30002761 next_boundary=30002924 previous_id=1523477 boundary_predecessor=107 raw_predecessor=32 emitted_predecessor=32
+Pipeline exit statuses (rows, oracle): 141 1
+PASS every wire predecessor equals RAW[p-1] or END: rows=100000504
+PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=7151040 slots=89256867 ranges=18 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=81202144
