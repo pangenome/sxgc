@@ -64,3 +64,26 @@ repo checkout, not the sandbox, and was not touched.
 Freed for the 1.31 TB Pile plan: corpus ~1.31 TB + parse columns ~1 TB +
 product ~0.9 TB + scratch. 3.0 TB free against ~3.5-4 TB wanted — the parse bank
 (158 GB) is the next named lever if the extract needs it.
+
+## Addendum — the pre-vision study dirs (same day, operator-authorized)
+
+Deleted 3.2 TB of this project's own pre-TAPE_VISION study scratch (late Oct to
+mid Nov era), after committing 498 small evidence files (21 MB) from them to
+`gates/receipts/pre-vision-salvage/` (`b823e46b`):
+
+- `SUBDIV-P1` (1.7 TB) + `SUBDIV-DISK` (215 GB) — subdivision-strategy SA runs;
+  conclusions committed in RESULTS_SCRATCH_GOVERNOR.md.
+- `KEYRADIX` (456 GB) — key-radix sort studies (K1/K3, waves/ties receipts);
+  conclusions in RESULTS_TAPE_READER.md.
+- `WAVEKEY` (180 GB) — wave-range studies, same lineage.
+- `chi-optional` (277 GB) — the chi-optional gate studies.
+- `recursive-planner` (134 GB) — qualified-10 GB planner runs (PLAN_PASS ancestry).
+- `sd-scratch` (123 GB) — sdsl scratch (stale lock file noted).
+- `piece-publish` (92 GB) — the piece-publish/g2 era.
+
+NOT touched (not this project's or live): `emend` (770 GB, modified this week),
+`e97_systematic_posttraining` (161 GB), `wiki` (95 GB), `pile` (the shards),
+`pile.txt` / `pile-head100.txt` / `pilemap100` (the corpus set), and everything
+under TAPEREADER kept by the first pass.
+
+nvme2n1 after all cleanup: **53% used, 6.7 TB free** (from 88% / 1.9 TB).
