@@ -114,3 +114,19 @@ row position `p`; `context_position` feeds the **forward** slice
 is not the row producer. A whole-command major fault count can therefore
 include corpus-text faults even with *none* in `pfp_rows`. This work does not
 establish Amendment 8's stronger pipeline-wide RAW-access goal.
+
+At 256M, rank **did** descend (`PFP_CENSUS level=1 descend=1`, level 2
+`descend=0`): 1,023,982 symbols sorted on P2, followed by the unchanged
+24-wave P2→P1 lift. Rows consumed the resulting P1 ranks, P1 tape and the
+same byte-vocab SHA as at 48G. Thus a higher-level rank choice does not
+require a second descent in this *row* interface. No ID-block type file was
+built or exercised; a rows interface consuming unlifted P2 (or deeper) ranks
+and resolving through multiple vocab files is **not** implemented or tested.
+
+The 256M row planner counted 938,179,281 root offsets, then 2,300,731,969
+refined-offset visits, depth 449, 5,580 ranges and 4,177,090,530 logical
+census bytes. The 1,709,898,584 B peak posting extent overshot its advisory
+406,433,290 B share. Before emit, while still routing, the sampled rows
+process already had 156,214 major faults and no RAW mapping. `stream-finish`
+did have a RAW mapping. These are *per-process samples*, not the whole-command
+before/after metric; no attempt to attribute faults to individual VMAs.
