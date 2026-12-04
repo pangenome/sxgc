@@ -75,34 +75,72 @@ template<class Symbol> struct Tails {
     bool before(Occ a,Occ b) const {int c=word(a,b);return c?c<0:a.ordinal<b.ordinal;}
 };
 
-// There is no corpus re-read for a phrase that spans a block. Save its two
-// initial key words at the trigger, and clip them when its stride is known.
-template<class Symbol,class Hit> void scan(const File& f,U n,std::array<U,256>& hist,U& max_id,Hit hit) {
-    constexpr U S=sizeof(Symbol), KS=2*W/S, look=std::max(W,KS), chunk=BLOCK/S;
-    std::array<Symbol,chunk+look> buf;
-    std::array<Symbol,KS> prefix{};
-    U carry=0,start=0,ordinal=0;
-    auto emit=[&](U end,bool last){
-        U len=std::min(KS,end-start+(last?0:W)),a=0,b=0;
-        if constexpr (S==8) {if(len)a=prefix[0]; if(len>1)b=prefix[1];}
-        else for(U j=0;j<len;++j) (j<W?a:b)|=U(prefix[j])<<(8*(W-1-j%W));
-        hit(Occ{start,end-start,ordinal++,a,b});
-    };
-    for(U at=0;at<n;) {
-        U take=std::min(chunk,n-at),size=carry+take,base=at-carry;
-        f.read(S*at,buf.data()+carry,S*take);
-        for(U j=carry;j<size;++j) {if constexpr(S==1) ++hist[buf[j]]; else max_id=std::max(max_id,buf[j]);}
-        at+=take;
-        U stop=at==n?size:size-look+1;
-        for(U j=0;j<stop;++j) {
-            U pos=base+j;
-            if(pos && (j+W>size || !xsa_pfp::trigger(buf.data()+j))) continue;
-            if(pos) emit(pos,false);
-            start=pos; std::memcpy(prefix.data(),buf.data()+j,S*std::min(KS,size-j));
+// A lane owns window STARTS, not windows contained by its byte range. Read
+// through the right edge for the W-1 symbols of lookahead. Only the bitmap
+// for this wave is resident, even if every position is a trigger. occ.ends
+// omits the implicit start 0 and includes n exactly once.
+constexpr U KEY_BLOCK=1024;
+struct CutBlock {
+    std::array<U,BLOCK/64> bits;
+    std::array<U,256> hist{};
+    U max_id=0, count=0, out=0;
+};
+template<class Symbol> U scan_cuts(const Symbol* text,U n,U workers,const File& ends,
+                                    std::array<U,256>& hist,U& max_id) {
+    constexpr U chunk=BLOCK/sizeof(Symbol);
+    U slots=std::min(workers,ceildiv(n,chunk)),m=0;
+    std::vector<CutBlock> lane(slots);
+    for(U wave=0;wave<n;wave+=slots*chunk) {
+        U active=std::min(slots,ceildiv(n-wave,chunk));
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            auto& l=lane[t]; U lo=wave+t*chunk,hi=std::min(n,lo+chunk);l.count=0;
+            for(U base=lo;base<hi;base+=64) {
+                U mask=0;
+                for(U j=0;j<std::min<U>(64,hi-base);++j) {
+                    U pos=base+j;
+                    if constexpr(sizeof(Symbol)==1) ++l.hist[text[pos]];
+                    else l.max_id=std::max(l.max_id,text[pos]);
+                    if(pos && n-pos>=W && xsa_pfp::trigger(text+pos)) mask|=U(1)<<j;
+                }
+                l.bits[(base-lo)/64]=mask;l.count+=std::popcount(mask);
+            }
         }
-        carry=size-stop; std::memmove(buf.data(),buf.data()+stop,S*carry);
+        for(U t=0;t<active;++t) {lane[t].out=m; m+=lane[t].count;}
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            const auto& l=lane[t];U lo=wave+t*chunk,hi=std::min(n,lo+chunk);
+            Writer<U,KEY_BLOCK> out{ends,{}};out.pos=8*l.out;
+            for(U base=lo;base<hi;base+=64) {
+                U mask=l.bits[(base-lo)/64];
+                while(mask) {out.put(base+std::countr_zero(mask));mask&=mask-1;}
+            }
+            out.flush();
+        }
     }
-    emit(n,true);
+    for(const auto& l:lane) {for(U c=0;c<hist.size();++c) hist[c]+=l.hist[c];max_id=std::max(max_id,l.max_id);}
+    ends.write(8*m,&n,8);return m+1;
+}
+
+// Disjoint ordinal ranges: even a phrase longer than a whole scan wave has
+// exactly one owner. The first ordinal borrows its predecessor cut, not any
+// preceding trigger state. Source prefixes are visited in position order.
+template<class F> void visit_ends(const File& ends,U lo,U hi,F visit) {
+    U pos=0;if(lo) ends.read(8*(lo-1),&pos,8);
+    std::array<U,KEY_BLOCK> stop;
+    for(U i=lo;i<hi;i+=KEY_BLOCK) {
+        U take=std::min(KEY_BLOCK,hi-i);ends.read(8*i,stop.data(),8*take);
+        visit(i,take,pos,stop.data());pos=stop[take-1];
+    }
+}
+template<class Symbol> Occ prefix_occurrence(const Symbol* text,U n,U pos,U end,U ordinal) {
+    U length=end-pos+(end==n?0:W),a=0,b=0;
+    if constexpr(sizeof(Symbol)==8) {a=text[pos];if(length>1)b=text[pos+1];}
+    else {
+        std::memcpy(&a,text+pos,std::min<U>(8,length));a=__builtin_bswap64(a);
+        if(length>8) {std::memcpy(&b,text+pos+8,std::min<U>(8,length-8));b=__builtin_bswap64(b);}
+    }
+    return {pos,end-pos,ordinal,a,b};
 }
 
 // Requests arrive in original occurrence order. Fetch each requested source
@@ -203,121 +241,116 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // NOT charged here: it is read-only, file-backed page cache that the kernel
     // reclaims, never sort arena. Spilled runs are priced against the scratch
     // cap below, where they are actually written.
-    U fixed=BLOCK+(32<<10)+workers*(8192+2*sizeof(Page))+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
+    U fixed=(32<<10)+workers*(sizeof(CutBlock)+KEY_BLOCK*8+2*sizeof(Page)+256)+ip*sizeof(IdPage)+fan*(FETCH*sizeof(Occ)+256);
     check(ip && fan>=2 && memory>fixed && (memory-fixed)/sizeof(Occ)/2>=workers,"insufficient PFP naming workspace");
     U span=std::min(ceildiv(n,workers),(memory-fixed)/sizeof(Occ)/workers/2),batch=span*workers;
     Map mapped; mapped.open(raw,bytes);
-    std::vector<Occ> records; std::unique_ptr<Occ[]> sorted; U sorted_cap=0;   // merge target, sized to the resident chunk
     std::array<fs::path,2> names{dir/"naming.0",dir/"naming.1"}; int src=0; File spilled;
-    Scratch scratch{cap}; U disk_rows=0,m=0,passes=0,sort_calls=0; double sort_s=0,part_s=0,level_s=0,merge_s=0,scan_s=0,name_s=0;
+    Scratch scratch{cap}; U passes=0,sort_calls=0; double sort_s=0,part_s=0,level_s=0,merge_s=0,scan_s=0,name_s=0;
     U io_start=proc_io("read_bytes"), io_write_start=proc_io("write_bytes"), maj_start=major_faults();
     std::array<U,256> hist{}; U max_id=0;
     double t0=omp_get_wtime();
     U keep=0,spilled_rows=0,original_runs=0;
-    // Each pass consumes a position-ordered occurrence stream and returns the
-    // same bounded resident/external runs in comparison order.
-    auto ordered_pass=[&](auto& cmp,auto input,auto emit){
-        records.clear(); disk_rows=0;
-        auto order=[&]{
+    File ends(dir/"occ.ends",true), ids(dir/"parse.u64",true), dict(dir/"phrases.ref",true);
+    const Symbol* text=static_cast<const Symbol*>(mapped.ptr);
+    U m=scan_cuts(text,n,workers,ends,hist,max_id); scratch.take(8*m);
+    U cols=m*8+(ids_level?sizeof(Census):sizeof(hist));
+    if(cols+sizeof(Occ)+sizeof(Phrase)>cap) {
+        std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes: granted=%" PRIu64 "\n",cols+sizeof(Occ)+sizeof(Phrase),cap);
+        fail("insufficient PFP naming scratch");
+    }
+    scratch.take(cols);ids.resize(m*8);
+    if constexpr(!ids_level) {
+        check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
+        File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
+    }
+    scan_s=omp_get_wtime()-t0;
+    // Fill resident runs at their known cut ordinals. The two sort arrays are
+    // also the output and staging buffers for the final external merge.
+    auto ordered_pass=[&](auto& cmp,auto input,auto finish_input,auto emit){
+        U capacity=std::min(batch,m),disk_rows=0;
+        auto records=std::make_unique_for_overwrite<Occ[]>(capacity);
+        auto sorted=std::make_unique_for_overwrite<Occ[]>(capacity);
+        auto order=[&](U count){
             double started=omp_get_wtime(); ++sort_calls;
-            // Sort this whole resident chunk in parallel, then merge pairs level by
-            // level (each pair independent). One sorted run per chunk, so the naming
-            // merge never re-reads the text for a comparison the key already settles.
-            U count=records.size(), parts=std::min<U>(4*workers,count), step=ceildiv(count,parts);
+            U parts=std::min<U>(4*workers,count), step=ceildiv(count,parts);
             parts=ceildiv(count,step);
-            if (sorted_cap<count) { sorted=std::make_unique<Occ[]>(count); sorted_cap=count; }
             double mid=omp_get_wtime();
             #pragma omp parallel for schedule(static) num_threads(workers) if(parts>1)
             for (U j=0;j<parts;++j) {
-                auto lo=records.begin()+j*step;
-                std::sort(lo,lo+std::min<U>(step,records.end()-lo),[&](Occ a,Occ b){return cmp.before(a,b);});
+                auto lo=records.get()+j*step;
+                std::sort(lo,lo+std::min(step,count-j*step),[&](Occ a,Occ b){return cmp.before(a,b);});
             }
             part_s+=omp_get_wtime()-mid; mid=omp_get_wtime();
-            // Level merge into the second buffer, then back: linear moves, never the
-            // rotation-based in-place merge (which dominated this phase at 1 GB).
-            Occ* src=records.data(); Occ* dst=sorted.get();
             for (U width=step;width<count;width*=2) {
                 U pairs=ceildiv(count,2*width);
                 #pragma omp parallel for schedule(static) num_threads(workers) if(pairs>1)
                 for (U k=0;k<pairs;++k) {
                     U lo=k*2*width, mi=lo+std::min(width,count-lo), hi=mi+std::min(width,count-mi);
-                    std::merge(src+lo,src+mi,src+mi,src+hi,dst+lo,[&](Occ a,Occ b){return cmp.before(a,b);});
+                    std::merge(records.get()+lo,records.get()+mi,records.get()+mi,records.get()+hi,sorted.get()+lo,[&](Occ a,Occ b){return cmp.before(a,b);});
                 }
-                std::swap(src,dst);
+                std::swap(records,sorted);
             }
-            if (src!=records.data()) std::memcpy(records.data(),src,count*sizeof(Occ));
             level_s+=omp_get_wtime()-mid; sort_s+=omp_get_wtime()-started;
         };
-        auto spill=[&]{
-            order(); if (spilled.fd<0) spilled=File(names[src],true);
-            U bytes=records.size()*sizeof(Occ); scratch.take(bytes);
-            spilled.write(disk_rows*sizeof(Occ),records.data(),bytes); disk_rows+=records.size(); records.clear();
-        };
-        U seen=0;
-        input([&](Occ x){
-            if(records.size()==batch) spill();
-            if(records.size()==records.capacity()) records.reserve(std::min(batch,std::max<U>(1,2*records.size())));
-            records.push_back(x);++seen;
-        });
-        check(seen==m,"incomplete occurrence stream");
-        keep=records.size();spilled_rows=disk_rows;original_runs=ceildiv(spilled_rows,batch)+(keep!=0);
-        // Sorted runs the naming merge reads: the spilled chunks plus the resident tail.
+        for(U i=0;i<m;i+=batch) {
+            U take=std::min(batch,m-i); input(i,take,records.get());
+            if(i+take==m) finish_input();
+            order(take);
+            if(i+take==m) {keep=take;break;}
+            if(spilled.fd<0) spilled=File(names[src],true);
+            U bytes=take*sizeof(Occ); scratch.take(bytes);
+            spilled.write(disk_rows*sizeof(Occ),records.get(),bytes); disk_rows+=take;
+        }
+        spilled_rows=disk_rows;original_runs=ceildiv(m,batch);
+        if(!disk_rows) {emit(records.get(),keep);return;}
         U run=batch;
-        if (spilled_rows) {
-            check(disk_rows==spilled_rows,"incomplete naming runs");
-            double merge_start=omp_get_wtime();
-            while (ceildiv(spilled_rows,run)>fan) {
-                File dest(names[1-src],true); scratch.take(spilled_rows*sizeof(Occ)); Writer<Occ> out{dest,{}};
-                U step=run*fan;
-                for (U i=0;i<spilled_rows;i+=step)
-                    merge(&spilled,i,std::min(spilled_rows,i+step),nullptr,0,0,run,cmp,[&](Occ x){out.put(x);});
-                out.flush(); check(out.pos==spilled_rows*sizeof(Occ),"short merge pass"); scratch.retire(names[src],spilled);
-                src=1-src; spilled=std::move(dest); run=step; ++passes;
-            }
-            merge_s+=omp_get_wtime()-merge_start;
+        double merge_start=omp_get_wtime();
+        while (ceildiv(spilled_rows,run)>fan) {
+            File dest(names[1-src],true); scratch.take(spilled_rows*sizeof(Occ)); Writer<Occ> out{dest,{}};
+            U step=run*fan;
+            for (U i=0;i<spilled_rows;i+=step)
+                merge(&spilled,i,std::min(spilled_rows,i+step),nullptr,0,0,run,cmp,[&](Occ x){out.put(x);});
+            out.flush(); check(out.pos==spilled_rows*sizeof(Occ),"short merge pass"); scratch.retire(names[src],spilled);
+            src=1-src; spilled=std::move(dest); run=step; ++passes;
         }
-        if (!records.empty()) order();   // the resident tail is its own sorted run
-        merge(spilled.fd>=0?&spilled:nullptr,0,disk_rows,records.data(),spilled_rows,m,run,cmp,emit);
-        if (spilled.fd>=0) scratch.retire(names[src],spilled);
+        merge_s+=omp_get_wtime()-merge_start;
+        U used=0;
+        merge(&spilled,0,disk_rows,records.get(),spilled_rows,m,run,cmp,[&](Occ x){
+            sorted[used++]=x;if(used==capacity) {emit(sorted.get(),used);used=0;}
+        });
+        if(used) emit(sorted.get(),used);
+        scratch.retire(names[src],spilled);
     };
-    File ends(dir/"occ.ends",true), ids(dir/"parse.u64",true), dict(dir/"phrases.ref",true);
-    std::unique_ptr<Scatter> plan;
-    auto prefix_input=[&](auto append){
-        Writer<U,1024> out{ends,{}};
-        scan<Symbol>(raw,n,hist,max_id,[&](Occ x){out.put(x.pos+x.stride);++m;append(x);});
-        out.flush();scratch.take(out.pos);
-        U cols=m*8+(ids_level?sizeof(Census):sizeof(hist));
-        if(cols+sizeof(Occ)+sizeof(Phrase)>cap) {
-            std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes: granted=%" PRIu64 "\n",cols+sizeof(Occ)+sizeof(Phrase),cap);
-            fail("insufficient PFP naming scratch");
+    auto prefix_input=[&](U first,U count,Occ* out){
+        #pragma omp parallel for schedule(static) num_threads(workers) if(count>KEY_BLOCK)
+        for(U i=0;i<count;i+=KEY_BLOCK) {
+            visit_ends(ends,first+i,first+std::min(count,i+KEY_BLOCK),[&](U at,U take,U pos,const U* stop){
+                for(U j=0;j<take;++j) {out[i+j]=prefix_occurrence(text,n,pos,stop[j],at+j);pos=stop[j];}
+            });
         }
-        scratch.take(cols);ids.resize(m*8);
-        if constexpr(!ids_level) {
-            check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
-            File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
-        }
-        plan=std::make_unique<Scatter>(ids,m,std::vector<IdPage>(std::min(ip,ceildiv(8*m,PAGE))));
-        scan_s=omp_get_wtime()-t0;
     };
+    auto plan=std::make_unique<Scatter>(ids,m,std::vector<IdPage>(std::min(ip,ceildiv(8*m,PAGE))));
     Prefix prefix; Tails<Symbol> tails{n};
     U groups=0,tied_keys=0,tied_occ=0,volume=0; Occ prev{}; bool previous_tie=false;
     auto mark=[&](bool tied){
         U tag=(groups<<2)|(prev.k1==~U(0)?UNKEYED:0)|(tied?NEED:0);
         plan->set(prev.ordinal,tag); Occ x=prev;x.k1=tag;volume+=tails.size(x);tied_occ+=tied;
     };
-    ordered_pass(prefix,prefix_input,[&](Occ x){
-        bool same=groups && Prefix::equal(prev,x);
-        if(groups) mark(previous_tie || same);
-        if(same && !previous_tie) ++tied_keys;
-        if(!same) ++groups;
-        prev=x;previous_tie=same;
+    ordered_pass(prefix,prefix_input,[]{},[&](const Occ* block,U count){
+        for(U i=0;i<count;++i) {
+            Occ x=block[i];bool same=groups && Prefix::equal(prev,x);
+            if(groups) mark(previous_tie || same);
+            if(same && !previous_tie) ++tied_keys;
+            if(!same) ++groups;
+            prev=x;previous_tie=same;
+        }
     });
     mark(previous_tie);plan->finish();plan.reset();
     // Rank codes have been scattered to original ordinal, so reading this
     // tape and the ends in lockstep IS the sorted pending-position list. No
     // per-bucket list has to fit: even a dense bucket streams one request at
     // a time. The two sort arrays can shrink to keep the measured tails hot.
-    sorted.reset(); sorted_cap=0;std::vector<Occ>().swap(records);
     U arena=memory-fixed, min_sort=2*sizeof(Occ)*workers;
     U tail_budget=arena-min_sort;
     bool on_disk=volume>tail_budget;
@@ -329,32 +362,80 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         tail_file=File(dir/"ambiguous.tails",true);tail_file.resize(volume);scratch.take(volume);
         tail_map.open(tail_file,volume,true);tails.data=tail_map.bytes();tails.spill_operands=spill_operands.data();
     } else if(volume) {resident=std::make_unique_for_overwrite<uint8_t[]>(volume);tails.data=resident.get();}
-    PositionGather gather{mapped,{}};
-    auto gather_input=[&](auto append){
-        constexpr U K=1024;
-        std::array<U,K> stop,tag; U pos=0,offset=0;
-        for(U i=0;i<m;i+=K) {
-            U take=std::min(K,m-i);ends.read(8*i,stop.data(),8*take);ids.read(8*i,tag.data(),8*take);
-            for(U j=0;j<take;++j) {
-                Occ x{pos,stop[j]-pos,i+j,tag[j],offset};U amount=tails.size(x);
-                if(amount) gather.copy(sizeof(Symbol)*pos+tails.skip_bytes(x.k1),amount,
-                    (on_disk?static_cast<uint8_t*>(tail_map.ptr):resident.get())+offset);
-                offset+=amount;append(x);pos=stop[j];
-            }
+    U gathered_pages=0,gathered_bytes=0,gathered_occ=0,offset=0;
+    auto gather_input=[&](U first,U count,Occ* out){
+        U step=ceildiv(count,workers),parts=ceildiv(count,step);
+        std::vector<U> offsets(parts);
+        #pragma omp parallel for schedule(static) num_threads(parts) if(parts>1)
+        for(U t=0;t<parts;++t) {
+            U total=0;
+            visit_ends(ends,first+t*step,first+std::min(count,(t+1)*step),[&](U at,U take,U pos,const U* stop){
+                std::array<U,KEY_BLOCK> tags;ids.read(8*at,tags.data(),8*take);
+                for(U j=0;j<take;++j) {
+                    Occ& x=out[at-first+j];x={pos,stop[j]-pos,at+j,tags[j],total};
+                    total+=tails.size(x);pos=stop[j];
+                }
+            });
+            offsets[t]=total;
         }
-        check(offset==volume && pos==n,"incomplete position gather");
-        scratch.retire(dir/"occ.ends",ends);
+        for(U& extent:offsets) {U base=offset;offset+=extent;extent=base;}
+        #pragma omp parallel for schedule(static) num_threads(parts) if(parts>1) reduction(+:gathered_pages,gathered_bytes,gathered_occ)
+        for(U t=0;t<parts;++t) {
+            PositionGather gather{mapped,{}};
+            for(U j=t*step;j<std::min(count,(t+1)*step);++j) {
+                Occ& x=out[j];x.k2+=offsets[t];U amount=tails.size(x);
+                if(amount) gather.copy(sizeof(Symbol)*x.pos+tails.skip_bytes(x.k1),amount,
+                    (on_disk?static_cast<uint8_t*>(tail_map.ptr):resident.get())+x.k2);
+            }
+            gathered_pages+=gather.pages;gathered_bytes+=gather.bytes;gathered_occ+=gather.occurrences;
+        }
+    };
+    auto finish_gather=[&]{
+        check(offset==volume,"incomplete position gather");scratch.retire(dir/"occ.ends",ends);
         mapped.close();raw.drop_cache(0,0,"input");
     };
     Scatter tape{ids,m,std::vector<IdPage>(std::min(ip,ceildiv(8*m,PAGE)))};
+    // In a complete slab the page-to-slot map is fixed. Distinct ordinals can
+    // then be written concurrently without ever mutating a shared page tag.
+    if(tape.complete) for(U j=0;j<tape.pages.size();++j) tape.pages[j].key=j;
     Writer<Phrase> refs{dict,{}}; Occ head{}; U k=0,count=0,owned=0,coverage=0,terms=0,placed=0;
     auto finish_word=[&]{ if (count) { refs.put({head.pos,head.stride,count}); owned+=head.stride; coverage+=head.stride*count; terms+=(head.pos+head.stride==n); } };
     double name_start=omp_get_wtime();
-    ordered_pass(tails,gather_input,[&](Occ x){
-        if (!count || tails.word(head,x)) {
-            finish_word(); head=x; scratch.take(sizeof(Phrase)); ++k; count=0;
+    // Local dictionaries are runs of equal finite words in the lexical merge
+    // stream. A seam can split a word any number of times: add its partial
+    // counts and keep the earliest ordinal (the sort's last tie-breaker).
+    constexpr U slice=4096;
+    std::vector<uint16_t> lengths(std::min(m,slice*workers));std::vector<U> bases(workers);
+    ordered_pass(tails,gather_input,finish_gather,[&](const Occ* block,U size){
+        for(U at=0;at<size;at+=slice*workers) {
+            U take=std::min(size-at,slice*workers),parts=ceildiv(take,slice),before=k;const Occ* p=block+at;
+            #pragma omp parallel for schedule(static) num_threads(parts) if(parts>1)
+            for(U t=0;t<parts;++t) {
+                U hi=std::min(take,(t+1)*slice);
+                for(U i=t*slice;i<hi;) {
+                    U j=i+1;while(j<hi && !tails.word(p[i],p[j])) ++j;
+                    lengths[i]=uint16_t(j-i);i=j;
+                }
+            }
+            for(U t=0;t<parts;++t) {
+                U lo=t*slice,hi=std::min(take,lo+slice);
+                for(U i=lo;i<hi;i+=lengths[i]) {
+                    if(i!=lo || !count || tails.word(head,p[i])) {finish_word();head=p[i];++k;count=0;}
+                    if(i==lo) bases[t]=k-1;
+                    count+=lengths[i];
+                }
+            }
+            // An undersized slab evicts/reloads pages, so the bounded scatter
+            // remains ordered there. It uses the very same lexical ID bases.
+            #pragma omp parallel for schedule(static) num_threads(parts) if(parts>1 && tape.complete)
+            for(U t=0;t<parts;++t) {
+                U id=bases[t];
+                for(U i=t*slice;i<std::min(take,(t+1)*slice);++id) {
+                    U end=i+lengths[i];for(;i<end;++i) tape.set(p[i].ordinal,id);
+                }
+            }
+            scratch.take((k-before)*sizeof(Phrase));placed+=take;
         }
-        tape.set(x.ordinal,k-1); ++count; ++placed;
     });
     finish_word(); refs.flush(); tape.finish();
     name_s=omp_get_wtime()-name_start;
@@ -370,8 +451,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         " spill_operand_accesses=%" PRIu64 " spill_operand_bytes=%" PRIu64
         " occurrences_gathered=%" PRIu64 " gathered_bytes=%" PRIu64
         " bytes_read_at_start=%" PRIu64 " bytes_read_at_end=%" PRIu64 " bytes_written=%" PRIu64
-        " corpus_bytes=%" PRIu64 " amplification=%.3f\n",gather.pages,major_faults()-maj_start,gather.pages,1+unsigned(gather.pages!=0),tied_keys,tied_occ,
-        volume,tail_budget,on_disk?volume:0,spill_total.accesses,spill_total.bytes,gather.occurrences,gather.bytes,
+        " corpus_bytes=%" PRIu64 " amplification=%.3f\n",gathered_pages,major_faults()-maj_start,gathered_pages,2+unsigned(gathered_pages!=0),tied_keys,tied_occ,
+        volume,tail_budget,on_disk?volume:0,spill_total.accesses,spill_total.bytes,gathered_occ,gathered_bytes,
         io_start,io_end,wrote,bytes,bytes?double(io)/double(bytes):0.0);
     if constexpr (ids_level) { Census c{n,m,k,owned,max_id}; File(dir/"census",true).write(0,&c,sizeof(c)); }
     std::fprintf(stderr,"%s=%" PRIu64 " count_passes=1 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
