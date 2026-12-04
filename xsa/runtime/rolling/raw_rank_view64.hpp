@@ -93,13 +93,29 @@ inline U budget(U n,U m,U team){need(n && m && m<=n && team && team<=64 && Big(m
 struct Stop {const char* path;U end;void check()const{if(!path)return;if(std::time(nullptr)>=time_t(end)||access(path,F_OK)==0||errno!=ENOENT)refuse("deadline/stop");}};
 struct Mem {
  void* ptr=MAP_FAILED;U size=0;
- Mem()=default;Mem(const Mem&)=delete;~Mem(){drop();}
+ Mem()=default;Mem(const Mem&)=delete;Mem(Mem&& o) noexcept:ptr(o.ptr),size(o.size){o.ptr=MAP_FAILED;o.size=0;}~Mem(){drop();}
  void drop(){if(ptr!=MAP_FAILED){need(!munmap(ptr,size),"unmap");ptr=MAP_FAILED;size=0;}}
  void open(Big bytes,int fd=-1){need(ptr==MAP_FAILED,"map lifetime");size=extent(bytes);ptr=mmap(nullptr,size,fd<0?PROT_READ|PROT_WRITE:PROT_READ,MAP_PRIVATE|(fd<0?MAP_ANONYMOUS:0),fd,0);need(ptr!=MAP_FAILED,"mapping");
   // Anonymous scratch is read at random over gigabytes. This host only grants
   // huge pages on request, so an unadvised mapping stays on 4 KiB pages and
   // every row misses the TLB; ask for huge pages for anonymous mappings.
   if(fd<0) (void)madvise(ptr,size,MADV_HUGEPAGE);}
+ // Only the PFP rows path supplies a scratch directory. A shared, regular
+ // file can be written back and reclaimed without swap (unlike a memfd).
+ void work(Big bytes,const char* dir,const char* column,int advice){
+  if(!dir){open(bytes);return;}
+  need(ptr==MAP_FAILED,"scratch map lifetime");size=extent(bytes);
+  std::string path=std::string(dir)+"/.rows-"+column+"-XXXXXX";
+  int fd=mkostemp(path.data(),O_CLOEXEC);
+  if(fd<0)refuse_file("create rows column",path.c_str(),errno,size,column);
+  if(unlink(path.c_str()))refuse_file("unlink rows column",path.c_str(),errno,size,column);
+  int e=posix_fallocate(fd,0,off_t(size)); // refuse ENOSPC now, not SIGBUS mid-scatter
+  if(e)refuse_file("reserve rows column",path.c_str(),e,size,column);
+  ptr=mmap(nullptr,size,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
+  if(ptr==MAP_FAILED)refuse_file("map rows column",path.c_str(),errno,size,column);
+  need(!close(fd),"close mapped rows column");advise(advice);
+ }
+ void advise(int how){need(!madvise(ptr,size,how),"rows mapping advice");}
  U* words(){return (U*)ptr;}const uint8_t* bytes()const{return (const uint8_t*)ptr;}
 };
 struct Input {
@@ -111,7 +127,7 @@ struct Input {
 // Do not over-read a final slot or store a padded eight-byte word over a neighboring field.
 struct Column {
  Mem mem;unsigned w=0;U limit=0;
- void open(U n,U max){w=width(max);limit=max;mem.open(Big(n)*w);}
+ void open(U n,U max,const char* dir=nullptr,const char* name=nullptr){w=width(max);limit=max;mem.work(Big(n)*w,dir,name,MADV_RANDOM);}
  U get(U i)const{U v=0;std::memcpy(&v,mem.bytes()+i*w,w);return v;}
  void set(U i,U v){need(v<=limit,"column value outside universe");std::memcpy((uint8_t*)mem.ptr+i*w,&v,w);}
 };
@@ -144,8 +160,10 @@ class View {
   while(h<len && text[p+h]==text[q+h])++h;
   return h;}
  public:
+ const char* const scratch_dir; // null for the original resident rolling view
  Stats stats;
- View(const uint8_t* raw,U size,U count,int workers,Stop guard):text(raw),n(size),m(count),team(workers),stop(guard),blocks(divup(m,B)),stripe(workers){}
+ View(const uint8_t* raw,U size,U count,int workers,Stop guard,const char* dir=nullptr):text(raw),n(size),m(count),team(workers),stop(guard),blocks(divup(m,B)),stripe(workers),scratch_dir(dir){}
+ U control_bytes()const{return sizeof(*this)+stripe.capacity()*sizeof(Stripe);}
  U slot(U rank)const{need(rank && rank<=m,"rank outside view");return rank-1;}
  U position(U r)const{return pos.get(slot(r));}U successor(U r)const{return psi.get(slot(r));}U previous_lcp(U r)const{return aligned.get(slot(r));}
  Word word(U r)const{U p=position(r),next=successor(r),q=next?position(next):n;
@@ -211,9 +229,10 @@ class View {
  void from_parse(int ids,int refs,U k,int inverse,U grant){
   (void)grant;   // sizes the arena elsewhere; the mapping is page cache
   need(k && k<=m,"PFP column/view grant");double start=omp_get_wtime();
-  pos.open(m,n);psi.open(m,m);head_mem.open(8*Big(blocks));head=head_mem.words();
+  pos.open(m,n,scratch_dir,"position");psi.open(m,m,scratch_dir,"psi");
+  head_mem.work(8*Big(blocks),scratch_dir,"heads",MADV_SEQUENTIAL);head=head_mem.words();
   {
-   Column stride;stride.open(k,n);Reader words{refs,0,3*k,0,0,{}};
+   Column stride;stride.open(k,n,scratch_dir,"stride");if(scratch_dir)stride.mem.advise(MADV_SEQUENTIAL);Reader words{refs,0,3*k,0,0,{}};
    U slot=0,eof=k;Big bytes=0;
    for(U id=0;id<k;++id){U p=words.get(),width=words.get(),freq=words.get();
     need(p<n && width && width<=n-p && freq && freq<=m-slot,"PFP reference extent");bool last=width==n-p;
@@ -222,6 +241,7 @@ class View {
     head[slot/B]|=U(1)<<(slot%B);slot+=freq;stride.set(id,width);bytes+=Big(width)*freq;stats.owned+=width;
    }
    need(eof<k && slot==m && bytes==n,"PFP dictionary census");stats.groups=k;
+   if(scratch_dir)stride.mem.advise(MADV_RANDOM); // lexical IDs in text order
    Reader parse{ids,0,m,0,0,{}},ranks{inverse,0,m,0,0,{}};U r=ranks.get(),p=0;
    for(int t=0;t<team;++t){auto& s=stripe[t];s.ord=cut(m,t,team);s.count=cut(m,t+1,team)-s.ord;s.first=s.count?r:0;
     for(U j=s.ord;j<s.ord+s.count;++j){U id=parse.get(),next=j+1==m?0:ranks.get();
@@ -255,7 +275,8 @@ class View {
    left.id,left.lo,left.hi,right.id,right.lo,right.hi,boundary.c_str());std::_Exit(75);
  }
  void finish_aligned(double start,double grouped){
-  aligned.open(m,n);
+  aligned.open(m,n,scratch_dir,"aligned"); // PLCP follows Psi, scattering LCP by rank
+
 #pragma omp parallel for schedule(static,1) num_threads(team)
   for(int t=0;t<team;++t){auto& s=stripe[t];U rank=s.first,h=0;double lane_start=omp_get_wtime();
    for(U j=0;j<s.count;++j){if(!(j%16384))stop.check();U p=position(rank),next=successor(rank);
@@ -267,10 +288,12 @@ class View {
    U a=t+1;while(a<U(team) && !stripe[a].count)++a;if(s.count)need(rank==(a==U(team)?0:stripe[a].first),"Psi crossed wrong stripe seam");s.plcp_s=omp_get_wtime()-lane_start;}
   for(const auto& s:stripe){stats.extended+=s.extended;stats.carried+=s.carried;stats.max_h=std::max(stats.max_h,s.max_h);}
   need(stats.extended<=Big(n)*(team+1)+Big(W)*m,"sparse PLCP extension bound");double plcp=omp_get_wtime();
-  tree_mem.open(16*Big(blocks));tree=tree_mem.words();
+  if(scratch_dir)aligned.mem.advise(MADV_SEQUENTIAL); // block-minimum scan
+  tree_mem.work(16*Big(blocks),scratch_dir,"rmq",MADV_SEQUENTIAL);tree=tree_mem.words();
 #pragma omp parallel for schedule(static) num_threads(team)
   for(U b=0;b<blocks;++b){if(!(b%1024))stop.check();U h=UINT64_MAX;for(U j=b*B;j<std::min(m,(b+1)*B);++j)h=std::min(h,aligned.get(j));tree[blocks+b]=h;}
   for(U b=blocks-1;b;--b){if(!(b%65536))stop.check();tree[b]=std::min(tree[2*b],tree[2*b+1]);}stop.check();double end=omp_get_wtime();
+  if(scratch_dir){aligned.mem.advise(MADV_RANDOM);tree_mem.advise(MADV_RANDOM);} // RMQ endpoints and ancestors
   stats.plcp=plcp-grouped;stats.minima=end-plcp;stats.build=end-start;
  }
 };

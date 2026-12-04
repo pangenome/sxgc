@@ -75,14 +75,15 @@ template<class Visit> void decode(int fd,const Layout& s,U universe,const rawvie
 // at a head gets floor((s-1)/32) EXTRA pages. Thus pos -> (rank,offset) without a
 // dictionary start vector or a cursor per owned byte. 1=extra, 0=rank's base page.
 struct Pages {
- struct Anchor {U extra,base;};std::vector<U> flags;std::vector<Anchor> dir;U count=0;
+ struct Anchor {U extra,base;};rawview::Mem flags_mem,dir_mem;U* flags=nullptr;Anchor* dir=nullptr;U count=0;
  static Big bytes(U p){return Big(8)*divup(p,64)+Big(sizeof(Anchor))*divup(p,ANCHOR);}
- void allocate(U p){need(p && Big(p)*PAGE<=UINT64_MAX,"virtual page universe");count=p;flags.assign(divup(p,64),0);dir.resize(divup(p,ANCHOR));}
+ void allocate(U p,const char* scratch=nullptr){need(p && Big(p)*PAGE<=UINT64_MAX,"virtual page universe");count=p;flags_mem.work(Big(8)*divup(p,64),scratch,"page-flags",MADV_SEQUENTIAL);flags=flags_mem.words();
+  dir_mem.work(Big(sizeof(Anchor))*divup(p,ANCHOR),scratch,"page-anchors",MADV_SEQUENTIAL);dir=static_cast<Anchor*>(dir_mem.ptr);}
  void extras(U start,U len,const rawview::Stop& stop){need(start<=count && len<=count-start,"extra page bounds");
   for(U end=start+len;start<end;){if(len>65536 && !(start%65536))stop.check();unsigned b=start%64,num=std::min<U>(64-b,end-start);U v=mask(num)<<b;
    need(!(__atomic_fetch_or(&flags[start/64],v,__ATOMIC_RELAXED)&v),"duplicate extra page");start+=num;}}
  void finish(U m,const rawview::Stop& stop){U extras=0,base=0;
-  for(U w=0;w<flags.size();++w){if(!(w%65536))stop.check();if(w%8==0)dir[w/8]={extras,base};
+  for(U w=0;w<divup(count,64);++w){if(!(w%65536))stop.check();if(w%8==0)dir[w/8]={extras,base};
    U valid=mask(std::min<U>(64,count-64*w)),x=flags[w];need(!(x&~valid),"extra padding");extras+=std::popcount(x);
    if(U bases=(~x)&valid)base=64*w+std::bit_width(bases)-1;}
   need(!(flags[0]&1) && count-extras==m,"rank base coverage");}

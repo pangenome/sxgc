@@ -128,6 +128,23 @@ struct Emit {
  }
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
   return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobs::RESIDENT)*sizeof(Job)+(2<<20);}
+ // PFP rows: the rank view, page locator and tie bitmap are regular file
+ // mappings. Only reserve the wave, controls and retained route metadata.
+ struct RowsFloor {
+  U view,stripes,bands,layouts,planner,pipes,radix;
+  RowsFloor(const rawview::View& v,U team,U nb,U ns):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
+    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)){}
+  U fixed()const{return view+stripes+bands+layouts+planner+pipes+radix;}
+  static U tile_controls(U s,U t){return (divup(s,GRAIN)+t)*(sizeof(Tile)+sizeof(unsigned));}
+  Big bytes(U s,U t)const{return fixed()+2*sizeof(Slot)*Big(s)+tile_controls(s,t);}
+  void report(const char* phase,U t,U grant)const{
+   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "\n",
+    phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,2*sizeof(Slot),tile_controls(1,t),grant);
+  }
+ };
+ static U fit_rows_slots(const RowsFloor& floor,U team,U max,U grant,Big extra=0){
+  U lo=0,hi=max;while(lo<hi){U mid=lo+(hi-lo+1)/2;if(floor.bytes(mid,team)+extra<=grant)lo=mid;else hi=mid-1;}return lo;
+ }
  static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
  // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
  // so a lane that drew cheap work comes back for more instead of idling behind
@@ -178,7 +195,9 @@ struct Emit {
   // REAL range count and slot count, which the caller's pre-plan cannot know.
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
-  auto need_bytes=[&](U s){return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.bands.capacity()-ix.bands.size())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
+  const RowsFloor rows(v,team,ix.bands.capacity(),ix.slices.capacity());
+  auto need_bytes=[&](U s){if(v.scratch_dir)return rows.bytes(s,team)+extra;
+   return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.bands.capacity()-ix.bands.size())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
   // undershoot the excess and refuse a wave that does fit. Shrink until it fits:
   // a smaller wave is the adaptation, not an error.
@@ -188,6 +207,8 @@ struct Emit {
   if(witness_reserve){extra+=*witness_reserve;
    if(need_bytes(std::max<U>(1,slots/2))>grant){extra-=*witness_reserve;*witness_reserve=0;}}
   Big want=need_bytes(slots);
+  if(v.scratch_dir){rows.report("emit",team,grant);slots=fit_rows_slots(rows,team,slots,grant,extra);want=need_bytes(slots);
+   if(!slots){std::fprintf(stderr,"PFP_ROWS_REFUSED fixed_plus_one_slot=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64 "\n",narrow(rows.bytes(1,team)),narrow(extra),grant);rawview::refuse("rows anonymous arena");}}
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}
  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
@@ -197,7 +218,7 @@ struct Emit {
   { uintptr_t lo=(uintptr_t)arena.data(), hi=lo+sizeof(Slot)*slots, pg=4096;
     lo=(lo+pg-1)&~(uintptr_t)(pg-1); hi&=~(uintptr_t)(pg-1);
     if(hi>lo) (void)madvise((void*)lo,size_t(hi-lo),MADV_HUGEPAGE); }
-  std::vector<Marks> marks;marks.reserve(team);for(int i=0;i<team;++i)marks.emplace_back(m);
+  std::vector<Marks> marks;marks.reserve(team);for(int i=0;i<team;++i)marks.emplace_back(m,v.scratch_dir);
   // A resumed attempt starts at a RANGE boundary: the row-0 sentinel is already in
   // the adopted prefix, and the seam of the range it starts at comes either from the
   // checkpoint (exact boundary) or from ordering the range that ends there.
