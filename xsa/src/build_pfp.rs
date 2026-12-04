@@ -2,6 +2,7 @@
 //! Rows flow through bounded Unix pipes; the only bytes following the rows are
 //! the two metadata members. The stages are the bundled binaries; nothing in
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
+mod forward;
 use crate::{ctx, die, docstarts};
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -2005,6 +2006,7 @@ fn band_product(
     exe: &Path,
     raw: &Path,
     docs_map: &Path,
+    context_nav: &Path,
     hist: &Path,
     tmp: &Path,
     index: &Path,
@@ -2125,7 +2127,7 @@ fn band_product(
         let (first_row, count) = (split[band].first_row, split[band].rows);
         let ctx = Stage {
             label: format!("shard {band} context"),
-            argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map)],
+            argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map), path_arg(context_nav)],
             rows: rows(band),
             echo: 12 * count,
             stdout: Sink::Tail,
@@ -2836,7 +2838,8 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let prepared = start.elapsed().as_secs_f64();
     // The posting cap is advisory. Price the live type table too; an
     // over-budget posting reports the overage, not a fictitious fit.
-    let cap = (budget - reserve - 2048 - bitmap).saturating_sub(vocab_bytes).max(1);
+    let nav_bytes = forward::nav_bytes(n, tape_len);
+    let cap = (budget - reserve - 2048 - bitmap).saturating_sub(vocab_bytes + nav_bytes).max(1);
     let emit_ok = match journal.verdict(emit_name, &emit_params, &tmp) {
         Ok(()) => {
             report_adopt(&journal, emit_name);
@@ -2860,6 +2863,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         (inv.clone(), sha256_file(&inv)?),
     ];
     if !emit_ok {
+        if a.bands == 1 { retire_working_set(&tmp, PFP_COLUMNS)?; }
+        let context_nav = forward::prepare(&cols, n as usize)?;
+        phases.note(&format!("PFP_CONTEXT_NAV bytes={nav_bytes} occurrences={} raw_content_bytes=0", tape_len/8));
         if a.bands > 1 {
             // NOTHING is retired wholesale here: the row split, the carries, each
             // finished band and the trailer are separate sub-stage receipts, and
@@ -2874,6 +2880,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 &exe,
                 &raw,
                 &docs_map,
+                context_nav.path(),
                 &hist,
                 &tmp,
                 &index,
@@ -2887,8 +2894,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 &emit_ins,
             )?;
         } else {
-            let keep: Vec<&str> = PFP_COLUMNS.to_vec();
-            retire_working_set(&tmp, &keep)?;
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
             // and the container writer consumes it exactly once, so the stream is
             // piped from the producer's stdout into the writer's stdin: no copy of it
@@ -2929,9 +2934,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 phases.note(&format!("build --pfp: stream-finish consumers={c} sa_stride={sa_stride}"));
                 pipeline.push(vec![exe.into_os_string(), "stream-finish".into(), path_arg(&raw),
                     path_arg(&docs_map), path_arg(&hist), path_arg(&tmp.join("stream")),
-                    path_arg(&index), path_arg(&witness_budget), c.to_string().into(), sa_stride.to_string().into()]);
+                    path_arg(&index), path_arg(&witness_budget), c.to_string().into(), sa_stride.to_string().into(), path_arg(context_nav.path())]);
             } else {
-                pipeline.push(vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&docs_map)]);
+                pipeline.push(vec![exe.into_os_string(), "stream-context".into(), path_arg(&raw), path_arg(&docs_map), path_arg(context_nav.path())]);
                 pipeline.push(vec![tool(&tools, "xsa_finish"), "--from-rows".into(), path_arg(&hist),
                     path_arg(&tmp.join("stream")), path_arg(&index), "--witness-budget-file".into(), path_arg(&witness_budget)]);
             }
@@ -3027,10 +3032,10 @@ impl Docs {
 }
 
 // Same prefix and document-clamp operation in the legacy pipe and fused callback.
-fn context_position(trie: &mut ctx::Builder, text: &[u8], docs: &Docs, p: usize) {
+fn context_position(trie: &mut ctx::Builder, text: &forward::Prefix, docs: &Docs, p: usize) {
     let rem = text.len() - p;
     let (doc, avail) = if rem == 0 { (0, u64::MAX) } else { docs.at(p) };
-    trie.feed(&text[p..p + rem.min(9)], rem as u64, avail, doc);
+    trie.feed(text.at(p), rem as u64, avail, doc);
 }
 
 // Mirrors rowfinish::{Frame,ContextTrailer,ContextHooks} in stream_finish.hpp.
@@ -3051,7 +3056,7 @@ extern "C" {
     fn xsa_finish_context(hist: *const libc::c_char, scratch: *const libc::c_char, out: *const libc::c_char,
         budget: *const libc::c_char, stride: u32, consumers: u32, hooks: *const ContextHooks) -> libc::c_int;
 }
-struct ContextSource { text: memmap2::Mmap, docs: Docs }
+struct ContextSource { text: forward::Prefix, docs: Docs }
 struct FusedContext<'a> {
     input: &'a ContextSource, trie: Option<ctx::Builder>, rows: u64, m20: Vec<u8>, m15: Vec<u8>,
     forest: Vec<Option<ctx::FoldAcc>>,
@@ -3117,6 +3122,7 @@ unsafe extern "C" fn fused_finish(state: *mut std::ffi::c_void, trailer: *mut Co
 /// Private argv: RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE. Native code
 /// reads the producer pipe exactly once. Both memory owners live until it returns.
 pub fn stream_finish(args: &[String]) -> io::Result<()> {
+    let (args, nav) = if args.len() == 9 { (&args[..8], args.get(8)) } else { (args, None) };
     let [raw, map, hist, scratch, out, budget, consumers, stride] = args else {
         return Err(io::Error::other("stream-finish requires RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE"));
     };
@@ -3124,7 +3130,7 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
         .ok_or_else(|| io::Error::other("invalid stream-finish m11 stride"))?;
     let c = consumers.parse::<u32>().ok().filter(|c| (1..=64).contains(c))
         .ok_or_else(|| io::Error::other("stream-finish requires 1..64 consumers"))?;
-    let text = unsafe { memmap2::Mmap::map(&File::open(raw)?)? };
+    let text = forward::Prefix::open(raw, nav)?;
     let docs = Docs::load(map, text.len());
     let source = ContextSource { text, docs };
     let mut state = FusedContext { input: &source, trie: (c==1).then(context_builder), rows: 0,
@@ -3139,9 +3145,8 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
     Ok(())
 }
 
-pub fn context(raw: &str, map: &str) -> io::Result<()> {
-    let file = File::open(raw)?;
-    let text = unsafe { memmap2::Mmap::map(&file)? }; // writer has closed the corpus
+pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
+    let text = forward::Prefix::open(raw, nav)?;
     let n = text.len();
     let docs = Docs::load(map, n);
     let mut trie = ctx::Builder::new(8, 1000, 1000);
