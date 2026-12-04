@@ -519,11 +519,10 @@ int main(int argc,char** argv) try {
     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
-    // The raw text mapping is read-only file-backed page cache, never sort
-    // arena, so rawview::budget() sizes the arena (Emit::emit_arrays) and never
-    // refuses a build: the kernel reclaims those pages under pressure.
+    // Raw bytes stay on their immutable mapping. Derived navigation columns
+    // are private, unlinked regular files alongside the parse under -T.
     rawview::Stop stop{nullptr,0};rawview::Mem text;text.open(n,raw.fd);
-    rawview::View view(text.bytes(),n,m,int(t),stop);view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant);
+    rawview::View view(text.bytes(),n,m,int(t),stop,dir.c_str());view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant);
     // No further reads from these columns. Retire them before reserving the
     // posting file; keeping unlinked but still open files wouldn't free space.
     refs.close();parse.close();inverse.close();
@@ -533,24 +532,14 @@ int main(int argc,char** argv) try {
         for (const char* name:{"phrases.ref","parse.u64","inverse"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
 
     using finiteemit::Emit; using route64::Route;
-    U d=view.stats.owned,pg=m+(d-k)/route64::PAGE;
-    auto base=Emit::emit_arrays(n,m,t,1,pg,0)+Emit::tile_bytes(0,t);
-    // Adapt, don't predict: the crude room/48 estimate is only a starting guess. The
-    // wave is then re-sized against the SAME arena formula Emit::prepare shrinks with
-    // (real slot arrays plus tile bookkeeping), so a grant that fits a smaller wave gets
-    // a smaller wave instead of a refusal on a formula that never measured one. Only a
-    // grant that fits no wave at all (the fixed floor alone) is a real need, and it is
-    // reported here with the floor and the grant.
-    auto need_bytes=[&](U s){return Emit::emit_arrays(n,m,t,1,pg,s)+Emit::tile_bytes(s,t);};
-    U slots=std::min(d,std::max<U>(1,grant>base?grant-base:0)/48),guess=slots;bool shrunk=false;
-    while (slots>1 && need_bytes(slots)>grant) { U drop=U((need_bytes(slots)-grant)/(2*sizeof(finiteemit::Slot)))+1; slots=slots>drop?slots-drop:0; shrunk=true; }
-    {const std::string why="PFP row arena: the fixed floor alone needs "+std::to_string(U(base))+" bytes, sort memory is "+std::to_string(U(grant));check(slots,why.c_str());}
-    std::fprintf(stderr,"PFP_ROW_ARENA base=%llu guess_slots=%llu slots=%llu shrunk=%u arena=%llu grant=%llu\n",
-        (unsigned long long)U(base),(unsigned long long)guess,(unsigned long long)slots,unsigned(shrunk),(unsigned long long)U(need_bytes(slots)),(unsigned long long)U(grant));
-    // NO DESCRIPTOR-SLOT CAP AND NO REFUSAL: the slot count is DERIVED from the
-    // room the arena has (two slot arrays of 16 B plus the per-slot plan margin,
-    // bounded by the dictionary itself), and Emit::prepare shrinks the wave to
-    // fit whatever the real plan turns out to need.
+    U d=view.stats.owned;
+    Emit::RowsFloor preliminary(view,t,1,t);
+    preliminary.report("preplan",t,grant);
+    auto need_bytes=[&](U s){return preliminary.bytes(s,t);};
+    U base=route64::narrow(need_bytes(0)),slots=Emit::fit_rows_slots(preliminary,t,d,grant);
+    check(slots,"rows anonymous floor exceeds grant (PFP_ROWS_FLOOR phase=preplan)");
+    std::fprintf(stderr,"PFP_ROW_ARENA base=%" PRIu64 " slots=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",
+        base,slots,route64::narrow(need_bytes(slots)),grant);
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     // Buy the private EF payload only out of the unused half-wave. Growing
@@ -561,7 +550,7 @@ int main(int argc,char** argv) try {
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
     Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
     U posting_ram=ix.resident.charge(ix.wire);
-    const auto half_wave=Emit::emit_arrays(n,m,t,ix.bands.capacity(),ix.pages.count,half)+Emit::tile_bytes(half,t);
+    const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity()).bytes(half,t);
     // Give the random-write bitmap priority over the much cheaper EF spool.
     const U witness=!witness_budget_path.empty() && half_wave+witness_bytes<=grant?witness_bytes:0;
     if(half_wave+posting_ram+witness>grant){ix.resident.spill(ix.fd);posting_ram=0;}

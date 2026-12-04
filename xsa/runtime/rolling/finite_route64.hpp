@@ -80,6 +80,18 @@ struct Route {
   Load get(unsigned c)const{auto& p=pages[c/DIGITS];return p?(*p)[c%DIGITS]:Load{};}
  };
  static Big census_arrays(U n,U m,U team){return Big(rawview::budget(n,m,team))+team*sizeof(Stripe)+(1<<20);}
+ // Non-PFP routes still use the original resident rank-view census budget.
+ Big route_base(U pg)const{return v.scratch_dir?v.control_bytes()+team*sizeof(Stripe):census_arrays(n,m,team)+Pages::bytes(pg);}
+ U route_floor=0;
+ void record_rows_floor(U band_bytes,U layout_bytes,U hist_bytes,U extent_map_bytes,U grant){
+  if(!v.scratch_dir)return;
+  U unit=sizeof(PostingEncoder<1>)+2*sizeof(InBuf),fixed=narrow(route_base(0));
+  U floor=narrow(Big(fixed)+band_bytes+layout_bytes+hist_bytes+extent_map_bytes+unit);
+  if(floor<=route_floor)return;
+  route_floor=floor;
+  std::fprintf(stderr,"PFP_ROWS_FLOOR phase=route anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%zu bands=%" PRIu64 " layouts=%" PRIu64 " histogram=%" PRIu64 " extent_map=%" PRIu64 " encoder_decode=%" PRIu64 " grant=%" PRIu64 "\n",
+   floor,v.control_bytes(),team*sizeof(Stripe),band_bytes,layout_bytes,hist_bytes,extent_map_bytes,unit,grant);
+ }
  static Big encoder_bytes(U team,U active_bands){return Big(active_bands)*team*sizeof(Encoder);}
  static Big build_arrays(U n,U m,U team,U nb,U pg,U active_bands){need(active_bands<=nb,"too many active encoders");return census_arrays(n,m,team)+Pages::bytes(pg)+Big(nb)*(team*sizeof(Layout)+sizeof(Band))+encoder_bytes(team,active_bands)+Big(team)*sizeof(InBuf)*2;}
  static Big build_arrays(U n,U m,U team,U nb,U pg){return build_arrays(n,m,team,nb,pg,nb);}
@@ -194,8 +206,11 @@ struct Route {
      need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
      if(resident.charge(wire)>resident.limit)resident.spill(writer);
      c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
-     Big fixed=census_arrays(n,m,team)+Pages::bytes(pages.count)+Big(bands.capacity()+leaves.capacity()+pending.capacity()+children.capacity())*sizeof(Band)
-      +Big(slices.capacity()+layouts.capacity()+todo.capacity()+src.capacity()+dest.capacity())*sizeof(Layout)+Big(team)*DIGITS*sizeof(Load)+Big(space.free.size())*64;
+     U band_bytes=(bands.capacity()+leaves.capacity()+pending.capacity()+children.capacity())*sizeof(Band);
+     U layout_bytes=(slices.capacity()+layouts.capacity()+todo.capacity()+src.capacity()+dest.capacity())*sizeof(Layout);
+     U hist_bytes=team*DIGITS*sizeof(Load),extent_map_bytes=space.free.size()*64;
+     Big fixed=route_base(pages.count)+band_bytes+layout_bytes+hist_bytes+extent_map_bytes;
+     record_rows_floor(band_bytes,layout_bytes,hist_bytes,extent_map_bytes,arrays);
      encode_stripes(writer,children.size(),fixed,arrays,by_slots?Big(INT64_MAX):2*Big(n)-other_files,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d,U){U j=child[d];enc[j].put(writer,dest[j*team+lane],stripe[lane].pages*PAGE,rel,stop);});
       for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[j*team+lane]);});
      for(int lane=0;lane<team;++lane)space.release(src[lane].low_at,src[lane].end(),wire);
@@ -227,7 +242,7 @@ struct Route {
    U weight=disjoint?z.d:z.rows;if(weight<=target)census.max_bucket=std::max(census.max_bucket,weight);all+=z.d;mass+=z.rows;}
   need(all==v.stats.owned && mass==n && !bands.empty(),"route census coverage");
   bands.shrink_to_fit();
-  U nb=bands.size(),ns=nb*team;slices.resize(ns);pages.allocate(page_count);
+  U nb=bands.size(),ns=nb*team;slices.resize(ns);pages.allocate(page_count,v.scratch_dir);
   for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[lane].get(i);if(!c.d)continue;
    while(root_key(i)>=bands[j].hi)++j;
    auto& b=slices[j*team+lane];b.count+=c.d;b.rows+=c.rows;}}
@@ -277,12 +292,14 @@ struct Route {
   // file behind for a retry to meet.
   if(disjoint && ::unlink(payload))std::fprintf(stderr,"PFP_PAYLOAD_NOTE unlink failed errno=%d: %s (extent still held by fd)\n",errno,std::strerror(errno));
   if(disjoint && disjoint->resident_limit)resident.open(writer,wire,disjoint->resident_limit);
-  double tp=omp_get_wtime();Big fixed=census_arrays(n,m,team)+Pages::bytes(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
+  double tp=omp_get_wtime();Big fixed=route_base(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
+  record_rows_floor(nb*sizeof(Band),ns*sizeof(Layout),0,0,arrays);
   encode_stripes(writer,nb,fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
-  pages.finish(m,stop);refine(writer,target,disjoint,arrays,other_files,census);
+  pages.finish(m,stop);if(v.scratch_dir){pages.flags_mem.advise(MADV_RANDOM);pages.dir_mem.advise(MADV_RANDOM);}
+  refine(writer,target,disjoint,arrays,other_files,census);
   if(disjoint && census.peak_wire>disjoint->posting_cap)std::fprintf(stderr,"PFP_POSTING_NOTE peak=%" PRIu64 " posting_cap=%" PRIu64 "\n",census.peak_wire,disjoint->posting_cap);
   std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=rank_view_heads root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes max_depth_used=%u multiword_buckets=%" PRIu64 " target=%" PRIu64 "\n",
    census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);

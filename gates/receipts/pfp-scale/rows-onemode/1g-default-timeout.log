@@ -1,0 +1,13 @@
+Historical attempt (fresh default writer), rc=124, timeout 650 s; no finished index
+RESUME_RERUN stage=parse reason=no_receipt
+RESUME_RERUN stage=rank reason=no_receipt
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=7151148 view_controls=4208 stripes=448 bands=48 layouts=640 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=51539607552
+PFP_ROWS_FLOOR phase=route anonymous_bytes=24768 view_controls=4208 stripes=448 bands=816 layouts=10880 histogram=0 extent_map=0 encoder_decode=8416 grant=51539607552
+PFP_RADIX w=2 buckets=25871 ranges=17 max_bucket=21884117 depth_passes=1 grant=51539607552 dictionary=25336659 census_bytes=1876358561 census_s=3.564439 refined_offsets=0 census_posting_bytes=0 posting_extent=790797120 posting_peak=790797120 source=rank_view_heads root_offsets=938179281 root_census_s=3.564439 census_unit=logical_key_bytes max_depth_used=2 multiword_buckets=0 target=58636206
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=7162156 view_controls=4208 stripes=448 bands=816 layouts=10880 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=51539607552
+PFP_EMIT_CHECKPOINT range=8 rows=475756050 seam_p=460619283 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_EMIT_CHECKPOINT range=16 rows=951359147 seam_p=335751804 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+wall	gate	pid	VmRSS_KiB	RssAnon_KiB	RssFile_KiB	RssShmem_KiB	minor_faults	major_faults
+1796388796.506396	c	1219512	45389240	43985148	1404092	0	28153252	106958
+Last sample only; not whole-command wait4. time -v file empty on signal.

@@ -1,0 +1,40 @@
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/b/index
+91598584
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GRANT stage=rank bytes=1073741824 source=-m discovered=0
+PFP_GRANT stage=emit bytes=1073741824 source=-m discovered=0
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=7151148 view_controls=4208 stripes=448 bands=48 layouts=640 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=1073741824
+PFP_ROW_ARENA base=7151040 slots=22202572 arena=1073741796 grant=1073741824
+PFP_RADIX w=8 buckets=19895 ranges=92 max_bucket=1383700 depth_passes=7 grant=1073741824 dictionary=2689467 census_bytes=207064082 census_s=0.486793 refined_offsets=16195051 census_posting_bytes=16632880 posting_extent=109244568 posting_peak=109244568 source=rank_view_heads root_offsets=95434516 root_census_s=0.257547 census_unit=logical_key_bytes max_depth_used=8 multiword_buckets=1 target=1387661
+PFP_POSTING_RAM bytes=109248512 limit=533295376 extent=109244568
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=7213756 view_controls=4208 stripes=448 bands=4416 layouts=58880 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=1073741824
+PFP_WITNESS_RESERVE bytes=12500063 arena=1073741807 grant=1073741824
+PFP_ROW_TIME aligned_s=0.433005 count_s=0.257547 plan_s=0.005186 route_s=1.851706 order_s=8.249621 expand_pipe_s=43.328113 gather_cpu_s=19.587840 sort_cpu_s=19.615174 key_cmp=477161716 text_cmp=91758559 waves=12 tiles=61992
+PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=7151040 slots=22202572 ranges=92 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=109244568
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=125.489575 pipeline_elapsed_s=54.720778 cores=2.293 peak_rss_kib=1050116
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/b/index
+build --pfp: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/b/index (91598584 bytes); raw-to-prepared 2.422s
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195728 view_controls=4208 stripes=448 bands=10368 layouts=138880 histogram=32896 extent_map=512 encoder_decode=8416 grant=1073741824
+	Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/b/scratch -o /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/b/index -m 1G -j 8 -v"
+	User time (seconds): 166.95
+	System time (seconds): 5.52
+	Percent of CPU this job got: 296%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:58.13
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1050116
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 9945
+	Minor (reclaiming a frame) page faults: 919214
+	Voluntary context switches: 84021
+	Involuntary context switches: 561
+	Swaps: 0
+	File system inputs: 244864
+	File system outputs: 596736
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

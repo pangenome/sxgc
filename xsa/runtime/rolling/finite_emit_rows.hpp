@@ -9,10 +9,11 @@ using namespace route64;
 // Sparse in time, bounded in space: each nonempty word has a presence bit in its parent.
 // Drain in increasing one-based successor rank and clear ONLY touched words; no O(m) reset per tie.
 class Marks {
- std::vector<std::vector<U>> lev;U m=0;
+ rawview::Mem storage;std::vector<U*> lev;U m=0;
  public:
  static Big bytes(U m){Big total=0;do{m=divup(m,64);total+=8*Big(m);}while(m>1);return total;}
- explicit Marks(U ranks):m(ranks){need(m,"empty successor universe");U size=m;do{size=divup(size,64);lev.emplace_back(size,0);}while(size>1);}
+ explicit Marks(U ranks,const char* scratch=nullptr):m(ranks){need(m,"empty successor universe");storage.work(bytes(m),scratch,"marks",MADV_RANDOM);
+  U size=m,at=0;do{size=divup(size,64);lev.push_back(storage.words()+at);at+=size;}while(size>1);}
  void add(U rank){need(rank && rank<=m,"invalid tie continuation");U i=rank-1;for(auto& level:lev){U w=i/64,mask=U(1)<<(i%64),old=level[w];need(!(old&mask),"duplicate successor in tie");level[w]=old|mask;if(old)break;i=w;}}
  template<class F>void drain(F f){std::array<U,11> word{},bits{};unsigned top=unsigned(lev.size()-1),l=top;need(top<bits.size(),"rank bitmap levels");bits[l]=lev[l][0];lev[l][0]=0;
   for(;;){if(!bits[l]){if(l==top)break;++l;continue;}U i=64*word[l]+std::countr_zero(bits[l]);bits[l]&=bits[l]-1;
