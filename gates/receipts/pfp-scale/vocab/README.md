@@ -106,3 +106,11 @@ while creating and populating the type table. The aggregate cannot separate
 those contributions. At 48G the root radix tally was exactly
 `2*938179281 - 1 = 1876358561` logical bytes; zero refined offsets. See
 `1g-48g.log` for timings, hashes and the map sample.
+
+**Remaining RAW consumer, outside `pfp_rows`:** `build_pfp.rs::stream_finish`
+(and `context` on the non-fused path) still maps RAW. `feed_batch` decodes a
+row position `p`; `context_position` feeds the **forward** slice
+`text[p..p+min(9,rem)]` to the document-aware trie. This is not `p-1` and
+is not the row producer. A whole-command major fault count can therefore
+include corpus-text faults even with *none* in `pfp_rows`. This work does not
+establish Amendment 8's stronger pipeline-wide RAW-access goal.

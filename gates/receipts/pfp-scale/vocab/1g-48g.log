@@ -60,8 +60,8 @@ rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/c
 rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-position-5refSk (deleted)
 rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-starts-wsoRX0 (deleted)
 rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-ordinal-gAELE0 (deleted)
-r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/parse.u64 
-r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/vocab 
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/parse.u64
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/vocab
 rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-page-anchors-zXKmo4 (deleted)
 RAW mapping count:
 0
