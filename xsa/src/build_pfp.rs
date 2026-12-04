@@ -1033,13 +1033,15 @@ fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>], start
         // wait4 accounts every producer thread without a /proc sampling race.
         let producer = Path::new(&commands[index][0]).file_name().is_some_and(|s| s=="pfp_rows");
         let fused = commands[index].get(1).is_some_and(|s| s=="stream-finish");
-        if producer || fused {
+        let byte_parse = commands[index].len() == 6
+            && Path::new(&commands[index][0]).file_name().is_some_and(|s| s == "pfp_parse");
+        if producer || fused || byte_parse {
             let u = unsafe { usage.assume_init() };
             let cpu = (u.ru_utime.tv_sec+u.ru_stime.tv_sec) as f64 +
                 (u.ru_utime.tv_usec+u.ru_stime.tv_usec) as f64*1e-6;
             let wall = started.elapsed().as_secs_f64();
             resume_note(&format!("PFP_CHILD_USAGE stage={} cpu_s={cpu:.6} pipeline_elapsed_s={wall:.6} cores={:.3} peak_rss_kib={}",
-                                if producer {"pfp_rows"} else {"stream-finish"}, cpu/wall, u.ru_maxrss));
+                                if producer {"pfp_rows"} else if byte_parse {"pfp_parse"} else {"stream-finish"}, cpu/wall, u.ru_maxrss));
         }
         let code = exit_code(status);
         if code != 0 {
