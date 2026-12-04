@@ -1,6 +1,6 @@
 #pragma once
-// Parse-start navigation from the immutable RAW text and a streaming one-based inverse.u64 only.
-// Linux, 64-bit file/address space. No dictionary/key column is opened; no byte SA or rank spool.
+// Parse-start navigation with a one-based inverse. Rolling reads immutable
+// RAW; PFP rows reads the lexical type file and parse instead. No byte SA spool.
 #include "view64_proof.hpp"
 #include "pfp_trigger.hpp"
 #include <array>
@@ -144,8 +144,46 @@ struct Stats {
 };
 struct Shard {U group_count=0,owned=0,bytes=0,last_width=0,begin_key=0,carry_key=0;};
 struct Word {U p,len,next;};
+// Byte-level rows navigation. Ordinals follow the parse (not suffix rank).
+// The starts column permits a carried PLCP to skip directly into a later
+// occurrence without walking a long shared prefix again. All variable-size
+// columns here are regular file mappings under the stage scratch.
+struct TypeTape {
+ const U* offsets=nullptr;const U* ids=nullptr;const uint8_t* bytes=nullptr;
+ Mem parse;Column ordinal,starts;U m=0,terminal=0;
+ void open(const uint8_t* file,U size,U k,U n,U count,int fd,const char* dir){
+  need(size>=8*(k+1),"short vocab offsets");offsets=reinterpret_cast<const U*>(file);bytes=file;
+  need(offsets[0]==8*(k+1) && offsets[k]==size,"vocab extent");
+  m=count;parse.open(8*Big(m),fd);ids=reinterpret_cast<const U*>(parse.bytes());
+  ordinal.open(m,m-1,dir,"ordinal");starts.open(m+1,n,dir,"starts");starts.set(m,n);
+ }
+ U width(U id)const{return offsets[id+1]-offsets[id]-(id==terminal?0:W);}
+ uint16_t pred(U j,U off)const{
+  if(!off){if(!j)return 256;--j;off=width(ids[j]);}
+  return bytes[offsets[ids[j]]+off-1];
+ }
+ U owner(U p,U lo)const{ // lo is a known earlier occurrence, often the owner itself
+  U hi=m;if(p<starts.get(lo+1))return lo;
+  while(lo+1<hi){U mid=lo+(hi-lo)/2;if(starts.get(mid)<=p)lo=mid;else hi=mid;}return lo;
+ }
+ // Compare bounded chunks of OWNED bytes. The trigger overlap must not be
+ // counted twice as either cursor moves to its next tape position.
+ U extend(U p,U q,U h,U a,U b,U n,int& order)const{
+  U limit=n-std::max(p,q);need(h<=limit,"impossible vocab PLCP carry");
+  if(h<limit){a=owner(p+h,a);b=owner(q+h,b);}
+  while(h<limit){U ae=starts.get(a+1),be=starts.get(b+1);
+   U len=std::min(ae-(p+h),be-(q+h));
+   const uint8_t* x=bytes+offsets[ids[a]]+(p+h-starts.get(a));
+   const uint8_t* y=bytes+offsets[ids[b]]+(q+h-starts.get(b));
+   if(int c=std::memcmp(x,y,len)){order=c;U i=0;while(x[i]==y[i])++i;return h+i;}
+   h+=len;a+=p+h==ae;b+=q+h==be;
+  }
+  order=int(q>p)-int(q<p);return h;
+ }
+};
 class View {
  const uint8_t* text;const U n,m;const int team;Stop stop;
+ TypeTape vocab;
  Column pos,psi,aligned;Mem head_mem,tree_mem;U* head=nullptr;U* tree=nullptr;const U blocks;
  struct Stripe {U count=0,ord=0,first=0,high=0,max_h=0;Big extended=0,carried=0;double plcp_s=0;};
  std::vector<Stripe> stripe;
@@ -166,9 +204,19 @@ class View {
  U control_bytes()const{return sizeof(*this)+stripe.capacity()*sizeof(Stripe);}
  U slot(U rank)const{need(rank && rank<=m,"rank outside view");return rank-1;}
  U position(U r)const{return pos.get(slot(r));}U successor(U r)const{return psi.get(slot(r));}U previous_lcp(U r)const{return aligned.get(slot(r));}
- Word word(U r)const{U p=position(r),next=successor(r),q=next?position(next):n;
+ Word word(U r)const{
+  if(vocab.offsets){U id=vocab.ids[vocab.ordinal.get(slot(r))];
+   return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],successor(r)};}
+  U p=position(r),next=successor(r),q=next?position(next):n;
   need(p<q && q<=n && (!next || n-q>=W),"invalid owned span");return {p,q-p+(next?W:0),next};}
  uint16_t predecessor(U p)const{need(p<n,"not a text start");return p?text[p-1]:256;}
+ uint16_t at_offset(U rank,U off,U p)const{return vocab.offsets?vocab.pred(vocab.ordinal.get(slot(rank)),off):predecessor(p);}
+ uint16_t before_successor(U rank,U left,U p)const{
+  if(!vocab.offsets)return predecessor(p);
+  U j=vocab.ordinal.get(slot(rank));need(j,"tie before first occurrence");--j;
+  U stride=vocab.width(vocab.ids[j]);need(left<=stride,"tie outside previous occurrence");return vocab.pred(j,stride-left);
+ }
+ uint16_t end_predecessor()const{return vocab.offsets?vocab.pred(m,0):text[n-1];}
  bool is_head(U r)const{U i=slot(r);return (head[i/B]>>(i%B))&1;}
  U after_head(U r)const{need(r && r<=m && is_head(r),"not a group start");U w=(r-1)/B,x=head[w]&((UINT64_MAX<<((r-1)%B))<<1);
   if(x)return w*B+std::countr_zero(x)+1;
@@ -226,9 +274,10 @@ class View {
  // PFP path: IDs supply text order and strides; frequencies supply the exact
  // lexical intervals of equal first tokens in the parse SA. Within each such
  // interval rank order already IS successor order. Never find triggers again.
- void from_parse(int ids,int refs,U k,int inverse,U grant){
+ void from_parse(int ids,int refs,U k,int inverse,U grant,const uint8_t* types,U bytes){
   (void)grant;   // sizes the arena elsewhere; the mapping is page cache
   need(k && k<=m,"PFP column/view grant");double start=omp_get_wtime();
+  vocab.open(types,bytes,k,n,m,ids,scratch_dir);
   pos.open(m,n,scratch_dir,"position");psi.open(m,m,scratch_dir,"psi");
   head_mem.work(8*Big(blocks),scratch_dir,"heads",MADV_SEQUENTIAL);head=head_mem.words();
   {
@@ -238,15 +287,16 @@ class View {
     need(p<n && width && width<=n-p && freq && freq<=m-slot,"PFP reference extent");bool last=width==n-p;
     if(last){need(eof==k && freq==1,"nonunique terminal phrase");eof=id;}
     else need(n-p-width>=W,"truncated overlap");
+    need(vocab.offsets[id]<=vocab.offsets[id+1] && vocab.offsets[id+1]-vocab.offsets[id]==width+(last?0:W),"vocab stride/overlap");
     head[slot/B]|=U(1)<<(slot%B);slot+=freq;stride.set(id,width);bytes+=Big(width)*freq;stats.owned+=width;
    }
-   need(eof<k && slot==m && bytes==n,"PFP dictionary census");stats.groups=k;
+   need(eof<k && slot==m && bytes==n,"PFP dictionary census");stats.groups=k;vocab.terminal=eof;
    if(scratch_dir)stride.mem.advise(MADV_RANDOM); // lexical IDs in text order
    Reader parse{ids,0,m,0,0,{}},ranks{inverse,0,m,0,0,{}};U r=ranks.get(),p=0;
    for(int t=0;t<team;++t){auto& s=stripe[t];s.ord=cut(m,t,team);s.count=cut(m,t+1,team)-s.ord;s.first=s.count?r:0;
     for(U j=s.ord;j<s.ord+s.count;++j){U id=parse.get(),next=j+1==m?0:ranks.get();
      need(id<k && (id==eof)==(j+1==m) && r && r<=m && next<=m,"PFP text-order token or rank");
-     U width=stride.get(id);need(width<=n-p,"PFP position overflow");pos.set(r-1,p);psi.set(r-1,next);p+=width;r=next;
+     U width=stride.get(id);need(width<=n-p,"PFP position overflow");pos.set(r-1,p);psi.set(r-1,next);vocab.ordinal.set(r-1,j);vocab.starts.set(j,p);p+=width;r=next;
     }
    }
    need(p==n && !r,"incomplete PFP tape");
@@ -263,7 +313,9 @@ class View {
   auto left=slice(q),right=slice(p);
   // A bad inverse can invalidate the PLCP carry itself. Report the actual
   // first difference independently; -1 denotes the finite end, not a byte.
-  U diff=extend(p,q,0);auto byte=[&](U at,U off){return off==n-at?-1:int(text[at+off]);};
+  int order;U diff=vocab.offsets?vocab.extend(p,q,0,0,0,n,order):extend(p,q,0);
+  auto byte=[&](U at,U off){if(off==n-at)return -1;if(!vocab.offsets)return int(text[at+off]);
+   U j=vocab.owner(at+off,0);return int(vocab.bytes[vocab.offsets[vocab.ids[j]]+at+off-vocab.starts.get(j)]);};
   std::string boundary="none";
   if(left.id!=right.id)boundary=std::to_string(q<p?left.hi:left.lo);
   std::fprintf(stderr,"raw_rank_view64 refused: raw adjacent suffix mismatch stage=aligned_plcp emit_range=not_planned"
@@ -280,8 +332,11 @@ class View {
 #pragma omp parallel for schedule(static,1) num_threads(team)
   for(int t=0;t<team;++t){auto& s=stripe[t];U rank=s.first,h=0;double lane_start=omp_get_wtime();
    for(U j=0;j<s.count;++j){if(!(j%16384))stop.check();U p=position(rank),next=successor(rank);
-    if(rank==1){need(!h,"carry on first rank");}else{U q=position(rank-1),prior=h;h=extend(p,q,h);s.extended+=h-prior;s.carried+=prior;
-     if(!(p!=q && (q+h==n || (p+h<n && text[q+h]<text[p+h]))))adjacent_mismatch(rank,p,q,prior,h);}
+    if(rank==1){need(!h,"carry on first rank");}else{U q=position(rank-1),prior=h;int order;
+     if(vocab.offsets)h=vocab.extend(p,q,h,s.ord+j,vocab.ordinal.get(rank-2),n,order);
+     else{h=extend(p,q,h);order=q+h==n?1:(p+h<n?int(text[p+h])-int(text[q+h]):-1);}
+     s.extended+=h-prior;s.carried+=prior;
+     if(!(p!=q && order>0))adjacent_mismatch(rank,p,q,prior,h);}
     aligned.set(rank-1,h);s.max_h=std::max(s.max_h,h);
     if(next){U stride=position(next)-p;h=(h>=stride && h-stride>=W)?h-stride:0;}rank=next;
    }

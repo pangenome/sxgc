@@ -400,11 +400,14 @@ impl Journal {
         Some(r)
     }
     fn append(&mut self, r: Receipt) -> Result<(), Fail> {
+        self.append_with_note(r, "")
+    }
+    fn append_with_note(&mut self, r: Receipt, note: &str) -> Result<(), Fail> {
         // One line per stage, published and fsynced before the next stage consumes
         // its output: a torn tail is never read as a receipt by `Receipt::parse`.
         let line = r.line();
         let mut f = fs::OpenOptions::new().create(true).append(true).open(&self.at).map_err(|e| format!("{}: {e}", self.at.display()))?;
-        f.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", self.at.display()))?;
+        f.write_all(format!("{note}{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", self.at.display()))?;
         f.sync_data().map_err(|e| format!("{}: {e}", self.at.display()))?;
         self.receipt.push(r);
         Ok(())
@@ -1387,9 +1390,9 @@ fn band_split(manifest: &Path, bands: usize) -> Result<Vec<Band>, Fail> {
 /// The run grid a band cut must land on, named once for the refusals.
 const M1_BLOCK: u64 = 1024;
 
-/// The column spools `parse` and `rank` own: the only files of the scratch that a
+/// The column spools `parse`, `rank` and `vocab` own: the only files of the scratch that a
 /// re-run of the row producer keeps, because another stage's receipt proves them.
-const PFP_COLUMNS: &[&str] = &["parse.u64", "phrases.ref", "inverse", "histogram"];
+const PFP_COLUMNS: &[&str] = &["parse.u64", "phrases.ref", "inverse", "histogram", "vocab"];
 
 /// The emit stage's mid-stage record: METADATA ONLY, one fsynced line per committed
 /// range boundary (range, rows, seam). The ordered row stream itself is transient -
@@ -2803,10 +2806,35 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         let ins = vec![(tape.clone(), sha256_file(&tape)?), (refs.clone(), sha256_file(&refs)?)];
         journal.append(Receipt::build("rank", &rank_out, &ins, rank_params)?)?;
     }
+    // The type table is not a rank input. Materialize after the recursive rank
+    // workspaces retire, without changing their grant or census decision.
+    let vocab = cols.join("vocab");
+    let k = refs_len / 24;
+    let vocab_params = vec![("k".to_string(), k.to_string())];
+    let tape_sha = sha256_file(&tape)?;
+    let refs_sha = sha256_file(&refs)?;
+    match journal.verdict("vocab", &vocab_params, &tmp) {
+        Ok(()) => report_adopt(&journal, "vocab"),
+        Err(why) => {
+            report_rerun("vocab", &why);
+            if vocab.exists() {
+                fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
+            }
+            phases.run("vocab", &[vec![tool(&tools, "pfp_parse"), "vocab".into(), path_arg(&raw), path_arg(&cols)]])?;
+            let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
+            let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
+            let (_, sha, bytes) = &receipt.outputs[0];
+            let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
+            phases.note(&note);
+            journal.append_with_note(receipt, &format!("{note}\n"))?;
+        }
+    }
+    let (_, vocab_sha, vocab_bytes) = journal.last("vocab").and_then(|r| r.outputs.first()).cloned()
+        .ok_or_else(|| Fail::Run("missing vocab output receipt".into()))?;
     let prepared = start.elapsed().as_secs_f64();
-    // pfp_rows closes its inputs before opening its posting file. Count the
-    // histogram and simultaneous chi bitmap.
-    let cap = budget - reserve - 2048 - bitmap;
+    // The posting cap is advisory. Price the live type table too; an
+    // over-budget posting reports the overage, not a fictitious fit.
+    let cap = (budget - reserve - 2048 - bitmap).saturating_sub(vocab_bytes).max(1);
     let emit_ok = match journal.verdict(emit_name, &emit_params, &tmp) {
         Ok(()) => {
             report_adopt(&journal, emit_name);
@@ -2824,8 +2852,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         (raw.clone(), raw_id.clone()),
         (map_seps.clone(), map_id.clone()),
         (hist.clone(), sha256_file(&hist)?),
-        (tape.clone(), sha256_file(&tape)?),
-        (refs.clone(), sha256_file(&refs)?),
+        (tape.clone(), tape_sha),
+        (refs.clone(), refs_sha),
+        (vocab, vocab_sha),
         (inv.clone(), sha256_file(&inv)?),
     ];
     if !emit_ok {

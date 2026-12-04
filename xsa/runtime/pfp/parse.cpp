@@ -125,6 +125,38 @@ struct PositionGather {
         }
     }
 };
+// File-relative u64 offsets [0..k], then one complete finite word per lexical
+// ID, including its trigger overlap (except the terminal word). Walk the tape
+// in occurrence order; only the representative named in phrases.ref requests
+// source pages. Destination writes scatter by type, never by occurrence.
+void materialize_vocab(const fs::path& path,const fs::path& dir) {
+    File raw(path),refs(dir/"phrases.ref"),ids(dir/"parse.u64"),out(dir/"vocab",true);
+    U n=raw.size(),k=refs.size()/sizeof(Phrase),m=ids.size()/sizeof(U);
+    check(n && n<(U(1)<<43) && k && k<=m && m<=n && refs.size()==k*sizeof(Phrase) && ids.size()==8*m,"vocab geometry");
+    Map source,dict,tape;source.open(raw,n);dict.open(refs,refs.size());tape.open(ids,ids.size());
+    const Phrase* ref=static_cast<const Phrase*>(dict.ptr);
+    const U* parse=static_cast<const U*>(tape.ptr);
+    U size=8*(k+1);Writer<U> offsets{out,{}};
+    for(U id=0;id<k;++id){auto [p,width,count]=ref[id];
+        check(p<n && width && width<=n-p && count,"vocab reference");
+        U overlap=width==n-p?0:W;check(overlap<=n-p-width && size<=INT64_MAX-width-overlap,"vocab word extent");
+        offsets.put(size);size+=width+overlap;
+    }
+    offsets.put(size);offsets.flush();
+    check(!posix_fallocate(out.fd,0,off_t(size)),"reserve vocab extent");
+    Map vocab;vocab.open(out,size,true);auto* dst=static_cast<uint8_t*>(vocab.ptr);
+    const U* at=static_cast<const U*>(vocab.ptr);
+    PositionGather gather{source,{}};U pos=0;
+    for(U j=0;j<m;++j){U id=parse[j];check(id<k,"vocab parse ID");auto [p,width,count]=ref[id];
+        check(width<=n-pos,"vocab occurrence extent");
+        if(p==pos)gather.copy(p,at[id+1]-at[id],dst+at[id]);
+        pos+=width;
+    }
+    check(pos==n && gather.occurrences==k,"incomplete vocab gather");
+    check(!fdatasync(out.fd),"sync vocab");
+    std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 "\n",
+        k,size,gather.pages,gather.bytes);
+}
 // A run is an extent in a single temporary file, or an extent of the resident
 // tail of the batch. No file descriptor or resident table per input run.
 // `mem_base` is the batch index the memory run starts at, so a merge can read
@@ -351,6 +383,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
 } // namespace pfp
 int main(int argc,char** argv) try {
     using namespace pfp;
+    if(argc==4 && std::string_view(argv[1])=="vocab") { materialize_vocab(argv[2],argv[3]); return 0; }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
     check(argc==6 || ids,"usage: pfp_parse [ids] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES");
     if (ids) { ++argv; parse<U>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5])); }

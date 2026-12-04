@@ -1,0 +1,67 @@
+PFP_SCRATCH free=6864467914752 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=31784026 spilled_occurrences=0 sort_calls=2 scan_s=8.334541 sort_s=5.124029(part=1.264934 level=2.546752) merge_s=0.000000 name_s=10.938143 scratch_peak=862354072 scratch_final=862354072 scratch_over=0
+RESUME_RERUN stage=rank reason=no_receipt
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1292332560
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=243730 source_bytes=998317209
+build --pfp: vocab 5.964s
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_POSTING_NOTE wire=790797120 posting_cap=406433290 over=384363830
+PFP_POSTING_NOTE peak=790797120 posting_cap=406433290
+PFP_RADIX w=2 buckets=25871 ranges=17 max_bucket=21884117 depth_passes=1 grant=51539607552 dictionary=25336659 census_bytes=1876358561 census_s=2.366506 refined_offsets=0 census_posting_bytes=0 posting_extent=790797120 posting_peak=790797120 source=rank_view_heads root_offsets=938179281 root_census_s=2.366506 census_unit=logical_key_bytes max_depth_used=2 multiword_buckets=0 target=58636206
+PFP_ROW_TIME aligned_s=8.213890 count_s=2.366506 plan_s=0.005527 route_s=12.112564 order_s=100.465644 expand_pipe_s=147.963132 gather_cpu_s=91.439272 sort_cpu_s=409.423816 key_cmp=8270710899 text_cmp=1793618333 waves=3 tiles=602834
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=7151152 slots=938179281 ranges=17 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=790797120
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=1301.354164 pipeline_elapsed_s=299.691431 cores=4.342 peak_rss_kib=46205728
+PFP_CHILD_USAGE stage=stream-finish cpu_s=379.855033 pipeline_elapsed_s=306.377493 cores=1.240 peak_rss_kib=2140024
+build --pfp: emit 306.378s
+build --pfp: /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/index (846903896 bytes); raw-to-prepared 35.453s
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/index
+	Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch -o /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/index -m 48G -j 8 -v --consumers 4"
+	User time (seconds): 1647.45
+	System time (seconds): 86.35
+	Percent of CPU this job got: 504%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:43.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 46205728
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 169777
+	Minor (reclaiming a frame) page faults: 27444184
+	Voluntary context switches: 583781
+	Involuntary context switches: 3352
+	Swaps: 0
+	File system inputs: 2449792
+	File system outputs: 8929696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+pid=2049475
+Cpus_allowed_list:	0-47
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-tQt7y0 (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-smp2bX (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-4iWZpa (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-8t468g (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-dTetl1 (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-VzSnpe (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-lSatUE (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-marks-w2xpuU (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-page-flags-GY5YtD (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-rmq-zUTJM5 (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-aligned-n7PtFw (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-heads-zW6Fpb (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-psi-Dmdghz (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-position-5refSk (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-starts-wsoRX0 (deleted)
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-ordinal-gAELE0 (deleted)
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/parse.u64
+r--p /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/vocab
+rw-s /mnt/nvme2n1/erikg/vocab-gates-Klsl3p/c/scratch/.xsa-pfp-88afe00515761d2a/columns/.rows-page-anchors-zXKmo4 (deleted)
+RAW mapping count:
+0

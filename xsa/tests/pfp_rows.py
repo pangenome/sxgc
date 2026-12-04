@@ -7,7 +7,7 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
-from pfp_parse import run, trigger
+from pfp_parse import W, model, run, trigger
 
 
 def expected(text):
@@ -24,10 +24,20 @@ def check(tools, text, vary=False, shared=False):
         d=Path(tmp); raw=d/'raw'; raw.write_bytes(text); cols=d/'cols'; cols.mkdir()
         roomy=64<<20; run([tools/'pfp_parse',raw,cols,1,roomy,roomy])
         run([tools/'stream_rank','inverse',cols/'parse.u64',cols/'inverse',1,roomy])
+        run([tools/'pfp_parse','vocab',raw,cols])
+        _, refs = model(text)
+        words = [text[p:p+stride+W] for p, stride, _ in refs]
+        offsets = [8*(len(words)+1)]
+        for word in words:
+            offsets.append(offsets[-1]+len(word))
+        assert (cols/'vocab').read_bytes() == struct.pack(f'<{len(offsets)}Q', *offsets) + b''.join(words)
+        # Deliberately remove source content before rows. It may stat the
+        # extent but no byte of a key, PLCP or context may come from RAW.
+        raw.write_bytes(bytes(len(text)))
         want=list(expected(text))
         def emit(name,workers,grant):
             inputs=d/name; inputs.mkdir()
-            for f in ('parse.u64','phrases.ref','inverse'): os.link(cols/f,inputs/f)
+            for f in ('parse.u64','phrases.ref','inverse','vocab'): os.link(cols/f,inputs/f)
             got=sp.run(list(map(str,[tools/'pfp_rows',raw,inputs,workers,grant,roomy])),capture_output=True,timeout=15)
             assert got.returncode==0,got.stderr
             rows=[]
@@ -49,7 +59,7 @@ def check(tools, text, vary=False, shared=False):
         if shared: assert a['shared_groups']>0,a
         if vary:
             refused=d/'refused'; refused.mkdir()
-            for f in ('parse.u64','phrases.ref','inverse'): os.link(cols/f,refused/f)
+            for f in ('parse.u64','phrases.ref','inverse','vocab'): os.link(cols/f,refused/f)
             grant=a['preplan_floor']-1
             log=run([tools/'pfp_rows',raw,refused,1,grant,roomy],False)
             assert f"anonymous_bytes={grant+1} ".encode() in log and f"grant={grant}\n".encode() in log
