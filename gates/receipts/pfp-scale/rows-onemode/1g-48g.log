@@ -1,0 +1,55 @@
+Gate c4, fresh scratch, rc=0, no RESUME_ADOPT. Built xsa SHA-256 9f98c21e2b59187af57a8ebe1bb8d7a10080bfcc84ef3ccca3a99510c9811c34 (8bc60d85a4bb).
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/c4/index
+846903896 bytes
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=51539607552 source=-m discovered=0
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=31784026 spilled_occurrences=0 sort_calls=2 scan_s=7.380178 sort_s=4.696287(part=1.183653 level=2.350268) merge_s=0.000000 name_s=9.723331 scratch_peak=862354072 scratch_final=862354072 scratch_over=0
+build --pfp: parse 21.018s
+RESUME_RERUN stage=rank reason=no_receipt
+PFP_GRANT stage=rank bytes=51539607552 source=-m discovered=0
+build --pfp: parse P1 0.749s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1292332560
+build --pfp: rank P1 0.829s
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_GRANT stage=emit bytes=51539607552 source=-m discovered=0
+build --pfp: stream-finish consumers=4 sa_stride=6
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=7151148 view_controls=4208 stripes=448 bands=48 layouts=640 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=51539607552
+PFP_ROW_ARENA base=7151040 slots=938179281 arena=45076404168 grant=51539607552
+PFP_RADIX w=2 buckets=25871 ranges=17 max_bucket=21884117 depth_passes=1 grant=51539607552 dictionary=25336659 census_bytes=1876358561 census_s=2.857345 refined_offsets=0 census_posting_bytes=0 posting_extent=790797120 posting_peak=790797120 source=rank_view_heads root_offsets=938179281 root_census_s=2.857345 census_unit=logical_key_bytes max_depth_used=2 multiword_buckets=0 target=58636206
+PFP_POSTING_RAM bytes=790798336 limit=28997829972 extent=790797120
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=7162156 view_controls=4208 stripes=448 bands=816 layouts=10880 planner=2359296 pipes=591616 radix=4194304 minimum_slots=48 tile_controls=540 grant=51539607552
+PFP_WITNESS_RESERVE bytes=125000084 arena=45992213596 grant=51539607552
+PFP_ROW_TIME aligned_s=4.861845 count_s=2.857345 plan_s=0.004809 route_s=10.105032 order_s=108.158241 expand_pipe_s=144.841712 gather_cpu_s=146.951676 sort_cpu_s=405.058962 key_cmp=8270710899 text_cmp=1793618333 waves=3 tiles=602834
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=7151040 slots=938179281 ranges=17 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=790797120
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=1339.939321 pipeline_elapsed_s=293.294914 cores=4.569 peak_rss_kib=45381412
+PFP_CHILD_USAGE stage=stream-finish cpu_s=385.535704 pipeline_elapsed_s=300.071599 cores=1.285 peak_rss_kib=2140216
+build --pfp: emit 300.072s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/c4/index
+build --pfp: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/c4/index (846903896 bytes); raw-to-prepared 23.913s
+PFP_ROWS_FLOOR phase=route anonymous_bytes=24768 view_controls=4208 stripes=448 bands=816 layouts=10880 histogram=0 extent_map=0 encoder_decode=8416 grant=51539607552
+PFP_EMIT_CHECKPOINT range=17 rows=1000000666 seam_p=403378410 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+	Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/c4/scratch -o /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/c4/index -m 48G -j 8 --consumers 4 -v"
+	User time (seconds): 1682.99
+	System time (seconds): 83.39
+	Percent of CPU this job got: 540%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:26.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 45381412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 106970
+	Minor (reclaiming a frame) page faults: 32233844
+	Voluntary context switches: 626315
+	Involuntary context switches: 5332
+	Swaps: 0
+	File system inputs: 2449760
+	File system outputs: 6261864
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+2 s samples=130 pfp_rows max_sampled_RssAnon_KiB=44000264 max_sampled_RssFile_KiB=1404212 last_sampled_process_major_faults=106956
