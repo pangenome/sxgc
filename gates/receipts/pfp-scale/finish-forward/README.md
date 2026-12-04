@@ -87,8 +87,9 @@ columns; over 6 TB free). No 10 GB or larger runs.
 4. `python3 xsa/tests/build_pfp.py XSA`, `python3 xsa/tests/test_durable_piece.py`
    (5 tests) and `python3 xsa/tests/build_agc.py XSA` passed. Standalone
    `stream_finish_ffi.py XSA XSA_FINISH 1 4` passed, preserving the private
-   no-columns ABI fixture. A supplemental 32,791-byte fixture gave identical
-   pipe and fused-C1 products. On **two shards**, its merged context trailer
+   no-columns ABI fixture. A supplemental 32,791-byte fixture (`Random(1234).
+   randbytes(32791)` with 255 replaced by 0; XSEP starts 0, 17, 16379; `-m
+   256M -j 2`) gave identical pipe and fused-C1 products. On **two shards**, its merged context trailer
    and both native fragments `cmp` equal to the earlier raw-reading `e9005a95`
    binary, but **neither** assembler published: identical pre-existing m13
    `3328` vs `3342` refusal. This checks shard context, not a complete sharded
@@ -104,3 +105,28 @@ Previous `../vocab/` 100 MB observation was 44.40 s from RAW, 41.185 s emit;
 this one is slower (2.11× whole-command). These runs have different parse
 schedules, affinity, host load and cache state. No speed promotion or physical
 IO saving is established. Per-phase page faults are not attributed by file.
+
+**1 GB (1,000,000,665 raw B) / 48G / C4:** 846,903,896 B, exact product
+SHA-256 `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b`.
+In addition to independent hashes at both gates, `cmp` matched the complete
+published products against the corresponding older raw-reading finisher
+products in `vocab-gates-Klsl3p/{b,c}`. P1 ranked directly. Navigation
+285,522,248 B, for 31,784,026 occurrences and 3,906,253 page owners plus
+sentinels. Across 1,000,000,666 rows that is 9,000,005,949 logical forward
+bytes now served by vocab rather than RAW. Raw→prepared 16.357 s, emit
+pipeline 396.153 s, whole command 416.12 s. Peak wait4 RSS 46,214,580 KiB;
+169,778 major faults, zero swaps. At one `/proc/PID/io` sample of the live
+finish process, `rchar` was 5,215,629,591 B (includes the pipe), attributed
+`read_bytes` zero, `write_bytes` 189,173,760 B. Whole-command filesystem input
+and output blocks are in `qualification.log`; neither this warm sample nor
+the whole-command counts establish physical IO saved by removing RAW faults.
+Previous `../vocab/` 1 GB/48G/C4: 35.453 s raw→prepared, 306.378 s emit,
+343.83 s total. Different host activity and parse; this run took 1.21× the
+whole wall time and 1.29× the emit pipeline time. Byte identity, not speed
+parity, is the gate. No low-dial 1 GB run, larger scale or performance promotion.
+
+No crash/restart test of the ephemeral navigation file at scale. Normal and
+cooperative returns drop it; a SIGKILL can leave a named file. Single-chain
+emit retries retire unreceipted columns before preparing it again. Sharded
+retries preserve the column directory, so an abrupt kill there can leave
+an orphan until scratch is cleaned.
