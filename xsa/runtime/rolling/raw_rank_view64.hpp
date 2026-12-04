@@ -1,6 +1,6 @@
 #pragma once
-// Parse-start navigation from the immutable RAW text and a streaming one-based inverse.u64 only.
-// Linux, 64-bit file/address space. No dictionary/key column is opened; no byte SA or rank spool.
+// Parse-start navigation with a one-based inverse. Rolling reads immutable
+// RAW; PFP rows reads the lexical type file and parse instead. No byte SA spool.
 #include "view64_proof.hpp"
 #include "pfp_trigger.hpp"
 #include <array>

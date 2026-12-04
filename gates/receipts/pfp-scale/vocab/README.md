@@ -87,7 +87,7 @@ matched**. 44.40 s from RAW, 2.956 s to prepared, 41.185 s emit;
 15,440 whole-build major faults. Previous reported 100 MB 1G run in
 `../rows-onemode/README.md`: 58.13 s, 9,945 faults (different host activity
 and affinity). Neither the size law nor those observations show a fault
-collapse. Byte-level leaf, `PFP_CENSUS level=1 descend=0`.
+collapse. P1 ID tape sorted directly, `PFP_CENSUS level=1 descend=0`.
 
 Small gates: `build_pfp.py XSA` (includes adopt and same-length damaged-vocab
 repair), `test_durable_piece.py` (5 tests), `build_agc.py XSA` all pass. No pin

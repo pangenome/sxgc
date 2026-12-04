@@ -524,8 +524,8 @@ int main(int argc,char** argv) try {
     raw.close();File vocab(dir/"vocab");rawview::Mem types;types.open(vocab.size(),vocab.fd);
     rawview::Stop stop{nullptr,0};rawview::View view(nullptr,n,m,int(t),stop,dir.c_str());
     view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant,types.bytes(),types.size);
-    // No further reads from these columns. Retire them before reserving the
-    // posting file; keeping unlinked but still open files wouldn't free space.
+    // The refs and inverse are consumed. The parse and type file remain
+    // accessible by mapping throughout emit, even when their names retire.
     refs.close();parse.close();inverse.close();
     // These columns are also this route's RESUME SPOOLS: the driver adopts them by
     // sha instead of re-parsing the corpus, so it may ask the stage to keep them.
