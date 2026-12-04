@@ -1,0 +1,10 @@
+IO AMPLIFICATION  before100  -j 8 -m 1G --shards 1
+  corpus        0.093 GiB  (read amplification denominator)
+  wall          41.1 s  cpu 108.7 s  samples 163 @ 0.25s
+  peak tree RSS 1.15 GiB = 1.15x the -m 1G grant
+  read_bytes    0.21 GiB  ->  READ AMPLIFICATION 2.254x
+  write_bytes   0.54 GiB  ->  write amplification 5.851x
+  state D       0.0% of samples (driver pid), 0.0% (any process in the tree)
+  read rate     first 0.06232410300622163 / mean 5.26 / max 379.07 / last 0.0 MB/s
+  faults        minflt 642652 majflt 3563
+  caveat        read_bytes counts page-cache fills, and mmap faults may or may not be attributed: this is storage bytes this process caused to be read, not an IO purity claim.

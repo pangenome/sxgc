@@ -1,0 +1,1 @@
+{"rows":1000000666,"runs":368036627,"m1_block_runs":1024,"sinks":2,"bands":2,"moved_cuts":1,"max_rows_moved":2304,"groups":[{"first_row":0,"rows":533491046,"first_run":0,"fresh":true,"runs":236838912,"first_byte":30,"intended_row":533488742},{"first_row":533491046,"rows":466509620,"first_run":236838912,"fresh":true,"runs":131197715,"first_byte":115,"intended_row":1000000666}]}
