@@ -507,7 +507,7 @@ fn main() {
         // Private: stream-finish RAW MAP HIST SCRATCH OUT WITNESS_BUDGET C STRIDE.
         Some("stream-finish") => build_pfp::stream_finish(&args[1..])
             .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
-        Some("stream-context") if args.len() == 3 => build_pfp::context(&args[1], &args[2])
+        Some("stream-context") if (3..=4).contains(&args.len()) => build_pfp::context(&args[1], &args[2], args.get(3))
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
         Some("sxi-info") => sxi::command(&args[1..]),
         Some("docstarts") => docstarts::command(&args[1..]),
