@@ -1,0 +1,221 @@
+[release build]
+    Finished `release` profile [optimized] target(s) in 1m 39s
+
+[100 MB preflight j1 = j16: sha256sum after cmp]
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/preflight-1/parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/preflight-1/phrases.ref
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/preflight-1/histogram
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/preflight-1/inverse
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/preflight-1/vocab
+j4 PASS cmp parse.u64
+j4 PASS cmp phrases.ref
+j4 PASS cmp inverse
+j4 PASS cmp vocab
+j4 PASS cmp histogram
+base48c PASS cmp parse.u64
+base48c PASS cmp phrases.ref
+base48c PASS cmp inverse
+base48c PASS cmp vocab
+base48c PASS cmp histogram
+
+[public arm watchdogs, byte-identity checks, independent product digests]
+20:14:19 binary=a2ac6952cff4afbf2c9ef9075ae03173c1225c1854b84f51606cde5d0f4feaa1
+20:14:19 taskset -c 0-15 timeout -k 5s 180 time -v /home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/index -m 1G -j 1 --consumers 4 -v
+20:14:19 taskset -c 16-47 timeout -k 5s 180 time -v /home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/index -m 1G -j 16 --consumers 4 -v
+20:14:39 100m-j16 PFP_CHILD_USAGE stage=pfp_parse cpu_s=5.109455 pipeline_elapsed_s=0.577891 cores=8.842 peak_rss_kib=335872
+20:15:44 100m-j1 PFP_CHILD_USAGE stage=pfp_parse cpu_s=2.066124 pipeline_elapsed_s=2.079246 cores=0.994 peak_rss_kib=372772
+20:15:44 a cmp parse.u64 b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e
+20:15:45 a cmp phrases.ref 0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc
+20:15:45 a cmp inverse afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67
+20:15:45 a cmp vocab 4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+20:15:45 a cmp histogram a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+20:15:45 b 100m-j1 ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+20:15:45 b 100m-j16 ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+20:15:45 taskset -c 0-23 timeout -k 5s 155 time -v /home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-timing-j1/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-timing-j1/index -m 48G -j 1 --consumers 4 -v
+20:16:11 1g-timing-j1 PFP_CHILD_USAGE stage=pfp_parse cpu_s=23.759742 pipeline_elapsed_s=23.768507 cores=1.000 peak_rss_kib=3711020
+20:16:11 taskset -c 0-23 timeout -k 5s 780 time -v /home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/index -m 48G -j 16 --consumers 4 -v
+20:16:17 e both parse stages recorded
+20:16:17 taskset -c 24-47 timeout -k 5s 870 time -v /home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/index -m 256M -j 16 --consumers 4 -v
+20:20:00 1g-roomy-j16 PFP_CHILD_USAGE stage=pfp_parse cpu_s=43.554996 pipeline_elapsed_s=5.849513 cores=7.446 peak_rss_kib=3661888
+20:20:01 c 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b
+20:25:41 1g-256m-j16 PFP_CHILD_USAGE stage=pfp_parse cpu_s=257.043450 pipeline_elapsed_s=155.827101 cores=1.650 peak_rss_kib=1536992
+20:25:41 d cmp 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b
+20:25:41 complete
+
+[100m-j1]
+PFP_SCRATCH free=6838723502080 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=24392 page_faults_maj=120 text_accesses=24392 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=939292808 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99906295 bytes_read_at_start=0 bytes_read_at_end=31322112 bytes_written=115286016 corpus_bytes=100000503 amplification=0.313
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=3170531 spilled_occurrences=0 sort_calls=2 scan_s=0.534941 sort_s=0.894210(part=0.655496 level=0.238712) merge_s=0.000000 name_s=0.859173 scratch_peak=89913504 scratch_final=89913504 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=2.066124 pipeline_elapsed_s=2.079246 cores=0.994 peak_rss_kib=372772
+build --pfp: parse 2.079s
+RESUME_RERUN stage=rank reason=no_receipt
+build --pfp: parse P1 0.078s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=133112696 lift_scratch=80025848 free=97587440 descend=0
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=74.702898 pipeline_elapsed_s=80.605471 cores=0.927 peak_rss_kib=1186048
+PFP_CHILD_USAGE stage=stream-finish cpu_s=36.388859 pipeline_elapsed_s=81.644452 cores=0.446 peak_rss_kib=245716
+build --pfp: emit 81.644s
+build --pfp: /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/index (91598584 bytes); raw-to-prepared 3.156s
+	Command being timed: "/home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j1/index -m 1G -j 1 --consumers 4 -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:25.09
+	Maximum resident set size (kbytes): 1186048
+	Major (requiring I/O) page faults: 14841
+	Swaps: 0
+	File system inputs: 306272
+	File system outputs: 900232
+	Exit status: 0
+
+[100m-j16]
+PFP_SCRATCH free=6838723477504 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=24407 page_faults_maj=44 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=938887808 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=115286016 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=3170531 spilled_occurrences=0 sort_calls=2 scan_s=0.070873 sort_s=0.167837(part=0.035704 level=0.132130) merge_s=0.000000 name_s=0.257749 scratch_peak=89913504 scratch_final=89913504 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=5.109455 pipeline_elapsed_s=0.577891 cores=8.842 peak_rss_kib=335872
+build --pfp: parse 0.578s
+RESUME_RERUN stage=rank reason=no_receipt
+build --pfp: parse P1 0.042s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=164569976 lift_scratch=80025848 free=97587440 descend=0
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=112.673371 pipeline_elapsed_s=16.886721 cores=6.672 peak_rss_kib=1103396
+PFP_CHILD_USAGE stage=stream-finish cpu_s=29.976224 pipeline_elapsed_s=17.851538 cores=1.679 peak_rss_kib=238392
+build --pfp: emit 17.852s
+build --pfp: /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/index (91598584 bytes); raw-to-prepared 1.415s
+	Command being timed: "/home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/100m-j16/index -m 1G -j 16 --consumers 4 -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:19.54
+	Maximum resident set size (kbytes): 1103396
+	Major (requiring I/O) page faults: 16308
+	Swaps: 0
+	File system inputs: 49640
+	File system outputs: 910552
+	Exit status: 0
+
+[1g-timing-j1]
+PFP_SCRATCH free=6838031286272 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-timing-j1/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=51539607552 source=-m discovered=0
+PFP_GATHER pages_touched=243984 page_faults_maj=0 text_accesses=243984 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=45096928864 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999357593 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=1116635136 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=31784026 spilled_occurrences=0 sort_calls=2 scan_s=5.075527 sort_s=11.351792(part=8.482911 level=2.868878) merge_s=0.000000 name_s=11.084642 scratch_peak=862354072 scratch_final=862354072 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=23.759742 pipeline_elapsed_s=23.768507 cores=1.000 peak_rss_kib=3711020
+build --pfp: parse 23.769s
+RESUME_RERUN stage=rank reason=no_receipt
+	Command being timed: "/home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-timing-j1/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-timing-j1/index -m 48G -j 1 --consumers 4 -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:25.46
+	Maximum resident set size (kbytes): 3711020
+	Major (requiring I/O) page faults: 0
+	Swaps: 0
+	File system inputs: 1953128
+	File system outputs: 2180944
+	Exit status: 130
+
+[1g-roomy-j16]
+PFP_SCRATCH free=6837165363200 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=51539607552 source=-m discovered=0
+PFP_GATHER pages_touched=243999 page_faults_maj=486 text_accesses=243999 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=45096523864 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999419033 bytes_read_at_start=0 bytes_read_at_end=24576 bytes_written=1116635136 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=31784026 spilled_occurrences=0 sort_calls=2 scan_s=0.670583 sort_s=2.002528(part=0.477516 level=1.525010) merge_s=0.000000 name_s=2.781459 scratch_peak=862354072 scratch_final=862354072 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=43.554996 pipeline_elapsed_s=5.849513 cores=7.446 peak_rss_kib=3661888
+build --pfp: parse 5.850s
+RESUME_RERUN stage=rank reason=no_receipt
+build --pfp: parse P1 0.492s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1309109776 lift_scratch=802164352 free=1012647175 descend=0
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=1224.674277 pipeline_elapsed_s=206.552179 cores=5.929 peak_rss_kib=46219020
+PFP_CHILD_USAGE stage=stream-finish cpu_s=306.895460 pipeline_elapsed_s=213.577914 cores=1.437 peak_rss_kib=2106400
+build --pfp: emit 213.578s
+build --pfp: /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/index (846903896 bytes); raw-to-prepared 13.787s
+	Command being timed: "/home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-roomy-j16/index -m 48G -j 16 --consumers 4 -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:49.67
+	Maximum resident set size (kbytes): 46219020
+	Major (requiring I/O) page faults: 182934
+	Swaps: 0
+	File system inputs: 4402968
+	File system outputs: 9017720
+	Exit status: 0
+
+[1g-256m-j16]
+PFP_SCRATCH free=6836299464704 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=268435456 source=-m discovered=0
+PFP_GATHER pages_touched=244156 page_faults_maj=739 text_accesses=244156 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=234244352 tail_spill_bytes=352847881 spill_operand_accesses=97826442 spill_operand_bytes=1914872040 occurrences_gathered=11042905 gathered_bytes=1000062105 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=4828704768 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=11 external_merge_passes=0 resident_occurrences=2503386 spilled_occurrences=29280640 sort_calls=22 scan_s=0.695896 sort_s=1.749728(part=0.373498 level=1.376202) merge_s=0.000000 name_s=80.341777 scratch_peak=2386427553 scratch_final=862354072 scratch_over=386426223
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=257.043450 pipeline_elapsed_s=155.827101 cores=1.650 peak_rss_kib=1536992
+build --pfp: parse 155.827s
+RESUME_RERUN stage=rank reason=no_receipt
+build --pfp: parse P1 0.343s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1309109776 lift_scratch=802164352 free=1012647175 descend=1
+build --pfp: parse P2 0.015s
+PFP_CENSUS level=2 lower=1023982 upper=33272 words=33255 owned=1023763 direct_bytes=78708016 lift_scratch=25902576 free=980015047 descend=0
+PFP_LIFT_TIME view=0.076 count=3.646 plan=0.000 route=3.181 sort=15.020 expand=70.232 finish=0.034 total=92.188 waves=25 team_sum=400 ranges=390 slots=3141710 extent=31691760 workers=16
+RESUME_RERUN stage=vocab reason=no_receipt
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+RESUME_RERUN stage=emit reason=no_receipt
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=2925.753970 pipeline_elapsed_s=295.384393 cores=9.905 peak_rss_kib=2503840
+PFP_CHILD_USAGE stage=stream-finish cpu_s=302.794819 pipeline_elapsed_s=305.151589 cores=0.992 peak_rss_kib=2130616
+build --pfp: emit 305.152s
+build --pfp: /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/index (846903896 bytes); raw-to-prepared 255.447s
+	Command being timed: "/home/erikg/worktrees/sxgc-pparse/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/scratch -o /mnt/nvme2n1/erikg/pparse-gates-PWGsvv/1g-256m-j16/index -m 256M -j 16 --consumers 4 -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:22.99
+	Maximum resident set size (kbytes): 3133496
+	Major (requiring I/O) page faults: 208920
+	Swaps: 0
+	File system inputs: 2449832
+	File system outputs: 25550552
+	Exit status: 0
+
+[vocab receipts from checkpoint.journal]
+100m-j1
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+100m-j16
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+1g-roomy-j16
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+1g-256m-j16
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+
+[1 GB direct comparisons]
+1g j1 vs j16 PASS cmp parse.u64
+1g j1 vs j16 PASS cmp phrases.ref
+1g j1 vs j16 PASS cmp histogram
+1g 48G vs 256M PASS cmp parse.u64
+1g 48G vs 256M PASS cmp phrases.ref
+1g 48G vs 256M PASS cmp inverse
+1g 48G vs 256M PASS cmp vocab
+1g 48G vs 256M PASS cmp histogram
+
+[fixture suites (exit 0)]
+build_pfp:
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+test_durable_piece:
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.858s
+
+OK
+build_agc:
+build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; sha256=e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76 wall_s=19.928
+pfp_parse:
+PASS lexical tape, first references, census, histogram, parse suffix ranks, external naming and refusals
+pfp_lift:
+ranges 3 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges and refusal
+
+[scratch-refusal stimulus reproduction]
+PFP_PARSE bytes=71 count_passes=1 trigger_scans=1 occurrences=5 words=3 owned_offsets=39 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=5 spilled_occurrences=0 sort_calls=2 scan_s=0.000214 sort_s=0.000019(part=0.000016 level=0.000002) merge_s=0.000000 name_s=0.000199 scratch_peak=2160 scratch_final=2160 scratch_over=1
+48c20d6f at cap=2151:
+pfp: naming floor needs 2152 scratch bytes: granted=2151
+pfp: insufficient PFP naming scratch
+44a82f42 at cap=2151:
+pfp: naming floor needs 2152 scratch bytes: granted=2151
+pfp: insufficient PFP naming scratch
+
+[extra parse-only reduced OpenMP team check]
+PASS lexical tape, first references, census, histogram, parse suffix ranks, external naming and refusals
