@@ -78,7 +78,7 @@ def main(front, rank):
     check(front, rank, 320000*b',', mem=1<<20)
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp); raw=d/'raw'; raw.write_bytes(witness); out=d/'a'; out.mkdir()
-        assert b'scratch' in run([front,raw,out,1,64<<20,8*5+24*3+2048-1], False)
+        assert b'scratch' in run([front,raw,out,1,64<<20,8*5+2048+40+24-1], False)
         raw.write_bytes(bytes(range(256))); out=d/'b'; out.mkdir()
         assert b'256' in run([front,raw,out,1,64<<20,64<<20], False)
     print('PASS lexical tape, first references, census, histogram, parse suffix ranks, external naming and refusals')
