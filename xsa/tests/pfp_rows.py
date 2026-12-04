@@ -7,7 +7,7 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
-from pfp_parse import run, trigger
+from pfp_parse import W, model, run, trigger
 
 
 def expected(text):
@@ -25,6 +25,12 @@ def check(tools, text, vary=False, shared=False):
         roomy=64<<20; run([tools/'pfp_parse',raw,cols,1,roomy,roomy])
         run([tools/'stream_rank','inverse',cols/'parse.u64',cols/'inverse',1,roomy])
         run([tools/'pfp_parse','vocab',raw,cols])
+        _, refs = model(text)
+        words = [text[p:p+stride+W] for p, stride, _ in refs]
+        offsets = [8*(len(words)+1)]
+        for word in words:
+            offsets.append(offsets[-1]+len(word))
+        assert (cols/'vocab').read_bytes() == struct.pack(f'<{len(offsets)}Q', *offsets) + b''.join(words)
         # Deliberately remove source content before rows. It may stat the
         # extent but no byte of a key, PLCP or context may come from RAW.
         raw.write_bytes(bytes(len(text)))
