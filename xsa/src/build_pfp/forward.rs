@@ -163,3 +163,72 @@ impl Prefix {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Give the actual finish reader a sparse all-zero RAW of the right length;
+    // the oracle, and only the oracle, has the original text.
+    fn check_all_positions(text: &[u8], cols: &Path) {
+        let nav = prepare(cols, text.len()).unwrap_or_else(|_| panic!("prepare failed"));
+        let zero = tempfile::NamedTempFile::new().unwrap();
+        zero.as_file().set_len(text.len() as u64).unwrap();
+        let name = nav.path().to_str().unwrap().to_string();
+        let prefix = Prefix::open(zero.path().to_str().unwrap(), Some(&name)).unwrap();
+        let mut bytes = 0u64;
+        for p in 0..=text.len() {
+            let got = prefix.at(p);
+            assert_eq!(got, &text[p..(p + 9).min(text.len())], "position {p}");
+            bytes += got.len() as u64;
+        }
+        eprintln!(
+            "forward positions={} logical_bytes={bytes} raw_zeroed=true",
+            text.len() + 1
+        );
+    }
+
+    #[test]
+    fn forward_dense_starts_giant_and_end() {
+        // Synthetic valid type spans. Cross multiple one-byte strides, a 16 KiB
+        // stride with no interior starts, and a terminal entry without overlap.
+        let mut text = vec![b'a'; 8193];
+        text.extend((0..16397).map(|i| (i % 251) as u8));
+        let mut starts: Vec<_> = (0..=8193).collect();
+        starts.extend([8193 + 16384, text.len()]);
+        let spans: Vec<_> = starts
+            .windows(2)
+            .map(|s| &text[s[0]..(s[1] + 8).min(text.len())])
+            .collect();
+        let mut words = spans.clone();
+        words.sort_unstable();
+        words.dedup();
+        let cols = tempfile::tempdir().unwrap();
+        let ids = spans
+            .iter()
+            .flat_map(|w| (words.binary_search(w).unwrap() as u64).to_le_bytes())
+            .collect::<Vec<_>>();
+        fs::write(cols.path().join("parse.u64"), ids).unwrap();
+        let mut at = 8 * (words.len() + 1);
+        let mut file = Vec::new();
+        for w in &words {
+            file.extend_from_slice(&(at as u64).to_le_bytes());
+            at += w.len();
+        }
+        file.extend_from_slice(&(at as u64).to_le_bytes());
+        for w in words {
+            file.extend_from_slice(w);
+        }
+        assert_ne!(file.len() % 8, 0, "exercise a non-aligned vocab payload");
+        fs::write(cols.path().join("vocab"), file).unwrap();
+        check_all_positions(&text, cols.path());
+    }
+
+    #[test]
+    #[ignore = "qualification: set PFP_ORACLE_RAW and PFP_ORACLE_COLUMNS"]
+    fn forward_real_columns_raw_zeroed() {
+        let raw = std::env::var_os("PFP_ORACLE_RAW").unwrap();
+        let cols = std::env::var_os("PFP_ORACLE_COLUMNS").unwrap();
+        check_all_positions(&map(Path::new(&raw)).unwrap(), Path::new(&cols));
+    }
+}
