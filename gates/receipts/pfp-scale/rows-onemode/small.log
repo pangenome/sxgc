@@ -1,0 +1,13 @@
+build_pfp rc=0
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+test_durable_piece rc=0
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.719s
+
+OK
+build_agc rc=0
+build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; sha256=e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76 wall_s=17.910
+pfp_rows rc=0
+ranges 2 -> 49; 8192 dictionary offsets each counted/routed/ordered once; 8193 exact rows
+PASS positions, adjacent byte LCPs across ranges, predecessor, shared representatives, final overlap, END

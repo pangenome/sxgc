@@ -37,22 +37,36 @@ def check(tools, text, vary=False, shared=False):
             assert rows==want,name
             m={k.decode():int(v) for k,v in re.findall(rb'([a-z_]+)=(\d+)',got.stderr.split(b'PFP_ROWS ')[1])}
             assert m['offsets']==m['counted']==m['routed']==m['ordered'] and m['rows']==len(want)
-            assert {p.name for p in inputs.iterdir()}=={'postings'}
+            assert not list(inputs.iterdir())  # columns retired, all mappings and postings unlinked
+            floor = next(line for line in got.stderr.splitlines() if line.startswith(b'PFP_ROWS_FLOOR phase=preplan '))
+            terms = {k:int(v) for k,v in re.findall(rb'([a-z_]+)=(\d+)',floor)}
+            expected = sum(terms[k] for k in (b'view_controls',b'stripes',b'bands',b'layouts',b'planner',
+                                               b'pipes',b'radix',b'minimum_slots',b'tile_controls'))
+            assert terms[b'anonymous_bytes']==expected<=grant, floor
+            m['preplan_floor'] = expected
             return m
         a=emit('roomy',1,roomy)
         if shared: assert a['shared_groups']>0,a
         if vary:
+            refused=d/'refused'; refused.mkdir()
+            for f in ('parse.u64','phrases.ref','inverse'): os.link(cols/f,refused/f)
+            grant=a['preplan_floor']-1
+            log=run([tools/'pfp_rows',raw,refused,1,grant,roomy],False)
+            assert f"anonymous_bytes={grant+1} ".encode() in log and f"grant={grant}\n".encode() in log
+            assert b'rows anonymous floor exceeds grant' in log
             b=emit('small',1,a['emit_fixed']+16*(a['offsets']//8))
             assert a['ranges']<b['ranges'] and a['counted']==b['counted'] and a['groups']==b['groups'],(a,b)
             if len(os.sched_getaffinity(0))>=2: emit('parallel',2,roomy)
             print(f"ranges {a['ranges']} -> {b['ranges']}; {a['offsets']} dictionary offsets each counted/routed/ordered once; {a['rows']} exact rows")
+        return a['preplan_floor']
 
 
 def main(tools):
     tr=next(i.to_bytes(8,'big') for i in range(1000) if trigger(i.to_bytes(8,'big')))
-    for text in [b'x',bytes([255,0,30]),((b'a'+b'b'*15)*5)[:70]+b'Z',b','*135,b'a'*129,tr+tr]: check(tools,text)
-    check(tools,b''.join(tr+bytes([i])+b'common-tail!' for i in range(1,64))+tr,shared=True)
-    check(tools,random.Random(733).randbytes(8192).replace(b'\xff',b'\x00'),vary=True)
+    floors = [check(tools,text) for text in [b'x',bytes([255,0,30]),((b'a'+b'b'*15)*5)[:70]+b'Z',b','*135,b'a'*129,tr+tr]]
+    floors.append(check(tools,b''.join(tr+bytes([i])+b'common-tail!' for i in range(1,64))+tr,shared=True))
+    floors.append(check(tools,random.Random(733).randbytes(8192).replace(b'\xff',b'\x00'),vary=True))
+    assert len(set(floors))==1, floors  # same team; different RAW, rank and dictionary extents
     print('PASS positions, adjacent byte LCPs across ranges, predecessor, shared representatives, final overlap, END')
 
 if __name__=='__main__': main(Path(sys.argv[1]).resolve())
