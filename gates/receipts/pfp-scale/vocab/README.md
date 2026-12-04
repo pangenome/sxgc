@@ -94,3 +94,15 @@ repair), `test_durable_piece.py` (5 tests), `build_agc.py XSA` all pass. No pin
 edits. Source/fixture and scope: no `lean/`, product format, lift or public CLI
 changes; no 10 GB or 100 GB runs. Full per-attempt logs and scratch retained at
 `/mnt/nvme2n1/erikg/vocab-gates-Klsl3p`.
+
+1 GB / 48G: **product matched**, 846,903,896 B. 343.83 s from RAW, 35.453 s
+to prepared, 306.378 s emit, 169,777 whole-build major faults. Versus the
+previous 48G/four-consumer receipt (326.59 s, 106,970 faults), that is 1.05×
+the elapsed time and 1.59× the faults, not a demonstrated IO win. No adoption.
+P1 ID leaf (`descend=0`); a sample of the live emitter's mappings shows the
+vocab and parse, but no RAW. The rows stage's finite-span sources are now type
+bytes; faults also accrue on the regular-file navigation/bitmap mappings and
+while creating and populating the type table. The aggregate cannot separate
+those contributions. At 48G the root radix tally was exactly
+`2*938179281 - 1 = 1876358561` logical bytes; zero refined offsets. See
+`1g-48g.log` for timings, hashes and the map sample.
