@@ -66,9 +66,15 @@ def main(front, rank):
                  random.Random(732).randbytes(8192).replace(b'\xff', b'\x00'), 65537*b'a']:
         check(front, rank, text)
     if len(os.sched_getaffinity(0)) >= 2: check(front, rank, witness, workers=2)
-    # Final-window and overlapping triggers, read-buffer seam, many sort runs.
-    # -m is a SORT-ARRAY budget that also charges the (now mapped) input, so the
-    # many-runs case needs 1 MiB for a 320 KB text; it still spills ~57 runs.
+    # Hits on both sides of a 64 KiB scan seam (including cross-seam
+    # windows); a run of one repeated type spans many local dictionaries and
+    # external naming runs. No cut may be invented in the long gap.
+    block = 1 << 16
+    seams = b'a'*(block-4) + b','*(block+17) + b'a'*(5*block+1) + b','*24
+    for workers in (1, 4, 16):
+        if workers <= len(os.sched_getaffinity(0)):
+            check(front, rank, seams, workers=workers, mem=4<<20)
+    # Final-window and overlapping triggers, many sort runs.
     check(front, rank, 320000*b',', mem=1<<20)
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp); raw=d/'raw'; raw.write_bytes(witness); out=d/'a'; out.mkdir()

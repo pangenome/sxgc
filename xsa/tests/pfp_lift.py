@@ -52,6 +52,13 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
         one = lift('result', 1, ROOM)
         if shared: assert one['shared_groups'] > 0, one
         if vary:
+            # The cut scan overlaps by whole ID symbols (not bytes); compare
+            # the actual alphabet, counts and text-order tape across the seam.
+            team = min(4, len(os.sched_getaffinity(0)))
+            parallel = root/'parallel-parse'; parallel.mkdir()
+            run([tools/'pfp_parse', 'ids', p, parallel, team, ROOM, ROOM])
+            for column in ('parse.u64', 'phrases.ref', 'census'):
+                assert (parallel/column).read_bytes() == (q/column).read_bytes()
             more = lift('small', 1, 512<<10)
             assert more['ranges'] > one['ranges'] and one['shared_groups'] == more['shared_groups']
             if len(os.sched_getaffinity(0)) >= 2: lift('parallel', 2, 4<<20)
