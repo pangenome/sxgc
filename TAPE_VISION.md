@@ -84,3 +84,27 @@ anything; we choose the level of the onion with a census.
    mode, watched.
 4. THE PILE: 1.31 TB, the same machine with a bigger input. Days.
    Launch on G3's measured projection.
+
+### Amendment 8 (2026-12-04, operator-approved): the type table is not the text
+
+NO STORED BYTES keeps its anti-spool intent — the corpus is never written back
+out in bulk, in order, with positions. What it never meant to forbid, and what
+is now explicitly PERMITTED, is the parse's own alphabet materialized once per
+level: a dictionary-content ("vocab") file, one entry per DISTINCT phrase,
+IDs in lexical order, journaled by sha and scratch-scoped.
+
+Operator's rationale: "it's just like storing tokens." The tape is a token
+stream; phrases.ref is the occurrence table; the vocab is the type table.
+Measured at 100 GB: ~86 M types x ~5.5 B = ~0.5 GB = 0.5% of the corpus, each
+type reused ~200x. A type table is the same object every tokenized-corpus
+pipeline stores, and it is not a copy of the text: no order, no positions, no
+occurrence structure.
+
+Consequence (the emit obeys "the parse is the tape" fully): a row's context
+byte resolves as a dictionary descent vocab[phrase_id(z)][off-1] (or the
+previous type's last byte at off=0), at whatever recursion depth the census
+chose. No stage reads the corpus text randomly, at any level, ever; the text
+is touched only by the parse sweeps and one position-ordered vocab
+materialization pass. The falsifier is the committed predecessor oracle
+(xsa/tests/pfp_rows_predecessor.py): for every emitted row, the descent's
+byte must equal text[p-1].
