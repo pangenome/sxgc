@@ -47,7 +47,7 @@ struct EmitProgress {
     void write(unsigned long long rows, unsigned long long ranges, finiteemit::Span seam) {
         char line[256];
         const int n = std::snprintf(line, sizeof line,
-            "PFP_EMIT_CHECKPOINT range=%llu rows=%llu seam_p=%llu seam_len=%llu seam_terminal=%u durable=none writer_state=in_process\n",
+            "PFP_EMIT_CHECKPOINT range=%llu rows=%llu seam_vocab_offset=%llu seam_len=%llu seam_terminal=%u durable=none writer_state=in_process\n",
             ranges, rows, (unsigned long long)seam.p, (unsigned long long)seam.len, unsigned(seam.terminal));
         pfp::check(n > 0 && size_t(n) < sizeof line, "PFP emit checkpoint line");
         std::FILE* f = std::fopen(at.c_str(), "a");
@@ -519,17 +519,18 @@ int main(int argc,char** argv) try {
     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
-    // Raw bytes stay on their immutable mapping. Derived navigation columns
-    // are private, unlinked regular files alongside the parse under -T.
-    rawview::Stop stop{nullptr,0};rawview::Mem text;text.open(n,raw.fd);
-    rawview::View view(text.bytes(),n,m,int(t),stop,dir.c_str());view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant);
+    // Only the immutable input's extent is needed. Finite-key spans now
+    // address complete words in the vocab; emitted row positions stay raw.
+    raw.close();File vocab(dir/"vocab");rawview::Mem types;types.open(vocab.size(),vocab.fd);
+    rawview::Stop stop{nullptr,0};rawview::View view(nullptr,n,m,int(t),stop,dir.c_str());
+    view.from_parse(parse.fd,refs.fd,k,inverse.fd,grant,types.bytes(),types.size);
     // No further reads from these columns. Retire them before reserving the
     // posting file; keeping unlinked but still open files wouldn't free space.
     refs.close();parse.close();inverse.close();
     // These columns are also this route's RESUME SPOOLS: the driver adopts them by
     // sha instead of re-parsing the corpus, so it may ask the stage to keep them.
     { const char* keep=std::getenv("XSA_PFP_KEEP_COLUMNS"); if (!keep || *keep!='1')
-        for (const char* name:{"phrases.ref","parse.u64","inverse"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
+        for (const char* name:{"phrases.ref","parse.u64","inverse","vocab"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
 
     using finiteemit::Emit; using route64::Route;
     U d=view.stats.owned;
@@ -541,7 +542,7 @@ int main(int argc,char** argv) try {
     std::fprintf(stderr,"PFP_ROW_ARENA base=%" PRIu64 " slots=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",
         base,slots,route64::narrow(need_bytes(slots)),grant);
     U target=pfp::ceildiv(slots,2*t);
-    Route ix(view,text.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
+    Route ix(view,types.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     // Buy the private EF payload only out of the unused half-wave. Growing
     // postings never grow this allowance. Preserve routing parallelism and
     // the old file backing on tight grants or after an oversized refinement.

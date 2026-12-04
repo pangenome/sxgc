@@ -86,7 +86,7 @@ struct Emit {
     if(num<small.size())small[num]=s;else{if(num==small.size())for(U t:small)marks.add(t);marks.add(s);}++num;}
    if(num<=small.size()){begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);}});
   U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left,h=h0;
-   if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}out.put(row(p,h,v.predecessor(p)));previous=s;++c.rows;};
+   if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}out.put(row(p,h,v.before_successor(s,left,p)));previous=s;++c.rows;};
   // Each input list already follows successor rank. Merge its heads, don't
   // sort the occurrences again. A larger union selects set ranks in order.
   if(num<=small.size()){for(U i=0;i<num;++i){unsigned best=streams;for(unsigned j=0;j<streams;++j){
@@ -106,7 +106,7 @@ struct Emit {
    marks.drain([&](U rank){if(!(c.rows%16384))stop.check();need(rank>previous && v.position(rank)>=left,"rank-window successor order");
     U p=v.position(rank)-left,h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
      need(aligned>=8,"rank-window continuations miss trigger");h=left+aligned;}
-    out.put(row(p,h,v.predecessor(p)));++c.rows;previous=rank;});
+    out.put(row(p,h,v.before_successor(rank,left,p)));++c.rows;previous=rank;});
    ++passes;peak=std::max(peak,c.rows-start);lo=next;
   }
   c.loaded+=job.d;++c.multi;++c.bitmaps;
@@ -120,7 +120,7 @@ struct Emit {
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
     for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
-     out.put(row(p,h,v.predecessor(p)));++c.rows;}}
+     out.put(row(p,h,v.at_offset(z,off,p)));++c.rows;}}
    else union_group(key,h0,marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
   }
@@ -226,7 +226,7 @@ struct Emit {
   if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
    if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
-  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,text[n-1]);send(sink,&first,1,stop,sink_stats);}
+  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());send(sink,&first,1,stop,sink_stats);}
   for(U lo=next_job,hi;lo<through;lo=hi){std::array<U,65> at{};hi=lo;while(hi<through && hi-lo<U(team)){U i=hi-lo,d=jobs[hi].exact?0:jobs[hi].d;if(d>slots-at[i])break;at[i+1]=at[i]+d;++hi;}
    int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
