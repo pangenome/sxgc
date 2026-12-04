@@ -70,3 +70,40 @@ shape launches at 1.31 TB.
 
 Raw evidence: `sandbox/pile100-rehearsal2-cold60g-014046/` (build.log quoted
 here; scratch kept, 153 GB of fresh stage artifacts — nothing was adopted).
+
+## CORRECTION (same day, before any launch): --shards does NOT divide this floor
+
+The "sharded emit" table above is WRONG and is retracted. Code evidence:
+
+- `xsa/runtime/pfp/rows.cpp` takes the whole corpus and whole columns, sizes the
+  arena by whole-tape geometry (`emit_arrays(n,m,...)`, line 537) and ROUTES its
+  single emitted row stream into K sinks (`--sinks K --sink-glob`, lines 489-516).
+  The K shard children are downstream consumers of the routed row groups
+  (--shard-memory governs them, not the rows stage).
+- Therefore the rows stage pays the FULL floor at any K. A `--shards 4` 100 GB
+  run at -m 60G would refuse with the same message after the same ~8h of
+  pre-emit work; it was stopped before wasting the box again.
+
+## The floor, decomposed (rawview::budget, raw_rank_view64.hpp:90)
+
+base(n,m) = n + (p+r)*m + max(n/8, p*m) + Pages(pg) + team terms, where
+p = bytes of a corpus offset, r = bytes of a parse position:
+
+- `n` - the RAW TEXT VIEW itself: 100.0 GB of the 159.6 GB floor at 100 GB.
+  File-backed and reclaimable - rows.cpp:522-524 says so in its own comment:
+  "The raw text mapping is read-only file-backed page cache, never sort
+  arena... the kernel reclaims those pages under pressure."
+- `(p+r)*m` - the parse-position <-> text-offset index: ~27-30 GB.
+- `max(n/8, p*m)` - the position bitmap: ~12.5 GB.
+- Pages directory, marks, team buffers: the remainder.
+
+So the refusal at 60 GiB was CONSERVATIVE: the anonymous (non-reclaimable) floor
+is ~59.6 GB <= the 64.4 GB grant. The formula charges the reclaimable text as
+mandatory. Projections at 1.31 TB: formula floor ~2.0 TB; honest anonymous
+floor ~0.7 TB (index ~441 GB + bitmap ~241 GB). Consequences:
+
+- Monolithic 1.31 TB on this ~1 TB machine: possible ONLY with a formula fix
+  (charge the text as page cache, not arena) plus NVMe-backed text paging.
+- 300 GB monolithic at 1.31 TB: needs the anonymous index/bitmap to page too -
+  a design change to the emit substrate (report to the operator, do not
+  implement unilaterally).
