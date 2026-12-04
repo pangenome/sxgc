@@ -1,65 +1,51 @@
-"""Gate the phrase-boundary predecessor hypothesis on an actual row43 stream.
+"""Qualification only: pfp_rows RAW COLS ... | python3 pfp_rows_predecessor.py RAW COLS
 
-    XSA_PFP_KEEP_COLUMNS=1 pfp_rows RAW COLS ... | python3 pfp_rows_predecessor.py RAW COLS
-
-Qualification only. Reconstruct occurrence boundaries from the parse, not from
-emitted ranks. phrases.ref references bytes in RAW; its stride excludes overlap.
+Use XSA_PFP_KEEP_COLUMNS=1. Reconstruct the owner of p-1 independently of
+rank, Psi and the producer's expansion. At a boundary this is the previous
+occurrence's last OWNED byte, not the last byte of its trigger overlap.
 """
-from array import array
-from bisect import bisect_right
-from contextlib import ExitStack
-import mmap
 from pathlib import Path
-import struct
 import sys
-
-
-ROW = struct.Struct('<III')
-REF = struct.Struct('<QQQ')
-ID = struct.Struct('<Q')
+import numpy as np
 
 
 def check(raw, columns):
-    with ExitStack() as stack:
-        def mapped(path):
-            f = stack.enter_context(path.open('rb'))
-            return stack.enter_context(mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ))
-
-        text = mapped(raw)
-        refs = mapped(columns / 'phrases.ref')
-        parse = mapped(columns / 'parse.u64')
-        starts = array('Q', [0])
-        for (phrase_id,) in ID.iter_unpack(parse):
-            _, stride, _ = REF.unpack_from(refs, phrase_id * REF.size)
-            starts.append(starts[-1] + stride)
-        if starts[-1] != len(text):
-            sys.exit('bad parse extent')
-        seen = 0
-        while packet := sys.stdin.buffer.read(ROW.size * 1024):
-            for low, _, tag in ROW.iter_unpack(packet):
-                p = low | (((tag >> 9) & 2047) << 32)
-                raw_pred = text[p-1] if p else 256
-                if (tag & 511) != raw_pred:
-                    sys.exit(f'bad reference row={seen} p={p}: wire={tag & 511} raw={raw_pred}')
-                # starts includes the terminal boundary n: the sentinel row's
-                # predecessor is the last owned byte of the terminal phrase.
-                occurrence = bisect_right(starts, p) - 1
-                before = occurrence - 1
-                pred = 256
-                phrase_id = None
-                if before >= 0:
-                    phrase_id, = ID.unpack_from(parse, before * ID.size)
-                    ref, stride, _ = REF.unpack_from(refs, phrase_id * REF.size)
-                    pred = text[ref + stride - 1]
-                if pred != raw_pred:
-                    sys.exit(f'FAIL row={seen} p={p} occurrence={occurrence} '
-                             f'own_start={starts[occurrence]} next_boundary={starts[occurrence+1] if p<len(text) else None} '
-                             f'previous_id={phrase_id} boundary_predecessor={pred} '
-                             f'raw_predecessor={raw_pred} emitted_predecessor={tag & 511}')
-                seen += 1
-        if seen != len(text) + 1:
-            sys.exit(f'incomplete row stream: {seen} != {len(text)+1}')
-        print(f'PASS rows={seen}')
+    text = np.memmap(raw, 'u1', 'r')
+    refs = np.memmap(columns / 'phrases.ref', '<u8', 'r').reshape(-1, 3)
+    ids = np.memmap(columns / 'parse.u64', '<u8', 'r')
+    vocab = np.memmap(columns / 'vocab', 'u1', 'r')
+    at = vocab[:8*(len(refs)+1)].view('<u8')
+    stride = refs[:, 1]
+    starts = np.empty(len(ids)+1, dtype=np.int64)
+    starts[0] = 0
+    np.cumsum(stride[ids], out=starts[1:])
+    if (starts[-1] != len(text) or at[0] != at.nbytes or at[-1] != len(vocab)
+            or not np.array_equal(np.diff(at), stride + 8*(refs[:, 0]+stride != len(text)))):
+        sys.exit('invalid parse or vocab extent')
+    seen = 0
+    covered = np.zeros(len(text)+1, dtype=bool)
+    while data := sys.stdin.buffer.read(12*65536):
+        wire = np.frombuffer(data, '<u4').reshape(-1, 3)
+        tag = wire[:, 2].astype(np.int64)
+        p = wire[:, 0] | (((tag >> 9) & 2047) << 32)
+        if np.any(p > len(text)):
+            sys.exit('position outside raw')
+        prev = np.maximum(p-1, 0)
+        owner = np.searchsorted(starts, prev, side='right')-1
+        phrase = ids[owner]
+        off = prev-starts[owner]
+        descent = np.where(p, vocab[at[phrase].astype(np.int64)+off], 256)
+        expected = np.where(p, text[prev], 256)
+        bad = np.flatnonzero((descent != expected) | ((tag & 511) != expected))
+        if bad.size:
+            i = bad[0]
+            sys.exit(f'FAIL row={seen+i} p={p[i]} owner={owner[i]} id={phrase[i]} '
+                     f'offset={off[i]} vocab={descent[i]} raw={expected[i]} wire={tag[i]&511}')
+        covered[p] = True
+        seen += len(p)
+    if seen != len(text)+1 or not covered.all():
+        sys.exit(f'incomplete row stream: rows={seen} positions={covered.sum()}')
+    print(f'PASS rows={seen} all positions: vocab == raw predecessor == wire (including END)')
 
 
 if __name__ == '__main__':
