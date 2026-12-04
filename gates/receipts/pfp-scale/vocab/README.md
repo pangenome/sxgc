@@ -1,0 +1,96 @@
+# Amendment 8: byte type table, two anchors (2026-12-04)
+
+**At these anchors the complete type table is larger than RAW.** This is not
+an occurrence spool: its size is determined by the lexical alphabet. These
+inputs have only 1.18 and 1.25 occurrences per distinct type. Don't extrapolate
+the proposed 100 GB reuse factor to them (or their ratios to 100 GB).
+
+## What is stored, read and sorted
+
+`vocab` starts with `k+1` little-endian u64 **file-relative** offsets. Slice
+`offset[id]..offset[id+1]` is the complete finite word: owned stride plus
+8 trigger bytes, except for the unique terminal type, which has no overlap.
+For `D = sum(stride[id])`, the payload is `D+8*(k-1)` and the entire file is
+`D+16*k`. Offset/position metadata, bytes and faults are different quantities.
+
+| RAW bytes | occurrences | types k | D (owned bytes) | overlap-included payload | offsets | file/RAW |
+|---:|---:|---:|---:|---:|---:|---:|
+|100,000,503|3,170,531|2,689,467|95,434,516|116,950,244|21,515,744|1.385|
+|1,000,000,665|31,784,026|25,336,659|938,179,281|1,140,872,545|202,693,280|1.344|
+
+`pfp_parse vocab` makes no sort calls. The output offsets are a lexical
+prefix sum. Walking parse IDs in occurrence order, only `pos == ref[id].start`
+requests source bytes. `PositionGather` caches the last two pages and refuses
+any backward cache miss; each requested source page is fetched once, including
+cross-page overlap. The writes scatter by lexical ID. `PFP_VOCAB_GATHER
+source_bytes` counts bytes copied from the mapping, **not physical reads**.
+The driver runs this after rank so that the census, grants, induction and
+leaf choice are unchanged. A durable scratch receipt binds RAW, tape and refs
+to the file size and SHA. It can verify/adopt the file independently of rank.
+
+`pfp_rows` takes the RAW extent but **does not map or read its contents**. The
+rank view maps the tape and type file, and builds private file-backed packed
+rank→ordinal and ordinal→start columns (22,193,721 / 254,272,212 extra bytes,
+respectively on the two inputs). At positive row offset, use the owner's
+lexical ID and offset minus one. At offset zero, step back one tape ordinal
+and use its last *owned* byte, or 256 when there is no previous ordinal. The
+sentinel row at `p=n` uses the last owned byte too. For tied keys the expanding
+rank is the successor's rank: the owner is the ordinal before it and the
+offset within that owner is `stride - left`. These are not changes to row43.
+
+The aligned PLCP walk compares chunks from the participating type entries,
+seeking a carried prefix on the start column when it crosses occurrences.
+Finite-key spans and seam witnesses address the type file. Still sorted:
+owned **type offsets** within each routed finite-key range; still expanded:
+rows in parse suffix/continuation rank order. Byte suffix positions never
+become sort records. In particular, the headline `PFP_RADIX census_bytes`
+is **not per-occurrence phrase content**: `finite_route64.hpp::Route::heads`
+visits `v.is_head(r)` only. `build` counts `offsets(w,owned)` with `z.rows +=
+freq`, then charges `2*stats.owned-1` logical bytes. `refine` adds present
+next digits on deficient postings, not frequency times those digits. Vocab
+changes where those bytes live, not their multiplicity or the census logic.
+No per-occurrence→per-type census saving is latent at those call sites.
+
+## Qualification protocol
+
+Worktree `vocab-wip`; implementation through `0da93b12`. Release build:
+`cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml`.
+The tested binary SHA-256 is in `100m.txt`. Affinity 0–47 throughout; `-j 8`;
+no cache flush, swap limit or physical-memory cap. Host MemTotal 1,056,599,340
+KiB, SwapTotal 8,388,604 KiB; requested workspace is not a measured RSS cap.
+New scratch on `/mnt/nvme2n1`, initially over 6 TB available, output there
+too. Retained receipts, columns, transient file mappings and the product are
+not all included in the driver's logical `2*n` scratch projection. No attempt
+was made to alter global scratch law or to qualify a bigger scale.
+
+1. Read both full product pins with `git grep '^\* .*SHA-256:' --
+   gates/receipts/pfp-scale/radix-multiword.md`. The independent oracle
+   (`xsa/tests/pfp_rows_predecessor.py`) reads an actual row pipe, not a
+   reconstructed row ordering. Qualification only: NumPy builds ownership from
+   refs/IDs and checks coverage and every wire/vocab/RAW triple, including END.
+   It passed first on the legacy raw-reading wire and again on the modified
+   producer. A separate fixture suite checks byte LCPs against raw suffixes
+   after deliberately zeroing **all** input bytes before invoking rows.
+2. Raw-to-container commands use fresh `-T` and `-o` per attempt:
+   `/usr/bin/time -v xsa build --pfp RAW --docs-map MAP -T SCRATCH -o INDEX
+   -m DIAL -j 8 -v` (`--consumers 4` on both 1 GB runs). `sha256sum INDEX`
+   is independent of the journal. An adoption voids a run. Input pairs:
+   `/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/{raw,map}`
+   and `.../sandbox/rolling-build-1g-U4MRhu/in/{raw,map}`.
+3. The page fault measure is `/usr/bin/time -v` across **all stages** including
+   initialization of writable file mappings. It does not identify which file
+   faulted, and a smaller or larger count alone does not prove a physical IO
+   saving. RAW was not read on the rows path even if this count stays high.
+
+100 MB: **100,000,504/100,000,504 oracle positions passed; 1G-dial product
+matched**. 44.40 s from RAW, 2.956 s to prepared, 41.185 s emit;
+15,440 whole-build major faults. Previous reported 100 MB 1G run in
+`../rows-onemode/README.md`: 58.13 s, 9,945 faults (different host activity
+and affinity). Neither the size law nor those observations show a fault
+collapse. Byte-level leaf, `PFP_CENSUS level=1 descend=0`.
+
+Small gates: `build_pfp.py XSA` (includes adopt and same-length damaged-vocab
+repair), `test_durable_piece.py` (5 tests), `build_agc.py XSA` all pass. No pin
+edits. Source/fixture and scope: no `lean/`, product format, lift or public CLI
+changes; no 10 GB or 100 GB runs. Full per-attempt logs and scratch retained at
+`/mnt/nvme2n1/erikg/vocab-gates-Klsl3p`.
