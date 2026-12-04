@@ -1,0 +1,57 @@
+/mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/historical/aligned: starts: column extent
+/mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/historical/unaligned: vocab: short or unaligned type table
+6b6885630adb24ff4c1b012c7ab0334a0031ecb1ec4056ffb25c652f891e88ba  /home/erikg/worktrees/sxgc-ffin2/xsa/target/release/xsa
+PASS forward rows=389117 crossing_owner=87714 END=1
+PASS rows=100000504 all positions: vocab == raw predecessor == wire (including END)
+running 2 tests
+forward positions=24591 logical_bytes=221274 raw_zeroed=true
+test build_pfp::forward::tests::forward_dense_starts_giant_and_end ... ok
+forward positions=100000504 logical_bytes=900004491 raw_zeroed=true
+test build_pfp::forward::tests::forward_real_columns_raw_zeroed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 116 filtered out; finished in 1.98s
+
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.761s
+
+OK
+build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; sha256=e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76 wall_s=62.380
+stream-finish ABI: borrowed batches, retained trailer bytes, m11 argv stride and both products matched
+== 100 MB ==
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/index
+PFP_SCRATCH free=6829769609216 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch/.xsa-pfp-09e4e778c8b3b753
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=7151152 slots=22202570 ranges=92 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=109244568
+STREAM_CONTEXT_TIME total=91.503284 read=15.270550 feed=60.479372 write=14.917588 tail=0.835774 rows=100000504 first=0
+build --pfp: emit 91.556s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/index
+build --pfp: /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/index (91598584 bytes); raw-to-prepared 1.601s
+	Command being timed: "/home/erikg/worktrees/sxgc-ffin2/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch -o /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/index -j 8 -m 1G -v"
+	User time (seconds): 222.30
+	System time (seconds): 6.89
+	Percent of CPU this job got: 244%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:33.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1131884
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 15537
+	Minor (reclaiming a frame) page faults: 1285235
+	Voluntary context switches: 81567
+	Involuntary context switches: 1261
+	Swaps: 0
+	File system inputs: 228232
+	File system outputs: 972544
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+/home/erikg/worktrees/sxgc-ffin2/xsa/target/release/xsa stream-context /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch/.xsa-pfp-09e4e778c8b3b753/columns/.tmpe3X2zV 
+79003c800000-790044c0e000 r--s 00000000 103:04 3227421589                /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch/.xsa-pfp-09e4e778c8b3b753/columns/vocab
+790044e00000-79004692c000 r--s 00000000 103:04 3227421590                /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch/.xsa-pfp-09e4e778c8b3b753/columns/.tmpe3X2zV
+790046a00000-790048231000 r--s 00000000 103:04 3227421586                /mnt/nvme2n1/erikg/ffin2-gates-wIA5bB/100m/scratch/.xsa-pfp-09e4e778c8b3b753/columns/parse.u64
