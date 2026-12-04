@@ -1,0 +1,38 @@
+Gate d4, fresh scratch, rc=124, no RESUME_ADOPT. Built xsa SHA-256 9f98c21e2b59187af57a8ebe1bb8d7a10080bfcc84ef3ccca3a99510c9811c34 (8bc60d85a4bb).
+RESUME_RERUN stage=parse reason=no_receipt
+PFP_GRANT stage=parse bytes=268435456 source=-m discovered=0
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=11 external_merge_passes=0 resident_occurrences=2474106 spilled_occurrences=29309920 sort_calls=22 scan_s=7.330281 sort_s=3.355178(part=1.028384 level=2.203767) merge_s=0.000001 name_s=81.324649 scratch_peak=2387598753 scratch_final=862354072 scratch_over=387597423
+build --pfp: parse 164.304s
+RESUME_RERUN stage=rank reason=no_receipt
+PFP_GRANT stage=rank bytes=268435456 source=-m discovered=0
+build --pfp: parse P1 0.705s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=1
+build --pfp: parse P2 0.028s
+PFP_CENSUS level=2 lower=1023982 upper=33272 words=33255 owned=1023763 direct_bytes=61930800 lift_scratch=25902576 free=980015047 descend=0
+PFP_LEAF level=2 symbols=1023982 alphabet=1018343 array_bound=61930800
+build --pfp: rank P2 0.023s
+Last journal line: PFP_LIFT_LANES wave=12 requested=8 lanes=8 units=160143,163732,157991,165523,168266,160478,163621,171922 slots=3143922 ranges=8 wave_units=1311676 nonempty_lanes=8 lane_wall_max=0.951 lane_wall_mean=0.889 sort_wall=0.951 expand_wall=3.266
+Command exited with non-zero status 124
+	Command being timed: "timeout --kill-after=3s 224 xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/d4/scratch -o /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-rows-D8CGIo/d4/index -m 256M -j 8 --consumers 4 -v"
+	User time (seconds): 59.29
+	System time (seconds): 248.70
+	Percent of CPU this job got: 137%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:44.11
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1583080
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 947010
+	Voluntary context switches: 24479
+	Involuntary context switches: 1002
+	Swaps: 0
+	File system inputs: 496632
+	File system outputs: 15559928
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 124
