@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """CLI smoke test (not part of construction). Usage: build_pfp.py PATH/TO/xsa"""
+import hashlib
 import os
 from pathlib import Path
 import struct
@@ -78,9 +79,21 @@ with tempfile.TemporaryDirectory() as directory:
     entries = sorted(scratch.iterdir())
     again = run([*cmd, '-v'])
     assert b'BUILD_ALREADY_DONE' in again.stderr, again.stderr
-    assert again.stderr.count(b'RESUME_ADOPT stage=') == 3, again.stderr
+    assert again.stderr.count(b'RESUME_ADOPT stage=') == 4, again.stderr
+    assert b'RESUME_ADOPT stage=vocab ' in again.stderr
     assert index.read_bytes() == first
     assert sorted(scratch.iterdir()) == entries, 'a no-work resume grew the scratch'
+    cols = entries[0]/'columns'
+    vocab = cols/'vocab'
+    expected_vocab = vocab.read_bytes()
+    digest = hashlib.sha256(expected_vocab).hexdigest()
+    k = (cols/'phrases.ref').stat().st_size//24
+    assert f'PFP_VOCAB k={k} bytes={len(expected_vocab)} sha={digest}' in (entries[0]/'checkpoint.journal').read_text()
+    # A correct-size but corrupt type table is never adopted as an input.
+    vocab.write_bytes(expected_vocab[:-1]+bytes([expected_vocab[-1]^1]))
+    repaired = run([*cmd, '-v'])
+    assert b'RESUME_REUSE_REFUSED stage=vocab field=output_sha256' in repaired.stderr
+    assert vocab.read_bytes() == expected_vocab and index.read_bytes() == first
     # Adoption must not become "accept whatever is at -o": a different file there
     # is REFUSED, not adopted and not overwritten.
     index.write_bytes(first[:-1])
