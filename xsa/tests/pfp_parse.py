@@ -45,8 +45,8 @@ def check(front, rank, text, workers=1, mem=64<<20):
         assert (out/'phrases.ref').read_bytes() == b''.join(struct.pack('<QQQ', *r) for r in refs)
         freq = Counter(text)
         assert (out/'histogram').read_bytes() == struct.pack('<256Q', *(freq[i] for i in range(256)))
-        if mem == 512<<10:
-            assert int(re.search(rb'external_merge_passes=(\d+)', log)[1]) > 0, log
+        assert b'naming=msd_radix' in log and b'external_merge_passes=0 ' in log, log
+        assert int(re.search(rb'record_bytes=(\d+)', log)[1]) == 40*m, log
         run([rank, 'inverse', out/'parse.u64', d/'inverse', workers, 64<<20])
         inv = struct.unpack(f'<{m}Q', (d/'inverse').read_bytes()); order = sorted(range(m), key=inv.__getitem__)
         # Permutation + strictly increasing (first token, successor rank), END=0,
@@ -66,21 +66,27 @@ def main(front, rank):
                  random.Random(732).randbytes(8192).replace(b'\xff', b'\x00'), 65537*b'a']:
         check(front, rank, text)
     if len(os.sched_getaffinity(0)) >= 2: check(front, rank, witness, workers=2)
+    # These distinct 41- and 73-byte words have identical 16-byte prefixes.
+    # Repeat each, including nonuniform occurrence gaps: the representative
+    # must still be the earliest ordinal after the unstable MSD partition.
+    collision = (b','*24 + b'a'*32 + b','*24 + b'a'*64)*2 + b','*24
+    _, refs = check(front, rank, collision, workers=min(4, len(os.sched_getaffinity(0))))
+    assert {s+W for p,s,c in refs if c==2 and collision[p:p+16]==b','+b'a'*15} == {41,73}
     # Hits on both sides of a 64 KiB scan seam (including cross-seam
-    # windows); a run of one repeated type spans many local dictionaries and
-    # external naming runs. No cut may be invented in the long gap.
+    # windows); a run of one repeated type spans nominal lexical shard cuts.
+    # No cut may be invented in the long gap.
     block = 1 << 16
     seams = b'a'*(block-4) + b','*(block+17) + b'a'*(5*block+1) + b','*24
     for workers in (1, 4, 16):
         if workers <= len(os.sched_getaffinity(0)):
             check(front, rank, seams, workers=workers, mem=4<<20)
-    # Final-window and overlapping triggers, many sort runs.
-    check(front, rank, 320000*b',', mem=1<<20)
+    # Final-window and overlapping triggers; one prefix far exceeds the dial.
+    check(front, rank, 320000*b',', mem=512<<10)
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp); raw=d/'raw'; raw.write_bytes(witness); out=d/'a'; out.mkdir()
         assert b'scratch' in run([front,raw,out,1,64<<20,8*5+2048+40+24-1], False)
         raw.write_bytes(bytes(range(256))); out=d/'b'; out.mkdir()
         assert b'256' in run([front,raw,out,1,64<<20,64<<20], False)
-    print('PASS lexical tape, first references, census, histogram, parse suffix ranks, external naming and refusals')
+    print('PASS lexical tape, first references, census, histogram, parse suffix ranks, MSD naming and refusals')
 
 if __name__ == '__main__': main(*(Path(s).resolve() for s in sys.argv[1:]))
