@@ -1,0 +1,173 @@
+Final byte-naming qualification at 7ad7709c; excerpts; full command scripts and independent cmp protocol in radix-naming.md.
+
+[pins (git grep, PINS.md)]
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b
+
+[main baseline, fresh 100 MB -j1, SHA-256]
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  phrases.ref
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  inverse
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  histogram
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  vocab
+
+[radix 100 MB -j1; cmp each column vs main passed]
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=396317 max_residual=3367 external_merge_passes=0 scan_s=0.508707 root_s=0.173165 radix_s=0.252716 gather_s=0.146619 name_s=0.222483 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  phrases.ref
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  inverse
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  histogram
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  vocab
+
+[radix 100 MB -j16; cmp each column vs main passed]
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=0.401487 root_s=0.097732 radix_s=0.025671 gather_s=0.023866 name_s=0.089737 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  phrases.ref
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  inverse
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  histogram
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  vocab
+
+[radix 100 MB -j4; cmp each column vs main passed]
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=99080 max_residual=3367 external_merge_passes=0 scan_s=0.161098 root_s=0.062006 radix_s=0.064909 gather_s=0.047111 name_s=0.097531 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  phrases.ref
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  inverse
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  histogram
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  vocab
+
+[100 MB 4 MiB requested j4, OpenMP limited to 2 on parse alone; cmp each vs main passed]
+PFP_GATHER pages_touched=24395 page_faults_maj=300 text_accesses=24395 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=1619824 tail_spill_bytes=24826458 spill_operand_accesses=4980626 spill_operand_bytes=100860284 occurrences_gathered=769109 gathered_bytes=99918583 bytes_read_at_start=0 bytes_read_at_end=16384 bytes_written=266940416 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=20247 max_residual=3367 external_merge_passes=0 scan_s=0.259771 root_s=0.091513 radix_s=0.125325 gather_s=0.078778 name_s=0.119127 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+HEAD rows=3170531 tiles=128 distinct=2689467 max_group=3367 unresolved=627785 radix_passes=3 keys_above_u32=0 requested=4 team=4
+REFINE depth=2 unresolved=212120 max_group=3309
+REFINE depth=4 unresolved=95729 max_group=3209
+REFINE depth=8 unresolved=58393 max_group=3031
+REFINE depth=16 unresolved=35774 max_group=2745
+REFINE depth=32 unresolved=22810 max_group=2185
+REFINE depth=64 unresolved=15008 max_group=1112
+REFINE depth=128 unresolved=10046 max_group=345
+REFINE depth=256 unresolved=5448 max_group=86
+REFINE depth=512 unresolved=2136 max_group=2
+REFINE depth=1024 unresolved=272 max_group=2
+REFINE depth=2048 unresolved=0 max_group=0
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e  parse.u64
+0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc  phrases.ref
+afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67  inverse
+a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff  histogram
+4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19  vocab
+
+[p100 public]
+PFP_SCRATCH free=6807903334400 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/scratch/.xsa-pfp-09e4e778c8b3b753
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=24407 page_faults_maj=11967 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=28672 bytes_written=242110464 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=0.066970 root_s=0.039541 radix_s=0.018744 gather_s=0.019814 name_s=0.078591 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=3.644268 pipeline_elapsed_s=0.256663 cores=14.199 peak_rss_kib=231424
+PFP_ID_PARSE symbols=3170531 count_passes=1 trigger_scans=1 occurrences=101950 words=101505 owned_offsets=3162140 naming=msd_radix record_bytes=4078000 target_records=797 max_residual=29 external_merge_passes=0 scan_s=0.005264 root_s=0.001983 radix_s=0.002025 gather_s=0.005325 name_s=0.003324 scratch_peak=7329760 scratch_final=3251760 scratch_over=0
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=164569976 lift_scratch=80025848 free=97587440 descend=0
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=116.673032 pipeline_elapsed_s=21.515934 cores=5.423 peak_rss_kib=1111620
+PFP_CHILD_USAGE stage=stream-finish cpu_s=54.063849 pipeline_elapsed_s=22.581287 cores=2.394 peak_rss_kib=329188
+build --pfp: emit 22.581s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/index
+build --pfp: /mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/index (91598584 bytes); raw-to-prepared 1.060s
+Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/scratch -o /mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/index -m 1G -j 16 --consumers 4 -v"
+Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.02
+Maximum resident set size (kbytes): 1111620
+Major (requiring I/O) page faults: 28245
+Swaps: 0
+File system inputs: 195448
+File system outputs: 1221752
+Exit status: 0
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/index
+/mnt/nvme2n1/erikg/rname-final-mYlgOG/p100/index: OK
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+
+[small public]
+PFP_SCRATCH free=6801698066432 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/small/scratch/.xsa-pfp-88afe00515761d2a
+PFP_GRANT stage=parse bytes=268435456 source=-m discovered=0
+PFP_GATHER pages_touched=243999 page_faults_maj=249614 text_accesses=243999 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=132356800 tail_spill_bytes=352847881 spill_operand_accesses=99290416 spill_operand_bytes=1929516396 occurrences_gathered=11042905 gathered_bytes=999419033 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=2740846592 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=248313 max_residual=32183 external_merge_passes=0 scan_s=0.692020 root_s=0.429689 radix_s=0.192108 gather_s=0.270336 name_s=0.824562 scratch_peak=2133715112 scratch_final=862354072 scratch_over=133713782
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=36.309551 pipeline_elapsed_s=2.735659 cores=13.273 peak_rss_kib=2795520
+PFP_ID_PARSE symbols=31784026 count_passes=1 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 naming=msd_radix record_bytes=40959280 target_records=8000 max_residual=422 external_merge_passes=0 scan_s=0.045415 root_s=0.008205 radix_s=0.022393 gather_s=0.132530 name_s=0.029736 scratch_peak=73591408 scratch_final=32632128 scratch_over=0
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1309109776 lift_scratch=802164352 free=1012647175 descend=1
+PFP_ID_PARSE symbols=1023982 count_passes=1 trigger_scans=1 occurrences=33272 words=33255 owned_offsets=1023763 naming=msd_radix record_bytes=1330880 target_records=260 max_residual=3 external_merge_passes=0 scan_s=0.003190 root_s=0.000672 radix_s=0.000530 gather_s=0.002177 name_s=0.001471 scratch_peak=2395216 scratch_final=1064336 scratch_over=0
+PFP_CENSUS level=2 lower=1023982 upper=33272 words=33255 owned=1023763 direct_bytes=78708016 lift_scratch=25902576 free=980015047 descend=0
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=3034.467544 pipeline_elapsed_s=367.373863 cores=8.260 peak_rss_kib=2509792
+PFP_CHILD_USAGE stage=stream-finish cpu_s=662.803278 pipeline_elapsed_s=378.164058 cores=1.753 peak_rss_kib=2953808
+build --pfp: emit 378.164s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/small/index
+build --pfp: /mnt/nvme2n1/erikg/rname-final-mYlgOG/small/index (846903896 bytes); raw-to-prepared 111.766s
+Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/rname-final-mYlgOG/small/scratch -o /mnt/nvme2n1/erikg/rname-final-mYlgOG/small/index -m 256M -j 16 --consumers 4 -v"
+Elapsed (wall clock) time (h:mm:ss or m:ss): 8:13.89
+Maximum resident set size (kbytes): 3133800
+Major (requiring I/O) page faults: 457931
+Swaps: 0
+File system inputs: 4402952
+File system outputs: 23593120
+Exit status: 0
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme2n1/erikg/rname-final-mYlgOG/small/index
+/mnt/nvme2n1/erikg/rname-final-mYlgOG/small/index: OK
+
+[roomy public]
+PFP_SCRATCH free=6794586083328 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/scratch/.xsa-pfp-88afe00515761d2a
+PFP_GRANT stage=parse bytes=8589934592 source=-m discovered=0
+PFP_GATHER pages_touched=243999 page_faults_maj=252127 text_accesses=243999 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=4293106368 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999419033 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=2387996672 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=248313 max_residual=32183 external_merge_passes=0 scan_s=1.380962 root_s=0.508300 radix_s=0.266899 gather_s=0.326205 name_s=0.906998 scratch_peak=2133715112 scratch_final=862354072 scratch_over=133713782
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=50.882293 pipeline_elapsed_s=3.773480 cores=13.484 peak_rss_kib=2772996
+PFP_ID_PARSE symbols=31784026 count_passes=1 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 naming=msd_radix record_bytes=40959280 target_records=8000 max_residual=422 external_merge_passes=0 scan_s=2.130748 root_s=0.019525 radix_s=0.029155 gather_s=0.159694 name_s=0.044268 scratch_peak=73591408 scratch_final=32632128 scratch_over=0
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1309109776 lift_scratch=802164352 free=1012647175 descend=0
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=1464.603902 pipeline_elapsed_s=283.955146 cores=5.158 peak_rss_kib=9311696
+PFP_CHILD_USAGE stage=stream-finish cpu_s=673.516420 pipeline_elapsed_s=295.054120 cores=2.283 peak_rss_kib=2989184
+build --pfp: emit 295.054s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/index
+build --pfp: /mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/index (846903896 bytes); raw-to-prepared 14.734s
+Command being timed: "xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/scratch -o /mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/index -m 8G -j 16 --consumers 4 -v"
+Elapsed (wall clock) time (h:mm:ss or m:ss): 5:13.65
+Maximum resident set size (kbytes): 9311696
+Major (requiring I/O) page faults: 429916
+Swaps: 0
+File system inputs: 2449888
+File system outputs: 12751512
+Exit status: 0
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/index
+/mnt/nvme2n1/erikg/rname-final-mYlgOG/roomy/index: OK
+
+[1 GB direct j16 256M]
+PFP_GATHER pages_touched=243999 page_faults_maj=246827 text_accesses=243999 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=132356800 tail_spill_bytes=352847881 spill_operand_accesses=99290416 spill_operand_bytes=1929516396 occurrences_gathered=11042905 gathered_bytes=999419033 bytes_read_at_start=0 bytes_read_at_end=708608 bytes_written=2740846592 corpus_bytes=1000000665 amplification=0.001
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=248313 max_residual=32183 external_merge_passes=0 scan_s=0.952682 root_s=0.491330 radix_s=0.225855 gather_s=0.317476 name_s=0.887577 scratch_peak=2133715112 scratch_final=862354072 scratch_over=133713782
+PARSE_WAIT4 wall_s=3.220020 cpu_s=42.212820 cpu_pct=1310.95 rss_kib=2797612 majflt=246827 swaps=0 inblock=1384 oublock=5353224 exit=0
+
+[1 GB direct j16 8G]
+PFP_GATHER pages_touched=243999 page_faults_maj=261490 text_accesses=243999 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=4293106368 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999419033 bytes_read_at_start=0 bytes_read_at_end=1000034304 bytes_written=2387996672 corpus_bytes=1000000665 amplification=1.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=248313 max_residual=32183 external_merge_passes=0 scan_s=1.603293 root_s=0.471253 radix_s=0.206936 gather_s=0.428333 name_s=0.792204 scratch_peak=2133715112 scratch_final=862354072 scratch_over=133713782
+PARSE_WAIT4 wall_s=3.844570 cpu_s=49.963909 cpu_pct=1299.60 rss_kib=2781184 majflt=261490 swaps=0 inblock=1953192 oublock=4664064 exit=0
+
+[1 GB 256M separate non-timing memory sample]
+samples 377 period_s=0.025; KiB: VmRSS RssAnon RssFile VmSwap
+at largest sampled RSS: 2815596 1440 2814156 0
+independent column maxima: 2815596 1440 2814156 0
+
+[1 GB small / roomy cmp: all five columns and the container passed]
+1edd2abad3e0d74e67f8ebcf8b9f428e63708c2e8a5430e391ead5af1cd109f8  parse.u64
+efa0e6dbec1d110e4dfea8ef24462ebe8aff811f878c0981b5b64b086aa0e994  phrases.ref
+890855062487130f8552d040e76620d8f4209935988bd502fe3c2a7d3e9ef658  inverse
+8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4  histogram
+12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815  vocab
+
+[fixtures]
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+PASS lexical tape, first references, census, histogram, parse suffix ranks, MSD naming and refusals
+ranges 3 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges and refusal
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.896s
+
+OK
+build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; sha256=e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76 wall_s=0.271
