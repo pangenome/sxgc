@@ -335,6 +335,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         }
         bases[h+1]=words;
     }
+    // The head multiplicities have replaced the tail offsets. Do not keep a
+    // dead spill (or resident tail arena) live beside the growing reference file.
+    tails.data=nullptr;resident.reset();
+    if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
     for(U h=0;h<parts;++h)bases[h+1]+=bases[h];
     U k=bases.back(),owned=0,coverage=0,terms=0,placed=0;
     scratch.take(k*sizeof(Phrase));
@@ -352,7 +356,6 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     double name_s=omp_get_wtime()-t;
     check(terms==1 && placed==m && coverage==n && dict.size()==k*sizeof(Phrase),"PFP naming coverage");
     tape_map.close();records_map.close();scratch.live-=m*sizeof(Occ);
-    if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
     SpillOperands spill_total;
     for(const auto& r:spill_operands) {spill_total.accesses+=r.accesses;spill_total.bytes+=r.bytes;}
     U io_end=proc_io("read_bytes"), io_write_end=proc_io("write_bytes");
