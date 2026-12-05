@@ -95,10 +95,23 @@ IDs in lexical order, journaled by sha and scratch-scoped.
 
 Operator's rationale: "it's just like storing tokens." The tape is a token
 stream; phrases.ref is the occurrence table; the vocab is the type table.
-Measured at 100 GB: ~86 M types x ~5.5 B = ~0.5 GB = 0.5% of the corpus, each
-type reused ~200x. A type table is the same object every tokenized-corpus
-pipeline stores, and it is not a copy of the text: no order, no positions, no
-occurrence structure.
+CORRECTED 2026-12-05 (an investigation caught wrong arithmetic in this
+paragraph): the 100 GB parse has 2,062,573,925 distinct types against
+3,181,334,488 occurrences - 1.54 occurrences per type. Level-1 phrases BARELY
+dedup on this corpus; the type table is ~1x the corpus with offsets, not 0.5%,
+and the vocab's win is ACCESS LOCALITY (rank order ~ lexical ID order ->
+near-sequential reads), never size. The 100 MB/1 GB anchors measured the same
+profile (1.18-1.25 occurrences/type; vocab 1.34-1.39x raw) - the vocab lane
+reported that honestly; the "86 M types, 200x reuse" here was extrapolation
+from a misread journal field (dictionary= is v.stats.groups, the TYPE COUNT,
+not bytes). The level-1 dictionary is near-unique on the Pile; the corpus's
+repetition lives at the recursive level (repeated ID-blocks), consistent with
+"recursion compresses the tape, not the work" and with the census's w=174
+deep keys. The vocab's 100 GB byte count lands in the running rehearsal's
+journal (PFP_VOCAB_GATHER). A type table is still the same object every
+tokenized-corpus pipeline stores: no order, no positions, no occurrence
+structure - but its size follows Heaps-style type growth, and on this corpus
+that is nearly linear.
 
 Consequence (the emit obeys "the parse is the tape" fully): a row's context
 byte resolves as a dictionary descent vocab[phrase_id(z)][off-1] (or the
