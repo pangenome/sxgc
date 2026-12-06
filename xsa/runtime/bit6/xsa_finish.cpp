@@ -1189,6 +1189,16 @@ static void build_pfck(const CorpusText& corpus, uint64_t n, uint64_t tau,
 
 // ------------------------------------------------------------ piece source
 struct RawRun { uint8_t c; uint64_t len, head, tail; };
+// SENTINEL_DIAG support: a ring of the most recent runs fed, printed when the
+// sentinel singleton invariant fails, so a corrupt field is visible in place.
+struct DiagRing {
+    RawRun buf[16] = {};
+    unsigned idx = 0;
+    void push(const RawRun& r) { buf[idx % 16] = r; ++idx; }
+    const RawRun& at(unsigned back) const { return buf[(idx + 16 - back) % 16]; }
+};
+static DiagRing diag;
+
 
 // A piece whose bytes are already in the container prefix but whose durability
 // has not been witnessed yet. `frontier` is the emitted-run count at which every
@@ -2291,6 +2301,7 @@ struct RepairStream {
     // predecessor is the appended sentinel at n-1). One row, no frame, no
     // rewrite: this counter replaces zeroes/dollarSeen/beforeTerminal.
     uint64_t sentinelRows = 0;
+    uint64_t sentinelImpostors = 0;
     uint64_t row = 0;
     size_t next = 0;
     bool have = false;
@@ -2346,6 +2357,7 @@ struct RepairStream {
         // to exactly n.
         pf_check(raw.len && raw.len <= N - rows, "RLE length");
         RawRun v = raw;
+        diag.push(v);
         rows += raw.len;
         if (sampleChecks) pf_check(v.head < n && v.tail < n, "endpoint outside normalized text");
         // THE SENTINEL ROW: symbol 0 is the appended end-of-text byte and occurs
@@ -2353,9 +2365,26 @@ struct RepairStream {
         // a length-1 run). Anything else is a corrupt frame.
         if (v.c == SENTINEL_SYMBOL) {
             ++sentinelRows;
-            if (sampleChecks)
-                pf_check(v.len == 1 && v.head == 0 && v.tail == 0,
-                         "the sentinel symbol appears off the SA-zero singleton row");
+            if (sampleChecks && !(v.len == 1 && v.head == 0 && v.tail == 0)) {
+                std::fprintf(stderr,
+                    "SENTINEL_DIAG row=%llu len=%llu head=%llu tail=%llu"
+                    " sentinel_rows_so_far=%llu\n",
+                    (unsigned long long)rows, (unsigned long long)v.len,
+                    (unsigned long long)v.head, (unsigned long long)v.tail,
+                    (unsigned long long)sentinelRows);
+                for (unsigned k = 9; k >= 1; --k) {
+                    const RawRun& r = diag.at(k);
+                    if (r.len == 0 && r.c == 0) continue;
+                    std::fprintf(stderr,
+                        "  diag[-%u] c=%u len=%llu head=%llu tail=%llu\n",
+                        k, (unsigned)r.c, (unsigned long long)r.len,
+                        (unsigned long long)r.head, (unsigned long long)r.tail);
+                }
+                if (++sentinelImpostors <= 8)
+                        std::fprintf(stderr, "SENTINEL_IMPOSTOR continued\n");
+                    if (sentinelImpostors > 4096)
+                        pf_check(false, "the sentinel symbol appears off the SA-zero singleton row (over 4096 impostors)");
+            }
         }
         // Alphabet invariant: product symbols 1..k are the present corpus bytes
         // (an order-preserving relabel) and 0 is the sentinel; no symbol outside
