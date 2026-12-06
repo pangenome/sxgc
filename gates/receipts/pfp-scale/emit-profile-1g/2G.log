@@ -1,0 +1,499 @@
+PFP_SCRATCH free=2228051357696 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/scratch/.xsa-pfp-88afe00515761d2a
+RESUME_RERUN stage=parse reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=parse reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=parse bytes=2147483648 source=-m discovered=0
+PFP_GATHER pages_touched=243984 page_faults_maj=0 text_accesses=243984 corpus_sweeps=2 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=1878647040 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999357593 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=2818863104 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 initial_phrase_runs=2 external_merge_passes=0 resident_occurrences=12711529 spilled_occurrences=19072497 sort_calls=4 scan_s=10.301066 sort_s=4.904804(part=1.253965 level=2.575399) merge_s=0.000001 name_s=12.833861 scratch_peak=1625253952 scratch_final=862354072 scratch_over=0
+build --pfp: parse 28.759s
+RESUME_RERUN stage=rank reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=rank reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=rank bytes=2147483648 source=-m discovered=0
+PFP_GATHER pages_touched=16643 page_faults_maj=0 text_accesses=16643 corpus_sweeps=2 tied_keys=11804 tied_occurrences=35359 tail_bytes=10106096 tail_budget=1892309256 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=35359 gathered_bytes=68169728 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=40824832 corpus_bytes=254272208 amplification=0.000
+PFP_ID_PARSE symbols=31784026 count_passes=1 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=1023982 spilled_occurrences=0 sort_calls=2 scan_s=0.300336 sort_s=0.261450(part=0.106936 level=0.109839) merge_s=0.000000 name_s=0.417822 scratch_peak=32632128 scratch_final=32632128 scratch_over=0
+build --pfp: parse P1 0.917s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=802164352 free=1012647175 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1292332560
+HEAD rows=31784026 tiles=256 distinct=25336659 max_group=32183 unresolved=7922266 radix_passes=4 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=2651104 max_group=31628
+REFINE depth=4 unresolved=1123043 max_group=30571
+REFINE depth=8 unresolved=683794 max_group=28506
+REFINE depth=16 unresolved=409304 max_group=24707
+REFINE depth=32 unresolved=244604 max_group=17448
+REFINE depth=64 unresolved=146441 max_group=4733
+REFINE depth=128 unresolved=88515 max_group=932
+REFINE depth=256 unresolved=52363 max_group=387
+REFINE depth=512 unresolved=27972 max_group=350
+REFINE depth=1024 unresolved=12271 max_group=277
+REFINE depth=2048 unresolved=3739 max_group=131
+REFINE depth=4096 unresolved=0 max_group=0
+build --pfp: rank P1 0.815s
+RESUME_RERUN stage=emit reason=no_receipt
+RESUME_EMIT_MID_STAGE stage=emit unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true
+RESUME_EMIT_ONE_PASS rows=1000000666 checkpoint=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/scratch/.xsa-pfp-88afe00515761d2a/emit.checkpoint row_bytes_on_disk=0 durable_prefix=none
+PFP_GRANT stage=emit bytes=2147483648 source=-m discovered=0
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+PFP_ROW_ARENA base=1463158521 guess_slots=14256773 slots=14245944 shrunk=1 arena=2147483233 grant=2147483648
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=5 want=65536
+PFP_PAYLOAD path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/scratch/.xsa-pfp-88afe00515761d2a/columns/postings fresh_name=0 extent=1284524912
+PFP_RADIX_NOTE w=7 lo=595638507272421921 hi=595638507272421922 bucket=13276299 target=890372 action=keep_whole
+PFP_RADIX_NOTE w=7 lo=598422883052868198 hi=598422883052868199 bucket=1016000 target=890372 action=keep_whole
+PFP_RADIX_NOTE w=7 lo=830283979834285102 hi=830283979834285103 bucket=2731546 target=890372 action=keep_whole
+PFP_RADIX_NOTE w=7 lo=2021238906860915745 hi=2021238906860915746 bucket=927036 target=890372 action=keep_whole
+PFP_RADIX w=7 buckets=67648 ranges=1639 max_bucket=13276299 depth_passes=6 grant=2147483648 dictionary=25336659 census_bytes=2994466979 census_s=43.635229 refined_offsets=1118108418 census_posting_bytes=1469269784 posting_extent=1541356600 posting_peak=1541356600 source=rank_view_heads root_offsets=938179281 root_census_s=2.291498 census_unit=logical_key_bytes
+PFP_POSTING_RAM bytes=0 limit=342162743 extent=1541356600
+PFP_WITNESS_RESERVE bytes=125000084 arena=2147389221 grant=2147483648
+PFP_LOCAL_PLAN bands=1639 leaves=1642 scans=2 equal_classes=0 realized_slots=11655706
+XSA_FINISH_CHI_BITMAP bytes=125000084 mmap=1 peak_rss_kb=16384 entries=0 duplicates=0 storage=anonymous
+PFP_ORDER_WAVE wave=1 waves=1 ranges=8 slices=2765 lanes=8 units=4275102 units_per_lane_mean=534387.75 units_per_lane_max=543605 wave_wall=1.982246 cat_wait=0.000138 refused_job=8
+PFP_EMIT_CHECKPOINT range=8 rows=4633125 seam_p=943505634 seam_len=28 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=2 waves=2 ranges=8 slices=1572 lanes=8 units=2445535 units_per_lane_mean=305691.88 units_per_lane_max=315191 wave_wall=0.933081 cat_wait=0.000080 refused_job=8
+PFP_EMIT_CHECKPOINT range=16 rows=7397931 seam_p=635842792 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=3 waves=3 ranges=8 slices=3091 lanes=8 units=4799356 units_per_lane_mean=599919.50 units_per_lane_max=634295 wave_wall=1.981898 cat_wait=0.000152 refused_job=8
+PFP_EMIT_CHECKPOINT range=24 rows=12442022 seam_p=178048539 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=4 waves=4 ranges=4 slices=98 lanes=8 units=146993 units_per_lane_mean=18374.12 units_per_lane_max=20963 wave_wall=0.038570 cat_wait=0.002461 refused_job=8
+PFP_EMIT_CHECKPOINT range=28 rows=12596508 seam_p=178048535 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=5 waves=5 ranges=1 slices=7498 lanes=8 units=11631140 units_per_lane_mean=1453892.50 units_per_lane_max=1485926 wave_wall=2.384071 cat_wait=0.000351 refused_job=8
+PFP_EMIT_CHECKPOINT range=29 rows=25351279 seam_p=145555524 seam_len=209 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=6 waves=6 ranges=8 slices=3373 lanes=8 units=5341470 units_per_lane_mean=667683.75 units_per_lane_max=692067 wave_wall=1.361374 cat_wait=0.000167 refused_job=8
+PFP_EMIT_CHECKPOINT range=37 rows=31569287 seam_p=414636417 seam_len=523 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=7 waves=7 ranges=8 slices=3292 lanes=8 units=5096161 units_per_lane_mean=637020.12 units_per_lane_max=658655 wave_wall=1.575264 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=45 rows=37326237 seam_p=355863651 seam_len=33 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=8 waves=8 ranges=8 slices=3757 lanes=8 units=5789410 units_per_lane_mean=723676.25 units_per_lane_max=729223 wave_wall=2.739374 cat_wait=0.000205 refused_job=8
+PFP_EMIT_CHECKPOINT range=53 rows=43477011 seam_p=941529562 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=9 waves=9 ranges=8 slices=3522 lanes=8 units=5423204 units_per_lane_mean=677900.50 units_per_lane_max=691013 wave_wall=2.796118 cat_wait=0.000177 refused_job=8
+PFP_EMIT_CHECKPOINT range=61 rows=49234119 seam_p=136881138 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=10 waves=10 ranges=8 slices=3244 lanes=8 units=5046202 units_per_lane_mean=630775.25 units_per_lane_max=635748 wave_wall=2.495312 cat_wait=0.000173 refused_job=8
+PFP_EMIT_CHECKPOINT range=69 rows=54560565 seam_p=818566427 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=11 waves=11 ranges=8 slices=2954 lanes=8 units=4569213 units_per_lane_mean=571151.62 units_per_lane_max=582437 wave_wall=2.014535 cat_wait=0.000149 refused_job=8
+PFP_EMIT_CHECKPOINT range=77 rows=59392955 seam_p=794302408 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=12 waves=12 ranges=8 slices=2605 lanes=8 units=4051859 units_per_lane_mean=506482.38 units_per_lane_max=516953 wave_wall=1.796852 cat_wait=0.000135 refused_job=8
+PFP_EMIT_CHECKPOINT range=85 rows=63696129 seam_p=570614857 seam_len=40 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=13 waves=13 ranges=8 slices=3463 lanes=8 units=5419825 units_per_lane_mean=677478.12 units_per_lane_max=691669 wave_wall=2.583499 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=93 rows=69498396 seam_p=625062326 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=14 waves=14 ranges=8 slices=2693 lanes=8 units=4230334 units_per_lane_mean=528791.75 units_per_lane_max=532897 wave_wall=2.141772 cat_wait=0.000153 refused_job=8
+PFP_EMIT_CHECKPOINT range=101 rows=73952594 seam_p=397743761 seam_len=31 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=15 waves=15 ranges=8 slices=2603 lanes=8 units=4085730 units_per_lane_mean=510716.25 units_per_lane_max=517222 wave_wall=2.097273 cat_wait=0.000138 refused_job=8
+PFP_EMIT_CHECKPOINT range=109 rows=78252664 seam_p=145898110 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=16 waves=16 ranges=8 slices=3095 lanes=8 units=4948431 units_per_lane_mean=618553.88 units_per_lane_max=666234 wave_wall=2.633297 cat_wait=0.000162 refused_job=8
+PFP_EMIT_CHECKPOINT range=117 rows=83519386 seam_p=603999470 seam_len=25 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=17 waves=17 ranges=8 slices=2667 lanes=8 units=4187156 units_per_lane_mean=523394.50 units_per_lane_max=533857 wave_wall=2.404023 cat_wait=0.000133 refused_job=8
+PFP_EMIT_CHECKPOINT range=125 rows=87937168 seam_p=428985269 seam_len=40 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=18 waves=18 ranges=8 slices=2472 lanes=8 units=3964950 units_per_lane_mean=495618.75 units_per_lane_max=512008 wave_wall=1.906171 cat_wait=0.000139 refused_job=8
+PFP_EMIT_CHECKPOINT range=133 rows=92157030 seam_p=868289041 seam_len=20 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=19 waves=19 ranges=8 slices=3253 lanes=8 units=5111196 units_per_lane_mean=638899.50 units_per_lane_max=652229 wave_wall=2.531615 cat_wait=0.000167 refused_job=8
+PFP_EMIT_CHECKPOINT range=141 rows=97559030 seam_p=203580596 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=20 waves=20 ranges=8 slices=2234 lanes=8 units=3490961 units_per_lane_mean=436370.12 units_per_lane_max=450905 wave_wall=1.719192 cat_wait=0.000114 refused_job=8
+PFP_EMIT_CHECKPOINT range=149 rows=101262220 seam_p=580178495 seam_len=61 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=21 waves=21 ranges=8 slices=2696 lanes=8 units=4223441 units_per_lane_mean=527930.12 units_per_lane_max=536221 wave_wall=2.140478 cat_wait=0.000138 refused_job=8
+PFP_EMIT_CHECKPOINT range=157 rows=105684427 seam_p=706313893 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=22 waves=22 ranges=8 slices=3012 lanes=8 units=4749442 units_per_lane_mean=593680.25 units_per_lane_max=640082 wave_wall=2.388271 cat_wait=0.000152 refused_job=8
+PFP_EMIT_CHECKPOINT range=165 rows=110661088 seam_p=387435937 seam_len=13 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=23 waves=23 ranges=8 slices=2633 lanes=8 units=4159695 units_per_lane_mean=519961.88 units_per_lane_max=534803 wave_wall=2.225673 cat_wait=0.000131 refused_job=8
+PFP_EMIT_CHECKPOINT range=173 rows=115069312 seam_p=95440556 seam_len=55 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=24 waves=24 ranges=8 slices=2843 lanes=8 units=4436602 units_per_lane_mean=554575.25 units_per_lane_max=580976 wave_wall=2.214529 cat_wait=0.000144 refused_job=8
+PFP_EMIT_CHECKPOINT range=181 rows=119709114 seam_p=428985335 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=25 waves=25 ranges=8 slices=2508 lanes=8 units=3915924 units_per_lane_mean=489490.50 units_per_lane_max=509490 wave_wall=1.939512 cat_wait=0.000125 refused_job=8
+PFP_EMIT_CHECKPOINT range=189 rows=123834102 seam_p=428981908 seam_len=45 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=26 waves=26 ranges=8 slices=2092 lanes=8 units=3270455 units_per_lane_mean=408806.88 units_per_lane_max=426497 wave_wall=1.635467 cat_wait=0.000109 refused_job=8
+PFP_EMIT_CHECKPOINT range=197 rows=127296627 seam_p=685459130 seam_len=13 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=27 waves=27 ranges=8 slices=1893 lanes=8 units=3002393 units_per_lane_mean=375299.12 units_per_lane_max=395459 wave_wall=1.555086 cat_wait=0.000098 refused_job=8
+PFP_EMIT_CHECKPOINT range=205 rows=130485533 seam_p=115279202 seam_len=62 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=28 waves=28 ranges=8 slices=2229 lanes=8 units=3524396 units_per_lane_mean=440549.50 units_per_lane_max=459994 wave_wall=1.771417 cat_wait=0.000114 refused_job=8
+PFP_EMIT_CHECKPOINT range=213 rows=134205834 seam_p=349096014 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=29 waves=29 ranges=8 slices=2790 lanes=8 units=4406515 units_per_lane_mean=550814.38 units_per_lane_max=571553 wave_wall=2.530958 cat_wait=0.000164 refused_job=8
+PFP_EMIT_CHECKPOINT range=221 rows=138846817 seam_p=725401596 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=30 waves=30 ranges=8 slices=2421 lanes=8 units=3819299 units_per_lane_mean=477412.38 units_per_lane_max=481117 wave_wall=1.859711 cat_wait=0.000124 refused_job=8
+PFP_EMIT_CHECKPOINT range=229 rows=142896104 seam_p=119373414 seam_len=44 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=31 waves=31 ranges=8 slices=3602 lanes=8 units=5651040 units_per_lane_mean=706380.00 units_per_lane_max=718459 wave_wall=2.859622 cat_wait=0.000184 refused_job=8
+PFP_EMIT_CHECKPOINT range=237 rows=148830050 seam_p=790261485 seam_len=41 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=32 waves=32 ranges=8 slices=2180 lanes=8 units=3475470 units_per_lane_mean=434433.75 units_per_lane_max=453253 wave_wall=1.718609 cat_wait=0.000114 refused_job=8
+PFP_EMIT_CHECKPOINT range=245 rows=152486493 seam_p=416463719 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=33 waves=33 ranges=8 slices=1882 lanes=8 units=2978595 units_per_lane_mean=372324.38 units_per_lane_max=388927 wave_wall=1.687051 cat_wait=0.000096 refused_job=8
+PFP_EMIT_CHECKPOINT range=253 rows=155614484 seam_p=741887658 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=34 waves=34 ranges=8 slices=3263 lanes=8 units=5356211 units_per_lane_mean=669526.38 units_per_lane_max=685076 wave_wall=2.765928 cat_wait=0.000176 refused_job=8
+PFP_EMIT_CHECKPOINT range=261 rows=161317747 seam_p=174220055 seam_len=46 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=35 waves=35 ranges=8 slices=2908 lanes=8 units=4584744 units_per_lane_mean=573093.00 units_per_lane_max=582495 wave_wall=2.429127 cat_wait=0.000148 refused_job=8
+PFP_EMIT_CHECKPOINT range=269 rows=166151286 seam_p=918927585 seam_len=40 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=36 waves=36 ranges=8 slices=2520 lanes=8 units=3973946 units_per_lane_mean=496743.25 units_per_lane_max=508334 wave_wall=2.034135 cat_wait=0.000131 refused_job=8
+PFP_EMIT_CHECKPOINT range=277 rows=170360275 seam_p=802464644 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=37 waves=37 ranges=8 slices=1824 lanes=8 units=2877912 units_per_lane_mean=359739.00 units_per_lane_max=363488 wave_wall=1.468075 cat_wait=0.000127 refused_job=8
+PFP_EMIT_CHECKPOINT range=285 rows=173359844 seam_p=940032161 seam_len=59 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=38 waves=38 ranges=8 slices=1364 lanes=8 units=2171391 units_per_lane_mean=271423.88 units_per_lane_max=278052 wave_wall=1.252193 cat_wait=0.000071 refused_job=8
+PFP_EMIT_CHECKPOINT range=293 rows=175668731 seam_p=287046491 seam_len=101 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=39 waves=39 ranges=8 slices=2497 lanes=8 units=3872965 units_per_lane_mean=484120.62 units_per_lane_max=493453 wave_wall=1.964531 cat_wait=0.000137 refused_job=8
+PFP_EMIT_CHECKPOINT range=301 rows=179776655 seam_p=716505154 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=40 waves=40 ranges=8 slices=3862 lanes=8 units=5985211 units_per_lane_mean=748151.38 units_per_lane_max=758119 wave_wall=2.284362 cat_wait=0.000197 refused_job=8
+PFP_EMIT_CHECKPOINT range=309 rows=186262668 seam_p=666302614 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=41 waves=41 ranges=8 slices=3885 lanes=8 units=5984074 units_per_lane_mean=748009.25 units_per_lane_max=755035 wave_wall=2.597263 cat_wait=0.000198 refused_job=8
+PFP_EMIT_CHECKPOINT range=317 rows=192673518 seam_p=11517862 seam_len=27 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=42 waves=42 ranges=8 slices=4099 lanes=8 units=6319738 units_per_lane_mean=789967.25 units_per_lane_max=798507 wave_wall=2.792776 cat_wait=0.000209 refused_job=8
+PFP_EMIT_CHECKPOINT range=325 rows=199403911 seam_p=225172530 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=43 waves=43 ranges=8 slices=3335 lanes=8 units=5189621 units_per_lane_mean=648702.62 units_per_lane_max=661245 wave_wall=2.682113 cat_wait=0.000169 refused_job=8
+PFP_EMIT_CHECKPOINT range=333 rows=204851417 seam_p=877706990 seam_len=37 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=44 waves=44 ranges=8 slices=1653 lanes=8 units=2581023 units_per_lane_mean=322627.88 units_per_lane_max=338020 wave_wall=1.047135 cat_wait=0.000081 refused_job=8
+PFP_EMIT_CHECKPOINT range=341 rows=207571947 seam_p=850684586 seam_len=169 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=45 waves=45 ranges=8 slices=2988 lanes=8 units=4598059 units_per_lane_mean=574757.38 units_per_lane_max=591142 wave_wall=1.080590 cat_wait=0.000140 refused_job=8
+PFP_EMIT_CHECKPOINT range=349 rows=212372213 seam_p=728651883 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=46 waves=46 ranges=8 slices=2647 lanes=8 units=4099414 units_per_lane_mean=512426.75 units_per_lane_max=520110 wave_wall=2.072816 cat_wait=0.000153 refused_job=8
+PFP_EMIT_CHECKPOINT range=357 rows=216664899 seam_p=331723 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=47 waves=47 ranges=8 slices=4032 lanes=8 units=6305682 units_per_lane_mean=788210.25 units_per_lane_max=801595 wave_wall=3.204728 cat_wait=0.000210 refused_job=8
+PFP_EMIT_CHECKPOINT range=365 rows=223285607 seam_p=465349344 seam_len=20 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=48 waves=48 ranges=8 slices=4237 lanes=8 units=6526880 units_per_lane_mean=815860.00 units_per_lane_max=823216 wave_wall=2.593582 cat_wait=0.000224 refused_job=8
+PFP_EMIT_CHECKPOINT range=373 rows=230529300 seam_p=188942989 seam_len=88 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=49 waves=49 ranges=8 slices=4209 lanes=8 units=6465247 units_per_lane_mean=808155.88 units_per_lane_max=826095 wave_wall=3.035350 cat_wait=0.000218 refused_job=8
+PFP_EMIT_CHECKPOINT range=381 rows=237369066 seam_p=562135820 seam_len=127 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=50 waves=50 ranges=8 slices=4438 lanes=8 units=6823536 units_per_lane_mean=852942.00 units_per_lane_max=876692 wave_wall=3.443404 cat_wait=0.000226 refused_job=8
+PFP_EMIT_CHECKPOINT range=389 rows=244547878 seam_p=436878202 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=51 waves=51 ranges=8 slices=4313 lanes=8 units=6632716 units_per_lane_mean=829089.50 units_per_lane_max=847318 wave_wall=3.048057 cat_wait=0.000219 refused_job=8
+PFP_EMIT_CHECKPOINT range=397 rows=251759049 seam_p=7952518 seam_len=56 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=52 waves=52 ranges=8 slices=3990 lanes=8 units=6152612 units_per_lane_mean=769076.50 units_per_lane_max=784190 wave_wall=2.311094 cat_wait=0.000203 refused_job=8
+PFP_EMIT_CHECKPOINT range=405 rows=258505570 seam_p=884221730 seam_len=26 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=53 waves=53 ranges=8 slices=4318 lanes=8 units=6662010 units_per_lane_mean=832751.25 units_per_lane_max=839633 wave_wall=2.597539 cat_wait=0.000221 refused_job=8
+PFP_EMIT_CHECKPOINT range=413 rows=265775986 seam_p=915153756 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=54 waves=54 ranges=8 slices=4264 lanes=8 units=6602194 units_per_lane_mean=825274.25 units_per_lane_max=836137 wave_wall=2.562930 cat_wait=0.000229 refused_job=8
+PFP_EMIT_CHECKPOINT range=421 rows=272859529 seam_p=293552599 seam_len=51 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=55 waves=55 ranges=8 slices=4295 lanes=8 units=6609916 units_per_lane_mean=826239.50 units_per_lane_max=833546 wave_wall=2.726263 cat_wait=0.000226 refused_job=8
+PFP_EMIT_CHECKPOINT range=429 rows=280078503 seam_p=350522087 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=56 waves=56 ranges=8 slices=4300 lanes=8 units=6625595 units_per_lane_mean=828199.38 units_per_lane_max=834735 wave_wall=2.600309 cat_wait=0.000220 refused_job=8
+PFP_EMIT_CHECKPOINT range=437 rows=287344757 seam_p=125928689 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=57 waves=57 ranges=8 slices=3218 lanes=8 units=5032593 units_per_lane_mean=629074.12 units_per_lane_max=654406 wave_wall=2.004783 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=445 rows=292752372 seam_p=576128106 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=58 waves=58 ranges=8 slices=4440 lanes=8 units=6874729 units_per_lane_mean=859341.12 units_per_lane_max=875376 wave_wall=2.618545 cat_wait=0.000234 refused_job=8
+PFP_EMIT_CHECKPOINT range=453 rows=300331482 seam_p=587832533 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=59 waves=59 ranges=8 slices=3389 lanes=8 units=5243127 units_per_lane_mean=655390.88 units_per_lane_max=663533 wave_wall=1.990088 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=461 rows=305895591 seam_p=487055792 seam_len=32 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=60 waves=60 ranges=8 slices=3738 lanes=8 units=5789148 units_per_lane_mean=723643.50 units_per_lane_max=734518 wave_wall=2.083896 cat_wait=0.000189 refused_job=8
+PFP_EMIT_CHECKPOINT range=469 rows=312095382 seam_p=627633387 seam_len=20 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=61 waves=61 ranges=8 slices=2256 lanes=8 units=3472619 units_per_lane_mean=434077.38 units_per_lane_max=441327 wave_wall=1.302511 cat_wait=0.000115 refused_job=8
+PFP_EMIT_CHECKPOINT range=477 rows=315787543 seam_p=979135184 seam_len=68 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=62 waves=62 ranges=8 slices=3331 lanes=8 units=5160491 units_per_lane_mean=645061.38 units_per_lane_max=651573 wave_wall=2.168480 cat_wait=0.000164 refused_job=8
+PFP_EMIT_CHECKPOINT range=485 rows=321278121 seam_p=437363252 seam_len=29 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=63 waves=63 ranges=8 slices=2599 lanes=8 units=4017952 units_per_lane_mean=502244.00 units_per_lane_max=508766 wave_wall=1.484204 cat_wait=0.000130 refused_job=8
+PFP_EMIT_CHECKPOINT range=493 rows=325555910 seam_p=527190478 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=64 waves=64 ranges=8 slices=2803 lanes=8 units=4372507 units_per_lane_mean=546563.38 units_per_lane_max=564407 wave_wall=1.399513 cat_wait=0.000136 refused_job=8
+PFP_EMIT_CHECKPOINT range=501 rows=330179240 seam_p=916168499 seam_len=36 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=65 waves=65 ranges=8 slices=2500 lanes=8 units=3874966 units_per_lane_mean=484370.75 units_per_lane_max=496148 wave_wall=1.350646 cat_wait=0.000125 refused_job=8
+PFP_EMIT_CHECKPOINT range=509 rows=334286196 seam_p=942174887 seam_len=29 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=66 waves=66 ranges=8 slices=3229 lanes=8 units=4996672 units_per_lane_mean=624584.00 units_per_lane_max=638088 wave_wall=1.899265 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=517 rows=339586264 seam_p=851091292 seam_len=25 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=67 waves=67 ranges=8 slices=2639 lanes=8 units=4096032 units_per_lane_mean=512004.00 units_per_lane_max=525965 wave_wall=1.520839 cat_wait=0.000133 refused_job=8
+PFP_EMIT_CHECKPOINT range=525 rows=343900288 seam_p=113365829 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=68 waves=68 ranges=8 slices=3170 lanes=8 units=4924883 units_per_lane_mean=615610.38 units_per_lane_max=624146 wave_wall=1.815224 cat_wait=0.000162 refused_job=8
+PFP_EMIT_CHECKPOINT range=533 rows=349119830 seam_p=946752578 seam_len=43 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=69 waves=69 ranges=8 slices=1736 lanes=8 units=2720023 units_per_lane_mean=340002.88 units_per_lane_max=348700 wave_wall=1.159789 cat_wait=0.000088 refused_job=8
+PFP_EMIT_CHECKPOINT range=541 rows=352059909 seam_p=428983404 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=70 waves=70 ranges=8 slices=2675 lanes=8 units=4146668 units_per_lane_mean=518333.50 units_per_lane_max=530464 wave_wall=1.501050 cat_wait=0.000135 refused_job=8
+PFP_EMIT_CHECKPOINT range=549 rows=356458369 seam_p=527673840 seam_len=58 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=71 waves=71 ranges=8 slices=3695 lanes=8 units=5770745 units_per_lane_mean=721343.12 units_per_lane_max=743306 wave_wall=1.943027 cat_wait=0.000187 refused_job=8
+PFP_EMIT_CHECKPOINT range=557 rows=362670398 seam_p=314199884 seam_len=33 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=72 waves=72 ranges=8 slices=3028 lanes=8 units=4668224 units_per_lane_mean=583528.00 units_per_lane_max=593942 wave_wall=1.489782 cat_wait=0.000150 refused_job=8
+PFP_EMIT_CHECKPOINT range=565 rows=367645770 seam_p=135060227 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=73 waves=73 ranges=8 slices=2215 lanes=8 units=3431636 units_per_lane_mean=428954.50 units_per_lane_max=436369 wave_wall=1.077123 cat_wait=0.000110 refused_job=8
+PFP_EMIT_CHECKPOINT range=573 rows=371322658 seam_p=839132199 seam_len=27 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=74 waves=74 ranges=8 slices=2547 lanes=8 units=3936065 units_per_lane_mean=492008.12 units_per_lane_max=498540 wave_wall=1.409273 cat_wait=0.000129 refused_job=8
+PFP_EMIT_CHECKPOINT range=581 rows=375508165 seam_p=918629677 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=75 waves=75 ranges=8 slices=2846 lanes=8 units=4407540 units_per_lane_mean=550942.50 units_per_lane_max=559412 wave_wall=1.542440 cat_wait=0.000151 refused_job=8
+PFP_EMIT_CHECKPOINT range=589 rows=380226265 seam_p=22425363 seam_len=96 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=76 waves=76 ranges=8 slices=2192 lanes=8 units=3483181 units_per_lane_mean=435397.62 units_per_lane_max=458726 wave_wall=1.039644 cat_wait=0.000122 refused_job=8
+PFP_EMIT_CHECKPOINT range=597 rows=384000771 seam_p=319532295 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=77 waves=77 ranges=8 slices=2636 lanes=8 units=4085688 units_per_lane_mean=510711.00 units_per_lane_max=525061 wave_wall=1.392703 cat_wait=0.000176 refused_job=8
+PFP_EMIT_CHECKPOINT range=605 rows=388375191 seam_p=675673947 seam_len=117 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=78 waves=78 ranges=8 slices=3404 lanes=8 units=5273636 units_per_lane_mean=659204.50 units_per_lane_max=664659 wave_wall=1.943490 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=613 rows=393942261 seam_p=495355419 seam_len=10 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=79 waves=79 ranges=8 slices=2723 lanes=8 units=4213262 units_per_lane_mean=526657.75 units_per_lane_max=532784 wave_wall=1.619873 cat_wait=0.000146 refused_job=8
+PFP_EMIT_CHECKPOINT range=621 rows=398365660 seam_p=731359126 seam_len=10 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=80 waves=80 ranges=8 slices=3260 lanes=8 units=5063667 units_per_lane_mean=632958.38 units_per_lane_max=643890 wave_wall=1.978576 cat_wait=0.000173 refused_job=8
+PFP_EMIT_CHECKPOINT range=629 rows=403764739 seam_p=344865107 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=81 waves=81 ranges=8 slices=3035 lanes=8 units=4731126 units_per_lane_mean=591390.75 units_per_lane_max=599296 wave_wall=1.612657 cat_wait=0.000153 refused_job=8
+PFP_EMIT_CHECKPOINT range=637 rows=408809074 seam_p=185691578 seam_len=42 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=82 waves=82 ranges=8 slices=2778 lanes=8 units=4310081 units_per_lane_mean=538760.12 units_per_lane_max=547300 wave_wall=1.435800 cat_wait=0.000141 refused_job=8
+PFP_EMIT_CHECKPOINT range=645 rows=413394272 seam_p=94932350 seam_len=117 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=83 waves=83 ranges=8 slices=3542 lanes=8 units=5482722 units_per_lane_mean=685340.25 units_per_lane_max=693537 wave_wall=2.156311 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=653 rows=419232426 seam_p=115602785 seam_len=39 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=84 waves=84 ranges=8 slices=3335 lanes=8 units=5249568 units_per_lane_mean=656196.00 units_per_lane_max=667721 wave_wall=2.171769 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=661 rows=424797445 seam_p=520280689 seam_len=91 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=85 waves=85 ranges=8 slices=2944 lanes=8 units=4602663 units_per_lane_mean=575332.88 units_per_lane_max=584822 wave_wall=1.970441 cat_wait=0.000150 refused_job=8
+PFP_EMIT_CHECKPOINT range=669 rows=429679569 seam_p=428981907 seam_len=46 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=86 waves=86 ranges=8 slices=3374 lanes=8 units=5318813 units_per_lane_mean=664851.62 units_per_lane_max=686759 wave_wall=2.066495 cat_wait=0.000165 refused_job=8
+PFP_EMIT_CHECKPOINT range=677 rows=435293747 seam_p=110859393 seam_len=62 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=87 waves=87 ranges=8 slices=2298 lanes=8 units=3611407 units_per_lane_mean=451425.88 units_per_lane_max=459691 wave_wall=1.525299 cat_wait=0.000117 refused_job=8
+PFP_EMIT_CHECKPOINT range=685 rows=439109942 seam_p=664210387 seam_len=171 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=88 waves=88 ranges=8 slices=1900 lanes=8 units=2934743 units_per_lane_mean=366842.88 units_per_lane_max=376251 wave_wall=1.374730 cat_wait=0.000095 refused_job=8
+PFP_EMIT_CHECKPOINT range=693 rows=442202673 seam_p=352345545 seam_len=143 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=89 waves=89 ranges=8 slices=2886 lanes=8 units=4464671 units_per_lane_mean=558083.88 units_per_lane_max=569521 wave_wall=1.592504 cat_wait=0.000149 refused_job=8
+PFP_EMIT_CHECKPOINT range=701 rows=447015528 seam_p=355831120 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=90 waves=90 ranges=8 slices=2386 lanes=8 units=3695106 units_per_lane_mean=461888.25 units_per_lane_max=475853 wave_wall=1.373751 cat_wait=0.000118 refused_job=8
+PFP_EMIT_CHECKPOINT range=709 rows=450979016 seam_p=235494128 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=91 waves=91 ranges=8 slices=3149 lanes=8 units=4907171 units_per_lane_mean=613396.38 units_per_lane_max=618764 wave_wall=2.216330 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=717 rows=456171190 seam_p=189546882 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=92 waves=92 ranges=8 slices=3485 lanes=8 units=5408998 units_per_lane_mean=676124.75 units_per_lane_max=695585 wave_wall=1.745141 cat_wait=0.000176 refused_job=8
+PFP_EMIT_CHECKPOINT range=725 rows=461942058 seam_p=226867855 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=93 waves=93 ranges=8 slices=3149 lanes=8 units=4880526 units_per_lane_mean=610065.75 units_per_lane_max=618383 wave_wall=1.700023 cat_wait=0.000159 refused_job=8
+PFP_EMIT_CHECKPOINT range=733 rows=467108254 seam_p=751640954 seam_len=110 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=94 waves=94 ranges=8 slices=2804 lanes=8 units=4352459 units_per_lane_mean=544057.38 units_per_lane_max=553322 wave_wall=1.664230 cat_wait=0.000141 refused_job=8
+PFP_EMIT_CHECKPOINT range=741 rows=471746359 seam_p=499212621 seam_len=46 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=95 waves=95 ranges=8 slices=2135 lanes=8 units=3330836 units_per_lane_mean=416354.50 units_per_lane_max=429638 wave_wall=1.189606 cat_wait=0.000109 refused_job=8
+PFP_EMIT_CHECKPOINT range=749 rows=475341907 seam_p=106104353 seam_len=26 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=96 waves=96 ranges=8 slices=3265 lanes=8 units=5049686 units_per_lane_mean=631210.75 units_per_lane_max=645834 wave_wall=2.103037 cat_wait=0.000167 refused_job=8
+PFP_EMIT_CHECKPOINT range=757 rows=480687088 seam_p=466448552 seam_len=42 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=97 waves=97 ranges=8 slices=2900 lanes=8 units=4498614 units_per_lane_mean=562326.75 units_per_lane_max=574893 wave_wall=1.560195 cat_wait=0.000149 refused_job=8
+PFP_EMIT_CHECKPOINT range=765 rows=485472782 seam_p=573297158 seam_len=27 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=98 waves=98 ranges=8 slices=3194 lanes=8 units=4953157 units_per_lane_mean=619144.62 units_per_lane_max=627889 wave_wall=2.182659 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=773 rows=490682793 seam_p=30855571 seam_len=30 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=99 waves=99 ranges=8 slices=2701 lanes=8 units=4180899 units_per_lane_mean=522612.38 units_per_lane_max=531000 wave_wall=1.485587 cat_wait=0.000138 refused_job=8
+PFP_EMIT_CHECKPOINT range=781 rows=495130201 seam_p=971853661 seam_len=84 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=100 waves=100 ranges=8 slices=2671 lanes=8 units=4142573 units_per_lane_mean=517821.62 units_per_lane_max=526426 wave_wall=1.351239 cat_wait=0.000132 refused_job=8
+PFP_EMIT_CHECKPOINT range=789 rows=499550499 seam_p=266526091 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=101 waves=101 ranges=8 slices=2690 lanes=8 units=4148485 units_per_lane_mean=518560.62 units_per_lane_max=526111 wave_wall=1.358600 cat_wait=0.000135 refused_job=8
+PFP_EMIT_CHECKPOINT range=797 rows=503983562 seam_p=157771119 seam_len=14 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=102 waves=102 ranges=8 slices=999 lanes=8 units=1551709 units_per_lane_mean=193963.62 units_per_lane_max=197070 wave_wall=0.482444 cat_wait=0.000056 refused_job=8
+PFP_EMIT_CHECKPOINT range=805 rows=505632440 seam_p=115279204 seam_len=60 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=103 waves=103 ranges=8 slices=3122 lanes=8 units=4835287 units_per_lane_mean=604410.88 units_per_lane_max=620401 wave_wall=1.563205 cat_wait=0.000157 refused_job=8
+PFP_EMIT_CHECKPOINT range=813 rows=510799750 seam_p=640117349 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=104 waves=104 ranges=8 slices=1732 lanes=8 units=2701892 units_per_lane_mean=337736.50 units_per_lane_max=347508 wave_wall=0.836728 cat_wait=0.003099 refused_job=8
+PFP_EMIT_CHECKPOINT range=821 rows=513698062 seam_p=570585463 seam_len=56 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=105 waves=105 ranges=8 slices=3139 lanes=8 units=4856049 units_per_lane_mean=607006.12 units_per_lane_max=613433 wave_wall=1.490852 cat_wait=0.000157 refused_job=8
+PFP_EMIT_CHECKPOINT range=829 rows=518854064 seam_p=450117958 seam_len=48 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=106 waves=106 ranges=8 slices=3324 lanes=8 units=5130621 units_per_lane_mean=641327.62 units_per_lane_max=647997 wave_wall=1.762919 cat_wait=0.000171 refused_job=8
+PFP_EMIT_CHECKPOINT range=837 rows=524321319 seam_p=113676683 seam_len=56 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=107 waves=107 ranges=8 slices=3369 lanes=8 units=5221504 units_per_lane_mean=652688.00 units_per_lane_max=664171 wave_wall=1.671252 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=845 rows=529880903 seam_p=380438148 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=108 waves=108 ranges=8 slices=3538 lanes=8 units=5463010 units_per_lane_mean=682876.25 units_per_lane_max=692681 wave_wall=1.923103 cat_wait=0.000194 refused_job=8
+PFP_EMIT_CHECKPOINT range=853 rows=535623954 seam_p=452583850 seam_len=31 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=109 waves=109 ranges=8 slices=2210 lanes=8 units=3457987 units_per_lane_mean=432248.38 units_per_lane_max=456876 wave_wall=1.076379 cat_wait=0.000112 refused_job=8
+PFP_EMIT_CHECKPOINT range=861 rows=539266370 seam_p=552232503 seam_len=52 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=110 waves=110 ranges=8 slices=3179 lanes=8 units=5090118 units_per_lane_mean=636264.75 units_per_lane_max=687210 wave_wall=1.591781 cat_wait=0.000159 refused_job=8
+PFP_EMIT_CHECKPOINT range=869 rows=544710545 seam_p=187176506 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=111 waves=111 ranges=8 slices=3055 lanes=8 units=4774859 units_per_lane_mean=596857.38 units_per_lane_max=608435 wave_wall=1.535227 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=877 rows=549723591 seam_p=466448551 seam_len=43 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=112 waves=112 ranges=8 slices=2847 lanes=8 units=4420336 units_per_lane_mean=552542.00 units_per_lane_max=557449 wave_wall=1.417882 cat_wait=0.000151 refused_job=8
+PFP_EMIT_CHECKPOINT range=885 rows=554383785 seam_p=634962670 seam_len=28 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=113 waves=113 ranges=8 slices=2104 lanes=8 units=3258256 units_per_lane_mean=407282.00 units_per_lane_max=413141 wave_wall=1.034039 cat_wait=0.000106 refused_job=8
+PFP_EMIT_CHECKPOINT range=893 rows=557838131 seam_p=682549391 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=114 waves=114 ranges=8 slices=3245 lanes=8 units=5008206 units_per_lane_mean=626025.75 units_per_lane_max=633104 wave_wall=1.845023 cat_wait=0.000169 refused_job=8
+PFP_EMIT_CHECKPOINT range=901 rows=563188728 seam_p=888486888 seam_len=20 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=115 waves=115 ranges=8 slices=3285 lanes=8 units=5092129 units_per_lane_mean=636516.12 units_per_lane_max=638775 wave_wall=1.867304 cat_wait=0.000163 refused_job=8
+PFP_EMIT_CHECKPOINT range=909 rows=568614333 seam_p=833441691 seam_len=20 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=116 waves=116 ranges=8 slices=2944 lanes=8 units=4543572 units_per_lane_mean=567946.50 units_per_lane_max=573428 wave_wall=1.566546 cat_wait=0.000146 refused_job=8
+PFP_EMIT_CHECKPOINT range=917 rows=573434759 seam_p=119456491 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=117 waves=117 ranges=8 slices=2516 lanes=8 units=3942863 units_per_lane_mean=492857.88 units_per_lane_max=526322 wave_wall=1.378132 cat_wait=0.000126 refused_job=8
+PFP_EMIT_CHECKPOINT range=925 rows=577688832 seam_p=308354074 seam_len=29 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=118 waves=118 ranges=8 slices=2895 lanes=8 units=4509111 units_per_lane_mean=563638.88 units_per_lane_max=570560 wave_wall=1.544524 cat_wait=0.000150 refused_job=8
+PFP_EMIT_CHECKPOINT range=933 rows=582427774 seam_p=611581046 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=119 waves=119 ranges=8 slices=2816 lanes=8 units=4377378 units_per_lane_mean=547172.25 units_per_lane_max=558680 wave_wall=1.886103 cat_wait=0.000145 refused_job=8
+PFP_EMIT_CHECKPOINT range=941 rows=587070106 seam_p=106954827 seam_len=45 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=120 waves=120 ranges=8 slices=2341 lanes=8 units=3666587 units_per_lane_mean=458323.38 units_per_lane_max=471570 wave_wall=1.321588 cat_wait=0.000124 refused_job=8
+PFP_EMIT_CHECKPOINT range=949 rows=591001016 seam_p=363741814 seam_len=157 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=121 waves=121 ranges=8 slices=2816 lanes=8 units=4375977 units_per_lane_mean=546997.12 units_per_lane_max=550662 wave_wall=1.461480 cat_wait=0.000139 refused_job=8
+PFP_EMIT_CHECKPOINT range=957 rows=595725106 seam_p=665497190 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=122 waves=122 ranges=8 slices=3069 lanes=8 units=4768907 units_per_lane_mean=596113.38 units_per_lane_max=604868 wave_wall=1.625966 cat_wait=0.000151 refused_job=8
+PFP_EMIT_CHECKPOINT range=965 rows=600772294 seam_p=278142848 seam_len=57 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=123 waves=123 ranges=8 slices=2841 lanes=8 units=4390084 units_per_lane_mean=548760.50 units_per_lane_max=555930 wave_wall=1.463680 cat_wait=0.000141 refused_job=8
+PFP_EMIT_CHECKPOINT range=973 rows=605409303 seam_p=588172821 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=124 waves=124 ranges=8 slices=2399 lanes=8 units=3716926 units_per_lane_mean=464615.75 units_per_lane_max=473116 wave_wall=1.283051 cat_wait=0.000118 refused_job=8
+PFP_EMIT_CHECKPOINT range=981 rows=609386317 seam_p=817070799 seam_len=47 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=125 waves=125 ranges=8 slices=2980 lanes=8 units=4590937 units_per_lane_mean=573867.12 units_per_lane_max=582920 wave_wall=1.820825 cat_wait=0.000152 refused_job=8
+PFP_EMIT_CHECKPOINT range=989 rows=614301265 seam_p=680176918 seam_len=55 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=126 waves=126 ranges=8 slices=3646 lanes=8 units=5647032 units_per_lane_mean=705879.00 units_per_lane_max=711314 wave_wall=2.101348 cat_wait=0.000210 refused_job=8
+PFP_EMIT_CHECKPOINT range=997 rows=620284214 seam_p=519727914 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=127 waves=127 ranges=8 slices=2596 lanes=8 units=4016848 units_per_lane_mean=502106.00 units_per_lane_max=505837 wave_wall=1.479837 cat_wait=0.000139 refused_job=8
+PFP_EMIT_CHECKPOINT range=1005 rows=624602986 seam_p=265783537 seam_len=31 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=128 waves=128 ranges=8 slices=3112 lanes=8 units=4807304 units_per_lane_mean=600913.00 units_per_lane_max=604796 wave_wall=1.790774 cat_wait=0.000159 refused_job=8
+PFP_EMIT_CHECKPOINT range=1013 rows=629729287 seam_p=948096180 seam_len=28 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=129 waves=129 ranges=8 slices=2844 lanes=8 units=4401449 units_per_lane_mean=550181.12 units_per_lane_max=554573 wave_wall=1.568201 cat_wait=0.000142 refused_job=8
+PFP_EMIT_CHECKPOINT range=1021 rows=634415626 seam_p=641044830 seam_len=34 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=130 waves=130 ranges=8 slices=2195 lanes=8 units=3386270 units_per_lane_mean=423283.75 units_per_lane_max=431218 wave_wall=1.242319 cat_wait=0.000113 refused_job=8
+PFP_EMIT_CHECKPOINT range=1029 rows=638021834 seam_p=703339417 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=131 waves=131 ranges=8 slices=3214 lanes=8 units=4960486 units_per_lane_mean=620060.75 units_per_lane_max=628848 wave_wall=1.667389 cat_wait=0.000163 refused_job=8
+PFP_EMIT_CHECKPOINT range=1037 rows=643292177 seam_p=157947091 seam_len=13 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=132 waves=132 ranges=8 slices=2596 lanes=8 units=4009475 units_per_lane_mean=501184.38 units_per_lane_max=515744 wave_wall=1.738098 cat_wait=0.000128 refused_job=8
+PFP_EMIT_CHECKPOINT range=1045 rows=647502288 seam_p=454459983 seam_len=31 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=133 waves=133 ranges=8 slices=3259 lanes=8 units=5030782 units_per_lane_mean=628847.75 units_per_lane_max=638395 wave_wall=1.812059 cat_wait=0.000165 refused_job=8
+PFP_EMIT_CHECKPOINT range=1053 rows=652908179 seam_p=884531136 seam_len=45 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=134 waves=134 ranges=8 slices=1776 lanes=8 units=2748490 units_per_lane_mean=343561.25 units_per_lane_max=350503 wave_wall=1.014032 cat_wait=0.000092 refused_job=8
+PFP_EMIT_CHECKPOINT range=1061 rows=655832555 seam_p=483076767 seam_len=62 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=135 waves=135 ranges=8 slices=2748 lanes=8 units=4249306 units_per_lane_mean=531163.25 units_per_lane_max=539575 wave_wall=1.408682 cat_wait=0.000139 refused_job=8
+PFP_EMIT_CHECKPOINT range=1069 rows=660361953 seam_p=573310323 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=136 waves=136 ranges=8 slices=3492 lanes=8 units=5415846 units_per_lane_mean=676980.75 units_per_lane_max=684536 wave_wall=1.964890 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=1077 rows=666131269 seam_p=66423222 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=137 waves=137 ranges=8 slices=3103 lanes=8 units=4812704 units_per_lane_mean=601588.00 units_per_lane_max=613423 wave_wall=1.833279 cat_wait=0.000157 refused_job=8
+PFP_EMIT_CHECKPOINT range=1085 rows=671203110 seam_p=351271286 seam_len=166 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=138 waves=138 ranges=8 slices=1151 lanes=8 units=1808524 units_per_lane_mean=226065.50 units_per_lane_max=231769 wave_wall=0.673406 cat_wait=0.000057 refused_job=8
+PFP_EMIT_CHECKPOINT range=1093 rows=673115952 seam_p=580178216 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=139 waves=139 ranges=8 slices=3056 lanes=8 units=4714956 units_per_lane_mean=589369.50 units_per_lane_max=604421 wave_wall=1.811884 cat_wait=0.000155 refused_job=8
+PFP_EMIT_CHECKPOINT range=1101 rows=678149253 seam_p=358669666 seam_len=37 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=140 waves=140 ranges=8 slices=1835 lanes=8 units=2830680 units_per_lane_mean=353835.00 units_per_lane_max=365156 wave_wall=0.917840 cat_wait=0.000095 refused_job=8
+PFP_EMIT_CHECKPOINT range=1109 rows=681145490 seam_p=908781488 seam_len=14 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=141 waves=141 ranges=8 slices=3241 lanes=8 units=5034318 units_per_lane_mean=629289.75 units_per_lane_max=639030 wave_wall=1.672020 cat_wait=0.000163 refused_job=8
+PFP_EMIT_CHECKPOINT range=1117 rows=686491840 seam_p=213704190 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=142 waves=142 ranges=8 slices=2843 lanes=8 units=4404516 units_per_lane_mean=550564.50 units_per_lane_max=566362 wave_wall=1.537290 cat_wait=0.000144 refused_job=8
+PFP_EMIT_CHECKPOINT range=1125 rows=691174824 seam_p=776342958 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=143 waves=143 ranges=8 slices=3290 lanes=8 units=5092662 units_per_lane_mean=636582.75 units_per_lane_max=650645 wave_wall=1.548996 cat_wait=0.000165 refused_job=8
+PFP_EMIT_CHECKPOINT range=1133 rows=696576672 seam_p=863778066 seam_len=33 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=144 waves=144 ranges=8 slices=3052 lanes=8 units=4720802 units_per_lane_mean=590100.25 units_per_lane_max=597069 wave_wall=1.630924 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=1141 rows=701575745 seam_p=268117147 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=145 waves=145 ranges=8 slices=2471 lanes=8 units=3841388 units_per_lane_mean=480173.50 units_per_lane_max=500781 wave_wall=1.288504 cat_wait=0.000136 refused_job=8
+PFP_EMIT_CHECKPOINT range=1149 rows=705695295 seam_p=423453942 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=146 waves=146 ranges=8 slices=4008 lanes=8 units=6238699 units_per_lane_mean=779837.38 units_per_lane_max=788972 wave_wall=2.129148 cat_wait=0.000207 refused_job=8
+PFP_EMIT_CHECKPOINT range=1157 rows=712385185 seam_p=883487998 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=147 waves=147 ranges=8 slices=3243 lanes=8 units=5021114 units_per_lane_mean=627639.25 units_per_lane_max=638108 wave_wall=1.729233 cat_wait=0.000178 refused_job=8
+PFP_EMIT_CHECKPOINT range=1165 rows=717668431 seam_p=918927587 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=148 waves=148 ranges=8 slices=2452 lanes=8 units=3784043 units_per_lane_mean=473005.38 units_per_lane_max=478757 wave_wall=1.371168 cat_wait=0.003333 refused_job=8
+PFP_EMIT_CHECKPOINT range=1173 rows=721700633 seam_p=471979934 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=149 waves=149 ranges=8 slices=2188 lanes=8 units=3395589 units_per_lane_mean=424448.62 units_per_lane_max=434949 wave_wall=0.994952 cat_wait=0.000110 refused_job=8
+PFP_EMIT_CHECKPOINT range=1181 rows=725301176 seam_p=958012448 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=150 waves=150 ranges=8 slices=1561 lanes=8 units=2400856 units_per_lane_mean=300107.00 units_per_lane_max=304545 wave_wall=0.735695 cat_wait=0.000087 refused_job=8
+PFP_EMIT_CHECKPOINT range=1189 rows=727859797 seam_p=428978267 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=151 waves=151 ranges=8 slices=3012 lanes=8 units=4691102 units_per_lane_mean=586387.75 units_per_lane_max=601100 wave_wall=1.608027 cat_wait=0.000154 refused_job=8
+PFP_EMIT_CHECKPOINT range=1197 rows=732861037 seam_p=428985271 seam_len=38 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=152 waves=152 ranges=8 slices=3263 lanes=8 units=5057186 units_per_lane_mean=632148.25 units_per_lane_max=635298 wave_wall=1.691291 cat_wait=0.000162 refused_job=8
+PFP_EMIT_CHECKPOINT range=1205 rows=738251972 seam_p=948153061 seam_len=19 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=153 waves=153 ranges=8 slices=3129 lanes=8 units=4854954 units_per_lane_mean=606869.25 units_per_lane_max=615732 wave_wall=1.611986 cat_wait=0.000155 refused_job=8
+PFP_EMIT_CHECKPOINT range=1213 rows=743448602 seam_p=399089332 seam_len=45 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=154 waves=154 ranges=8 slices=2789 lanes=8 units=4330253 units_per_lane_mean=541281.62 units_per_lane_max=555654 wave_wall=1.580017 cat_wait=0.000141 refused_job=8
+PFP_EMIT_CHECKPOINT range=1221 rows=748064289 seam_p=644520152 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=155 waves=155 ranges=8 slices=3761 lanes=8 units=5835511 units_per_lane_mean=729438.88 units_per_lane_max=740949 wave_wall=1.946732 cat_wait=0.000191 refused_job=8
+PFP_EMIT_CHECKPOINT range=1229 rows=754290589 seam_p=728270012 seam_len=107 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=156 waves=156 ranges=8 slices=3687 lanes=8 units=5713988 units_per_lane_mean=714248.50 units_per_lane_max=732795 wave_wall=1.967300 cat_wait=0.000182 refused_job=8
+PFP_EMIT_CHECKPOINT range=1237 rows=760327483 seam_p=573296166 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=157 waves=157 ranges=8 slices=2782 lanes=8 units=4310826 units_per_lane_mean=538853.25 units_per_lane_max=563479 wave_wall=1.632001 cat_wait=0.000140 refused_job=8
+PFP_EMIT_CHECKPOINT range=1245 rows=764905256 seam_p=450392082 seam_len=61 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=158 waves=158 ranges=8 slices=2688 lanes=8 units=4180260 units_per_lane_mean=522532.50 units_per_lane_max=531462 wave_wall=1.281042 cat_wait=0.000136 refused_job=8
+PFP_EMIT_CHECKPOINT range=1253 rows=769390586 seam_p=944932787 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=159 waves=159 ranges=8 slices=2809 lanes=8 units=4376545 units_per_lane_mean=547068.12 units_per_lane_max=552346 wave_wall=1.444821 cat_wait=0.000142 refused_job=8
+PFP_EMIT_CHECKPOINT range=1261 rows=774079184 seam_p=946362603 seam_len=50 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=160 waves=160 ranges=8 slices=2315 lanes=8 units=3611467 units_per_lane_mean=451433.38 units_per_lane_max=464262 wave_wall=1.135069 cat_wait=0.000124 refused_job=8
+PFP_EMIT_CHECKPOINT range=1269 rows=777929472 seam_p=841983767 seam_len=26 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=161 waves=161 ranges=8 slices=3753 lanes=8 units=5811282 units_per_lane_mean=726410.25 units_per_lane_max=733722 wave_wall=2.132545 cat_wait=0.000191 refused_job=8
+PFP_EMIT_CHECKPOINT range=1277 rows=784109694 seam_p=40808182 seam_len=36 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=162 waves=162 ranges=8 slices=3107 lanes=8 units=4801709 units_per_lane_mean=600213.62 units_per_lane_max=610382 wave_wall=1.871530 cat_wait=0.000159 refused_job=8
+PFP_EMIT_CHECKPOINT range=1285 rows=789228481 seam_p=450392558 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=163 waves=163 ranges=8 slices=3393 lanes=8 units=5246537 units_per_lane_mean=655817.12 units_per_lane_max=662028 wave_wall=1.751685 cat_wait=0.000173 refused_job=8
+PFP_EMIT_CHECKPOINT range=1293 rows=794795998 seam_p=667595343 seam_len=29 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=164 waves=164 ranges=8 slices=2488 lanes=8 units=3870830 units_per_lane_mean=483853.75 units_per_lane_max=491731 wave_wall=1.451558 cat_wait=0.000126 refused_job=8
+PFP_EMIT_CHECKPOINT range=1301 rows=798878558 seam_p=524974534 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=165 waves=165 ranges=8 slices=3169 lanes=8 units=4960094 units_per_lane_mean=620011.75 units_per_lane_max=632353 wave_wall=1.640387 cat_wait=0.000164 refused_job=8
+PFP_EMIT_CHECKPOINT range=1309 rows=804193736 seam_p=556875153 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=166 waves=166 ranges=8 slices=3835 lanes=8 units=5926896 units_per_lane_mean=740862.00 units_per_lane_max=750181 wave_wall=1.990869 cat_wait=0.000191 refused_job=8
+PFP_EMIT_CHECKPOINT range=1317 rows=810525091 seam_p=260896096 seam_len=141 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=167 waves=167 ranges=8 slices=3409 lanes=8 units=5289603 units_per_lane_mean=661200.38 units_per_lane_max=668913 wave_wall=1.707773 cat_wait=0.000175 refused_job=8
+PFP_EMIT_CHECKPOINT range=1325 rows=816200622 seam_p=475512936 seam_len=13 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=168 waves=168 ranges=8 slices=3022 lanes=8 units=4668373 units_per_lane_mean=583546.62 units_per_lane_max=598076 wave_wall=1.551065 cat_wait=0.000174 refused_job=8
+PFP_EMIT_CHECKPOINT range=1333 rows=821194990 seam_p=213707419 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=169 waves=169 ranges=8 slices=2733 lanes=8 units=4216026 units_per_lane_mean=527003.25 units_per_lane_max=535311 wave_wall=1.716185 cat_wait=0.000137 refused_job=8
+PFP_EMIT_CHECKPOINT range=1341 rows=825668872 seam_p=725220233 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=170 waves=170 ranges=8 slices=3046 lanes=8 units=4767222 units_per_lane_mean=595902.75 units_per_lane_max=602958 wave_wall=2.112102 cat_wait=0.000156 refused_job=8
+PFP_EMIT_CHECKPOINT range=1349 rows=830671192 seam_p=402614262 seam_len=85 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=171 waves=171 ranges=8 slices=3011 lanes=8 units=4707362 units_per_lane_mean=588420.25 units_per_lane_max=593892 wave_wall=2.136737 cat_wait=0.000153 refused_job=8
+PFP_EMIT_CHECKPOINT range=1357 rows=835613656 seam_p=500901004 seam_len=39 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=172 waves=172 ranges=8 slices=2053 lanes=8 units=3227744 units_per_lane_mean=403468.00 units_per_lane_max=411696 wave_wall=1.450341 cat_wait=0.000104 refused_job=8
+PFP_EMIT_CHECKPOINT range=1365 rows=839017998 seam_p=873058630 seam_len=9 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=173 waves=173 ranges=8 slices=1704 lanes=8 units=2640301 units_per_lane_mean=330037.62 units_per_lane_max=337361 wave_wall=1.324352 cat_wait=0.000102 refused_job=8
+PFP_EMIT_CHECKPOINT range=1373 rows=841773708 seam_p=38898155 seam_len=53 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=174 waves=174 ranges=8 slices=2879 lanes=8 units=4457636 units_per_lane_mean=557204.50 units_per_lane_max=562620 wave_wall=1.641458 cat_wait=0.000147 refused_job=8
+PFP_EMIT_CHECKPOINT range=1381 rows=846556105 seam_p=978532525 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=175 waves=175 ranges=8 slices=3136 lanes=8 units=4846585 units_per_lane_mean=605823.12 units_per_lane_max=615157 wave_wall=1.726714 cat_wait=0.000157 refused_job=8
+PFP_EMIT_CHECKPOINT range=1389 rows=851713523 seam_p=436203708 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=176 waves=176 ranges=8 slices=3153 lanes=8 units=4894829 units_per_lane_mean=611853.62 units_per_lane_max=615728 wave_wall=1.689701 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=1397 rows=856895473 seam_p=909904271 seam_len=95 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=177 waves=177 ranges=8 slices=2123 lanes=8 units=3281814 units_per_lane_mean=410226.75 units_per_lane_max=415187 wave_wall=1.091368 cat_wait=0.000107 refused_job=8
+PFP_EMIT_CHECKPOINT range=1405 rows=860406306 seam_p=14356292 seam_len=85 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=178 waves=178 ranges=8 slices=2661 lanes=8 units=4131334 units_per_lane_mean=516416.75 units_per_lane_max=522925 wave_wall=1.439456 cat_wait=0.000142 refused_job=8
+PFP_EMIT_CHECKPOINT range=1413 rows=864808120 seam_p=42552375 seam_len=116 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=179 waves=179 ranges=8 slices=3490 lanes=8 units=5409171 units_per_lane_mean=676146.38 units_per_lane_max=685310 wave_wall=1.920194 cat_wait=0.000175 refused_job=8
+PFP_EMIT_CHECKPOINT range=1421 rows=870577050 seam_p=981853690 seam_len=27 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=180 waves=180 ranges=8 slices=3385 lanes=8 units=5257709 units_per_lane_mean=657213.62 units_per_lane_max=668784 wave_wall=2.349468 cat_wait=0.000209 refused_job=8
+PFP_EMIT_CHECKPOINT range=1429 rows=876125810 seam_p=665728924 seam_len=49 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=181 waves=181 ranges=8 slices=2341 lanes=8 units=3645051 units_per_lane_mean=455631.38 units_per_lane_max=468436 wave_wall=1.484348 cat_wait=0.000116 refused_job=8
+PFP_EMIT_CHECKPOINT range=1437 rows=879965179 seam_p=937113560 seam_len=43 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=182 waves=182 ranges=8 slices=3570 lanes=8 units=5518995 units_per_lane_mean=689874.38 units_per_lane_max=694136 wave_wall=2.168214 cat_wait=0.000185 refused_job=8
+PFP_EMIT_CHECKPOINT range=1445 rows=885957471 seam_p=850750013 seam_len=107 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=183 waves=183 ranges=8 slices=1773 lanes=8 units=2748649 units_per_lane_mean=343581.12 units_per_lane_max=358947 wave_wall=1.016745 cat_wait=0.000090 refused_job=8
+PFP_EMIT_CHECKPOINT range=1453 rows=888892178 seam_p=406529504 seam_len=33 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=184 waves=184 ranges=8 slices=2501 lanes=8 units=3876496 units_per_lane_mean=484562.00 units_per_lane_max=489213 wave_wall=1.288875 cat_wait=0.000124 refused_job=8
+PFP_EMIT_CHECKPOINT range=1461 rows=893025897 seam_p=380438147 seam_len=24 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=185 waves=185 ranges=8 slices=2034 lanes=8 units=3151690 units_per_lane_mean=393961.25 units_per_lane_max=399718 wave_wall=0.943411 cat_wait=0.000101 refused_job=8
+PFP_EMIT_CHECKPOINT range=1469 rows=896340783 seam_p=634415261 seam_len=22 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=186 waves=186 ranges=8 slices=2674 lanes=8 units=4323969 units_per_lane_mean=540496.12 units_per_lane_max=562174 wave_wall=1.107009 cat_wait=0.000133 refused_job=8
+PFP_EMIT_CHECKPOINT range=1477 rows=900957574 seam_p=583039151 seam_len=11 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=187 waves=187 ranges=8 slices=2869 lanes=8 units=4527613 units_per_lane_mean=565951.62 units_per_lane_max=577549 wave_wall=1.222843 cat_wait=0.000143 refused_job=8
+PFP_EMIT_CHECKPOINT range=1485 rows=905740593 seam_p=174220056 seam_len=45 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=188 waves=188 ranges=8 slices=2391 lanes=8 units=3712367 units_per_lane_mean=464045.88 units_per_lane_max=469075 wave_wall=1.143539 cat_wait=0.000119 refused_job=8
+PFP_EMIT_CHECKPOINT range=1493 rows=909702043 seam_p=580177779 seam_len=35 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=189 waves=189 ranges=8 slices=2656 lanes=8 units=4136607 units_per_lane_mean=517075.88 units_per_lane_max=528913 wave_wall=1.576393 cat_wait=0.000133 refused_job=8
+PFP_EMIT_CHECKPOINT range=1501 rows=914163675 seam_p=625080869 seam_len=27 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=190 waves=190 ranges=8 slices=2765 lanes=8 units=4286734 units_per_lane_mean=535841.75 units_per_lane_max=545730 wave_wall=1.305753 cat_wait=0.000153 refused_job=8
+PFP_EMIT_CHECKPOINT range=1509 rows=918718304 seam_p=590235552 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=191 waves=191 ranges=8 slices=3250 lanes=8 units=5060318 units_per_lane_mean=632539.75 units_per_lane_max=638787 wave_wall=1.563492 cat_wait=0.000160 refused_job=8
+PFP_EMIT_CHECKPOINT range=1517 rows=924165276 seam_p=912977485 seam_len=90 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=192 waves=192 ranges=8 slices=2472 lanes=8 units=3818173 units_per_lane_mean=477271.62 units_per_lane_max=483421 wave_wall=1.398969 cat_wait=0.000138 refused_job=8
+PFP_EMIT_CHECKPOINT range=1525 rows=928234751 seam_p=837322481 seam_len=65 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=193 waves=193 ranges=8 slices=3209 lanes=8 units=4952748 units_per_lane_mean=619093.50 units_per_lane_max=626868 wave_wall=1.625048 cat_wait=0.000158 refused_job=8
+PFP_EMIT_CHECKPOINT range=1533 rows=933542087 seam_p=395157946 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=194 waves=194 ranges=8 slices=2680 lanes=8 units=4158589 units_per_lane_mean=519823.62 units_per_lane_max=531568 wave_wall=1.312984 cat_wait=0.000129 refused_job=8
+PFP_EMIT_CHECKPOINT range=1541 rows=937944758 seam_p=388902398 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=195 waves=195 ranges=8 slices=3677 lanes=8 units=5675583 units_per_lane_mean=709447.88 units_per_lane_max=716973 wave_wall=1.817749 cat_wait=0.000183 refused_job=8
+PFP_EMIT_CHECKPOINT range=1549 rows=943982388 seam_p=65019026 seam_len=63 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=196 waves=196 ranges=8 slices=2777 lanes=8 units=4294175 units_per_lane_mean=536771.88 units_per_lane_max=551999 wave_wall=1.449499 cat_wait=0.000145 refused_job=8
+PFP_EMIT_CHECKPOINT range=1557 rows=948568300 seam_p=689742732 seam_len=37 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=197 waves=197 ranges=8 slices=1677 lanes=8 units=2603081 units_per_lane_mean=325385.12 units_per_lane_max=332606 wave_wall=0.861739 cat_wait=0.000083 refused_job=8
+PFP_EMIT_CHECKPOINT range=1565 rows=951371081 seam_p=777349127 seam_len=66 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=198 waves=198 ranges=8 slices=2642 lanes=8 units=4093763 units_per_lane_mean=511720.38 units_per_lane_max=521499 wave_wall=1.356846 cat_wait=0.000132 refused_job=8
+PFP_EMIT_CHECKPOINT range=1573 rows=955698964 seam_p=212440 seam_len=74 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=199 waves=199 ranges=8 slices=2837 lanes=8 units=4393496 units_per_lane_mean=549187.00 units_per_lane_max=564673 wave_wall=1.368136 cat_wait=0.000143 refused_job=8
+PFP_EMIT_CHECKPOINT range=1581 rows=960360757 seam_p=541091104 seam_len=41 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=200 waves=200 ranges=8 slices=2600 lanes=8 units=4044430 units_per_lane_mean=505553.75 units_per_lane_max=513643 wave_wall=1.180084 cat_wait=0.000140 refused_job=8
+PFP_EMIT_CHECKPOINT range=1589 rows=964638080 seam_p=265198678 seam_len=28 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=201 waves=201 ranges=8 slices=1010 lanes=8 units=1569397 units_per_lane_mean=196174.62 units_per_lane_max=203912 wave_wall=0.432469 cat_wait=0.000050 refused_job=8
+PFP_EMIT_CHECKPOINT range=1597 rows=966293835 seam_p=259773784 seam_len=42 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=202 waves=202 ranges=8 slices=3363 lanes=8 units=5203073 units_per_lane_mean=650384.12 units_per_lane_max=656080 wave_wall=1.737946 cat_wait=0.000166 refused_job=8
+PFP_EMIT_CHECKPOINT range=1605 rows=971843259 seam_p=414632128 seam_len=17 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=203 waves=203 ranges=8 slices=3835 lanes=8 units=5928795 units_per_lane_mean=741099.38 units_per_lane_max=753922 wave_wall=2.446877 cat_wait=0.000189 refused_job=8
+PFP_EMIT_CHECKPOINT range=1613 rows=978094597 seam_p=148253905 seam_len=62 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=204 waves=204 ranges=8 slices=3343 lanes=8 units=5168935 units_per_lane_mean=646116.88 units_per_lane_max=650458 wave_wall=1.549884 cat_wait=0.000166 refused_job=8
+PFP_EMIT_CHECKPOINT range=1621 rows=983657937 seam_p=885074620 seam_len=23 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=205 waves=205 ranges=8 slices=4058 lanes=8 units=6250670 units_per_lane_mean=781333.75 units_per_lane_max=801734 wave_wall=1.797871 cat_wait=0.000203 refused_job=8
+PFP_EMIT_CHECKPOINT range=1629 rows=990472353 seam_p=252418576 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=206 waves=206 ranges=8 slices=4497 lanes=8 units=6908614 units_per_lane_mean=863576.75 units_per_lane_max=889792 wave_wall=1.699799 cat_wait=0.000234 refused_job=8
+PFP_EMIT_CHECKPOINT range=1637 rows=997666618 seam_p=473273641 seam_len=25 seam_terminal=0 durable=none writer_state=in_process
+PFP_ORDER_WAVE wave=207 waves=207 ranges=5 slices=1468 lanes=8 units=2255127 units_per_lane_mean=281890.88 units_per_lane_max=300687 wave_wall=0.767083 cat_wait=0.000847 refused_job=8
+PFP_EMIT_CHECKPOINT range=1642 rows=1000000666 seam_p=403378410 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+PFP_EMIT_CHECKPOINT_FILE path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/scratch/.xsa-pfp-88afe00515761d2a/emit.checkpoint records=207 bytes=26326 ranges=1642 rows=1000000666 basis=metadata_only no_row_bytes=1
+PFP_ROW_TIME aligned_s=5.790873 count_s=2.291498 plan_s=0.008745 route_s=92.523958 order_s=143.742495 expand_pipe_s=361.575260 gather_cpu_s=325.025950 sort_cpu_s=295.882833 key_cmp=5394218120 text_cmp=1297014545 waves=207 tiles=603654
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=1463158521 slots=14245944 ranges=1639 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=1541356600
+SWEEP_STATS advances=368036626 char_changes=368036626 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=283296927 chi=283296927
+PILE_CONTAINER_BEGIN id=5 codec=105 count=283296927 offset=343149752
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=343149752 count=283296927
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=476474056
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=476474056 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=476474072
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=476474072 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=368036627 offset=476474328
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=476474328 count=368036627
+PILE_CONTAINER_BEGIN id=11 codec=111 count=5750573 offset=476474328
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=476474328 count=5750573
+XSA_FINISH_M11 stride=6 every=64 samples=5750573 runs=368036627 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=359411 offset=522478928
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=522478928 count=359411
+PILE_CONTAINER_BEGIN id=13 codec=115 count=11160101 offset=525399208
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=525399208 count=11160101
+PILE_CONTAINER_BEGIN id=20 codec=20 count=1000000665 offset=793596752
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=793596752 count=1000000665
+PILE_CONTAINER_BEGIN id=15 codec=15 count=165626 offset=846532056
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=846532056 count=165626
+STREAM_CONTEXT_TIME total=616.463021 read=282.485990 feed=210.658842 write=115.047651 tail=8.270538 rows=1000000666 first=0
+SXI2_MEMBER id=1 codec=116 count=368036627 bytes=343149688
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=283296927 bytes=133324298
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=368036627 bytes=0
+SXI2_MEMBER id=11 codec=111 count=5750573 bytes=46004600
+SXI2_MEMBER id=12 codec=112 count=359411 bytes=2920280
+SXI2_MEMBER id=13 codec=115 count=11160101 bytes=268197544
+SXI2_MEMBER id=15 codec=15 count=165626 bytes=371440
+SXI2_MEMBER id=20 codec=20 count=1000000665 bytes=52935304
+SXI2_PASS bytes=846903896 lite=1 members=10
+XSA_FINISH_TIME total=616.695291 pre=103.429664 read=397.881596 rows=107.338834 add=21.513159 sweep=63.818883 sweep_finish=0.017631 chi=6.590474 tail=1.433833 runs=368036627 rows_n=1000000666
+build --pfp: emit 616.735s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/index.sxi2
+build --pfp: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/index.sxi2 (846903896 bytes); raw-to-prepared 32.196s

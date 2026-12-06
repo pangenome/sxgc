@@ -1,0 +1,12 @@
+lookup rep=0 hot=0 threads=1 ns_per_query=188.717 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=0 hot=1 threads=1 ns_per_query=24.131 queries=8388608 check=288899382906012 bytes=16384
+lookup rep=0 hot=0 threads=4 ns_per_query=48.853 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=0 hot=1 threads=4 ns_per_query=6.116 queries=8388608 check=288899382906012 bytes=16384
+lookup rep=1 hot=1 threads=1 ns_per_query=24.396 queries=8388608 check=288899382906012 bytes=16384
+lookup rep=1 hot=0 threads=1 ns_per_query=185.608 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=1 hot=1 threads=4 ns_per_query=6.131 queries=8388608 check=288899382906012 bytes=16384
+lookup rep=1 hot=0 threads=4 ns_per_query=48.682 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=2 hot=0 threads=1 ns_per_query=186.074 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=2 hot=1 threads=1 ns_per_query=25.603 queries=8388608 check=288899382906012 bytes=16384
+lookup rep=2 hot=0 threads=4 ns_per_query=48.058 queries=8388608 check=399921566381426 bytes=254272208
+lookup rep=2 hot=1 threads=4 ns_per_query=6.119 queries=8388608 check=288899382906012 bytes=16384

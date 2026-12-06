@@ -1,0 +1,175 @@
+--- a/pfp/rows.cpp
++++ b/pfp/rows.cpp
+@@ -1,6 +1,7 @@
+ // Private row43 producer. Inputs live in the builder's PRIVATE scratch, not
+ // alongside RAW. The lexical census replaces reparsing/re-deduplicating RAW.
+ #include "io.hpp"
++#include "../measure.hpp"
+ #include "../rolling/finite_emit64.hpp"
+ #include <csignal>
+ #include <cmath>
+@@ -515,7 +516,7 @@
+         out.push_back(fd);
+     }
+     signal(SIGPIPE,SIG_DFL); omp_set_dynamic(0);
+-    File raw(argv[1]); U n=raw.size();
++    ep::init(); auto profile0=ep::snap(true); File raw(argv[1]); U n=raw.size();
+     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
+     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
+     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
+@@ -558,8 +559,8 @@
+     // the old file backing on tight grants or after an oversized refinement.
+     const U half=std::max<U>(1,slots/2);
+     if(need_bytes(half)<grant)budget.resident_limit=grant-U(need_bytes(half));
+-    ix.build((dir/"postings").c_str(),target,grant,0,&budget);
+-    Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
++    auto profile1=ep::snap(true); ep::delta("nav",d,profile0,profile1); ix.build((dir/"postings").c_str(),target,grant,0,&budget);
++    auto profile2=ep::snap(true); ep::delta("census_route",d,profile1,profile2); Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
+     U posting_ram=ix.resident.charge(ix.wire);
+     const auto half_wave=Emit::emit_arrays(n,m,t,ix.bands.capacity(),ix.pages.count,half)+Emit::tile_bytes(half,t);
+     // Give the random-write bitmap priority over the much cheaper EF spool.
+@@ -658,6 +659,7 @@
+         if (!manifest.empty()) router.save(manifest);
+         router.report(manifest);
+     }
++    std::fprintf(stderr,"EPIPE send=%.6f cat_wait_packet=%.6f lane_blocked=%.6f tile_plan=%.6f packets=%lu writes=%lu again=%lu wire=%lu ef_use=%lu array_bytes=%lu bytes=%lu\n", e.sink_stats.send_s,e.sink_stats.wait,e.queue_blocked,e.tile_plan_s,e.packets,e.sink_stats.writes,e.sink_stats.again,ix.wire,ix.transferred,e.arrays,e.sink_stats.bytes);
+     U counted=0,routed=0;for (auto& stripe:ix.stripe) {counted+=stripe.counted;routed+=stripe.routed;}
+     check(counted==d && routed==d && (e.adopted?e.totals.loaded<=d:e.totals.loaded==d) && (e.adopted?e.adopted-1:0)+e.totals.rows==n,"PFP dictionary/output coverage");
+     // Producer wall intervals, not additive with concurrent context/writer CPU.
+--- a/rolling/finite_emit64.hpp
++++ b/rolling/finite_emit64.hpp
+@@ -68,18 +68,18 @@
+   auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;++c.textcmp;return cmp(span(x),span(y))<0;};
+   if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});return;}
+   static thread_local std::vector<U> cnt;cnt.assign(65536,0);
+-  Slot* src=a;Slot* dst=tmp;
++  auto r0=ep::snap(false);Slot* src=a;Slot* dst=tmp;
+   for(unsigned pass=0;pass<4;++pass){const unsigned shift=16*pass;
+    std::fill(cnt.begin(),cnt.end(),0);
+    for(U i=0;i<d;++i) ++cnt[(src[i].k1>>shift)&0xFFFFu];
+    U sum=0;for(U& v:cnt){U k=v;v=sum;sum+=k;}
+    for(U i=0;i<d;++i) dst[cnt[(src[i].k1>>shift)&0xFFFFu]++]=src[i];
+    std::swap(src,dst);}
+-  need(src==a,"radix pass parity");
+-  for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1) std::sort(a+i,a+j,exact);i=j;}}
++  auto r1=ep::snap(false);ep::delta("radix4_thread",d,r0,r1);need(src==a,"radix pass parity");
++  for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1) std::sort(a+i,a+j,exact);i=j;}ep::delta("keyties_thread",d,r1,ep::snap(false));}
+  void order(const Job& j,Slot* a,Slot* tmp,Counts& c)const{if(j.exact)return;double ts=omp_get_wtime();const U d=j.d;U i=0,known=std::max<U>(skip(j.band),j.depth);
+-  plan.visit(j,[&](U r,U off,U tok,Span s){need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
+-  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c);c.sort=omp_get_wtime()-ts;}
++  auto g0=ep::snap(false);ep::enter(1);U projection=0;plan.visit(j,[&](U r,U off,U tok,Span s){projection+=std::min<U>(16,s.len-known);need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
++  c.gather=omp_get_wtime()-ts;ep::leave();ep::flush_reads();auto g1=ep::snap(false);ep::delta("gather_thread",d,g0,g1,projection);ep::enter(2);sort_slots(a,d,tmp,c);ep::leave();c.sort=omp_get_wtime()-ts;}
+  template<class Out,class Feed>void union_group(Span key,U h0,Marks& marks,Out& out,Counts& c,Feed feed)const{
+   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
+   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
+@@ -161,12 +161,12 @@
+   // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
+   // is not slice i, returning after that slice's last packet. Completion order cannot
+   // reach the sink, however the queue hands the slices out.
+-  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets);
++  std::thread cat([&](){auto cat0=ep::snap(false);ep::enter(4);U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets);
+     need(rows>=z.len,"short tile");max_piece_rows=std::max(max_piece_rows,rows);over_queue+=rows>3*2048;emitted+=rows;if(z.last){need(emitted==mass,"tiled range mass mismatch");emitted=0;}
+-    if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");});
++    if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");ep::leave();ep::delta("cat_thread",at[lanes],cat0,ep::snap(false));});
+ #pragma omp parallel num_threads(w)
+-  {int j=omp_get_thread_num();need(omp_get_num_threads()==w,"missing tile lane");auto& q=*pipes[j];
+-   for(U i=queue.claim(unsigned(j));i<work.size();i=queue.claim(unsigned(j))){auto& z=work[i];Counts c;q.begin(i);expand(plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);drawn[j]+=z.len;}q.close();}
++  {int j=omp_get_thread_num();need(omp_get_num_threads()==w,"missing tile lane");auto& q=*pipes[j];auto e0=ep::snap(false);ep::enter(3);
++   for(U i=queue.claim(unsigned(j));i<work.size();i=queue.claim(unsigned(j))){auto& z=work[i];Counts c;q.begin(i);expand(plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);drawn[j]+=z.len;}q.close();ep::leave();ep::delta("expand_thread",drawn[j],e0,ep::snap(false));}
+   cat.join();for(int j=0;j<w;++j){pipes[j]->drained();queue_blocked+=pipes[j]->blocked;add(totals,results[j]);}
+   // Per-wave imbalance, visible whether the queue balanced the wave or not.
+   {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
+@@ -191,7 +191,7 @@
+   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
+   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}
+  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
+-  std::vector<Slot> arena(slots),sort_tmp(slots);
++  auto a0=ep::snap(true);std::vector<Slot> arena(slots),sort_tmp(slots);
+   // The arena is read and written at random for the whole job; ask for huge
+   // pages (the host only grants them on request).
+   { uintptr_t lo=(uintptr_t)arena.data(), hi=lo+sizeof(Slot)*slots, pg=4096;
+@@ -205,12 +205,12 @@
+   if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
+    if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
+    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
+-  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,text[n-1]);send(sink,&first,1,stop,sink_stats);}
++  ep::delta("arena_init",slots,a0,ep::snap(true));if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,text[n-1]);send(sink,&first,1,stop,sink_stats);}
+   for(U lo=next_job,hi;lo<through;lo=hi){std::array<U,65> at{};hi=lo;while(hi<through && hi-lo<U(team)){U i=hi-lo,d=jobs[hi].exact?0:jobs[hi].d;if(d>slots-at[i])break;at[i+1]=at[i]+d;++hi;}
+-   int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
++   int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;auto p0=ep::snap(true);std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
+ #pragma omp parallel for num_threads(lanes) schedule(static,1)
+    for(int j=0;j<lanes;++j)order(jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
+-   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
++   sort_wall+=omp_get_wtime()-ts;auto p1=ep::snap(true);ep::delta("order_process",at[lanes],p0,p1);ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;ep::delta("stream_process",at[lanes],p1,ep::snap(true));if(ep::sample_fd>=0){U pairs=0,same=0,samer=0,seed=12345;for(int j=0;j<lanes;++j)for(U a=at[j];a+16384<=at[j+1];a+=16384){seed=seed*6364136223846793005ULL+1;U k=a+((seed>>32)%(16384-16));U last=0,lr=0;for(U i=0;i<16;++i){auto &s=arena[k+i];U page=span(s).p/4096;U rankpage=(unpack(s).first-1)*rawview::width(n)/4096;if(i){++pairs;same+=page==last;samer+=rankpage==lr;}last=page;lr=rankpage;}}std::fprintf(stderr,"EINDIRECT pairs=%lu same_text_page=%lu same_rank_page=%lu\n",pairs,same,samer);}for(auto& c:stats)add(totals,c);
+     // Every range of this wave is fully written: the sink prefix is complete and its
+     // boundaries are known, so this is a checkpoint point (and the only one).
+     if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
+--- a/rolling/finite_route_bits.hpp
++++ b/rolling/finite_route_bits.hpp
+@@ -58,7 +58,7 @@
+  int fd;U pos=0,end,at,full,tail;std::array<U,BUF> buf;U index=0,size=0;
+  InBuf(int file,U start,U used,U capacity,U fragment):fd(file),end(used),at(start),full(fragment==UINT64_MAX?capacity:capacity/BUF*BUF),tail(fragment){need(used<=capacity,"read outside posting slice");}
+  U get(){if(index==size){need(pos<end,"truncated posting bits");bool main=pos<full;U edge=main?std::min(full,end):end;size=std::min<U>(BUF,edge-pos);
+-   transfer(fd,false,main?at+8*pos:tail+8*(pos-full),buf.data(),8*size);pos+=size;index=0;}return buf[index++];}
++   ep::refill(at,main?at+8*pos:tail+8*(pos-full),8*size);transfer(fd,false,main?at+8*pos:tail+8*(pos-full),buf.data(),8*size);pos+=size;index=0;}return buf[index++];}
+  bool empty()const{return pos==end && index==size;}
+ };
+ template<class Visit> void decode(int fd,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
+--- a/rolling/finite_route64.hpp
++++ b/rolling/finite_route64.hpp
+@@ -263,7 +263,7 @@
+  }
+  template<class Visit>void visit(U b,Visit action)const{need(b>=active_lo && b<active_hi && b<bands.size() && fd>=0,"route band bounds");stop.check();
+   for(int lane=0;lane<team;++lane){auto& s=slices[b*team+lane];auto& span=stripe[lane];
+-   decode(fd,s,span.pages*PAGE,stop,[&](U rel){U token=span.base*PAGE+rel;auto [rank,off]=pages.locate(token);
++   ep::band=b;ep::stripe=lane;ep::low_at=s.low_at;decode(fd,s,span.pages*PAGE,stop,[&](U rel){U token=span.base*PAGE+rel;auto [rank,off]=pages.locate(token);
+     need(rank>span.lo && rank<=span.hi && v.is_head(rank),"posting does not name a head");action(rank,off,token);});}}
+ };
+ }
+--- /dev/null
++++ b/measure.hpp
+@@ -0,0 +1,44 @@
++#pragma once
++// Qualification only. Snapshot clocks at phase boundaries, not at every row.
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <csignal>
++#include <link.h>
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#include <ucontext.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <time.h>
++#include <omp.h>
++namespace ep {
++using U=uint64_t;
++struct Snap { double wall, cpu; long minor, major; U rb,wb; };
++inline Snap snap(bool process) { rusage r{}; getrusage(process?RUSAGE_SELF:RUSAGE_THREAD,&r);
++ return {omp_get_wtime(),r.ru_utime.tv_sec+r.ru_stime.tv_sec+1.e-6*(r.ru_utime.tv_usec+r.ru_stime.tv_usec),r.ru_minflt,r.ru_majflt,
++         process?pfp::proc_io("read_bytes:"):0,process?pfp::proc_io("write_bytes:"):0}; }
++inline void delta(const char *name,U units,Snap a,Snap b,U projection=0){std::fprintf(stderr,"EPHASE name=%s units=%lu wall=%.6f cpu=%.6f minor=%ld major=%ld storage_r=%lu storage_w=%lu projection=%lu\n",name,units,b.wall-a.wall,b.cpu-a.cpu,b.minor-a.minor,b.major-a.major,b.rb-a.rb,b.wb-a.wb,projection);}
++inline int sample_fd=-1,trace_fd=-1; inline U base,begin,end,libc_base,libc_end;
++struct Entry {uint32_t phase,pc,libpc;}; static_assert(sizeof(Entry)==12);
++inline thread_local Entry buffer[256]; inline thread_local volatile sig_atomic_t phase=0; inline thread_local unsigned fill=0;
++inline thread_local bool ticking=false;
++inline void flush(){if(fill){size_t bytes=fill*sizeof(Entry);if(write(sample_fd,buffer,bytes)!=ssize_t(bytes))_exit(72);fill=0;}}
++inline void hit(int,siginfo_t*,void *context){const int saved_errno=errno;const int phase_now=phase;if(phase_now){auto& reg=((ucontext_t*)context)->uc_mcontext.gregs;U pc=reg[REG_RIP],ret=pc,sp=reg[REG_RSP];
++ uint32_t external=0;if(!(pc>=begin && pc<end)){external=(pc>=libc_base && pc<libc_end)?uint32_t(pc-libc_base):UINT32_MAX;ret=0;
++ // Only a best-effort caller for a leaf libc routine. Never walk off the interrupted stack page.
++ for(unsigned i=0;i<12 && ((sp&4095)+8*(i+1)<=4096);++i){U q=((U*)sp)[i];if(q>begin && q<end){ret=q-1;break;}}}
++ buffer[fill++]={uint32_t(phase_now),ret?uint32_t(ret-base):0,external};if(fill==256)flush();}errno=saved_errno;}
++inline void init(){const char* s=getenv("EP_SAMPLES"),*t=getenv("EP_POSTS");if(!s||!t)return;
++ sample_fd=open(s,O_EXCL|O_CREAT|O_WRONLY|O_APPEND|O_CLOEXEC,0600);trace_fd=open(t,O_EXCL|O_CREAT|O_WRONLY|O_APPEND|O_CLOEXEC,0600);if(sample_fd<0||trace_fd<0)_exit(71);
++ dl_iterate_phdr([](dl_phdr_info *inf,size_t,void*){for(unsigned i=0;i<inf->dlpi_phnum;++i){auto &p=inf->dlpi_phdr[i];if(p.p_type==PT_LOAD && p.p_flags&PF_X){if(!*inf->dlpi_name){base=inf->dlpi_addr;begin=base+p.p_vaddr;end=begin+p.p_memsz;}else if(strstr(inf->dlpi_name,"/libc.so")){libc_base=inf->dlpi_addr;libc_end=libc_base+p.p_vaddr+p.p_memsz;}}}return 0;},nullptr);
++ struct sigaction a{};a.sa_sigaction=hit;a.sa_flags=SA_SIGINFO|SA_RESTART;sigemptyset(&a.sa_mask);if(!end||sigaction(SIGUSR2,&a,nullptr))_exit(72);}
++inline void enter(int p){if(sample_fd<0)return;if(!ticking){sigevent e{};e.sigev_notify=SIGEV_THREAD_ID;e.sigev_signo=SIGUSR2;e._sigev_un._tid=syscall(SYS_gettid);timer_t timer{};if(timer_create(CLOCK_THREAD_CPUTIME_ID,&e,&timer))_exit(73);
++ itimerspec t{{0,4999000},{0,1000000+(e._sigev_un._tid%47)*72000L}};if(timer_settime(timer,0,&t,nullptr))_exit(74);ticking=true;}phase=p;}
++inline void leave(){phase=0;if(sample_fd>=0)flush();}
++struct Read {U at;uint32_t bytes,band,stream,pad;}; static_assert(sizeof(Read)==24);
++inline thread_local uint32_t band=0;inline thread_local U low_at=0;inline thread_local uint32_t stripe=0;
++inline thread_local Read reads[256];inline thread_local unsigned nr=0;
++inline void flush_reads(){if(nr){size_t n=nr*sizeof(Read);if(write(trace_fd,reads,n)!=ssize_t(n))_exit(75);nr=0;}}
++inline void refill(U start,U at,U bytes){if(phase!=1)return;reads[nr++]={at,uint32_t(bytes),band,2*stripe+uint32_t(start!=low_at),0};if(nr==256)flush_reads();}
++}

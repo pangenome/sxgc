@@ -1,0 +1,8 @@
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+cli_exit=0
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.781s
+
+OK
+publication_exit=0

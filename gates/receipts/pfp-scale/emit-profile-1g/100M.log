@@ -1,0 +1,325 @@
+PFP_SCRATCH free=2225121284096 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_RERUN stage=parse reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=parse reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=24392 page_faults_maj=0 text_accesses=24392 corpus_sweeps=2 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=939188352 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99906295 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=115286016 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=3170531 spilled_occurrences=0 sort_calls=2 scan_s=0.885537 sort_s=0.470625(part=0.203528 level=0.120662) merge_s=0.000000 name_s=0.898899 scratch_peak=89913504 scratch_final=89913504 scratch_over=0
+build --pfp: parse 2.218s
+RESUME_RERUN stage=rank reason=no_receipt
+RESUME_STAGE_NOT_RESUMABLE stage=rank reason=mid_stage_boundary unit=rows
+PFP_GRANT stage=rank bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=999 page_faults_maj=0 text_accesses=999 corpus_sweeps=2 tied_keys=965 tied_occurrences=2473 tail_bytes=700992 tail_budget=1047989496 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=2473 gathered_bytes=4091904 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=4075520 corpus_bytes=25364248 amplification=0.000
+PFP_ID_PARSE symbols=3170531 count_passes=1 trigger_scans=1 occurrences=101950 words=101505 owned_offsets=3162140 initial_phrase_runs=1 external_merge_passes=0 resident_occurrences=101950 spilled_occurrences=0 sort_calls=2 scan_s=0.032096 sort_s=0.010350(part=0.005117 level=0.002894) merge_s=0.000000 name_s=0.030253 scratch_peak=3251760 scratch_final=3251760 scratch_over=0
+build --pfp: parse P1 0.075s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=139404152 lift_scratch=80025848 free=97587440 descend=0
+PFP_LEAF level=1 symbols=3170531 alphabet=2689467 array_bound=139404152
+HEAD rows=3170531 tiles=128 distinct=2689467 max_group=3367 unresolved=627785 radix_passes=3 keys_above_u32=0 requested=4 team=4
+REFINE depth=2 unresolved=212120 max_group=3309
+REFINE depth=4 unresolved=95729 max_group=3209
+REFINE depth=8 unresolved=58393 max_group=3031
+REFINE depth=16 unresolved=35774 max_group=2745
+REFINE depth=32 unresolved=22810 max_group=2185
+REFINE depth=64 unresolved=15008 max_group=1112
+REFINE depth=128 unresolved=10046 max_group=345
+REFINE depth=256 unresolved=5448 max_group=86
+REFINE depth=512 unresolved=2136 max_group=2
+REFINE depth=1024 unresolved=272 max_group=2
+REFINE depth=2048 unresolved=0 max_group=0
+build --pfp: rank P1 0.082s
+RESUME_RERUN stage=emit reason=no_receipt
+RESUME_EMIT_MID_STAGE stage=emit unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true
+RESUME_EMIT_ONE_PASS rows=100000504 checkpoint=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/scratch/.xsa-pfp-09e4e778c8b3b753/emit.checkpoint row_bytes_on_disk=0 durable_prefix=none
+PFP_GRANT stage=emit bytes=1073741824 source=-m discovered=0
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+PFP_ROW_ARENA base=157008656 guess_slots=19098607 slots=19084101 shrunk=1 arena=1073741304 grant=1073741824
+EPHASE name=nav units=95434516 wall=0.410977 cpu=0.940423 minor=2789 major=505 storage_r=100003840 storage_w=0 projection=0
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=7 want=65536
+PFP_PAYLOAD path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/scratch/.xsa-pfp-09e4e778c8b3b753/columns/postings fresh_name=0 extent=96559552
+PFP_RADIX w=2 buckets=18889 ranges=44 max_bucket=2282770 depth_passes=1 grant=1073741824 dictionary=2689467 census_bytes=190869031 census_s=0.182919 refined_offsets=0 census_posting_bytes=0 posting_extent=96559552 posting_peak=96559552 source=rank_view_heads root_offsets=95434516 root_census_s=0.182919 census_unit=logical_key_bytes
+EPHASE name=census_route units=95434516 wall=1.043069 cpu=3.912485 minor=1901 major=0 storage_r=0 storage_w=4096 projection=0
+PFP_POSTING_RAM bytes=96563200 limit=458366840 extent=96559552
+PFP_WITNESS_RESERVE bytes=12500063 arena=1073659103 grant=1073741824
+EPHASE name=arena_init units=16815453 wall=0.496266 cpu=0.513954 minor=197362 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=gather_thread units=1163428 wall=0.133304 cpu=0.132356 minor=73 major=0 storage_r=0 storage_w=0 projection=17715206
+EPHASE name=radix4_thread units=1163428 wall=0.032739 cpu=0.032987 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=gather_thread units=2382789 wall=0.166987 cpu=0.166297 minor=5 major=0 storage_r=0 storage_w=0 projection=36988285
+EPHASE name=radix4_thread units=2382789 wall=0.068049 cpu=0.067998 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=gather_thread units=2367691 wall=0.296811 cpu=0.287314 minor=4 major=0 storage_r=0 storage_w=0 projection=35487729
+EPHASE name=gather_thread units=2172330 wall=0.312710 cpu=0.304743 minor=5 major=0 storage_r=0 storage_w=0 projection=32528061
+EPHASE name=radix4_thread units=2172330 wall=0.077544 cpu=0.075876 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2367691 wall=0.098479 cpu=0.099001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1163428 wall=0.254772 cpu=0.254000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2367691 wall=0.238711 cpu=0.239000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2172330 wall=0.368461 cpu=0.369000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2382789 wall=2.331348 cpu=2.330964 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8086238 wall=2.567015 cpu=4.383128 minor=612 major=0 storage_r=0 storage_w=61440 projection=0
+XSA_FINISH_CHI_BITMAP bytes=12500063 mmap=1 peak_rss_kb=4096 entries=0 duplicates=0 storage=anonymous
+EPHASE name=expand_thread units=2029329 wall=2.734561 cpu=0.576561 minor=6652 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2046522 wall=2.737568 cpu=0.575087 minor=6824 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2003938 wall=2.739746 cpu=0.574628 minor=6635 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2006449 wall=2.740737 cpu=0.566705 minor=6676 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8086238 wall=2.742536 cpu=0.055256 minor=30 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=1 waves=1 ranges=4 slices=5242 lanes=4 units=8086238 units_per_lane_mean=2021559.50 units_per_lane_max=2046522 wave_wall=2.742953 cat_wait=0.000248 refused_job=4
+EPHASE name=stream_process units=8086238 wall=2.750845 cpu=2.386832 minor=26942 major=0 storage_r=0 storage_w=4096 projection=0
+EINDIRECT pairs=7380 same_text_page=939 same_rank_page=702
+PFP_EMIT_CHECKPOINT range=4 rows=8529986 seam_p=42278796 seam_len=44 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=1715363 wall=0.235201 cpu=0.233900 minor=8169 major=0 storage_r=0 storage_w=0 projection=25805526
+EPHASE name=gather_thread units=1892031 wall=0.234771 cpu=0.226975 minor=1076 major=0 storage_r=0 storage_w=0 projection=28339672
+EPHASE name=gather_thread units=2334353 wall=0.241880 cpu=0.233011 minor=16 major=0 storage_r=0 storage_w=0 projection=34997725
+EPHASE name=gather_thread units=2317164 wall=0.252546 cpu=0.252519 minor=13443 major=0 storage_r=0 storage_w=0 projection=34828359
+EPHASE name=radix4_thread units=1715363 wall=0.067123 cpu=0.067000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=1892031 wall=0.072192 cpu=0.073000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2334353 wall=0.084827 cpu=0.084999 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2317164 wall=0.076930 cpu=0.076992 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1715363 wall=0.288035 cpu=0.288000 minor=2 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1892031 wall=0.387175 cpu=0.386986 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2334353 wall=0.387059 cpu=0.386987 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2317164 wall=0.389203 cpu=0.388981 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8258911 wall=0.718786 cpu=2.718712 minor=22708 major=0 storage_r=0 storage_w=61440 projection=0
+EPHASE name=expand_thread units=2089835 wall=3.512196 cpu=0.739574 minor=184 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2051202 wall=3.512686 cpu=0.731785 minor=203 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2057919 wall=3.515789 cpu=0.730485 minor=179 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2059955 wall=3.516053 cpu=0.726226 minor=210 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8258911 wall=3.520842 cpu=0.054984 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=2 waves=2 ranges=4 slices=5337 lanes=4 units=8258911 units_per_lane_mean=2064727.75 units_per_lane_max=2089835 wave_wall=3.521063 cat_wait=0.000260 refused_job=4
+EPHASE name=stream_process units=8258911 wall=3.531092 cpu=3.033385 minor=787 major=0 storage_r=0 storage_w=16384 projection=0
+EINDIRECT pairs=7530 same_text_page=314 same_rank_page=445
+PFP_EMIT_CHECKPOINT range=8 rows=17114294 seam_p=40744131 seam_len=18 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=1937178 wall=0.218387 cpu=0.218313 minor=61 major=0 storage_r=0 storage_w=0 projection=29696889
+EPHASE name=gather_thread units=2384882 wall=0.218592 cpu=0.219008 minor=4869 major=0 storage_r=0 storage_w=0 projection=36310035
+EPHASE name=gather_thread units=2381826 wall=0.218594 cpu=0.219001 minor=4 major=0 storage_r=0 storage_w=0 projection=36184492
+EPHASE name=gather_thread units=2383011 wall=0.241830 cpu=0.241079 minor=3 major=0 storage_r=0 storage_w=0 projection=36289449
+EPHASE name=radix4_thread units=1937178 wall=0.075169 cpu=0.075000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2381826 wall=0.105174 cpu=0.104436 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2384882 wall=0.110968 cpu=0.110978 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2383011 wall=0.089294 cpu=0.089983 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2381826 wall=0.256583 cpu=0.257001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2384882 wall=0.292209 cpu=0.292001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2383011 wall=0.382852 cpu=0.381994 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1937178 wall=0.728311 cpu=0.727900 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=9086897 wall=1.022019 cpu=2.958758 minor=4937 major=0 storage_r=0 storage_w=65536 projection=0
+EPHASE name=expand_thread units=2251837 wall=3.431714 cpu=0.645253 minor=99 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2286324 wall=3.431745 cpu=0.674904 minor=15 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2276190 wall=3.433698 cpu=0.654760 minor=110 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2272546 wall=3.437623 cpu=0.652488 minor=15 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=9086897 wall=3.445393 cpu=0.060589 minor=53 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=3 waves=3 ranges=4 slices=5905 lanes=4 units=9086897 units_per_lane_mean=2271724.25 units_per_lane_max=2286324 wave_wall=3.445662 cat_wait=0.000276 refused_job=4
+EPHASE name=stream_process units=9086897 wall=3.450301 cpu=2.738302 minor=356 major=0 storage_r=0 storage_w=12288 projection=0
+EINDIRECT pairs=8295 same_text_page=1015 same_rank_page=785
+PFP_EMIT_CHECKPOINT range=12 rows=26690388 seam_p=33927829 seam_len=16 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=2384416 wall=0.243091 cpu=0.242155 minor=1 major=0 storage_r=0 storage_w=0 projection=36277064
+EPHASE name=gather_thread units=2360607 wall=0.244566 cpu=0.244118 minor=0 major=0 storage_r=0 storage_w=0 projection=35906467
+EPHASE name=gather_thread units=2377801 wall=0.247904 cpu=0.247118 minor=0 major=0 storage_r=0 storage_w=0 projection=35672551
+EPHASE name=gather_thread units=2383270 wall=0.247911 cpu=0.247119 minor=2456 major=0 storage_r=0 storage_w=0 projection=36259039
+EPHASE name=radix4_thread units=2384416 wall=0.112712 cpu=0.112008 minor=17904 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2377801 wall=0.159327 cpu=0.158890 minor=27866 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2383270 wall=0.160320 cpu=0.160185 minor=27930 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2360607 wall=0.163888 cpu=0.164000 minor=27662 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2384416 wall=0.297757 cpu=0.297993 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2377801 wall=0.254511 cpu=0.253911 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2360607 wall=0.278730 cpu=0.279000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2383270 wall=0.319434 cpu=0.318995 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=9506094 wall=0.727844 cpu=2.747975 minor=103819 major=0 storage_r=0 storage_w=61440 projection=0
+EPHASE name=expand_thread units=2394559 wall=3.159925 cpu=0.780246 minor=2 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2391680 wall=3.159939 cpu=0.781310 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2389323 wall=3.159945 cpu=0.787571 minor=9 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2330532 wall=3.163408 cpu=0.774721 minor=9 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=9506094 wall=3.165813 cpu=0.064380 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=4 waves=4 ranges=4 slices=6177 lanes=4 units=9506094 units_per_lane_mean=2376523.50 units_per_lane_max=2394559 wave_wall=3.166005 cat_wait=0.000287 refused_job=4
+EPHASE name=stream_process units=9506094 wall=3.170138 cpu=3.220707 minor=25 major=0 storage_r=0 storage_w=4096 projection=0
+EINDIRECT pairs=8685 same_text_page=810 same_rank_page=856
+PFP_EMIT_CHECKPOINT range=16 rows=36715443 seam_p=94588745 seam_len=147 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=2384568 wall=0.252517 cpu=0.253001 minor=13814 major=0 storage_r=0 storage_w=0 projection=35796118
+EPHASE name=gather_thread units=2369528 wall=0.252537 cpu=0.252996 minor=4644 major=0 storage_r=0 storage_w=0 projection=36040016
+EPHASE name=gather_thread units=2357163 wall=0.252518 cpu=0.252046 minor=13660 major=0 storage_r=0 storage_w=0 projection=35889851
+EPHASE name=gather_thread units=2364606 wall=0.252521 cpu=0.253001 minor=0 major=0 storage_r=0 storage_w=0 projection=35488808
+EPHASE name=radix4_thread units=2369528 wall=0.072564 cpu=0.072907 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2357163 wall=0.075964 cpu=0.075476 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2384568 wall=0.084936 cpu=0.085001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2364606 wall=0.084981 cpu=0.084455 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2364606 wall=0.253590 cpu=0.254002 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2384568 wall=0.256828 cpu=0.257000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2357163 wall=0.322054 cpu=0.320867 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2369528 wall=0.390979 cpu=0.390929 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=9475865 wall=0.716191 cpu=2.573189 minor=32118 major=0 storage_r=0 storage_w=69632 projection=0
+EPHASE name=expand_thread units=2373433 wall=3.278713 cpu=0.831085 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2401675 wall=3.279092 cpu=0.842474 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2353724 wall=3.279098 cpu=0.822083 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2347033 wall=3.282252 cpu=0.824723 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=9475865 wall=3.282276 cpu=0.061894 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=5 waves=5 ranges=4 slices=6150 lanes=4 units=9475865 units_per_lane_mean=2368966.25 units_per_lane_max=2401675 wave_wall=3.282444 cat_wait=0.000291 refused_job=4
+EPHASE name=stream_process units=9475865 wall=3.287659 cpu=3.412032 minor=0 major=0 storage_r=0 storage_w=8192 projection=0
+EINDIRECT pairs=8640 same_text_page=496 same_rank_page=790
+PFP_EMIT_CHECKPOINT range=20 rows=46629059 seam_p=20466461 seam_len=86 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=2115573 wall=0.242909 cpu=0.242001 minor=0 major=0 storage_r=0 storage_w=0 projection=31768341
+EPHASE name=gather_thread units=2355647 wall=0.239914 cpu=0.229999 minor=0 major=0 storage_r=0 storage_w=0 projection=35917855
+EPHASE name=gather_thread units=2133228 wall=0.242922 cpu=0.242001 minor=1 major=0 storage_r=0 storage_w=0 projection=32463482
+EPHASE name=gather_thread units=2313102 wall=0.243007 cpu=0.232871 minor=1 major=0 storage_r=0 storage_w=0 projection=34643993
+EPHASE name=radix4_thread units=2133228 wall=0.071305 cpu=0.070994 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2115573 wall=0.072530 cpu=0.073001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2313102 wall=0.075443 cpu=0.074998 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2355647 wall=0.076399 cpu=0.076059 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2115573 wall=0.227277 cpu=0.227000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2133228 wall=0.237989 cpu=0.236864 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2355647 wall=0.308427 cpu=0.307901 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2313102 wall=0.325066 cpu=0.325001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8917550 wall=0.646540 cpu=2.371034 minor=2 major=0 storage_r=0 storage_w=57344 projection=0
+EPHASE name=expand_thread units=2239815 wall=2.817855 cpu=0.761641 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2241596 wall=2.818916 cpu=0.760827 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2198476 wall=2.819563 cpu=0.743374 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2237663 wall=2.821855 cpu=0.757560 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8917550 wall=2.825288 cpu=0.059755 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=6 waves=6 ranges=4 slices=5792 lanes=4 units=8917550 units_per_lane_mean=2229387.50 units_per_lane_max=2241596 wave_wall=2.825423 cat_wait=0.000280 refused_job=4
+EPHASE name=stream_process units=8917550 wall=2.829506 cpu=3.119185 minor=0 major=0 storage_r=0 storage_w=12288 projection=0
+EINDIRECT pairs=8145 same_text_page=485 same_rank_page=768
+PFP_EMIT_CHECKPOINT range=24 rows=55946164 seam_p=11626511 seam_len=15 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=1875777 wall=0.231264 cpu=0.231001 minor=0 major=0 storage_r=0 storage_w=0 projection=28170185
+EPHASE name=gather_thread units=1861612 wall=0.231688 cpu=0.230861 minor=0 major=0 storage_r=0 storage_w=0 projection=28325691
+EPHASE name=gather_thread units=2313830 wall=0.247699 cpu=0.247000 minor=12107 major=0 storage_r=0 storage_w=0 projection=35219928
+EPHASE name=gather_thread units=2295168 wall=0.247700 cpu=0.247001 minor=2867 major=0 storage_r=0 storage_w=0 projection=34920200
+EPHASE name=radix4_thread units=1861612 wall=0.056559 cpu=0.057002 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=1875777 wall=0.057629 cpu=0.058008 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2295168 wall=0.072163 cpu=0.072099 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2313830 wall=0.075154 cpu=0.076001 minor=1450 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1861612 wall=0.229639 cpu=0.229991 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1875777 wall=0.250229 cpu=0.249987 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2313830 wall=0.248025 cpu=0.247800 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2295168 wall=0.257061 cpu=0.256953 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8346387 wall=0.577077 cpu=2.223933 minor=16424 major=0 storage_r=0 storage_w=53248 projection=0
+EPHASE name=expand_thread units=2092206 wall=2.792946 cpu=0.713877 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2059994 wall=2.793219 cpu=0.698342 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2111119 wall=2.793323 cpu=0.715473 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2083068 wall=2.795886 cpu=0.713316 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8346387 wall=2.795935 cpu=0.056323 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=7 waves=7 ranges=4 slices=5423 lanes=4 units=8346387 units_per_lane_mean=2086596.75 units_per_lane_max=2111119 wave_wall=2.796089 cat_wait=0.000251 refused_job=4
+EPHASE name=stream_process units=8346387 wall=2.799416 cpu=2.919100 minor=0 major=0 storage_r=0 storage_w=8192 projection=0
+EINDIRECT pairs=7620 same_text_page=462 same_rank_page=703
+PFP_EMIT_CHECKPOINT range=28 rows=64684325 seam_p=92730470 seam_len=12 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=1703905 wall=0.223903 cpu=0.223896 minor=0 major=0 storage_r=0 storage_w=0 projection=25956156
+EPHASE name=gather_thread units=2249546 wall=0.231924 cpu=0.231867 minor=0 major=0 storage_r=0 storage_w=0 projection=33765095
+EPHASE name=gather_thread units=2357575 wall=0.231936 cpu=0.231982 minor=0 major=0 storage_r=0 storage_w=0 projection=35390006
+EPHASE name=gather_thread units=2044089 wall=0.230359 cpu=0.230079 minor=51 major=0 storage_r=0 storage_w=0 projection=31108168
+EPHASE name=radix4_thread units=1703905 wall=0.052644 cpu=0.051998 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2044089 wall=0.064604 cpu=0.063999 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2249546 wall=0.074723 cpu=0.073993 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2357575 wall=0.076676 cpu=0.075999 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1703905 wall=0.215922 cpu=0.216001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2357575 wall=0.240555 cpu=0.240925 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2044089 wall=0.252916 cpu=0.253006 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2249546 wall=0.245538 cpu=0.246005 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8355115 wall=0.552291 cpu=2.152858 minor=51 major=0 storage_r=0 storage_w=57344 projection=0
+EPHASE name=expand_thread units=2118814 wall=2.663541 cpu=0.727665 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2062208 wall=2.663682 cpu=0.708686 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2074593 wall=2.666516 cpu=0.715184 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2099500 wall=2.666593 cpu=0.723975 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8355115 wall=2.666585 cpu=0.056625 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=8 waves=8 ranges=4 slices=5431 lanes=4 units=8355115 units_per_lane_mean=2088778.75 units_per_lane_max=2118814 wave_wall=2.670414 cat_wait=0.000252 refused_job=4
+EPHASE name=stream_process units=8355115 wall=2.673656 cpu=2.962215 minor=0 major=0 storage_r=0 storage_w=8192 projection=0
+EINDIRECT pairs=7605 same_text_page=372 same_rank_page=790
+PFP_EMIT_CHECKPOINT range=32 rows=73424594 seam_p=50334232 seam_len=41 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=2186904 wall=0.227609 cpu=0.227519 minor=0 major=0 storage_r=0 storage_w=0 projection=32832282
+EPHASE name=gather_thread units=2385107 wall=0.227622 cpu=0.227747 minor=0 major=0 storage_r=0 storage_w=0 projection=35798436
+EPHASE name=gather_thread units=2374260 wall=0.227625 cpu=0.228007 minor=0 major=0 storage_r=0 storage_w=0 projection=36159650
+EPHASE name=gather_thread units=1793651 wall=0.227616 cpu=0.228001 minor=2255 major=0 storage_r=0 storage_w=0 projection=27304938
+EPHASE name=radix4_thread units=1793651 wall=0.059288 cpu=0.058833 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2186904 wall=0.074262 cpu=0.074000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2374260 wall=0.075226 cpu=0.074721 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2385107 wall=0.079778 cpu=0.079001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1793651 wall=0.206538 cpu=0.206991 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2186904 wall=0.234893 cpu=0.235000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2385107 wall=0.260030 cpu=0.260000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2374260 wall=0.321797 cpu=0.320873 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8739922 wall=0.624801 cpu=2.241765 minor=2255 major=0 storage_r=0 storage_w=57344 projection=0
+EPHASE name=expand_thread units=2191481 wall=2.788937 cpu=0.755934 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2183308 wall=2.789024 cpu=0.756865 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2185930 wall=2.789223 cpu=0.756375 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2179203 wall=2.791115 cpu=0.754379 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8739922 wall=2.794721 cpu=0.058895 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=9 waves=9 ranges=4 slices=5680 lanes=4 units=8739922 units_per_lane_mean=2184980.50 units_per_lane_max=2191481 wave_wall=2.794892 cat_wait=0.000263 refused_job=4
+EPHASE name=stream_process units=8739922 wall=2.798837 cpu=3.116033 minor=0 major=0 storage_r=0 storage_w=20480 projection=0
+EINDIRECT pairs=7965 same_text_page=536 same_rank_page=806
+PFP_EMIT_CHECKPOINT range=36 rows=82579645 seam_p=91713398 seam_len=56 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=2176335 wall=0.232965 cpu=0.224595 minor=5 major=0 storage_r=0 storage_w=0 projection=32662202
+EPHASE name=gather_thread units=2345096 wall=0.232999 cpu=0.232672 minor=0 major=0 storage_r=0 storage_w=0 projection=35193274
+EPHASE name=gather_thread units=1938762 wall=0.232980 cpu=0.232709 minor=0 major=0 storage_r=0 storage_w=0 projection=29037626
+EPHASE name=gather_thread units=2280618 wall=0.229310 cpu=0.225997 minor=0 major=0 storage_r=0 storage_w=0 projection=34742386
+EPHASE name=radix4_thread units=1938762 wall=0.067405 cpu=0.066659 minor=134 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2176335 wall=0.070666 cpu=0.070992 minor=134 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2280618 wall=0.072420 cpu=0.071638 minor=129 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2345096 wall=0.081254 cpu=0.080906 minor=129 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=1938762 wall=0.256320 cpu=0.256797 minor=15 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2345096 wall=0.250484 cpu=0.250990 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2280618 wall=0.295954 cpu=0.295940 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2176335 wall=0.350339 cpu=0.349981 minor=1 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=8740811 wall=0.654116 cpu=2.380956 minor=547 major=0 storage_r=0 storage_w=65536 projection=0
+EPHASE name=expand_thread units=2185921 wall=3.053361 cpu=0.765259 minor=302 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2165189 wall=3.053367 cpu=0.758046 minor=218 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2178323 wall=3.053637 cpu=0.761874 minor=272 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2211378 wall=3.053900 cpu=0.775303 minor=230 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=8740811 wall=3.055208 cpu=0.057273 minor=1 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=10 waves=10 ranges=4 slices=5674 lanes=4 units=8740811 units_per_lane_mean=2185202.75 units_per_lane_max=2211378 wave_wall=3.056653 cat_wait=0.000260 refused_job=4
+EPHASE name=stream_process units=8740811 wall=3.061908 cpu=3.146904 minor=1033 major=0 storage_r=0 storage_w=4096 projection=0
+EINDIRECT pairs=7980 same_text_page=415 same_rank_page=684
+PFP_EMIT_CHECKPOINT range=40 rows=91715683 seam_p=42225586 seam_len=21 seam_terminal=0 durable=none writer_state=in_process
+EPHASE name=gather_thread units=954662 wall=0.082248 cpu=0.083001 minor=189 major=0 storage_r=0 storage_w=0 projection=14513999
+EPHASE name=radix4_thread units=954662 wall=0.029894 cpu=0.030001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=954662 wall=0.069804 cpu=0.069008 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=gather_thread units=2224105 wall=0.259160 cpu=0.259000 minor=3 major=0 storage_r=0 storage_w=0 projection=33859553
+EPHASE name=gather_thread units=2356446 wall=0.260640 cpu=0.261009 minor=1 major=0 storage_r=0 storage_w=0 projection=35871351
+EPHASE name=gather_thread units=2385513 wall=0.269605 cpu=0.269903 minor=1 major=0 storage_r=0 storage_w=0 projection=36343026
+EPHASE name=radix4_thread units=2224105 wall=0.064311 cpu=0.064001 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2356446 wall=0.068466 cpu=0.068993 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=radix4_thread units=2385513 wall=0.073882 cpu=0.074000 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2224105 wall=0.283216 cpu=0.282997 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2356446 wall=0.295093 cpu=0.294992 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=keyties_thread units=2385513 wall=0.287397 cpu=0.286933 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=order_process units=7920726 wall=0.631004 cpu=2.065213 minor=194 major=0 storage_r=0 storage_w=61440 projection=0
+EPHASE name=expand_thread units=1986311 wall=2.446071 cpu=0.622561 minor=1 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=1959278 wall=2.448855 cpu=0.623432 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=1969736 wall=2.456814 cpu=0.622161 minor=1 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=expand_thread units=2005401 wall=2.457035 cpu=0.632950 minor=4 major=0 storage_r=0 storage_w=0 projection=0
+EPHASE name=cat_thread units=7920726 wall=2.457038 cpu=0.053296 minor=0 major=0 storage_r=0 storage_w=0 projection=0
+PFP_ORDER_WAVE wave=11 waves=11 ranges=4 slices=5152 lanes=4 units=7920726 units_per_lane_mean=1980181.50 units_per_lane_max=2005401 wave_wall=2.460772 cat_wait=0.000239 refused_job=4
+EPHASE name=stream_process units=7920726 wall=2.463065 cpu=2.585324 minor=6 major=0 storage_r=0 storage_w=4096 projection=0
+EINDIRECT pairs=7215 same_text_page=561 same_rank_page=748
+PFP_EMIT_CHECKPOINT range=44 rows=100000504 seam_p=38898418 seam_len=34 seam_terminal=0 durable=none writer_state=in_process
+SWEEP_STATS advances=38647520 char_changes=38647520 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29716347 chi=29716347
+PILE_CONTAINER_BEGIN id=5 codec=105 count=29716347 offset=35967768
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=35967768 count=29716347
+PFP_EMIT_CHECKPOINT_FILE path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/scratch/.xsa-pfp-09e4e778c8b3b753/emit.checkpoint records=11 bytes=1363 ranges=44 rows=100000504 basis=metadata_only no_row_bytes=1
+EPIPE send=27.009630 cat_wait_packet=5.587281 lane_blocked=98.589413 tile_plan=0.053145 packets=62440 writes=68222 again=6391 wire=96559552 ef_use=96559472 array_bytes=1073659103 bytes=1200006048
+PFP_ROW_TIME aligned_s=0.410704 count_s=0.182919 plan_s=0.002307 route_s=0.857773 order_s=9.437367 expand_pipe_s=32.815680 gather_cpu_s=10.318871 sort_cpu_s=18.352135 key_cmp=513616304 text_cmp=98164471 waves=11 tiles=61963
+PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=157008656 slots=19084101 ranges=44 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=96559552
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=49646912
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=49646912 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=49646928
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=49646928 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=38647521 offset=49647184
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=49647184 count=38647521
+PILE_CONTAINER_BEGIN id=11 codec=111 count=603868 offset=49647184
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=49647184 count=603868
+XSA_FINISH_M11 stride=6 every=64 samples=603868 runs=38647521 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=37742 offset=54478144
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=54478144 count=37742
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1252110 offset=54784864
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=54784864 count=1252110
+PILE_CONTAINER_BEGIN id=20 codec=20 count=100000503 offset=84880720
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=84880720 count=100000503
+STREAM_CONTEXT_TIME total=45.065222 read=18.101339 feed=15.772165 write=10.356033 tail=0.835686 rows=100000504 first=0
+PILE_CONTAINER_BEGIN id=15 codec=15 count=16556 offset=91560992
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=91560992 count=16556
+SXI2_MEMBER id=1 codec=116 count=38647521 bytes=35967704
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=38647521 bytes=0
+SXI2_MEMBER id=11 codec=111 count=603868 bytes=4830960
+SXI2_MEMBER id=12 codec=112 count=37742 bytes=306720
+SXI2_MEMBER id=13 codec=115 count=1252110 bytes=30095856
+SXI2_MEMBER id=15 codec=15 count=16556 bytes=37192
+SXI2_MEMBER id=20 codec=20 count=100000503 bytes=6680272
+SXI2_PASS bytes=91598584 lite=1 members=10
+XSA_FINISH_TIME total=45.096251 pre=4.530058 read=30.052080 rows=9.663524 add=2.203063 sweep=5.199169 sweep_finish=0.003793 chi=0.679566 tail=0.165954 runs=38647521 rows_n=100000504
+build --pfp: emit 45.106s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/index.sxi2
+build --pfp: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/index.sxi2 (91598584 bytes); raw-to-prepared 2.547s

@@ -3116,7 +3116,6 @@ int main(int argc, char** argv) {
                         need = std::max<u64>(need, W.preLen + g_wave_run_cap + 1);
                     }
                     std::vector<u8> buf(SS_SCAN_CHUNK + need + 128);
-                    std::vector<u8> pad;
                     // THE CLASS'S EXACT CENSUS, per scan thread: the exact row
                     // count and the exact number of 1 MiB pages it occupies (one
                     // page change per ascending position; the scan ranges are
@@ -3124,34 +3123,20 @@ int main(int argc, char** argv) {
                     std::vector<u64> exRows(nw, 0), exPages(nw, 0), lastPage(nw, ~0ull);
                     for (u64 base = lo; base < hi;) {
                         const u64 chunk = std::min<u64>(SS_SCAN_CHUNK, hi - base);
-                        // ONE-BYTE RUN-UP (the symbol byte at p-1), the same
-                        // margin the band-part sweep below carries: at a chunk
-                        // start q[-1] was buf.data()[-1] - an out-of-bounds
-                        // read that (fresh mmap pages being zero) shipped
-                        // phantom sentinel-symbol records at chunk starts
-                        // (measured on the concresca 30 GB calibration: 9+
-                        // c=0 impostors, head==tail==the chunk start).
-                        const u64 from = base ? base - 1 : base;
-                        const u64 real = std::min<u64>(chunk + need + 1, FILE_N - from);
-                        if (real) read_window(fd, from, real, buf);   // remapped in place
-                        const u64 joff = base ? 1 : 0;
+                        // Keep the predecessor and the forward key in one window.
+                        // Pad only past EOF; for p > 0, q[-1] must be a real byte.
+                        const u64 runup = base != 0;
+                        const u64 from = base - runup;
+                        const u64 want = runup + chunk + need;
+                        const u64 real = std::min<u64>(want, FILE_N - from);
+                        read_window(fd, from, real, buf);
+                        std::fill(buf.begin() + real, buf.begin() + want, SENTINEL_SYMBOL);
                         for (u64 j = 0; j < chunk && base + j < KEY_N; ++j) {
                             const u64 p = base + j;
-                            if (j + joff >= real) break;       // past the text
-                            const u8* q = buf.data() + j + joff;
+                            const u8* q = buf.data() + runup + j;
                             if (!firstOk[q[0]]) continue;
                             const u64 avail = FILE_N - p;
-                            if (j + joff + need > real) {
-                                if (p + need <= FILE_N) break;   // the run-up: next chunk
-                                // THE FILE'S END: pad with the virtual END symbol, which
-                                // is what the predicate and the leaf read past the text
-                                // anyway (the leaf's END bucket is decided from rem).
-                                if (pad.size() < size_t(need)) pad.assign(size_t(need), SENTINEL_SYMBOL);
-                                if (avail > need) die("sweep pad overflow");
-                                std::memcpy(pad.data(), q, size_t(avail));
-                                q = pad.data();
-                            }
-                            // ---- THE WAVE: a position belongs to exactly one, and
+                           // ---- THE WAVE: a position belongs to exactly one, and
                             // the fast filter has already matched byte 0.
                             u64 hitW = ~0ull;
                             for (u64 i = 0; i < nw; ++i) {

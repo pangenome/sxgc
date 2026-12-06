@@ -1,0 +1,215 @@
+{
+  "100M": {
+    "argv": [
+      "/home/erikg/sxgc/xsa/target/release/xsa",
+      "build",
+      "--pfp",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+      "--docs-map",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map",
+      "-T",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/scratch",
+      "-j",
+      "4",
+      "-m",
+      "1G",
+      "--shards",
+      "1",
+      "-v",
+      "-o",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/100M/index.sxi2"
+    ],
+    "xsa_sha256": "2b8f1fa662b24ebce56f9f8e803adbe687d2f608bc7064a54c8c863918ddba23",
+    "corpus_bytes": 100000503,
+    "grant_bytes": 1073741824,
+    "threads": 4,
+    "affinity": [
+      60,
+      61,
+      62,
+      63
+    ],
+    "utc_start": "2026-12-02T16:59:28.914249+00:00",
+    "utc_closed": "2026-12-02T17:00:16.991511+00:00",
+    "wall_s": 48.08,
+    "cpu_s": 98.23,
+    "peak_tree_rss_bytes": 1128321024,
+    "read_bytes": 225443840,
+    "write_bytes": 247877632,
+    "minor_faults": 666801,
+    "major_faults": 505,
+    "state_d_fraction_tree_any": 0.0,
+    "out_bytes": 91598584,
+    "timed_out": false,
+    "exit": 0,
+    "tree_last_sample": null
+  },
+  "2G": {
+    "argv": [
+      "/home/erikg/sxgc/xsa/target/release/xsa",
+      "build",
+      "--pfp",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+      "--docs-map",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+      "-T",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/scratch",
+      "-j",
+      "8",
+      "-m",
+      "2G",
+      "--shards",
+      "1",
+      "-v",
+      "-o",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/2G/index.sxi2"
+    ],
+    "xsa_sha256": "2b8f1fa662b24ebce56f9f8e803adbe687d2f608bc7064a54c8c863918ddba23",
+    "corpus_bytes": 1000000665,
+    "grant_bytes": 2147483648,
+    "threads": 8,
+    "affinity": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+    ],
+    "utc_start": "2026-12-02T16:53:36.556363+00:00",
+    "utc_closed": "2026-12-02T17:04:28.819470+00:00",
+    "wall_s": 652.26,
+    "cpu_s": 2393.13,
+    "peak_tree_rss_bytes": 3523514368,
+    "read_bytes": 3509243904,
+    "write_bytes": 12577619968,
+    "minor_faults": 2997087,
+    "major_faults": 4957,
+    "state_d_fraction_tree_any": 0.0015,
+    "out_bytes": 846903896,
+    "timed_out": false,
+    "exit": 0,
+    "tree_last_sample": {
+      "xsa_finish": {
+        "cpu": 119.68,
+        "minor": 362210,
+        "major": 0,
+        "read_bytes": 0,
+        "write_bytes": 778641408,
+        "rss": 318926848,
+        "task_states": {
+          "R": 1
+        }
+      },
+      "xsa": {
+        "cpu": 220.07,
+        "minor": 57467,
+        "major": 0,
+        "read_bytes": 0,
+        "write_bytes": 0,
+        "rss": 1063485440,
+        "task_states": {
+          "S": 1
+        }
+      },
+      "pfp_rows": {
+        "cpu": 2000.47,
+        "minor": 227509,
+        "major": 4943,
+        "read_bytes": 1000001536,
+        "write_bytes": 2503745536,
+        "rss": 1996648448,
+        "task_states": {
+          "S": 5,
+          "R": 4
+        }
+      }
+    }
+  },
+  "48G": {
+    "argv": [
+      "/home/erikg/sxgc/xsa/target/release/xsa",
+      "build",
+      "--pfp",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+      "--docs-map",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+      "-T",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/48G/scratch",
+      "-j",
+      "8",
+      "-m",
+      "48G",
+      "--shards",
+      "1",
+      "-v",
+      "-o",
+      "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/emitprof-1g-t0DNIsHK/48G/index.sxi2"
+    ],
+    "xsa_sha256": "2b8f1fa662b24ebce56f9f8e803adbe687d2f608bc7064a54c8c863918ddba23",
+    "corpus_bytes": 1000000665,
+    "grant_bytes": 51539607552,
+    "threads": 8,
+    "affinity": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+    ],
+    "utc_start": "2026-12-02T17:04:29.193817+00:00",
+    "utc_closed": "2026-12-02T17:13:20.181609+00:00",
+    "wall_s": 530.99,
+    "cpu_s": 1707.08,
+    "peak_tree_rss_bytes": 48004362240,
+    "read_bytes": 2725167104,
+    "write_bytes": 3990544384,
+    "minor_faults": 23893476,
+    "major_faults": 6585,
+    "state_d_fraction_tree_any": 0.0019,
+    "out_bytes": 846903896,
+    "timed_out": false,
+    "exit": 0,
+    "tree_last_sample": {
+      "xsa_finish": {
+        "cpu": 107.42,
+        "minor": 159749,
+        "major": 0,
+        "read_bytes": 24576,
+        "write_bytes": 738070528,
+        "rss": 317194240,
+        "task_states": {
+          "R": 1
+        }
+      },
+      "xsa": {
+        "cpu": 205.02,
+        "minor": 54455,
+        "major": 1,
+        "read_bytes": 0,
+        "write_bytes": 413696,
+        "rss": 1059377152,
+        "task_states": {
+          "S": 1
+        }
+      },
+      "pfp_rows": {
+        "cpu": 1351.25,
+        "minor": 21125175,
+        "major": 6570,
+        "read_bytes": 1108279296,
+        "write_bytes": 8015872,
+        "rss": 1398710272,
+        "task_states": {
+          "R": 1,
+          "S": 7
+        }
+      }
+    }
+  }
+}

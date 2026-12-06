@@ -1,0 +1,558 @@
+{
+  "PFP_RADIX": {
+    "w": 2,
+    "buckets": 25871,
+    "ranges": 17,
+    "max_bucket": 21884117,
+    "depth_passes": 1,
+    "grant": 51539607552,
+    "dictionary": 25336659,
+    "census_bytes": 1876358561,
+    "census_s": 2.19731,
+    "refined_offsets": 0,
+    "census_posting_bytes": 0,
+    "posting_extent": 790797120,
+    "posting_peak": 790797120,
+    "source": "rank_view_heads",
+    "root_offsets": 938179281,
+    "root_census_s": 2.19731,
+    "census_unit": "logical_key_bytes"
+  },
+  "PFP_POSTING_RAM": {
+    "bytes": 790798336,
+    "limit": 27543044079,
+    "extent": 790797120
+  },
+  "PFP_WITNESS_RESERVE": {
+    "bytes": 125000084,
+    "arena": 47443995677,
+    "grant": 51539607552
+  },
+  "EPIPE": {
+    "send": 283.986726,
+    "cat_wait_packet": 44.310198,
+    "lane_blocked": 1921.71618,
+    "tile_plan": 3.721466,
+    "packets": 622562,
+    "writes": 660058,
+    "again": 42779,
+    "wire": 790797120,
+    "ef_use": 790796512,
+    "array_bytes": 47443995677,
+    "bytes": 12000007992
+  },
+  "PFP_ROW_TIME": {
+    "aligned_s": 14.986049,
+    "count_s": 2.19731,
+    "plan_s": 0.00813,
+    "route_s": 7.961952,
+    "order_s": 107.188653,
+    "expand_pipe_s": 333.443376,
+    "gather_cpu_s": 122.172297,
+    "sort_cpu_s": 403.190377,
+    "key_cmp": 8270710899,
+    "text_cmp": 1793618333,
+    "waves": 3,
+    "tiles": 602834
+  },
+  "PFP_ROWS": {
+    "parse_positions": 31784026,
+    "phrases": 25336659,
+    "offsets": 938179281,
+    "emit_fixed": 1463158521,
+    "slots": 938179281,
+    "ranges": 17,
+    "counted": 938179281,
+    "routed": 938179281,
+    "ordered": 938179281,
+    "groups": 798648752,
+    "shared_groups": 31474599,
+    "rows": 1000000666,
+    "posting_bytes": 790797120
+  },
+  "STREAM_CONTEXT_TIME": {
+    "total": 501.681301,
+    "read": 190.741062,
+    "feed": 196.370213,
+    "write": 102.973061,
+    "tail": 11.596965,
+    "rows": 1000000666,
+    "first": 0
+  },
+  "ECONS_context": {
+    "cpu": 205.113107,
+    "minor": 54459,
+    "major": 1,
+    "r_calls": 513362,
+    "r_bytes": 12000007992,
+    "r_wall": 195.049102,
+    "r_cpu": 5.592553,
+    "w_calls": 61040,
+    "w_bytes": 12053314760,
+    "w_wall": 110.095897,
+    "w_cpu": 3.293889
+  },
+  "XSA_FINISH_TIME": {
+    "total": 501.818368,
+    "pre": 103.343371,
+    "read": 295.250253,
+    "rows": 95.940178,
+    "add": 20.993896,
+    "sweep": 52.986411,
+    "sweep_finish": 0.017443,
+    "chi": 6.040411,
+    "tail": 1.223709,
+    "runs": 368036627,
+    "rows_n": 1000000666
+  },
+  "ECONS_finish": {
+    "cpu": 107.802034,
+    "minor": 160256,
+    "major": 0,
+    "r_calls": 203128,
+    "r_bytes": 12053314760,
+    "r_wall": 398.667846,
+    "r_cpu": 4.64945,
+    "w_calls": 0,
+    "w_bytes": 0,
+    "w_wall": 0.0,
+    "w_cpu": 0.0
+  },
+  "phase_totals": {
+    "nav": {
+      "units": 938179281,
+      "wall": 14.986539,
+      "cpu": 24.28416,
+      "minor": 18294,
+      "major": 4942,
+      "storage_r": 1000001536,
+      "storage_w": 4096,
+      "projection": 0
+    },
+    "census_route": {
+      "units": 938179281,
+      "wall": 10.16748,
+      "cpu": 60.292749,
+      "minor": 4099,
+      "major": 0,
+      "storage_r": 0,
+      "storage_w": 8192,
+      "projection": 0
+    },
+    "arena_init": {
+      "units": 938179281,
+      "wall": 23.971559,
+      "cpu": 23.986812,
+      "minor": 11002194,
+      "major": 0,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 0
+    },
+    "gather_thread": {
+      "units": 938179281,
+      "wall": 122.17295499999999,
+      "cpu": 121.62907,
+      "minor": 2571996,
+      "major": 1626,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 14291934401
+    },
+    "radix4_thread": {
+      "units": 938179281,
+      "wall": 39.372682,
+      "cpu": 39.36227000000001,
+      "minor": 4748076,
+      "major": 0,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 0
+    },
+    "keyties_thread": {
+      "units": 938179281,
+      "wall": 363.810871,
+      "cpu": 363.7552330000001,
+      "minor": 1032444,
+      "major": 0,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 0
+    },
+    "order_process": {
+      "units": 938179281,
+      "wall": 107.18876900000001,
+      "cpu": 524.848386,
+      "minor": 8354745,
+      "major": 1626,
+      "storage_r": 108240896,
+      "storage_w": 6049792,
+      "projection": 0
+    },
+    "expand_thread": {
+      "units": 938179281,
+      "wall": 2637.2072970000004,
+      "cpu": 701.912011,
+      "minor": 1591980,
+      "major": 2,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 0
+    },
+    "cat_thread": {
+      "units": 938179281,
+      "wall": 329.70392499999997,
+      "cpu": 7.270396000000001,
+      "minor": 544,
+      "major": 0,
+      "storage_r": 0,
+      "storage_w": 0,
+      "projection": 0
+    },
+    "stream_process": {
+      "units": 938179281,
+      "wall": 333.443606,
+      "cpu": 713.300082,
+      "minor": 1720054,
+      "major": 2,
+      "storage_r": 36864,
+      "storage_w": 1933312,
+      "projection": 0
+    },
+    "adjacent_address_sample": {
+      "pairs": 858780,
+      "same_text_page": 48329,
+      "same_rank_page": 81155
+    }
+  },
+  "critical_lane_by_wave": [
+    {
+      "gather_thread": 6.7529,
+      "radix4_thread": 2.633981,
+      "keyties_thread": 42.778316,
+      "units": 445391421,
+      "order": 52.165712,
+      "all_lanes": 8
+    },
+    {
+      "gather_thread": 7.691641,
+      "radix4_thread": 2.554044,
+      "keyties_thread": 23.186571,
+      "units": 446960005,
+      "order": 33.432684,
+      "all_lanes": 8
+    },
+    {
+      "gather_thread": 6.994834,
+      "radix4_thread": 1.805777,
+      "keyties_thread": 12.789378,
+      "units": 45827855,
+      "order": 21.590373,
+      "all_lanes": 1
+    }
+  ],
+  "producer_pc_counts": {
+    "1": {
+      "rank columns / representative span": 15914,
+      "gather/pack projected key": 4163,
+      "token -> head/offset": 2918,
+      "EF refill/decode": 813,
+      "route/validate head": 374,
+      "other/unresolved": 124,
+      "gather control": 13,
+      "probe": 5
+    },
+    "2": {
+      "rank columns / representative span": 47509,
+      "compare representative bytes": 15119,
+      "four digit passes": 7869,
+      "residual sort / slot operations": 7421,
+      "other/unresolved": 2621,
+      "other sort": 46
+    },
+    "3": {
+      "rank navigation / span": 90973,
+      "adjacent representative LCP": 20327,
+      "aligned LCP / rank RMQ": 12149,
+      "group logic / expansion other": 8592,
+      "representative equality": 4120,
+      "row encode / packet store": 3494,
+      "other/unresolved": 393,
+      "predecessor byte": 134,
+      "packet / lane control": 60
+    },
+    "4": {
+      "send": 1197,
+      "other/unresolved": 212,
+      "ordered drain / control": 34
+    }
+  },
+  "producer_pc_source_top12": {
+    "1": {
+      "raw_rank_view64.hpp:115 rawview::Column::get": 12977,
+      "finite_route_bits.hpp:91 route64::Pages::in_anchor": 1910,
+      "finite_emit64.hpp:53 finiteemit::Emit::pack": 1689,
+      "raw_rank_view64.hpp:152 rawview::View::word": 1289,
+      "raw_rank_view64.hpp:151 rawview::View::word": 1116,
+      "finite_emit64.hpp:81 finiteemit::Emit::order": 930,
+      "finite_emit64.hpp:54 finiteemit::Emit::pack": 903,
+      "finite_route_bits.hpp:92 route64::Pages::in_anchor": 587,
+      "finite_emit64.hpp:55 finiteemit::Emit::pack": 579,
+      "raw_rank_view64.hpp:149 rawview::View::slot": 474,
+      "finite_route64.hpp:267 void route64::Route::visit<void finiteemit::Planner::visit<finiteemit::Emit::order": 338,
+      "raw_rank_view64.hpp:30 rawview::need": 265
+    },
+    "2": {
+      "raw_rank_view64.hpp:115 rawview::Column::get": 30767,
+      "finite_emit64.hpp:57 finiteemit::Emit::cmp": 14721,
+      "raw_rank_view64.hpp:150 rawview::View::position": 8881,
+      "finite_emit64.hpp:76 finiteemit::Emit::sort_slots": 6299,
+      "finite_emit64.hpp:68 finiteemit::Emit::sort_slots": 5050,
+      "raw_rank_view64.hpp:151 rawview::View::word": 4806,
+      "finite_emit64.hpp:79 finiteemit::Emit::sort_slots": 1588,
+      "finite_emit64.hpp:74 finiteemit::Emit::sort_slots": 1569,
+      "finite_emit_refine.hpp:34 finiteemit::Planner::span": 1439,
+      "raw_rank_view64.hpp:152 rawview::View::word": 942,
+      "finite_emit64.hpp:44 finiteemit::Emit::unpack": 752,
+      "stl_algo.h:1880 finiteemit::Slot* std::__unguarded_partition<finiteemit::Slot*, __gnu_cxx::__ops::_Iter_co": 538
+    },
+    "3": {
+      "raw_rank_view64.hpp:115 rawview::Column::get": 86972,
+      "finite_emit64.hpp:58 finiteemit::Emit::seam": 19292,
+      "raw_rank_view64.hpp:150 rawview::View::position": 4150,
+      "finite_emit64.hpp:57 finiteemit::Emit::cmp": 4013,
+      "raw_rank_view64.hpp:161 rawview::View::lce": 3084,
+      "finite_emit_rows.hpp:22 finiteemit::row": 2935,
+      "raw_rank_view64.hpp:162 rawview::View::lce": 2408,
+      "raw_rank_view64.hpp:151 rawview::View::word": 2185,
+      "finite_emit64.hpp:118 void finiteemit::Emit::expand<finiteemit::TilePipe>": 2041,
+      "raw_rank_view64.hpp:155 rawview::View::after_head": 1941,
+      "finite_emit64.hpp:122 void finiteemit::Emit::expand<finiteemit::TilePipe>": 1852,
+      "finite_emit64.hpp:44 finiteemit::Emit::unpack": 876
+    },
+    "4": {
+      "finite_emit_rows.hpp:25 finiteemit::send": 1136,
+      ":0 ": 212,
+      "finite_emit_rows.hpp:26 finiteemit::send": 58,
+      "finite_tile_pipe64.hpp:21 finiteemit::TilePipe::cat": 11,
+      "finite_tile_pipe64.hpp:18 finiteemit::TilePipe::cat": 10,
+      "finite_tile_pipe64.hpp:20 finiteemit::TilePipe::cat": 8,
+      "finite_tile_pipe64.hpp:19 finiteemit::TilePipe::cat": 3,
+      "finite_emit_rows.hpp:24 finiteemit::send": 2,
+      "raw_rank_view64.hpp:30 rawview::need": 1,
+      "finite_emit64.hpp:165 finiteemit::Emit::order_wave": 1,
+      "raw_rank_view64.hpp:93 rawview::Stop::check": 1
+    }
+  },
+  "producer_pc_fallback_samples": 147559,
+  "producer_pc_unmapped_samples": 529,
+  "context_samples": 41016,
+  "context_symbols": {
+    "<xsa::ctx::Builder>::feed": 25146,
+    "xsa::build_pfp::context": 7247,
+    "<xsa::ctx::DocAcc>::add": 5004,
+    "(unmapped)": 1831,
+    "<xsa::ctx::Builder>::close_one": 784,
+    "<alloc::raw_vec::RawVecInner>::finish_grow (.llvm.239917750833419903)": 391,
+    "<xsa::ctx::Packed>::flush": 279,
+    "<alloc::raw_vec::RawVec<(u64, u64, bool)>>::grow_one": 96,
+    "__powidf2": 58,
+    "__rustc::__rdl_alloc": 31,
+    "<xsa::ctx::Builder>::emit_node": 30,
+    "__rustc::__rust_no_alloc_shim_is_unstable_v2": 22,
+    "__rustc::__rust_alloc": 20,
+    "__rustc::__rust_dealloc": 19,
+    "__rustc::__rdl_dealloc": 15,
+    "__rustc::__rdl_realloc": 12,
+    "<xsa::ctx::Packed>::finish": 8,
+    "<xsa::ctx::Builder>::finish": 7,
+    "__rustc::__rust_realloc": 6,
+    "<std::io::buffered::bufreader::BufReader<std::io::stdio::StdinRaw> as std::io::Read>::read": 3,
+    "round": 2,
+    "<std::io::stdio::StdoutLock as std::io::Write>::write_all": 1,
+    "<std::sys::pal::unix::time::Timespec>::now": 1,
+    "<std::time::Instant>::elapsed": 1,
+    "core::slice::memchr::memrchr": 1,
+    "<std::io::stdio::StdinLock as std::io::Read>::read_exact": 1
+  },
+  "finish_samples": 21553,
+  "finish_symbols": {
+    "(unmapped)": 6957,
+    "SweepImpl<WitnessBatch>::threshold_reset(long, unsigned long*)": 6530,
+    "finish_row_stream(char const*, char const*, char const*, rowfinish::RowRange const&)::'lambda'()::operator()() const (.part.0)": 3619,
+    "rowfinish::write_chi(ContainerOut&, WitnessBitmap&, unsigned long, unsigned long)": 1185,
+    "finish_row_stream(char const*, char const*, char const*, rowfinish::RowRange const&)::'lambda'(rowfinish::Frame const&, unsigned long)::operator()(rowfinish::Frame const&, unsigned long) const (.isra.0)": 1154,
+    "SweepImpl<WitnessBatch>::advance(NRun const&, unsigned long, unsigned long)": 1078,
+    "finish_row_stream(char const*, char const*, char const*, rowfinish::RowRange const&)": 257,
+    "ContainerOut::append(void const*, unsigned long)": 206,
+    "BitsOut::putzeros(unsigned long)": 163,
+    "StreamRunIndex::write(ContainerOut&, unsigned long)": 158,
+    "finish_spool::enabled()": 49,
+    "ContainerOut::write(void const*, unsigned long)": 45,
+    "pf_sa_stride()": 37,
+    "rowfinish::member(ContainerOut&, unsigned int, unsigned long, unsigned long)": 29,
+    "void std::vector<unsigned long, std::allocator<unsigned long>>::_M_realloc_insert<unsigned long const&>(__gnu_cxx::__normal_iterator<unsigned long*, std::vector<unsigned long, std::allocator<unsigned long>>>, unsigned long const&)": 28,
+    "_init": 22,
+    "std::vector<unsigned long, std::allocator<unsigned long>>::push_back(unsigned long const&)": 19,
+    "void std::vector<unsigned char, std::allocator<unsigned char>>::_M_range_insert<__gnu_cxx::__normal_iterator<unsigned char*, std::vector<unsigned char, std::allocator<unsigned char>>>>(__gnu_cxx::__normal_iterator<unsigned char*, std::vector<unsigned char, std::allocator<unsigned char>>>, __gnu_cxx::__normal_iterator<unsigned char*, std::vector<unsigned char, std::allocator<unsigned char>>>, __gnu_cxx::__normal_iterator<unsigned char*, std::vector<unsigned char, std::allocator<unsigned char>>>, std::forward_iterator_tag) (.isra.0)": 10,
+    "rowfinish::Blocks::block()": 1,
+    "void std::vector<unsigned short, std::allocator<unsigned short>>::_M_realloc_insert<unsigned short>(__gnu_cxx::__normal_iterator<unsigned short*, std::vector<unsigned short, std::allocator<unsigned short>>>, unsigned short&&)": 1,
+    "std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>::basic_string<std::allocator<char>>(char const*, std::allocator<char> const&) (.constprop.0)": 1,
+    "void std::vector<std::array<unsigned long, 2ul>, std::allocator<std::array<unsigned long, 2ul>>>::_M_realloc_insert<std::array<unsigned long, 2ul>>(__gnu_cxx::__normal_iterator<std::array<unsigned long, 2ul>*, std::vector<std::array<unsigned long, 2ul>, std::allocator<std::array<unsigned long, 2ul>>>>, std::array<unsigned long, 2ul>&&)": 1,
+    "WitnessBitmap::cleanup()": 1,
+    "ContainerOut::finish(unsigned long, unsigned long, unsigned long, unsigned long)": 1,
+    "rowfinish::Blocks::~Blocks()": 1
+  },
+  "posting_access": {
+    "bytes": 790796512,
+    "reads": 193196,
+    "page_intersections": 384305,
+    "within_stream_transitions": 192924,
+    "within_stream_exact_adjacent": 192924,
+    "within_band_transitions": 193179,
+    "within_band_exact_adjacent": 49469,
+    "within_band_backward": 71836,
+    "within_band_same_or_next_page": 49469,
+    "unique_4K_pages": 193066,
+    "range_page_counts_sum": 193082,
+    "streams": 272
+  },
+  "posting_bands": [
+    {
+      "band": 0,
+      "reads": 11859,
+      "bytes": 48548216,
+      "pages": 11853,
+      "first_byte": 0,
+      "end_byte": 48548256
+    },
+    {
+      "band": 1,
+      "reads": 11669,
+      "bytes": 47764840,
+      "pages": 11662,
+      "first_byte": 48548256,
+      "end_byte": 96313128
+    },
+    {
+      "band": 2,
+      "reads": 11938,
+      "bytes": 48866400,
+      "pages": 11932,
+      "first_byte": 96313128,
+      "end_byte": 145179560
+    },
+    {
+      "band": 3,
+      "reads": 11774,
+      "bytes": 48193168,
+      "pages": 11767,
+      "first_byte": 145179560,
+      "end_byte": 193372768
+    },
+    {
+      "band": 4,
+      "reads": 11932,
+      "bytes": 48838432,
+      "pages": 11924,
+      "first_byte": 193372768,
+      "end_byte": 242211232
+    },
+    {
+      "band": 5,
+      "reads": 11523,
+      "bytes": 47176968,
+      "pages": 11519,
+      "first_byte": 242211232,
+      "end_byte": 289388248
+    },
+    {
+      "band": 6,
+      "reads": 9210,
+      "bytes": 37700224,
+      "pages": 9205,
+      "first_byte": 289388248,
+      "end_byte": 327088488
+    },
+    {
+      "band": 7,
+      "reads": 11527,
+      "bytes": 47178656,
+      "pages": 11519,
+      "first_byte": 327088488,
+      "end_byte": 374267192
+    },
+    {
+      "band": 8,
+      "reads": 11265,
+      "bytes": 46105224,
+      "pages": 11257,
+      "first_byte": 374267192,
+      "end_byte": 420372448
+    },
+    {
+      "band": 9,
+      "reads": 11926,
+      "bytes": 48821408,
+      "pages": 11921,
+      "first_byte": 420372448,
+      "end_byte": 469193888
+    },
+    {
+      "band": 10,
+      "reads": 11924,
+      "bytes": 48807816,
+      "pages": 11917,
+      "first_byte": 469193888,
+      "end_byte": 518001736
+    },
+    {
+      "band": 11,
+      "reads": 11917,
+      "bytes": 48783848,
+      "pages": 11911,
+      "first_byte": 518001736,
+      "end_byte": 566785640
+    },
+    {
+      "band": 12,
+      "reads": 11619,
+      "bytes": 47560824,
+      "pages": 11612,
+      "first_byte": 566785640,
+      "end_byte": 614346504
+    },
+    {
+      "band": 13,
+      "reads": 11888,
+      "bytes": 48666048,
+      "pages": 11883,
+      "first_byte": 614346512,
+      "end_byte": 663012600
+    },
+    {
+      "band": 14,
+      "reads": 10151,
+      "bytes": 41545360,
+      "pages": 10144,
+      "first_byte": 663012600,
+      "end_byte": 704557976
+    },
+    {
+      "band": 15,
+      "reads": 11331,
+      "bytes": 46373112,
+      "pages": 11322,
+      "first_byte": 704557976,
+      "end_byte": 750931120
+    },
+    {
+      "band": 16,
+      "reads": 9743,
+      "bytes": 39865968,
+      "pages": 9734,
+      "first_byte": 750931128,
+      "end_byte": 790797120
+    }
+  ]
+}
