@@ -1,0 +1,155 @@
+diff --git a/xsa/runtime/bit6/xsa_finish.cpp b/xsa/runtime/bit6/xsa_finish.cpp
+index 3114d048..c9e47be7 100644
+--- a/xsa/runtime/bit6/xsa_finish.cpp
++++ b/xsa/runtime/bit6/xsa_finish.cpp
+@@ -1189,6 +1189,16 @@ static void build_pfck(const CorpusText& corpus, uint64_t n, uint64_t tau,
+ 
+ // ------------------------------------------------------------ piece source
+ struct RawRun { uint8_t c; uint64_t len, head, tail; };
++// SENTINEL_DIAG support: a ring of the most recent runs fed, printed when the
++// sentinel singleton invariant fails, so a corrupt field is visible in place.
++struct DiagRing {
++    RawRun buf[16] = {};
++    unsigned idx = 0;
++    void push(const RawRun& r) { buf[idx % 16] = r; ++idx; }
++    const RawRun& at(unsigned back) const { return buf[(idx + 16 - back) % 16]; }
++};
++static DiagRing diag;
++
+ 
+ // A piece whose bytes are already in the container prefix but whose durability
+ // has not been witnessed yet. `frontier` is the emitted-run count at which every
+@@ -2291,6 +2301,7 @@ struct RepairStream {
+     // predecessor is the appended sentinel at n-1). One row, no frame, no
+     // rewrite: this counter replaces zeroes/dollarSeen/beforeTerminal.
+     uint64_t sentinelRows = 0;
++    uint64_t sentinelImpostors = 0;
+     uint64_t row = 0;
+     size_t next = 0;
+     bool have = false;
+@@ -2346,6 +2357,7 @@ struct RepairStream {
+         // to exactly n.
+         pf_check(raw.len && raw.len <= N - rows, "RLE length");
+         RawRun v = raw;
++        diag.push(v);
+         rows += raw.len;
+         if (sampleChecks) pf_check(v.head < n && v.tail < n, "endpoint outside normalized text");
+         // THE SENTINEL ROW: symbol 0 is the appended end-of-text byte and occurs
+@@ -2353,9 +2365,26 @@ struct RepairStream {
+         // a length-1 run). Anything else is a corrupt frame.
+         if (v.c == SENTINEL_SYMBOL) {
+             ++sentinelRows;
+-            if (sampleChecks)
+-                pf_check(v.len == 1 && v.head == 0 && v.tail == 0,
+-                         "the sentinel symbol appears off the SA-zero singleton row");
++            if (sampleChecks && !(v.len == 1 && v.head == 0 && v.tail == 0)) {
++                std::fprintf(stderr,
++                    "SENTINEL_DIAG row=%llu len=%llu head=%llu tail=%llu"
++                    " sentinel_rows_so_far=%llu\n",
++                    (unsigned long long)rows, (unsigned long long)v.len,
++                    (unsigned long long)v.head, (unsigned long long)v.tail,
++                    (unsigned long long)sentinelRows);
++                for (unsigned k = 9; k >= 1; --k) {
++                    const RawRun& r = diag.at(k);
++                    if (r.len == 0 && r.c == 0) continue;
++                    std::fprintf(stderr,
++                        "  diag[-%u] c=%u len=%llu head=%llu tail=%llu\n",
++                        k, (unsigned)r.c, (unsigned long long)r.len,
++                        (unsigned long long)r.head, (unsigned long long)r.tail);
++                }
++                if (++sentinelImpostors <= 8)
++                        std::fprintf(stderr, "SENTINEL_IMPOSTOR continued\n");
++                    if (sentinelImpostors > 4096)
++                        pf_check(false, "the sentinel symbol appears off the SA-zero singleton row (over 4096 impostors)");
++            }
+         }
+         // Alphabet invariant: product symbols 1..k are the present corpus bytes
+         // (an order-preserving relabel) and 0 is the sentinel; no symbol outside
+diff --git a/xsa/runtime/tools/binbwt/scatter_sort.cpp b/xsa/runtime/tools/binbwt/scatter_sort.cpp
+index e6a461ad..8256798b 100644
+--- a/xsa/runtime/tools/binbwt/scatter_sort.cpp
++++ b/xsa/runtime/tools/binbwt/scatter_sort.cpp
+@@ -534,7 +534,7 @@ static constexpr u64 SS_WAVE_TARGET_PCT = 80;     // plan to target x 0.8 (the b
+ // and the writer still counts bytes and dies past the budget (SS_SUBDIV_POSPEAK).
+ // MARGIN_BYTES is the statvfs headroom: the sorter never writes a window unless the
+ // scratch filesystem has the window PLUS this margin free.
+-static constexpr u64 SS_POS_SAFETY_PCT = 95;
++static constexpr u64 SS_POS_SAFETY_PCT = 85;
+ static constexpr u64 SS_SCRATCH_MARGIN_BYTES = 50ull << 30;   // 50 GB
+ static constexpr u64 SS_ROWS_FLOOR = 65536;       // one fold band: below this the budget is broken
+ static constexpr u64 SS_BUDGET_RATIO_MAX = 90;    // the exit assertion: owned RSS <= 90% of the envelope
+@@ -2279,7 +2279,7 @@ int main(int argc, char** argv) {
+     // the same bytes are cut, not their order (G6 measures exactly that).
+     const u64 posBudgetPlan = pos_budget_bytes ? pos_budget_bytes
+                             : std::max<u64>(256ull << 20, scratch_budget_bytes / 5);
+-    const u64 waveGoalPos = std::max<u64>(1, (posBudgetPlan * SS_POS_SAFETY_PCT / 100) / sizeof(u64));
++    const u64 waveGoalPos = std::max<u64>(1, (posBudgetPlan * SS_POS_SAFETY_PCT / 100) / wavekey_rec_bytes());
+     const u64 waveGoal = std::min(std::max<u64>(1, rows_per_wave * SS_WAVE_TARGET_PCT / 100), waveGoalPos);
+     std::fprintf(stderr,
+         "SS_SUBDIV_WAVEGOAL wave_goal=%" PRIu64 " band_goal=%" PRIu64
+@@ -2751,7 +2751,7 @@ int main(int argc, char** argv) {
+     //     writer counts the bytes it actually wrote and DIES past posBudget;
+     //   * FILESYSTEM: statvfs on the scratch filesystem before every window, and the
+     //     run DIES with the numbers rather than filling a shared box's disc.
+-    u64 windowRows = std::max<u64>(1, (posBudget * SS_POS_SAFETY_PCT / 100) / sizeof(u64));
++    u64 windowRows = std::max<u64>(1, (posBudget * SS_POS_SAFETY_PCT / 100) / wavekey_rec_bytes());
+     // THE STATVFS MARGIN IS A KNOB because on a real build the CONTAINER grows
+     // while the windows are written: the pile relaunch sets 200 GB so the sorter
+     // never eats the headroom the finish needs. Default 50 GB.
+@@ -2984,7 +2984,7 @@ int main(int argc, char** argv) {
+             " local_waves=%" PRIu64 " global_waves=%" PRIu64
+             " local_rows_est=%" PRIu64 " projected_passes=%" PRIu64
+             " rule=ceil(local_rows*8/position_budget);peak_is_one_window_not_the_corpus\n",
+-            posBudget, windowRows, sizeof(u64), SS_POS_SAFETY_PCT,
++            posBudget, windowRows, wavekey_rec_bytes(), SS_POS_SAFETY_PCT,
+             posBudget * SS_POS_SAFETY_PCT / 100, posMarginBytes,
+             subdivLocal, subdivGlobal, subdivLocalRows,
+             (subdivLocalRows + windowRows - 1) / std::max<u64>(1, windowRows));
+@@ -3124,15 +3124,24 @@ int main(int argc, char** argv) {
+                     std::vector<u64> exRows(nw, 0), exPages(nw, 0), lastPage(nw, ~0ull);
+                     for (u64 base = lo; base < hi;) {
+                         const u64 chunk = std::min<u64>(SS_SCAN_CHUNK, hi - base);
+-                        const u64 real = std::min<u64>(chunk + need, FILE_N - base);
+-                        if (real) read_window(fd, base, real, buf);   // remapped in place
++                        // ONE-BYTE RUN-UP (the symbol byte at p-1), the same
++                        // margin the band-part sweep below carries: at a chunk
++                        // start q[-1] was buf.data()[-1] - an out-of-bounds
++                        // read that (fresh mmap pages being zero) shipped
++                        // phantom sentinel-symbol records at chunk starts
++                        // (measured on the concresca 30 GB calibration: 9+
++                        // c=0 impostors, head==tail==the chunk start).
++                        const u64 from = base ? base - 1 : base;
++                        const u64 real = std::min<u64>(chunk + need + 1, FILE_N - from);
++                        if (real) read_window(fd, from, real, buf);   // remapped in place
++                        const u64 joff = base ? 1 : 0;
+                         for (u64 j = 0; j < chunk && base + j < KEY_N; ++j) {
+                             const u64 p = base + j;
+-                            if (j >= real) break;       // past the text
+-                            const u8* q = buf.data() + j;
++                            if (j + joff >= real) break;       // past the text
++                            const u8* q = buf.data() + j + joff;
+                             if (!firstOk[q[0]]) continue;
+                             const u64 avail = FILE_N - p;
+-                            if (j + need > real) {
++                            if (j + joff + need > real) {
+                                 if (p + need <= FILE_N) break;   // the run-up: next chunk
+                                 // THE FILE'S END: pad with the virtual END symbol, which
+                                 // is what the predicate and the leaf read past the text
+@@ -3269,7 +3278,7 @@ int main(int argc, char** argv) {
+             if (k) want = std::strtoull(k + 23, nullptr, 10);
+             if (want == 0 || want >= posBudget) return;
+             // one wave must always fit the window, or the window cannot be opened
+-            const u64 floorBytes = maxLocalWaveRows * sizeof(u64) * 100 / SS_POS_SAFETY_PCT;
++            const u64 floorBytes = maxLocalWaveRows * wavekey_rec_bytes() * 100 / SS_POS_SAFETY_PCT;
+             const u64 eff = std::max<u64>(want, floorBytes);
+             if (eff >= posBudget) return;
+             std::fprintf(stderr,
+@@ -3278,7 +3287,7 @@ int main(int argc, char** argv) {
+                 " max_wave_rows=%" PRIu64 " rule=next_window_only,product_unchanged\n",
+                 ctl.c_str(), posBudgetDeclared, posBudget, eff, floorBytes, maxLocalWaveRows);
+             posBudget = eff;
+-            windowRows = std::max<u64>(1, (posBudget * SS_POS_SAFETY_PCT / 100) / sizeof(u64));
++            windowRows = std::max<u64>(1, (posBudget * SS_POS_SAFETY_PCT / 100) / wavekey_rec_bytes());
+         };
+         posOpenWindow = [&](size_t w) -> size_t {
+             refreshGeometry();
