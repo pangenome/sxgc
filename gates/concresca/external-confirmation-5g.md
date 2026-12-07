@@ -29,6 +29,11 @@ finisher (rc 75) 20 bands short of the sweep's end; finisher log held
   24 <= L-p < need interval predicted in sentinel-analysis.md** (the
   EOF-lookahead window, need = 65,537).
 - 24 runs have head != tail (the len > 1 impostors).
+- Correction (Concresca, 7 Dec, accepted): those 24 runs are exactly the
+  24 runs of length 2-4 - wrong rows that landed ADJACENT in the BWT and
+  coalesced in the RLE sink (the ledger's 'adjacent zeros can coalesce'
+  row). The merge counts its 1,033 zero cells on input, before any RLE:
+  1,032 wrong rows in 996 runs. One mechanism, no stitching fault.
 - At 5 GB the near-end population is the *whole* count, and f0835744
   takes it to zero.
 
