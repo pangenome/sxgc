@@ -1162,6 +1162,8 @@ pub fn tape_band_plan(
     // below one budget-sized band the band shrinks to the window (a tiny corpus
     // cannot use a big envelope). The window holds wave RECORDS (22 B), as the
     // sorter counts them, not wire rows.
+    // scatter_sort caps the window at 2*N; n already includes the virtual END row.
+    let disc_cap_bytes = disc_cap_bytes.min(n.saturating_mul(2));
     let disc_rows = ((disc_cap_bytes.saturating_sub(disc_cap_bytes / 20)) / TAPE_WAVE_RECORD_BYTES).max(1);
     let window_rows = (disc_rows / wave_bands_target).max(1);
     let rows_per_band = budget_rows.min(window_rows).max(1);
