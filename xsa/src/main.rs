@@ -16,6 +16,7 @@
 mod sxi;
 mod sxi2;
 mod qlite;
+mod places;
 mod ctx;
 mod session;
 mod lcpruns;
@@ -91,11 +92,16 @@ fn cmd_stats(args: &[String]) {
         match args[i].as_str() {
             "--ri4" | "--sxi" if i + 1 < args.len() => container = Some(args[i + 1].clone()),
             "--chi" if i + 1 < args.len() => chi = Some(args[i + 1].clone()),
+            path if !path.starts_with('-') && container.is_none() => {
+                container = Some(path.to_owned());
+                i += 1;
+                continue;
+            }
             other => die(&format!("stats: unknown arg {}", other)),
         }
         i += 2;
     }
-    let p = container.unwrap_or_else(|| die("stats: need --sxi FILE (and optionally --chi FILE)"));
+    let p = container.unwrap_or_else(|| die("stats: need FILE or --sxi FILE (and optionally --chi FILE)"));
     let c = sxi::Container::open(&p).unwrap_or_else(|| die(&format!("stats: {p}: not a container")));
     let embedded_chi = c.complete.then_some(c.member(5).count);
     let index_bytes = std::fs::metadata(&p).map(|m| m.len()).ok();
@@ -360,6 +366,8 @@ fn usage() -> ! {
     eprintln!("           next-byte branch histogram after the last <=1024 bytes, appended to an fsync'd,");
     eprintln!("           journaled, resumable row file. Windows are (doc, base, start, len, left); see");
     eprintln!("           CONSULT.md for the row layout, the journal and the memory law.");
+    eprintln!("  {}", places::USAGE);
+    eprintln!("           sample SA rows (default 256), locate their starts, report document shares as JSONL");
     eprintln!("  xsa query <container> <pattern> [<pattern> ...] [-j N] [--output tsv|jsonl] [--all | --count | --limit N] [--docs DIR] [--context N]");
     eprintln!("           --patterns: the corpus contract, rec<0x1e>rec<0x1e>...rec<0x1e>, arbitrary");
     eprintln!("           bytes, no escaping, id = 0-based record index; --patterns-fasta reads FASTA;");
@@ -509,6 +517,7 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
         Some("stream-context") if (3..=4).contains(&args.len()) => build_pfp::context(&args[1], &args[2], args.get(3))
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
+        Some("places") => places::command(&args[1..]).unwrap_or_else(|e| die(&format!("places: {e:#}"))),
         Some("sxi-info") => sxi::command(&args[1..]),
         Some("docstarts") => docstarts::command(&args[1..]),
         Some("session") => session::command(&args[1..]).unwrap_or_else(|e| die(&e)),
