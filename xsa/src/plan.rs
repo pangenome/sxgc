@@ -817,6 +817,17 @@ pub const TAPE_SAMPLE_SLOTS: u64 = 4_000_000;
 /// actually holds. Pricing the wire row alone is how the model ran 2.8x short.
 pub const TAPE_WIRE_ROW_BYTES: u64 = 32;
 
+/// The wave record the scatter sorter sorts: the packed position/symbol (8) + the K key
+/// bytes the sweep captured for it (8 at the default `SS_WAVE_KEY_KNOB`) + the run bytes (6).
+/// The sorter prices its arena with this record (`scatter_sort.cpp`: `wavekey_rec_bytes()`
+/// and `tape_budget_plan`), plus the key plane one tie round extracts per row. Mirrored here
+/// so the plan and the process price ONE thing: the front door refuses a run when the two
+/// differ (TAPE_PLAN_DISAGREE). Through c2bbb884 this plan priced the retired merge sorter
+/// (two 32 B wire-row planes: 90 B/row) while the scatter sorter ran 116, so a `--tape`
+/// build through the front door was refused at the gate after its phases had passed.
+pub const TAPE_WAVE_RECORD_BYTES: u64 = 8 + 8 + 6;
+pub const TAPE_WAVE_KEY_PLANE_BYTES: u64 = 32;
+
 /// THE DISK FOOTPRINT OF ONE ROW IN A LIVE BAND FILE: the wire row (32) + the
 /// band's LCP slice (8) + the band's u8 column (1) = 41. Measured, not assumed:
 /// the 100 GB run's peak live scratch (78,880,730,679 B) is exactly
@@ -838,13 +849,18 @@ pub const TAPE_PIECE_ROWS: u64 = 65536;
 pub const TAPE_PIECE_WINDOW_MAX: u64 = 1100;
 pub const TAPE_PIECE_WINDOW_MIN: u64 = 64;
 
-/// What ONE row costs the sorter while its band is being sorted: the rows
-/// (32) + the merge's ping-pong buffer (32) + the two full u64 LCP arrays (16)
-/// + the band's u8 slice column (1) + the ordered write staging (8 + 1) = 90.
-/// Without the LCP slices (XSA_LCE_VERIFY=1, the A/B arm) the merge carries no
-/// LCP arrays and no column: 32 + 9 = 41.
+/// What ONE row costs the scatter sorter while its band is being sorted, term for term as
+/// its `tape_budget_plan` prices it: two record planes (the sort's ping-pong: 2 x 22) + the
+/// u64 LCP plane (8) + the band's u8 column (1) + the ordered write staging (8 + 1) + the key
+/// plane one tie round extracts (32) + two u32 slot planes (2 x 4) + the escape list (4) + 2
+/// = 116. Without the LCP slices (XSA_LCE_VERIFY=1, the A/B arm) the sorter prices one record
+/// plane plus the staging: 22 + 8 + 1 = 31.
 pub fn tape_bytes_per_row(lcp_slices: bool) -> u64 {
-    if lcp_slices { 2 * TAPE_WIRE_ROW_BYTES + 2 * 8 + 1 + 8 + 1 } else { TAPE_WIRE_ROW_BYTES + 8 + 1 }
+    if lcp_slices {
+        2 * TAPE_WAVE_RECORD_BYTES + 2 * 8 + 1 + 8 + 1 + TAPE_WAVE_KEY_PLANE_BYTES + 2 * 4 + 4 + 2
+    } else {
+        TAPE_WAVE_RECORD_BYTES + 8 + 1
+    }
 }
 
 /// The arena envelope the sorter may commit: HALF of --memory-gb, because the
@@ -922,7 +938,12 @@ impl TapeBandPlan {
             + self.fixed_bytes.saturating_mul(TAPE_SAFETY_PCT) / 100;
         let den = TAPE_SAFETY_PCT * (100 - TAPE_STAGE_PCT);
         let envelope_need = num.saturating_mul(10000) / den.max(1);
-        ((envelope_need.saturating_mul(2) + (1u64 << 30) - 1) >> 30).max(2)
+        // The envelope is HALF of --memory-gb and that half is a whole number of GiB
+        // (tape_envelope_bytes divides before it shifts), so the number named here is the
+        // even GiB count whose half holds the need. Rounding the doubled need instead named
+        // 33 GiB for a 16.27 GiB envelope, which is an envelope of 16: not enough.
+        let envelope_gb = (envelope_need + (1u64 << 30) - 1) >> 30;
+        (envelope_gb.max(1) * 2).max(2)
     }
     pub fn note(&self) -> String {
         format!(
@@ -1139,8 +1160,11 @@ pub fn tape_band_plan(
     let budget_rows = (band_bytes / (TAPE_DISK_ROW_BYTES * wave_bands_target)).max(1);
     // THE SCRATCH WINDOW (2n by law) decides how MANY bands a wave may hold:
     // below one budget-sized band the band shrinks to the window (a tiny corpus
-    // cannot use a big envelope).
-    let disc_rows = ((disc_cap_bytes.saturating_sub(disc_cap_bytes / 20)) / TAPE_WIRE_ROW_BYTES).max(1);
+    // cannot use a big envelope). The window holds wave RECORDS (22 B), as the
+    // sorter counts them, not wire rows.
+    // scatter_sort caps the window at 2*N; n already includes the virtual END row.
+    let disc_cap_bytes = disc_cap_bytes.min(n.saturating_mul(2));
+    let disc_rows = ((disc_cap_bytes.saturating_sub(disc_cap_bytes / 20)) / TAPE_WAVE_RECORD_BYTES).max(1);
     let window_rows = (disc_rows / wave_bands_target).max(1);
     let rows_per_band = budget_rows.min(window_rows).max(1);
     // THE RAM SIDE, measured not assumed: the arena must hold P bands of the unit.
@@ -1151,7 +1175,13 @@ pub fn tape_band_plan(
     // at most what the 2n window can hold.
     let nbands_target = (disc_rows / rows_per_band).max(1).min(wave_bands_target);
     let arena_planned = bands_in_flight.min(nbands_target.max(1)).saturating_mul(rows_per_band);
-    let rows_per_wave = disc_rows.min(nbands_target.saturating_mul(rows_per_band)).max(1);
+    // THE WAVE IS SIZED FROM THE ARENA, NOT FROM DISK, as the sorter sizes it: a wave's rows
+    // and their captured keys must fit in memory at once (the sweep writes them and the leaf
+    // sorts them without touching the corpus), so the wave is the smaller of what the arena
+    // holds at bytes_per_row and what the 2n window can hold.
+    let rows_per_wave_disk = disc_rows.min(nbands_target.saturating_mul(rows_per_band)).max(1);
+    let rows_per_wave_arena = (arena / bytes_per_row.max(1)).max(1);
+    let rows_per_wave = rows_per_wave_arena.min(rows_per_wave_disk);
     let bands_per_wave = ((rows_per_wave + rows_per_band - 1) / rows_per_band).max(1);
     let waves = ((n + rows_per_wave - 1) / rows_per_wave).max(1);
     // ---- THE TWO WINDOWS THE BUDGET BUYS, both journaled and both fed to the
@@ -1927,7 +1957,7 @@ mod tests {
         assert!(a.ram_ok(), "a 30 GiB budget at --memory-gb 96 must be holdable");
         assert!(a.feasible());
         assert!(a.peak_ratio_pct() <= TAPE_BUDGET_RATIO_MAX);
-        // THE RAM SIDE OF THE SAME LAW (the instruction's 90 B x bands_in_flight):
+        // THE RAM SIDE OF THE SAME LAW (the sorter's own 116 B x bands_in_flight):
         // the unit is far below what an arena-derived unit would be, and it FITS.
         assert!(a.rows_per_band * tape_bytes_per_row(true) * 96 <= a.arena_bytes);
         // A SMALLER BUDGET IS A SMALLER UNIT - proportionally, and it still works.
@@ -1945,9 +1975,9 @@ mod tests {
         // FEWER THREADS, BIGGER BANDS: the in-flight band count divides the share.
         let fewer = tape_band_plan(n10, 16, 96, true, 2 * n10, budget);
         assert!(fewer.rows_per_band > a.rows_per_band);
-        // The A/B arm (no LCP slices) carries no ping-pong buffer and no column.
-        assert_eq!(tape_bytes_per_row(false), 41);
-        assert_eq!(tape_bytes_per_row(true), 90);
+        // The A/B arm (no LCP slices) carries one record plane and the staging.
+        assert_eq!(tape_bytes_per_row(false), 31);
+        assert_eq!(tape_bytes_per_row(true), 116);
         assert_eq!(TAPE_DISK_ROW_BYTES, 41);
         // THE STAGING IS PROPORTIONAL: 5% of the envelope with a 32 MiB floor, so a
         // 1 GiB envelope pays 51 MiB (not the old 64 MiB clamp) and a 48 GiB one
@@ -1962,10 +1992,35 @@ mod tests {
     }
 
     #[test]
+    fn the_plan_is_the_sorter_s_own_budget_line_for_the_30_gb_run() {
+        // THE GATE, AS A UNIT TEST. On 6 Dec 2026 the 30 GB case-law run (--threads 22,
+        // --memory-gb 16, the derived 16 GiB scratch budget, the 2n window) journaled this
+        // SS_TAPE_BUDGET line from scatter_sort's tape_budget_plan, and the front door compares
+        // thirteen fields of it with this plan, refusing the run on any difference. The plan
+        // as it stood priced 90 B/row and a disk-sized wave: waves=120, bands=88, and a refusal.
+        let n_rows = 30_000_000_000u64 + 1;
+        let p = tape_band_plan(n_rows, 22, 16, true, 2 * n_rows, 17_179_869_184);
+        assert_eq!(p.bytes_per_row, 116);
+        assert_eq!(p.bands_in_flight, 22);
+        assert_eq!(p.rows_per_band, 2_856_962);
+        assert_eq!(p.rows_per_band_budget, 2_856_962);
+        assert_eq!(p.arena_planned_rows, 62_853_164);
+        assert_eq!(p.arena_needed_bytes, 7_290_967_024);
+        assert_eq!(p.envelope_bytes, 8_589_934_592);
+        assert_eq!(p.scratch_budget_bytes, 17_179_869_184);
+        assert_eq!(p.band_window_bytes, 2_459_844_282);
+        assert_eq!(p.piece_window, 1100);
+        assert_eq!(p.arena_bytes, 6_773_581_235);
+        assert_eq!(p.rows_per_wave, 58_392_941, "the wave is the arena's, as the sorter sized it");
+        assert_eq!(p.bands_per_wave, 21);
+        assert_eq!(p.waves, 514);
+    }
+
+    #[test]
     fn the_disk_budget_names_its_numbers_when_memory_cannot_hold_its_unit() {
         // THE REFUSAL THE OLD PLAN COULD NOT MAKE. A 30 GiB budget sizes a
-        // 1,258,050-row band; 96 bands in flight of that at 90 B/row need a
-        // 10.6 GiB arena, which a --memory-gb 8 envelope (4 GiB) cannot hold.
+        // 1.2 M-row band; 96 bands in flight of that at 116 B/row need a
+        // ~13 GiB arena, which a --memory-gb 8 envelope (4 GiB) cannot hold.
         let n = 107_374_181_464u64;
         let p = tape_band_plan(n, 96, 8, true, 2 * n, 30u64 << 30);
         assert!(!p.ram_ok(), "{}", p.note());
