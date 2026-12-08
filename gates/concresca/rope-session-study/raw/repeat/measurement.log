@@ -1,0 +1,76 @@
+source, cpu, compiler:
+8bedb448c54cd4ffad06fdda6f66059616a3afab
+Linux 6.8.0-139-generic x86_64
+Model name:                              AMD EPYC 7713 64-Core Processor
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+f75b7c3679b9b12b8a9e2875302778c1ae5f7f4620a7e7f9843dcd6fd65a280a  /home/erikg/worktrees/sxgc-rope-study/gates/concresca/rope-session-study/rope.c
+4297744e1c85eec12c8afdf0d77500da246bc05e0605971db54d5024f8285f5a  /home/erikg/worktrees/sxgc-rope-study/gates/concresca/rope-session-study/static_serve.py
+aee9b9990da1a72738a1fed5c57e4c5f8df2a9ca200d36f6852e27aa17fddf59  /home/erikg/worktrees/sxgc-rope-study/gates/concresca/rope-session-study/run.sh
+891ae337e9b3add34f0ee5e1a0c8c7077fde1ab97103fd4a25ff0c5d6c694ddc  /home/erikg/worktrees/sxgc-rope-study/gates/concresca/rope-session-study/summarize.py
+7ade4864f6f2b5fc1693061988a7446c2e3d8fafafebdfee3a0ba89fd80edade  /home/erikg/worktrees/sxgc-rope-study/gates/concresca/rope-session-study/../lsm-session-study/study.c
+1eeec709186bb28c02c1d7113809d19db9e83045ebd3ce6b4654ddad4659df61  /home/erikg/worktrees/sxgc-rope-study/xsa/runtime/bit6/third_party/libsais/token-libsais.c
+b408339d0fb08fe0f4da5140507a6b8b854fa12f
+The MIT License
+
+Copyright (c) 2024- Dana-Farber Cancer Institute
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+
+Ropebwt3 depends on libsais, which is developed by Ilya Grebnov and
+distributed under Apache License 2.0.
+3.10-r285-dirty
+0292d8f1b614028649951df6d8d988a9faa3b48bd28ef14bbc1855dd96f7de9f  /tmp/rope-session.ULWmhDyN/ropebwt3/ropebwt3
+05f0a4c897d40f7377b774ac09e2c7441fe6ae60468e32386145d55402fb84b1  /tmp/rope-session.ULWmhDyN/ropebwt3/rope.c
+8377d7ee83c06122089bcd0337a9ece94e16e170059f45490c60d5c16170dabc  /tmp/rope-session.ULWmhDyN/ropebwt3/rle.c
+200a3ca573844b4cd422d2116b88183498fd529756634ab5b298dce0999b946d  /tmp/rope-session.ULWmhDyN/ropebwt3/rope.h
+5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785  /tmp/rope-session.ULWmhDyN/ropebwt3/LICENSE.txt
+xsa 0.1.0 (8bedb448c54c)
+27f60d698197c064b27e8349f49a1b0bf99213ed7c530eb1a4325ef3ec5b87cc  /tmp/rope-session.ULWmhDyN/target/release/xsa
+study: gcc -std=c11 -O3 -march=native; upstream rope.o rle.o per upstream Makefile; one benchmark thread CPU 32
+ab|cd:bc=1 aba+a:a=2->3 aa=0->1; byte values 0..255 including dynamic first appearance and terminal EOF: PASS
+oracle parts=1 contexts=1024 explicit_seam=0 positive=798 unequal=0 branch_eof_unequal=0
+oracle parts=2 contexts=1024 explicit_seam=512 positive=798 unequal=0 branch_eof_unequal=0
+oracle parts=4 contexts=1024 explicit_seam=512 positive=798 unequal=0 branch_eof_unequal=0
+seed n=2500000 elapsed_us=239851.152 groups= 6 9 13 15 16 19 20 21 22 23 24
+checkpoint tail=4 kind=sampled k=1024 batch=64 rope/flat_us=427.136/21.610 rope/flat_us=418.271/18.883 rope/flat_us=430.691/18.825 rope/flat_us=405.916/18.622 rope/flat_us=406.562/19.616 rope/flat_us=410.235/18.575
+checkpoint tail=4 kind=shared k=1024 batch=64 rope/flat_us=417.370/15.056 rope/flat_us=412.930/14.566 rope/flat_us=409.422/14.452 rope/flat_us=404.009/14.468 rope/flat_us=396.302/14.439 rope/flat_us=392.588/14.412
+checkpoint tail=4 kind=recent k=1024 batch=64 rope/flat_us=400.451/13.993 rope/flat_us=398.417/13.261 rope/flat_us=399.490/13.192 rope/flat_us=405.544/13.226 rope/flat_us=412.757/13.042 rope/flat_us=404.252/13.130
+checkpoint tail=4096 kind=sampled k=1024 batch=64 rope/flat_us=388.417/21.412 rope/flat_us=403.826/20.538 rope/flat_us=401.560/20.699 rope/flat_us=406.003/21.669 rope/flat_us=406.579/19.753 rope/flat_us=402.450/20.117
+checkpoint tail=4096 kind=shared k=1024 batch=64 rope/flat_us=406.334/14.033 rope/flat_us=385.584/13.645 rope/flat_us=382.884/13.780 rope/flat_us=383.489/13.466 rope/flat_us=382.400/13.653 rope/flat_us=380.176/13.800
+checkpoint tail=4096 kind=recent k=1024 batch=64 rope/flat_us=377.586/13.843 rope/flat_us=372.048/13.112 rope/flat_us=372.206/13.174 rope/flat_us=377.301/13.436 rope/flat_us=386.731/13.049 rope/flat_us=377.596/13.058
+checkpoint tail=32768 kind=sampled k=1024 batch=64 rope/flat_us=250.892/20.663 rope/flat_us=247.890/18.617 rope/flat_us=245.565/19.794 rope/flat_us=239.523/18.759 rope/flat_us=239.456/18.965 rope/flat_us=241.173/18.636
+checkpoint tail=32768 kind=shared k=1024 batch=64 rope/flat_us=330.430/14.373 rope/flat_us=394.959/14.658 rope/flat_us=296.941/13.905 rope/flat_us=187.989/13.944 rope/flat_us=181.347/13.773 rope/flat_us=182.561/13.900
+checkpoint tail=32768 kind=recent k=1024 batch=64 rope/flat_us=174.274/10.151 rope/flat_us=173.612/9.896 rope/flat_us=178.048/10.003 rope/flat_us=180.786/10.006 rope/flat_us=175.502/9.903 rope/flat_us=175.206/10.048
+checkpoint tail=65536 kind=sampled k=1024 batch=64 rope/flat_us=308.862/14.794 rope/flat_us=307.478/14.714 rope/flat_us=310.494/14.632 rope/flat_us=308.078/15.408 rope/flat_us=309.158/14.672 rope/flat_us=309.394/14.589
+checkpoint tail=65536 kind=shared k=1024 batch=64 rope/flat_us=306.499/10.564 rope/flat_us=306.578/10.981 rope/flat_us=305.966/10.206 rope/flat_us=305.790/10.402 rope/flat_us=305.353/10.403 rope/flat_us=305.419/10.293
+checkpoint tail=65536 kind=recent k=1024 batch=64 rope/flat_us=295.365/9.780 rope/flat_us=297.717/9.498 rope/flat_us=295.903/9.590 rope/flat_us=296.173/9.464 rope/flat_us=294.741/10.240 rope/flat_us=295.281/9.579
+fresh_prefix_widths=16384 all_exact=1 eof=1 each; sink=2649533976
+wall_s=11.37 maxrss_KiB=43736 major_faults=0 swaps=0
+1f44acb58511c9e53de3ed763e1e5bc88ad2660ba9e7caf3390e795c359e3de1  session.bin
+75756868b02beae7575e954974d3409af90a7ef42f53620d0aa647dd380f4038  checkpoints.csv
+dcc5063dfb2fb9bb95ec40af6fde2da480b6d4209a90b9bfec84b84b2850f4fc  tokens.csv
+d358520756bffe35877b90a040178522e0958a52ad0d109f5a5430ad1e55067f  hit-fields.csv
