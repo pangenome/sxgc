@@ -60,3 +60,34 @@ locate output must be ABSOLUTE positions into the appended text stream
 Economics update from the consumer: the retrieval path (phrase queries
 + locate) is the headline; the per-byte frame budget matters much less
 than the earlier framing.
+
+## The RAG boundary measurement and the ordering decision (emender, 8 Dec)
+
+RAG numbers, 12 prose questions, paired, ceiling = oracle retrieval
+12/12: frozen 0/12; MEM-crib (exact patterns, real-time batched) 2/12;
+phrase scoring 3/12; BM25 7/12; hybrid BM25 + embeddings 7/12
+(embeddings added NOTHING, needed an offline pass); oracle 12/12.
+
+Exact-pattern retrieval UNDERPERFORMS plain BM25 on paraphrased
+questions, and the counts say why: only 1-10 of 40-90 question
+patterns occur in the corpus at all (worst: 1 pattern, 4 occurrences)
+- a prose question shares almost no contiguous 8-40 B span with the
+passage that answers it. Exact/positional retrieval is a PRECISION
+instrument: spectacular where text repeats (identifier family 20/20
+exact), structurally silent on paraphrase. Prose relevance is a
+lexical-ranking problem their process solves with no index at all.
+
+ORDERING DECISION: position-window (spatially spread) capped results;
+row order as the cheap default when count <= limit. Rationale: their
+scorer accumulates evidence into 250-500 B buckets and picks the
+densest - proximity-based - and lexicographic row order is
+uncorrelated with byte position, so a capped 12 rows can all land in
+one suffix context and cluster detection becomes impossible. Recency:
+out until a measured case wants it.
+
+PROTOCOL SCOPE, settled by the consumer: the --session protocol is an
+exact-span recall instrument over session history (identifiers, code,
+quotes, facts the chain stated earlier) - the 0.03-0.05 ms phrase +
+locate path that no lexical ranker can do - with position-window
+ordering for unbiased cluster scoring. It is NOT a general retriever;
+prose relevance stays outside the index.
