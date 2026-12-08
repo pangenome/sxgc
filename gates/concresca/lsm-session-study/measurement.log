@@ -1,0 +1,122 @@
+construction/correctness/timing: one serial thread, cpu=32; no file corpus
+bb9db11043fac8aa7cbe72f7898a8e35f949c6cf
+7ade4864f6f2b5fc1693061988a7446c2e3d8fafafebdfee3a0ba89fd80edade  gates/concresca/lsm-session-study/study.c
+1eeec709186bb28c02c1d7113809d19db9e83045ebd3ce6b4654ddad4659df61  xsa/runtime/bit6/third_party/libsais/token-libsais.c
+5a855c8f159abf78dafcab96dc20240b81a308f0099f6fa1f7def47450b0f3df  xsa/runtime/bit6/third_party/libsais/token-libsais.h
+Linux 6.8.0-139-generic x86_64
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Model name:                              AMD EPYC 7713 64-Core Processor
+L3 cache:                                512 MiB (16 instances)
+compile: cc -std=c11 -O3 -march=native -Wall -Wextra (no OpenMP)
+witness ab|cd:bc sum=0 whole=1; aba+a:a stale=2 fresh=3; aba+a:aa stale=0 fresh=1
+build op=bwt n=64 batch=128 trials_us=6.855,6.904,6.883,6.937,6.965,6.992,8.551,6.949,6.896 median_us=6.937
+build op=ranked n=64 batch=128 trials_us=7.903,7.907,7.873,7.826,7.848,7.816,7.817,7.836,7.821 median_us=7.836
+build op=bwt n=4096 batch=16 trials_us=161.471,159.902,159.881,160.755,160.787,161.389,160.650,160.591,162.800 median_us=160.755
+build op=ranked n=4096 batch=16 trials_us=177.149,180.473,180.485,179.048,178.251,177.240,178.030,178.208,177.433 median_us=178.208
+build op=bwt n=8192 batch=16 trials_us=341.054,348.898,339.798,337.432,339.725,343.898,339.829,341.333,339.634 median_us=339.829
+build op=ranked n=8192 batch=16 trials_us=366.582,368.255,366.054,364.872,366.562,362.226,365.679,368.294,374.349 median_us=366.562
+build op=bwt n=16384 batch=16 trials_us=687.433,683.818,687.754,690.586,688.711,693.130,684.864,683.790,693.343 median_us=687.754
+build op=ranked n=16384 batch=16 trials_us=755.842,760.623,759.609,754.298,762.670,767.532,775.588,775.022,763.396 median_us=762.670
+build op=bwt n=32768 batch=16 trials_us=1407.377,1410.595,1391.786,1386.315,1389.955,1393.469,1401.312,1396.244,1400.019 median_us=1396.244
+build op=ranked n=32768 batch=16 trials_us=1504.459,1507.808,1505.595,1515.231,1488.578,1501.023,1524.378,1542.211,1529.013 median_us=1507.808
+build op=bwt n=65536 batch=16 trials_us=2797.788,2796.848,2794.523,2790.785,2792.048,2814.748,2823.322,2850.675,2834.127 median_us=2797.788
+build op=ranked n=65536 batch=16 trials_us=3087.069,3082.802,3100.258,3055.529,3112.581,3119.093,3123.161,3078.385,3077.633 median_us=3087.069
+build op=bwt n=262144 batch=1 trials_us=11598.887,11574.836,11397.177,11571.156,11447.417,11448.116,11397.115,11524.957,11542.615 median_us=11524.957
+build op=ranked n=262144 batch=1 trials_us=13683.020,12932.628,12661.118,12881.688,12664.498,12829.558,12378.577,11775.077,11808.616 median_us=12664.498
+build op=bwt n=2500000 batch=1 trials_us=116929.849,116950.567,117840.428,117602.099,118101.249,116822.258,117680.778,117311.838,115636.065 median_us=117311.838
+build op=ranked n=2500000 batch=1 trials_us=137664.527,126767.981,125918.829,127109.872,126357.611,124693.618,126501.021,127303.481,124684.368 median_us=126501.021
+build op=bwt n=2621440 batch=1 trials_us=121532.324,121939.663,122424.824,123351.827,121959.694,121019.873,121302.233,123592.217,122358.296 median_us=121959.694
+build op=ranked n=2621440 batch=1 trials_us=134421.752,132470.681,133761.551,133412.041,135641.414,132883.850,133025.751,132294.059,131868.779 median_us=133025.751
+append op=binary_bwt trials_us=14825.691,14784.671,14853.183,14828.352,14948.281,14670.061,14613.411,14716.301,14742.761 median_us=14784.671
+append op=binary_ranked trials_us=16118.232,16155.693,16136.613,16033.213,16005.333,16134.183,16200.484,16040.992,15963.863 median_us=16118.232
+append op=eager_prefix_extra_ranked trials_us=26601.098,26508.318,26030.438,25930.697,26066.077,26372.639,26484.478,26661.418,26268.116 median_us=26372.639
+append op=active_ranked_per_token trials_us=93.772,94.263,93.520,92.912,95.135,94.511,94.048,93.028,93.519 median_us=93.772
+query shape=session_whole blocks=1 contexts=sampled k=1 batch=256 width_sum=49117503 trials_us=0.012,0.012,0.011,0.011,0.011,0.012,0.012,0.012,0.012 median_us=0.012
+query shape=session_whole blocks=1 contexts=sampled k=16 batch=256 width_sum=95835 trials_us=0.216,0.208,0.207,0.208,0.206,0.208,0.255,0.211,0.207 median_us=0.208
+query shape=session_whole blocks=1 contexts=sampled k=128 batch=256 width_sum=44080 trials_us=2.328,2.291,2.271,2.334,2.285,2.324,2.269,2.319,2.327 median_us=2.319
+query shape=session_whole blocks=1 contexts=sampled k=512 batch=256 width_sum=32808 trials_us=9.257,9.361,9.281,9.259,9.235,9.247,9.265,9.212,9.153 median_us=9.257
+query shape=session_whole blocks=1 contexts=sampled k=1024 batch=256 width_sum=11544 trials_us=18.219,18.246,18.541,18.484,18.410,19.208,18.399,18.378,18.635 median_us=18.410
+query shape=session_whole blocks=1 contexts=shared k=1 batch=256 width_sum=46654219 trials_us=0.011,0.011,0.011,0.011,0.011,0.011,0.011,0.011,0.011 median_us=0.011
+query shape=session_whole blocks=1 contexts=shared k=16 batch=256 width_sum=216238 trials_us=0.175,0.176,0.175,0.176,0.176,0.176,0.175,0.175,0.175 median_us=0.175
+query shape=session_whole blocks=1 contexts=shared k=128 batch=256 width_sum=160512 trials_us=1.495,1.511,1.484,1.486,1.533,1.478,1.482,1.519,1.502 median_us=1.495
+query shape=session_whole blocks=1 contexts=shared k=512 batch=256 width_sum=160512 trials_us=6.525,6.478,6.536,6.635,6.539,6.584,6.592,6.604,6.568 median_us=6.568
+query shape=session_whole blocks=1 contexts=shared k=1024 batch=256 width_sum=160512 trials_us=13.161,13.139,13.167,13.112,13.041,13.120,13.128,13.274,13.268 median_us=13.139
+oracle l=1 contexts=1024 explicit_seam_contexts=0 positive=798 unequal=0 omitted_occurrences=0
+query shape=tail_equal blocks=1 contexts=sampled k=1 batch=256 width_sum=1253241 trials_us=0.012,0.012,0.012,0.012,0.012,0.011,0.012,0.012,0.012 median_us=0.012
+query shape=tail_equal blocks=1 contexts=sampled k=16 batch=256 width_sum=2599 trials_us=0.145,0.146,0.145,0.144,0.144,0.145,0.145,0.145,0.145 median_us=0.145
+query shape=tail_equal blocks=1 contexts=sampled k=128 batch=256 width_sum=1306 trials_us=1.068,1.107,1.069,1.064,1.106,1.077,1.074,1.081,1.116 median_us=1.077
+query shape=tail_equal blocks=1 contexts=sampled k=512 batch=256 width_sum=1036 trials_us=4.132,4.150,4.150,4.223,4.156,4.131,4.148,4.174,4.178 median_us=4.150
+query shape=tail_equal blocks=1 contexts=sampled k=1024 batch=256 width_sum=527 trials_us=8.399,8.310,8.431,8.410,8.433,8.435,8.421,8.327,8.341 median_us=8.410
+query shape=tail_equal blocks=1 contexts=shared k=1 batch=256 width_sum=1188822 trials_us=0.011,0.011,0.011,0.011,0.011,0.011,0.011,0.011,0.011 median_us=0.011
+query shape=tail_equal blocks=1 contexts=shared k=16 batch=256 width_sum=5456 trials_us=0.122,0.125,0.123,0.123,0.123,0.124,0.123,0.123,0.124 median_us=0.123
+query shape=tail_equal blocks=1 contexts=shared k=128 batch=256 width_sum=4096 trials_us=1.013,0.964,0.964,0.944,0.986,0.953,0.959,0.954,1.003 median_us=0.964
+query shape=tail_equal blocks=1 contexts=shared k=512 batch=256 width_sum=4096 trials_us=4.047,4.098,4.020,4.069,4.093,4.040,4.049,4.056,4.022 median_us=4.049
+query shape=tail_equal blocks=1 contexts=shared k=1024 batch=256 width_sum=4096 trials_us=8.319,8.326,8.362,8.194,8.268,8.227,8.500,8.211,8.224 median_us=8.268
+query shape=session_equal blocks=2 contexts=sampled k=1 batch=256 width_sum=49117503 trials_us=0.022,0.021,0.022,0.022,0.021,0.021,0.022,0.022,0.021 median_us=0.022
+query shape=session_equal blocks=2 contexts=sampled k=16 batch=256 width_sum=95835 trials_us=0.418,0.399,0.395,0.395,0.395,0.397,0.393,0.427,0.409 median_us=0.397
+query shape=session_equal blocks=2 contexts=sampled k=128 batch=256 width_sum=44080 trials_us=2.336,2.314,2.282,2.333,2.262,2.343,2.273,2.260,2.341 median_us=2.314
+query shape=session_equal blocks=2 contexts=sampled k=512 batch=256 width_sum=32808 trials_us=6.618,6.704,6.703,6.668,6.721,6.703,6.631,6.602,6.696 median_us=6.696
+query shape=session_equal blocks=2 contexts=sampled k=1024 batch=256 width_sum=11544 trials_us=12.206,12.234,12.297,12.446,12.280,12.185,12.283,12.299,12.434 median_us=12.283
+query shape=session_equal blocks=2 contexts=shared k=1 batch=256 width_sum=46654219 trials_us=0.021,0.021,0.021,0.021,0.021,0.021,0.021,0.021,0.021 median_us=0.021
+query shape=session_equal blocks=2 contexts=shared k=16 batch=256 width_sum=216238 trials_us=0.390,0.355,0.354,0.355,0.355,0.352,0.353,0.353,0.355 median_us=0.355
+query shape=session_equal blocks=2 contexts=shared k=128 batch=256 width_sum=160512 trials_us=2.914,2.908,2.870,2.937,2.939,2.928,2.902,2.935,2.935 median_us=2.928
+query shape=session_equal blocks=2 contexts=shared k=512 batch=256 width_sum=160512 trials_us=11.000,11.134,11.146,11.074,11.088,11.036,10.985,11.033,11.027 median_us=11.036
+query shape=session_equal blocks=2 contexts=shared k=1024 batch=256 width_sum=160512 trials_us=22.318,22.360,22.344,22.122,21.914,21.969,22.150,22.278,22.381 median_us=22.278
+oracle l=2 contexts=1024 explicit_seam_contexts=512 positive=798 unequal=513 omitted_occurrences=513
+query shape=tail_equal blocks=2 contexts=sampled k=1 batch=256 width_sum=1253241 trials_us=0.023,0.022,0.022,0.022,0.022,0.022,0.022,0.022,0.021 median_us=0.022
+query shape=tail_equal blocks=2 contexts=sampled k=16 batch=256 width_sum=2599 trials_us=0.296,0.292,0.333,0.291,0.294,0.292,0.293,0.295,0.292 median_us=0.293
+query shape=tail_equal blocks=2 contexts=sampled k=128 batch=256 width_sum=1306 trials_us=1.595,1.565,1.612,1.574,1.570,1.608,1.563,1.616,1.571 median_us=1.574
+query shape=tail_equal blocks=2 contexts=sampled k=512 batch=256 width_sum=1035 trials_us=5.081,5.068,5.060,5.104,5.373,4.975,5.002,4.928,4.909 median_us=5.060
+query shape=tail_equal blocks=2 contexts=sampled k=1024 batch=256 width_sum=526 trials_us=9.047,9.047,9.038,9.029,8.969,8.971,9.056,8.944,8.937 median_us=9.029
+query shape=tail_equal blocks=2 contexts=shared k=1 batch=256 width_sum=1188822 trials_us=0.020,0.020,0.020,0.019,0.019,0.020,0.020,0.019,0.020 median_us=0.020
+query shape=tail_equal blocks=2 contexts=shared k=16 batch=256 width_sum=5456 trials_us=0.258,0.262,0.262,0.294,0.262,0.259,0.259,0.262,0.258 median_us=0.262
+query shape=tail_equal blocks=2 contexts=shared k=128 batch=256 width_sum=4096 trials_us=2.127,2.088,2.135,2.103,2.068,2.108,2.061,2.105,2.068 median_us=2.103
+query shape=tail_equal blocks=2 contexts=shared k=512 batch=256 width_sum=4096 trials_us=7.603,7.577,7.578,7.563,7.572,7.651,7.607,7.615,7.603 median_us=7.603
+query shape=tail_equal blocks=2 contexts=shared k=1024 batch=256 width_sum=4096 trials_us=14.794,14.871,15.271,14.897,14.861,14.741,14.707,14.625,14.737 median_us=14.794
+query shape=session_equal blocks=3 contexts=sampled k=1 batch=256 width_sum=49117503 trials_us=0.032,0.033,0.032,0.032,0.031,0.031,0.031,0.032,0.032 median_us=0.032
+query shape=session_equal blocks=3 contexts=sampled k=16 batch=256 width_sum=95835 trials_us=0.571,0.551,0.589,0.564,0.555,0.548,0.549,0.543,0.545 median_us=0.551
+query shape=session_equal blocks=3 contexts=sampled k=128 batch=256 width_sum=44080 trials_us=2.732,2.736,2.667,2.731,2.722,2.673,2.727,2.714,2.738 median_us=2.727
+query shape=session_equal blocks=3 contexts=sampled k=512 batch=256 width_sum=32807 trials_us=7.280,7.228,7.219,7.284,7.271,7.289,7.311,7.223,7.260 median_us=7.271
+query shape=session_equal blocks=3 contexts=sampled k=1024 batch=256 width_sum=11543 trials_us=12.913,12.831,12.863,12.898,13.117,12.874,12.952,12.824,13.618 median_us=12.898
+query shape=session_equal blocks=3 contexts=shared k=1 batch=256 width_sum=46654219 trials_us=0.030,0.030,0.030,0.030,0.030,0.030,0.030,0.030,0.030 median_us=0.030
+query shape=session_equal blocks=3 contexts=shared k=16 batch=256 width_sum=216238 trials_us=0.514,0.511,0.503,0.512,0.512,0.557,0.517,0.516,0.509 median_us=0.512
+query shape=session_equal blocks=3 contexts=shared k=128 batch=256 width_sum=160512 trials_us=4.139,4.188,4.136,4.100,4.192,4.143,4.089,4.146,4.140 median_us=4.140
+query shape=session_equal blocks=3 contexts=shared k=512 batch=256 width_sum=160512 trials_us=14.660,14.694,14.575,14.642,14.607,14.525,14.518,14.458,14.450 median_us=14.575
+query shape=session_equal blocks=3 contexts=shared k=1024 batch=256 width_sum=160512 trials_us=28.028,28.592,28.615,28.016,28.311,28.338,28.129,27.973,28.394 median_us=28.311
+oracle l=4 contexts=1024 explicit_seam_contexts=512 positive=798 unequal=518 omitted_occurrences=521
+query shape=tail_equal blocks=4 contexts=sampled k=1 batch=256 width_sum=1253241 trials_us=0.046,0.045,0.045,0.045,0.045,0.046,0.045,0.045,0.045 median_us=0.045
+query shape=tail_equal blocks=4 contexts=sampled k=16 batch=256 width_sum=2599 trials_us=0.616,0.612,0.658,0.611,0.610,0.612,0.619,0.620,0.661 median_us=0.616
+query shape=tail_equal blocks=4 contexts=sampled k=128 batch=256 width_sum=1305 trials_us=3.142,2.497,2.451,2.471,2.466,2.432,2.447,2.403,2.442 median_us=2.451
+query shape=tail_equal blocks=4 contexts=sampled k=512 batch=256 width_sum=1033 trials_us=7.037,7.016,7.003,7.002,6.994,7.028,7.036,6.991,7.038 median_us=7.016
+query shape=tail_equal blocks=4 contexts=sampled k=1024 batch=256 width_sum=519 trials_us=12.352,12.377,12.729,12.474,12.403,12.449,12.316,12.364,12.459 median_us=12.403
+query shape=tail_equal blocks=4 contexts=shared k=1 batch=256 width_sum=1188822 trials_us=0.042,0.041,0.041,0.041,0.042,0.041,0.041,0.042,0.042 median_us=0.041
+query shape=tail_equal blocks=4 contexts=shared k=16 batch=256 width_sum=5456 trials_us=0.582,0.614,0.586,0.583,0.584,0.591,0.594,0.642,0.589 median_us=0.589
+query shape=tail_equal blocks=4 contexts=shared k=128 batch=256 width_sum=4096 trials_us=4.462,4.416,4.398,4.428,4.424,4.393,4.310,4.370,4.425 median_us=4.416
+query shape=tail_equal blocks=4 contexts=shared k=512 batch=256 width_sum=4096 trials_us=15.016,14.999,14.850,14.938,14.974,14.900,14.966,15.164,15.106 median_us=14.974
+query shape=tail_equal blocks=4 contexts=shared k=1024 batch=256 width_sum=4096 trials_us=28.658,28.563,29.180,28.763,28.677,28.461,28.676,28.668,28.538 median_us=28.668
+query shape=session_equal blocks=5 contexts=sampled k=1 batch=256 width_sum=49117503 trials_us=0.056,0.056,0.056,0.056,0.056,0.056,0.057,0.056,0.055 median_us=0.056
+query shape=session_equal blocks=5 contexts=sampled k=16 batch=256 width_sum=95835 trials_us=0.995,0.933,0.923,0.923,0.972,0.932,0.934,0.933,0.977 median_us=0.933
+query shape=session_equal blocks=5 contexts=sampled k=128 batch=256 width_sum=44079 trials_us=3.636,3.641,3.632,3.633,3.677,3.603,3.687,3.702,3.627 median_us=3.636
+query shape=session_equal blocks=5 contexts=sampled k=512 batch=256 width_sum=32805 trials_us=9.531,9.626,9.525,9.699,10.455,9.375,9.334,9.275,9.463 median_us=9.525
+query shape=session_equal blocks=5 contexts=sampled k=1024 batch=256 width_sum=11536 trials_us=16.137,16.097,15.996,16.485,15.905,15.841,15.925,15.925,16.005 median_us=15.996
+query shape=session_equal blocks=5 contexts=shared k=1 batch=256 width_sum=46654219 trials_us=0.052,0.052,0.052,0.052,0.052,0.052,0.052,0.052,0.052 median_us=0.052
+query shape=session_equal blocks=5 contexts=shared k=16 batch=256 width_sum=216238 trials_us=0.900,0.862,0.864,0.857,0.948,0.862,0.864,0.867,0.871 median_us=0.864
+query shape=session_equal blocks=5 contexts=shared k=128 batch=256 width_sum=160512 trials_us=6.067,6.041,6.049,6.014,6.040,6.045,6.081,6.081,6.159 median_us=6.049
+query shape=session_equal blocks=5 contexts=shared k=512 batch=256 width_sum=160512 trials_us=29.918,22.127,22.708,30.263,29.201,24.437,22.117,22.015,25.696 median_us=24.437
+query shape=session_equal blocks=5 contexts=shared k=1024 batch=256 width_sum=160512 trials_us=46.415,41.390,41.676,42.120,42.125,42.073,42.134,42.526,42.252 median_us=42.125
+query shape=session_eager blocks=3 contexts=sampled k=1 batch=256 width_sum=49117503 trials_us=0.031,0.031,0.031,0.031,0.031,0.030,0.031,0.031,0.031 median_us=0.031
+query shape=session_eager blocks=3 contexts=sampled k=16 batch=256 width_sum=95835 trials_us=0.570,0.592,0.539,0.516,0.506,0.510,0.503,0.507,0.508 median_us=0.510
+query shape=session_eager blocks=3 contexts=sampled k=128 batch=256 width_sum=44080 trials_us=2.669,2.662,2.603,2.618,2.634,2.585,2.676,2.661,2.573 median_us=2.634
+query shape=session_eager blocks=3 contexts=sampled k=512 batch=256 width_sum=32807 trials_us=7.381,7.358,7.337,7.436,7.447,7.431,7.494,7.450,7.391 median_us=7.431
+query shape=session_eager blocks=3 contexts=sampled k=1024 batch=256 width_sum=11540 trials_us=14.126,13.460,13.721,14.256,14.216,14.278,14.145,14.095,14.003 median_us=14.126
+query shape=session_eager blocks=3 contexts=shared k=1 batch=256 width_sum=46654219 trials_us=0.030,0.030,0.030,0.030,0.030,0.030,0.030,0.030,0.030 median_us=0.030
+query shape=session_eager blocks=3 contexts=shared k=16 batch=256 width_sum=216238 trials_us=0.548,0.488,0.487,0.486,0.491,0.493,0.489,0.536,0.495 median_us=0.491
+query shape=session_eager blocks=3 contexts=shared k=128 batch=256 width_sum=160512 trials_us=4.006,4.002,4.017,3.965,3.953,3.951,4.013,4.003,4.011 median_us=4.003
+query shape=session_eager blocks=3 contexts=shared k=512 batch=256 width_sum=160512 trials_us=14.945,14.632,14.560,14.758,14.580,14.518,14.452,14.373,14.349 median_us=14.560
+query shape=session_eager blocks=3 contexts=shared k=1024 batch=256 width_sum=160512 trials_us=28.444,28.873,28.469,28.119,27.941,27.896,28.304,28.581,29.023 median_us=28.444
+done sink=15426669010392536564
+wall_s=11.31 peak_rss_KiB=52664 major_faults=0 swaps=0
