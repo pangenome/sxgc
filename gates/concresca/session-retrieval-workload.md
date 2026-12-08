@@ -45,3 +45,18 @@ gate consultation. Freshness relaxes to visible-within-8-tokens.
 3. The relaxed freshness bound changes the merge policy space.
 4. The 256 B worst case (1.189 ms p99, eight near-full suffixes) is
    back in scope because the 1024 rung makes it relevant.
+
+## Term-length distribution (measured, 95 retrieval terms, task2 family)
+
+min 11 B, median 20 B, p90 23 B, max 28 B. Buckets: 8-15 B = 24,
+16-23 B = 62, 24-31 B = 9, 32+ B = 0. These are CONTENT-WORD PHRASES
+(adjacent 2-3 grams, stopwords removed), weighted ~5x loose term hits.
+Locate volume: 1 phrase query per phrase, up to 8 phrases, --limit 12
+each -> <=96 positions per question, typically 40-80. THE LOAD SHAPE:
+many small term queries, not one big scan. The session channel's
+locate output must be ABSOLUTE positions into the appended text stream
+(spans of 450-900 B are the consumer's own file, read by offset).
+
+Economics update from the consumer: the retrieval path (phrase queries
++ locate) is the headline; the per-byte frame budget matters much less
+than the earlier framing.
