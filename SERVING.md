@@ -93,7 +93,72 @@ or bodies produce a nonzero exit and stderr diagnostic.
 | nbranches | 2 |
 | Repeated: byte, count | 1 + 8 each |
 
-Payload length is `50 + 9*nbranches`. IDs start at zero for each process.
+For a legacy request without `--docs-sample`, payload length is exactly
+`50 + 9*nbranches`. IDs start at zero for each process.
+
+### Suffix rung ladder (`--cross-doc --serve`)
+
+One request returns the **same full-context binary answer** plus intervals for
+several suffix lengths, with optional next-byte distributions. Mix old and new
+frames freely: bit 31 of the initial little-endian `u32` is clear in every
+valid legacy request. Set it for a ladder; the low 31 bits then give the exact
+body length, **including the spec**, at most 16 MiB. Body layout, in order:
+
+| Field | Encoding |
+| --- | --- |
+| Number of rungs `m` | `u8`, 1..64 |
+| Explicit mask present | `u8`, 0 or 1 |
+| Depths `d[0..m)` | `m` packed LE `u32`s, strictly increasing, each in `0..=len(context)` |
+| Full-branches mask | Only when mask present: one LE `u64`, bit `i` selects depth `d[i]`; bits ≥ `m` must be clear |
+| Context | All remaining bytes, verbatim |
+
+Depth `d` means the **last** `d` bytes (depth 0 means empty). With **no mask**,
+only the deepest requested rung with positive width gets its histogram. If no
+rung has support, none gets a histogram. Support includes EOF-only matches;
+inspect `eof` if a following byte is required. An explicit zero mask means all
+widths only. The full-context binary prefix always includes its histogram,
+independently of the spec. A ladder without `--cross-doc` is refused: these
+intervals count *all* matches, including ones across document boundaries.
+
+Example request from Python (default mask):
+
+```python
+depths = (1, 2, 4, 8)
+body = struct.pack('<BB4I', len(depths), 0, *depths) + b'abcdefgh'
+pipe.write(struct.pack('<I', 0x80000000 | len(body)) + body)
+pipe.flush()
+```
+
+The response length includes the trailer. At `50 + 9*nbranches` in the
+payload (do **not** search for TAB in the packed fields), read one TAB and a
+UTF-8 JSON object through the end of the frame, just as for `--docs-sample`.
+Its `ladder` array is in requested order. Width-only rows have exactly
+`d,l,r,width`. Full rows additionally have `branches` (objects with numeric
+`byte,count`), `other,eof`, with the same `-k`, descending-count / ascending-byte
+tie order and **sum(counts) + other + eof = width** as a single request. Every
+row has `width = r - l`; a width-only row omits the partition rather than
+claiming that its EOF or branch counts are zero. With `--docs-sample K`, the
+same JSON object also has the usual sample fields for the **full window only**.
+
+**Cost.** [`branch_symbols`](xsa/src/branches.inc.rs) remaps the context in
+reverse order. After `d` symbols, [`Ctx::search_from`](xsa/src/qlite.rs) has
+prepended the last `d` context bytes and already has the interval of that suffix;
+saving both endpoints costs no additional ranks. One walk advances between requested depths, stopping
+at the first empty interval. It never restarts to recover a shallower width.
+A full histogram is a separate operation: in ordinary cross-document mode it
+searches `suffix || byte` for each present byte, up to `O(d)` ranks per byte
+(with early exits); the optional A/B gather is not the default. A full-window
+rung reuses the binary answer. Thus index work is one full-window search and
+histogram plus the additional histograms selected, not one search and
+histogram per width. There is one exception to a literal comparison with a
+legacy **full-only** request: any absent symbol (including the remapped END)
+skips that entire legacy search. A ladder still has to walk through the deepest
+requested suffix *before* that symbol to return its true interval. Rungs that
+contain the absent symbol get the same `[0,0)` as a single. Framing/JSON and
+copying `m` intervals cost CPU and output bytes; widths are free in **rank
+calls**, not in wall time. `BRANCH_STATS serve_rank_calls` counts both the
+context descent and extension ranks (excluding docs sampling), whereas
+`rank_steps` counts the extension ranks alone.
 
 `BRANCH_READY` marks completion of index loading. `BRANCH_STATS` reports
 post-load throughput, mean backward-search time (including right extensions),
@@ -104,6 +169,32 @@ reads/writes (including idle time waiting for a client); client end-to-end throu
 scheduling. Loading the index is outside the warm benchmark timing.
 
 ## Reproducible gates
+
+`python3 xsa/tests/serve_ladder.py XSA PRE_LADDER_XSA` builds a small fixture,
+compares the exact old response stream (including empty, absent and EOF-only
+contexts), checks masked rungs against singles and brute counts, and measures
+one warm request/reply versus eight sequential singles.
+
+On its 564-byte fixture, `--cross-doc --serve -j 8 -k 256`, the suffix widths
+of `abcdefgh` at depths 1..8 are `73,71,67,61,53,43,31,17`. With the default
+mask, one shared-host run on CPUs 48–63 measured:
+
+| Context | Rank calls: ladder / 8 singles / full only | Warm µs per step: ladder / 8 singles |
+| --- | ---: | ---: |
+| `abcdefgh` | 88 / 480 / 88 | 102.9 / 541.7 |
+| `?bcdefgh` (`?` absent) | 80 / 392 / 0 | 95.3 / 528.4 |
+
+Warm times are medians of 100 alternating trial pairs after 7 warmups, writing,
+flushing and reading the entire reply for each individual request; no JSON
+parsing, index open or build time. These are fixture timings, not production
+throughput estimates. In the absent case the ladder returns the supported
+7-byte suffix histogram; the full-only legacy request returns no information
+about it. The old-wire control was a clean release build of `bb9db110`.
+Qualification also reproduced the [100 MB pin](gates/receipts/pfp-scale/PINS.md)
+from the raw input and map (`-m 1G -j 8 --consumers 4`; 91,598,584 bytes,
+`ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c`);
+`build_pfp.py`, `test_durable_piece.py`, `build_agc.py`, `serve_docs_sample.py`
+and the Rust `branch_protocol_tests` passed.
 
 `tools/binbwt/tests/branches_gate.py XSA CONTAINER CORPUS --out DIR` computes
 100 distributions independently using Python `mmap.find`, checks full and top-8

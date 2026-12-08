@@ -2119,17 +2119,19 @@ impl<'a> Ctx<'a> {
     }
     /// Half-open BWT interval of the pattern, consumed right to left.
     pub fn search(&mut self, pat: &[u8]) -> (u64, u64) {
-        let mut l = 0u64;
-        let mut r = self.idx.reader.n;
+        self.search_from((0, self.idx.reader.n), pat)
+    }
+    /// Continue a backward search from the interval of an already-consumed suffix.
+    fn search_from(&mut self, (mut l, mut r): (u64, u64), pat: &[u8]) -> (u64, u64) {
         for &ch in pat {
+            if l == r {
+                break;
+            }
             let base = self.idx.c[ch as usize];
             let (nl, nr) = (base + self.rank(ch, l), base + self.rank(ch, r));
             l = nl;
             r = nr;
             assert!(l <= r, "QUERY_INTERVAL_INVERTED l={l} r={r} pattern_len={}", pat.len());
-            if l == r {
-                return (l, l);
-            }
         }
         (l, r)
     }

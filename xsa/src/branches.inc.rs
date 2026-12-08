@@ -105,6 +105,21 @@ pub struct BranchBoundary<'a> {
     pub cap: u64,
 }
 
+/// Symbols in backward-search order; `valid` excludes the first absent symbol
+/// and everything to its left in the original context.
+fn branch_symbols(idx: &Index, pat: &[u8]) -> (Vec<u8>, usize) {
+    let work: Vec<_> = pat
+        .iter()
+        .rev()
+        .map(|&b| idx.reader.sigma[b as usize])
+        .collect();
+    let valid = work
+        .iter()
+        .position(|&s| s == 0 || idx.total[s as usize] == 0)
+        .unwrap_or(work.len());
+    (work, valid)
+}
+
 fn branch_result(
     cx: &mut Ctx<'_>,
     cand: &Candidates,
@@ -115,14 +130,29 @@ fn branch_result(
     k: usize,
 ) -> BranchResult {
     let start = Instant::now();
-    let sigma = cx.idx.reader.sigma;
-    let absent = pat
-        .iter()
-        .any(|&b| sigma[b as usize] == 0 || cx.idx.total[sigma[b as usize] as usize] == 0);
-    // Encoded ONCE per context, outside the per-byte loop: remap + reverse.
-    let work: Vec<u8> = pat.iter().rev().map(|&b| sigma[b as usize]).collect();
-    let (l, r) = if absent { (0, 0) } else { cx.search(&work) };
-    let mut search_us = start.elapsed().as_secs_f64() * 1e6;
+    let (work, valid) = branch_symbols(cx.idx, pat);
+    let (l, r) = if valid == work.len() {
+        cx.search(&work)
+    } else {
+        (0, 0)
+    };
+    let search_us = start.elapsed().as_secs_f64() * 1e6;
+    let mut result = branches_at_interval(cx, cand, corpus, bnd, id, k, &work, (l, r));
+    result.search_us += search_us;
+    result
+}
+
+fn branches_at_interval(
+    cx: &mut Ctx<'_>,
+    cand: &Candidates,
+    corpus: Option<&[u8]>,
+    bnd: Option<&BranchBoundary<'_>>,
+    id: u64,
+    k: usize,
+    work: &[u8],
+    (l, r): (u64, u64),
+) -> BranchResult {
+    let sigma = &cx.idx.reader.sigma;
     let start = Instant::now();
     let mut extension_us = 0.;
     let mut counts = [0u64; 256];
@@ -133,7 +163,7 @@ fn branch_result(
         // THE NO-CROSS DEFAULT: exact enumeration under the law. A serve frame
         // has no per-answer marking bit, so a width past the cap is REFUSED
         // (naming --cross-doc and --boundary-cap), never silently conflated.
-        if pat.is_empty() {
+        if work.is_empty() {
             die(
                 "branches: the EMPTY context has no boundary-aware histogram (its occurrences \
                  are every position; the corpus totals are the conflated answer): pass --cross-doc",
@@ -146,12 +176,12 @@ fn branch_result(
                      --boundary-cap {}: exact boundary-aware counting enumerates the interval (one \
                      locate per occurrence), so the cap is the cost knob. REFUSING the conflated \
                      answer: raise --boundary-cap, or pass --cross-doc to opt in to it",
-                    pat.len(), r - l, b.cap
+                    work.len(), r - l, b.cap
                 ));
             }
             use std::os::unix::fs::FileExt as _;
             let text_len = cx.idx.reader.n - 1;
-            let ctxlen = pat.len() as u64;
+            let ctxlen = work.len() as u64;
             let mut buf = [0u8; 1];
             for row in l..r {
                 let (pos, st) = cx.locate_steps(row);
@@ -193,14 +223,14 @@ fn branch_result(
                 eof,
                 other,
                 branches,
-                search_us,
+                search_us: 0.,
                 gather_us: start.elapsed().as_secs_f64() * 1e6,
                 lf_steps,
                 rank_steps: 0,
             };
         }
     }
-    if pat.is_empty() {
+    if work.is_empty() {
         // Empty context occurs at all corpus boundaries, including EOF.
         for b in 0..256 {
             if sigma[b] != 0 {
@@ -219,7 +249,7 @@ fn branch_result(
             let (pos, st) = cx.locate_steps(row);
             lf_steps += st;
             let next = pos
-                .checked_add(pat.len() as u64)
+                .checked_add(work.len() as u64)
                 .expect("branch offset overflow");
             assert!(
                 next <= corpus.len() as u64,
@@ -233,9 +263,8 @@ fn branch_result(
         }
     } else {
         let extension_start = Instant::now();
-        rank_steps = extension_counts(cx, cand, &work, &mut counts);
+        rank_steps = extension_counts(cx, cand, work, &mut counts);
         extension_us = extension_start.elapsed().as_secs_f64() * 1e6;
-        search_us += extension_us;
         // Every occurrence of the context is followed by a corpus byte or by the
         // structural END; there is at most one of the latter.
         let sum: u64 = counts.iter().sum();
@@ -261,7 +290,7 @@ fn branch_result(
         eof,
         other,
         branches,
-        search_us,
+        search_us: extension_us,
         gather_us: start.elapsed().as_secs_f64() * 1e6 - extension_us,
         lf_steps,
         rank_steps,
@@ -279,22 +308,141 @@ fn branch_frame(r: &BranchResult) -> Vec<u8> {
     }
     b
 }
-fn read_branch_request(r: &mut impl std::io::Read) -> std::io::Result<Option<Vec<u8>>> {
+#[derive(Debug, PartialEq)]
+struct LadderSpec {
+    depths: Vec<usize>,
+    // None: enumerate the deepest requested suffix with nonzero width.
+    full_mask: Option<u64>,
+}
+
+#[derive(Debug, PartialEq)]
+struct BranchRequest {
+    context: Vec<u8>,
+    ladder: Option<LadderSpec>,
+}
+
+fn read_branch_request(r: &mut impl std::io::Read) -> std::io::Result<Option<BranchRequest>> {
+    use std::io::{Error, ErrorKind::InvalidData};
     let mut len = [0; 4];
     if r.read(&mut len[..1])? == 0 {
         return Ok(None);
     }
     r.read_exact(&mut len[1..])?;
-    let n = u32::from_le_bytes(len) as usize;
+    let tag = u32::from_le_bytes(len);
+    let mut n = (tag & 0x7fff_ffff) as usize;
     if n > 16 * 1024 * 1024 {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "context exceeds 16 MiB",
-        ));
+        return Err(Error::new(InvalidData, "request exceeds 16 MiB"));
     }
-    let mut b = vec![0; n];
-    r.read_exact(&mut b)?;
-    Ok(Some(b))
+    let ladder = if tag >> 31 == 1 {
+        if n < 2 {
+            return Err(Error::new(InvalidData, "missing ladder header"));
+        }
+        let mut header = [0; 2];
+        r.read_exact(&mut header)?;
+        let [count, masked] = header;
+        if !(1..=64).contains(&count) || masked > 1 {
+            return Err(Error::new(
+                InvalidData,
+                "ladder needs 1..64 depths and mask flag 0 or 1",
+            ));
+        }
+        n = n
+            .checked_sub(2 + 4 * count as usize + 8 * masked as usize)
+            .ok_or_else(|| Error::new(InvalidData, "ladder spec exceeds frame length"))?;
+        let mut depths = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            r.read_exact(&mut len)?;
+            let d = u32::from_le_bytes(len) as usize;
+            if d > n || depths.last().is_some_and(|&prev| prev >= d) {
+                return Err(Error::new(
+                    InvalidData,
+                    "ladder depths must increase and fit context",
+                ));
+            }
+            depths.push(d);
+        }
+        let full_mask = if masked == 1 {
+            let mut mask = [0; 8];
+            r.read_exact(&mut mask)?;
+            let mask = u64::from_le_bytes(mask);
+            if count < 64 && mask >> count != 0 {
+                return Err(Error::new(
+                    InvalidData,
+                    "ladder mask has bits beyond requested depths",
+                ));
+            }
+            Some(mask)
+        } else {
+            None
+        };
+        Some(LadderSpec { depths, full_mask })
+    } else {
+        None
+    };
+    let mut context = vec![0; n];
+    r.read_exact(&mut context)?;
+    Ok(Some(BranchRequest { context, ladder }))
+}
+
+fn ladder_result(
+    cx: &mut Ctx<'_>,
+    cand: &Candidates,
+    corpus: Option<&[u8]>,
+    id: u64,
+    pat: &[u8],
+    k: usize,
+    spec: &LadderSpec,
+) -> (BranchResult, serde_json::Value) {
+    let start = Instant::now();
+    let (work, valid) = branch_symbols(cx.idx, pat);
+    let mut interval = (0, cx.idx.reader.n);
+    let mut prev = 0;
+    let mut advance = |cx: &mut Ctx<'_>, d: usize| {
+        if d > valid {
+            interval = (0, 0); // legacy absent-byte shortcut, scoped to THIS suffix
+        } else {
+            interval = cx.search_from(interval, &work[prev..d]);
+        }
+        prev = d;
+        interval
+    };
+    let intervals: Vec<_> = spec.depths.iter().map(|&d| advance(cx, d)).collect();
+    let full_interval = advance(cx, pat.len());
+    let search_us = start.elapsed().as_secs_f64() * 1e6;
+    let mut full = branches_at_interval(cx, cand, corpus, None, id, k, &work, full_interval);
+    full.search_us += search_us;
+    let mask = spec.full_mask.unwrap_or_else(|| {
+        intervals
+            .iter()
+            .rposition(|&(l, r)| l < r)
+            .map_or(0, |i| 1u64 << i)
+    });
+    let mut rungs = Vec::with_capacity(intervals.len());
+    for (i, (&d, (l, r))) in spec.depths.iter().zip(intervals).enumerate() {
+        let mut rung = serde_json::json!({"d": d, "l": l, "r": r, "width": r-l});
+        if mask & (1 << i) != 0 {
+            let answer;
+            let histogram = if d == pat.len() {
+                &full
+            } else {
+                answer = branches_at_interval(cx, cand, corpus, None, id, k, &work[..d], (l, r));
+                full.search_us += answer.search_us;
+                full.gather_us += answer.gather_us;
+                full.lf_steps += answer.lf_steps;
+                full.rank_steps += answer.rank_steps;
+                &answer
+            };
+            rung["branches"] = histogram
+                .branches
+                .iter()
+                .map(|&(byte, count)| serde_json::json!({"byte":byte,"count":count}))
+                .collect();
+            rung["other"] = histogram.other.into();
+            rung["eof"] = histogram.eof.into();
+        }
+        rungs.push(rung);
+    }
+    (full, rungs.into())
 }
 pub fn branches_command(raw: &[std::ffi::OsString]) {
     let args: Vec<_> = raw
@@ -303,6 +451,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         .collect();
     if args.first().is_some_and(|a| a == "--help" || a == "-h") {
         println!("xsa branches <container> (--contexts FILE [--jsonl] | --serve [-j N] [--docs-sample K]) [-k N] [--corpus FILE | --cross-doc]\n\
+            --cross-doc --serve accepts suffix ladder frames: widths at up to 64 depths and optional next-byte histograms in one reply (wire format: SERVING.md).\n\
             --docs-sample K (1..=64): append TAB + UTF-8 JSON to each binary serve frame. At byte 50 + 9*n_children, read TAB then JSON through end of frame. Virtual END has no document.\n\
             JSON: docs_sample_mode, docs_sample_lf_steps (sampling only), sampled, occupied_docs_sampled, docs (top 10 by count, then id; each has id/count/share), gini_population (occupied_sampled_bins), gini, entropy_bits.\n\
             With A >= K anchored tails in the interval, take anchor ordinals floor(i*A/K). Otherwise take rows floor(i*M/S), S=min(M,K), out of M document-bearing rows. Offsets are relative, i starts at 0.\n\
@@ -464,13 +613,14 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
     let mut gather = 0.;
     let mut lf_steps = 0u64;
     let mut rank_steps = 0u64;
+    let mut serve_rank_calls = 0;
     let mut ipc = 0.;
     let mut input_ipc = 0.;
-    let mut emit = |r: BranchResult, sample: Option<serde_json::Value>, w: &mut dyn Write| {
+    let mut emit = |r: BranchResult, trailer: Option<serde_json::Value>, w: &mut dyn Write| {
         let t = Instant::now();
         if serve {
             let mut b = branch_frame(&r);
-            if let Some(value) = sample {
+            if let Some(value) = trailer {
                 // Binary prefix length is 50 + 9*n_children; never scan it
                 // for the separator since a packed byte can itself be TAB.
                 b.push(b'\t');
@@ -513,7 +663,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         let mut req_tx = Vec::with_capacity(jobs);
         let mut req_rx = Vec::with_capacity(jobs);
         for _ in 0..jobs {
-            let (t, r) = std::sync::mpsc::sync_channel::<(u64, Vec<u8>)>(16);
+            let (t, r) = std::sync::mpsc::sync_channel::<(u64, BranchRequest)>(16);
             req_tx.push(t);
             req_rx.push(r);
         }
@@ -552,23 +702,37 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
                 scope.spawn(move || {
                     let mut cx = idx.ctx();
                     while let Ok((id, p)) = rx.recv() {
-                        let r = branch_result(&mut cx, cand, corpus_ref, bnd_ref, id, &p, k);
-                        let sample = sample_config.map(|(k, ds)| cx.sample_serve_docs(ds, r.l, r.r, k));
-                        tx.send((r, sample)).unwrap();
+                        let before = cx.ranks;
+                        let (r, ladder) = if let Some(spec) = &p.ladder {
+                            if !cross_doc {
+                                die("branches: ladder widths include crossing matches; ladder requests require --cross-doc");
+                            }
+                            let (r, rows) = ladder_result(&mut cx, cand, corpus_ref, id, &p.context, k, spec);
+                            (r, Some(rows))
+                        } else {
+                            (branch_result(&mut cx, cand, corpus_ref, bnd_ref, id, &p.context, k), None)
+                        };
+                        let ranks = cx.ranks - before;
+                        let mut trailer = sample_config.map(|(k, ds)| cx.sample_serve_docs(ds, r.l, r.r, k));
+                        if let Some(rows) = ladder {
+                            trailer.get_or_insert_with(|| serde_json::json!({}))["ladder"] = rows;
+                        }
+                        tx.send((r, trailer, ranks)).unwrap();
                     }
                 });
             }
             drop(results);
             let mut next = 0;
             let mut pending = std::collections::BTreeMap::new();
-            for (r, sample) in rr {
+            for (r, trailer, ranks) in rr {
+                serve_rank_calls += ranks;
                 if unordered {
-                    emit(r, sample, &mut out);
+                    emit(r, trailer, &mut out);
                     let _ = permit_tx.send(());
                 } else {
-                    pending.insert(r.id, (r, sample));
-                    while let Some((r, sample)) = pending.remove(&next) {
-                        emit(r, sample, &mut out);
+                    pending.insert(r.id, (r, trailer));
+                    while let Some((r, trailer)) = pending.remove(&next) {
+                        emit(r, trailer, &mut out);
                         next += 1;
                         let _ = permit_tx.send(());
                     }
@@ -596,7 +760,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         }
     }
     out.flush().unwrap();
-    eprintln!("BRANCH_STATS contexts={count} contexts_per_s={:.3} search_us_per_context={:.3} gather_us_per_context={:.3} output_ipc_us_per_context={:.3} input_ipc_us_per_context={:.3} lf_steps={lf_steps} rank_steps={rank_steps} rank_steps_per_context={:.1}",count as f64/started.elapsed().as_secs_f64(),search/count.max(1) as f64,gather/count.max(1) as f64,ipc/count.max(1) as f64,input_ipc/count.max(1) as f64,rank_steps as f64/count.max(1) as f64);
+    eprintln!("BRANCH_STATS contexts={count} contexts_per_s={:.3} search_us_per_context={:.3} gather_us_per_context={:.3} output_ipc_us_per_context={:.3} input_ipc_us_per_context={:.3} lf_steps={lf_steps} rank_steps={rank_steps} rank_steps_per_context={:.1} serve_rank_calls={serve_rank_calls}",count as f64/started.elapsed().as_secs_f64(),search/count.max(1) as f64,gather/count.max(1) as f64,ipc/count.max(1) as f64,input_ipc/count.max(1) as f64,rank_steps as f64/count.max(1) as f64);
 }
 
 #[cfg(test)]
@@ -609,7 +773,10 @@ mod branch_protocol_tests {
             input.extend(bytes);
             assert_eq!(
                 read_branch_request(&mut input.as_slice()).unwrap(),
-                Some(bytes.to_vec())
+                Some(BranchRequest {
+                    context: bytes.to_vec(),
+                    ladder: None
+                })
             );
             if !bytes.is_empty() {
                 input.pop();
