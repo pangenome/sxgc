@@ -103,9 +103,9 @@ pub const USAGE: &str = "usage:
   --finish-as-gb N   finish phase address-space cap (default --memory-gb).
   --wit-ram-gb N     finish witness RAM budget (default --memory-gb / 2).
   --scratch-budget-gb N
-                     the WAVE budget: the band window (60%) and the piece window
-                     (40%) are SIZED from it, and it is the term_bands+term_pieces
-                     arm of the scratch ceiling.
+                     retired; accepted and ignored. The wave budget is derived from
+                     --memory-gb and free space on --scratch; --threads sets the
+                     number of band arenas in flight.
   --scratch-reserve-gb N
                      space the build may NEVER touch on the scratch filesystem:
                      the plan-time bound is free_at_start - reserve, read with
@@ -163,9 +163,9 @@ pub const USAGE: &str = "usage:
   --finish-as-gb N   finish phase address-space cap (default --memory-gb).
   --wit-ram-gb N     finish witness RAM budget (default --memory-gb / 2).
   --scratch-budget-gb N
-                     the WAVE budget: the band window (60%) and the piece window
-                     (40%) are SIZED from it, and it is the term_bands+term_pieces
-                     arm of the scratch ceiling.
+                     retired; accepted and ignored. The wave budget is derived from
+                     --memory-gb and free space on --scratch; --threads sets the
+                     number of band arenas in flight.
   --scratch-reserve-gb N
                      space the build may NEVER touch on the scratch filesystem:
                      the ceiling's FILESYSTEM arm is free_at_start - reserve, read
@@ -373,12 +373,8 @@ struct Options {
     phrase: PhraseOptions,
     stripes: Vec<String>,
     scratch_free_pct: u32,
-    /// `--scratch-budget-gb N`: THE WAVE BUDGET. It SIZES the two in-flight
-    /// windows (band 60 %, pieces 40 %) and it is the `term_bands + term_pieces`
-    /// arm of the plan-time bound. There is no pause: the governor prices the run
-    /// before it starts, shrinks its own position window when live overruns the
-    /// target, and fails past the ceiling. Absent = derived
-    /// (min(0.8 x free, 2 x the band window)).
+    /// None on the public route: --scratch-budget-gb is retired. The budget
+    /// derives from the memory envelope and free space on --scratch.
     scratch_budget_gb: Option<f64>,
     /// `--scratch-target-gb F`: THE LIVE TARGET the geometry controller aims at.
     /// Default: the plan's `max_live` (the sum of the term budgets), i.e. inert.
@@ -395,6 +391,7 @@ struct Options {
     /// --tape-bands, cross_lcp_merge consumes them, xsa_finish follows. One
     /// binary, three children, no external scripts.
     tape: bool,
+    tape_key_bytes: u64,
     no_resume: bool,
     /// OVERRIDE THE ABSOLUTE PEAK-VS-FREE CHECK ONLY (--skip-fit-check, with
     /// --allow-infeasible kept as a silent alias so old journals and commands
@@ -817,11 +814,21 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
     if phrase.enabled {
         validate_phrase(&phrase)?;
     }
+    let mut tape_key_bytes = super::plan::TAPE_DEFAULT_KEY_BYTES;
+    if tape {
+        if let Some(value) = std::env::var_os("XSA_WAVE_KEY_BYTES") {
+            match value.to_str().and_then(|s| s.parse::<u64>().ok()) {
+                Some(0) => (), // scatter_sort's default sentinel
+                Some(k @ 1..=1024) => tape_key_bytes = k,
+                _ => return Err("XSA_WAVE_KEY_BYTES: expected 1..1024 (0 selects the default)".into()),
+            }
+        }
+    }
     Ok(Options { input, scratch, snap_1e, memory_gb, threads, plan_only,
                  bin_pipeline, v2_flag_given, chi_expect, with_chi, with_lcp_runs, wit_ram_gb,
                  finish_as_gb, bin_live_cap, bin_target_size, bin_entropy_min, phrase, stripes, scratch_free_pct,
                  scratch_budget_gb, scratch_reserve_gb, scratch_target_gb, skip_fit_check,
-                 tape, no_resume,
+                 tape, tape_key_bytes, no_resume,
                  trie, trie_depth, trie_min_support, trie_docs_min_support, trie_asked, docs_map,
                  remap })
 }
@@ -1064,7 +1071,7 @@ impl DiscSampler {
 //     the descent that unlinks those files. In the case that actually filled the
 //     disc (incident A) the pause was structurally incapable of helping.
 //  2. It only ever helps for BANDS, whose consumer is a different process - and
-//     the band window is bounded BY CONSTRUCTION (60% of --scratch-budget-gb), so
+//     the band window is bounded BY CONSTRUCTION (within the derived band share), so
 //     the pause was a second, weaker copy of a bound that already exists.
 //  3. It costs an external process-control surface (the `kill -<SIG> -<pgid>`
 //     spelling froze every process of the user, twice), deadlock risk (a producer
@@ -1249,9 +1256,8 @@ with the same table and the bound is their sum)",
                 "SCRATCH_BOUND_REFUSED: the PROJECTED LIVE PEAK {} B ({:.3} GiB) does not fit the \
                  filesystem: free_disk={} B ({:.3} GiB), reserve={} B ({:.3} GiB), free_minus_reserve={} B \
                  ({:.3} GiB), deficit={} B ({:.3} GiB). TERMS: {} | term_sum={} slack={}. LEVERS: \
-                 --scratch-budget-gb (smaller band+piece window), \
-                 XSA_SUBDIV_POSITION_BUDGET_BYTES (smaller position window), --scratch-reserve-gb \
-                 (smaller reserve: currently {:.3} GiB), or a scratch filesystem with room. \
+                 XSA_SUBDIV_POSITION_BUDGET_BYTES (smaller position window), or move --scratch \
+                 to a filesystem with room (current reserve {:.3} GiB). \
                  NOTHING WAS WRITTEN",
                 max_live, gb(max_live), fs.free, gb(fs.free), reserve, gb(reserve),
                 fs_available, gb(fs_available), max_live - fs_available,
@@ -1310,9 +1316,8 @@ with the same table and the bound is their sum)",
             "SCRATCH_CEILING_EXCEEDED live_bytes={} ceiling_bytes={} over_by_bytes={} live_gb={:.3} \
              ceiling_gb={:.3} target_bytes={} max_live_bytes={} free_at_start={} reserve={} \
              fs_available={} pos_budget_bytes={} pos_budget_shrinks={} terms={} peak_terms={} \
-             levers=XSA_SUBDIV_POSITION_BUDGET_BYTES (smaller position window), --scratch-budget-gb \
-             (smaller band+piece window), --scratch-target-gb (lower the live target), \
-             --scratch-reserve-gb, or a scratch filesystem with room. The build was STOPPED without \
+             levers=XSA_SUBDIV_POSITION_BUDGET_BYTES (smaller position window), or move --scratch \
+             to a filesystem with room. The build was STOPPED without \
              filling the disc: the driver wrote stop.requested and every phase exited at its own \
              boundary (this product sends NO SIGNALS AT ALL)",
             live, self.ceiling, live.saturating_sub(self.ceiling), gb(live), gb(self.ceiling),
@@ -2242,7 +2247,6 @@ fn run_chain(options: Options) -> Result<(), String> {
                 // not run; the CPU note is the only shape-independent one kept.
                 // (The bin shape's NUMBER follows later, explicitly labelled.)
                 build_plan.alternatives.retain(|a| a.starts_with("CPU lacks"));
-                let lcp_slices = std::env::var("XSA_LCE_VERIFY").map(|v| v != "1").unwrap_or(true);
                 let n_rows = corpus_bytes.saturating_add(1);       // + the structural END
                 // THE SAME BUDGET THE RUN WILL USE (plan::scratch_budget): the plan
                 // block cannot price a wave the run will not build.
@@ -2250,7 +2254,7 @@ fn run_chain(options: Options) -> Result<(), String> {
                     options.scratch_budget_gb, options.memory_gb,
                     build_plan.survey.scratch_free_bytes);
                 let tape_plan = super::plan::tape_band_plan(
-                    n_rows, options.threads as u64, options.memory_gb, lcp_slices,
+                    n_rows, options.threads as u64, options.memory_gb, options.tape_key_bytes,
                     2 * n_rows,                                     // the 2n scratch window
                     sb.bytes,                                       // the DISK budget
                 );
@@ -2271,11 +2275,10 @@ fn run_chain(options: Options) -> Result<(), String> {
                     build_plan.alternatives.push(format!(
                         "--memory-gb {} must hold the unit the {} GiB scratch budget implies \
                          (rows_per_band={}, floor={}, {} bands in flight = P = --threads); this plan \
-                         needs --memory-gb {}, or lower --threads, or raise --scratch-budget-gb; the \
-                         arithmetic and the shortfall are on the XSA_PLAN_RAM line above",
+                         can be replanned with fewer --threads, a larger --memory-gb, or a --scratch \
+                         filesystem with more free space; see XSA_PLAN_RAM above",
                         options.memory_gb, tape_plan.scratch_budget_bytes >> 30,
-                        tape_plan.rows_per_band, tape_plan.floor_rows, tape_plan.bands_in_flight,
-                        tape_plan.needed_memory_gb()));
+                        tape_plan.rows_per_band, tape_plan.floor_rows, tape_plan.bands_in_flight));
                 }
             }
         }
@@ -2290,7 +2293,7 @@ fn run_chain(options: Options) -> Result<(), String> {
         let bin_peak_mb = build_plan.phases.iter().map(|p| p.disc_peak_mb).fold(0.0, f64::max);
         let bin_peak_bytes = (bin_peak_mb * 1048576.0) as u64;
         if options.tape {
-            // A BUDGETED RUN IS PRICED AT ITS CAP: with --scratch-budget-gb the
+            // A BUDGETED RUN IS PRICED AT ITS CAP: with a derived budget the
             // wave IS a percentage of the budget, so 1.00n is not this run's peak
             // (it is the uncapped envelope's). Refusing a 100 GB run with a 30 GB
             // cap for 79 GB of scratch it will never take is the same class of
@@ -2747,8 +2750,8 @@ supervisor process; base ulimit -v {memory_kb} KiB. A run ends when it exits, fa
     // a wave larger than the budget overshoots it by its own size no matter how
     // fast the signal lands (measured: a 48 x 500 MB wave took a 6 GB budget from
     // 5.1 to 10.9 GB between two 2 s samples). So the budget SIZES the work unit
-    // (plan::tape_band_plan): the band window is 60% of it and the piece window
-    // 40%, and --memory-gb only has to HOLD the unit.
+    // (plan::tape_band_plan): live rows have a 3/8 share, while band and piece files
+    // must fit their disk shares. The memory arena must still hold the rows.
     //
     // The old coupling was inside out: plan_memory_gb = min(--memory-gb, budget)
     // made the ENVELOPE a function of the DISK budget, so --scratch-budget-gb 2
@@ -2762,13 +2765,12 @@ supervisor process; base ulimit -v {memory_kb} KiB. A run ends when it exits, fa
     let plan_memory_gb = options.memory_gb;
     journal.line(&format!(
         "SCRATCH_BUDGET source={} budget_bytes={budget_bytes} budget_gb={:.3} free_bytes={free_bytes} \
-         derived_cap_bytes={} plan_memory_gb={plan_memory_gb} (min(0.8 x free, 2 x band window) when \
-         derived; the budget SIZES the wave ({}% band window + {}% piece window) and --memory-gb only \
-         has to HOLD the unit; a pause never kills, never fails)",
+         derived_cap_bytes={} plan_memory_gb={plan_memory_gb} (min(0.8 x free, 2 x envelope) when \
+         derived; disk shares {}% bands + {}% pieces; live-row share 3/8)",
         sb.source, budget_bytes as f64 / (1u64 << 30) as f64, sb.derived_cap,
         super::plan::TAPE_BAND_SHARE_PCT, super::plan::TAPE_PIECE_SHARE_PCT));
     let tape_plan = super::plan::tape_band_plan(
-        n.saturating_add(1), options.threads as u64, plan_memory_gb, !lce_verify,
+        n.saturating_add(1), options.threads as u64, plan_memory_gb, options.tape_key_bytes,
         2 * n.saturating_add(2), budget_bytes,
     );
     journal.line(&format!(
@@ -2972,6 +2974,7 @@ walks the corpus for every endpoint and no LCP slice is produced). Not a user op
             "--scratch".into(), s(&waves.to_string_lossy()),
             "--tape-bands".into(), s(&bands_dir.to_string_lossy()),
             "--pending-bands".into(), tape_k.to_string(),
+            "--wave-key-bytes".into(), options.tape_key_bytes.to_string(),
             // THE ENVELOPE, IN BYTES, FROM THE PLAN: the sorter's band unit is a
             // function of this number alone (plan::tape_band_plan computes the same
             // arithmetic, and the gate below compares the two). --ram-gb/--par-bands

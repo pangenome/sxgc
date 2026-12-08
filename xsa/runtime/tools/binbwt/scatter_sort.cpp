@@ -577,6 +577,10 @@ static std::atomic<u64> RUNKEY_FAM[3] = {{0}, {0}, {0}};
 static constexpr u64 SS_WAVE_RUN_BYTES = 4 + 2;   // u32 L + u16 terminator, in the record
 static inline u64 wavekey_rec_bytes() { return 8 + g_wave_key_bytes + SS_WAVE_RUN_BYTES; }
 static constexpr u64 SS_WAVE_KEY_PLANE_BYTES = 32;
+// At most n/2 disjoint two-row spans per list, 16 bytes per pair, with room
+// for capacity doubling in eight lists. Output buffers survive between bands.
+static constexpr u64 SS_SPAN_MARGIN = 8 * 16;
+static constexpr u64 SS_OUTPUT_MARGIN = 2 * (16 + 1 + 8 + 1);
 static constexpr u64 SS_WAVE_EXTRACT_GAP = 4096;      // merge reads across <= one page
 static constexpr u64 SS_WAVE_EXTRACT_WINDOW = 2u << 20;
 static u64 SS_WAVE_SMALL_ROWS = 64;                   // direct compare below this (XSA_WAVEKEY_SMALL)
@@ -594,7 +598,7 @@ struct TapeBudget {
     u64 arena = 0;           // what the band columns may use
     u64 cap_rows = 0;        // rows admitted across all bands at once (= arena / bpr)
     u64 rows_per_band = 0;   // THE WORK UNIT: the budget's band share, capped by the window
-    u64 rows_per_band_budget = 0; // the budget's own unit (band share / (disk bpr x oversub x P))
+    u64 rows_per_band_budget = 0; // 3/8 live-row allowance / (live bpr x P)
     u64 rows_per_band_wave = 0;   // what the scratch window allows (>= budget -> budget binds)
     u64 arena_planned = 0;   // K bands of the unit: the rows the gate admits at most
     u64 arena_needed = 0;    // rows_per_band x bpr x P: what the unit needs of the arena
@@ -609,25 +613,18 @@ struct TapeBudget {
     u64 piece_window_bytes = 0;
 };
 
-static TapeBudget tape_budget_plan(u64 envelope, u64 threads, u64 k_in_flight, bool lcp_on,
+static TapeBudget tape_budget_plan(u64 envelope, u64 threads, u64 k_in_flight,
                                    u64 sample_slots, u64 n, u64 disc_cap_bytes, u64 row_bytes,
                                    u64 scratch_budget, u64 override_rows_per_band = 0) {
     TapeBudget b;
     b.envelope = envelope;
     b.scratch_budget = scratch_budget;
-    // EVERYTHING the sorter holds per row. row_bytes IS THE WAVE RECORD,
-    // 8 + K: the packed position/symbol plus the K key bytes the sweep captured
-    // for it. THE KEY IS NOT A SECOND READ - it is carried by the row.
-    //
-    // The sort alone is 2 row planes (ping-pong) + one u64 LCP plane + the u8
-    // column + the escape list + ONE priced key plane (a tie round's extraction)
-    // + two u32 slot planes (the window a row is carrying travels with the row).
-    // The merge arm's two u64 LCP planes are gone: a radix permutes every row's
-    // index, so ONE plane stamped at the bucket boundaries is what carries the
-    // column. 2 x (8+K) + 8+1+8+1 + 32 + 8 = 2 x (8+K) + 58 B/row.
-    b.bytes_per_row = lcp_on
-        ? (2 * row_bytes + 2 * 8 + 1 + 8 + 1 + SS_WAVE_KEY_PLANE_BYTES + 2 * 4 + 4 + 2)
-        : (row_bytes + 8 + 1);
+    // band_worker keeps its raw part across wavekey_sort_band on BOTH arms,
+    // and builds bandLcp/bandEsc before testing lcpOn. Measured dense-tie
+    // payload: raw + two record planes, LCP, two slots, (position,index),
+    // extracted keys. At K=8: 3*22 + 64 = 130 B/row before span vectors.
+    const u64 dense_ties = 3 * row_bytes + 8 + 2 * 4 + 16 + SS_WAVE_KEY_PLANE_BYTES;
+    b.bytes_per_row = dense_ties + row_bytes + SS_SPAN_MARGIN + SS_OUTPUT_MARGIN;
     b.bands_in_flight = std::max<u64>(1, k_in_flight);
     // The sample array can never be longer than the corpus, and the control
     // reserve is a function of the envelope (a 50 MB envelope cannot carry a
@@ -640,15 +637,11 @@ static TapeBudget tape_budget_plan(u64 envelope, u64 threads, u64 k_in_flight, b
     const u64 overhead = b.fixed + b.stage;
     const u64 avail = envelope > overhead ? envelope - overhead : 0;
     b.arena = avail / 100 * SS_SAFETY_PCT;
-    // THE LAW, ON THE DISK SIDE. Scratch holds the band files being sorted
-    // (bands_per_wave x rows x 41 B) and the pieces already emitted
-    // (piece_window x 65,536 x 41 B); the two ADD to the measured peak, so the
-    // WORK UNIT comes from the DISK budget, not from the envelope. The RAM
-    // statement of the same law is rows x 90 B x bands_in_flight <= arena; the
-    // disk side is 1.8x stricter (4 bands per worker per wave x 41 B).
+    // Spend 3/8 of the derived budget at the SAME live-row price as arena_needed.
+    // That's 93.75% of a nominal 40%-of-budget arena. The actual fit still gates.
     const u64 wave_bands_target = SS_OVERSUBSCRIBE * b.bands_in_flight;
-    const u64 band_bytes = scratch_budget / 100 * SS_BAND_SHARE_PCT;
-    const u64 budget_rows = std::max<u64>(1, band_bytes / (SS_DISK_ROW_BYTES * wave_bands_target));
+    const u64 live_band_bytes = scratch_budget / 8 * 3;
+    const u64 budget_rows = std::max<u64>(1, live_band_bytes / b.bytes_per_row / b.bands_in_flight);
     const u64 disc_rows = std::max<u64>(1, (disc_cap_bytes - disc_cap_bytes / 20) / row_bytes);
     const u64 window_rows = std::max<u64>(1, disc_rows / wave_bands_target);
     b.rows_per_band = std::max<u64>(1, std::min(budget_rows, window_rows));
@@ -1980,18 +1973,9 @@ int main(int argc, char** argv) {
     // 32 bands a wave carried) outgrew the envelope, and the sorter ABORTED
     // instead of shrinking the unit.
     //
-    // The rule that replaces it, and the one thing this section implements:
-    //     rows_per_band = (envelope - fixed - stage) x SAFETY / (bpr x K)
-    // n appears in NO numerator. Everything else is an OUTPUT of the plan:
-    //     bands_per_wave = ceil(rows_per_wave / rows_per_band)
-    //     waves          = ceil(n / rows_per_wave)
-    // so a bigger corpus buys MORE BANDS AND MORE WAVES, never a bigger arena.
-    //
-    // bytes_per_row is what the sorter actually holds per row, term by term:
-    //   rows 32 | ping-pong 32 | lcp_a 8 | lcp_b 8 | slice column 1 | ob 8 | sb 1
-    // LCP arm = 90 B/row; the wire row is 32 and the sort alone is 81. Pricing
-    // either of those two numbers is exactly how the model ran 2.8x short.
-    //
+    // The budget's live-row share sets the work unit at the leaf's price;
+    // the 2n disk window may reduce it. See tape_budget_plan above.
+    // A larger corpus buys more waves, not an ever larger arena.
     // THE ENVELOPE is the arena this process may commit, given by the front door
     // (--budget-bytes; --ram-gb is the legacy decimal-GB spelling). fixed and
     // stage are the terms that are NOT the band arena and MUST be paid first:
@@ -1999,7 +1983,6 @@ int main(int argc, char** argv) {
     //           (8 B x --sample) + the per-thread byte histograms + control
     //   stage = the scatter's per-(thread,band) append buffers, a fixed FRACTION
     //           of the envelope (the same fraction the scatter allocates)
-    const bool plan_lcp = lcpOn;
     const u64 envelope_bytes = budget_bytes ? budget_bytes : (u64)(ram_gb * 1e9);
     if (!envelope_bytes) die("--budget-bytes (or --ram-gb) must be positive");
     // THE PARALLELISM P, AND WHY IT IS THE THREAD COUNT.
@@ -2022,7 +2005,7 @@ int main(int argc, char** argv) {
     const char* k_source = par_bands ? "operator --par-bands"
                                      : "thread count (P = --threads; K=--pending-bands is the tape window)";
     TapeBudget budget = tape_budget_plan(envelope_bytes, std::max<u64>(1, threads), k_in_flight,
-                                         plan_lcp, sample_n, N, cap_bytes, row_bytes,
+                                         sample_n, N, cap_bytes, row_bytes,
                                          scratch_budget_bytes);
     // THE PLAN IS PRE-FLIGHTED AGAINST THE PROCESS'S OWN ADDRESS SPACE: a reserve
     // of the whole arena (never touched, so it costs nothing) fails HERE, at plan
@@ -2038,13 +2021,10 @@ int main(int argc, char** argv) {
                 " attempt=%u\n",
                 budget.rows_per_band, floor_rows, envelope_bytes, budget.bytes_per_row,
                 budget.bands_in_flight, attempt);
-            die("TAPE_BUDGET_TOO_SMALL: the scratch budget cannot hold one band of " +
-                std::to_string(floor_rows) + " rows at " + std::to_string(SS_DISK_ROW_BYTES) +
-                " B/disk-row x " + std::to_string(SS_OVERSUBSCRIBE) + " x K=" +
-                std::to_string(budget.bands_in_flight) + " in flight. This is a CONFIGURATION "
-                "error, not a data-dependent shrink: raise --scratch-budget-gb (the unit is a "
-                "percentage of it), lower --threads (K is the in-flight band count), or shard "
-                "the corpus");
+            die("TAPE_BUDGET_TOO_SMALL: one band of " + std::to_string(floor_rows) +
+                " rows at " + std::to_string(budget.bytes_per_row) + " B/live-row x " +
+                std::to_string(budget.bands_in_flight) + " bands in flight exceeds the live-row "
+                "or disk window. Lower --threads, or raise --memory-gb if the live-row budget binds");
         }
         const u64 arena_bytes = budget.bands_in_flight * budget.rows_per_band * budget.bytes_per_row;
         if (tape_arena_reserve(arena_bytes)) break;
@@ -2056,7 +2036,7 @@ int main(int argc, char** argv) {
             budget.rows_per_band, std::max<u64>(1, budget.rows_per_band / 2), arena_bytes,
             envelope_bytes, attempt);
         budget = tape_budget_plan(envelope_bytes, std::max<u64>(1, threads), k_in_flight,
-                                  plan_lcp, sample_n, N, cap_bytes, row_bytes,
+                                  sample_n, N, cap_bytes, row_bytes,
                                   scratch_budget_bytes,
                                   /*override_rows_per_band=*/std::max<u64>(1, budget.rows_per_band / 2));
     }
@@ -2124,7 +2104,8 @@ int main(int argc, char** argv) {
     std::fprintf(stderr,
         "SS_TAPE_BUDGET memory_gb=%.2f budget_bytes=%" PRIu64 " scratch_budget_bytes=%" PRIu64
         " bytes_per_row=%" PRIu64
-        " bpr_terms=rows:%zu+pingpong:%zu+lcp:%u+slice:%u+stage:%u safety=%.2f"
+        " bpr_terms=raw+radix:3x%zu+lcp:8+slots:8+items:16+keys:%" PRIu64
+        "+growth:%zu+spans:%" PRIu64 "+output:%" PRIu64 " safety=%.2f"
         " disk_row_bytes=%" PRIu64 " band_share_pct=%" PRIu64 " piece_share_pct=%" PRIu64
         " bands_in_flight=%" PRIu64 " rows_per_band=%" PRIu64 " rows_per_band_budget=%" PRIu64
         " rows_per_band_window=%" PRIu64 " binding=%s bands=%" PRIu64
@@ -2138,14 +2119,14 @@ int main(int argc, char** argv) {
         " source=%s k_source=%s fd_soft=%" PRIu64 " fd_hard=%" PRIu64
         " parallel_bands=%" PRIu64 " live_rows=%" PRIu64 " budget_rows=%" PRIu64
         " ratio=%.4f\n"
-        " (rows_per_band = min(band_share_pct * scratch_budget/(disk_row_bytes x oversub x parallel_bands),"
-        " (2n window)/oversub): the work unit is derived from the DISK BUDGET, n is in NO numerator;"
+        " (rows_per_band = min((3/8 scratch_budget)/(bytes_per_row x parallel_bands),"
+        " (2n window rows)/(oversub x parallel_bands)): the work unit is derived from the budget, n is in NO numerator;"
         " parallel_bands is the count of bands LIVE at once - the tape window K (--pending-bands)"
         " bounds band FILES, never live arenas; band_window + piece_window are the two in-flight"
         " DISK terms and they add to the measured peak)\n",
         (memory_gb > 0 ? memory_gb : ram_gb), envelope_bytes, scratch_budget_bytes,
         budget.bytes_per_row,
-        row_bytes, plan_lcp ? row_bytes : 0, plan_lcp ? 16u : 0u, plan_lcp ? 1u : 0u, 9u,
+        row_bytes, SS_WAVE_KEY_PLANE_BYTES, row_bytes, SS_SPAN_MARGIN, SS_OUTPUT_MARGIN,
         double(SS_SAFETY_PCT) / 100.0,
         SS_DISK_ROW_BYTES, SS_BAND_SHARE_PCT, SS_PIECE_SHARE_PCT,
         budget.bands_in_flight, rows_per_band, budget.rows_per_band_budget,

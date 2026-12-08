@@ -563,7 +563,7 @@ pub(super) fn prepare(
         n + 1,
         o.threads as u64,
         o.memory_gb,
-        std::env::var("XSA_LCE_VERIFY").as_deref() != Ok("1"),
+        o.tape_key_bytes,
         2 * (n + 2),
         // THE SAME DISK BUDGET THE RUN WILL USE (plan::scratch_budget): the resume
         // preflight records rows_per_band in the checkpoint, so a preflight priced
