@@ -301,6 +301,15 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         .iter()
         .map(|s| s.to_string_lossy().into_owned())
         .collect();
+    if args.first().is_some_and(|a| a == "--help" || a == "-h") {
+        println!("xsa branches <container> (--contexts FILE [--jsonl] | --serve [-j N] [--docs-sample K]) [-k N] [--corpus FILE | --cross-doc]\n\
+            --docs-sample K (1..=64): append TAB + UTF-8 JSON to each binary serve frame. At byte 50 + 9*n_children, read TAB then JSON through end of frame. Virtual END has no document.\n\
+            JSON: docs_sample_mode, docs_sample_lf_steps (sampling only), sampled, occupied_docs_sampled, docs (top 10 by count, then id; each has id/count/share), gini_population (occupied_sampled_bins), gini, entropy_bits.\n\
+            With A >= K anchored tails in the interval, take anchor ordinals floor(i*A/K). Otherwise take rows floor(i*M/S), S=min(M,K), out of M document-bearing rows. Offsets are relative, i starts at 0.\n\
+            Anchored mode is run-stratified, not occurrence-uniform: one anchored row per stripe-th run undersamples occurrences in long runs relative to short runs. Located mode is occurrence-uniform (systematic row spacing).\n\
+            Fallback locate cost is K x walk-cost; walk depth is governed by anchor distance, NOT interval width. A narrow interval can cost more than a wide one.");
+        return;
+    }
     let container = args
         .first()
         .unwrap_or_else(|| die("branches: need container"));
@@ -308,6 +317,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
     let mut docs = None;
     let mut corpus_path = None;
     let mut serve = false;
+    let mut docs_sample = None;
     let mut json = false;
     let mut unordered = false;
     let mut jobs = 1usize;
@@ -323,6 +333,12 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
     while i < args.len() {
         match args[i].as_str() {
             "--serve" => serve = true,
+            "--docs-sample" => {
+                i += 1;
+                docs_sample = Some(args.get(i).and_then(|v| v.parse::<u64>().ok())
+                    .filter(|k| (1..=64).contains(k))
+                    .unwrap_or_else(|| die("branches: --docs-sample needs K in 1..=64")));
+            }
             "--jsonl" => json = true,
             "--unordered" => unordered = true,
             "--cross-doc" => cross_doc = true,
@@ -352,6 +368,9 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         }
         i += 1;
     }
+    if docs_sample.is_some() && !serve {
+        die("branches: --docs-sample requires --serve");
+    }
     if jobs == 0 || k > 256 || serve == file.is_some() {
         die("branches: require --serve OR --contexts FILE; -j > 0; -k <= 256")
     }
@@ -363,12 +382,12 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
     // is no "no structure" arm: without the member the reader refuses the file
     // outright. `--cross-doc` stays a SEMANTIC opt-in (the conflated
     // crossing-inclusive answer) - it is not a format fallback.
-    let ds_owned = if cross_doc {
+    let ds_owned = if cross_doc && docs_sample.is_none() {
         None
     } else {
         Some(crate::docstarts::DocStarts::from_container(&reader))
     };
-    let corpus_file_bnd = if ds_owned.is_some() {
+    let corpus_file_bnd = if !cross_doc {
         let path = corpus_path.clone().unwrap_or_else(|| {
             die(
                 "branches: the boundary-aware histogram (the default) reads the corpus for each \
@@ -392,6 +411,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         (Some(ds), Some(f)) => Some(BranchBoundary { ds, corpus: f, cap: boundary_cap }),
         _ => None,
     };
+    let sample_config = docs_sample.zip(ds_owned.as_ref());
     let bnd_ref: Option<&BranchBoundary<'_>> = bnd_owned.as_ref();
     eprintln!(
         "BRANCH_BOUNDARY mode={} law=no_match_may_cross_a_document_boundary docs={} cap={} \
@@ -446,10 +466,16 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
     let mut rank_steps = 0u64;
     let mut ipc = 0.;
     let mut input_ipc = 0.;
-    let mut emit = |r: BranchResult, w: &mut dyn Write| {
+    let mut emit = |r: BranchResult, sample: Option<serde_json::Value>, w: &mut dyn Write| {
         let t = Instant::now();
         if serve {
-            let b = branch_frame(&r);
+            let mut b = branch_frame(&r);
+            if let Some(value) = sample {
+                // Binary prefix length is 50 + 9*n_children; never scan it
+                // for the separator since a packed byte can itself be TAB.
+                b.push(b'\t');
+                serde_json::to_writer(&mut b, &value).unwrap();
+            }
             w.write_all(&(b.len() as u32).to_le_bytes()).unwrap();
             w.write_all(&b).unwrap();
             w.flush().unwrap();
@@ -526,22 +552,23 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
                 scope.spawn(move || {
                     let mut cx = idx.ctx();
                     while let Ok((id, p)) = rx.recv() {
-                        tx.send(branch_result(&mut cx, cand, corpus_ref, bnd_ref, id, &p, k))
-                            .unwrap();
+                        let r = branch_result(&mut cx, cand, corpus_ref, bnd_ref, id, &p, k);
+                        let sample = sample_config.map(|(k, ds)| cx.sample_serve_docs(ds, r.l, r.r, k));
+                        tx.send((r, sample)).unwrap();
                     }
                 });
             }
             drop(results);
             let mut next = 0;
             let mut pending = std::collections::BTreeMap::new();
-            for r in rr {
+            for (r, sample) in rr {
                 if unordered {
-                    emit(r, &mut out);
+                    emit(r, sample, &mut out);
                     let _ = permit_tx.send(());
                 } else {
-                    pending.insert(r.id, r);
-                    while let Some(r) = pending.remove(&next) {
-                        emit(r, &mut out);
+                    pending.insert(r.id, (r, sample));
+                    while let Some((r, sample)) = pending.remove(&next) {
+                        emit(r, sample, &mut out);
                         next += 1;
                         let _ = permit_tx.send(());
                     }
@@ -565,7 +592,7 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
             })
             .enumerate()
         {
-            emit(branch_result(&mut cx, &cand, corpus_ref, bnd_ref, id as u64, p, k), &mut out);
+            emit(branch_result(&mut cx, &cand, corpus_ref, bnd_ref, id as u64, p, k), None, &mut out);
         }
     }
     out.flush().unwrap();
