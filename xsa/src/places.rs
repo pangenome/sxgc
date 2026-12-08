@@ -103,6 +103,20 @@ fn concentration(ranked: &[(u64, u64)], sampled: u64) -> (f64, f64) {
     (differences / (bins as f64 * sampled as f64), entropy)
 }
 
+pub(crate) fn summarize_docs(
+    counts: HashMap<u64, u64>,
+    sampled: u64,
+    top: usize,
+) -> (usize, Vec<Value>, f64, f64) {
+    let mut ranked: Vec<_> = counts.into_iter().collect();
+    ranked.sort_unstable_by_key(|&(id, count)| (Reverse(count), id));
+    let (gini, entropy) = concentration(&ranked, sampled);
+    let docs: Vec<_> = ranked.iter().take(top).map(|&(id, count)| {
+        json!({"id": id, "count": count, "share": count as f64 / sampled as f64})
+    }).collect();
+    (ranked.len(), docs, gini, entropy)
+}
+
 fn placement(
     index: &Index,
     documents: &Documents,
@@ -145,18 +159,13 @@ fn placement(
         walk_bins[WALK_BOUNDS.partition_point(|&b| b < steps)] += 1;
         sampled += 1;
     }
-    let mut ranked: Vec<_> = counts.into_iter().collect();
-    ranked.sort_unstable_by_key(|&(id, count)| (Reverse(count), id));
-    let (gini, entropy) = concentration(&ranked, sampled);
-    let docs: Vec<_> = ranked.iter().take(top).map(|&(id, count)| {
-        json!({"id": id, "count": count, "share": count as f64 / sampled as f64})
-    }).collect();
+    let (occupied, docs, gini, entropy) = summarize_docs(counts, sampled, top);
     let pattern = match std::str::from_utf8(pattern) {
         Ok(s) => json!(s),
         Err(_) => json!(pattern),
     };
     let mut row = json!({"pattern": pattern, "total_m": total, "sampled": sampled,
-        "sampling": sampling.description(), "docs": docs, "occupied_docs": ranked.len(),
+        "sampling": sampling.description(), "docs": docs, "occupied_docs": occupied,
         "gini": gini, "entropy_bits": entropy, "truncated": sampled < target,
         "walk_steps_mean": walk_sum as f64 / sampled.max(1) as f64, "walk_steps_max": walk_max,
         "walk_steps_bins": walk_bins, "elapsed_ms": start.elapsed().as_secs_f64() * 1e3});

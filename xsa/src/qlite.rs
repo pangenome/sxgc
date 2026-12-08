@@ -2133,6 +2133,62 @@ impl<'a> Ctx<'a> {
         }
         (l, r)
     }
+    /// Raw SA position of the tail of run `ordinal * stripe` (m11).
+    fn anchor_position(&self, ordinal: u64) -> u64 {
+        u64_at(
+            self.idx.reader.map.as_ref(),
+            (self.idx.anchors_off + 16 + 8 * ordinal) as usize,
+        )
+    }
+
+    /// Only run tails can be anchored. Two endpoint lookups suffice: the
+    /// left run always contributes its tail unless the upper bound cuts it
+    /// off. Exclude the right run precisely when its tail is >= r.
+    fn anchor_ordinals(&mut self, l: u64, r: u64) -> std::ops::Range<u64> {
+        if l >= r {
+            return 0..0;
+        }
+        let (left, _, _) = self.run_at(l);
+        let (right, start, len) = self.run_at(r - 1);
+        let end = right + u64::from(start + len == r);
+        let stripe = self.idx.stripe;
+        left.div_ceil(stripe)..end.div_ceil(stripe)
+    }
+
+    fn sample_serve_docs(
+        &mut self,
+        ds: &crate::docstarts::DocStarts,
+        l: u64,
+        r: u64,
+        k: u64,
+    ) -> serde_json::Value {
+        // The empty context includes SA row 0 (virtual END, no document).
+        let l = l.max(1).min(r);
+        let anchors = self.anchor_ordinals(l, r);
+        let anchor_count = anchors.end - anchors.start;
+        let anchored = anchor_count >= k;
+        let population = if anchored { anchor_count } else { r - l };
+        let sampled = population.min(k);
+        let mut counts = std::collections::HashMap::new();
+        let before = self.steps;
+        for i in 0..sampled {
+            // Same systematic spacing as places --sample, over anchor
+            // ordinals or all document-bearing rows, respectively.
+            let offset = (u128::from(i) * u128::from(population) / u128::from(sampled)) as u64;
+            let pos = if anchored {
+                self.anchor_position(anchors.start + offset)
+            } else {
+                self.locate_steps(l + offset).0
+            };
+            *counts.entry(ds.rank(pos)).or_default() += 1;
+        }
+        let (occupied, docs, gini, entropy) = crate::places::summarize_docs(counts, sampled, 10);
+        serde_json::json!({"docs_sample_mode": if anchored { "anchored" } else { "located" },
+            "sampled": sampled, "docs_sample_lf_steps": self.steps - before,
+            "occupied_docs_sampled": occupied, "docs": docs, "gini": gini,
+            "gini_population": "occupied_sampled_bins", "entropy_bits": entropy})
+    }
+
     /// `(text position, LF steps walked)` of BWT row `row`.
     ///
     /// m11 stores the *raw* SA coordinate of the tail row of runs 0, `stripe`,
@@ -2153,11 +2209,7 @@ impl<'a> Ctx<'a> {
             let (run, s, h, l) = self.row_run(pos);
             let end = s + u64::from(l);
             if pos == end - 1 && run % stripe == 0 {
-                let i = run / stripe;
-                let anchor = u64_at(
-                    self.idx.reader.map.as_ref(),
-                    (self.idx.anchors_off + 16 + 8 * i) as usize,
-                );
+                let anchor = self.anchor_position(run / stripe);
                 return ((anchor + steps) % n, steps);
             }
             // `seen[run]` without a `seen` column: cum_before(head, run) IS the
