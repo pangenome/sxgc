@@ -115,9 +115,11 @@ for src in (repo/'session/session.c', rope/'rope.c', rope/'rle.c'):
         '-I', repo/'bit6/third_party/libsais', '-c', src, '-o', obj, env=env)
     session_objects.append(obj)
 run('ar', 'rcs', OUT/'libsession_phrase.a', *session_objects)
-notice = bundle/'licenses/ropebwt3'
-notice.mkdir(parents=True)
-shutil.copyfile(rope/'LICENSE.txt', notice/'LICENSE.txt')
+for vendor, license_name in [(rope, 'LICENSE.txt'), (repo/'bit6/third_party/libsais', 'LICENSE')]:
+    notice = bundle/'licenses'/vendor.name
+    notice.mkdir(parents=True)
+    for name in (license_name, 'PROVENANCE.md'):
+        shutil.copyfile(vendor/name, notice/name)
 run('g++', '-O3', '-std=c++17', repo/'bit6/chunk_frontend.cpp', work/'token-libsais.o',
     '-o', bundle/'chunk_frontend', env=env)
 run('g++', '-O2', '-mcx16', '-std=c++17', '-pthread', repo/'bit6/cross_lcp_merge.cpp',
