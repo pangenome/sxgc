@@ -1,0 +1,27 @@
+make: Entering directory '/tmp/session-retrieval.Rt1jNjUb/ropebwt3'
+gcc -c -g -Wall -Wc++-compat -O3 -fopenmp -DLIBSAIS_OPENMP  rope.c -o rope.o
+gcc -c -g -Wall -Wc++-compat -O3 -fopenmp -DLIBSAIS_OPENMP  rle.c -o rle.o
+rope.c: In function ‘rope_restore_node’:
+rope.c:294:9: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  294 |         fread(&is_bottom, 1, 1, fp);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+rope.c:295:9: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  295 |         fread(&n, 2, 1, fp);
+      |         ^~~~~~~~~~~~~~~~~~~
+rope.c:303:25: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  303 |                         fread(p[i].c, 8, 6, fp);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~
+rope.c:304:25: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  304 |                         fread(q, 2, 1, fp);
+      |                         ^~~~~~~~~~~~~~~~~~
+rope.c:305:25: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  305 |                         fread(q + 1, 1, *q, fp);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~
+rope.c: In function ‘rope_restore’:
+rope.c:324:9: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  324 |         fread(&r->max_nodes, 4, 1, fp);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+rope.c:325:9: warning: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+  325 |         fread(&r->block_len, 4, 1, fp);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+make: Leaving directory '/tmp/session-retrieval.Rt1jNjUb/ropebwt3'
