@@ -1,5 +1,10 @@
 # Tape Reader working agreement
 
+## Mesh naming (fleet convention, runbook SETUP.md §Names, relayed via pinet 8 Dec 2026)
+
+On session start, call `agent_comms update name sxgc` (this checkout's basename). Mesh names reset on every restart; this line makes the name self-heal.
+
+
 Work in the `main` checkout (`~/sxgc`); commit verified changes and receipts to `main` and push to `origin/main`. Historical lanes are evidence, not the integration target. Do not remove other worktrees or rewrite their history.
 
 For any builder task, read **[TAPE_VISION.md](TAPE_VISION.md) first**. It defines the operator-approved algorithm and distinguishes the target from working prototypes. History, a passing checksum, a faster baseline, or the name of a binary cannot amend that design. If the task appears to require changing the sort unit, the PFP/order invariant, the resource law, or the public entry point, report the conflict and ask the operator before implementing an alternative.
