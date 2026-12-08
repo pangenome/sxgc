@@ -36,5 +36,5 @@ timeout 120 taskset -c 33 python3 "$d/pipe.py" "$s/pilot" > "$out/comparison.log
 timeout 10 gzip -nc pipe.csv > "$out/comparison.csv.gz"
 timeout 180 taskset -c 33 python3 "$r/gates/concresca/session-protocol/protocol_gate.py" \
   "$x" "$s" "$out/raw" > "$out/protocol.log"
-for f in queries freshness; do timeout 10 gzip -n "$out/raw/$f.csv"; done
+for f in queries freshness mixed; do timeout 10 gzip -n "$out/raw/$f.csv"; done
 printf 'PASS: %s\n' "$out"

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Byte-compare all legacy branches modes to a pre-session binary."""
 from pathlib import Path
+import hashlib
 import struct
 import subprocess as sp
 import sys
@@ -35,4 +36,5 @@ with tempfile.TemporaryDirectory() as tmp:
                           input=stream, capture_output=True, timeout=30, check=True).stdout
                    for x in (candidate, baseline)]
         assert outputs[0] and outputs[0] == outputs[1], flags
-        print(flags[0], ' '.join(str(f) for f in flags[1:] if f != raw), len(outputs[0]), 'bytes IDENTICAL')
+        print(flags[0], ' '.join(str(f) for f in flags[1:] if f != raw), len(outputs[0]),
+              'bytes IDENTICAL, sha256='+hashlib.sha256(outputs[0]).hexdigest())

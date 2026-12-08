@@ -99,6 +99,25 @@ for kind, qs in groups:
             replies.extend((q,(rx-start)/1000,a) for q,a in zip(g,answers))
         group_us = (perf_counter_ns()-t0)/1000
         records.append((kind,batch,group_us,replies))
+# Also price the mixed operation itself: a four-byte token and the same
+# typical eight queries, one reply, immediately after the frozen sweep.
+# NUL is a literal; none of the selected content phrases contain it.
+stream = bytearray(text)
+mixed = []
+for kind, qs in groups:
+    if kind != 'question':
+        continue
+    t0 = perf_counter_ns()
+    answers = pipe.apply(append(b'\0'*4), *(query(q) for q in qs))
+    us = (perf_counter_ns()-t0)/1000
+    stream.extend(b'\0'*4)
+    for q,a in zip(qs,answers,strict=True):
+        assert a == truth(stream,len(stream),q,12)
+    mixed.append((pipe.committed,us,sum(len(a[2]) for a in answers)))
+with (out/'mixed.csv').open('w') as f:
+    w=csv.writer(f); w.writerow(['committed','append_plus_question_us','positions']); w.writerows(mixed)
+print('4 B APPEND + 8 typical QUERYs, one STEP through decode us p50/p99/max:',
+      quantiles([us for _,us,_ in mixed]), 'n=',len(mixed))
 print(pipe.close().decode().strip())
 # Never scan the source inside either timing interval. Retain per-reply bytes,
 # positions and elapsed times so the reduction and truth can be checked separately.
