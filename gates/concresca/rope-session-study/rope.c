@@ -199,7 +199,10 @@ static void checkpoint(Session *s,int tail,FILE *manifest,FILE *frames) {
     free(ctrl.words);
 }
 static int expected[TOKENS];
-int main(void) {
+#ifndef ROPE_STUDY_ENTRY
+#define ROPE_STUDY_ENTRY main
+#endif
+int ROPE_STUDY_ENTRY(void) {
     enum {CAP=2621440}; text=malloc(CAP); bwt=malloc(CAP); sa=malloc(CAP*sizeof(*sa)); assert(text&&bwt&&sa);
     uint8_t motif[1280]; generate(motif,sizeof(motif),4719,NULL);
     generate(text,BASE,7499,motif); generate(text+BASE,CAP-BASE,1997,motif);
