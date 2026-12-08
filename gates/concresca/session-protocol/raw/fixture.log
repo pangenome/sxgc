@@ -1,0 +1,5 @@
+fixture: 160 distinct full-limit terms x16 base occurrences, 2048 planted tail facts from 285 phrases; offsets 0-based from session start
+1f44acb58511c9e53de3ed763e1e5bc88ad2660ba9e7caf3390e795c359e3de1  source.bin
+5a83937fa146b15d75136b063cb62e722cffe1043365f4c6670dd89f71c38a8c  session.bin
+e0706cba5cc040018c7876e65921aa3f4212ec6e7fea06cd15f4ee13a92e7f9d  sweep.txt
+7d5e397dd73ebe8a392a1324bad995ef585f37833f510dac26a418d28bf65082  facts.txt

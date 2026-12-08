@@ -106,6 +106,20 @@ run('gcc', '-O2', '-std=c11', '-Wall', '-Wextra', repo/'bit6/check_pieces.c',
 # cpuid cx16 startup gate; pool knobs CROSS_* stay env-pass-through).
 run('gcc', '-O3', '-I', repo/'bit6', '-c', repo/'bit6/third_party/libsais/token-libsais.c',
     '-o', work/'token-libsais.o', env=env)
+# Session phrase retrieval uses the already compiled libsais object for seed.
+rope = repo/'session/third_party/ropebwt3'
+session_objects = [work/'token-libsais.o']
+for src in (repo/'session/session.c', rope/'rope.c', rope/'rle.c'):
+    obj = work/(src.stem + '.o')
+    run('gcc', '-O3', '-std=c11', '-fPIC', '-I', rope,
+        '-I', repo/'bit6/third_party/libsais', '-c', src, '-o', obj, env=env)
+    session_objects.append(obj)
+run('ar', 'rcs', OUT/'libsession_phrase.a', *session_objects)
+for vendor, license_name in [(rope, 'LICENSE.txt'), (repo/'bit6/third_party/libsais', 'LICENSE')]:
+    notice = bundle/'licenses'/vendor.name
+    notice.mkdir(parents=True)
+    for name in (license_name, 'PROVENANCE.md'):
+        shutil.copyfile(vendor/name, notice/name)
 run('g++', '-O3', '-std=c++17', repo/'bit6/chunk_frontend.cpp', work/'token-libsais.o',
     '-o', bundle/'chunk_frontend', env=env)
 run('g++', '-O2', '-mcx16', '-std=c++17', '-pthread', repo/'bit6/cross_lcp_merge.cpp',

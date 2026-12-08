@@ -21,6 +21,7 @@ fn main() {
         .arg(&out).arg(env::var("CARGO_PKG_VERSION").unwrap())
         .status().expect("xsa requires Python 3 to build its bundled stages");
     println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=session_phrase");
     println!("cargo:rustc-link-lib=static=row_finish");
     println!("cargo:rustc-link-lib=static=sdsl");
 

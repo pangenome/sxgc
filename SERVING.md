@@ -168,6 +168,96 @@ so their sum is not wall latency at N > 1. Input and output IPC timings include 
 reads/writes (including idle time waiting for a client); client end-to-end throughput also includes request transport and
 scheduling. Loading the index is outside the warm benchmark timing.
 
+### Session phrase retrieval (`xsa branches --session --serve --cross-doc`)
+
+A **different, opt-in** ordered pipe for one continuous, mutable byte stream.
+The process is the session: no container argument, shared workers, handshake
+on a static pipe, or change to any existing request/reply. Not `xsa session`.
+Only the session invocation in this heading takes these frames; it does not accept the
+static ladder codec. No separate append RPC is needed to ask a question about
+just-appended bytes. For the workload, engine and cost see the
+[session protocol design](gates/concresca/session-protocol.md).
+
+Every message (open, request, reply) starts with a LE `u32` payload length
+**excluding itself**, followed by precisely that many bytes. No padding;
+integers below are unsigned LE. One flushed binary reply per complete request;
+all diagnostics and the open journal go to stderr. One process owns exactly
+one stream; EOF before OPEN is an error, EOF between STEPs closes it normally.
+Close is not a durability fence.
+
+| OPEN request payload, once | Encoding |
+|---|---|
+| Protocol/version | four literal bytes `XSS1` |
+| Maximum publication lag in tokens | `u8`, 0..8 |
+| Maximum publication lag in appended bytes | `u32`, 0..4194304 |
+| Seed | all remaining bytes, 0..4194304 bytes, verbatim (not SXI2) |
+
+Open reply payload: `XSS1`, agreed token and byte bounds (same encodings),
+`u32` seed length. `SESSION_OPEN` journals protocol, both bounds and seed
+length **before** acknowledging. There is no wall-time or crash-recovery
+promise. One APPEND record is one token. A query observes a prefix containing
+all but at most the negotiated number of most recent whole tokens **and** at
+most the negotiated number of bytes (both constraints hold). In particular an
+occurrence completed at T must be searchable by T+8: it contributes to count
+and is eligible for position selection. When capped, its particular start need
+not be selected. Use `8,32` for 4 B/token; a zero lag bound requests immediate
+publication. This prototype always publishes immediately.
+
+| STEP request payload | Encoding |
+|---|---|
+| Expected committed byte length | `u32`, including seed; compare before mutation |
+| Operation count | `u8`, 1..16, including at most 8 QUERYs |
+| Each operation | `u8` kind, `u16` body length, then that many bytes |
+| APPEND (`1`) body | 1..4096 bytes, verbatim |
+| QUERY (`2`) body | `u8` limit (0..12), then 1..1024 literal phrase bytes |
+
+Maximum STEP payload is 65536 bytes; maximum *total* seed + append is
+4194304 bytes. The outer length cap precedes frame allocation. No trailing data, implicit final
+query or document delimiter. Validate the entire request, caps and expected
+length before applying anything. Apply operations in listed order: a query
+between appends can never see the second append. No partial successful batch.
+
+| STEP reply payload | Encoding |
+|---|---|
+| Final committed byte length | `u32` |
+| Number of query answers | `u8`; zero for append-only |
+| Each answer, in query order | `u32` visible prefix length **at this operation**, `u32` full overlapping count, `u8` number returned, then packed `u32` absolute byte starts |
+
+Offsets start at 0 in the seed; the first appended byte is at seed length.
+`returned=min(limit,count)`; no duplicate positions. A miss returns zero
+count and zero positions. When `count<=limit`, enumerate increasing **reverse
+suffix-array row** (suffixes of the reversed visible text starting at the
+matching phrase end, with END before every byte). Otherwise sort all matching
+starts `p` ascending. For limit `k>=2`, return
+`p[floor(i*(count-1)/(k-1))]` for `i=0..k-1`; for `k=1` return the lower
+median `p[floor((count-1)/2)]`; for `k=0` return nothing. Do not sample a
+row prefix before sorting. Positions refer to text, not index layout.
+
+For example, OPEN with seed `ab` and lag `0,0`. In one STEP at expected
+length 2, send QUERY(`bc`,12), APPEND(`cd`), QUERY(`bc`,12). Its one reply
+has final length 4 and two answers: `(visible=2,count=0,[])`, then
+`(visible=4,count=1,[1])`. The second term starts in the seed and finishes
+in that STEP; there is no seam adjustment on the caller side.
+
+**Errors and replay.** Malformed/truncated message, wrong version, stale
+length, unknown kind, unsupported capability or cap exceeded: nonzero exit,
+named stderr diagnostic, no reply for that request, no mutation for an
+invalid request. An internal/allocation failure or broken pipe destroys the
+ephemeral session; never serve a partially applied update. If an ack is lost,
+do not blindly retry: each nonempty append advances committed length, so a
+replayed mutating STEP cannot pass the same expected length. On disconnect
+open a new pipe and replay from the caller's authoritative text. No resumption
+or deduplication across processes. One STEP in progress and one bounded reply;
+backpressure blocks the owner, it cannot accumulate a reorder buffer.
+
+Phrase offsets are not an arbitrary static `locate`, `anchors`, or
+`--docs-sample` capability. STEP kinds 3, 4 and 5 respectively are reserved
+for these **named refusals**, not alternative forms of QUERY. Those options
+are also refused **by name**,
+as are boundary-aware counting (missing `--cross-doc`) and non-session flags.
+No fallback to an archive or synthesized answer. Cuts, NUL, newline, 0x1e and
+0xff have no structural meaning in the session text.
+
 ## Reproducible gates
 
 `python3 xsa/tests/serve_ladder.py XSA PRE_LADDER_XSA` builds a small fixture,

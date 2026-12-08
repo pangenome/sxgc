@@ -1,0 +1,40 @@
+Build: CPU 32-39, fresh Cargo target, BUILD_JOBS=8 cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml
+warning: `xsa` (bin "xsa") generated 51 warnings (run `cargo fix --bin "xsa" -p xsa` to apply 3 suggestions)
+    Finished `release` profile [optimized] target(s) in 2m 16s
+xsa 0.1.0 (160cefe9ed86)
+e71bb30ed6bf783324e269f62e8e00e3fb3f2f588145695bf47c473f3a03bcb8  /tmp/sxgc-session.bd1CXO/qualified/release/xsa
+First qualification binary:
+d26d6095803c5bf2da38fb174c743e008150a6c7d745506ca3f6398e0583a353  /tmp/sxgc-session.bd1CXO/candidate/release/xsa
+First run used concurrent disjoint CPU assignments for pin/suites. Final comparison and protocol measurement ended before final pin/suites started.
+Prior-to-mixed gate SHA-256:
+1c39491f560938a4f3bd054a33b76b8cf6c52a0f8cebdf3121eab9ef0508df25  -
+Certified 100 MB command: xsa build --pfp DIR/raw --docs-map DIR/map -T NEW/scratch -o NEW/index.sxi2 -j 8 -m 1G --consumers 4 -v
+DIR=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/sxgc-session.bd1CXO/qualified-index.sxi2
+build --pfp: /tmp/sxgc-session.bd1CXO/qualified-index.sxi2 (91598584 bytes); raw-to-prepared 5.358s
+/tmp/sxgc-session.bd1CXO/qualified-index.sxi2: OK
+--- pfp ---
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+--- durable ---
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 1.786s
+
+OK
+--- agc ---
+build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; sha256=e793a5137bf788b1cd4c5b75c8b64375c59797390de63ea08c22d598de01ac76 wall_s=0.542
+PASS: /tmp/sxgc-session.bd1CXO/final-run
+PASS pin100m and all three suites
+qualification script exit=0
+First and final freshness.csv.gz identical (gzip -n), stored once.
+Static wire kernel tests: cargo test --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml branch_protocol_tests
+running 2 tests
+test qlite::branch_protocol_tests::response_layout_is_little_endian_and_packed ... ok
+test qlite::branch_protocol_tests::arbitrary_bytes_and_truncation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 120 filtered out; finished in 0.00s
+
+Mixed-step replay: same qualified binary, fresh process, CPU 32 and client 33; separate from the same-host ASCII comparison.
+c59deed665f7b3a72d08f13b0586865a0d691234279657001ea270ef3b0b1414  gates/concresca/session-protocol/protocol_gate.py
+mixed replay exit=0

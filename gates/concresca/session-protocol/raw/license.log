@@ -1,0 +1,40 @@
+Gate: fetch pinned upstream LICENSE.txt before product code; local checkout in new scratch.
+b408339d0fb08fe0f4da5140507a6b8b854fa12f
+1afd2486ed16e2cd3d695de5ddc105db131c1316
+The MIT License
+
+Copyright (c) 2024- Dana-Farber Cancer Institute
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+
+Ropebwt3 depends on libsais, which is developed by Ilya Grebnov and
+distributed under Apache License 2.0.
+Upstream SHA-256:
+5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785  LICENSE.txt
+05f0a4c897d40f7377b774ac09e2c7441fe6ae60468e32386145d55402fb84b1  rope.c
+200a3ca573844b4cd422d2116b88183498fd529756634ab5b298dce0999b946d  rope.h
+8377d7ee83c06122089bcd0337a9ece94e16e170059f45490c60d5c16170dabc  rle.c
+93317a9e8bb4d7af22a24f598e9cdcdc6c1ca8c6f8318d04b88c835db4eeef6f  rle.h
+Vendored vs upstream: cmp of all five identical, including upstream whitespace.
+Bundled MIT text (relative to native license dir):
+5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785  licenses/ropebwt3/LICENSE.txt

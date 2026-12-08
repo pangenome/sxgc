@@ -1,0 +1,7 @@
+pipe PASS 3328 phrase replies byte-scanned, 256 timed 8-request questions
+private pilot same-host control, full12 only, length n p50 p99 max (us)
+8 256 26.25 39.98 64.51
+16 256 31.46 44.23 69.11
+20 256 33.16 60.62 202.621
+28 256 37.650000000000006 51.41 57.06
+32 256 39.775999999999996 51.65 78.04
