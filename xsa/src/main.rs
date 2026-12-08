@@ -19,6 +19,7 @@ mod qlite;
 mod places;
 mod ctx;
 mod session;
+mod session_serve;
 mod lcpruns;
 mod agc_adapter;
 mod build;

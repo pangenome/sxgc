@@ -449,8 +449,12 @@ pub fn branches_command(raw: &[std::ffi::OsString]) {
         .iter()
         .map(|s| s.to_string_lossy().into_owned())
         .collect();
+    if args.first().is_some_and(|a| a == "--session") {
+        return crate::session_serve::command(&args[1..]);
+    }
     if args.first().is_some_and(|a| a == "--help" || a == "-h") {
         println!("xsa branches <container> (--contexts FILE [--jsonl] | --serve [-j N] [--docs-sample K]) [-k N] [--corpus FILE | --cross-doc]\n\
+            xsa branches --session --serve --cross-doc: mutable XSS1 phrase protocol (SERVING.md).\n\
             --cross-doc --serve accepts suffix ladder frames: widths at up to 64 depths and optional next-byte histograms in one reply (wire format: SERVING.md).\n\
             --docs-sample K (1..=64): append TAB + UTF-8 JSON to each binary serve frame. At byte 50 + 9*n_children, read TAB then JSON through end of frame. Virtual END has no document.\n\
             JSON: docs_sample_mode, docs_sample_lf_steps (sampling only), sampled, occupied_docs_sampled, docs (top 10 by count, then id; each has id/count/share), gini_population (occupied_sampled_bins), gini, entropy_bits.\n\
