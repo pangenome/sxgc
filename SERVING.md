@@ -173,7 +173,7 @@ scheduling. Loading the index is outside the warm benchmark timing.
 A **different, opt-in** ordered pipe for one continuous, mutable byte stream.
 The process is the session: no container argument, shared workers, handshake
 on a static pipe, or change to any existing request/reply. Not `xsa session`.
-Only the session invocation below takes these frames; it does not accept the
+Only the session invocation in this heading takes these frames; it does not accept the
 static ladder codec. No separate append RPC is needed to ask a question about
 just-appended bytes. For the workload, engine and cost see the
 [session protocol design](gates/concresca/session-protocol.md).
@@ -182,7 +182,8 @@ Every message (open, request, reply) starts with a LE `u32` payload length
 **excluding itself**, followed by precisely that many bytes. No padding;
 integers below are unsigned LE. One flushed binary reply per complete request;
 all diagnostics and the open journal go to stderr. One process owns exactly
-one stream; EOF between requests closes it. Close is not a durability fence.
+one stream; EOF before OPEN is an error, EOF between STEPs closes it normally.
+Close is not a durability fence.
 
 | OPEN request payload, once | Encoding |
 |---|---|
@@ -209,7 +210,7 @@ zero requests immediate publication. This prototype always publishes immediately
 | QUERY (`2`) body | `u8` limit (0..12), then 1..1024 literal phrase bytes |
 
 Maximum STEP payload is 65536 bytes; maximum *total* seed + append is
-4194304 bytes. Bounds precede allocation. No trailing data, implicit final
+4194304 bytes. The outer length cap precedes frame allocation. No trailing data, implicit final
 query or document delimiter. Validate the entire request, caps and expected
 length before applying anything. Apply operations in listed order: a query
 between appends can never see the second append. No partial successful batch.
@@ -242,7 +243,9 @@ or deduplication across processes. One STEP in progress and one bounded reply;
 backpressure blocks the owner, it cannot accumulate a reorder buffer.
 
 Phrase offsets are not an arbitrary static `locate`, `anchors`, or
-`--docs-sample` capability. Those requests/options are refused **by name**,
+`--docs-sample` capability. STEP kinds 3, 4 and 5 respectively are reserved
+for these **named refusals**, not alternative forms of QUERY. Those options
+are also refused **by name**,
 as are boundary-aware counting (missing `--cross-doc`) and non-session flags.
 No fallback to an archive or synthesized answer. Cuts, NUL, newline, 0x1e and
 0xff have no structural meaning in the session text.
