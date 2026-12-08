@@ -1,0 +1,69 @@
+Tue Dec  8 05:40:54 PM UTC 2026
+87627146c9468412a265832af84ae2a3389b3f42
+Linux 6.8.0-139-generic x86_64
+Model name:                              AMD EPYC 7713 64-Core Processor
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Python 3.12.3
+6ce4409ea9dc8f3447ccaaea4385ae4417ff91332cbe9598713802ded952f96f  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/frame.c
+851ceb1fd2e7223d6eb253df6227ba91958440f3361bed585becb468b3579522  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/oracle.py
+67596517a60c93ce96584aa604a6d03b92f6ebbe88b29930fe0b01144190dcd1  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/replay.py
+ebe2dbd187f62b33ba0903946efbdcc23d6fee13e349728ef23348713d79b49b  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/run.sh
+b0f86b638d247a116e6d2437db339f40c5995d058a34bbfca151bbf98c7df3ed  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/../rope-session-study/rope.c
+7ade4864f6f2b5fc1693061988a7446c2e3d8fafafebdfee3a0ba89fd80edade  /home/erikg/worktrees/sxgc-rope-pilot/gates/concresca/rope-pilot/../lsm-session-study/study.c
+1eeec709186bb28c02c1d7113809d19db9e83045ebd3ce6b4654ddad4659df61  /home/erikg/worktrees/sxgc-rope-pilot/xsa/runtime/bit6/third_party/libsais/token-libsais.c
+b408339d0fb08fe0f4da5140507a6b8b854fa12f
+05f0a4c897d40f7377b774ac09e2c7441fe6ae60468e32386145d55402fb84b1  /tmp/rope-pilot-run.KZ21TtS7/upstream/rope.c
+8377d7ee83c06122089bcd0337a9ece94e16e170059f45490c60d5c16170dabc  /tmp/rope-pilot-run.KZ21TtS7/upstream/rle.c
+200a3ca573844b4cd422d2116b88183498fd529756634ab5b298dce0999b946d  /tmp/rope-pilot-run.KZ21TtS7/upstream/rope.h
+5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785  /tmp/rope-pilot-run.KZ21TtS7/upstream/LICENSE.txt
+d2d76f02a16c454385111acdbf5c6ac9a015e7f7728dcc1baab81590a3a74082  /tmp/rope-pilot-run.KZ21TtS7/upstream/rope.o
+eac5e628ec7862b0fdf89edfb3758def17845fcb6aff0cb5c4565eafaed07085  /tmp/rope-pilot-run.KZ21TtS7/upstream/rle.o
+xsa 0.1.0 (87627146c946)
+9b83b0321a59aee44f81aa9c5c91210d822abaff31512fb2723a52ab2e6d8017  /tmp/sxgc-rope-pilot.974KZ2AL/target/release/xsa
+C: gcc -std=c11 -O3 -march=native -Wall -Wextra -Werror; replay server CPU32 client CPU33. Static oracle CPUs34-35.
+f917917aa211e5e413add08e106cca8e9818cbfeb55616abf3e99fb47ec706e3  pilot
+ab|cd:bc=1 aba+a:a=2->3 aa=0->1; byte values 0..255 including dynamic first appearance and terminal EOF: PASS
+oracle parts=1 contexts=1024 explicit_seam=0 positive=798 unequal=0 branch_eof_unequal=0
+oracle parts=2 contexts=1024 explicit_seam=512 positive=798 unequal=0 branch_eof_unequal=0
+oracle parts=4 contexts=1024 explicit_seam=512 positive=798 unequal=0 branch_eof_unequal=0
+1f44acb58511c9e53de3ed763e1e5bc88ad2660ba9e7caf3390e795c359e3de1  session.bin
+98cb63f3387af790a3c98959b2057fb740446260f1082fe08501aaf7384bfec8  expected.csv
+CELL k64-all-opt2-tail0-burst1-n16384-top2 seed bytes=2500000 us=236508.398; frames=16384 fresh_exact=16384
+CELL k64-all-opt2-tail65536-burst0-n2000-top2 seed bytes=2500000 us=237164.489; frames=2000 fresh_exact=not-applicable
+CELL k64-all-opt0-tail0-burst1-n2000-top2 seed bytes=2500000 us=237439.420; frames=2000 fresh_exact=2000
+CELL k64-all-opt1-tail0-burst1-n2000-top2 seed bytes=2500000 us=237049.039; frames=2000 fresh_exact=2000
+CELL k64-dense-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=235136.687; frames=2000 fresh_exact=2000
+CELL k192-all-opt2-tail0-burst1-n16384-top2 seed bytes=2500000 us=242568.627; frames=16384 fresh_exact=16384
+CELL k192-all-opt2-tail65536-burst0-n2000-top2 seed bytes=2500000 us=239070.202; frames=2000 fresh_exact=not-applicable
+CELL k192-all-opt0-tail0-burst1-n2000-top2 seed bytes=2500000 us=231339.699; frames=2000 fresh_exact=2000
+CELL k192-all-opt1-tail0-burst1-n2000-top2 seed bytes=2500000 us=237811.410; frames=2000 fresh_exact=2000
+CELL k192-dense-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=234451.905; frames=2000 fresh_exact=2000
+CELL k256-all-opt2-tail0-burst1-n16384-top2 seed bytes=2500000 us=241722.977; frames=16384 fresh_exact=16384
+CELL k256-all-opt2-tail65536-burst0-n2000-top2 seed bytes=2500000 us=242443.037; frames=2000 fresh_exact=not-applicable
+CELL k256-all-opt0-tail0-burst1-n2000-top2 seed bytes=2500000 us=235949.667; frames=2000 fresh_exact=2000
+CELL k256-all-opt1-tail0-burst1-n2000-top2 seed bytes=2500000 us=238082.820; frames=2000 fresh_exact=2000
+CELL k256-dense-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=236986.648; frames=2000 fresh_exact=2000
+CELL k1024-all-opt2-tail0-burst1-n16384-top2 seed bytes=2500000 us=242119.426; frames=16384 fresh_exact=16384
+CELL k1024-all-opt2-tail65536-burst0-n2000-top2 seed bytes=2500000 us=239795.043; frames=2000 fresh_exact=not-applicable
+CELL k1024-all-opt0-tail0-burst1-n2000-top2 seed bytes=2500000 us=232471.093; frames=2000 fresh_exact=2000
+CELL k1024-all-opt1-tail0-burst1-n2000-top2 seed bytes=2500000 us=227489.614; frames=2000 fresh_exact=2000
+CELL k1024-dense-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=234467.726; frames=2000 fresh_exact=2000
+CELL k64-single-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=239366.332; frames=2000 fresh_exact=2000
+CELL k64-deepest-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=231932.542; frames=2000 fresh_exact=2000
+CELL k64-all-opt2-tail0-burst8-n2048-top2 seed bytes=2500000 us=234673.677; frames=2048 fresh_exact=2048
+CELL k64-deepest-opt2-tail0-burst8-n2048-top2 seed bytes=2500000 us=232502.731; frames=2048 fresh_exact=2048
+CELL k192-single-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=225509.562; frames=2000 fresh_exact=2000
+CELL k192-deepest-opt2-tail0-burst1-n2000-top2 seed bytes=2500000 us=228813.817; frames=2000 fresh_exact=2000
+CELL k192-all-opt2-tail0-burst8-n2048-top2 seed bytes=2500000 us=233668.214; frames=2048 fresh_exact=2048
+CELL k192-deepest-opt2-tail0-burst8-n2048-top2 seed bytes=2500000 us=234736.456; frames=2048 fresh_exact=2048
+CELL k64-all-opt2-tail0-burst1-n2000-top256 seed bytes=2500000 us=237620.580; frames=2000 fresh_exact=2000
+replay wall_s=92.61 maxrss_KiB=45084 major_faults=0 swaps=0
+8c073695d588d5db3fb9dfed5170fc8e0f5e80287b8e52ca26ea8961c8eaabed  steps.csv
+135d43b4c0ab66b7b0c6392c11fcbfd2aac0d0bb54ae39192aedcfcc0314cd1f  profile.csv
+ba83d5d9dde18c76e396d748d172f5da261cff8bb4a46d48a207515e39a69c2a  oracle-frames.tsv
+1218806ae6dfa29f42baa5c1461bb54a135eca950dde9d8258fcdfd36d16cf62  static-extra-pipe.csv
+PASS

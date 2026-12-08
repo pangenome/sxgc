@@ -1,0 +1,73 @@
+REFUSAL 2 session pilot refuses locate: only cross-doc branches and widths on one continuous text
+REFUSAL 2 session pilot refuses anchors: only cross-doc branches and widths on one continuous text
+REFUSAL 2 session pilot refuses --docs-sample: only cross-doc branches and widths on one continuous text
+REFUSAL 2 session pilot refuses --boundary-aware: only cross-doc branches and widths on one continuous text
+BUILD /tmp/rope-pilot-run.0iYNEb8v/target/release/xsa build --input prefix-4.bin -o prefix-4.sxi2 -T tmp-4 -m 256M -j 2
+STATIC_BUILD tail=4 elapsed_ms=1267.744
+seed bytes=2500000 us=114702.634
+READY
+seed bytes=2500000 us=114371.833
+READY
+seed bytes=2500000 us=114100.374
+READY
+ORACLE tail=4 top=0 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 37, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+seed bytes=2500000 us=114184.812
+READY
+seed bytes=2500000 us=114860.186
+READY
+seed bytes=2500000 us=114372.804
+READY
+ORACLE tail=4 top=2 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 2, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+seed bytes=2500000 us=115228.604
+READY
+seed bytes=2500000 us=113706.203
+READY
+seed bytes=2500000 us=113599.122
+READY
+ORACLE tail=4 top=256 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 0, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+BUILD /tmp/rope-pilot-run.0iYNEb8v/target/release/xsa build --input prefix-8000.bin -o prefix-8000.sxi2 -T tmp-8000 -m 256M -j 2
+STATIC_BUILD tail=8000 elapsed_ms=1222.391
+seed bytes=2500000 us=113956.522
+READY
+seed bytes=2500000 us=114996.976
+READY
+seed bytes=2500000 us=115256.305
+READY
+ORACLE tail=8000 top=0 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 37, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+seed bytes=2500000 us=113168.302
+READY
+seed bytes=2500000 us=114292.594
+READY
+seed bytes=2500000 us=114455.794
+READY
+ORACLE tail=8000 top=2 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 2, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+seed bytes=2500000 us=114224.274
+READY
+seed bytes=2500000 us=113012.671
+READY
+seed bytes=2500000 us=112922.841
+READY
+ORACLE tail=8000 top=256 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 0, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 276}
+BUILD /tmp/rope-pilot-run.0iYNEb8v/target/release/xsa build --input prefix-65536.bin -o prefix-65536.sxi2 -T tmp-65536 -m 256M -j 2
+STATIC_BUILD tail=65536 elapsed_ms=1272.801
+seed bytes=2500000 us=113258.242
+READY
+seed bytes=2500000 us=113270.072
+READY
+seed bytes=2500000 us=113525.762
+READY
+ORACLE tail=65536 top=0 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 37, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 277}
+seed bytes=2500000 us=113282.622
+READY
+seed bytes=2500000 us=112688.261
+READY
+seed bytes=2500000 us=112656.432
+READY
+ORACLE tail=65536 top=2 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 2, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 277}
+seed bytes=2500000 us=113289.713
+READY
+seed bytes=2500000 us=112816.281
+READY
+seed bytes=2500000 us=112857.030
+READY
+ORACLE tail=65536 top=256 frames=101 opt0=opt1=opt2=static byte_equal=1 {'eof_only': 16, 'other': 0, 'nonzero_empty': 22, 'zero_empty': 26, 'masked_width': 277}
