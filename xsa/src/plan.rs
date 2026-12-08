@@ -715,7 +715,7 @@ pub const TAPE_DISC_MEASURED_PEAK_BYTES: u64 = 78_880_730_679;
 
 /// THE TAPE SHAPE'S SCRATCH PEAK. Without a budget it is the measured n-multiple
 /// (the band window the producer holds at the default envelope). WITH a budget
-/// (`--scratch-budget-gb`) it is the BUDGET: the wave is sized from that number
+/// (derived from --memory-gb and free space on --scratch) it is the BUDGET: the wave is sized from that number
 /// (see tape_band_plan), so the cap - not n - is the peak the run is priced at.
 /// Pricing a budgeted run at 1.00n is how a 100 GB run with a 30 GB cap would be
 /// refused for 79 GB of scratch it will never take.
@@ -734,8 +734,8 @@ pub fn tape_disc_model(n_bytes: u64, free_bytes: u64, budget: Option<u64>) -> St
     let n_gb = (n_bytes as f64 / (1u64 << 30) as f64).max(1e-9);
     let basis = match budget {
         Some(b) => format!(
-            "measured_basis=operator_scratch_budget base=budget budget_bytes={b} (the wave is SIZED \n\
-from this cap: band_window = {}% of it, piece window = {}%, so the peak IS the cap; the uncapped \n\
+            "measured_basis=derived_scratch_budget base=budget budget_bytes={b} (the wave is SIZED \n\
+from this cap: band_window <= {}% of it, piece window share = {}%, so the peak IS the cap; the uncapped \n\
 1.00n n-multiple would be {})",
             TAPE_BAND_SHARE_PCT, TAPE_PIECE_SHARE_PCT,
             (TAPE_DISC_FACTOR * n_bytes as f64) as u64),
@@ -754,7 +754,7 @@ same peak is {:.3} of the 100000000001-byte pile-head-100 gate corpus, where it 
         "shape=tape factor={:.2} {basis} \
 covers=band-window+piece-window+journal container_inside_scratch_peak=1 \
 n_bytes={n_bytes} peak_bytes={peak} peak_gb={:.1} peak_n={:.3} free_gb={:.1} \
-rule=peak=budget (with --scratch-budget-gb) else TAPE_DISC_FACTOR x n (the measured \
+rule=peak=budget (derived from --memory-gb and free space on --scratch) else TAPE_DISC_FACTOR x n (the measured \
 band-window envelope; the container is itself inside the scratch peak, and the journal is \
 the term the factor carries beside it)",
         TAPE_DISC_FACTOR, gib(peak), gib(peak) / n_gb, gib(free_bytes),
@@ -817,16 +817,8 @@ pub const TAPE_SAMPLE_SLOTS: u64 = 4_000_000;
 /// actually holds. Pricing the wire row alone is how the model ran 2.8x short.
 pub const TAPE_WIRE_ROW_BYTES: u64 = 32;
 
-/// The wave record the scatter sorter sorts: the packed position/symbol (8) + the K key
-/// bytes the sweep captured for it (8 at the default `SS_WAVE_KEY_KNOB`) + the run bytes (6).
-/// The sorter prices its arena with this record (`scatter_sort.cpp`: `wavekey_rec_bytes()`
-/// and `tape_budget_plan`), plus the key plane one tie round extracts per row. Mirrored here
-/// so the plan and the process price ONE thing: the front door refuses a run when the two
-/// differ (TAPE_PLAN_DISAGREE). Through c2bbb884 this plan priced the retired merge sorter
-/// (two 32 B wire-row planes: 90 B/row) while the scatter sorter ran 116, so a `--tape`
-/// build through the front door was refused at the gate after its phases had passed.
-pub const TAPE_WAVE_RECORD_BYTES: u64 = 8 + 8 + 6;
-pub const TAPE_WAVE_KEY_PLANE_BYTES: u64 = 32;
+pub const TAPE_DEFAULT_KEY_BYTES: u64 = 8;
+const TAPE_WAVE_KEY_PLANE_BYTES: u64 = 32;
 
 /// THE DISK FOOTPRINT OF ONE ROW IN A LIVE BAND FILE: the wire row (32) + the
 /// band's LCP slice (8) + the band's u8 column (1) = 41. Measured, not assumed:
@@ -849,18 +841,18 @@ pub const TAPE_PIECE_ROWS: u64 = 65536;
 pub const TAPE_PIECE_WINDOW_MAX: u64 = 1100;
 pub const TAPE_PIECE_WINDOW_MIN: u64 = 64;
 
-/// What ONE row costs the scatter sorter while its band is being sorted, term for term as
-/// its `tape_budget_plan` prices it: two record planes (the sort's ping-pong: 2 x 22) + the
-/// u64 LCP plane (8) + the band's u8 column (1) + the ordered write staging (8 + 1) + the key
-/// plane one tie round extracts (32) + two u32 slot planes (2 x 4) + the escape list (4) + 2
-/// = 116. Without the LCP slices (XSA_LCE_VERIFY=1, the A/B arm) the sorter prices one record
-/// plane plus the staging: 22 + 8 + 1 = 31.
-pub fn tape_bytes_per_row(lcp_slices: bool) -> u64 {
-    if lcp_slices {
-        2 * TAPE_WAVE_RECORD_BYTES + 2 * 8 + 1 + 8 + 1 + TAPE_WAVE_KEY_PLANE_BYTES + 2 * 4 + 4 + 2
-    } else {
-        TAPE_WAVE_RECORD_BYTES + 8 + 1
-    }
+/// Same leaf on both arms: scatter_sort.cpp's band_worker calls wavekey_sort_band
+/// and builds bandLcp/bandEsc *before* testing lcpOn. Disabling publication does
+/// not free those planes. See gates/concresca/tape-plan-disagree.md for the
+/// measured 122.39 B/row and the file:line allocation census at K=8.
+fn tape_bytes_per_row(record_bytes: u64) -> u64 {
+    // Part buffer + de-interleaved record + ping-pong record; LCP and two slots;
+    // extraction (position,index) and key plane. Dense ties: 130 B at K=8.
+    let dense_ties = 3 * record_bytes + 8 + 2 * 4 + 16 + TAPE_WAVE_KEY_PLANE_BYTES;
+    // Conservative allowances above payload: another record for growing planes,
+    // eight live/growing lists of 16-byte spans (<= n/2 pairs/list, doubled
+    // capacity), and twice the output planes (escape, slice, position, symbol).
+    dense_ties + record_bytes + 8 * 16 + 2 * (16 + 1 + 8 + 1)
 }
 
 /// The arena envelope the sorter may commit: HALF of --memory-gb, because the
@@ -952,9 +944,8 @@ impl TapeBandPlan {
              fixed_gb={:.2} stage_gb={:.2} peak_gb={:.2} peak_ratio_pct={} bound={} \
              arena_planned_gb={:.2} arena_needed_gb={:.2} ram_ok={} headroom_pct={} \
              scratch_budget_gb={:.3} band_window_gb={:.2} piece_window_gb={:.2} piece_window={} \
-             rule=rows_per_band=min(band_share%*budget/(disk_row_bytes x oversub x threads), \
-             (2n-window)/oversub, arena/(bytes_per_row x threads)); the envelope no longer \
-             SIZES the unit, it must only HOLD it n_is_in_no_numerator=1 n={}",
+             rule=rows_per_band=min((3/8_budget)/(bytes_per_row*threads),window_rows/(oversub*threads)); \
+             arena_must_hold_the_unit=1 n_is_in_no_numerator=1 n={}",
             self.envelope_bytes as f64 / (1u64 << 30) as f64,
             self.memory_gb, self.bytes_per_row, self.bands_in_flight,
             self.rows_per_band, self.rows_per_band_budget,
@@ -985,10 +976,10 @@ impl TapeBandPlan {
             return self.refusal();
         }
         format!(
-            "FEASIBLE shape=tape: the band arena is {:.1} GiB = {} bands in flight x {} rows x {} \
-             B/row + {:.1} GiB fixed + {:.1} GiB staging = peak RSS {:.2} GiB, {}% of the {:.2} GiB \
+            "FEASIBLE shape=tape: the band arena of {:.1} GiB holds {} bands in flight x {} rows x {} \
+             B/live-row; arena capacity + {:.1} GiB fixed + {:.1} GiB staging = planned peak {:.2} GiB, {}% of the {:.2} GiB \
              envelope (--memory-gb {}, the bound is {}%); the unit is the DISK budget's: {:.3} GiB \
-             x {}% band share / ({} B/disk-row x {} bands in flight) = {} rows, so the band window \
+             x 3/8 / ({} B/live-row x {} bands in flight), capped by the disk window, gives {} rows; the band window \
              is {:.1} GiB and the piece window ({}) is {:.1} GiB of a {:.1} GiB peak-scratch cap; \
              {} bands per wave, {} waves; the producer asserts the same numbers at exit \
              (SS_TAPE_BUDGET/SS_TAPE_PEAK) and the front door refuses the run if the two plans disagree",
@@ -999,8 +990,8 @@ impl TapeBandPlan {
             self.peak_bytes() as f64 / (1u64 << 30) as f64,
             self.peak_ratio_pct(), self.envelope_bytes as f64 / (1u64 << 30) as f64,
             self.memory_gb, TAPE_BUDGET_RATIO_MAX,
-            self.scratch_budget_bytes as f64 / (1u64 << 30) as f64, TAPE_BAND_SHARE_PCT,
-            TAPE_DISK_ROW_BYTES, TAPE_OVERSUBSCRIBE * self.bands_in_flight,
+            self.scratch_budget_bytes as f64 / (1u64 << 30) as f64,
+            self.bytes_per_row, self.bands_in_flight,
             self.rows_per_band,
             self.band_window_bytes as f64 / (1u64 << 30) as f64,
             self.piece_window,
@@ -1041,23 +1032,19 @@ impl TapeBandPlan {
             let short = self.arena_needed_bytes.saturating_sub(self.arena_bytes);
             return format!(
                 "INFEASIBLE shape=tape RAM: the {budget_gb:.3} GiB scratch budget ({budget} B) sizes \
-                 the band window at {band_share}% of itself, i.e. {band_gb:.1} GiB = {bands} bands in \
-                 flight x {rows} rows x {disk_bpr} B/disk-row; HOLDING those {rows} rows at {bpr} \
+                 the band at {rows} rows (3/8 live-row share, capped by the disk window); holding them at {bpr} \
                  B/row in {bands} band arenas needs an arena of {needed_sz} ({needed} B), but \
                  --memory-gb {mem} gives an envelope of {env_sz} whose arena after the {reserve_sz} \
                  reserve ({fixed_sz} fixed scan/sample/control + {stage_sz} staging) is {arena_sz} \
                  ({arena} B) -> SHORT {short_sz} ({short} B); rows_per_band={rows} floor={floor}; \
                  override=none: no flag skips the RAM term, --skip-fit-check does NOT touch it; \
                  fix: --memory-gb {need_mem} (or lower --threads, which divides the in-flight band \
-                 count; or raise --scratch-budget-gb, which shrinks the unit), {bands_per_wave} \
+                 count and per-thread reserve), {bands_per_wave} \
                  bands per wave, {waves} waves",
                 budget_gb = self.scratch_budget_bytes as f64 / (1u64 << 30) as f64,
                 budget = self.scratch_budget_bytes,
-                band_share = TAPE_BAND_SHARE_PCT,
-                band_gb = self.band_window_bytes as f64 / (1u64 << 30) as f64,
                 bands = self.bands_in_flight,
                 rows = self.rows_per_band,
-                disk_bpr = TAPE_DISK_ROW_BYTES,
                 bpr = self.bytes_per_row,
                 needed_sz = hsz(self.arena_needed_bytes), needed = self.arena_needed_bytes,
                 mem = self.memory_gb,
@@ -1081,7 +1068,7 @@ impl TapeBandPlan {
              no flag skips the RAM term, --skip-fit-check does NOT touch it; fix: raise --memory-gb \
              until the usable envelope covers {need} (this plan needs --memory-gb {need_mem}); \
              {bands_per_wave} bands per wave, {waves} waves; the unit comes from the {budget_gb:.3} \
-             GiB scratch budget x {band_share}% band share",
+             GiB scratch budget x 3/8 live-row share",
             arena = hsz(self.arena_bytes),
             bands = self.bands_in_flight,
             rows_per_band = self.rows_per_band,
@@ -1105,40 +1092,20 @@ impl TapeBandPlan {
             bands_per_wave = self.bands_per_wave,
             waves = self.waves,
             budget_gb = self.scratch_budget_bytes as f64 / (1u64 << 30) as f64,
-            band_share = TAPE_BAND_SHARE_PCT,
         )
     }
 }
 
 
-/// THE BAND PLAN, term for term as the producer computes it. `n` is the number
-/// of SA ROWS (corpus bytes + the structural END), `disc_cap_bytes` the scratch
-/// window the producer holds a wave to (2n by law), and `budget_bytes` the DISK
-/// budget the run was given (`--scratch-budget-gb`, or the derived 0.8 x free /
-/// 2 x envelope default). `n` appears in NO numerator: it only decides how many
-/// bands and waves there are.
-///
-/// THE LAW, STATED ONCE. Scratch holds two terms that grow with a wave: the band
-/// files being sorted (bands_per_wave x rows_per_band x 41 B/row) and the pieces
-/// already emitted (piece_window x 65,536 x 41 B). Those two terms ADD to the
-/// measured peak, so the WORK UNIT is derived from the DISK BUDGET:
-///
-///     rows_per_band x 90 B x bands_in_flight <= budget x safety      (RAM side)
-///     rows_per_band x 41 B x 4 x bands_in_flight <= 60% of budget    (DISK side)
-///
-/// The disk side binds (4 bands per worker per wave x 41 B/row = 164 B/row of
-/// wave, against 90 B/row of live arena), which is exactly why a budget has to
-/// reach the band size: at `--scratch-budget-gb 30` a 100 GB corpus must run
-/// 1.23 M-row bands, not the 4.8 M-row bands an unbounded envelope with
-/// --memory-gb 96 buys. --memory-gb no longer SIZES the unit; it must only HOLD
-/// it, and when it cannot, the refusal names the budget, the reserve, the arena
-/// the unit needs and the knob.
+/// Plan one tape band in END-inclusive rows. Keep the 2n on-disk window and
+/// the derived budget's live-row allowance independent; the smaller wins.
 pub fn tape_band_plan(
-    n: u64, threads: u64, memory_gb: u64, lcp_slices: bool, disc_cap_bytes: u64,
+    n: u64, threads: u64, memory_gb: u64, key_bytes: u64, disc_cap_bytes: u64,
     budget_bytes: u64,
 ) -> TapeBandPlan {
     let envelope = tape_envelope_bytes(memory_gb);
-    let bytes_per_row = tape_bytes_per_row(lcp_slices);
+    let record_bytes = 8 + key_bytes + 4 + 2; // packed position/symbol, key, run, terminator
+    let bytes_per_row = tape_bytes_per_row(record_bytes);
     let bands_in_flight = threads.max(1);
     // THE FIXED TERM IS THE REAL PER-THREAD SCAN BUFFERS, unchanged: one
     // windowed read buffer per thread, its 256-counter histogram, the sorted
@@ -1154,17 +1121,19 @@ pub fn tape_band_plan(
         .min((envelope / 4).max(1));
     let avail = envelope.saturating_sub(fixed.saturating_add(stage));
     let arena = avail / 100 * TAPE_SAFETY_PCT;
-    // ---- THE DISK SIDE: the unit is what the budget's BAND SHARE can hold.
-    let band_bytes = budget_bytes / 100 * TAPE_BAND_SHARE_PCT;
+    // Spend 3/8 of the derived budget on live rows at the SAME price as the
+    // need check. Against a nominal 0.40-budget arena this uses 93.75%, a
+    // 6.25% margin. Fixed/staging costs vary: the actual arena must still fit.
+    let live_band_bytes = budget_bytes / 8 * 3;
     let wave_bands_target = TAPE_OVERSUBSCRIBE * bands_in_flight;
-    let budget_rows = (band_bytes / (TAPE_DISK_ROW_BYTES * wave_bands_target)).max(1);
+    let budget_rows = (live_band_bytes / bytes_per_row / bands_in_flight).max(1);
     // THE SCRATCH WINDOW (2n by law) decides how MANY bands a wave may hold:
     // below one budget-sized band the band shrinks to the window (a tiny corpus
-    // cannot use a big envelope). The window holds wave RECORDS (22 B), as the
+    // cannot use a big envelope). The window holds wave RECORDS (8 + K + 6 B), as the
     // sorter counts them, not wire rows.
     // scatter_sort caps the window at 2*N; n already includes the virtual END row.
     let disc_cap_bytes = disc_cap_bytes.min(n.saturating_mul(2));
-    let disc_rows = ((disc_cap_bytes.saturating_sub(disc_cap_bytes / 20)) / TAPE_WAVE_RECORD_BYTES).max(1);
+    let disc_rows = ((disc_cap_bytes.saturating_sub(disc_cap_bytes / 20)) / record_bytes).max(1);
     let window_rows = (disc_rows / wave_bands_target).max(1);
     let rows_per_band = budget_rows.min(window_rows).max(1);
     // THE RAM SIDE, measured not assumed: the arena must hold P bands of the unit.
@@ -1215,9 +1184,8 @@ pub fn tape_band_plan(
     }
 }
 
-/// THE DISK BUDGET, from ONE place: the operator's `--scratch-budget-gb` when
-/// given, else 80% of the free scratch capped at 2 envelopes (the band window a
-/// default run may hold). Every caller - the plan block, the run block and the
+/// THE DISK BUDGET, from ONE place: on the public route 80% of the free
+/// scratch capped at two envelopes (`--scratch-budget-gb` is retired). Every caller - the plan block, the run block and the
 /// resume preflight - uses this function, so a plan and the process it prices
 /// can never be sized from two different budgets.
 pub struct ScratchBudget {
@@ -1804,7 +1772,7 @@ mod tests {
         // 256 bands in flight inside a 1 GiB envelope cannot hold even the threads'
         // scan buffers, and a 1 GiB budget cannot hold a fold band at that
         // parallelism: the band plan itself is infeasible, which no flag skips.
-        let plan = tape_band_plan(1_307_910_802_541, 256, 2, true, 2 * 1_307_910_802_541,
+        let plan = tape_band_plan(1_307_910_802_541, 256, 2, TAPE_DEFAULT_KEY_BYTES, 2 * 1_307_910_802_541,
                                   1u64 << 30);
         assert!(!plan.feasible());
         assert!(plan.rows_per_band < plan.floor_rows, "{}", plan.note());
@@ -1942,26 +1910,26 @@ mod tests {
         let n100 = 107_374_181_464u64;
         let pile = 1_307_910_802_541u64;
         let budget = 30u64 << 30;
-        let a = tape_band_plan(n10, 96, 96, true, 2 * n10, budget);
-        let b = tape_band_plan(n100, 96, 96, true, 2 * n100, budget);
-        let c = tape_band_plan(pile, 96, 96, true, 2 * pile, budget);
+        let a = tape_band_plan(n10, 96, 96, TAPE_DEFAULT_KEY_BYTES, 2 * n10, budget);
+        let b = tape_band_plan(n100, 96, 96, TAPE_DEFAULT_KEY_BYTES, 2 * n100, budget);
+        let c = tape_band_plan(pile, 96, 96, TAPE_DEFAULT_KEY_BYTES, 2 * pile, budget);
         // FIVE ORDERS OF MAGNITUDE OF CORPUS, ONE WORK UNIT: n is in no numerator.
         assert_eq!(a.rows_per_band, b.rows_per_band, "10 GB vs 100 GB: {} vs {}", a.rows_per_band, b.rows_per_band);
         assert_eq!(a.rows_per_band, c.rows_per_band, "10 GB vs the Pile");
         assert_eq!(a.rows_per_band, a.rows_per_band_budget, "the DISK budget binds");
         assert!(c.waves > b.waves && b.waves > a.waves, "a bigger corpus buys more waves ({} {} {})", a.waves, b.waves, c.waves);
-        // THE LAW, ARITHMETICALLY: the band window is the band share of the budget.
+        // THE LAW, ARITHMETICALLY: the band window stays inside the disk share of the budget.
         let band_share = budget / 100 * TAPE_BAND_SHARE_PCT;
-        assert_eq!(a.rows_per_band, band_share / (TAPE_DISK_ROW_BYTES * TAPE_OVERSUBSCRIBE * 96));
+        assert_eq!(a.rows_per_band, (budget / 8 * 3) / a.bytes_per_row / 96);
         assert!(a.band_window_bytes <= band_share, "band window {} over the {} share", a.band_window_bytes, band_share);
         assert!(a.ram_ok(), "a 30 GiB budget at --memory-gb 96 must be holdable");
         assert!(a.feasible());
         assert!(a.peak_ratio_pct() <= TAPE_BUDGET_RATIO_MAX);
-        // THE RAM SIDE OF THE SAME LAW (the sorter's own 116 B x bands_in_flight):
+        // THE RAM SIDE OF THE SAME LAW (the sorter's own live B/row x bands_in_flight):
         // the unit is far below what an arena-derived unit would be, and it FITS.
-        assert!(a.rows_per_band * tape_bytes_per_row(true) * 96 <= a.arena_bytes);
+        assert!(a.rows_per_band * a.bytes_per_row * 96 <= a.arena_bytes);
         // A SMALLER BUDGET IS A SMALLER UNIT - proportionally, and it still works.
-        let small = tape_band_plan(n10, 24, 48, true, 2 * n10, 2u64 << 30);
+        let small = tape_band_plan(n10, 24, 48, TAPE_DEFAULT_KEY_BYTES, 2 * n10, 2u64 << 30);
         assert!(small.rows_per_band < a.rows_per_band);
         assert!(small.rows_per_band >= small.floor_rows, "a 2 GiB budget must still fold: {}", small.rows_per_band);
         assert!(small.feasible(), "{}", small.verdict());
@@ -1973,56 +1941,72 @@ mod tests {
         assert!(small.band_window_bytes + small.piece_window_bytes <= 2u64 << 30,
                 "the two windows must ADD to at most the budget");
         // FEWER THREADS, BIGGER BANDS: the in-flight band count divides the share.
-        let fewer = tape_band_plan(n10, 16, 96, true, 2 * n10, budget);
+        let fewer = tape_band_plan(n10, 16, 96, TAPE_DEFAULT_KEY_BYTES, 2 * n10, budget);
         assert!(fewer.rows_per_band > a.rows_per_band);
-        // The A/B arm (no LCP slices) carries one record plane and the staging.
-        assert_eq!(tape_bytes_per_row(false), 31);
-        assert_eq!(tape_bytes_per_row(true), 116);
+        // Both arms share the same allocations, even when slices aren't published.
+        assert_eq!(a.bytes_per_row, 332);
         assert_eq!(TAPE_DISK_ROW_BYTES, 41);
         // THE STAGING IS PROPORTIONAL: 5% of the envelope with a 32 MiB floor, so a
         // 1 GiB envelope pays 51 MiB (not the old 64 MiB clamp) and a 48 GiB one
         // pays 2.4 GiB (not the old 2 GiB cap).
-        let tiny_env = tape_band_plan(n10, 8, 2, true, 2 * n10, 1u64 << 30);
+        let tiny_env = tape_band_plan(n10, 8, 2, TAPE_DEFAULT_KEY_BYTES, 2 * n10, 1u64 << 30);
         assert_eq!(tiny_env.stage_bytes, (1u64 << 30) / 100 * TAPE_STAGE_PCT);
         assert_eq!(a.stage_bytes, (48u64 << 30) / 100 * TAPE_STAGE_PCT);
         // A tiny corpus cannot use a big budget: the unit shrinks to the 2n window.
-        let tiny = tape_band_plan(150_000_002, 32, 24, true, 300_000_004, 24u64 << 30);
+        let tiny = tape_band_plan(150_000_002, 32, 24, TAPE_DEFAULT_KEY_BYTES, 300_000_004, 24u64 << 30);
         assert!(tiny.rows_per_band <= tiny.rows_per_band_budget);
         assert!(tiny.peak_ratio_pct() <= TAPE_BUDGET_RATIO_MAX);
     }
 
     #[test]
+    fn tape_geometry_leaves_one_sixteenth_of_the_nominal_arena_unused() {
+        let n = 30_000_000_001;
+        let budget = 16 << 30;
+        for key_bytes in [1, 4, 8, 16, 64, 1024] {
+            let p = tape_band_plan(n, 22, 16, key_bytes, 2 * n, budget);
+            assert_eq!(p.rows_per_band, p.rows_per_band_budget);
+            let need = p.rows_per_band * p.bytes_per_row * p.bands_in_flight;
+            assert_eq!(p.arena_needed_bytes, need);
+            // 0.375 / 0.40 = 15/16. At most one row per worker was rounded off.
+            assert!(need * 8 <= budget * 3);
+            assert!((need + p.bytes_per_row * p.bands_in_flight) * 8 > budget * 3);
+            assert!(need <= p.arena_bytes);
+        }
+        // The margin is not a fit override. Wide records at 48 workers cannot
+        // fit a 65,536-row fold in the live-row budget, even though K=8 fits.
+        assert!(tape_band_plan(n, 48, 16, 8, 2 * n, budget).feasible());
+        let wide = tape_band_plan(n, 48, 16, 1024, 2 * n, budget);
+        assert!(wide.rows_per_band < wide.floor_rows && !wide.feasible());
+    }
+
+    #[test]
     fn the_plan_is_the_sorter_s_own_budget_line_for_the_30_gb_run() {
-        // THE GATE, AS A UNIT TEST. On 6 Dec 2026 the 30 GB case-law run (--threads 22,
-        // --memory-gb 16, the derived 16 GiB scratch budget, the 2n window) journaled this
-        // SS_TAPE_BUDGET line from scatter_sort's tape_budget_plan, and the front door compares
-        // thirteen fields of it with this plan, refusing the run on any difference. The plan
-        // as it stood priced 90 B/row and a disk-sized wave: waves=120, bands=88, and a refusal.
+        // Fixed 30 GB budget-line regression. The pricing and geometry of the
+        // two executables are also checked by the front-door fixture gates.
         let n_rows = 30_000_000_000u64 + 1;
-        let p = tape_band_plan(n_rows, 22, 16, true, 2 * n_rows, 17_179_869_184);
-        assert_eq!(p.bytes_per_row, 116);
+        let p = tape_band_plan(n_rows, 22, 16, TAPE_DEFAULT_KEY_BYTES, 2 * n_rows, 17_179_869_184);
+        assert_eq!(p.bytes_per_row, 332);
         assert_eq!(p.bands_in_flight, 22);
-        assert_eq!(p.rows_per_band, 2_856_962);
-        assert_eq!(p.rows_per_band_budget, 2_856_962);
-        assert_eq!(p.arena_planned_rows, 62_853_164);
-        assert_eq!(p.arena_needed_bytes, 7_290_967_024);
+        assert_eq!(p.rows_per_band, 882_044);
+        assert_eq!(p.rows_per_band_budget, 882_044);
+        assert_eq!(p.arena_planned_rows, 19_404_968);
+        assert_eq!(p.arena_needed_bytes, 6_442_449_376);
         assert_eq!(p.envelope_bytes, 8_589_934_592);
         assert_eq!(p.scratch_budget_bytes, 17_179_869_184);
-        assert_eq!(p.band_window_bytes, 2_459_844_282);
+        assert_eq!(p.band_window_bytes, 867_931_296);
         assert_eq!(p.piece_window, 1100);
         assert_eq!(p.arena_bytes, 6_773_581_235);
-        assert_eq!(p.rows_per_wave, 58_392_941, "the wave is the arena's, as the sorter sized it");
-        assert_eq!(p.bands_per_wave, 21);
-        assert_eq!(p.waves, 514);
+        assert_eq!(p.rows_per_wave, 20_402_353, "the wave is the arena's, as the sorter sized it");
+        assert_eq!(p.bands_per_wave, 24);
+        assert_eq!(p.waves, 1_471);
     }
 
     #[test]
     fn the_disk_budget_names_its_numbers_when_memory_cannot_hold_its_unit() {
         // THE REFUSAL THE OLD PLAN COULD NOT MAKE. A 30 GiB budget sizes a
-        // 1.2 M-row band; 96 bands in flight of that at 116 B/row need a
-        // ~13 GiB arena, which a --memory-gb 8 envelope (4 GiB) cannot hold.
+        // band unit needing 3/8 x 30 GiB of arena, which a --memory-gb 8 envelope (4 GiB) cannot hold.
         let n = 107_374_181_464u64;
-        let p = tape_band_plan(n, 96, 8, true, 2 * n, 30u64 << 30);
+        let p = tape_band_plan(n, 96, 8, TAPE_DEFAULT_KEY_BYTES, 2 * n, 30u64 << 30);
         assert!(!p.ram_ok(), "{}", p.note());
         assert!(!p.feasible());
         let v = p.verdict();
@@ -2037,11 +2021,11 @@ mod tests {
         assert!(v.contains("override=none"), "{v}");
         assert!(v.contains("--skip-fit-check does NOT touch it"), "{v}");
         // And raising --memory-gb to what the refusal names IS enough.
-        let fixed = tape_band_plan(n, 96, p.needed_memory_gb(), true, 2 * n, 30u64 << 30);
+        let fixed = tape_band_plan(n, 96, p.needed_memory_gb(), TAPE_DEFAULT_KEY_BYTES, 2 * n, 30u64 << 30);
         assert!(fixed.ram_ok() && fixed.feasible(), "{}", fixed.verdict());
         // An envelope that cannot even hold one thread's scan buffers reports the
         // floor/ratio refusal instead, and says no flag skips it.
-        let broken = tape_band_plan(n, 256, 2, true, 2 * n, 1u64 << 30);
+        let broken = tape_band_plan(n, 256, 2, TAPE_DEFAULT_KEY_BYTES, 2 * n, 1u64 << 30);
         assert!(!broken.feasible());
         let b = broken.verdict();
         assert!(b.starts_with("INFEASIBLE shape=tape RAM:"), "{b}");
