@@ -72,7 +72,7 @@ print('full protocol 4 B/token appends:', (len(text)-base)//4, 'append-only RTT+
 print('new absolute starts:',len(latency),'completion-to-first-visible tokens p50/p99/max',quantiles([l[1] for l in latency]))
 # Explicit base/growth and 4 B seams. Independent truth for every response.
 for cut in [base, base+4]:
-    for n in (8,16,20,28,32):
+    for n in range(8,33):
         for start in range(cut+1-n,cut):
             q = text[start:start+n]
             assert pipe.apply(query(q))[0] == truth(text,len(text),q,12)

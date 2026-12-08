@@ -231,6 +231,12 @@ starts `p` ascending. For limit `k>=2`, return
 median `p[floor((count-1)/2)]`; for `k=0` return nothing. Do not sample a
 row prefix before sorting. Positions refer to text, not index layout.
 
+For example, OPEN with seed `ab` and lag `0,0`. In one STEP at expected
+length 2, send QUERY(`bc`,12), APPEND(`cd`), QUERY(`bc`,12). Its one reply
+has final length 4 and two answers: `(visible=2,count=0,[])`, then
+`(visible=4,count=1,[1])`. The second term starts in the seed and finishes
+in that STEP; there is no seam adjustment on the caller side.
+
 **Errors and replay.** Malformed/truncated message, wrong version, stale
 length, unknown kind, unsupported capability or cap exceeded: nonzero exit,
 named stderr diagnostic, no reply for that request, no mutation for an
