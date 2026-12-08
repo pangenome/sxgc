@@ -1,0 +1,13 @@
+full protocol 4 B/token appends: 16384 append-only RTT+decode us p50/p99/max (58.68, 100.1, 289.581)
+new absolute starts: 2048 completion-to-first-visible tokens p50/p99/max (0.0, 0, 0)
+SESSION_CLOSE bytes=2565536 row_splits=1182 row_merges=1051
+full12 8 B n=256 RTT us p50/p99/max: (29.58, 40.06, 79.55)
+full12 16 B n=256 RTT us p50/p99/max: (35.3705, 48.54, 51.11)
+full12 20 B n=256 RTT us p50/p99/max: (37.405, 51.85, 77.031)
+full12 28 B n=256 RTT us p50/p99/max: (42.175, 57.61, 62.19)
+full12 32 B n=256 RTT us p50/p99/max: (44.67, 69.061, 146.311)
+question batched=False n=128 through decode us p50/p99/max: (342.606, 480.591, 519.611) offsets min/max 56 62
+question batched=True n=128 through decode us p50/p99/max: (145.225, 287.23, 1222.012) offsets min/max 56 62
+saturated batched=False n=128 through decode us p50/p99/max: (400.06100000000004, 496.581, 576.041) offsets min/max 96 96
+saturated batched=True n=128 through decode us p50/p99/max: (209.64600000000002, 327.23, 336.681) offsets min/max 96 96
+PASS grown-session full-count, ordered absolute starts, freshness and 0.5 ms median gate

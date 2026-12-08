@@ -198,8 +198,10 @@ length **before** acknowledging. There is no wall-time or crash-recovery
 promise. One APPEND record is one token. A query observes a prefix containing
 all but at most the negotiated number of most recent whole tokens **and** at
 most the negotiated number of bytes (both constraints hold). In particular an
-occurrence completed at T must be searchable by T+8. Use `8,32` for 4 B/token;
-zero requests immediate publication. This prototype always publishes immediately.
+occurrence completed at T must be searchable by T+8: it contributes to count
+and is eligible for position selection. When capped, its particular start need
+not be selected. Use `8,32` for 4 B/token; a zero lag bound requests immediate
+publication. This prototype always publishes immediately.
 
 | STEP request payload | Encoding |
 |---|---|

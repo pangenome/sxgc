@@ -1,0 +1,8 @@
+Fresh detached baseline (no source edits), cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml:
+1ba88782fc6ccfc5fffa81e339f9caa3cc64e12d
+xsa 0.1.0 (1ba88782fc6c)
+579231f4f49cd1ccfbc7c1c8ad770080070f61342b966dc3237802f9be87469c  /tmp/sxgc-session.bd1CXO/fresh-baseline-target/release/xsa
+e71bb30ed6bf783324e269f62e8e00e3fb3f2f588145695bf47c473f3a03bcb8  /tmp/sxgc-session.bd1CXO/qualified/release/xsa
+--corpus  441 bytes IDENTICAL, sha256=b0745123f6c31513d3538f0264597e0fadf64b831516281188924b932225f454
+--cross-doc  3490 bytes IDENTICAL, sha256=278dc5a679fc9b6eb0632e699f318434370632bde5f2be3ff0ac16449fd7c0ba
+--cross-doc --docs-sample 4 7653 bytes IDENTICAL, sha256=f0bdb4aa3b462f074c6574e7401e2d96bfbeb6c794cb2535ccc3a68011726ec3
