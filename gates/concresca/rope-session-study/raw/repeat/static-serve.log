@@ -1,0 +1,32 @@
+BUILD /tmp/rope-session.ULWmhDyN/target/release/xsa build --input /tmp/rope-session.ULWmhDyN/prefix-4 -o /tmp/rope-session.ULWmhDyN/index-4.sxi2 -T /tmp/rope-session.ULWmhDyN/build-4 -j 2 -m 256M
+BRANCH_STATS contexts=384 contexts_per_s=773.019 search_us_per_context=1250.807 gather_us_per_context=0.355 output_ipc_us_per_context=3.799 input_ipc_us_per_context=1285.069 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4 kind=sampled k=1024 responses=384 width_kernel_us=1250.807 warm_rtt_us=1276.860 all_batch_rtt_us=1434.887,1278.742,1277.734,1275.188,1276.860,1272.894
+BRANCH_STATS contexts=384 contexts_per_s=778.001 search_us_per_context=1241.973 gather_us_per_context=0.334 output_ipc_us_per_context=4.376 input_ipc_us_per_context=1275.525 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4 kind=shared k=1024 responses=384 width_kernel_us=1241.973 warm_rtt_us=1267.368 all_batch_rtt_us=1423.934,1272.519,1270.996,1265.087,1267.368,1264.586
+BRANCH_STATS contexts=384 contexts_per_s=783.885 search_us_per_context=1232.796 gather_us_per_context=0.331 output_ipc_us_per_context=3.830 input_ipc_us_per_context=1266.084 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4 kind=recent k=1024 responses=384 width_kernel_us=1232.796 warm_rtt_us=1256.674 all_batch_rtt_us=1428.349,1255.666,1256.674,1256.857,1258.394,1253.277
+legacy_fields tail=4 frames=39 wire_equal=1 nonzero={'eof': 8, 'other': 3, 'empty_context': 1} k1024_rope_fields_median_us=3172.048
+BUILD /tmp/rope-session.ULWmhDyN/target/release/xsa build --input /tmp/rope-session.ULWmhDyN/prefix-4096 -o /tmp/rope-session.ULWmhDyN/index-4096.sxi2 -T /tmp/rope-session.ULWmhDyN/build-4096 -j 2 -m 256M
+BRANCH_STATS contexts=384 contexts_per_s=733.764 search_us_per_context=1319.464 gather_us_per_context=0.325 output_ipc_us_per_context=3.918 input_ipc_us_per_context=1351.435 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4096 kind=sampled k=1024 responses=384 width_kernel_us=1319.464 warm_rtt_us=1343.501 all_batch_rtt_us=1526.249,1348.468,1343.501,1347.872,1339.677,1343.381
+BRANCH_STATS contexts=384 contexts_per_s=744.446 search_us_per_context=1300.844 gather_us_per_context=0.331 output_ipc_us_per_context=3.776 input_ipc_us_per_context=1330.088 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4096 kind=shared k=1024 responses=384 width_kernel_us=1300.844 warm_rtt_us=1325.080 all_batch_rtt_us=1482.279,1323.424,1328.298,1325.080,1321.360,1327.016
+BRANCH_STATS contexts=384 contexts_per_s=743.541 search_us_per_context=1302.608 gather_us_per_context=0.317 output_ipc_us_per_context=3.873 input_ipc_us_per_context=1325.084 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=4096 kind=recent k=1024 responses=384 width_kernel_us=1302.608 warm_rtt_us=1326.708 all_batch_rtt_us=1493.329,1330.785,1326.708,1323.182,1324.322,1327.181
+legacy_fields tail=4096 frames=39 wire_equal=1 nonzero={'eof': 8, 'other': 5, 'empty_context': 1} k1024_rope_fields_median_us=3123.630
+BUILD /tmp/rope-session.ULWmhDyN/target/release/xsa build --input /tmp/rope-session.ULWmhDyN/prefix-32768 -o /tmp/rope-session.ULWmhDyN/index-32768.sxi2 -T /tmp/rope-session.ULWmhDyN/build-32768 -j 2 -m 256M
+BRANCH_STATS contexts=384 contexts_per_s=730.207 search_us_per_context=1326.788 gather_us_per_context=0.328 output_ipc_us_per_context=3.923 input_ipc_us_per_context=1363.237 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=32768 kind=sampled k=1024 responses=384 width_kernel_us=1326.788 warm_rtt_us=1346.808 all_batch_rtt_us=1530.454,1346.808,1344.251,1345.654,1347.918,1362.318
+BRANCH_STATS contexts=384 contexts_per_s=734.836 search_us_per_context=1319.176 gather_us_per_context=0.378 output_ipc_us_per_context=4.042 input_ipc_us_per_context=1323.880 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=32768 kind=shared k=1024 responses=384 width_kernel_us=1319.176 warm_rtt_us=1341.542 all_batch_rtt_us=1507.268,1348.826,1341.542,1341.246,1342.128,1340.720
+BRANCH_STATS contexts=384 contexts_per_s=741.375 search_us_per_context=1305.568 gather_us_per_context=0.310 output_ipc_us_per_context=3.858 input_ipc_us_per_context=1335.998 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=32768 kind=recent k=1024 responses=384 width_kernel_us=1305.568 warm_rtt_us=1327.703 all_batch_rtt_us=1493.685,1324.954,1327.703,1338.326,1337.117,1324.530
+legacy_fields tail=32768 frames=39 wire_equal=1 nonzero={'eof': 8, 'other': 2, 'empty_context': 1} k1024_rope_fields_median_us=1427.086
+BUILD /tmp/rope-session.ULWmhDyN/target/release/xsa build --input /tmp/rope-session.ULWmhDyN/prefix-65536 -o /tmp/rope-session.ULWmhDyN/index-65536.sxi2 -T /tmp/rope-session.ULWmhDyN/build-65536 -j 2 -m 256M
+BRANCH_STATS contexts=384 contexts_per_s=758.895 search_us_per_context=1274.840 gather_us_per_context=0.382 output_ipc_us_per_context=4.068 input_ipc_us_per_context=1303.264 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=65536 kind=sampled k=1024 responses=384 width_kernel_us=1274.840 warm_rtt_us=1299.225 all_batch_rtt_us=1465.312,1299.696,1297.349,1299.225,1297.656,1302.754
+BRANCH_STATS contexts=384 contexts_per_s=776.418 search_us_per_context=1242.024 gather_us_per_context=0.327 output_ipc_us_per_context=3.947 input_ipc_us_per_context=1281.539 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=65536 kind=shared k=1024 responses=384 width_kernel_us=1242.024 warm_rtt_us=1269.212 all_batch_rtt_us=1427.132,1273.620,1279.194,1269.212,1265.267,1262.641
+BRANCH_STATS contexts=384 contexts_per_s=775.568 search_us_per_context=1240.797 gather_us_per_context=0.340 output_ipc_us_per_context=35.190 input_ipc_us_per_context=1274.202 lf_steps=0 rank_steps=0 rank_steps_per_context=0.0 serve_rank_calls=786432
+serve tail=65536 kind=recent k=1024 responses=384 width_kernel_us=1240.797 warm_rtt_us=1269.300 all_batch_rtt_us=1429.342,1269.300,1261.129,1263.333,1273.639,1273.951
+legacy_fields tail=65536 frames=39 wire_equal=1 nonzero={'eof': 8, 'other': 5, 'empty_context': 1} k1024_rope_fields_median_us=2428.119
