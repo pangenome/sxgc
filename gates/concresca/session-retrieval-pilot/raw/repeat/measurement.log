@@ -1,0 +1,47 @@
+Tue Dec  8 06:09:55 PM UTC 2026
+a71039ab09dae6bb4ea802894c3ae7ea1d24dbee
+Linux 6.8.0-139-generic x86_64
+Model name:                              AMD EPYC 7713 64-Core Processor
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Python 3.12.3
+47d2dd774d82f0170ffe169ea03404645aa87f5b57a11205d51d7a26ea4e711a  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/pilot.c
+476dde267cffed5a3db7f676bed552387baf555ac0cf406ebdf7222291e6e822  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/row_sa.h
+b9557065cae5a67755ea3e5fcce3bb22f535745badbefe3d3be4aed439f96e8f  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/fixture.py
+e2a856b061ac2b6cd7a65cdbdf2eba32be525a37c9e481b951d89cd3c910f8fb  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/run.sh
+4d518f6ac84a521448c1214a2baef1c1a44db38180872c2da7f383fc1f0ad5df  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/pipe.py
+e62ef2ad11090cdd6230568870cae1d352bf9904cce67cc74f0a6b606c3d8bab  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/summary.py
+0f68db78af86cc47f24550d1249b628847655074b32337d688d73aa324d10e44  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/../rope-pilot/frame.c
+b0f86b638d247a116e6d2437db339f40c5995d058a34bbfca151bbf98c7df3ed  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/../rope-session-study/rope.c
+7ade4864f6f2b5fc1693061988a7446c2e3d8fafafebdfee3a0ba89fd80edade  /home/erikg/worktrees/sxgc-retrieval/gates/concresca/session-retrieval-pilot/../lsm-session-study/study.c
+1eeec709186bb28c02c1d7113809d19db9e83045ebd3ce6b4654ddad4659df61  /home/erikg/worktrees/sxgc-retrieval/xsa/runtime/bit6/third_party/libsais/token-libsais.c
+b408339d0fb08fe0f4da5140507a6b8b854fa12f
+05f0a4c897d40f7377b774ac09e2c7441fe6ae60468e32386145d55402fb84b1  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/rope.c
+8377d7ee83c06122089bcd0337a9ece94e16e170059f45490c60d5c16170dabc  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/rle.c
+200a3ca573844b4cd422d2116b88183498fd529756634ab5b298dce0999b946d  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/rope.h
+5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/LICENSE.txt
+5a38c80f1bc701da26daf0b1f8ccf09b2fd33423b8b7a3b0bf48cf18c41aa8cb  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/rope.o
+0ce902d21fa82889df545028b020df0abb49708e25fb979530a38de03f34a822  /tmp/session-retrieval.Rt1jNjUb/ropebwt3/rle.o
+gcc -std=c11 -O3 -march=native -Wall -Wextra -Werror; single engine CPU32
+5d9d4c9f26acfde9a0426c8f8652f5ea56d6e2d9ccc1e7e4136352df96699f0e  pilot
+fixture: 160 distinct full-limit terms x16 base occurrences, 2048 planted tail facts from 285 phrases; offsets 0-based from session start
+1f44acb58511c9e53de3ed763e1e5bc88ad2660ba9e7caf3390e795c359e3de1  source.bin
+5a83937fa146b15d75136b063cb62e722cffe1043365f4c6670dd89f71c38a8c  session.bin
+7d5e397dd73ebe8a392a1324bad995ef585f37833f510dac26a418d28bf65082  facts.txt
+e0706cba5cc040018c7876e65921aa3f4212ec6e7fea06cd15f4ee13a92e7f9d  sweep.txt
+merge identity: absolute start=3824 k=20 count=1 before and after freeing right leaf
+ab|cd -> bc @1; old offset @192 unchanged through appends; 92 real before/after merge probes PASS
+seed rope_us=253195.202 additional_sa_us=130098.406 seed_blocks=2605 directory_bytes=100384 payload_bytes=10000128
+grown rows=2565537 leaves=2736 splits=1182 merges=1051 used_bytes=10262148 allocated_payload_bytes=10465408
+direct scan PASS query_samples=4826
+seed rope_us=227490.225 additional_sa_us=122265.335 seed_blocks=2605 directory_bytes=100384 payload_bytes=10000128
+direct scan PASS query_samples=4096
+seed rope_us=219923.765 additional_sa_us=125771.150 seed_blocks=2605 directory_bytes=100384 payload_bytes=10000128
+PASS
+wall_s=10.24 maxrss_KiB=61440 major_faults=0 swaps=0
+seed rope_us=236176.608 additional_sa_us=127505.062 seed_blocks=2605 directory_bytes=100384 payload_bytes=10000128
+pipe PASS 3328 phrase replies byte-scanned, 256 timed 8-request questions
+PASS

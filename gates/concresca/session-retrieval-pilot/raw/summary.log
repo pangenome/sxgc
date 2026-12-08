@@ -1,0 +1,36 @@
+append_us: n=16384 mean=29.075 p50=28.130 p99=48.700 min=15.360 max=223.860
+sidecar_us: n=16384 mean=3.015 p50=1.929 p99=19.600 min=0.590 max=195.530
+frame_us: n=5461 mean=178.203 p50=175.660 p99=233.571 min=117.301 max=4756.237
+term_us: n=2047 mean=10.846 p50=10.609 p99=20.620 min=4.730 max=30.569
+split_tokens_append_us: n=1077 mean=35.520 p50=33.940 p99=68.150 min=20.660 max=222.329
+merge_tokens_append_us: n=961 mean=34.915 p50=33.450 p99=71.439 min=20.660 max=222.329
+aged_query_age_tokens: n=2047 mean=13.345 p50=16.000 p99=20.000 min=8.000 max=20.000
+full12_8B_us: n=256 mean=5.155 p50=4.920 p99=9.351 min=2.771 max=14.119
+full12_16B_us: n=256 mean=10.161 p50=9.960 p99=15.631 min=7.120 max=20.000
+full12_20B_us: n=256 mean=11.995 p50=11.610 p99=20.910 min=8.420 max=29.790
+full12_28B_us: n=256 mean=16.264 p50=15.796 p99=27.971 min=12.471 max=32.510
+full12_32B_us: n=256 mean=18.140 p50=17.954 p99=26.200 min=12.181 max=34.729
+pipe_full12_8B_rtt_us: n=256 mean=26.193 p50=25.390 p99=41.690 min=22.760 max=84.460
+pipe_full12_16B_rtt_us: n=256 mean=31.463 p50=30.820 p99=51.920 min=25.220 max=58.630
+pipe_full12_20B_rtt_us: n=256 mean=33.642 p50=32.620 p99=49.020 min=28.650 max=148.080
+pipe_full12_28B_rtt_us: n=256 mean=38.003 p50=37.060 p99=56.000 min=32.840 max=61.661
+pipe_full12_32B_rtt_us: n=256 mean=40.362 p50=39.350 p99=51.960 min=32.280 max=184.601
+pipe_question_us: n=128 mean=292.929 p50=288.875 p99=393.691 min=268.461 max=396.200
+pipe_question_positions: n=128 mean=57.625 p50=58.000 p99=61.000 min=56.000 max=62.000
+pipe_saturated_us: n=128 mean=366.353 p50=362.961 p99=443.320 min=338.881 max=466.461
+pipe_saturated_positions: n=128 mean=96.000 p50=96.000 p99=96.000 min=96.000 max=96.000
+aged_positions: n=2047 mean=4.108 p50=4.000 p99=8.000 min=1.000 max=9.000
+aged_term_bytes: n=2047 mean=18.768 p50=20.000 p99=28.000 min=11.000 max=28.000
+eight_query_us: n=128 mean=89.754 p50=89.585 p99=114.040 min=64.570 max=115.011
+eight_query_positions: n=128 mean=57.820 p50=58.000 p99=62.000 min=56.000 max=62.000
+visibility_tokens: n=2048 mean=0.000 p50=0.000 p99=0.000 min=0.000 max=0.000
+dense256_append_us: n=2000 mean=31.257 p50=30.200 p99=51.802 min=10.149 max=83.211
+dense256_walk_us: n=2000 mean=946.776 p50=971.582 p99=1124.621 min=514.931 max=1248.332
+dense256_hist_us: n=2000 mean=13.598 p50=0.180 p99=68.490 min=0.069 max=83.979
+dense256_pack_us: n=2000 mean=6.816 p50=6.471 p99=9.380 min=3.069 max=164.550
+dense256_local_us: n=2000 mean=998.596 p50=1017.232 p99=1203.312 min=534.331 max=1354.342
+dense256_target: n=2000 mean=2259.000 p50=2259.000 p99=2259.000 min=2259.000 max=2259.000
+dense256_side: n=2000 mean=275.083 p50=268.000 p99=438.000 min=74.000 max=532.000
+dense256_fraction_walk_total: 0.9481069166025606
+append_with_sidecar_over_40us: 641
+counts_by_role: {'aged': 2047, 'base-seam': 475, 'full12': 1280, 'pre-completion': 2048, 'question': 1024, 'visibility': 2048}
