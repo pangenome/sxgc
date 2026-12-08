@@ -230,7 +230,10 @@ static void replay(int initial,int burst,int shortcut,int top,const char *statsf
     }
     assert(!fclose(f)); free(stats); drop_session(&s);
 }
-int main(int argc,char **argv) {
+#ifndef ROPE_PILOT_ENTRY
+#define ROPE_PILOT_ENTRY main
+#endif
+int ROPE_PILOT_ENTRY(int argc,char **argv) {
     if(argc<2) return 2;
     for(int i=1;i<argc;++i) {
         const char *unavailable[]={"locate","anchors","--docs-sample","--boundary-aware"};
