@@ -1,0 +1,7 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+resident_pages=3107076 total_pages=3107076
+begin_epoch=1796790652 records=318164488 workers=32 block_records=32
+mode=ram-ips4o wall=3.189647 kernel=3.189395 cpu=45.663038 major=0 minor=151473 procR=0 procW=0 devR=1183744 devW=880640 rios=140 wios=28
+end_epoch=1796790656
+fingerprint=bdeed89b7e6061b8:a53598ee95036902
+equal16_records=206008805 equal16_groups=27383178

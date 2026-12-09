@@ -1,0 +1,24 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=4294967296
+resident_pages=497081 total_pages=497081
+begin_epoch=1796790887 records=50901067 workers=8 block_records=32
+mode=ram-ips4o wall=1.512587 kernel=1.512352 cpu=7.873232 major=0 minor=10700 procR=0 procW=0 devR=241664 devW=471040 rios=5 wios=34
+end_epoch=1796790889
+profile compares=1588949486 tied_compares=66664732 partitions=67844 partition_records=161581926 leaf_records=53183073 sample_records=4018230 flushed_records=130049888
+permutation read_blocks=3626204 forward_adjacent_reads=226960 write_blocks=3603398 forward_adjacent_writes=36143
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1
+depth=1 census=50900887 shuffle=50900887 unary=0 leaf=174 split_nodes=202 largest=7886373
+depth=2 census=50835373 shuffle=50827147 unary=8226 leaf=63206 split_nodes=9818 largest=1340341
+depth=3 census=49806194 shuffle=49564585 unary=241609 leaf=948740 split_nodes=48961 largest=469757
+depth=4 census=46840474 shuffle=45544764 unary=1295710 leaf=2588752 split_nodes=92299 largest=313672
+depth=5 census=42643269 shuffle=38382790 unary=4260479 leaf=3188585 split_nodes=109479 largest=253035
+depth=6 census=37478524 shuffle=28255799 unary=9222725 leaf=2753293 split_nodes=95555 largest=167284
+depth=7 census=29058894 shuffle=11663435 unary=17395459 leaf=1666025 split_nodes=30848 largest=131201
+depth=8 census=34482546 shuffle=34228504 unary=254042 leaf=252159 split_nodes=133800 largest=167284
+depth=9 census=32029802 shuffle=28174310 unary=3855492 leaf=4045915 split_nodes=144525 largest=103854
+depth=10 census=26042519 shuffle=22623813 unary=3418706 leaf=4197441 split_nodes=142931 largest=95967
+depth=11 census=20729515 shuffle=17896446 unary=2833069 leaf=3996951 split_nodes=132771 largest=93668
+depth=12 census=16011019 shuffle=13771489 unary=2239530 leaf=3682805 split_nodes=117640 largest=93664
+depth=13 census=12089933 shuffle=10333487 unary=1756446 leaf=3229326 split_nodes=100108 largest=72393
+depth=14 census=8862213 shuffle=7401340 unary=1460873 leaf=2680278 split_nodes=80891 largest=39242
+depth=15 census=6387290 shuffle=5322575 unary=1064715 leaf=2094398 split_nodes=61965 largest=39242
+equal16_records=27302664 equal16_groups=4712666

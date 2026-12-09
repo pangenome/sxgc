@@ -1,0 +1,6 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+resident_pages=0 total_pages=497081
+begin_epoch=1796790750 records=50901067 workers=8 budget=20971520
+mode=base wall=30.721885 kernel=30.712616 cpu=65.957362 major=34145 minor=1751213 procR=13203197952 procW=6616420352 devR=13243092992 devW=7021895680 rios=156773 wios=227550
+end_epoch=1796790780
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1

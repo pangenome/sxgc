@@ -1,0 +1,63 @@
+Wed Dec  9 04:26:37 AM UTC 2026
+Linux 6.8.0-139-generic x86_64 GNU/Linux
+pid 244797's current affinity list: 48-63
+c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+sysstat version 12.6.1
+TARGET SOURCE         FSTYPE
+/      /dev/nvme0n1p2 ext4
+               total        used        free      shared  buff/cache   available
+Mem:           1.0Ti       665Gi        11Gi       138Gi       477Gi       342Gi
+Swap:          8.0Gi       8.0Gi        20Ki
+303554ff761bfabf195ce6716acb288746b79670
+https://github.com/ips4o/ips4o.git
+1ceaeda624fb098b0be499a26412af1654cdc8e6 2026-11-30T07:20:04-08:00 Igor Pylypiv: Use std::vector<char> instead of std::vector<bool> in isSorted (#10)
+73a3c59a0d8d2343a27465fc6960df02980c8dd8c0299eecc013e6881198118c  LICENSE
+cc0d5e5761ac3715c18c7b6a9026c9a60a1c6c8c
+78e2c79f5749fc5c55b32f9745e07d5c3480be574fd4d64bb0325cbec4206b06  /tmp/sxgc-ips4o.3pEq33/pkgs/libtbb12_2021.11.0-2ubuntu2_amd64.deb
+c57e2ffc96ced3f918f7695fa75ff827e0e83d1a306d3de9cb930414013b55b8  /tmp/sxgc-ips4o.3pEq33/pkgs/libtbb-dev_2021.11.0-2ubuntu2_amd64.deb
+299bdf722c10f66379653699a4ca8413594f374bdeade6f1a6da8b48d4b8a4ca  /tmp/sxgc-ips4o.3pEq33/study
+299bdf722c10f66379653699a4ca8413594f374bdeade6f1a6da8b48d4b8a4ca  /tmp/sxgc-ips4o.3pEq33/check-build/study
+940f473ef03576dd11b22af9822165a13711715a6531aff87aa5bf8220b39a2c  /tmp/sxgc-ips4o.3pEq33/prepare
+940f473ef03576dd11b22af9822165a13711715a6531aff87aa5bf8220b39a2c  /tmp/sxgc-ips4o.3pEq33/check-build/prepare
+ea9dd3d6f90ffaeea374535c8974c11e6a709cb20e578c42277060e4a5fdb211  /tmp/sxgc-ips4o.3pEq33/check-build/profile
+drwx------ 10 root root 0 Sep 20 19:53 /sys/kernel/tracing
+perf_event_paranoid=4
+copied 10000000000
+CPU(s):                                  256
+Model name:                              AMD EPYC 7713 64-Core Processor
+Thread(s) per core:                      2
+NUMA node0 CPU(s):                       0-63,128-191
+NUMA node1 CPU(s):                       64-127,192-255
+CPU NODE SOCKET CORE
+ 48    0      0   48
+ 49    0      0   49
+ 50    0      0   50
+ 51    0      0   51
+ 52    0      0   52
+ 53    0      0   53
+ 54    0      0   54
+ 55    0      0   55
+ 56    0      0   56
+ 57    0      0   57
+ 58    0      0   58
+ 59    0      0   59
+ 60    0      0   60
+ 61    0      0   61
+ 62    0      0   62
+ 63    0      0   63
+299bdf722c10f66379653699a4ca8413594f374bdeade6f1a6da8b48d4b8a4ca  /tmp/sxgc-ips4o.3pEq33/final-build/study
+940f473ef03576dd11b22af9822165a13711715a6531aff87aa5bf8220b39a2c  /tmp/sxgc-ips4o.3pEq33/final-build/prepare
+1f651f234dbe1c66a2d799bedf44eed5785af2e28341b57391bee3dfe60694cb  /tmp/sxgc-ips4o.3pEq33/final-build/profile
+oneTBB package copyright, default coverage:
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: oneTBB
+Source: https://github.com/oneapi-src/oneTBB
+
+Files: *
+Copyright: 2005-2021 Intel Corporation
+License: Apache-2.0
+
+FastGA SHA for control-only linker object:
+178afcbba2f79abc1686e3bd2b8a916969467e83
+f47951da24bfefd1e5f896a8b130e882d8041c126b4ff2921ef9d958e0aa5863  /tmp/sxgc-ips4o.3pEq33/control/study
+092ed4fbe7d3d26a8a837e4d76192c96d2536db2cf4b612b8b04d4169bc73ffb  /tmp/sxgc-ips4o.3pEq33/control/gene.o
