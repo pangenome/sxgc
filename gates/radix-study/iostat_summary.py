@@ -1,5 +1,6 @@
 """Average complete 1 s iostat -d -x -y -t intervals, excluding setup/verification."""
 from datetime import datetime
+import gzip
 from pathlib import Path
 import re
 import sys
@@ -8,7 +9,8 @@ import sys
 def summarize(path, start, stop):
     rows = []
     epoch = None
-    for line in path.read_text().splitlines():
+    text = gzip.decompress(path.read_bytes()).decode() if path.suffix == ".gz" else path.read_text()
+    for line in text.splitlines():
         if re.match(r"\d\d/\d\d/\d{4}", line):
             epoch = datetime.strptime(line.strip(), "%m/%d/%Y %I:%M:%S %p").timestamp()
         elif line.startswith("Device"):
