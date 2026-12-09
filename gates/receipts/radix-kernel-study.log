@@ -1,0 +1,164 @@
+[pin-small-base]
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+resident_pages=0 total_pages=497081
+begin_epoch=1796776432 records=50901067 workers=8 budget=20971520
+mode=base wall=33.465023 kernel=33.446420 cpu=77.127720 major=34417 minor=1729183 procR=13379006464 procW=6543855616 devR=13385986048 devW=6552686592 rios=157254 wios=214839
+end_epoch=1796776466
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1
+
+iostat: samples=33 r/s=4529.5 rkB/s=377737.2 w/s=6333.1 wkB/s=185286.7 rw_ios_per_decimal_MB=18.84
+
+[pin-small-ping8]
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+resident_pages=1 total_pages=497081
+begin_epoch=1796776478 records=50901067 workers=8 budget=20971520
+
+Last live /proc snapshot (epoch, process IO, then minor/major/user ticks/system ticks):
+1796776681
+rchar: 45045
+wchar: 175
+syscr: 80
+syscw: 3
+read_bytes: 52049313792
+write_bytes: 22126678016
+cancelled_write_bytes: 0
+5891241 108175 1296 25851
+
+iostat: samples=202 r/s=2523.9 rkB/s=248875.3 w/s=6020.8 wkB/s=106039.4 rw_ios_per_decimal_MB=23.51
+
+[pin-small-hybrid8]
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+resident_pages=0 total_pages=497081
+begin_epoch=1796776688 records=50901067 workers=8 budget=20971520
+mode=hybrid8 wall=41.441302 kernel=41.436095 cpu=109.593066 major=97891 minor=1735904 procR=20546703360 procW=6850846720 devR=20547399680 devW=6860947456 rios=280348 wios=238437
+end_epoch=1796776730
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1
+
+iostat: samples=41 r/s=6715.7 rkB/s=480288.6 w/s=5620.2 wkB/s=160258.1 rw_ios_per_decimal_MB=18.81
+
+[pin-full-ram-base]
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+resident_pages=3107076 total_pages=3107076
+begin_epoch=1796776753 records=318164488 workers=8 budget=4294967296
+mode=ram-base wall=6.816690 kernel=6.816396 cpu=44.003293 major=0 minor=163795 procR=0 procW=0 devR=266240 devW=1564672 rios=39 wios=199
+end_epoch=1796776760
+fingerprint=bdeed89b7e6061b8:a53598ee95036902
+depth=1 census=318164377 shuffle=318164377 unary=0 leaf=110 split_nodes=223 largest=49320282
+depth=2 census=318100885 shuffle=318085846 unary=15039 leaf=61510 split_nodes=15374 largest=8370929
+depth=3 census=315902456 shuffle=315418838 unary=483618 leaf=2050346 split_nodes=132413 largest=2937686
+depth=4 census=307291752 shuffle=303207339 unary=4084413 leaf=7762579 split_nodes=339109 largest=1966151
+depth=5 census=290471928 shuffle=274420832 unary=16051096 leaf=13327870 split_nodes=457176 largest=1585231
+depth=6 census=267701496 shuffle=221679374 unary=46022122 leaf=12861758 split_nodes=436143 largest=1050376
+depth=7 census=227741965 shuffle=107098720 unary=120643245 leaf=8192776 split_nodes=152858 largest=1050376
+depth=8 census=249882442 shuffle=248428217 unary=1454225 leaf=1251128 split_nodes=599533 largest=1050373
+depth=9 census=239212324 shuffle=215523685 unary=23688639 leaf=18500929 split_nodes=687041 largest=653602
+depth=10 census=206213118 shuffle=182733096 unary=23480022 leaf=20392821 split_nodes=744635 largest=602002
+depth=11 census=174485617 shuffle=152298101 unary=22187516 leaf=21376357 split_nodes=759322 largest=577813
+depth=12 census=144296233 shuffle=125500419 unary=18795814 leaf=21167814 split_nodes=743279 largest=577796
+depth=13 census=117094386 shuffle=100435285 unary=16659101 leaf=20522542 split_nodes=697553 largest=445574
+depth=14 census=92458323 shuffle=78282344 unary=14175979 leaf=18847872 split_nodes=622042 largest=206180
+depth=15 census=71657847 shuffle=60262777 unary=11395070 leaf=16406935 split_nodes=531683 largest=206180
+
+iostat: samples=6 r/s=5.8 rkB/s=40.7 w/s=32.3 wkB/s=244.0 rw_ios_per_decimal_MB=130.93
+
+[pin-full-ram-gene]
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+resident_pages=3107076 total_pages=3107076
+begin_epoch=1796776792 records=318164488 workers=8 budget=4294967296
+mode=ram-gene wall=13.400374 kernel=13.400115 cpu=70.593676 major=0 minor=481904 procR=0 procW=0 devR=74960896 devW=18935808 rios=1847 wios=906
+end_epoch=1796776806
+fingerprint=bdeed89b7e6061b8:a53598ee95036902
+
+iostat: samples=13 r/s=140.1 rkB/s=5555.7 w/s=68.0 wkB/s=1326.3 rw_ios_per_decimal_MB=29.53
+
+[pin-width-top8]
+affinity_checked=48-63 permitted_cpus=16 memory_max=20971520
+resident_pages=0 total_pages=124231
+begin_epoch=1796776830 records=12721197 workers=2 budget=5242880
+mode=top8 wall=23.694942 kernel=23.692010 cpu=8.592234 major=13315 minor=215719 procR=2022801408 procW=872136704 devR=2325372928 devW=890671104 rios=34771 wios=87930
+end_epoch=1796776854
+fingerprint=051ceae10305cf05:c4daa662257e879f
+
+iostat: samples=23 r/s=1251.1 rkB/s=89800.0 w/s=2396.3 wkB/s=26883.4 rw_ios_per_decimal_MB=30.53
+
+[pin-width-top16]
+affinity_checked=48-63 permitted_cpus=16 memory_max=20971520
+resident_pages=0 total_pages=124231
+begin_epoch=1796776858 records=12721197 workers=2 budget=5242880
+
+[hash-10GB]
+stage=scan sec=49.785550 elapsed=49.785550 procR=8621920256 procW=2545324032 major=65817
+stage=position_rank sec=4.603741 elapsed=54.389291 procR=264040448 procW=4096 major=1099
+stage=gather_hash sec=11.136846 elapsed=65.526137 procR=1498980352 procW=4096 major=7975
+stage=hash_root sec=3.125524 elapsed=68.651661 procR=0 procW=4096 major=0
+stage=hash_radix sec=6.598022 elapsed=75.249683 procR=0 procW=0 major=0
+stage=verify_groups sec=28.964748 elapsed=104.214431 procR=342736896 procW=4096 major=5146
+stage=collect_reps sec=11.823506 elapsed=116.037937 procR=0 procW=4096 major=0
+stage=within_list_position_order sec=0.686744 elapsed=116.724682 procR=0 procW=4096 major=0
+stage=lexical_reps sec=51.045464 elapsed=167.770146 procR=840069120 procW=0 major=10862
+stage=join_emit_sync sec=35.298453 elapsed=203.068598 procR=244383744 procW=10718232576 major=3387
+hash_shuffle_records=318164488,318164488,318164488,216038653,2991269,13068,0,0
+context=16 repeated_occurrences=206008805 distinct_ambiguous_occurrences=134245685 tied_types=113435552
+context=24 repeated_occurrences=127878374 distinct_ambiguous_occurrences=36245375 tied_types=30628717
+context=32 repeated_occurrences=107639382 distinct_ambiguous_occurrences=11548360 tied_types=9249209
+records=318164488 types=234472723 hash_extent=5090631808 rep_extent=7503127136 verified=83691765 collision_groups=0 arena=12545315896 list_bytes=2545315904 tape_bytes=2545315904 ref_bytes=5627345352
+	Command being timed: "/tmp/radixstudy-d1fe8f0c/hash /tmp/radixstudy-d1fe8f0c/raw 10000000000 /tmp/radixstudy-d1fe8f0c/hashfull 8 64"
+	User time (seconds): 941.76
+	System time (seconds): 197.25
+	Percent of CPU this job got: 320%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:55.91
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 36817052
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 152171
+	Minor (reclaiming a frame) page faults: 31000077
+	Voluntary context switches: 707251
+	Involuntary context switches: 78996
+	Swaps: 0
+	File system inputs: 28697656
+	File system outputs: 25905448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+
+iostat through outputs: samples=202 r/s=1268.1 rkB/s=86326.9 w/s=534.4 wkB/s=63699.4 rw_ios_per_decimal_MB=11.73
+
+70907665c969b330e1deca9aa220cb0684d1db5b6f83cab0376f02c8f4a2a279  hashfull/parse
+e6ed16e9db54d8c191c7a60c13869a073bc6ffbbde13bfc1693d2423a6983e55  hashfull/refs
+
+[check]
+affinity_checked=48-63 permitted_cpus=2 memory_max=max
+input_bytes=571658 records=1980 extent_bytes=79200
+PFP_GATHER pages_touched=141 page_faults_maj=4 text_accesses=141 corpus_sweeps=3 tied_keys=53 tied_occurrences=1970 tail_bytes=553407 tail_budget=16530376 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=1756 gathered_bytes=575754 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=155648 corpus_bytes=571658 amplification=0.007
+PFP_PARSE bytes=571658 count_passes=1 trigger_scans=1 occurrences=1980 words=1506 owned_offsets=558765 naming=msd_radix record_bytes=79200 target_records=124 max_residual=290 external_merge_passes=0 scan_s=0.004254 root_s=0.000328 radix_s=0.000133 gather_s=0.001141 name_s=0.000550 scratch_peak=133232 scratch_final=54032 scratch_over=0
+affinity_checked=48-63 permitted_cpus=2 memory_max=max
+stage=scan sec=0.040181 elapsed=0.040181 procR=0 procW=16384 major=0
+stage=position_rank sec=0.000242 elapsed=0.040423 procR=0 procW=0 major=0
+stage=gather_hash sec=0.006348 elapsed=0.046771 procR=0 procW=0 major=0
+stage=hash_root sec=0.005014 elapsed=0.051785 procR=0 procW=0 major=0
+stage=hash_radix sec=0.000114 elapsed=0.051899 procR=0 procW=0 major=0
+stage=verify_groups sec=0.005869 elapsed=0.057768 procR=0 procW=0 major=0
+stage=collect_reps sec=0.000069 elapsed=0.057837 procR=0 procW=0 major=0
+stage=within_list_position_order sec=0.005932 elapsed=0.063770 procR=0 procW=0 major=0
+stage=lexical_reps sec=0.017999 elapsed=0.081769 procR=0 procW=0 major=0
+stage=join_emit_sync sec=0.013402 elapsed=0.095171 procR=0 procW=69632 major=0
+hash_shuffle_records=1980,0,0,0,0,0,0,1980
+context=16 repeated_occurrences=1970 distinct_ambiguous_occurrences=1705 tied_types=1487
+context=24 repeated_occurrences=1926 distinct_ambiguous_occurrences=1579 tied_types=1425
+context=32 repeated_occurrences=1888 distinct_ambiguous_occurrences=1531 tied_types=1383
+records=1980 types=1506 hash_extent=31680 rep_extent=48192 verified=8 collision_groups=8 arena=587490 list_bytes=15840 tape_bytes=15840 ref_bytes=36144
+order, multisets, forced collisions, byte-identical tape and refs, and lexical/position postings: OK
+1796776889
+rchar: 45044
+wchar: 174
+syscr: 80
+syscw: 3
+read_bytes: 258879488
+write_bytes: 257699840
+cancelled_write_bytes: 0
+58515 9194 11 295
