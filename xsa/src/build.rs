@@ -20,13 +20,6 @@ NOTHING WAS WRITTEN: no output file, no scratch tree, no log. Use:\n   \
    xsa build --pfp <raw-file> --docs-map <dir> -T <scratch> -o <index>";
 
 pub fn command(raw: &[OsString]) {
-    let mut allow_stale = false;
-    let mut options = true;
-    let args: Vec<_> = raw.iter().filter(|arg| {
-        if *arg == "--" { options = false; }
-        if options && *arg == "--allow-stale-source" { allow_stale = true; false } else { true }
-    }).cloned().collect();
-    let raw = args.as_slice();
     // The selector is an option (in any position before `--`), not a new verb.
     // Forward the original argv so the PFP parser keeps normal option/value semantics.
     let mut flags = raw.iter().take_while(|a| *a != "--").filter_map(|a| a.to_str());
@@ -47,13 +40,13 @@ pub fn command(raw: &[OsString]) {
         if let Some(other) = flags.find(|a| matches!(*a, "--tape" | "--bin" | "--agc" | "--fasta" | "--fastq" | "--selftest")) {
             super::die(&format!("build: --pfp and {other} are mutually exclusive"));
         }
-        super::build_pfp::command(raw, allow_stale);
+        super::build_pfp::command(raw);
     }
     if flags.clone().any(|a| a == "--agc" || a.starts_with("--agc=")) {
         if let Some(other) = flags.find(|a| matches!(a.split('=').next(), Some("--input" | "--tape" | "--bin" | "--selftest" | "--fasta" | "--fastq"))) {
             super::die(&format!("build: --agc and {other} are mutually exclusive"));
         }
-        super::build_pfp::command(raw, allow_stale);
+        super::build_pfp::command(raw);
     }
     let args: Vec<_> = raw.iter().map(|a| a.to_str().unwrap_or_else(|| super::die("arguments must be UTF-8")).to_owned()).collect();
     if args.iter().any(|a| a == "--text") {
@@ -66,10 +59,10 @@ pub fn command(raw: &[OsString]) {
     let out_given = spelled("--output", Some("-o"));
     let chain_route = args.iter().any(|a| matches!(a.as_str(), "--tape" | "--bin" | "--selftest"));
     if has("--dataset") || (has("--input") && out_given && !chain_route) {
-        super::build_pfp::command(raw, allow_stale);
+        super::build_pfp::command(raw);
     }
     if args.iter().any(|a| matches!(a.as_str(), "--input" | "--selftest")) {
-        super::chain::command(&args, allow_stale); // the consolidated construction chain route
+        super::chain::command(&args); // the consolidated construction chain route
         return;
     }
     if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {

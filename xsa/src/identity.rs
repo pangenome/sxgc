@@ -92,10 +92,17 @@ fn source_tree_digest(root: &Path) -> Result<String> {
 }
 
 pub struct Launch {
-    pub lines: Vec<String>,
+    lines: Vec<String>,
 }
 
 impl Launch {
+    pub fn record(&self, mut out: impl Write) -> io::Result<()> {
+        for line in &self.lines {
+            writeln!(out, "{line}")?;
+        }
+        Ok(())
+    }
+
     pub fn check(pfp: bool, allow_stale: bool) -> Result<Self> {
         let v = version();
         let identity = summary(&v);
@@ -112,11 +119,8 @@ impl Launch {
                 }
             }
             if !missing.is_empty() {
-                bail!(
-                    "{}\nXSA_FEATURE_REFUSED --pfp: {}",
-                    lines[0],
-                    missing.join("; ")
-                );
+                eprintln!("{}", lines[0]);
+                bail!("XSA_FEATURE_REFUSED --pfp: {}", missing.join("; "));
             }
         }
         // Installed binaries need neither Git nor a checkout. Stop at the
@@ -134,7 +138,8 @@ impl Launch {
                     if !allow_stale
                         && env::var_os("XSA_ALLOW_STALE_SOURCE").as_deref() != Some("1".as_ref())
                     {
-                        bail!("{}\nXSA_STALE_SOURCE_REFUSED {pair}; rebuild xsa or explicitly pass --allow-stale-source", lines[0]);
+                        eprintln!("{}", lines[0]);
+                        bail!("XSA_STALE_SOURCE_REFUSED {pair}; rebuild xsa or explicitly pass --allow-stale-source");
                     }
                     lines.push(format!("XSA_STALE_ACCEPTED {pair}"));
                 }

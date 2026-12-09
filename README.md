@@ -12,12 +12,30 @@ from a checkout:
 
 ```sh
 cargo install --path xsa --offline --locked
-xsa --version      # crate version + git describe of that build
+xsa --version      # build, source and bundle identity
 ```
 
 or without a checkout: `cargo install --git https://github.com/pangenome/sxgc --path xsa --locked`.
 The crate is **not on crates.io** (a sibling-path dependency blocks `cargo package`;
 see `xsa/INSTALL.md` for the vendoring and packaging details).
+
+### Know which binary you are running
+
+```sh
+xsa version --json                    # or: xsa --version (human-readable)
+xsa install --versioned ~/.cargo/bin   # never replaces xsa or an existing version
+xsa build --pfp raw.bin --docs-map map/ -o index.sxi2 -v
+```
+
+The installed name `xsa-<sha12>` uses the **build commit** (first 12 digits,
+source digest if Git was unavailable). Its `.manifest.sha256` sidecar is the
+embedded JSON manifest: `sha256sum` of the sidecar equals `version --json`'s
+`bundle`, not the filename suffix. The build journal records `XSA_IDENTITY`.
+In a checkout, `XSA_STALE_SOURCE_REFUSED` names both the embedded and checkout
+source digests. For an intentionally historical build only, pass
+`--allow-stale-source` or set `XSA_ALLOW_STALE_SOURCE=1`; the journal records
+`XSA_STALE_ACCEPTED`. This never bypasses a missing capability: e.g.
+`XSA_FEATURE_REFUSED --pfp: this binary predates naming=msd_radix`.
 
 ## Inputs — one command, five routes
 
