@@ -1,0 +1,10 @@
+Wed Dec  9 12:56:13 PM UTC 2026
+    PID COMMAND             ELAPSED
+3423834 pfp_parse        2-18:57:13
+rchar: 14174276411380
+wchar: 14543563639552
+syscr: 3150838759
+syscw: 3117830398
+read_bytes: 13211666518016
+write_bytes: 15790777765888
+cancelled_write_bytes: 0

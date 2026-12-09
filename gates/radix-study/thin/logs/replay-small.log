@@ -1,0 +1,2 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+records=50901067 k2_lookups=47335133 k2_comparisons=448973437 run_record_stores=280938865

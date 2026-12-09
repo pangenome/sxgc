@@ -1,0 +1,10 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+records=318164488 regime=ram window_rows=1048576
+table=sorted16 bytes=5090631808 resident_pages=1242831 total_pages=1242831
+table=k2 bytes=2545315904 resident_pages=621416 total_pages=621416
+table=decorated bytes=7635947712 resident_pages=1864246 total_pages=1864246
+begin_epoch=1796820687
+mode=fallback wall=3.430320 kernel=3.430098 cpu=17.766838 major=0 minor=92519 procR=0 procW=0 devR=8192 devW=393216 rios=2 wios=19
+end_epoch=1796820690
+gather_sec=0.726227 k2_lookups=305136863 tied_groups=8418179 k2_comparisons=3540775605
+thin24=f422d27639cfa472:2b1d87c966eb57ce

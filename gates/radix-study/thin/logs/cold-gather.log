@@ -1,0 +1,12 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+records=50901067 regime=cold window_rows=1048576
+table=sorted24 bytes=1221625608 resident_pages=0 total_pages=298249
+table=payload bytes=814417072 resident_pages=0 total_pages=198833
+table=out bytes=814417072 resident_pages=0 total_pages=198833
+begin_epoch=1796820424
+mode=gather wall=130.955638 kernel=130.954900 cpu=49.569429 major=11085 minor=1017911 procR=41189818368 procW=965017600 devR=41191579648 devW=976121856 rios=321966 wios=44535
+end_epoch=1796820555
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1
+payload_lookups=50901067
+affinity_checked=48-63 permitted_cpus=16 memory_max=max
+records=50901067 regime=cold window_rows=1048576

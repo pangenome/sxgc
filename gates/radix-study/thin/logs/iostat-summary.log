@@ -1,0 +1,17 @@
+cold-permute samples=12 r/s=4620.3 rkB/s=360973.0 w/s=1268.2 wkB/s=151226.7 rw_ios_per_decimal_MB=11.23
+cold-permute-a samples=12 r/s=4324.2 rkB/s=321739.3 w/s=1254.0 wkB/s=143878.0 rw_ios_per_decimal_MB=11.70
+cold-probe samples=1 r/s=81844.0 rkB/s=338784.0 w/s=9.0 wkB/s=220.0 rw_ios_per_decimal_MB=235.79
+cold-probe-full samples=525 r/s=80176.6 rkB/s=323018.3 w/s=7.0 wkB/s=116.4 rw_ios_per_decimal_MB=242.33
+cold-fallback samples=45 r/s=3863.0 rkB/s=490275.5 w/s=627.1 wkB/s=54659.1 rw_ios_per_decimal_MB=8.05
+cold-control40 samples=24 r/s=6056.6 rkB/s=509415.7 w/s=8320.7 wkB/s=253534.2 rw_ios_per_decimal_MB=18.40
+ram-control40 samples=4 r/s=0.0 rkB/s=0.0 w/s=7.0 wkB/s=137.0 rw_ios_per_decimal_MB=49.90
+ram-sort24 samples=4 r/s=0.0 rkB/s=0.0 w/s=7.0 wkB/s=109.0 rw_ios_per_decimal_MB=62.72
+ram-sort16 samples=2 r/s=0.0 rkB/s=0.0 w/s=4.0 wkB/s=68.0 rw_ios_per_decimal_MB=57.44
+ram-fallback samples=2 r/s=1.0 rkB/s=4.0 w/s=6.5 wkB/s=144.0 rw_ios_per_decimal_MB=49.49
+ram-gather no complete sample
+ram-probe samples=2 r/s=0.0 rkB/s=0.0 w/s=4.0 wkB/s=58.0 rw_ios_per_decimal_MB=67.35
+repeat-cold-control40 samples=24 r/s=6001.9 rkB/s=507304.0 w/s=8475.9 wkB/s=261125.8 rw_ios_per_decimal_MB=18.40
+repeat-cold-sort24 samples=13 r/s=4274.5 rkB/s=367917.8 w/s=7389.5 wkB/s=235233.5 rw_ios_per_decimal_MB=18.89
+repeat-cold-permute samples=13 r/s=4161.2 rkB/s=321041.8 w/s=1137.4 wkB/s=132120.9 rw_ios_per_decimal_MB=11.42
+repeat-ram-control40 samples=6 r/s=0.0 rkB/s=0.0 w/s=14.7 wkB/s=146.0 rw_ios_per_decimal_MB=98.10
+repeat-ram-sort24 samples=6 r/s=0.5 rkB/s=2.7 w/s=4.3 wkB/s=48.0 rw_ios_per_decimal_MB=93.16

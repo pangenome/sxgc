@@ -1,0 +1,17 @@
+Wed Dec  9 12:48:06 PM UTC 2026
+Linux 6.8.0-139-generic x86_64 GNU/Linux
+c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+2a2acb0865dd24537c9d77cf58b593586f8ab410
+/      /dev/nvme0n1p2 ext4
+64b51f736be4f94c22f0a148317e4e4a4951feaa368aa31169747d1bf84099d1  /tmp/sxgc-thin.F3Jpqn/thin-sort
+deacf4f4bc6c472db87de65398183f3b54ae2982cd0a226892e7ed58ca1b5283  /tmp/sxgc-thin.F3Jpqn/thin-reunion
+ce3aab9ea210e01835b5690f91bfef99593aea473d6d011f93b1be3c0a68a254  /tmp/sxgc-thin.F3Jpqn/thin-permute
+940f473ef03576dd11b22af9822165a13711715a6531aff87aa5bf8220b39a2c  /tmp/sxgc-thin.F3Jpqn/prepare
+private_raw_bytes=10000000000
+pid 119755's current affinity list: 48-63
+Wed Dec  9 01:05:55 PM UTC 2026
+Clean rebuild from committed harness. Current measured vs rebuilt binaries:
+64b51f736be4f94c22f0a148317e4e4a4951feaa368aa31169747d1bf84099d1  /tmp/sxgc-thin.F3Jpqn/clean-build/thin-sort
+deacf4f4bc6c472db87de65398183f3b54ae2982cd0a226892e7ed58ca1b5283  /tmp/sxgc-thin.F3Jpqn/clean-build/thin-reunion
+585ebe97031486fbe3ed2d2d90868cb9a645f6b05692bae7488478f53a3d272d  /tmp/sxgc-thin.F3Jpqn/clean-build/thin-permute
+0f69cc46facf8a0ce2fcc8e6ec277447ddd38020d53b546b9eccd560ded91557  /tmp/sxgc-thin.F3Jpqn/clean-build/thin-replay
