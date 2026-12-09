@@ -1,0 +1,82 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=55834574848
+headroom=before_scan free_KiB=30359164 available_KiB=409914512
+raw_bytes=10000000000 bits=64 cell_bytes=16 workers=8 kernel=thin
+phase=trigger_scan sec=14.166899 elapsed=14.166899 procR=3310223360 procW=2545319936 major=45219
+phase=hash_gather sec=3.406376 elapsed=17.573275 procR=552427520 procW=0 major=5983
+phase=A_root sec=3.041013 elapsed=20.614288 procR=315392 procW=5090676736 major=1178833
+phase=A_publish_sync sec=4.650411 elapsed=25.264699 procR=0 procW=8192 major=0
+headroom=before_cold_A free_KiB=39094160 available_KiB=376797976
+cold_unit=sxgc-hashsplit-A-1300871.service
+affinity_checked=48-63 permitted_cpus=16 memory_max=503316480
+cold_memory_max=503316480 cold_swap_max=0
+m=318164488 pages=1242831 resident=0
+phase=cold_A_radix_sync sec=12.527948 elapsed=12.527948 procR=5529915392 procW=8377643008 major=4012
+cold_cgroup_removed=/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/app.slice/sxgc-hashsplit-A-1300871.service
+phase=A_bounded_unit_return sec=12.681090 elapsed=37.945789 procR=110592 procW=4096 major=0
+headroom=before_B free_KiB=58993216 available_KiB=373277032
+phase=discover_exact_types sec=18.596361 elapsed=56.542150 procR=9460969472 procW=0 major=60941
+phase=B_root sec=0.970474 elapsed=57.512625 procR=0 procW=0 major=0
+records=318164488 types=234472723 hashes=234472723 collision_groups=0 collision_pairs=0 entangled_types=0 collision_rows=0 discovery_comparisons=83691765 discovery_operand_bytes=3080488016 prefix_bytes=3699088104
+phase=B_prefix sec=3.133813 elapsed=60.646438 procR=0 procW=0 major=0
+phase=B_exact_tails sec=9.555372 elapsed=70.201810 procR=24772608 procW=0 major=1148
+prefix_tied_types=113435552 prefix_tied_groups=18501690 prefix_tied_rows=134245685 deep_comparisons=556848574 tail_operand_bytes=25151048850 lexical_rank_inversions=47462412
+headroom=before_C free_KiB=30619980 available_KiB=356870748
+phase=C_lexical_spans sec=7.797466 elapsed=77.999276 procR=0 procW=4096 major=0
+phase=C_merge sec=3.050244 elapsed=81.049520 procR=1130496 procW=4096 major=6
+merge_collision_calls=0 merge_operand_bytes=0 merge_collision_worker_s=0.000000
+phase=C_emit_sync sec=11.776029 elapsed=92.825549 procR=110592 procW=10717986816 major=0
+all_postings_checked=1
+tree=A depth=1 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=2 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=3 census=88452006 shuffle=88451233 leaf=229712292
+tree=A depth=4 census=48583260 shuffle=2703551 leaf=18099306
+tree=A depth=5 census=2663852 shuffle=11777 leaf=31812
+tree=A depth=6 census=11506 shuffle=0 leaf=192
+tree=A depth=7 census=0 shuffle=0 leaf=0
+tree=A depth=8 census=0 shuffle=0 leaf=0
+tree=A depth=9 census=0 shuffle=0 leaf=0
+tree=A depth=10 census=0 shuffle=0 leaf=0
+tree=A depth=11 census=0 shuffle=0 leaf=0
+tree=A depth=12 census=47534224 shuffle=47534224 leaf=0
+tree=A depth=13 census=25577959 shuffle=25033121 leaf=20880373
+tree=A depth=14 census=5011472 shuffle=4954622 leaf=13967102
+tree=A depth=15 census=1164265 shuffle=1164265 leaf=3136826
+tree=B_radix_equivalent depth=1 census=234472600 shuffle=234472600 leaf=122
+tree=B_radix_equivalent depth=2 census=234407576 shuffle=234396795 leaf=62886
+tree=B_radix_equivalent depth=3 census=232234081 shuffle=231892431 leaf=2014662
+tree=B_radix_equivalent depth=4 census=224117027 shuffle=221468357 leaf=7300192
+tree=B_radix_equivalent depth=5 census=209174792 shuffle=198593989 leaf=12296476
+tree=B_radix_equivalent depth=6 census=190885438 shuffle=158861403 leaf=11699908
+tree=B_radix_equivalent depth=7 census=161486123 shuffle=76144454 leaf=7331667
+tree=B_radix_equivalent depth=8 census=176986598 shuffle=176005645 leaf=1124282
+tree=B_radix_equivalent depth=9 census=165999040 shuffle=155396474 leaf=15987998
+tree=B_radix_equivalent depth=10 census=145161763 shuffle=133574949 leaf=17584274
+tree=B_radix_equivalent depth=11 census=123913600 shuffle=112508113 leaf=18366897
+tree=B_radix_equivalent depth=12 census=103239855 shuffle=93010295 leaf=18109941
+tree=B_radix_equivalent depth=13 census=83785944 shuffle=74947267 leaf=17506280
+tree=B_radix_equivalent depth=14 census=66398402 shuffle=58777059 leaf=15996030
+tree=B_radix_equivalent depth=15 census=51479824 shuffle=45255016 leaf=13839889
+	Command being timed: "/tmp/sxgc-hashsplit.ff1SDR/split /tmp/sxgc-hashsplit.ff1SDR/raw 10000000000 /tmp/sxgc-hashsplit.ff1SDR/full64-cold 8 64 thin cold-A"
+	User time (seconds): 349.27
+	System time (seconds): 110.93
+	Percent of CPU this job got: 425%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:48.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 42363808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1292131
+	Minor (reclaiming a frame) page faults: 12075424
+	Voluntary context switches: 805484
+	Involuntary context switches: 9322
+	Swaps: 0
+	File system inputs: 26074568
+	File system outputs: 35847688
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+parent_cgroup_removed=/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/app.slice/sxgc-hashsplit-run-1300866.service

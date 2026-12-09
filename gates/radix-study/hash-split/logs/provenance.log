@@ -1,0 +1,18 @@
+2026-12-09T14:36:40Z
+08cd3273b0b144435f067c1bd6579faa455fc949
+178afcbba2f79abc1686e3bd2b8a916969467e83
+1ceaeda624fb098b0be499a26412af1654cdc8e6
+78e2c79f5749fc5c55b32f9745e07d5c3480be574fd4d64bb0325cbec4206b06  /tmp/sxgc-hashsplit.ff1SDR/libtbb12_2021.11.0-2ubuntu2_amd64.deb
+c57e2ffc96ced3f918f7695fa75ff827e0e83d1a306d3de9cb930414013b55b8  /tmp/sxgc-hashsplit.ff1SDR/libtbb-dev_2021.11.0-2ubuntu2_amd64.deb
+1b74b1ec2cc4afed61ceea22458195b6dfdd6cf36d165a2412bbc44f23353411  /tmp/sxgc-hashsplit.ff1SDR/split
+f850ccbcfbb655af066a37a988dc37e739bf6a5cbcbd59ba60b1d4bfb0e22d27  /tmp/sxgc-hashsplit.ff1SDR/cold
+a6e45b93368725b1b507fe42846c325faeef0701d5b3727af804f7dd4efeef81  /tmp/sxgc-hashsplit.ff1SDR/parse
+0b8f09a3e74009ffd4813224e0a667d7c24b07f17fce570463e26fd5772e090d  /tmp/sxgc-hashsplit.ff1SDR/postings
+c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Linux 6.8.0-139-generic
+TARGET SOURCE         FSTYPE
+/      /dev/nvme0n1p2 ext4
+MemTotal:       1056599340 kB
+MemFree:        31335872 kB
+MemAvailable:   409214192 kB
+pid 1300957's current affinity list: 48-63

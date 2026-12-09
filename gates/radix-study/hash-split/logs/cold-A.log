@@ -1,0 +1,4 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+m=50901067 pages=198833 resident=0
+phase=cold_A_radix_sync sec=14.567778 elapsed=14.567778 procR=848670720 procW=1476308992 major=599
+cold_A_sorted_and_ordinal_permutation=1

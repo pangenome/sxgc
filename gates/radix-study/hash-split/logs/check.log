@@ -1,0 +1,1 @@
+PASS: raw identity, full64, packed32, forced collisions, 3-way lexical race, cold A handoff and all three native fused outputs
