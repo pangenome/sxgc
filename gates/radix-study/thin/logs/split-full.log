@@ -1,0 +1,6 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=8589934592
+records=318164488 workers=8 regime=cold
+fingerprint=bdeed89b7e6061b8:a53598ee95036902
+thin16=50e92bd69d5405b3:4f4cdf461a7049c3
+thin24=f422d27639cfa472:2b1d87c966eb57ce
+meta32=85edfd104944c9f9:852273156ab9419f

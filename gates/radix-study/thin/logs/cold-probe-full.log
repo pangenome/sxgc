@@ -1,0 +1,9 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+records=50901067 regime=cold window_rows=1048576
+table=sorted24 bytes=1221625608 resident_pages=0 total_pages=298249
+table=meta32 bytes=1628834144 resident_pages=0 total_pages=397665
+begin_epoch=1796820863
+mode=probe32 wall=525.548152 kernel=525.547879 cpu=742.874512 major=42162380 minor=25264 procR=173975900160 procW=0 devR=173986451456 devW=62464000 rios=42172481 wios=3698
+end_epoch=1796821389
+meta32=7f8c3fdcd049cd17:e1185fbc8c18daaf
+windows=8 span=0 lookups=50901067 same_4k_page=2950814 forward_adjacent=135796 adjacent_pairs=50901059

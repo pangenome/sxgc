@@ -1,0 +1,7 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=17179869184
+records=318164488 workers=8 regime=ram
+table=fat40 bytes=12726579520 resident_pages=3107076 total_pages=3107076
+begin_epoch=1796820822
+mode=control40 wall=4.404228 kernel=4.403989 cpu=33.538913 major=0 minor=106472 procR=0 procW=0 devR=0 devW=598016 rios=0 wios=31
+end_epoch=1796820827
+fingerprint=bdeed89b7e6061b8:a53598ee95036902

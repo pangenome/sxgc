@@ -1,0 +1,8 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+records=50901067 workers=8 regime=cold
+table=thin16 bytes=814417072 resident_pages=0 total_pages=198833
+begin_epoch=1796820321
+mode=thin16 wall=6.354062 kernel=6.345126 cpu=14.625616 major=6946 minor=580231 procR=3365711872 procW=2217504768 devR=3365711872 devW=2218377216 rios=37129 wios=58856
+end_epoch=1796820327
+thin16=370877a47229bb0f:7f15788358f4114f
+key_bytes=8 tied_groups=2088760 tied_records=47335133

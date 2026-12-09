@@ -1,0 +1,2 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=25769803776
+input_bytes=10000000000 records=318164488 extent_bytes=12726579520

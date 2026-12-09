@@ -1,0 +1,10 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=83886080
+records=50901067 shards=98 shard_rows=524288 buffer_bytes=32768
+table=sorted24 bytes=1221625608 resident_pages=0 total_pages=298249
+table=payload bytes=814417072 resident_pages=0 total_pages=198833
+table=out bytes=814417072 resident_pages=0 total_pages=198833
+begin_epoch=1796821444
+mode=permute wall=13.943249 kernel=13.934546 cpu=10.198722 major=6030 minor=255639 procR=4750303232 procW=2036158464 devR=4750983168 devW=2038558720 rios=57878 wios=17428
+end_epoch=1796821458
+route_seconds=2.207946 fill_seconds=4.365226 restore_seconds=7.361373
+fingerprint=6ff4036c3e8612d7:968747321b4b1aa1
