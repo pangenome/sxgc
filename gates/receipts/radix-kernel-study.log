@@ -75,6 +75,16 @@ iostat: samples=13 r/s=140.1 rkB/s=5555.7 w/s=68.0 wkB/s=1326.3 rw_ios_per_decim
 affinity_checked=48-63 permitted_cpus=16 memory_max=20971520
 resident_pages=0 total_pages=124231
 begin_epoch=1796776830 records=12721197 workers=2 budget=5242880
+mode=top8 wall=23.694942 kernel=23.692010 cpu=8.592234 major=13315 minor=215719 procR=2022801408 procW=872136704 devR=2325372928 devW=890671104 rios=34771 wios=87930
+end_epoch=1796776854
+fingerprint=051ceae10305cf05:c4daa662257e879f
+
+iostat: samples=23 r/s=1251.1 rkB/s=89800.0 w/s=2396.3 wkB/s=26883.4 rw_ios_per_decimal_MB=30.53
+
+[pin-width-top16]
+affinity_checked=48-63 permitted_cpus=16 memory_max=20971520
+resident_pages=0 total_pages=124231
+begin_epoch=1796776858 records=12721197 workers=2 budget=5242880
 
 [hash-10GB]
 stage=scan sec=49.785550 elapsed=49.785550 procR=8621920256 procW=2545324032 major=65817
@@ -143,3 +153,12 @@ context=24 repeated_occurrences=1926 distinct_ambiguous_occurrences=1579 tied_ty
 context=32 repeated_occurrences=1888 distinct_ambiguous_occurrences=1531 tied_types=1383
 records=1980 types=1506 hash_extent=31680 rep_extent=48192 verified=8 collision_groups=8 arena=587490 list_bytes=15840 tape_bytes=15840 ref_bytes=36144
 order, multisets, forced collisions, byte-identical tape and refs, and lexical/position postings: OK
+1796776889
+rchar: 45044
+wchar: 174
+syscr: 80
+syscw: 3
+read_bytes: 258879488
+write_bytes: 257699840
+cancelled_write_bytes: 0
+58515 9194 11 295

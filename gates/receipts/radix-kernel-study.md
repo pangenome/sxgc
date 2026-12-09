@@ -13,6 +13,7 @@ Wall seconds for the entire requested sort unless marked **top digit only**. MB/
 |pin-small-hybrid8|2.036|8|41.44|264|2362|20.55 / 6.85|661.4|18.9|9.10|
 |pin-full-ram-base|12.727|8|6.82|646|0|0.00 / 0.00|0.3|130.0|0.24|
 |pin-full-ram-gene|12.727|8|13.40|527|0|0.00 / 0.00|7.0|29.3|0.47|
+|pin-width-top8|0.509|2|23.69|36|562|2.02 / 0.87|135.7|38.2|—|
 
 † Complete interval iostat instead of end-of-sort snapshot.
 
@@ -147,3 +148,6 @@ Baseline physically wrote 3.21 extent equivalents vs the **10 GB curve**'s 9.50 
 Hybrid8 finished **41.44 s** with 2.5 MiB of anonymous bucket allowance per worker (20 MiB total); 20.55 GB process reads and 6.85 GB writes, 2.64 CPU cores busy. Baseline wins this full-sort cold comparison by **1.24×**. Hybrid still revisits/streams files, whereas a resident subtree of the baseline can finish in its dirty pages without an extra extent. Even granting the hybrid its local extrapolation **9.10 h**, restart ≈**28.10 h** vs the conditional current 15.6/30.6/44.0 h: respectively 12.5 h lost, 2.5 h saved or 15.9 h saved. No measured >=5× speedup to confidently offset the restart, and no production gate. Decision stays with the operator.
 
 All-resident on the **complete** bank: current kernel 6.817 s, 646% CPU, zero major faults and no process IO; FastGA RSDsort 13.400 s, 527% CPU, also zero major faults/IO. These results support post-root parallelism once resident, not a universal advantage for a bounded cycle stack. Current was **1.97× faster** here and is the hybrid leaf choice. The separately timed bit arm is a different algorithm. One cannot apply the RAM timing to a 25×-memory mapping. The 28-minute gate did not fit complete full-bank *cold* sorts, separate 10 GB timing ablations of skip/layout/gap tails, or net timings of widened records; those are unmeasured, not inferred wins. A follow-up should compare a genuinely block-buffered external hybrid against the current kernel on a larger physically capped extent and device reserved for the test, then gate complete product bytes before any rollout.
+
+Width probe isolates **one** post-root scatter, rather than crediting a 16-bit arm for merging levels it has not yet run. `prepare` on first 400,000,000 bytes, 12,721,197 records / 508,847,880 B, 20 MiB memory.max, two workers. `run.sh width top8|top16 20M 5242880 2 LABEL`. Top8 23.69 s through sync, 0.36 cores busy, process R/W 2.02/0.87 GB. Do not treat top-only timings as the wall of an eight-level sort; the later active-tree mass changes with digit width. No unmeasured 16-bit full-sort ETA is defensible.
+Top16 was still in that same first scatter at 26 s (censored; 253 MB process reads, 229 MB writes at snapshot). Combined with the 197 s DFS pilot this does not demonstrate a win for 65,536 streams. No qualified full-size separate bit-only speed was obtained before cutoff; it passed the fixture. The actual FastGA byte kernel was fully timed.
