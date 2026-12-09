@@ -54,6 +54,7 @@ pub const USAGE: &str = "usage:
                      NO TIME OUTS, NO WATCHDOGS: every phase is spawned directly
                      (no `timeout` wrapper, no supervisor, no kill path). An
                      expensive run ends when it exits, fails, or a human stops it.
+  --allow-stale-source  accept a checkout source digest mismatch and journal both digests.
   --plan-only        print resource plan without running construction.
   --skip-fit-check   run despite the ABSOLUTE peak-vs-free scratch check (journaled as
                      DISC_CHECK_SKIPPED basis=operator peak=<n> free=<m>). It skips that
@@ -393,6 +394,7 @@ struct Options {
     tape: bool,
     tape_key_bytes: u64,
     no_resume: bool,
+    allow_stale_source: bool,
     /// OVERRIDE THE ABSOLUTE PEAK-VS-FREE CHECK ONLY (--skip-fit-check, with
     /// --allow-infeasible kept as a silent alias so old journals and commands
     /// still parse). Nothing else is overridable: the RAM term, the band law and
@@ -471,6 +473,7 @@ enum DocsMapArg {
 
 #[derive(Debug)]
 struct SelftestOptions {
+    allow_stale_source: bool,
     cases: u64,
     threads: u32,
     scratch: Option<PathBuf>,
@@ -478,11 +481,13 @@ struct SelftestOptions {
 
 fn parse(args: &[String]) -> Result<SelftestOptions, String> {
     let mut cases = 2000u64;
+    let mut allow_stale_source = false;
     let mut threads = 48u32;
     let mut scratch = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--allow-stale-source" => allow_stale_source = true,
             "--selftest" => {
                 if let Some(value) = args.get(i + 1).filter(|s| s.chars().all(|c| c.is_ascii_digit()) && !s.is_empty()) {
                     cases = value.parse().map_err(|_| "--selftest: integer expected".to_string())?;
@@ -504,7 +509,7 @@ fn parse(args: &[String]) -> Result<SelftestOptions, String> {
     if cases == 0 {
         return Err("--selftest needs a positive case count".into());
     }
-    Ok(SelftestOptions { cases, threads, scratch })
+    Ok(SelftestOptions { cases, threads, scratch, allow_stale_source })
 }
 
 fn value<'a>(arg: Option<&'a String>, flag: &str) -> Result<&'a String, String> {
@@ -551,6 +556,7 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
     let mut tape = false;
     let mut bin_shape_given = false;
     let mut no_resume = false;
+    let mut allow_stale_source = false;
     let mut remap = None;
     let mut docs_map: Option<DocsMapArg> = None;
     let mut i = 0;
@@ -593,6 +599,7 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
             "--snap-1e" => snap_1e = true,
             "--tape" => tape = true,
             "--no-resume" => no_resume = true,
+            "--allow-stale-source" => allow_stale_source = true,
             "--skip-fit-check" => retired_knob(&mut retired, "--skip-fit-check", "the absolute peak-vs-free scratch check always runs"),
             "--allow-infeasible" => retired_knob(&mut retired, "--allow-infeasible", "the absolute peak-vs-free scratch check always runs"),
             "--bin" => bin_shape_given = true,
@@ -828,7 +835,7 @@ fn parse_chain(args: &[String]) -> Result<Options, String> {
                  bin_pipeline, v2_flag_given, chi_expect, with_chi, with_lcp_runs, wit_ram_gb,
                  finish_as_gb, bin_live_cap, bin_target_size, bin_entropy_min, phrase, stripes, scratch_free_pct,
                  scratch_budget_gb, scratch_reserve_gb, scratch_target_gb, skip_fit_check,
-                 tape, tape_key_bytes, no_resume,
+                 tape, tape_key_bytes, no_resume, allow_stale_source,
                  trie, trie_depth, trie_min_support, trie_docs_min_support, trie_asked, docs_map,
                  remap })
 }
@@ -2123,6 +2130,8 @@ fn remap_facts_from_hist(table: &[u8; 256], hist: &[u64; 256], source: &'static 
 }
 
 fn run_selftest(options: SelftestOptions) -> Result<(), String> {
+    let launch = crate::identity::Launch::check(false, options.allow_stale_source).map_err(|e| format!("{e:#}"))?;
+    launch.record(std::io::stdout().lock()).map_err(|e| e.to_string())?;
     let tools = bundle_tools()?;
     let merge = tools.join("cross_lcp_merge");
     let (hold, _guard) = match options.scratch {
@@ -2136,6 +2145,7 @@ fn run_selftest(options: SelftestOptions) -> Result<(), String> {
         }
     };
     let mut journal = Journal::open(&hold.join("xsa-build-selftest.log"))?;
+    launch.record(&mut journal.file).map_err(|e| e.to_string())?;
     journal.line(&format!("SELFTEST_SWEEP START cases={} seeds={} threads={}",
         options.cases, SELFTEST_SEEDS.len(), options.threads));
     for seed in SELFTEST_SEEDS {
@@ -2158,6 +2168,8 @@ fn run_selftest(options: SelftestOptions) -> Result<(), String> {
 const SELFTEST_MEMORY_KB: u64 = 24 * 1048576;
 
 fn run_chain(options: Options) -> Result<(), String> {
+    let launch = crate::identity::Launch::check(false, options.allow_stale_source).map_err(|e| format!("{e:#}"))?;
+    launch.record(std::io::stdout().lock()).map_err(|e| e.to_string())?;
     // FORWARD-ONLY: --docs-map is REQUIRED. The one container shape carries m15
     // (the document starts), and every query command's no-cross law is built on
     // it: a container without the member is not queryable, so a build without a
@@ -2415,6 +2427,7 @@ fn run_chain(options: Options) -> Result<(), String> {
     // sources - see source_identity_line); the plan block follows as the first
     // PLAN entry.
     journal.line(&source_identity_line());
+    launch.record(&mut journal.file).map_err(|e| e.to_string())?;
     for line in build_plan.render().lines() {
         journal.line(line);
     }

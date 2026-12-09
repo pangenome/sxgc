@@ -41,18 +41,13 @@ The launch receipt (`launch-dress-100g.md`) asserted "the full final
 stack (ca070091)" on the strength of the git log, not on the binary's
 embedded identity. That assertion was wrong and unwritten-checked.
 
-## Fix (implemented in the same lane as this receipt)
+## Fix and qualification
 
-1. `xsa --version` and the `XSA_SOURCE` launch journal line now print
-   the binary's embedded `source_sha256` and stage bundle id.
-2. `xsa build` REFUSES BY NAME when the binary's embedded source digest
-   differs from the checkout's computed `source_tree_digest()`,
-   printing both digests (the same shape as the `--dataset` tamper
-   refusal). Escape: `--allow-stale-source` for explicitly historical
-   runs.
-3. Versioned installs: `xsa install --versioned` (or build script)
-   writes `xsa-<sha8>` beside `xsa`, so a stale binary can never
-   impersonate a current one by name.
+The [launcher identity gate](launcher-identity.md) records the measured binary,
+feature markers, stale-source and named feature refusals, exact 100 MB pin, and
+independent rebuild. `xsa version --json` and the `XSA_IDENTITY` launch journal
+report the embedded source digest and bundle ID. `xsa install --versioned`
+writes `xsa-<sha12>` and its exact manifest beside, not over, the plain `xsa`.
 
 ## What the sorter tournament means now
 

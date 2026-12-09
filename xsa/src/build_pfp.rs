@@ -84,6 +84,7 @@ options:
   -K, --bands N         DEPRECATED spelling of --shards; accepted, and warns once
   --band-concurrency C  DEPRECATED spelling of --shard-concurrency
   --band-memory SIZE    DEPRECATED spelling of --shard-memory
+  --allow-stale-source  accept a checkout source digest mismatch and journal both digests
   --no-resume           discard this build's checkpoint.journal and the stage
                         outputs it recorded, then build from zero (the file at -o
                         is never touched); without it the identical command
@@ -267,6 +268,7 @@ struct Options {
     band_memory: Option<u64>,
     verbose: bool,
     no_resume: bool,
+    allow_stale_source: bool,
 }
 
 /// One stage's receipt in `scratch/checkpoint.journal`: the objects it read (by
@@ -686,6 +688,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut band_memory = None;
     let mut verbose = false;
     let mut no_resume = false;
+    let mut allow_stale_source = false;
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
@@ -791,6 +794,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 band_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument --shard-memory: {m}")))?);
             }
             "--no-resume" => no_resume = true,
+            "--allow-stale-source" if inline.is_none() => allow_stale_source = true,
             "-v" | "--verbose" => verbose = true,
             _ => return Err(usage(format!("unrecognized arguments: {text}"))),
         }
@@ -898,6 +902,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         tmpdir,
         threads,
         no_resume,
+        allow_stale_source,
         sort_memory,
         bands,
         band_concurrency,
@@ -2516,6 +2521,8 @@ fn input_dataset_source(
 
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
+    let launch = crate::identity::Launch::check(true, a.allow_stale_source).map_err(|e| Fail::Run(format!("{e:#}")))?;
+    if a.verbose { launch.record(io::stderr().lock()).map_err(|e| e.to_string())?; }
     // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
     // stage asks the box what it can give at the moment that stage starts
     // (three quarters of MemAvailable, and of a cgroup memory.max when one exists),
@@ -2628,6 +2635,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let journal_at = tmp.join("checkpoint.journal");
     let (mut journal, stale) = Journal::open(&journal_at, a.no_resume)?;
+    let record = fs::OpenOptions::new().create(true).append(true).open(&journal_at)
+        .map_err(|e| format!("{}: {e}", journal_at.display()))?;
+    launch.record(record).map_err(|e| format!("{}: {e}", journal_at.display()))?;
     for path in &stale {
         let _ = fs::remove_file(path);
     }

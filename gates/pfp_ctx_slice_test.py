@@ -313,7 +313,7 @@ def main():
             print('  got children=%s' % (gp.children(node),))
         raise SystemExit('the merge is not byte-identical (see M20 DIVERGENCE)')
     # ------------------------------------------------------------ (c) CLI gates
-    for script in ('xsa/tests/build_pfp.py', 'gates/pfp_generated_v10_test.py'):
+    for script in ('xsa/tests/identity.py', 'xsa/tests/build_pfp.py', 'gates/pfp_generated_v10_test.py'):
         p = sp.run(['taskset', '-c', args.cpus, 'python3', '-B', script, xsa],
                    capture_output=True, timeout=7200)
         text = (p.stdout + p.stderr).decode(errors='replace')

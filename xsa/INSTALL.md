@@ -47,7 +47,31 @@ as the first line of `<scratch>/xsa-build.log` (`unknown` in all three fields
 when no git checkout is visible, e.g. an installed bundle - the run continues).
 The installed `MANIFEST.sha256` additionally records one `source_sha256`: a
 digest over the exact first-party source bytes the running build compiled,
-recomputed on every build and compared against nothing.
+recomputed from `xsa/{runtime,vendor,src}`, `build.rs` and `build_tools.py`.
+An in-checkout launch compares that digest before starting work.
+
+### Know which binary you are running
+
+```sh
+xsa version --json                    # or: xsa --version (human-readable)
+xsa install --versioned ~/.cargo/bin   # never replaces xsa or an existing version
+xsa build --pfp raw.bin --docs-map map/ -o index.sxi2 -v
+```
+
+The installed name `xsa-<sha12>` uses the **build commit** (first 12 digits,
+source digest if Git was unavailable). Its `.manifest.sha256` sidecar is the
+embedded JSON manifest: `sha256sum` of the sidecar equals `version --json`'s
+`bundle`, not the filename suffix. The build journal records `XSA_IDENTITY`.
+In a checkout, `XSA_STALE_SOURCE_REFUSED` names both the embedded and checkout
+source digests. For an intentionally historical build only, pass
+`--allow-stale-source` or set `XSA_ALLOW_STALE_SOURCE=1`; the journal records
+`XSA_STALE_ACCEPTED`. This never bypasses a missing capability: e.g.
+`XSA_FEATURE_REFUSED --pfp: this binary predates naming=msd_radix`.
+
+Omit DIR to install in `~/.cargo/bin`, or use `--prefix DIR`. The manifest's
+feature entries name their value, marker and provenance: `stage_bytes` for native
+artifacts, `launcher_source` for Rust-only features (which cannot occur in the
+standalone stages). `--pfp` requires radix naming, vocabulary and file-backed rows.
 
 `xsa build --pfp RAW --docs-map DIR -T /scratch -o INDEX` builds the raw-corpus
 v10 profile from an overlapping prefix-free parse, its integer suffix ranks,
