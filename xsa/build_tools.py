@@ -196,5 +196,5 @@ lines = ['pub const FILES: &[(&str, &[u8], &str)] = &[']
 for p in sorted(bundle.rglob('*')):
     if p.is_file() and p.name != 'MANIFEST.sha256':
         lines.append(f'({json.dumps(str(p.relative_to(bundle)))}, include_bytes!({json.dumps(str(p), ensure_ascii=False)}), "{digest(p)}"),')
-lines += ['];', f'pub const MANIFEST: &[u8] = include_bytes!({json.dumps(str(bundle/"MANIFEST.sha256"))});']
+lines += ['];', f'pub const MANIFEST: &[u8] = include_bytes!({json.dumps(str(bundle/"MANIFEST.sha256"), ensure_ascii=False)});']
 (OUT/'bundled_tools.rs').write_text('\n'.join(lines)+'\n')

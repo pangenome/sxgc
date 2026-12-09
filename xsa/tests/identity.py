@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix='xsa-identity-') as tmp:
 
     if args.rebuild:
         run(['cargo', 'build', '--release', '--offline', '--locked', '-j', '8', '--manifest-path', 'xsa/Cargo.toml'],
-            cwd=ROOT, extra={'CARGO_TARGET_DIR': str(d/'target')}, seconds=570)
-        second = json.loads(run([d/'target/release/xsa', 'version', '--json']).stdout)
+            cwd=ROOT, extra={'CARGO_TARGET_DIR': str(d/'target-χ')}, seconds=570)
+        second = json.loads(run([d/'target-χ/release/xsa', 'version', '--json']).stdout)
         assert second == version, (second, version)
         print('PASS independent clean build: bundle=' + second['bundle'])
