@@ -1,0 +1,3 @@
+cmp fused/parse.u64 initial-full32/parse.u64: PASS
+cmp fused/phrases.ref initial-full32/phrases.ref: PASS
+cmp fused/lists initial-full32/lists: PASS

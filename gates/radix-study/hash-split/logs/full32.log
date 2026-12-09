@@ -1,0 +1,71 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=55834574848
+raw_bytes=10000000000 bits=32 cell_bytes=12 workers=8 kernel=thin
+phase=trigger_scan sec=13.857344 elapsed=13.857344 procR=4010930176 procW=2545319936 major=50267
+phase=hash_gather sec=2.787252 elapsed=16.644596 procR=418029568 procW=0 major=4043
+phase=A_root sec=0.996010 elapsed=17.640606 procR=0 procW=0 major=0
+phase=A_radix sec=1.514523 elapsed=19.155129 procR=0 procW=0 major=0
+phase=discover_exact_types sec=15.731741 elapsed=34.886870 procR=319463424 procW=0 major=4110
+phase=B_root sec=0.812218 elapsed=35.699088 procR=0 procW=4096 major=0
+records=318164488 types=234472723 hashes=228192101 collision_groups=6167357 collision_pairs=6395524 entangled_types=12447979 collision_rows=17108133 discovery_comparisons=90690739 discovery_operand_bytes=3495962172 prefix_bytes=3699088104
+phase=B_prefix sec=2.754595 elapsed=38.453683 procR=0 procW=0 major=0
+phase=B_exact_tails sec=8.493667 elapsed=46.947350 procR=0 procW=0 major=0
+prefix_tied_types=113435552 prefix_tied_groups=18501690 prefix_tied_rows=134245685 deep_comparisons=556852220 tail_operand_bytes=25151275070 lexical_rank_inversions=47466717
+phase=C_lexical_spans sec=7.039679 elapsed=53.987029 procR=0 procW=0 major=0
+phase=C_merge sec=3.585601 elapsed=57.572630 procR=0 procW=0 major=0
+merge_collision_calls=24107107 merge_operand_bytes=1753941956 merge_collision_worker_s=5.201183
+phase=C_emit_sync sec=10.482563 elapsed=68.055193 procR=81920 procW=10717986816 major=0
+all_postings_checked=1
+tree=A depth=1 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=2 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=3 census=88407757 shuffle=88407686 leaf=229756549
+tree=A depth=4 census=48583578 shuffle=0 leaf=18080062
+tree=A depth=5 census=0 shuffle=0 leaf=0
+tree=A depth=6 census=0 shuffle=0 leaf=0
+tree=A depth=7 census=0 shuffle=0 leaf=0
+tree=A depth=8 census=0 shuffle=0 leaf=0
+tree=A depth=9 census=0 shuffle=0 leaf=0
+tree=A depth=10 census=0 shuffle=0 leaf=0
+tree=A depth=11 census=0 shuffle=0 leaf=0
+tree=A depth=12 census=47634301 shuffle=47634301 leaf=0
+tree=A depth=13 census=25629698 shuffle=25040910 leaf=20921968
+tree=A depth=14 census=5011661 shuffle=4954622 leaf=13968343
+tree=A depth=15 census=1164265 shuffle=1164265 leaf=3136826
+tree=B_radix_equivalent depth=1 census=234472600 shuffle=234472600 leaf=122
+tree=B_radix_equivalent depth=2 census=234407576 shuffle=234396795 leaf=62886
+tree=B_radix_equivalent depth=3 census=232234081 shuffle=231892431 leaf=2014662
+tree=B_radix_equivalent depth=4 census=224117027 shuffle=221468357 leaf=7300192
+tree=B_radix_equivalent depth=5 census=209174792 shuffle=198593989 leaf=12296476
+tree=B_radix_equivalent depth=6 census=190885438 shuffle=158861403 leaf=11699908
+tree=B_radix_equivalent depth=7 census=161486123 shuffle=76144454 leaf=7331667
+tree=B_radix_equivalent depth=8 census=176986598 shuffle=176005645 leaf=1124282
+tree=B_radix_equivalent depth=9 census=165999040 shuffle=155396474 leaf=15987998
+tree=B_radix_equivalent depth=10 census=145161763 shuffle=133574949 leaf=17584274
+tree=B_radix_equivalent depth=11 census=123913600 shuffle=112508113 leaf=18366897
+tree=B_radix_equivalent depth=12 census=103239855 shuffle=93010295 leaf=18109941
+tree=B_radix_equivalent depth=13 census=83785944 shuffle=74947267 leaf=17506280
+tree=B_radix_equivalent depth=14 census=66398402 shuffle=58777059 leaf=15996030
+tree=B_radix_equivalent depth=15 census=51479824 shuffle=45255016 leaf=13839889
+	Command being timed: "/tmp/sxgc-hashsplit.ff1SDR/split /tmp/sxgc-hashsplit.ff1SDR/raw 10000000000 /tmp/sxgc-hashsplit.ff1SDR/full32 8 32 thin"
+	User time (seconds): 347.03
+	System time (seconds): 80.24
+	Percent of CPU this job got: 499%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:25.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 41085892
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 58420
+	Minor (reclaiming a frame) page faults: 12574959
+	Voluntary context switches: 659256
+	Involuntary context switches: 854
+	Swaps: 0
+	File system inputs: 9274424
+	File system outputs: 25904920
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+parent_cgroup_removed=/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/app.slice/sxgc-hashsplit-run-1298689.service

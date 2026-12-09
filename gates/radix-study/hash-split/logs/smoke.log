@@ -1,0 +1,33 @@
+PFP_GATHER pages_touched=663 page_faults_maj=10 text_accesses=663 corpus_sweeps=3 tied_keys=2 tied_occurrences=75000 tail_bytes=2099992 tail_budget=16299888 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=75000 gathered_bytes=2712288 bytes_read_at_start=270336 bytes_read_at_end=434176 bytes_written=4214784 corpus_bytes=2700000 amplification=0.061
+PFP_PARSE bytes=2700000 count_passes=1 trigger_scans=1 occurrences=75000 words=4 owned_offsets=162 naming=msd_radix record_bytes=3000000 target_records=2344 max_residual=50000 external_merge_passes=0 scan_s=0.005214 root_s=0.001961 radix_s=0.000111 gather_s=0.002968 name_s=0.009825 scratch_peak=4202048 scratch_final=602144 scratch_over=0
+phase=trigger_scan sec=0.007047 elapsed=0.007047 procR=0 procW=602112 major=0
+phase=hash_gather sec=0.001386 elapsed=0.008434 procR=0 procW=0 major=0
+phase=A_root sec=0.000360 elapsed=0.008793 procR=0 procW=0 major=0
+phase=A_radix sec=0.000531 elapsed=0.009324 procR=0 procW=0 major=0
+phase=discover_exact_types sec=0.000438 elapsed=0.009762 procR=0 procW=0 major=0
+phase=B_root sec=0.000627 elapsed=0.010389 procR=0 procW=0 major=0
+records=75000 types=4 hashes=4 collision_groups=0 collision_pairs=0 entangled_types=0 collision_rows=0 discovery_comparisons=74996 discovery_operand_bytes=6599612 prefix_bytes=64
+phase=B_prefix sec=0.000032 elapsed=0.010422 procR=0 procW=0 major=0
+phase=B_exact_tails sec=0.000041 elapsed=0.010463 procR=0 procW=0 major=0
+prefix_tied_types=3 prefix_tied_groups=1 prefix_tied_rows=50000 deep_comparisons=2 tail_operand_bytes=128 lexical_rank_inversions=2
+phase=C_lexical_spans sec=0.000024 elapsed=0.010487 procR=0 procW=0 major=0
+phase=C_merge sec=0.000519 elapsed=0.011006 procR=0 procW=0 major=0
+merge_collision_calls=0 merge_operand_bytes=0 merge_collision_worker_s=0.000000
+phase=C_emit_sync sec=0.003793 elapsed=0.014799 procR=0 procW=1208320 major=0
+all_postings_checked=1
+phase=trigger_scan sec=0.007177 elapsed=0.007177 procR=0 procW=602112 major=0
+phase=hash_gather sec=0.001180 elapsed=0.008357 procR=0 procW=0 major=0
+phase=A_root sec=0.000333 elapsed=0.008690 procR=0 procW=0 major=0
+phase=A_radix sec=0.000678 elapsed=0.009368 procR=0 procW=0 major=0
+phase=discover_exact_types sec=0.000984 elapsed=0.010351 procR=0 procW=0 major=0
+phase=B_root sec=0.000623 elapsed=0.010975 procR=0 procW=0 major=0
+records=75000 types=4 hashes=1 collision_groups=1 collision_pairs=6 entangled_types=4 collision_rows=75000 discovery_comparisons=149997 discovery_operand_bytes=11499720 prefix_bytes=64
+phase=B_prefix sec=0.000034 elapsed=0.011009 procR=0 procW=0 major=0
+phase=B_exact_tails sec=0.000031 elapsed=0.011040 procR=0 procW=0 major=0
+prefix_tied_types=3 prefix_tied_groups=1 prefix_tied_rows=50000 deep_comparisons=2 tail_operand_bytes=128 lexical_rank_inversions=2
+phase=C_lexical_spans sec=0.000025 elapsed=0.011065 procR=0 procW=0 major=0
+phase=C_merge sec=0.001655 elapsed=0.012720 procR=0 procW=0 major=0
+merge_collision_calls=150001 merge_operand_bytes=11500092 merge_collision_worker_s=0.001624
+phase=C_emit_sync sec=0.003015 elapsed=0.015735 procR=0 procW=1208320 major=0
+all_postings_checked=1
+forced same hash, same 16-byte prefix, lexical order opposite rank: PASS

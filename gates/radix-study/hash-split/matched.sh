@@ -14,3 +14,5 @@ systemd-run --quiet --user --wait --pipe --collect -p MemoryMax=52G -p MemorySwa
   cmp "fused-native/$f" "fused/$f"; echo "cmp fused-native/$f golden-derived/$f: PASS"
   for label in full64 full64-cold; do cmp "$label/$f" "fused-native/$f"; echo "cmp $label/$f fused-native/$f: PASS"; done
 done) > "$L/fused-native.cmp"
+(cd "$S"; sha256sum raw fused-native/{parse.u64,phrases.ref,lists}) > "$L/final-sha256.log"
+grep -q '^178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d  raw$' "$L/final-sha256.log"

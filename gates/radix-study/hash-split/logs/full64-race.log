@@ -1,0 +1,75 @@
+affinity_checked=48-63 permitted_cpus=16 memory_max=55834574848
+raw_bytes=10000000000 bits=64 cell_bytes=16 workers=8 kernel=race
+phase=trigger_scan sec=17.815971 elapsed=17.815971 procR=10000003072 procW=2545319936 major=56439
+phase=hash_gather sec=3.280878 elapsed=21.096849 procR=0 procW=0 major=0
+phase=A_root sec=1.594588 elapsed=22.691437 procR=0 procW=0 major=0
+phase=A_radix sec=1.998093 elapsed=24.689530 procR=0 procW=0 major=0
+phase=discover_exact_types sec=19.523397 elapsed=44.212926 procR=536215552 procW=0 major=2967
+phase=B_root sec=1.065638 elapsed=45.278565 procR=0 procW=4096 major=0
+records=318164488 types=234472723 hashes=234472723 collision_groups=0 collision_pairs=0 entangled_types=0 collision_rows=0 discovery_comparisons=83691765 discovery_operand_bytes=3080488016 prefix_bytes=3699088104
+contestant=thin sec=3.293691
+contestant=ips4o sec=4.401180
+contestant=fastga sec=5.193900
+winner=thin
+phase=B_race_experiment sec=21.336714 elapsed=66.615279 procR=0 procW=4096 major=0
+phase=B_prefix sec=3.823655 elapsed=70.438935 procR=0 procW=0 major=0
+phase=B_exact_tails sec=9.761547 elapsed=80.200481 procR=1372160 procW=0 major=72
+prefix_tied_types=113435552 prefix_tied_groups=18501690 prefix_tied_rows=134245685 deep_comparisons=556848574 tail_operand_bytes=25151048850 lexical_rank_inversions=47462412
+phase=C_lexical_spans sec=9.397785 elapsed=89.598266 procR=434176 procW=4096 major=27
+phase=C_merge sec=3.185347 elapsed=92.783613 procR=299008 procW=4096 major=31
+merge_collision_calls=0 merge_operand_bytes=0 merge_collision_worker_s=0.000000
+phase=C_emit_sync sec=12.277846 elapsed=105.061459 procR=20480 procW=10717986816 major=0
+all_postings_checked=1
+tree=A depth=1 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=2 census=318164488 shuffle=318164488 leaf=0
+tree=A depth=3 census=88452006 shuffle=88451233 leaf=229712292
+tree=A depth=4 census=48583260 shuffle=2703551 leaf=18099306
+tree=A depth=5 census=2663852 shuffle=11777 leaf=31812
+tree=A depth=6 census=11506 shuffle=0 leaf=192
+tree=A depth=7 census=0 shuffle=0 leaf=0
+tree=A depth=8 census=0 shuffle=0 leaf=0
+tree=A depth=9 census=0 shuffle=0 leaf=0
+tree=A depth=10 census=0 shuffle=0 leaf=0
+tree=A depth=11 census=0 shuffle=0 leaf=0
+tree=A depth=12 census=47534224 shuffle=47534224 leaf=0
+tree=A depth=13 census=25577959 shuffle=25033121 leaf=20880373
+tree=A depth=14 census=5011472 shuffle=4954622 leaf=13967102
+tree=A depth=15 census=1164265 shuffle=1164265 leaf=3136826
+tree=B_radix_equivalent depth=1 census=234472600 shuffle=234472600 leaf=122
+tree=B_radix_equivalent depth=2 census=234407576 shuffle=234396795 leaf=62886
+tree=B_radix_equivalent depth=3 census=232234081 shuffle=231892431 leaf=2014662
+tree=B_radix_equivalent depth=4 census=224117027 shuffle=221468357 leaf=7300192
+tree=B_radix_equivalent depth=5 census=209174792 shuffle=198593989 leaf=12296476
+tree=B_radix_equivalent depth=6 census=190885438 shuffle=158861403 leaf=11699908
+tree=B_radix_equivalent depth=7 census=161486123 shuffle=76144454 leaf=7331667
+tree=B_radix_equivalent depth=8 census=176986598 shuffle=176005645 leaf=1124282
+tree=B_radix_equivalent depth=9 census=165999040 shuffle=155396474 leaf=15987998
+tree=B_radix_equivalent depth=10 census=145161763 shuffle=133574949 leaf=17584274
+tree=B_radix_equivalent depth=11 census=123913600 shuffle=112508113 leaf=18366897
+tree=B_radix_equivalent depth=12 census=103239855 shuffle=93010295 leaf=18109941
+tree=B_radix_equivalent depth=13 census=83785944 shuffle=74947267 leaf=17506280
+tree=B_radix_equivalent depth=14 census=66398402 shuffle=58777059 leaf=15996030
+tree=B_radix_equivalent depth=15 census=51479824 shuffle=45255016 leaf=13839889
+	Command being timed: "/tmp/sxgc-hashsplit.ff1SDR/split /tmp/sxgc-hashsplit.ff1SDR/raw 10000000000 /tmp/sxgc-hashsplit.ff1SDR/full64-race 8 64 race"
+	User time (seconds): 499.66
+	System time (seconds): 111.45
+	Percent of CPU this job got: 505%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:00.77
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 42331552
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 59676
+	Minor (reclaiming a frame) page faults: 19784793
+	Voluntary context switches: 586376
+	Involuntary context switches: 1249
+	Swaps: 0
+	File system inputs: 20586280
+	File system outputs: 25904944
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

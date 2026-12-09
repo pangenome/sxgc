@@ -1,0 +1,25 @@
+PFP_GATHER pages_touched=2439991 page_faults_maj=638167 text_accesses=2439991 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=4294028896 tail_spill_bytes=4671992734 spill_operand_accesses=1822512960 spill_operand_bytes=34879084574 occurrences_gathered=147033147 gathered_bytes=9994200064 bytes_read_at_start=270336 bytes_read_at_end=2393792512 bytes_written=74244444160 corpus_bytes=10000000000 amplification=0.239
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=4971321 max_residual=375961 external_merge_passes=0 scan_s=12.797513 root_s=10.779066 radix_s=9.976605 gather_s=45.830267 name_s=22.259216 scratch_peak=20899242824 scratch_final=8172663304 scratch_over=0
+	Command being timed: "bash -ec "$1/parse" "$1/raw" "$1/fused" 8 8589934592 51539607552; sync -d "$1/fused/parse.u64" "$1/fused/phrases.ref" _ /tmp/sxgc-hashsplit.ff1SDR"
+	User time (seconds): 233.44
+	System time (seconds): 234.39
+	Percent of CPU this job got: 433%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:47.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29237248
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 638169
+	Minor (reclaiming a frame) page faults: 18351650
+	Voluntary context switches: 563669
+	Involuntary context switches: 2343
+	Swaps: 0
+	File system inputs: 4676016
+	File system outputs: 145008688
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,31 @@
+PFP_GATHER pages_touched=2439991 page_faults_maj=654486 text_accesses=2439991 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=8588996192 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994200064 bytes_read_at_start=229376 bytes_read_at_end=5199618048 bytes_written=77111738368 corpus_bytes=10000000000 amplification=0.520
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=4971321 max_residual=375961 external_merge_passes=0 scan_s=12.086021 root_s=9.130585 radix_s=8.474847 gather_s=51.737497 name_s=20.991774 scratch_peak=20899242824 scratch_final=8172663304 scratch_over=0
+product_to_sync_sec=108.37
+affinity_checked=48-63 permitted_cpus=16 memory_max=55834574848
+fused_lists=2545315904 types=234472723 positions=318164488
+product_lists_sec=17.17
+	Command being timed: "bash -ec
+ /usr/bin/time -f "product_to_sync_sec=%e" bash -ec '"$1/parse" "$1/raw" "$1/fused-fit" 8 17179869184 51539607552; sync -d "$1/fused-fit/parse.u64" "$1/fused-fit/phrases.ref"' _ "$1"
+ /usr/bin/time -f "product_lists_sec=%e" "$1/postings" "$1/fused-fit" 10000000000 _ /tmp/sxgc-hashsplit.ff1SDR"
+	User time (seconds): 218.51
+	System time (seconds): 237.23
+	Percent of CPU this job got: 362%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:05.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29216768
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 654489
+	Minor (reclaiming a frame) page faults: 21059066
+	Voluntary context switches: 573217
+	Involuntary context switches: 2174
+	Swaps: 0
+	File system inputs: 10155880
+	File system outputs: 155580208
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

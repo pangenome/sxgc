@@ -34,4 +34,11 @@ assert 'forced same hash, same 16-byte prefix, lexical order opposite rank: PASS
 assert 'cold_A_sorted_and_ordinal_permutation=1' in log('cold-A.log')
 assert 'memory_max=83886080' in log('cold-A.log') and 'tail_spill_bytes=0' in log('fused-fit.log')
 assert len(log('fused-fit.cmp').splitlines())==3
-print('PASS: full64, packed32, forced collisions, 3-way lexical race, cold A handoff, fused columns and complete lists')
+native=log('fused-native.cmp'); checks=log('final-sha256.log'); raw_digest=log('oracle.log').splitlines()[1].split('\t')[3].split('|')[0]
+assert f'{raw_digest}  raw' in checks and number(log('fused-native.log'),'buffer_per_shard')==524288
+for f in ['parse.u64','phrases.ref','lists']:
+    assert f'cmp fused-native/{f} golden-derived/{f}: PASS' in native
+    assert all(f'cmp {label}/{f} fused-native/{f}: PASS' in native for label in ['full64','full64-cold'])
+for field in journal[:2]:
+    digest,size,path=field.split('|');assert f'{digest}  fused-native/{Path(path).name}' in checks
+print('PASS: raw identity, full64, packed32, forced collisions, 3-way lexical race, cold A handoff and all three native fused outputs')

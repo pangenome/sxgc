@@ -1,0 +1,3 @@
+cmp fused/parse.u64 full64-confirm/parse.u64: PASS
+cmp fused/phrases.ref full64-confirm/phrases.ref: PASS
+cmp fused/lists full64-confirm/lists: PASS

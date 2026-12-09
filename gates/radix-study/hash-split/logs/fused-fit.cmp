@@ -1,0 +1,3 @@
+cmp fused/parse.u64 fused-fit/parse.u64: PASS
+cmp fused/phrases.ref fused-fit/phrases.ref: PASS
+cmp fused/lists fused-fit/lists: PASS
