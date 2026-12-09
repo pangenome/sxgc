@@ -203,9 +203,9 @@ fn check_signal() -> Result<(), Fail> {
     }
 }
 
-pub fn command(args: &[OsString]) -> ! {
+pub fn command(args: &[OsString], allow_stale: bool) -> ! {
     install_signal_handlers();
-    match run(args) {
+    match run(args, allow_stale) {
         Ok(()) => std::process::exit(0),
         Err(Fail::Help) => {
             println!("{HELP}");
@@ -615,6 +615,9 @@ fn retire_working_set(scratch: &Path, keep: &[&str]) -> Result<(), Fail> {
             }
         }
     }
+    let mut record = fs::OpenOptions::new().create(true).append(true).open(&journal_at)
+        .map_err(|e| format!("{}: {e}", journal_at.display()))?;
+    for line in &launch.lines { writeln!(record, "{line}").map_err(|e| format!("{}: {e}", journal_at.display()))?; }
     for path in &stale {
         let gone = match fs::symlink_metadata(path) {
             Err(_) => continue,
@@ -2514,8 +2517,10 @@ fn input_dataset_source(
     Ok((dir.join("corpus.bin"), dir, lock, fresh_info))
 }
 
-fn run(args: &[OsString]) -> Result<(), Fail> {
+fn run(args: &[OsString], allow_stale: bool) -> Result<(), Fail> {
     let a = parse(args)?;
+    let launch = crate::identity::Launch::check(true, allow_stale).map_err(|e| Fail::Run(format!("{e:#}")))?;
+    if a.verbose { for line in &launch.lines { eprintln!("{line}"); } }
     // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
     // stage asks the box what it can give at the moment that stage starts
     // (three quarters of MemAvailable, and of a cgroup memory.max when one exists),
@@ -2628,6 +2633,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let journal_at = tmp.join("checkpoint.journal");
     let (mut journal, stale) = Journal::open(&journal_at, a.no_resume)?;
+    let mut record = fs::OpenOptions::new().create(true).append(true).open(&journal_at)
+        .map_err(|e| format!("{}: {e}", journal_at.display()))?;
+    for line in &launch.lines { writeln!(record, "{line}").map_err(|e| format!("{}: {e}", journal_at.display()))?; }
     for path in &stale {
         let _ = fs::remove_file(path);
     }

@@ -9,7 +9,7 @@ fn main() {
     // No source digest file is tracked: provenance of the sources is git's
     // (the run journal records the commit), so editing a covered source can
     // never require a manifest regeneration step before the build.
-    for path in ["build.rs", "build_tools.py", "runtime", "vendor"] {
+    for path in ["build.rs", "build_tools.py", "runtime", "vendor", "src"] {
         println!("cargo:rerun-if-changed={path}");
     }
     println!("cargo:rerun-if-env-changed=BUILD_JOBS");
@@ -25,31 +25,15 @@ fn main() {
     println!("cargo:rustc-link-lib=static=row_finish");
     println!("cargo:rustc-link-lib=static=sdsl");
 
-    // Build identity: short git describe plus a dirty marker. Recorded so
-    // `xsa --version` can distinguish two builds of the same crate version, and
-    // so a receipt can name the binary that produced a product.
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    // The banner names the COMMIT, deliberately without a build-time --dirty
-    // marker: build.rs reruns only on watched-path changes (now every commit,
-    // via the reflog), so a build-time dirty flag would be stale-clean for a
-    // tree with uncommitted edits. The authoritative dirty record is the
-    // runtime journal (XSA_SOURCE git_commit=... git_dirty=...), computed
-    // when the binary actually runs.
-    let describe = std::process::Command::new("git")
-        .arg("-C").arg(&root)
-        .args(["describe", "--always", "--tags", "--abbrev=12"])
-        .output().ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_else(|| "unknown".into());
-    println!("cargo:rustc-env=XSA_BUILD_ID={describe}");
-    // .git/HEAD's CONTENT ("ref: refs/heads/main") does not change on commit, so
-    // watching it alone freezes the banner at the first build in a target dir.
-    // The reflog file's mtime advances on every commit and every checkout, which
-    // is what actually identifies the tree the binary came from.
-    println!("cargo:rerun-if-changed=../.git/HEAD");
-    println!("cargo:rerun-if-changed=../.git/logs/HEAD");
+    // Resolve git paths rather than assuming .git is a directory: linked
+    // worktrees have a private HEAD/reflog behind a .git *file*.
+    for name in ["HEAD", "logs/HEAD"] {
+        if let Ok(out) = Command::new("git").args(["rev-parse", "--git-path", name]).output() {
+            if out.status.success() {
+                println!("cargo:rerun-if-changed={}", String::from_utf8_lossy(&out.stdout).trim());
+            }
+        }
+    }
     println!("cargo:rustc-link-lib=dylib=stdc++");
     assert!(status.success(), "xsa native stage build failed; inspect Cargo build output");
 }

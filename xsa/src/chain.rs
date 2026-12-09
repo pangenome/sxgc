@@ -2122,7 +2122,7 @@ fn remap_facts_from_hist(table: &[u8; 256], hist: &[u64; 256], source: &'static 
     Ok(RemapFacts { present, source, present_bytes_hex })
 }
 
-fn run_selftest(options: SelftestOptions) -> Result<(), String> {
+fn run_selftest(options: SelftestOptions, launch: &crate::identity::Launch) -> Result<(), String> {
     let tools = bundle_tools()?;
     let merge = tools.join("cross_lcp_merge");
     let (hold, _guard) = match options.scratch {
@@ -2136,6 +2136,7 @@ fn run_selftest(options: SelftestOptions) -> Result<(), String> {
         }
     };
     let mut journal = Journal::open(&hold.join("xsa-build-selftest.log"))?;
+    for line in &launch.lines { journal.line(line); }
     journal.line(&format!("SELFTEST_SWEEP START cases={} seeds={} threads={}",
         options.cases, SELFTEST_SEEDS.len(), options.threads));
     for seed in SELFTEST_SEEDS {
@@ -2157,7 +2158,7 @@ fn run_selftest(options: SelftestOptions) -> Result<(), String> {
 /// is capped like every other run.
 const SELFTEST_MEMORY_KB: u64 = 24 * 1048576;
 
-fn run_chain(options: Options) -> Result<(), String> {
+fn run_chain(options: Options, launch: &crate::identity::Launch) -> Result<(), String> {
     // FORWARD-ONLY: --docs-map is REQUIRED. The one container shape carries m15
     // (the document starts), and every query command's no-cross law is built on
     // it: a container without the member is not queryable, so a build without a
@@ -2415,6 +2416,7 @@ fn run_chain(options: Options) -> Result<(), String> {
     // sources - see source_identity_line); the plan block follows as the first
     // PLAN entry.
     journal.line(&source_identity_line());
+    for line in &launch.lines { journal.line(line); }
     for line in build_plan.render().lines() {
         journal.line(line);
     }
@@ -3546,15 +3548,16 @@ byte-identical to a build without this feature)");
     Ok(())
 }
 
-pub fn command(args: &[String]) {
+pub fn command(args: &[String], allow_stale: bool) {
     if args.iter().any(|a| matches!(a.as_str(), "--help" | "-h")) {
         println!("{USAGE}");
         return;
     }
+    let launch = crate::identity::Launch::check(false, allow_stale).unwrap_or_else(|e| super::die(&format!("{e:#}")));
     let result = if args.iter().any(|a| a == "--selftest") {
-        parse(args).and_then(run_selftest)
+        parse(args).and_then(|o| run_selftest(o, &launch))
     } else {
-        parse_chain(args).and_then(run_chain)
+        parse_chain(args).and_then(|o| run_chain(o, &launch))
     };
     if let Err(e) = result {
         if e == "BUILD_INTERRUPTED" { std::process::exit(75); }

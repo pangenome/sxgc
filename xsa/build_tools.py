@@ -28,7 +28,7 @@ def run(*args, cwd=None, env=None):
 # refused build, with a manual regeneration step in the loop). What is left is
 # ONE digest of the exact first-party source bytes this build compiles,
 # computed here on every build and recorded in the installed MANIFEST.sha256:
-# it cannot go stale because nothing is ever compared against it.
+# an in-checkout launch compares this with the same tree digest before building.
 SOURCE_TREES = ('runtime', 'vendor', 'src')
 SOURCE_FILES = ('build.rs', 'build_tools.py')
 
@@ -44,6 +44,34 @@ def source_tree_digest():
     for p in files:
         tree.update(str(p.relative_to(ROOT)).encode()+b'\0'+digest(p).encode()+b'\n')
     return tree.hexdigest()
+
+def git_identity():
+    try:
+        sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
+                                      stderr=subprocess.DEVNULL, text=True).strip()
+        status = subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=normal'],
+                                         cwd=ROOT)
+        return {'sha': sha, 'dirty': bool(status)}
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return {'sha': None, 'dirty': None}
+
+
+def bundle_features(bundle):
+    def scan(path, origin, marker, yes='present', no='absent'):
+        return {'value': yes if marker.encode() in path.read_bytes() else no,
+                'derived_from': f'{origin}:{path.name}', 'marker': marker}
+    parse = bundle/'pfp_parse'
+    launcher = ROOT/'src/build_pfp.rs'
+    return {
+        'naming': scan(parse, 'stage_bytes', 'naming=msd_radix', 'msd_radix', 'merge'),
+        'vocab': scan(parse, 'stage_bytes', 'PFP_VOCAB'),
+        'rows': scan(bundle/'pfp_rows', 'stage_bytes', 'PFP_ROWS_FLOOR', 'file_backed', 'resident'),
+        'session': scan(OUT/'libsession_phrase.a', 'stage_bytes', 'SESSION_CLOSE'),
+        'consumers': scan(launcher, 'launcher_source', 'PFP_CHILD_USAGE'),
+        'resume': scan(launcher, 'launcher_source', 'RESUME_ADOPT stage='),
+        'shards': scan(launcher, 'launcher_source', 'SHARD_PROCESSES shards='),
+        'plans': scan(ROOT/'src/plan.rs', 'launcher_source', 'XSA_PLAN v='),
+    }
 
 # No rebuild uses an old partial source/build tree.
 work = Path(tempfile.mkdtemp(prefix='stages-', dir=OUT))
@@ -153,6 +181,7 @@ for p in sorted(deps.rglob('*')):
         shutil.copyfile(p, dest)
 files = {str(p.relative_to(bundle)): digest(p) for p in sorted(bundle.rglob('*')) if p.is_file()}
 manifest = {'format': 'xsa-install-v1', 'package': {'name': 'xsa', 'version': VERSION},
+            'git': git_identity(), 'features': bundle_features(bundle),
             'source_sha256': source_tree_digest(),
             'upstreams': json.loads((ROOT/'vendor/native-provenance.json').read_text()),
             'files': files}
@@ -165,7 +194,7 @@ print(f'BUILD_BUNDLE stages={stages} qualifiers='
 # Generated Rust embeds bytes directly; no runtime tar dependency or build paths.
 lines = ['pub const FILES: &[(&str, &[u8], &str)] = &[']
 for p in sorted(bundle.rglob('*')):
-    if p.is_file():
+    if p.is_file() and p.name != 'MANIFEST.sha256':
         lines.append(f'({json.dumps(str(p.relative_to(bundle)))}, include_bytes!({json.dumps(str(p), ensure_ascii=False)}), "{digest(p)}"),')
-lines += ['];', f'pub const ID: &str = "{digest(bundle/"MANIFEST.sha256")}";']
+lines += ['];', f'pub const MANIFEST: &[u8] = include_bytes!({json.dumps(str(bundle/"MANIFEST.sha256"))});']
 (OUT/'bundled_tools.rs').write_text('\n'.join(lines)+'\n')
