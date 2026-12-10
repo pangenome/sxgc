@@ -41,15 +41,15 @@ impl Mode {
 // Depth eight uses at most nine bytes. Both suffix length and document
 // availability may be clamped to nine *for feed only*. Never clamp the
 // prefix at a document boundary: its full bytes order the trie.
-pub(super) type Answer = [u8; 14];
-pub(super) fn answer(bytes: &[u8], doc: u32, avail: u64) -> Answer {
+type Answer = [u8; 14];
+fn answer(bytes: &[u8], doc: u32, avail: u64) -> Answer {
     let mut a = [0; 14];
     a[..4].copy_from_slice(&doc.to_le_bytes());
     a[4] = ((bytes.len() as u8) << 4) | avail.min(9) as u8;
     a[5..5 + bytes.len()].copy_from_slice(bytes);
     a
 }
-pub(super) fn feed(trie: &mut ctx::Builder, a: &Answer) {
+fn feed(trie: &mut ctx::Builder, a: &Answer) {
     let len = a[4] >> 4;
     trie.feed(
         &a[5..5 + len as usize],
@@ -57,6 +57,50 @@ pub(super) fn feed(trie: &mut ctx::Builder, a: &Answer) {
         (a[4] & 15).into(),
         u32::from_le_bytes(a[..4].try_into().unwrap()),
     );
+}
+
+// Measurement only: split the ordinary rank-ordered lookups at packet
+// granularity. Pack the same answers as the text-order resolver, with no
+// per-row clocks or second probes that could warm the pages being measured.
+#[derive(Default)]
+pub(super) struct Profile {
+    positions: Vec<(usize, u32, u64)>,
+    answers: Vec<Answer>,
+    doc_s: f64,
+    prefix_s: f64,
+}
+impl Profile {
+    pub(super) fn packet(
+        &mut self,
+        positions: impl Iterator<Item = io::Result<usize>>,
+        text: &Prefix,
+        docs: &Docs,
+        trie: &mut ctx::Builder,
+    ) -> io::Result<()> {
+        let t = Instant::now();
+        self.positions.clear();
+        for p in positions {
+            let p = p?;
+            let (doc, avail) = if p == text.len() { (0, 0) } else { docs.at(p) };
+            self.positions.push((p, doc, avail));
+        }
+        self.doc_s += t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        self.answers.clear();
+        for &(p, doc, avail) in &self.positions {
+            self.answers.push(answer(text.at(p), doc, avail));
+        }
+        self.prefix_s += t.elapsed().as_secs_f64();
+        for a in &self.answers {
+            feed(trie, a);
+        }
+        Ok(())
+    }
+    pub(super) fn report(&self, rows: u64, feed_s: f64) {
+        let resolve = self.doc_s + self.prefix_s;
+        eprintln!("M20_LOOKUP_TIME mode=profile rows={rows} doc={:.6} prefix={:.6} resolve={resolve:.6} replay={:.6}",
+                  self.doc_s, self.prefix_s, feed_s - resolve);
+    }
 }
 
 const BUFFER: usize = 64 << 10;

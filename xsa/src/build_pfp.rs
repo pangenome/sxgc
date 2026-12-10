@@ -3286,8 +3286,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     let mut buckets = if mode == m20::Mode::Bucket {
         Some(m20::Buckets::new(dir.ok_or_else(|| io::Error::other("m20 buckets require product navigation"))?, n + 1)?)
     } else { None };
-    let mut profiled = Vec::new();
-    let mut resolve_s = 0.;
+    let mut profile = m20::Profile::default();
     let mut left: usize = left_hint as usize;
     let entry = std::time::Instant::now();
     let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
@@ -3311,19 +3310,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
                 let bucket = buckets.as_mut().unwrap();
                 for p in positions { bucket.request(p?)?; }
             }
-            // Measurement control: identical rank-ordered probes, gathered
-            // into the same packed answers as the bucket resolver. No clocks
-            // inside the row loop and no second lookup to warm its cache.
-            m20::Mode::Profile => {
-                profiled.clear();
-                for p in positions {
-                    let p = p?;
-                    let (doc, avail) = if p == n { (0, 0) } else { docs.at(p) };
-                    profiled.push(m20::answer(text.at(p), doc, avail));
-                }
-                resolve_s += t.elapsed().as_secs_f64();
-                for a in &profiled { m20::feed(&mut trie, a); }
-            }
+            m20::Mode::Profile => profile.packet(positions, &text, &docs, &mut trie)?,
         }
         feed_s += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
@@ -3342,7 +3329,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         buckets.finish(dir.unwrap(), &text, &docs, &mut trie, feed_s)?;
         feed_s += t.elapsed().as_secs_f64();
     } else if mode == m20::Mode::Profile {
-        eprintln!("M20_LOOKUP_TIME mode=profile rows={left_hint} resolve={resolve_s:.6} replay={:.6}", feed_s - resolve_s);
+        profile.report(left_hint, feed_s);
     }
     let payload = if range.is_some() {
         let part = trie.finish_slice(left_hint, n as u64);
