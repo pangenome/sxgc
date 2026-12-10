@@ -16,11 +16,11 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
-pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C] [--shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
+pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C | --scanners K | --shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
 
 const HELP: &str = "\
 usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [--consumers C] [--shards N] [-v] [RAW]
+                       [-m SIZE] [--consumers C | --scanners K | --shards N] [-v] [RAW]
 
        xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]
 
@@ -67,16 +67,16 @@ options:
                         declaration)
   --consumers C         in-process run encoding on one unsharded product; omit for
                         the original piped single chain (1..64, limited by CPU affinity)
-  --shards N            shard-parallel emission: the row stream is split into N
-                        independent jobs (SHARDS), each written beside its own
-                        context worker and assembled into the one container
-                        (default: 1, the single chain). A shard's radix sort
-                        BUCKETS are not shards: they are always present, even at
-                        one shard
-  --shard-concurrency C for --shards above 1: how many shard children run at
-                        once (C <= N). C=N uses the machine; C=1 walks the shards
-                        one at a time, so peak memory is ONE shard's however large
-                        N is (default: N)
+  --scanners K          experimental in-process finish over K run-aligned ranges
+                        (2..64, limited by affinity). Spools 12 bytes per row
+                        plus member fragments; no per-range resume. Cannot mix
+                        with --consumers or --shards > 1
+  --shards N            split the ordered rows into N separately resumable groups
+                        (default: 1, the single chain). The context and writer
+                        of each group overlap; the predecessor's carry orders
+                        the groups. Radix sort buckets are not shards
+  --shard-concurrency C requested shard slots for grant division (C <= N,
+                        default: N); the carry chain allows one group in flight
   --shard-memory SIZE   for --shards above 1: the memory share of ONE shard
                         child, overriding -m/C (which is the default). It can only
                         lower the concurrency: the driver refuses with numbers
@@ -264,6 +264,7 @@ struct Options {
     sort_memory: Option<u64>,
     bands: usize,
     consumers: Option<usize>,
+    scanners: Option<usize>,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
     verbose: bool,
@@ -684,6 +685,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut sort_memory = None;
     let mut bands = 1usize;
     let mut consumers = None;
+    let mut scanners = None;
     let mut band_concurrency = None;
     let mut band_memory = None;
     let mut verbose = false;
@@ -754,6 +756,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = value(&name)?;
                 let v = v.to_string_lossy();
                 sort_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument -m/--sort-memory: {m}")))?);
+            }
+            "--scanners" => {
+                scanners = Some(value("--scanners")?.to_str().and_then(|v| v.parse::<usize>().ok())
+                    .filter(|n| (2..=64.min(affinity())).contains(n))
+                    .ok_or_else(|| usage("--scanners exceeds available CPUs or is outside 2..64".into()))?);
             }
             "--consumers" => {
                 let v = value("--consumers")?;
@@ -895,7 +902,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if bands > 1 && consumers.is_some() {
         return Err(usage("--consumers selects the unsharded stream; omit it with --shards > 1".into()));
     }
+    if scanners.is_some() && (consumers.is_some() || bands > 1 || band_concurrency.is_some() || band_memory.is_some()) {
+        return Err(usage("--scanners cannot be combined with consumer or shard scheduling".into()));
+    }
     Ok(Options {
+        scanners,
         consumers,
         source,
         output: output.unwrap(),
@@ -1970,11 +1981,9 @@ fn reap_measured() -> Result<(libc::pid_t, libc::c_int, u64), io::Error> {
 /// contiguous rank groups. A SHARD IS AN INDEPENDENT JOB; THE RADIX BINS INSIDE A
 /// SHARD ARE ITS SORT BUCKETS - DO NOT CALL EITHER OF THEM BANDS. The producer cuts
 /// where the byte changes and on the m1 block grid, and writes each group's rows to
-/// its own file, turns those
-/// files into the K carried states with ONE state-only prepass, then runs each
-/// shard's work as CHILD PROCESSES of its own: its context worker beside its
-/// writer, over the same row file. No child carries an address-space limit; the
-/// grant only decides how many run at once.
+/// its own file, then runs each shard's context and writer as CHILD PROCESSES
+/// over that file. Each writer supplies the next writer's carry. There is no
+/// state-only prepass or per-child address-space limit.
 ///
 /// THE SHARDS ARE PROCESSES, not threads of one arena. Each shard owns
 /// `shards/<k>/` (its fragment, its carry, its trailer partial, its writer spool)
@@ -2903,6 +2912,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 sa_stride,
                 &emit_ins,
             )?;
+        } else if let Some(k) = a.scanners {
+            let range_dir = tmp.join("scan-ranges");
+            fs::create_dir(&range_dir).map_err(|e| format!("{}: {e}", range_dir.display()))?;
+            let manifest = range_dir.join("ranges.json");
+            phases.run("rows", &[vec![tool(&tools, "pfp_rows"), path_arg(&raw), path_arg(&cols),
+                workers.clone().into(), grant.at("emit").to_string().into(), cap.to_string().into(),
+                "--band-sinks".into(), k.to_string().into(), "--band-sink-glob".into(),
+                path_arg(&range_dir.join("rows.%d")), "--band-manifest".into(), path_arg(&manifest)]])?;
+            phases.run(emit_name, &[vec![path_arg(&exe), "range-finish".into(), path_arg(&raw),
+                path_arg(&docs_map), path_arg(&hist), path_arg(&range_dir), path_arg(&index),
+                k.to_string().into(), sa_stride.to_string().into(), path_arg(context_nav.path())]])?;
+            fs::remove_dir_all(&range_dir).map_err(|e| format!("{}: {e}", range_dir.display()))?;
         } else {
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
             // and the container writer consumes it exactly once, so the stream is
@@ -3063,6 +3084,8 @@ struct ContextHooks {
     join: unsafe extern "C" fn(*mut std::ffi::c_void, u64, usize, *mut std::ffi::c_void),
 }
 extern "C" {
+    fn xsa_finish_ranges(hist: *const libc::c_char, dir: *const libc::c_char, out: *const libc::c_char,
+        scanners: u32, stride: u32, hooks: *const ContextHooks) -> libc::c_int;
     fn xsa_finish_context(hist: *const libc::c_char, scratch: *const libc::c_char, out: *const libc::c_char,
         budget: *const libc::c_char, stride: u32, consumers: u32, hooks: *const ContextHooks) -> libc::c_int;
 }
@@ -3070,6 +3093,15 @@ struct ContextSource { text: forward::Prefix, docs: Docs }
 struct FusedContext<'a> {
     input: &'a ContextSource, trie: Option<ctx::Builder>, rows: u64, m20: Vec<u8>, m15: Vec<u8>,
     forest: Vec<Option<ctx::FoldAcc>>,
+}
+impl<'a> FusedContext<'a> {
+    fn new(input: &'a ContextSource, serial: bool) -> Self {
+        Self { input, trie: serial.then(context_builder), rows: 0, m20: vec![], m15: vec![], forest: vec![] }
+    }
+    fn hooks(&mut self) -> ContextHooks {
+        ContextHooks { state: (self as *mut Self).cast(), rows: fused_rows, finish: fused_finish,
+            source: (self.input as *const ContextSource).cast(), encode: encode_context_window, join: join_context_window }
+    }
 }
 fn context_builder() -> ctx::Builder {
     let mut trie = ctx::Builder::new(8, 1000, 1000);
@@ -3143,15 +3175,34 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
     let text = forward::Prefix::open(raw, nav)?;
     let docs = Docs::load(map, text.len());
     let source = ContextSource { text, docs };
-    let mut state = FusedContext { input: &source, trie: (c==1).then(context_builder), rows: 0,
-        m20: vec![], m15: vec![], forest: vec![] };
-    let hooks = ContextHooks { state: (&mut state as *mut FusedContext).cast(), rows: fused_rows, finish: fused_finish,
-                               source: (&source as *const ContextSource).cast(), encode: encode_context_window, join: join_context_window };
+    let mut state = FusedContext::new(&source, c==1);
+    let hooks = state.hooks();
     let paths: Vec<_> = [hist,scratch,out,budget].iter().map(|p| std::ffi::CString::new(p.as_bytes()))
         .collect::<Result<_,_>>()?;
     let rc = unsafe { xsa_finish_context(paths[0].as_ptr(),paths[1].as_ptr(),paths[2].as_ptr(),
                                          paths[3].as_ptr(),stride.into(),c, &hooks) };
     if rc != 0 { return Err(io::Error::other(format!("row finisher returned {rc}"))); }
+    Ok(())
+}
+
+/// The workers borrow one immutable text navigator and map. Only the calling
+/// thread joins their context windows and encodes the document starts.
+pub fn range_finish(args: &[String]) -> io::Result<()> {
+    let [raw, map, hist, dir, out, k, stride, nav] = args else {
+        return Err(io::Error::other("range-finish requires RAW MAP HIST DIR OUT K STRIDE NAV"));
+    };
+    let k = k.parse::<u32>().ok().filter(|n| (2..=64.min(affinity()) as u32).contains(n))
+        .ok_or_else(|| io::Error::other("invalid range-finish scanner count"))?;
+    let stride = stride.parse::<u8>().ok().filter(|s| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(s))
+        .ok_or_else(|| io::Error::other("invalid range-finish m11 stride"))?;
+    let text = forward::Prefix::open(raw, Some(nav))?;
+    let docs = Docs::load(map, text.len());
+    let source = ContextSource { text, docs };
+    let mut state = FusedContext::new(&source, false);
+    let hooks = state.hooks();
+    let paths = [hist, dir, out].iter().map(|p| std::ffi::CString::new(p.as_bytes())).collect::<Result<Vec<_>, _>>()?;
+    let rc = unsafe { xsa_finish_ranges(paths[0].as_ptr(), paths[1].as_ptr(), paths[2].as_ptr(), k, stride.into(), &hooks) };
+    if rc != 0 { return Err(io::Error::other(format!("range finisher returned {rc}"))); }
     Ok(())
 }
 
