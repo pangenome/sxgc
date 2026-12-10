@@ -1,0 +1,116 @@
+# 100 MB m20 gate; selected fields from -v and /usr/bin/time -v (no concurrent gate arms).
+Gate root /mnt/nvme2n1/erikg/m20-gate-V03kCt; complete raw logs under the named subdirectories.
+taskset -c 48-51; BUILD_JOBS=4; cargo --release --locked --offline -j 4
+
+## control
+XSA_IDENTITY version=0.1.0 git=9f817eb1f8189943065967a318b1ad0a8383a394 source_sha256=793f3a0a83147b4879964b660b0e7624b4fae320c52fec6b3eec278d3e73373f bundle=8d3f73730cdb3bc2c421bc834f957ed617dfdd85dda021099d410142f3c3a832 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+STREAM_CONTEXT_TIME total=81.417276 read=23.596541 feed=45.605170 write=11.373051 tail=0.842514 rows=100000504 first=0
+build --pfp: emit 81.454s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/m20-gate-V03kCt/control/index
+	Command being timed: "/mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/m20-gate-V03kCt/control/tmp -o /mnt/nvme2n1/erikg/m20-gate-V03kCt/control/index -j 4 -m 1G -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:23.78
+	Maximum resident set size (kbytes): 1157992
+	Major (requiring I/O) page faults: 15505
+	Swaps: 0
+	File system inputs: 399504
+	File system outputs: 1225840
+	Exit status: 0
+
+## bucket
+XSA_IDENTITY version=0.1.0 git=47bc97075a92761d7af6ce1e973d53043fc99610 source_sha256=be33842218878ff9f7cf7c9bd49d16e59e3dff81af875bd561753f11c716ce20 bundle=4ccbdea42281fcb9e9c7cc232dc83d2b4a0c936d1d71b3b63bf28db3c73839a1 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+M20_BUCKET_PLAN rows=100000504 workspace=25567618 grant=1073741824 scratch=1500007560 free=5910604242944
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+M20_LOOKUP_TIME mode=bucket rows=100000504 buckets=256 route=1.200319 resolve=2.072958 join=10.239145 replay=8.899522
+STREAM_CONTEXT_TIME total=53.720743 read=21.328126 feed=20.357605 write=11.895517 tail=0.139495 rows=100000504 first=0
+build --pfp: emit 53.768s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/m20-gate-V03kCt/bucket/index
+	Command being timed: "/mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/m20-gate-V03kCt/bucket/tmp -o /mnt/nvme2n1/erikg/m20-gate-V03kCt/bucket/index -j 4 -m 1G -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:55.97
+	Maximum resident set size (kbytes): 1159316
+	Major (requiring I/O) page faults: 15524
+	Swaps: 0
+	File system inputs: 195576
+	File system outputs: 5709576
+	Exit status: 0
+
+## final/direct
+XSA_IDENTITY version=0.1.0 git=346ce185391edf2ab6b9bbddf51b59b1dfffab65-dirty source_sha256=dd53863c2aef77daca706eaf325c33584250f2204bb40d5378c54eac521748d1 bundle=8554a4acef7118b14fad4a5de5458fa221f7d9511c795387e15a0cdda12e197b features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+STREAM_CONTEXT_TIME total=80.329869 read=23.712043 feed=44.254421 write=11.496551 tail=0.866855 rows=100000504 first=0
+build --pfp: emit 80.380s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/m20-gate-V03kCt/final/direct/index
+	Command being timed: "/mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/direct/tmp -o /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/direct/index -j 4 -m 1G -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:22.38
+	Maximum resident set size (kbytes): 1157060
+	Major (requiring I/O) page faults: 15520
+	Swaps: 0
+	File system inputs: 195480
+	File system outputs: 1189400
+	Exit status: 0
+
+## final/profile
+XSA_IDENTITY version=0.1.0 git=346ce185391edf2ab6b9bbddf51b59b1dfffab65-dirty source_sha256=dd53863c2aef77daca706eaf325c33584250f2204bb40d5378c54eac521748d1 bundle=8554a4acef7118b14fad4a5de5458fa221f7d9511c795387e15a0cdda12e197b features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+M20_LOOKUP_TIME mode=profile rows=100000504 doc=1.323579 prefix=13.429496 resolve=14.753075 replay=7.908750
+STREAM_CONTEXT_TIME total=56.180013 read=22.130031 feed=22.661825 write=10.547588 tail=0.840570 rows=100000504 first=0
+build --pfp: emit 56.222s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/m20-gate-V03kCt/final/profile/index
+	Command being timed: "/mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/profile/tmp -o /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/profile/index -j 4 -m 1G -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:58.42
+	Maximum resident set size (kbytes): 1159036
+	Major (requiring I/O) page faults: 15525
+	Swaps: 0
+	File system inputs: 195352
+	File system outputs: 1186216
+	Exit status: 0
+
+## final/bucket
+XSA_IDENTITY version=0.1.0 git=346ce185391edf2ab6b9bbddf51b59b1dfffab65-dirty source_sha256=dd53863c2aef77daca706eaf325c33584250f2204bb40d5378c54eac521748d1 bundle=8554a4acef7118b14fad4a5de5458fa221f7d9511c795387e15a0cdda12e197b features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+M20_BUCKET_PLAN rows=100000504 workspace=25567618 grant=1073741824 scratch=1500007560 free=5908631588864
+PFP_CONTEXT_NAV bytes=28489280 occurrences=3170531 raw_content_bytes=0
+M20_LOOKUP_TIME mode=bucket rows=100000504 buckets=256 route=1.226400 resolve=2.183219 join=11.305425 replay=8.795950
+STREAM_CONTEXT_TIME total=55.450334 read=22.119847 feed=21.344715 write=11.847771 tail=0.138002 rows=100000504 first=0
+build --pfp: emit 55.509s
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/m20-gate-V03kCt/final/bucket/index
+	Command being timed: "/mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/bucket/tmp -o /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/bucket/index -j 4 -m 1G -v"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:57.97
+	Maximum resident set size (kbytes): 1159160
+	Major (requiring I/O) page faults: 15508
+	Swaps: 0
+	File system inputs: 195328
+	File system outputs: 5677120
+	Exit status: 0
+
+## Independent hashes
+36f65f319d136260dbc3c2988320d36ce1f45189a21f3c68e5abc33e1cd291a3  /mnt/nvme2n1/erikg/m20-gate-V03kCt/target/release/xsa
+3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw
+63bb635e128e00d06037eaef5ce9e83d343cc622509b155d010789e4a20654ac  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map/seps.bin
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/m20-gate-V03kCt/control/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/direct/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/profile/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme2n1/erikg/m20-gate-V03kCt/final/bucket/index
+
+direct vs control: entire container cmp=identical, explicit member bytes compared (5,15,20)
+profile vs control: entire container cmp=identical, explicit member bytes compared (5,15,20)
+bucket vs control: entire container cmp=identical, explicit member bytes compared (5,15,20)
+m5 bytes=13679143 sha256=48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c
+m15 bytes=37192 sha256=d7103edb59054a004bceb1ecf54e179d6ff84129c0d1a5e535ab207217098667
+m20 bytes=6680272 sha256=16bd1dba34e7c79898a90c557d5eb1745fa6214df26085cd814d97322a7cbcf9
+
+## Fixture owner differences
+doc blocks 6104 min 0 median 2.0 max 16 mean 2.7121559633027523
+prefix blocks 390627 min 0 median 8.0 max 254 mean 8.116517803428847
+
+## Tests
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.823s
+
+OK
+test build_pfp::forward::tests::forward_dense_starts_giant_and_end ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 121 filtered out; finished in 0.00s
+forward positions=100000504 logical_bytes=900004491 raw_zeroed=true
+test build_pfp::forward::tests::forward_real_columns_raw_zeroed ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 121 filtered out; finished in 2.51s
