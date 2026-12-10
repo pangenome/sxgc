@@ -63,7 +63,8 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             assert more['ranges'] > one['ranges'] and one['shared_groups'] == more['shared_groups']
             assert more['lower_resident_bytes'] == 0
             if len(os.sched_getaffinity(0)) >= 2:
-                parallel = lift('parallel', 2, 4<<20)
+                # The 192 KB tape fits two lanes' combined read grant, not one lane's share.
+                parallel = lift('parallel', 2, 1<<20)
                 assert parallel['lower_resident_bytes'] == 8*n
             print(f"ranges {one['ranges']} -> {more['ranges']}; {owned} offsets counted/routed/ordered; {n} ranks identical")
         if refuse:
