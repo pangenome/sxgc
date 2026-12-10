@@ -2658,6 +2658,8 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let record = fs::OpenOptions::new().create(true).append(true).open(&journal_at)
         .map_err(|e| format!("{}: {e}", journal_at.display()))?;
     launch.record(record).map_err(|e| format!("{}: {e}", journal_at.display()))?;
+    // The finisher records its actual witness backing (including mmap fallback).
+    std::env::set_var("XSA_CHECKPOINT_JOURNAL", &journal_at);
     for path in &stale {
         let _ = fs::remove_file(path);
     }
