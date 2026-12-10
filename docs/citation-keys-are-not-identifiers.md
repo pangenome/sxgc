@@ -44,3 +44,11 @@ This limitation applies to *citation-key* consumers. It does not affect
 exact byte matching, placement statistics, or document attribution,
 which are keyed by text position and have their own (different)
 limitations.
+
+## Supersession convention (append-only)
+
+The 18.7 % above is explicitly the **pre-extraction** figure. When the
+citing organisation's re-extraction settles, the corrected number is
+appended here as a new dated section that names what it supersedes —
+the figure is never silently edited in place, so a reader can see
+exactly which measurement produced which claim.
