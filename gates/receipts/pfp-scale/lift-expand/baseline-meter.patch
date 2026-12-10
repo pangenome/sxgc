@@ -1,0 +1,49 @@
+--- a/lift.cpp
++++ b/lift.cpp
+@@ -107,6 +107,11 @@
+     }
+ };
+
++struct Meter {
++  double wall=omp_get_wtime(), cpu=[] { struct rusage r{}; getrusage(RUSAGE_THREAD,&r); return r.ru_utime.tv_sec + r.ru_stime.tv_sec + (r.ru_utime.tv_usec+r.ru_stime.tv_usec)*1e-6; }();
++  std::array<U,6> io={proc_io("rchar"),proc_io("wchar"),proc_io("syscr"),proc_io("syscw"),proc_io("read_bytes:"),proc_io("write_bytes:")};
++  void report(const char* what) { Meter now; std::fprintf(stderr,"MEASURE %s wall=%.5f owner_cpu=%.5f",what,now.wall-wall,now.cpu-cpu); for(int k=0;k<6;++k) std::fprintf(stderr," %lu",now.io[k]-io[k]); std::fprintf(stderr,"\n"); }
++};
+ // Wall clock per phase. Lanes and units are reported from INSIDE the region:
+ // a stage that is handed 32 workers but runs a 2-lane team is slower, not
+ // parallel, and only the team size shows it.
+@@ -143,7 +148,7 @@
+     U fixed=base+workers*cp*sizeof(Page)+ip*sizeof(IdPage);
+     fits(fixed+sizeof(Item),memory,"page caches + one slot");
+     U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
+-    View view(c,refs,q,inv); t_view=clock.lap();
++    std::fprintf(stderr,"CACHE pages=%lu cp=%lu ip=%lu\n",pages,cp,ip); View view(c,refs,q,inv); t_view=clock.lap();
+     std::vector<Cache> caches; caches.reserve(workers);
+     for (U j=0;j<workers;++j) caches.push_back({lower,8*c.n,std::vector<Page>(cp)});
+     std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
+@@ -221,13 +226,13 @@
+             std::array<U,66> edge{};for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
+             // Bottom-up merge of the sorted slices: O(n log lanes) comparisons,
+             // not the O(n lanes) a left fold would pay on the hot range.
+-            for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
++            Meter merge; for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
+                 U mid=edge[k+step],end=edge[std::min<U>(k+2*step,per[i])];
+                 if (edge[k]<mid && mid<end)
+                     std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
+             }
+-            U before=rank;view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],out,rank,shared);
+-            check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
++            merge.report("merge");Meter rank_work; U before=rank;view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],out,rank,shared);
++            rank_work.report("induce");check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
+         }
+         double t_exp=clock.lap(); t_expand+=t_exp;
+         {   double worst=0,sum=0; U nonempty=0,units=0;
+@@ -242,7 +247,7 @@
+                 slots,nr,units,nonempty,worst,lanes?sum/lanes:0.0,t_lane,t_exp);
+         }
+     }
+-    out.finish(); t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
++    Meter flush;out.finish();flush.report("finish"); t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
+     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
+     std::fprintf(stderr,"PFP_LIFT_TIME view=%.3f count=%.3f plan=%.3f route=%.3f sort=%.3f expand=%.3f finish=%.3f"
+         " total=%.3f waves=%" PRIu64 " team_sum=%" PRIu64 " ranges=%zu slots=%" PRIu64 " extent=%" PRIu64 " workers=%" PRIu64 "\n",
