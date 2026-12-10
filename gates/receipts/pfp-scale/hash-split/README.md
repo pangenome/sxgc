@@ -2,6 +2,15 @@
 
 `xsa build --pfp RAW --docs-map MAP --naming=hash-split ...` selects this arm **only for the byte parse**. Omit the flag for shipped naming. To time the parse without building an index: `pfp_parse --naming=hash-split RAW EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES`. Neither invocation adopts another arm's parse receipt. A direct `pfp_parse` requires a fresh directory; it does not resume a partly written sort. The `xsa` driver only journals successful parses.
 
+**Result: both product gates passed.** Fresh shipped and flagged SXI2s compared equal byte-for-byte. No container or column pin was regenerated.
+
+| fixture | index bytes | SHA-256 (matches `PINS.md`) | evidence |
+|---|---:|---|---|
+| 100 MB | 91,598,584 | `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` | [column, vocab marker, posting-list and index comparisons](100m.log) |
+| 1 GB | 846,903,896 | `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b` | [same comparisons](1g.log) |
+
+[Fixture receipt](fixtures.log): forced collision/overflow gate, shipped parser and recursive inverse tests, CLI resume transitions. No true hash collision was observed on the two bank inputs; this is **not** the reason the algorithm is exact.
+
 ## What the current stage actually exchanges
 
 Shipped-line citations in this table refer to **`9e46186e`** (`git show 9e46186e:<path> | nl -ba`). LE u64 is used throughout. `N` is raw byte length, `M` the number of occurrences, `K` the number of exact types.
