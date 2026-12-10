@@ -4,10 +4,10 @@
 namespace pfp {
 constexpr U PAGE = 4096;
 struct Page { U key = UINT64_MAX; std::array<uint8_t,PAGE> bytes; };
-// A pointer lasts until this cache's next access. Use independent caches
-// when comparing two page spans. No map of the entire lower-level tape.
+// If the shared lower tape fits, no private pages are allocated. Otherwise
+// a page pointer lasts only until this lane's next cache access.
 struct Cache {
-    const File& f; U n; std::vector<Page> pages;
+    const File& f; U n; std::vector<Page> pages; const U* tape;
     const uint8_t* at(U p) {
         U key = p / PAGE;
         Page& page = pages[key % pages.size()];
@@ -16,7 +16,10 @@ struct Cache {
         }
         return page.bytes.data() + p % PAGE;
     }
-    U token(U i) { U x; std::memcpy(&x,at(i*sizeof(U)),sizeof(x)); return x; }
+    U token(U i) {
+        if (tape) return tape[i];
+        U x; std::memcpy(&x,at(i*sizeof(U)),sizeof(x)); return x;
+    }
 };
 
 // Scatter u64 values by original symbol/occurrence ordinal. Bounded
