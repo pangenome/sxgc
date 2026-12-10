@@ -1049,7 +1049,8 @@ fn wait_stages(commands: &[Vec<OsString>], children: &mut [Option<Child>], start
         // wait4 accounts every producer thread without a /proc sampling race.
         let producer = Path::new(&commands[index][0]).file_name().is_some_and(|s| s=="pfp_rows");
         let fused = commands[index].get(1).is_some_and(|s| s=="stream-finish");
-        let byte_parse = commands[index].len() == 6
+        let byte_parse = (commands[index].len() == 6
+            || commands[index].get(1).is_some_and(|s| s == "--naming=hash-split"))
             && Path::new(&commands[index][0]).file_name().is_some_and(|s| s == "pfp_parse");
         if producer || fused || byte_parse {
             let u = unsafe { usage.assume_init() };
