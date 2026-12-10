@@ -2712,6 +2712,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // An explicitly requested naming experiment must not adopt a fused parse
     // and report it as a measurement. Keep the default receipt unchanged.
     let parse_params = if a.hash_split { vec![("naming".into(), "hash-split".into())] } else { Vec::new() };
+    let split_receipt = journal.last("parse").is_some_and(|r| r.params.iter().any(|(key, _)| key == "naming"));
+    let requested_params = if !a.hash_split && split_receipt {
+        vec![("naming".into(), "msd_radix".into())]
+    } else { parse_params.clone() };
     // A legacy recursive inverse may have been induced from phrases compared
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
@@ -2773,7 +2777,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // the bytes its producer just wrote: a parse that re-derives identical columns
     // leaves the rank receipt true, and a parse whose bytes differ names them
     // (RESUME_INPUT_CHANGED) and takes the rank and the row producer with it.
-    let parse_ok = match journal.verdict("parse", &parse_params, &tmp) {
+    let parse_ok = match journal.verdict("parse", &requested_params, &tmp) {
         Ok(()) => {
             report_adopt(&journal, "parse");
             true
@@ -2792,15 +2796,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         let mut parse_cmd = vec![tool(&tools, "pfp_parse")];
         if a.hash_split { parse_cmd.push("--naming=hash-split".into()); }
         parse_cmd.extend([
-                path_arg(&raw),
-                path_arg(&cols),
-                workers.clone().into(),
-                grant.at("parse").to_string().into(),
-                // The parse owns the scratch alone: the key/inverse pair and the v10
-                // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
-                // cap and let it price its own peak composition (spilled runs and
-                // columns are live together) instead of inventing a fit check here.
-                budget.to_string().into(),
+            path_arg(&raw),
+            path_arg(&cols),
+            workers.clone().into(),
+            grant.at("parse").to_string().into(),
+            // The parse owns the scratch alone: the key/inverse pair and the v10
+            // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
+            // cap and let it price its own peak composition (spilled runs and
+            // columns are live together) instead of inventing a fit check here.
+            budget.to_string().into(),
         ]);
         phases.run("parse", &[parse_cmd])?;
         journal.append(Receipt::build("parse", &parse_out, &[(raw.clone(), raw_id.clone())], parse_params)?)?;

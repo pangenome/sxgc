@@ -87,6 +87,7 @@ template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,cons
     std::vector<Cell> buf(io_bytes/sizeof(Cell));
     U limit=std::min(m,(arena-io_bytes)/(sizeof(Type)+sizeof(Lex)));
     auto types=std::make_unique_for_overwrite<Type[]>(limit);
+    U read_before=proc_io("read_bytes");
     U k=0,head=0; Operands discover{},tails{},reunion{};
     Cell previous{}; bool have=false;
     each_cell(sorted,m,buf,[&](Cell x) {
@@ -104,6 +105,7 @@ template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,cons
         }
         ++types[r].count; previous=x; have=true;
     });
+    U read_after_discovery=proc_io("read_bytes");
     double discovery_sec=omp_get_wtime()-t; t=omp_get_wtime();
     U owned=0,coverage=0,placed=0,terms=0;
     {
@@ -129,6 +131,7 @@ template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,cons
         refs.flush();
     }
     check(coverage==words.n && placed==m && terms==1 && dict.size()==k*sizeof(Phrase),"hash-split naming coverage");
+    U read_after_lex=proc_io("read_bytes");
     double lex_sec=omp_get_wtime()-t; t=omp_get_wtime();
     U first=0,next=0,remaining=0,collision_groups=0;
     each_cell(sorted,m,buf,[&](Cell x) {
@@ -145,8 +148,9 @@ template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,cons
     check(next==k && !remaining,"hash-split reunion coverage"); scratch.live-=bytes;
     std::fprintf(stderr,"PFP_HASH_SPLIT types=%lu colliding_groups=%lu discovery_comparisons=%lu discovery_operand_bytes=%lu "
         "tail_comparisons=%lu tail_operand_bytes=%lu merge_comparisons=%lu merge_operand_bytes=%lu "
-        "sort_s=%.6f discovery_s=%.6f lexical_s=%.6f reunion_s=%.6f\n",k,collision_groups,discover.calls,discover.bytes,
-        tails.calls,tails.bytes,reunion.calls,reunion.bytes,a_sec,discovery_sec,lex_sec,omp_get_wtime()-t);
+        "discovery_proc_read=%lu lexical_proc_read=%lu reunion_proc_read=%lu sort_s=%.6f discovery_s=%.6f lexical_s=%.6f reunion_s=%.6f\n",k,collision_groups,discover.calls,discover.bytes,
+        tails.calls,tails.bytes,reunion.calls,reunion.bytes,read_after_discovery-read_before,read_after_lex-read_after_discovery,
+        proc_io("read_bytes")-read_after_lex,a_sec,discovery_sec,lex_sec,omp_get_wtime()-t);
     return {k,owned};
 }
 } // namespace pfp::hash_split

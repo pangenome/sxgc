@@ -228,8 +228,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         Map cuts,tape; cuts.open(ends,8*m); tape.open(ids,8*m,true);
         // Discovery and lexical tail refinement no longer walk text or ends
         // in position order. Do not discard their pages behind that walk.
-        for(Map* map:{&mapped,&cuts})if(::madvise(map->ptr,map->size,MADV_RANDOM))
-            std::fprintf(stderr,"pfp: PFP_ADVISE MADV_RANDOM: %s (continuing)\n",std::strerror(errno));
+        for(Map* map:{&mapped,&cuts})if(::madvise(map->ptr,map->size,MADV_NORMAL))
+            std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
         const hash_split::Words words{text,static_cast<const U*>(cuts.ptr),n};
         auto result=hash_split::name(words,m,dir,dict,static_cast<U*>(tape.ptr),workers,memory-fixed,scratch);
         cuts.close(); scratch.retire(dir/"occ.ends",ends);

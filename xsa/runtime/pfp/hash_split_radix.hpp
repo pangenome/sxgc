@@ -67,8 +67,9 @@ struct ChunkRadix {
     File& sorted; File& spool; U workers;
     std::vector<Cell> chunk,pool;
     Transfers io;
+    static constexpr U max_tile_rows=(U(4)<<30)/sizeof(Cell);
     ChunkRadix(File& a,File& b,U team,U m,U arena):sorted(a),spool(b),workers(team),
-        chunk(std::min(m,chunk_rows)),pool(std::min({m,(arena-chunk.size()*sizeof(Cell))/sizeof(Cell),U(1)<<28})) {}
+        chunk(std::min(m,chunk_rows)),pool(std::min({m,(arena-chunk.size()*sizeof(Cell))/sizeof(Cell),max_tile_rows})) {}
     void read(const File& f,U lo,Cell* p,U n) {
         f.read(lo*sizeof(Cell),p,n*sizeof(Cell)); io.read+=n*sizeof(Cell);
     }
@@ -102,9 +103,20 @@ struct ChunkRadix {
             Span g=groups[i];
             if(g.n>pool.size()) {
                 check(depth<16,"hash-split duplicate ordinal");
-                Counts cnt{};
-                scan(src,g,[&](Cell* p,U n){for(U z=0;z<n;++z)++cnt[digit(p[z],depth)];});
-                if(std::count(cnt.begin(),cnt.end(),0)==255)children(src,g.lo,cnt,depth+1);
+                Counts cnt{}; U dh=0,dl=0; Cell first{}; bool seen=false;
+                scan(src,g,[&](Cell* p,U n){
+                    if(!seen){first=p[0];seen=true;}
+                    for(U z=0;z<n;++z) {
+                        ++cnt[digit(p[z],depth)]; dh|=first.hash^p[z].hash; dl|=first.ordinal^p[z].ordinal;
+                    }
+                });
+                if(std::count(cnt.begin(),cnt.end(),0)==255) {
+                    check(dh || dl,"hash-split duplicate ordinal");
+                    unsigned varying=dh?std::countl_zero(dh)/8:8+std::countl_zero(dl)/8;
+                    // A hot phrase can have seven unary hash digits followed
+                    // by common ordinal digits. Don't refetch it for each.
+                    children(src,g.lo,cnt,varying);
+                }
                 else {
                     const File& dst=src.fd==sorted.fd?spool:sorted;
                     scatter(src,dst,g,depth,cnt); children(dst,g.lo,cnt,depth+1);
@@ -114,8 +126,11 @@ struct ChunkRadix {
             unsigned last=i+1;
             while(last<ng && groups[last].n<=pool.size()-g.n)g.n+=groups[last++].n;
             for(U z=0;z<g.n;z+=chunk_rows)read(src,g.lo+z,pool.data()+z,std::min(chunk_rows,g.n-z));
-            #pragma omp parallel for schedule(dynamic,1) num_threads(workers) if(last-i>1)
-            for(unsigned j=i;j<last;++j)cycle(pool.data()+(groups[j].lo-g.lo),groups[j].n,depth);
+            if(last==i+1)cycle(pool.data(),g.n,depth,workers);
+            else {
+                #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
+                for(unsigned j=i;j<last;++j)cycle(pool.data()+(groups[j].lo-g.lo),groups[j].n,depth);
+            }
             write(sorted,g.lo,pool.data(),g.n); i=last;
         }
     }
