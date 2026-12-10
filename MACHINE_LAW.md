@@ -19,7 +19,7 @@ infeasible.
 | observation | number |
 |---|---|
 | random bit-RMW into a bitmap (χ witness placement) | 5.8 ns @8 MB · 71 ns @128 MB · 492 ns @1.25 GB · 1,349 ns @4 GB |
-| χ witness gather, 100 GB build | **23.8 M page touches for 118 GB = 0.62 ms/page**, 14,788 s total (see note) |
+| χ witness gather, 100 GB build | **23.8 M pages = forward RAW page fills, NOT random faults** (audit-A correction, 2026-12-10); the permuted accesses are the `phrases.ref` lookups (41.7 B), the `at[]` offset probes (27 B) and the lexical-slot destination writes (27 B across 324.5 M pages), 14,788 s total |
 | χ bitmap in a 100 GB build (baseline) | n/8 = 12.5 GB, one random RMW per row, ~2.1 µs/row |
 | container build share of the 100 GB wall | 89–93 % at every scale measured |
 | naming sort share of the same wall | 0.8–1.5 % |
