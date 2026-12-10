@@ -2,6 +2,8 @@
 // No RAW argument, SA(P) sort, or LCP required. Only dictionary offsets enter
 // the finite-key sort. Occurrences are already ordered within each Q word.
 #include "pages.hpp"
+#include "lift_buckets.hpp"
+#include <optional>
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
 #include <chrono>
@@ -80,7 +82,8 @@ struct View {
         if (lu!=lv) return lu<lv?-1:1;
         return int(ue)-int(ve);
     }
-    void expand(Item* a,Item* end,Cache& ids,Scatter& out,U& rank,U& shared) const {
+    template<class Sink>
+    void expand(Item* a,Item* end,Cache& ids,Sink& out,U& rank,U& shared) const {
         while (a!=end) {
             Item* b=a+1;
             while (b!=end && !compare(*a,*b,ids)) ++b;
@@ -179,7 +182,12 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     }
     t_route=clock.lap();
     check(routed==extent && post.size()==wire,"ID posting extent");
-    File inverse(dest,true); inverse.resize(8*c.n); Scatter out{inverse,c.n,std::vector<IdPage>(ip)};
+    File inverse(dest,true); inverse.resize(8*c.n);
+    std::optional<Scatter> scatter;
+    std::optional<LiftBuckets> buckets;
+    const char* mode=std::getenv("XSA_PFP_LIFT_BUCKETS");
+    if (mode && std::string_view(mode)=="1") buckets.emplace(inverse,c.n,ip*sizeof(IdPage));
+    else scatter.emplace(inverse,c.n,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
     for (U lo=0,hi;lo<ranges.size();lo=hi) {
@@ -236,7 +244,9 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
                 if (edge[k]<mid && mid<end)
                     std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
             }
-            U before=rank;view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],out,rank,shared);
+            U before=rank;
+            auto expand=[&](auto& sink){view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],sink,rank,shared);};
+            if (buckets) expand(*buckets); else expand(*scatter);
             check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
         }
         double t_exp=clock.lap(); t_expand+=t_exp;
@@ -252,7 +262,8 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
                 slots,nr,units,nonempty,worst,lanes?sum/lanes:0.0,t_lane,t_exp);
         }
     }
-    out.finish(); t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
+    if (buckets) buckets->finish(); else scatter->finish();
+    t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
     std::fprintf(stderr,"PFP_LIFT_TIME view=%.3f count=%.3f plan=%.3f route=%.3f sort=%.3f expand=%.3f finish=%.3f"
         " total=%.3f waves=%" PRIu64 " team_sum=%" PRIu64 " ranges=%zu slots=%" PRIu64 " extent=%" PRIu64 " workers=%" PRIu64 "\n",

@@ -10,6 +10,7 @@ import re
 import struct
 import sys
 import tempfile
+from unittest.mock import patch
 from pfp_parse import model, run, trigger
 
 ROOM = 64 << 20
@@ -38,9 +39,11 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             assert [direct[j] for j in sorted(range(n),key=lambda j:values[j:])] == list(range(1,n+1))
         cap = 16*owned+8*n
 
-        def lift(name, workers, mem):
+        def lift(name, workers, mem, bucketed=False):
             out = root/name
-            log = run([tools/'pfp_lift', p, q, out, workers, mem, cap])
+            with patch.dict(os.environ, XSA_PFP_LIFT_BUCKETS=str(int(bucketed))):
+                log = run([tools/'pfp_lift', p, q, out, workers, mem, cap])
+            assert (b'PFP_LIFT_BUCKETS ' in log) == bucketed
             assert u64(out) == direct
             counts = dict((k.decode(),int(v)) for k,v in re.findall(rb'([a-z_]+)=(\d+)',log))
             assert counts['counted'] == counts['routed'] == counts['ordered'] == owned
@@ -50,6 +53,9 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             return counts
 
         one = lift('result', 1, ROOM)
+        bucketed = lift('bucketed', 1, ROOM, bucketed=True)
+        assert (root/'bucketed').read_bytes() == (root/'result').read_bytes()
+        assert bucketed['placement_bytes'] == 8*n
         if shared: assert one['shared_groups'] > 0, one
         if vary:
             # The cut scan overlaps by whole ID symbols (not bytes); compare
@@ -60,6 +66,9 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             for column in ('parse.u64', 'phrases.ref', 'census'):
                 assert (parallel/column).read_bytes() == (q/column).read_bytes()
             more = lift('small', 1, 512<<10)
+            tight = lift('small-bucketed', 1, 512<<10, bucketed=True)
+            assert tight['buckets'] > 1 and n % tight['block_slots']  # short final block
+            assert (root/'small-bucketed').read_bytes() == (root/'small').read_bytes()
             assert more['ranges'] > one['ranges'] and one['shared_groups'] == more['shared_groups']
             assert more['lower_resident_bytes'] == 0
             if len(os.sched_getaffinity(0)) >= 2:
