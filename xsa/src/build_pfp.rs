@@ -65,6 +65,7 @@ options:
                         of a cgroup memory.max when one exists; an explicit size
                         is an upper bound the stages respect, never a required
                         declaration)
+  --vocab=buckets       experimental source/destination range-bucket vocab writer
   --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
   --consumers C         in-process run encoding on one unsharded product; omit for
                         the original piped single chain (1..64, limited by CPU affinity)
@@ -267,6 +268,7 @@ struct Options {
     consumers: Option<usize>,
     scanners: Option<usize>,
     hash_split: bool,
+    bucket_vocab: bool,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
     verbose: bool,
@@ -689,6 +691,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut consumers = None;
     let mut scanners = None;
     let mut hash_split = false;
+    let mut bucket_vocab = false;
     let mut band_concurrency = None;
     let mut band_memory = None;
     let mut verbose = false;
@@ -764,6 +767,12 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 scanners = Some(value("--scanners")?.to_str().and_then(|v| v.parse::<usize>().ok())
                     .filter(|n| (2..=64.min(affinity())).contains(n))
                     .ok_or_else(|| usage("--scanners exceeds available CPUs or is outside 2..64".into()))?);
+            }
+            "--vocab" => {
+                if value("--vocab")? != "buckets" {
+                    return Err(usage("--vocab expects buckets (omit for shipped vocab)".into()));
+                }
+                bucket_vocab = true;
             }
             "--naming" => {
                 if value("--naming")? != "hash-split" {
@@ -917,6 +926,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     Ok(Options {
         scanners,
         hash_split,
+        bucket_vocab,
         consumers,
         source,
         output: output.unwrap(),
@@ -2849,17 +2859,26 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // workspaces retire, without changing their grant or census decision.
     let vocab = cols.join("vocab");
     let k = refs_len / 24;
-    let vocab_params = vec![("k".to_string(), k.to_string())];
+    let mut vocab_params = vec![("k".to_string(), k.to_string())];
+    if a.bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
+    // Keep the default receipt unchanged, but switching back must exercise it.
+    let mut requested_vocab = vocab_params.clone();
+    if !a.bucket_vocab && journal.last("vocab").is_some_and(|r| r.params.iter().any(|(key, _)| key == "writer")) {
+        requested_vocab.push(("writer".into(), "gather".into()));
+    }
     let tape_sha = sha256_file(&tape)?;
     let refs_sha = sha256_file(&refs)?;
-    match journal.verdict("vocab", &vocab_params, &tmp) {
+    match journal.verdict("vocab", &requested_vocab, &tmp) {
         Ok(()) => report_adopt(&journal, "vocab"),
         Err(why) => {
             report_rerun("vocab", &why);
             if vocab.exists() {
                 fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
             }
-            phases.run("vocab", &[vec![tool(&tools, "pfp_parse"), "vocab".into(), path_arg(&raw), path_arg(&cols)]])?;
+            let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
+            let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
+            if a.bucket_vocab { cmd.push(grant.at("vocab").to_string().into()); }
+            phases.run("vocab", &[cmd])?;
             let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
             let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
             let (_, sha, bytes) = &receipt.outputs[0];
