@@ -1,0 +1,33 @@
+    Finished `release` profile [optimized] target(s) in 2m 04s
+XSA_IDENTITY version=0.1.0 git=ef5324ea11dcf15550a3b1457ed4028355ed46fd source_sha256=51e1d016b58290c94afec5e7b5bc307bb7fc0469a22ba4ef837fe8712c103d9b bundle=9c88535c63084d783bb9c6e31ccfa11f06c1bbdfb8c862ecfe19f940fb4f29a3 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+build --pfp: vocab 0.468s
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/item3-vocab-gates.Mu6wVl/gather/index
+command_wall_s=45.90 max_rss_kib=2219628
+XSA_IDENTITY version=0.1.0 git=ef5324ea11dcf15550a3b1457ed4028355ed46fd source_sha256=51e1d016b58290c94afec5e7b5bc307bb7fc0469a22ba4ef837fe8712c103d9b bundle=9c88535c63084d783bb9c6e31ccfa11f06c1bbdfb8c862ecfe19f940fb4f29a3 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_VOCAB_BUCKETS k=2689467 bytes=138465988 source_ranges=2 target_ranges=1 source_pages=24374 source_bytes=99832567 fragments=2689467 request_spool=64547208 payload_spool=159981716 block=1048576
+build --pfp: vocab 1.093s
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/item3-vocab-gates.Mu6wVl/buckets/index
+command_wall_s=44.52 max_rss_kib=2217612
+direct_vocab_cmp=equal
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.790s
+
+OK
+vocab-buckets: full words, overlap, duplicates, range splits and refusal passed
+gates_done
+member=m1 cmp=equal bytes=35967704 sha256=2e97605dd6a00b151091e45f39f092b28c26b59fb72c57373ade12d15ba4eecc
+member=m5 cmp=equal bytes=13679143 sha256=48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c
+member=m4 cmp=equal bytes=12 sha256=0da64314dec135e73e86cba36a52479f4664f4b2b93ae87c9ff1834e9456298e
+member=m7 cmp=equal bytes=256 sha256=37b01d647470df1b5770e277427021b37465ea2c6d75e08d17ef4dda517b49d3
+member=m10 cmp=equal bytes=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+member=m11 cmp=equal bytes=4830960 sha256=cf383d1fe4b5d301e966fe4aeff89634a54cc47da3b313797d3ac75c5967981c
+member=m12 cmp=equal bytes=306720 sha256=9caf232e24a36ea74acffae93e6a2f728e492716eb284f8cb5237dda55e84397
+member=m13 cmp=equal bytes=30095856 sha256=7e6c1bf1b8aa3bda6406f3be7df8b89a55c66843a4b0304699dea3a76b65e56c
+member=m20 cmp=equal bytes=6680272 sha256=16bd1dba34e7c79898a90c557d5eb1745fa6214df26085cd814d97322a7cbcf9
+member=m15 cmp=equal bytes=37192 sha256=d7103edb59054a004bceb1ecf54e179d6ff84129c0d1a5e535ab207217098667
+container cmp=equal bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c pin=exact
