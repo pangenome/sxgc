@@ -2553,11 +2553,11 @@ struct SweepImpl {
     // ---- I4: the run-stream log (empty unless XSA_FINISH_CHI_DUMP is set) -----
     int dumpFd = -1;
     std::vector<ChiRunRecord> dumpBuf;
-    explicit SweepImpl(uint64_t nNorm, Sink sink = {})
+    explicit SweepImpl(uint64_t nNorm, Sink sink = {}, bool allowDump = true)
         : n(nNorm), bigN(nNorm), emitWitness(std::move(sink)) {
         for (int c = 0; c < 256; ++c) { rr_len[c] = -1; rr_pos[c] = 0; rr_act[c] = false; }
         heapInit();
-        openDumpIfAsked();
+        if (allowDump) openDumpIfAsked();
     }
     // Opened once per process: the inline product path constructs exactly one
     // SweepImpl, and a second one (a selftest, a replayed group) must not
@@ -6389,6 +6389,10 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     return 0;
 }
 } // namespace assembler
+
+#ifdef XSA_ROW_LIBRARY
+#include "range_finish.hpp"
+#endif
 
 #ifndef XSA_ROW_LIBRARY
 int main(int argc, char** argv) {

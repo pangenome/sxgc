@@ -92,7 +92,12 @@ with tempfile.TemporaryDirectory() as tmp:
     for stage in ['agc', 'parse', 'rank', 'emit']:
         assert f'RESUME_ADOPT stage={stage} ' in again, again
     assert 'BUILD_ALREADY_DONE' in again and 'AGC_ADAPTER ' not in again, again
-    assert journal.read_bytes() == before and hashlib.sha256(direct.read_bytes()).hexdigest() == PIN
+    # Adoption does not rewrite receipts, but every launch (even a complete
+    # adoption) records its checked binary identity. Require that precise delta.
+    identities = [line for line in before.splitlines(keepends=True) if line.startswith(b'XSA_IDENTITY ')]
+    assert len(identities) == 1 and before.startswith(identities[0]) and identities[0].endswith(b'\n')
+    assert journal.read_bytes() == before + identities[0], 'adoption must append exactly its original identity line'
+    assert hashlib.sha256(direct.read_bytes()).hexdigest() == PIN
 
 print(f'build --agc: manual identity, stats (2 contigs, n=46), conflicts and resume passed; '
       f'sha256={PIN} wall_s={time.monotonic() - start:.3f}')

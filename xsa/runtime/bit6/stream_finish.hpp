@@ -447,6 +447,7 @@ struct RowRange {
     // the m1 block grid, not on run openings, so most boundaries continue a run.
     bool end_fresh = true;
     std::string carry_in, carry_out, chi_fragment, witness_budget_file;
+    const Frame* mapped_rows = nullptr; // validated private range file, exactly [from,to)
 };
 
 // THE CORPUS' CODE ASSIGNMENT, in one place: a run's symbol is the v10 code of
@@ -862,7 +863,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     }
     if (group) bitmap.emplace(n,range.chi_fragment,WitnessBitmap::SPARSE_FILE);
     else bitmap.emplace(n,scratch,true,witness_budget);
-    SweepImpl<WitnessBatch> sweep(n,WitnessBatch{&*bitmap,-1});
+    SweepImpl<WitnessBatch> sweep(n,WitnessBatch{&*bitmap,-1},!range.mapped_rows);
     if (carried) {
         sweep.m=carry.m; sweep.p=carry.p; sweep.p_sa_last=carry.p_sa_last;
         sweep.previous_interior=carry.previous_interior; sweep.first=carry.first;
@@ -893,12 +894,13 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
             return;
         }
+        if (range.mapped_rows) { blocks.add(run); sweep.advance(run,top,interior); return; }
         double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);
         if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
         spend_add+=m-s;spend_sweep+=now_s()-m;
     }};
     double t_begin=now_s(),spend_read=0,spend_row=0;
-    std::vector<Frame> packet(131072);   // 1.5 MiB per read: fewer syscalls, deeper readahead
+    std::vector<Frame> packet(range.mapped_rows ? 0 : 131072);   // 1.5 MiB per read: fewer syscalls, deeper readahead
     // Rows that ARRIVED. The single-stream arm is told its count (`--rows 0:n` is the
     // whole corpus) and reads exactly to `to`; a BAND's rows end at EOF, because the
     // cut that ends a band happens after the band's writer is spawned, so its count is
@@ -941,6 +943,10 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             spend_row+=now_s()-s;
             if(ctx && !enc) ctx->rows(ctx->state,rank-take,packet.data(),take);
         }
+    } else if (range.mapped_rows) {
+        const double s=now_s();
+        for (uint64_t i=0; i<to-from; ++i) row(range.mapped_rows[i],from+i);
+        spend_row=now_s()-s;
     } else {
         // THE BAND ARM IS EOF-TERMINATED. Read whole rows until end of file, then hold
         // the arrived count against the fold's. Trailing bytes that are not whole rows,
@@ -1022,7 +1028,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     if (group) {
         // A group consumes rows only: the m20/m15 trailer is the context
         // worker's and a group has no trailer of its own yet.
-        char extra;pf_check(::read(0,&extra,1)==0,"a group's rows must end the input");
+        if (!range.mapped_rows) { char extra;pf_check(::read(0,&extra,1)==0,"a group's rows must end the input"); }
     } else if (ctx) {
         char extra; pf_check(::read(0,&extra,1)==0,"extra ordered rows before fused context trailer");
         ContextTrailer t{};
@@ -1073,6 +1079,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f scan_dispatch=%.6f"
                 " drain_finish=%.6f chi=%.6f tail=%.6f runs=%" PRIu64 " rows_n=%" PRIu64 "\n",
                 now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,sweep_finish_s,chi_s,now_s()-s,blocks.runs,n);
+    } else if (range.mapped_rows) {
+        fprintf(stderr,"XSA_RANGE_WRITER from=%" PRIu64 " to=%" PRIu64 " runs=%" PRIu64
+                " scan=%.6f total=%.6f\n",from,to,blocks.runs,spend_row,now_s()-t_entry);
     } else {
         fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f rows=%.6f add=%.6f sweep=%.6f"
             " sweep_finish=%.6f chi=%.6f tail=%.6f runs=%llu rows_n=%llu\n",
