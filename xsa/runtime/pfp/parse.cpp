@@ -3,6 +3,7 @@
 #include <sys/mman.h>
 #include "naming_radix.hpp"
 #include "hash_split.hpp"
+#include "vocab_buckets.hpp"
 #include <type_traits>
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
@@ -154,12 +155,17 @@ struct PositionGather {
 // ID, including its trigger overlap (except the terminal word). Walk the tape
 // in occurrence order; only the representative named in phrases.ref requests
 // source pages. Destination writes scatter by type, never by occurrence.
-void materialize_vocab(const fs::path& path,const fs::path& dir) {
+void materialize_vocab(const fs::path& path,const fs::path& dir,U bucket_memory=0) {
     File raw(path),refs(dir/"phrases.ref"),ids(dir/"parse.u64"),out(dir/"vocab",true);
     U n=raw.size(),k=refs.size()/sizeof(Phrase),m=ids.size()/sizeof(U);
     check(n && n<(U(1)<<43) && k && k<=m && m<=n && refs.size()==k*sizeof(Phrase) && ids.size()==8*m,"vocab geometry");
-    Map source,dict,tape;source.open(raw,n);dict.open(refs,refs.size());tape.open(ids,ids.size());
+    Map source,dict,tape;source.open(raw,n);dict.open(refs,refs.size());
     const Phrase* ref=static_cast<const Phrase*>(dict.ptr);
+    if(bucket_memory) {
+        PositionGather gather{source,{}};
+        materialize_bucket_vocab(dir,ref,out,n,m,k,bucket_memory,gather); return;
+    }
+    tape.open(ids,ids.size());
     const U* parse=static_cast<const U*>(tape.ptr);
     U size=8*(k+1);Writer<U> offsets{out,{}};
     for(U id=0;id<k;++id){auto [p,width,count]=ref[id];
@@ -394,6 +400,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
 int main(int argc,char** argv) try {
     using namespace pfp;
     if(argc==4 && std::string_view(argv[1])=="vocab") { materialize_vocab(argv[2],argv[3]); return 0; }
+    if(argc==5 && std::string_view(argv[1])=="vocab-buckets") {
+        U memory=number(argv[4]); check(memory,"missing bucket vocab workspace");
+        materialize_vocab(argv[2],argv[3],memory); return 0;
+    }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
     bool split=argc==7 && std::string_view(argv[1])=="--naming=hash-split";
     check(argc==6 || ids || split,"usage: pfp_parse [ids|--naming=hash-split] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES");

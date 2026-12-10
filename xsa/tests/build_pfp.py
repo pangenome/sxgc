@@ -105,6 +105,13 @@ with tempfile.TemporaryDirectory() as directory:
     log = run([*cmd, '-v']).stderr
     assert b'naming=msd_radix ' in log and index.read_bytes() == first, log
     assert b'--naming expects hash-split' in run([*cmd, '--naming=invalid'],False).stderr
+    # Switch the writer on already-banked columns, then switch it back. Neither
+    # arm may silently adopt the other arm's vocab; both publish exactly it.
+    bucket = run([*cmd, '--vocab=buckets', '-m', '2G', '-v']).stderr
+    assert b'PFP_VOCAB_BUCKETS ' in bucket and vocab.read_bytes() == expected_vocab, bucket
+    assert b'RESUME_ADOPT stage=vocab ' in run([*cmd, '--vocab=buckets', '-v']).stderr
+    assert b'PFP_VOCAB_GATHER ' in run([*cmd, '-v']).stderr and vocab.read_bytes() == expected_vocab
+    assert b'--vocab expects buckets' in run([*cmd, '--vocab=invalid'],False).stderr
     # A correct-size but corrupt type table is never adopted as an input.
     vocab.write_bytes(expected_vocab[:-1]+bytes([expected_vocab[-1]^1]))
     repaired = run([*cmd, '-v'])
