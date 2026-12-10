@@ -73,6 +73,13 @@ The container stores **no text**: counting and matching need nothing else, and
 commands that print bytes (`read`, `matches`, …) take `--corpus FILE` and refuse
 by name without it.
 
+If you key anything by **citation string**, read
+[docs/citation-keys-are-not-identifiers.md](docs/citation-keys-are-not-identifiers.md)
+first: ~7 % of citation keys in a real case-law table are ambiguous by
+construction and ~19 % of what opinions cite is absent from a table-shaped
+index, so recall and single-answer resolution have hard bounds that no naming
+work moves.
+
 ## What you can do with it
 
 ```sh
