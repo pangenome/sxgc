@@ -3,6 +3,7 @@
 //! the two metadata members. The stages are the bundled binaries; nothing in
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
 mod forward;
+mod m20;
 use crate::{ctx, die, docstarts};
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -2541,6 +2542,10 @@ fn input_dataset_source(
 
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
+    let m20_mode = m20::Mode::get().map_err(|e| Fail::Usage(e.to_string()))?;
+    if m20_mode != m20::Mode::Direct && (a.bands != 1 || a.consumers.is_some() || a.scanners.is_some()) {
+        return Err(Fail::Usage("XSA_M20_LOOKUPS experiment requires the single pipe (no consumers, scanners or shards)".into()));
+    }
     let launch = crate::identity::Launch::check(true, a.allow_stale_source).map_err(|e| Fail::Run(format!("{e:#}")))?;
     if a.verbose { launch.record(io::stderr().lock()).map_err(|e| e.to_string())?; }
     // THE MEMORY IS DISCOVERED, NOT DECLARED. `-m` is optional: without it each
@@ -2735,6 +2740,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
 
+    if m20_mode != m20::Mode::Direct || journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k, _)| k == "m20_lookups")) {
+        emit_params.push(("m20_lookups".into(), m20_mode.name().into()));
+    }
+
     let names_path = docs_map.join("names.tsv");
     let names = match fs::symlink_metadata(&names_path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound && !names_required => None,
@@ -2898,6 +2907,16 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         (inv.clone(), sha256_file(&inv)?),
     ];
     if !emit_ok {
+        if m20_mode == m20::Mode::Bucket {
+            let workspace = m20::workspace(n as usize + 1) as u64;
+            let scratch = 15 * (n + 1); // selectors + results, after retiring requests bucket by bucket
+            let grant = grant.at("m20");
+            let free = free_bytes(&tmp).ok_or_else(|| Fail::Run("m20: cannot determine scratch free bytes".into()))?;
+            phases.note(&format!("M20_BUCKET_PLAN rows={} workspace={workspace} grant={grant} scratch={scratch} free={free}", n + 1));
+            if workspace > grant || scratch > free {
+                return Err(Fail::Run(format!("m20 bucket workspace {workspace} (grant {grant}), additional scratch {scratch} (free {free}): does not fit")));
+            }
+        }
         if a.bands == 1 { retire_working_set(&tmp, PFP_COLUMNS)?; }
         let context_nav = forward::prepare(&cols, n as usize)?;
         phases.note(&format!("PFP_CONTEXT_NAV bytes={nav_bytes} occurrences={} raw_content_bytes=0", tape_len/8));
@@ -3259,6 +3278,15 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut packet = vec![0u8; 32768 * 12];
+    let mode = m20::Mode::get()?;
+    if mode != m20::Mode::Direct && range.is_some() {
+        return Err(io::Error::other("m20 experiment requires the complete rank stream"));
+    }
+    let dir = nav.and_then(|p| Path::new(p).parent());
+    let mut buckets = if mode == m20::Mode::Bucket {
+        Some(m20::Buckets::new(dir.ok_or_else(|| io::Error::other("m20 buckets require product navigation"))?, n + 1)?)
+    } else { None };
+    let mut profile = m20::Profile::default();
     let mut left: usize = left_hint as usize;
     let entry = std::time::Instant::now();
     let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
@@ -3269,17 +3297,20 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         input.read_exact(bytes)?;
         read_s += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
-        for r in bytes.chunks_exact(12) {
+        let positions = bytes.chunks_exact(12).map(|r| {
             let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
             let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
                 | (((tag as usize >> 9) & 2047) << 32);
-            if p > n {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "row position exceeds corpus",
-                ));
+            if p > n { return Err(io::Error::new(io::ErrorKind::InvalidData, "row position exceeds corpus")); }
+            Ok(p)
+        });
+        match mode {
+            m20::Mode::Direct => for p in positions { context_position(&mut trie, &text, &docs, p?); },
+            m20::Mode::Bucket => {
+                let bucket = buckets.as_mut().unwrap();
+                for p in positions { bucket.request(p?)?; }
             }
-            context_position(&mut trie, &text, &docs, p);
+            m20::Mode::Profile => profile.packet(positions, &text, &docs, &mut trie)?,
         }
         feed_s += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
@@ -3292,6 +3323,13 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
             io::ErrorKind::InvalidData,
             "extra ordered rows",
         ));
+    }
+    if let Some(buckets) = buckets {
+        let t = Instant::now();
+        buckets.finish(dir.unwrap(), &text, &docs, &mut trie, feed_s)?;
+        feed_s += t.elapsed().as_secs_f64();
+    } else if mode == m20::Mode::Profile {
+        profile.report(left_hint, feed_s);
     }
     let payload = if range.is_some() {
         let part = trie.finish_slice(left_hint, n as u64);

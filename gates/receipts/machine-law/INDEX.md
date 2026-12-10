@@ -11,7 +11,7 @@ the structure's storage order.**
 
 | # | site | structure | Pile exposure | verdict | replacement |
 |---|---|---|---|---|---|
-| 1 | finish, m20 | `Docs::at(p)` + `Prefix::Types::at(p)` per row — document and prefix lookups | **1.308 trillion of each** | violates | batch by block: accumulate rows per page-owner, resolve in block order |
+| 1 | finish, m20 | `Docs::at(p)` + `Prefix::Types::at(p)` per real row — document and prefix lookups | **1.308 trillion of each** (not faults) | violates | [opt-in single-pipe text buckets](m20-lookups.md): scan by position, replay by rank; price 15 B/row extra live scratch |
 | 2 | finish, m5 | χ witness bitmap, one random RMW per row | **316 B updates across 39.91 M bitmap pages** | violates | **range buckets — implemented, byte-identical (branch `chi-wip`)** |
 | 3 | parse, vocab | 27.02 B lexical-slot writes across 324.5 M pages; 41.68 B `phrases.ref` lookups across 158.3 M pages; 27.02 B `at[]` probes (216 GB) | vocab 1.33–1.55 TB | violates | bucket by destination range; or scan RAW once writing to bucketed lexical slots |
 | 4 | lift | rank induction `inverse_P[occ_start+offset] = ++rank` | **41.61 B placements into 81.27 M inverse pages** | violates | sort-then-scan on (target, rank), or blocked walk in destination order |
