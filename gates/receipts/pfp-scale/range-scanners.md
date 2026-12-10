@@ -102,7 +102,8 @@ at global runs 0 / 15,234,048 / 24,027,136 / 30,906,368. Writer totals were
 | one assembly | 1.167 s |
 
 **Contention:** 100 GB ladder active throughout; these are correctness-run
-observations only. No isolated 100 MB baseline, no speedup inferred. The
+observations only. A prior development run used the same inputs; no cache
+flush, no isolated 100 MB baseline, no speedup inferred. The
 next lane must run `gates/pfp_range_scan_1g.sh PATH/TO/xsa NEW_RECEIPT_DIR`
 only on an otherwise idle box. It refuses while `pgrep -f '[p]ile-head100'`
 finds the ladder. Fresh sequential baseline `--consumers 8` vs `--scanners`

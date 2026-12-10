@@ -24,6 +24,11 @@ for arm in consumers8 scanners2 scanners4 scanners8; do
             --pfp "$input/raw" --docs-map "$input/map" -T scratch -o index -m 8G -j 8 -v "${flag[@]}" >build.log 2>&1
         idle
         printf '%s  index\n' "$pin" | taskset -c 48-55 sha256sum -c - | tee pin.log
+        if [[ $arm == consumers8 ]]; then
+            grep -qF 'XSA_RUN_ENCODERS consumers=8 ' build.log
+        else
+            grep -qF "XSA_RANGE_FINISH scanners=${arm#scanners} " build.log
+        fi
         cat time.log
         grep -E 'XSA_(IDENTITY|RANGE_FINISH|FINISH_TIME)|build --pfp: (rows|emit) ' build.log > phases.log
     )
