@@ -67,3 +67,43 @@ at 71 %):
 4. **Measurement hygiene**: the 1 GB shard sweep run concurrently with
    the ladder produced walls that prove nothing (318 / 2,225 / 3,443 s
    for 1 / 4 / 8 scanners) — one measurement at a time, always.
+
+## The 10 Dec probes: the dial is exonerated, the scanner split does not pay, per-row cost is the suspect
+
+**Scanner split (1 GB, idle box, merged tree 05075113, all pins EXACT):**
+
+| arm | wall |
+|---|---|
+| `--consumers 8` (baseline) | **240.7 s** |
+| `--scanners 4` | 378.2 s |
+| `--scanners 8` | 279.7 s |
+
+Splitting the scanner COSTS 1.6x at 1 GB (the 12 B/row spool plus
+per-scanner state verification outweigh the parallel gain). Lane
+parallelism is therefore NOT the emit's binding constraint, whatever
+it is worth at 100 GB. The emit itself is 222.7 s of the 240.7 s
+= 92.6% of the build at 1 GB, decomposed pre 40.1 + read 70.8 +
+scan_dispatch 100.1.
+
+**Dial probe (10 GB, idle box, both pins EXACT):**
+
+| grant | arena | postings | wall | finish | ns/row |
+|---|---|---|---|---|---|
+| 96 G | 103 GB | 12.8 GB resident (limit 51.5) | 3,387 s | 3,173 s | 317 |
+| 380 G | 408 GB | 10.4 GB resident (limit 204) | 3,226 s | 2,846 s | 285 |
+
+The bigger dial is slightly FASTER and postings stay resident in both,
+so "the grant buys a slow arena" is refuted. Per-row cost at 10 GB is
+~285-317 ns regardless of dial.
+
+**The remaining discrepancy:** the killed 100 GB run emitted 10.02 G
+rows in 5 h 58 m of finish = ~2.1 us/row, ~7x the 10 GB cost. That run
+was CONTENDED (three lanes were building and testing alongside it), so
+scale and contention are confounded. A clean 100 GB rung on an idle box
+is the only measurement that separates them; it was started
+2026-12-10T14:3xZ with nothing else running.
+
+**Correction to an earlier claim in this receipt's session:** the
+container write rate is NOT a progress proxy - rows are buffered and
+written at assembly, so "1.5 MB/s => 11.8 h left" was wrong. The rows
+counter is the progress signal.
