@@ -37,6 +37,14 @@ with tempfile.TemporaryDirectory() as directory:
         assert f'XSA_ASSEMBLE groups={k} '.encode() in log, log
         assert (root/str(k)).read_bytes() == reference, k
         assert not list((root/f'scratch.{k}').rglob('scan-ranges'))
+    # A forced off-grid/in-run cut must never publish. Retrying the SAME
+    # scratch retires the abandoned row spool, not the adopted columns.
+    build('retry', ['--scanners', '2'], False, {'XSA_PFP_CUT_INSIDE_RUN': '1'})
+    build('retry', ['--scanners', '2'])
+    assert (root/'retry').read_bytes() == reference
+    for arm, flags in [('single10', []), ('ranges10', ['--scanners', '3'])]:
+        build(arm, flags, env={'XSA_SA_STRIDE': '10'})
+    assert (root/'single10').read_bytes() == (root/'ranges10').read_bytes()
     for flags in (['--scanners', '0'], ['--scanners', '2', '--consumers', '1'],
                   ['--scanners', '2', '--shards', '2']):
         assert b'--scanners' in build('refused', flags, False)
