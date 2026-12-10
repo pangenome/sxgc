@@ -24,6 +24,15 @@ def main(front):
         d = Path(tmp)
         raw = d / 'input'
         team = min(4, len(os.sched_getaffinity(0)))
+        # Empty padded prefix words must not erase length, trailing zeroes or
+        # the terminal discriminator. Include a single-word, zero-cut input.
+        for num, text in enumerate((b'\x00', b'a'*65537, b','*32, (b'a'+b'\x00'*15)*17 + b'Z')):
+            raw.write_bytes(text)
+            left, right = d/f'edge-{num}-shipped', d/f'edge-{num}-split'
+            left.mkdir(); right.mkdir()
+            run([front, raw, left, 1, 8 << 20, 64 << 20])
+            run([front, '--naming=hash-split', raw, right, 1, 8 << 20, 64 << 20])
+            same(left, right, ['parse.u64', 'phrases.ref', 'histogram'])
         shipped, split, forced = [d / name for name in ('shipped', 'split', 'forced')]
         for out in (shipped, split, forced):
             out.mkdir()
@@ -58,6 +67,9 @@ def main(front):
         for key in ('dfs_read', 'dfs_written'):
             assert int(re.search(key.encode() + rb'=(\d+)', log)[1]) > 16 * len(ends), log
         same(shipped, forced, ['parse.u64', 'phrases.ref'])
+        for line in log.decode().splitlines():
+            if line.startswith(('PFP_HASH_SORT ', 'PFP_HASH_SPLIT ')):
+                print('forced:', line)
 
         # A cold-A design still needs K resident types. A dial too small for
         # B must refuse by name, never fall back to the shipped algorithm.

@@ -1,0 +1,18 @@
+
+scale=100m
+/tmp/naming-gate.Hf2AfZ/shipped-100m/log:XSA_IDENTITY version=0.1.0 git=dd9a615016c593b0ecc930b7addb277805214a0b source_sha256=700b3d098f835fc34f99a495402492eab86e4117d9ff2dcd2f69a518cfb7bd8a bundle=715c790e92f609bb65047c24b99cdd68f35d1e0b0179640976433a360d6574d4 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+/tmp/naming-gate.Hf2AfZ/hash-split-100m/log:XSA_IDENTITY version=0.1.0 git=df5d9d0cd20ec097e6e5370c98cf83772d9de7a4-dirty source_sha256=c284500f54a61e8128a045c484e987bf694f65441253b3373bae2bd1a7025c90 bundle=daf0591c6c01c03dc52eaa6c1a93935823ac41aacab98103011cfa3d44dee91c features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=49540 max_residual=3367 external_merge_passes=0 scan_s=0.129526 root_s=0.055640 radix_s=0.036378 gather_s=0.030560 name_s=0.077866 scratch_peak=216734744 scratch_final=89913504 scratch_over=16733738
+PFP_HASH_SORT cells=3170531 record_bytes=16 tile_bytes=50728496 largest_root_bytes=248112 spool_written=50728496 placement_read=50728496 placement_written=50728496 dfs_read=50728496 dfs_written=50728496
+PFP_HASH_SPLIT types=2689467 colliding_groups=0 discovery_comparisons=481064 discovery_operand_bytes=16828998 tail_comparisons=1366252 tail_operand_bytes=61969632 merge_comparisons=0 merge_operand_bytes=0 discovery_proc_read=0 lexical_proc_read=0 reunion_proc_read=0 sort_s=0.191892 discovery_s=0.141966 lexical_s=0.416507 reunion_s=0.069027
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=hash-split scan_s=0.098443 scratch_peak=166006248 scratch_final=89913504 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=2.787289 pipeline_elapsed_s=0.957217 cores=2.912 peak_rss_kib=253264
+cmp=equal file=parse.u64 bytes=25364248 sha256=b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e
+cmp=equal file=phrases.ref bytes=64547208 sha256=0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc
+cmp=equal file=histogram bytes=2048 sha256=a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+cmp=equal file=inverse bytes=25364248 sha256=afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67
+cmp=equal file=vocab bytes=138465988 sha256=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+cmp=equal file=derived_postings bytes=25364248 sha256=0af4d643367c5ce72cf644f7d0f44e8cc1465041916bf6bfdfde8b659780d98d
+cmp=equal file=index bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c pin=exact

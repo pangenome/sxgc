@@ -1,0 +1,7 @@
+PASS lexical tape, first references, census, histogram, parse suffix ranks, MSD naming and refusals
+ranges 3 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges and refusal
+forced: PFP_HASH_SORT cells=75000 record_bytes=16 tile_bytes=393216 largest_root_bytes=1200000 spool_written=1200000 placement_read=1200000 placement_written=1200000 dfs_read=6897152 dfs_written=3448576
+forced: PFP_HASH_SPLIT types=4 colliding_groups=1 discovery_comparisons=149997 discovery_operand_bytes=11499720 tail_comparisons=2 tail_operand_bytes=128 merge_comparisons=150001 merge_operand_bytes=11500092 discovery_proc_read=0 lexical_proc_read=0 reunion_proc_read=0 sort_s=0.007474 discovery_s=0.001780 lexical_s=0.000028 reunion_s=0.001616
+PASS shipped columns/vocab; forced collisions, cross-chunk run, DFS overflow, resident-type refusal
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
