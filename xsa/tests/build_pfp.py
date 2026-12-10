@@ -36,8 +36,8 @@ with tempfile.TemporaryDirectory() as directory:
     (d/'seps.bin').write_bytes(struct.pack('<4sIII4Q',b'XSEP',1,1,64,3,len(text)+9,1,0)
                                 +struct.pack('<3IQ',0,cuts[1],cuts[2]-cuts[1],0))
     cmd = [xsa,'build','--pfp',raw,'--docs-map',d,'-T',scratch,'-o',index,'-j','1']
-    def run(argv,ok=True):
-        p = sp.run(argv,capture_output=True,timeout=60)
+    def run(argv,ok=True,env=None):
+        p = sp.run(argv,capture_output=True,timeout=60,env=env)
         assert (p.returncode==0)==ok,(p.returncode,p.stdout,p.stderr)
         return p
     assert b'xsa build --pfp' in run([xsa,'build','--help']).stdout
@@ -89,6 +89,13 @@ with tempfile.TemporaryDirectory() as directory:
     digest = hashlib.sha256(expected_vocab).hexdigest()
     k = (cols/'phrases.ref').stat().st_size//24
     assert f'PFP_VOCAB k={k} bytes={len(expected_vocab)} sha={digest}' in (entries[0]/'checkpoint.journal').read_text()
+    # Swapping m20 lookup order must exercise the requested arm, even on
+    # banked columns. The results (including the embedded map) do not vary.
+    for mode in ('bucket', 'profile', 'direct'):
+        log = run([*cmd, '-v'], env=dict(os.environ, XSA_M20_LOOKUPS=mode)).stderr
+        assert b'RESUME_ADOPT stage=emit ' not in log and index.read_bytes() == first, log
+        if mode != 'direct':
+            assert f'M20_LOOKUP_TIME mode={mode} '.encode() in log, log
     # A switch of naming implementation must exercise it, not adopt the other
     # arm's receipt. Within an arm, normal resume semantics are unchanged.
     log = run([*cmd, '--naming=hash-split', '-v']).stderr

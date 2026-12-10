@@ -133,6 +133,33 @@ impl Prefix {
             Self::Types { n, .. } => *n,
         }
     }
+    // One directory probe per nonempty bucket; then one tape ID and one
+    // vocab offset per occurrence fragment, not per position. The borrowed
+    // type includes eight bytes of overlap even at the bucket edge.
+    pub(super) fn visit_range(&self, first: usize, end: usize, mut visit: impl FnMut(usize, &[u8])) {
+        if first == end { return; }
+        match self {
+            Self::Raw(raw) => {
+                for p in first..end { visit(p, &raw[p..(p + 9).min(raw.len())]); }
+            }
+            Self::Types { tape, nav, vocab, n } => {
+                let mut ord = word(nav, tape.len() / 8 + 1 + first / PAGE);
+                while word(nav, ord + 1) <= first { ord += 1; }
+                let mut p = first;
+                while p < end {
+                    let start = word(nav, ord);
+                    let stop = end.min(word(nav, ord + 1));
+                    let base = word(vocab, word(tape, ord));
+                    for pos in p..stop {
+                        let off = base + (pos - start);
+                        visit(pos, &vocab[off..off + 9.min(n - pos)]);
+                    }
+                    ord += 1;
+                    p = stop;
+                }
+            }
+        }
+    }
     pub(super) fn at(&self, p: usize) -> &[u8] {
         let take = (self.len() - p).min(9);
         if take == 0 {
@@ -176,6 +203,11 @@ mod tests {
         zero.as_file().set_len(text.len() as u64).unwrap();
         let name = nav.path().to_str().unwrap().to_string();
         let prefix = Prefix::open(zero.path().to_str().unwrap(), Some(&name)).unwrap();
+        for start in (0..text.len()).step_by(1117) {
+            prefix.visit_range(start, (start + 1117).min(text.len()), |p, bytes| {
+                assert_eq!(bytes, &text[p..(p + 9).min(text.len())], "range position {p}");
+            });
+        }
         let mut bytes = 0u64;
         for p in 0..=text.len() {
             let got = prefix.at(p);
