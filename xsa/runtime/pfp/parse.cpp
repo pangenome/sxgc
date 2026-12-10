@@ -2,6 +2,7 @@
 #include "pages.hpp"
 #include <sys/mman.h>
 #include "naming_radix.hpp"
+#include "hash_split.hpp"
 #include <type_traits>
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
@@ -190,7 +191,7 @@ void reserve(const File& f,const char* name,U bytes) {
     }
 }
 
-template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U workers,U memory,U cap) {
+template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U workers,U memory,U cap,bool split=false) {
     constexpr bool ids_level=std::is_same_v<Symbol,U>;
     File raw(path); U bytes=raw.size(),n=bytes/sizeof(Symbol);
     check(bytes%sizeof(Symbol)==0,"partial input symbol");
@@ -223,6 +224,20 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
     }
     double scan_s=omp_get_wtime()-t0,t=omp_get_wtime();
+    if constexpr(!ids_level) if(split) {
+        Map cuts,tape; cuts.open(ends,8*m); tape.open(ids,8*m,true);
+        // Discovery and lexical tail refinement no longer walk text or ends
+        // in position order. Do not discard their pages behind that walk.
+        for(Map* map:{&mapped,&cuts})if(::madvise(map->ptr,map->size,MADV_NORMAL))
+            std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
+        const hash_split::Words words{text,static_cast<const U*>(cuts.ptr),n};
+        auto result=hash_split::name(words,m,dir,dict,static_cast<U*>(tape.ptr),workers,memory-fixed,scratch);
+        cuts.close(); scratch.retire(dir/"occ.ends",ends);
+        std::fprintf(stderr,"PFP_PARSE bytes=%lu count_passes=1 trigger_scans=1 occurrences=%lu words=%lu owned_offsets=%lu "
+            "naming=hash-split scan_s=%.6f scratch_peak=%lu scratch_final=%lu scratch_over=%lu\n",
+            n,m,result.k,result.owned,scan_s,scratch.peak,scratch.live,scratch.over);
+        return;
+    }
     // The trigger scan counted first digits in contiguous TEXT stripes. Each
     // stripe now appends to its private slice of each root bucket: root scatter
     // and key extraction are the same pass, with no spare occurrence array.
@@ -380,8 +395,9 @@ int main(int argc,char** argv) try {
     using namespace pfp;
     if(argc==4 && std::string_view(argv[1])=="vocab") { materialize_vocab(argv[2],argv[3]); return 0; }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
-    check(argc==6 || ids,"usage: pfp_parse [ids] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES");
+    bool split=argc==7 && std::string_view(argv[1])=="--naming=hash-split";
+    check(argc==6 || ids || split,"usage: pfp_parse [ids|--naming=hash-split] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES");
     if (ids) { ++argv; parse<U>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5])); }
-    else parse<uint8_t>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5]));
+    else { if(split)++argv; parse<uint8_t>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5]),split); }
     return 0;
 } catch (const std::exception& e) { pfp::fail(e.what()); }

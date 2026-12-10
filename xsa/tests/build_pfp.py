@@ -89,6 +89,15 @@ with tempfile.TemporaryDirectory() as directory:
     digest = hashlib.sha256(expected_vocab).hexdigest()
     k = (cols/'phrases.ref').stat().st_size//24
     assert f'PFP_VOCAB k={k} bytes={len(expected_vocab)} sha={digest}' in (entries[0]/'checkpoint.journal').read_text()
+    # A switch of naming implementation must exercise it, not adopt the other
+    # arm's receipt. Within an arm, normal resume semantics are unchanged.
+    log = run([*cmd, '--naming=hash-split', '-v']).stderr
+    assert b'naming=hash-split ' in log and b'PFP_HASH_SPLIT types=' in log and index.read_bytes() == first, log
+    assert b'PFP_CHILD_USAGE stage=pfp_parse ' in log
+    assert b'RESUME_ADOPT stage=parse ' in run([*cmd, '--naming=hash-split', '-v']).stderr
+    log = run([*cmd, '-v']).stderr
+    assert b'naming=msd_radix ' in log and index.read_bytes() == first, log
+    assert b'--naming expects hash-split' in run([*cmd, '--naming=invalid'],False).stderr
     # A correct-size but corrupt type table is never adopted as an input.
     vocab.write_bytes(expected_vocab[:-1]+bytes([expected_vocab[-1]^1]))
     repaired = run([*cmd, '-v'])
