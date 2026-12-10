@@ -65,6 +65,7 @@ options:
                         of a cgroup memory.max when one exists; an explicit size
                         is an upper bound the stages respect, never a required
                         declaration)
+  --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
   --consumers C         in-process run encoding on one unsharded product; omit for
                         the original piped single chain (1..64, limited by CPU affinity)
   --shards N            shard-parallel emission: the row stream is split into N
@@ -264,6 +265,7 @@ struct Options {
     sort_memory: Option<u64>,
     bands: usize,
     consumers: Option<usize>,
+    hash_split: bool,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
     verbose: bool,
@@ -684,6 +686,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut sort_memory = None;
     let mut bands = 1usize;
     let mut consumers = None;
+    let mut hash_split = false;
     let mut band_concurrency = None;
     let mut band_memory = None;
     let mut verbose = false;
@@ -754,6 +757,12 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = value(&name)?;
                 let v = v.to_string_lossy();
                 sort_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument -m/--sort-memory: {m}")))?);
+            }
+            "--naming" => {
+                if value("--naming")? != "hash-split" {
+                    return Err(usage("--naming expects hash-split (omit for shipped naming)".into()));
+                }
+                hash_split = true;
             }
             "--consumers" => {
                 let v = value("--consumers")?;
@@ -896,6 +905,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         return Err(usage("--consumers selects the unsharded stream; omit it with --shards > 1".into()));
     }
     Ok(Options {
+        hash_split,
         consumers,
         source,
         output: output.unwrap(),
@@ -2699,7 +2709,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // Only what changes the bytes is recorded. The memory grant and the thread
     // count are absent on purpose: they change the schedule, not the product, so
     // reissuing with a different -m or -j adopts the same stage outputs.
-    let no_params: Vec<(String, String)> = Vec::new();
+    // An explicitly requested naming experiment must not adopt a fused parse
+    // and report it as a measurement. Keep the default receipt unchanged.
+    let parse_params = if a.hash_split { vec![("naming".into(), "hash-split".into())] } else { Vec::new() };
     // A legacy recursive inverse may have been induced from phrases compared
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
@@ -2761,7 +2773,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // the bytes its producer just wrote: a parse that re-derives identical columns
     // leaves the rank receipt true, and a parse whose bytes differ names them
     // (RESUME_INPUT_CHANGED) and takes the rank and the row producer with it.
-    let parse_ok = match journal.verdict("parse", &no_params, &tmp) {
+    let parse_ok = match journal.verdict("parse", &parse_params, &tmp) {
         Ok(()) => {
             report_adopt(&journal, "parse");
             true
@@ -2777,10 +2789,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         // directory is retired rather than its three recorded files.
         fs::remove_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
         fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
-        phases.run(
-            "parse",
-            &[vec![
-                tool(&tools, "pfp_parse"),
+        let mut parse_cmd = vec![tool(&tools, "pfp_parse")];
+        if a.hash_split { parse_cmd.push("--naming=hash-split".into()); }
+        parse_cmd.extend([
                 path_arg(&raw),
                 path_arg(&cols),
                 workers.clone().into(),
@@ -2790,9 +2801,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 // cap and let it price its own peak composition (spilled runs and
                 // columns are live together) instead of inventing a fit check here.
                 budget.to_string().into(),
-            ]],
-        )?;
-        journal.append(Receipt::build("parse", &parse_out, &[(raw.clone(), raw_id.clone())], no_params.clone())?)?;
+        ]);
+        phases.run("parse", &[parse_cmd])?;
+        journal.append(Receipt::build("parse", &parse_out, &[(raw.clone(), raw_id.clone())], parse_params)?)?;
     }
     // The bitmap can open before the row producer retires its inputs.
     let bitmap = (n + 8) / 8;
