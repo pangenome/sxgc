@@ -5,6 +5,7 @@
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
 #include <chrono>
+#include <memory>
 
 namespace pfp {
 namespace {
@@ -140,12 +141,21 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     fits(base,memory,"upper navigation + controls"); U room=memory-base, pages=ceildiv(8*c.n,PAGE);
     U cp=std::min(pages,std::max<U>(1,room/(3*workers*sizeof(Page))));
     U ip=std::min(pages,std::max<U>(1,room/(3*sizeof(IdPage))));
-    U fixed=base+workers*cp*sizeof(Page)+ip*sizeof(IdPage);
+    // Spend the private read caches' combined grant on a single immutable P
+    // when it fits. All lanes then read IDs directly, including during expand.
+    U read_budget=workers*cp*sizeof(Page);
+    U resident_bytes=8*c.n<=read_budget?8*c.n:0;
+    U fixed=base+(resident_bytes?resident_bytes:read_budget)+ip*sizeof(IdPage);
     fits(fixed+sizeof(Item),memory,"page caches + one slot");
     U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
     View view(c,refs,q,inv); t_view=clock.lap();
+    std::unique_ptr<U[]> tape;
+    if (resident_bytes) {
+        tape=std::make_unique_for_overwrite<U[]>(c.n);
+        lower.read(0,tape.get(),resident_bytes);
+    }
     std::vector<Cache> caches; caches.reserve(workers);
-    for (U j=0;j<workers;++j) caches.push_back({lower,8*c.n,std::vector<Page>(cp)});
+    for (U j=0;j<workers;++j) caches.push_back({lower,8*c.n,std::vector<Page>(resident_bytes?0:cp),tape.get()});
     std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
     view.offsets(caches[0],[&](Offset,U id,U f){auto& cell=cells[bin(id)];++cell.count;cell.mass+=f;++counted;});
     t_count=clock.lap();
@@ -250,7 +260,8 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         t_view+t_count+t_plan+t_route+t_sort+t_expand+t_finish,waves,team_seen,ranges.size(),slots,extent,workers);
     std::fprintf(stderr,"PFP_LIFT lower=%" PRIu64 " upper=%" PRIu64 " words=%" PRIu64 " ranges=%zu slots=%" PRIu64
         " counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64 " shared_groups=%" PRIu64 " ranks=%" PRIu64
-        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 "\n",c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item));
+        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " lower_resident_bytes=%" PRIu64 "\n",
+        c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes);
 }
 }
 }
