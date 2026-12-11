@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MEM legacy and v1 positions wire parity. Usage: mem_serve.py PATH/TO/xsa"""
+"""MEM serve wire parity. Usage: mem_serve.py PATH/TO/xsa [BASELINE_XSA]"""
 import json
 from pathlib import Path
 import struct
@@ -31,7 +31,104 @@ def serve(cmd, queries, *options):
     return replies
 
 
-def main(xsa):
+def check_rungs(cmd, queries, corpus, doc1_start):
+    # File mode supplies the independent suffix scan. A naive suffix array of
+    # this tiny ASCII tape (virtual END first) gives the actual interval bounds.
+    sa = sorted(range(len(corpus) + 1), key=lambda p: corpus[p:])
+    k = 3
+    depths = [5, 80, 10, 1, 8, 10, 9]  # unsorted, clamped and repeated
+    ladder = ['--rungs', ','.join(map(str, depths))]
+    for minimum in [4, 8]:
+        flags = ['--min-len', str(minimum)]
+        for query in queries:
+            def hit(depth):
+                suffix = query[-depth:]
+                data = sp.check_output([*cmd, suffix, *flags, '-k', str(k), '--limit', str(k),
+                                        '--jsonl'], stderr=sp.PIPE)
+                if not data:
+                    return len(suffix), 0, 0, 0, 0, 0, []
+                obj = json.loads(data)
+                start, size = obj['query_start'], obj['query_len']
+                pattern = suffix[start:start + size]
+                rows = [i for i, p in enumerate(sa) if corpus.startswith(pattern, p)]
+                l, r = rows[0], rows[-1] + 1
+                assert obj['occurrences'] == r - l and obj['positions'] == sa[l:min(l + k, r)]
+                return len(suffix), start + len(query) - len(suffix), size, l, r, r - l, obj['positions']
+
+            full = hit(len(query))
+            entries = [hit(depth) for depth in depths]
+            for pos, v2, docs in [(False, False, False), (True, False, False), (True, True, True)]:
+                def positions(offsets):
+                    n = len(offsets)
+                    fields = U32.pack(n) + (U32.pack(0) if v2 else b'')
+                    fields += struct.pack(f'<{n}Q', *offsets)
+                    if docs:
+                        fields += struct.pack(f'<{n}Q', *(p >= doc1_start for p in offsets))
+                    return fields
+
+                expected = LEGACY.pack(full[2], full[1], full[5])
+                if pos:
+                    expected += positions(full[-1])
+                expected += U32.pack(len(entries))
+                for entry in entries:
+                    expected += struct.pack('<IIIQQQ', *entry[:-1])
+                    expected += positions(entry[-1]) if pos else U32.pack(0)
+                opts = (['--positions', '-k', str(k)] if pos else [])
+                if docs:
+                    opts += ['--positions-v2', '--with-docs']
+                reply, = serve(cmd, [query], *flags, *ladder, *opts)
+                assert reply == expected, (query, minimum, opts, entries, reply, expected)
+
+
+def check_filters(cmd, doc1_start):
+    q = b'??sunlight'
+    base = ['--positions', '--positions-v2']
+    # Derive the per-row LF eligibility independently from the shipped v1 lane.
+    # Compare exact bytes for the full window and a rung, including filter
+    # counts *up to the Kth surviving offset*, not over the whole interval.
+    for budget in [None, 31, 1, 0]:
+        lf = [] if budget is None else ['--positions-lf-budget', str(budget)]
+        ref, = serve(cmd, [q], '--positions', '-k', '100', *lf)
+        n, = U32.unpack_from(ref, 16)
+        eligible = struct.unpack(f'<{n}Q', ref[20:])
+        if budget is None:
+            assert len(eligible) == 11 and eligible[-1] >= doc1_start  # doc 0 first
+        for opts, reject, k in [
+            (['--exclude-doc', '0'], lambda p: p < doc1_start, 1),
+            (['--exclude-doc', '0', '--exclude-doc', '1'], lambda p: True, 2),
+            (['--exclude-radius-pos', '20:10'], lambda p: 10 <= p <= 30, 3),
+            (['--exclude-radius-pos', '0:20'], lambda p: p <= 20, 3),
+            (['--exclude-radius-pos', f'{2**64-1}:{2**64-1}'], lambda p: True, 3),
+            (['--exclude-doc', '1', '--exclude-radius-pos', '20:0'],
+             lambda p: p >= doc1_start or p == 20, 9),
+            (['--exclude-doc', '0', '--exclude-radius-pos', '20:0'],
+             lambda p: p < doc1_start or p == 20, 2),
+        ]:
+            kept = []
+            filtered = 0
+            for p in eligible:
+                if reject(p):
+                    filtered += 1
+                else:
+                    kept.append(p)
+                    if len(kept) == k:
+                        break
+            # Exercise v2 filters with and without the independent docs column.
+            for docs in [False, True]:
+                args = ['--with-docs'] if docs else []
+                reply, = serve(cmd, [q], *base, '-k', str(k), *args, *opts, *lf, '--rungs', '8')
+                n = len(kept)
+                block = struct.pack(f'<II{n}Q', n, filtered, *kept)
+                if docs:
+                    block += struct.pack(f'<{n}Q', *(p >= doc1_start for p in kept))
+                expected = ref[:16] + block + U32.pack(1)
+                assert reply.startswith(expected)
+                depth, start, size, l, r, width = struct.unpack_from('<IIIQQQ', reply, len(expected))
+                assert (depth, start, size, r - l, width) == (8, 2, 8, 11, 11)
+                assert reply[len(expected) + 36:] == block
+
+
+def main(xsa, baseline=None):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         docs = root / 'input'
@@ -84,7 +181,7 @@ def main(xsa):
             offsets = struct.unpack(f'<{count}Q', reply[20:])  # exact size, no trailing bytes
             assert count <= min(k, width) and len(set(offsets)) == count
             assert all(corpus[p:p + length] == q[start:start + length] for p in offsets)
-# S=0 is legal and means anchor-only rows: every returned offset is
+        # S=0 is legal and means anchor-only rows: every returned offset is
         # still a valid occurrence, but the producer may find none.
         unwalked = bounded(0)
         for q, legacy, reply in zip(queries, base, unwalked):
@@ -105,7 +202,25 @@ def main(xsa):
         # A unique hit can have zero returned positions (distinct from a miss).
         assert capped[1] == base[1] + U32.pack(0)
 
+        if baseline:
+            old_cmd = [baseline, 'mem', index]
+            for flags in [[], options, [*options, '--positions-lf-budget', '0'],
+                          [*options, '--positions-lf-budget', '31']]:
+                assert serve(old_cmd, queries, *flags) == serve(cmd, queries, *flags)
+
+        check_rungs(cmd, queries, corpus, len(first))
+        check_filters(cmd, len(first))
+
         for options, data, error in [
+            (['--serve', '--rungs', '8,0'], b'', b'positive byte depths'),
+            (['--serve', '--rungs', '3,'], b'', b'positive byte depths'),
+            (['sunlight', '--rungs', '1'], b'', b'requires --serve'),
+            (['--serve', '--positions-v2'], b'', b'requires --serve --positions'),
+            (['--serve', '--positions', '--with-docs'], b'', b'--positions-v2'),
+            (['--serve', '--positions', '--exclude-doc', '0'], b'', b'--positions-v2'),
+            (['--serve', '--positions', '--positions-lf-budget', '0', '--exclude-radius-pos', '1:1'],
+             b'', b'--positions-v2'),
+            (['--serve', '--positions', '--positions-v2', '--exclude-radius-pos', '1:-1'], b'', b'P:R'),
             (['--serve', '--positions'], U32.pack(0), b'zero-length query frame'),
             (['--serve', '--positions', '-k', '0'], b'', b'-k >= 1'),
             (['--serve', '-k', '1'], b'', b'requires --positions'),
@@ -119,8 +234,8 @@ def main(xsa):
         ]:
             p = sp.run([*cmd, *options], input=data, capture_output=True)
             assert p.returncode != 0 and not p.stdout and error in p.stderr, p
-    print('mem --serve: legacy prefixes, v1 positions (K=3, default 8), bounded-LF skip/continue, absolute offsets and refusals passed')
+    print('mem --serve: legacy/v1 parity, suffix rungs, v2 m15 docids, bounded-LF exclusion and refusals passed')
 
 
 if __name__ == '__main__':
-    main(str(Path(sys.argv[1]).resolve()))
+    main(*(str(Path(binary).resolve()) for binary in sys.argv[1:]))
