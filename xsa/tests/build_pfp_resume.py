@@ -11,21 +11,29 @@ import sys
 import tempfile
 
 xsa = Path(sys.argv[1]).resolve()
+assert sys.argv[2:] in ([], ['--naming=typed'])
+typed = bool(sys.argv[2:])
+naming = ['--naming=typed', '--typed-scratch', '256M'] if typed else []
+workers = str(min(4, len(os.sched_getaffinity(0))))
 with tempfile.TemporaryDirectory(prefix='pfp;"resume%-') as tmp:
     root = Path(tmp)
     raw, out = root/'raw', root/'out'
     raw.write_bytes(b'banana bandana\0\n' * 120)
     (root/'seps.bin').write_bytes(struct.pack('<4sIII4QIQ', b'XSEP', 1, 0, 1, 1, raw.stat().st_size, 1, 0, 0, 0))
-    cmd = [xsa, 'build', '--pfp', raw, '--docs-map', root, '-o', out, '-j', '4', '-m', '256M', '-v']
+    cmd = [xsa, 'build', '--pfp', raw, '--docs-map', root, '-o', out, '-j', workers, '-m', '256M', '-v', *naming]
     def build(ok=True):
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         assert (p.returncode == 0) == ok, p.stderr
         return p.stderr
     first = build()
     assert 'PFP_VOCAB k=' in first
+    if typed:
+        assert all(first.count(f'build --pfp: typed {stage} ') == 1 for stage in ('scan', 'name', 'types', 'tape', 'vocab'))
+        assert 'PFP_VOCAB_GATHER' not in first
     sha = hashlib.sha256(out.read_bytes()).digest()
     out.unlink()
     again = build()
+    assert 'build --pfp: typed' not in again and 'PFP_VOCAB_GATHER' not in again
     assert 'PFP_VOCAB k=' not in again, 'second vocab invocation: '+again
     assert [line.split()[1] for line in again.splitlines() if line.startswith('RESUME_ADOPT ')] == [
         'stage=parse', 'stage=rank', 'stage=vocab', 'stage=emit'], again
@@ -64,12 +72,12 @@ with tempfile.TemporaryDirectory() as tmp:
     cached = Path(os.getenv('XDG_CACHE_HOME', Path.home()/'.cache'))/'xsa'/bundle
     tools = root/'tools'
     tools.mkdir()
-    for tool in ('pfp_parse', 'stream_rank'):
+    for tool in ('pfp_parse', 'stream_rank', 'typed_tape'):
         (tools/tool).symlink_to(cached/tool)
     lift = tools/'pfp_lift'
     lift.write_text('#!/bin/sh\ncase "$3" in */columns/inverse) exit 31;; esac\nexec "$REAL_LIFT" "$@"\n')
     lift.chmod(0o700)
-    cmd = [xsa, 'build', '--pfp', raw, '--docs-map', root, '-o', out, '-j', '4', '-m', '256M', '-v']
+    cmd = [xsa, 'build', '--pfp', raw, '--docs-map', root, '-o', out, '-j', workers, '-m', '256M', '-v', *naming]
     failed = subprocess.run(cmd, capture_output=True, text=True, timeout=120,
                             env=dict(os.environ, XSA_PFP_TOOLS=str(tools), REAL_LIFT=str(cached/'pfp_lift')))
     assert failed.returncode and 'exited 31' in failed.stderr and not out.exists(), failed.stderr
@@ -78,7 +86,23 @@ with tempfile.TemporaryDirectory() as tmp:
     for stage in ('id-parse.1', 'id-parse.2', 'leaf.3', 'lift.2', 'rank.2'):
         assert f'PFP_STAGE\t{stage}\t' in before, before
     assert 'PFP_STAGE\tlift.1\t' not in before
+    if typed:
+        # Parked vocab is a parse output even before its ordinary vocab
+        # receipt exists. A damaged copy cannot be blessed on reissue.
+        vocab = journal.parent/'columns/vocab'
+        saved = vocab.read_bytes()
+        vocab.write_bytes(bytes([saved[0]^1])+saved[1:])
+        bad = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        assert bad.returncode and 'stage=parse field=output_sha256' in bad.stderr and str(vocab) in bad.stderr
+        vocab.write_bytes(saved)
+        # Lowering just the typed grant on resume must not loan the parked
+        # vocab's bytes to the unchanged recursive rank scheduler.
+        small = cmd.copy()
+        small[small.index('--typed-scratch')+1] = '1K'
+        refused = subprocess.run(small, capture_output=True, text=True, timeout=120)
+        assert refused.returncode and 'typed naming downstream does not fit' in refused.stderr
     log = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stderr
+    assert 'build --pfp: typed ' not in log
     assert all(f'RESUME_ADOPT stage={s} ' in log for s in ('parse', 'id-parse.1', 'rank.2')), log
     assert log.count('PFP_LIFT_TIME ') == 1 and 'PFP_LEAF level=' not in log, log
     assert 'PFP_STAGE\tlift.1\t' in journal.read_text()
@@ -89,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     raw, out = root/'document', root/'index'
     raw.write_bytes(b'one document')
-    cmd = [xsa, 'build', '--input', raw, '-o', out, '-j', '4', '-v']
+    cmd = [xsa, 'build', '--input', raw, '-o', out, '-j', workers, '-v']
     subprocess.run(cmd, capture_output=True, check=True, timeout=120)
     out.unlink()
     log = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120).stderr
