@@ -17,15 +17,15 @@
 // over the piece head/tail columns (heads/tails increase with the run
 // index - rows are in SA order - so the pieces ARE the sorted seed
 // columns). The slim's per-band topLCP/interiorMin hand off to the sweep
-// IN PROCESS (no agg file ever exists). Witness positions set bits in an
-// mmap-backed scratch file (one bit per corpus byte). Ascending set bits
-// stream directly into the existing m5 Elias-Fano sparse bitvector. m1 is Huffman-encoded
+// IN PROCESS (no agg file ever exists). Witness positions land in range
+// buckets, whose sorted union feeds the existing m5 Elias-Fano sparse bitvector. m1 is Huffman-encoded
 // from a final rlebwt re-scan (the repair replayed sample-free - the
 // normalized chars/lens are a deterministic function of the raw runs and
 // the class table). rlebwt is deleted after the container publishes
 // (unless --keep-rlebwt).
 #include "sxi_format.hpp"
 #include "finish_spool.h"
+#include "chi_witness_layout.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2837,30 +2837,117 @@ static int selftest_sweep_monoid() {
     return 0;
 }
 
-// ------------------------------------------------------ witness position bitmap
-// The sweep retains its interval-lifetime selection rule. Membership is keyed
-// by text position, not suffix rank. Ascending set bits feed the existing m5
-// Elias-Fano codec without an O(chi) vector or external comparison sort.
-//
-// OWN_FILE is the single-chain writer's own spool. SPARSE_FILE is the band mode:
-// one group's witnesses as ITS OWN append-only array of 8-byte text positions in
-// its band directory, and --assemble places every band's array into ONE bitmap
-// (xsa_finish.cpp, assembler::place_witnesses) and rescans it once, there.
-//
-// WHY THE FRAGMENT IS A POSITION ARRAY AND NOT A BIT RANGE OF A SHARED BITMAP.
-// The membership index is the TEXT POSITION, not the suffix rank (see the note
-// above this struct), so a group's witnesses are the positions of the rows whose
-// RANK is in its range -- spread over the whole [0,n). Two groups therefore set
-// bits in the same bytes, and the union is a genuine OR of unordered sets, not a
-// placement of disjoint bit ranges into a byte-aligned bitmap.
-//
-// THE RMW RACE the old SHARED_FILE shape depended on being serialized away: a set
-// is `bits[v>>3] |= mask`, a read-modify-write of a byte two processes can share,
-// so two writers that touch one byte concurrently lose a bit. Writers were only
-// ever safe because they ran one at a time; per-band ownership is what makes them
-// independent, and a sparse array needs no read-modify-write at all.
+// Range buckets are private scratch. Unlink on open: a killed attempt must not
+// leave hundreds of position files behind, and concurrent bands share no fd.
+static int chi_temp(const std::string& prefix) {
+    std::string path = prefix + ".chi-XXXXXX";
+    int fd = ::mkostemp(path.data(), O_CLOEXEC);
+    pf_check(fd >= 0, "create chi scratch " + path);
+    pf_check(!::unlink(path.c_str()), "unlink chi scratch " + path);
+    return fd;
+}
+
+struct WitnessBuckets {
+    struct Bucket {
+        size_t pending = 0;
+        uint64_t written = 0;
+        int fd = -1;
+        ~Bucket() { if (fd >= 0) ::close(fd); }
+    };
+    static constexpr size_t bufferValues = chi_witness::buffer_values;
+    static constexpr uint64_t sortLimit = 1ull << 28; // 2 GiB of positions
+    const std::string prefix;
+    const uint64_t base, width;
+    std::vector<Bucket> buckets;
+    const size_t capacity, bufferBytes;
+    uint64_t* buffers;
+    bool resident;
+    WitnessBuckets(const std::string& p, uint64_t lo, uint64_t w, size_t count, bool ram = true)
+        : prefix(p), base(lo), width(w), buckets(count), capacity(chi_witness::buffer_length(w)),
+          bufferBytes(capacity*count*8), resident(ram) {
+        void* map=MAP_FAILED;
+        if (ram) map=::mmap(nullptr,bufferBytes,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+        if (map==MAP_FAILED) {
+            resident=false;
+            int fd=chi_temp(prefix);
+            pf_check(!::ftruncate(fd,bufferBytes),"size chi bucket append buffers");
+            map=::mmap(nullptr,bufferBytes,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
+            ::close(fd);
+            pf_check(map!=MAP_FAILED,"map chi bucket append buffers");
+        }
+        buffers=static_cast<uint64_t*>(map);
+    }
+    ~WitnessBuckets() { ::munmap(buffers,bufferBytes); }
+    WitnessBuckets(const WitnessBuckets&)=delete;
+    WitnessBuckets& operator=(const WitnessBuckets&)=delete;
+    void flush(Bucket& b, const uint64_t* pending) {
+        if (b.fd < 0) b.fd = chi_temp(prefix);
+        pf_write_full(b.fd, pending, b.pending*8, "chi bucket");
+        b.written += b.pending; b.pending=0;
+    }
+    void add(uint64_t v) {
+        const uint64_t x = v-base, k = buckets.size();
+        // floor(x*k/width) places integer positions in [i*width/k,(i+1)*width/k).
+        // The narrow multiply covers the whole Pile.
+        size_t i = width <= UINT64_MAX/k ? x*k/width : uint64_t(__uint128_t(x)*k/width);
+        Bucket& b = buckets[i];
+        uint64_t* pending=buffers+i*capacity;
+        pending[b.pending++]=v;
+        if (b.pending==capacity) flush(b,pending);
+    }
+    // Each range feeds the encoder before the next range is sorted.
+    template<class Emit> uint64_t drain_sorted(Emit& emit, uint64_t limit = sortLimit) {
+        uint64_t unique = 0;
+        for (size_t i=0; i<buckets.size(); ++i) {
+            Bucket& b = buckets[i];
+            const uint64_t count = b.written + b.pending;
+            const uint64_t* pending=buffers+i*capacity;
+            if (!count) continue;
+            auto edge = [&](size_t j) -> uint64_t {
+                return base + uint64_t((__uint128_t(width)*j+buckets.size()-1)/buckets.size());
+            };
+            if (count <= limit) {
+                std::vector<uint64_t> values(count);
+                if (b.written) pf_pread_full(b.fd,values.data(),b.written*8,0,"chi bucket");
+                std::copy_n(pending,b.pending,values.begin()+b.written);
+                std::sort(values.begin(), values.end());
+                size_t distinct = std::unique(values.begin(), values.end()) - values.begin();
+                emit(values.data(), distinct);
+                unique += distinct;
+            } else if (edge(i+1)-edge(i) == 1) {
+                // Pathological duplicate fragment: every entry is this position.
+                uint64_t v = edge(i);
+                emit(&v, 1); ++unique;
+            } else {
+                // Skew is not a memory promise. Split only the oversized range,
+                // sequentially, until each sort fits even for adversarial input.
+                uint64_t w = edge(i+1)-edge(i);
+                WitnessBuckets sub(prefix, edge(i), w, std::min<uint64_t>(16,w),resident);
+                std::array<uint64_t,bufferValues> block;
+                for (uint64_t at=0; at<b.written;) {
+                    size_t z=std::min<uint64_t>(block.size(),b.written-at);
+                    pf_pread_full(b.fd,block.data(),z*8,at*8,"oversized chi bucket");
+                    for (size_t j=0; j<z; ++j) sub.add(block[j]);
+                    at+=z;
+                }
+                for (size_t j=0; j<b.pending; ++j) sub.add(pending[j]);
+                if (b.fd >= 0) { ::close(b.fd); b.fd=-1; }
+                unique += sub.drain_sorted(emit, limit);
+            }
+            if (b.fd >= 0) { ::close(b.fd); b.fd=-1; }
+        }
+        return unique;
+    }
+};
+
+// OWN_FILE builds a sorted set from buffered range streams. SPARSE_FILE is a
+// persistent per-band array in emission order. Only the legacy checkpoint and
+// bridge need an immediate membership answer (or the bitmap bytes themselves).
 struct WitnessBitmap {
-    enum Shape { OWN_FILE, SPARSE_FILE };
+    enum Shape { OWN_FILE, SPARSE_FILE, IMMEDIATE_BITMAP };
+    static Shape selected_shape() { return chi_witness::use_buckets() ? OWN_FILE : IMMEDIATE_BITMAP; }
+    std::unique_ptr<WitnessBuckets> buckets;
+    int replay = -1;
     uint64_t n, bytes, totalValues = 0, duplicates = 0;
     std::string path;
     int fd = -1;
@@ -2869,20 +2956,35 @@ struct WitnessBitmap {
     uint8_t* bits = nullptr;
     std::vector<uint64_t> delta;
     std::vector<uint64_t> pending;   // SPARSE_FILE's write buffer, flushed at 4096 positions
-    WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true, uint64_t resident_budget = 0)
+    WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true, uint64_t resident_budget = 0, Shape shape = selected_shape())
         : n(size), bytes(enabled ? size / 8 + (size % 8 != 0) : 0),
           path(prefix + ".chi-bitmap") {
         if (!bytes) return;
+        if (shape == OWN_FILE) {
+            bytes = 0;
+            buckets = std::make_unique<WitnessBuckets>(prefix,0,n,chi_witness::bucket_count(n),resident_budget!=0);
+            journal_shape("bucket",buckets->resident,buckets->buckets.size(),buckets->bufferBytes);
+            return;
+        }
+        pf_check(shape == IMMEDIATE_BITMAP, "unexpected witness storage");
         if (bytes <= resident_budget) {
             void* map = ::mmap(nullptr, size_t(bytes), PROT_READ | PROT_WRITE,
                                MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
             if (map != MAP_FAILED) {
                 bits = static_cast<uint8_t*>(map);
-                journal();
+                journal(); journal_shape("bitmap",true,0,bytes);
                 return;
             }
         }
         open_bitmap(finish_spool::enabled() ? O_TRUNC : O_EXCL, true);
+        journal_shape("bitmap",false,0,bytes);
+    }
+    static void journal_shape(const char* shape, bool ram, size_t count, uint64_t bufferBytes) {
+        char line[160];
+        snprintf(line,sizeof(line),"XSA_FINISH_WITNESS shape=%s backing=%s buckets=%zu buffer_bytes=%llu",
+                 shape,ram ? "ram" : "file",count,(unsigned long long)bufferBytes);
+        fprintf(stderr,"%s\n",line);
+        finish_spool::journal(line);
     }
     // A band's own witness fragment: this group's text positions, in emission
     // order, as they arrive. Truncated here, so a re-run of the band replaces its
@@ -2913,6 +3015,7 @@ struct WitnessBitmap {
     ~WitnessBitmap() { cleanup(); }
     bool add(uint64_t v) {
         pf_check(v < n, "witness out of range");
+        if (buckets) { buckets->add(v); ++totalValues; return true; }
         if (sparse) {
             pending.push_back(v); ++totalValues;
             if (pending.size() == pending.capacity()) flushFragment();
@@ -2926,7 +3029,41 @@ struct WitnessBitmap {
         if (finish_spool::enabled()) delta.push_back(v);
         return true;
     }
+    template<class Emit> void drain_buckets(Emit emit) {
+        uint64_t distinct = buckets->drain_sorted(emit);
+        pf_check(distinct <= totalValues, "chi bucket population");
+        duplicates = totalValues - distinct; totalValues = distinct;
+        fprintf(stderr, "XSA_FINISH_CHI_BUCKETS buckets=%zu entries=%llu duplicates=%llu bitmap_rmw=0\n",
+                buckets->buckets.size(), (unsigned long long)totalValues, (unsigned long long)duplicates);
+        buckets.reset();
+    }
+    // Only assembly needs a sorted replay: legal fragment overlaps make the
+    // EF width unknowable until we have counted the DISTINCT positions.
+    uint64_t seal_union(uint64_t placed) {
+        if (buckets) {
+            replay = chi_temp(path);
+            drain_buckets([&](const uint64_t* p, size_t z) { pf_write_full(replay,p,z*8,"sorted witness union"); });
+        }
+        pf_check(placed == totalValues + duplicates, "chi fragment union count");
+        const uint64_t overlaps = duplicates;
+        duplicates = 0; // strict m5 input is now the union, not the raw fragments
+        return overlaps;
+    }
     template<class Fn> void for_each_sorted(Fn fn) {
+        if (buckets) {
+            drain_buckets([&](const uint64_t* p, size_t z) { for (size_t i=0; i<z; ++i) fn(p[i]); });
+            return;
+        }
+        if (replay >= 0) {
+            std::array<uint64_t,WitnessBuckets::bufferValues> block;
+            for (uint64_t at=0; at<totalValues;) {
+                size_t z=std::min<uint64_t>(block.size(),totalValues-at);
+                pf_pread_full(replay,block.data(),z*8,at*8,"sorted witnesses");
+                for (size_t i=0; i<z; ++i) fn(block[i]);
+                at+=z;
+            }
+            return;
+        }
         if (!bytes) return;
         pf_check(::madvise(bits, size_t(bytes), MADV_SEQUENTIAL) == 0, "advise chi bitmap sequential");
         uint64_t count = 0, prev = 0;
@@ -2954,28 +3091,17 @@ struct WitnessBitmap {
         fprintf(stderr, "XSA_FINISH_CHI_BITMAP bytes=%llu mmap=%d peak_rss_kb=%llu entries=%llu duplicates=%llu storage=%s\n",
                 (unsigned long long)bytes, int(bits != nullptr), (unsigned long long)ru.ru_maxrss,
                 (unsigned long long)totalValues, (unsigned long long)duplicates,
-                sparse ? "fragment" : fd < 0 ? "anonymous" : "file");
-    }
-    // The union's count, for --assemble after it has placed every band's fragment
-    // into this bitmap: no group OR'd into it, so the popcount is the union's size
-    // and the per-process duplicate counter means nothing here.
-    void rescan() {
-        pf_check(bits && bytes, "rescan of an empty chi bitmap");
-        pf_check(::madvise(bits, size_t(bytes), MADV_SEQUENTIAL) == 0, "advise chi bitmap sequential");
-        uint64_t count = 0;
-        for (uint64_t byte = 0; byte < bytes; ++byte) count += uint64_t(__builtin_popcount(bits[byte]));
-        totalValues = count; duplicates = 0;
+                buckets || replay >= 0 ? "range-buckets" : sparse ? "fragment" : fd < 0 ? "anonymous" : "file");
     }
     void cleanup() {
+        buckets.reset();
+        if (replay >= 0) { ::close(replay); replay = -1; }
         if (bits) { ::munmap(bits, size_t(bytes)); bits = nullptr; }
         if (fd >= 0) { ::close(fd); fd = -1; if (owns) ::unlink(path.c_str()); }
     }
 };
 
-// Place ONE band's witness fragment into the union bitmap. Setting a bit is
-// idempotent, so a position two bands both selected -- or one band selected twice
-// -- is one witness in the union, exactly as the shared-file OR made it. The
-// fragment is this band's own file, read once, sequentially, by --assemble.
+// Append one band's positions. Deduplication happens after all fragments land.
 static uint64_t place_witnesses(WitnessBitmap& unionBits, const std::string& fragment) {
     int fd = ::open(fragment.c_str(), O_RDONLY | O_CLOEXEC);
     pf_check(fd >= 0, "open chi fragment " + fragment + ": " + std::strerror(errno));
@@ -3012,13 +3138,15 @@ struct WitnessBatch {
     }
 };
 
+static void selftest_bucket_m5(const std::string& prefix);
+
 static int selftest_witness_batch() {
     char dir[] = "/tmp/xsa-chi-bitmap-XXXXXX";
     pf_check(::mkdtemp(dir) != nullptr, "bitmap selftest directory");
     const std::string prefix = std::string(dir) + "/test";
     for (uint64_t n : {1ull, 2ull, 7ull, 8ull, 9ull, 17ull, 65535ull, 100003ull}) {
         for (uint64_t budget : {uint64_t(0), (n+7)/8}) {
-            WitnessBitmap bitmap(n, prefix, true, budget);
+            WitnessBitmap bitmap(n, prefix, true, budget, WitnessBitmap::IMMEDIATE_BITMAP);
             pf_check((bitmap.fd < 0) == (budget != 0), "bitmap selftest backing");
             WitnessBatch sink{&bitmap, -1};
             for (uint64_t i = n; i > 0; --i) { sink(i - 1); sink(i - 1); }
@@ -3032,7 +3160,7 @@ static int selftest_witness_batch() {
         pf_check(::access((prefix + ".chi-bitmap").c_str(), F_OK) != 0, "bitmap selftest cleanup");
     }
     {
-        WitnessBitmap bitmap(100003, prefix);
+        WitnessBitmap bitmap(100003, prefix, true, 0, WitnessBitmap::IMMEDIATE_BITMAP);
         const std::vector<uint64_t> expected{0, 7, 8, 31, 99999, 100002};
         const std::string bridge = std::string(dir) + "/bridge";
         int fd = ::open(bridge.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
@@ -3055,6 +3183,7 @@ static int selftest_witness_batch() {
         empty.for_each_sorted([](uint64_t) { pf_fail("empty bitmap emitted a witness"); });
     }
     { WitnessBitmap disabled(100, prefix, false); pf_check(disabled.fd < 0, "disabled chi allocated"); }
+    selftest_bucket_m5(prefix);
     pf_check(::rmdir(dir) == 0, "bitmap selftest directory cleanup");
     printf("WITNESS_BATCH_SELFTEST_PASS bitmap=1 duplicates=1 order=1 boundaries=1 cleanup=1 disabled=1\n");
     return 0;
@@ -5799,6 +5928,51 @@ static void fp_self_check(SlimFingerprint<CorpusText>& fh, const CorpusText& tex
 #include "stream_run_index.hpp"
 #include "stream_finish.hpp"
 
+// Force spills, uneven range boundaries, and overlaps both within and across
+// sparse fragments. Compare the actual m5 payload with the bitmap-built set.
+static void selftest_bucket_m5(const std::string& prefix) {
+    const uint64_t n=(1u<<20)+3, k=8193;
+    WitnessBitmap reference(n,prefix,true,(n+7)/8,WitnessBitmap::IMMEDIATE_BITMAP);
+    WitnessBitmap combined(n,prefix,true,0,WitnessBitmap::OWN_FILE);
+    uint64_t placed=0;
+    for (unsigned band=0; band<2; ++band) {
+        std::string path=prefix+".fragment"+std::to_string(band);
+        {
+            WitnessBitmap fragment(n,path,WitnessBitmap::SPARSE_FILE);
+            for (uint64_t j=0; j<k; ++j) {
+                uint64_t v=band ? j : n-1-j;
+                pf_check(reference.add(v),"duplicate in reference input");
+                fragment.add(v); fragment.add(v);
+            }
+            fragment.add(0); fragment.flushFragment();
+        }
+        placed+=place_witnesses(combined,path);
+        pf_check(!::unlink(path.c_str()),"remove selftest fragment");
+    }
+    pf_check(combined.seal_union(placed)==2*k+2 && combined.totalValues==2*k,"chi bucket overlaps");
+    auto payload=[&](WitnessBitmap& set) {
+        ContainerOut out(prefix+".test-m5",1,true);
+        rowfinish::write_chi(out,set,n,2*k);
+        auto& m=out.ms.back();
+        pf_check(m.id==5 && m.codec==105 && m.count==2*k,"selftest m5 directory");
+        std::vector<uint8_t> bytes(m.bytes);
+        pf_pread_full(out.fd,bytes.data(),m.bytes,m.offset,"selftest m5");
+        return bytes;
+    };
+    pf_check(payload(reference)==payload(combined),"duplicate fragment m5 differs from bitmap");
+    // Force the skew fallback at toy scale, including a one-position range
+    // with more identical copies than the maximum sort size.
+    WitnessBuckets skew(prefix,0,35,2);
+    for (unsigned v=35; v--;) { skew.add(v); skew.add(17); }
+    uint64_t next=0;
+    auto check=[&](const uint64_t* p,size_t z) {
+        for (size_t j=0;j<z;++j) pf_check(p[j]==next++,"skewed chi bucket order");
+    };
+    pf_check(skew.drain_sorted(check,4)==35 && next==35,"skewed chi bucket size");
+    printf("CHI_BUCKET_M5_SELFTEST_PASS placed=%llu distinct=%llu overlaps=%llu m5_identical=1 skew=1\n",
+           (unsigned long long)placed,(unsigned long long)(2*k),(unsigned long long)(2*k+2));
+}
+
 // ------------------------------------------------- I1 step 2: THE ASSEMBLER
 // `xsa_finish --assemble OUT GROUP0 GROUP1 ... [--carry F]... [--chi F]... [--chi-union P] [--trailer F]`
 // turns the band-parallel group containers into the one container a
@@ -5813,10 +5987,9 @@ static void fp_self_check(SlimFingerprint<CorpusText>& fh, const CorpusText& tex
 //         M1_BLOCK_RUNS except the last one's, which the group carry enforces);
 //   m5    NO group holds it. Each group wrote ITS OWN witness fragment -- the
 //         text positions it selected, as an array of 8-byte positions in its
-//         band directory -- and this tool PLACES every fragment into one bitmap,
-//         rescans that bitmap once, and encodes m5 from it here. The index is the
-//         text position, not the rank, so the fragments are not byte ranges of one
-//         bitmap and cannot be concatenated: placing them is the union.
+//         band directory -- and this tool range-sorts their union for m5.
+//         The index is the text position, not the rank, so concatenating the
+//         fragments would not give the encoder a sorted set.
 //   m11   the sampled tail positions are keyed by GLOBAL run index: concatenate;
 //   m12   run-start ROWS and run indices are global: concatenate and rebuild the
 //         header and the level-2 index over the whole;
@@ -6076,8 +6249,7 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     pf_check(chiPaths.size() == groups.size(),
              num(chiPaths.size()) + " --chi witness fragments were given for " + num(groups.size()) +
              " groups: pass one per group, in group order (each group's own --chi-fragment)");
-    pf_check(!chiUnion.empty(), "--assemble needs --chi-union PATH for the bitmap the fragments are "
-             "placed into; the path is scratch and is removed here");
+    pf_check(!chiUnion.empty(), "--assemble needs --chi-union PATH for scratch witness buckets");
     for (size_t i = 0; i + 1 < groups.size(); ++i) {
         const uint64_t localRuns = groups[i]->at(10).count;
         pf_check(localRuns % M1_BLOCK_RUNS == 0, "group " + std::to_string(i) + " (" + groups[i]->path +
@@ -6272,23 +6444,18 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
                 groups.size(), (unsigned long long)(out.ms[0].bytes - 2336 - d.size()),
                 mergedM1dir.size(), (unsigned long long)out.ms[0].bytes, (unsigned long long)totalRuns);
     }
-    {   // m5: PLACE every band's witness fragment into one bitmap, rescan it once,
-        // and encode the member from that union. Each fragment is that band's own
-        // file, so no writer ever touched another band's witnesses and none of them
-        // shared a read-modify-write on a bitmap byte.
-        // The union bitmap is this tool's scratch: it is not a receipt input, so a
-        // stale one from a dead attempt is dropped rather than refusing here.
-        ::unlink((chiUnion + ".chi-bitmap").c_str());
+    {   // Fragment overlaps are legal: encode their union, not their sum.
+        if (WitnessBitmap::selected_shape()==WitnessBitmap::IMMEDIATE_BITMAP)
+            ::unlink((chiUnion+".chi-bitmap").c_str()); // scratch from a dead bitmap attempt
         WitnessBitmap unionBits(n, chiUnion);
         uint64_t placed = 0;
         for (const auto& f : chiPaths) placed += place_witnesses(unionBits, f);
-        unionBits.rescan();
+        const uint64_t overlaps = unionBits.seal_union(placed);
         rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
-        fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu "
-                "bitmap_bytes=%llu (placed into one bitmap and rescanned once)\n",
+        fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu overlaps=%llu\n",
                 groups.size(), chiPaths.size(), (unsigned long long)placed,
                 (unsigned long long)unionBits.totalValues, (unsigned long long)out.ms.back().bytes,
-                (unsigned long long)(n / 8 + (n % 8 != 0)));
+                (unsigned long long)overlaps);
     }
     {   // m4, m7, m10: corpus constants, and m10's count is the run total
         out.begin(4, 4, 0); copy_range(*groups[0], groups[0]->at(4).offset, groups[0]->at(4).bytes, out);
@@ -6942,7 +7109,8 @@ int main(int argc, char** argv) {
             spoolIdentity = identity.finish();
         }
         // ---- scratch writers
-        WitnessBitmap bitmap(n, prefix, buildChi);
+        WitnessBitmap bitmap(n, prefix, buildChi, 0, spoolMode || !bridgeDir.empty()
+                             ? WitnessBitmap::IMMEDIATE_BITMAP : WitnessBitmap::selected_shape());
         finish_rss_at("chi-bitmap-allocated");
         std::string sparsePath = prefix + ".sparse2";
         pf_check(finish_spool::enabled() || ::access(sparsePath.c_str(), F_OK) != 0, "sparse scratch exists");
@@ -8483,11 +8651,7 @@ int main(int argc, char** argv) {
             BitsOut low(prefix + ".bits-low"), high(prefix + ".bits-high");
             uint64_t i = 0, hpos = 0, prev = ~0ull;
             size_t sidx = 0;
-            // A sequential bitmap scan is the sorted, duplicate-free position
-            // stream required by codec 105. Only the two bounded BitsOut buffers
-            // are resident; EF payloads are streamed to scratch files.
-            pf_check(bitmap.totalValues == chi && bitmap.duplicates == 0,
-                     "sweep emitted duplicate positions or chi count differs");
+            // Both bit streams see the same ascending, deduplicated positions.
             bitmap.for_each_sorted([&](uint64_t v) {
                 pf_check(prev == ~0ull || v > prev, "witnesses not strictly increasing");
                 prev = v;
@@ -8500,6 +8664,8 @@ int main(int argc, char** argv) {
                     pf_fail("sampled banked witness missing: " + std::to_string(wantSamples[sidx]));
                 if (sidx < wantSamples.size() && wantSamples[sidx] == v) ++sidx;
             });
+            pf_check(bitmap.totalValues == chi && bitmap.duplicates == 0,
+                     "sweep emitted duplicate positions or chi count differs");
             bitmap.journal();
             bitmap.cleanup();
             if (highbits > hpos) { high.putzeros(highbits - hpos); hpos = highbits; }

@@ -24,7 +24,7 @@
 //         rank, so the groups' witness sets overlap and no group's positions are a
 //         byte range of one bitmap: each group appends ITS OWN positions to a
 //         fragment file in its band directory (`--chi-fragment`) and `xsa_finish
-//         --assemble` places every fragment into one bitmap, rescans it once and
+//         --assemble` places every fragment into range buckets, deduplicates and
 //         encodes m5 there. Writers therefore share no chi state at all;
 //   m20/m15  a group consumes rows only: its trailer belongs to the context
 //         worker and is not part of this contract yet.
@@ -415,21 +415,49 @@ struct PendingWitnessProbe {
     }
 };
 
-// Write codec 105 in its on-disk order. Two sequential walks over the N/8
-// bitmap replace both EF scratch spools. Only a partial output byte is carried.
+// Codec 105 puts ALL low bits before ALL unary high marks. Drain the low
+// bits directly and spool only the packed high bits, not an 8-byte replay
+// per witness: the ordinary writer needs just one sort and one sorted walk.
 static void write_chi(ContainerOut& out, WitnessBitmap& bitmap, uint64_t n, uint64_t chi) {
-    pf_check(bitmap.totalValues==chi && !bitmap.duplicates,"chi witness count");
+    pf_check(bitmap.totalValues==chi && !bitmap.duplicates,"chi witness count before encoding");
     unsigned l = chi ? unsigned(std::log2(double(n+1)/double(chi))) : 0;
     uint64_t highbits = chi ? (n>>l)+chi+1 : 0;
     out.begin(5,105,chi); out.num(l); out.num(chi*l); out.num(highbits);
-    BitsOut bits;
-    auto drain = [&] { if (!bits.mem.empty()) {out.write(bits.mem.data(),bits.mem.size()); bits.mem.clear();} };
-    if (l) bitmap.for_each_sorted([&](uint64_t p){bits.lsb(p,l); if (bits.mem.size()>=65536) drain();});
-    bits.pad(); drain();
-    uint64_t i=0, cursor=0;
-    auto zeros = [&](uint64_t gap){ while(gap) {uint64_t z=std::min<uint64_t>(gap,65536*8);bits.putzeros(z);gap-=z;if(bits.mem.size()>=65536)drain();} };
-    bitmap.for_each_sorted([&](uint64_t p){uint64_t pos=(p>>l)+i++;zeros(pos-cursor);bits.bit(1);cursor=pos+1;if(bits.mem.size()>=65536)drain();});
-    zeros(highbits-cursor); bits.pad(); drain(); bitmap.cleanup();
+    BitsOut low, high;
+    auto drain = [&](BitsOut& bits) {
+        if (!bits.mem.empty()) {out.write(bits.mem.data(),bits.mem.size()); bits.mem.clear();}
+    };
+    auto low_part = [&](uint64_t p) {low.lsb(p,l); if (low.mem.size()>=65536) drain(low);};
+    uint64_t i=0, cursor=0, prev=0;
+    auto zeros = [&](uint64_t gap) {
+        while (gap) {
+            const uint64_t z=std::min<uint64_t>(gap,65536*8);
+            high.putzeros(z); gap-=z;
+            if (high.fd<0 && high.mem.size()>=65536) drain(high);
+        }
+    };
+    auto high_part = [&](uint64_t p) {
+        pf_check(p<n && (!i || p>prev),"chi positions not strictly increasing");
+        prev=p;
+        const uint64_t mark=(p>>l)+i++;
+        pf_check(mark>=cursor && mark<highbits,"chi high mark extent");
+        zeros(mark-cursor); high.bit(1); cursor=mark+1;
+        if (high.fd<0 && high.mem.size()>=65536) drain(high);
+    };
+    if (bitmap.buckets) {
+        high.fd=chi_temp(bitmap.path);
+        bitmap.for_each_sorted([&](uint64_t p) {if (l) low_part(p); high_part(p);});
+        low.pad(); drain(low);
+    } else {
+        // Bitmap control and the assembled union are cheap to replay.
+        if (l) bitmap.for_each_sorted(low_part);
+        low.pad(); drain(low);
+        bitmap.for_each_sorted(high_part);
+    }
+    pf_check(i==chi && bitmap.totalValues==chi && !bitmap.duplicates,"chi witness count");
+    zeros(highbits-cursor); high.pad();
+    if (high.fd<0) drain(high); else high.copyTo(out);
+    bitmap.cleanup();
 }
 
 static uint64_t word() {uint64_t v; pf_read_full(STDIN_FILENO,&v,8,"metadata header"); return v;}
@@ -766,9 +794,8 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
 //   m1 payload (Blocks::flush -> out.append)      appended as runs arrive; cheap
 //   m1 block directory (Blocks::directory)        16 B per M1_BLOCK_RUNS runs,
 //                                                 serialized once, in Blocks::finish
-//   m5 witnesses (WitnessBitmap)                  already a scratch FILE, but keyed
-//                                                 by text position, not append-only,
-//                                                 and freed by cleanup(); the member
+//   m5 witnesses (WitnessBitmap)                  volatile range-bucket scratch
+//                                                 keyed by text position; the member
 //                                                 is written after sweep.finish()
 //   m11 samples (Blocks::sparse)                  8 B per run/2^pf_sa_stride, one
 //                                                 in-memory vector, written at close
@@ -859,7 +886,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         const int fd=::open(range.witness_budget_file.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
         pf_check(fd>=0,"open witness reservation");
         pf_read_full(fd,&witness_budget,sizeof(witness_budget),"witness reservation");
-        pf_check(!::close(fd) && (!witness_budget || witness_budget==(n+7)/8),"invalid witness reservation");
+        pf_check(!::close(fd) && (!witness_budget || witness_budget==chi_witness::reservation(n)),"invalid witness reservation");
     }
     if (group) bitmap.emplace(n,range.chi_fragment,WitnessBitmap::SPARSE_FILE);
     else bitmap.emplace(n,scratch,true,witness_budget);
@@ -1011,8 +1038,8 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const uint64_t dir_row=blocks.samples.row;
     blocks.samples.row=to;
     double s=now_s();
-    // A group's m5 is not its own: --assemble places every band's fragment into
-    // one bitmap and encodes it there. EVERY group closes its fragment here, not
+    // A group's m5 is not its own: --assemble sorts the fragment union
+    // and encodes it there. EVERY group closes its fragment here, not
     // only the one that ends the stream -- a group's positions are its own bytes
     // and the last of them are still in the writer's buffer.
     if (group) bitmap->flushFragment();

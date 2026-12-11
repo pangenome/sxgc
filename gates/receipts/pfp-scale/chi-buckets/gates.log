@@ -1,0 +1,63 @@
+100 MB witness gate, cpus=48-55, -j4 --consumers 1 -m 1G, fresh scratch
+=== old/clean-log ===
+XSA_IDENTITY version=0.1.0 git=unknown source_sha256=793f3a0a83147b4879964b660b0e7624b4fae320c52fec6b3eec278d3e73373f bundle=172fd4be27aa3a64ec5d68ef3922b2f100fa594b674d04c3c8dab8c1d4de022e features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=4757132 view_controls=3936 stripes=224 bands=48 layouts=320 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=26560 view_controls=3936 stripes=224 bands=1824 layouts=12160 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=4770748 view_controls=3936 stripes=224 bands=1824 layouts=12160 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_WITNESS_RESERVE bytes=12500063 arena=1073741779 grant=1073741824
+SWEEP_STATS advances=38647520 char_changes=38647520 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29716347 chi=29716347
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+XSA_FINISH_TIME total=70.859307 pre=2.507279 read=19.139535 rows=9.671883 add=2.327178 sweep=5.141803 sweep_finish=0.004720 chi=0.695223 tail=0.168595 runs=38647521 rows_n=100000504
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=../clean-index
+=== bucket/log ===
+XSA_IDENTITY version=0.1.0 git=3be3fc23a9192011a1c2050c3445b9dab8773456-dirty source_sha256=e50edebcc3a2365f3e97ecbf4e18966e2f833ef5113d4b78848873320fb379b2 bundle=3ae91245bab29c32a49d763aabc88d0df38a5f777625e82562b258afb77bfcca features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=4757132 view_controls=3936 stripes=224 bands=48 layouts=320 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=26560 view_controls=3936 stripes=224 bands=1824 layouts=12160 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=4770748 view_controls=3936 stripes=224 bands=1824 layouts=12160 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_WITNESS_RESERVE bytes=1048576 arena=1073741784 grant=1073741824
+XSA_FINISH_WITNESS shape=bucket backing=ram buckets=16 buffer_bytes=1048576
+SWEEP_STATS advances=38647520 char_changes=38647520 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29716347 chi=29716347
+XSA_FINISH_CHI_BUCKETS buckets=16 entries=29716347 duplicates=0 bitmap_rmw=0
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+XSA_FINISH_TIME total=84.393371 pre=2.477507 read=22.381605 rows=9.499489 add=2.512912 sweep=4.606018 sweep_finish=0.004774 chi=2.924149 tail=0.178908 runs=38647521 rows_n=100000504
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/sxgc-chi-gate-ff2288/bucket/index
+=== bitmap/log ===
+XSA_IDENTITY version=0.1.0 git=3be3fc23a9192011a1c2050c3445b9dab8773456-dirty source_sha256=e50edebcc3a2365f3e97ecbf4e18966e2f833ef5113d4b78848873320fb379b2 bundle=3ae91245bab29c32a49d763aabc88d0df38a5f777625e82562b258afb77bfcca features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,vocab:present
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=4757132 view_controls=3936 stripes=224 bands=48 layouts=320 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=26560 view_controls=3936 stripes=224 bands=1824 layouts=12160 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=4770748 view_controls=3936 stripes=224 bands=1824 layouts=12160 planner=2359296 pipes=295808 radix=2097152 minimum_slots=48 tile_controls=300 grant=1073741824
+PFP_WITNESS_RESERVE bytes=12500063 arena=1073741779 grant=1073741824
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=12500063
+SWEEP_STATS advances=38647520 char_changes=38647520 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29716347 chi=29716347
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+XSA_FINISH_TIME total=81.798839 pre=2.345623 read=21.880717 rows=10.562146 add=2.584641 sweep=5.574600 sweep_finish=0.005342 chi=0.805053 tail=0.188057 runs=38647521 rows_n=100000504
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/sxgc-chi-gate-ff2288/bitmap/index
+=== isolated m5 extraction, direct cmp, whole container pin ===
+old/clean-index codec 105 offset 35967768 bytes 13679143 count 29716347 sha256(m5) 48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c sha256(container) ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+bucket/index codec 105 offset 35967768 bytes 13679143 count 29716347 sha256(m5) 48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c sha256(container) ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+bitmap/index codec 105 offset 35967768 bytes 13679143 count 29716347 sha256(m5) 48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c sha256(container) ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+ALL_GATES_PASS
+=== --selftest-witness-batch ===
+CHI_BUCKET_M5_SELFTEST_PASS placed=32774 distinct=16386 overlaps=16388 m5_identical=1 skew=1
+WITNESS_BATCH_SELFTEST_PASS bitmap=1 duplicates=1 order=1 boundaries=1 cleanup=1 disabled=1
+=== build_pfp.py XSA ===
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+=== test_durable_piece.py ===
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.832s
+
+OK
+=== isolated in-order replay, three runs per shape ===
+REPLAY shape=bitmap rows=100000504 witnesses=29716347 bitmap_rmw=29716347 placement_ns_per_row=2.145 sort_encode_ns_per_row=8.008 sum_ns_per_row=10.153 m5_exact=1
+REPLAY shape=bucket rows=100000504 witnesses=29716347 bitmap_rmw=0 placement_ns_per_row=3.586 sort_encode_ns_per_row=29.471 sum_ns_per_row=33.058 m5_exact=1
+REPLAY shape=bitmap rows=100000504 witnesses=29716347 bitmap_rmw=29716347 placement_ns_per_row=2.397 sort_encode_ns_per_row=7.952 sum_ns_per_row=10.349 m5_exact=1
+REPLAY shape=bucket rows=100000504 witnesses=29716347 bitmap_rmw=0 placement_ns_per_row=3.676 sort_encode_ns_per_row=29.428 sum_ns_per_row=33.104 m5_exact=1
+REPLAY shape=bitmap rows=100000504 witnesses=29716347 bitmap_rmw=29716347 placement_ns_per_row=2.264 sort_encode_ns_per_row=7.949 sum_ns_per_row=10.213 m5_exact=1
+REPLAY shape=bucket rows=100000504 witnesses=29716347 bitmap_rmw=0 placement_ns_per_row=3.673 sort_encode_ns_per_row=29.492 sum_ns_per_row=33.165 m5_exact=1
+=== stream_finish_seam_product.py default (exit 0) ===
+SEAM_PRODUCT A first_file_byte=56 first_member=5 member_byte=781 file_byte=4853 bytes=52:aa chi=2561:2561 lost=[3505] gained=[3502]
+SEAM_PRODUCT B first_file_byte=56 first_member=5 member_byte=16 file_byte=4088 bytes=b7:b6 chi=2561:2560 lost=[3502, 3503] gained=[3505]
+=== stream_finish_seam_product.py control (exit 0) ===
+SEAM_PRODUCT A first_file_byte=56 first_member=5 member_byte=781 file_byte=4853 bytes=52:aa chi=2561:2561 lost=[3505] gained=[3502]
+SEAM_PRODUCT B first_file_byte=56 first_member=5 member_byte=16 file_byte=4088 bytes=b7:b6 chi=2561:2560 lost=[3502, 3503] gained=[3505]

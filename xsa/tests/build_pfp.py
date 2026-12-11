@@ -66,6 +66,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 1
     build = run(cmd)
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
+    # The shape and actual backing are build diagnostics, not product bytes.
+    journal = next(scratch.glob('.xsa-pfp-*/checkpoint.journal')).read_text()
+    shape = 'bitmap' if os.getenv('XSA_FINISH_CHI_BUCKETS') == '0' else 'bucket'
+    assert f'XSA_FINISH_WITNESS shape={shape} backing=' in journal
     first = index.read_bytes()
     assert first[:4]==b'SXI2' and int.from_bytes(first[4:8],'little')==10
     table = {r[0]:r for r in struct.iter_unpack('<IIQQQQ',first[-400:])}

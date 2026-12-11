@@ -1,6 +1,7 @@
 // Private row43 producer. Inputs live in the builder's PRIVATE scratch, not
 // alongside RAW. The lexical census replaces reparsing/re-deduplicating RAW.
 #include "io.hpp"
+#include "../bit6/chi_witness_layout.hpp"
 #include "../rolling/finite_emit64.hpp"
 #include <csignal>
 #include <cmath>
@@ -549,10 +550,10 @@ int main(int argc,char** argv) try {
     const U half=std::max<U>(1,slots/2);
     if(need_bytes(half)<grant)budget.resident_limit=grant-U(need_bytes(half));
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
-    Emit e(ix); e.plan.local_passes=true; U witness_bytes=pfp::ceildiv(n+1,8);
+    Emit e(ix); e.plan.local_passes=true; U witness_bytes=chi_witness::reservation(n+1);
     U posting_ram=ix.resident.charge(ix.wire);
     const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity()).bytes(half,t);
-    // Give the random-write bitmap priority over the much cheaper EF spool.
+    // Reserve the selected witness placement workspace before the EF spool.
     const U witness=!witness_budget_path.empty() && half_wave+witness_bytes<=grant?witness_bytes:0;
     if(half_wave+posting_ram+witness>grant){ix.resident.spill(ix.fd);posting_ram=0;}
     std::fprintf(stderr,"PFP_POSTING_RAM bytes=%" PRIu64 " limit=%" PRIu64 " extent=%" PRIu64 "\n",posting_ram,budget.resident_limit,ix.wire);
