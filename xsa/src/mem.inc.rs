@@ -227,24 +227,31 @@ fn rank_mems(mut mems: Vec<Mem>, k: usize) -> Vec<Mem> {
 
 // ------------------------------------------------------------------ serve mode
 
-/// The framed answer for one request: the single longest MEM, and nothing else.
+/// The framed answer for one request: the single longest MEM and its optional corpus offsets.
 /// `best_len == 0` means "no MEM of at least min_len bytes" (including a query
 /// that does not occur at all); `query_start` is then 0.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 struct MemResult {
     id: u64,
     query_start: u32,
     best_len: u32,
     occurrences: u64,
+    positions: Option<Vec<u64>>,
     mem_us: f64,
 }
 
-/// Payload is fixed-width, 16 bytes: no byte echo, no variable-length section.
+/// Both lanes start with the same 16 bytes. Only v1 positions appends a count and offsets.
 fn mem_frame(r: &MemResult) -> Vec<u8> {
-    let mut b = Vec::with_capacity(16);
+    let mut b = Vec::with_capacity(16 + r.positions.as_ref().map_or(0, |p| 4 + 8 * p.len()));
     b.extend(r.best_len.to_le_bytes());
     b.extend(r.query_start.to_le_bytes());
     b.extend(r.occurrences.to_le_bytes());
+    if let Some(positions) = &r.positions {
+        b.extend((positions.len() as u32).to_le_bytes());
+        for pos in positions {
+            b.extend(pos.to_le_bytes());
+        }
+    }
     b
 }
 
@@ -254,26 +261,20 @@ fn mem_result(
     id: u64,
     query: &[u8],
     min_len: usize,
+    position_limit: Option<usize>,
 ) -> MemResult {
     let t = Instant::now();
     let (mems, _dropped) = mem_scan(cx, present, query, min_len, false);
-    let us = t.elapsed().as_secs_f64() * 1e6;
-    match mems.first() {
-        Some(m) => MemResult {
-            id,
-            query_start: m.start,
-            best_len: m.len,
-            occurrences: m.r - m.l,
-            mem_us: us,
-        },
-        None => MemResult {
-            id,
-            query_start: 0,
-            best_len: 0,
-            occurrences: 0,
-            mem_us: us,
-        },
-    }
+    let (query_start, best_len, l, occurrences) = mems.first()
+        .map_or((0, 0, 0, 0), |m| (m.start, m.len, m.l, m.r - m.l));
+    let positions = position_limit.map(|k| {
+        let n = occurrences.min(k as u64);
+        if n > (u64::from(u32::MAX) - 20) / 8 {
+            die("mem --serve: positions payload exceeds the u32 frame length");
+        }
+        (l..l + n).map(|row| cx.locate_steps(row).0).collect()
+    });
+    MemResult { id, query_start, best_len, occurrences, positions, mem_us: t.elapsed().as_secs_f64() * 1e6 }
 }
 
 fn read_mem_request(r: &mut impl std::io::Read) -> std::io::Result<Option<Vec<u8>>> {
@@ -306,11 +307,13 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let mut jobs = 1usize;
     let mut min_len = 8usize;
     let mut limit = 8u64;
-    let mut k = 0usize;
+    let mut k: Option<usize> = None;
+    let mut positions = false;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--serve" => serve = true,
+            "--positions" => positions = true,
             "--jsonl" => json = true,
             "--all-mems" => all = true,
             "--docs" | "-j" | "-k" | "--min-len" | "--limit" => {
@@ -322,7 +325,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
                 match flag.as_str() {
                     "--docs" => docs = Some(v.clone()),
                     "-j" => jobs = v.parse().unwrap_or_else(|_| die("mem: invalid -j")),
-                    "-k" => k = v.parse().unwrap_or_else(|_| die("mem: invalid -k")),
+                    "-k" => k = Some(v.parse().unwrap_or_else(|_| die("mem: invalid -k"))),
                     "--min-len" => min_len = v.parse().unwrap_or_else(|_| die("mem: invalid --min-len")),
                     _ => limit = v.parse().unwrap_or_else(|_| die("mem: invalid --limit")),
                 }
@@ -349,8 +352,17 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     if jobs == 0 || serve != query.is_none() {
         die("mem: require <query> OR --serve; -j > 0");
     }
-    if serve && (json || all || k > 0) {
-        die("mem: --serve reports the single longest match per frame; --jsonl/--all-mems/-k apply to file mode");
+    if serve && (json || all) {
+        die("mem: --serve reports the single longest match per frame; --jsonl/--all-mems apply to file mode");
+    }
+    if positions && !serve {
+        die("mem: --positions requires --serve (use --limit in file mode)");
+    }
+    if serve && !positions && k.is_some() {
+        die("mem: -k in --serve mode requires --positions");
+    }
+    if positions && k == Some(0) {
+        die("mem: --positions requires -k >= 1");
     }
     if !serve && query.as_ref().is_some_and(|q| q.is_empty()) {
         refuse_empty();
@@ -361,8 +373,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     // `Reader::open`'s error IS the refusal (the shape + the rebuild
     // instruction): there is nothing to add and nothing to fall back to.
     let reader = Reader::open(container).unwrap_or_else(|e| die(&e));
-    // Positions need the corpus sidecars; interval widths do not. Serve mode and
-    // --limit 0 never locate, so they never touch a corpus byte.
+    // Absolute offsets need only the index; sidecars label file-mode positions.
     let docs = if serve || limit == 0 {
         None
     } else {
@@ -392,14 +403,14 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     );
     let started = Instant::now();
     if serve {
-        mem_serve(&index, &present, jobs, min_len, started);
+        mem_serve(&index, &present, jobs, min_len, positions.then(|| k.unwrap_or(8)), started);
         return;
     }
     let query = query.unwrap();
     let mut cx = index.ctx();
     let t = Instant::now();
     let (raw, dropped) = mem_scan(&mut cx, &present, &query, min_len, all);
-    let mems = rank_mems(raw, k);
+    let mems = rank_mems(raw, k.unwrap_or(0));
     let scan_ms = t.elapsed().as_secs_f64() * 1e3;
     let stdout = std::io::stdout();
     let mut w: Box<dyn Write> = Box::new(BufWriter::with_capacity(1 << 20, stdout.lock()));
@@ -488,7 +499,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let _ = corpus; // positions are raw offsets; corpus bytes are not read here
 }
 
-fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, started: Instant) {
+fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, position_limit: Option<usize>, started: Instant) {
     let stdout = std::io::stdout();
     let mut out = BufWriter::new(stdout.lock());
     // One queue per worker, dispatched round-robin, ordered results - the same
@@ -547,7 +558,7 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
                              least one byte (clients must not send empty requests)",
                         );
                     }
-                    tx.send(mem_result(&mut cx, present, id, &p, min_len)).unwrap();
+                    tx.send(mem_result(&mut cx, present, id, &p, min_len, position_limit)).unwrap();
                 }
             });
         }
@@ -589,7 +600,10 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
 
 const MEM_USAGE: &str = "usage:\n  \
     xsa mem <container> <query> [-k N] [--min-len N] [--docs DIR] [--limit N] [--jsonl] [--all-mems]\n  \
-    xsa mem <container> --serve -j N   (frames on stdin/stdout; see SERVING.md)\n  \
+    xsa mem <container> --serve -j N [--positions [-k K]] [--min-len N]\n  \
+    reply: u32 payload_bytes, u32 best_len, u32 query_start, u64 occurrences (little endian);\n  \
+    --positions appends u32 n, n x u64 absolute corpus offsets, one per row in interval order\n  \
+    (n=min(K, occurrences); K >= 1, default 8; see SERVING.md)\n  \
   default: the single longest maximal exact match; --all-mems reports every maximal match";
 
 // ------------------------------------------------------- §6.4 `matches(doc)`
@@ -832,6 +846,7 @@ mod mem_protocol_tests {
             query_start: 7,
             best_len: 19,
             occurrences: 1 << 40,
+            positions: None,
             mem_us: 0.,
         };
         let f = mem_frame(&r);
