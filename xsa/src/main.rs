@@ -327,6 +327,8 @@ fn usage() -> ! {
     eprintln!("           in the node's interval is located and kept iff rank(pos) is in the set; the");
     eprintln!("           crossing and END laws apply per §1.2; past --cap the run is REFUSED, never");
     eprintln!("           returned unrestricted");
+    eprintln!("  xsa bridge <container> --from-pos P --exclude-doc D --corpus FILE [--max-len N] [--row-budget R]");
+    eprintln!("           longest prefix starting at P witnessed outside D (JSON line; inspect complete)");
     eprintln!("  xsa matches <container> --doc <id> --corpus FILE [--min-len N] [--limit K] [--positions P]");
     eprintln!("           [--exclude-doc-source]  §6.4 the document's MAXIMAL EXACT MATCHES against the");
     eprintln!("           corpus, maximal on both sides inside the document (m15 bounds), each with its");
@@ -448,6 +450,9 @@ fn main() {
     if raw.first().is_some_and(|a| a == "search") {
         qlite::search_command(&raw[1..]);
         return;
+    }
+    if raw.first().is_some_and(|a| a == "bridge") {
+        return qlite::bridge::command(&raw[1..]);
     }
     if raw.first().is_some_and(|a| a == "mem") {
         qlite::mem_command(&raw[1..]);
