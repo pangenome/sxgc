@@ -68,16 +68,49 @@ def main(xsa):
                 assert list(offsets) == hit['positions'] and len(set(offsets)) == count
                 assert all(corpus[p:p + length] == q[start:start + length] for p in offsets)
 
+        k = 3
+        options = ['--positions', '-k', str(k)]
+        v1 = serve(cmd, queries, *options)
+
+        def bounded(budget):
+            return serve(cmd, queries, *options, '--positions-lf-budget', str(budget))
+
+        assert bounded(len(corpus) + 1) == v1  # identical full frames, even the miss
+        capped = bounded(1)
+        for q, legacy, reply in zip(queries, base, capped):
+            assert reply[:16] == legacy
+            length, start, width = LEGACY.unpack(legacy)
+            count, = U32.unpack_from(reply, 16)
+            offsets = struct.unpack(f'<{count}Q', reply[20:])  # exact size, no trailing bytes
+            assert count <= min(k, width) and len(set(offsets)) == count
+            assert all(corpus[p:p + length] == q[start:start + length] for p in offsets)
+        # Only the END row is anchored in this tiny index. Offset 0 reaches
+        # that anchor in exactly one LF move, but is not among the first K
+        # sunlight rows. Stopping on a skip or after K attempts would lose it.
+        assert 0 not in struct.unpack('<3Q', v1[0][20:])
+        assert capped[0][16:] == struct.pack('<IQ', 1, 0)
+        # Four offsets qualify with S=31: fill K after skips, preserving row
+        # order rather than sorting the offsets or taking the whole interval.
+        assert bounded(31)[0] == base[0] + struct.pack('<I3Q', k, 20, 0, 30)
+        # A unique hit can have zero returned positions (distinct from a miss).
+        assert capped[1] == base[1] + U32.pack(0)
+
         for options, data, error in [
             (['--serve', '--positions'], U32.pack(0), b'zero-length query frame'),
             (['--serve', '--positions', '-k', '0'], b'', b'-k >= 1'),
             (['--serve', '-k', '1'], b'', b'requires --positions'),
             (['--serve', '--positions', '--jsonl'], b'', b'--jsonl'),
             (['--serve', '--positions', '--all-mems'], b'', b'--all-mems'),
+            (['--serve', '--positions', '--positions-lf-budget', '0'], b'', b'positive integer'),
+            (['--serve', '--positions', '--positions-lf-budget', '-1'], b'', b'positive integer'),
+            (['--serve', '--positions', '--positions-lf-budget', 'x'], b'', b'positive integer'),
+            (['--serve', '--positions', '--positions-lf-budget'], b'', b'missing option value'),
+            (['--serve', '--positions-lf-budget', '1'], b'', b'requires --serve --positions'),
+            (['sunlight', '--positions', '--positions-lf-budget', '1'], b'', b'requires --serve --positions'),
         ]:
             p = sp.run([*cmd, *options], input=data, capture_output=True)
             assert p.returncode != 0 and not p.stdout and error in p.stderr, p
-    print('mem --serve: legacy prefixes, v1 positions (K=3, default 8), absolute offsets and refusals passed')
+    print('mem --serve: legacy prefixes, v1 positions (K=3, default 8), bounded-LF skip/continue, absolute offsets and refusals passed')
 
 
 if __name__ == '__main__':
