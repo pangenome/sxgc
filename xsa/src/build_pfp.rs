@@ -2950,7 +2950,11 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // Only the typed parse receipt can vouch for vocab before the vocab
     // receipt exists (e.g. an interrupted recursive lift). Once banked,
     // validate the ordinary vocab dependency set, not just its output hash.
-    if (typed && journal.last("vocab").is_none()) || !journal.adopt("vocab", &inputs, std::slice::from_ref(&vocab), &vocab_params)? {
+    let vocab_missing = journal.last("vocab").is_none();
+    if (typed && vocab_missing) || !journal.adopt("vocab", &inputs, std::slice::from_ref(&vocab), &vocab_params)? {
+        if typed && !vocab_missing {
+            return Err("RESUME_REUSE_REFUSED stage=vocab field=writer (typed parse owns vocab)".to_string().into());
+        }
         if !typed {
             if vocab.exists() {
                 fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;

@@ -54,8 +54,8 @@ the existing finish, shard or scanner routes.
 * One 16 MiB sort leaf/tile, `5×min(N,UINT32_MAX)` for two growing long words
   and an old allocation, plus 32 MiB fixed headroom; compare with the typed
   memory grant (at most 32 GiB). This worst-case bound needs no speculative
-  phrase-length distribution. Native typed processes retain the prototype's
-  32 GiB VM ceiling or a tighter inherited limit. The v1 phrase length limit
+  phrase-length distribution. Native typed processes enforce the smaller of the granted RAM,
+  the prototype's 32 GiB VM ceiling and the inherited address-space limit. The v1 phrase length limit
   remains in force. A tight grant can legitimately refuse a corpus which
   would have fit in hindsight.
 

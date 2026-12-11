@@ -228,10 +228,14 @@ struct Ordinals {
 
 int main(int argc,char** argv) try {
     using namespace tt;
+    U requested=U(32)<<30;
+    if(argc>=3 && std::string_view(argv[1])=="--vm-bytes"){
+        requested=std::min(requested,pfp::number(argv[2]));argc-=2;argv+=2;
+    }
     rlimit vm; require(!getrlimit(RLIMIT_AS,&vm),"read typed workspace limit");
-    vm.rlim_cur=std::min<rlim_t>(vm.rlim_cur,U(32)<<30);
+    vm.rlim_cur=std::min<rlim_t>(vm.rlim_cur,requested);
     require(!setrlimit(RLIMIT_AS,&vm),"clamp typed workspace limit");
-    require(argc==6 || argc==7,"usage: typed_tape STAGE INPUT OUTPUT EMPTY_PRIVATE_DIR LEAF_BYTES [SCAN_HISTOGRAM|NAME_REFS]");
+    require(argc==6 || argc==7,"usage: typed_tape [--vm-bytes SIZE] STAGE INPUT OUTPUT EMPTY_PRIVATE_DIR LEAF_BYTES [SCAN_HISTOGRAM|NAME_REFS]");
     std::string stage=argv[1]; fs::path dir=argv[4]; U leaf=std::stoull(argv[5]);
     require(leaf>=1024 && leaf<=U(8)<<30,"leaf target outside [1 KiB,8 GiB]");
     require(fs::is_directory(dir)&&fs::is_empty(dir),"expected empty private directory");
@@ -260,4 +264,7 @@ int main(int argc,char** argv) try {
     out.close();fprintf(stdout,"input_bytes=%lu output_bytes=%lu input_crc=%08lx output_crc=%08lx "
         "logical_read=%lu logical_write=%lu segments=%lu max_segment_bytes=%lu\n",
         in.bytes,out.bytes,in.crc,out.crc,File::read_bytes,File::written_bytes,Segments::written,Segments::max_bytes);
+} catch(const std::bad_alloc&){
+    rlimit vm{}; getrlimit(RLIMIT_AS,&vm);
+    fprintf(stderr,"typed tape: allocation refused with VM limit=%lu bytes\n",vm.rlim_cur);return 1;
 } catch(const std::exception& e){fprintf(stderr,"typed tape: %s\n",e.what());return 1;}

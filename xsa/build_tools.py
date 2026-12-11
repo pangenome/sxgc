@@ -63,7 +63,7 @@ def bundle_features(bundle):
     parse = bundle/'pfp_parse'
     launcher = ROOT/'src/build_pfp.rs'
     return {
-        'typed_naming': scan(bundle/'typed_tape', 'stage_bytes', 'clamp typed workspace limit'),
+        'typed_naming': scan(bundle/'typed_tape', 'stage_bytes', 'usage: typed_tape'),
         'naming': scan(parse, 'stage_bytes', 'naming=msd_radix', 'msd_radix', 'merge'),
         'vocab': scan(parse, 'stage_bytes', 'PFP_VOCAB'),
         'rows': scan(bundle/'pfp_rows', 'stage_bytes', 'PFP_ROWS_FLOOR', 'file_backed', 'resident'),

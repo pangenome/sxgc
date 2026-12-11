@@ -54,6 +54,15 @@ with tempfile.TemporaryDirectory(prefix='pfp;"resume%-') as tmp:
     lines[i] = '\t'.join(fields)
     journal.write_text(''.join(lines))
     assert 'stage=vocab field=input_unrecorded' in build(False)
+    if typed:
+        # A typed parse owns vocab; a writer switch in that receipt is not
+        # permission to silently recreate/bless a different proof.
+        lines = original.splitlines(keepends=True)
+        fields = lines[i].split('\t')
+        fields[2] += ';writer=buckets'
+        lines[i] = '\t'.join(fields)
+        journal.write_text(''.join(lines))
+        assert 'stage=vocab field=writer' in build(False)
     journal.write_text(original + 'PFP_BEGIN\trows+emit\n')
     assert 'field=durable_container_prefix_missing' in build(False)
     assert not out.exists()

@@ -87,6 +87,13 @@ pub(super) fn project(
 ) -> Result<String, Fail> {
     // Upper bound on the two resident growing words plus a reallocation in
     // flight (design: 5L), leaf/ordinal tile, fixed fanout and VM headroom.
+    let mut inherited = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut inherited) } != 0 {
+        return Err(format!("typed VM grant: {}", io::Error::last_os_error()).into());
+    }
     let admission = Admission {
         dir: work,
         journal,
@@ -97,7 +104,7 @@ pub(super) fn project(
             "pfp-default"
         },
         vm_need: (32 << 20) + LEAF + 5 * n.min(u32::MAX as u64),
-        memory: memory.min(32 << 30),
+        memory: memory.min(32 << 30).min(inherited.rlim_cur),
     };
     let scan = work.join("scan.tt");
     let named = work.join("named.tt");
@@ -115,6 +122,8 @@ pub(super) fn project(
         let private = tempfile::tempdir_in(work).map_err(|e| e.to_string())?;
         let mut cmd = vec![
             path_arg(binary),
+            "--vm-bytes".into(),
+            admission.memory.to_string().into(),
             mode.into(),
             path_arg(src),
             path_arg(dst),
@@ -145,16 +154,20 @@ pub(super) fn project(
         if limit == 0 {
             return Err("missing typed segment stats".to_string().into());
         }
-        if mode == "scan" {
+        let digest = if mode == "scan" {
             let sha =
                 fs::read_to_string(private.path().join("raw.sha256")).map_err(|e| e.to_string())?;
             if sha.len() != 64 || !sha.bytes().all(|c| c.is_ascii_hexdigit()) {
                 return Err("invalid typed scan digest".to_string().into());
             }
-            Ok((Some(sha), limit))
+            Some(sha)
         } else {
-            Ok((None, limit))
-        }
+            None
+        };
+        private
+            .close()
+            .map_err(|e| format!("retire typed {mode} workspace: {e}"))?;
+        Ok((digest, limit))
     };
     // M <= N. S = 37 + 15M + N + 8(M-1). No pre-scan of RAW.
     let scan_max = 29 + 24 * n;
