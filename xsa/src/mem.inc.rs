@@ -255,24 +255,47 @@ fn mem_frame(r: &MemResult) -> Vec<u8> {
     b
 }
 
+#[derive(Clone, Copy)]
+struct MemPositions {
+    limit: usize,
+    lf_budget: Option<u64>,
+}
+
 fn mem_result(
     cx: &mut Ctx<'_>,
     present: &[bool; 256],
     id: u64,
     query: &[u8],
     min_len: usize,
-    position_limit: Option<usize>,
+    position_options: Option<MemPositions>,
 ) -> MemResult {
     let t = Instant::now();
     let (mems, _dropped) = mem_scan(cx, present, query, min_len, false);
     let (query_start, best_len, l, occurrences) = mems.first()
         .map_or((0, 0, 0, 0), |m| (m.start, m.len, m.l, m.r - m.l));
-    let positions = position_limit.map(|k| {
-        let n = occurrences.min(k as u64);
-        if n > (u64::from(u32::MAX) - 20) / 8 {
-            die("mem --serve: positions payload exceeds the u32 frame length");
+    let positions = position_options.map(|options| {
+        const FRAME_MAX_POSITIONS: usize = (u32::MAX as usize - 20) / 8;
+        if let Some(budget) = options.lf_budget {
+            let mut offsets = Vec::new();
+            for row in l..l + occurrences {
+                if let Some((pos, _)) = cx.locate_steps_bounded(row, budget) {
+                    if offsets.len() == FRAME_MAX_POSITIONS {
+                        die("mem --serve: positions payload exceeds the u32 frame length");
+                    }
+                    offsets.push(pos);
+                    if offsets.len() == options.limit {
+                        break;
+                    }
+                }
+            }
+            offsets
+        } else {
+            let n = occurrences.min(options.limit as u64);
+            if n > FRAME_MAX_POSITIONS as u64 {
+                die("mem --serve: positions payload exceeds the u32 frame length");
+            }
+            (l..l + n).map(|row| cx.locate_steps(row).0).collect()
         }
-        (l..l + n).map(|row| cx.locate_steps(row).0).collect()
     });
     MemResult { id, query_start, best_len, occurrences, positions, mem_us: t.elapsed().as_secs_f64() * 1e6 }
 }
@@ -309,6 +332,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let mut limit = 8u64;
     let mut k: Option<usize> = None;
     let mut positions = false;
+    let mut lf_budget: Option<u64> = None;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -316,7 +340,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
             "--positions" => positions = true,
             "--jsonl" => json = true,
             "--all-mems" => all = true,
-            "--docs" | "-j" | "-k" | "--min-len" | "--limit" => {
+            "--docs" | "-j" | "-k" | "--min-len" | "--limit" | "--positions-lf-budget" => {
                 let flag = args[i].clone();
                 i += 1;
                 let v = args
@@ -327,6 +351,10 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
                     "-j" => jobs = v.parse().unwrap_or_else(|_| die("mem: invalid -j")),
                     "-k" => k = Some(v.parse().unwrap_or_else(|_| die("mem: invalid -k"))),
                     "--min-len" => min_len = v.parse().unwrap_or_else(|_| die("mem: invalid --min-len")),
+                    "--positions-lf-budget" => {
+                        lf_budget = Some(v.parse().ok().filter(|&s| s > 0)
+                            .unwrap_or_else(|| die("mem: --positions-lf-budget requires a positive integer")));
+                    }
                     _ => limit = v.parse().unwrap_or_else(|_| die("mem: invalid --limit")),
                 }
             }
@@ -354,6 +382,9 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     }
     if serve && (json || all) {
         die("mem: --serve reports the single longest match per frame; --jsonl/--all-mems apply to file mode");
+    }
+    if lf_budget.is_some() && !(serve && positions) {
+        die("mem: --positions-lf-budget requires --serve --positions");
     }
     if positions && !serve {
         die("mem: --positions requires --serve (use --limit in file mode)");
@@ -403,7 +434,8 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     );
     let started = Instant::now();
     if serve {
-        mem_serve(&index, &present, jobs, min_len, positions.then(|| k.unwrap_or(8)), started);
+        let position_options = positions.then(|| MemPositions { limit: k.unwrap_or(8), lf_budget });
+        mem_serve(&index, &present, jobs, min_len, position_options, started);
         return;
     }
     let query = query.unwrap();
@@ -499,7 +531,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let _ = corpus; // positions are raw offsets; corpus bytes are not read here
 }
 
-fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, position_limit: Option<usize>, started: Instant) {
+fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, position_options: Option<MemPositions>, started: Instant) {
     let stdout = std::io::stdout();
     let mut out = BufWriter::new(stdout.lock());
     // One queue per worker, dispatched round-robin, ordered results - the same
@@ -558,7 +590,7 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
                              least one byte (clients must not send empty requests)",
                         );
                     }
-                    tx.send(mem_result(&mut cx, present, id, &p, min_len, position_limit)).unwrap();
+                    tx.send(mem_result(&mut cx, present, id, &p, min_len, position_options)).unwrap();
                 }
             });
         }
@@ -600,10 +632,10 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
 
 const MEM_USAGE: &str = "usage:\n  \
     xsa mem <container> <query> [-k N] [--min-len N] [--docs DIR] [--limit N] [--jsonl] [--all-mems]\n  \
-    xsa mem <container> --serve -j N [--positions [-k K]] [--min-len N]\n  \
+    xsa mem <container> --serve -j N [--positions [-k K] [--positions-lf-budget S]] [--min-len N]\n  \
     reply: u32 payload_bytes, u32 best_len, u32 query_start, u64 occurrences (little endian);\n  \
     --positions appends u32 n, n x u64 absolute corpus offsets, one per row in interval order\n  \
-    (n=min(K, occurrences); K >= 1, default 8; see SERVING.md)\n  \
+    (K >= 1, default 8; n=min(K, occurrences) unless rows needing more than S LF steps are skipped; see SERVING.md)\n  \
   default: the single longest maximal exact match; --all-mems reports every maximal match";
 
 // ------------------------------------------------------- §6.4 `matches(doc)`

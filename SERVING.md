@@ -326,7 +326,7 @@ and benchmark results are in [the evidence directory](tools/binbwt/evidence/bran
 
 ```
 xsa mem corpus.sxi2 "domestic cat" [-k N] [--min-len 8] [--docs DIR] [--limit 8] [--jsonl] [--all-mems]
-xsa mem corpus.sxi2 --serve -j 32 [--positions [-k K]]
+xsa mem corpus.sxi2 --serve -j 32 [--positions [-k K] [--positions-lf-budget S]]
 ```
 
 `xsa mem` answers maximal exact matches (MEMs) of a byte query from the same
@@ -406,12 +406,22 @@ requests). Each request answers with the SINGLE longest MEM of that query.
 All integers are unsigned little endian, with no padding, request ID, or query
 echo. The default payload is exactly 16 bytes. **v1 positions** is selected at
 startup by `--positions`: its first 16 payload bytes are identical to the
-default reply for the same query. It appends `n_positions = min(K, occurrences)`
-offsets preceded by their count. `-k K` sets the position cap for this lane
-(positive integer, default 8). Each offset is the match's byte position from
-the start of the corpus, one per BWT row in increasing row order starting at
-the longest MEM's left interval bound (file-mode `--limit K` order, not sorted
-by offset). The extension does not require document sidecars.
+default reply for the same query. It appends `n_positions` absolute offsets
+preceded by their count. `-k K` sets the position cap (positive integer,
+default 8). Without an LF budget, `n_positions = min(K, occurrences)`: one
+offset per row starting at the longest MEM's left interval bound, in file-mode
+`--limit K` order (not sorted by offset). Each offset is the match's byte
+position from the start of the corpus; no document sidecars are required.
+
+`--positions-lf-budget S` (positive integer, requires `--serve --positions`)
+limits each row's locate walk to **at most S LF steps**, not the total work per
+query. If a row needs more steps, it is skipped. The server continues in
+increasing row order until it finds K offsets or exhausts the MEM interval.
+Every returned offset is a true occurrence of the same MEM, but the offsets need
+not represent the first K rows. `n_positions` can be less than `min(K, occurrences)`
+(even zero for a hit); `occurrences` is still the full interval width. The frame
+layout is unchanged. To reduce skips, rebuild with a smaller [`XSA_SA_STRIDE`
+exponent](docs/sa_sample_density.md) for denser locate anchors.
 
 `best_len` 0 means "no MEM of at least `--min-len` bytes"; `query_start`,
 `occurrences`, and (in v1 positions) `n_positions` are then all zero.

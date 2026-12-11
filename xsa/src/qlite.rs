@@ -2201,8 +2201,13 @@ impl<'a> Ctx<'a> {
     /// row whose SA is i-1, so walking LF `steps` times RAISES the text position
     /// by `steps`: `position = anchor + steps (mod n)`. The anchor is read
     /// straight out of the mapping (m11 is 0.06 n at 1/64 and never enters the
-    /// heap), and the walk is therefore bounded by `stripe` runs.
+    /// heap). Sampling run tails does not bound LF distance for an arbitrary row.
     pub fn locate_steps(&mut self, row: u64) -> (u64, u64) {
+        self.locate_steps_bounded(row, u64::MAX).expect("unreachable LF budget")
+    }
+
+    /// Includes anchors reached on the last allowed LF move.
+    fn locate_steps_bounded(&mut self, row: u64, max_steps: u64) -> Option<(u64, u64)> {
         let n = self.idx.reader.n;
         let stripe = self.idx.stripe;
         let mut pos = row;
@@ -2212,7 +2217,10 @@ impl<'a> Ctx<'a> {
             let end = s + u64::from(l);
             if pos == end - 1 && run % stripe == 0 {
                 let anchor = self.anchor_position(run / stripe);
-                return ((anchor + steps) % n, steps);
+                return Some(((anchor + steps) % n, steps));
+            }
+            if steps >= max_steps {
+                return None;
             }
             // `seen[run]` without a `seen` column: cum_before(head, run) IS the
             // number of head rows before this run.
