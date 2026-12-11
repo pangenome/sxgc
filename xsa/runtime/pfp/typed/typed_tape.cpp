@@ -37,12 +37,25 @@ void scan(File& raw, Typed& out, File* histogram, const fs::path& dir){
 // the target, except a single indivisible record (at most UINT32_MAX+15 bytes).
 struct Segments {
     // This counts live directory entries, not open files. Closed generations
-    // still own inodes and partial blocks until a reader retires them.
-    static constexpr U live_limit=32768;
+    // still own inodes and partial blocks until a reader retires them. The
+    // limit is a resource guard, not a correctness bound: a 10 GB corpus can
+    // populate the full 16-bit prefix fanout (65,536 bins) plus active parents.
+    // The default leaves several-fold headroom over that space; a fixture may
+    // lower it (XSA_TYPED_MAX_LIVE_SEGMENTS) to exercise the refusal cheaply.
+    static U live_limit() {
+        static const U value=[]() {
+            const char* s=std::getenv("XSA_TYPED_MAX_LIVE_SEGMENTS");
+            if(!s) return U(262144);
+            char* end=nullptr; unsigned long long v=std::strtoull(s,&end,10);
+            if(!*s||*end||!v||v>(1u<<30)) throw std::runtime_error("XSA_TYPED_MAX_LIVE_SEGMENTS must be in 1..2^30");
+            return U(v);
+        }();
+        return value;
+    }
     static inline U written=0, max_bytes=0, live=0, peak=0;
     static void stats(const fs::path& dir,U attempted=0){
         File f(dir/"segments.stats","wb");
-        for(U x:{live_limit,peak,attempted}) f.put(x);
+        for(U x:{live_limit(),peak,attempted}) f.put(x);
         f.close();
     }
     fs::path base; U part=0,limit;std::unique_ptr<File> file;
@@ -52,10 +65,10 @@ struct Segments {
     File& append(U bytes){
         if(file && file->bytes+bytes>limit){close();++part;}
         if(!file){
-            if(live==live_limit){
+            if(live==live_limit()){
                 stats(base.parent_path(),live+1);
                 throw std::runtime_error("typed live segment paths requested="+std::to_string(live+1)+
-                                         " limit="+std::to_string(live_limit));
+                                         " limit="+std::to_string(live_limit()));
             }
             file=std::make_unique<File>(path(),"wb");++written;peak=std::max(peak,++live);
         }

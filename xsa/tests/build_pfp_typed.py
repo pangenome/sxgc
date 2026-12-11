@@ -93,6 +93,8 @@ with tempfile.TemporaryDirectory(prefix='typed-naming-') as tmp:
         _,hard = resource.getrlimit(resource.RLIMIT_NOFILE)
         resource.setrlimit(resource.RLIMIT_NOFILE, (128, hard))
     assert 'RLIMIT_NOFILE need=288 limit=128' in run(name,False,preexec_fn=narrow_fds).stderr
+    env['XSA_TYPED_MAX_LIVE_SEGMENTS']='32768'
     assert 'typed live segment paths requested=32769 limit=32768' in run(name,False).stderr
     assert struct.unpack('<3Q',(private/'segments.stats').read_bytes()) == (32768,32768,32769)
+    del env['XSA_TYPED_MAX_LIVE_SEGMENTS']
     print('PASS live-path guard before segment 32769; descriptor headroom refused independently')

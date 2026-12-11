@@ -45,12 +45,16 @@ the existing finish, shard or scanner routes.
   Take the maximum of these and `ordinary_budget+D+8(M+1)`; add 2048 for
   the histogram. Deliberately pessimistic: not a sampled high-water mark.
 * Add two file blocks per potentially live file (partial data block and
-  metadata allowance): 12 at scan, `32+min(2M,32768)` at projection. The
-  native tool **enforces** 32,768 concurrent on-disk segment paths (not open
-  descriptors): account on creation and retirement, even after closing the
-  writer; refuse before creating 32,769. It reports high-water and refused
-  count. `RLIMIT_NOFILE` must independently cover 288 descriptors for fanout,
-  ancestors and headroom. No cap on occurrence count is implied by either.
+  metadata allowance): 12 at scan, `32+min(2M,262144)` at projection. The
+  native tool **enforces** a live segment-path budget of 262,144 on-disk
+  segment paths (not open file descriptors): account on creation and
+  retirement, even after closing the writer; refuse before creating one
+  beyond the limit. It reports high-water and refused count. The limit is
+  a resource guard, not a correctness bound; first evidence for the
+  default was a real 10 GB corpus needing 32,769 live paths, slightly
+  over the full 16-bit two-byte prefix fanout. Tests may set
+  `XSA_TYPED_MAX_LIVE_SEGMENTS` to exercise the refusal cheaply. Larger
+  corpora must prove they stay below the limit before launch.
 * One 16 MiB sort leaf/tile, `5×min(N,UINT32_MAX)` for two growing long words
   and an old allocation, plus 32 MiB fixed headroom; compare with the typed
   memory grant (at most 32 GiB). This worst-case bound needs no speculative
@@ -88,7 +92,8 @@ filesystem ... need=2400112517 grant=200000000 ... free=5769801834496
 ... memory_need=550334163 memory_grant=268435456`.
 The synthetic test separately refused the unmodified default scratch grant,
 a too-small RAM grant, a changed executable, a changed RAW, an insufficient
-FD limit, and the 32,769th segment path (peak 32,768). No speed inference.
+FD limit, and (with XSA_TYPED_MAX_LIVE_SEGMENTS=32768 naming the exact
+boundary) the 32,769th segment path (peak 32,768). No speed inference.
 
 ## Reproduce
 
