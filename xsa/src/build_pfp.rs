@@ -4,6 +4,7 @@
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
 mod forward;
 mod m20;
+mod typed;
 use crate::{ctx, die, docstarts};
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -67,6 +68,10 @@ options:
                         is an upper bound the stages respect, never a required
                         declaration)
   --vocab=buckets       experimental source/destination range-bucket vocab writer
+  --naming=typed        single-scan byte naming for --pfp RAW only (not --input,
+                        --agc or --dataset); includes its own vocab projection
+  --typed-scratch SIZE   typed-only scratch grant (default: max(65536, 2*RAW));
+                        does not increase rank, rows or finish grants
   --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
   --consumers C         in-process run encoding on one unsharded product; omit for
                         the original piped single chain (1..64, limited by CPU affinity)
@@ -259,6 +264,9 @@ enum Source {
     InputDir(PathBuf),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Naming { Shipped, HashSplit, Typed }
+
 struct Options {
     source: Source,
     output: PathBuf,
@@ -268,7 +276,8 @@ struct Options {
     bands: usize,
     consumers: Option<usize>,
     scanners: Option<usize>,
-    hash_split: bool,
+    naming: Naming,
+    typed_scratch: Option<u64>,
     bucket_vocab: bool,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
@@ -762,7 +771,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut bands = 1usize;
     let mut consumers = None;
     let mut scanners = None;
-    let mut hash_split = false;
+    let mut naming = Naming::Shipped;
+    let mut typed_scratch = None;
     let mut bucket_vocab = false;
     let mut band_concurrency = None;
     let mut band_memory = None;
@@ -847,10 +857,16 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 bucket_vocab = true;
             }
             "--naming" => {
-                if value("--naming")? != "hash-split" {
-                    return Err(usage("--naming expects hash-split (omit for shipped naming)".into()));
-                }
-                hash_split = true;
+                if naming != Naming::Shipped { return Err(usage("supply only one --naming option".into())); }
+                naming = match value("--naming")?.to_str() {
+                    Some("hash-split") => Naming::HashSplit,
+                    Some("typed") => Naming::Typed,
+                    _ => return Err(usage("--naming expects hash-split or typed (omit for shipped naming)".into())),
+                };
+            }
+            "--typed-scratch" => {
+                let v = value("--typed-scratch")?;
+                typed_scratch = Some(byte_size(&v.to_string_lossy()).map_err(|m| usage(format!("--typed-scratch: {m}")))?);
             }
             "--consumers" => {
                 let v = value("--consumers")?;
@@ -897,6 +913,11 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         }
         i += 1;
     }
+    if naming == Naming::Typed {
+        for (flag, present) in [("--agc", agc.is_some()), ("--input", input.is_some()), ("--dataset", dataset.is_some()), ("--vocab=buckets", bucket_vocab)] {
+            if present { return Err(usage(format!("--naming=typed requires --pfp RAW and cannot be used with {flag}"))); }
+        }
+    } else if typed_scratch.is_some() { return Err(usage("--typed-scratch requires --naming=typed".into())); }
     let mut missing: Vec<&str> = Vec::new();
     if agc.is_some() {
         if pfp || input.is_some() || corpus.is_some() {
@@ -997,7 +1018,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     }
     Ok(Options {
         scanners,
-        hash_split,
+        naming,
+        typed_scratch,
         bucket_vocab,
         consumers,
         source,
@@ -2742,17 +2764,14 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if a.no_resume {
         resume_note(&format!("RESUME_DISCARDED journal={} scratch_entries={stale}", journal_at.display()));
     }
-    let raw_id = match corpus_sha_pre {
-        // The dataset lane already hashed the corpus byte for byte (the copy's
-        // own hash, or the manifest check); the receipt names the same bytes.
-        Some(sha) => sha,
-        None => sha256_file(&raw)?,
-    };
     let map_seps = docs_map.join("seps.bin");
     let map_id = sha256_file(&map_seps)?;
     let sa_stride = sa_stride()?;
 
-    let parse_out = vec![tape.clone(), refs.clone(), hist.clone()];
+    let typed = a.naming == Naming::Typed;
+    let vocab = cols.join("vocab");
+    let mut parse_out = vec![tape.clone(), refs.clone(), hist.clone()];
+    if typed { parse_out.push(vocab.clone()); }
     let rank_out = vec![inv.clone()];
     // What the emit stage's receipt names. On the band route that is the whole
     // assembled container AND every band's finished fragment and the merged
@@ -2774,7 +2793,17 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // reissuing with a different -m or -j adopts the same stage outputs.
     // An explicitly requested naming experiment must not adopt a fused parse
     // and report it as a measurement. Keep the default receipt unchanged.
-    let parse_params = if a.hash_split { vec![("naming".into(), "hash-split".into())] } else { Vec::new() };
+    let typed_bin = tools.join("typed_tape");
+    let parse_params = match a.naming {
+        Naming::Shipped => vec![],
+        Naming::HashSplit => vec![("naming".into(), "hash-split".into())],
+        Naming::Typed => vec![("naming".into(), "typed".into()), ("typed_sha256".into(), sha256_file(&typed_bin)?)],
+    };
+    // A typed parse owns FOUR files, including vocab. Never overwrite a
+    // different ownership unit in place while a downstream receipt survives.
+    if journal.last("parse").is_some_and(|r| r.params.iter().any(|(k,v)| k == "naming" && v == "typed") != typed) {
+        return Err("RESUME_REUSE_REFUSED stage=parse field=naming typed ownership differs; use fresh scratch".to_string().into());
+    }
     // A legacy recursive inverse may have been induced from phrases compared
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
@@ -2854,31 +2883,40 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             }
         }
     }
-    let parse_inputs = [(raw.clone(), raw_id.clone())];
+    // A fresh typed scanner hashes exactly the bytes it sees. On reissue RAW
+    // must be authenticated independently before any typed receipt is adopted.
+    let mut parse_inputs = Vec::new();
+    if !typed || journal.last("parse").is_some() {
+        let sha = match corpus_sha_pre { Some(sha) => sha, None => sha256_file(&raw)? };
+        parse_inputs.push((raw.clone(), sha));
+    }
     if !journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
-        // A new naming choice must not unlink the independently banked rank
-        // and vocab. Replace only the three objects owned by parse.
         let parse_dir = tmp.join("parse-work");
         if parse_dir.exists() { return Err(format!("RESUME_REUSE_REFUSED stage=parse field=incomplete_workspace path={}", parse_dir.display()).into()); }
         fs::create_dir(&parse_dir).map_err(|e| e.to_string())?;
-        let mut parse_cmd = vec![tool(&tools, "pfp_parse")];
-        if a.hash_split { parse_cmd.push("--naming=hash-split".into()); }
-        parse_cmd.extend([
-            path_arg(&raw),
-            path_arg(&parse_dir),
-            workers.clone().into(),
-            grant.at("parse").to_string().into(),
-            // The parse owns the scratch alone: the key/inverse pair and the v10
-            // bitmap the reserve is for do not exist yet. Grant it the whole 2 N
-            // cap and let it price its own peak composition (spilled runs and
-            // columns are live together) instead of inventing a fit check here.
-            budget.to_string().into(),
-        ]);
-        phases.run("parse", &[parse_cmd])?;
-        for dst in &parse_out { fs::rename(parse_dir.join(dst.file_name().unwrap()), dst).map_err(|e| e.to_string())?; }
+        if typed {
+            let projected = typed::project(&mut phases, &typed_bin, &raw, &parse_dir, n, &journal_at, budget, a.typed_scratch, grant.at("typed"));
+            match projected {
+                Ok(sha) => parse_inputs.push((raw.clone(), sha)),
+                Err(e) => { fs::remove_dir_all(&parse_dir).map_err(|e| e.to_string())?; return Err(e); }
+            }
+        } else {
+            let mut cmd = vec![tool(&tools, "pfp_parse")];
+            if a.naming == Naming::HashSplit { cmd.push("--naming=hash-split".into()); }
+            cmd.extend([path_arg(&raw), path_arg(&parse_dir), workers.clone().into(),
+                        grant.at("parse").to_string().into(), budget.to_string().into()]);
+            phases.run("parse", &[cmd])?;
+        }
+        for dst in &parse_out {
+            let src = parse_dir.join(dst.file_name().unwrap());
+            if typed { File::open(&src).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?; }
+            fs::rename(src, dst).map_err(|e| e.to_string())?;
+        }
+        if typed { File::open(&cols).and_then(|d| d.sync_all()).map_err(|e| e.to_string())?; }
         fs::remove_dir_all(parse_dir).map_err(|e| e.to_string())?;
-        journal.append(Receipt::build("parse", &parse_out, &parse_inputs, parse_params)?)?;
+        journal.append(Receipt::build("parse", &parse_out, &parse_inputs, parse_params.clone())?)?;
     }
+    let raw_id = &parse_inputs[0].1;
     // The bitmap can open before the row producer retires its inputs.
     let bitmap = (n + 8) / 8;
     let tape_len = file_len(&tape)?;
@@ -2894,6 +2932,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let rank_ok = if journal.last("rank").is_none() && (journal.last("leaf.1").is_some() || journal.last("lift.1").is_some()) { false }
         else { journal.adopt("rank", &rank_inputs, &rank_out, &rank_params)? };
     if !rank_ok {
+        if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, file_len(&vocab)?)?; }
         let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
         rank_tape(&mut phases, &mut journal, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
         journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
@@ -2903,19 +2942,24 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if levels.exists() { fs::remove_dir_all(levels).map_err(|e| e.to_string())?; }
     // The type table is not a rank input. Materialize after the recursive rank
     // workspaces retire, without changing their grant or census decision.
-    let vocab = cols.join("vocab");
     let k = refs_len / 24;
     let mut vocab_params = vec![("k".to_string(), k.to_string())];
     if a.bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
     let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
-    if !journal.adopt("vocab", &inputs, std::slice::from_ref(&vocab), &vocab_params)? {
-        if vocab.exists() {
-            fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
+    if typed { vocab_params.extend_from_slice(&parse_params); }
+    // Only the typed parse receipt can vouch for vocab before the vocab
+    // receipt exists (e.g. an interrupted recursive lift). Once banked,
+    // validate the ordinary vocab dependency set, not just its output hash.
+    if (typed && journal.last("vocab").is_none()) || !journal.adopt("vocab", &inputs, std::slice::from_ref(&vocab), &vocab_params)? {
+        if !typed {
+            if vocab.exists() {
+                fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
+            }
+            let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
+            let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
+            cmd.push(grant.at("vocab").to_string().into());
+            phases.run("vocab", &[cmd])?;
         }
-        let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
-        let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
-        cmd.push(grant.at("vocab").to_string().into());
-        phases.run("vocab", &[cmd])?;
         let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
         let (_, sha, bytes) = &receipt.outputs[0];
         let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
@@ -2986,6 +3030,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     }
     let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
     if !emit_ok {
+        if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, vocab_bytes)?; }
         if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }
         if m20_mode == m20::Mode::Bucket {
             let workspace = m20::workspace(n as usize + 1) as u64;
