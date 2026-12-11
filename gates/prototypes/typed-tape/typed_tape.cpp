@@ -1,0 +1,175 @@
+#include "stream.hpp"
+#include "../../../xsa/runtime/rolling/pfp_trigger.hpp"
+
+namespace tt {
+constexpr size_t W=xsa_pfp::width;
+void scan(File& raw, Typed& out){
+    std::array<Byte,65536> buf; std::array<bool,256> seen{}; Record r;
+    U total=0;
+    auto emit=[&](bool term){
+        size_t len=r.word.size(); U j=out.count;
+        r.h={Byte(FINITE|(term?TERM:0)|(len>16?WIDE:0)),uint32_t(len),prefix(r.word),uint32_t(j),uint32_t(j>>32)};
+        out.put(r);
+    };
+    while(size_t n=raw.read(buf.data(),buf.size()))for(size_t i=0;i<n;++i){
+        seen[buf[i]]=true; ++total;
+        check_phrase_length(r.word.size()+1);
+        r.word.push_back(char(buf[i]));
+        if(total>W && xsa_pfp::trigger((Byte*)r.word.data()+r.word.size()-W)){
+            emit(false);r.word.erase(0,r.word.size()-W);
+        }
+    }
+    require(total && total<(U(1)<<43),"RAW outside row43");
+    require(std::find(seen.begin(),seen.end(),false)!=seen.end(),"no absent END byte");
+    emit(true);out.finish();
+}
+
+// A logical overflow bin may be arbitrarily large. No physical segment exceeds
+// the target, except a single indivisible record (at most UINT32_MAX+15 bytes).
+struct Segments {
+    static inline U written=0, max_bytes=0;
+    fs::path base; U part=0,limit;std::unique_ptr<File> file;
+    Segments(fs::path path,U target):base(std::move(path)),limit(target){}
+    fs::path path()const{return base.string()+"."+std::to_string(part);}
+    void close(){if(file){file->close();file.reset();}}
+    File& append(U bytes){
+        if(file && file->bytes+bytes>limit){close();++part;}
+        if(!file){file=std::make_unique<File>(path(),"wb");++written;}
+        max_bytes=std::max(max_bytes,file->bytes+bytes);return *file;
+    }
+    // First byte distinguishes EOF from data; no seek, index or lookbehind.
+    Byte first(){
+        Byte b;
+        if(!file) file=std::make_unique<File>(path(),"rb");
+        if(file->read(&b,1))return b;
+        retire();++part;file=std::make_unique<File>(path(),"rb");return file->get<Byte>();
+    }
+    void retire(){close();fs::remove(path());}
+    void read(Record& r){auto flags=first();r.read(*file,flags);}
+    template<class T> T value(){T x;*(Byte*)&x=first();file->get((Byte*)&x+1,sizeof x-1);return x;}
+};
+struct Job {U id,depth,count,charge,exact;};
+struct Lexical {
+    const fs::path dir; const U leaf; Typed& named;
+    U serial=0,partitions=0,leaves=0,exact_runs=0,max_charge=0;
+    fs::path bin(U id) const{return dir/std::to_string(id);}
+    // The manifest and every child file have one forward writer. No resident directory of leaves.
+    template<class Next> void split(Next next,U depth,File& manifest){
+        struct Child {Job j{};std::unique_ptr<Segments> out;};
+        std::array<Child,258> children{}; Record r; size_t common=0;std::string first;unsigned used=0;
+        while(next(r)){
+            unsigned digit=depth>=r.h.len?unsigned(bool(r.h.flags&TERM)):2+Byte(r.word[depth]);
+            Child& c=children[digit];
+            if(!c.out){c.j={++serial,depth+1,0,0,digit<2};c.out=std::make_unique<Segments>(bin(serial),leaf);++used;}
+            if(used==1){
+                if(!c.j.count){first=r.word;common=r.h.len;}
+                else {common=std::min<size_t>(common,r.h.len);size_t p=std::min<size_t>(depth+1,common);
+                      while(p<common && first[p]==r.word[p])++p;
+                      common=p;}
+            }
+            ++c.j.count; c.j.charge+=sizeof(Record)+r.h.len+32; r.write(c.out->append(sizeof(Fields)+U(r.h.len)));
+        }
+        for(auto& c:children)if(c.out){
+            c.out->close(); if(used==1)c.j.depth=std::max<U>(common,c.j.depth);manifest.put(c.j);
+        }
+        ++partitions;
+    }
+    void emit(Record& r,bool head){r.h.flags|=head?HEAD:LOOKUP; named.put(r);}
+    void drain(Job j,Segments& f){
+        if(j.exact || j.count==1){
+            Record r;U last=0;
+            for(U i=0;i<j.count;++i){f.read(r);require(!i||r.ordinal()>last,"unstable radix");last=r.ordinal();emit(r,i==0);}
+            exact_runs+=j.exact;
+        } else {
+            require(j.charge<=leaf,"nonresident sort");++leaves;max_charge=std::max(max_charge,j.charge);
+            std::vector<Record> v(j.count);
+            for(auto& r:v)f.read(r);
+            std::sort(v.begin(),v.end(),[](auto& a,auto& b){int c=compare(a,b);return c?c<0:a.ordinal()<b.ordinal();});
+            for(size_t i=0;i<v.size();++i)emit(v[i],!i||compare(v[i-1],v[i]));
+        }
+    }
+    void run(Typed& scan){
+        auto a=dir/"a",b=dir/"b";
+        {File jobs(a,"wb");split([&](Record& r){return scan.next(r);},0,jobs);jobs.close();}
+        bool changed=true;
+        while(changed){
+            changed=false;File in(a,"rb"),out(b,"wb");Job j;
+            while(in.read(&j,sizeof j)==sizeof j){
+                if(j.exact||j.count==1||j.charge<=leaf){out.put(j);continue;}
+                Segments src(bin(j.id),leaf);U left=j.count;
+                split([&](Record& r){if(!left)return false;--left;src.read(r);return true;},j.depth,out);
+                src.retire();changed=true;
+            }
+            out.close();in.close();fs::remove(a);std::swap(a,b);
+        }
+        File jobs(a,"rb");Job j;while(jobs.read(&j,sizeof j)==sizeof j){
+            Segments src(bin(j.id),leaf);drain(j,src);src.retire();
+        }
+        require(named.count==scan.count && named.payload==scan.payload,"lost records");named.finish();
+        fprintf(stderr,"partitions=%lu sorted_leaves=%lu exact_runs=%lu max_sort_charge=%lu\n",partitions,leaves,exact_runs,max_charge);
+    }
+};
+void vocab(Typed& types,File& out,const fs::path& dir){
+    // The shipped first offset depends on K. Both spools and their drains are forward.
+    File sizes(dir/"sizes","wb"),words(dir/"words","wb");Record r;
+    while(types.next(r)){sizes.put(r.h.len);words.put(r.word.data(),r.h.len);}
+    sizes.close();words.close();File lens(dir/"sizes","rb"),payload(dir/"words","rb");
+    U off=8*(types.count+1); out.put(off);
+    for(U i=0;i<types.count;++i){off+=lens.get<uint32_t>();out.put(off);}
+    std::array<Byte,65536> buf;
+    while(size_t n=payload.read(buf.data(),buf.size()))out.put(buf.data(),n);
+    require(out.bytes==off,"incomplete vocab");
+}
+struct Pair {U ordinal,id;};
+struct Ordinals {
+    File& out; const fs::path dir; const unsigned bits; U serial=0,emitted=0,tiles=0;
+    fs::path bin(U id) const{return dir/std::to_string(id);}
+    template<class Next> void route(Next next,unsigned shift){
+        std::array<std::unique_ptr<Segments>,256> bins;std::array<U,256> ids{},counts{};Pair p;
+        while(next(p)){
+            unsigned d=(p.ordinal>>shift)&255;
+            if(!bins[d]){ids[d]=++serial;bins[d]=std::make_unique<Segments>(bin(serial),(U(8)<<bits));}
+            bins[d]->append(sizeof p).put(p);++counts[d];
+        }
+        for(auto& f:bins)if(f)f->close();
+        for(unsigned d=0;d<256;++d)if(counts[d]){
+            Segments src(bin(ids[d]),U(8)<<bits);
+            if(shift>bits){U left=counts[d]; route_file(src,left,shift-8);}
+            else {
+                require(counts[d]<=U(1)<<bits,"oversize ordinal tile");
+                std::vector<U> tile(counts[d],UINT64_MAX);
+                for(U i=0;i<counts[d];++i){p=src.value<Pair>();U slot=p.ordinal-emitted;
+                    require(slot<tile.size()&&tile[slot]==UINT64_MAX,"bad ordinal coverage");tile[slot]=p.id;}
+                out.put(tile.data(),8*tile.size());emitted+=tile.size();++tiles;
+            }
+            src.retire();
+        }
+    }
+    void route_file(Segments& f,U n,unsigned shift){route([&](Pair& p){if(!n)return false;--n;p=f.value<Pair>();return true;},shift);}
+    void run(Typed& named,U bound){
+        unsigned shift=bits;while((bound>>shift)>=256)shift+=8;
+        Record r;U heads=0;
+        route([&](Pair& p){if(!named.next(r))return false;if(r.h.flags&HEAD)++heads;
+            require(heads && r.ordinal()<bound,"invalid named ordinal");p={r.ordinal(),heads-1};return true;},shift);
+        require(emitted==named.count,"incomplete parse.u64");fprintf(stderr,"ordinal_tiles=%lu heads=%lu\n",tiles,heads);
+    }
+};
+}
+
+int main(int argc,char** argv) try {
+    using namespace tt;
+    require(argc==6,"usage: typed_tape STAGE INPUT OUTPUT EMPTY_PRIVATE_DIR LEAF_BYTES");
+    std::string stage=argv[1]; fs::path dir=argv[4]; U leaf=std::stoull(argv[5]);
+    require(leaf>=1024 && leaf<=U(8)<<30,"leaf target outside [1 KiB,8 GiB]");
+    require(fs::is_directory(dir)&&fs::is_empty(dir),"expected empty private directory");
+    File in(argv[2],"rb",true),out(argv[3],"wb",true);
+    if(stage=="scan"){Typed w(out,1,true);scan(in,w);}
+    else if(stage=="name"){Typed s(in,1,false),w(out,2,true);Lexical{dir,leaf,w}.run(s);}
+    else if(stage=="types"){Typed s(in,2,false),w(out,3,true);Record r;while(s.next(r))if(r.h.flags&HEAD)w.put(r);w.finish();}
+    else if(stage=="vocab"){Typed s(in,3,false);vocab(s,out,dir);}
+    else if(stage=="tape"){Typed s(in,2,false);Ordinals{out,dir,unsigned(std::bit_width(leaf/8)-1)}.run(s,fs::file_size(argv[2])/16);}
+    else throw std::runtime_error("unknown stage");
+    out.close();fprintf(stdout,"input_bytes=%lu output_bytes=%lu input_crc=%08lx output_crc=%08lx "
+        "logical_read=%lu logical_write=%lu segments=%lu max_segment_bytes=%lu\n",
+        in.bytes,out.bytes,in.crc,out.crc,File::read_bytes,File::written_bytes,Segments::written,Segments::max_bytes);
+} catch(const std::exception& e){fprintf(stderr,"typed tape: %s\n",e.what());return 1;}

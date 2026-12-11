@@ -1,0 +1,403 @@
+{
+  "prototype_source": "56fc1d6edd5747a831f9f4ab53d5e16d5adec071",
+  "native_source": "0a6c0838:xsa/runtime/pfp/parse.cpp (default byte parser + vocab)",
+  "compiler": "g++ 13.3.0 -O3 -std=c++20; -fopenmp (oracle), -lz (prototype)",
+  "fixture": "100,000,000-byte RAW prefix of real-v10-map100-S4bZm0/inputs/raw",
+  "input_sha256": "4719d3e4d49095e8c03896a20c9a4a19c09d1fd9c19aa4ca2c9d20bd50459dbb",
+  "cpu_affinity": "52-55; serial prototype, oracle 4 workers",
+  "candidate_RLIMIT_AS_bytes": 134217728,
+  "oracle_executable_sha256": "f81b58a4ce63286d15d715aea71f1790b8ad7d961e7e138dd42ef23eac7cebfa",
+  "native_log": [
+    "PFP_GATHER pages_touched=24395 page_faults_maj=367 text_accesses=24395 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183639 tail_bytes=24826329 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769104 gathered_bytes=99918080 bytes_read_at_start=212992 bytes_read_at_end=368640 bytes_written=242110464 corpus_bytes=100000000 amplification=0.002",
+    "PFP_PARSE bytes=100000000 count_passes=1 trigger_scans=1 occurrences=3170513 words=2689450 owned_offsets=95434021 naming=msd_radix record_bytes=126820520 target_records=99079 max_residual=3367 external_merge_passes=0 scan_s=0.231158 root_s=0.095565 radix_s=0.073968 gather_s=0.116903 name_s=0.111865 scratch_peak=216733472 scratch_final=89912952 scratch_over=0",
+    "XSA_SHAPE site=vocab choice=resident footprint=203012021 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=224527613 request_bytes=64546800 tagged_payload_min=159980813",
+    "PFP_VOCAB_GATHER k=2689450 bytes=138465221 pages=24374 source_bytes=99832064"
+  ],
+  "runs": {
+    "out2": {
+      "stage_receipts": [
+        {
+          "binding": {
+            "stage": "scan",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 16777216,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/raw",
+              66307,
+              349133740,
+              100000000,
+              1796993866242869112,
+              1796993866242869112
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/out2/scan.tt",
+            66307,
+            349133871,
+            172921828,
+            1796994068219866680,
+            1796994068284866682
+          ],
+          "seconds": 1.512655203230679,
+          "counters": {
+            "input_bytes": "100000000",
+            "output_bytes": "172921828",
+            "input_crc": "40d7c091",
+            "output_crc": "1c3e3aa0",
+            "logical_read": "100000000",
+            "logical_write": "172921828",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "name",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 16777216,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/out2/scan.tt",
+              66307,
+              349133871,
+              172921828,
+              1796994068219866680,
+              1796994068284866682
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/out2/named.tt",
+            66307,
+            349133878,
+            172921828,
+            1796994071729866811,
+            1796994071794866814
+          ],
+          "seconds": 3.5089241452515125,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "172921828",
+            "input_crc": "1c3e3aa0",
+            "output_crc": "df974be2",
+            "logical_read": "443473895",
+            "logical_write": "443473895",
+            "segments": "1014",
+            "max_segment_bytes": "16777083"
+          }
+        },
+        {
+          "binding": {
+            "stage": "types",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 16777216,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/out2/named.tt",
+              66307,
+              349133878,
+              172921828,
+              1796994071729866811,
+              1796994071794866814
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/out2/types.tt",
+            66307,
+            349133879,
+            157291400,
+            1796994072938866857,
+            1796994072995866860
+          ],
+          "seconds": 1.1998071866109967,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "157291400",
+            "input_crc": "df974be2",
+            "output_crc": "82028fdf",
+            "logical_read": "172921828",
+            "logical_write": "157291400",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "vocab",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 16777216,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/out2/types.tt",
+              66307,
+              349133879,
+              157291400,
+              1796994072938866857,
+              1796994072995866860
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/out2/vocab",
+            66307,
+            349133882,
+            138465221,
+            1796994074040866901,
+            1796994074089866902
+          ],
+          "seconds": 1.0929275313392282,
+          "counters": {
+            "input_bytes": "157291400",
+            "output_bytes": "138465221",
+            "input_crc": "82028fdf",
+            "output_crc": "fb978136",
+            "logical_read": "284998813",
+            "logical_write": "266172634",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "tape",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 16777216,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/out2/named.tt",
+              66307,
+              349133878,
+              172921828,
+              1796994071729866811,
+              1796994071794866814
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/out2/parse.u64",
+            66307,
+            349133883,
+            25364104,
+            1796994075189866946,
+            1796994075201866946
+          ],
+          "seconds": 1.0702482787892222,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "25364104",
+            "input_crc": "df974be2",
+            "output_crc": "732152ef",
+            "logical_read": "223650036",
+            "logical_write": "76092312",
+            "segments": "4",
+            "max_segment_bytes": "16777216"
+          }
+        }
+      ],
+      "shape_and_process": [
+        "partitions=9 sorted_leaves=956 exact_runs=0 max_sort_charge=15204736",
+        "ordinal_tiles=2 heads=2689450",
+        "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:08.48",
+        "Maximum resident set size (kbytes): 18432",
+        "File system inputs: 195648",
+        "File system outputs: 2184824",
+        "Exit status: 0"
+      ]
+    },
+    "scaled": {
+      "stage_receipts": [
+        {
+          "binding": {
+            "stage": "scan",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 655720,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/raw",
+              66307,
+              349133740,
+              100000000,
+              1796993866242869112,
+              1796993866242869112
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/scaled/scan.tt",
+            66307,
+            349527035,
+            172921828,
+            1796994156320871464,
+            1796994156378871468
+          ],
+          "seconds": 1.4539240840822458,
+          "counters": {
+            "input_bytes": "100000000",
+            "output_bytes": "172921828",
+            "input_crc": "40d7c091",
+            "output_crc": "1c3e3aa0",
+            "logical_read": "100000000",
+            "logical_write": "172921828",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "name",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 655720,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/scaled/scan.tt",
+              66307,
+              349527035,
+              172921828,
+              1796994156320871464,
+              1796994156378871468
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/scaled/named.tt",
+            66307,
+            349527038,
+            172921828,
+            1796994162044871875,
+            1796994162108871881
+          ],
+          "seconds": 5.728471835143864,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "172921828",
+            "input_crc": "1c3e3aa0",
+            "output_crc": "df974be2",
+            "logical_read": "692683784",
+            "logical_write": "692683784",
+            "segments": "17816",
+            "max_segment_bytes": "655720"
+          }
+        },
+        {
+          "binding": {
+            "stage": "types",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 655720,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/scaled/named.tt",
+              66307,
+              349527038,
+              172921828,
+              1796994162044871875,
+              1796994162108871881
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/scaled/types.tt",
+            66307,
+            349527005,
+            157291400,
+            1796994163319871969,
+            1796994163377871973
+          ],
+          "seconds": 1.255847305059433,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "157291400",
+            "input_crc": "df974be2",
+            "output_crc": "82028fdf",
+            "logical_read": "172921828",
+            "logical_write": "157291400",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "vocab",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 655720,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/scaled/types.tt",
+              66307,
+              349527005,
+              157291400,
+              1796994163319871969,
+              1796994163377871973
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/scaled/vocab",
+            66307,
+            349527045,
+            138465221,
+            1796994164472872054,
+            1796994164523872058
+          ],
+          "seconds": 1.1455677915364504,
+          "counters": {
+            "input_bytes": "157291400",
+            "output_bytes": "138465221",
+            "input_crc": "82028fdf",
+            "output_crc": "fb978136",
+            "logical_read": "284998813",
+            "logical_write": "266172634",
+            "segments": "0",
+            "max_segment_bytes": "0"
+          }
+        },
+        {
+          "binding": {
+            "stage": "tape",
+            "executable_sha256": "bbde52f3e6bafeb0c4015bc02dcfb481233a9a9b627b0101f2655730ca6311be",
+            "leaf_bytes": 655720,
+            "input": [
+              "/tmp/typed-tape-work-1796993866/scaled/named.tt",
+              66307,
+              349527038,
+              172921828,
+              1796994162044871875,
+              1796994162108871881
+            ]
+          },
+          "output": [
+            "/tmp/typed-tape-work-1796993866/scaled/parse.u64",
+            66307,
+            349527042,
+            25364104,
+            1796994165496872130,
+            1796994165509872131
+          ],
+          "seconds": 0.9395165089517832,
+          "counters": {
+            "input_bytes": "172921828",
+            "output_bytes": "25364104",
+            "input_crc": "df974be2",
+            "output_crc": "732152ef",
+            "logical_read": "223650036",
+            "logical_write": "76092312",
+            "segments": "97",
+            "max_segment_bytes": "524288"
+          }
+        }
+      ],
+      "shape_and_process": [
+        "partitions=317 sorted_leaves=14780 exact_runs=0 max_sort_charge=654799",
+        "ordinal_tiles=49 heads=2689450",
+        "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.63",
+        "Maximum resident set size (kbytes): 16384",
+        "File system inputs: 128",
+        "File system outputs: 2771744",
+        "Exit status: 0"
+      ]
+    }
+  },
+  "byte_comparisons": {
+    "parse.u64": {
+      "cmp_exit_status": 0,
+      "bytes": 25364104,
+      "prototype_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed",
+      "native_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed"
+    },
+    "vocab": {
+      "cmp_exit_status": 0,
+      "bytes": 138465221,
+      "prototype_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9",
+      "native_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9"
+    }
+  },
+  "typed_files_sha256": {
+    "scan.tt": "d0d6d9585997c082ad10c64df373a71a0a864c047aff40ae4144f6027a3a62f7",
+    "named.tt": "cf610440e44693837a4481c543762037038ba88b4c244c6f66ef8f5912a3eedc",
+    "types.tt": "b42b1a4d381d264a8a1927153a3b970e6a0c4d271b594d78ac751fe892198bf1"
+  }
+}

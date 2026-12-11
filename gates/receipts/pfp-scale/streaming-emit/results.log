@@ -1,0 +1,26 @@
+Host x86_64 Linux 6.8.0-139-generic, GCC 13.3.0; CPUs 60-63; four producer threads; clean xsa 0a6c083830d26cde7eb900721c679af02053d09e
+gate.py --raw (real-v10-map100-S4bZm0/inputs/raw):
+reference row43_sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3 wall=47.53 user=12.00 system=0.92 maxrss_KiB=71440
+probe-65536 row43_sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3 wall=47.62 user=10.08 system=1.80 maxrss_KiB=10240
+member=1 codec=116 bytes=35967704 count=38647521 sha256=2e97605dd6a00b151091e45f39f092b28c26b59fb72c57373ade12d15ba4eecc cmp=exact
+member=5 codec=105 bytes=13679143 count=29716347 sha256=48d4156c19ba66969b5b7524192315a72875b361fa7f6214a0dc4f0ee544128c cmp=exact
+member=11 codec=111 bytes=4830960 count=603868 sha256=cf383d1fe4b5d301e966fe4aeff89634a54cc47da3b313797d3ac75c5967981c cmp=exact
+member=12 codec=112 bytes=306720 count=37742 sha256=9caf232e24a36ea74acffae93e6a2f728e492716eb284f8cb5237dda55e84397 cmp=exact
+member=13 codec=115 bytes=30095856 count=1252110 sha256=7e6c1bf1b8aa3bda6406f3be7df8b89a55c66843a4b0304699dea3a76b65e56c cmp=exact
+member=15 codec=15 bytes=37192 count=16556 sha256=d7103edb59054a004bceb1ecf54e179d6ff84129c0d1a5e535ab207217098667 cmp=exact
+container=probe-65536 bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c cmp=exact
+XSA_FINISH_WITNESS shape=bucket backing=file buckets=16 buffer_bytes=1048576
+XSA_FINISH_TIME total=47.526660 pre=0.000313 read=33.800592 rows=10.533521 add=2.638158 sweep=5.147378 sweep_finish=0.004863 chi=2.994543 tail=0.191370 runs=38647521 rows_n=100000504
+STREAM_EMIT rows=100000504 runs=38647521 chi=29716347 read_s=35.781 fold_ex_read_s=8.698 m5_finish_s=2.929 tail_s=0.210
+Independent fresh public build (current Rust m20/m15, not supplied trailer):
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=12500063
+PFP_CHILD_USAGE stage=stream-finish cpu_s=56.250396 pipeline_elapsed_s=82.593339 cores=0.681 peak_rss_kib=247340
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/sxgc-streamemit-uSlUD7/public100
+public build && cmp public100 probe-65536: exit 0
+gate.py --xsa (synthetic fixture):
+TT01 named_bytes=7321 equal_key_ordinal_descents=386 raw_SA_oracle=exact
+container=probe-1 bytes=12328 sha256=0fd387412d4cb4d2a414a771644876fcb8f29a8b1f4c7f102b113145960f218f cmp=exact
+container=probe-113 bytes=12328 sha256=0fd387412d4cb4d2a414a771644876fcb8f29a8b1f4c7f102b113145960f218f cmp=exact
+container=probe-65536 bytes=12328 sha256=0fd387412d4cb4d2a414a771644876fcb8f29a8b1f4c7f102b113145960f218f cmp=exact
+truncated/extra/invalid sentinel: refused without publication
+Interoperability: git archive 56fc1d6e (gates/prototypes/typed-tape, xsa/runtime/rolling/pfp_trigger.hpp), g++ -O2 -std=c++20 typed_tape.cpp -lz; scan then name on synthetic raw, separate empty private dirs, leaf=1024. cmp other.named synthetic.named exit 0. SHA256 other.named=4ca7385b5eaba7a9d9ba69418fc5eece1155077178b957231cddbccb283a7a88
