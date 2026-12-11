@@ -230,7 +230,9 @@ raw_names = [b'', b'chr\xff\t', b' spaced \r']
 (ds/'names.tsv').write_bytes(b''.join(str(i).encode() + b'\t' + name + b'\n'
                                    for i, name in enumerate(raw_names)))
 new_out = WORK/'raw-names.sxi2'
-run([XSA, 'build', '--dataset', ds, '-T', WORK/'c-scratch', '-o', new_out, *OPTS])
+cmd = [XSA, 'build', '--dataset', ds, '-T', WORK/'c-scratch', '-o', new_out, *OPTS]
+assert 'RESUME_INPUT_CHANGED stage=emit' in run(cmd, ok=False).stderr
+run([*cmd, '--no-resume'])
 check_additive(new_out, ref_b, raw_names)
 check('published old inode unchanged after rename', c_out, b_out)
 
