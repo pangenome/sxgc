@@ -27,7 +27,7 @@
 
 /// One maximal exact match: `query[start..start+len)` occurs at BWT rows [l,r),
 /// so `occurrences == r - l` by definition of the interval.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct Mem {
     start: u32,
     len: u32,
@@ -227,77 +227,121 @@ fn rank_mems(mut mems: Vec<Mem>, k: usize) -> Vec<Mem> {
 
 // ------------------------------------------------------------------ serve mode
 
-/// The framed answer for one request: the single longest MEM and its optional corpus offsets.
-/// `best_len == 0` means "no MEM of at least min_len bytes" (including a query
-/// that does not occur at all); `query_start` is then 0.
-#[derive(Debug)]
+/// Workers return a finished payload; the writer adds its u32 length in request order.
 struct MemResult {
     id: u64,
-    query_start: u32,
-    best_len: u32,
-    occurrences: u64,
-    positions: Option<Vec<u64>>,
+    payload: Vec<u8>,
     mem_us: f64,
 }
 
-/// Both lanes start with the same 16 bytes. Only v1 positions appends a count and offsets.
-fn mem_frame(r: &MemResult) -> Vec<u8> {
-    let mut b = Vec::with_capacity(16 + r.positions.as_ref().map_or(0, |p| 4 + 8 * p.len()));
-    b.extend(r.best_len.to_le_bytes());
-    b.extend(r.query_start.to_le_bytes());
-    b.extend(r.occurrences.to_le_bytes());
-    if let Some(positions) = &r.positions {
-        b.extend((positions.len() as u32).to_le_bytes());
-        for pos in positions {
-            b.extend(pos.to_le_bytes());
-        }
-    }
-    b
-}
-
-#[derive(Clone, Copy)]
 struct MemPositions {
     limit: usize,
     lf_budget: Option<u64>,
+    v2: bool,
+    with_docs: bool,
+    doc_starts: Option<crate::docstarts::DocStarts>,
+    exclude_docs: std::collections::HashSet<u64>,
+    exclude_radii: Vec<std::ops::RangeInclusive<u64>>,
 }
 
-fn mem_result(
-    cx: &mut Ctx<'_>,
-    present: &[bool; 256],
-    id: u64,
-    query: &[u8],
+struct MemServeOptions {
     min_len: usize,
-    position_options: Option<MemPositions>,
-) -> MemResult {
-    let t = Instant::now();
-    let (mems, _dropped) = mem_scan(cx, present, query, min_len, false);
-    let (query_start, best_len, l, occurrences) = mems.first()
-        .map_or((0, 0, 0, 0), |m| (m.start, m.len, m.l, m.r - m.l));
-    let positions = position_options.map(|options| {
-        const FRAME_MAX_POSITIONS: usize = (u32::MAX as usize - 20) / 8;
-        if let Some(budget) = options.lf_budget {
-            let mut offsets = Vec::new();
-            for row in l..l + occurrences {
-                if let Some((pos, _)) = cx.locate_steps_bounded(row, budget) {
-                    if offsets.len() == FRAME_MAX_POSITIONS {
-                        die("mem --serve: positions payload exceeds the u32 frame length");
-                    }
-                    offsets.push(pos);
-                    if offsets.len() == options.limit {
-                        break;
-                    }
-                }
-            }
-            offsets
-        } else {
-            let n = occurrences.min(options.limit as u64);
-            if n > FRAME_MAX_POSITIONS as u64 {
-                die("mem --serve: positions payload exceeds the u32 frame length");
-            }
-            (l..l + n).map(|row| cx.locate_steps(row).0).collect()
+    rungs: Vec<usize>,
+    positions: Option<MemPositions>,
+}
+
+fn require_frame_space(payload: &[u8], more: usize) {
+    if more > u32::MAX as usize - payload.len() {
+        die("mem --serve: payload exceeds the u32 frame length");
+    }
+}
+
+fn append_positions(b: &mut Vec<u8>, cx: &mut Ctx<'_>, m: Mem, opts: &MemPositions) {
+    let header = b.len();
+    let header_len = if opts.v2 { 8 } else { 4 };
+    require_frame_space(b, header_len);
+    b.resize(header + header_len, 0);
+    // Reserve wire space for *both* parallel arrays before accepting each row.
+    let stride = if opts.with_docs { 16 } else { 8 };
+    let max_positions = (u32::MAX as usize - b.len()) / stride;
+    if opts.lf_budget.is_none() && opts.exclude_docs.is_empty() && opts.exclude_radii.is_empty()
+        && (m.r - m.l).min(opts.limit as u64) > max_positions as u64
+    {
+        die("mem --serve: positions payload exceeds the u32 frame length");
+    }
+    let mut n = 0usize;
+    let mut filtered = 0u32;
+    let mut docids = Vec::new();
+    for row in m.l..m.r {
+        let Some((pos, _)) = cx.locate_steps_bounded(row, opts.lf_budget.unwrap_or(u64::MAX)) else {
+            continue;
+        };
+        let doc = opts.doc_starts.as_ref().map(|ds| ds.rank_start(pos).0);
+        if doc.is_some_and(|d| opts.exclude_docs.contains(&d))
+            || opts.exclude_radii.iter().any(|range| range.contains(&pos))
+        {
+            filtered = filtered.checked_add(1).unwrap_or_else(|| die("mem --serve: positions_filtered exceeds u32"));
+            continue;
         }
-    });
-    MemResult { id, query_start, best_len, occurrences, positions, mem_us: t.elapsed().as_secs_f64() * 1e6 }
+        if n == max_positions {
+            die("mem --serve: positions payload exceeds the u32 frame length");
+        }
+        b.extend(pos.to_le_bytes());
+        if opts.with_docs {
+            docids.push(doc.expect("--with-docs loaded m15"));
+        }
+        n += 1;
+        if n == opts.limit { break; }
+    }
+    b[header..header + 4].copy_from_slice(&(n as u32).to_le_bytes());
+    if opts.v2 {
+        b[header + 4..header + 8].copy_from_slice(&filtered.to_le_bytes());
+    }
+    for doc in docids { b.extend(doc.to_le_bytes()); }
+}
+
+fn longest_mem(cx: &mut Ctx<'_>, present: &[bool; 256], query: &[u8], min_len: usize) -> Mem {
+    mem_scan(cx, present, query, min_len, false).0.pop().unwrap_or_default()
+}
+
+fn mem_prefix(m: Mem) -> Vec<u8> {
+    let mut b = Vec::with_capacity(16);
+    b.extend(m.len.to_le_bytes());
+    b.extend(m.start.to_le_bytes());
+    b.extend((m.r - m.l).to_le_bytes());
+    b
+}
+
+fn mem_frame(cx: &mut Ctx<'_>, present: &[bool; 256], query: &[u8], opts: &MemServeOptions) -> Vec<u8> {
+    let full = longest_mem(cx, present, query, opts.min_len);
+    let mut b = mem_prefix(full);
+    if let Some(pos) = &opts.positions {
+        append_positions(&mut b, cx, full, pos);
+    }
+    if !opts.rungs.is_empty() {
+        require_frame_space(&b, 4);
+        b.extend((opts.rungs.len() as u32).to_le_bytes());
+        for depth in &opts.rungs {
+            let skip = query.len().saturating_sub(*depth);
+            let mut m = if skip == 0 { full } else {
+                longest_mem(cx, present, &query[skip..], opts.min_len)
+            };
+            if m.len != 0 { m.start += skip as u32; }
+            require_frame_space(&b, 40); // includes the mandatory n_positions field
+            b.extend(((query.len() - skip) as u32).to_le_bytes());
+            b.extend(m.start.to_le_bytes());
+            b.extend(m.len.to_le_bytes());
+            b.extend(m.l.to_le_bytes());
+            b.extend(m.r.to_le_bytes());
+            b.extend((m.r - m.l).to_le_bytes());
+            if let Some(pos) = &opts.positions {
+                append_positions(&mut b, cx, m, pos);
+            } else {
+                b.extend(0u32.to_le_bytes());
+            }
+        }
+    }
+    b
 }
 
 fn read_mem_request(r: &mut impl std::io::Read) -> std::io::Result<Option<Vec<u8>>> {
@@ -333,14 +377,22 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let mut k: Option<usize> = None;
     let mut positions = false;
     let mut lf_budget: Option<u64> = None;
+    let mut rungs = Vec::new();
+    let mut v2 = false;
+    let mut with_docs = false;
+    let mut exclude_docs = std::collections::HashSet::new();
+    let mut exclude_radii = Vec::new();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--serve" => serve = true,
             "--positions" => positions = true,
+            "--positions-v2" => v2 = true,
+            "--with-docs" => with_docs = true,
             "--jsonl" => json = true,
             "--all-mems" => all = true,
-            "--docs" | "-j" | "-k" | "--min-len" | "--limit" | "--positions-lf-budget" => {
+            "--docs" | "-j" | "-k" | "--min-len" | "--limit" | "--positions-lf-budget"
+            | "--rungs" | "--exclude-doc" | "--exclude-radius-pos" => {
                 let flag = args[i].clone();
                 i += 1;
                 let v = args
@@ -351,6 +403,20 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
                     "-j" => jobs = v.parse().unwrap_or_else(|_| die("mem: invalid -j")),
                     "-k" => k = Some(v.parse().unwrap_or_else(|_| die("mem: invalid -k"))),
                     "--min-len" => min_len = v.parse().unwrap_or_else(|_| die("mem: invalid --min-len")),
+                    "--rungs" => {
+                        for depth in v.split(',') {
+                            rungs.push(depth.parse::<usize>().ok().filter(|&d| d > 0)
+                                .unwrap_or_else(|| die("mem: --rungs requires comma-separated positive byte depths")));
+                        }
+                    }
+                    "--exclude-doc" => {
+                        exclude_docs.insert(v.parse::<u64>().unwrap_or_else(|_| die("mem: --exclude-doc requires a document id")));
+                    }
+                    "--exclude-radius-pos" => {
+                        let (p, r) = v.split_once(':').and_then(|(p, r)| Some((p.parse::<u64>().ok()?, r.parse::<u64>().ok()?)))
+                            .unwrap_or_else(|| die("mem: --exclude-radius-pos requires P:R (unsigned byte position and radius)"));
+                        exclude_radii.push(p.saturating_sub(r)..=p.saturating_add(r));
+                    }
                     "--positions-lf-budget" => {
                         lf_budget = Some(v.parse::<u64>().ok()
                             .unwrap_or_else(|| die("mem: --positions-lf-budget requires a non-negative integer")));
@@ -382,6 +448,15 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     }
     if serve && (json || all) {
         die("mem: --serve reports the single longest match per frame; --jsonl/--all-mems apply to file mode");
+    }
+    if !serve && !rungs.is_empty() {
+        die("mem: --rungs requires --serve");
+    }
+    if v2 && !(serve && positions) {
+        die("mem: --positions-v2 requires --serve --positions");
+    }
+    if !v2 && (with_docs || !exclude_docs.is_empty() || !exclude_radii.is_empty()) {
+        die("mem: --with-docs and exclusion require --serve --positions --positions-v2");
     }
     if lf_budget.is_some() && !(serve && positions) {
         die("mem: --positions-lf-budget requires --serve --positions");
@@ -420,6 +495,12 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
         let s = sigma[b] as usize;
         s != 0 && index.total[s] != 0
     });
+    let positions = positions.then(|| MemPositions {
+        limit: k.unwrap_or(8), lf_budget, v2, with_docs,
+        doc_starts: (with_docs || !exclude_docs.is_empty())
+            .then(|| crate::docstarts::DocStarts::from_container(&index.reader)),
+        exclude_docs, exclude_radii,
+    });
     eprintln!(
         "MEM_READY n={} present_bytes={} min_len={min_len} mode={} workers={jobs}",
         index.n(),
@@ -434,8 +515,7 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     );
     let started = Instant::now();
     if serve {
-        let position_options = positions.then(|| MemPositions { limit: k.unwrap_or(8), lf_budget });
-        mem_serve(&index, &present, jobs, min_len, position_options, started);
+        mem_serve(&index, &present, jobs, &MemServeOptions { min_len, rungs, positions }, started);
         return;
     }
     let query = query.unwrap();
@@ -531,7 +611,8 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
     let _ = corpus; // positions are raw offsets; corpus bytes are not read here
 }
 
-fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, position_options: Option<MemPositions>, started: Instant) {
+fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, opts: &MemServeOptions, started: Instant) {
+    let min_len = opts.min_len;
     let stdout = std::io::stdout();
     let mut out = BufWriter::new(stdout.lock());
     // One queue per worker, dispatched round-robin, ordered results - the same
@@ -590,7 +671,9 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
                              least one byte (clients must not send empty requests)",
                         );
                     }
-                    tx.send(mem_result(&mut cx, present, id, &p, min_len, position_options)).unwrap();
+                    let t = Instant::now();
+                    let payload = mem_frame(&mut cx, present, &p, opts);
+                    tx.send(MemResult { id, payload, mem_us: t.elapsed().as_secs_f64() * 1e6 }).unwrap();
                 }
             });
         }
@@ -601,7 +684,7 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
             pending.insert(r.id, r);
             while let Some(r) = pending.remove(&next) {
                 let t = Instant::now();
-                let b = mem_frame(&r);
+                let b = r.payload;
                 out.write_all(&(b.len() as u32).to_le_bytes()).unwrap();
                 out.write_all(&b).unwrap();
                 out.flush().unwrap();
@@ -632,9 +715,10 @@ fn mem_serve(index: &Index, present: &[bool; 256], jobs: usize, min_len: usize, 
 
 const MEM_USAGE: &str = "usage:\n  \
     xsa mem <container> <query> [-k N] [--min-len N] [--docs DIR] [--limit N] [--jsonl] [--all-mems]\n  \
-    xsa mem <container> --serve -j N [--positions [-k K] [--positions-lf-budget S]] [--min-len N]\n  \
+    xsa mem <container> --serve -j N [--min-len N] [--rungs D1,D2,...] [--positions [-k K] [--positions-lf-budget S]\n  \
+        [--positions-v2 [--with-docs] [--exclude-doc D]... [--exclude-radius-pos P:R]...]]\n  \
     reply: u32 payload_bytes, u32 best_len, u32 query_start, u64 occurrences (little endian);\n  \
-    --positions appends u32 n, n x u64 absolute corpus offsets, one per row in interval order\n  \
+    v1 --positions appends u32 n, n x u64 absolute corpus offsets, one per row in interval order\n  \
     (K >= 1, default 8; n=min(K, occurrences) unless rows needing more than S LF steps are skipped; see SERVING.md)\n  \
   default: the single longest maximal exact match; --all-mems reports every maximal match";
 
@@ -873,15 +957,7 @@ mod mem_protocol_tests {
     use super::*;
     #[test]
     fn response_layout_is_little_endian_and_packed() {
-        let r = MemResult {
-            id: 3,
-            query_start: 7,
-            best_len: 19,
-            occurrences: 1 << 40,
-            positions: None,
-            mem_us: 0.,
-        };
-        let f = mem_frame(&r);
+        let f = mem_prefix(Mem { start: 7, len: 19, l: 5, r: 5 + (1 << 40) });
         assert_eq!(f.len(), 16);
         assert_eq!(&f[..4], &19u32.to_le_bytes());
         assert_eq!(&f[4..8], &7u32.to_le_bytes());

@@ -326,7 +326,9 @@ and benchmark results are in [the evidence directory](tools/binbwt/evidence/bran
 
 ```
 xsa mem corpus.sxi2 "domestic cat" [-k N] [--min-len 8] [--docs DIR] [--limit 8] [--jsonl] [--all-mems]
-xsa mem corpus.sxi2 --serve -j 32 [--positions [-k K] [--positions-lf-budget S]]
+xsa mem corpus.sxi2 --serve -j 32 [--min-len N] [--rungs D1,D2,...]
+    [--positions [-k K] [--positions-lf-budget S]
+        [--positions-v2 [--with-docs] [--exclude-doc D]... [--exclude-radius-pos P:R]...]]
 ```
 
 `xsa mem` answers maximal exact matches (MEMs) of a byte query from the same
@@ -387,7 +389,8 @@ occur reports no rows (`best_len` 0 in framed mode) rather than a fake match.
 `--serve -j N` uses the same framing conventions as `xsa branches` (N workers in
 one process, binary stdin/stdout, diagnostics on stderr, responses flushed
 immediately, one queue per worker, ordered output, at most 4N outstanding
-requests). Each request answers with the SINGLE longest MEM of that query.
+requests). Each reply starts with the SINGLE longest MEM of the whole query.
+The table below shows the default and v1 layouts without rungs.
 
 | Request field | Bytes |
 | --- | ---: |
@@ -396,7 +399,7 @@ requests). Each request answers with the SINGLE longest MEM of that query.
 
 | Response field | Bytes |
 | --- | ---: |
-| Payload byte length (16 by default; `20 + 8 * n_positions` with `--positions`) | 4 |
+| Payload byte length (16 by default; `20 + 8 * n_positions` for v1 without rungs) | 4 |
 | best_len | 4 |
 | query_start | 4 |
 | occurrences | 8 |
@@ -429,6 +432,48 @@ exponent](docs/sa_sample_density.md) for denser locate anchors.
 Zero-length request frames are REFUSED (nonzero exit, stderr diagnostic): an
 empty query has no maximal exact match to report. Requests above 16 MiB are
 refused before allocation; EOF between frames closes the stream normally.
+
+### Position labels, exclusion, and suffix ladders
+
+`--positions-v2` requires `--serve --positions` and explicitly changes the
+position block. It does not change requests or the first 16 payload bytes.
+The startup flags determine the layout; there is **no inline version tag**.
+`--with-docs` and either exclusion option are refused without explicit v2.
+`--positions-lf-budget` alone never changes the v1 encoding.
+
+```
+full window: u32 best_len, u32 query_start, u64 occurrences
+  if --positions: position_block
+  if --rungs: u32 nrungs, then nrungs entries
+
+rung entry: u32 effective_depth, u32 query_start, u32 best_len,
+            u64 l, u64 r, u64 occurrences,
+            position_block (or just u32 0 if --positions is off)
+
+position_block v1: u32 n, n × u64 offsets
+position_block v2: u32 n, u32 positions_filtered, n × u64 offsets,
+                   then n × u64 docids only with --with-docs
+```
+
+`--rungs D1,D2,...` accepts positive byte depths in requested order, including
+repeats. Each rung independently finds the single longest MEM of the **suffix
+of the whole query** of length `effective_depth = min(D, query_length)`, with
+the same `--min-len` and earliest-start tie break as file mode. All returned
+starts are byte offsets in the **original** query, not in the suffix. `[l,r)`
+is the half-open BWT row interval; `occurrences = r-l` even when exclusions
+apply. For a miss every field after `effective_depth` is zero.
+
+Each position block has its own K limit and filter count. Doc IDs are zero-based
+and refer to the document **containing the first byte at the absolute offset**,
+via container member m15 (no sidecar). `--exclude-doc D` skips hits in D;
+`--exclude-radius-pos P:R` skips hits whose offsets fall within `[P-R, P+R]`
+(inclusive, saturating at 0 and u64 max). Both options can be repeated; the
+union is excluded. In interval order: attempt locate with the per-row LF budget,
+ignore over-budget rows, then apply exclusions. Count each located, excluded
+row **once** in `positions_filtered`; it still costs locate work but does not
+consume K. Stop at K survivors or interval exhaustion. `positions_filtered` is
+not an interval-wide census or a count of LF-budget misses. A filter count or
+payload length that cannot fit its u32 wire field is refused, not truncated.
 
 ## Reproducible gates
 
