@@ -1,0 +1,878 @@
+{
+  "result": "Exact four-column equivalence on both real inputs and five synthetic inputs; tiny full-pipeline cmp passed. No real-scale container or speed claim.",
+  "prototype_source": "da7615152589fd490ec5b1c90a7d1383a5053798",
+  "shipped_source": "257f23ac6d7d40a1a34826f3dedda057775e56c7",
+  "canonical_fixture": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+  "canonical_bytes": 100000503,
+  "workdir": "/home/erikg/worktrees/sxgc-tt-bridge",
+  "scratch": "/tmp/tt-bridge.i96M6w",
+  "execution": "taskset -c 44-47 (inherited by gate children), four native oracle/build workers, serial prototype; private fresh directories. No larger input.",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "setup_commands": [
+    "mkdir -p /tmp/tt-bridge.i96M6w/prefix",
+    "head -c 100000000 /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw >/tmp/tt-bridge.i96M6w/prefix/raw",
+    "g++ -std=c++20 -O3 -Wall -Wextra -Werror gates/prototypes/typed-tape/typed_tape.cpp -lz -o /tmp/tt-bridge.i96M6w/typed_tape",
+    "g++ -std=c++20 -O3 -fopenmp xsa/runtime/pfp/parse.cpp -o /tmp/tt-bridge.i96M6w/pfp_parse",
+    "g++ -std=c++20 -O3 -Wall -Wextra -Werror gates/prototypes/typed-tape/verify_bridge.cpp -o /tmp/tt-bridge.i96M6w/verify_bridge"
+  ],
+  "synthetic_inputs": {
+    "one-nul": "bytes(1)",
+    "overlap-eof": "b',' * 19 (comma repeated eight times triggers)",
+    "wide-tie": "p = b','*8+b'A'*24; p+b'1'+p+b'2'+p+b'2'+p+b'1'+b','*8",
+    "seams": "b','*40001 + b'banana banana\\0'*4000 + b'zzzzzzzz'",
+    "recursive": "(''.join(random.Random(9).choices('ABC', k=8192)) * 24).encode()"
+  },
+  "executables_sha256": {
+    "typed_tape": "79313ae24159409ec991e29514ea435c6fd905a6b3eb1852ea7eefd9397f8faa",
+    "pfp_parse": "f81b58a4ce63286d15d715aea71f1790b8ad7d961e7e138dd42ef23eac7cebfa",
+    "verify_bridge": "4888e5f86d7d8130c4c99134ee125e49e50af622a0214c588ddee6bd60d66540"
+  },
+  "test_suite": {
+    "command": "python3 -B gates/prototypes/typed-tape/test_typed_tape.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse",
+    "result": "7 tests OK; includes rejected empty RAW and field/EOF mismatch diagnostics"
+  },
+  "cases": {
+    "prefix-100000000": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/prefix/raw",
+        "bytes": 100000000,
+        "sha256": "4719d3e4d49095e8c03896a20c9a4a19c09d1fd9c19aa4ca2c9d20bd50459dbb"
+      },
+      "verification": {
+        "n": 100000000,
+        "m": 3170513,
+        "k": 2689450,
+        "count_sum": 3170513,
+        "owned_offsets": 95434021,
+        "duplicate_types": 146721,
+        "wide_types": 2291035
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 25364104,
+          "oracle_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed",
+          "projected_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 64546800,
+          "oracle_sha256": "dbc78f02e0d8658bf596aac2068049632b625072ed4486d7a7aa4b777d09f86a",
+          "projected_sha256": "dbc78f02e0d8658bf596aac2068049632b625072ed4486d7a7aa4b777d09f86a"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "462abc4a6252b548479c1837387d43d589386f6d1ccbf1bb750a5a33267b513b",
+          "projected_sha256": "462abc4a6252b548479c1837387d43d589386f6d1ccbf1bb750a5a33267b513b"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 138465221,
+          "oracle_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9",
+          "projected_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected --leaf-bytes 655720",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle/histogram /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-prefix-100000000/oracle/vocab /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/proof-prefix-100000000/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=24395 page_faults_maj=330 text_accesses=24395 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183639 tail_bytes=24826329 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769104 gathered_bytes=99918080 bytes_read_at_start=0 bytes_read_at_end=8192 bytes_written=242110464 corpus_bytes=100000000 amplification=0.000",
+        "PFP_PARSE bytes=100000000 count_passes=1 trigger_scans=1 occurrences=3170513 words=2689450 owned_offsets=95434021 naming=msd_radix record_bytes=126820520 target_records=99079 max_residual=3367 external_merge_passes=0 scan_s=0.361071 root_s=0.110622 radix_s=0.071852 gather_s=0.087540 name_s=0.122723 scratch_peak=216733472 scratch_final=89912952 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=203012021 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=224527613 request_bytes=64546800 tagged_payload_min=159980813",
+        "PFP_VOCAB_GATHER k=2689450 bytes=138465221 pages=24374 source_bytes=99832064"
+      ],
+      "projection_log": [
+        "input_bytes=100000000 output_bytes=172921828 input_crc=40d7c091 output_crc=1c3e3aa0 logical_read=100000000 logical_write=172923876 segments=0 max_segment_bytes=0",
+        "partitions=340 sorted_leaves=15200 exact_runs=0 max_sort_charge=654895",
+        "ordinal_tiles=49 heads=2689450"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/proof-prefix-100000000 --leaf-bytes 655720"
+    },
+    "full-100000503": {
+      "raw": {
+        "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+        "bytes": 100000503,
+        "sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383"
+      },
+      "verification": {
+        "n": 100000503,
+        "m": 3170531,
+        "k": 2689467,
+        "count_sum": 3170531,
+        "owned_offsets": 95434516,
+        "duplicate_types": 146721,
+        "wide_types": 2291049
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 25364248,
+          "oracle_sha256": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e",
+          "projected_sha256": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 64547208,
+          "oracle_sha256": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc",
+          "projected_sha256": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff",
+          "projected_sha256": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 138465988,
+          "oracle_sha256": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19",
+          "projected_sha256": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/proof-full-100000503/projected --leaf-bytes 655720",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-full-100000503/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-full-100000503/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle/histogram /tmp/tt-bridge.i96M6w/proof-full-100000503/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-full-100000503/oracle/vocab /tmp/tt-bridge.i96M6w/proof-full-100000503/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/proof-full-100000503/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=24395 page_faults_maj=336 text_accesses=24395 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99918583 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=242110464 corpus_bytes=100000503 amplification=0.000",
+        "PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=99080 max_residual=3367 external_merge_passes=0 scan_s=0.225397 root_s=0.100927 radix_s=0.070464 gather_s=0.055722 name_s=0.107198 scratch_peak=216734744 scratch_final=89913504 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=203013196 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716",
+        "PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567"
+      ],
+      "projection_log": [
+        "input_bytes=100000503 output_bytes=172922745 input_crc=654f7d2a output_crc=9237ffb6 logical_read=100000503 logical_write=172924793 segments=0 max_segment_bytes=0",
+        "partitions=340 sorted_leaves=15200 exact_runs=0 max_sort_charge=654895",
+        "ordinal_tiles=49 heads=2689467"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/proof-full-100000503 --leaf-bytes 655720"
+    },
+    "one-nul": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/one-nul.raw",
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      },
+      "verification": {
+        "n": 1,
+        "m": 1,
+        "k": 1,
+        "count_sum": 1,
+        "owned_offsets": 1,
+        "duplicate_types": 0,
+        "wide_types": 0
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 8,
+          "oracle_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+          "projected_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 24,
+          "oracle_sha256": "ccb1ac866b7d8de3db4992f9c5da769f92cd86385176a657eb30053355c72732",
+          "projected_sha256": "ccb1ac866b7d8de3db4992f9c5da769f92cd86385176a657eb30053355c72732"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "d5990a0fe875a0aa109edb831f0e95b8f0a3a46b9b78daeaea9ce05c32c7201f",
+          "projected_sha256": "d5990a0fe875a0aa109edb831f0e95b8f0a3a46b9b78daeaea9ce05c32c7201f"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 17,
+          "oracle_sha256": "76cc9ffcc52fa25361c1e913f67da4fbdbcbab9dbb1ca8d32b6f99952d63e16f",
+          "projected_sha256": "76cc9ffcc52fa25361c1e913f67da4fbdbcbab9dbb1ca8d32b6f99952d63e16f"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/one-nul.raw /tmp/tt-bridge.i96M6w/proof-one-nul/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/one-nul.raw /tmp/tt-bridge.i96M6w/proof-one-nul/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/one-nul.raw /tmp/tt-bridge.i96M6w/proof-one-nul/projected --leaf-bytes 1024",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-one-nul/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-one-nul/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-one-nul/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-one-nul/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-one-nul/oracle/histogram /tmp/tt-bridge.i96M6w/proof-one-nul/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-one-nul/oracle/vocab /tmp/tt-bridge.i96M6w/proof-one-nul/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/one-nul.raw /tmp/tt-bridge.i96M6w/proof-one-nul/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=1 amplification=0.000",
+        "PFP_PARSE bytes=1 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=1 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000290 root_s=0.003861 radix_s=0.005951 gather_s=0.012015 name_s=0.012007 scratch_peak=2120 scratch_final=2080 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=41 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=41 request_bytes=24 tagged_payload_min=17",
+        "PFP_VOCAB_GATHER k=1 bytes=17 pages=1 source_bytes=1"
+      ],
+      "projection_log": [
+        "input_bytes=1 output_bytes=53 input_crc=d202ef8d output_crc=1f026df7 logical_read=1 logical_write=2101 segments=0 max_segment_bytes=0",
+        "partitions=1 sorted_leaves=0 exact_runs=0 max_sort_charge=0",
+        "ordinal_tiles=1 heads=1"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/one-nul.raw /tmp/tt-bridge.i96M6w/proof-one-nul --leaf-bytes 1024"
+    },
+    "overlap-eof": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/overlap-eof.raw",
+        "bytes": 19,
+        "sha256": "254be243a7adcb8b0ed76020b24e60caf1dc2462d2ed0171a63b8bd4fcb844a0"
+      },
+      "verification": {
+        "n": 19,
+        "m": 12,
+        "k": 2,
+        "count_sum": 12,
+        "owned_offsets": 9,
+        "duplicate_types": 1,
+        "wide_types": 0
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 96,
+          "oracle_sha256": "ac6ccbfdbe439e991e3fddfbb82979dfd379fe3ffab72a7274db41c669bd1467",
+          "projected_sha256": "ac6ccbfdbe439e991e3fddfbb82979dfd379fe3ffab72a7274db41c669bd1467"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 48,
+          "oracle_sha256": "f39933d04270bef23f32c79f980ac4e12fcf064db55fbc471935681ba11214a6",
+          "projected_sha256": "f39933d04270bef23f32c79f980ac4e12fcf064db55fbc471935681ba11214a6"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "68283e20cb33f3b5ebf3502b471355dace31e2df5cdec1e94a4031455343d556",
+          "projected_sha256": "68283e20cb33f3b5ebf3502b471355dace31e2df5cdec1e94a4031455343d556"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 41,
+          "oracle_sha256": "f8695b2283e78e469035dd02e794899aaf4655bfe7d2f6b76eaa3b38a9010168",
+          "projected_sha256": "f8695b2283e78e469035dd02e794899aaf4655bfe7d2f6b76eaa3b38a9010168"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/overlap-eof.raw /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/overlap-eof.raw /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/overlap-eof.raw /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected --leaf-bytes 1024",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle/histogram /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-overlap-eof/oracle/vocab /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/overlap-eof.raw /tmp/tt-bridge.i96M6w/proof-overlap-eof/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=1 tied_occurrences=11 tail_bytes=0 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=19 amplification=0.000",
+        "PFP_PARSE bytes=19 count_passes=1 trigger_scans=1 occurrences=12 words=2 owned_offsets=9 naming=msd_radix record_bytes=480 target_records=24 max_residual=11 external_merge_passes=0 scan_s=0.000160 root_s=0.004585 radix_s=0.005948 gather_s=0.012014 name_s=0.012011 scratch_peak=2720 scratch_final=2192 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=89 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=97 request_bytes=48 tagged_payload_min=49",
+        "PFP_VOCAB_GATHER k=2 bytes=41 pages=1 source_bytes=19"
+      ],
+      "projection_log": [
+        "input_bytes=19 output_bytes=324 input_crc=f7e182cf output_crc=469715ea logical_read=19 logical_write=2372 segments=0 max_segment_bytes=0",
+        "partitions=3 sorted_leaves=0 exact_runs=2 max_sort_charge=0",
+        "ordinal_tiles=1 heads=2"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/overlap-eof.raw /tmp/tt-bridge.i96M6w/proof-overlap-eof --leaf-bytes 1024"
+    },
+    "wide-tie": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/wide-tie.raw",
+        "bytes": 140,
+        "sha256": "564a1197bb5619364e0d2f23f4253b16c087b6a095ed6f4ec072e5eb311812cc"
+      },
+      "verification": {
+        "n": 140,
+        "m": 7,
+        "k": 4,
+        "count_sum": 7,
+        "owned_offsets": 74,
+        "duplicate_types": 3,
+        "wide_types": 2
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 56,
+          "oracle_sha256": "016574ce5f804173abd9d9ed1966158c2fffe04bf0e25b9ec2ddf97e2dde625f",
+          "projected_sha256": "016574ce5f804173abd9d9ed1966158c2fffe04bf0e25b9ec2ddf97e2dde625f"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 96,
+          "oracle_sha256": "b0fcf84650f776ae008483f99a6d4bbeeda92a8496f289f6d58f98034693a623",
+          "projected_sha256": "b0fcf84650f776ae008483f99a6d4bbeeda92a8496f289f6d58f98034693a623"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "fbb0a9c5f3d7a82592093e9581bf3aa8883be49ab137f799d819648048872291",
+          "projected_sha256": "fbb0a9c5f3d7a82592093e9581bf3aa8883be49ab137f799d819648048872291"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 138,
+          "oracle_sha256": "9c9f4d4619a2382711b66c039d082ac405a0afb8c0bb646ef509b1ac1de7d5cb",
+          "projected_sha256": "9c9f4d4619a2382711b66c039d082ac405a0afb8c0bb646ef509b1ac1de7d5cb"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/wide-tie.raw /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/wide-tie.raw /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/wide-tie.raw /tmp/tt-bridge.i96M6w/proof-wide-tie/projected --leaf-bytes 1024",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-wide-tie/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-wide-tie/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle/histogram /tmp/tt-bridge.i96M6w/proof-wide-tie/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-wide-tie/oracle/vocab /tmp/tt-bridge.i96M6w/proof-wide-tie/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/wide-tie.raw /tmp/tt-bridge.i96M6w/proof-wide-tie/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=3 page_faults_maj=0 text_accesses=3 corpus_sweeps=3 tied_keys=2 tied_occurrences=6 tail_bytes=96 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=4 gathered_bytes=420 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=140 amplification=0.000",
+        "PFP_PARSE bytes=140 count_passes=1 trigger_scans=1 occurrences=7 words=4 owned_offsets=74 naming=msd_radix record_bytes=280 target_records=24 max_residual=4 external_merge_passes=0 scan_s=0.000186 root_s=0.003759 radix_s=0.005951 gather_s=0.011096 name_s=0.012906 scratch_peak=2480 scratch_final=2200 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=234 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=258 request_bytes=96 tagged_payload_min=162",
+        "PFP_VOCAB_GATHER k=4 bytes=138 pages=1 source_bytes=140"
+      ],
+      "projection_log": [
+        "input_bytes=140 output_bytes=330 input_crc=c23a6cff output_crc=fa190758 logical_read=140 logical_write=2378 segments=0 max_segment_bytes=0",
+        "partitions=1 sorted_leaves=2 exact_runs=0 max_sort_charge=608",
+        "ordinal_tiles=1 heads=4"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/wide-tie.raw /tmp/tt-bridge.i96M6w/proof-wide-tie --leaf-bytes 1024"
+    },
+    "seams": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/seams.raw",
+        "bytes": 96009,
+        "sha256": "604caae96d1e53aacd4f977f728765fa529d2ece0d513f39a8cf428cd7c985ba"
+      },
+      "verification": {
+        "n": 96009,
+        "m": 39994,
+        "k": 2,
+        "count_sum": 39994,
+        "owned_offsets": 56017,
+        "duplicate_types": 1,
+        "wide_types": 1
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 319952,
+          "oracle_sha256": "c519d9727d600c1b0c1881dae3bd73aec3aa33abf1cde78ecb1a7f0735e0ed30",
+          "projected_sha256": "c519d9727d600c1b0c1881dae3bd73aec3aa33abf1cde78ecb1a7f0735e0ed30"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 48,
+          "oracle_sha256": "5d3dcb7bc61c34be6895288eef9c58f1513a7ed51e0389eb15c2061febbc059d",
+          "projected_sha256": "5d3dcb7bc61c34be6895288eef9c58f1513a7ed51e0389eb15c2061febbc059d"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "b27a5fa6599dd9d1d38ed63966125b20b9928cf8c852047d055a9648399cf7e9",
+          "projected_sha256": "b27a5fa6599dd9d1d38ed63966125b20b9928cf8c852047d055a9648399cf7e9"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 56049,
+          "oracle_sha256": "79bbd79b41c1cb4ef2523e1269fdd0cb593ed9270263878782e518c2bf72aad4",
+          "projected_sha256": "79bbd79b41c1cb4ef2523e1269fdd0cb593ed9270263878782e518c2bf72aad4"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/seams.raw /tmp/tt-bridge.i96M6w/proof-seams/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/seams.raw /tmp/tt-bridge.i96M6w/proof-seams/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/seams.raw /tmp/tt-bridge.i96M6w/proof-seams/projected --leaf-bytes 1024",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-seams/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-seams/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-seams/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-seams/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-seams/oracle/histogram /tmp/tt-bridge.i96M6w/proof-seams/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-seams/oracle/vocab /tmp/tt-bridge.i96M6w/proof-seams/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/seams.raw /tmp/tt-bridge.i96M6w/proof-seams/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=0 page_faults_maj=2 text_accesses=0 corpus_sweeps=2 tied_keys=1 tied_occurrences=39993 tail_bytes=0 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=2256896 corpus_bytes=96009 amplification=0.000",
+        "PFP_PARSE bytes=96009 count_passes=1 trigger_scans=1 occurrences=39994 words=2 owned_offsets=56017 naming=msd_radix record_bytes=1599760 target_records=1250 max_residual=39993 external_merge_passes=0 scan_s=0.001068 root_s=0.006432 radix_s=0.003278 gather_s=0.012045 name_s=0.012373 scratch_peak=2241712 scratch_final=322048 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=56097 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=56105 request_bytes=48 tagged_payload_min=56057",
+        "PFP_VOCAB_GATHER k=2 bytes=56049 pages=16 source_bytes=63241"
+      ],
+      "projection_log": [
+        "input_bytes=96009 output_bytes=1015900 input_crc=1a7aca42 output_crc=06f30577 logical_read=96009 logical_write=1017948 segments=0 max_segment_bytes=0",
+        "partitions=3 sorted_leaves=0 exact_runs=1 max_sort_charge=0",
+        "ordinal_tiles=313 heads=2"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/seams.raw /tmp/tt-bridge.i96M6w/proof-seams --leaf-bytes 1024"
+    },
+    "recursive": {
+      "raw": {
+        "path": "/tmp/tt-bridge.i96M6w/recursive.raw",
+        "bytes": 196608,
+        "sha256": "c43e15402f617b0ae007ceef25baf0f69ebb2efcf398cdc118c23cd7ec706e1c"
+      },
+      "verification": {
+        "n": 196608,
+        "m": 6049,
+        "k": 254,
+        "count_sum": 6049,
+        "owned_offsets": 8313,
+        "duplicate_types": 252,
+        "wide_types": 195
+      },
+      "comparisons": {
+        "parse.u64": {
+          "cmp_exit": 0,
+          "bytes": 48392,
+          "oracle_sha256": "00591e4a24e805b31526b9e2fa06a76f708946a8aa5e7018019dcfc514695572",
+          "projected_sha256": "00591e4a24e805b31526b9e2fa06a76f708946a8aa5e7018019dcfc514695572"
+        },
+        "phrases.ref": {
+          "cmp_exit": 0,
+          "bytes": 6096,
+          "oracle_sha256": "37a175e425c266ebc794d98baf1a51bb36fcc273ba4758e713fd3a176d04eeb7",
+          "projected_sha256": "37a175e425c266ebc794d98baf1a51bb36fcc273ba4758e713fd3a176d04eeb7"
+        },
+        "histogram": {
+          "cmp_exit": 0,
+          "bytes": 2048,
+          "oracle_sha256": "b01882d3af2dc45528d580becf93cdc620b74741de42b9b77e80ae00f4bc2da8",
+          "projected_sha256": "b01882d3af2dc45528d580becf93cdc620b74741de42b9b77e80ae00f4bc2da8"
+        },
+        "vocab": {
+          "cmp_exit": 0,
+          "bytes": 12377,
+          "oracle_sha256": "97cc0f1ef8bd7ad793bfb734fd8d6f8706834ae91e053f11363a865858c77c46",
+          "projected_sha256": "97cc0f1ef8bd7ad793bfb734fd8d6f8706834ae91e053f11363a865858c77c46"
+        }
+      },
+      "commands": [
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/proof-recursive/oracle 4 536870912 2147483648",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/proof-recursive/oracle",
+          "exit": 0
+        },
+        {
+          "command": "/usr/bin/python3 -B /home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/proof-recursive/projected --leaf-bytes 1024",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-recursive/oracle/parse.u64 /tmp/tt-bridge.i96M6w/proof-recursive/projected/parse.u64",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-recursive/oracle/phrases.ref /tmp/tt-bridge.i96M6w/proof-recursive/projected/phrases.ref",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-recursive/oracle/histogram /tmp/tt-bridge.i96M6w/proof-recursive/projected/histogram",
+          "exit": 0
+        },
+        {
+          "command": "cmp /tmp/tt-bridge.i96M6w/proof-recursive/oracle/vocab /tmp/tt-bridge.i96M6w/proof-recursive/projected/vocab",
+          "exit": 0
+        },
+        {
+          "command": "/tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/proof-recursive/projected",
+          "exit": 0
+        }
+      ],
+      "oracle_log": [
+        "PFP_GATHER pages_touched=51 page_faults_maj=5 text_accesses=51 corpus_sweeps=3 tied_keys=252 tied_occurrences=6048 tail_bytes=153370 tail_budget=267958128 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=4632 gathered_bytes=208896 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=356352 corpus_bytes=196608 amplification=0.000",
+        "PFP_PARSE bytes=196608 count_passes=1 trigger_scans=1 occurrences=6049 words=254 owned_offsets=8313 naming=msd_radix record_bytes=241960 target_records=190 max_residual=24 external_merge_passes=0 scan_s=0.000850 root_s=0.009723 radix_s=0.003123 gather_s=0.000244 name_s=0.000247 scratch_peak=340792 scratch_final=56536 scratch_over=0",
+        "XSA_SHAPE site=vocab choice=resident footprint=18473 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=20497 request_bytes=6096 tagged_payload_min=14401",
+        "PFP_VOCAB_GATHER k=254 bytes=12377 pages=4 source_bytes=16384"
+      ],
+      "projection_log": [
+        "input_bytes=196608 output_bytes=335764 input_crc=1e764c2f output_crc=79a366e3 logical_read=196608 logical_write=337812 segments=0 max_segment_bytes=0",
+        "partitions=795 sorted_leaves=0 exact_runs=253 max_sort_charge=0",
+        "ordinal_tiles=48 heads=254"
+      ],
+      "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/verify_bridge /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/proof-recursive --leaf-bytes 1024"
+    }
+  },
+  "repeat_real_inputs_128_MiB": [
+    {
+      "case": "prefix",
+      "commands": [
+        "/tmp/tt-bridge.i96M6w/pfp_parse /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/prefix/oracle 4 536870912 2147483648",
+        "/tmp/tt-bridge.i96M6w/pfp_parse vocab /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/prefix/oracle",
+        "(ulimit -v 131072; python3 -B gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/prefix/raw /tmp/tt-bridge.i96M6w/prefix/projected --leaf-bytes 655720)"
+      ],
+      "candidate_VM_limit_bytes": 134217728,
+      "manifest": {
+        "naming": "typed",
+        "n": 100000000,
+        "m": 3170513,
+        "k": 2689450,
+        "owned_offsets": 95434021,
+        "raw": {
+          "path": "/tmp/tt-bridge.i96M6w/prefix/raw",
+          "bytes": 100000000,
+          "sha256": "4719d3e4d49095e8c03896a20c9a4a19c09d1fd9c19aa4ca2c9d20bd50459dbb"
+        },
+        "outputs": {
+          "parse.u64": {
+            "bytes": 25364104,
+            "sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed"
+          },
+          "phrases.ref": {
+            "bytes": 64546800,
+            "sha256": "dbc78f02e0d8658bf596aac2068049632b625072ed4486d7a7aa4b777d09f86a"
+          },
+          "histogram": {
+            "bytes": 2048,
+            "sha256": "462abc4a6252b548479c1837387d43d589386f6d1ccbf1bb750a5a33267b513b"
+          },
+          "vocab": {
+            "bytes": 138465221,
+            "sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9"
+          }
+        }
+      },
+      "comparisons": [
+        {
+          "member": "parse.u64",
+          "command": "cmp /tmp/tt-bridge.i96M6w/prefix/projected/parse.u64 /tmp/tt-bridge.i96M6w/prefix/oracle/parse.u64",
+          "cmp_exit": 0
+        },
+        {
+          "member": "phrases.ref",
+          "command": "cmp /tmp/tt-bridge.i96M6w/prefix/projected/phrases.ref /tmp/tt-bridge.i96M6w/prefix/oracle/phrases.ref",
+          "cmp_exit": 0
+        },
+        {
+          "member": "histogram",
+          "command": "cmp /tmp/tt-bridge.i96M6w/prefix/projected/histogram /tmp/tt-bridge.i96M6w/prefix/oracle/histogram",
+          "cmp_exit": 0
+        },
+        {
+          "member": "vocab",
+          "command": "cmp /tmp/tt-bridge.i96M6w/prefix/projected/vocab /tmp/tt-bridge.i96M6w/prefix/oracle/vocab",
+          "cmp_exit": 0
+        }
+      ]
+    },
+    {
+      "case": "full",
+      "commands": [
+        "/tmp/tt-bridge.i96M6w/pfp_parse /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/full/oracle 4 536870912 2147483648",
+        "/tmp/tt-bridge.i96M6w/pfp_parse vocab /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/full/oracle",
+        "(ulimit -v 131072; python3 -B gates/prototypes/typed-tape/bridge.py /tmp/tt-bridge.i96M6w/typed_tape /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/tt-bridge.i96M6w/full/projected --leaf-bytes 655720)"
+      ],
+      "candidate_VM_limit_bytes": 134217728,
+      "manifest": {
+        "naming": "typed",
+        "n": 100000503,
+        "m": 3170531,
+        "k": 2689467,
+        "owned_offsets": 95434516,
+        "raw": {
+          "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+          "bytes": 100000503,
+          "sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383"
+        },
+        "outputs": {
+          "parse.u64": {
+            "bytes": 25364248,
+            "sha256": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e"
+          },
+          "phrases.ref": {
+            "bytes": 64547208,
+            "sha256": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc"
+          },
+          "histogram": {
+            "bytes": 2048,
+            "sha256": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff"
+          },
+          "vocab": {
+            "bytes": 138465988,
+            "sha256": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+          }
+        }
+      },
+      "comparisons": [
+        {
+          "member": "parse.u64",
+          "command": "cmp /tmp/tt-bridge.i96M6w/full/projected/parse.u64 /tmp/tt-bridge.i96M6w/full/oracle/parse.u64",
+          "cmp_exit": 0
+        },
+        {
+          "member": "phrases.ref",
+          "command": "cmp /tmp/tt-bridge.i96M6w/full/projected/phrases.ref /tmp/tt-bridge.i96M6w/full/oracle/phrases.ref",
+          "cmp_exit": 0
+        },
+        {
+          "member": "histogram",
+          "command": "cmp /tmp/tt-bridge.i96M6w/full/projected/histogram /tmp/tt-bridge.i96M6w/full/oracle/histogram",
+          "cmp_exit": 0
+        },
+        {
+          "member": "vocab",
+          "command": "cmp /tmp/tt-bridge.i96M6w/full/projected/vocab /tmp/tt-bridge.i96M6w/full/oracle/vocab",
+          "cmp_exit": 0
+        }
+      ]
+    }
+  ],
+  "tiny_full_pipeline": {
+    "commands": [
+      {
+        "command": "/home/erikg/sxgc/xsa/target/release/xsa version --json",
+        "exit": 0
+      },
+      {
+        "command": "/home/erikg/sxgc/xsa/target/release/xsa build --pfp /tmp/tt-bridge.i96M6w/recursive.raw --docs-map /tmp/tt-bridge.i96M6w/pipeline -o /tmp/tt-bridge.i96M6w/pipeline/baseline -T /tmp/tt-bridge.i96M6w/pipeline/baseline-scratch -j 4 -m 256M -v",
+        "exit": 0
+      },
+      {
+        "command": "/home/erikg/sxgc/xsa/target/release/xsa build --pfp /tmp/tt-bridge.i96M6w/recursive.raw --docs-map /tmp/tt-bridge.i96M6w/pipeline -o /tmp/tt-bridge.i96M6w/pipeline/typed -T /tmp/tt-bridge.i96M6w/pipeline/typed-scratch -j 4 -m 256M -v",
+        "exit": 0
+      },
+      {
+        "command": "cmp /tmp/tt-bridge.i96M6w/pipeline/baseline /tmp/tt-bridge.i96M6w/pipeline/typed",
+        "exit": 0
+      }
+    ],
+    "XDG_CACHE_HOME": "/tmp/tt-bridge.i96M6w/pipeline/cache",
+    "typed_environment": {
+      "XSA_PFP_TOOLS": "/tmp/tt-bridge.i96M6w/pipeline/tools",
+      "TT_NATIVE": "/tmp/tt-bridge.i96M6w/pipeline/cache/xsa/0b41e074e2089f0a785b10985f602e5c773e96d53464a05389c0ef580267d9ca/pfp_parse",
+      "TT_RAW": "/tmp/tt-bridge.i96M6w/recursive.raw",
+      "TT_BRIDGE": "/home/erikg/worktrees/sxgc-tt-bridge/gates/prototypes/typed-tape/bridge.py",
+      "TT_BINARY": "/tmp/tt-bridge.i96M6w/typed_tape",
+      "TT_STASH": "/tmp/tt-bridge.i96M6w/pipeline/bridge"
+    },
+    "xsa_version": {
+      "bundle": "0b41e074e2089f0a785b10985f602e5c773e96d53464a05389c0ef580267d9ca",
+      "features": {
+        "consumers": {
+          "derived_from": "launcher_source:build_pfp.rs",
+          "marker": "PFP_CHILD_USAGE",
+          "value": "present"
+        },
+        "naming": {
+          "derived_from": "stage_bytes:pfp_parse",
+          "marker": "naming=msd_radix",
+          "value": "msd_radix"
+        },
+        "plans": {
+          "derived_from": "launcher_source:plan.rs",
+          "marker": "XSA_PLAN v=",
+          "value": "present"
+        },
+        "resume": {
+          "derived_from": "launcher_source:build_pfp.rs",
+          "marker": "RESUME_ADOPT stage=",
+          "value": "present"
+        },
+        "rows": {
+          "derived_from": "stage_bytes:pfp_rows",
+          "marker": "PFP_ROWS_FLOOR",
+          "value": "file_backed"
+        },
+        "session": {
+          "derived_from": "stage_bytes:libsession_phrase.a",
+          "marker": "SESSION_CLOSE",
+          "value": "present"
+        },
+        "shards": {
+          "derived_from": "launcher_source:build_pfp.rs",
+          "marker": "SHARD_PROCESSES shards=",
+          "value": "present"
+        },
+        "vocab": {
+          "derived_from": "stage_bytes:pfp_parse",
+          "marker": "PFP_VOCAB",
+          "value": "present"
+        }
+      },
+      "git": {
+        "dirty": false,
+        "sha": "257f23ac6d7d40a1a34826f3dedda057775e56c7"
+      },
+      "source_sha256": "6fab2a6e2518e46162bc26b00e3bc73db17fb41655813ef8a1f53ac0bdb19d61",
+      "stage_hash_count": 9,
+      "version": "0.1.0"
+    },
+    "raw_bytes": 196608,
+    "raw_sha256": "c43e15402f617b0ae007ceef25baf0f69ebb2efcf398cdc118c23cd7ec706e1c",
+    "baseline_log": [
+      "PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.000 sort=0.001 expand=0.000 finish=0.000 total=0.001 waves=3 team_sum=12 ranges=11 slots=37 extent=37 workers=4",
+      "PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.000 sort=0.000 expand=0.000 finish=0.000 total=0.001 waves=2 team_sum=8 ranges=8 slots=293 extent=293 workers=4",
+      "BUILD_DONE container=25582b709f03a9595c943a614bc259157d821c5ef4ef212018b949a8e27460af path=/tmp/tt-bridge.i96M6w/pipeline/baseline"
+    ],
+    "typed_log": [
+      "PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.000 sort=0.001 expand=0.000 finish=0.000 total=0.001 waves=3 team_sum=12 ranges=11 slots=37 extent=37 workers=4",
+      "PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.000 sort=0.008 expand=0.000 finish=0.000 total=0.009 waves=2 team_sum=8 ranges=8 slots=293 extent=293 workers=4",
+      "BUILD_DONE container=25582b709f03a9595c943a614bc259157d821c5ef4ef212018b949a8e27460af path=/tmp/tt-bridge.i96M6w/pipeline/typed"
+    ],
+    "container_bytes": 26552,
+    "baseline_sha256": "25582b709f03a9595c943a614bc259157d821c5ef4ef212018b949a8e27460af",
+    "typed_sha256": "25582b709f03a9595c943a614bc259157d821c5ef4ef212018b949a8e27460af",
+    "gate_command": "python3 -B gates/prototypes/typed-tape/test_bridge_pipeline.py /home/erikg/sxgc/xsa/target/release/xsa /tmp/tt-bridge.i96M6w/typed_tape /tmp/tt-bridge.i96M6w/recursive.raw /tmp/tt-bridge.i96M6w/pipeline"
+  },
+  "production_boundary": {
+    "swap": "build_pfp.rs:2857-2881 byte parse; 2904-2927 vocab after rank. Supply exact projected columns, NOT an ID-level parser or a rows/finish replacement.",
+    "resume": "Need a journaled typed naming mode bound to RAW SHA, typed stream/algorithm version, file paths, lengths and SHA for all four columns including the precomputed vocab; authenticate parse/vocab on restart and preserve rank receipt inputs. No production adoption from manifest.json or from the private test shim.",
+    "scratch": "Prefix geometry, logical file lengths excluding RAW: four columns 228378173 B; 2N budget 200000000 B; at end of vocab types+private payload/lengths+four columns coexist: 513376986 B before allocation rounding. Price simultaneously live vocab across rank (or defer materialization from a priced checkpoint), radix generations, checksums, inodes and failure cleanup."
+  }
+}

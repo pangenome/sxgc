@@ -10,7 +10,9 @@ import unittest
 import zlib
 from pathlib import Path
 
+from bridge import MEMBERS, project
 from run import build
+from test_bridge import difference
 
 BIN, ORACLE = (Path(p).resolve() for p in sys.argv[1:3])
 del sys.argv[1:3]
@@ -87,6 +89,22 @@ class TypedTape(unittest.TestCase):
             build(BIN, raw, out, 1024)
         self.assertEqual(list(out.iterdir()), [])
 
+    def test_bridge_empty_does_not_publish(self):
+        raw, out = self.d/'empty', self.d/'out'
+        raw.touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            project(BIN, raw, out, 1024)
+        self.assertEqual(list(self.d.iterdir()), [raw])
+
+    def test_bridge_field_diagnostic(self):
+        oracle, projected = self.d/'oracle', self.d/'projected'
+        oracle.write_bytes(struct.pack('<6Q', 0, 1, 2, 10, 15, 1))
+        projected.write_bytes(struct.pack('<6Q', 0, 1, 2, 10, 16, 1))
+        self.assertEqual(difference('phrases.ref', oracle, projected),
+                         'phrases.ref byte 32 (zero-based), ID 1 stride: oracle=15 projected=16')
+        projected.write_bytes(oracle.read_bytes()[:-1])
+        self.assertIn('byte 47 (zero-based), ID 1 count:', difference('phrases.ref', oracle, projected))
+
     def test_native_and_stage_resume(self):
         raw, oracle, out = self.d/'raw', self.d/'oracle', self.d/'out'
         # Crosses 64 KiB reader seams and forces >256 ordinal tiles at 1 KiB.
@@ -101,6 +119,10 @@ class TypedTape(unittest.TestCase):
         oracle.mkdir()
         subprocess.run([ORACLE, raw, oracle, '4', '67108864', '134217728'], check=True)
         subprocess.run([ORACLE, 'vocab', raw, oracle], check=True)
+        projected = self.d/'projected'
+        project(BIN, raw, projected, 1024)
+        for member in MEMBERS:
+            self.assertEqual((projected/member).read_bytes(), (oracle/member).read_bytes())
         build(BIN, raw, out, 1024)
         for member in ('vocab', 'parse.u64'):
             self.assertEqual((out/member).read_bytes(), (oracle/member).read_bytes())
