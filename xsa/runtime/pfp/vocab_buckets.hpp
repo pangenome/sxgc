@@ -1,5 +1,6 @@
 #pragma once
 #include "io.hpp"
+#include "../shape_residency.hpp"
 #include "../rolling/pfp_trigger.hpp"
 
 namespace pfp {
@@ -35,6 +36,19 @@ struct VocabRequest { U pos, stride, target; }; // target relative to payload st
 struct VocabFragment { U offset, length; };     // offset relative to destination range
 static_assert(sizeof(VocabRequest)==24 && sizeof(VocabFragment)==16);
 
+// Lower bound: at least one tag per word. Splits across windows add tags.
+// Requests alone equal the refs extent; the tags cost >= the offset header.
+inline void journal_vocab_shape(U k,U payload,U grant,bool forced_buckets) {
+    const U requests=k*sizeof(VocabRequest), tagged=payload+k*sizeof(VocabFragment);
+    const U resident=k*sizeof(Phrase)+8*(k+1)+payload, sequential=requests+tagged;
+    const U margin=grant-shape_residency::usable(grant);
+    auto shape=shape_residency::choose(resident,grant,margin,forced_buckets ? std::optional<bool>(true) : std::nullopt);
+    if (!forced_buckets && shape.buckets && sequential>=resident)
+        shape={false,"sequential_footprint_exceeds_resident"};
+    shape_residency::journal("vocab",shape,resident,grant,margin,sequential,
+        "request_bytes="+std::to_string(requests)+" tagged_payload_min="+std::to_string(tagged));
+}
+
 template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const Phrase* ref,
         const File& out,U n,U m,U k,U memory,Gather& gather) {
     check(memory>=(2<<20),"bucket vocab needs at least 2 MiB workspace");
@@ -63,6 +77,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const P
         dst.put(&request,sizeof request); payload+=width+overlap;
     }
     check(occurrences==m && owned==n && terminal==1,"incomplete vocab references");
+    journal_vocab_shape(k,payload,memory,true);
     offsets.put(header+payload); offsets.flush();
     check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
 

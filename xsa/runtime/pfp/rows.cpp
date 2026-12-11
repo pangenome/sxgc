@@ -550,9 +550,11 @@ int main(int argc,char** argv) try {
     const U half=std::max<U>(1,slots/2);
     if(need_bytes(half)<grant)budget.resident_limit=grant-U(need_bytes(half));
     ix.build((dir/"postings").c_str(),target,grant,0,&budget);
-    Emit e(ix); e.plan.local_passes=true; U witness_bytes=chi_witness::reservation(n+1);
+    Emit e(ix); e.plan.local_passes=true;
     U posting_ram=ix.resident.charge(ix.wire);
     const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity()).bytes(half,t);
+    bool buckets=!witness_budget_path.empty() && chi_witness::select(n+1,grant,route64::narrow(half_wave));
+    U witness_bytes=chi_witness::reservation(n+1,buckets);
     // Reserve the selected witness placement workspace before the EF spool.
     const U witness=!witness_budget_path.empty() && half_wave+witness_bytes<=grant?witness_bytes:0;
     if(half_wave+posting_ram+witness>grant){ix.resident.spill(ix.fd);posting_ram=0;}
@@ -561,7 +563,8 @@ int main(int argc,char** argv) try {
     // Publish before the first row. The finisher only reads this decision
     // AFTER receiving a row, so no polling, durability or rename is needed.
     if(!witness_budget_path.empty()) {
-        File(witness_budget_path,true).write(0,&witness_bytes,sizeof(witness_bytes));
+        chi_witness::Reservation decision{buckets,witness_bytes};
+        File(witness_budget_path,true).write(0,&decision,sizeof(decision));
         std::fprintf(stderr,"PFP_WITNESS_RESERVE bytes=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",witness_bytes,e.arrays,grant);
     }
     if(e.plan.scans)std::fprintf(stderr,"PFP_LOCAL_PLAN bands=%zu leaves=%zu scans=%" PRIu64 " equal_classes=%" PRIu64 " realized_slots=%" PRIu64 "\n",

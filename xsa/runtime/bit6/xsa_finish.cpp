@@ -2945,7 +2945,7 @@ struct WitnessBuckets {
 // bridge need an immediate membership answer (or the bitmap bytes themselves).
 struct WitnessBitmap {
     enum Shape { OWN_FILE, SPARSE_FILE, IMMEDIATE_BITMAP };
-    static Shape selected_shape() { return chi_witness::use_buckets() ? OWN_FILE : IMMEDIATE_BITMAP; }
+    static Shape selected_shape() { return shape_residency::forced("XSA_FINISH_CHI_BUCKETS").value_or(true) ? OWN_FILE : IMMEDIATE_BITMAP; }
     std::unique_ptr<WitnessBuckets> buckets;
     int replay = -1;
     uint64_t n, bytes, totalValues = 0, duplicates = 0;
@@ -6187,7 +6187,7 @@ static std::string num(uint64_t v) { return std::to_string(v); }
 // the output file EXISTS, so a refusal leaves nothing behind.
 static int assemble(const std::string& outPath, const std::vector<std::string>& groupPaths,
                     const std::vector<std::string>& carryPaths, const std::vector<std::string>& chiPaths,
-                    const std::string& chiUnion, const std::string& trailerPath) {
+                    const std::string& chiUnion, const std::string& trailerPath, uint64_t grant) {
     pf_check(!groupPaths.empty(), "--assemble needs at least one group container: "
              "--assemble OUT GROUP0 GROUP1 ...");
     std::vector<std::unique_ptr<GroupFile>> groups;
@@ -6445,9 +6445,10 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
                 mergedM1dir.size(), (unsigned long long)out.ms[0].bytes, (unsigned long long)totalRuns);
     }
     {   // Fragment overlaps are legal: encode their union, not their sum.
-        if (WitnessBitmap::selected_shape()==WitnessBitmap::IMMEDIATE_BITMAP)
+        const bool buckets=chi_witness::select(n,grant,0);
+        if (!buckets)
             ::unlink((chiUnion+".chi-bitmap").c_str()); // scratch from a dead bitmap attempt
-        WitnessBitmap unionBits(n, chiUnion);
+        WitnessBitmap unionBits(n,chiUnion,true,0,buckets ? WitnessBitmap::OWN_FILE : WitnessBitmap::IMMEDIATE_BITMAP);
         uint64_t placed = 0;
         for (const auto& f : chiPaths) placed += place_witnesses(unionBits, f);
         const uint64_t overlaps = unionBits.seal_union(placed);
@@ -6569,6 +6570,7 @@ int main(int argc, char** argv) {
             const std::string outPath = argv[2];
             std::vector<std::string> groupPaths, carryPaths, chiPaths;
             std::string chiUnion, trailerPath;
+            uint64_t grant=0;
             for (int i = 3; i < argc; ++i) {
                 const std::string a = argv[i];
                 auto need = [&]() -> std::string {
@@ -6577,12 +6579,13 @@ int main(int argc, char** argv) {
                 };
                 if (a == "--carry") carryPaths.push_back(need());
                 else if (a == "--chi") chiPaths.push_back(need());
+                else if (a == "--grant") grant=std::stoull(need());
                 else if (a == "--chi-union") chiUnion = need();
                 else if (a == "--trailer") trailerPath = need();
                 else if (!a.empty() && a[0] == '-') pf_fail("unknown --assemble argument " + a);
                 else groupPaths.push_back(a);
             }
-            return assembler::assemble(outPath, groupPaths, carryPaths, chiPaths, chiUnion, trailerPath);
+            return assembler::assemble(outPath, groupPaths, carryPaths, chiPaths, chiUnion, trailerPath, grant);
         }
         if (argc == 3 && std::string(argv[1]) == "--measure-run-formation")
             return rowfinish::measure_run_formation(argv[2]);

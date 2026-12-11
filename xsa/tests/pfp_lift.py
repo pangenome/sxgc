@@ -41,8 +41,17 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
 
         def lift(name, workers, mem, bucketed=False):
             out = root/name
-            with patch.dict(os.environ, XSA_PFP_LIFT_BUCKETS=str(int(bucketed))):
+            with patch.dict(os.environ):
+                if bucketed is None: os.environ.pop('XSA_PFP_LIFT_BUCKETS', None)
+                else: os.environ['XSA_PFP_LIFT_BUCKETS'] = str(int(bucketed))
                 log = run([tools/'pfp_lift', p, q, out, workers, mem, cap])
+            shape, = [s for s in log.splitlines() if s.startswith(b'XSA_SHAPE site=lift ')]
+            if bucketed is None:
+                fields = dict(x.split(b'=') for x in shape.split()[1:])
+                bucketed = 8*n > mem-int(fields[b'margin'])
+                assert fields[b'reason'] == (b'footprint_exceeds_grant' if bucketed else b'footprint_fits_grant')
+            else:
+                assert (b'reason=forced_buckets' if bucketed else b'reason=forced_resident') in shape
             assert (b'PFP_LIFT_BUCKETS ' in log) == bucketed
             assert u64(out) == direct
             counts = dict((k.decode(),int(v)) for k,v in re.findall(rb'([a-z_]+)=(\d+)',log))
@@ -66,6 +75,8 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             for column in ('parse.u64', 'phrases.ref', 'census'):
                 assert (parallel/column).read_bytes() == (q/column).read_bytes()
             more = lift('small', 1, 512<<10)
+            assert 'batch_slots' not in lift('auto-resident', 1, ROOM, bucketed=None)
+            assert 'batch_slots' in lift('auto-buckets', 1, 512<<10, bucketed=None)
             tight = lift('small-bucketed', 1, 512<<10, bucketed=True)
             assert tight['buckets'] > 1 and n % tight['block_slots']  # short final block
             assert (root/'small-bucketed').read_bytes() == (root/'small').read_bytes()

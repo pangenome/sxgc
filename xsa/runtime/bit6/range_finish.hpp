@@ -132,7 +132,7 @@ template<class F> static void parallel_ranges(size_t count, F f) {
 }
 
 static int finish_ranges(const char* hist, const std::string& dir, const char* out,
-                         unsigned k, unsigned stride, const ContextHooks& ctx) {
+                         unsigned k, unsigned stride,uint64_t grant, const ContextHooks& ctx) {
     const double entry=now_s();
     const CorpusCodes codes(hist);
     const auto bands=read_band_manifest(dir+"/ranges.json");
@@ -204,7 +204,7 @@ static int finish_ranges(const char* hist, const std::string& dir, const char* o
     pf_write_full(fd,&t.docs,8,"document count"); pf_write_full(fd,&t.m15_size,8,"document starts length");
     pf_write_full(fd,t.m15,t.m15_size,"document starts"); pf_check(!::close(fd),"close context trailer");
     const double assembled=now_s();
-    assembler::assemble(out,groups,carries,chi,dir+"/union",trailer);
+    assembler::assemble(out,groups,carries,chi,dir+"/union",trailer,grant);
     fprintf(stderr,"XSA_RANGE_FINISH scanners=%u rows=%" PRIu64 " scout_context=%.6f prefix=%.6f"
             " scan=%.6f join=%.6f assemble=%.6f total=%.6f\n",k,codes.n,after_scout-entry,
             after_prefix-after_scout,after_scan-after_prefix,assembled-after_scan,now_s()-assembled,now_s()-entry);
@@ -213,7 +213,7 @@ static int finish_ranges(const char* hist, const std::string& dir, const char* o
 } // namespace rowfinish
 
 extern "C" int xsa_finish_ranges(const char* hist,const char* dir,const char* out,unsigned k,
-                                 unsigned stride,const rowfinish::ContextHooks* ctx) {
-    try { return rowfinish::finish_ranges(hist,dir,out,k,stride,*ctx); }
+                                 unsigned stride,uint64_t grant,const rowfinish::ContextHooks* ctx) {
+    try { return rowfinish::finish_ranges(hist,dir,out,k,stride,grant,*ctx); }
     catch (const std::exception& e) { fprintf(stderr,"FATAL range-finish: %s\n",e.what()); return 1; }
 }
