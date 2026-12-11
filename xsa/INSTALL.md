@@ -84,7 +84,9 @@ reference index, source checkout or prebuilt helper. `-j` sets sort workers;
 vocab projection. Use positional `--pfp RAW --docs-map DIR` only; `--agc`,
 `--dataset`, `--input` (including the raw alias) and `--vocab=buckets` are
 refused, not silently routed to shipped naming. A validated dataset has raw
-bytes in `corpus.bin`, but the dataset adapter itself is not opted in. Omitting
+bytes in `corpus.bin`, but the dataset adapter itself is not opted in. To use
+already-validated bytes, pass `--pfp DS/corpus.bin --docs-map DS`; that
+explicit raw route does not revalidate the dataset manifest. Omitting
 `--naming` still runs the shipped parser and vocab writer.
 
 Typed names may need much more temporary disk. `--typed-scratch SIZE` sets an

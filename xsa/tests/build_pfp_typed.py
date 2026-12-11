@@ -38,6 +38,15 @@ with tempfile.TemporaryDirectory(prefix='typed-naming-') as tmp:
     for bad, word in [(['--typed-scratch', '1G'], '--typed-scratch requires'),
                       ([*flags,'--vocab=buckets'], '--vocab=buckets')]:
         assert word in run([*common, '-o', root/'bad', *bad], False).stderr.split('error:')[-1]
+    # Check each admission axis on its own. Neither refusal leaves a parse
+    # workspace behind; the same scratch can be reissued with a sufficient grant.
+    refused_cmd = [*common, '-T', root/'typed-scratch', '-o', root/'typed']
+    disk = run([*refused_cmd, '--naming=typed'], False).stderr
+    assert 'source=pfp-default' in disk and f'grant={2*len(text)} ' in disk
+    assert 'typed naming does not fit' in disk and 'build --pfp: typed scan ' not in disk
+    ram = run([*refused_cmd, *flags, '-m', '1K'], False).stderr
+    assert 'memory_grant=1024' in ram and 'typed naming does not fit' in ram
+    assert not list((root/'typed-scratch').glob('*/parse-work'))
     cmds = {}
     for arm in ('shipped','typed'):
         cmds[arm] = [*common, '-T', root/(arm+'-scratch'), '-o', root/arm]
@@ -60,6 +69,16 @@ with tempfile.TemporaryDirectory(prefix='typed-naming-') as tmp:
         receipt, = (s for s in lines if s.startswith(f'PFP_STAGE\t{stage}\t'))
         assert 'typed_sha256='+h in receipt and 'naming=typed' in receipt
         assert hashlib.sha256(text).hexdigest() in receipt
+    # A caller-supplied changed executable must fail the recorded tool hash
+    # before it can run or adopt the previous naming result.
+    override = root/'override'; override.mkdir()
+    alternate = override/'typed_tape'
+    alternate.write_text('#!/bin/sh\nexit 37\n'); alternate.chmod(0o700)
+    env['XSA_PFP_TOOLS'] = str(override)
+    assert 'stage=parse field=typed_sha256' in run([*cmds['typed'], *flags],False).stderr
+    del env['XSA_PFP_TOOLS']
+    raw.write_bytes(bytes([text[0]^1])+text[1:])
+    assert 'RESUME_INPUT_CHANGED stage=parse' in run([*cmds['typed'], *flags],False).stderr
     print('PASS recursive fresh products/unchanged default, mixed-mode refusals, tool and RAW SHA; container', digest)
 
     # With 1 KiB segments, 32 nonterminal 32-byte LocatedRecords per

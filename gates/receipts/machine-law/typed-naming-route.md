@@ -59,6 +59,37 @@ the existing finish, shard or scanner routes.
   remains in force. A tight grant can legitimately refuse a corpus which
   would have fit in hindsight.
 
+## Recorded gate
+
+[Machine receipt: commands, resource decisions, tool identity, stage receipts
+and test exits](typed-naming-route-100000503-100000000.json). Clean build of `9abae0491ff8`. Archive root:
+`/mnt/nvme2n1/erikg/typedroute-100000503-19YRpeJt` (`/dev/nvme2n1`, XFS). The two successful directories are explicitly
+`real/full-100000503` and `real/prefix-100000000`.
+
+| RAW fixture | Checked columns | Container bytes | Container SHA-256 |
+|---|---:|---:|---|
+| Canonical 100,000,503 bytes with its map | 4/4 | 91,598,584 | `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` (published pin) |
+| First 100,000,000 bytes with covering map | 4/4 | 91,597,616 | `864d362f4533be89995cf53eec92f005b8bf227bb6acdb868f7385c70b330c54` (separate test, **not** that pin) |
+| Recursive 196,608 bytes, one document | fresh shipped vs typed container `cmp`-equivalent | 26,552 | `25582b709f03a9595c943a614bc259157d821c5ef4ef212018b949a8e27460af` |
+
+On the canonical case M=3,170,531. Pricing every possible segment without an
+enforced path cap would require **53,018,398,796 B** at projection; with the enforced
+cap it requires **1,340,854,348 B** (including 1,072,156,748 B logical).
+The independent, pre-census scan bound was **2,400,112,517 B**. Granted
+3 GiB. Actual high-water: 1,006 live segment paths in name and 4 in tape, not
+numbers of simultaneously open descriptors. The parked vocab was 138,465,988 B;
+rank/rows got the ordinary 200,001,006 B logical plan on top of it. On the
+prefix, the vocab-phase upper bound alone was 563,152,600 B plus histogram,
+above the previously observed 513,376,986 B live composition.
+
+The separate `real/refuse-100000503` run (`--typed-scratch 200000000 -m 256M`)
+exited 1 *before scan* and did not publish: `typed naming does not fit scratch
+filesystem ... need=2400112517 grant=200000000 ... free=5769801834496
+... memory_need=550334163 memory_grant=268435456`.
+The synthetic test separately refused the unmodified default scratch grant,
+a too-small RAM grant, a changed executable, a changed RAW, an insufficient
+FD limit, and the 32,769th segment path (peak 32,768). No speed inference.
+
 ## Reproduce
 
 Start a shell with `taskset -c 42-43 bash`. Product builds use `-j 2` because
