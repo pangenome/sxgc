@@ -54,7 +54,7 @@ def gate(xsa, root):
     def doc(p):
         return bisect_right(starts, p) - 1
 
-    def check(p, excluded, n=None, budget=None):
+    def check(p, excluded, n=None, budget=None, min_len=None):
         query = corpus[p:starts[doc(p) + 1]][:n]
         # Independent reference: byte-by-byte longest common prefix at every
         # eligible starting position, no index and no length-probe strategy.
@@ -71,17 +71,20 @@ def gate(xsa, root):
             args.extend(['--max-len', str(n)])
         if budget is not None:
             args.extend(['--row-budget', str(budget)])
+        if min_len is not None:
+            args.extend(['--min-len', str(min_len)])
         hit = json.loads(run(*args))
         cap = 32 if budget is None else budget
         assert hit['complete'] is (not hit['budget_exhausted'])
         assert hit['rows_examined'] <= cap == hit['row_budget']
         if hit['complete']:
-            assert hit['L'] == longest, (args, hit, longest)
+            assert hit['L'] == (longest if longest >= (min_len or 1) else 0), (args, hit, longest)
         else:
             assert hit['rows_examined'] == cap and hit['L'] <= longest
         assert hit['effective_max_len'] == len(query) and hit['source_docid'] == doc(p)
         length = hit['L']
         assert hit['found'] == int(length > 0)
+        assert hit['min_len'] == (min_len or 1)
         if length:
             # Exact unfiltered interval AND the first eligible SA row.
             rows = [r for r, i in enumerate(sa) if corpus.startswith(query[:length], i)]
@@ -100,6 +103,11 @@ def gate(xsa, root):
     second = check(a.rindex(phrase), 0)
     assert first['complete'] and first['L'] == len(phrase) + 1 and first['docid'] == 1
     assert second['complete'] and second['L'] == len(phrase) and second['docid'] == 1
+    assert check(1, 0, min_len=first['L'])['L'] == first['L']
+    below = check(1, 0, min_len=first['L'] + 1)
+    assert below['complete'] and below['found'] == 0 and below['L'] == 0
+    assert below['interval'] is None and below['position'] is None
+    assert check(1, 0, min_len=1)['min_len'] == 1
     absent = check(0, 0)
     assert absent['complete'] and absent['L'] == 0
     # Nested failure intervals need no second locate. The 47-, 1-, 24-,
@@ -132,8 +140,9 @@ def gate(xsa, root):
     run(*cmd, '--exclude-doc', '0', '--from-pos', '0', error='--corpus')
     run(*cmd, '--exclude-doc', '0', '--from-pos', str(len(corpus)), '--corpus', tape, error='--from-pos')
     run(*cmd, '--exclude-doc', '3', '--from-pos', '0', '--corpus', tape, error='--exclude-doc')
-    for option, value in [('--max-len', '-1'), ('--max-len', '0'), ('--max-len', 'nan'), ('--row-budget', '-1')]:
+    for option, value in [('--max-len', '-1'), ('--max-len', '0'), ('--max-len', 'nan'), ('--min-len', '0'), ('--row-budget', '-1')]:
         run(*cmd, '--exclude-doc', '0', '--from-pos', '0', '--corpus', tape, option, value, error=option)
+    run(*cmd, '--exclude-doc', '0', '--from-pos', '0', '--corpus', tape, '--min-len', '999999', error='--min-len')
     tape.write_bytes(corpus[:-1])
     run(*cmd, '--exclude-doc', '0', '--from-pos', '0', '--corpus', tape, error='--corpus length')
     # A same-length mismatch at a witness is detectable without a corpus hash.

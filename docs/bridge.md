@@ -2,7 +2,7 @@
 
 ```sh
 xsa bridge index.sxi2 --from-pos 1 --exclude-doc 0 --corpus corpus.bin \
-    --max-len 128 --row-budget 32
+    --max-len 128 --min-len 1 --row-budget 32
 ```
 
 `P` is a zero-based absolute byte offset: the query **starts at P**, not P+1.
@@ -23,6 +23,7 @@ witness *may cross its own document end*; the source query never does. Use
 Success writes one JSON line, for complete and incomplete results alike:
 
 - `L`, `found` (0 or 1), `complete`, `budget_exhausted`, `rows_examined`, `row_budget`.
+- `min_len`: the minimum qualifying witness length (default 1).
 - `from_pos`, `source_docid`, `exclude_doc`, `effective_max_len` describe this request.
 - `interval`: `[l,r]` encodes **half-open** SA rows `[l,r)` of the returned
   prefix, including occurrences in D. `position`, `docid`, `doc_offset` name
@@ -80,7 +81,10 @@ an interval-width limit or a calibrated timeout. Zero is valid and returns an
 explicit incomplete result without locating. Because rank work before even the
 first locate is outside the row budget, this prototype **refuses** an effective
 length above **4096 bytes**; retry with a smaller `--max-len` to ask a narrower
-question. Raising this guard needs a separate rank-work budget. Neither the
+question. `--min-len N` (default 1) requires the witness to be at least N bytes.
+A shorter witness is reported as `found=0 L=0`; `complete=true` then means
+**no bridge of at least N bytes exists**. If N exceeds the effective maximum
+length, the request is refused by name. Raising this guard needs a separate rank-work budget. Neither the
 32-row default nor the 4096-byte guard promises 1.5 seconds on a 7.3 GB index.
 Measure `rows_examined`, `lf_steps`, `rank_calls` and container-open cost on the
 target before choosing a deployment budget.

@@ -6,7 +6,7 @@ use std::{ffi::OsString, fs::File, os::unix::fs::FileExt};
 
 const DEFAULT_ROW_BUDGET: u64 = 32;
 const MAX_PROBE_BYTES: u64 = 4096;
-const USAGE: &str = "usage: xsa bridge <container> --from-pos P --exclude-doc D --corpus FILE [--max-len N] [--row-budget R]";
+const USAGE: &str = "usage: xsa bridge <container> --from-pos P --exclude-doc D --corpus FILE [--max-len N] [--min-len N] [--row-budget R]";
 
 type Interval = (u64, u64);
 
@@ -124,7 +124,7 @@ pub(crate) fn command(raw: &[OsString]) {
         .next()
         .and_then(|s| s.to_str())
         .unwrap_or_else(|| die(USAGE));
-    let (mut from, mut excluded, mut corpus, mut max_len) = (None, None, None, None);
+    let (mut from, mut excluded, mut corpus, mut max_len, mut min_len) = (None, None, None, None, None);
     let mut budget = DEFAULT_ROW_BUDGET;
     while let Some(flag) = args.next() {
         let flag = flag.to_str().unwrap_or_else(|| die(USAGE));
@@ -142,6 +142,7 @@ pub(crate) fn command(raw: &[OsString]) {
             "--exclude-doc" => excluded = Some(number()),
             "--corpus" => corpus = Some(value),
             "--max-len" => max_len = Some(number()),
+            "--min-len" => min_len = Some(number()),
             "--row-budget" => budget = number(),
             _ => die(&format!("bridge: unknown option {flag}\n{USAGE}")),
         }
@@ -152,6 +153,10 @@ pub(crate) fn command(raw: &[OsString]) {
         .unwrap_or_else(|| die("bridge: --corpus FILE is required; the index stores no text"));
     if max_len == Some(0) {
         die("bridge: --max-len must be >= 1");
+    }
+    let min_len = min_len.unwrap_or(1);
+    if min_len == 0 {
+        die("bridge: --min-len must be >= 1");
     }
     let reader = Reader::open(container).unwrap_or_else(|e| die(&e));
     let text_len = reader.n - 1;
@@ -187,6 +192,11 @@ pub(crate) fn command(raw: &[OsString]) {
     if len > MAX_PROBE_BYTES {
         die(&format!("bridge: effective length {len} exceeds prototype rank-work limit {MAX_PROBE_BYTES}; retry with --max-len {MAX_PROBE_BYTES} or less"));
     }
+    if min_len > len {
+        die(&format!(
+            "bridge: --min-len {min_len} exceeds effective maximum length {len}; retry with a shorter --min-len"
+        ));
+    }
     let read = |at, len| {
         let mut buf = vec![0; len];
         file.read_exact_at(&mut buf, at)
@@ -197,7 +207,7 @@ pub(crate) fn command(raw: &[OsString]) {
     let index = Index::open(reader, 1).unwrap_or_else(|e| die(&e));
     let mut cx = index.ctx();
     let answer = longest(&mut cx, &ds, excluded, &query, budget);
-    let w = answer.best.as_ref();
+    let w = answer.best.as_ref().filter(|w| w.len as u64 >= min_len);
     if let Some(w) = w {
         if read(w.pos, w.len) != query[..w.len] {
             die("bridge: witness bytes disagree with source prefix; --corpus must be the indexed tape");
@@ -208,7 +218,8 @@ pub(crate) fn command(raw: &[OsString]) {
         serde_json::json!({
             "L": w.map_or(0, |w| w.len), "found": u8::from(w.is_some()),
             "complete": !answer.exhausted, "budget_exhausted": answer.exhausted,
-            "rows_examined": answer.rows, "row_budget": budget, "lf_steps": cx.steps, "rank_calls": cx.ranks,
+            "rows_examined": answer.rows, "row_budget": budget, "min_len": min_len,
+            "lf_steps": cx.steps, "rank_calls": cx.ranks,
             "from_pos": from, "source_docid": source_doc, "exclude_doc": excluded, "effective_max_len": len,
             "interval": w.map(|w| w.interval), "position": w.map(|w| w.pos),
             "docid": w.map(|w| w.doc), "doc_offset": w.map(|w| w.offset),
