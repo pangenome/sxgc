@@ -315,7 +315,8 @@ fn usage() -> ! {
     eprintln!("  xsa mem <container> <query> [-k N] [--min-len N] [--docs DIR] [--limit N] [--jsonl] [--all-mems]");
     eprintln!("           maximal exact matches of <query>: interval widths + bounded positions;");
     eprintln!("           default is the single longest MEM, --all-mems reports every one;");
-    eprintln!("           xsa mem <container> --serve -j N [--positions [-k K] [--positions-lf-budget S]] (see SERVING.md);");
+    eprintln!("           xsa mem <container> --serve -j N [--rungs D1,D2,...] [--positions [-k K] [--positions-lf-budget S]");
+    eprintln!("               [--positions-v2 [--with-docs] [--exclude-doc D]... [--exclude-radius-pos P:R]...]] (see SERVING.md);");
     eprintln!("  xsa read <container> --node <token> --corpus FILE [--limit ROWS] [--bytes N]");
     eprintln!("           §6.5 the node's CONTINUATION TEXT: locate the first rows (m11 anchor + LF");
     eprintln!("           walk), read the bytes after the context out of the corpus, and say that a");

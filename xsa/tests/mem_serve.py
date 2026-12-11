@@ -36,7 +36,7 @@ def check_rungs(cmd, queries, corpus, doc1_start):
     # this tiny ASCII tape (virtual END first) gives the actual interval bounds.
     sa = sorted(range(len(corpus) + 1), key=lambda p: corpus[p:])
     k = 3
-    depths = [5, 80, 10, 1, 8, 10, 9]  # unsorted, clamped and repeated
+    depths = [6, 80, 10, 1, 8, 10, 9]  # unsorted, clamped and repeated
     ladder = ['--rungs', ','.join(map(str, depths))]
     for minimum in [4, 8]:
         flags = ['--min-len', str(minimum)]
@@ -57,7 +57,8 @@ def check_rungs(cmd, queries, corpus, doc1_start):
 
             full = hit(len(query))
             entries = [hit(depth) for depth in depths]
-            for pos, v2, docs in [(False, False, False), (True, False, False), (True, True, True)]:
+            for pos, v2, docs in [(False, False, False), (True, False, False),
+                                  (True, True, False), (True, True, True)]:
                 def positions(offsets):
                     n = len(offsets)
                     fields = U32.pack(n) + (U32.pack(0) if v2 else b'')
@@ -74,8 +75,10 @@ def check_rungs(cmd, queries, corpus, doc1_start):
                     expected += struct.pack('<IIIQQQ', *entry[:-1])
                     expected += positions(entry[-1]) if pos else U32.pack(0)
                 opts = (['--positions', '-k', str(k)] if pos else [])
+                if v2:
+                    opts.append('--positions-v2')
                 if docs:
-                    opts += ['--positions-v2', '--with-docs']
+                    opts.append('--with-docs')
                 reply, = serve(cmd, [query], *flags, *ladder, *opts)
                 assert reply == expected, (query, minimum, opts, entries, reply, expected)
 
