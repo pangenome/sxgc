@@ -26,3 +26,15 @@ Thus a valid, matching vocab receipt already parsed from the **same snapshot** c
 `xsa/tests/build_pfp_resume.py BINARY` builds under a path containing a semicolon, quote and percent sign, deletes the public link, and checks the exact adoption footprint, lack of a second vocab invocation, and product SHA equality. On `0a6c0838` the second build ran vocab (`reason=no_receipt`) and failed that assertion. The test also checks an unreadable last receipt, an omitted vocab input, an unmatched fused begin, and an actual recursive restart stopped before the outer lift. `xsa/tests/range_finish.py BINARY` separately tests a scanner finisher restart from sealed rows versus refusal of uncommitted row spools.
 
 100 MB raw+map: `real-v10-map100-S4bZm0/inputs/{raw,map}`, `-j 4 -m 2G --consumers 4`, CPUs 48–51. The fresh and link-deleted reissue must both give **91,598,584 bytes**, SHA-256 `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` ([pin](PINS.md)). No larger corpus was used.
+
+**Checked:** clean code commit `c7ae4d4c2065b67577c87bfc23cc0e94898c5ee1`, `XSA_IDENTITY source_sha256=fdd34ee1ffba5cd9ca5fa792c377e8f8cb0150478fe9af9d752a64e34b074ca7`. Both independent `sha256sum -c` checks passed. Reissue reported:
+
+```
+RESUME_ADOPT stage=parse outputs=3 bytes=89913504
+RESUME_ADOPT stage=rank outputs=1 bytes=25364248
+RESUME_ADOPT stage=vocab outputs=1 bytes=138465988
+RESUME_ADOPT stage=emit outputs=1 bytes=91598584
+RESUME_UNIT stage=emit unit=rows+emit
+```
+
+Release build and single Rust codec test used offline locked Cargo `-j 4`, `BUILD_JOBS=4`. The codec test and Python `build_pfp_resume.py`, `build_pfp.py`, `test_durable_piece.py` (5/5, no argv), `build_agc.py`, `range_finish.py` and `dataset_lane.py` passed on CPUs 48–51. No 100 GB scratch or process was inspected.
