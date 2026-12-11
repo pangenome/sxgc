@@ -90,6 +90,10 @@ xsa read    index.sxi2 --node <token> --corpus c.bin
 xsa stats   --sxi index.sxi2                   # header, members, χ/r law check
 ```
 
+[`bridge`](docs/bridge.md) finds the longest prefix starting at a corpus offset
+with a witness outside a specified document. Its row-budgeted result explicitly
+distinguishes a verified partial witness from an exact maximum.
+
 The rest of the surface: `project` (occurrences restricted to a document set),
 `branches`, `trie-member sample` (uniform reproducible samples from a node),
 `seeds` and `fanout` (adaptive seeding and rarity-weighted scoring),

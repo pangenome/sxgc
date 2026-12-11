@@ -3799,6 +3799,8 @@ mod query_interface_tests {
     }
 }
 
+#[path = "bridge.rs"]
+pub(crate) mod bridge;
 include!("branches.inc.rs");
 include!("mem.inc.rs");
 include!("seeds.inc.rs");
