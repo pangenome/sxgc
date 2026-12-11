@@ -326,7 +326,7 @@ and benchmark results are in [the evidence directory](tools/binbwt/evidence/bran
 
 ```
 xsa mem corpus.sxi2 "domestic cat" [-k N] [--min-len 8] [--docs DIR] [--limit 8] [--jsonl] [--all-mems]
-xsa mem corpus.sxi2 --serve -j 32
+xsa mem corpus.sxi2 --serve -j 32 [--positions [-k K]]
 ```
 
 `xsa mem` answers maximal exact matches (MEMs) of a byte query from the same
@@ -396,13 +396,25 @@ requests). Each request answers with the SINGLE longest MEM of that query.
 
 | Response field | Bytes |
 | --- | ---: |
-| Payload byte length (16) | 4 |
+| Payload byte length (16 by default; `20 + 8 * n_positions` with `--positions`) | 4 |
 | best_len | 4 |
 | query_start | 4 |
 | occurrences | 8 |
+| n_positions (only with `--positions`) | 4 |
+| absolute corpus offsets (only with `--positions`) | 8 each |
 
-All integers are unsigned little endian, no padding, no byte echo. `best_len`
-0 means "no MEM of at least `--min-len` bytes"; `query_start` is then 0.
+All integers are unsigned little endian, with no padding, request ID, or query
+echo. The default payload is exactly 16 bytes. **v1 positions** is selected at
+startup by `--positions`: its first 16 payload bytes are identical to the
+default reply for the same query. It appends `n_positions = min(K, occurrences)`
+offsets preceded by their count. `-k K` sets the position cap for this lane
+(positive integer, default 8). Each offset is the match's byte position from
+the start of the corpus, one per BWT row in increasing row order starting at
+the longest MEM's left interval bound (file-mode `--limit K` order, not sorted
+by offset). The extension does not require document sidecars.
+
+`best_len` 0 means "no MEM of at least `--min-len` bytes"; `query_start`,
+`occurrences`, and (in v1 positions) `n_positions` are then all zero.
 Zero-length request frames are REFUSED (nonzero exit, stderr diagnostic): an
 empty query has no maximal exact match to report. Requests above 16 MiB are
 refused before allocation; EOF between frames closes the stream normally.
