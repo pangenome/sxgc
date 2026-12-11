@@ -68,7 +68,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
     # The shape and actual backing are build diagnostics, not product bytes.
     journal = next(scratch.glob('.xsa-pfp-*/checkpoint.journal')).read_text()
-    shape = 'bitmap' if os.getenv('XSA_FINISH_CHI_BUCKETS') == '0' else 'bucket'
+    forced = os.getenv('XSA_FINISH_CHI_BUCKETS')
+    shape = 'bucket' if forced and int(forced) else 'bitmap'
+    choice = 'buckets' if shape == 'bucket' else 'resident'
+    reason = ('forced_' + choice) if forced is not None else 'footprint_fits_grant'
+    line, = [s for s in journal.splitlines() if s.startswith('XSA_SHAPE site=chi ')]
+    fields = dict(x.split('=', 1) for x in line.split()[1:])
+    assert fields['choice'] == choice and fields['reason'] == reason, line
+    assert int(fields['footprint']) == (len(text)+1+7)//8
+    assert int(fields['sequential_footprint']) == int(fields['buffer_bytes']) + int(fields['spool_estimate'])
+    assert 'XSA_SHAPE site=vocab choice=resident ' in journal
     assert f'XSA_FINISH_WITNESS shape={shape} backing=' in journal
     first = index.read_bytes()
     assert first[:4]==b'SXI2' and int.from_bytes(first[4:8],'little')==10
@@ -112,6 +121,7 @@ with tempfile.TemporaryDirectory() as directory:
     # Switch the writer on already-banked columns, then switch it back. Neither
     # arm may silently adopt the other arm's vocab; both publish exactly it.
     bucket = run([*cmd, '--vocab=buckets', '-m', '2G', '-v']).stderr
+    assert b'XSA_SHAPE site=vocab choice=buckets ' in bucket and b'reason=forced_buckets' in bucket
     assert b'PFP_VOCAB_BUCKETS ' in bucket and vocab.read_bytes() == expected_vocab, bucket
     assert b'RESUME_ADOPT stage=vocab ' in run([*cmd, '--vocab=buckets', '-v']).stderr
     assert b'PFP_VOCAB_GATHER ' in run([*cmd, '-v']).stderr and vocab.read_bytes() == expected_vocab

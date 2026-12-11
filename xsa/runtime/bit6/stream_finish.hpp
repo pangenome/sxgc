@@ -877,7 +877,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     // selected. Nothing is placed, scanned or encoded here -- the union is
     // --assemble's, over every band's fragment.
     Frame first_frame{};
-    uint64_t witness_budget=0;
+    chi_witness::Reservation decision{};
     if (!range.witness_budget_file.empty()) {
         pf_check(!group,"a witness reservation needs a single row stream");
         // Receipt of a row orders this read after the producer's final arena
@@ -885,11 +885,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_read_full(0,&first_frame,sizeof(first_frame),"first ordered row");
         const int fd=::open(range.witness_budget_file.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
         pf_check(fd>=0,"open witness reservation");
-        pf_read_full(fd,&witness_budget,sizeof(witness_budget),"witness reservation");
-        pf_check(!::close(fd) && (!witness_budget || witness_budget==chi_witness::reservation(n)),"invalid witness reservation");
+        pf_read_full(fd,&decision,sizeof(decision),"witness reservation");
+        pf_check(!::close(fd) && decision.buckets<=1 && (!decision.bytes || decision.bytes==chi_witness::reservation(n,decision.buckets)),"invalid witness reservation");
     }
     if (group) bitmap.emplace(n,range.chi_fragment,WitnessBitmap::SPARSE_FILE);
-    else bitmap.emplace(n,scratch,true,witness_budget);
+    else {
+        bool buckets=range.witness_budget_file.empty() ? chi_witness::select(n,0,0) : decision.buckets;
+        bitmap.emplace(n,scratch,true,decision.bytes,buckets ? WitnessBitmap::OWN_FILE : WitnessBitmap::IMMEDIATE_BITMAP);
+    }
     SweepImpl<WitnessBatch> sweep(n,WitnessBatch{&*bitmap,-1},!range.mapped_rows);
     if (carried) {
         sweep.m=carry.m; sweep.p=carry.p; sweep.p_sa_last=carry.p_sa_last;

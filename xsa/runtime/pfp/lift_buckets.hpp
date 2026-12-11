@@ -14,7 +14,7 @@ class LiftBuckets {
     static U batch_size(U budget, U block, U buckets) {
         // One cursor and one append buffer per bucket, plus one dense drain block.
         U per = (budget / sizeof(U) - block) / buckets;
-        check(per >= 2, "insufficient destination bucket budget");
+        if (per < 2) return 0;
         return std::bit_floor(std::min({U(8192), block, per - 1}));
     }
     U length(U b) const { return std::min(block, n - b * block); }
@@ -22,10 +22,18 @@ class LiftBuckets {
         inverse.write((b * block + counts[b] - used) * sizeof(U), &buffers[b * batch], used * sizeof(U));
     }
 public:
-    LiftBuckets(const File& file, U count, U budget): inverse(file), n(count),
-        block(std::bit_floor(std::min({U(1) << offset_bits, n, budget / (2 * sizeof(U))}))),
-        buckets(ceildiv(n, block)), batch(batch_size(budget, block, buckets)),
-        block_shift(std::countr_zero(block)), counts(buckets), buffers(buckets * batch), dense(block) {}
+    struct Layout {
+        U block,buckets,batch;
+        U bytes() const { return (block+buckets*(1+batch))*sizeof(U); }
+    };
+    static Layout layout(U n,U budget) {
+        U block=std::bit_floor(std::min({U(1)<<offset_bits,n,budget/(2*sizeof(U))}));
+        U buckets=ceildiv(n,block);
+        return {block,buckets,batch_size(budget,block,buckets)};
+    }
+    LiftBuckets(const File& file,U count,Layout plan): inverse(file), n(count),
+        block(plan.block), buckets(plan.buckets), batch(plan.batch),
+        block_shift(std::countr_zero(block)), counts(buckets), buffers(buckets*batch), dense(block) {}
 
     void set(U target, U rank) {
         U b = target >> block_shift, used = counts[b] & (batch - 1);

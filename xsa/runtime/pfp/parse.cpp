@@ -155,15 +155,15 @@ struct PositionGather {
 // ID, including its trigger overlap (except the terminal word). Walk the tape
 // in occurrence order; only the representative named in phrases.ref requests
 // source pages. Destination writes scatter by type, never by occurrence.
-void materialize_vocab(const fs::path& path,const fs::path& dir,U bucket_memory=0) {
+void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool forced_buckets=false) {
     File raw(path),refs(dir/"phrases.ref"),ids(dir/"parse.u64"),out(dir/"vocab",true);
     U n=raw.size(),k=refs.size()/sizeof(Phrase),m=ids.size()/sizeof(U);
     check(n && n<(U(1)<<43) && k && k<=m && m<=n && refs.size()==k*sizeof(Phrase) && ids.size()==8*m,"vocab geometry");
     Map source,dict,tape;source.open(raw,n);dict.open(refs,refs.size());
     const Phrase* ref=static_cast<const Phrase*>(dict.ptr);
-    if(bucket_memory) {
+    if(forced_buckets) {
         PositionGather gather{source,{}};
-        materialize_bucket_vocab(dir,ref,out,n,m,k,bucket_memory,gather); return;
+        materialize_bucket_vocab(dir,ref,out,n,m,k,grant,gather); return;
     }
     tape.open(ids,ids.size());
     const U* parse=static_cast<const U*>(tape.ptr);
@@ -173,6 +173,7 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U bucket_memory=
         U overlap=width==n-p?0:W;check(overlap<=n-p-width && size<=INT64_MAX-width-overlap,"vocab word extent");
         offsets.put(size);size+=width+overlap;
     }
+    journal_vocab_shape(k,size-8*(k+1),grant,false);
     offsets.put(size);offsets.flush();
     check(!posix_fallocate(out.fd,0,off_t(size)),"reserve vocab extent");
     Map vocab;vocab.open(out,size,true);auto* dst=static_cast<uint8_t*>(vocab.ptr);
@@ -399,10 +400,12 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
 } // namespace pfp
 int main(int argc,char** argv) try {
     using namespace pfp;
-    if(argc==4 && std::string_view(argv[1])=="vocab") { materialize_vocab(argv[2],argv[3]); return 0; }
+    if((argc==4 || argc==5) && std::string_view(argv[1])=="vocab") {
+        materialize_vocab(argv[2],argv[3],argc==5?number(argv[4]):0); return 0;
+    }
     if(argc==5 && std::string_view(argv[1])=="vocab-buckets") {
         U memory=number(argv[4]); check(memory,"missing bucket vocab workspace");
-        materialize_vocab(argv[2],argv[3],memory); return 0;
+        materialize_vocab(argv[2],argv[3],memory,true); return 0;
     }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
     bool split=argc==7 && std::string_view(argv[1])=="--naming=hash-split";

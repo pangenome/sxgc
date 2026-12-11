@@ -3,6 +3,7 @@
 // the finite-key sort. Occurrences are already ordered within each Q word.
 #include "pages.hpp"
 #include "lift_buckets.hpp"
+#include "../shape_residency.hpp"
 #include <optional>
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
@@ -185,8 +186,17 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     File inverse(dest,true); inverse.resize(8*c.n);
     std::optional<Scatter> scatter;
     std::optional<LiftBuckets> buckets;
-    const char* mode=std::getenv("XSA_PFP_LIFT_BUCKETS");
-    if (mode && std::string_view(mode)=="1") buckets.emplace(inverse,c.n,ip*sizeof(IdPage));
+    // ip is capped at the inverse size. Apply headroom BEFORE that cap,
+    // so a small, complete slab is not misclassified as out of core.
+    U margin=memory-(shape_residency::usable(room/3)/sizeof(IdPage))*PAGE;
+    auto shape=shape_residency::choose(8*c.n,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
+    auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage));
+    shape_residency::journal("lift",shape,8*c.n,memory,margin,8*c.n+sink.bytes(),
+        "inverse_bytes="+std::to_string(8*c.n)+" sink_arrays="+std::to_string(sink.bytes()));
+    if (shape.buckets) {
+        check(sink.batch,"insufficient destination bucket budget");
+        buckets.emplace(inverse,c.n,sink);
+    }
     else scatter.emplace(inverse,c.n,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0;

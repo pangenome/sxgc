@@ -2435,6 +2435,8 @@ fn band_product(
         assemble.push("--chi".into());
         assemble.push(path_arg(&chi_frag(band)));
     }
+    assemble.push("--grant".into());
+    assemble.push(mem.to_string().into());
     assemble.push("--chi-union".into());
     assemble.push(path_arg(&chi_union));
     assemble.push("--trailer".into());
@@ -2888,7 +2890,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             }
             let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
             let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
-            if a.bucket_vocab { cmd.push(grant.at("vocab").to_string().into()); }
+            cmd.push(grant.at("vocab").to_string().into());
             phases.run("vocab", &[cmd])?;
             let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
             let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
@@ -2978,7 +2980,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 path_arg(&range_dir.join("rows.%d")), "--band-manifest".into(), path_arg(&manifest)]])?;
             phases.run(emit_name, &[vec![path_arg(&exe), "range-finish".into(), path_arg(&raw),
                 path_arg(&docs_map), path_arg(&hist), path_arg(&range_dir), path_arg(&index),
-                k.to_string().into(), sa_stride.to_string().into(), path_arg(context_nav.path())]])?;
+                k.to_string().into(), sa_stride.to_string().into(), path_arg(context_nav.path()), grant.at("range-finish").to_string().into()]])?;
             fs::remove_dir_all(&range_dir).map_err(|e| format!("{}: {e}", range_dir.display()))?;
         } else {
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
@@ -3141,7 +3143,7 @@ struct ContextHooks {
 }
 extern "C" {
     fn xsa_finish_ranges(hist: *const libc::c_char, dir: *const libc::c_char, out: *const libc::c_char,
-        scanners: u32, stride: u32, hooks: *const ContextHooks) -> libc::c_int;
+        scanners: u32, stride: u32, grant: u64, hooks: *const ContextHooks) -> libc::c_int;
     fn xsa_finish_context(hist: *const libc::c_char, scratch: *const libc::c_char, out: *const libc::c_char,
         budget: *const libc::c_char, stride: u32, consumers: u32, hooks: *const ContextHooks) -> libc::c_int;
 }
@@ -3244,9 +3246,10 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
 /// The workers borrow one immutable text navigator and map. Only the calling
 /// thread joins their context windows and encodes the document starts.
 pub fn range_finish(args: &[String]) -> io::Result<()> {
-    let [raw, map, hist, dir, out, k, stride, nav] = args else {
-        return Err(io::Error::other("range-finish requires RAW MAP HIST DIR OUT K STRIDE NAV"));
+    let [raw, map, hist, dir, out, k, stride, nav, grant] = args else {
+        return Err(io::Error::other("range-finish requires RAW MAP HIST DIR OUT K STRIDE NAV GRANT"));
     };
+    let grant=grant.parse::<u64>().map_err(io::Error::other)?;
     let k = k.parse::<u32>().ok().filter(|n| (2..=64.min(affinity()) as u32).contains(n))
         .ok_or_else(|| io::Error::other("invalid range-finish scanner count"))?;
     let stride = stride.parse::<u8>().ok().filter(|s| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(s))
@@ -3257,7 +3260,7 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
     let mut state = FusedContext::new(&source, false);
     let hooks = state.hooks();
     let paths = [hist, dir, out].iter().map(|p| std::ffi::CString::new(p.as_bytes())).collect::<Result<Vec<_>, _>>()?;
-    let rc = unsafe { xsa_finish_ranges(paths[0].as_ptr(), paths[1].as_ptr(), paths[2].as_ptr(), k, stride.into(), &hooks) };
+    let rc = unsafe { xsa_finish_ranges(paths[0].as_ptr(), paths[1].as_ptr(), paths[2].as_ptr(), k, stride.into(), grant, &hooks) };
     if rc != 0 { return Err(io::Error::other(format!("range finisher returned {rc}"))); }
     Ok(())
 }

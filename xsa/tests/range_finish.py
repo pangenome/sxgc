@@ -35,6 +35,9 @@ with tempfile.TemporaryDirectory() as directory:
         log = build(str(k), ['--scanners', str(k)])
         assert f'XSA_RANGE_FINISH scanners={k} '.encode() in log, log
         assert f'XSA_ASSEMBLE groups={k} '.encode() in log, log
+        journal, = (root/f'scratch.{k}').glob('.xsa-pfp-*/checkpoint.journal')
+        shape, = [s for s in journal.read_text().splitlines() if s.startswith('XSA_SHAPE site=chi ')]
+        assert 'grant=268435456' in shape and 'margin=16777216' in shape, shape
         assert (root/str(k)).read_bytes() == reference, k
         assert not list((root/f'scratch.{k}').rglob('scan-ranges'))
     # A forced off-grid/in-run cut must never publish. Retrying the SAME
