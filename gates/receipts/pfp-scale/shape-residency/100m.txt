@@ -1,0 +1,50 @@
+default: ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 bytes)
+XSA_SHAPE site=vocab choice=resident footprint=203013196 grant=2147483648 reason=footprint_fits_grant margin=134217728 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+XSA_SHAPE site=chi choice=resident footprint=12500063 grant=2147483648 reason=footprint_fits_grant margin=1143086408 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+chi: ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 bytes)
+XSA_SHAPE site=vocab choice=resident footprint=203013196 grant=2147483648 reason=footprint_fits_grant margin=134217728 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+XSA_SHAPE site=chi choice=buckets footprint=12500063 grant=2147483648 reason=forced_buckets margin=1143086408 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+lift: ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 bytes)
+XSA_SHAPE site=lift choice=buckets footprint=25364248 grant=134217728 reason=forced_buckets margin=94015488 sequential_footprint=34015032 inverse_bytes=25364248 sink_arrays=8650784
+XSA_SHAPE site=vocab choice=resident footprint=203013196 grant=2147483648 reason=footprint_fits_grant margin=134217728 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+XSA_SHAPE site=chi choice=resident footprint=12500063 grant=2147483648 reason=footprint_fits_grant margin=1143086408 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+vocab: ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 bytes)
+XSA_SHAPE site=vocab choice=buckets footprint=203013196 grant=2147483648 reason=forced_buckets margin=134217728 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+XSA_SHAPE site=chi choice=resident footprint=12500063 grant=2147483648 reason=footprint_fits_grant margin=1143086408 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+resident-lift: ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 bytes)
+XSA_SHAPE site=lift choice=resident footprint=25364248 grant=134217728 reason=footprint_fits_grant margin=94015488 sequential_footprint=34015032 inverse_bytes=25364248 sink_arrays=8650784
+XSA_SHAPE site=vocab choice=resident footprint=203013196 grant=2147483648 reason=footprint_fits_grant margin=134217728 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+XSA_SHAPE site=chi choice=resident footprint=12500063 grant=2147483648 reason=footprint_fits_grant margin=1143086408 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+
+Independent sha256sum (pin.py used hashlib):
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  default/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  chi/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  lift/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  vocab/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  resident-lift/index
+
+Forced rank-stage grant qualification (not default descent):
+arm=lift
+PFP_GRANT stage=parse bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=rank bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=rank bytes=134217728 source=-m discovered=0
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=139404152 lift_scratch=80025848 free=97587440 descend=1
+PFP_LIFT_BUCKETS buckets=4 block_slots=1048576 batch_slots=8192 placement_bytes=25364248 buffer_bytes=8650784
+PFP_GRANT stage=vocab bytes=134217728 source=-m discovered=0
+RESUME_ADOPT stage=rank outputs=1 bytes=25364248
+PFP_GRANT stage=vocab bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=emit bytes=2147483648 source=-m discovered=0
+arm=resident-lift
+PFP_GRANT stage=parse bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=rank bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=rank bytes=134217728 source=-m discovered=0
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=139404152 lift_scratch=80025848 free=97587440 descend=1
+PFP_GRANT stage=vocab bytes=134217728 source=-m discovered=0
+RESUME_ADOPT stage=rank outputs=1 bytes=25364248
+PFP_GRANT stage=vocab bytes=2147483648 source=-m discovered=0
+PFP_GRANT stage=emit bytes=2147483648 source=-m discovered=0
+
+Native placement counters:
+XSA_FINISH_WITNESS shape=bucket backing=ram buckets=16 buffer_bytes=1048576
+XSA_FINISH_CHI_BUCKETS buckets=16 entries=29716347 duplicates=0 bitmap_rmw=0
+PFP_VOCAB_BUCKETS k=2689467 bytes=138465988 source_ranges=2 target_ranges=1 source_pages=24374 source_bytes=99832567 fragments=2689467 request_spool=64547208 payload_spool=159981716 block=1048576

@@ -37,12 +37,21 @@ def check(parse):
         for word, _ in lexical:
             offsets.append(offsets[-1]+len(word))
         expected = u64(offsets) + b''.join(word for word, _ in lexical)
-        for mode, tail in [('vocab', []), ('vocab-buckets', [str(4<<20)])]:
+        for mode in ('vocab', 'vocab-buckets'):
+            tail = [str(4<<20)]  # neither the refs + output nor the two spools fit
             result = subprocess.run([parse, mode, root/'raw', root, *tail], capture_output=True, check=True)
             assert (root/'vocab').read_bytes() == expected
             (root/'vocab').unlink()
-            if tail:
-                fields = dict(part.split(b'=') for part in result.stderr.strip().split()[1:])
+            shape, = [line for line in result.stderr.splitlines() if line.startswith(b'XSA_SHAPE site=vocab ')]
+            fields = dict(part.split(b'=') for part in shape.split()[1:])
+            assert int(fields[b'footprint']) == len(refs)*8 + len(expected)
+            assert int(fields[b'sequential_footprint']) > int(fields[b'footprint'])
+            if mode == 'vocab':
+                assert fields[b'choice'] == b'resident' and fields[b'reason'] == b'sequential_footprint_exceeds_resident'
+            else:
+                assert fields[b'reason'] == b'forced_buckets'
+                detail, = [line for line in result.stderr.splitlines() if line.startswith(b'PFP_VOCAB_BUCKETS ')]
+                fields = dict(part.split(b'=') for part in detail.split()[1:])
                 assert int(fields[b'source_ranges']) > 1 and int(fields[b'target_ranges']) == 3
                 assert int(fields[b'fragments']) > len(lexical)
         assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'phrases.ref', 'raw']
