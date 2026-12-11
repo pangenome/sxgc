@@ -63,6 +63,7 @@ def bundle_features(bundle):
     parse = bundle/'pfp_parse'
     launcher = ROOT/'src/build_pfp.rs'
     return {
+        'typed_naming': scan(bundle/'typed_tape', 'stage_bytes', 'usage: typed_tape'),
         'naming': scan(parse, 'stage_bytes', 'naming=msd_radix', 'msd_radix', 'merge'),
         'vocab': scan(parse, 'stage_bytes', 'PFP_VOCAB'),
         'rows': scan(bundle/'pfp_rows', 'stage_bytes', 'PFP_ROWS_FLOOR', 'file_backed', 'resident'),
@@ -119,6 +120,7 @@ run('ar', 'rcs', OUT/'librow_finish.a', work/'row_finish.o')
 shutil.copyfile(work/'rpfbwt-build/_deps/sdsl-build/lib/libsdsl.a', OUT/'libsdsl.a')
 # Bounded phrase naming: raw -> text-order lexical IDs + dictionary refs/census.
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/parse.cpp', '-o', bundle/'pfp_parse', env=env)
+run('g++', '-O3', '-std=c++20', repo/'pfp/typed/typed_tape.cpp', '-lz', '-o', bundle/'typed_tape', env=env)
 # Sort only the deepest ID tape; lift through the measured parse levels.
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/lift.cpp', '-o', bundle/'pfp_lift', env=env)
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'rolling/parse64.cpp', '-o', bundle/'stream_rank', env=env)

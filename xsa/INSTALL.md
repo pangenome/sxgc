@@ -7,7 +7,7 @@ sibling dependency is referenced by path outside the package, which `cargo
 package`/`publish` cannot carry — publishing requires the inlining decision
 recorded in the packaging notes, and until then install from a checkout or git.
 `cargo build --release --locked --manifest-path xsa/Cargo.toml` produces the same
-product in a checkout. The stages the product executes - `pfp_parse`, `pfp_lift`,
+product in a checkout. The stages the product executes - `pfp_parse`, `typed_tape`, `pfp_lift`,
 `stream_rank`, `pfp_rows`, `xsa_finish`, `scatter_sort`, `cross_lcp_merge`,
 `chunk_frontend` and `check_pieces` - are compiled from the sources shipped in
 this crate, and the build prints one `BUILD_BUNDLE stages=... qualifiers=...`
@@ -79,6 +79,24 @@ and an ordered row stream. The refs, census and ID tape are private scratch;
 no extra parser installation is needed. This route needs no FUSE, systemd,
 reference index, source checkout or prebuilt helper. `-j` sets sort workers;
 `-m` accepts a sort-memory budget such as `3G` (not a total RSS limit).
+
+`--naming=typed` opts into the manifest-hashed typed byte parser and its own
+vocab projection. Use positional `--pfp RAW --docs-map DIR` only; `--agc`,
+`--dataset`, `--input` (including the raw alias) and `--vocab=buckets` are
+refused, not silently routed to shipped naming. A validated dataset has raw
+bytes in `corpus.bin`, but the dataset adapter itself is not opted in. To use
+already-validated bytes, pass `--pfp DS/corpus.bin --docs-map DS`; that
+explicit raw route does not revalidate the dataset manifest. Omitting
+`--naming` still runs the shipped parser and vocab writer.
+
+Typed names may need much more temporary disk. `--typed-scratch SIZE` sets an
+explicit **total typed-stage** grant on `-T`'s filesystem; the default remains
+`max(65536, 2 × RAW bytes)`. `-m` remains a separate RAM grant. `PFP_TYPED_PLAN`
+records what has to fit. For example the [100 MB gate](../gates/receipts/machine-law/typed-naming-route.md)
+uses `--typed-scratch 3G -m 1G`. Reissue an identical build to adopt the
+four-column parse, rank, vocab and product. Changing to/from typed ownership
+requires fresh scratch or an explicit `--no-resume` with no published output.
+Recursive ID parsing, rank/lift, rows and finish are the shipped stages.
 
 The orchestrator of that route is native code in `src/build_pfp.rs`: argument
 parsing, scratch planning, the rank/lift census recursion, the stage pipes, and
