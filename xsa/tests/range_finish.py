@@ -40,10 +40,19 @@ with tempfile.TemporaryDirectory() as directory:
         assert 'grant=268435456' in shape and 'margin=16777216' in shape, shape
         assert (root/str(k)).read_bytes() == reference, k
         assert not list((root/f'scratch.{k}').rglob('scan-ranges'))
+    # This flag is rejected by the scanner finisher after the producer has
+    # exited successfully. Reissue without the diagnostic: the finished row
+    # spools, not a second row producer, must feed the container.
+    build('row-resume', ['--scanners', '2'], False, {'XSA_FINISH_CHI_DUMP': '1'})
+    log = build('row-resume', ['--scanners', '2'])
+    assert b'RESUME_ADOPT stage=rows ' in log and b'PFP_CHILD_USAGE stage=pfp_rows ' not in log, log
+    assert (root/'row-resume').read_bytes() == reference
     # A forced off-grid/in-run cut must never publish. Retrying the SAME
-    # scratch retires the abandoned row spool, not the adopted columns.
+    # scratch refuses the orphan spool rather than silently rebuilding it.
     build('retry', ['--scanners', '2'], False, {'XSA_PFP_CUT_INSIDE_RUN': '1'})
-    build('retry', ['--scanners', '2'])
+    log = build('retry', ['--scanners', '2'], False)
+    assert b'stage=rows field=no_receipt path=' in log, log
+    build('retry', ['--scanners', '2', '--no-resume'])
     assert (root/'retry').read_bytes() == reference
     for arm, flags in [('single10', []), ('ranges10', ['--scanners', '3'])]:
         build(arm, flags, env={'XSA_SA_STRIDE': '10'})

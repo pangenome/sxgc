@@ -128,9 +128,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert b'--vocab expects buckets' in run([*cmd, '--vocab=invalid'],False).stderr
     # A correct-size but corrupt type table is never adopted as an input.
     vocab.write_bytes(expected_vocab[:-1]+bytes([expected_vocab[-1]^1]))
-    repaired = run([*cmd, '-v'])
-    assert b'RESUME_REUSE_REFUSED stage=vocab field=output_sha256' in repaired.stderr
-    assert vocab.read_bytes() == expected_vocab and index.read_bytes() == first
+    refused = run([*cmd, '-v'], False)
+    assert b'RESUME_REUSE_REFUSED stage=vocab field=output_sha256' in refused.stderr
+    assert vocab.read_bytes() != expected_vocab and index.read_bytes() == first
+    vocab.write_bytes(expected_vocab)  # explicit operator repair, not a silent replay
     # Adoption must not become "accept whatever is at -o": a different file there
     # is REFUSED, not adopted and not overwritten.
     index.write_bytes(first[:-1])

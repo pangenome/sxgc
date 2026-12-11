@@ -291,12 +291,11 @@ struct Receipt {
 
 /// The append-only resume journal of the `--pfp` route, in the tape route's own
 /// vocabulary and on-disk contract ([RESUME.md](../../RESUME.md)): the filesystem
-/// is the journal - a stage output that is present and hashes to its receipt is
-/// adopted; anything else re-runs THAT stage. The journal records only what a
-/// stage proved about its own bytes, never a prediction of what will fit.
+/// is the journal: adoption requires a checked receipt for this invocation.
 struct Journal {
     at: PathBuf,
     receipt: Vec<Receipt>,
+    fused_pending: bool,
 }
 
 fn sha256_file(path: &Path) -> Result<String, Fail> {
@@ -317,85 +316,154 @@ impl Receipt {
     /// Hash the stage's own outputs after it exited 0. A receipt is written from
     /// bytes that exist, never from a formula.
     fn build(name: &str, outputs: &[PathBuf], inputs: &[(PathBuf, String)], params: Vec<(String, String)>) -> Result<Receipt, Fail> {
+        let path_text = |p: &Path| p.to_str().map(str::to_owned).ok_or_else(|| format!("{name}: non-UTF-8 receipt path: {p:?}"));
         let mut out = Vec::new();
         for path in outputs {
             let size = file_len(path)?;
-            out.push((path.to_string_lossy().into_owned(), sha256_file(path)?, size));
+            out.push((path_text(path)?, sha256_file(path)?, size));
         }
         Ok(Receipt {
             name: name.to_string(),
-            inputs: inputs.iter().map(|(p, s)| (p.to_string_lossy().into_owned(), s.clone())).collect(),
+            inputs: inputs.iter().map(|(p, s)| Ok((path_text(p)?, s.clone()))).collect::<Result<_, String>>()?,
             outputs: out,
             params,
         })
     }
     fn line(&self) -> String {
-        let list = |v: Vec<String>| v.join(";");
+        // The sixth column distinguishes encoded fields from literal legacy '%'.
+        let enc = |v: &str| {
+            v.replace('%', "%25")
+                .replace(';', "%3B")
+                .replace('|', "%7C")
+                .replace('=', "%3D")
+                .replace('\t', "%09")
+                .replace('\r', "%0D")
+                .replace('\n', "%0A")
+        };
         format!(
-            "PFP_STAGE\t{}\t{}\t{}\t{}",
-            self.name,
-            list(self.params.iter().map(|(k, v)| format!("{k}={v}")).collect()),
-            list(self.inputs.iter().map(|(p, s)| format!("{s}|{p}")).collect()),
-            list(self.outputs.iter().map(|(p, s, z)| format!("{s}|{z}|{p}")).collect())
+            "PFP_STAGE\t{}\t{}\t{}\t{}\tv2",
+            enc(&self.name),
+            self.params.iter().map(|(k, v)| format!("{}={}", enc(k), enc(v))).collect::<Vec<_>>().join(";"),
+            self.inputs.iter().map(|(p, s)| format!("{s}|{}", enc(p))).collect::<Vec<_>>().join(";"),
+            self.outputs.iter().map(|(p, s, z)| format!("{s}|{z}|{}", enc(p))).collect::<Vec<_>>().join(";")
         )
     }
     fn parse(text: &str) -> Option<Receipt> {
-        let f: Vec<&str> = text.split('\t').collect();
-        if f.len() != 5 || f[0] != "PFP_STAGE" {
+        let f: Vec<_> = text.split('\t').collect();
+        let encoded = match f.as_slice() {
+            ["PFP_STAGE", _, _, _, _, "v2"] => true,
+            ["PFP_STAGE", _, _, _, _] => false,
+            _ => return None,
+        };
+        let dec = |v: &str| -> Option<String> {
+            if !encoded {
+                return Some(v.to_owned());
+            }
+            let mut bytes = v.bytes();
+            let mut out = Vec::new();
+            while let Some(b) = bytes.next() {
+                out.push(if b == b'%' {
+                    u8::from_str_radix(std::str::from_utf8(&[bytes.next()?, bytes.next()?]).ok()?, 16).ok()?
+                } else {
+                    b
+                });
+            }
+            String::from_utf8(out).ok()
+        };
+        let hash = |s: &str| (s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_owned());
+        let items = |i: usize| (!f[i].is_empty()).then_some(f[i]).into_iter().flat_map(|field| field.split(';'));
+        let r = Receipt {
+            name: dec(f[1])?,
+            params: items(2)
+                .map(|v| {
+                    let (k, v) = v.split_once('=')?;
+                    Some((dec(k)?, dec(v)?))
+                })
+                .collect::<Option<_>>()?,
+            inputs: items(3)
+                .map(|v| {
+                    let (h, p) = v.split_once('|')?;
+                    Some((dec(p)?, hash(h)?))
+                })
+                .collect::<Option<_>>()?,
+            outputs: items(4)
+                .map(|v| {
+                    let (h, v) = v.split_once('|')?;
+                    let (z, p) = v.split_once('|')?;
+                    Some((dec(p)?, hash(h)?, z.parse().ok()?))
+                })
+                .collect::<Option<_>>()?,
+        };
+        let mut keys = std::collections::HashSet::new();
+        if r.name.is_empty()
+            || r.params.iter().any(|(k, _)| k.is_empty() || !keys.insert(k))
+            || r.inputs.iter().any(|(p, _)| p.is_empty())
+            || r.outputs.iter().any(|(p, _, _)| p.is_empty())
+        {
             return None;
         }
-        let pair = |e: &str| e.split_once('=').map(|(k, v)| (k.to_string(), v.to_string()));
-        let mut inputs = Vec::new();
-        for e in f[3].split(';').filter(|e| !e.is_empty()) {
-            // sha|path: the path is the remainder, so a path may contain '|'.
-            let (sha, path) = e.split_once('|')?;
-            inputs.push((path.to_string(), sha.to_string()));
-        }
-        let mut outputs = Vec::new();
-        for e in f[4].split(';').filter(|e| !e.is_empty()) {
-            let mut z = e.splitn(3, '|');
-            let sha = z.next()?.to_string();
-            let size = z.next()?.parse::<u64>().ok()?;
-            outputs.push((z.next()?.to_string(), sha, size));
-        }
-        Some(Receipt {
-            name: f[1].to_string(),
-            params: f[2].split(';').filter(|e| !e.is_empty()).filter_map(pair).collect(),
-            inputs,
-            outputs,
-        })
+        Some(r)
     }
 }
 
 impl Journal {
-    fn read(at: &Path) -> Result<Vec<Receipt>, Fail> {
-        match fs::read_to_string(at) {
-            Ok(text) => Ok(text.lines().filter_map(Receipt::parse).collect()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(e) => Err(Fail::Run(format!("{}: {e}", at.display()))),
+    fn read(at: &Path) -> Result<(Vec<Receipt>, bool), Fail> {
+        let text = match fs::read_to_string(at) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((Vec::new(), false)),
+            Err(e) => return Err(format!("{}: {e}", at.display()).into()),
+        };
+        let mut receipts = Vec::new();
+        let mut pending = false;
+        for (i, line) in text.split_inclusive('\n').enumerate() {
+            if line.starts_with("PFP_BEGIN") {
+                if line != "PFP_BEGIN\trows+emit\n" {
+                    return Err(format!("RESUME_REUSE_REFUSED field=unreadable_begin journal={} line={}", at.display(), i + 1).into());
+                }
+                pending = true;
+                continue;
+            }
+            if !line.starts_with("PFP_STAGE") {
+                if !line.ends_with('\n') {
+                    return Err(format!("RESUME_REUSE_REFUSED field=torn_journal_tail journal={} line={}", at.display(), i + 1).into());
+                }
+                continue;
+            }
+            receipts.push(line.strip_suffix('\n').and_then(Receipt::parse).ok_or_else(|| {
+                format!(
+                    "RESUME_REUSE_REFUSED stage={} field=unreadable_receipt journal={} line={} (use --no-resume to discard)",
+                    line.split('\t').nth(1).unwrap_or("unknown").trim_end(),
+                    at.display(),
+                    i + 1
+                )
+            })?);
+            if receipts.last().unwrap().name == "emit" {
+                pending = false;
+            }
         }
+        Ok((receipts, pending))
     }
     /// Open the journal. `--no-resume` discards the previous checkpoint, exactly
-    /// as the tape route's `--no-resume` does: the records go, and with them the
-    /// claim on every stage output they name (the caller unlinks those), so
-    /// nothing stale can be adopted by the attempt that follows.
-    fn open(at: &Path, fresh: bool) -> Result<(Journal, Vec<PathBuf>), Fail> {
-        let previous = Journal::read(at)?;
+    /// as the tape route does. No object from the discarded attempt is adopted.
+    fn open(at: &Path, fresh: bool) -> Result<(Journal, usize), Fail> {
         if fresh {
-            let mut stale = Vec::new();
-            for r in &previous {
-                for (path, _, _) in &r.outputs {
-                    stale.push(PathBuf::from(path));
+            // Only discard inside the locked, keyed scratch. Never unlink a path
+            // supplied by a damaged (or legacy, ambiguously delimited) receipt.
+            let mut stale = 0;
+            for e in fs::read_dir(at.parent().unwrap()).map_err(|e| e.to_string())? {
+                let e = e.map_err(|e| e.to_string())?;
+                if e.file_name() == "lock" {
+                    continue;
                 }
+                let p = e.path();
+                if e.file_type().map_err(|e| e.to_string())?.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) }
+                    .map_err(|e| format!("{}: {e}", p.display()))?;
+                stale += 1;
             }
-            match fs::remove_file(at) {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(Fail::Run(format!("{}: {e}", at.display()))),
-            }
-            return Ok((Journal { at: at.to_path_buf(), receipt: Vec::new() }, stale));
+            return Ok((Journal { at: at.to_owned(), receipt: Vec::new(), fused_pending: false }, stale));
         }
-        Ok((Journal { at: at.to_path_buf(), receipt: previous }, Vec::new()))
+        let (receipt, fused_pending) = Self::read(at)?;
+        Ok((Journal { at: at.to_owned(), receipt, fused_pending }, 0))
     }
     fn last(&self, name: &str) -> Option<&Receipt> {
         if let Some(r) = self.receipt.iter().rev().find(|r| r.name == name) {
@@ -403,9 +471,7 @@ impl Journal {
         }
         let old = pre_rename_label(name)?;
         let r = self.receipt.iter().rev().find(|r| r.name == old)?;
-        resume_note(&format!(
-            "RESUME_LEGACY_LABEL stage={name} receipt={old} reason=scratch_written_before_the_shards_rename"
-        ));
+        resume_note(&format!("RESUME_LEGACY_LABEL stage={name} receipt={old} reason=scratch_written_before_the_shards_rename"));
         Some(r)
     }
     fn append(&mut self, r: Receipt) -> Result<(), Fail> {
@@ -421,41 +487,68 @@ impl Journal {
         self.receipt.push(r);
         Ok(())
     }
-    /// The filesystem's verdict on one stage: adopt it, or say by name why it must
-    /// run again. A stage is adopted when every recorded input still hashes the
-    /// same and every recorded output is on disk at its recorded size and sha; a
-    /// missing or corrupt output re-runs THAT stage alone. An input under the
-    /// scratch root that is simply GONE is a consumed spool, not a difference - the
-    /// stage that unlinked it only does so after its own output is durable, so the
-    /// output, not the spool, is the proof. A difference is named
-    /// (`RESUME_INPUT_CHANGED`, then `RESUME_REUSE_REFUSED`) and never silently
-    /// reused. Grants (`-m`, `-j`) are absent from the records on purpose.
-    fn verdict(&self, name: &str, params: &[(String, String)], scratch: &Path) -> Result<(), String> {
+    /// Compare the invocation's complete object lists, not just the subset
+    /// a receipt happens to contain. A missing receipt is fresh work only
+    /// when no output of this invocation already exists.
+    fn adopt(&self, name: &str, inputs: &[(PathBuf, String)], outputs: &[PathBuf], params: &[(String, String)]) -> Result<bool, Fail> {
         let Some(r) = self.last(name) else {
-            return Err(format!("RESUME_RERUN stage={name} reason=no_receipt"));
-        };
-        for (path, sha) in &r.inputs {
-            let p = Path::new(path);
-            if !p.is_file() {
-                if p.starts_with(scratch) {
-                    resume_note(&format!("RESUME_INPUT_CONSUMED stage={name} path={path}"));
-                    continue;
-                }
-                return Err(format!("RESUME_RERUN stage={name} reason=input_absent path={path}"));
+            if let Some(p) = outputs.iter().find(|p| p.exists()) {
+                return Err(format!("RESUME_REUSE_REFUSED stage={name} field=no_receipt path={}", p.display()).into());
             }
-            match sha256_file(p) {
-                Ok(now) if &now == sha => {}
-                Ok(now) => {
-                    resume_note(&format!(
-                        "RESUME_INPUT_CHANGED stage={name} path={path} stored_sha256={sha} current_sha256={now}"
-                    ));
-                    return Err(format!(
-                        "RESUME_REUSE_REFUSED stage={name} field=input_sha256 path={path} stored={sha} current={now}"
-                    ));
-                }
-                Err(_) => return Err(format!("RESUME_RERUN stage={name} reason=input_unreadable path={path}")),
+            return Ok(false);
+        };
+        // These are requested implementation/split options, not evidence of
+        // corruption. A different explicit choice is a different invocation.
+        let option_keys: &[&str] = match name {
+            "parse" => &["naming"],
+            "vocab" => &["writer"],
+            "emit" | "shards" => &["m20_lookups", "shards", "sa_stride", "scanners"],
+            "rows" => &["scanners", "cut_inside_run"],
+            n if n.starts_with("shard.") || n.starts_with("shard-") => &["shards", "sa_stride"],
+            _ => &[],
+        };
+        for &key in option_keys {
+            let value =
+                |p: &[(String, String)]| p.iter().find(|(k, _)| k == key || (key == "shards" && k == "bands")).map(|(_, v)| v.clone());
+            let old = value(&r.params);
+            let now = value(params);
+            if old != now && (old.is_some() || matches!(key, "writer" | "naming" | "m20_lookups" | "scanners" | "cut_inside_run")) {
+                resume_note(&format!("RESUME_OPTION_CHANGED stage={name} field={key} stored={old:?} current={now:?}"));
+                return Ok(false);
             }
         }
+        if matches!(name, "emit" | "shards")
+            && r.params.iter().any(|(k, _)| k == "names_count") != params.iter().any(|(k, _)| k == "names_count") {
+            return Ok(false); // adding/removing the optional document names member
+        }
+        for (p, h) in inputs {
+            let old = r
+                .inputs
+                .iter()
+                .find(|(path, _)| Path::new(path) == p)
+                .ok_or_else(|| format!("RESUME_REUSE_REFUSED stage={name} field=input_unrecorded path={}", p.display()))?;
+            if &old.1 != h {
+                return Err(
+                    format!("RESUME_INPUT_CHANGED stage={name} path={} stored_sha256={} current_sha256={h}", p.display(), old.1).into()
+                );
+            }
+        }
+        if r.inputs.len() != inputs.len() {
+            return Err(format!("RESUME_REUSE_REFUSED stage={name} field=input_set").into());
+        }
+        for p in outputs {
+            if !r.outputs.iter().any(|(path, _, _)| Path::new(path) == p) {
+                return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_unrecorded path={}", p.display()).into());
+            }
+        }
+        if r.outputs.len() != outputs.len() {
+            return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_set").into());
+        }
+        self.check_outputs_params(name, r, params)?;
+        report_adopt(self, name);
+        Ok(true)
+    }
+    fn check_outputs_params(&self, name: &str, r: &Receipt, params: &[(String, String)]) -> Result<(), String> {
         for (path, sha, size) in &r.outputs {
             let p = Path::new(path);
             match fs::metadata(p) {
@@ -471,9 +564,7 @@ impl Journal {
             match sha256_file(p) {
                 Ok(now) if &now == sha => {}
                 Ok(now) => {
-                    return Err(format!(
-                        "RESUME_REUSE_REFUSED stage={name} field=output_sha256 path={path} stored={sha} current={now}"
-                    ))
+                    return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_sha256 path={path} stored={sha} current={now}"))
                 }
                 Err(_) => return Err(format!("RESUME_REUSE_REFUSED stage={name} field=output_unreadable path={path}")),
             }
@@ -482,11 +573,7 @@ impl Journal {
             // The split's count was recorded under the pre-rename key `bands`; the
             // same number under either spelling is the same parameter.
             let alias = if k == "shards" { Some("bands") } else { None };
-            let recorded = r
-                .params
-                .iter()
-                .find(|(pk, _)| pk == k)
-                .or_else(|| alias.and_then(|a| r.params.iter().find(|(pk, _)| pk == a)));
+            let recorded = r.params.iter().find(|(pk, _)| pk == k).or_else(|| alias.and_then(|a| r.params.iter().find(|(pk, _)| pk == a)));
             match recorded.map(|(_, v)| v.as_str()) {
                 Some(stored) if stored != now.as_str() => {
                     return Err(format!("RESUME_REUSE_REFUSED stage={name} field={k} stored={stored} current={now}"))
@@ -521,22 +608,6 @@ fn report_adopt(journal: &Journal, name: &str) {
         r.outputs.len(),
         r.outputs.iter().map(|o| o.2).sum::<u64>()
     ));
-}
-
-/// A stage that has no mid-way checkpoint says so by name before it runs again:
-/// its unit of work is a row range the native stage owns from its first row, so a
-/// partial run is never presented as a finished one.
-fn report_rerun(name: &str, reason: &str) {
-    resume_note(reason);
-    resume_note(&format!("RESUME_STAGE_NOT_RESUMABLE stage={name} reason=mid_stage_boundary unit=rows"));
-}
-
-/// The emit stage is the one stage that does hold a mid-stage checkpoint: its row
-/// sink and the records that certify a prefix of it. A re-run of emit therefore
-/// adopts the committed prefix instead of replaying the ordered walk.
-fn report_rerun_emit(name: &str, reason: &str) {
-    resume_note(reason);
-    resume_note(&format!("RESUME_EMIT_MID_STAGE stage={name} unit=ranges checkpoint=<scratch>/emit.checkpoint metadata_only=true"));
 }
 
 /// The stage label a receipt carried BEFORE the shards rename: the split's stages
@@ -1222,6 +1293,7 @@ fn file_len(path: &Path) -> Result<u64, Fail> {
 #[allow(clippy::too_many_arguments)]
 fn rank_tape(
     phases: &mut Phases,
+    journal: &mut Journal,
     tools: &Path,
     tape: &Path,
     alphabet: u64,
@@ -1239,6 +1311,11 @@ fn rank_tape(
     if size > free {
         return Err(Fail::Run(format!("P{level} inverse needs {size} bytes, {free} free")));
     }
+    let params = vec![("id_phrase_order".into(), "whole_u64".into())];
+    let ins = [(tape.to_owned(), sha256_file(tape)?)];
+    let out = [inverse.to_owned()];
+    let leaf = format!("leaf.{level}");
+    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(()); }
     let ranker = tools.join("stream_rank");
     let plan = Process::new(&ranker)
         .arg("plan")
@@ -1258,26 +1335,18 @@ fn rank_tape(
     // No repeated first symbol means no repeated block, and tiny tapes are
     // cheaper as leaves. Otherwise measure the ACTUAL next dictionary. A
     // shorter Q alone is not a work saving: count owned offsets as well.
-    if n >= 16 && (!kernel_fits || alphabet < n) {
-        let child = tempfile::Builder::new()
-            .prefix("level-")
-            .tempdir_in(inverse.parent().unwrap_or_else(|| Path::new(".")))
-            .map_err(|e| format!("create parse level: {e}"))?;
-        let dir = child.path();
+    let parse_name = format!("id-parse.{level}");
+    if journal.last(&parse_name).is_some() || (n >= 16 && (!kernel_fits || alphabet < n)) {
+        let dir = inverse.parent().unwrap().join(format!("level-{level}"));
         let q = dir.join("parse.u64");
         let qi = dir.join("inverse");
-        phases.run(
-            &format!("parse P{level}"),
-            &[vec![
-                tool(tools, "pfp_parse"),
-                "ids".into(),
-                path_arg(tape),
-                path_arg(dir),
-                workers.into(),
-                memory.to_string().into(),
-                free.to_string().into(),
-            ]],
-        )?;
+        let columns = [q.clone(), dir.join("phrases.ref"), dir.join("census")];
+        if !journal.adopt(&parse_name, &ins, &columns, &params)? {
+            fs::create_dir(&dir).map_err(|e| format!("{}: {e}",dir.display()))?;
+            phases.run(&format!("parse P{level}"), &[vec![tool(tools,"pfp_parse"), "ids".into(), path_arg(tape),
+                path_arg(&dir), workers.into(), memory.to_string().into(), free.to_string().into()]])?;
+            journal.append(Receipt::build(&parse_name, &columns, &ins, params.clone())?)?;
+        }
         let census = fs::read(dir.join("census")).map_err(|e| format!("census: {e}"))?;
         if census.len() != 40 {
             return Err(Fail::Run("bad recursive parse census".into()));
@@ -1303,20 +1372,34 @@ fn rank_tape(
              direct_bytes={required} lift_scratch={lift_bytes} free={free} descend={}",
             u8::from(use_lift)
         ));
-        if use_lift {
-            rank_tape(phases, tools, &q, k, &qi, workers, memory, free - child_bytes, level + 1)?;
+        let child_rank = format!("rank.{}", level+1);
+        let lift = format!("lift.{level}");
+        let descended = journal.last(&lift).is_some() || journal.last(&child_rank).is_some()
+            || journal.last(&format!("leaf.{}",level+1)).is_some() || journal.last(&format!("id-parse.{}",level+1)).is_some();
+        if use_lift || descended {
+            let child_inputs = [(q.clone(),sha256_file(&q)?)];
+            if journal.last(&child_rank).is_none() || !journal.adopt(&child_rank,&child_inputs,std::slice::from_ref(&qi),&params)? {
+                rank_tape(phases, journal, tools, &q, k, &qi, workers, memory, free - child_bytes, level + 1)?;
+                journal.append(Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?)?;
+            }
+            let subtree = dir.join(format!("level-{}",level+1));
+            if subtree.exists() { fs::remove_dir_all(subtree).map_err(|e| e.to_string())?; }
+            let mut lift_inputs = ins.to_vec();
+            for p in columns.iter().chain([&qi]) { lift_inputs.push((p.clone(), sha256_file(p)?)); }
+            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(()); }
             phases.run(
                 &format!("lift P{}->P{level}", level + 1),
                 &[vec![
                     tool(tools, "pfp_lift"),
                     path_arg(tape),
-                    path_arg(dir),
+                    path_arg(&dir),
                     path_arg(inverse),
                     workers.into(),
                     memory.to_string().into(),
                     (free - child_bytes - 8 * m).to_string().into(),
                 ]],
             )?;
+            journal.append(Receipt::build(&lift,&out,&lift_inputs,params.clone())?)?;
             return Ok(());
         }
         if !kernel_fits {
@@ -1325,11 +1408,14 @@ fn rank_tape(
                  lift needs {lift_bytes} scratch bytes ({free} free)"
             )));
         }
-        // Unselected trial retired BEFORE allocating the direct inverse.
+        // Keep the measured trial until leaf completion unless the original
+        // scratch cap requires retirement before allocating the direct inverse.
+        if size + child_bytes > free { fs::remove_dir_all(&dir).map_err(|e| e.to_string())?; }
     }
     if !kernel_fits {
         return Err(Fail::Run(format!("P{level} direct rank needs {required} array bytes, grant {memory}")));
     }
+    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(()); }
     phases.note(&format!("PFP_LEAF level={level} symbols={n} alphabet={alphabet} array_bound={required}"));
     phases.run(
         &format!("rank P{level}"),
@@ -1341,7 +1427,8 @@ fn rank_tape(
             workers.into(),
             memory.to_string().into(),
         ]],
-    )
+    )?;
+    journal.append(Receipt::build(&leaf,&out,&ins,params)?)
 }
 
 /// `stream_rank plan` prints exactly one decimal line and nothing else.
@@ -1479,23 +1566,6 @@ const FOLD_DOCS: &str = "fold.docs";
 
 fn fold_acc_name(band: usize) -> String {
     format!("fold.acc.{band}")
-}
-
-/// Discard the fold's own files. `--no-resume` unlinks the outputs its receipts
-/// name; the ledger, the document map and the accumulators are named by the ledger
-/// rather than by a receipt, so an attempt that starts from zero retires them here.
-/// A ledger that outlived the bands it describes would let a stale accumulator
-/// claim a band this attempt runs again.
-fn retire_fold(tmp: &Path) {
-    let _ = fs::remove_file(tmp.join(FOLD_LEDGER));
-    let _ = fs::remove_file(tmp.join(FOLD_DOCS));
-    if let Ok(entries) = fs::read_dir(tmp) {
-        for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().starts_with("fold.acc.") {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
-    }
 }
 
 /// One band's context trailer split into the two things the fold needs: this
@@ -1856,24 +1926,6 @@ fn assemble_trailer(acc: &Path, docs: &Path, out: &Path) -> Result<(), Fail> {
     Ok(())
 }
 
-/// One band sub-stage's disposition. A band is a self-contained job, so the unit
-/// of adoption is the same as the unit of loss: the filesystem says whether this
-/// band's row file, its received carry and the three files its own writers made
-/// are still the bytes they were, and anything else re-runs THAT band alone.
-fn band_stage_adopt(journal: &Journal, name: &str, params: &[(String, String)], scratch: &Path) -> bool {
-    match journal.verdict(name, params, scratch) {
-        Ok(()) => {
-            report_adopt(journal, name);
-            true
-        }
-        Err(why) => {
-            resume_note(&why);
-            resume_note(&format!("RESUME_RERUN stage={name} unit=shard reason=scratch_does_not_prove_it"));
-            false
-        }
-    }
-}
-
 /// THE SHARD TREE'S DIRECTORY NAME. The split was called a "band" until this
 /// rename, so a scratch written before it holds `bands/<k>/` and its receipts name
 /// paths under that tree. A tree that already exists is REUSED under its own name
@@ -2029,7 +2081,7 @@ fn reap_measured() -> Result<(libc::pid_t, libc::c_int, u64), io::Error> {
 ///
 /// A BREAK COSTS ONE BAND. Every sub-stage here has its own receipt, so a reissue
 /// adopts the row split, the prepass carries, each finished band and the trailer
-/// that nothing has changed, and re-runs only what the scratch no longer proves:
+/// that nothing has changed, and refuses damaged completed work:
 /// the row files keep the ordering (rows.<k> is what a band's writer and context
 /// both read), a band's own three files are its receipt's outputs, and the shared
 /// chi bitmap is only ever OR'd-into, so the witnesses an adopted band already
@@ -2078,7 +2130,9 @@ fn band_product(
     ];
     // THE ROW SPLIT. rows.<k> is the one artifact every band's two workers read,
     // so adoption has to keep it for a band to re-run alone.
-    if !band_stage_adopt(journal, "shard-rows", &band_params, tmp) {
+    let mut outs = vec![manifest.clone()];
+    outs.extend((0..bands).map(rows));
+    if !journal.adopt("shard-rows", ins, &outs, &band_params)? {
         phases.run(
             "rows",
             &[vec![
@@ -2096,10 +2150,6 @@ fn band_product(
                 path_arg(&manifest),
             ]],
         )?;
-        let mut outs = vec![manifest.clone()];
-        for band in 0..bands {
-            outs.push(rows(band));
-        }
         journal.append(Receipt::build("shard-rows", &outs, ins, band_params.clone())?)?;
     }
     let split = band_split(&manifest, bands)?;
@@ -2133,7 +2183,8 @@ fn band_product(
         // the band's partial is in the member is the fold ledger, checked against
         // this receipt's `rows` (BandFold::check_receipt).
         let outs = vec![frag(band), chi_frag(band), carry_out(band)];
-        let mut inputs = vec![(rows(band), sha256_file(&rows(band))?)];
+        let mut inputs = ins.to_vec();
+        inputs.push((rows(band), sha256_file(&rows(band))?));
         if band > 0 {
             let carry_in = carry_out(band - 1);
             inputs.push((carry_in.clone(), sha256_file(&carry_in)?));
@@ -2147,14 +2198,6 @@ fn band_product(
     // run order. A predecessor carry that is not on disk yet means "not
     // adoptable, run this band" - never an error, and never a receipt: a receipt
     // only ever names shas that were observed.
-    let adopt_band = |journal: &Journal, band: usize| -> bool {
-        if band > 0 && !carry_out(band - 1).is_file() {
-            resume_note(&format!("RESUME_RERUN stage=shard.{band} reason=predecessor_carry_not_yet_produced"));
-            return false;
-        }
-        let params = band_spec(band).map(|(params, _, _)| params).unwrap_or_default();
-        band_stage_adopt(journal, &format!("shard.{band}"), &params, tmp)
-    };
     // One band's two children, built at its turn: the context worker echoes the
     // band's rows and keeps its trailer, the writer turns the same rows into the
     // band's fragment. The writer does not read the context's trailer (the group
@@ -2239,7 +2282,8 @@ fn band_product(
             failure = Some(fail);
             break;
         }
-        if adopt_band(journal, band) {
+        let (params, outs, inputs) = band_spec(band)?;
+        if journal.adopt(&format!("shard.{band}"), &inputs, &outs, &params)? {
             adopted += 1;
             // An adopted band's partial was unlinked after its fold, so this is
             // where the ledger proves the accumulator still holds it.
@@ -2344,13 +2388,6 @@ fn band_product(
         // and the identical command adopts it. Both of its inputs exist now - the
         // row file from the split and the predecessor's carry from the run - so
         // this is the first moment their shas can be observed.
-        let (params, outs, inputs) = match band_spec(band) {
-            Ok(v) => v,
-            Err(fail) => {
-                failure = Some(fail);
-                break;
-            }
-        };
         let at = tail_of(band);
         let published = tail
             .map_err(|e| Fail::Run(format!("shard {band} context: {e}")))
@@ -2413,7 +2450,7 @@ fn band_product(
         (fold.ledger.clone(), sha256_file(&fold.ledger)?),
         (fold.docs.clone(), sha256_file(&fold.docs)?),
     ];
-    if !band_stage_adopt(journal, "shard-trailer", &band_params, tmp) {
+    if !journal.adopt("shard-trailer", &trailer_inputs, std::slice::from_ref(&trailer), &band_params)? {
         let merged_at = Instant::now();
         assemble_trailer(&acc, &fold.docs, &trailer)?;
         phases.note(&format!("build --pfp: trailers {:.3}s", merged_at.elapsed().as_secs_f64()));
@@ -2457,24 +2494,20 @@ fn agc_source(archive: &Path, parent: &Path, fresh: bool) -> Result<(PathBuf, Pa
     let dir = fs::canonicalize(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let lock = lock_scratch(&dir)?;
     let (mut journal, _) = Journal::open(&dir.join("checkpoint.journal"), fresh)?;
-    match journal.verdict("agc", &[], &dir) {
-        Ok(()) => report_adopt(&journal, "agc"),
-        Err(why) => {
-            resume_note(&why);
-            let archive_id = sha256_file(&archive)?;
-            let at = Instant::now();
-            let result = crate::agc_adapter::decode(&archive, &dir, || TERM_SIGNAL.load(Ordering::Relaxed) != 0);
-            check_signal()?;
-            let (docs, bytes) = result.map_err(|e| format!("AGC {}: {e:#}", archive.display()))?;
-            let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
-            let outputs = crate::agc_adapter::FILES.map(|f| dir.join(f));
-            let receipt = Receipt::build("agc", &outputs, &[(archive.clone(), archive_id)], vec![
-                ("contigs".into(), docs.to_string()), ("decode_seconds".into(), seconds.clone()),
-            ])?;
-            resume_note(&format!("AGC_ADAPTER archive={} contigs={docs} corpus_bytes={bytes} separators_stripped={docs} names_count={docs} names={} decode_seconds={seconds} bytes_written={}",
-                archive.display(), dir.join("names.tsv").display(), receipt.outputs.iter().map(|o| o.2).sum::<u64>()));
-            journal.append(receipt)?;
-        }
+    let inputs = [(archive.clone(),sha256_file(&archive)?)];
+    let outputs = crate::agc_adapter::FILES.map(|f| dir.join(f));
+    if !journal.adopt("agc", &inputs, &outputs, &[])? {
+        let at = Instant::now();
+        let result = crate::agc_adapter::decode(&archive, &dir, || TERM_SIGNAL.load(Ordering::Relaxed) != 0);
+        check_signal()?;
+        let (docs, bytes) = result.map_err(|e| format!("AGC {}: {e:#}", archive.display()))?;
+        let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
+        let receipt = Receipt::build("agc", &outputs, &inputs, vec![
+            ("contigs".into(), docs.to_string()), ("decode_seconds".into(), seconds.clone()),
+        ])?;
+        resume_note(&format!("AGC_ADAPTER archive={} contigs={docs} corpus_bytes={bytes} separators_stripped={docs} names_count={docs} names={} decode_seconds={seconds} bytes_written={}",
+            archive.display(), dir.join("names.tsv").display(), receipt.outputs.iter().map(|o| o.2).sum::<u64>()));
+        journal.append(receipt)?;
     }
     Ok((dir.join("corpus.bin"), dir, lock))
 }
@@ -2503,57 +2536,60 @@ fn input_dataset_source(
     let dir = fs::canonicalize(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let lock = lock_scratch(&dir)?;
     let (mut journal, _) = Journal::open(&dir.join("checkpoint.journal"), fresh)?;
-    let fresh_info = match journal.verdict("dataset", &[], &dir) {
-        Ok(()) => {
-            report_adopt(&journal, "dataset");
-            None
+    let outputs = crate::corpus::DATASET_FILES.map(|f| dir.join(f));
+    let mut current = Vec::new();
+    if journal.last("dataset").is_some() {
+        let paths = if dir_input {
+            fs::read_dir(&abs).and_then(|es| es.map(|e| e.map(|e| e.path())).collect()).map_err(|e| e.to_string())?
+        } else { vec![abs.clone()] };
+        for path in paths { current.push((path.clone(),sha256_file(&path)?)); }
+    }
+    let fresh_info = if journal.adopt("dataset", &current, &outputs, &[])? { None } else {
+        for f in crate::corpus::DATASET_FILES {
+            let _ = fs::remove_file(dir.join(f));
         }
-        Err(why) => {
-            resume_note(&why);
-            for f in crate::corpus::DATASET_FILES {
-                let _ = fs::remove_file(dir.join(f));
-            }
-            let at = Instant::now();
-            let result = if dir_input {
-                crate::corpus::materialize_dir_dataset(&abs, &dir)
-            } else {
-                crate::corpus::materialize_file_dataset(&abs, &dir)
-            };
-            check_signal()?;
-            let info = result.map_err(Fail::Run)?;
-            let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
-            let outputs = crate::corpus::DATASET_FILES.map(|f| dir.join(f));
-            let inputs: Vec<(PathBuf, String)> = info
-                .sources
-                .iter()
-                .map(|(p, s, _)| (PathBuf::from(p), s.clone()))
-                .collect();
-            let receipt = Receipt::build("dataset", &outputs, &inputs, vec![
-                ("kind".into(), info.kind.clone()),
-                ("docs".into(), info.doc_count.to_string()),
-                ("names".into(), info.names_count.to_string()),
-                ("corpus_bytes".into(), info.corpus_bytes.to_string()),
-                ("materialize_seconds".into(), seconds.clone()),
-            ])?;
-            resume_note(&format!(
-                "DATASET dir={} kind={} docs={} names={} corpus_bytes={} corpus_sha256={} sources={} materialize_seconds={seconds}",
-                dir.display(),
-                info.kind,
-                info.doc_count,
-                info.names_count,
-                info.corpus_bytes,
-                info.corpus_sha256,
-                info.sources.len(),
-            ));
-            journal.append(receipt)?;
-            Some((info.corpus_sha256.clone(), info))
-        }
+        let at = Instant::now();
+        let result = if dir_input {
+            crate::corpus::materialize_dir_dataset(&abs, &dir)
+        } else {
+            crate::corpus::materialize_file_dataset(&abs, &dir)
+        };
+        check_signal()?;
+        let info = result.map_err(Fail::Run)?;
+        let seconds = format!("{:.3}", at.elapsed().as_secs_f64());
+        let inputs: Vec<(PathBuf, String)> = info
+            .sources
+            .iter()
+            .map(|(p, s, _)| (PathBuf::from(p), s.clone()))
+            .collect();
+        let receipt = Receipt::build("dataset", &outputs, &inputs, vec![
+            ("kind".into(), info.kind.clone()),
+            ("docs".into(), info.doc_count.to_string()),
+            ("names".into(), info.names_count.to_string()),
+            ("corpus_bytes".into(), info.corpus_bytes.to_string()),
+            ("materialize_seconds".into(), seconds.clone()),
+        ])?;
+        resume_note(&format!(
+            "DATASET dir={} kind={} docs={} names={} corpus_bytes={} corpus_sha256={} sources={} materialize_seconds={seconds}",
+            dir.display(),
+            info.kind,
+            info.doc_count,
+            info.names_count,
+            info.corpus_bytes,
+            info.corpus_sha256,
+            info.sources.len(),
+        ));
+        journal.append(receipt)?;
+        Some((info.corpus_sha256.clone(), info))
     };
     Ok((dir.join("corpus.bin"), dir, lock, fresh_info))
 }
 
 fn run(args: &[OsString]) -> Result<(), Fail> {
     let a = parse(args)?;
+    if a.no_resume && fs::symlink_metadata(&a.output).is_ok() {
+        return Err(Fail::Usage(format!("output exists: {} (--no-resume never discards the public product)",a.output.display())));
+    }
     let m20_mode = m20::Mode::get().map_err(|e| Fail::Usage(e.to_string()))?;
     if m20_mode != m20::Mode::Direct && (a.bands != 1 || a.consumers.is_some() || a.scanners.is_some()) {
         return Err(Fail::Usage("XSA_M20_LOOKUPS experiment requires the single pipe (no consumers, scanners or shards)".into()));
@@ -2637,6 +2673,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let tmp = scratch_dir(&tmp_parent, &raw, &docs_map, &a.output, a.bands);
     fs::create_dir_all(&tmp).map_err(|e| format!("scratch {}: {e}", tmp.display()))?;
+    for path in [&raw, &docs_map, &tmp] {
+        if path.to_str().is_none() { return Err(Fail::Usage(format!("cannot record non-UTF-8 checkpoint path: {path:?}"))); }
+    }
     let _scratch_lock = lock_scratch(&tmp)?;
     // WHAT THE SCRATCH HAS, read from the filesystem itself (statvfs), not predicted
     // from the knobs: `free` is what an unprivileged writer can still write there,
@@ -2657,7 +2696,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         ));
     }
     let cols = tmp.join("columns");
-    fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
     let tape = cols.join("parse.u64");
     let refs = cols.join("phrases.ref");
     let hist = cols.join("histogram");
@@ -2672,14 +2710,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let journal_at = tmp.join("checkpoint.journal");
     let (mut journal, stale) = Journal::open(&journal_at, a.no_resume)?;
+    if journal.fused_pending || (journal.last("emit").is_none() && tmp.join(PFP_EMIT_CHECKPOINT).exists()) {
+        return Err(format!("RESUME_REUSE_REFUSED stage=rows+emit field=durable_container_prefix_missing checkpoint={} (use --no-resume)",tmp.join(PFP_EMIT_CHECKPOINT).display()).into());
+    }
     let record = fs::OpenOptions::new().create(true).append(true).open(&journal_at)
         .map_err(|e| format!("{}: {e}", journal_at.display()))?;
     launch.record(record).map_err(|e| format!("{}: {e}", journal_at.display()))?;
     // The finisher records its actual witness backing (including mmap fallback).
     std::env::set_var("XSA_CHECKPOINT_JOURNAL", &journal_at);
-    for path in &stale {
-        let _ = fs::remove_file(path);
-    }
+    fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
     // THE DATASET LANE'S JOURNAL RECORD: the run's own receipt of the manifest
     // it validated (A1) or materialized (A2) - the manifest's sha as the input,
     // and the values the four pieces agreed on as the parameters. Nothing is
@@ -2701,11 +2740,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         )?)?;
     }
     if a.no_resume {
-        resume_note(&format!("RESUME_DISCARDED journal={} stage_outputs={}", journal_at.display(), stale.len()));
-        // The mid-stage emit record is not a receipt, so `Journal::open` cannot name
-        // it: --no-resume discards it here, and the fold's ledger with it.
-        let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
-        retire_fold(&tmp);
+        resume_note(&format!("RESUME_DISCARDED journal={} scratch_entries={stale}", journal_at.display()));
     }
     let raw_id = match corpus_sha_pre {
         // The dataset lane already hashed the corpus byte for byte (the copy's
@@ -2721,8 +2756,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let rank_out = vec![inv.clone()];
     // What the emit stage's receipt names. On the band route that is the whole
     // assembled container AND every band's finished fragment and the merged
-    // trailer: a fragment that is gone is what makes the stage re-run, and it is
-    // band_product's own per-band receipts that then decide which bands really do.
+    // trailer. A changed completed fragment is an integrity failure.
     let emit_out = match a.bands > 1 {
         false => vec![index.clone()],
         true => {
@@ -2741,10 +2775,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // An explicitly requested naming experiment must not adopt a fused parse
     // and report it as a measurement. Keep the default receipt unchanged.
     let parse_params = if a.hash_split { vec![("naming".into(), "hash-split".into())] } else { Vec::new() };
-    let split_receipt = journal.last("parse").is_some_and(|r| r.params.iter().any(|(key, _)| key == "naming"));
-    let requested_params = if !a.hash_split && split_receipt {
-        vec![("naming".into(), "msd_radix".into())]
-    } else { parse_params.clone() };
     // A legacy recursive inverse may have been induced from phrases compared
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
@@ -2771,11 +2801,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         }
     };
     let index_name = index.to_string_lossy().into_owned();
+    let last_product = journal.receipt.iter().rev().find(|r| matches!(r.name.as_str(), "emit" | "shards" | "bands"));
+    let route_changed = last_product.is_some_and(|r| (r.name == "emit") != (a.bands == 1));
     let product_at_output = match fs::symlink_metadata(&a.output) {
         Err(_) => None,
         Ok(_) => {
-            let recorded = journal
-                .last(emit_name)
+            let recorded = last_product
                 .and_then(|r| r.outputs.iter().find(|o| o.0 == index_name).map(|o| o.1.clone()));
             let have = sha256_file(&a.output)?;
             match recorded {
@@ -2805,32 +2836,36 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let mut phases = Phases { verbose: a.verbose, log, errors: if a.verbose { None } else { Some(errors) } };
 
     let start = Instant::now();
-    // What does the filesystem already prove? One verdict per stage, taken in plan
-    // order and AFTER the previous stage has settled, because a stage's inputs are
-    // the bytes its producer just wrote: a parse that re-derives identical columns
-    // leaves the rank receipt true, and a parse whose bytes differ names them
-    // (RESUME_INPUT_CHANGED) and takes the rank and the row producer with it.
-    let parse_ok = match journal.verdict("parse", &requested_params, &tmp) {
-        Ok(()) => {
-            report_adopt(&journal, "parse");
-            true
+    // A later receipt proves the earlier stage was not fresh work. Never
+    // fill a hole in a checkpoint by overwriting its surviving evidence.
+    for (prior, later) in [("parse", "rank"), ("rank", "vocab"), ("vocab", "emit"), ("vocab", "shards"), ("vocab", "rows"), ("vocab", "shard-rows")] {
+        if journal.last(prior).is_none() && journal.last(later).is_some() {
+            return Err(format!("RESUME_REUSE_REFUSED stage={prior} field=no_receipt downstream={later}").into());
         }
-        Err(why) => {
-            report_rerun("parse", &why);
-            false
+    }
+    // Old rank_tape used anonymous level directories and never receipted
+    // their outputs. A leftover tree is not evidence that rank never ran.
+    if journal.last("rank").is_none() {
+        for e in fs::read_dir(&cols).map_err(|e| e.to_string())? {
+            let e = e.map_err(|e| e.to_string())?;
+            let name = e.file_name();
+            if name.as_bytes().starts_with(b"level-") && (name != "level-1" || journal.last("id-parse.1").is_none()) {
+                return Err(format!("RESUME_REUSE_REFUSED stage=id-parse.1 field=unreceipted_level path={}",e.path().display()).into());
+            }
         }
-    };
-    if !parse_ok {
-        // A re-run never inherits the bytes of the attempt it replaces: pfp_parse
-        // (rightly) refuses a column directory that is not empty, so the whole
-        // directory is retired rather than its three recorded files.
-        fs::remove_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
-        fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
+    }
+    let parse_inputs = [(raw.clone(), raw_id.clone())];
+    if !journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
+        // A new naming choice must not unlink the independently banked rank
+        // and vocab. Replace only the three objects owned by parse.
+        let parse_dir = tmp.join("parse-work");
+        if parse_dir.exists() { return Err(format!("RESUME_REUSE_REFUSED stage=parse field=incomplete_workspace path={}", parse_dir.display()).into()); }
+        fs::create_dir(&parse_dir).map_err(|e| e.to_string())?;
         let mut parse_cmd = vec![tool(&tools, "pfp_parse")];
         if a.hash_split { parse_cmd.push("--naming=hash-split".into()); }
         parse_cmd.extend([
             path_arg(&raw),
-            path_arg(&cols),
+            path_arg(&parse_dir),
             workers.clone().into(),
             grant.at("parse").to_string().into(),
             // The parse owns the scratch alone: the key/inverse pair and the v10
@@ -2840,7 +2875,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             budget.to_string().into(),
         ]);
         phases.run("parse", &[parse_cmd])?;
-        journal.append(Receipt::build("parse", &parse_out, &[(raw.clone(), raw_id.clone())], parse_params)?)?;
+        for dst in &parse_out { fs::rename(parse_dir.join(dst.file_name().unwrap()), dst).map_err(|e| e.to_string())?; }
+        fs::remove_dir_all(parse_dir).map_err(|e| e.to_string())?;
+        journal.append(Receipt::build("parse", &parse_out, &parse_inputs, parse_params)?)?;
     }
     // The bitmap can open before the row producer retires its inputs.
     let bitmap = (n + 8) / 8;
@@ -2849,56 +2886,41 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if 2 * tape_len + refs_len + 2048 + bitmap > budget - reserve {
         return Err(Fail::Run("PFP columns, inverse and v10 bitmap exceed scratch budget".into()));
     }
-    let rank_ok = match journal.verdict("rank", &rank_params, &tmp) {
-        Ok(()) => {
-            report_adopt(&journal, "rank");
-            true
-        }
-        Err(why) => {
-            report_rerun("rank", &why);
-            false
-        }
-    };
+    let tape_sha = sha256_file(&tape)?;
+    let refs_sha = sha256_file(&refs)?;
+    let rank_inputs = [(tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
+    // A completed leaf/lift can predate the composite rank receipt by one
+    // journal append. Validate that child rather than deleting its inverse.
+    let rank_ok = if journal.last("rank").is_none() && (journal.last("leaf.1").is_some() || journal.last("lift.1").is_some()) { false }
+        else { journal.adopt("rank", &rank_inputs, &rank_out, &rank_params)? };
     if !rank_ok {
-        for path in &rank_out {
-            let _ = fs::remove_file(path);
-        }
         let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
-        rank_tape(&mut phases, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
-        let ins = vec![(tape.clone(), sha256_file(&tape)?), (refs.clone(), sha256_file(&refs)?)];
-        journal.append(Receipt::build("rank", &rank_out, &ins, rank_params)?)?;
+        rank_tape(&mut phases, &mut journal, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
+        journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
     }
+    // The composite receipt is now durable: it subsumes the recursive tree.
+    let levels = cols.join("level-1");
+    if levels.exists() { fs::remove_dir_all(levels).map_err(|e| e.to_string())?; }
     // The type table is not a rank input. Materialize after the recursive rank
     // workspaces retire, without changing their grant or census decision.
     let vocab = cols.join("vocab");
     let k = refs_len / 24;
     let mut vocab_params = vec![("k".to_string(), k.to_string())];
     if a.bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
-    // Keep the default receipt unchanged, but switching back must exercise it.
-    let mut requested_vocab = vocab_params.clone();
-    if !a.bucket_vocab && journal.last("vocab").is_some_and(|r| r.params.iter().any(|(key, _)| key == "writer")) {
-        requested_vocab.push(("writer".into(), "gather".into()));
-    }
-    let tape_sha = sha256_file(&tape)?;
-    let refs_sha = sha256_file(&refs)?;
-    match journal.verdict("vocab", &requested_vocab, &tmp) {
-        Ok(()) => report_adopt(&journal, "vocab"),
-        Err(why) => {
-            report_rerun("vocab", &why);
-            if vocab.exists() {
-                fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
-            }
-            let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
-            let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
-            cmd.push(grant.at("vocab").to_string().into());
-            phases.run("vocab", &[cmd])?;
-            let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
-            let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
-            let (_, sha, bytes) = &receipt.outputs[0];
-            let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
-            phases.note(&note);
-            journal.append_with_note(receipt, &format!("{note}\n"))?;
+    let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
+    if !journal.adopt("vocab", &inputs, std::slice::from_ref(&vocab), &vocab_params)? {
+        if vocab.exists() {
+            fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
         }
+        let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
+        let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
+        cmd.push(grant.at("vocab").to_string().into());
+        phases.run("vocab", &[cmd])?;
+        let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
+        let (_, sha, bytes) = &receipt.outputs[0];
+        let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
+        phases.note(&note);
+        journal.append_with_note(receipt, &format!("{note}\n"))?;
     }
     let (_, vocab_sha, vocab_bytes) = journal.last("vocab").and_then(|r| r.outputs.first()).cloned()
         .ok_or_else(|| Fail::Run("missing vocab output receipt".into()))?;
@@ -2907,16 +2929,6 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // over-budget posting reports the overage, not a fictitious fit.
     let nav_bytes = forward::nav_bytes(n, tape_len);
     let cap = (budget - reserve - 2048 - bitmap).saturating_sub(vocab_bytes + nav_bytes).max(1);
-    let emit_ok = match journal.verdict(emit_name, &emit_params, &tmp) {
-        Ok(()) => {
-            report_adopt(&journal, emit_name);
-            true
-        }
-        Err(why) => {
-            report_rerun_emit(emit_name, &why);
-            false
-        }
-    };
     // The bytes this stage reads, by sha. Both routes record them, and the band
     // route hands them to `band-rows`, because a row split is only as good as the
     // columns it was ordered from.
@@ -2929,7 +2941,52 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         (vocab, vocab_sha),
         (inv.clone(), sha256_file(&inv)?),
     ];
+    if let Some(tsv) = &names { emit_ins.push((names_path.clone(), tsv.sha256.clone())); }
+    if let Some(k) = a.scanners { emit_params.push(("scanners".into(), k.to_string())); }
+    let fused = a.bands == 1 && a.scanners.is_none();
+    // Old single-stream receipts already certify the joint output. Record
+    // the durability unit explicitly on new ones without invalidating them.
+    if fused && journal.last(emit_name).is_none_or(|r| r.params.iter().any(|(k,_)| k == "unit")) {
+        emit_params.push(("unit".into(), "rows+emit".into()));
+    }
+    let range_dir = tmp.join("scan-ranges");
+    let mut range_files = Vec::new();
+    let mut range_params = Vec::new();
+    if let Some(k) = a.scanners {
+        range_files.push(range_dir.join("ranges.json"));
+        range_files.extend((0..k).map(|i| range_dir.join(format!("rows.{i}"))));
+        range_params.push(("scanners".into(), k.to_string()));
+        if std::env::var("XSA_PFP_CUT_INSIDE_RUN").as_deref() == Ok("1") {
+            range_params.push(("cut_inside_run".into(), "1".into()));
+        }
+    }
+    let rows_ins: Vec<_> = emit_ins.iter().filter(|(p,_)| p != &map_seps && p != &hist && p != &names_path).cloned().collect();
+    // Once the container is sealed its receipt subsumes the retired scanner
+    // spools. Cross-check their recorded hashes; never recreate them to adopt.
+    let base_inputs = emit_ins.len();
+    if let Some(r) = journal.last("rows").filter(|r| !range_files.is_empty() && r.params == range_params) {
+        for p in &range_files {
+            let (_,h,_) = r.outputs.iter().find(|(path,_,_)| Path::new(path) == p).ok_or_else(||
+                format!("RESUME_REUSE_REFUSED stage=rows field=output_unrecorded path={}",p.display()))?;
+            emit_ins.push((p.clone(),h.clone()));
+        }
+    }
+    let shard_files: Vec<_> = if a.bands > 1 {
+        (0..a.bands).flat_map(|i| ["group", "carry", "chi"].map(|n| band_fragment_dir(&tmp,i).join(n)))
+            .chain([tmp.join("trailer")]).collect()
+    } else { Vec::new() };
+    if a.bands > 1 && !route_changed && journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k,v)| (k=="shards" || k=="bands") && v==&a.bands.to_string())) {
+        for p in &shard_files { emit_ins.push((p.clone(),sha256_file(p)?)); }
+    }
+    let emit_ok = if route_changed || (journal.last(emit_name).is_none() && !index.exists()) { false }
+        else { journal.adopt(emit_name, &emit_ins, &emit_out, &emit_params)? };
+    if fused && emit_ok {
+        let unit = if emit_params.iter().any(|(k,_)| k=="unit") { "rows+emit" } else { "legacy-container" };
+        resume_note(&format!("RESUME_UNIT stage=emit unit={unit}"));
+    }
+    let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
     if !emit_ok {
+        if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }
         if m20_mode == m20::Mode::Bucket {
             let workspace = m20::workspace(n as usize + 1) as u64;
             let scratch = 15 * (n + 1); // selectors + results, after retiring requests bucket by bucket
@@ -2940,14 +2997,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 return Err(Fail::Run(format!("m20 bucket workspace {workspace} (grant {grant}), additional scratch {scratch} (free {free}): does not fit")));
             }
         }
-        if a.bands == 1 { retire_working_set(&tmp, PFP_COLUMNS)?; }
+        if a.bands == 1 {
+            let mut keep = PFP_COLUMNS.to_vec();
+            if a.scanners.is_some() { keep.push("scan-ranges"); }
+            retire_working_set(&tmp, &keep)?;
+        }
         let context_nav = forward::prepare(&cols, n as usize)?;
         phases.note(&format!("PFP_CONTEXT_NAV bytes={nav_bytes} occurrences={} raw_content_bytes=0", tape_len/8));
         if a.bands > 1 {
             // NOTHING is retired wholesale here: the row split, the carries, each
             // finished band and the trailer are separate sub-stage receipts, and
             // retiring them would throw away exactly the work adoption exists to
-            // keep. `band_product` re-runs only what the scratch no longer proves,
+            // keep. `band_product` continues at the first unstarted shard,
             // and `--no-resume` (which discards the journal and the outputs it
             // names) is what makes it start over.
             band_product(
@@ -2968,20 +3029,32 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 grant.at("shards"),
                 cap,
                 sa_stride,
-                &emit_ins,
+                &emit_ins[..base_inputs],
             )?;
+            emit_ins.truncate(base_inputs);
+            for p in &shard_files { emit_ins.push((p.clone(),sha256_file(p)?)); }
         } else if let Some(k) = a.scanners {
-            let range_dir = tmp.join("scan-ranges");
-            fs::create_dir(&range_dir).map_err(|e| format!("{}: {e}", range_dir.display()))?;
-            let manifest = range_dir.join("ranges.json");
-            phases.run("rows", &[vec![tool(&tools, "pfp_rows"), path_arg(&raw), path_arg(&cols),
-                workers.clone().into(), grant.at("emit").to_string().into(), cap.to_string().into(),
-                "--band-sinks".into(), k.to_string().into(), "--band-sink-glob".into(),
-                path_arg(&range_dir.join("rows.%d")), "--band-manifest".into(), path_arg(&manifest)]])?;
+            if !rows_adopted {
+                if range_dir.exists() { fs::remove_dir_all(&range_dir).map_err(|e| e.to_string())?; }
+                fs::create_dir(&range_dir).map_err(|e| e.to_string())?;
+                phases.run("rows", &[vec![tool(&tools, "pfp_rows"), path_arg(&raw), path_arg(&cols),
+                    workers.clone().into(), grant.at("emit").to_string().into(), cap.to_string().into(),
+                    "--band-sinks".into(), k.to_string().into(), "--band-sink-glob".into(),
+                    path_arg(&range_dir.join("rows.%d")), "--band-manifest".into(), path_arg(&range_files[0])]])?;
+                journal.append(Receipt::build("rows", &range_files, &rows_ins, range_params)?)?;
+            } else {
+                // Only the scanner finisher's private temporaries are replayed.
+                // The complete, hash-checked rows are its restart boundary.
+                for e in fs::read_dir(&range_dir).map_err(|e| e.to_string())? {
+                    let p = e.map_err(|e| e.to_string())?.path();
+                    if !range_files.contains(&p) { fs::remove_file(p).map_err(|e| e.to_string())?; }
+                }
+            }
+            emit_ins.truncate(base_inputs);
+            emit_ins.extend(journal.last("rows").unwrap().outputs.iter().map(|(p,h,_)| (PathBuf::from(p),h.clone())));
             phases.run(emit_name, &[vec![path_arg(&exe), "range-finish".into(), path_arg(&raw),
                 path_arg(&docs_map), path_arg(&hist), path_arg(&range_dir), path_arg(&index),
                 k.to_string().into(), sa_stride.to_string().into(), path_arg(context_nav.path()), grant.at("range-finish").to_string().into()]])?;
-            fs::remove_dir_all(&range_dir).map_err(|e| format!("{}: {e}", range_dir.display()))?;
         } else {
             // EMIT AND FINISH IN ONE PASS. Emit's product is the ordered row stream
             // and the container writer consumes it exactly once, so the stream is
@@ -2991,7 +3064,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             // fsynced line per committed range boundary (range, rows, seam), tens of
             // kilobytes at 100 GB instead of 12 bytes per ordered row.
             //
-            // A break inside this stage therefore still re-runs it: the record names a
+            // An interrupted stage is refused: the record names a
             // position, not a durable prefix of the container (`durable=none` in the
             // line), because naming one needs the container writer to append, fsync,
             // record `container_offset` + the prefix's sha256 and truncate-and-continue
@@ -2999,6 +3072,8 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             // m5 and m11/m12/m13 block that, is written above `finish_row_stream` in
             // xsa/runtime/bit6/stream_finish.hpp. Bands (-K>=2) bound a break to one
             // band in the meantime.
+            let mut log = fs::OpenOptions::new().append(true).open(&journal.at).map_err(|e| e.to_string())?;
+            log.write_all(b"PFP_BEGIN\trows+emit\n").and_then(|_| log.sync_data()).map_err(|e| e.to_string())?;
             let witness_budget = tmp.join("witness.reserve");
             let checkpoint = tmp.join(PFP_EMIT_CHECKPOINT);
             let _ = fs::remove_file(&checkpoint);
@@ -3035,15 +3110,16 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         if let Some(tsv) = names {
             crate::docnames::append(&index, &names_path, &tsv)?;
             phases.note(&format!("DOCNAMES member=16 count={} bytes={}", tsv.count, tsv.member_bytes()));
-            emit_ins.push((names_path, tsv.sha256));
+
         }
         journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
         // The mid-stage record is a position, not a product: once the receipt names
         // the container it has no further use beyond reporting how far emit got.
-        if a.bands == 1 {
+        if fused {
             let _ = fs::remove_file(tmp.join(PFP_EMIT_CHECKPOINT));
         }
     }
+    if a.scanners.is_some() && range_dir.exists() { fs::remove_dir_all(&range_dir).map_err(|e| e.to_string())?; }
     drop(phases);
     // The product this plan builds, by its own bytes.
     let product = sha256_file(&index)?;
@@ -3383,4 +3459,25 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         entry.elapsed().as_secs_f64() - read_s - feed_s - write_s, left_hint, first_row
     );
     output.flush()
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    #[test]
+    fn receipt_round_trip_and_legacy_percent() {
+        let field = "semicolon;quote\"percent%3Bbar|equals=tab\tline\n";
+        let h = "1".repeat(64);
+        let r = Receipt {
+            name: field.into(),
+            params: vec![(field.into(), field.into())],
+            inputs: vec![(field.into(), h.clone())],
+            outputs: vec![(field.into(), h.clone(), 7)],
+        };
+        let read = Receipt::parse(&r.line()).unwrap();
+        assert_eq!((read.name, read.params, read.inputs, read.outputs), (r.name, r.params, r.inputs, r.outputs));
+        let legacy = Receipt::parse(&format!("PFP_STAGE\tvocab\tk=1\t{h}|p%3B\t{h}|7|o%3B")).unwrap();
+        assert_eq!((legacy.inputs[0].0.as_str(), legacy.outputs[0].0.as_str()), ("p%3B", "o%3B"));
+    }
 }
