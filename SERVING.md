@@ -413,9 +413,10 @@ offset per row starting at the longest MEM's left interval bound, in file-mode
 `--limit K` order (not sorted by offset). Each offset is the match's byte
 position from the start of the corpus; no document sidecars are required.
 
-`--positions-lf-budget S` (positive integer, requires `--serve --positions`)
+`--positions-lf-budget S` (non-negative integer, requires `--serve --positions`)
 limits each row's locate walk to **at most S LF steps**, not the total work per
-query. If a row needs more steps, it is skipped. The server continues in
+query. `S=0` means only rows already resting on an m11 anchor (zero LF steps)
+are eligible. If a row needs more steps, it is skipped. The server continues in
 increasing row order until it finds K offsets or exhausts the MEM interval.
 Every returned offset is a true occurrence of the same MEM, but the offsets need
 not represent the first K rows. `n_positions` can be less than `min(K, occurrences)`

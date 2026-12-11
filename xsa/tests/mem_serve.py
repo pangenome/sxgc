@@ -84,6 +84,16 @@ def main(xsa):
             offsets = struct.unpack(f'<{count}Q', reply[20:])  # exact size, no trailing bytes
             assert count <= min(k, width) and len(set(offsets)) == count
             assert all(corpus[p:p + length] == q[start:start + length] for p in offsets)
+# S=0 is legal and means anchor-only rows: every returned offset is
+        # still a valid occurrence, but the producer may find none.
+        unwalked = bounded(0)
+        for q, legacy, reply in zip(queries, base, unwalked):
+            assert reply[:16] == legacy
+            length, start, width = LEGACY.unpack(legacy)
+            count, = U32.unpack_from(reply, 16)
+            offsets = struct.unpack_from(f'<{count}Q', reply[20:])
+            assert count <= min(k, width) and len(set(offsets)) == count
+            assert all(corpus[p:p + length] == q[start:start + length] for p in offsets)
         # Only the END row is anchored in this tiny index. Offset 0 reaches
         # that anchor in exactly one LF move, but is not among the first K
         # sunlight rows. Stopping on a skip or after K attempts would lose it.
@@ -101,9 +111,8 @@ def main(xsa):
             (['--serve', '-k', '1'], b'', b'requires --positions'),
             (['--serve', '--positions', '--jsonl'], b'', b'--jsonl'),
             (['--serve', '--positions', '--all-mems'], b'', b'--all-mems'),
-            (['--serve', '--positions', '--positions-lf-budget', '0'], b'', b'positive integer'),
-            (['--serve', '--positions', '--positions-lf-budget', '-1'], b'', b'positive integer'),
-            (['--serve', '--positions', '--positions-lf-budget', 'x'], b'', b'positive integer'),
+            (['--serve', '--positions', '--positions-lf-budget', '-1'], b'', b'non-negative integer'),
+            (['--serve', '--positions', '--positions-lf-budget', 'x'], b'', b'non-negative integer'),
             (['--serve', '--positions', '--positions-lf-budget'], b'', b'missing option value'),
             (['--serve', '--positions-lf-budget', '1'], b'', b'requires --serve --positions'),
             (['sunlight', '--positions', '--positions-lf-budget', '1'], b'', b'requires --serve --positions'),

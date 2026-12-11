@@ -352,8 +352,8 @@ pub fn mem_command(raw: &[std::ffi::OsString]) {
                     "-k" => k = Some(v.parse().unwrap_or_else(|_| die("mem: invalid -k"))),
                     "--min-len" => min_len = v.parse().unwrap_or_else(|_| die("mem: invalid --min-len")),
                     "--positions-lf-budget" => {
-                        lf_budget = Some(v.parse().ok().filter(|&s| s > 0)
-                            .unwrap_or_else(|| die("mem: --positions-lf-budget requires a positive integer")));
+                        lf_budget = Some(v.parse::<u64>().ok()
+                            .unwrap_or_else(|| die("mem: --positions-lf-budget requires a non-negative integer")));
                     }
                     _ => limit = v.parse().unwrap_or_else(|_| die("mem: invalid --limit")),
                 }
