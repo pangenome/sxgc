@@ -2,6 +2,7 @@
 // alongside RAW. The lexical census replaces reparsing/re-deduplicating RAW.
 #include "io.hpp"
 #include "../bit6/chi_witness_layout.hpp"
+#include "../bit6/range_summary.hpp"
 #include "../rolling/finite_emit64.hpp"
 #include <csignal>
 #include <cmath>
@@ -256,6 +257,9 @@ struct BandFold {
     std::vector<U> group_of, base;            // group band r starts in, global run index a FRESH first row opens
     std::vector<unsigned> last_byte;          // band r-1's last row's byte, for band r's first row
     std::vector<BandGroup> group;
+    // Optional first-class boundary summaries.  The producer is already
+    // reading every row here, so this adds no row pass.
+    std::unique_ptr<rangesummary::Tracker> summaries;
     std::vector<char> go;                     // set when band r may write its group
     std::mutex mu; std::condition_variable cv;
     std::vector<U> moves_of;                  // per band: cuts the grid moved
@@ -347,6 +351,7 @@ struct BandFold {
                         // intended boundary that OPENS a run whose global index is on the
                         // m1 block grid. The old group's tail is written first, so the
                         // new group's record is published before its first row byte.
+                        if (summaries) summaries->cut(gi + 1, at, cur);
                         put(outfd, rows + from, i - from);
                         from = i;
                         group[gi].rows += rows_g;
@@ -369,6 +374,11 @@ struct BandFold {
                     pfp::check(false, why.c_str());
                 }
                 if (opens) run_open_row = at;
+                if (summaries) {
+                    const uint64_t p = uint64_t(rows[i].p) | (uint64_t((rows[i].tag >> 9) & 2047) << 32);
+                    const uint64_t h = uint64_t(rows[i].h) | (uint64_t((rows[i].tag >> 20) & 2047) << 32);
+                    summaries->row(at, p, h, byte);
+                }
                 if (!group[gi].started) {
                     // The group this band starts in: only the band that opens it
                     // records its first row, run and byte; a band that continues an
@@ -475,7 +485,9 @@ struct BandFold {
 int main(int argc,char** argv) try {
     using pfp::U; using pfp::File; using pfp::fs::path; using pfp::check;
     check(argc>=6,"usage: pfp_rows RAW PRIVATE_COLUMNS WORKERS SORT_BYTES POSTING_BYTES"
-                  " [--sinks K] [--sink-glob DIR/rows.%d] [--split-runs N] [--group-manifest PATH]");
+                  " [--sinks K] [--sink-glob DIR/rows.%d] [--split-runs N] [--group-manifest PATH]"
+                  " [--band-sinks N] [--band-sink-glob DIR/rows.%d] [--band-manifest PATH]"
+                  " [--band-summary-glob DIR/summary.%d --band-summary-histogram PATH]");
     path dir=argv[2]; U t=pfp::number(argv[3]), grant=pfp::number(argv[4]), cap=pfp::number(argv[5]);
     // I1 step 2: route the ordered stream to K sinks, one group per sink.
     U sinks=1,split_runs=0; std::string glob,manifest;
@@ -484,6 +496,7 @@ int main(int argc,char** argv) try {
     // K band sinks (I1 step 2b): jobs -> contiguous groups by dictionary load,
     // each group's rows to its own sink, each band forwarded by its own thread.
     U band_sinks=1; std::string band_glob,band_manifest;
+    std::string band_summary_glob,band_summary_histogram;
     for (int i=6;i<argc;++i) {
         const std::string_view key=argv[i];
         check(i+1<argc,"PFP row option needs a value");
@@ -494,6 +507,8 @@ int main(int argc,char** argv) try {
         else if (key=="--band-sinks") band_sinks=pfp::number(argv[++i]);
         else if (key=="--band-sink-glob") band_glob=argv[++i];
         else if (key=="--band-manifest") band_manifest=argv[++i];
+        else if (key=="--band-summary-glob") band_summary_glob=argv[++i];
+        else if (key=="--band-summary-histogram") band_summary_histogram=argv[++i];
         else if (key=="--witness-budget-file") witness_budget_path=argv[++i];
         else if (key=="--checkpoint") checkpoint_path=argv[++i];
         else check(false,"unknown pfp_rows option");
@@ -501,6 +516,10 @@ int main(int argc,char** argv) try {
     check(t && t<=64 && t<=U(omp_get_num_procs()) && cap,"PFP row worker/scratch extent");
     check(sinks && sinks<=64,"PFP row sink count");
     check(sinks==1 || !glob.empty(),"PFP row K sinks need --sink-glob DIR/rows.%d");
+    check(band_summary_glob.empty() == band_summary_histogram.empty(),
+          "PFP --band-summary-glob and --band-summary-histogram are one option");
+    check(band_summary_glob.empty() || (band_sinks>=2 && !band_glob.empty() && !band_manifest.empty()),
+          "PFP range summaries need the --band-sinks row split");
     if (split_runs) {
         const std::string why="PFP --split-runs "+std::to_string(split_runs)+" is not a multiple of the m1 block grid of "+
                               std::to_string(pfprows::M1_BLOCK_RUNS)+" runs: a group that starts off the grid cannot concatenate its m1 blocks";
@@ -578,6 +597,11 @@ int main(int argc,char** argv) try {
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
 
         pfprows::BandFold fold;
+        if (!band_summary_glob.empty()) {
+            fold.summaries=std::make_unique<rangesummary::Tracker>(
+                rangesummary::CodeMap(band_summary_histogram),band_summary_glob);
+            fold.summaries->start_group(0,0,0);
+        }
         fold.group.resize(nb);fold.go.assign(nb,0);fold.group_of.assign(nb,0);fold.base.assign(nb,0);
         fold.last_byte.assign(nb,512);fold.moves_of.assign(nb,0);fold.first_row.resize(nb);fold.end_row.resize(nb);
         // The partition is decided ONCE, in job indices, and both the producer's
@@ -623,6 +647,7 @@ int main(int argc,char** argv) try {
         try {e.emit_to(write_end[0],jobs.size(),true);} catch (...) {for (U k=0;k<nb;++k) ::close(write_end[k]);for (auto& t:forward) t.join();throw;}
         ::close(write_end[nb-1]);
         for (auto& t:forward) t.join();
+        if (fold.summaries) fold.summaries->finish();
         fold.rows_total=1+row_at.back();
         U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu empty\n",(unsigned long long)g);
             if (fold.group[g].first_run%pfprows::M1_BLOCK_RUNS) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_run=%llu off_grid=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_run,(unsigned long long)(fold.group[g].first_run%pfprows::M1_BLOCK_RUNS));
