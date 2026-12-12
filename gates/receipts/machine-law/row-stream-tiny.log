@@ -1,0 +1,25 @@
+PASS one bytes=1 rows=2 sha256=f9711b3dcf7150c52a72459dea4ff00b0dee7b289b6099e225cf81676281bec2 singleton_groups=1 shared_groups=0 singleton_rows=1 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 inverse_writes=0
+PASS one independent divsufsort oracle: exact
+PASS one production pfp_rows: exact
+PASS nul-high bytes=3 rows=4 sha256=4250c5b2f9394b97daab25adffd9a56acbc7d02e9794e4ad6a5c10181f44df0b singleton_groups=3 shared_groups=0 singleton_rows=3 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 inverse_writes=0
+PASS nul-high independent divsufsort oracle: exact
+PASS nul-high production pfp_rows: exact
+PASS dense-a bytes=129 rows=130 sha256=63e5d1e3e4a7a470209262c5dbec123eaef592b3a958b50c25e9acc757b6c1f6 singleton_groups=129 shared_groups=0 singleton_rows=129 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 inverse_writes=0
+PASS dense-a independent divsufsort oracle: exact
+PASS dense-a production pfp_rows: exact
+PASS dense-comma bytes=135 rows=136 sha256=172c031d022a25433f5aa491490a4bc5d57fc0e2c8fbab281d1d1386ecb3a3a9 singleton_groups=9 shared_groups=0 singleton_rows=135 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 inverse_writes=0
+PASS dense-comma independent divsufsort oracle: exact
+PASS dense-comma production pfp_rows: exact
+PASS overlap bytes=81 rows=82 sha256=7d93c19f64be31a4fefc356d29ba800d7c1061f8ec98469437a1c0dd1238601b singleton_groups=27 shared_groups=11 singleton_rows=37 shared_rows=44 successor_backsteps=15 union_successor_backsteps=10 inverse_writes=0
+PASS overlap independent divsufsort oracle: exact
+PASS overlap production pfp_rows: exact
+PASS random bytes=8192 rows=8193 sha256=21c51374865e3dfa01ef4e9be155005a96619959d6928ca7d033e7d81585d9ab singleton_groups=8192 shared_groups=0 singleton_rows=8192 shared_rows=0 successor_backsteps=4058 union_successor_backsteps=0 inverse_writes=0
+PASS random independent divsufsort oracle: exact
+PASS random production pfp_rows: exact
+PASS shared-representatives bytes=1331 rows=1332 sha256=f61dbd9069a187c39c99e11d1cb96695bc49c0461201baf34307f1c42445e9d1 singleton_groups=575 shared_groups=12 singleton_rows=575 shared_rows=756 successor_backsteps=70 union_successor_backsteps=11 inverse_writes=0
+PASS shared-representatives independent divsufsort oracle: exact
+PASS shared-representatives production pfp_rows: exact
+PASS dense-ties bytes=3919 rows=3920 sha256=2494291df5b496a330df51bf1e1e558b657dd9c81e195b1c20943b10d1941199 singleton_groups=3919 shared_groups=0 singleton_rows=3919 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 inverse_writes=0
+PASS dense-ties independent divsufsort oracle: exact
+PASS dense-ties production pfp_rows: exact
+PASS all row classes exercised; aggregate singleton_groups=12855 shared_groups=23 singleton_rows=12991 shared_rows=800 successor_backsteps=4143 union_successor_backsteps=21 inverse_writes=0

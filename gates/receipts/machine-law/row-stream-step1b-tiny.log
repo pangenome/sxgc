@@ -1,0 +1,47 @@
+PASS one per-row p/h/b and predecessor/LCP exact rows=2
+PASS one trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS one bytes=1 rows=2 sha256=f9711b3dcf7150c52a72459dea4ff00b0dee7b289b6099e225cf81676281bec2 singleton_groups=1 shared_groups=0 singleton_rows=1 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=0 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=0 cursor_checks=0 formula_rows=1 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS one independent divsufsort oracle: exact
+PASS one production pfp_rows: exact
+PASS nul-high per-row p/h/b and predecessor/LCP exact rows=4
+PASS nul-high trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS nul-high bytes=3 rows=4 sha256=4250c5b2f9394b97daab25adffd9a56acbc7d02e9794e4ad6a5c10181f44df0b singleton_groups=3 shared_groups=0 singleton_rows=3 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=0 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=0 cursor_checks=0 formula_rows=3 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS nul-high independent divsufsort oracle: exact
+PASS nul-high production pfp_rows: exact
+PASS dense-a per-row p/h/b and predecessor/LCP exact rows=130
+PASS dense-a trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-a bytes=129 rows=130 sha256=63e5d1e3e4a7a470209262c5dbec123eaef592b3a958b50c25e9acc757b6c1f6 singleton_groups=129 shared_groups=0 singleton_rows=129 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=0 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=0 cursor_checks=0 formula_rows=129 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS dense-a independent divsufsort oracle: exact
+PASS dense-a production pfp_rows: exact
+PASS dense-comma per-row p/h/b and predecessor/LCP exact rows=136
+PASS dense-comma trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-comma bytes=135 rows=136 sha256=172c031d022a25433f5aa491490a4bc5d57fc0e2c8fbab281d1d1386ecb3a3a9 singleton_groups=9 shared_groups=0 singleton_rows=135 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=0 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=126 cursor_checks=0 formula_rows=135 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS dense-comma independent divsufsort oracle: exact
+PASS dense-comma production pfp_rows: exact
+PASS overlap per-row p/h/b and predecessor/LCP exact rows=82
+PASS overlap trace: per-group s strictly increasing; all 15 backsteps cross group boundaries (10 in the union-only subsequence)
+PASS overlap bytes=81 rows=82 sha256=7d93c19f64be31a4fefc356d29ba800d7c1061f8ec98469437a1c0dd1238601b singleton_groups=27 shared_groups=11 singleton_rows=37 shared_rows=44 successor_backsteps=15 union_successor_backsteps=10 within_group_backsteps=0 cross_group_backsteps=15 within_union_backsteps=0 cross_union_backsteps=10 rmq_queries=76 cursor_checks=66 formula_rows=81 formula_mismatch=0 exact_window_paths=11 exact_window_passes=11 exact_window_rows=44 inverse_writes=0
+PASS overlap independent divsufsort oracle: exact
+PASS overlap production pfp_rows: exact
+PASS random per-row p/h/b and predecessor/LCP exact rows=8193
+PASS random trace: per-group s strictly increasing; all 4058 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS random bytes=8192 rows=8193 sha256=21c51374865e3dfa01ef4e9be155005a96619959d6928ca7d033e7d81585d9ab singleton_groups=8192 shared_groups=0 singleton_rows=8192 shared_rows=0 successor_backsteps=4058 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=4058 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=0 cursor_checks=0 formula_rows=8192 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS random independent divsufsort oracle: exact
+PASS random production pfp_rows: exact
+PASS shared-representatives per-row p/h/b and predecessor/LCP exact rows=1332
+PASS shared-representatives trace: per-group s strictly increasing; all 70 backsteps cross group boundaries (11 in the union-only subsequence)
+PASS shared-representatives bytes=1331 rows=1332 sha256=f61dbd9069a187c39c99e11d1cb96695bc49c0461201baf34307f1c42445e9d1 singleton_groups=575 shared_groups=12 singleton_rows=575 shared_rows=756 successor_backsteps=70 union_successor_backsteps=11 within_group_backsteps=0 cross_group_backsteps=70 within_union_backsteps=0 cross_union_backsteps=11 rmq_queries=1488 cursor_checks=1488 formula_rows=1331 formula_mismatch=0 exact_window_paths=12 exact_window_passes=12 exact_window_rows=756 inverse_writes=0
+PASS shared-representatives independent divsufsort oracle: exact
+PASS shared-representatives production pfp_rows: exact
+PASS equality-window per-row p/h/b and predecessor/LCP exact rows=11785
+PASS equality-window trace: per-group s strictly increasing; all 1079 backsteps cross group boundaries (253 in the union-only subsequence)
+PASS equality-window bytes=11784 rows=11785 sha256=2571750cdac556f4507ce30cd678d833cd4a7c5554748838aa96d4f0e61dcc3d singleton_groups=5142 shared_groups=254 singleton_rows=5156 shared_rows=6628 successor_backsteps=1079 union_successor_backsteps=253 within_group_backsteps=0 cross_group_backsteps=1079 within_union_backsteps=0 cross_union_backsteps=253 rmq_queries=12762 cursor_checks=12748 formula_rows=11784 formula_mismatch=0 exact_window_paths=254 exact_window_passes=771 exact_window_rows=6628 inverse_writes=0
+PASS equality-window independent divsufsort oracle: exact
+PASS equality-window production path: PFP_EQUALITY_SPLIT band=33 descriptors=498 rows=512 slots=387 rank_passes=2 max_pass_rows=386
+PASS equality-window production pfp_rows: exact
+PASS dense-ties per-row p/h/b and predecessor/LCP exact rows=3920
+PASS dense-ties trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-ties bytes=3919 rows=3920 sha256=2494291df5b496a330df51bf1e1e558b657dd9c81e195b1c20943b10d1941199 singleton_groups=3919 shared_groups=0 singleton_rows=3919 shared_rows=0 successor_backsteps=0 union_successor_backsteps=0 within_group_backsteps=0 cross_group_backsteps=0 within_union_backsteps=0 cross_union_backsteps=0 rmq_queries=0 cursor_checks=0 formula_rows=3919 formula_mismatch=0 exact_window_paths=0 exact_window_passes=0 exact_window_rows=0 inverse_writes=0
+PASS dense-ties independent divsufsort oracle: exact
+PASS dense-ties production pfp_rows: exact
+PASS all row classes exercised; aggregate singleton_groups=17997 shared_groups=277 singleton_rows=18147 shared_rows=7428 successor_backsteps=5222 union_successor_backsteps=274 within_group_backsteps=0 cross_group_backsteps=5222 within_union_backsteps=0 cross_union_backsteps=274 rmq_queries=14452 cursor_checks=14302 formula_rows=25575 formula_mismatch=0 exact_window_paths=277 exact_window_passes=794 exact_window_rows=7428 inverse_writes=0

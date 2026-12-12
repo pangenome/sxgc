@@ -1,0 +1,17 @@
+{
+  "raw_sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383",
+  "n": 100000503,
+  "rows": 100000504,
+  "row_bytes": 1200006048,
+  "oracle_row43_sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+  "oracle_time": "wall=31.51 user=29.40 system=2.10 maxrss_KiB=1272520",
+  "columns": {
+    "parse.u64": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e",
+    "phrases.ref": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc",
+    "inverse": "afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67",
+    "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+  },
+  "production_row43_sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+  "production_time": "wall=83.57 user=150.04 system=2.93 maxrss_KiB=370312",
+  "production_counters": "PFP_ROWS parse_positions=3170531 phrases=2689467 offsets=95434516 emit_fixed=3559960 slots=5513752 ranges=96 counted=95434516 routed=95434516 ordered=95434516 groups=85107405 shared_groups=3102452 rows=100000504 posting_bytes=110389328"
+}
