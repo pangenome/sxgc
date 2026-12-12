@@ -23,10 +23,18 @@
 // asserted against the independent block/RMQ result for every row, so the
 // monotone-cursor optimization cannot silently approximate.
 //
+// Bounded-order mode (step 1b-bounded): ROW_STREAM_JOBS names a deterministic
+// production PlanJobs fixture.  Jobs are consumed in range order and only one
+// job's descriptor slice is resident; the old all-descriptor std::sort remains
+// only as the default exactness-harness mode.  The scalable replacement for
+// the fixture is the in-process route/PlanJobs feed described in
+// gates/receipts/machine-law/row-stream-bounded.md.
+//
 // Independent direct suffix LCPs and predecessor bytes are still checked on
-// every emitted row.  The tiny gate compares complete bytes against a Python
-// suffix sort and against current production pfp_rows; the direct checks
-// localize any future mismatch to a formula/RMQ bug.
+// every emitted row (unless ROW_STREAM_NO_CERTIFY=1 for the large run).  The
+// tiny gate compares complete bytes against a Python suffix sort and against
+// current production pfp_rows; the direct checks localize any future mismatch
+// to a formula/RMQ bug.
 #include <algorithm>
 #include <array>
 #include <cinttypes>
@@ -48,7 +56,17 @@ struct Word { U p, stride, begin; };
 struct RankRow { U start = 0, next = 0, pred = 256; }; // pred at this occurrence's first byte
 struct Item { U id, off; };
 struct Row { uint32_t p, h, tag; };
+// Deterministic bounded-order fixture emitted by job_dump.cpp (test only).
+struct JobDisk {
+    U band, d, rows;
+    U anchor_p, anchor_len, depth;
+    uint32_t lo, hi;
+    uint8_t filter, exact, pad[6];
+};
+struct DescDisk { uint32_t rank, off; };
+struct JobFileHeader { char magic[8]; U jobs, descriptors, n, m, k; };
 static_assert(sizeof(Phrase) == 24 && sizeof(Row) == 12);
+static_assert(sizeof(JobDisk) == 64 && sizeof(DescDisk) == 8 && sizeof(JobFileHeader) == 48);
 constexpr U INF = std::numeric_limits<U>::max();
 constexpr U WINDOW = 64; // reference exact-window width; parity holds for any width
 
@@ -179,6 +197,13 @@ struct Former {
     U previous_pos = 0;
     U group_serial = 0;
     FILE* trace = nullptr;
+    std::string job_file;
+    bool certify = true;
+    std::vector<uint32_t> rank_id;
+    U jobs_done = 0, max_job_descriptors = 0, descriptors_seen = 0, end_pred = 0, exact_jobs = 0;
+    U descriptor_bytes_report = 0;
+    U previous_key = 0; // 0 = no predecessor; seam is zero
+    Item previous_item{};
 
     Former(const std::string& raw, const std::string& cols, FILE* trace_out = nullptr) : trace(trace_out) {
         text = load<uint8_t>(raw);
@@ -199,12 +224,32 @@ struct Former {
         build_words_and_rows();
         lcp.text = text.data();
         lcp.build(n, rr);
+        // rank -> phrase id, used only to translate production (head rank,off)
+        // descriptors into the reference's (id,off) descriptors.  This is a
+        // 4-byte rank column, not a descriptor materialization.
+        rank_id.resize(m);
+        for (U j = 0; j < m; ++j) {
+            const U r = inv[j];
+            check(r >= 1 && r <= m, "rank map inverse");
+            rank_id[r - 1] = uint32_t(ids[j]);
+        }
+        end_pred = vocab[vo[ids[m - 1]] + refs[ids[m - 1]].stride - 1];
+        std::vector<U>().swap(ids);
+        std::vector<U>().swap(inv);
+        // Words carries everything the row formulas need from refs.  Drop the
+        // 24-byte phrase records; they are a builder column, not a descriptor
+        // materialization.  The raw byte mapping is only needed to build the
+        // exact adjacent-LCP column when per-row direct certification is off.
+        std::vector<Phrase>().swap(refs);
+        const char* no_certify = std::getenv("ROW_STREAM_NO_CERTIFY");
+        if (no_certify && *no_certify == '1') certify = false;
+        if (!certify) std::vector<uint8_t>().swap(text);
     }
     std::vector<uint8_t> vocab_storage;
 
-    U stride(U id) const { return refs[id].stride; }
-    bool terminal(U id) const { return refs[id].p + refs[id].stride == n; }
-    U key_len(U id, U off) const { return refs[id].stride - off + (terminal(id) ? 0 : 8); }
+    U stride(U id) const { return words[id].stride; }
+    bool terminal(U id) const { return words[id].p + words[id].stride == n; }
+    U key_len(U id, U off) const { return words[id].stride - off + (terminal(id) ? 0 : 8); }
     const uint8_t* key(U id, U off) const { return vocab + vo[id] + off; }
 
     void build_words_and_rows() {
@@ -289,7 +334,7 @@ struct Former {
     // production-formula h and predecessor against direct text semantics.
     void put(U p, U h, U b, U s, U group, const char* kind, U call, U seq, U local_previous) {
         check(p < n, "real row position");
-        {
+        if (certify) {
             const U want_h = direct_lcp(previous_pos, p);
             const U want_b = p ? text[p - 1] : 256;
             if (h != want_h || b != want_b) {
@@ -401,24 +446,18 @@ struct Former {
         return out;
     }
 
-    void form(const std::string& output) {
-        std::vector<Item> items;
-        for (U id = 0; id < k; ++id) {
-            check(words[id + 1].begin - words[id].begin == refs[id].freq, "rank interval");
-            for (U off = 0; off < refs[id].stride; ++off) items.push_back({id, off});
+    // Emit one bounded descriptor slice.  Items must already be in the exact
+    // production order; equality classes never cross a job boundary, so the
+    // per-job sort plus this loop is the same total order as the old global
+    // std::sort.  previous_item/previous_key carry the seam across jobs.
+    void emit_items(std::vector<Item>& items, bool exact_job) {
+        if (exact_job) {
+            for (U t = 1; t < items.size(); ++t)
+                check(!compare(items[0], items[t]) && !compare(items[t], items[0]),
+                      "exact job contains a different finite key");
         }
         auto cmp = [&](const Item& a, const Item& b) { return compare(a, b) < 0; };
         std::sort(items.begin(), items.end(), cmp);
-        out_file = std::fopen(output.c_str(), "wb");
-        check(out_file != nullptr, "create output");
-        U previous_key = 0; // 0 = no predecessor; seam is zero
-        Item previous_item{};
-        // Sentinel first, exactly like finite_emit64.hpp: row(n,0,end_predecessor).
-        const U end_pred = vocab[vo[ids[m - 1]] + refs[ids[m - 1]].stride - 1];
-        Row first = row(n, 0, end_pred);
-        check(std::fwrite(&first, sizeof(first), 1, out_file) == 1, "sentinel write");
-        ++rows;
-        previous_pos = n;
         for (U i = 0; i < items.size();) {
             U j = i + 1;
             while (j < items.size() && !compare(items[i], items[j])) ++j;
@@ -489,12 +528,32 @@ struct Former {
             }
             i = j;
         }
+    }
+
+    void open_output(const std::string& output, U end_pred) {
+        out_file = std::fopen(output.c_str(), "wb");
+        check(out_file != nullptr, "create output");
+        // Sentinel first, exactly like finite_emit64.hpp: row(n,0,end_predecessor).
+        Row first = row(n, 0, end_pred);
+        check(std::fwrite(&first, sizeof(first), 1, out_file) == 1, "sentinel write");
+        ++rows;
+        previous_pos = n;
+    }
+
+    void close_output() {
         check(std::fclose(out_file) == 0, "close output");
         out_file = nullptr;
         check(rows == n + 1, "row census");
+        check(st.singleton_rows + st.shared_rows == n, "class coverage");
+        check(st.within_group_backsteps == 0 && st.within_union_backsteps == 0,
+              "successor ranks are not monotone within a production group");
+    }
+
+    void report(U descriptors_total) {
         std::fprintf(stderr,
             "ROW_STREAM n=%" PRIu64 " parse_occurrences=%" PRIu64 " types=%" PRIu64
-            " descriptors=%zu singleton_groups=%" PRIu64 " shared_groups=%" PRIu64
+            " descriptors=%" PRIu64 " jobs=%" PRIu64 " max_job_descriptors=%" PRIu64
+            " exact_jobs=%" PRIu64 " singleton_groups=%" PRIu64 " shared_groups=%" PRIu64
             " singleton_rows=%" PRIu64 " shared_rows=%" PRIu64 " rows=%" PRIu64
             " successor_backsteps=%" PRIu64 " union_successor_backsteps=%" PRIu64
             " within_group_backsteps=%" PRIu64 " cross_group_backsteps=%" PRIu64
@@ -503,25 +562,78 @@ struct Former {
             " formula_rows=%" PRIu64 " formula_mismatch=0"
             " exact_window_paths=%" PRIu64 " exact_window_passes=%" PRIu64
             " exact_window_rows=%" PRIu64
-            " inverse_writes=0 row_bytes=%" PRIu64 "\n",
-            n, m, k, items.size(), st.singleton_groups, st.shared_groups,
+            " inverse_writes=0 row_bytes=%" PRIu64 " descriptor_bytes=%" PRIu64 "\n",
+            n, m, k, descriptors_total, jobs_done, max_job_descriptors, exact_jobs,
+            st.singleton_groups, st.shared_groups,
             st.singleton_rows, st.shared_rows, rows,
             st.successor_backsteps, st.union_successor_backsteps,
             st.within_group_backsteps, st.cross_group_backsteps,
             st.within_union_backsteps, st.cross_union_backsteps,
             st.rmq_queries, st.cursor_checks,
             st.formula_rows, st.window_paths, st.window_passes,
-            st.window_rows, rows * sizeof(Row));
-        check(st.singleton_rows + st.shared_rows == n, "class coverage");
-        check(st.within_group_backsteps == 0 && st.within_union_backsteps == 0,
-              "successor ranks are not monotone within a production group");
+            st.window_rows, rows * sizeof(Row), descriptor_bytes_report);
+    }
+
+    void form_bounded(const std::string& output) {
+        std::ifstream in(job_file, std::ios::binary);
+        check(bool(in), "open job dump");
+        JobFileHeader h{};
+        in.read(reinterpret_cast<char*>(&h), sizeof(h));
+        check(in && !std::memcmp(h.magic, "RSJOBS1\0", 8), "job dump magic");
+        check(h.n == n && h.m == m && h.k == k, "job dump corpus identity");
+        open_output(output, end_pred);
+        std::vector<Item> items;
+        for (U ji = 0; ji < h.jobs; ++ji) {
+            JobDisk jd{};
+            in.read(reinterpret_cast<char*>(&jd), sizeof(jd));
+            check(in && jd.d <= (U(1) << 40), "job header");
+            items.resize(jd.d);
+            for (U t = 0; t < jd.d; ++t) {
+                DescDisk rec{};
+                in.read(reinterpret_cast<char*>(&rec), sizeof(rec));
+                check(in && rec.rank >= 1 && rec.rank <= m, "descriptor rank");
+                const U id = rank_id[rec.rank - 1];
+                check(id < k && words[id].begin + 1 == rec.rank, "descriptor head rank");
+                check(rec.off < words[id].stride, "descriptor offset");
+                items[t] = {id, rec.off};
+            }
+            descriptors_seen += jd.d;
+            max_job_descriptors = std::max(max_job_descriptors, jd.d);
+            if (jd.exact) ++exact_jobs;
+            ++jobs_done;
+            emit_items(items, jd.exact != 0);
+        }
+        check(jobs_done == h.jobs && descriptors_seen == h.descriptors, "job dump coverage");
+        descriptor_bytes_report = descriptors_seen * sizeof(DescDisk);
+        char extra;
+        check(!in.read(&extra, 1), "trailing job dump bytes");
+        close_output();
+        report(descriptors_seen);
+    }
+
+    void form(const std::string& output) {
+        open_output(output, end_pred);
+        std::vector<Item> items;
+        for (U id = 0; id < k; ++id) {
+            for (U off = 0; off < words[id].stride; ++off) items.push_back({id, off});
+        }
+        descriptors_seen = items.size();
+        jobs_done = 1;
+        max_job_descriptors = items.size();
+        emit_items(items, false);
+        close_output();
+        report(items.size());
     }
 };
 }
 
 int main(int argc, char** argv) {
+    const char* job_env = std::getenv("ROW_STREAM_JOBS");
+    const bool bounded = job_env && *job_env;
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr, "usage: row_stream RAW PRIVATE_COLUMNS OUTPUT.row43 [TRACE.tsv]\n");
+        std::fprintf(stderr,
+            "usage: row_stream RAW PRIVATE_COLUMNS OUTPUT.row43 [TRACE.tsv]\n"
+            "       ROW_STREAM_JOBS=jobs.bin row_stream RAW PRIVATE_COLUMNS OUTPUT.row43 [TRACE.tsv]\n");
         return 2;
     }
     FILE* trace = nullptr;
@@ -531,7 +643,14 @@ int main(int argc, char** argv) {
         std::fprintf(trace, "group\tkind\tcall\tseq\ts\tlocal_previous\tp\th\tb\n");
     }
     Former f(argv[1], argv[2], trace);
-    f.form(argv[3]);
+    const char* no_certify = std::getenv("ROW_STREAM_NO_CERTIFY");
+    if (no_certify && *no_certify == '1') f.certify = false;
+    if (bounded) {
+        f.job_file = job_env;
+        f.form_bounded(argv[3]);
+    } else {
+        f.form(argv[3]);
+    }
     if (trace) std::fclose(trace);
     return 0;
 }

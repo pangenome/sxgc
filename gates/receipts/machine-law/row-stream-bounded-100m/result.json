@@ -1,0 +1,23 @@
+{
+  "raw_sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383",
+  "n": 100000503,
+  "rows": 100000504,
+  "row_bytes": 1200006048,
+  "bounded_row43_sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+  "oracle_row43_sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+  "bounded_time": "wall=211.51 user=208.09 system=3.12 maxrss_KiB=549312",
+  "job_dump_time": "reused fixture",
+  "job_dump": "reused fixture: /tmp/rsbounded100/jobs.bin",
+  "bounded_counters": "ROW_STREAM n=100000503 parse_occurrences=3170531 types=2689467 descriptors=95434516 jobs=96 max_job_descriptors=1378430 exact_jobs=0 singleton_groups=82004953 shared_groups=3102452 singleton_rows=84828711 shared_rows=15171792 rows=100000504 successor_backsteps=42093789 union_successor_backsteps=1470713 within_group_backsteps=0 cross_group_backsteps=42093789 within_union_backsteps=0 cross_union_backsteps=1470713 rmq_queries=26962438 cursor_checks=24138680 formula_rows=0 formula_mismatch=0 exact_window_paths=3102452 exact_window_passes=7734625 exact_window_rows=15171792 inverse_writes=0 row_bytes=1200006048 descriptor_bytes=763476128",
+  "jobs_fixture_bytes": 763482320,
+  "jobs_fixture_sha256": "ed10f94ceb62b06c80757ea6480636e8e1f0190b0650a8ec2fafdb4e1cbd9094",
+  "descriptors_resident_bound": 1378430,
+  "descriptor_slice_bytes_bound": 22054880,
+  "descriptor_fixture_bytes": 763476128,
+  "columns": {
+    "parse.u64": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e",
+    "phrases.ref": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc",
+    "inverse": "afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67",
+    "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+  }
+}
