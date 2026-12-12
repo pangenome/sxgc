@@ -117,7 +117,8 @@ class TypedTape(unittest.TestCase):
         repeated = next(bytes([b]) for b in range(256) if trigger(b))
         raw.write_bytes(repeated*40001 + b'banana banana\0' * 4000 + b'zzzzzzzz')
         oracle.mkdir()
-        subprocess.run([ORACLE, raw, oracle, '4', '67108864', '134217728'], check=True)
+        workers = str(min(4, len(os.sched_getaffinity(0))))
+        subprocess.run([ORACLE, raw, oracle, workers, '67108864', '134217728'], check=True)
         subprocess.run([ORACLE, 'vocab', raw, oracle], check=True)
         projected = self.d/'projected'
         project(BIN, raw, projected, 1024)
