@@ -6589,6 +6589,30 @@ int main(int argc, char** argv) {
         }
         if (argc == 3 && std::string(argv[1]) == "--measure-run-formation")
             return rowfinish::measure_run_formation(argv[2]);
+        if (argc >= 3 && std::string(argv[1]) == "--summary-prepass") {
+            // First-class row-producer summaries -> the exact write carries.
+            // --summary-prepass MANIFEST SUMMARY0 [SUMMARY1 ...] --carries-out DIR
+            // --histogram H [--check-against ROW_REPLAY_CARRY_DIR]
+            const std::string manifest = argv[2];
+            std::string outDir, histogram, checkDir;
+            std::vector<std::string> summaries;
+            for (int i = 3; i < argc; ++i) {
+                const std::string a = argv[i];
+                auto need = [&]() -> std::string {
+                    pf_check(i + 1 < argc, a + " requires a value");
+                    return argv[++i];
+                };
+                if (a == "--carries-out") outDir = need();
+                else if (a == "--histogram") histogram = need();
+                else if (a == "--check-against") checkDir = need();
+                else if (!a.empty() && a[0] == '-') pf_fail("unknown --summary-prepass argument " + a);
+                else summaries.push_back(a);
+            }
+            pf_check(!summaries.empty(), "--summary-prepass needs one range summary per range");
+            pf_check(!outDir.empty(), "--summary-prepass writes carry.<k>: pass --carries-out DIR");
+            pf_check(!histogram.empty(), "--summary-prepass needs the corpus byte histogram");
+            return rowfinish::summary_prepass(histogram, manifest, summaries, outDir, checkDir);
+        }
         if (argc >= 3 && std::string(argv[1]) == "--carry-prepass") {
             // I1: the per-band writer carries, computed by ONE sequential
             // state-only prepass instead of by the previous band's writer as it

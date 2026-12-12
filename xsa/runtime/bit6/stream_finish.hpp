@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cinttypes>
 #include <optional>
+#include "range_summary.hpp"
 namespace rowfinish {
 // Wall intervals for the three consumers of this stage. Reporting only.
 static inline double now_s() {
@@ -778,6 +779,112 @@ static int carry_prepass(const std::string& histogram, const std::string& manife
                    "read=%.6f run=%.6f carry=%.6f wall=%.6f\n",
             bands.size(),(unsigned long long)samples.row,(unsigned long long)runs,
             bands.size()-1,spend_read,spend_run,spend_carry,now_s()-t_entry);
+    return 0;
+}
+
+// ------------------------------------------------- summary-only carry prepass
+// The row producer emitted one RangeSummary per range while it was already
+// forwarding the rows.  This pass reads O(ranges) bytes, validates the range
+// chain, accumulates the m13 cross-range repairs, and materializes exactly the
+// GroupCarry the row-replay prepass would have written at each boundary.
+static std::string carry_difference(const GroupCarry& a, const GroupCarry& b) {
+#define RS_CMP(field) if (a.field != b.field) return std::string(#field) + ": " + std::to_string(a.field) + " != " + std::to_string(b.field)
+    RS_CMP(n); RS_CMP(row_base); RS_CMP(run_base); RS_CMP(prev); RS_CMP(open); RS_CMP(c);
+    RS_CMP(len); RS_CMP(h); RS_CMP(t); RS_CMP(top); RS_CMP(interior); RS_CMP(boundary_fresh);
+    RS_CMP(first); RS_CMP(m); RS_CMP(p); RS_CMP(p_sa_last); RS_CMP(previous_interior);
+    RS_CMP(idx_row);
+#undef RS_CMP
+    if (a.rr_len != b.rr_len) return "rr_len";
+    if (a.rr_pos != b.rr_pos) return "rr_pos";
+    if (a.rr_act != b.rr_act) return "rr_act";
+    if (a.occ != b.occ) return "occ";
+    if (a.cum != b.cum) return "cum";
+    if (a.lastSample != b.lastSample) return "lastSample";
+    if (a.lastSampleOcc != b.lastSampleOcc) return "lastSampleOcc";
+    if (a.sample_group != b.sample_group) return "sample_group";
+    if (a.fixes != b.fixes) return "fixes";
+    return {};
+}
+static GroupCarry carry_from_summary(const rangesummary::Wire& w, const BandBoundary& next,
+                                     uint64_t n, const std::vector<std::array<uint64_t,4>>& fixes) {
+    GroupCarry g;
+    g.n = n; g.row_base = next.first_row; g.run_base = next.first_run; g.prev = w.last_p;
+    g.open = false; g.c = uint8_t(w.last_run_fields.code); g.len = g.h = g.t = 0;
+    g.top = w.last_run_fields.top; g.interior = w.last_run_fields.interior;
+    g.boundary_fresh = true;
+    g.first = w.sweep.first != 0; g.m = w.sweep.m; g.p = w.sweep.p;
+    g.p_sa_last = w.sweep.p_sa_last; g.previous_interior = w.sweep.previous_interior;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.rr_len[c] = w.sweep.rr_len[c]; g.rr_pos[c] = w.sweep.rr_pos[c];
+        g.rr_act[c] = w.sweep.rr_act[c] != 0;
+    }
+    g.idx_row = w.sample.idx_row;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.occ[c] = w.sample.occ[c]; g.cum[c] = w.sample.cum[c];
+        g.lastSample[c] = w.sample.lastSample[c]; g.lastSampleOcc[c] = w.sample.lastSampleOcc[c];
+        g.sample_group[c] = w.sample.sample_group[c];
+    }
+    g.fixes = fixes;
+    return g;
+}
+static int summary_prepass(const std::string& histogram, const std::string& manifest,
+                           const std::vector<std::string>& summaryFiles,
+                           const std::string& outDir, const std::string& checkDir) {
+    const double t_entry = now_s();
+    CorpusCodes codes(histogram);
+    const std::vector<BandBoundary> bands = read_band_manifest(manifest);
+    pf_check(bands.size() == summaryFiles.size(),
+             "the manifest describes " + std::to_string(bands.size()) +
+             " ranges but " + std::to_string(summaryFiles.size()) + " summaries were given");
+    std::vector<std::array<uint64_t,4>> fixes;
+    uint64_t covered = 0, runs = 0, bytes = 0, checked = 0;
+    for (size_t k = 0; k < bands.size(); ++k) {
+        const auto w = rangesummary::Wire::load(summaryFiles[k]);
+        bytes += sizeof(w);
+        const BandBoundary& b = bands[k];
+        const std::string who = "summary " + std::to_string(k) + " (" + summaryFiles[k] + ")";
+        pf_check(w.corpus_n == codes.n, who + " is for n=" + std::to_string(w.corpus_n) +
+                 ", histogram is n=" + std::to_string(codes.n));
+        pf_check(w.group == k && b.fresh, who + " disagrees with a fresh manifest range");
+        pf_check(w.first_row == covered && b.first_row == covered,
+                 who + " starts at row " + std::to_string(w.first_row) + ", expected " + std::to_string(covered));
+        pf_check(w.first_run == runs && b.first_run == runs,
+                 who + " starts at run " + std::to_string(w.first_run) + ", expected " + std::to_string(runs));
+        pf_check(w.rows == b.rows, who + " has " + std::to_string(w.rows) +
+                 " rows, manifest has " + std::to_string(b.rows));
+        if (k + 1 < bands.size())
+            pf_check(w.runs == bands[k + 1].first_run - b.first_run,
+                     who + " run count does not reach the next manifest range");
+        pf_check(w.sample.idx_row == covered + w.rows,
+                 who + " sample row state does not reach its own END boundary");
+        covered += w.rows; runs += w.runs;
+        for (uint64_t j = 0; j < w.new_fixes; ++j) fixes.push_back(w.fixes[j]);
+        if (k + 1 == bands.size()) break;
+        const BandBoundary& next = bands[k + 1];
+        GroupCarry g = carry_from_summary(w, next, codes.n, fixes);
+        pf_check(g.row_base == covered && g.run_base == runs,
+                 who + " carry does not meet the next range boundary");
+        const std::string out = outDir + "/carry." + std::to_string(k + 1);
+        g.save(out);
+        if (!checkDir.empty()) {
+            const std::string ref = checkDir + "/carry." + std::to_string(k + 1);
+            const GroupCarry want = GroupCarry::load(ref);
+            const std::string diff = carry_difference(g, want);
+            pf_check(diff.empty(), "carry." + std::to_string(k + 1) +
+                     " differs from row-replay prepass field " + diff);
+            ++checked;
+        }
+        std::fprintf(stderr,
+            "XSA_FINISH_SUMMARY_CARRY range=%zu next_row=%llu next_run=%llu fixes=%zu path=%s exact=%d\n",
+            k, (unsigned long long)g.row_base, (unsigned long long)g.run_base,
+            g.fixes.size(), out.c_str(), int(!checkDir.empty()));
+    }
+    pf_check(covered == codes.n, "summaries cover " + std::to_string(covered) +
+             " rows, corpus is n=" + std::to_string(codes.n));
+    std::fprintf(stderr,
+        "XSA_FINISH_SUMMARY_PREPASS ranges=%zu carries=%zu bytes=%llu rows=%llu runs=%llu checked=%zu wall=%.6f\n",
+        bands.size(), bands.size() - 1, (unsigned long long)bytes, (unsigned long long)covered,
+        (unsigned long long)runs, checked, now_s() - t_entry);
     return 0;
 }
 } // namespace rowfinish
