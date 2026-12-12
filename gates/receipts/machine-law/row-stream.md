@@ -1,5 +1,9 @@
 # Row stream, step 0 + step 1 (2026-12-12)
 
+**Step 1b follow-up:** exact production-shaped LCP for all classes, the
+precise group-boundary explanation of the successor backsteps, and fresh
+100 MB production/oracle verification are in `row-stream-step1b.md`.
+
 **Verdict.** The builder-independent byte-row oracle is green at tiny scale
 and on the canonical 100,000,503-byte fixture.  A separate reference
 row-former reproduces the complete production row43 stream, all semantic

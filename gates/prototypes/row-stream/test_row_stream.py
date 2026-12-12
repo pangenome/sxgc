@@ -70,7 +70,68 @@ def run(cmd, **kw):
     return p
 
 
-def check(row_stream, oracle, tools, text, label):
+def decode_wire(data):
+    rows = []
+    for p, h, tag in struct.iter_unpack('<III', data):
+        assert tag >> 31 == 1
+        rows.append((p | ((tag >> 9) & 2047) << 32,
+                     h | ((tag >> 20) & 2047) << 32, tag & 511))
+    return rows
+
+
+def check_lcp_predecessor(text, data, label):
+    """Explicitly check every row's p, h and predecessor from the definition."""
+    n = len(text)
+    rows = decode_wire(data)
+    assert len(rows) == n + 1
+    previous = n
+    for rank, (p, h, b) in enumerate(rows):
+        assert 0 <= p <= n, (label, rank, p)
+        if rank == 0:
+            assert (p, h, b) == (n, 0, text[-1]), (label, rank, p, h, b)
+        else:
+            want_h = 0
+            while max(previous, p) + want_h < n and text[previous + want_h] == text[p + want_h]:
+                want_h += 1
+            want_b = text[p - 1] if p else 256
+            assert h == want_h, (label, rank, p, h, want_h, previous)
+            assert b == want_b, (label, rank, p, b, want_b)
+        previous = p
+    print(f'PASS {label} per-row p/h/b and predecessor/LCP exact rows={len(rows)}')
+
+
+def check_trace(path, expected_backsteps, expected_union_backsteps, label):
+    """The optional reference trace is an independent group/call s audit."""
+    groups = {}
+    order = []
+    with open(path) as f:
+        header = f.readline().rstrip('\n').split('\t')
+        assert header == ['group', 'kind', 'call', 'seq', 's', 'local_previous', 'p', 'h', 'b']
+        for line in f:
+            fields = line.rstrip('\n').split('\t')
+            group, kind, call, seq, s = int(fields[0]), fields[1], int(fields[2]), int(fields[3]), int(fields[4])
+            assert seq == len(groups.get((group, kind, call), ())), (label, group, kind, call, seq)
+            groups.setdefault((group, kind, call), []).append(s)
+            order.append((group, kind, call, s))
+    within_union = 0
+    for (group, kind, call), seq in groups.items():
+        if kind != 'union':
+            continue
+        assert all(a < b for a, b in zip(seq, seq[1:])), (label, group, call, seq)
+        within_union += sum(b < a for a, b in zip(seq, seq[1:]))
+    assert within_union == 0
+    cross = sum(b[3] < a[3] for a, b in zip(order, order[1:]) if a[0] != b[0])
+    within = sum(b[3] < a[3] for a, b in zip(order, order[1:]) if a[0] == b[0])
+    assert within == 0, (label, within)
+    assert cross == expected_backsteps, (label, cross, expected_backsteps)
+    union = [x for x in order if x[1] == 'union']
+    union_cross = sum(b[3] < a[3] for a, b in zip(union, union[1:]) if a[0] != b[0])
+    assert union_cross == expected_union_backsteps, (label, union_cross, expected_union_backsteps)
+    print(f'PASS {label} trace: per-group s strictly increasing; all {cross} backsteps cross group boundaries '
+          f'({union_cross} in the union-only subsequence)')
+
+
+def check(row_stream, oracle, tools, text, label, production_grant=64 << 20, expect_log=None):
     with tempfile.TemporaryDirectory(prefix='row-stream-') as td:
         d = Path(td)
         raw = d / 'raw'
@@ -82,17 +143,34 @@ def check(row_stream, oracle, tools, text, label):
             (cols / name).write_bytes(data)
         expected = brute_rows(text)
         out = d / 'prototype.row43'
-        log = run([row_stream, raw, cols, out]).stderr
+        trace = d / 'prototype.trace.tsv'
+        log = run([row_stream, raw, cols, out, trace]).stderr
         got = out.read_bytes()
         assert got == expected, f'{label}: prototype differs from independent suffix oracle'
         assert len(got) == 12 * (len(text) + 1)
+        check_lcp_predecessor(text, got, label)
         sha = hashlib.sha256(got).hexdigest()
         classes = {}
         for key in (b'singleton_groups', b'shared_groups', b'singleton_rows', b'shared_rows',
-                    b'successor_backsteps', b'union_successor_backsteps', b'inverse_writes'):
+                    b'successor_backsteps', b'union_successor_backsteps',
+                    b'within_group_backsteps', b'cross_group_backsteps',
+                    b'within_union_backsteps', b'cross_union_backsteps',
+                    b'rmq_queries', b'cursor_checks', b'formula_rows', b'formula_mismatch',
+                    b'exact_window_paths', b'exact_window_passes', b'exact_window_rows',
+                    b'inverse_writes'):
             token = key + b'='
             classes[key.decode()] = int(log.split(token)[1].split()[0])
         assert classes['inverse_writes'] == 0
+        assert classes['formula_mismatch'] == 0
+        assert classes['formula_rows'] == len(text), classes
+        assert classes['within_group_backsteps'] == 0, classes
+        assert classes['within_union_backsteps'] == 0, classes
+        assert classes['cross_group_backsteps'] == classes['successor_backsteps'], classes
+        assert classes['cross_union_backsteps'] == classes['union_successor_backsteps'], classes
+        assert classes['exact_window_paths'] == classes['shared_groups'], classes
+        assert classes['exact_window_rows'] == classes['shared_rows'], classes
+        check_trace(trace, classes['successor_backsteps'],
+                    classes['union_successor_backsteps'], label)
         print(f'PASS {label} bytes={len(text)} rows={len(text)+1} sha256={sha} '
               + ' '.join(f'{k}={v}' for k, v in classes.items()))
         if oracle:
@@ -111,9 +189,13 @@ def check(row_stream, oracle, tools, text, label):
             for f in ('parse.u64', 'phrases.ref', 'inverse', 'vocab'):
                 os.link(cols / f, prod_cols / f)
             env = dict(os.environ, XSA_PFP_KEEP_COLUMNS='1', OMP_NUM_THREADS='2')
-            p = run([tools / 'pfp_rows', raw, prod_cols, '1', str(64 << 20), str(64 << 20)], env=env)
+            p = run([tools / 'pfp_rows', raw, prod_cols, '1', str(production_grant), str(production_grant)], env=env)
             assert p.stdout == expected, f'{label}: production pfp_rows differs'
             assert len(list(prod_cols.iterdir())) == 4
+            if expect_log:
+                assert expect_log in p.stderr, (label, expect_log, p.stderr[-4000:])
+                line = next(x for x in p.stderr.splitlines() if expect_log in x)
+                print(f'PASS {label} production path: {line.decode()}')
             print(f'PASS {label} production pfp_rows: exact')
         return classes
 
@@ -143,7 +225,12 @@ def main():
         ('random', __import__('random').Random(733).randbytes(8192).replace(b'\xff', b'\x00')),
     ]
     totals = dict(singleton_groups=0, shared_groups=0, singleton_rows=0, shared_rows=0,
-                  successor_backsteps=0, union_successor_backsteps=0, inverse_writes=0)
+                  successor_backsteps=0, union_successor_backsteps=0,
+                  within_group_backsteps=0, cross_group_backsteps=0,
+                  within_union_backsteps=0, cross_union_backsteps=0,
+                  rmq_queries=0, cursor_checks=0, formula_rows=0, formula_mismatch=0,
+                  exact_window_paths=0, exact_window_passes=0, exact_window_rows=0,
+                  inverse_writes=0)
     for label, text in rng_cases:
         c = check(a.row_stream, a.oracle, a.tools, text, label)
         for k in totals:
@@ -156,7 +243,18 @@ def main():
     c = check(a.row_stream, a.oracle, a.tools, text, 'shared-representatives')
     for k in totals:
         totals[k] += c[k]
-    assert c['shared_groups'] and c['shared_rows'], c
+    assert c['shared_groups'] >= 2 and c['union_successor_backsteps'] > 0, c
+    # Force the production planner's exact class (PFP_EQUALITY_SPLIT): at this
+    # grant the 498 identical finite-key descriptors cannot fit in `slots`, so
+    # exact_windows drains them in two successor-rank passes.  Without --tools
+    # the reference still exercises its exact-window twin on every union group.
+    text = b''.join(tr + i.to_bytes(3, 'big') + b'common-tail!' for i in range(1, 513)) + tr
+    c = check(a.row_stream, a.oracle, a.tools, text, 'equality-window',
+              production_grant=2987000, expect_log=b'PFP_EQUALITY_SPLIT')
+    for k in totals:
+        totals[k] += c[k]
+    assert c['shared_groups'] >= 2 and c['union_successor_backsteps'] > 0, c
+    assert c['exact_window_rows'] == c['shared_rows'], c
     # The seam text has long common tails and forces additional duplicates.
     tail = bytes(__import__('random').Random(83).choice(b'jklmnop') for _ in range(3500))
     text = b'aaacdbbe' + tail + b'aaacdbbe' + tail[200:600] + b'aaa'
@@ -165,6 +263,8 @@ def main():
         totals[k] += c[k]
     assert totals['shared_groups'] and totals['shared_rows'], totals
     assert totals['singleton_rows'], totals
+    assert totals['within_group_backsteps'] == 0, totals
+    assert totals['within_union_backsteps'] == 0, totals
     print('PASS all row classes exercised; aggregate ' +
           ' '.join(f'{k}={v}' for k, v in totals.items()))
 

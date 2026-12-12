@@ -1,17 +1,32 @@
-// Reference row-former (Step 1 prototype, tiny fixtures).
+// Reference row-former (Step 1b): production-shaped LCP for every row class.
 //
 // Reads the builder's derived columns (parse.u64, phrases.ref, inverse,
 // vocab) and forms final byte rows in rank order by the same lift ordering
-// as pfp/lift.cpp's View::expand:
-//   * finite phrase-offset keys are sorted exactly once per DISTINCT offset;
-//   * an unshared key's occurrences are already in continuation-rank order;
-//   * a shared key merges only the sorted occurrence-list heads by Psi;
-//   * rows are emitted as (p,h,b), never scattered into a corpus-sized inverse.
+// as pfp/lift.cpp's View::expand.  Rows are emitted as (p,h,b); this module
+// never writes a corpus-sized inverse.
 //
-// Exactness harness, not a scale implementation: the LCP is deliberately
-// recomputed from the two adjacent suffixes so this module can falsify the
-// production stream instead of copying its aligned/RMQ machinery.  The
-// production replacement for that calculation is documented in the receipt.
+// The LCP is now the PRODUCTION mechanism, not a direct suffix comparison:
+//   * aligned[rank] is the adjacent upper-rank LCP (previous_lcp);
+//   * lce(a,b) is an exact block/RMQ minimum over aligned(a,b];
+//   * a singleton group uses h=previous_lcp(z)-off (direct previous_lcp
+//     semantics), after h0=seam(previous_key,key) on its first row;
+//   * a union group uses h=h0 on its first row and
+//     h=left+previous_lcp(s) / left+lce(previous,s) afterwards, with its own
+//     previous=0 reset at group entry;
+//   * the exact-window path repeats the same formulas over increasing rank
+//     windows with first_lcp=seam(prev,key), exactly as exact_windows does.
+//
+// A per-group forward cursor is also maintained.  It is exact because all
+// successor ranks handed to emit in one union/exact call are strictly
+// increasing (the input lists are successor-sorted, the small path merges
+// their heads, and the Marks drain is rank ordered).  The cursor result is
+// asserted against the independent block/RMQ result for every row, so the
+// monotone-cursor optimization cannot silently approximate.
+//
+// Independent direct suffix LCPs and predecessor bytes are still checked on
+// every emitted row.  The tiny gate compares complete bytes against a Python
+// suffix sort and against current production pfp_rows; the direct checks
+// localize any future mismatch to a formula/RMQ bug.
 #include <algorithm>
 #include <array>
 #include <cinttypes>
@@ -21,6 +36,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -33,6 +49,8 @@ struct RankRow { U start = 0, next = 0, pred = 256; }; // pred at this occurrenc
 struct Item { U id, off; };
 struct Row { uint32_t p, h, tag; };
 static_assert(sizeof(Phrase) == 24 && sizeof(Row) == 12);
+constexpr U INF = std::numeric_limits<U>::max();
+constexpr U WINDOW = 64; // reference exact-window width; parity holds for any width
 
 [[noreturn]] void die(const char* what) {
     std::fprintf(stderr, "row_stream: %s\n", what);
@@ -57,6 +75,94 @@ Row row(U p, U h, unsigned b) {
             0x80000000u | (uint32_t(h >> 32) << 20) | (uint32_t(p >> 32) << 9) | b};
 }
 
+// Exact adjacent-LCP column plus a two-level block range-min structure.
+// `adj[z]` is production aligned.get(z): previous_lcp(z+1), i.e. the LCP of
+// the upper suffixes at one-based ranks z+1 and z.  Thus
+// previous_lcp(s)=adj[s-1] and lce(a,b)=min adj[min(a,b),max(a,b)).
+struct Lcp {
+    static constexpr U B = 64;
+    U n = 0, m = 0;
+    const std::vector<RankRow>* rr = nullptr;
+    std::vector<U> adj, block, lg;
+    std::vector<std::vector<U>> sparse;
+
+    U position(U rank) const { return (*rr)[rank - 1].start; } // one-based rank
+    U previous_lcp(U rank) const { return adj.at(rank - 1); } // one-based rank
+
+    void build(U n_, const std::vector<RankRow>& rows) {
+        n = n_; m = rows.size(); rr = &rows;
+        adj.assign(m, 0);
+        for (U z = 1; z < m; ++z) {
+            const U a = rows[z].start, b = rows[z - 1].start;
+            U h = 0;
+            while (a + h < n && b + h < n && text_byte(a + h) == text_byte(b + h)) ++h;
+            adj[z] = h;
+        }
+        const U nb = (m + B - 1) / B;
+        block.assign(nb, INF);
+        for (U i = 0; i < m; ++i) block[i / B] = std::min(block[i / B], adj[i]);
+        lg.assign(nb + 1, 0);
+        for (U i = 2; i <= nb; ++i) lg[i] = lg[i / 2] + 1;
+        sparse.push_back(block);
+        for (U j = 1; (U(1) << j) <= nb; ++j) {
+            const auto& prev = sparse.back();
+            std::vector<U> cur(nb - (U(1) << j) + 1);
+            for (U i = 0; i < cur.size(); ++i) cur[i] = std::min(prev[i], prev[i + (U(1) << (j - 1))]);
+            sparse.push_back(std::move(cur));
+        }
+    }
+
+    const uint8_t* text = nullptr;
+    uint8_t text_byte(U p) const { return text[p]; }
+
+    // Exact minimum of adj[l,r).  Partial edge blocks are scanned; complete
+    // blocks use an O(1) sparse-table minimum over block minima.
+    U range_min(U l, U r) const {
+        check(l <= r && r <= m, "RMQ range");
+        U h = INF;
+        while (l < r && l % B) h = std::min(h, adj[l++]);
+        while (l < r && r % B) h = std::min(h, adj[--r]);
+        if (l < r) {
+            const U bl = l / B, br = r / B, len = br - bl, j = lg[len];
+            h = std::min(h, std::min(sparse[j][bl], sparse[j][br - (U(1) << j)]));
+        }
+        check(h != INF, "empty RMQ");
+        return h;
+    }
+    U lce(U a, U b) const {
+        if (!a || !b) return 0;
+        if (a == b) return n - position(a);
+        const U l = std::min(a, b), r = std::max(a, b);
+        return range_min(l, r);
+    }
+};
+
+struct Cursor {
+    bool started = false;
+    U next = 0, last = 0, run = INF;
+    void first(U s) { started = true; last = s; next = s; run = INF; }
+    // Query (last,s].  Valid only for strictly increasing s within one
+    // production group/call, which is the invariant being cross-checked.
+    U advance(const Lcp& lcp, U s) {
+        check(started && s > last, "cursor out of order");
+        while (next < s) { run = std::min(run, lcp.adj[next]); ++next; }
+        check(next == s && run != INF, "cursor range");
+        const U h = run;
+        run = INF; // the next query starts at s, not at the old last
+        last = s;
+        return h;
+    }
+};
+
+struct Stats {
+    U singleton_groups = 0, shared_groups = 0, singleton_rows = 0, shared_rows = 0;
+    U successor_backsteps = 0, union_successor_backsteps = 0;
+    U within_group_backsteps = 0, cross_group_backsteps = 0;
+    U within_union_backsteps = 0, cross_union_backsteps = 0;
+    U rmq_queries = 0, cursor_checks = 0, formula_rows = 0;
+    U window_paths = 0, window_passes = 0, window_rows = 0;
+};
+
 struct Former {
     std::vector<uint8_t> text;
     std::vector<U> ids, inv;
@@ -66,12 +172,15 @@ struct Former {
     U n = 0, m = 0, k = 0;
     std::vector<Word> words;
     std::vector<RankRow> rr;
-    U singleton_groups = 0, shared_groups = 0, singleton_rows = 0, shared_rows = 0;
-    U last_successor = 0, successor_backsteps = 0;
-    U last_union_successor = 0, union_successor_backsteps = 0;
+    Lcp lcp;
+    Stats st;
+    U last_successor = 0, last_union_successor = 0;
     bool have_successor = false, have_union_successor = false;
+    U previous_pos = 0;
+    U group_serial = 0;
+    FILE* trace = nullptr;
 
-    Former(const std::string& raw, const std::string& cols) {
+    Former(const std::string& raw, const std::string& cols, FILE* trace_out = nullptr) : trace(trace_out) {
         text = load<uint8_t>(raw);
         n = text.size();
         check(n > 0, "empty raw");
@@ -88,6 +197,8 @@ struct Former {
         vocab_storage = std::move(vb);
         vocab = vocab_storage.data();
         build_words_and_rows();
+        lcp.text = text.data();
+        lcp.build(n, rr);
     }
     std::vector<uint8_t> vocab_storage;
 
@@ -129,8 +240,7 @@ struct Former {
         check(p == n && !rr[prev - 1].next, "text coverage/END");
     }
 
-    // Same finite-reference order as lift.cpp View::compare.  No lower-level
-    // continuation is consulted until equal keys are merged by Psi.
+    // Same finite-reference order as lift.cpp View::compare.
     int compare(const Item& a, const Item& b) const {
         if (a.id == b.id && a.off == b.off) return 0;
         const U la = key_len(a.id, a.off), lb = key_len(b.id, b.off);
@@ -143,11 +253,152 @@ struct Former {
         return 0;
     }
 
-    U lcp(U a, U b) const {
+    U direct_lcp(U a, U b) const {
         check(a <= n && b <= n, "lcp position");
         U h = 0;
         while (a + h < n && b + h < n && text[a + h] == text[b + h]) ++h;
         return h;
+    }
+
+    // finite_emit64.hpp:58-61.  prev/key are finite spans; the proper-PREFIX
+    // case is legal only for the terminal EOF suffix, exactly as production.
+    U seam(const Item* prev, const Item& cur) const {
+        if (!prev) return 0;
+        const U la = key_len(prev->id, prev->off), lb = key_len(cur.id, cur.off);
+        if (!la) return 0;
+        const uint8_t* a = key(prev->id, prev->off);
+        const uint8_t* b = key(cur.id, cur.off);
+        U h = 0, len = std::min(la, lb);
+        while (h < len && a[h] == b[h]) ++h;
+        check((h == la && terminal(prev->id) && h < lb) || (h < len && a[h] < b[h]),
+              "unordered/split finite key seam");
+        return h;
+    }
+
+    void trace_row(U group, const char* kind, U call, U seq, U s, U local_previous,
+                   U p, U h, U b) {
+        if (!trace) return;
+        std::fprintf(trace, "%llu\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\n",
+                     (unsigned long long)group, kind, (unsigned long long)call,
+                     (unsigned long long)seq, (unsigned long long)s,
+                     (unsigned long long)local_previous, (unsigned long long)p,
+                     (unsigned long long)h, (unsigned long long)b);
+    }
+
+    // Emits one already-computed row and independently certifies its
+    // production-formula h and predecessor against direct text semantics.
+    void put(U p, U h, U b, U s, U group, const char* kind, U call, U seq, U local_previous) {
+        check(p < n, "real row position");
+        {
+            const U want_h = direct_lcp(previous_pos, p);
+            const U want_b = p ? text[p - 1] : 256;
+            if (h != want_h || b != want_b) {
+                std::fprintf(stderr, "row_stream: formula mismatch group=%llu kind=%s seq=%llu p=%llu h=%llu want_h=%llu b=%llu want_b=%llu previous_pos=%llu s=%llu\n",
+                             (unsigned long long)group, kind, (unsigned long long)seq,
+                             (unsigned long long)p, (unsigned long long)h,
+                             (unsigned long long)want_h, (unsigned long long)b,
+                             (unsigned long long)want_b, (unsigned long long)previous_pos,
+                             (unsigned long long)s);
+                die("production LCP/predecessor formula differs from direct text");
+            }
+            ++st.formula_rows;
+        }
+        Row r = row(p, h, unsigned(b));
+        check(std::fwrite(&r, sizeof(r), 1, out_file) == 1, "row write");
+        ++rows;
+        previous_pos = p;
+        trace_row(group, kind, call, seq, s, local_previous, p, h, b);
+    }
+
+    FILE* out_file = nullptr;
+    U rows = 0;
+
+    // All shared-class occurrences, in the production order (small head
+    // merge at <=16 occurrences, Marks rank drain above that).
+    struct Occ { U s, at, id, off; };
+    std::vector<Occ> shared_order(const std::vector<Item>& items, U i, U j) const {
+        struct Cur { U id, off, at, end; };
+        std::vector<Cur> cur;
+        cur.reserve(j - i);
+        U num = 0;
+        for (U t = i; t < j; ++t) {
+            auto [id, off] = items[t];
+            cur.push_back({id, off, words[id].begin, words[id + 1].begin});
+            num += words[id + 1].begin - words[id].begin;
+        }
+        std::vector<Occ> out;
+        out.reserve(num);
+        if (num <= 16) {
+            while (!cur.empty()) {
+                U best = 0;
+                for (U t = 1; t < cur.size(); ++t)
+                    if (rr[cur[t].at].next < rr[cur[best].at].next) best = t;
+                auto& c = cur[best];
+                out.push_back({rr[c.at].next, c.at, c.id, c.off});
+                if (++c.at == c.end) cur.erase(cur.begin() + best);
+            }
+        } else {
+            for (auto& c : cur)
+                for (U at = c.at; at < c.end; ++at) out.push_back({rr[at].next, at, c.id, c.off});
+            std::sort(out.begin(), out.end(), [](const Occ& a, const Occ& b) { return a.s < b.s; });
+        }
+        for (U t = 1; t < out.size(); ++t) check(out[t - 1].s < out[t].s, "duplicate/unordered successor in union");
+        return out;
+    }
+
+    // Production union_group/exact_windows formulas.  When window is true the
+    // same occurrences are visited in [lo,hi) rank passes and first_lcp is
+    // carried across passes, as exact_windows does.  Both modes must produce
+    // identical rows; the caller compares them.
+    std::vector<Row> shared_rows(const std::vector<Occ>& occ, const Item& key_item,
+                                 U h0, bool window, U& passes) {
+        const U left = key_len(key_item.id, key_item.off) - 8;
+        std::vector<Row> out;
+        out.reserve(occ.size());
+        U previous = 0, first_lcp = h0;
+        Cursor cursor;
+        bool have_first = false;
+        passes = 0;
+        auto emit_one = [&](const Occ& o) {
+            U h = first_lcp;
+            if (previous) {
+                const U aligned = o.s == previous + 1 ? lcp.previous_lcp(o.s) : lcp.lce(previous, o.s);
+                ++st.rmq_queries;
+                check(cursor.started, "cursor start");
+                const U swept = cursor.advance(lcp, o.s);
+                check(swept == aligned, "per-group cursor differs from exact RMQ");
+                ++st.cursor_checks;
+                check(aligned >= 8, "tie continuations miss trigger");
+                h = left + aligned;
+            }
+            const U p = rr[o.at].start + o.off;
+            const U b = o.off ? key(o.id, o.off)[-1] : rr[o.at].pred;
+            out.push_back(row(p, h, unsigned(b)));
+            if (!have_first) { cursor.first(o.s); have_first = true; }
+            previous = o.s;
+        };
+        if (!window) {
+            ++passes;
+            for (const auto& o : occ) emit_one(o);
+            return out;
+        }
+        U at = 0, lo = 1;
+        while (at < occ.size()) {
+            check(lo && lo <= m, "window bounds");
+            const U hi = std::min(m + 1, lo + WINDOW);
+            U end = at;
+            while (end < occ.size() && occ[end].s < hi) ++end;
+            if (end == at) { // production scans the descriptors, then jumps lo to next
+                lo = occ[at].s;
+                ++passes;
+                continue;
+            }
+            for (U t = at; t < end; ++t) emit_one(occ[t]);
+            ++passes;
+            at = end;
+            if (at < occ.size()) lo = occ[at].s;
+        }
+        return out;
     }
 
     void form(const std::string& output) {
@@ -158,87 +409,129 @@ struct Former {
         }
         auto cmp = [&](const Item& a, const Item& b) { return compare(a, b) < 0; };
         std::sort(items.begin(), items.end(), cmp);
-        FILE* out = std::fopen(output.c_str(), "wb");
-        check(out != nullptr, "create output");
-        U previous = n, rows = 0;
-        auto emit = [&](U p, U h, U b) {
-            check(p < n, "real row position");
-            Row r = row(p, h, unsigned(b));
-            check(std::fwrite(&r, sizeof(r), 1, out) == 1, "row write");
-            ++rows;
-        };
+        out_file = std::fopen(output.c_str(), "wb");
+        check(out_file != nullptr, "create output");
+        U previous_key = 0; // 0 = no predecessor; seam is zero
+        Item previous_item{};
         // Sentinel first, exactly like finite_emit64.hpp: row(n,0,end_predecessor).
         const U end_pred = vocab[vo[ids[m - 1]] + refs[ids[m - 1]].stride - 1];
         Row first = row(n, 0, end_pred);
-        check(std::fwrite(&first, sizeof(first), 1, out) == 1, "sentinel write");
+        check(std::fwrite(&first, sizeof(first), 1, out_file) == 1, "sentinel write");
         ++rows;
+        previous_pos = n;
         for (U i = 0; i < items.size();) {
             U j = i + 1;
             while (j < items.size() && !compare(items[i], items[j])) ++j;
+            const U group = ++group_serial;
+            const U call = group;
+            const U h0 = seam(previous_key ? &previous_item : nullptr, items[i]);
+            previous_key = 1;
+            previous_item = items[i];
             if (j == i + 1) {
-                ++singleton_groups;
+                ++st.singleton_groups;
                 const auto [id, off] = items[i];
-                for (U r = words[id].begin; r < words[id + 1].begin; ++r) {
-                    const U p = rr[r].start + off;
-                    const U b = off ? key(id, off)[-1] : rr[r].pred;
-                    const U h = lcp(previous, p);
-                    if (have_successor && rr[r].next < last_successor) ++successor_backsteps;
-                    have_successor = true; last_successor = rr[r].next;
-                    emit(p, h, b);
-                    previous = p;
-                    ++singleton_rows;
+                const U begin = words[id].begin, end = words[id + 1].begin;
+                U local_previous = 0;
+                bool have_local = false;
+                U seq = 0;
+                for (U at = begin; at < end; ++at, ++seq) {
+                    const U rank = at + 1;
+                    const U s = rr[at].next;
+                    if (have_successor && s < last_successor) ++st.successor_backsteps;
+                    if (!seq && have_successor && s < last_successor) ++st.cross_group_backsteps;
+                    if (seq && have_local && s < local_previous) ++st.within_group_backsteps;
+                    have_successor = true; last_successor = s;
+                    const U prior_s = have_local ? local_previous : 0;
+                    have_local = true; local_previous = s;
+                    const U p = rr[at].start + off;
+                    const U b = off ? key(id, off)[-1] : rr[at].pred;
+                    U h = h0;
+                    if (rank > begin + 1) {
+                        const U aligned = lcp.previous_lcp(rank); // direct adjacent upper LCP
+                        check(aligned >= off, "unmatched singleton prefix");
+                        h = aligned - off;
+                        ++st.rmq_queries;
+                    }
+                    put(p, h, b, s, group, "singleton", call, seq, prior_s);
+                    ++st.singleton_rows;
                 }
             } else {
-                ++shared_groups;
-                struct Cursor { U id, off, at, end; };
-                std::vector<Cursor> cur;
-                cur.reserve(j - i);
-                for (U t = i; t < j; ++t) {
-                    auto [id, off] = items[t];
-                    cur.push_back({id, off, words[id].begin, words[id + 1].begin});
-                }
-                while (!cur.empty()) {
-                    U best = 0;
-                    for (U t = 1; t < cur.size(); ++t)
-                        if (rr[cur[t].at].next < rr[cur[best].at].next) best = t;
-                    auto& c = cur[best];
-                    const U r = c.at, p = rr[r].start + c.off;
-                    const U b = c.off ? key(c.id, c.off)[-1] : rr[r].pred;
-                    const U h = lcp(previous, p);
-                    if (have_successor && rr[r].next < last_successor) ++successor_backsteps;
-                    have_successor = true; last_successor = rr[r].next;
-                    if (have_union_successor && rr[r].next < last_union_successor) ++union_successor_backsteps;
-                    have_union_successor = true; last_union_successor = rr[r].next;
-                    emit(p, h, b);
-                    previous = p;
-                    ++shared_rows;
-                    if (++c.at == c.end) cur.erase(cur.begin() + best);
+                ++st.shared_groups;
+                const std::vector<Occ> occ = shared_order(items, i, j);
+                U passes = 0;
+                std::vector<Row> union_rows = shared_rows(occ, items[i], h0, false, passes);
+                U window_passes = 0;
+                std::vector<Row> window_rows = shared_rows(occ, items[i], h0, true, window_passes);
+                check(union_rows.size() == window_rows.size() &&
+                      !std::memcmp(union_rows.data(), window_rows.data(), union_rows.size() * sizeof(Row)),
+                      "exact-window path differs from union path");
+                ++st.window_paths;
+                st.window_passes += window_passes;
+                st.window_rows += window_rows.size();
+                U local_previous = 0;
+                bool have_local = false;
+                for (U t = 0; t < occ.size(); ++t) {
+                    const U s = occ[t].s;
+                    if (have_successor && s < last_successor) ++st.successor_backsteps;
+                    if (!t && have_successor && s < last_successor) ++st.cross_group_backsteps;
+                    if (t && have_local && s < local_previous) ++st.within_group_backsteps;
+                    if (have_union_successor && s < last_union_successor) ++st.union_successor_backsteps;
+                    if (!t && have_union_successor && s < last_union_successor) ++st.cross_union_backsteps;
+                    if (t && have_local && s < local_previous) ++st.within_union_backsteps;
+                    have_successor = true; last_successor = s;
+                    have_union_successor = true; last_union_successor = s;
+                    const U prior_s = have_local ? local_previous : 0;
+                    have_local = true; local_previous = s;
+                    const Row r = union_rows[t];
+                    put(r.p, r.h, r.tag & 511, s, group, "union", call, t, prior_s);
+                    ++st.shared_rows;
                 }
             }
             i = j;
         }
-        check(std::fclose(out) == 0, "close output");
+        check(std::fclose(out_file) == 0, "close output");
+        out_file = nullptr;
         check(rows == n + 1, "row census");
         std::fprintf(stderr,
             "ROW_STREAM n=%" PRIu64 " parse_occurrences=%" PRIu64 " types=%" PRIu64
             " descriptors=%zu singleton_groups=%" PRIu64 " shared_groups=%" PRIu64
             " singleton_rows=%" PRIu64 " shared_rows=%" PRIu64 " rows=%" PRIu64
             " successor_backsteps=%" PRIu64 " union_successor_backsteps=%" PRIu64
+            " within_group_backsteps=%" PRIu64 " cross_group_backsteps=%" PRIu64
+            " within_union_backsteps=%" PRIu64 " cross_union_backsteps=%" PRIu64
+            " rmq_queries=%" PRIu64 " cursor_checks=%" PRIu64
+            " formula_rows=%" PRIu64 " formula_mismatch=0"
+            " exact_window_paths=%" PRIu64 " exact_window_passes=%" PRIu64
+            " exact_window_rows=%" PRIu64
             " inverse_writes=0 row_bytes=%" PRIu64 "\n",
-            n, m, k, items.size(), singleton_groups, shared_groups,
-            singleton_rows, shared_rows, rows, successor_backsteps,
-            union_successor_backsteps, rows * sizeof(Row));
-        check(singleton_rows + shared_rows == n, "class coverage");
+            n, m, k, items.size(), st.singleton_groups, st.shared_groups,
+            st.singleton_rows, st.shared_rows, rows,
+            st.successor_backsteps, st.union_successor_backsteps,
+            st.within_group_backsteps, st.cross_group_backsteps,
+            st.within_union_backsteps, st.cross_union_backsteps,
+            st.rmq_queries, st.cursor_checks,
+            st.formula_rows, st.window_paths, st.window_passes,
+            st.window_rows, rows * sizeof(Row));
+        check(st.singleton_rows + st.shared_rows == n, "class coverage");
+        check(st.within_group_backsteps == 0 && st.within_union_backsteps == 0,
+              "successor ranks are not monotone within a production group");
     }
 };
 }
 
 int main(int argc, char** argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: row_stream RAW PRIVATE_COLUMNS OUTPUT.row43\n");
+    if (argc != 4 && argc != 5) {
+        std::fprintf(stderr, "usage: row_stream RAW PRIVATE_COLUMNS OUTPUT.row43 [TRACE.tsv]\n");
         return 2;
     }
-    Former f(argv[1], argv[2]);
+    FILE* trace = nullptr;
+    if (argc == 5) {
+        trace = std::fopen(argv[4], "w");
+        if (!trace) return 2;
+        std::fprintf(trace, "group\tkind\tcall\tseq\ts\tlocal_previous\tp\th\tb\n");
+    }
+    Former f(argv[1], argv[2], trace);
     f.form(argv[3]);
+    if (trace) std::fclose(trace);
     return 0;
 }

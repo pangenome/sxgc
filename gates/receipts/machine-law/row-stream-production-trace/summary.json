@@ -1,0 +1,23 @@
+{
+  "overlap": {
+    "calls": 11,
+    "by_kind": {
+      "union": 11
+    },
+    "rows": 44,
+    "within_call_backsteps": 0,
+    "cross_call_backsteps": 10,
+    "shared_subsequence_backsteps": 10
+  },
+  "equality-window": {
+    "calls": 254,
+    "by_kind": {
+      "union": 242,
+      "exact": 12
+    },
+    "rows": 6628,
+    "within_call_backsteps": 0,
+    "cross_call_backsteps": 252,
+    "shared_subsequence_backsteps": 253
+  }
+}
