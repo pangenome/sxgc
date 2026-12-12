@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "/home/erikg/sxgc/gates/prototypes/row-ranges/range_driver.py", line 321, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/erikg/sxgc/gates/prototypes/row-ranges/range_driver.py", line 250, in main
+    launched = list(pool.map(one, enumerate(ranges)))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/erikg/sxgc/gates/prototypes/row-ranges/range_driver.py", line 244, in one
+    timing = run_timed(cmd, frag_dir / f'range.{i}.log',
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/erikg/sxgc/gates/prototypes/row-ranges/range_driver.py", line 104, in run_timed
+    raise RuntimeError(f'rc={p.returncode}: {cmd}\nsee {log_path}\n' +
+RuntimeError: rc=134: ['taskset', '-c', '44-47', PosixPath('/tmp/row_ranges'), PosixPath('/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw'), PosixPath('/tmp/rsbounded100/columns'), PosixPath('/tmp/rowranges-100m-w4-vm576m/fragments/range.0.row43')]
+see /tmp/rowranges-100m-w4-vm576m/fragments/range.0.log
+terminate called after throwing an instance of 'std::bad_alloc'
+  what():  std::bad_alloc
+

@@ -1,0 +1,28 @@
+PASS one expected per-row p/h/b and predecessor/LCP exact rows=2
+PASS one ranges=1 workers=4 rows=2 runs=2 sha256=f9711b3dcf7150c52a72459dea4ff00b0dee7b289b6099e225cf81676281bec2
+  JOB_DUMP path=/tmp/row-ranges-tiny-fn6bpqu4/jobs.bin jobs=1 descriptors=1 n=1 m=1 k=1 slots=1 bands=1 descriptor_bytes=8 job_header_bytes=64 exact_jobs=0 scans=0 plan_exact=0
+PASS nul-high expected per-row p/h/b and predecessor/LCP exact rows=4
+PASS nul-high ranges=2 workers=4 rows=4 runs=4 sha256=4250c5b2f9394b97daab25adffd9a56acbc7d02e9794e4ad6a5c10181f44df0b
+  JOB_DUMP path=/tmp/row-ranges-tiny-iakt8wgn/jobs.bin jobs=2 descriptors=3 n=3 m=1 k=1 slots=3 bands=2 descriptor_bytes=24 job_header_bytes=128 exact_jobs=0 scans=0 plan_exact=0
+PASS dense-a expected per-row p/h/b and predecessor/LCP exact rows=130
+PASS dense-a ranges=5 workers=4 rows=130 runs=2 sha256=63e5d1e3e4a7a470209262c5dbec123eaef592b3a958b50c25e9acc757b6c1f6
+  JOB_DUMP path=/tmp/row-ranges-tiny-dqqqoei4/jobs.bin jobs=65 descriptors=129 n=129 m=1 k=1 slots=129 bands=65 descriptor_bytes=1032 job_header_bytes=4160 exact_jobs=0 scans=0 plan_exact=0
+PASS dense-comma expected per-row p/h/b and predecessor/LCP exact rows=136
+PASS dense-comma ranges=5 workers=4 rows=136 runs=2 sha256=172c031d022a25433f5aa491490a4bc5d57fc0e2c8fbab281d1d1386ecb3a3a9
+  JOB_DUMP path=/tmp/row-ranges-tiny-lvkldnbc/jobs.bin jobs=5 descriptors=9 n=135 m=128 k=2 slots=9 bands=5 descriptor_bytes=72 job_header_bytes=320 exact_jobs=0 scans=0 plan_exact=0
+PASS overlap expected per-row p/h/b and predecessor/LCP exact rows=82
+PASS overlap ranges=5 workers=4 rows=82 runs=5 sha256=7d93c19f64be31a4fefc356d29ba800d7c1061f8ec98469437a1c0dd1238601b
+  JOB_DUMP path=/tmp/row-ranges-tiny-cihqr6om/jobs.bin jobs=8 descriptors=49 n=81 m=5 k=3 slots=49 bands=8 descriptor_bytes=392 job_header_bytes=512 exact_jobs=0 scans=0 plan_exact=0
+PASS random expected per-row p/h/b and predecessor/LCP exact rows=8193
+PASS random ranges=2 workers=4 rows=8193 runs=8166 sha256=21c51374865e3dfa01ef4e9be155005a96619959d6928ca7d033e7d81585d9ab
+  JOB_DUMP path=/tmp/row-ranges-tiny-qc9nvjlk/jobs.bin jobs=2 descriptors=8192 n=8192 m=265 k=265 slots=8192 bands=2 descriptor_bytes=65536 job_header_bytes=128 exact_jobs=0 scans=0 plan_exact=0
+PASS shared-representatives expected per-row p/h/b and predecessor/LCP exact rows=1332
+PASS shared-representatives ranges=3 workers=4 rows=1332 runs=84 sha256=f61dbd9069a187c39c99e11d1cb96695bc49c0461201baf34307f1c42445e9d1
+  JOB_DUMP path=/tmp/row-ranges-tiny-7sga0uqa/jobs.bin jobs=3 descriptors=1331 n=1331 m=77 k=77 slots=1331 bands=3 descriptor_bytes=10648 job_header_bytes=192 exact_jobs=0 scans=0 plan_exact=0
+PASS equality-window expected per-row p/h/b and predecessor/LCP exact rows=11785
+PASS equality-window ranges=12 workers=4 rows=11785 runs=1046 sha256=2571750cdac556f4507ce30cd678d833cd4a7c5554748838aa96d4f0e61dcc3d
+  JOB_DUMP path=/tmp/row-ranges-tiny-galwf5ws/jobs.bin jobs=55 descriptors=11602 n=11784 m=659 k=645 slots=356 bands=55 descriptor_bytes=92816 job_header_bytes=3520 exact_jobs=12 scans=12 plan_exact=12
+PASS dense-ties expected per-row p/h/b and predecessor/LCP exact rows=3920
+PASS dense-ties ranges=5 workers=4 rows=3920 runs=13 sha256=2494291df5b496a330df51bf1e1e558b657dd9c81e195b1c20943b10d1941199
+  JOB_DUMP path=/tmp/row-ranges-tiny-ugcea2ac/jobs.bin jobs=1541 descriptors=3919 n=3919 m=1 k=1 slots=3919 bands=1541 descriptor_bytes=31352 job_header_bytes=98624 exact_jobs=0 scans=0 plan_exact=0
+PASS all 9 tiny range fixtures (workers=4, independent references)

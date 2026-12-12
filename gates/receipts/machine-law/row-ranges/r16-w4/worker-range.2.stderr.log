@@ -1,0 +1,1 @@
+ROW_RANGE jobs=22..28 rows=7015081 row_base=12719059 row_bytes=84180972 runs=4792302 first_byte=110 last_byte=32 sha256=64c790b7a422923593a15378265a7a51bd971967ad7a54d5ca20be9dcb3e5de4 summary=/tmp/rowranges-100m-r16/fragments/range.2.json

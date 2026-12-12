@@ -1,0 +1,46 @@
+PASS one bounded per-row p/h/b and predecessor/LCP exact rows=2
+PASS one bounded trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS one production pfp_rows exact
+PASS one bounded bytes=1 rows=2 sha256=f9711b3dcf7150c52a72459dea4ff00b0dee7b289b6099e225cf81676281bec2 jobs=1 max_job_descriptors=1 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-kel4dq8_/jobs.bin jobs=1 descriptors=1 n=1 m=1 k=1 slots=1 bands=1 descriptor_bytes=8 job_header_bytes=64 exact_jobs=0 scans=0 plan_exact=0
+PASS nul-high bounded per-row p/h/b and predecessor/LCP exact rows=4
+PASS nul-high bounded trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS nul-high production pfp_rows exact
+PASS nul-high bounded bytes=3 rows=4 sha256=4250c5b2f9394b97daab25adffd9a56acbc7d02e9794e4ad6a5c10181f44df0b jobs=2 max_job_descriptors=2 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-4jpqttmi/jobs.bin jobs=2 descriptors=3 n=3 m=1 k=1 slots=3 bands=2 descriptor_bytes=24 job_header_bytes=128 exact_jobs=0 scans=0 plan_exact=0
+PASS dense-a bounded per-row p/h/b and predecessor/LCP exact rows=130
+PASS dense-a bounded trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-a production pfp_rows exact
+PASS dense-a bounded bytes=129 rows=130 sha256=63e5d1e3e4a7a470209262c5dbec123eaef592b3a958b50c25e9acc757b6c1f6 jobs=65 max_job_descriptors=65 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-ki162mjg/jobs.bin jobs=65 descriptors=129 n=129 m=1 k=1 slots=129 bands=65 descriptor_bytes=1032 job_header_bytes=4160 exact_jobs=0 scans=0 plan_exact=0
+PASS dense-comma bounded per-row p/h/b and predecessor/LCP exact rows=136
+PASS dense-comma bounded trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-comma production pfp_rows exact
+PASS dense-comma bounded bytes=135 rows=136 sha256=172c031d022a25433f5aa491490a4bc5d57fc0e2c8fbab281d1d1386ecb3a3a9 jobs=5 max_job_descriptors=5 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-vc6s13ac/jobs.bin jobs=5 descriptors=9 n=135 m=128 k=2 slots=9 bands=5 descriptor_bytes=72 job_header_bytes=320 exact_jobs=0 scans=0 plan_exact=0
+PASS overlap bounded per-row p/h/b and predecessor/LCP exact rows=82
+PASS overlap bounded trace: per-group s strictly increasing; all 15 backsteps cross group boundaries (10 in the union-only subsequence)
+PASS overlap production pfp_rows exact
+PASS overlap bounded bytes=81 rows=82 sha256=7d93c19f64be31a4fefc356d29ba800d7c1061f8ec98469437a1c0dd1238601b jobs=8 max_job_descriptors=24 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-oej3xd9f/jobs.bin jobs=8 descriptors=49 n=81 m=5 k=3 slots=49 bands=8 descriptor_bytes=392 job_header_bytes=512 exact_jobs=0 scans=0 plan_exact=0
+PASS random bounded per-row p/h/b and predecessor/LCP exact rows=8193
+PASS random bounded trace: per-group s strictly increasing; all 4058 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS random production pfp_rows exact
+PASS random bounded bytes=8192 rows=8193 sha256=21c51374865e3dfa01ef4e9be155005a96619959d6928ca7d033e7d81585d9ab jobs=2 max_job_descriptors=4096 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-p_4nr_sl/jobs.bin jobs=2 descriptors=8192 n=8192 m=265 k=265 slots=8192 bands=2 descriptor_bytes=65536 job_header_bytes=128 exact_jobs=0 scans=0 plan_exact=0
+PASS shared-representatives bounded per-row p/h/b and predecessor/LCP exact rows=1332
+PASS shared-representatives bounded trace: per-group s strictly increasing; all 70 backsteps cross group boundaries (11 in the union-only subsequence)
+PASS shared-representatives production pfp_rows exact
+PASS shared-representatives bounded bytes=1331 rows=1332 sha256=f61dbd9069a187c39c99e11d1cb96695bc49c0461201baf34307f1c42445e9d1 jobs=3 max_job_descriptors=648 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-ghtp7053/jobs.bin jobs=3 descriptors=1331 n=1331 m=77 k=77 slots=1331 bands=3 descriptor_bytes=10648 job_header_bytes=192 exact_jobs=0 scans=0 plan_exact=0
+PASS equality-window bounded per-row p/h/b and predecessor/LCP exact rows=11785
+PASS equality-window bounded trace: per-group s strictly increasing; all 1079 backsteps cross group boundaries (253 in the union-only subsequence)
+PASS equality-window production pfp_rows exact
+PASS equality-window bounded bytes=11784 rows=11785 sha256=2571750cdac556f4507ce30cd678d833cd4a7c5554748838aa96d4f0e61dcc3d jobs=55 max_job_descriptors=498 exact_jobs=12
+  JOB_DUMP path=/tmp/row-stream-bounded-eu7ve2k2/jobs.bin jobs=55 descriptors=11602 n=11784 m=659 k=645 slots=356 bands=55 descriptor_bytes=92816 job_header_bytes=3520 exact_jobs=12 scans=12 plan_exact=12
+PASS dense-ties bounded per-row p/h/b and predecessor/LCP exact rows=3920
+PASS dense-ties bounded trace: per-group s strictly increasing; all 0 backsteps cross group boundaries (0 in the union-only subsequence)
+PASS dense-ties production pfp_rows exact
+PASS dense-ties bounded bytes=3919 rows=3920 sha256=2494291df5b496a330df51bf1e1e558b657dd9c81e195b1c20943b10d1941199 jobs=1541 max_job_descriptors=1960 exact_jobs=0
+  JOB_DUMP path=/tmp/row-stream-bounded-uybldgnn/jobs.bin jobs=1541 descriptors=3919 n=3919 m=1 k=1 slots=3919 bands=1541 descriptor_bytes=31352 job_header_bytes=98624 exact_jobs=0 scans=0 plan_exact=0
+PASS all bounded fixtures descriptors=25235 jobs=1682

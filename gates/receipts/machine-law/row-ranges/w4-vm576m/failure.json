@@ -1,0 +1,11 @@
+{
+  "status": "EXPECTED_FAILURE",
+  "vm_mib": 576,
+  "workers": 4,
+  "ranges": 4,
+  "partition": [[0, 32], [32, 52], [52, 74], [74, 96]],
+  "returncode": 134,
+  "symptom": "std::bad_alloc while constructing the dense reference columns, before the first range row",
+  "evidence": "driver.log and /tmp/rowranges-100m-w4-vm576m/fragments/range.*.log",
+  "note": "640 MiB succeeds with the same partition and inputs; 576 MiB is the measured failing ceiling. This is an address-space limit, not a row mismatch."
+}

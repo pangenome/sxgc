@@ -1,0 +1,9 @@
+PASS w1: workers=1 ranges=1 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w2: workers=2 ranges=2 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w4: workers=4 ranges=4 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS r16-w4: workers=4 ranges=16 rows=100000504 bytes=1200006048 runs=38647521 continued=3 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w4-vm1g: workers=4 ranges=4 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w4-vm768m: workers=4 ranges=4 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w4-vm640m: workers=4 ranges=4 rows=100000504 bytes=1200006048 runs=38647521 continued=0 sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+PASS w4-vm576m: expected RLIMIT_AS failure recorded, not a row mismatch
+ALL RECEIPT AUDITS PASS
