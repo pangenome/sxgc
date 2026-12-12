@@ -3755,9 +3755,14 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     // unchanged: the whole stream is n+1 rows including the END row.
     //   XSA_CTX_ROWS=<rows>       the group's row count
     //   XSA_CTX_ROWS=<A>:<B>      the global rank range it covers
-    // A range build retains the trie and writes a MERGEABLE PARTIAL (I1); with
-    // XSA_CTX_MERGE_IN=<partial> the adjacent lower range's partial is merged in
-    // first, so the two ranges together yield the payload of the whole range.
+    // A range build writes a COMPACT MERGEABLE PARTIAL: `set_window` retains
+    // every supported node plus the two boundary paths, so the partial is
+    // O(member + boundary) rather than the whole trie. `FoldAcc::fold` merges
+    // these with window semantics, and the final `finish` is the one-shot member
+    // byte stream. With XSA_CTX_MERGE_IN=<partial> the adjacent lower range's
+    // partial is merged in first, so the two ranges together yield the same
+    // combined member payload the full-slice route produced; `merge_slices`
+    // folds with the compact semantics now too.
     let range = std::env::var("XSA_CTX_ROWS").ok();
     let bad = |v: &str| io::Error::new(io::ErrorKind::InvalidData, format!("XSA_CTX_ROWS={v}"));
     let (first_row, left_hint) = match range.as_deref() {
@@ -3774,8 +3779,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         None => (0, n as u64 + 1),
     };
     if range.is_some() {
-        trie.set_first_row(first_row);
-        trie.set_slice();
+        trie.set_window(first_row);
     }
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
@@ -3834,10 +3838,12 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         profile.report(left_hint, feed_s);
     }
     let payload = if range.is_some() {
-        let part = trie.finish_slice(left_hint, n as u64);
+        let part = trie.finish_window(left_hint, n as u64);
         match std::env::var_os("XSA_CTX_MERGE_IN") {
-            Some(path) => ctx::merge_slices(&std::fs::read(&path)?, &part),
-            None => part,
+            // `merge_slices` folds with the compact `FoldAcc::fold` semantics and
+            // emits the combined member, so a compact upper window is valid here.
+            Some(path) => ctx::merge_slices(&std::fs::read(&path)?, &part.encode()),
+            None => part.encode(),
         }
     } else {
         trie.finish(left_hint, n as u64).0

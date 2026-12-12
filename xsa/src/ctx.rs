@@ -1763,8 +1763,17 @@ impl FoldAcc {
 
     /// Fold the NEXT band's partial in, in band order. The partial must be the one
     /// whose rows follow every row already accumulated.
+    ///
+    /// THE CROSS-PROCESS FOLD IS COMPACT. A shard partial written by
+    /// `Builder::finish_window` (or by an older `finish_slice`, which is a
+    /// superset) is merged with the same `fold_window` semantics as the in-process
+    /// bounded-window consumers: once the two edge paths meet, an interior node
+    /// below `min_support` can never recur, so it is dropped and its count stays on
+    /// the incoming edge exactly as the serial builder leaves it. The accumulator
+    /// therefore stays O(member + boundary), not O(corpus), while `finish` still
+    /// emits the one-shot member bytes.
     pub fn fold(&mut self, part: &[u8]) {
-        self.fold_tree(&decode_slice(part));
+        self.fold_window(FoldAcc { par: decode_slice(part) });
     }
 
     fn fold_tree(&mut self, s: &Slice) {
@@ -1794,9 +1803,15 @@ impl FoldAcc {
         self.par.rows = rows;
     }
 
-    // In-process adjacent windows: no encode/decode of XSLICE02. Once the
-    // two edge paths meet, unsupported interior nodes cannot recur. Keep the
-    // count on their incoming edge, just as Builder::close_one does.
+    /// Join the NEXT adjacent bounded window and compact the result. This is the
+    /// in-memory half of the cross-process bridge (`fold` decodes the neighbour
+    /// first), and the same operation the in-process windowed consumers use.
+    ///
+    /// Once the two edge paths meet, an unsupported interior node cannot recur in
+    /// any later window. Keep the count on its incoming edge, just as
+    /// `Builder::close_one` does, and retain both edge paths: the right one is the
+    /// next window's shared chain, and the left one keeps a fold of full slices
+    /// byte-compatible with a one-shot build.
     pub fn fold_window(&mut self, next: FoldAcc) {
         self.fold_tree(&next.par);
         drop(next);
@@ -1825,9 +1840,9 @@ impl FoldAcc {
         tree.dstore=docs;
     }
 
-    /// The accumulator in the partial's own format, for a scratch file: every node and
-    /// every document accumulator, so what a later band folds into is the same tree a
-    /// fold over all the bands at once holds.
+    /// The accumulator in the partial's own format, for a scratch file: every node
+    /// the compact window law retains, with its document accumulator, so a resumed
+    /// fold continues from exactly the tree the in-memory accumulator holds.
     pub fn encode(&self) -> Vec<u8> {
         encode_slice(&self.par)
     }
@@ -5652,6 +5667,11 @@ pub fn selftest() {
 mod fold_tests {
     use super::*;
 
+    fn roundtrip(acc: FoldAcc) -> FoldAcc {
+        let bytes = acc.encode();
+        FoldAcc::resume(&bytes).expect("a compact accumulator this type wrote resumes")
+    }
+
     /// A band's mergeable partial: rows `lo..hi` of `order`, fed in sorted order, cut
     /// at the corpus end (`avail` = the rest of the text, so no document boundary).
     fn band(text: &[u8], order: &[u64], lo: usize, hi: usize, depth: usize, min_support: u64) -> Vec<u8> {
@@ -5665,6 +5685,60 @@ mod fold_tests {
             b.feed(p, rem, rem.max(1), 0);
         }
         b.finish_slice((hi - lo) as u64, text.len() as u64)
+    }
+
+    /// Cross-process shards write a compact window, encode it, and decode it before
+    /// the next band folds in. Exercise that exact path and the one-shot merge:
+    /// neither an accumulator round trip nor a different fold schedule may drift
+    /// from the serial member.
+    #[test]
+    fn compact_windows_through_scratch_match_serial() {
+        let mut rng = 7u64;
+        let seed: Vec<u8> = (0..3500).map(|_| {
+            rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17;
+            b"ACGT"[(rng % 4) as usize]
+        }).collect();
+        let text = [seed.as_slice(), &seed[..2000], &seed[111..2400]].concat();
+        let order = suffix_order(&text);
+        let feed = |b: &mut Builder, positions: &[u64]| {
+            for &p in positions {
+                let tail = &text[p as usize..];
+                let avail = if tail.is_empty() { u64::MAX } else { (53-p%53).min(tail.len() as u64) };
+                b.feed(tail, tail.len() as u64, avail, (p/53) as u32);
+            }
+        };
+        for support in [3, 29, 1000] {
+            let mut serial = Builder::new(8, support, 3);
+            serial.set_boundary_aware();
+            feed(&mut serial, &order);
+            let want = serial.finish(order.len() as u64, text.len() as u64).0;
+            for step in [37, 444] {
+                let parts: Vec<Vec<u8>> = order.chunks(step).enumerate().map(|(i, rows)| {
+                    let lo = i * step;
+                    let mut b = Builder::new(8, support, 3);
+                    b.set_boundary_aware();
+                    b.set_window(lo as u64);
+                    feed(&mut b, rows);
+                    b.finish_window(rows.len() as u64, text.len() as u64).encode()
+                }).collect();
+                let refs: Vec<&[u8]> = parts.iter().map(|p| p.as_slice()).collect();
+                assert_eq!(merge_partials(&refs), want,
+                    "encoded one-shot merge at step {step} support {support}");
+                let mut acc: Option<FoldAcc> = None;
+                for part in &parts {
+                    acc = Some(match acc {
+                        None => roundtrip(FoldAcc::start(part)),
+                        Some(previous) => {
+                            let mut next = roundtrip(previous);
+                            next.fold(part);
+                            roundtrip(next)
+                        }
+                    });
+                }
+                assert_eq!(acc.unwrap().finish(), want,
+                    "scratch-round-tripped fold at step {step} support {support}");
+            }
+        }
     }
 
     #[test]
