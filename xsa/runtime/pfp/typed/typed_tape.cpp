@@ -36,12 +36,8 @@ void scan(File& raw, Typed& out, File* histogram, const fs::path& dir){
 // A logical overflow bin may be arbitrarily large. No physical segment exceeds
 // the target, except a single indivisible record (at most UINT32_MAX+15 bytes).
 struct Segments {
-    // This counts live directory entries, not open files. Closed generations
-    // still own inodes and partial blocks until a reader retires them. The
-    // limit is a resource guard, not a correctness bound: a 10 GB corpus can
-    // populate the full 16-bit prefix fanout (65,536 bins) plus active parents.
-    // The default leaves several-fold headroom over that space; a fixture may
-    // lower it (XSA_TYPED_MAX_LIVE_SEGMENTS) to exercise the refusal cheaply.
+    // Even a closed bin owns all its physical parts until a reader retires
+    // them. Limit live directory entries independently of open descriptors.
     static U live_limit() {
         static const U value=[]() {
             const char* s=std::getenv("XSA_TYPED_MAX_LIVE_SEGMENTS");
@@ -85,7 +81,7 @@ struct Segments {
     template<class R> void read(R& r){auto flags=first();r.read(*file,flags);}
     template<class T> T value(){T x;*(Byte*)&x=first();file->get((Byte*)&x+1,sizeof x-1);return x;}
 };
-struct Job {U id,depth,count,charge,exact;};
+struct Job {U depth,count,charge,exact;};
 // Only private radix segments carry the original start; durable typed v1
 // records keep their 15-byte header. A type's first ordinal is its head.
 struct LocatedRecord : Record {
@@ -136,14 +132,13 @@ template<class Projection> struct Lexical {
     const fs::path dir; const U leaf; Typed& named; Projection& projection;
     U serial=0,partitions=0,leaves=0,exact_runs=0,max_charge=0;
     fs::path bin(U id) const{return dir/std::to_string(id);}
-    // The manifest and every child file have one forward writer. No resident directory of leaves.
-    template<class Next> void split(Next next,U depth,File& manifest){
-        struct Child {Job j{};std::unique_ptr<Segments> out;};
+    struct Child {Job j{};std::unique_ptr<Segments> out;};
+    template<class Next> std::vector<Child> split(Next next,U depth){
         std::array<Child,258> children{}; Row r; size_t common=0;std::string first;unsigned used=0;
         while(next(r)){
             unsigned digit=depth>=r.h.len?unsigned(bool(r.h.flags&TERM)):2+Byte(r.word[depth]);
             Child& c=children[digit];
-            if(!c.out){c.j={++serial,depth+1,0,0,digit<2};c.out=std::make_unique<Segments>(bin(serial),leaf);++used;}
+            if(!c.out){c.j={depth+1,0,0,digit<2};c.out=std::make_unique<Segments>(bin(++serial),leaf);++used;}
             if(used==1){
                 if(!c.j.count){first=r.word;common=r.h.len;}
                 else {common=std::min<size_t>(common,r.h.len);size_t p=std::min<size_t>(depth+1,common);
@@ -152,10 +147,13 @@ template<class Projection> struct Lexical {
             }
             ++c.j.count; c.j.charge+=sizeof(Row)+r.h.len+32; r.write(c.out->append(sizeof(Fields)+U(r.h.len)+Projection::extra));
         }
+        std::vector<Child> ordered;ordered.reserve(used);
         for(auto& c:children)if(c.out){
-            c.out->close(); if(used==1)c.j.depth=std::max<U>(common,c.j.depth);manifest.put(c.j);
+            c.out->close();c.out->part=0; // The reader starts with the first part.
+            if(used==1)c.j.depth=std::max<U>(common,c.j.depth);
+            ordered.push_back(std::move(c));
         }
-        ++partitions;
+        ++partitions;return ordered;
     }
     void emit(Row& r,bool head){projection.visit(r,head);r.h.flags|=head?HEAD:LOOKUP; named.put(r);}
     void drain(Job j,Segments& f){
@@ -172,21 +170,22 @@ template<class Projection> struct Lexical {
         }
     }
     void run(Typed& scan){
-        auto a=dir/"a",b=dir/"b";
-        {File jobs(a,"wb");split([&](Row& r){if(!scan.next(r))return false;projection.locate(r);return true;},0,jobs);jobs.close();}
-        bool changed=true;
-        while(changed){
-            changed=false;File in(a,"rb"),out(b,"wb");Job j;
-            while(in.read(&j,sizeof j)==sizeof j){
-                if(j.exact||j.count==1||j.charge<=leaf){out.put(j);continue;}
-                Segments src(bin(j.id),leaf);U left=j.count;
-                split([&](Row& r){if(!left)return false;--left;src.read(r);return true;},j.depth,out);
-                src.retire();changed=true;
+        // Reverse-push radix siblings so the least digit's entire subtree
+        // drains first. Skewed phrases cannot exhaust the C++ call stack.
+        std::vector<Child> pending;
+        auto push=[&](std::vector<Child>&& ordered){
+            for(auto i=ordered.rbegin();i!=ordered.rend();++i)pending.push_back(std::move(*i));
+        };
+        push(split([&](Row& r){if(!scan.next(r))return false;projection.locate(r);return true;},0));
+        while(!pending.empty()){
+            auto child=std::move(pending.back());pending.pop_back();
+            auto& j=child.j;auto& src=*child.out;
+            if(j.exact||j.count==1||j.charge<=leaf){drain(j,src);src.retire();}
+            else {
+                U left=j.count;
+                auto ordered=split([&](Row& r){if(!left)return false;--left;src.read(r);return true;},j.depth);
+                src.retire();push(std::move(ordered));
             }
-            out.close();in.close();fs::remove(a);std::swap(a,b);
-        }
-        File jobs(a,"rb");Job j;while(jobs.read(&j,sizeof j)==sizeof j){
-            Segments src(bin(j.id),leaf);drain(j,src);src.retire();
         }
         require(named.count==scan.count && named.payload==scan.payload,"lost records");named.finish();projection.finish();
         fprintf(stderr,"partitions=%lu sorted_leaves=%lu exact_runs=%lu max_sort_charge=%lu\n",partitions,leaves,exact_runs,max_charge);
@@ -254,7 +253,7 @@ int main(int argc,char** argv) try {
     require(fs::is_directory(dir)&&fs::is_empty(dir),"expected empty private directory");
     require(argc==6 || stage=="scan" || stage=="name","extra output only for scan/name");
     if(stage=="name" || stage=="tape") {
-        // At most 258 fanout streams, ancestors (u64 digits), manifests,
+        // At most 258 fanout streams, ordinal ancestors (u64 digits),
         // standard descriptors and process headroom; NOT one fd per segment.
         constexpr U fd_need=288;
         rlimit fds;require(!getrlimit(RLIMIT_NOFILE,&fds),"read descriptor limit");

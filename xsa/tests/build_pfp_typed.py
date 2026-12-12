@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Product naming/ownership boundaries; test the packaged tool, never a prototype."""
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 xsa = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix='typed-naming-') as tmp:
@@ -80,6 +82,31 @@ with tempfile.TemporaryDirectory(prefix='typed-naming-') as tmp:
     raw.write_bytes(bytes([text[0]^1])+text[1:])
     assert 'RESUME_INPUT_CHANGED stage=parse' in run([*cmds['typed'], *flags],False).stderr
     print('PASS recursive fresh products/unchanged default, mixed-mode refusals, tool and RAW SHA; container', digest)
+
+    # Four occupied digits at each of four levels. Even the depth-3 jobs
+    # contain 16 rows and exceed 1 KiB sort charge, so none sort early.
+    words = [bytes(w) for w in itertools.product(range(4), repeat=4)] * 4
+    random.Random(13).shuffle(words)
+    def stream(kind, rows):
+        body = bytearray(b'SXGCTT01' + bytes([kind]) + bytes(7))
+        for i, word, flags in rows:
+            body.extend(struct.pack('<BIHII', flags, 4, int.from_bytes(word[:2], 'big'), i, 0))
+            body.extend(word)
+        return body + struct.pack('<BQQI', 0, len(words), 4*len(words), zlib.crc32(body))
+
+    deep = root/'deep.tt'; deep.write_bytes(stream(1, ((i,w,1) for i,w in enumerate(words))))
+    private = root/'deep-private'; private.mkdir()
+    named = root/'deep-named.tt'
+    proc = run([tool, 'name', deep, named, private, 1024])
+    assert 'partitions=85 sorted_leaves=256 ' in proc.stderr
+    order = sorted(enumerate(words), key=lambda pair: pair[1])  # stable ordinals
+    assert named.read_bytes() == stream(2, ((i,w,9 if j%4 == 0 else 17) for j,(i,w) in enumerate(order)))
+    # At most 9 pending ancestor siblings, 4 new bins, 1 source. Each
+    # stream has at most one partial tail; the source may hold one extra
+    # part of already-routed rows. All other full parts hold 53 rows.
+    _, peak, refused = struct.unpack('<3Q', (private/'segments.stats').read_bytes())
+    assert 0 < peak <= 1024//53 + 1 + 14 and refused == 0, peak
+    print(f'PASS four-level DFS stable named bytes; live-path peak={peak} bound=34')
 
     # With 1 KiB segments, 32 nonterminal 32-byte LocatedRecords per
     # segment. Exceed the real path limit without requiring 32k open FDs.
