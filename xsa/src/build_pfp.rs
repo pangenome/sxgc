@@ -83,6 +83,14 @@ options:
                         (default: 1, the single chain). The context and writer
                         of each group overlap; the predecessor's carry orders
                         the groups. Radix sort buckets are not shards
+  --range-summaries     OPT-IN, --shards N > 1 only: the row split emits one
+                        bounded exact summary per range, one xsa_finish
+                        --summary-prepass materializes every range's carry from
+                        those summaries, and all range writers start from
+                        those carries concurrently. The summaries and carries
+                        are journaled, so a resume adopts them instead of
+                        replaying rows or the carry prepass. Any other route
+                        (including --shards 1) is refused by name
   --shard-concurrency C requested shard slots for grant division (C <= N,
                         default: N); the carry chain allows one group in flight
   --shard-memory SIZE   for --shards above 1: the memory share of ONE shard
@@ -281,6 +289,7 @@ struct Options {
     bucket_vocab: bool,
     band_concurrency: Option<usize>,
     band_memory: Option<u64>,
+    range_summaries: bool,
     verbose: bool,
     no_resume: bool,
     allow_stale_source: bool,
@@ -776,6 +785,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut bucket_vocab = false;
     let mut band_concurrency = None;
     let mut band_memory = None;
+    let mut range_summaries = false;
     let mut verbose = false;
     let mut no_resume = false;
     let mut allow_stale_source = false;
@@ -906,6 +916,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = v.to_string_lossy();
                 band_memory = Some(byte_size(&v).map_err(|m| usage(format!("argument --shard-memory: {m}")))?);
             }
+            "--range-summaries" if inline.is_none() => range_summaries = true,
             "--no-resume" => no_resume = true,
             "--allow-stale-source" if inline.is_none() => allow_stale_source = true,
             "-v" | "--verbose" => verbose = true,
@@ -1016,6 +1027,20 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if scanners.is_some() && (consumers.is_some() || bands > 1 || band_concurrency.is_some() || band_memory.is_some()) {
         return Err(usage("--scanners cannot be combined with consumer or shard scheduling".into()));
     }
+    if range_summaries {
+        if bands <= 1 {
+            return Err(usage(
+                "--range-summaries requires --shards N > 1: a single shard has no cross-range carry to build"
+                    .into(),
+            ));
+        }
+        if consumers.is_some() || scanners.is_some() {
+            return Err(usage(
+                "--range-summaries is only for the --shards N > 1 row-split route; it cannot be combined with --consumers or --scanners"
+                    .into(),
+            ));
+        }
+    }
     Ok(Options {
         scanners,
         naming,
@@ -1032,6 +1057,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         bands,
         band_concurrency,
         band_memory,
+        range_summaries,
         verbose,
     })
 }
@@ -2127,6 +2153,7 @@ fn band_product(
     mem: u64,
     cap: u64,
     sa_stride: u8,
+    range_summaries: bool,
     ins: &[(PathBuf, String)],
 ) -> Result<(), Fail> {
     let glob = tmp.join("rows.%d");
@@ -2140,41 +2167,107 @@ fn band_product(
     let chi_frag = |band: usize| band_fragment_dir(tmp, band).join("chi");
     let carry_out = |band: usize| band_fragment_dir(tmp, band).join("carry");
     let tail_of = |band: usize| band_fragment_dir(tmp, band).join("tail");
+    // RANGE SUMMARIES (opt-in): the producer's bounded per-range checkpoints and
+    // the carry files the summary-only prepass materializes from them. They are
+    // stage artifacts under the scratch, not a new public format.
+    let summary_dir = tmp.join("range-summaries");
+    let summary = |band: usize| summary_dir.join(format!("summary.{band}"));
+    let summary_glob = summary_dir.join("summary.%d");
+    let summary_carry_dir = tmp.join("summary-carries");
+    let summary_carry = |band: usize| summary_carry_dir.join(format!("carry.{band}"));
+    if range_summaries {
+        fs::create_dir_all(&summary_dir).map_err(|e| format!("{}: {e}", summary_dir.display()))?;
+        fs::create_dir_all(&summary_carry_dir)
+            .map_err(|e| format!("{}: {e}", summary_carry_dir.display()))?;
+    }
     for band in 0..bands {
         let dir = band_fragment_dir(tmp, band);
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     // The two parameters every band sub-stage shares: only these change the bytes
     // of a split (the grants change the schedule, as everywhere else).
-    let band_params = vec![
+    let mut band_params = vec![
         ("shards".to_string(), bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
+    if range_summaries {
+        band_params.push(("range_summaries".to_string(), "1".to_string()));
+    }
     // THE ROW SPLIT. rows.<k> is the one artifact every band's two workers read,
     // so adoption has to keep it for a band to re-run alone.
     let mut outs = vec![manifest.clone()];
     outs.extend((0..bands).map(rows));
+    if range_summaries {
+        outs.extend((0..bands).map(summary));
+    }
     if !journal.adopt("shard-rows", ins, &outs, &band_params)? {
-        phases.run(
-            "rows",
-            &[vec![
-                tool(tools, "pfp_rows"),
-                path_arg(raw),
-                path_arg(&tmp.join("columns")),
-                workers.into(),
-                mem.to_string().into(),
-                cap.to_string().into(),
-                "--band-sinks".into(),
-                bands.to_string().into(),
-                "--band-sink-glob".into(),
-                path_arg(&glob),
-                "--band-manifest".into(),
-                path_arg(&manifest),
-            ]],
-        )?;
+        let mut cmd = vec![
+            tool(tools, "pfp_rows"),
+            path_arg(raw),
+            path_arg(&tmp.join("columns")),
+            workers.into(),
+            mem.to_string().into(),
+            cap.to_string().into(),
+            "--band-sinks".into(),
+            bands.to_string().into(),
+            "--band-sink-glob".into(),
+            path_arg(&glob),
+            "--band-manifest".into(),
+            path_arg(&manifest),
+        ];
+        if range_summaries {
+            // The producer already forwards every row; the tracker snapshots the
+            // exact sweep/sample/boundary state at each cut while it does so.
+            cmd.push("--band-summary-glob".into());
+            cmd.push(path_arg(&summary_glob));
+            cmd.push("--band-summary-histogram".into());
+            cmd.push(path_arg(hist));
+        }
+        phases.run("rows", &[cmd])?;
         journal.append(Receipt::build("shard-rows", &outs, ins, band_params.clone())?)?;
     }
     let split = band_split(&manifest, bands)?;
+    // ONE SUMMARY-ONLY PREPASS. No row file is opened: continuity, the corpus
+    // extent, every range's row/run prefix, the sample state and the cumulative
+    // m13 repair list are validated from O(ranges) summary bytes, and carry.<k>
+    // becomes the authenticated carry-in of range k.
+    if range_summaries {
+        let mut pre_inputs = vec![
+            (manifest.clone(), sha256_file(&manifest)?),
+            (hist.to_path_buf(), sha256_file(hist)?),
+        ];
+        let mut cmd = vec![
+            tool(tools, "xsa_finish"),
+            "--summary-prepass".into(),
+            path_arg(&manifest),
+        ];
+        for band in 0..bands {
+            let path = summary(band);
+            pre_inputs.push((path.clone(), sha256_file(&path)?));
+            cmd.push(path_arg(&path));
+        }
+        let pre_outputs: Vec<PathBuf> = (1..bands).map(summary_carry).collect();
+        cmd.push("--carries-out".into());
+        cmd.push(path_arg(&summary_carry_dir));
+        cmd.push("--histogram".into());
+        cmd.push(path_arg(hist));
+        if !journal.adopt("shard-summary-prepass", &pre_inputs, &pre_outputs, &band_params)? {
+            phases.run("summary-prepass", &[cmd])?;
+            journal.append(Receipt::build(
+                "shard-summary-prepass",
+                &pre_outputs,
+                &pre_inputs,
+                band_params.clone(),
+            )?)?;
+        }
+        let summary_bytes: u64 = (0..bands).map(|b| file_len(&summary(b))).sum::<Result<_,_>>()?;
+        let carry_bytes: u64 = pre_outputs.iter().map(|p| file_len(p)).sum::<Result<_,_>>()?;
+        eprintln!(
+            "build --pfp: RANGE_SUMMARY_PREPASS ranges={bands} summaries={bands} carries={} \
+             summary_bytes={summary_bytes} carry_bytes={carry_bytes} source=summary-only rows_read=0",
+            pre_outputs.len()
+        );
+    }
     // Whether the run at band k's END continues into the band after it. The last
     // band ends the stream.
     let end_of = |band: usize| match split.get(band + 1) {
@@ -2192,13 +2285,10 @@ fn band_product(
     let band_spec = |band: usize| -> Result<(Vec<(String, String)>, Vec<PathBuf>, Vec<(PathBuf, String)>), Fail> {
         let b = split[band];
         let (first_row, count) = (b.first_row, b.rows);
-        let params = vec![
-            band_params[0].clone(),
-            band_params[1].clone(),
-            ("first_row".to_string(), first_row.to_string()),
-            ("rows".to_string(), count.to_string()),
-            ("end_boundary".to_string(), end_of(band).to_string()),
-        ];
+        let mut params = band_params.clone();
+        params.push(("first_row".to_string(), first_row.to_string()));
+        params.push(("rows".to_string(), count.to_string()));
+        params.push(("end_boundary".to_string(), end_of(band).to_string()));
         // The band's context TRAILER is deliberately absent: it is folded into the
         // running accumulator and unlinked as soon as its fold is durable, so a
         // receipt that named it would re-run the band on every resume. What proves
@@ -2208,7 +2298,7 @@ fn band_product(
         let mut inputs = ins.to_vec();
         inputs.push((rows(band), sha256_file(&rows(band))?));
         if band > 0 {
-            let carry_in = carry_out(band - 1);
+            let carry_in = if range_summaries { summary_carry(band) } else { carry_out(band - 1) };
             inputs.push((carry_in.clone(), sha256_file(&carry_in)?));
         }
         Ok((params, outs, inputs))
@@ -2255,7 +2345,8 @@ fn band_product(
         }
         if band > 0 {
             argv.push("--carry-in".into());
-            argv.push(path_arg(&carry_out(band - 1)));
+            let carry_in = if range_summaries { summary_carry(band) } else { carry_out(band - 1) };
+            argv.push(path_arg(&carry_in));
         }
         let writer = Stage {
             label: format!("shard {band} writer"),
@@ -2290,151 +2381,186 @@ fn band_product(
         );
     }
     let plan = band_plan(bands, concurrency, per_band_override, mem)?;
-    eprintln!(
-        "build --pfp: SHARD_PROCESSES shards={bands} concurrency={} per_child_share={} total_grant={mem} \
-         address_space_limit=none shards_in_flight=1 reason=carry_chain",
-        plan.concurrent, plan.per_child
-    );
+    if range_summaries {
+        eprintln!(
+            "build --pfp: SHARD_PROCESSES shards={bands} concurrency={} per_child_share={} total_grant={mem} \
+             address_space_limit=none shards_in_flight={} reason=summary_carries schedule=concurrent",
+            plan.concurrent, plan.per_child, plan.concurrent
+        );
+    } else {
+        eprintln!(
+            "build --pfp: SHARD_PROCESSES shards={bands} concurrency={} per_child_share={} total_grant={mem} \
+             address_space_limit=none shards_in_flight=1 reason=carry_chain",
+            plan.concurrent, plan.per_child
+        );
+    }
     let (tx, rx) = mpsc::channel::<(usize, io::Result<Vec<u8>>)>();
     let mut failure: Option<Fail> = None;
     let mut adopted = 0usize;
     let started = Instant::now();
-    for band in 0..bands {
-        if let Err(fail) = check_signal() {
-            failure = Some(fail);
-            break;
+    if range_summaries {
+        // Every carry-in is already materialized, so the ranges have no order
+        // dependency left. Plan them all up front and run up to the grant's
+        // concurrency, publishing each band's receipt as its two children prove it.
+        match summary_band_driver(
+            journal,
+            &mut fold,
+            phases,
+            &tx,
+            &rx,
+            &split,
+            &plan,
+            mem,
+            &band_stages,
+            &band_spec,
+            &tail_of,
+        ) {
+            Ok(run) => {
+                peaks = run.peaks;
+                rerun = run.rerun;
+                adopted = run.adopted;
+                failure = run.failure;
+            }
+            Err(fail) => failure = Some(fail),
         }
-        let (params, outs, inputs) = band_spec(band)?;
-        if journal.adopt(&format!("shard.{band}"), &inputs, &outs, &params)? {
-            adopted += 1;
-            // An adopted band's partial was unlinked after its fold, so this is
-            // where the ledger proves the accumulator still holds it.
+    } else {
+        for band in 0..bands {
+            if let Err(fail) = check_signal() {
+                failure = Some(fail);
+                break;
+            }
+            let (params, outs, inputs) = band_spec(band)?;
+            if journal.adopt(&format!("shard.{band}"), &inputs, &outs, &params)? {
+                adopted += 1;
+                // An adopted band's partial was unlinked after its fold, so this is
+                // where the ledger proves the accumulator still holds it.
+                if let Err(fail) = fold.check_receipt(journal, band).and_then(|()| fold.absorb(band, &tail_of(band))) {
+                    failure = Some(fail);
+                    break;
+                }
+                continue;
+            }
+            rerun.push(band);
+            let (ctx, writer) = band_stages(band);
+            // (pid, is_writer): the band's two children are never more than these two.
+            let mut live: Vec<(libc::pid_t, bool)> = Vec::new();
+            let mut tail_bytes: Option<io::Result<Vec<u8>>> = None;
+            match spawn_stage(&ctx, &phases.log, &tx, band) {
+                Ok(child) => live.push((child.id() as libc::pid_t, false)),
+                Err(fail) => failure = Some(fail),
+            }
+            if failure.is_none() {
+                match spawn_stage(&writer, &phases.log, &tx, band) {
+                    Ok(child) => live.push((child.id() as libc::pid_t, true)),
+                    Err(fail) => failure = Some(fail),
+                }
+            }
+            while failure.is_none() && !live.is_empty() {
+                let (pid, status, peak_kb) = match reap_measured() {
+                    Ok(v) => v,
+                    Err(e) => {
+                        failure = Some(Fail::Run(format!("wait for shard children: {e}")));
+                        break;
+                    }
+                };
+                let Some(at) = live.iter().position(|c| c.0 == pid) else { continue };
+                let (_, is_writer) = live.remove(at);
+                let wall = started.elapsed().as_secs_f64();
+                let stage = if is_writer { &writer } else { &ctx };
+                let code = exit_code(status);
+                if code != 0 {
+                    // A BAND THAT DIES SAYS SO BY NAME. No child here carries an
+                    // address-space limit, so nothing converts "this band does not fit"
+                    // into a limit the driver guessed: the death is the child's own, and
+                    // the driver names the band, the stage, the exit status and the
+                    // signal. An allocation abort or an OOM kill is called that
+                    // (SHARD_ALLOC_FAILED), never left as a bare -6. The bands already
+                    // proved have their fragments, trailers and receipts on disk, so
+                    // reissuing the identical command adopts them.
+                    let why = match code < 0 {
+                        true => format!("signal={}", -code),
+                        false => format!("exit={code}"),
+                    };
+                    eprintln!(
+                        "build --pfp: SHARD_REFUSAL shard={band} stage={} {why} rows={} per_child_share={} \
+                         total_grant={mem} wall={wall:.3}s peak_kb={peak_kb}",
+                        stage.label, split[band].rows, plan.per_child
+                    );
+                    if let Some(sig) = allocation_signal(code) {
+                        eprintln!(
+                            "build --pfp: SHARD_ALLOC_FAILED shard={band} stage={} exit={code} signal={sig} \
+                             memory_enforced=none adopted_shards={adopted} pending_shards={}",
+                            stage.label,
+                            bands - band - 1
+                        );
+                    }
+                    let name = Path::new(&stage.argv[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    let arg = stage.argv.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+                    failure = Some(Fail::Run(format!("{name} {arg} {}", describe_code(code))));
+                    break;
+                }
+                phases.note(&format!("build --pfp: {} {wall:.3}s", stage.label));
+                if is_writer {
+                    peaks[band].1 = peak_kb;
+                } else {
+                    peaks[band].0 = peak_kb;
+                    let got = loop {
+                        match rx.recv() {
+                            Ok((index, v)) if index == band => break v,
+                            Ok(_) => continue,
+                            Err(_) => {
+                                break Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone"))
+                            }
+                        }
+                    };
+                    tail_bytes = Some(got);
+                }
+            }
+            if failure.is_some() {
+                for (pid, _) in live.iter() {
+                    unsafe { libc::kill(*pid, libc::SIGKILL) };
+                }
+                for (pid, _) in live.drain(..) {
+                    let mut status: libc::c_int = 0;
+                    unsafe { libc::waitpid(pid, &mut status, 0) };
+                }
+                break;
+            }
+            let tail = match tail_bytes.take() {
+                Some(v) => v,
+                None => Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone")),
+            };
+            // A BAND IS PUBLISHED THE MOMENT IT IS PROVED, not at the end of the
+            // split: another band's failure then cannot cost this one its receipt,
+            // and the identical command adopts it. Both of its inputs exist now - the
+            // row file from the split and the predecessor's carry from the run - so
+            // this is the first moment their shas can be observed.
+            let at = tail_of(band);
+            let published = tail
+                .map_err(|e| Fail::Run(format!("shard {band} context: {e}")))
+                .and_then(|tail| fs::write(&at, &tail).map_err(|e| Fail::Run(format!("{}: {e}", at.display()))))
+                .and_then(|()| Receipt::build(&format!("shard.{band}"), &outs, &inputs, params))
+                .and_then(|r| journal.append(r));
+            if let Err(fail) = published {
+                failure = Some(fail);
+                break;
+            }
+            // THE FOLD, the moment the band is proved: its fragment is committed and its
+            // receipt is in the journal, so its partial can join the accumulator and the
+            // partial itself can go. Folding here rather than at assemble is what keeps
+            // K partials of a whole trie off the disk.
             if let Err(fail) = fold.check_receipt(journal, band).and_then(|()| fold.absorb(band, &tail_of(band))) {
                 failure = Some(fail);
                 break;
             }
-            continue;
+            eprintln!(
+                "build --pfp: SHARD_PEAK shard={band} rows={} ctx_kb={} writer_kb={} shard_kb={}",
+                split[band].rows,
+                peaks[band].0,
+                peaks[band].1,
+                peaks[band].0 + peaks[band].1
+            );
         }
-        rerun.push(band);
-        let (ctx, writer) = band_stages(band);
-        // (pid, is_writer): the band's two children are never more than these two.
-        let mut live: Vec<(libc::pid_t, bool)> = Vec::new();
-        let mut tail_bytes: Option<io::Result<Vec<u8>>> = None;
-        match spawn_stage(&ctx, &phases.log, &tx, band) {
-            Ok(child) => live.push((child.id() as libc::pid_t, false)),
-            Err(fail) => failure = Some(fail),
-        }
-        if failure.is_none() {
-            match spawn_stage(&writer, &phases.log, &tx, band) {
-                Ok(child) => live.push((child.id() as libc::pid_t, true)),
-                Err(fail) => failure = Some(fail),
-            }
-        }
-        while failure.is_none() && !live.is_empty() {
-            let (pid, status, peak_kb) = match reap_measured() {
-                Ok(v) => v,
-                Err(e) => {
-                    failure = Some(Fail::Run(format!("wait for shard children: {e}")));
-                    break;
-                }
-            };
-            let Some(at) = live.iter().position(|c| c.0 == pid) else { continue };
-            let (_, is_writer) = live.remove(at);
-            let wall = started.elapsed().as_secs_f64();
-            let stage = if is_writer { &writer } else { &ctx };
-            let code = exit_code(status);
-            if code != 0 {
-                // A BAND THAT DIES SAYS SO BY NAME. No child here carries an
-                // address-space limit, so nothing converts "this band does not fit"
-                // into a limit the driver guessed: the death is the child's own, and
-                // the driver names the band, the stage, the exit status and the
-                // signal. An allocation abort or an OOM kill is called that
-                // (SHARD_ALLOC_FAILED), never left as a bare -6. The bands already
-                // proved have their fragments, trailers and receipts on disk, so
-                // reissuing the identical command adopts them.
-                let why = match code < 0 {
-                    true => format!("signal={}", -code),
-                    false => format!("exit={code}"),
-                };
-                eprintln!(
-                    "build --pfp: SHARD_REFUSAL shard={band} stage={} {why} rows={} per_child_share={} \
-                     total_grant={mem} wall={wall:.3}s peak_kb={peak_kb}",
-                    stage.label, split[band].rows, plan.per_child
-                );
-                if let Some(sig) = allocation_signal(code) {
-                    eprintln!(
-                        "build --pfp: SHARD_ALLOC_FAILED shard={band} stage={} exit={code} signal={sig} \
-                         memory_enforced=none adopted_shards={adopted} pending_shards={}",
-                        stage.label,
-                        bands - band - 1
-                    );
-                }
-                let name = Path::new(&stage.argv[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let arg = stage.argv.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-                failure = Some(Fail::Run(format!("{name} {arg} {}", describe_code(code))));
-                break;
-            }
-            phases.note(&format!("build --pfp: {} {wall:.3}s", stage.label));
-            if is_writer {
-                peaks[band].1 = peak_kb;
-            } else {
-                peaks[band].0 = peak_kb;
-                let got = loop {
-                    match rx.recv() {
-                        Ok((index, v)) if index == band => break v,
-                        Ok(_) => continue,
-                        Err(_) => {
-                            break Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone"))
-                        }
-                    }
-                };
-                tail_bytes = Some(got);
-            }
-        }
-        if failure.is_some() {
-            for (pid, _) in live.iter() {
-                unsafe { libc::kill(*pid, libc::SIGKILL) };
-            }
-            for (pid, _) in live.drain(..) {
-                let mut status: libc::c_int = 0;
-                unsafe { libc::waitpid(pid, &mut status, 0) };
-            }
-            break;
-        }
-        let tail = match tail_bytes.take() {
-            Some(v) => v,
-            None => Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone")),
-        };
-        // A BAND IS PUBLISHED THE MOMENT IT IS PROVED, not at the end of the
-        // split: another band's failure then cannot cost this one its receipt,
-        // and the identical command adopts it. Both of its inputs exist now - the
-        // row file from the split and the predecessor's carry from the run - so
-        // this is the first moment their shas can be observed.
-        let at = tail_of(band);
-        let published = tail
-            .map_err(|e| Fail::Run(format!("shard {band} context: {e}")))
-            .and_then(|tail| fs::write(&at, &tail).map_err(|e| Fail::Run(format!("{}: {e}", at.display()))))
-            .and_then(|()| Receipt::build(&format!("shard.{band}"), &outs, &inputs, params))
-            .and_then(|r| journal.append(r));
-        if let Err(fail) = published {
-            failure = Some(fail);
-            break;
-        }
-        // THE FOLD, the moment the band is proved: its fragment is committed and its
-        // receipt is in the journal, so its partial can join the accumulator and the
-        // partial itself can go. Folding here rather than at assemble is what keeps
-        // K partials of a whole trie off the disk.
-        if let Err(fail) = fold.check_receipt(journal, band).and_then(|()| fold.absorb(band, &tail_of(band))) {
-            failure = Some(fail);
-            break;
-        }
-        eprintln!(
-            "build --pfp: SHARD_PEAK shard={band} rows={} ctx_kb={} writer_kb={} shard_kb={}",
-            split[band].rows,
-            peaks[band].0,
-            peaks[band].1,
-            peaks[band].0 + peaks[band].1
-        );
     }
     // The measurement the independence claim rests on: one peak per BAND CHILD
     // from its own rusage, and their sum against the declared total.
@@ -2501,6 +2627,229 @@ fn band_product(
     assemble.push("--trailer".into());
     assemble.push(path_arg(&trailer));
     phases.run("assemble", &[assemble])
+}
+
+/// The result of the summary-scheduled band run: the same per-band measurements
+/// and dispositions the ordinary carry-chain loop reports.
+struct SummaryBandRun {
+    peaks: Vec<(u64, u64)>,
+    rerun: Vec<usize>,
+    adopted: usize,
+    failure: Option<Fail>,
+}
+
+/// Receive one band's context trailer, retaining any other band's message that
+/// arrives first. The context stdout reader thread sends exactly one message
+/// per spawned context, indexed by band.
+fn take_band_tail(
+    rx: &mpsc::Receiver<(usize, io::Result<Vec<u8>>)>,
+    pending: &mut [Option<io::Result<Vec<u8>>>],
+    band: usize,
+) -> io::Result<Vec<u8>> {
+    loop {
+        if let Some(v) = pending[band].take() {
+            return v;
+        }
+        match rx.recv() {
+            Ok((index, v)) => pending[index] = Some(v),
+            Err(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "shard context output reader is gone",
+                ))
+            }
+        }
+    }
+}
+
+/// THE SUMMARY-SCHEDULED BAND DRIVER. The summary prepass has already written
+/// every range's carry-in, so there is no carry chain: each band's writer and
+/// context may start as soon as a slot is free. Bands are still published in
+/// completion order (one receipt each) and folded in range order, exactly as
+/// the ordinary loop does. A band is adopted only after its own row file, its
+/// summary-derived carry-in and all three of its outputs pass the journal.
+#[allow(clippy::too_many_arguments)]
+fn summary_band_driver(
+    journal: &mut Journal,
+    fold: &mut BandFold,
+    phases: &mut Phases,
+    tx: &mpsc::Sender<(usize, io::Result<Vec<u8>>)>,
+    rx: &mpsc::Receiver<(usize, io::Result<Vec<u8>>)>,
+    split: &[Band],
+    plan: &BandPlan,
+    total_grant: u64,
+    band_stages: &dyn Fn(usize) -> (Stage, Stage),
+    band_spec: &dyn Fn(usize) -> Result<(Vec<(String, String)>, Vec<PathBuf>, Vec<(PathBuf, String)>), Fail>,
+    tail_of: &dyn Fn(usize) -> PathBuf,
+) -> Result<SummaryBandRun, Fail> {
+    let bands = split.len();
+    let started = Instant::now();
+    let mut peaks: Vec<(u64, u64)> = (0..bands).map(|_| (0u64, 0u64)).collect();
+    let mut rerun: Vec<usize> = Vec::new();
+    let mut specs = Vec::with_capacity(bands);
+    for band in 0..bands {
+        specs.push(band_spec(band)?);
+    }
+    let mut adopted_band = vec![false; bands];
+    let mut adopted = 0usize;
+    let mut pending = Vec::new();
+    for band in 0..bands {
+        let (params, outs, inputs) = &specs[band];
+        if journal.adopt(&format!("shard.{band}"), inputs, outs, params)? {
+            adopted_band[band] = true;
+            adopted += 1;
+        } else {
+            pending.push(band);
+        }
+    }
+    let mut stages: Vec<Option<(Stage, Stage)>> = (0..bands).map(|_| None).collect();
+    for &band in &pending {
+        stages[band] = Some(band_stages(band));
+    }
+    let mut tails: Vec<Option<io::Result<Vec<u8>>>> = (0..bands).map(|_| None).collect();
+    let mut ctx_done = vec![false; bands];
+    let mut writer_done = vec![false; bands];
+    let mut published = vec![false; bands];
+    for band in 0..bands {
+        published[band] = adopted_band[band];
+    }
+    let mut finished = adopted;
+    let mut live: Vec<(libc::pid_t, usize, bool)> = Vec::new();
+    let mut active = 0usize;
+    let mut next = 0usize;
+    let mut failure: Option<Fail> = None;
+    while failure.is_none() && finished < bands {
+        if let Err(fail) = check_signal() {
+            failure = Some(fail);
+            break;
+        }
+        while failure.is_none() && active < plan.concurrent && next < pending.len() {
+            let band = pending[next];
+            next += 1;
+            active += 1;
+            let (ctx, writer) = stages[band].as_ref().expect("scheduled band has stages");
+            match spawn_stage(ctx, &phases.log, tx, band) {
+                Ok(child) => live.push((child.id() as libc::pid_t, band, false)),
+                Err(fail) => failure = Some(fail),
+            }
+            if failure.is_none() {
+                match spawn_stage(writer, &phases.log, tx, band) {
+                    Ok(child) => live.push((child.id() as libc::pid_t, band, true)),
+                    Err(fail) => failure = Some(fail),
+                }
+            }
+        }
+        if failure.is_some() {
+            break;
+        }
+        if live.is_empty() {
+            failure = Some(Fail::Run(format!(
+                "RANGE_SUMMARY_SCHEDULER_STALLED bands={bands} finished={finished} pending={}",
+                pending.len() - next
+            )));
+            break;
+        }
+        let (pid, status, peak_kb) = match reap_measured() {
+            Ok(v) => v,
+            Err(e) => {
+                failure = Some(Fail::Run(format!("wait for shard children: {e}")));
+                break;
+            }
+        };
+        let Some(at) = live.iter().position(|c| c.0 == pid) else { continue };
+        let (_, band, is_writer) = live.remove(at);
+        let (ctx, writer) = stages[band].as_ref().expect("running band has stages");
+        let stage = if is_writer { writer } else { ctx };
+        let code = exit_code(status);
+        let wall = started.elapsed().as_secs_f64();
+        if code != 0 {
+            let why = match code < 0 {
+                true => format!("signal={}", -code),
+                false => format!("exit={code}"),
+            };
+            eprintln!(
+                "build --pfp: SHARD_REFUSAL shard={band} stage={} {why} rows={} per_child_share={} \
+                 total_grant={} wall={wall:.3}s peak_kb={peak_kb}",
+                stage.label, split[band].rows, plan.per_child, total_grant
+            );
+            if let Some(sig) = allocation_signal(code) {
+                eprintln!(
+                    "build --pfp: SHARD_ALLOC_FAILED shard={band} stage={} exit={code} signal={sig} \
+                     memory_enforced=none adopted_shards={adopted} pending_shards={}",
+                    stage.label,
+                    bands - band - 1
+                );
+            }
+            let name = Path::new(&stage.argv[0])
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let arg = stage.argv.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+            failure = Some(Fail::Run(format!("{name} {arg} {}", describe_code(code))));
+            break;
+        }
+        phases.note(&format!("build --pfp: {} {wall:.3}s", stage.label));
+        if is_writer {
+            peaks[band].1 = peak_kb;
+            writer_done[band] = true;
+        } else {
+            peaks[band].0 = peak_kb;
+            let got = take_band_tail(rx, &mut tails, band);
+            tails[band] = Some(got);
+            ctx_done[band] = true;
+        }
+        if ctx_done[band] && writer_done[band] && !published[band] {
+            let tail = tails[band].take().unwrap_or_else(|| {
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "shard context output reader is gone"))
+            });
+            let (params, outs, inputs) = &specs[band];
+            let at = tail_of(band);
+            let published_now = tail
+                .map_err(|e| Fail::Run(format!("shard {band} context: {e}")))
+                .and_then(|tail| {
+                    fs::write(&at, &tail).map_err(|e| Fail::Run(format!("{}: {e}", at.display())))
+                })
+                .and_then(|()| Receipt::build(&format!("shard.{band}"), outs, inputs, params.clone()))
+                .and_then(|r| journal.append(r));
+            if let Err(fail) = published_now {
+                failure = Some(fail);
+                break;
+            }
+            published[band] = true;
+            finished += 1;
+            active -= 1;
+            rerun.push(band);
+            eprintln!(
+                "build --pfp: SHARD_PEAK shard={band} rows={} ctx_kb={} writer_kb={} shard_kb={}",
+                split[band].rows,
+                peaks[band].0,
+                peaks[band].1,
+                peaks[band].0 + peaks[band].1
+            );
+        }
+    }
+    if failure.is_some() {
+        for (pid, _, _) in live.iter() {
+            unsafe { libc::kill(*pid, libc::SIGKILL) };
+        }
+        for (pid, _, _) in live.drain(..) {
+            let mut status: libc::c_int = 0;
+            unsafe { libc::waitpid(pid, &mut status, 0) };
+        }
+    } else {
+        // The fold is ordered even when the writers were not: the accumulator
+        // only ever absorbs the next range's partial.
+        for band in 0..bands {
+            if let Err(fail) = fold
+                .check_receipt(journal, band)
+                .and_then(|()| fold.absorb(band, &tail_of(band)))
+            {
+                failure = Some(fail);
+                break;
+            }
+        }
+    }
+    Ok(SummaryBandRun { peaks, rerun, adopted, failure })
 }
 
 /// The decoder owns a separate, content-checked stage. Keep its lock until PFP
@@ -2812,6 +3161,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         ("shards".to_string(), a.bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
+    if a.range_summaries {
+        emit_params.push(("range_summaries".into(), "1".into()));
+    }
 
     if m20_mode != m20::Mode::Direct || journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k, _)| k == "m20_lookups")) {
         emit_params.push(("m20_lookups".into(), m20_mode.name().into()));
@@ -3078,6 +3430,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 grant.at("shards"),
                 cap,
                 sa_stride,
+                a.range_summaries,
                 &emit_ins[..base_inputs],
             )?;
             emit_ins.truncate(base_inputs);
