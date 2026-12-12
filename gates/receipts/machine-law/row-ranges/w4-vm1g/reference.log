@@ -1,0 +1,4 @@
+ROW_RANGE jobs=0..32 rows=25520560 row_base=0 row_bytes=306246720 runs=15195707 first_byte=30 last_byte=104 sha256=d7ff0101818a59f3c184521f61f22ae15460ffd032de92e0cb4a683bdb669140 summary=/tmp/rowranges-100m-w4/reference/range.0.json
+ROW_RANGE jobs=32..52 rows=24763392 row_base=25520560 row_bytes=297160704 runs=8829199 first_byte=98 last_byte=105 sha256=fdd1c63eead9e3bd6de0281326f1c81fb4d6e5dd84e33fa92538584f698f3b60 summary=/tmp/rowranges-100m-w4/reference/range.1.json
+ROW_RANGE jobs=52..74 rows=25431716 row_base=50283952 row_bytes=305180592 runs=6881282 first_byte=111 last_byte=104 sha256=698d3615e91905d7695ade9b52b3c60ac7b0a30824983013f69908c08bedd0f5 summary=/tmp/rowranges-100m-w4/reference/range.2.json
+ROW_RANGE jobs=74..96 rows=24284836 row_base=75715668 row_bytes=291418032 runs=7741333 first_byte=121 last_byte=83 sha256=56f1a249f202ebda2b5a24abfe56fdf26417d9f7733844289ba07653dd7dc272 summary=/tmp/rowranges-100m-w4/reference/range.3.json

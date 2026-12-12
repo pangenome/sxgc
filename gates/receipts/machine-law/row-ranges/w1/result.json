@@ -1,0 +1,245 @@
+{
+  "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+  "columns": "/tmp/rsbounded100/columns",
+  "jobs_fixture": "/tmp/rsbounded100/jobs.bin",
+  "jobs_fixture_bytes": 763482320,
+  "jobs_fixture_sha256": "ed10f94ceb62b06c80757ea6480636e8e1f0190b0650a8ec2fafdb4e1cbd9094",
+  "jobs": 96,
+  "descriptors": 95434516,
+  "workers": 1,
+  "ranges": 1,
+  "partition": [
+    [
+      0,
+      96
+    ]
+  ],
+  "range_spec": "0-96",
+  "vm_gib": 4,
+  "cpus": "44-47",
+  "row_ranges_binary_sha256": "398847d04ee5ab97b46529ea2b6b6044fb3cff1aa66e5376aa76ee7245c64c09",
+  "descriptor_bytes_per_row": 7.634722800997083,
+  "job_fixture_bytes_per_row": 7.6347847206850075,
+  "no_full_row_spool": true,
+  "reference_time": {
+    "wall_s": 234.8000242318958,
+    "time": "wall=234.79 user=233.01 system=1.74 maxrss_KiB=551740"
+  },
+  "parallel_wall_s": 242.1800559423864,
+  "worker_times": {
+    "0": {
+      "wall_s": 242.17617920599878,
+      "time": "wall=242.17 user=237.01 system=5.08 maxrss_KiB=551740"
+    }
+  },
+  "status": "PASS",
+  "sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+  "rows": 100000504,
+  "row_bytes": 1200006048,
+  "global_runs": 38647521,
+  "run_boundaries": [
+    {
+      "range": 0,
+      "first_run_global": 0,
+      "continues_previous_run": false,
+      "boundary_fresh": true,
+      "rows": 100000504,
+      "runs_local": 38647521
+    }
+  ],
+  "reference_summaries": [
+    {
+      "job_begin": 0,
+      "job_end": 96,
+      "row_base": 0,
+      "rows": 100000504,
+      "row_end": 100000504,
+      "row_bytes": 1200006048,
+      "sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+      "sentinel": true,
+      "first_row": {
+        "p": 100000503,
+        "h": 0,
+        "b": 30
+      },
+      "last_row": {
+        "p": 38898418,
+        "h": 17,
+        "b": 83
+      },
+      "first_byte": 30,
+      "last_byte": 83,
+      "runs_local": 38647521,
+      "first_run": {
+        "rows": 1,
+        "byte": 30,
+        "head_position": 100000503,
+        "tail_position": 100000503,
+        "top_lcp": 0,
+        "interior_valid": false,
+        "interior_lcp": 0
+      },
+      "last_run": {
+        "rows": 1,
+        "byte": 83,
+        "head_position": 38898418,
+        "tail_position": 38898418,
+        "top_lcp": 17,
+        "interior_valid": false,
+        "interior_lcp": 0
+      },
+      "carry_in_key": null,
+      "carry_in_position": 100000503,
+      "carry_out_key": {
+        "id": 1377411,
+        "off": 70
+      },
+      "carry_out_position": 38898418,
+      "first_group_key": {
+        "id": 1236672,
+        "off": 52
+      },
+      "last_group_key": {
+        "id": 1377411,
+        "off": 70
+      },
+      "groups": 85107405,
+      "singleton_groups": 82004953,
+      "shared_groups": 3102452,
+      "singleton_rows": 84828711,
+      "shared_rows": 15171792,
+      "descriptors": 95434516,
+      "jobs": 96,
+      "exact_jobs": 0,
+      "max_job_descriptors": 1378430,
+      "successor_backsteps": 42093789,
+      "union_successor_backsteps": 1470713,
+      "within_group_backsteps": 0,
+      "cross_group_backsteps": 42093789,
+      "within_union_backsteps": 0,
+      "cross_union_backsteps": 1470713,
+      "rmq_queries": 26962438,
+      "cursor_checks": 24138680,
+      "formula_rows": 0,
+      "exact_window_paths": 3102452,
+      "exact_window_passes": 7734625,
+      "exact_window_rows": 15171792,
+      "metadata_previous_job": -1,
+      "metadata_previous_rows": 0
+    }
+  ],
+  "worker_summaries": [
+    {
+      "job_begin": 0,
+      "job_end": 96,
+      "row_base": 0,
+      "rows": 100000504,
+      "row_end": 100000504,
+      "row_bytes": 1200006048,
+      "sha256": "a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3",
+      "sentinel": true,
+      "first_row": {
+        "p": 100000503,
+        "h": 0,
+        "b": 30
+      },
+      "last_row": {
+        "p": 38898418,
+        "h": 17,
+        "b": 83
+      },
+      "first_byte": 30,
+      "last_byte": 83,
+      "runs_local": 38647521,
+      "first_run": {
+        "rows": 1,
+        "byte": 30,
+        "head_position": 100000503,
+        "tail_position": 100000503,
+        "top_lcp": 0,
+        "interior_valid": false,
+        "interior_lcp": 0
+      },
+      "last_run": {
+        "rows": 1,
+        "byte": 83,
+        "head_position": 38898418,
+        "tail_position": 38898418,
+        "top_lcp": 17,
+        "interior_valid": false,
+        "interior_lcp": 0
+      },
+      "carry_in_key": null,
+      "carry_in_position": 100000503,
+      "carry_out_key": {
+        "id": 1377411,
+        "off": 70
+      },
+      "carry_out_position": 38898418,
+      "first_group_key": {
+        "id": 1236672,
+        "off": 52
+      },
+      "last_group_key": {
+        "id": 1377411,
+        "off": 70
+      },
+      "groups": 85107405,
+      "singleton_groups": 82004953,
+      "shared_groups": 3102452,
+      "singleton_rows": 84828711,
+      "shared_rows": 15171792,
+      "descriptors": 95434516,
+      "jobs": 96,
+      "exact_jobs": 0,
+      "max_job_descriptors": 1378430,
+      "successor_backsteps": 42093789,
+      "union_successor_backsteps": 1470713,
+      "within_group_backsteps": 0,
+      "cross_group_backsteps": 42093789,
+      "within_union_backsteps": 0,
+      "cross_union_backsteps": 1470713,
+      "rmq_queries": 26962438,
+      "cursor_checks": 24138680,
+      "formula_rows": 0,
+      "exact_window_paths": 3102452,
+      "exact_window_passes": 7734625,
+      "exact_window_rows": 15171792,
+      "metadata_previous_job": -1,
+      "metadata_previous_rows": 0
+    }
+  ],
+  "commands": [
+    {
+      "reference": [
+        "taskset",
+        "-c",
+        "44-47",
+        "/tmp/row_ranges",
+        "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+        "/tmp/rsbounded100/columns",
+        "/tmp/rowranges-100m-w1/reference-unused.row43"
+      ],
+      "env": {
+        "ROW_STREAM_JOB_RANGES": "0-96",
+        "ROW_STREAM_SUMMARY_PREFIX": "/tmp/rowranges-100m-w1/reference/range"
+      }
+    },
+    {
+      "workers": [
+        [
+          "taskset",
+          "-c",
+          "44-47",
+          "/tmp/row_ranges",
+          "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+          "/tmp/rsbounded100/columns",
+          "/tmp/rowranges-100m-w1/fragments/range.0.row43"
+        ]
+      ]
+    }
+  ],
+  "fragment_bytes_total": 1200006048,
+  "extra_row_spool_bytes": 0,
+  "row_carry_chain": []
+}

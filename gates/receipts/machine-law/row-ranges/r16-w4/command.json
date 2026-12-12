@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "gates/prototypes/row-ranges/range_driver.py",
+    "--raw",
+    "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+    "--columns",
+    "/tmp/rsbounded100/columns",
+    "--jobs",
+    "/tmp/rsbounded100/jobs.bin",
+    "--row-ranges",
+    "/tmp/row_ranges",
+    "--workers",
+    "4",
+    "--ranges",
+    "16",
+    "--work-dir",
+    "/tmp/rowranges-100m-r16",
+    "--receipt-dir",
+    "gates/receipts/machine-law/row-ranges/r16-w4",
+    "--vm-gib",
+    "4",
+    "--cpus",
+    "44-47"
+  ],
+  "range_spec": "0-16,16-22,22-28,28-32,32-36,36-42,42-47,47-52,52-57,57-63,63-68,68-74,74-79,79-86,86-92,92-96",
+  "workers": 4,
+  "ranges": 16,
+  "vm_gib": 4,
+  "vm_mib": null,
+  "cpus": "44-47"
+}
