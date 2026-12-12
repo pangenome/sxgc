@@ -1,0 +1,17 @@
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=10 want=65536
+PFP_PAYLOAD path=/tmp/rsbounded100/columns/postings fresh_name=0 extent=106345656
+PFP_ROWS_FLOOR phase=route anonymous_bytes=28912 view_controls=3744 stripes=112 bands=3840 layouts=12800 histogram=0 extent_map=0 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=38384 view_controls=3744 stripes=112 bands=4128 layouts=13760 histogram=8224 extent_map=0 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=39280 view_controls=3744 stripes=112 bands=4320 layouts=14400 histogram=8224 extent_map=64 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=39760 view_controls=3744 stripes=112 bands=4416 layouts=14720 histogram=8224 extent_map=128 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=40656 view_controls=3744 stripes=112 bands=4608 layouts=15360 histogram=8224 extent_map=192 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=41552 view_controls=3744 stripes=112 bands=4800 layouts=16000 histogram=8224 extent_map=256 encoder_decode=8416 grant=268435456
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=1474417 target=1378438 max_child=1377087 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=41616 view_controls=3744 stripes=112 bands=4800 layouts=16000 histogram=8224 extent_map=320 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=46416 view_controls=3744 stripes=112 bands=5856 layouts=19680 histogram=8224 extent_map=384 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=53136 view_controls=3744 stripes=112 bands=7392 layouts=24800 histogram=8224 extent_map=448 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=66512 view_controls=3744 stripes=112 bands=10464 layouts=35040 histogram=8224 extent_map=512 encoder_decode=8416 grant=268435456
+PFP_ROWS_FLOOR phase=route anonymous_bytes=66576 view_controls=3744 stripes=112 bands=10464 layouts=35040 histogram=8224 extent_map=576 encoder_decode=8416 grant=268435456
+PFP_RADIX w=8 buckets=20013 ranges=96 max_bucket=1377087 depth_passes=7 grant=268435456 dictionary=2689467 census_bytes=208447782 census_s=1.414756 refined_offsets=17578751 census_posting_bytes=18292632 posting_extent=110389328 posting_peak=110389328 source=rank_view_heads root_offsets=95434516 root_census_s=0.491601 census_unit=logical_key_bytes max_depth_used=8 multiword_buckets=1 target=1378438
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=3579828 view_controls=3744 stripes=112 bands=4608 layouts=15360 planner=2359296 pipes=147904 radix=1048576 minimum_slots=48 tile_controls=180 grant=268435456
+JOB_DUMP path=/tmp/rsbounded100/jobs.bin jobs=96 descriptors=95434516 n=100000503 m=3170531 k=2689467 slots=2955186 bands=96 descriptor_bytes=763476128 job_header_bytes=6144 exact_jobs=0 scans=0 plan_exact=0

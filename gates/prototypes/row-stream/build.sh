@@ -7,6 +7,10 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 OUT=${1:-$HERE}
 mkdir -p "$OUT"
 g++ -O2 -std=c++20 "$HERE/row_stream.cpp" -o "$OUT/row_stream"
+# Bounded mode is the same exact former with ROW_STREAM_JOBS=jobs.bin.
+g++ -O3 -std=c++20 "$HERE/row_stream.cpp" -o "$OUT/row_stream_bounded"
+# Test-only production planner fixture: one (job, descriptor slice) per range.
+g++ -O3 -std=c++20 -fopenmp -pthread -I"$ROOT" "$HERE/job_dump.cpp" -lcrypto -o "$OUT/job_dump"
 # The oracle is optional for a test host: tiny tests use Python brute force.
 # Supply DIVSUFSORT_BUILD or let the script find an existing native dep tree.
 D=${DIVSUFSORT_BUILD:-}
@@ -20,9 +24,9 @@ fi
 if [[ -n $D && -f $D/include/divsufsort.h && -f $D/lib/libdivsufsort.a ]]; then
   g++ -O3 -std=c++20 -Wno-deprecated-declarations "$HERE/row43_oracle.cpp" \
     -I"$D/include" "$D/lib/libdivsufsort.a" -lcrypto -o "$OUT/row43_oracle"
-  echo "built $OUT/row_stream and $OUT/row43_oracle"
+  echo "built $OUT/row_stream, $OUT/row_stream_bounded, $OUT/job_dump and $OUT/row43_oracle"
 else
-  echo "built $OUT/row_stream; row43_oracle needs DIVSUFSORT_BUILD (optional oracle)" >&2
+  echo "built $OUT/row_stream, $OUT/row_stream_bounded and $OUT/job_dump; row43_oracle needs DIVSUFSORT_BUILD (optional oracle)" >&2
 fi
 # A production stream can be emitted with the unmodified builder stage built
 # directly from this checkout.  This does not alter any production route.
