@@ -193,3 +193,82 @@ turn the existing ordered-lift loop into a rank-ordered row stream,
 hard-code the parallel range boundaries and prefix counters, and gate
 both byte identity and scaling. No further long 100 GB run happens
 until the row stream itself is sequential and parallel.
+
+## The implementation march (2026-12-12)
+
+One implementation step at a time, each proven before the next starts.
+The same model/reasoning setting is used for every worker, and each step
+lands only after independent verification. Failed gates stop the next
+step; a slow negative result is cheaper than another contaminated
+100 GB run.
+
+### Step 0 — an oracle independent of the builder
+
+Build a test that compares the BUILDER-INDEPENDENT byte row stream for
+a corpus, not just final containers. Produce the current pipeline's
+row43 stream for the canonical 100 MB input and a small synthetic
+corpus; freeze the digest in a fixture. Every later prototype must
+match that digest before it is allowed to write a container.
+
+### Step 1 — the ordered row stream
+
+From the exact parse/vocab/rank primitives already qualified, write the
+byte-suffix rows in rank order as a checkpointed stream, with no
+corpus-sized inverse write at the final level. Prove the stream against
+the row digest from step 0. Document which columns/capsules were
+opened, how many bytes were read and written, and peak RSS. Keep the
+implementation in a separate reference module, not the production
+route.
+
+**Gate:** exact row digest at 100 MB and on a dense-tie synthetic;
+zero disagreements; no unexplained I/O amplification.
+
+### Step 2 — make the stream parallel
+
+Split row formation by lexical row ranges with run-aligned boundaries.
+The boundary protocol is the hard part: each range needs the correct
+starting run number, first run length/byte, LCP/predecessor state and
+sample counters. Those come from a small prefix scan of the row stream,
+not from a global single-threaded walk. Ranges write independent row43
+fragments and a compact appendix of their own metadata.
+
+**Gate:** concatenated fragments (or a deterministic assembly of them)
+equal the step-1 stream digest; at least 4 ranges on one machine show
+aggregate CPU scaling; no shared arrays except read-only maps.
+
+### Step 3 — eliminate the row spool
+
+Fuse range scanning into the container writers. A range consumes its
+rows and emits m1 payloads, m11/m12/m13 samples and budgeted m5/m20
+fragments directly. Each range writes its own file extents; assembly
+is concatenation plus directory/CRC/header fixups. The target is zero
+full-row spool around 100 GB and at the Pile.
+
+**Gate:** exact member bytes at 100 MB and the canonical 10 GB pin;
+per-range memory bounded by design; no corpus-proportional temporary
+file; m5/m20 paths are the ranges' incoming order.
+
+### Step 4 — parallel typed scan and name
+
+Text-stripe scan with a trigger-carry protocol, then key-range parallel
+naming. It reuses the radix tree but gives each lane a disjoint output
+extent and uses prefix counts for global IDs and ordinals. This step
+is deliberately early enough that its output can become the canonical
+route if steps 1–3 meet their gates.
+
+**Gate:** same vocab, refs and parse bytes as the current parser on
+100 MB, 1 GB and 10 GB; aggregate scan/name CPU and wall scale within
+the measured range; scratch and inode high-water logged.
+
+### Step 5 — measure, don't predict
+
+- 100 MB and 1 GB smoke: every member and full container exact.
+- 10 GB: exact pin, wall and per-stage CPU/IO/RSS; compare against a
+  matched-control ordinary build on the same box and configuration.
+- 100 GB: only after 10 GB shows the expected parallel scaling and the
+  scratch/IO plan fits the disk.
+- The Pile: only after a 100 GB wall makes one day plausible, with the
+  final binary's identity recorded at launch.
+
+A step that misses a gate stays in its branch, with the failure
+recorded. It does not become the next step's dependency.
