@@ -1,0 +1,13 @@
+build --pfp: m11 sampled-SA stride 1/64 (XSA_SA_STRIDE=6)
+build --pfp: RANGE_SUMMARY_PREPASS ranges=4 summaries=4 carries=3 summary_bytes=92192 carry_bytes=65592 source=summary-only rows_read=0
+build --pfp: SHARD_PROCESSES shards=4 concurrency=4 per_child_share=10307921510 total_grant=51539607552 address_space_limit=none shards_in_flight=4 reason=summary_carries schedule=concurrent
+build --pfp: SHARD_PEAK shard=3 rows=142954887 ctx_kb=19527304 writer_kb=724464 shard_kb=20251768
+build --pfp: SHARD_PEAK shard=1 rows=245010105 ctx_kb=23376444 writer_kb=724464 shard_kb=24100908
+build --pfp: SHARD_PEAK shard=2 rows=240731638 ctx_kb=24851820 writer_kb=724464 shard_kb=25576284
+build --pfp: SHARD_PEAK shard=0 rows=371304036 ctx_kb=58453092 writer_kb=724464 shard_kb=59177556
+build --pfp: FOLD shard=0 rows=371304036 acc_rows=371304036 acc_bytes=14757997080 tail_sha256=d99b71e3179ce660982001e43a2e004874e046bc84baa24481b199b49b456f67 payload_sha256=64410a576d0d257732bfa98167debf8868603f5d13850df10736bdf73bd96a64
+build --pfp: FOLD shard=1 rows=245010105 acc_rows=616314141 acc_bytes=20295934848 tail_sha256=fdea7073e66fd06bfd5a69d0f99127457eae1cbdf47c127529b9e3be1c84b1fc payload_sha256=4ad997209e96b7fc4dee0796c4093a293d23453a56b8b734200f7337c2483a0d
+build --pfp: FOLD shard=2 rows=240731638 acc_rows=857045779 acc_bytes=26220514016 tail_sha256=0cd2ffedf314e069c4703ebc1a05356c3986693297445e69839ea64f35418d3c payload_sha256=2e8964febf7c1052cdbeab4702436262d9c2ca01444a4379c182e93a679b47b8
+build --pfp: FOLD shard=3 rows=142954887 acc_rows=1000000666 acc_bytes=30806564472 tail_sha256=0f0a6e1a63d174f9260866bd378585dfa2c7ef3eebc733cf622aeb173e1460d7 payload_sha256=156361f0a5d0fb4f87694d495f57d8943964f407761110a2a96f6ac744d6e9b9
+build --pfp: SHARD_MEMORY shards=4 concurrency=4 per_child_share=10307921510 total_grant=51539607552 max_shard_kb=59177556 shard_peak_sum_kb=129106516 rerun=4 adopted=0
+WALL 2208.90 s MAXRSS 117470172 KiB
