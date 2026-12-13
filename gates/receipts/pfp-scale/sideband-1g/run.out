@@ -1,0 +1,795 @@
+XSA_IDENTITY version=0.1.0 git=6cfeb98fd03c7b5dbb6fdd8aded2a14997558bb9-dirty source_sha256=1c2a45b5433c18115ffbdf019577b56f0d37a25efde32ad6db67497643dae6be bundle=336da18b23031c02a7df81bbaafe31b83168850a9714ab5bac9438cc4f76e876 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+PFP_SCRATCH free=5681621319680 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a
+PFP_GRANT stage=parse bytes=51539607552 source=-m discovered=0
+PFP_GATHER pages_touched=243987 page_faults_maj=44060 text_accesses=243987 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=25769326448 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999369881 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=2530603008 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=993251 max_residual=32183 external_merge_passes=0 scan_s=2.837685 root_s=1.170935 radix_s=1.361249 gather_s=2.249063 name_s=2.740006 scratch_peak=2133715112 scratch_final=862354072 scratch_over=133713782
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=37.236468 pipeline_elapsed_s=10.857835 cores=3.429 peak_rss_kib=2715648
+build --pfp: parse 10.858s
+PFP_GRANT stage=rank bytes=51539607552 source=-m discovered=0
+PFP_GATHER pages_touched=16643 page_faults_maj=50 text_accesses=16643 corpus_sweeps=3 tied_keys=11804 tied_occurrences=35359 tail_bytes=10106096 tail_budget=25769326448 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=35359 gathered_bytes=68169728 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=81784832 corpus_bytes=254272208 amplification=0.000
+PFP_ID_PARSE symbols=31784026 count_passes=1 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 naming=msd_radix record_bytes=40959280 target_records=32000 max_residual=422 external_merge_passes=0 scan_s=0.143564 root_s=0.035053 radix_s=0.098243 gather_s=0.248832 name_s=0.053911 scratch_peak=73591408 scratch_final=32632128 scratch_over=0
+build --pfp: parse P1 0.599s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1283943952 lift_scratch=802164352 free=1012647175 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1283943952
+HEAD rows=31784026 tiles=128 distinct=25336659 max_group=32183 unresolved=7922266 radix_passes=4 keys_above_u32=0 requested=4 team=4
+REFINE depth=2 unresolved=2651104 max_group=31628
+REFINE depth=4 unresolved=1123043 max_group=30571
+REFINE depth=8 unresolved=683794 max_group=28506
+REFINE depth=16 unresolved=409304 max_group=24707
+REFINE depth=32 unresolved=244604 max_group=17448
+REFINE depth=64 unresolved=146441 max_group=4733
+REFINE depth=128 unresolved=88515 max_group=932
+REFINE depth=256 unresolved=52363 max_group=387
+REFINE depth=512 unresolved=27972 max_group=350
+REFINE depth=1024 unresolved=12271 max_group=277
+REFINE depth=2048 unresolved=3739 max_group=131
+REFINE depth=4096 unresolved=0 max_group=0
+build --pfp: rank P1 2.610s
+PFP_GRANT stage=vocab bytes=51539607552 source=-m discovered=0
+PFP_GRANT stage=vocab bytes=51539607552 source=-m discovered=0
+XSA_SHAPE site=vocab choice=resident footprint=1951645641 grant=51539607552 reason=footprint_fits_grant margin=3221225472 sequential_footprint=2154338905 request_bytes=608079816 tagged_payload_min=1546259089
+PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=243730 source_bytes=998317209
+build --pfp: vocab 11.291s
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+PFP_CONTEXT_NAV bytes=285522248 occurrences=31784026 raw_content_bytes=0
+PFP_GRANT stage=shards bytes=51539607552 source=-m discovered=0
+build --pfp: m11 sampled-SA stride 1/64 (XSA_SA_STRIDE=6)
+PFP_ROW_MARKS parse_positions=31784026 lanes=4 marks_bytes_per_lane=4036088 marks_bytes_total=16144352 backing=scratch
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=4757228 view_controls=3936 stripes=224 bands=48 layouts=320 planner=2359296 pipes=295904 radix=2097152 minimum_slots=48 tile_controls=300 grant=51539607552
+PFP_ROW_ARENA base=4757120 slots=938179281 arena=45074010248 grant=51539607552
+PFP_POSTING_NOTE wire=673808552 posting_cap=120911042 over=552897510
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=10 want=65536
+PFP_PAYLOAD path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/columns/postings fresh_name=0 extent=673808552
+PFP_ROWS_FLOOR phase=route anonymous_bytes=15888 view_controls=3936 stripes=224 bands=432 layouts=2880 histogram=0 extent_map=0 encoder_decode=8416 grant=51539607552
+PFP_POSTING_NOTE peak=673808552 posting_cap=120911042
+PFP_RADIX w=2 buckets=25871 ranges=9 max_bucket=21884117 depth_passes=1 grant=51539607552 dictionary=25336659 census_bytes=1876358561 census_s=4.676702 refined_offsets=0 census_posting_bytes=0 posting_extent=673808552 posting_peak=673808552 source=rank_view_heads root_offsets=938179281 root_census_s=4.676702 census_unit=logical_key_bytes max_depth_used=2 multiword_buckets=0 target=117272411
+PFP_CONTEXT_SIDEBAND mode=shards glob=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/sideband.%d header_bytes=32 basis=LCP_delta_need9 text_at_calls=0 source=forward_stream
+PFP_POSTING_RAM bytes=673812480 limit=29000223892 extent=673808552
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=4760172 view_controls=3936 stripes=224 bands=432 layouts=2880 planner=2359296 pipes=295904 radix=2097152 minimum_slots=48 tile_controls=300 grant=51539607552
+PFP_SHARD_PLAN r=0 jobs=0..3 first_row=0 end_row=371302081
+PFP_SHARD_PLAN r=1 jobs=3..5 first_row=371302081 end_row=616313460
+PFP_SHARD_PLAN r=2 jobs=5..7 first_row=616313460 end_row=857043629
+PFP_SHARD_PLAN r=3 jobs=7..9 first_row=857043629 end_row=1000000666
+PFP_SHARD_START g=0 first_row=0 first_run=0 fresh=1 first_byte=30
+PFP_CONTEXT_SIDEBAND shard=0 file=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/sideband.0 header_prev=0 source=forward_stream
+RANGE_SUMMARY group=0 rows=371304036 first_row=0 first_run=0 runs=182908928 first_byte=30 last_byte=97 m13_fixes=0 bytes=23048 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/range-summaries/summary.0
+PFP_SHARD_START g=1 first_row=371304036 first_run=182908928 fresh=1 first_byte=105
+PFP_CONTEXT_SIDEBAND shard=1 file=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/sideband.1 header_prev=9 source=forward_stream
+PFP_ORDER_WAVE wave=1 waves=1 ranges=4 slices=296410 lanes=4 units=462171212 units_per_lane_mean=115542803.00 units_per_lane_max=118895253 wave_wall=122.508233 cat_wait=0.047614 refused_job=4
+RANGE_SUMMARY group=1 rows=245010105 first_row=371304036 first_run=182908928 runs=75879424 first_byte=105 last_byte=117 m13_fixes=166 bytes=23048 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/range-summaries/summary.1
+PFP_SHARD_START g=2 first_row=616314141 first_run=258788352 fresh=1 first_byte=105
+PFP_CONTEXT_SIDEBAND shard=2 file=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/sideband.2 header_prev=9 source=forward_stream
+RANGE_SUMMARY group=2 rows=240731638 first_row=616314141 first_run=258788352 runs=69945344 first_byte=105 last_byte=105 m13_fixes=166 bytes=23048 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/range-summaries/summary.2
+PFP_SHARD_START g=3 first_row=857045779 first_run=328733696 fresh=1 first_byte=97
+PFP_CONTEXT_SIDEBAND shard=3 file=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/sideband.3 header_prev=9 source=forward_stream
+PFP_ORDER_WAVE wave=2 waves=2 ranges=4 slices=295359 lanes=4 units=458981088 units_per_lane_mean=114745272.00 units_per_lane_max=118685954 wave_wall=125.889302 cat_wait=0.048673 refused_job=4
+PFP_ORDER_WAVE wave=3 waves=3 ranges=1 slices=11061 lanes=4 units=17026981 units_per_lane_mean=4256745.25 units_per_lane_max=4408466 wave_wall=4.832378 cat_wait=0.002250 refused_job=4
+PFP_CONTEXT_SIDEBAND_DIRECT shards=4 rows=1000000666 payload_bytes=446120370 header_bytes=128 source=forward_stream
+RANGE_SUMMARY group=3 rows=142954887 first_row=857045779 first_run=328733696 runs=39302931 first_byte=97 last_byte=34 m13_fixes=174 bytes=23048 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/range-summaries/summary.3
+PFP_SHARD_SPLIT shards=4 groups=4 rows=1000000666 runs=368036627 m1_block_runs=1024 moved_cuts=3 max_rows_moved=2150 cut_inside_run=0 manifest=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/bands.json io_bytes=12000007992
+PFP_SHARD_GROUP g=0 first_row=0 rows=371304036 first_run=0 fresh=1 runs=182908928 first_byte=30 intended_row=371302081 dev_from_intended=+1955 share=250000166 dev_from_share=+121303870
+PFP_SHARD_GROUP g=1 first_row=371304036 rows=245010105 first_run=182908928 fresh=1 runs=75879424 first_byte=105 intended_row=616313460 dev_from_intended=+681 share=250000166 dev_from_share=-4990061
+PFP_SHARD_GROUP g=2 first_row=616314141 rows=240731638 first_run=258788352 fresh=1 runs=69945344 first_byte=105 intended_row=857043629 dev_from_intended=+2150 share=250000166 dev_from_share=-9268528
+PFP_SHARD_GROUP g=3 first_row=857045779 rows=142954887 first_run=328733696 fresh=1 runs=39302931 first_byte=97 intended_row=1000000666 dev_from_intended=+0 share=250000166 dev_from_share=-107045279
+PFP_SHARD_DEV max_rows_moved=2150 max_dev_from_share=121303870 share=250000166 shards=4 grid_runs=1024
+PFP_SHARD b=0 first_row=0 end_row=371302081 first_run=0
+PFP_SHARD b=1 first_row=371302081 end_row=616313460 first_run=182907983
+PFP_SHARD b=2 first_row=616313460 end_row=857043629 first_run=258787939
+PFP_SHARD b=3 first_row=857043629 end_row=1000000666 first_run=328732802
+PFP_CONTEXT_SIDEBAND_EMIT bytes=446120370 rows=175037798 slot_bytes=446120370 common_bytes=0 key_bytes=0 bytes_per_row=0.4461 input_rows=1000000666 text_at_calls=0
+PFP_ROW_TIME aligned_s=27.544352 count_s=4.676702 plan_s=0.004507 route_s=22.271291 order_s=284.878910 expand_pipe_s=263.582018 gather_cpu_s=123.414729 sort_cpu_s=737.635257 key_cmp=8466623003 text_cmp=1834731063 waves=3 tiles=602830
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=4757120 slots=938179281 ranges=9 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=673808552
+PFP_CHILD_USAGE stage=pfp_rows cpu_s=2172.026265 pipeline_elapsed_s=644.451722 cores=3.370 peak_rss_kib=46174520
+build --pfp: rows 644.452s
+XSA_FINISH_SUMMARY_CARRY range=0 next_row=371304036 next_run=182908928 fixes=0 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/summary-carries/carry.1 exact=0
+XSA_FINISH_SUMMARY_CARRY range=1 next_row=616314141 next_run=258788352 fixes=166 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/summary-carries/carry.2 exact=0
+XSA_FINISH_SUMMARY_CARRY range=2 next_row=857045779 next_run=328733696 fixes=332 path=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/summary-carries/carry.3 exact=0
+XSA_FINISH_SUMMARY_PREPASS ranges=4 carries=3 bytes=92192 rows=1000000666 runs=368036627 checked=0 wall=0.001352
+build --pfp: summary-prepass 0.011s
+build --pfp: RANGE_SUMMARY_PREPASS ranges=4 summaries=4 carries=3 summary_bytes=92192 carry_bytes=65592 source=summary-only rows_read=0
+build --pfp: SHARD_PROCESSES shards=4 concurrency=4 per_child_share=10307921510 total_grant=51539607552 address_space_limit=none shards_in_flight=4 reason=summary_carries schedule=concurrent
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=730644 entries=0 duplicates=0 storage=fragment
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=730644 entries=0 duplicates=0 storage=fragment
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=730644 entries=0 duplicates=0 storage=fragment
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=730644 entries=0 duplicates=0 storage=fragment
+SWEEP_STATS advances=39302931 char_changes=39302931 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=29547458 chi=29547458
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=37129640
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=37129640 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=37129656
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=37129656 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=39302931 offset=37129912
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=37129912 count=39302931
+PILE_CONTAINER_BEGIN id=11 codec=111 count=614109 offset=37129912
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=37129912 count=614109
+XSA_FINISH_M11 stride=6 every=64 samples=614109 runs=39302931 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=38382 offset=42042800
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=42042800 count=38382
+PILE_CONTAINER_BEGIN id=13 codec=115 count=902548 offset=42354720
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=42354720 count=902548
+SXI2_MEMBER id=1 codec=116 count=39302931 bytes=37129576
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=39302931 bytes=0
+SXI2_MEMBER id=11 codec=111 count=614109 bytes=4912888
+SXI2_MEMBER id=12 codec=112 count=38382 bytes=311920
+SXI2_MEMBER id=13 codec=115 count=902548 bytes=21695712
+SXI2_PASS bytes=64050712 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/shards/3/carry next_row=1000000666 row_base=857045779 run_base=368036627 open_run=1 open_code=0 boundary_fresh=1 runs=39302931 m13_fixes=513
+XSA_FINISH_ROWS from=857045779 to=1000000666 carried=1 run_base=328733696 runs=39302931 open_run=1
+XSA_FINISH_TIME total=15.347608 pre=0.000718 read=0.564601 rows=14.631865 add=3.964093 sweep=6.332194 sweep_finish=0.005563 chi=0.000027 tail=0.142887 runs=39302931 rows_n=1000000666
+build --pfp: shard 3 writer 29.817s
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=62904664
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=62904664 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=62904680
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=62904680 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=69945344 offset=62904936
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=62904936 count=69945344
+PILE_CONTAINER_BEGIN id=11 codec=111 count=1092896 offset=62904936
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=62904936 count=1092896
+XSA_FINISH_M11 stride=6 every=64 samples=1092896 runs=69945344 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=68306 offset=71648120
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=71648120 count=68306
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1420926 offset=72203176
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=72203176 count=1420926
+SXI2_MEMBER id=1 codec=116 count=69945344 bytes=62904600
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=69945344 bytes=0
+SXI2_MEMBER id=11 codec=111 count=1092896 bytes=8743184
+SXI2_MEMBER id=12 codec=112 count=68306 bytes=555056
+SXI2_MEMBER id=13 codec=115 count=1420926 bytes=34152208
+SXI2_PASS bytes=106355664 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/shards/2/carry next_row=857045779 row_base=616314141 run_base=328733696 open_run=0 open_code=97 boundary_fresh=1 runs=69945344 m13_fixes=332
+XSA_FINISH_ROWS from=616314141 to=857045779 carried=1 run_base=258788352 runs=69945344 open_run=0
+XSA_FINISH_TIME total=25.933115 pre=0.000653 read=0.914904 rows=24.771345 add=6.784285 sweep=10.583818 sweep_finish=0.000000 chi=0.000039 tail=0.236222 runs=69945344 rows_n=1000000666
+build --pfp: shard 2 writer 40.409s
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=70116704
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=70116704 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=70116720
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=70116720 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=75879424 offset=70116976
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=70116976 count=75879424
+PILE_CONTAINER_BEGIN id=11 codec=111 count=1185616 offset=70116976
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=70116976 count=1185616
+XSA_FINISH_M11 stride=6 every=64 samples=1185616 runs=75879424 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=74101 offset=79601920
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=79601920 count=74101
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1558485 offset=80204056
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=80204056 count=1558485
+SXI2_MEMBER id=1 codec=116 count=75879424 bytes=70116640
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=75879424 bytes=0
+SXI2_MEMBER id=11 codec=111 count=1185616 bytes=9484944
+SXI2_MEMBER id=12 codec=112 count=74101 bytes=602136
+SXI2_MEMBER id=13 codec=115 count=1558485 bytes=37457896
+SXI2_PASS bytes=117662232 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/shards/1/carry next_row=616314141 row_base=371304036 run_base=258788352 open_run=0 open_code=109 boundary_fresh=1 runs=75879424 m13_fixes=166
+XSA_FINISH_ROWS from=371304036 to=616314141 carried=1 run_base=182908928 runs=75879424 open_run=0
+XSA_FINISH_TIME total=30.926566 pre=0.000667 read=1.005035 rows=29.650704 add=8.137366 sweep=12.880680 sweep_finish=0.000000 chi=0.000030 tail=0.260915 runs=75879424 rows_n=1000000666
+build --pfp: shard 1 writer 45.391s
+SIDEBAND_TIME rows=142954887 bytes=66010163 read=0.515674 feed=28.745275 write=1.672203 text_at_calls=0
+STREAM_CONTEXT_TIME total=31.466344 read=0.515674 feed=28.745275 write=1.672203 tail=0.533193 rows=142954887 first=857045779
+build --pfp: shard 3 context 45.943s
+build --pfp: SHARD_PEAK shard=3 rows=142954887 ctx_kb=730644 writer_kb=730644 shard_kb=1461288
+SIDEBAND_TIME rows=245010105 bytes=85506749 read=0.845242 feed=48.194180 write=2.929691 text_at_calls=0
+SIDEBAND_TIME rows=240731638 bytes=91360319 read=0.960180 feed=48.955328 write=2.875738 text_at_calls=0
+STREAM_CONTEXT_TIME total=52.853778 read=0.845242 feed=48.194180 write=2.929691 tail=0.884666 rows=245010105 first=371304036
+build --pfp: shard 1 context 67.328s
+build --pfp: SHARD_PEAK shard=1 rows=245010105 ctx_kb=730644 writer_kb=730644 shard_kb=1461288
+STREAM_CONTEXT_TIME total=53.689721 read=0.960180 feed=48.955328 write=2.875738 tail=0.898476 rows=240731638 first=616314141
+build --pfp: shard 2 context 68.172s
+build --pfp: SHARD_PEAK shard=2 rows=240731638 ctx_kb=730644 writer_kb=730644 shard_kb=1461288
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=173005944
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=173005944 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=173005960
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=173005960 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=182908928 offset=173006216
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=173006216 count=182908928
+PILE_CONTAINER_BEGIN id=11 codec=111 count=2857952 offset=173006216
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=173006216 count=2857952
+XSA_FINISH_M11 stride=6 every=64 samples=2857952 runs=182908928 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=178622 offset=195869848
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=195869848 count=178622
+PILE_CONTAINER_BEGIN id=13 codec=115 count=7278142 offset=197321216
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=197321216 count=7278142
+SXI2_MEMBER id=1 codec=116 count=182908928 bytes=173005880
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=182908928 bytes=0
+SXI2_MEMBER id=11 codec=111 count=2857952 bytes=22863632
+SXI2_MEMBER id=12 codec=112 count=178622 bytes=1451368
+SXI2_MEMBER id=13 codec=115 count=7278142 bytes=174908560
+SXI2_PASS bytes=372230056 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/shards/0/carry next_row=371304036 row_base=0 run_base=182908928 open_run=0 open_code=89 boundary_fresh=1 runs=182908928 m13_fixes=0
+XSA_FINISH_ROWS from=0 to=371304036 carried=0 run_base=0 runs=182908928 open_run=0
+XSA_FINISH_TIME total=69.521456 pre=0.000579 read=1.267880 rows=67.374675 add=18.688366 sweep=33.579705 sweep_finish=0.000000 chi=0.000043 tail=0.865533 runs=182908928 rows_n=1000000666
+build --pfp: shard 0 writer 84.010s
+SIDEBAND_TIME rows=371304036 bytes=203243139 read=1.119741 feed=76.750382 write=4.385051 text_at_calls=0
+STREAM_CONTEXT_TIME total=83.535552 read=1.119741 feed=76.750382 write=4.385051 tail=1.280379 rows=371304036 first=0
+build --pfp: shard 0 context 98.031s
+build --pfp: SHARD_PEAK shard=0 rows=371304036 ctx_kb=730644 writer_kb=730644 shard_kb=1461288
+build --pfp: BALANCED_FOLD shards=4 merges=3 rows=1000000666 acc_bytes=100925264 acc_sha256=ead27edca76671b9e714f5751551db09d38bf4dcb52e098e50edb59e30cb5668
+build --pfp: FOLD_TOTAL shards=4 schedule_wall=99.549818s fold_wall=6.031559s mode=balanced
+build --pfp: SHARD_MEMORY shards=4 concurrency=4 per_child_share=10307921510 total_grant=51539607552 max_shard_kb=1461288 shard_peak_sum_kb=5845152 rerun=4 adopted=0
+build --pfp: trailers 3.831s
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=91 run=182907528 entry=112014 stride=11
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=57 run=182904853 entry=80618 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=106 run=182908082 entry=170546 stride=98
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=93 run=182908084 entry=195002 stride=14
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=109 run=182908197 entry=91078 stride=94
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=102 run=182908573 entry=174120 stride=256
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=101 run=182907760 entry=146942 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=107 run=182906977 entry=180571 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=89 run=182908540 entry=134298 stride=184
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=65 run=182908585 entry=68101 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=97 run=182908897 entry=93947 stride=256
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=114 run=182907722 entry=43379 stride=17
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=113 run=182908883 entry=154136 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=111 run=182906867 entry=120716 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=24 run=182908924 entry=137238 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=103 run=182907025 entry=145692 stride=23
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=37 run=182907150 entry=80081 stride=31
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=100 run=182907979 entry=155132 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=8 run=182907108 entry=62824 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=33 run=182904935 entry=111299 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=52 run=182907677 entry=14440 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=90 run=182907319 entry=80963 stride=43
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=112 run=182907306 entry=85924 stride=15
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=94 run=182906925 entry=136372 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=104 run=182907103 entry=124237 stride=18
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=47 run=182907931 entry=64591 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=48 run=182907333 entry=66469 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=108 run=182907982 entry=178131 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=44 run=182907900 entry=75603 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=96 run=182906899 entry=146034 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=165 run=182848813 entry=4609 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=125 run=182585526 entry=3378 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=49 run=182906971 entry=62446 stride=21
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=84 run=182907425 entry=18279 stride=10
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=40 run=182908665 entry=91583 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=43 run=182907117 entry=78967 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=154 run=182899544 entry=7489 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=95 run=182906983 entry=150975 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=153 run=182652266 entry=4886 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=160 run=182725917 entry=2211 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=99 run=182907334 entry=120315 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=76 run=182907736 entry=60875 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=62 run=182905030 entry=44413 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=92 run=182907121 entry=173039 stride=13
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=110 run=182906791 entry=46629 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=7 run=182907023 entry=12901 stride=27
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=87 run=182907629 entry=52741 stride=11
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=28 run=182906872 entry=63078 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=98 run=182907123 entry=21495 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=66 run=182904449 entry=20481 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=25 run=182906682 entry=22751 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=70 run=182906778 entry=48878 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=61 run=182907973 entry=54439 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=182 run=182823456 entry=1936 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=178 run=182705899 entry=2654 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=180 run=182476928 entry=3221 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=58 run=182905673 entry=50193 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=133 run=182852250 entry=1860 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=161 run=182907498 entry=11095 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=69 run=182906964 entry=55921 stride=19
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=2 run=182814911 entry=3 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=81 run=182905676 entry=26874 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=79 run=182906883 entry=28230 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=145 run=182849034 entry=26703 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=83 run=182907719 entry=21074 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=27 run=182907395 entry=25036 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=72 run=182907642 entry=58188 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=26 run=182906902 entry=89365 stride=21
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=122 run=182849033 entry=4010 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=164 run=182413333 entry=2097 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=41 run=182906846 entry=89503 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=32 run=182907315 entry=40326 stride=17
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=36 run=182907539 entry=125964 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=56 run=182906866 entry=9509 stride=15
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=118 run=182907922 entry=22120 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=38 run=182907111 entry=107995 stride=28
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=183 run=182652317 entry=1264 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=45 run=182907231 entry=74431 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=42 run=182907932 entry=88825 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=31 run=182907569 entry=68298 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=163 run=182845765 entry=3328 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=137 run=182663718 entry=1377 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=166 run=182414407 entry=2807 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=124 run=182471009 entry=1828 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=46 run=182908143 entry=68507 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=34 run=182906933 entry=73831 stride=9
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=30 run=182906680 entry=25001 stride=10
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=39 run=182907240 entry=52052 stride=39
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=75 run=182907814 entry=72595 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=67 run=182860004 entry=37990 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=64 run=182852863 entry=38992 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=80 run=182905650 entry=28180 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=50 run=182907402 entry=75126 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=82 run=182905717 entry=15604 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=71 run=182905384 entry=39930 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=59 run=182907512 entry=68188 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=60 run=182907237 entry=64419 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=86 run=182905780 entry=25553 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=115 run=182907778 entry=20073 stride=34
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=53 run=182907358 entry=36941 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=105 run=182907910 entry=21809 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=35 run=182907634 entry=31941 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=54 run=182906659 entry=46435 stride=15
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=123 run=182849059 entry=6275 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=148 run=182903588 entry=12375 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=140 run=182907805 entry=28118 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=9 run=182844810 entry=1788 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=136 run=182874426 entry=3016 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=147 run=182689564 entry=1237 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=152 run=182903809 entry=22017 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=158 run=182838694 entry=11636 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=88 run=182907131 entry=12586 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=175 run=182484791 entry=3527 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=22 run=182907810 entry=11734 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=144 run=182847728 entry=5904 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=171 run=182688343 entry=5641 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=174 run=182252644 entry=3229 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=51 run=182905580 entry=59171 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=129 run=182907975 entry=6688 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=78 run=182907154 entry=41050 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=29 run=182904446 entry=31511 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=116 run=182907241 entry=20346 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=117 run=182903629 entry=41727 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=77 run=182905660 entry=27433 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=141 run=182644510 entry=1500 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=130 run=182633206 entry=1902 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=139 run=182848102 entry=40039 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=131 run=182899083 entry=3008 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=168 run=182470400 entry=5117 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=55 run=182850609 entry=23487 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=149 run=182692878 entry=45938 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=132 run=182635972 entry=1847 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=138 run=182432179 entry=5744 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=150 run=182847253 entry=1225 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=121 run=182817059 entry=2540 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=63 run=182906929 entry=40306 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=172 run=182461111 entry=1674 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=85 run=182901067 entry=62478 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=179 run=182197404 entry=4173 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=74 run=182904807 entry=55985 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=181 run=182687655 entry=2222 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=73 run=182905475 entry=17114 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=68 run=182905664 entry=54439 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=156 run=182133119 entry=3037 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=162 run=182723405 entry=2361 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=155 run=182402977 entry=3308 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=127 run=182434344 entry=2474 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=146 run=182310862 entry=999 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=134 run=182324007 entry=899 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=151 run=182907981 entry=1953 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=143 run=182845403 entry=5531 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=167 run=182852848 entry=2151 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=170 run=182847888 entry=6792 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=128 run=182469812 entry=1935 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=120 run=181743169 entry=1981 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=169 run=182849036 entry=8177 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=176 run=182403572 entry=2048 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=157 run=182681935 entry=4632 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=142 run=182587815 entry=1243 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=177 run=182199270 entry=2093 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=10 run=167177959 entry=3024 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=126 run=182471709 entry=1288 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=173 run=182831545 entry=2270 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=159 run=182320038 entry=3776 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=135 run=182852251 entry=1577 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=119 run=170287267 entry=7 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=1 run=144679274 entry=52 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=6 run=125 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=17 run=149600768 entry=3 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=4 run=151515617 entry=10 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=13 run=108646598 entry=3 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=19 run=108669803 entry=6 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=16 run=5504803 entry=0 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=5 run=159462872 entry=16 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=0 run=154156090 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=3 run=179954498 entry=2 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=12 run=5504793 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=14 run=22964951 entry=1 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=18 run=108669800 entry=2 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=0 sym=21 run=161016899 entry=6 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=95 run=258786680 entry=49657 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=100 run=258787417 entry=67478 stride=221
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=92 run=258787058 entry=58201 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=61 run=258787324 entry=3951 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=37 run=258785776 entry=12443 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=101 run=258787750 entry=50482 stride=59
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=108 run=258787107 entry=69906 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=103 run=258787582 entry=39381 stride=92
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=106 run=258787500 entry=74184 stride=24
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=105 run=258787598 entry=1882 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=57 run=258785234 entry=5962 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=107 run=258787617 entry=62737 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=89 run=258787820 entry=38052 stride=256
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=111 run=258787506 entry=34302 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=45 run=258780065 entry=1892 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=24 run=258787757 entry=31290 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=38 run=258787035 entry=7849 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=76 run=258763672 entry=11801 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=96 run=258787514 entry=50132 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=59 run=258778148 entry=5287 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=180 run=258771565 entry=1319 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=53 run=258769807 entry=2266 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=110 run=258786568 entry=47719 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=97 run=258788030 entry=50472 stride=78
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=42 run=258776515 entry=3078 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=94 run=258786708 entry=33728 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=118 run=258778253 entry=960 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=93 run=258788130 entry=60939 stride=169
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=109 run=258788127 entry=50560 stride=31
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=104 run=258787718 entry=46265 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=46 run=258737559 entry=1693 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=52 run=258746016 entry=2047 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=39 run=258786553 entry=6890 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=112 run=258782035 entry=18600 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=51 run=258767145 entry=963 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=63 run=258760811 entry=4924 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=64 run=258758464 entry=11029 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=84 run=258779507 entry=2158 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=173 run=258763589 entry=846 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=91 run=258788062 entry=54325 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=70 run=258778536 entry=5718 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=98 run=258788183 entry=10417 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=62 run=258787883 entry=6202 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=71 run=258756603 entry=3565 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=41 run=258784189 entry=2593 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=154 run=258746638 entry=388 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=102 run=258787917 entry=72840 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=113 run=258788013 entry=27891 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=47 run=258774415 entry=1601 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=40 run=258778537 entry=2523 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=75 run=258752932 entry=10959 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=87 run=258788273 entry=7241 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=77 run=258768006 entry=1312 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=31 run=258772813 entry=8543 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=58 run=258755542 entry=8174 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=7 run=258755265 entry=2597 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=90 run=258787957 entry=41381 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=28 run=258786889 entry=3035 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=32 run=258778696 entry=9104 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=50 run=258778794 entry=3422 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=66 run=258779594 entry=3483 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=25 run=258767292 entry=1184 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=80 run=258744052 entry=1530 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=35 run=258787030 entry=1734 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=86 run=258782544 entry=1242 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=8 run=258779862 entry=11770 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=26 run=258766497 entry=6561 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=36 run=258756599 entry=3067 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=81 run=258734871 entry=3194 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=160 run=258775924 entry=443 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=178 run=258778768 entry=329 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=65 run=258783116 entry=4137 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=44 run=258785171 entry=2136 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=29 run=258525061 entry=1099 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=145 run=258777634 entry=2913 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=163 run=258770979 entry=398 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=72 run=258777513 entry=6799 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=74 run=258780064 entry=7669 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=43 run=258759569 entry=2384 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=79 run=258734584 entry=10596 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=34 run=258787544 entry=4599 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=153 run=258786749 entry=1768 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=99 run=258787529 entry=40450 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=171 run=258777502 entry=407 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=137 run=258747792 entry=290 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=165 run=258750944 entry=1453 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=174 run=258754536 entry=737 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=60 run=258754484 entry=8200 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=114 run=258784612 entry=30271 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=139 run=258754035 entry=1129 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=176 run=258734020 entry=705 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=157 run=258755099 entry=624 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=161 run=258785801 entry=3763 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=83 run=258753690 entry=4030 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=162 run=258633869 entry=78 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=170 run=256906386 entry=59 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=33 run=258786670 entry=1710 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=123 run=258463148 entry=219 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=117 run=258748030 entry=1516 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=115 run=258778688 entry=3314 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=49 run=258786552 entry=2175 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=48 run=258762503 entry=1690 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=121 run=258771040 entry=508 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=73 run=258778533 entry=920 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=69 run=258786096 entry=8901 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=78 run=258749890 entry=4444 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=54 run=258756998 entry=2488 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=56 run=258734220 entry=2850 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=142 run=258749833 entry=66 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=156 run=258748214 entry=1011 stride=17
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=143 run=258699307 entry=332 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=67 run=258777238 entry=5936 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=68 run=258745571 entry=8405 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=30 run=258761501 entry=1423 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=169 run=258749501 entry=339 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=167 run=258499440 entry=205 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=177 run=258516767 entry=33 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=168 run=258749830 entry=89 stride=9
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=147 run=258785112 entry=613 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=172 run=258734366 entry=124 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=166 run=258217515 entry=78 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=136 run=258489672 entry=649 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=152 run=258751159 entry=2325 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=181 run=258746389 entry=215 stride=10
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=129 run=258749807 entry=850 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=151 run=258748475 entry=1099 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=135 run=257802273 entry=46 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=149 run=258733241 entry=220 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=134 run=258758460 entry=26 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=116 run=258745343 entry=1055 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=158 run=258755102 entry=995 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=179 run=258712941 entry=120 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=85 run=258744208 entry=2076 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=144 run=258751011 entry=1854 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=27 run=258742013 entry=1736 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=175 run=258778294 entry=184 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=133 run=258749641 entry=912 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=82 run=258780066 entry=2529 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=159 run=258748521 entry=274 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=140 run=258684490 entry=2791 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=22 run=258527412 entry=713 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=55 run=258685727 entry=492 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=138 run=258734739 entry=97 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=88 run=258712034 entry=1490 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=148 run=258753906 entry=3677 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=150 run=258709819 entry=198 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=183 run=257890924 entry=104 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=124 run=258709886 entry=76 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=131 run=258704039 entry=432 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=125 run=258749191 entry=351 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=9 run=258473438 entry=460 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=132 run=258711821 entry=168 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=130 run=258221572 entry=61 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=141 run=258749849 entry=139 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=155 run=256792474 entry=578 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=128 run=258749799 entry=42 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=146 run=258505388 entry=70 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=182 run=258749786 entry=840 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=120 run=258749270 entry=47 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=126 run=258196440 entry=71 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=122 run=258749333 entry=172 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=127 run=258520755 entry=282 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=164 run=258252324 entry=20 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=10 run=185928736 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=2 run=227646887 entry=4 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=1 sym=119 run=258504362 entry=3 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=58 run=328635352 entry=7508 stride=12
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=67 run=328490024 entry=4049 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=89 run=328732819 entry=68039 stride=175
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=109 run=328732836 entry=58281 stride=46
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=57 run=328732839 entry=17988 stride=39
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=108 run=328732893 entry=44421 stride=101
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=101 run=328732833 entry=37392 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=104 run=328732704 entry=36176 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=38 run=328732962 entry=7945 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=61 run=328732872 entry=8930 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=98 run=328732804 entry=8639 stride=38
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=92 run=328732897 entry=36374 stride=12
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=66 run=328732934 entry=3011 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=93 run=328733090 entry=77343 stride=65
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=70 run=328732688 entry=6685 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=97 run=328733152 entry=72292 stride=224
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=103 run=328732958 entry=68236 stride=6
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=90 run=328733165 entry=28916 stride=124
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=100 run=328733172 entry=43533 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=95 run=328732971 entry=37106 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=24 run=328733222 entry=33438 stride=43
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=107 run=328732829 entry=39228 stride=10
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=99 run=328733061 entry=25506 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=84 run=328733084 entry=2899 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=76 run=328733316 entry=8975 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=106 run=328732802 entry=56278 stride=16
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=32 run=328733069 entry=10493 stride=10
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=64 run=328733662 entry=4489 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=110 run=328733208 entry=12668 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=68 run=328705496 entry=5089 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=74 run=328733269 entry=5905 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=40 run=328660922 entry=6708 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=91 run=328733547 entry=30867 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=54 run=328733054 entry=3067 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=60 run=328732362 entry=8712 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=43 run=328511962 entry=2094 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=46 run=328732089 entry=1393 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=44 run=328733586 entry=1782 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=45 run=328732643 entry=1927 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=49 run=328719532 entry=1237 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=48 run=328715589 entry=1473 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=42 run=328719265 entry=3043 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=47 run=328489946 entry=1267 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=39 run=328733018 entry=9175 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=26 run=328732198 entry=7488 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=102 run=328732602 entry=43063 stride=38
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=37 run=328732512 entry=13777 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=27 run=328719072 entry=1603 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=28 run=328732946 entry=3743 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=31 run=328732228 entry=18248 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=87 run=328733335 entry=7999 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=96 run=328732610 entry=34457 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=116 run=328728928 entry=1070 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=71 run=328731892 entry=11220 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=36 run=328732930 entry=3122 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=86 run=328681471 entry=1606 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=34 run=328733282 entry=5150 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=77 run=328730762 entry=6944 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=112 run=328732910 entry=6243 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=30 run=328726308 entry=1662 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=111 run=328732938 entry=29951 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=69 run=328733446 entry=7251 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=75 run=328462482 entry=7741 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=33 run=328724139 entry=1926 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=7 run=328733193 entry=2846 stride=11
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=83 run=328732248 entry=4097 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=53 run=328730086 entry=2469 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=59 run=328715591 entry=12642 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=94 run=328733226 entry=22383 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=25 run=328718976 entry=1209 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=105 run=328733526 entry=2625 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=115 run=328731944 entry=3163 stride=24
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=8 run=328733374 entry=12123 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=113 run=328732420 entry=35348 stride=12
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=41 run=328676704 entry=2480 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=62 run=328704303 entry=7854 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=78 run=328424719 entry=4058 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=50 run=328732464 entry=3668 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=72 run=328733609 entry=9694 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=56 run=328730336 entry=2989 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=35 run=328720429 entry=1747 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=52 run=328728491 entry=2202 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=73 run=328732241 entry=939 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=63 run=328635387 entry=6885 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=117 run=328719504 entry=1567 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=79 run=328672152 entry=2969 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=114 run=328732136 entry=7778 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=22 run=328719756 entry=589 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=118 run=328732544 entry=1014 stride=4
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=88 run=328719750 entry=2007 stride=7
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=51 run=328718962 entry=1272 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=139 run=328729761 entry=1304 stride=32
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=136 run=328708171 entry=694 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=148 run=328732717 entry=3877 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=140 run=328732061 entry=2633 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=152 run=328732260 entry=2606 stride=9
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=85 run=328730225 entry=1464 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=170 run=328448502 entry=256 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=144 run=328731394 entry=2443 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=149 run=328731765 entry=472 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=65 run=328732331 entry=13546 stride=8
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=121 run=328341542 entry=988 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=131 run=328716915 entry=429 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=29 run=328720301 entry=1614 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=165 run=328732592 entry=3158 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=132 run=328500249 entry=107 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=134 run=328336020 entry=174 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=145 run=328732006 entry=11162 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=138 run=328461707 entry=636 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=143 run=328730620 entry=376 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=55 run=328729800 entry=712 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=178 run=328709501 entry=992 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=80 run=328490021 entry=856 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=129 run=328732801 entry=1004 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=158 run=328708537 entry=1844 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=9 run=328713382 entry=408 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=154 run=328502584 entry=1183 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=161 run=328732549 entry=5721 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=141 run=328515536 entry=120 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=150 run=328444763 entry=153 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=151 run=328439598 entry=532 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=153 run=328703115 entry=4040 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=171 run=328681666 entry=2827 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=167 run=328701090 entry=450 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=172 run=328440190 entry=955 stride=18
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=168 run=328294372 entry=286 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=133 run=328257280 entry=387 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=181 run=328442453 entry=275 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=179 run=328699109 entry=257 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=169 run=328686250 entry=1461 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=82 run=328463621 entry=1722 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=123 run=328234317 entry=549 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=124 run=328234326 entry=123 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=81 run=328732374 entry=2062 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=175 run=328268596 entry=190 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=157 run=328697244 entry=1555 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=156 run=328709500 entry=2492 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=176 run=328341091 entry=1243 stride=40
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=180 run=328334692 entry=2504 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=163 run=328732192 entry=999 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=174 run=328665790 entry=2221 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=137 run=328681664 entry=315 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=162 run=328164213 entry=935 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=160 run=328307408 entry=2076 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=166 run=328195207 entry=849 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=142 run=328729023 entry=176 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=182 run=328293882 entry=305 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=147 run=328250342 entry=400 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=122 run=328497458 entry=304 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=130 run=328294859 entry=81 stride=2
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=128 run=328234077 entry=86 stride=3
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=177 run=328709502 entry=100 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=135 run=327049323 entry=41 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=146 run=327453112 entry=76 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=125 run=328486688 entry=280 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=173 run=328694601 entry=862 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=126 run=328666171 entry=78 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=183 run=328309679 entry=190 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=120 run=327639026 entry=93 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=127 run=326886333 entry=130 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=155 run=325114698 entry=1091 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=159 run=328163657 entry=720 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=164 run=328415499 entry=45 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=2 run=311255577 entry=6 stride=5
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=10 run=269353675 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=119 run=312524905 entry=0 stride=1
+XSA_ASSEMBLE_M13_REPAIR group=2 sym=11 run=298211932 entry=0 stride=1
+XSA_ASSEMBLE_M11 stride=6 every=64 samples=5750573 runs=368036627
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=368036627
+XSA_ASSEMBLE_M1 groups=4 payload=337396776 blocks=359411 bytes=343149688 runs=368036627
+XSA_SHAPE site=chi choice=resident footprint=125000084 grant=51539607552 reason=footprint_fits_grant margin=3221225472 sequential_footprint=2401050176 buffer_bytes=1048576 spool_estimate=2400001600 density_percent=30
+XSA_CHI_UNION_SORTED fragments=4 ranges=64 raw=283296927 distinct=283296927 duplicates=0 min_range=4189834 max_range=4567170
+PILE_CONTAINER_BEGIN id=5 codec=105 count=283296927 offset=343149752
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=343149752 count=283296927
+XSA_ASSEMBLE_M5 groups=4 fragments=4 placed=283296927 chi=283296927 bytes=133324298 overlaps=0 union=sorted_fragments
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=476474056
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=476474056 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=476474072
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=476474072 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=368036627 offset=476474328
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=476474328 count=368036627
+PILE_CONTAINER_BEGIN id=11 codec=111 count=5750573 offset=476474328
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=476474328 count=5750573
+PILE_CONTAINER_BEGIN id=12 codec=112 count=359411 offset=522478928
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=522478928 count=359411
+PILE_CONTAINER_BEGIN id=13 codec=115 count=11160101 offset=525399208
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=525399208 count=11160101
+PILE_CONTAINER_BEGIN id=20 codec=20 count=1000000665 offset=793596752
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=793596752 count=1000000665
+PILE_CONTAINER_BEGIN id=15 codec=15 count=165626 offset=846532056
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=846532056 count=165626
+XSA_ASSEMBLE_TRAILER m20_bytes=52935304 m20_count=1000000665 docs=165626 m15_bytes=371440 (attached verbatim; the per-band m20 slice merge is not reachable here)
+SXI2_MEMBER id=1 codec=116 count=368036627 bytes=343149688
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=283296927 bytes=133324298
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=368036627 bytes=0
+SXI2_MEMBER id=11 codec=111 count=5750573 bytes=46004600
+SXI2_MEMBER id=12 codec=112 count=359411 bytes=2920280
+SXI2_MEMBER id=13 codec=115 count=11160101 bytes=268197544
+SXI2_MEMBER id=15 codec=15 count=165626 bytes=371440
+SXI2_MEMBER id=20 codec=20 count=1000000665 bytes=52935304
+SXI2_PASS bytes=846903896 lite=1 members=10
+XSA_ASSEMBLE groups=4 rows=1000000666 runs=368036627 members=10 flags=825 m13_entries=11160101 m13_repairs=513 out=/mnt/nvme2n1/erikg/ladder/sb1g/scratch/.xsa-pfp-88afe00515761d2a/index
+build --pfp: assemble 33.048s
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/ladder/sb1g/index
+build --pfp: /mnt/nvme2n1/erikg/ladder/sb1g/index (846903896 bytes); raw-to-prepared 30.985s
+	Command being timed: "env XSA_M20_LOOKUPS=sideband xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/ladder/sb1g/scratch -o /mnt/nvme2n1/erikg/ladder/sb1g/index -j 4 -m 48G --shards 4 --range-summaries -v"
+	User time (seconds): 2539.73
+	System time (seconds): 176.16
+	Percent of CPU this job got: 322%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 14:02.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 46174520
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 209935
+	Minor (reclaiming a frame) page faults: 37272713
+	Voluntary context switches: 1121322
+	Involuntary context switches: 184530
+	Swaps: 0
+	File system inputs: 4403712
+	File system outputs: 47528240
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -11,10 +11,19 @@ namespace finiteemit {
 // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
 // bytes is what the row planner already reserves per descriptor slot.
 struct Slot {U k1=0,k2=0,code=0;};   // 16 bytes of representative key + the code
-struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;double sort=0,gather=0,produce=0;finitecache::Stats order;};
+struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;
+ // LCP sideband byte provenance. slot = already materialized in the sort key;
+ // common = the job's one shared prefix; key = an additional vocab-key byte.
+ U side_rows=0,side_bytes=0,side_slot=0,side_common=0,side_key=0;
+ double sort=0,gather=0,produce=0;finitecache::Stats order;};
 struct Emit {
  const Route& ix;const std::vector<U>* learned;Planner plan;const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
  unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
+ // Opt-in exact LCP-delta sideband. side_fd receives the raw missing-byte
+ // stream in rank order (a small header is written by the caller).
+ bool sideband=false;int side_fd=-1;Sink side_stats;
+ // One copy of each job's known common prefix (<=9 bytes), read once in order().
+ mutable std::vector<std::array<uint8_t,9>> job_prefix;mutable std::vector<uint8_t> job_common_len;
  static constexpr U GRAIN=1536;
  struct Tile {U job,start,len;Span prev;bool last;};
  // I1 per-band sinks: the cat hands each tile's rows to the sink of the tile's
@@ -45,6 +54,22 @@ struct Emit {
  std::pair<U,U> unpack(const Slot& s)const{U x=s.code&value_mask;if(!pair)return ix.pages.locate(x);return {1+(x>>ob),x&mask(ob)};}
  Span span(U r,U off)const{return plan.span(r,off);}
  Span span(const Slot& s)const{auto [r,off]=unpack(s);return span(r,off);}
+ // Bytes [known,known+16) of a key, as materialized by pack() in big-endian
+ // left-aligned form. These are the only per-row sideband bytes the slot owns.
+ static uint8_t slot_byte(const Slot& s,U at){U i=at;U v=i<8?s.k1:s.k2;return uint8_t(v>>(56-8*(i&7)));}
+ // Exact missing suffix bytes for this row: the previous row's prefix supplies
+ // min(h,m), so only p+shared..p+m is emitted. No raw-text access occurs here:
+ // vocab-key spans are already live in the row producer.
+ U side_for(U job,const Slot* slot,Span key,U known,U p,U h,uint8_t* out,Counts& c)const{
+  need(p<=n,"sideband row position");U m=std::min<U>(n-p,9);if(h>=m)return 0;
+  U at=h;c.side_rows+=1;c.side_bytes+=m-at;U common=std::min<U>(known,9);
+  for(;at<m;++at){uint8_t b;
+   if(slot && at>=known){b=slot_byte(*slot,at-known);++c.side_slot;}
+   else if(at<common && job<job_prefix.size() && at<job_common_len[job]){b=job_prefix[job][at];++c.side_common;}
+   else {need(at<key.len,"sideband key underrun");b=text[key.p+at];++c.side_key;}
+   out[at-h]=b;}
+  return m-h;
+ }
  Slot pack(U r,U off,U tok,U skip,Span key)const{U code=pair?((r-1)<<ob)|off:tok;need(!(code&~value_mask) && skip<=key.len,"slot packing");
   // Sixteen bytes past the known prefix, big-endian and left-aligned. A span
   // shorter than that is zero-padded: a proper prefix then compares smaller
@@ -89,20 +114,25 @@ struct Emit {
    std::swap(src,dst);}
   need(src==a,"radix pass parity");
   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1) std::sort(a+i,a+j,exact);i=j;}}
- void order(const Job& j,Slot* a,Slot* tmp,Counts& c)const{if(j.exact)return;double ts=omp_get_wtime();const U d=j.d;U i=0,known=std::max<U>(skip(j.band),j.depth);
+ void order(U job_index,const Job& j,Slot* a,Slot* tmp,Counts& c)const{
+  const U known=std::max<U>(skip(j.band),j.depth);
+  if(j.exact){if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+j.anchor.p,take);job_common_len[job_index]=uint8_t(take);}return;}
+  double ts=omp_get_wtime();const U d=j.d;U i=0;bool first=true;
   // The suffix comparator is only valid if every key in this job really has
   // `known` as a common prefix. Check the premise, not just the ordering.
-  if(suffix_check()){Span first{};U seen=0;plan.visit(j,[&](U,U,U,Span s){need(s.len>=known,"job span shorter than known prefix");
-    if(!seen)first=s;else need(!known || !std::memcmp(text+first.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
-  plan.visit(j,[&](U r,U off,U tok,Span s){need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
+  if(suffix_check()){Span first_span{};U seen=0;plan.visit(j,[&](U,U,U,Span s){need(s.len>=known,"job span shorter than known prefix");
+    if(!seen)first_span=s;else need(!known || !std::memcmp(text+first_span.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
+  plan.visit(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
+    need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
   c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known);c.sort=omp_get_wtime()-ts;}
- template<class Out,class Feed>void union_group(Span key,U h0,Marks& marks,Out& out,Counts& c,Feed feed)const{
+ template<class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
     if(num<small.size())small[num]=s;else{if(num==small.size())for(U t:small)marks.add(t);marks.add(s);}++num;}
    if(num<=small.size()){begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);}});
   U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left,h=h0;
-   if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}out.put(row(p,h,v.before_successor(s,left,p)));previous=s;++c.rows;};
+   if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}
+   uint8_t side[9];U len=side_for(job_index,slot,key,known,p,h,side,c);out.put(row(p,h,v.before_successor(s,left,p)),side,len);previous=s;++c.rows;};
   // Each input list already follows successor rank. Merge its heads, don't
   // sort the occurrences again. A larger union selects set ranks in order.
   if(num<=small.size()){for(U i=0;i<num;++i){unsigned best=streams;for(unsigned j=0;j<streams;++j){
@@ -112,7 +142,7 @@ struct Emit {
  // lists interleave. Split in *successor rank* order instead. Each pass visits
  // only this coarse posting, marks at most `slots` ranks, and resumes at the
  // smallest remaining rank. Carry previous across passes for the seam LCP.
- template<class Out>void exact_windows(const Job& job,Span prev,Marks& marks,Out& out,Counts& c)const{
+ template<class Out>void exact_windows(U job_index,const Job& job,U known,Span prev,Marks& marks,Out& out,Counts& c)const{
   const Span key=job.anchor;need(!key.terminal && key.len>8,"shared EOF/short ordinary key");
   U previous=0,first_lcp=seam(prev,key),left=key.len-8,passes=0,peak=0;
   for(U lo=1;lo<=m;){U hi=std::min(m+1,lo+slots),next=m+1,start=c.rows;
@@ -122,23 +152,25 @@ struct Emit {
    marks.drain([&](U rank){if(!(c.rows%16384))stop.check();need(rank>previous && v.position(rank)>=left,"rank-window successor order");
     U p=v.position(rank)-left,h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
      need(aligned>=8,"rank-window continuations miss trigger");h=left+aligned;}
-    out.put(row(p,h,v.before_successor(rank,left,p)));++c.rows;previous=rank;});
+    uint8_t side[9];U len=side_for(job_index,nullptr,key,known,p,h,side,c);
+    out.put(row(p,h,v.before_successor(rank,left,p)),side,len);++c.rows;previous=rank;});
    ++passes;peak=std::max(peak,c.rows-start);lo=next;
   }
   c.loaded+=job.d;++c.multi;++c.bitmaps;
   std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
  }
- template<class Out>void expand(const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
-  if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job,prev,marks,out,c);else union_group(key,seam(prev,key),marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
-   c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
+ template<class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
   const U known=std::max<U>(skip(job.band),job.depth);
+  if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job_index,job,known,prev,marks,out,c);else union_group(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+   c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
   for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
     for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
-     out.put(row(p,h,v.at_offset(z,off,p)));++c.rows;}}
-   else union_group(key,h0,marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+     uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c);
+     out.put(row(p,h,v.at_offset(z,off,p)),side,len);++c.rows;}}
+   else union_group(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
@@ -162,7 +194,7 @@ struct Emit {
  static U fit_rows_slots(const RowsFloor& floor,U team,U max,U grant,Big extra=0){
   U lo=0,hi=max;while(lo<hi){U mid=lo+(hi-lo+1)/2;if(floor.bytes(mid,team)+extra<=grant)lo=mid;else hi=mid-1;}return lo;
  }
- static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
+ static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.side_rows+=c.side_rows;dst.side_bytes+=c.side_bytes;dst.side_slot+=c.side_slot;dst.side_common+=c.side_common;dst.side_key+=c.side_key;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
  // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
  // so a lane that drew cheap work comes back for more instead of idling behind
  // a static modulo lane. Cost skew inside a full wave is per unit, not per
@@ -191,18 +223,18 @@ struct Emit {
     extended_cuts+=b-wanted;work.push_back({lo+j,a,b-a,prev,b==end});prev=last;a=b;}}
   need(!work.empty() && work.size()<=bound,"tile plan reservation");tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
   const double wave_start=omp_get_wtime();
-  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::vector<Counts> results(w);std::vector<U> drawn(w,0);for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop));
+  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::vector<Counts> results(w);std::vector<U> drawn(w,0);for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop,sideband));
   SliceQueue queue(work.size());double cat_wait=0;
   // Slice index order is enforced HERE: the cat walks slice i in index order, reads
   // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
   // is not slice i, returning after that slice's last packet. Completion order cannot
   // reach the sink, however the queue hands the slices out.
-  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets);
+  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets,side_fd,&side_stats);
     need(rows>=z.len,"short tile");max_piece_rows=std::max(max_piece_rows,rows);over_queue+=rows>3*2048;emitted+=rows;if(z.last){need(emitted==mass,"tiled range mass mismatch");emitted=0;}
     if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");});
 #pragma omp parallel num_threads(w)
   {int j=omp_get_thread_num();need(omp_get_num_threads()==w,"missing tile lane");auto& q=*pipes[j];
-   for(U i=queue.claim(unsigned(j));i<work.size();i=queue.claim(unsigned(j))){auto& z=work[i];Counts c;q.begin(i);expand(plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);drawn[j]+=z.len;}q.close();}
+   for(U i=queue.claim(unsigned(j));i<work.size();i=queue.claim(unsigned(j))){auto& z=work[i];Counts c;q.begin(i);expand(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[j],q,c,z.len);add(results[j],c);drawn[j]+=z.len;}q.close();}
   cat.join();for(int j=0;j<w;++j){pipes[j]->drained();queue_blocked+=pipes[j]->blocked;add(totals,results[j]);}
   // Per-wave imbalance, visible whether the queue balanced the wave or not.
   {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
@@ -229,7 +261,8 @@ struct Emit {
   if(v.scratch_dir){rows.report("emit",team,grant);slots=fit_rows_slots(rows,team,slots,grant,extra);want=need_bytes(slots);
    if(!slots){std::fprintf(stderr,"PFP_ROWS_REFUSED fixed_plus_one_slot=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64 "\n",narrow(rows.bytes(1,team)),narrow(extra),grant);rawview::refuse("rows anonymous arena");}}
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
-  need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);}
+  need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);
+  job_prefix.assign(plan.jobs.size(),{});job_common_len.assign(plan.jobs.size(),0);}
  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
   std::vector<Slot> arena(slots),sort_tmp(slots);
   // The arena is read and written at random for the whole job; ask for huge
@@ -243,9 +276,11 @@ struct Emit {
   // checkpoint (exact boundary) or from ordering the range that ends there.
   const U head=std::max<U>(adopted,1);      // rows in the sink before this run's ranges
   if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
-   if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
+   if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(next_job-1,jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
-  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());send(sink,&first,1,stop,sink_stats);}
+  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());
+   if(sideband && side_fd<0){uint32_t frame[2]={1,0};send_bytes(sink,frame,sizeof frame,stop,side_stats);} // END row, no suffix
+   send(sink,&first,1,stop,sink_stats);}
   for(U lo=next_job,hi=lo;lo<through;lo=hi){
    // One job scan sizes this wave's lane prefix. The vector is initially bounded
    // by the team/remaining jobs, then its logical size is the ACTUAL lane count;
@@ -255,7 +290,7 @@ struct Emit {
    hi=lo+lane_count;at.resize(lane_count+1);
    int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
-   for(int j=0;j<lanes;++j)order(jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
+   for(int j=0;j<lanes;++j)order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
    sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
     // Every range of this wave is fully written: the sink prefix is complete and its
     // boundaries are known, so this is a checkpoint point (and the only one).
@@ -264,7 +299,7 @@ struct Emit {
    // All lanes are live (never a pool queued behind a blocked later range). Cat does no suffix comparisons.
    std::thread cat([&](){for(int j=0;j<lanes;++j)packets+=pipes[j]->cat(sink,jobs[lo+j].rows,sink_stats);});
 #pragma omp parallel num_threads(lanes)
-   {int j=omp_get_thread_num();need(omp_get_num_threads()==lanes,"missing emission lane");expand(jobs[lo+j],arena.data()+at[j],edges[j],marks[j],*pipes[j],stats[j],jobs[lo+j].d);}
+   {int j=omp_get_thread_num();need(omp_get_num_threads()==lanes,"missing emission lane");expand(lo+j,jobs[lo+j],arena.data()+at[j],edges[j],marks[j],*pipes[j],stats[j],jobs[lo+j].d);}
    cat.join();stream_wall+=omp_get_wtime()-ts;for(auto& p:pipes)queue_blocked+=p->blocked;
    for(auto& c:stats)add(totals,c);if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);}
   next_job=through;stop.check();const U done=(adopted?adopted-1:0)+totals.rows;
