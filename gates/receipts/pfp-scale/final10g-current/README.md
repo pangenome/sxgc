@@ -116,6 +116,30 @@ A read-only process-tree profiler was attached. Other host tenants were
 active. No second full build was intentionally launched by this lane during
 the run, but a complete concurrent-process audit is not claimed.
 
+## Process-tree census (integrated follow-up)
+
+The read-only census in `../parallelism-final10g/README.md` measured the
+requested 64-lane view directly, with per-thread CPU, schedstat
+runnable-vs-sleep separation, process I/O, faults, and context switches:
+
+- whole build: **17.37 cores average, 27.1% of L=64**. Only **6.7% of the
+  directly observed wall** had at least 51.2 cores running; the complete-wall
+  figure is a lower bound because parse/rank/vocab and other early/unobserved
+  intervals were not credited.
+- shard contexts: 39.92 cores (62.4%); shard writers: 30.57 (47.8%);
+  assembler: **6.59 (10.3%)**.
+- pfp_rows: 19.92 cores (31.1%); its tail schedstat window was 73.48%
+  sleep/other and only 0.0045% runnable-but-descheduled, with futex waits
+  dominant. Low occupancy is therefore synchronization/serialization, not
+  evidence that the host failed to schedule runnable lanes.
+- vocab is a single serial process (99.245 s). The assembler's low average is
+  two short 64-thread bursts separated by serial work and a roughly 100 s
+  one-core output/copy/publish tail.
+
+These figures, the exact interval tables, and their collection/reduction
+scripts are committed alongside this receipt. The census does not make a
+controlled lane-scaling claim; it exposes where parallel time is lost.
+
 ## Decision
 
 Keep this as the current exact 10 GB production-tree checkpoint. Do not ship

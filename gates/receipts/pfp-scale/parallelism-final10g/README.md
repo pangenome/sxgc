@@ -5,7 +5,9 @@ launched, no product source was changed, and the build was never signalled.
 The parent reports `TENG_FINAL_RC=0`; the log records 2,463.92 s wall, a
 7,780,454,408-byte index, and SHA-256
 `5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7`.
-SHA verification is being done separately.
+SHA verification was completed by the parent; see the independently
+checked output, identity, stage, and scratch record in
+[`../final10g-current/README.md`](../final10g-current/README.md).
 
 The build was `xsa build ... -j 64 -m 40G --shards 64 --range-summaries -v`.
 The complete log is frozen in `build-run.log.gz`.  Raw counters, not load

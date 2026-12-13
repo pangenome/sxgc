@@ -227,6 +227,44 @@ they are necessary conditions, not evidence of progress. The pass/fail
 question is: **what fraction of the configured lanes are doing useful work
 right now?**
 
+## The first full occupancy census (append)
+
+`gates/receipts/pfp-scale/parallelism-final10g/` measured the exact 10 GB
+run's process/thread CPU, I/O, faults, context switches, scheduler state,
+and lane occupancy. The result is the baseline to beat:
+
+- whole build: **17.37 cores, 27.1% of configured L=64**;
+- only 6.7% of directly observed wall had >=51.2 cores running (3.61% of
+  the full wall as a no-credit lower bound, because the early stages and a
+  122.72 s gap were not sampled);
+- pfp_rows: **19.917 cores (31.1%)**, including 326 s route, 399 s order,
+  and 937 s expand/forward/cat;
+- shard contexts: 39.92 cores (62.4%); shard writers: 30.57 (47.8%);
+  assembler: **6.59 (10.3%)**;
+- vocab is one serial process for 99.245 s;
+- in the row tail, 73.48% of matched thread time was sleeping, dominated by
+  futex waits, while runnable-but-descheduled time was 0.0045%. This is not
+  a CPU-starvation story. It is serialization in our code;
+- stage boundaries cost roughly 350 s in bracketing intervals (vocab→rows,
+  rows→shard scheduling, shard pre-spawn setup, fold/trailer/package, and
+  final publish). The assembler separately spends ~100 s in one-core
+  output/copy/publish work.
+
+The implementation order now follows the measured loss:
+
+1. decompose row forwarding/metadata and remove barrier/futex/pipe sleeps
+   (active private lane);
+2. replace vocab's one-process writer with source/target range work;
+3. make assembly member/copy/publish a parallel extent pipeline;
+4. turn xsa's serial setup between stages into lane work and bounded
+   hand-offs, so the whole machine does not intermittently collapse to one
+   core;
+5. rerun widths L=4/8/16/32/64 with the same census and require round-trip
+   exact bytes + real wall scaling + high occupancy throughout.
+
+A stage can be 100% busy on one core and still fail. The target is high
+parallel occupancy at the chosen width **and** speedup as that width grows.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
