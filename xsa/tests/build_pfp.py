@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as directory:
     # spelling of it and warns once). A stream this small cannot be split into two
     # groups on the m1 block grid, so the build must refuse with the numbers it did
     # the splitting with and leave nothing behind.
-    assert b'1..64 shards' in run([*cmd, '--shards', '0'], False).stderr
+    assert b'1..=256 shards' in run([*cmd, '--shards', '0'], False).stderr
     assert b'--bands/-K is now --shards' in run([*cmd, '-K', '0'], False).stderr
     small = [xsa, 'build', '--pfp', raw, '--docs-map', d, '-T', scratch, '-o', d/'bands', '-j', '1', '-K', '2']
     quality = run(small, False).stderr

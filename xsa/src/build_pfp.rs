@@ -18,6 +18,14 @@ use std::sync::mpsc;
 use std::time::Instant;
 use sha2::{Digest, Sha256};
 
+// Accepted worker and shard counts. The lane arrays themselves are dynamic;
+// these are resource guards. Keep in sync with runtime/lane_limit.hpp: 256
+// lanes reserve 512 MiB of rank-view budget, 2 GiB of virtual thread stacks,
+// and O(K) transport buffers/descriptors. Wide Marks bitmaps are a separate
+// capacity problem, not a reason to silently cap K at 64.
+const MAX_WORKERS: usize = 256;
+const MAX_SHARDS: usize = 256;
+
 pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C | --scanners K | --shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
 
 const HELP: &str = "\
@@ -60,7 +68,7 @@ options:
                         scratch parent (default: the -o directory, so the scratch
                         and the product are one filesystem; -v journals its
                         statvfs as PFP_SCRATCH free= used= projected=)
-  -j, --threads N       sort workers (default: up to 4)
+  -j, --threads N       sort workers (default: up to 4; 1..=256, limited by CPU affinity)
   -m, --sort-memory SIZE
                         sort array budget, not total RSS (default: what the box
                         can give at THAT STAGE'S start - 3/4 of MemAvailable, and
@@ -74,15 +82,15 @@ options:
                         does not increase rank, rows or finish grants
   --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
   --consumers C         in-process run encoding on one unsharded product; omit for
-                        the original piped single chain (1..64, limited by CPU affinity)
+                        the original piped single chain (1..=256, limited by CPU affinity)
   --scanners K          experimental in-process finish over K run-aligned ranges
-                        (2..64, limited by affinity). Spools 12 bytes per row
+                        (2..=256, limited by affinity). Spools 12 bytes per row
                         plus member fragments; no per-range resume. Cannot mix
                         with --consumers or --shards > 1
   --shards N            split the ordered rows into N separately resumable groups
                         (default: 1, the single chain). The context and writer
                         of each group overlap; the predecessor's carry orders
-                        the groups. Radix sort buckets are not shards
+                        the groups (1..=256). Radix sort buckets are not shards
   --range-summaries     OPT-IN, --shards N > 1 only: the row split emits one
                         bounded exact summary per range, one xsa_finish
                         --summary-prepass materializes every range's carry from
@@ -91,8 +99,9 @@ options:
                         are journaled, so a resume adopts them instead of
                         replaying rows or the carry prepass. Any other route
                         (including --shards 1) is refused by name
-  --shard-concurrency C requested shard slots for grant division (C <= N,
-                        default: N); the carry chain allows one group in flight
+  --shard-concurrency C requested shard slots for grant division
+                        (1..=256, C <= N, default: N); the carry chain allows
+                        one group in flight
   --shard-memory SIZE   for --shards above 1: the memory share of ONE shard
                         child, overriding -m/C (which is the default). It can only
                         lower the concurrency: the driver refuses with numbers
@@ -857,8 +866,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
             }
             "--scanners" => {
                 scanners = Some(value("--scanners")?.to_str().and_then(|v| v.parse::<usize>().ok())
-                    .filter(|n| (2..=64.min(affinity())).contains(n))
-                    .ok_or_else(|| usage("--scanners exceeds available CPUs or is outside 2..64".into()))?);
+                    .filter(|n| (2..=MAX_WORKERS.min(affinity())).contains(n))
+                    .ok_or_else(|| usage(format!("--scanners exceeds available CPUs or is outside 2..={MAX_WORKERS}")))?);
             }
             "--vocab" => {
                 if value("--vocab")? != "buckets" {
@@ -881,7 +890,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
             "--consumers" => {
                 let v = value("--consumers")?;
                 let c = v.to_str().and_then(|s| s.parse::<usize>().ok())
-                    .filter(|n| (1..=64.min(affinity())).contains(n)).ok_or_else(|| usage("--consumers exceeds available CPUs or is outside 1..64".into()))?;
+                    .filter(|n| (1..=MAX_WORKERS.min(affinity())).contains(n)).ok_or_else(|| usage(format!("--consumers exceeds available CPUs or is outside 1..={MAX_WORKERS}")))?;
                 consumers = Some(c);
             }
             "--shards" | "-K" | "--bands" => {
@@ -891,8 +900,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = value("--shards")?;
                 let v = v.to_string_lossy();
                 let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument --shards: invalid int value: '{v}'")))?;
-                if !(1..=64).contains(&n) {
-                    return Err(usage(format!("argument --shards: {n} is not 1..64 shards")));
+                if !(1..=MAX_SHARDS as i64).contains(&n) {
+                    return Err(usage(format!("argument --shards: {n} is not 1..={MAX_SHARDS} shards")));
                 }
                 bands = n as usize;
             }
@@ -903,8 +912,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                 let v = value("--shard-concurrency")?;
                 let v = v.to_string_lossy();
                 let n = v.trim().parse::<i64>().map_err(|_| usage(format!("argument --shard-concurrency: invalid int value: '{v}'")))?;
-                if !(1..=64).contains(&n) {
-                    return Err(usage(format!("argument --shard-concurrency: {n} is not 1..64 shards in flight")));
+                if !(1..=MAX_SHARDS as i64).contains(&n) {
+                    return Err(usage(format!("argument --shard-concurrency: {n} is not 1..={MAX_SHARDS} shards in flight")));
                 }
                 band_concurrency = Some(n as usize);
             }
@@ -1017,8 +1026,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     };
     let cpus = affinity();
     let threads = match threads {
-        Some(n) if n >= 1 && n <= (64usize.min(cpus)) as i64 => n as usize,
-        Some(_) => return Err(usage("thread count exceeds available CPUs or the 64-worker limit".into())),
+        Some(n) if n >= 1 && n <= (MAX_WORKERS.min(cpus)) as i64 => n as usize,
+        Some(_) => return Err(usage(format!("thread count exceeds available CPUs or the {MAX_WORKERS}-worker limit"))),
         None => 4.min(cpus),
     };
     if bands > 1 && consumers.is_some() {
@@ -3706,8 +3715,8 @@ pub fn stream_finish(args: &[String]) -> io::Result<()> {
     };
     let stride = stride.parse::<u8>().ok().filter(|k| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(k))
         .ok_or_else(|| io::Error::other("invalid stream-finish m11 stride"))?;
-    let c = consumers.parse::<u32>().ok().filter(|c| (1..=64).contains(c))
-        .ok_or_else(|| io::Error::other("stream-finish requires 1..64 consumers"))?;
+    let c = consumers.parse::<u32>().ok().filter(|c| (1..=MAX_SHARDS as u32).contains(c))
+        .ok_or_else(|| io::Error::other(format!("stream-finish requires 1..={MAX_SHARDS} consumers")))?;
     let text = forward::Prefix::open(raw, nav)?;
     let docs = Docs::load(map, text.len());
     let source = ContextSource { text, docs };
@@ -3728,7 +3737,7 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
         return Err(io::Error::other("range-finish requires RAW MAP HIST DIR OUT K STRIDE NAV GRANT"));
     };
     let grant=grant.parse::<u64>().map_err(io::Error::other)?;
-    let k = k.parse::<u32>().ok().filter(|n| (2..=64.min(affinity()) as u32).contains(n))
+    let k = k.parse::<u32>().ok().filter(|n| (2..=MAX_WORKERS.min(affinity()) as u32).contains(n))
         .ok_or_else(|| io::Error::other("invalid range-finish scanner count"))?;
     let stride = stride.parse::<u8>().ok().filter(|s| (SA_STRIDE_MIN..=SA_STRIDE_MAX).contains(s))
         .ok_or_else(|| io::Error::other("invalid range-finish m11 stride"))?;

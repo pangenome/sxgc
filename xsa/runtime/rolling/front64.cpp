@@ -1,5 +1,6 @@
 // Raw bytes -> lexical 64-bit records and their text-order u64 addresses.
 // Linux/LE only. Uses no ordinal spools, dense-ID format, or byte suffix array.
+#include "../lane_limit.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -27,7 +28,7 @@ static void guard(){if(!flag)return;if(std::time(nullptr)>=time_t(deadline) || !
 #include "pfp_trigger.hpp"
 static constexpr U BINS=4096,W=xsa_pfp::width,BLOCK=1<<20;
 struct Entry{U prefix,ord;};static_assert(sizeof(Entry)==16);
-static U budget(U n,U m,U t){Big x=n+24*Big(m)+8+(4ull<<20)+t*(2ull<<20);ck(n && m && m<=n && t>=1 && t<=64 && x<=PTRDIFF_MAX,"address extent");return U(x);}
+static U budget(U n,U m,U t){Big x=n+24*Big(m)+8+(4ull<<20)+t*(2ull<<20);ck(n && m && m<=n && t>=1 && t<=xsa_limits::WORKERS && x<=PTRDIFF_MAX,"address extent");return U(x);}
 static U cut(U n,U i,U q){return U(Big(n)*i/q);}
 static void* anon(U bytes){void*p=mmap(nullptr,bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);ck(p!=MAP_FAILED,"array mapping");return p;}
 using xsa_pfp::trigger;
@@ -65,7 +66,7 @@ static void report_bins(const std::array<U,BINS+1>& offsets, const std::vector<B
  std::printf("FRONT64_BINS phase=%s wall_s=%.9f active_s=%.9f sort_s=%.9f label_s=%.9f longest_bin=%llu longest_rows=%llu longest_s=%.9f\n",phase,wall,active,sort,label,(unsigned long long)longest_bin,(unsigned long long)(offsets[longest_bin+1]-offsets[longest_bin]),longest);
 }
 static void front(const char*input,const fs::path&out,U threads,U grant,U scratch){
- ck(threads>=1 && threads<=64 && threads<=U(omp_get_num_procs()),"worker extent");omp_set_dynamic(0);omp_set_num_threads(int(threads));int actual=0;
+ ck(threads>=1 && threads<=xsa_limits::WORKERS && threads<=U(omp_get_num_procs()),"worker extent");omp_set_dynamic(0);omp_set_num_threads(int(threads));int actual=0;
 #pragma omp parallel
  {
 #pragma omp single

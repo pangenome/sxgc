@@ -3,6 +3,7 @@
 // RAW; PFP rows reads the lexical type file and parse instead. No byte SA spool.
 #include "view64_proof.hpp"
 #include "pfp_trigger.hpp"
+#include "../lane_limit.hpp"
 #include <array>
 #include <bit>
 #include <cerrno>
@@ -87,7 +88,7 @@ inline U divup(U n,U d){return n/d+U(n%d!=0);}
 inline U cut(U n,U i,U t){return U(Big(n)*i/t);}
 inline unsigned width(U max){return std::max(1u,unsigned(divup(std::bit_width(max),8)));}
 inline U extent(Big n){need(n>0 && n<=PTRDIFF_MAX,"address extent");return U(n);}
-inline U budget(U n,U m,U team){need(n && m && m<=n && team && team<=64 && Big(m)*8<=INT64_MAX,"invalid geometry");
+inline U budget(U n,U m,U team){need(n && m && m<=n && team && team<=xsa_limits::WORKERS && Big(m)*8<=INT64_MAX,"invalid geometry");
  Big p=width(n),r=width(m),blocks=divup(m,B);
  return extent(n+(p+r)*m+8*blocks+std::max(8*Big(divup(n,64)),p*m+16*blocks)+(4<<20)+team*(2<<20));}
 struct Stop {const char* path;U end;void check()const{if(!path)return;if(std::time(nullptr)>=time_t(end)||access(path,F_OK)==0||errno!=ENOENT)refuse("deadline/stop");}};

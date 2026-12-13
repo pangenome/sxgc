@@ -9,7 +9,7 @@ static U decimal(const char* x){U v=0;std::string_view s(x);auto [p,e]=std::from
 // Private production CLI: only the constructor, no deadline, benchmark or readback.
 static int stream(char** av){
  rawview::Input raw(av[2]),inverse(av[3]);U n=raw.size,m=inverse.size/8,t=decimal(av[5]),memory=decimal(av[6]),cap=decimal(av[7]);
- need(n<(U(1)<<43) && inverse.size%8==0 && t>=1 && t<=64 && t<=U(omp_get_num_procs()),"stream extent or thread count");
+ need(n<(U(1)<<43) && inverse.size%8==0 && t>=1 && t<=xsa_limits::WORKERS && t<=U(omp_get_num_procs()),"stream extent or thread count");
  // The raw text mapping is page cache and the posting cap is a logical budget:
  // neither refuses. `memory` sizes the arena below; the filesystem is the limit.
  need(cap>0 || memory>0,"row emission extent");

@@ -130,7 +130,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     Census c{}; check(meta.size()==sizeof(c),"bad ID census wire"); meta.read(0,&c,sizeof(c));
     check(c.n && c.n<(U(1)<<43) && c.m && c.m<=c.n && c.k && c.k<=c.m && c.k<=c.owned && c.owned<=c.n,"bad ID census");
     check(lower.size()==8*c.n && q.size()==8*c.m && inv.size()==8*c.m && refs.size()==sizeof(Phrase)*c.k,"ID column lengths");
-    check(workers && workers<=U(omp_get_num_procs()) && workers<=64,"invalid lift workers");
+    check(workers && workers<=U(omp_get_num_procs()) && workers<=xsa_limits::WORKERS,"invalid lift workers");
     // All live ancestors/child columns have ALREADY been deducted from cap.
     U wire=c.owned*sizeof(Offset); fits(wire+8*c.n,cap,"postings + lower inverse bytes");
     unsigned bits=std::bit_width(c.max_id), cellbits=std::min(10u,bits);
@@ -200,18 +200,20 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     else scatter.emplace(inverse,c.n,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
-    for (U lo=0,hi;lo<ranges.size();lo=hi) {
-        std::array<U,65> at{};hi=lo;
-        while (hi<ranges.size() && hi-lo<workers && ranges[hi].count<=slots-at[hi-lo]) {
-            at[hi-lo+1]=at[hi-lo]+ranges[hi].count;++hi;
+    for (U lo=0,hi=lo;lo<ranges.size();lo=hi) {
+        // Per-wave lane prefix: one scan, dynamic size = actual ranges this wave.
+        std::vector<U> at(workers+1,0);U used=0;int nr=0;hi=lo;
+        while (hi<ranges.size() && U(nr)<workers) {
+            U count=ranges[hi].count;if (count>slots-used) break;
+            used+=count;at[nr+1]=used;++nr;++hi;
         }
-        int nr=int(hi-lo);check(nr>0,"empty ID range wave");
+        at.resize(U(nr)+1);check(nr>0,"empty ID range wave");
         // A range is no longer one lane's private work. Every range in the wave
         // takes at least one lane, then the remaining lanes go to the ranges with
         // the largest mass per lane, so one oversized range cannot idle the team.
         // Each lane sorts a CONTIGUOUS slice; the owner merges the slices back in
         // lane order below, which is the same total order one lane produced.
-        std::array<U,65> per{};for (int i=0;i<nr;++i) per[i]=1;
+        std::vector<U> per(nr,1);
         for (U spare=workers>U(nr)?workers-U(nr):0;spare;--spare) {
             int worst=-1;double best=0;
             for (int i=0;i<nr;++i) { double m=double(ranges[lo+i].count)/double(per[i]);
@@ -219,9 +221,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
             if (worst<0) break;
             ++per[worst];
         }
-        std::array<std::array<U,3>,65> plan{};std::array<U,65> first{};int lanes=0;
+        U total_lanes=0;for (int i=0;i<nr;++i) total_lanes+=per[i];
+        std::vector<std::array<U,3>> plan(total_lanes);std::vector<U> first(nr);int lanes=0;
         for (int i=0;i<nr;++i) { first[i]=U(lanes);U c=ranges[lo+i].count;
             for (U k=0;k<per[i];++k) { U b=c*k/per[i],e=c*(k+1)/per[i]; plan[lanes++]={U(i),b,e-b}; } }
+        check(U(lanes)==total_lanes && total_lanes<=workers,"ID lane plan extent");
         double t_lane=0;
         std::fill(lane_wall.begin(),lane_wall.end(),0.0);
         #pragma omp parallel for num_threads(lanes) schedule(static,1) if(lanes>1)
@@ -246,7 +250,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         // Single owner of scatter pages. Adjacent ranges never split a first
         // ID, hence never split an equality group. No cross-range merge.
         for (int i=0;i<nr;++i) {
-            std::array<U,66> edge{};for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
+            std::vector<U> edge(per[i]+1,0);for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
             // Bottom-up merge of the sorted slices: O(n log lanes) comparisons,
             // not the O(n lanes) a left fold would pay on the hot range.
             for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {

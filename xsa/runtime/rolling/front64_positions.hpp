@@ -4,7 +4,7 @@ namespace posfront {
 static constexpr U WORD=64, STRIPE=512, PER=STRIPE/WORD;
 static U ceildiv(U n,U d) {return n/d+U(n%d!=0);}
 static U scheduled(U n,U m,U threads) {
- ck(n && m && m<=n && threads>=1 && threads<=64,"position front dimensions");
+ ck(n && m && m<=n && threads>=1 && threads<=xsa_limits::WORKERS,"position front dimensions");
  Big pos=8*Big(m);
  Big common=8*Big(ceildiv(n,WORD))+8*(Big(ceildiv(n,STRIPE))+1)+pos+8*Big(ceildiv(m,WORD));
  // Per-bin head padding, lane histograms, meters and IO buffers fit the same control allowance.
@@ -15,7 +15,7 @@ static U scheduled(U n,U m,U threads) {
 // indivisible array, reported with its bytes. The raw text is read-only page cache,
 // so it is scanned in windows and never charged to the grant.
 static U control(U n,U threads) {
- ck(n && threads>=1 && threads<=64,"position front dimensions");
+ ck(n && threads>=1 && threads<=xsa_limits::WORKERS,"position front dimensions");
  Big pos=8,keys=8;
  Big common=8*Big(ceildiv(n,WORD))+8*(Big(ceildiv(n,STRIPE))+1)+pos+keys;
  Big bytes=common+(4ull<<20)+threads*(2ull<<20);
@@ -62,7 +62,7 @@ struct Project {
  U pos(U entry) const{return entry&mask;}
 };
 static void run(const char* input,const fs::path& out,U threads,U grant,U scratch,bool link_manifest=false,const char* histogram=nullptr){
- ck(threads>=1 && threads<=64 && threads<=U(omp_get_num_procs()),"worker extent");
+ ck(threads>=1 && threads<=xsa_limits::WORKERS && threads<=U(omp_get_num_procs()),"worker extent");
  omp_set_dynamic(0);omp_set_num_threads(int(threads));int actual=0;
 #pragma omp parallel
  {

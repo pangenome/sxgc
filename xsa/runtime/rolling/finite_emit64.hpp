@@ -163,7 +163,8 @@ struct Emit {
   unsigned hold(U i,double& wait,rawview::Stop st){std::unique_lock<std::mutex> lock(mu);const double t=omp_get_wtime();
    while(owner[i]==~0u){st.check();cv.wait_for(lock,std::chrono::milliseconds(50));}wait+=omp_get_wtime()-t;return owner[i];}
  };
- void order_wave(int sink,U lo,int lanes,const std::array<U,65>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks){
+ void order_wave(int sink,U lo,int lanes,const std::vector<U>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks){
+  need(at.size()==U(lanes)+1,"wave lane prefix size");
   double start=omp_get_wtime();std::vector<Tile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
   for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];if(job.exact){work.push_back({lo+j,at[j],job.d,prev,true});prev=job.anchor;continue;}
    for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
@@ -172,7 +173,7 @@ struct Emit {
     extended_cuts+=b-wanted;work.push_back({lo+j,a,b-a,prev,b==end});prev=last;a=b;}}
   need(!work.empty() && work.size()<=bound,"tile plan reservation");tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
   const double wave_start=omp_get_wtime();
-  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::array<Counts,64> results{};std::array<U,64> drawn{};for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop));
+  int w=int(std::min<U>(team,work.size()));std::vector<std::unique_ptr<TilePipe>> pipes;std::vector<Counts> results(w);std::vector<U> drawn(w,0);for(int j=0;j<w;++j)pipes.emplace_back(std::make_unique<TilePipe>(stop));
   SliceQueue queue(work.size());double cat_wait=0;
   // Slice index order is enforced HERE: the cat walks slice i in index order, reads
   // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
@@ -227,14 +228,20 @@ struct Emit {
    if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
   if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());send(sink,&first,1,stop,sink_stats);}
-  for(U lo=next_job,hi;lo<through;lo=hi){std::array<U,65> at{};hi=lo;while(hi<through && hi-lo<U(team)){U i=hi-lo,d=jobs[hi].exact?0:jobs[hi].d;if(d>slots-at[i])break;at[i+1]=at[i]+d;++hi;}
-   int lanes=int(hi-lo);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
+  for(U lo=next_job,hi=lo;lo<through;lo=hi){
+   // One job scan sizes this wave's lane prefix. The vector is initially bounded
+   // by the team/remaining jobs, then its logical size is the ACTUAL lane count;
+   // no per-row allocation and no fixed 64-lane array.
+   std::vector<U> at(std::min<U>(team,through-lo)+1,0);U used=0,lane_count=0;
+   while(lane_count<U(team) && lo+lane_count<through){U d=jobs[lo+lane_count].exact?0:jobs[lo+lane_count].d;if(d>slots-used)break;used+=d;at[lane_count+1]=used;++lane_count;}
+   hi=lo+lane_count;at.resize(lane_count+1);
+   int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
    for(int j=0;j<lanes;++j)order(jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
    sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
     // Every range of this wave is fully written: the sink prefix is complete and its
     // boundaries are known, so this is a checkpoint point (and the only one).
-    if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}std::array<Span,64> edges;std::vector<std::unique_ptr<Pipe>> pipes;
+    if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}std::vector<Span> edges(lanes);std::vector<std::unique_ptr<Pipe>> pipes;
    for(int j=0;j<lanes;++j){edges[j]=prev;prev=jobs[lo+j].exact?jobs[lo+j].anchor:span(arena[at[j+1]-1]);pipes.emplace_back(std::make_unique<Pipe>(stop));}
    // All lanes are live (never a pool queued behind a blocked later range). Cat does no suffix comparisons.
    std::thread cat([&](){for(int j=0;j<lanes;++j)packets+=pipes[j]->cat(sink,jobs[lo+j].rows,sink_stats);});

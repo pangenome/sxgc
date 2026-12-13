@@ -513,8 +513,8 @@ int main(int argc,char** argv) try {
         else if (key=="--checkpoint") checkpoint_path=argv[++i];
         else check(false,"unknown pfp_rows option");
     }
-    check(t && t<=64 && t<=U(omp_get_num_procs()) && cap,"PFP row worker/scratch extent");
-    check(sinks && sinks<=64,"PFP row sink count");
+    check(t && t<=xsa_limits::WORKERS && t<=U(omp_get_num_procs()) && cap,"PFP row worker/scratch extent");
+    check(sinks && sinks<=xsa_limits::SHARDS,"PFP row sink count");
     check(sinks==1 || !glob.empty(),"PFP row K sinks need --sink-glob DIR/rows.%d");
     check(band_summary_glob.empty() == band_summary_histogram.empty(),
           "PFP --band-summary-glob and --band-summary-histogram are one option");
@@ -539,6 +539,12 @@ int main(int argc,char** argv) try {
     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
+    // Make the per-lane Marks cost visible: it is corpus-proportional, unlike
+    // the fixed per-team controls in RowsFloor, and is scratch-backed here.
+    const U marks_lane=route64::narrow(finiteemit::Marks::bytes(m));
+    std::fprintf(stderr,"PFP_ROW_MARKS parse_positions=%" PRIu64 " lanes=%" PRIu64
+        " marks_bytes_per_lane=%" PRIu64 " marks_bytes_total=%" PRIu64 " backing=scratch\n",
+        m,t,marks_lane,marks_lane*t);
     // Only the immutable input's extent is needed. Finite-key spans now
     // address complete words in the vocab; emitted row positions stay raw.
     raw.close();File vocab(dir/"vocab");rawview::Mem types;types.open(vocab.size(),vocab.fd);
@@ -592,7 +598,7 @@ int main(int argc,char** argv) try {
     // formation is band-local and the members are cat'd afterwards.
     if (band_sinks>1 || !band_manifest.empty()) {
         check(band_glob.size() && band_manifest.size(),"PFP --band-sinks needs --band-sink-glob and --band-manifest");
-        check(band_sinks>=2 && band_sinks<=64,"PFP shard sink count");
+        check(band_sinks>=2 && band_sinks<=xsa_limits::SHARDS,"PFP shard sink count");
         const auto& jobs=e.plan.jobs;
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
 

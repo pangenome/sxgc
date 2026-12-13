@@ -1,3 +1,4 @@
+#include "../lane_limit.hpp"
 // Private --scanners path. The row producer cuts at fresh runs on the m1 grid.
 // Summarize those ranges concurrently, prefix only their bounded summaries,
 // then replay each range with its exact incoming state to emit the fragments.
@@ -136,7 +137,7 @@ static int finish_ranges(const char* hist, const std::string& dir, const char* o
     const double entry=now_s();
     const CorpusCodes codes(hist);
     const auto bands=read_band_manifest(dir+"/ranges.json");
-    pf_check(k>=2 && k<=64 && bands.size()==k, "range count differs from --scanners");
+    pf_check(k>=2 && k<=xsa_limits::SHARDS && bands.size()==k, "range count differs from --scanners");
     pf_check(stride>=PF_SA_STRIDE_MIN && stride<=PF_SA_STRIDE_MAX, "invalid range m11 stride");
     pf_check(!std::getenv("XSA_FINISH_CHI_DUMP") && !std::getenv("XSA_FINISH_PENDING_PROBE"),
              "single-sweep diagnostics cannot run with --scanners");

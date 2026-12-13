@@ -1,5 +1,6 @@
 // Exact parallel token-suffix ranks from arbitrary unsigned 64-bit lexical keys.
 // This is the parse only: never constructs byte suffixes, and never persists its SA.
+#include "../lane_limit.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -35,11 +36,11 @@ struct Map{void*p=MAP_FAILED;size_t bytes=0;int fd=-1;Map()=default;Map(const Ma
 struct Entry{U key,pos;};static_assert(sizeof(Entry)==16);
 static constexpr U CONTROL=4ull<<20;  // fixed control/IO allowance; runtime stacks + OS charged by service
 static constexpr U WORKER=2ull<<20;
-static U bytes_for(U n,U threads){need(threads>=1 && threads<=64,"worker extent");Big x=40*Big(n)+CONTROL+WORKER*threads;need(n && x<=PTRDIFF_MAX && 8*Big(n)<=INT64_MAX,"rank extent");return U(x);}
+static U bytes_for(U n,U threads){need(threads>=1 && threads<=xsa_limits::WORKERS,"worker extent");Big x=40*Big(n)+CONTROL+WORKER*threads;need(n && x<=PTRDIFF_MAX && 8*Big(n)<=INT64_MAX,"rank extent");return U(x);}
 static U cut(U n,U i,U count){return U(Big(n)*i/count);}
 struct alignas(64) Histogram{std::array<U,256> cursor;};
 struct Tile{U begin,end,head,active;};
-static int team(U q){need(q>=1 && q<=64 && q<=U(omp_get_num_procs()),"invalid worker count");omp_set_dynamic(0);omp_set_num_threads(int(q));int actual=0;
+static int team(U q){need(q>=1 && q<=xsa_limits::WORKERS && q<=U(omp_get_num_procs()),"invalid worker count");omp_set_dynamic(0);omp_set_num_threads(int(q));int actual=0;
 #pragma omp parallel
  {
 #pragma omp single
