@@ -2472,6 +2472,7 @@ fn band_product(
         let mut ctx_env = vec![("XSA_CTX_ROWS", format!("{first_row}:{}", first_row + count).into())];
         if sideband {
             ctx_env.push(("XSA_CTX_SIDEBAND", path_arg(&sideband_file(band))));
+            ctx_env.push(("XSA_M20_LOOKUPS", "sideband".into()));
         }
         let ctx = Stage {
             label: format!("shard {band} context"),
@@ -3138,7 +3139,14 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if a.no_resume && fs::symlink_metadata(&a.output).is_ok() {
         return Err(Fail::Usage(format!("output exists: {} (--no-resume never discards the public product)",a.output.display())));
     }
-    let m20_mode = m20::Mode::get().map_err(|e| Fail::Usage(e.to_string()))?;
+    let mode_requested = std::env::var_os("XSA_M20_LOOKUPS").is_some();
+    let mut m20_mode = m20::Mode::get().map_err(|e| Fail::Usage(e.to_string()))?;
+    // Shard context has an exact, sequential sideband produced with the row
+    // split. Make it the default shape there; an explicit XSA_M20_LOOKUPS
+    // (including direct) remains the A/B control.
+    if !mode_requested && a.bands > 1 && a.consumers.is_none() && a.scanners.is_none() {
+        m20_mode = m20::Mode::Sideband;
+    }
     if matches!(m20_mode, m20::Mode::Profile | m20::Mode::Bucket)
         && (a.bands != 1 || a.consumers.is_some() || a.scanners.is_some())
     {
