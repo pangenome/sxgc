@@ -335,6 +335,39 @@ only the smallest exact targeted width check needed to show sustained
 occupancy. No more broad arm/width matrices. After the row stage is near the
 chosen width, return to the still-serial vocab and final assembly stages.
 
+## Direct order tasks: exact improvement, gate still open (append)
+
+The recovered direct order/task-queue patch is merged as opt-in infrastructure.
+It dynamically claims equal-k1 exact-tie batches and builds tile metadata in
+the order tasks; control and transport sorting are unchanged. Validation is
+in `gates/receipts/pfp-scale/parallel-row-order-target/`.
+
+At the fixed 4 GiB / 1 GB L=64 geometry (129-file digest
+`87472b028fdfb5aa395f46b1281e8708c078e441727c0c7e9c541fb806e22c31`,
+1/4 GiB? no: grant is exactly 4 GiB, `slots=88,559,113`):
+
+- wall: 100.36 s -> **89.79 s**;
+- CPU: 4,168.60 s -> 4,373.31 s (**+4.9%**);
+- average cores: 41.54 -> **48.71**;
+- occupancy at L=64: 0.649 -> **0.761** (gate not passed);
+- order wall/CPU: 24.6851 s/957.03 s -> 20.5842 s/1,050.94 s;
+- expand/pipe wall/CPU: 37.4462 s/1,719.89 s -> 30.4991 s/1,816.63 s;
+- outside-wave tile-planning tail: ~10.3 s -> **0.0906 s**;
+- L=16 confirmation: **0.8615 occupancy** (13.78 cores, 214.17 s). That is
+  a narrower lane geometry, not a substitute for the L=64 gate or an
+  absolute throughput win.
+
+The L=64 result is exact. It removes the serial outside-wave tail, but
+route remains 31.52 s at about 71.6% occupancy, the aligned/startup tail is
+still present, order adds CPU and voluntary context switches, and the full
+machine still has serial vocab/assembly stages. No quiet/one-day claim is
+made.
+
+Next narrow step: remove the route/aligned/startup serialization and reduce
+task handoff overhead, while keeping useful work (not busy-wait) as the
+numerator of occupancy. One fixed-geometry L=64 run decides whether another
+exact increment is worth keeping; a broad matrix is not authorized.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
