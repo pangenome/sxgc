@@ -344,7 +344,7 @@ in `gates/receipts/pfp-scale/parallel-row-order-target/`.
 
 At the fixed 4 GiB / 1 GB L=64 geometry (129-file digest
 `87472b028fdfb5aa395f46b1281e8708c078e441727c0c7e9c541fb806e22c31`,
-1/4 GiB? no: grant is exactly 4 GiB, `slots=88,559,113`):
+4 GiB grant, `slots=88,559,113`):
 
 - wall: 100.36 s -> **89.79 s**;
 - CPU: 4,168.60 s -> 4,373.31 s (**+4.9%**);
