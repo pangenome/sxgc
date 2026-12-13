@@ -115,6 +115,37 @@ external-memory form of the sorted union are the next gating work. Current
 full-stack pace is still roughly four days at Pile scale if these stages
 scaled linearly, and they do not.
 
+## Final-tree 10 GB rung and contention stop (append)
+
+The full 10 GB build on `e3f2dafb` completed exact:
+
+```
+5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
+```
+
+It ran with all integrated fixes: heap sweep, balanced fold, automatically
+selected bucket vocab (111.924 s), and sorted-fragment assembly (162.294 s
+in this window). **The full wall was 3,412.25 s with load average
+289.14 / 305.22 / 268.16 at completion.** That wall is an upper bound, not
+a performance headline and not evidence of a one-day pace. The operation
+counts are the same as the earlier exact 10 GB run; isolated A/Bs remain the
+valid comparisons (vocab 373.686 s -> 102.87 s; assembly 356.98 s ->
+100.26 s). Final-run logs, identity, and load are in
+`gates/receipts/pfp-scale/balanced-heap-10g/final-v3/`.
+
+Therefore the 10 GB byte gate is green on the final code, but the timing
+ladder is not green and **100 GB is not being launched from a contended
+window**. Before that launch:
+
+1. land the context sideband or document why it cannot be made
+   resume-safe without a row-file repass;
+2. replace the row sort's superlinear exact-text fallback, not just its
+   constant factor (the rejected 16-bit tail did the latter at 10 GB);
+3. make the sorted χ union external-memory so it does not silently fall
+   back to a corpus-sized random bitmap at Pile scale;
+4. rerun 1 GB/10 GB and only then decide whether 100 GB can answer a
+   one-day question rather than merely produce another large artifact.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
