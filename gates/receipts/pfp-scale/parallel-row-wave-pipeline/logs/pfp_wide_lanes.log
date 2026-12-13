@@ -1,0 +1,4 @@
+PASS wide row lanes: lanes=65 shards=65 parse_positions=265 marks_bytes_per_lane=48 marks_bytes_total=3120 rows=8193
+PASS wide row lanes: lanes=128 shards=128 parse_positions=265 marks_bytes_per_lane=48 marks_bytes_total=6144 rows=8193
+PASS wide row lanes: lanes=256 shards=256 parse_positions=265 marks_bytes_per_lane=48 marks_bytes_total=12288 rows=8193
+PASS --band-sinks clamps to job count: requested=256 jobs=1 shards=1

@@ -1,0 +1,43 @@
+{
+  "L": 8,
+  "avg_cores": 5.907738095238095,
+  "cpu_s": 1985,
+  "digest": "e3ae1c5248165a5bdb8c0313e8d81c8ea31e7fa283e48c772e23dc7e176d07da",
+  "end_utc": "2026-12-13T20:48:49Z",
+  "files": 17,
+  "fs_outputs": 50813736,
+  "involuntary_ctx": 4563,
+  "load_end": "11.24 10.76 12.47 2/7056 952925",
+  "load_start": "10.44 10.26 13.18 1/7042 950511",
+  "maxrss_kib": 5219120,
+  "mode": "parallel",
+  "occupancy": 0.7384672619047619,
+  "output_bytes": 12446129794,
+  "proc_io": {
+    "cancelled_write_bytes": 133754880,
+    "rchar": 16110480840,
+    "read_bytes": 159744,
+    "wchar": 26779803490,
+    "write_bytes": 26016632832
+  },
+  "rc": 0,
+  "row_time": {
+    "aligned_s": 7.847075,
+    "count_s": 2.967706,
+    "expand_cpu_s": 951.408204,
+    "expand_pipe_s": 123.683541,
+    "gather_cpu_s": 299.650485,
+    "order_cpu_s": 700.427886,
+    "order_s": 144.20999,
+    "plan_s": 0.023903,
+    "route_cpu_s": 291.920741,
+    "route_s": 50.354887,
+    "sort_cpu_s": 389.099585
+  },
+  "scratch_bytes": 2460192105,
+  "start_utc": "2026-12-13T20:43:13Z",
+  "sys_s": 51,
+  "user_s": 1934,
+  "voluntary_ctx": 292445,
+  "wall_s": 336.0
+}
