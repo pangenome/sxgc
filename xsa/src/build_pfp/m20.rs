@@ -15,6 +15,7 @@ pub(super) enum Mode {
     Profile,
     Bucket,
     Carry,
+    Sideband,
 }
 impl Mode {
     pub(super) fn get() -> io::Result<Self> {
@@ -25,9 +26,10 @@ impl Mode {
             None | Some(Some("direct")) => Ok(Self::Direct),
             Some(Some("profile")) => Ok(Self::Profile),
             Some(Some("bucket")) => Ok(Self::Bucket),
-            Some(Some("carry")) => Ok(Self::Carry),
+Some(Some("carry")) => Ok(Self::Carry),
+            Some(Some("sideband")) => Ok(Self::Sideband),
             _ => Err(io::Error::other(
-                "XSA_M20_LOOKUPS expects direct, profile, bucket or carry",
+                "XSA_M20_LOOKUPS expects direct, profile, bucket, carry or sideband",
             )),
         }
     }
@@ -37,6 +39,7 @@ impl Mode {
             Self::Profile => "profile",
             Self::Bucket => "bucket",
             Self::Carry => "carry",
+            Self::Sideband => "sideband",
         }
     }
 }
@@ -448,4 +451,107 @@ pub(super) fn carry(
         answer_bytes: request_bytes,
         buckets,
     })
+}
+
+// ---------------------------------------------------------------------------
+// Exact pfp_rows-emitted LCP sideband (prototype).
+//
+// The row producer resolves the missing suffix bytes while the sort key is
+// already live. The context worker reads rows and this file sequentially and
+// performs no `Prefix::at` call at all. A 32-byte header carries the previous
+// global row's nine-byte prefix for a shard-local first row.
+pub(super) struct SidebandStats {
+    pub read_s: f64,
+    pub feed_s: f64,
+    pub write_s: f64,
+    pub rows: u64,
+    pub bytes: u64,
+}
+
+const SIDEBAND_MAGIC: &[u8; 8] = b"XSBAND01";
+const SIDEBAND_HEADER: usize = 32;
+
+pub(super) fn sideband(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    docs: &Docs,
+    trie: &mut ctx::Builder,
+    n: usize,
+    rows: usize,
+    path: &Path,
+) -> io::Result<SidebandStats> {
+    let mut side = io::BufReader::with_capacity(1 << 20, File::open(path)?);
+    let mut header = [0u8; SIDEBAND_HEADER];
+    side.read_exact(&mut header)?;
+    if &header[..8] != SIDEBAND_MAGIC {
+        return Err(io::Error::other("sideband: bad magic"));
+    }
+    let doc_elide = match header[18] {
+        0 => false,
+        1 => true,
+        _ => return Err(io::Error::other("sideband: unsupported flags")),
+    };
+    let mut carry = [0u8; 9];
+    let mut carry_len = header[8] as usize;
+    if carry_len > 9 {
+        return Err(io::Error::other("sideband: impossible carry length"));
+    }
+    carry.copy_from_slice(&header[9..18]);
+    let mut packet = vec![0u8; 32768 * 12];
+    let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
+    let mut left = rows;
+    let mut done = 0u64;
+    let mut answer_bytes = 0u64;
+    while left > 0 {
+        let take = left.min(packet.len() / 12);
+        let bytes = &mut packet[..take * 12];
+        let t = Instant::now();
+        input.read_exact(bytes)?;
+        read_s += t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        for r in bytes.chunks_exact(12) {
+            let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
+            let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
+                | (((tag as usize >> 9) & 2047) << 32);
+            let h = u32::from_le_bytes(r[4..8].try_into().unwrap()) as usize
+                | (((tag as usize >> 20) & 2047) << 32);
+            if p > n {
+                return Err(io::Error::other("sideband: row position exceeds corpus"));
+            }
+            let rem = n - p;
+            let m = rem.min(9);
+            let shared = h.min(m);
+            if shared > carry_len {
+                return Err(io::Error::other("sideband: LCP exceeds carried prefix"));
+            }
+            let (doc, avail) = if rem == 0 { (0, u64::MAX) } else { docs.at(p) };
+            // The pfp_rows emitter can only elide when it has an authoritative
+            // document oracle. Such a sideband says so in header flag 1.
+            let elide = doc_elide && m == 9 && h < 9 && avail <= 8;
+            let missing = m - shared - usize::from(elide);
+            let mut prefix = [0u8; 9];
+            prefix[..shared].copy_from_slice(&carry[..shared]);
+            if missing > 0 {
+                side.read_exact(&mut prefix[shared..shared + missing])?;
+                answer_bytes += missing as u64;
+            }
+            trie.feed(&prefix[..m], rem as u64, avail, doc);
+            carry = prefix;
+            carry_len = m;
+            done += 1;
+        }
+        feed_s += t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        output.write_all(bytes)?;
+        write_s += t.elapsed().as_secs_f64();
+        left -= take;
+    }
+    let mut extra = [0u8; 1];
+    if side.read(&mut extra)? != 0 {
+        return Err(io::Error::other("sideband: unconsumed payload bytes"));
+    }
+    if done != rows as u64 {
+        return Err(io::Error::other("sideband: row count mismatch"));
+    }
+    Ok(SidebandStats { read_s, feed_s, write_s, rows: done, bytes: answer_bytes })
 }
