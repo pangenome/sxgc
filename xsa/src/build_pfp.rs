@@ -3458,9 +3458,19 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // destination. Below the measured non-resident regime that is the cheaper
     // shape; at scale the bucket writer is both faster (10 GB: 373.686 s ->
     // 102.87 s) and exact. Select it by the corpus size, not by a stale default.
-    let bucket_vocab = a.bucket_vocab || n >= (8u64 << 30);
+    let bucket_estimate = n.saturating_mul(186) / 100; // measured 1.85082 bytes/corpus byte, rounded up
+    let bucket_fits = bucket_estimate <= grant.at("vocab");
+    let bucket_vocab = a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits);
     if bucket_vocab && !a.bucket_vocab {
-        eprintln!("build --pfp: VOCAB_WRITER buckets reason=corpus_exceeds_8GiB");
+        eprintln!(
+            "build --pfp: VOCAB_WRITER buckets reason=nonresident_destination estimate={bucket_estimate} grant={}",
+            grant.at("vocab")
+        );
+    } else if !a.bucket_vocab && n >= (8u64 << 30) {
+        eprintln!(
+            "build --pfp: VOCAB_WRITER ordinary reason=bucket_workspace_exceeds_grant estimate={bucket_estimate} grant={}",
+            grant.at("vocab")
+        );
     }
     let mut vocab_params = vec![("k".to_string(), k.to_string())];
     if bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
