@@ -146,6 +146,41 @@ window**. Before that launch:
 4. rerun 1 GB/10 GB and only then decide whether 100 GB can answer a
    one-day question rather than merely produce another large artifact.
 
+## The parallelism gate (append)
+
+Byte identity and bounded memory are not sufficient. A stage that uses 0.7
+of a core, stalls on random I/O, or hides a serial merge tail is not a
+one-day building block even if its output is exact and its RSS is bounded.
+
+The acceptance measurement is per stage, not the build's total wall:
+
+- sample per-process/per-thread CPU time, runnable threads, context switches,
+  major/minor faults, and bytes read/written; report the distribution, not a
+  single average;
+- prove that lanes/shards/ranges are simultaneously doing their share of
+  work, removing a lane changes time predictably, and no mutex, pipe,
+  forwarder, root traversal, or sink becomes the hidden serial path;
+- distinguish storage-sequential I/O from random access. A sequential
+  producer/consumer is allowed only when its bandwidth is measured and its
+  control path is parallel; "the disk was busy" is not evidence;
+- hold the same rule for vocab, route encode, row production, context, fold,
+  χ union, m13 repair, and final assembly. A fast parallel island followed
+  by a serial tail is still a serial stage;
+- make the final schedule contain no unexplained single-core interval
+  proportional to corpus size. A stage that cannot be parallelized must be
+  replaced or given a named, bounded reason tied to an exact invariant.
+
+Current status: **not met end to end.** pfp_parse has shown about 30 cores;
+shard writers/contexts and the χ range workers run in parallel; balanced
+fold removes the old serial prefix tail. But the full build still has
+single-threaded producers, route/refine components, forwarder/group
+metadata, vocab materialization details, and final container passes that
+do not keep the requested lanes busy. Load average can explain a boundary
+but does not satisfy this gate.
+
+Until this census exists per stage, "the build took N seconds" is not a
+one-day argument. Reject serial tails first, then re-measure throughput.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
