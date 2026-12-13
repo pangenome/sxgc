@@ -133,13 +133,16 @@ struct Emit {
   plan.visit(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
   c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known);c.sort=omp_get_wtime()-ts;}
- template<class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
+ template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
     if(num<small.size())small[num]=s;else{if(num==small.size())for(U t:small)marks.add(t);marks.add(s);}++num;}
    if(num<=small.size()){begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);}});
-  U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left,h=h0;
+  U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left;
+   if constexpr(MODE==2){out.put_byte(v.before_successor(s,left,p));previous=s;++c.rows;return;}
+   U h=h0;
    if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}
+   if constexpr(MODE==1){out.put(row(p,h,v.before_successor(s,left,p)),nullptr,0);previous=s;++c.rows;return;}
    uint8_t side[9];U len=side_for(job_index,slot,key,known,p,h,side,c);out.put(row(p,h,v.before_successor(s,left,p)),side,len);previous=s;++c.rows;};
   // Each input list already follows successor rank. Merge its heads, don't
   // sort the occurrences again. A larger union selects set ranks in order.
@@ -150,35 +153,45 @@ struct Emit {
  // lists interleave. Split in *successor rank* order instead. Each pass visits
  // only this coarse posting, marks at most `slots` ranks, and resumes at the
  // smallest remaining rank. Carry previous across passes for the seam LCP.
- template<class Out>void exact_windows(U job_index,const Job& job,U known,Span prev,Marks& marks,Out& out,Counts& c)const{
+ template<int MODE=0,class Out>void exact_windows(U job_index,const Job& job,U known,Span prev,Marks& marks,Out& out,Counts& c)const{
   const Span key=job.anchor;need(!key.terminal && key.len>8,"shared EOF/short ordinary key");
-  U previous=0,first_lcp=seam(prev,key),left=key.len-8,passes=0,peak=0;
+  U previous=0,left=key.len-8,passes=0,peak=0;U first_lcp=0;if constexpr(MODE!=2)first_lcp=seam(prev,key);
   for(U lo=1;lo<=m;){U hi=std::min(m+1,lo+slots),next=m+1,start=c.rows;
    plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform rank-window class");
     U end=v.after_head(head),a=head,b=end;while(a<b){U mid=a+(b-a)/2;if(v.successor(mid)<lo)a=mid+1;else b=mid;}
     for(U r=a;r<end;++r){if(!(r%16384))stop.check();U rank=v.successor(r);if(rank>=hi){next=std::min(next,rank);break;}marks.add(rank);}});
    marks.drain([&](U rank){if(!(c.rows%16384))stop.check();need(rank>previous && v.position(rank)>=left,"rank-window successor order");
-    U p=v.position(rank)-left,h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
+    U p=v.position(rank)-left;
+    if constexpr(MODE==2){out.put_byte(v.before_successor(rank,left,p));++c.rows;previous=rank;return;}
+    U h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
      need(aligned>=8,"rank-window continuations miss trigger");h=left+aligned;}
+    if constexpr(MODE==1){out.put(row(p,h,v.before_successor(rank,left,p)),nullptr,0);++c.rows;previous=rank;return;}
     uint8_t side[9];U len=side_for(job_index,nullptr,key,known,p,h,side,c);
     out.put(row(p,h,v.before_successor(rank,left,p)),side,len);++c.rows;previous=rank;});
    ++passes;peak=std::max(peak,c.rows-start);lo=next;
   }
   c.loaded+=job.d;++c.multi;++c.bitmaps;
-  std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
+  if constexpr(MODE!=2)std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
  }
- template<class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
+ template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
   const U known=std::max<U>(skip(job.band),job.depth);
-  if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job_index,job,known,prev,marks,out,c);else union_group(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+  if(job.exact){auto key=job.anchor;
+   if(plan.local_passes)exact_windows<MODE>(job_index,job,known,prev,marks,out,c);
+   else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+   else union_group<MODE>(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
-  for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
+  for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=0;if constexpr(MODE!=2)h0=seam(prev,key);prev=key;j=i+1;
    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
-    for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
+    for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off;
+     if constexpr(MODE==2){out.put_byte(v.at_offset(z,off,p));++c.rows;continue;}
+     U h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
+     if constexpr(MODE==1){out.put(row(p,h,v.at_offset(z,off,p)),nullptr,0);++c.rows;continue;}
      uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c);
      out.put(row(p,h,v.at_offset(z,off,p)),side,len);++c.rows;}}
-   else union_group(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+   else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+   else union_group<MODE>(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
