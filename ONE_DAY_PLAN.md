@@ -4,6 +4,35 @@ Working plan, 2026-12-12. This supersedes ad hoc tuning. It is a plan to
 prove or falsify a one-day 1.31 TB build; it is not a claim that the
 machine exists yet.
 
+## Implementation evidence, 2026-12-12 (append)
+
+The first two prerequisites are now measured and linked; the one-day claim
+remains open.
+
+- **Compact cross-process contexts landed.** `--shards` no longer retains a
+  whole below-support tree per range. `set_window`/`fold_window` carry only
+  supported nodes plus boundary paths, and `FoldAcc::fold` uses the same
+  compact semantics. Canonical 100 MB pin exact at K=4, and canonical 1 GB
+  pin exact at K=16 (`5aa10baceb00…`), with a 100.9 MB final context
+  accumulator instead of 30.8 GB. Receipts:
+  `gates/receipts/pfp-scale/compact-context-100m/` and
+  `gates/receipts/pfp-scale/compact-context-1g/`.
+- **The row producer is now the measured wall.** At 1 GB, K=16 and 32
+  emitters, a 4 GB arena produced the exact product in 382.54 s with 5.0 GB
+  parent max RSS. The same binary at 48 GB took 411.81 s with a 45.09 GB
+  arena; in that configuration `pfp_rows` alone took 226.936 s and emitted
+  7.37 B key comparisons / 1.61 B exact text comparisons. Filling the dial
+  is not the answer, and row spools still cost 12 B/row.
+- **Three parallel lanes are in flight:** exact row sorting/slot geometry,
+  an LCP/context-byte census that avoids random `text.at(p)`, and removal of
+  the 64-lane fixed-array ceiling. The last lane is explicitly required to
+  report the per-lane Marks cost; simply adding 256 corpus-sized marker
+  arrays would violate the invariant.
+- **The 10 GB rung remains unrun on this stack.** It starts only after the
+  row/context candidates land and the canonical 1 GB result is reproduced.
+  No 100 GB launch and no quiet-window latency claim is unlocked by these
+  measurements.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
