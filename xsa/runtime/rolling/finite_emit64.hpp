@@ -3,6 +3,7 @@
 #include "finite_tile_pipe64.hpp"
 #include "finite_cache_order64.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 namespace finiteemit {
@@ -55,6 +56,17 @@ struct Emit {
   return {__builtin_bswap64(h1),__builtin_bswap64(h2),code};}
  int cmp(Span a,Span b)const{U len=std::min(a.len,b.len),h=0;while(len-h>65536){int z=std::memcmp(text+a.p+h,text+b.p+h,65536);if(z)return z;h+=65536;stop.check();}
   int z=std::memcmp(text+a.p+h,text+b.p+h,len-h);if(z)return z;if(a.len!=b.len)return a.len<b.len?-1:1;return int(a.terminal)-int(b.terminal);}
+ // Exact order after a prefix that is already known to be shared. `known` must be
+ // a common prefix length of both spans (and therefore <= both lengths): then the
+ // suffix comparison is exactly cmp's order, without re-reading the prefix.
+ int cmp_from(Span a,Span b,U known)const{need(known<=a.len && known<=b.len,"suffix compare beyond key");
+  U len=std::min(a.len,b.len)-known,h=0;while(len-h>65536){int z=std::memcmp(text+a.p+known+h,text+b.p+known+h,65536);if(z)return z;h+=65536;stop.check();}
+  int z=std::memcmp(text+a.p+known+h,text+b.p+known+h,len-h);if(z)return z;if(a.len!=b.len)return a.len<b.len?-1:1;return int(a.terminal)-int(b.terminal);}
+ static bool suffix_check(){static const bool on=[](){const char* s=std::getenv("XSA_PFP_SUFFIX_CHECK");return s&&*s=='1';}();return on;}
+ // Test-only cross-check: the suffix order must be the full-span order.
+ bool suffix_less(Span a,Span b,U known)const{int z=cmp_from(a,b,known);
+  if(suffix_check()){int full=cmp(a,b);need((z<0)==(full<0) && (z>0)==(full>0),"suffix comparison changed order");}return z<0;}
+ bool text_less(Span a,Span b,U known,Counts& c)const{++c.textcmp;return suffix_less(a,b,known);}
  U seam(Span a,Span b)const{if(!a.len)return 0;U h=0,len=std::min(a.len,b.len);while(len-h>=8){U x,y;std::memcpy(&x,text+a.p+h,8);std::memcpy(&y,text+b.p+h,8);if(x!=y){h+=std::countr_zero(x^y)/8;break;}h+=8;if(!(h%65536))stop.check();}
   while(h<len && text[a.p+h]==text[b.p+h])++h;
   // Proper-prefix exhaustion between DIFFERENT finite keys can only be the EOF suffix.
@@ -64,8 +76,8 @@ struct Emit {
  // then break the remaining equal-key runs with the exact comparator. The key is
  // an unsigned 64-bit word, so this replaces ~2.7e11 comparison calls on the
  // 10 GB tape with four streaming passes over 16-byte slots.
- void sort_slots(Slot* a,U d,Slot* tmp,Counts& c)const{need(!cached,"slot arena has no cached-order path");
-  auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;++c.textcmp;return cmp(span(x),span(y))<0;};
+ void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known)const{need(!cached,"slot arena has no cached-order path");
+  auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;return text_less(span(x),span(y),known,c);};
   if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});return;}
   static thread_local std::vector<U> cnt;cnt.assign(65536,0);
   Slot* src=a;Slot* dst=tmp;
@@ -78,8 +90,12 @@ struct Emit {
   need(src==a,"radix pass parity");
   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1) std::sort(a+i,a+j,exact);i=j;}}
  void order(const Job& j,Slot* a,Slot* tmp,Counts& c)const{if(j.exact)return;double ts=omp_get_wtime();const U d=j.d;U i=0,known=std::max<U>(skip(j.band),j.depth);
+  // The suffix comparator is only valid if every key in this job really has
+  // `known` as a common prefix. Check the premise, not just the ordering.
+  if(suffix_check()){Span first{};U seen=0;plan.visit(j,[&](U,U,U,Span s){need(s.len>=known,"job span shorter than known prefix");
+    if(!seen)first=s;else need(!known || !std::memcmp(text+first.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
   plan.visit(j,[&](U r,U off,U tok,Span s){need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
-  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c);c.sort=omp_get_wtime()-ts;}
+  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known);c.sort=omp_get_wtime()-ts;}
  template<class Out,class Feed>void union_group(Span key,U h0,Marks& marks,Out& out,Counts& c,Feed feed)const{
   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
@@ -115,8 +131,9 @@ struct Emit {
  template<class Out>void expand(const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
   if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job,prev,marks,out,c);else union_group(key,seam(prev,key),marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
+  const U known=std::max<U>(skip(job.band),job.depth);
   for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
-   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !cmp(key,span(a[j]))){if(!(j%16384))stop.check();++j;}
+   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
     for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
@@ -167,9 +184,10 @@ struct Emit {
   need(at.size()==U(lanes)+1,"wave lane prefix size");
   double start=omp_get_wtime();std::vector<Tile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
   for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];if(job.exact){work.push_back({lo+j,at[j],job.d,prev,true});prev=job.anchor;continue;}
+   const U known=std::max<U>(skip(job.band),job.depth);
    for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
     // Extend right, never cut a finite equality class. Same-projection test is only a filter.
-    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !cmp(last,span(arena[b]))){++b;if(!(b%16384))stop.check();}
+    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
     extended_cuts+=b-wanted;work.push_back({lo+j,a,b-a,prev,b==end});prev=last;a=b;}}
   need(!work.empty() && work.size()<=bound,"tile plan reservation");tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
   const double wave_start=omp_get_wtime();
