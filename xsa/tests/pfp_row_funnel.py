@@ -82,6 +82,11 @@ def main(tools):
         files = exact(c, p)
         assert any(n.startswith('rows.') for n in tree_bytes(p[1]))
         assert not any(n.endswith('.transport') or n.endswith('.runs') for n in tree_bytes(p[1]))
+        # Final-row direct admission is a separate opt-in.  It must produce the
+        # same files without any transport/run-table residue.
+        d = arm('direct-plain', {'XSA_PFP_ROW_FUNNEL': 'direct'})
+        exact(c, d)
+        assert not any(n.endswith('.transport') or n.endswith('.runs') for n in tree_bytes(d[1]))
         # Replaying the same candidate attempt is deterministic and leaves no
         # private transport/grid residue (corruption/resume is the caller's
         # hash-receipt decision; pfp_rows itself must not half-publish files).
@@ -95,6 +100,9 @@ def main(tools):
             p = arm('candidate-sideband', {'XSA_PFP_ROW_FUNNEL': '1'}, sideband=True)
             exact(c, p)
             assert len(list(p[1].glob('sideband.*'))) == 4
+            d = arm('direct-sideband', {'XSA_PFP_ROW_FUNNEL': 'direct'}, sideband=True)
+            exact(c, d)
+            assert len(list(d[1].glob('sideband.*'))) == 4
 
         # Unsupported candidate modes fail closed by name.
         p, _ = arm('candidate-single', {'XSA_PFP_ROW_FUNNEL': 'parallel'}, shards=1)
@@ -106,8 +114,12 @@ def main(tools):
         p, _ = arm('candidate-cut-hook', {'XSA_PFP_ROW_FUNNEL': 'parallel',
                                           'XSA_PFP_CUT_INSIDE_RUN': '1'})
         assert p.returncode != 0 and b'does not support XSA_PFP_CUT_INSIDE_RUN' in p.stderr
-        print(f'PASS parallel row funnel: exact direct rows/manifest ({files} files), '
-              f'sideband={lanes >= 4}, deterministic replay, fail-closed modes')
+        p, _ = arm('direct-summary', {'XSA_PFP_ROW_FUNNEL': 'direct'},
+                   extra_args=('--band-summary-glob', root / 'direct-summary.%d',
+                               '--band-summary-histogram', cols / 'histogram'))
+        assert p.returncode != 0 and b'does not support --band-summary-glob' in p.stderr
+        print(f'PASS parallel row funnel: exact transport and direct rows/manifest '
+              f'({files} files), sideband={lanes >= 4}, deterministic replay, fail-closed modes')
 
 
 if __name__ == '__main__':
