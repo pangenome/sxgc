@@ -31,7 +31,15 @@ struct Emit {
  // sink the next tile takes. The hook owns the band boundaries -- it closes a
  // band's sink at that band's last tile, so no two bands share an open fd and
  // each band's forwarder sees EOF at its own boundary.
- struct BandTap {std::function<int(U job,U rows)>* tile=nullptr;int fd=STDOUT_FILENO;};
+ // `observe`, when present, is the opt-in transport observer: the same ordered
+ // packet bytes cat is about to write to the current band sink. It is used by
+ // the parallel row funnel to build per-band compact run tables while transport
+ // is already happening; it never sees completion order or another band's rows.
+ struct BandTap {
+   std::function<int(U job,U rows)>* tile=nullptr;
+   std::function<void(U job,const Row*,U,const uint8_t*,U)>* observe=nullptr;
+   int fd=STDOUT_FILENO;
+ };
  BandTap band;
  // MID-STAGE RESUME OF EMIT. The stage's products are the ordered row stream, and
  // the checkpoint of that stream is a POSITION IN THE EMITTED SEQUENCE: rows in the
@@ -229,7 +237,10 @@ struct Emit {
   // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
   // is not slice i, returning after that slice's last packet. Completion order cannot
   // reach the sink, however the queue hands the slices out.
-  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets,side_fd,&side_stats);
+  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);
+    TilePipe::PacketObserver observe;
+    if(band.observe){const U job=z.job;observe=[this,job](const Row* r,U n,const uint8_t* side,U side_bytes){(*band.observe)(job,r,n,side,side_bytes);};}
+    U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets,side_fd,&side_stats,band.observe?&observe:nullptr);
     need(rows>=z.len,"short tile");max_piece_rows=std::max(max_piece_rows,rows);over_queue+=rows>3*2048;emitted+=rows;if(z.last){need(emitted==mass,"tiled range mass mismatch");emitted=0;}
     if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");});
 #pragma omp parallel num_threads(w)
@@ -280,7 +291,10 @@ struct Emit {
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
   if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());
    if(sideband && side_fd<0){uint32_t frame[2]={1,0};send_bytes(sink,frame,sizeof frame,stop,side_stats);} // END row, no suffix
-   send(sink,&first,1,stop,sink_stats);}
+   send(sink,&first,1,stop,sink_stats);
+   // Transport observers need the sentinel row too: it is row 0 of band 0 and
+   // can open the first run and the first group.  No bytes are changed.
+   if(band.observe)(*band.observe)(0,&first,1,nullptr,0);}
   for(U lo=next_job,hi=lo;lo<through;lo=hi){
    // One job scan sizes this wave's lane prefix. The vector is initially bounded
    // by the team/remaining jobs, then its logical size is the ACTUAL lane count;

@@ -1,0 +1,16 @@
+{
+  "role": "final-source exactness rerun (not a timing-headline run)",
+  "L": 16,
+  "wall_s": 197.5447382517159,
+  "cpu_s": 1988.3927870000002,
+  "cpu_cores": 10.065531507431729,
+  "occupancy": 0.629095719214483,
+  "maxrss_kib": 9426764,
+  "ctx_switches": 124437,
+  "major_faults": 171986,
+  "minor_faults": 6171954,
+  "candidate_product_set_sha256": "4fa9380112ded6f259ae858fa08d466bd5074310f52e82329ae78ee0eae6e983",
+  "control_product_set_sha256": "4fa9380112ded6f259ae858fa08d466bd5074310f52e82329ae78ee0eae6e983",
+  "product_files": 33,
+  "transport_residue": []
+}
