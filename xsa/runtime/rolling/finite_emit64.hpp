@@ -11,10 +11,10 @@ namespace finiteemit {
 // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
 // bytes is what the row planner already reserves per descriptor slot.
 struct Slot {U k1=0,k2=0,code=0;};   // 16 bytes of representative key + the code
-struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0,tail_valid_cmp=0,tail_diff=0,tail_equal=0,tail_short=0;double sort=0,gather=0,produce=0;finitecache::Stats order;};
+struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;double sort=0,gather=0,produce=0;finitecache::Stats order;};
 struct Emit {
  const Route& ix;const std::vector<U>* learned;Planner plan;const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
- unsigned ob=0,payload=0,tail_bits=0,tail_shift=0;bool pair=false,cached=false;U value_mask=0,tail_valid_mask=0,tail_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
+ unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
  static constexpr U GRAIN=1536;
  struct Tile {U job,start,len;Span prev;bool last;};
  // I1 per-band sinks: the cat hands each tile's rows to the sink of the tile's
@@ -41,14 +41,6 @@ struct Emit {
  explicit Emit(const Route& index,const std::vector<U>* prefixes=nullptr):ix(index),learned(prefixes),plan(index),v(index.v),text(index.text),n(index.n),m(index.m),team(index.team),stop(index.stop){
   U longest=0;for(auto& s:ix.stripe)longest=std::max(longest,s.longest);need(longest,"no owned words");ob=std::bit_width(longest-1);unsigned rb=std::bit_width(m-1);
   pair=rb+ob<=64;payload=pair?rb+ob:std::bit_width(ix.pages.count*PAGE-1);value_mask=mask(payload);
-  // The packed code's low `payload` bits are the dictionary position. When at
-  // least one exact byte after the 16-byte slot key fits above them, reserve a
-  // validity bit and a big-endian tail field. The tail is an exact filter, not
-  // a hash: equal or unavailable tails still use the full suffix comparator.
-  const unsigned spare=64-payload;
-  if(spare>=17)tail_bits=16;else if(spare>=9)tail_bits=8;
-  if(tail_bits){tail_shift=64-tail_bits;tail_valid_mask=U(1)<<payload;tail_mask=(~U(0))<<tail_shift;
-   need(!(tail_valid_mask&tail_mask),"slot tail overlaps payload");}
  }
  std::pair<U,U> unpack(const Slot& s)const{U x=s.code&value_mask;if(!pair)return ix.pages.locate(x);return {1+(x>>ob),x&mask(ob)};}
  Span span(U r,U off)const{return plan.span(r,off);}
@@ -61,29 +53,7 @@ struct Emit {
   U h1=0,h2=0;const U rest=key.len-skip;
   const unsigned b1=unsigned(std::min<U>(8,rest));std::memcpy(&h1,text+key.p+skip,b1);
   if(rest>8){const unsigned b2=unsigned(std::min<U>(8,rest-8));std::memcpy(&h2,text+key.p+skip+8,b2);}
-  // Bytes 16 and 17 after the slot key, available only when the complete tail
-  // field is present. Short spans keep tail_valid_mask clear and fall back.
-  if(!cached && tail_bits && rest>=16+tail_bits/8){
-   U tail=0;
-   if(tail_bits==16){uint16_t x;std::memcpy(&x,text+key.p+skip+16,2);tail=__builtin_bswap16(x);}
-   else tail=text[key.p+skip+16];
-   code|=tail_valid_mask|(tail<<tail_shift);
-  }
   return {__builtin_bswap64(h1),__builtin_bswap64(h2),code};}
- // -1/0/1 when both slots carry the complete exact tail; 2 when the caller must
- // use the suffix comparator. The high code bits never enter unpack().
- int tail_order(const Slot& a,const Slot& b)const{
-  if(cached || !tail_bits || !(a.code&tail_valid_mask) || !(b.code&tail_valid_mask))return 2;
-  const U x=(a.code&tail_mask)>>tail_shift,y=(b.code&tail_mask)>>tail_shift;
-  return x<y?-1:x>y?1:0;
- }
- bool slot_suffix_less(const Slot& a,const Slot& b,U known)const{
-  const int t=tail_order(a,b);
-  if(t && t!=2 && !suffix_check())return t<0;
-  const bool exact=suffix_less(span(a),span(b),known);
-  if(t!=2 && t)need((t<0)==exact,"slot tail changed suffix order");
-  return exact;
- }
  int cmp(Span a,Span b)const{U len=std::min(a.len,b.len),h=0;while(len-h>65536){int z=std::memcmp(text+a.p+h,text+b.p+h,65536);if(z)return z;h+=65536;stop.check();}
   int z=std::memcmp(text+a.p+h,text+b.p+h,len-h);if(z)return z;if(a.len!=b.len)return a.len<b.len?-1:1;return int(a.terminal)-int(b.terminal);}
  // Exact order after a prefix that is already known to be shared. `known` must be
@@ -107,13 +77,7 @@ struct Emit {
  // an unsigned 64-bit word, so this replaces ~2.7e11 comparison calls on the
  // 10 GB tape with four streaming passes over 16-byte slots.
  void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known)const{need(!cached,"slot arena has no cached-order path");
-  auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;
-   const int t=tail_order(x,y);
-   if(t==2)++c.tail_short;else if(t){++c.tail_valid_cmp;++c.tail_diff;if(!suffix_check())return t<0;}
-   else{++c.tail_valid_cmp;++c.tail_equal;}
-   const bool exact_text=text_less(span(x),span(y),known,c);
-   if(t!=2 && t)need((t<0)==exact_text,"slot tail changed sorted order");
-   return exact_text;};
+  auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;return text_less(span(x),span(y),known,c);};
   if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});return;}
   static thread_local std::vector<U> cnt;cnt.assign(65536,0);
   Slot* src=a;Slot* dst=tmp;
@@ -169,7 +133,7 @@ struct Emit {
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
   const U known=std::max<U>(skip(job.band),job.depth);
   for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
-   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !slot_suffix_less(a[i],a[j],known)){if(!(j%16384))stop.check();++j;}
+   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
     for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
@@ -198,7 +162,7 @@ struct Emit {
  static U fit_rows_slots(const RowsFloor& floor,U team,U max,U grant,Big extra=0){
   U lo=0,hi=max;while(lo<hi){U mid=lo+(hi-lo+1)/2;if(floor.bytes(mid,team)+extra<=grant)lo=mid;else hi=mid-1;}return lo;
  }
- static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.tail_valid_cmp+=c.tail_valid_cmp;dst.tail_diff+=c.tail_diff;dst.tail_equal+=c.tail_equal;dst.tail_short+=c.tail_short;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
+ static void add(Counts& dst,const Counts& c){dst.order.add(c.order);dst.rows+=c.rows;dst.loaded+=c.loaded;dst.groups+=c.groups;dst.multi+=c.multi;dst.bitmaps+=c.bitmaps;dst.keycmp+=c.keycmp;dst.textcmp+=c.textcmp;dst.sort+=c.sort;dst.gather+=c.gather;dst.produce+=c.produce;dst.max_tie=std::max(dst.max_tie,c.max_tie);dst.max_mass=std::max(dst.max_mass,c.max_mass);}
  // Flattened slice queue. A wave's slices are claimed by whichever lane is free,
  // so a lane that drew cheap work comes back for more instead of idling behind
  // a static modulo lane. Cost skew inside a full wave is per unit, not per
@@ -221,9 +185,9 @@ struct Emit {
   double start=omp_get_wtime();std::vector<Tile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
   for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];if(job.exact){work.push_back({lo+j,at[j],job.d,prev,true});prev=job.anchor;continue;}
    const U known=std::max<U>(skip(job.band),job.depth);
-   for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;const Slot& last_slot=arena[b-1];Span last=span(last_slot);
+   for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
     // Extend right, never cut a finite equality class. Same-projection test is only a filter.
-    while(b<end && arena[b].k1==last_slot.k1 && arena[b].k2==last_slot.k2 && !slot_suffix_less(last_slot,arena[b],known)){++b;if(!(b%16384))stop.check();}
+    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
     extended_cuts+=b-wanted;work.push_back({lo+j,a,b-a,prev,b==end});prev=last;a=b;}}
   need(!work.empty() && work.size()<=bound,"tile plan reservation");tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
   const double wave_start=omp_get_wtime();
