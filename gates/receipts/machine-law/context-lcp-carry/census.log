@@ -1,0 +1,23 @@
+CTX_CENSUS rows=100000504 pairs=100000500 shards=4 raw_bytes=100000503 docs=16556
+CTX_CENSUS END_rows=1 doc_cut_rows(rem>8,avail<=8)=132429 doc_elided_bytes=115663
+CTX_CENSUS row_h_ge (d=0..9)=[100000504, 100000292, 99981611, 99643715, 98323286, 95400336, 91000637, 85372345, 78645014, 71029102]
+CTX_CENSUS true_lcp_ge_pairs (d=0..9)=[100000500, 100000292, 99981611, 99643715, 98323286, 95400336, 91000637, 85372345, 78645014, 71029102]
+CTX_CENSUS h_hist exact h=0..8,>=9 (excluding shard first rows)=[208, 18681, 337896, 1320429, 2922950, 4399699, 5628292, 6727331, 7615912, 71029102]
+CTX_CENSUS mismatches h=0 bad_b=0 (must both be zero)
+CTX_CENSUS need first rows=4 (0.000%) need8=24 need9=27 need9_doc=27 need9/row=6.7500
+CTX_CENSUS need h=0   rows=208 (0.000%) need8=1657 need9=1864 need9_doc=1859 need9/row=8.9615
+CTX_CENSUS need h=1   rows=18681 (0.019%) need8=130761 need9=149441 need9_doc=149023 need9/row=7.9996
+CTX_CENSUS need h=2   rows=337896 (0.338%) need8=2027371 need9=2365266 need9_doc=2360570 need9/row=7.0000
+CTX_CENSUS need h=3   rows=1320429 (1.320%) need8=6602141 need9=7922569 need9_doc=7908272 need9/row=6.0000
+CTX_CENSUS need h=4   rows=2922950 (2.923%) need8=11691797 need9=14614746 need9_doc=14591994 need9/row=5.0000
+CTX_CENSUS need h=5   rows=4399699 (4.400%) need8=13199094 need9=17598791 need9_doc=17574771 need9/row=4.0000
+CTX_CENSUS need h=6   rows=5628292 (5.628%) need8=11256584 need9=16884875 need9_doc=16863043 need9/row=3.0000
+CTX_CENSUS need h=7   rows=6727331 (6.727%) need8=6727331 need9=13454662 need9_doc=13436894 need9/row=2.0000
+CTX_CENSUS need h=8   rows=7615912 (7.616%) need8=0 need9=7615912 need9_doc=7606037 need9/row=1.0000
+CTX_CENSUS need h>=9  rows=71029102 (71.029%) need8=0 need9=0 need9_doc=0 need9/row=0.0000
+CTX_CENSUS TOTAL direct_prefix_bytes=900004491 (9.0000 B/row) need8=51636760 (0.5164 B/row) need9=80608153 (0.8061 B/row) need9_doc=80492490 (0.8049 B/row)
+CTX_CENSUS SIDEBAND logical_reduction direct/need9=11.165x direct/need9_doc=11.181x
+CTX_CENSUS PROJECT 100MB rows=100000504 direct_prefix_bytes=900004491 sideband_bytes=80492490 sideband_write_plus_read=160984980 carry_bucket_req_bytes=71651688 carry_bucket_total_rw=232636668
+CTX_CENSUS PROJECT 1GB rows=1000000667 direct_prefix_bytes=9000005553 sideband_bytes=804921380 sideband_write_plus_read=1609842760 carry_bucket_req_bytes=716513784 carry_bucket_total_rw=2326356544
+CTX_CENSUS PROJECT 10GB rows=10000000001 direct_prefix_bytes=89999995509 sideband_bytes=8049208433 sideband_write_plus_read=16098416866 carry_bucket_req_bytes=7165133048 carry_bucket_total_rw=23263549914
+CTX_CENSUS PROJECT Pile rows=1307910802542 direct_prefix_bytes=11771196634321 sideband_bytes=1052764666011 sideband_write_plus_read=2105529332022 carry_bucket_req_bytes=937135490896 carry_bucket_total_rw=3042664822918

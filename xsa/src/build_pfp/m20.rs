@@ -14,6 +14,7 @@ pub(super) enum Mode {
     Direct,
     Profile,
     Bucket,
+    Carry,
 }
 impl Mode {
     pub(super) fn get() -> io::Result<Self> {
@@ -24,8 +25,9 @@ impl Mode {
             None | Some(Some("direct")) => Ok(Self::Direct),
             Some(Some("profile")) => Ok(Self::Profile),
             Some(Some("bucket")) => Ok(Self::Bucket),
+            Some(Some("carry")) => Ok(Self::Carry),
             _ => Err(io::Error::other(
-                "XSA_M20_LOOKUPS expects direct, profile or bucket",
+                "XSA_M20_LOOKUPS expects direct, profile, bucket or carry",
             )),
         }
     }
@@ -34,6 +36,7 @@ impl Mode {
             Self::Direct => "direct",
             Self::Profile => "profile",
             Self::Bucket => "bucket",
+            Self::Carry => "carry",
         }
     }
 }
@@ -211,4 +214,238 @@ impl Buckets {
                   n + 1, results.len(), clock.elapsed().as_secs_f64());
         Ok(())
     }
+}
+
+// ---------------------------------------------------------------------------
+// Exact LCP-carry reconstruction (prototype).
+//
+// Rank order is suffix order, so adjacent rows normally already share most of
+// the nine bytes depth eight can read. Keep the previous row's nine-byte prefix
+// as a carry, take `min(h,9)` bytes from it, and resolve only the missing
+// suffix bytes. Those bytes are requested into position-range buckets and
+// answered by one storage-order walk per bucket (`Prefix::visit_range`), so the
+// context phase has no per-row random text access at all. Requests and answers
+// are unnamed scratch files; only the exact answer bytes cross the rank-order
+// replay. No public row, member or container byte changes.
+pub(super) struct CarryStats {
+    pub read_s: f64,
+    pub write_s: f64,
+    pub bucket_s: f64,
+    pub replay_s: f64,
+    pub requests: u64,
+    pub answer_bytes: u64,
+    pub buckets: usize,
+}
+
+const LEN_SHIFT: u32 = 56;
+
+fn put_request(out: &mut BufWriter<File>, start: usize, len: usize) -> io::Result<()> {
+    debug_assert!(len <= 9 && start < (1usize << 56));
+    out.write_all(&(((start as u64) | ((len as u64) << LEN_SHIFT)).to_le_bytes()))
+}
+fn request_parts(r: u64) -> (usize, usize) {
+    ((r & ((1u64 << LEN_SHIFT) - 1)) as usize, (r >> LEN_SHIFT) as usize)
+}
+
+/// `input` is the row stream (stdin). When it is a regular file (the shard
+/// route) the same bytes are re-opened through `/proc/self/fd/0` for the replay
+/// pass; a pipe is spooled once so the prototype also works on the single-pipe
+/// route. `row_file`, when supplied by the caller, is authoritative.
+pub(super) fn carry(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    text: &Prefix,
+    docs: &Docs,
+    trie: &mut ctx::Builder,
+    rows: usize,
+    dir: &Path,
+    row_file: Option<&Path>,
+) -> io::Result<CarryStats> {
+    let n = text.len();
+    let width = width(n + 1);
+    let buckets = (n + 1).div_ceil(width);
+    let stdin_is_file = std::fs::metadata("/proc/self/fd/0")
+        .map(|m| m.file_type().is_file())
+        .unwrap_or(false);
+    let row_path = row_file.map(|p| p.to_path_buf()).or_else(|| {
+        stdin_is_file.then(|| std::path::PathBuf::from("/proc/self/fd/0"))
+    });
+    let mut row_spool = if row_path.is_none() { Some(spool(dir)?) } else { None };
+    let mut requests: Vec<_> = (0..buckets).map(|_| spool(dir)).collect::<io::Result<_>>()?;
+    let mut counts = vec![0u64; buckets];
+    let mut packet = vec![0u8; 32768 * 12];
+    let mut left = rows;
+    let mut index = 0usize;
+    let (mut read_s, mut write_s, mut request_bytes) = (0.0f64, 0.0f64, 0u64);
+    let bucket_clock = Instant::now();
+    let mut bucket_s = 0.0f64;
+    while left > 0 {
+        let take = left.min(packet.len() / 12);
+        let bytes = &mut packet[..take * 12];
+        let t = Instant::now();
+        if let Some(path) = &row_path {
+            // The shard route hands this child its row file on stdin. Re-open
+            // the same regular file so the rank pass and replay each see all
+            // rows from offset zero.
+            let _ = path;
+            input.read_exact(bytes)?;
+        } else {
+            input.read_exact(bytes)?;
+        }
+        read_s += t.elapsed().as_secs_f64();
+        let t = Instant::now();
+        output.write_all(bytes)?;
+        write_s += t.elapsed().as_secs_f64();
+        if let Some(s) = &mut row_spool {
+            s.write_all(bytes)?;
+        }
+        for r in bytes.chunks_exact(12) {
+            let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
+            let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
+                | (((tag as usize >> 9) & 2047) << 32);
+            let h = u32::from_le_bytes(r[4..8].try_into().unwrap()) as usize
+                | (((tag as usize >> 20) & 2047) << 32);
+            if p > n {
+                return Err(io::Error::other("carry: row position exceeds corpus"));
+            }
+            let m = (n - p).min(9);
+            let shared = if index == 0 { 0 } else { h.min(m) };
+            if shared < m {
+                let start = p + shared;
+                let len = m - shared;
+                let b = start / width;
+                put_request(&mut requests[b], start, len)?;
+                counts[b] += 1;
+                request_bytes += len as u64;
+            }
+            index += 1;
+        }
+        left -= take;
+    }
+    if index != rows {
+        return Err(io::Error::other("carry: row count does not match XSA_CTX_ROWS"));
+    }
+    if row_path.is_none() {
+        let mut extra = [0u8; 1];
+        if input.read(&mut extra)? != 0 {
+            return Err(io::Error::other("carry: extra ordered rows"));
+        }
+    }
+    for r in &mut requests {
+        r.flush()?;
+    }
+
+    // Storage-order answer pass. A bucket's requests arrive in rank order; a
+    // position chain makes the text walk answer each exactly once, preserving
+    // that order in the packed answer stream.
+    let mut answers = Vec::with_capacity(buckets);
+    for (b, request) in requests.into_iter().enumerate() {
+        let first = b * width;
+        let end = (first + width).min(n);
+        let count = counts[b] as usize;
+        if count == 0 {
+            answers.push(reader(request)?);
+            continue;
+        }
+        let mut req = reader(request)?;
+        let mut raw_bytes = vec![0u8; count * 8];
+        req.read_exact(&mut raw_bytes)?;
+        let raw: Vec<u64> = raw_bytes.chunks_exact(8)
+            .map(|b| u64::from_le_bytes(b.try_into().unwrap())).collect();
+        let mut head = vec![u32::MAX; end - first];
+        let mut next = vec![0u32; count];
+        let mut offsets = vec![0u64; count];
+        let mut total = 0u64;
+        for (j, &r) in raw.iter().enumerate() {
+            let (start, len) = request_parts(r);
+            let at = start - first;
+            if at >= head.len() || len == 0 || len > 9 {
+                return Err(io::Error::other("carry: invalid bucket request"));
+            }
+            next[j] = head[at];
+            head[at] = j as u32;
+            offsets[j] = total;
+            total += len as u64;
+        }
+        let mut packed = vec![0u8; total as usize];
+        text.visit_range(first, end, |p, bytes| {
+            let mut j = head[p - first];
+            while j != u32::MAX {
+                let (_, len) = request_parts(raw[j as usize]);
+                let at = offsets[j as usize] as usize;
+                packed[at..at + len].copy_from_slice(&bytes[..len]);
+                j = next[j as usize];
+            }
+        });
+        let mut out = spool(dir)?;
+        out.write_all(&packed)?;
+        answers.push(reader(out)?);
+    }
+    bucket_s += bucket_clock.elapsed().as_secs_f64();
+
+    // Rank-order replay: carry + exact missing bytes, then the same feed call
+    // the direct path makes. The row bytes themselves were already echoed.
+    let replay_clock = Instant::now();
+    let mut rows_in: Box<dyn Read> = match &row_path {
+        Some(path) => Box::new(io::BufReader::with_capacity(1 << 20, File::open(path)?)),
+        None => Box::new(io::BufReader::with_capacity(
+            1 << 20,
+            row_spool.take().unwrap().into_inner().map_err(|e| io::Error::other(format!("carry spool: {e}")))?,
+        )),
+    };
+    let mut carry = [0u8; 9];
+    let mut carry_len = 0usize;
+    let mut packet = vec![0u8; 32768 * 12];
+    let mut left = rows;
+    let mut index = 0usize;
+    while left > 0 {
+        let take = left.min(packet.len() / 12);
+        let bytes = &mut packet[..take * 12];
+        rows_in.read_exact(bytes)?;
+        for r in bytes.chunks_exact(12) {
+            let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
+            let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
+                | (((tag as usize >> 9) & 2047) << 32);
+            let h = u32::from_le_bytes(r[4..8].try_into().unwrap()) as usize
+                | (((tag as usize >> 20) & 2047) << 32);
+            let rem = n - p;
+            let m = rem.min(9);
+            let shared = if index == 0 { 0 } else { h.min(m) };
+            if shared > carry_len {
+                return Err(io::Error::other("carry: row LCP exceeds carried prefix"));
+            }
+            let mut prefix = [0u8; 9];
+            prefix[..shared].copy_from_slice(&carry[..shared]);
+            if shared < m {
+                let b = (p + shared) / width;
+                answers[b].read_exact(&mut prefix[shared..m])?;
+            }
+            let (doc, avail) = if rem == 0 { (0, u64::MAX) } else { docs.at(p) };
+            trie.feed(&prefix[..m], rem as u64, avail, doc);
+            carry = prefix;
+            carry_len = m;
+            index += 1;
+        }
+        left -= take;
+    }
+    for mut a in answers {
+        let mut extra = [0u8; 1];
+        if a.read(&mut extra)? != 0 {
+            return Err(io::Error::other("carry: unconsumed bucket answers"));
+        }
+    }
+    let mut extra = [0u8; 1];
+    if rows_in.read(&mut extra)? != 0 {
+        return Err(io::Error::other("carry: extra ordered rows"));
+    }
+    let replay_s = replay_clock.elapsed().as_secs_f64();
+    Ok(CarryStats {
+        read_s,
+        write_s,
+        bucket_s,
+        replay_s,
+        requests: counts.iter().sum(),
+        answer_bytes: request_bytes,
+        buckets,
+    })
 }
