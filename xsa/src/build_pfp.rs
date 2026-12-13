@@ -2,6 +2,7 @@
 //! Rows flow through bounded Unix pipes; the only bytes following the rows are
 //! the two metadata members. The stages are the bundled binaries; nothing in
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
+pub mod census;
 mod forward;
 mod m20;
 mod typed;
@@ -2971,8 +2972,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         return Err(Fail::Usage(format!("output exists: {} (--no-resume never discards the public product)",a.output.display())));
     }
     let m20_mode = m20::Mode::get().map_err(|e| Fail::Usage(e.to_string()))?;
-    if m20_mode != m20::Mode::Direct && (a.bands != 1 || a.consumers.is_some() || a.scanners.is_some()) {
-        return Err(Fail::Usage("XSA_M20_LOOKUPS experiment requires the single pipe (no consumers, scanners or shards)".into()));
+    if matches!(m20_mode, m20::Mode::Profile | m20::Mode::Bucket)
+        && (a.bands != 1 || a.consumers.is_some() || a.scanners.is_some())
+    {
+        return Err(Fail::Usage("XSA_M20_LOOKUPS=profile/bucket requires the single pipe (no consumers, scanners or shards)".into()));
+    }
+    if m20_mode == m20::Mode::Carry
+        && (a.bands <= 1 || a.consumers.is_some() || a.scanners.is_some())
+    {
+        return Err(Fail::Usage("XSA_M20_LOOKUPS=carry requires shard ranges (no consumers or scanners)".into()));
     }
     let launch = crate::identity::Launch::check(true, a.allow_stale_source).map_err(|e| Fail::Run(format!("{e:#}")))?;
     if a.verbose { launch.record(io::stderr().lock()).map_err(|e| e.to_string())?; }
@@ -3794,8 +3802,11 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     let mut output = io::stdout().lock();
     let mut packet = vec![0u8; 32768 * 12];
     let mode = m20::Mode::get()?;
-    if mode != m20::Mode::Direct && range.is_some() {
-        return Err(io::Error::other("m20 experiment requires the complete rank stream"));
+    if matches!(mode, m20::Mode::Profile | m20::Mode::Bucket) && range.is_some() {
+        return Err(io::Error::other("m20 profile/bucket requires the complete rank stream"));
+    }
+    if mode == m20::Mode::Carry && range.is_none() {
+        return Err(io::Error::other("m20 carry requires a shard row range"));
     }
     let dir = nav.and_then(|p| Path::new(p).parent());
     let mut buckets = if mode == m20::Mode::Bucket {
@@ -3804,41 +3815,62 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     let mut profile = m20::Profile::default();
     let mut left: usize = left_hint as usize;
     let entry = std::time::Instant::now();
-    let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
-    while left > 0 {
-        let take = left.min(packet.len() / 12);
-        let bytes = &mut packet[..12 * take];
-        let t = std::time::Instant::now();
-        input.read_exact(bytes)?;
-        read_s += t.elapsed().as_secs_f64();
-        let t = std::time::Instant::now();
-        let positions = bytes.chunks_exact(12).map(|r| {
-            let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
-            let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
-                | (((tag as usize >> 9) & 2047) << 32);
-            if p > n { return Err(io::Error::new(io::ErrorKind::InvalidData, "row position exceeds corpus")); }
-            Ok(p)
-        });
-        match mode {
-            m20::Mode::Direct => for p in positions { context_position(&mut trie, &text, &docs, p?); },
-            m20::Mode::Bucket => {
-                let bucket = buckets.as_mut().unwrap();
-                for p in positions { bucket.request(p?)?; }
+    let (mut read_s, mut feed_s, mut write_s) = if mode == m20::Mode::Carry {
+        let c = m20::carry(
+            &mut input,
+            &mut output,
+            &text,
+            &docs,
+            &mut trie,
+            left_hint as usize,
+            dir.ok_or_else(|| io::Error::other("carry requires product navigation"))?,
+            None,
+        )?;
+        eprintln!(
+            "CARRY_TIME rows={} buckets={} requests={} answer_bytes={} read={:.6} write={:.6} bucket={:.6} replay={:.6}",
+            left_hint, c.buckets, c.requests, c.answer_bytes, c.read_s, c.write_s, c.bucket_s, c.replay_s
+        );
+        left = 0;
+        (c.read_s, c.bucket_s + c.replay_s, c.write_s)
+    } else {
+        let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
+        while left > 0 {
+            let take = left.min(packet.len() / 12);
+            let bytes = &mut packet[..12 * take];
+            let t = std::time::Instant::now();
+            input.read_exact(bytes)?;
+            read_s += t.elapsed().as_secs_f64();
+            let t = std::time::Instant::now();
+            let positions = bytes.chunks_exact(12).map(|r| {
+                let tag = u32::from_le_bytes(r[8..12].try_into().unwrap());
+                let p = u32::from_le_bytes(r[..4].try_into().unwrap()) as usize
+                    | (((tag as usize >> 9) & 2047) << 32);
+                if p > n { return Err(io::Error::new(io::ErrorKind::InvalidData, "row position exceeds corpus")); }
+                Ok(p)
+            });
+            match mode {
+                m20::Mode::Direct => for p in positions { context_position(&mut trie, &text, &docs, p?); },
+                m20::Mode::Bucket => {
+                    let bucket = buckets.as_mut().unwrap();
+                    for p in positions { bucket.request(p?)?; }
+                }
+                m20::Mode::Profile => profile.packet(positions, &text, &docs, &mut trie)?,
+                m20::Mode::Carry => unreachable!(),
             }
-            m20::Mode::Profile => profile.packet(positions, &text, &docs, &mut trie)?,
+            feed_s += t.elapsed().as_secs_f64();
+            let t = std::time::Instant::now();
+            output.write_all(bytes)?;
+            write_s += t.elapsed().as_secs_f64();
+            left -= take;
         }
-        feed_s += t.elapsed().as_secs_f64();
-        let t = std::time::Instant::now();
-        output.write_all(bytes)?;
-        write_s += t.elapsed().as_secs_f64();
-        left -= take;
-    }
-    if input.read(&mut [0])? != 0 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "extra ordered rows",
-        ));
-    }
+        if input.read(&mut [0])? != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "extra ordered rows",
+            ));
+        }
+        (read_s, feed_s, write_s)
+    };
     if let Some(buckets) = buckets {
         let t = Instant::now();
         buckets.finish(dir.unwrap(), &text, &docs, &mut trie, feed_s)?;
