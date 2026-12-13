@@ -1,0 +1,360 @@
+{
+  "schema": 1,
+  "source": {
+    "git_head_at_measurement": "e176f050 (parent baseline; implementation branch is this receipt's commit)",
+    "pfp_rows_sha256": "0e073a204ed967071e2e8f73f566b25018fabfbfbd44d6194415133431b39acd",
+    "xsa_binary": "/home/erikg/sxgc/xsa/target/release/xsa",
+    "bundle": "11806625fe2d216d3e1100eaee4559f9bc0cca1000fa73c24d861f2cc399529c"
+  },
+  "exactness": {
+    "canonical_100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "route": "4 shards, automatic sideband, XSA_PFP_ROW_FUNNEL=parallel, installed bundle + XSA_PFP_TOOLS"
+    },
+    "canonical_1g_row_shard": {
+      "L": 16,
+      "set_sha256_algorithm": "sha256 over sorted filename NUL then bytes NUL for each of 33 products (bands.json, 16 rows, 16 sideband)",
+      "control_set_sha256": "4fa9380112ded6f259ae858fa08d466bd5074310f52e82329ae78ee0eae6e983",
+      "candidate_set_sha256": "4fa9380112ded6f259ae858fa08d466bd5074310f52e82329ae78ee0eae6e983",
+      "manifest_sha256": "876d1da85ab5e13b50f0ecd456744171b20919e370e4998fcfeacd8a0c9712f9",
+      "note": "The final-source rerun left exactly the same 33-file set (no transport/runs files). Common products at L=32 and L=64 were also byte-compared."
+    },
+    "fixture_tests": [
+      "xsa/tests/pfp_rows.py",
+      "xsa/tests/pfp_row_funnel.py"
+    ],
+    "default_off": "Old pre-change pfp_rows 16df2684... vs new source with XSA_PFP_ROW_FUNNEL unset: single-stream stdout, band manifests/rows and sideband files were byte-identical."
+  },
+  "measurements": {
+    "wait4_1g_first": {
+      "note": "First matched 1 GB wait4 sweep; unpinned shared host. The candidate binary predates only final temp-file cleanup and log/report additions; the row/sideband path is the same.",
+      "control": [
+        {
+          "L": 4,
+          "wall_s": 462.37360717821866,
+          "cpu_s": 1634.510266,
+          "cpu_cores": 3.535042313455382,
+          "occupancy": 0.8837605783638455
+        },
+        {
+          "L": 8,
+          "wall_s": 256.47372070886195,
+          "cpu_s": 1511.198156,
+          "cpu_cores": 5.892214421903473,
+          "occupancy": 0.7365268027379341
+        },
+        {
+          "L": 16,
+          "wall_s": 198.42179560568184,
+          "cpu_s": 2024.03082,
+          "cpu_cores": 10.200647634609156,
+          "occupancy": 0.6375404771630723
+        },
+        {
+          "L": 32,
+          "wall_s": 153.69331610109657,
+          "cpu_s": 2502.924556,
+          "cpu_cores": 16.28518805823425,
+          "occupancy": 0.5089121268198203
+        }
+      ],
+      "candidate": [
+        {
+          "L": 4,
+          "wall_s": 363.3867005603388,
+          "cpu_s": 1279.428973,
+          "cpu_cores": 3.5208469958507917,
+          "occupancy": 0.8802117489626979
+        },
+        {
+          "L": 8,
+          "wall_s": 246.69907498825341,
+          "cpu_s": 1468.239412,
+          "cpu_cores": 5.951539996937201,
+          "occupancy": 0.7439424996171501
+        },
+        {
+          "L": 16,
+          "wall_s": 159.761045509018,
+          "cpu_s": 1569.694899,
+          "cpu_cores": 9.825266816443035,
+          "occupancy": 0.6140791760276897
+        },
+        {
+          "L": 32,
+          "wall_s": 135.22063885442913,
+          "cpu_s": 2082.056525,
+          "cpu_cores": 15.397475878230571,
+          "occupancy": 0.48117112119470534
+        }
+      ]
+    },
+    "wait4_100m": {
+      "control": [
+        {
+          "L": 4,
+          "wall_s": 27.596527457237244,
+          "cpu_s": 100.809778,
+          "cpu_cores": 3.652987795519267,
+          "occupancy": 0.9132469488798167
+        },
+        {
+          "L": 8,
+          "wall_s": 16.53181071113795,
+          "cpu_s": 100.865304,
+          "cpu_cores": 6.101285924598941,
+          "occupancy": 0.7626607405748677
+        },
+        {
+          "L": 16,
+          "wall_s": 13.291969043202698,
+          "cpu_s": 139.564692,
+          "cpu_cores": 10.49992604905826,
+          "occupancy": 0.6562453780661412
+        },
+        {
+          "L": 32,
+          "wall_s": 11.562633308582008,
+          "cpu_s": 194.142717,
+          "cpu_cores": 16.790527885711256,
+          "occupancy": 0.5247039964284768
+        }
+      ],
+      "candidate": [
+        {
+          "L": 4,
+          "wall_s": 28.177307152189314,
+          "cpu_s": 101.725575,
+          "cpu_cores": 3.6101950569856407,
+          "occupancy": 0.9025487642464102
+        },
+        {
+          "L": 8,
+          "wall_s": 16.529804692603648,
+          "cpu_s": 100.867099,
+          "cpu_cores": 6.10213495414943,
+          "occupancy": 0.7627668692686788
+        },
+        {
+          "L": 16,
+          "wall_s": 13.224622583948076,
+          "cpu_s": 140.643126,
+          "cpu_cores": 10.634944408221624,
+          "occupancy": 0.6646840255138515
+        },
+        {
+          "L": 32,
+          "wall_s": 11.938578265719116,
+          "cpu_s": 176.416867,
+          "cpu_cores": 14.777041543260644,
+          "occupancy": 0.46178254822689513
+        }
+      ]
+    },
+    "wait4_1g_final_recheck": {
+      "note": "Matched final-path wait4 recheck on the 1 GB columns; no per-thread sampler attached.",
+      "control": [
+        {
+          "L": 16,
+          "wall_s": 165.88737330771983,
+          "cpu_s": 1622.343186,
+          "cpu_cores": 9.779787054621485,
+          "occupancy": 0.6112366909138428
+        },
+        {
+          "L": 32,
+          "wall_s": 140.17831850238144,
+          "cpu_s": 2163.470559,
+          "cpu_cores": 15.433703172600444,
+          "occupancy": 0.48230322414376386
+        }
+      ],
+      "candidate": [
+        {
+          "L": 16,
+          "wall_s": 159.59888887032866,
+          "cpu_s": 1569.577838,
+          "cpu_cores": 9.834516074076523,
+          "occupancy": 0.6146572546297827
+        },
+        {
+          "L": 32,
+          "wall_s": 129.63713991176337,
+          "cpu_s": 1969.062653,
+          "cpu_cores": 15.189031895799529,
+          "occupancy": 0.4746572467437353
+        }
+      ]
+    },
+    "sampler_1g_contended": {
+      "16": {
+        "control": {
+          "wall_s": 176.7978676604107,
+          "cpu_s": 1783.399547,
+          "occupancy": 0.6304514481000109,
+          "ctx": 611196,
+          "transport": {
+            "sink_writes": "918881",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "18.590077",
+            "sink_wait_s": "26.129253",
+            "lane_queue_blocked_s": "64.374700"
+          },
+          "write_bytes": 13538275328,
+          "rchar": 16090493423,
+          "wchar": 26767123116,
+          "major_faults": 171986
+        },
+        "candidate": {
+          "wall_s": 193.83845762442797,
+          "cpu_s": 1917.439313,
+          "occupancy": 0.6182465467956628,
+          "ctx": 246220,
+          "transport": {
+            "sink_writes": "622707",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "13.514713",
+            "sink_wait_s": "14.724930",
+            "lane_queue_blocked_s": "93.345418"
+          },
+          "funnel": {
+            "mode": "parallel",
+            "bands": "16",
+            "rows": "1000000666",
+            "runs": "368036627",
+            "transport_bytes": "12000007992",
+            "run_table_bytes": "2024544",
+            "grid_points": "359411",
+            "cuts": "15",
+            "moved_cuts": "15",
+            "transport_wait_s": "158.945119",
+            "plan_s": "0.027896",
+            "output_sum_s": "30.838749",
+            "output_max_s": "2.397305",
+            "per_lane_buffer_bytes": "2162688",
+            "at_64_lanes_buffer_bytes": "138412032"
+          },
+          "write_bytes": 26248187904,
+          "rchar": 16092517967,
+          "wchar": 26769144842,
+          "major_faults": 262436
+        }
+      },
+      "32": {
+        "control": {
+          "wall_s": 134.87115813232958,
+          "cpu_s": 2170.769229,
+          "occupancy": 0.5029729064808045,
+          "ctx": 1095975,
+          "transport": {
+            "sink_writes": "1039024",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "26.889972",
+            "sink_wait_s": "3.375860",
+            "lane_queue_blocked_s": "459.340025"
+          },
+          "write_bytes": 13715705856,
+          "rchar": 17316196873,
+          "wchar": 27437982208,
+          "major_faults": 187796
+        },
+        "candidate": {
+          "wall_s": 141.83767587132752,
+          "cpu_s": 2251.180182,
+          "occupancy": 0.49598514820081824,
+          "ctx": 504256,
+          "transport": {
+            "sink_writes": "622884",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "11.867665",
+            "sink_wait_s": "2.837213",
+            "lane_queue_blocked_s": "550.855941"
+          },
+          "funnel": {
+            "mode": "parallel",
+            "bands": "32",
+            "rows": "1000000666",
+            "runs": "368036627",
+            "transport_bytes": "12000007992",
+            "run_table_bytes": "2024581",
+            "grid_points": "359411",
+            "cuts": "31",
+            "moved_cuts": "31",
+            "transport_wait_s": "107.119967",
+            "plan_s": "0.026740",
+            "output_sum_s": "29.662431",
+            "output_max_s": "1.193450",
+            "per_lane_buffer_bytes": "2162688",
+            "at_64_lanes_buffer_bytes": "138412032"
+          },
+          "write_bytes": 26225295360,
+          "rchar": 17318221460,
+          "wchar": 27440000908,
+          "major_faults": 187790
+        }
+      },
+      "64": {
+        "control": {
+          "wall_s": 106.08910173550248,
+          "cpu_s": 2776.133553,
+          "occupancy": 0.40887410729304874,
+          "ctx": 1190237,
+          "transport": {
+            "sink_writes": "1040821",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "26.090111",
+            "sink_wait_s": "2.158967",
+            "lane_queue_blocked_s": "1551.857611"
+          },
+          "write_bytes": 13961719808,
+          "rchar": 18603485763,
+          "wchar": 28139347479,
+          "major_faults": 219444
+        },
+        "candidate": {
+          "wall_s": 117.01163949351758,
+          "cpu_s": 2923.322948,
+          "occupancy": 0.3903622003777709,
+          "ctx": 578691,
+          "transport": {
+            "sink_writes": "623191",
+            "sink_bytes": "12000007992",
+            "sink_send_s": "12.246816",
+            "sink_wait_s": "2.122344",
+            "lane_queue_blocked_s": "2007.256615"
+          },
+          "funnel": {
+            "mode": "parallel",
+            "bands": "64",
+            "rows": "1000000666",
+            "runs": "368036627",
+            "transport_bytes": "12000007992",
+            "run_table_bytes": "2024653",
+            "grid_points": "359411",
+            "cuts": "63",
+            "moved_cuts": "63",
+            "transport_wait_s": "86.117478",
+            "plan_s": "0.043295",
+            "output_sum_s": "32.276393",
+            "output_max_s": "1.139041",
+            "per_lane_buffer_bytes": "2162688",
+            "at_64_lanes_buffer_bytes": "138412032"
+          },
+          "write_bytes": 26669645824,
+          "rchar": 18605510512,
+          "wchar": 28141360130,
+          "major_faults": 219438
+        }
+      },
+      "provenance": "mechanism-only exploratory runtime-queue geometry (both arms matched); final source restores compile-time TilePipe layout/accounting and is verified separately"
+    }
+  },
+  "verdict": {
+    "exactness": "PASS",
+    "occupancy": "FAIL: no substantial occupancy improvement by L=16; candidate occupancy is lower at L=32/L=64 in the matched sampler runs.",
+    "wall": "Earlier unpinned wait4 sweep improved wall (16->32 and 4->32); the final sampler-attached contended runs did not reproduce wall gains, so no wall headline is claimed.",
+    "remaining_bottleneck": "The candidate removes BandFold go[]/forwarder serialization, but finite_emit64 order_wave still has a central ordered TilePipe::cat and a synchronous all-lane wave barrier. lane_queue_blocked_s grows with width and is larger for the candidate; higher-throughput Q does not fix it.",
+    "scratch": "NO spool reduction claim: candidate writes 12 bytes/row of transient transport plus final 12-byte row shards, and retires transport only after successful output."
+  }
+}

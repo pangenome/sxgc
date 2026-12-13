@@ -1,0 +1,10 @@
+XSA_IDENTITY version=0.1.0 git=f514c28bbce54ac9d32c9376b60ea45e9a82734e source_sha256=b9ffbcc35252767b8f9cd8444cde1eef535c68ae513cb83d82f4d420a64f317f bundle=11806625fe2d216d3e1100eaee4559f9bc0cca1000fa73c24d861f2cc399529c features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+XSA_STALE_ACCEPTED embedded_source_sha256=b9ffbcc35252767b8f9cd8444cde1eef535c68ae513cb83d82f4d420a64f317f checkout_source_sha256=f6ce5bc1aca56196b3538f684d1b9ab11223bc3c680f437957196ad0b7e0ac50
+PFP_SCRATCH free=412890673152 used=1954516992 projected=200001006 path=/tmp/build-funnel-100c/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_ADOPT stage=parse outputs=3 bytes=89913504
+RESUME_ADOPT stage=rank outputs=1 bytes=25364248
+PFP_GRANT stage=vocab bytes=2147483648 source=-m discovered=0
+RESUME_ADOPT stage=vocab outputs=1 bytes=138465988
+RESUME_ADOPT stage=shards outputs=6 bytes=169544496
+BUILD_ALREADY_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/build-funnel-100c/index
+build --pfp: /tmp/build-funnel-100c/index (91598584 bytes); raw-to-prepared 0.360s

@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cmath>
 #include <thread>
+#include <pthread.h>
 
 // ------------------------------------------------- K group sinks (I1 step 2)
 // A v10 writer reads this stream as RUNS -- maximal stretches of one byte, since
@@ -259,8 +260,11 @@ struct SidebandFile {
     static constexpr char MAGIC[8]={'X','S','B','A','N','D','0','1'};
     static void bytes(int fd,const void* data,size_t len){const char* p=(const char*)data;
         while(len){ssize_t z=::write(fd,p,len);if(z>0){p+=z;len-=size_t(z);continue;}pfp::check(z<0&&errno==EINTR,"PFP sideband write");}}
+    static void make_header(uint8_t h[HEADER],U prev_len,const uint8_t prev[9]){
+        std::memset(h,0,HEADER);std::memcpy(h,MAGIC,8);h[8]=uint8_t(prev_len);if(prev_len)std::memcpy(h+9,prev,prev_len);
+    }
     static void header(int fd,U prev_len,const uint8_t prev[9]){
-        uint8_t h[HEADER]{};std::memcpy(h,MAGIC,8);h[8]=uint8_t(prev_len);if(prev_len)std::memcpy(h+9,prev,prev_len);
+        uint8_t h[HEADER];make_header(h,prev_len,prev);
         bytes(fd,h,HEADER);
     }
 };
@@ -311,6 +315,31 @@ struct SidebandRoute {
     }
 };
 
+
+// ------------------------------------------------ parallel row funnel (opt-in)
+// The control path below (BandFold) is a serial chain: band r may not even start
+// reading until band r-1 has forwarded every row and published `go[r]`.  The
+// funnel is the independently-decomposable form of the SAME cut rule.
+//
+// Transport (cat's existing ordered sink writes) stays exactly where it is, but
+// each band now gets its own row file plus a compact local run tape:
+//
+//   * one row-offset varint per run, and, in sideband mode, one payload-prefix
+//     varint per run;
+//   * first/last byte and run count, which are all a prefix scan needs to learn
+//     the global run number at every band's first row;
+//   * a symbolic 9-byte sideband carry per band: every output carry byte is
+//     either a literal from this band's side payload or the SAME position of
+//     the incoming carry.  Composition of these maps is exact and O(1) per band.
+//
+// A prefix scan over the compact tapes gives global run bases.  A second exact
+// scan picks every 1024-run grid OPENING in the band.  Starting from the
+// incoming group, the same greedy rule as BandFold then gives each band's cuts
+// as a function of the incoming group; composing those functions over bands
+// gives every band's actual incoming group with no row replay and no serial
+// forwarder.  Only then do all bands read their own transport files concurrently
+// and pwrite their row/sideband pieces into disjoint extents of the final
+// per-range files.  There is no shared per-row tracker and no full bitmap.
 // One forwarder per band. It reads its own sink -- the cat closes that sink at the
 // band's last tile, so the thread sees EOF exactly at the boundary -- counts runs
 // the way the writer does (a run opens when the row's byte changes; the byte is
@@ -594,6 +623,1083 @@ struct BandFold {
     }
 };
 
+namespace funnel {
+using pfp::U;
+
+// Compact per-band transport state.  Once the band's global run base is known
+// (published by cat at the previous band boundary, before the first row of this
+// band), a run entry is needed ONLY when it opens a global m1-grid run.  That
+// makes the tape O(runs/1024), not O(runs): the cut rule never looks at another
+// run.  The first/last byte and local run count are the entire summary needed
+// for the next band's prefix.
+struct RunTape {
+    static constexpr size_t FLUSH_BYTES = 1u << 20;
+    int fd = -1;
+    bool with_side = false;
+    U base = 0;
+    unsigned previous_last = 512;
+    U cont = 0;
+    U rows = 0, runs = 0, side_bytes = 0;
+    unsigned first_byte = 512, last_byte = 512;
+    U grid_entries = 0, file_bytes = 0;
+    U previous_grid_row = 0, previous_grid_side = 0, previous_grid_run = 0;
+    std::vector<uint8_t> bytes;
+    explicit RunTape(bool side = false) : with_side(side) { bytes.reserve(FLUSH_BYTES + 32); }
+    static void varint(std::vector<uint8_t>& out, U x) {
+        while (x >= 128) { out.push_back(uint8_t(x) | 0x80); x >>= 7; }
+        out.push_back(uint8_t(x));
+    }
+    void flush() {
+        if (bytes.empty()) return;
+        SidebandFile::bytes(fd, bytes.data(), bytes.size());
+        file_bytes += bytes.size();
+        bytes.clear();
+    }
+    void row(unsigned byte, U payload) {
+        if (!rows) {
+            first_byte = byte;
+            cont = byte == previous_last ? 1 : 0;
+        }
+        const bool opens = !rows || byte != last_byte;
+        if (opens) {
+            const U j = runs;
+            // A continued first local run belongs to the previous global run
+            // and is not an opening at all.
+            if (!(j == 0 && cont)) {
+                const U global_run = base + j - cont;
+                if (global_run % pfprows::M1_BLOCK_RUNS == 0) {
+                    varint(bytes, rows - previous_grid_row);
+                    if (with_side) varint(bytes, side_bytes - previous_grid_side);
+                    varint(bytes, global_run - previous_grid_run);
+                    previous_grid_row = rows;
+                    previous_grid_side = side_bytes;
+                    previous_grid_run = global_run;
+                    ++grid_entries;
+                    if (bytes.size() >= FLUSH_BYTES) flush();
+                }
+            }
+            ++runs;
+        }
+        last_byte = byte;
+        ++rows;
+        side_bytes += payload;
+    }
+    U opened_runs() const { return rows ? runs - cont : 0; }
+};
+
+// Symbolic carry: after a non-empty band every output byte is either a literal
+// from this band or the same-position byte of the incoming carry.  There is no
+// rotation: SidebandRoute copies a prefix and appends literal suffix bytes.
+struct SymCarry {
+    bool any = false;
+    unsigned first_shared = 0;
+    int len = -1, cur_len = 0;
+    bool src[9]{}, cur_src[9]{};
+    uint8_t val[9]{}, cur_val[9]{};
+    SymCarry() { for (bool& b : cur_src) b = true; }
+    void row(U m, U shared, const uint8_t* suffix) {
+        if (!any) { any = true; first_shared = unsigned(shared); }
+        else pfp::check(shared <= U(cur_len), "sideband carry underrun");
+        bool next_src[9]{};
+        uint8_t next_val[9]{};
+        for (U i = 0; i < m; ++i) {
+            if (i < shared) { next_src[i] = cur_src[i]; next_val[i] = cur_val[i]; }
+            else { pfp::check(suffix != nullptr, "sideband suffix"); next_src[i] = false; next_val[i] = suffix[i - shared]; }
+        }
+        for (U i = 0; i < 9; ++i) { cur_src[i] = next_src[i]; cur_val[i] = next_val[i]; }
+        cur_len = int(m);
+    }
+    void finish() {
+        len = cur_len;
+        for (int i = 0; i < 9; ++i) { src[i] = cur_src[i]; val[i] = cur_val[i]; }
+    }
+};
+struct Carry {
+    U len = 0;
+    uint8_t bytes[9]{};
+};
+inline void apply(const SymCarry& s, Carry& in) {
+    if (!s.any) return; // empty band: identity, including length
+    pfp::check(in.len >= s.first_shared, "sideband carry underrun");
+    uint8_t out[9]{};
+    for (int i = 0; i < s.len; ++i) out[i] = s.src[i] ? in.bytes[i] : s.val[i];
+    in.len = U(s.len);
+    for (int i = 0; i < s.len; ++i) in.bytes[i] = out[i];
+}
+
+struct GridPoint { U row = 0, run = 0, side = 0, j = 0; };
+struct TapeReader {
+    int fd;
+    bool with_side;
+    U entries, at_entry = 0, row = 0, side = 0, run = 0;
+    std::vector<uint8_t> buf;
+    size_t at = 0, fill = 0;
+    TapeReader(int fd, bool with_side, U entries)
+        : fd(fd), with_side(with_side), entries(entries), buf(1u << 16) {}
+    bool byte(uint8_t& out) {
+        if (at == fill) {
+            ssize_t z;
+            do { z = ::read(fd, buf.data(), buf.size()); } while (z < 0 && errno == EINTR);
+            pfp::check(z >= 0, "PFP grid tape read");
+            if (!z) return false;
+            at = 0; fill = size_t(z);
+        }
+        out = buf[at++];
+        return true;
+    }
+    U varint() {
+        U x = 0;
+        unsigned shift = 0;
+        uint8_t c;
+        do {
+            pfp::check(byte(c), "PFP grid tape ended inside a varint");
+            pfp::check(shift < 63, "PFP grid tape varint overflow");
+            x |= U(c & 127) << shift;
+            shift += 7;
+        } while (c & 128);
+        return x;
+    }
+    bool next(GridPoint& p) {
+        if (at_entry >= entries) return false;
+        row += varint();
+        if (with_side) side += varint();
+        run += varint();
+        ++at_entry;
+        p = GridPoint{row, run, side, 0};
+        return true;
+    }
+};
+
+struct Cut { U at = 0, run = 0, side = 0, local = 0, g_before = 0; };
+struct Seg {
+    U g = 0, begin = 0, end = 0, row_off = 0, side_abs = 0, side_end_abs = 0;
+    bool header = false;
+};
+
+// Bounded sequential writer to one preallocated extent.  Extents of different
+// bands are disjoint by construction, so plain pwrite needs no shared file
+// position and no cross-band lock.
+struct Extent {
+    static constexpr size_t CAP = 1u << 20;
+    int fd = -1;
+    U base = 0, limit = 0, done = 0;
+    std::vector<char> buf;
+    Extent() { buf.reserve(CAP); }
+    ~Extent() { if (fd >= 0) ::close(fd); }
+    static void put_at(int fd, const void* data, size_t len, U at) {
+        const char* p = static_cast<const char*>(data);
+        while (len) {
+            ssize_t z = ::pwrite(fd, p, len, off_t(at));
+            if (z > 0) { p += z; len -= size_t(z); at += U(z); continue; }
+            pfp::check(z < 0 && errno == EINTR, "PFP extent write");
+        }
+    }
+    void start(const std::string& path, U at, U bytes, bool create) {
+        pfp::check(fd < 0, "PFP extent still open");
+        fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | (create ? O_CREAT | O_TRUNC : 0), 0600);
+        pfp::check(fd >= 0, "open PFP extent");
+        base = at; limit = bytes; done = 0; buf.clear();
+    }
+    void flush_buffer() {
+        if (buf.empty()) return;
+        pfp::check(done + buf.size() <= limit, "PFP extent overflow");
+        put_at(fd, buf.data(), buf.size(), base + done);
+        done += buf.size();
+        buf.clear();
+    }
+    void put(const void* data, size_t len) {
+        const char* p = static_cast<const char*>(data);
+        while (len) {
+            if (buf.empty() && len >= CAP) {
+                pfp::check(done + len <= limit, "PFP extent overflow");
+                put_at(fd, p, len, base + done);
+                done += len;
+                return;
+            }
+            const size_t take = std::min(len, CAP - buf.size());
+            buf.insert(buf.end(), p, p + take);
+            p += take; len -= take;
+            if (buf.size() == CAP) flush_buffer();
+        }
+    }
+    void finish() {
+        flush_buffer();
+        pfp::check(done == limit, "PFP short extent");
+        pfp::check(::close(fd) == 0, "close PFP extent");
+        fd = -1;
+    }
+};
+
+// Dataflow, not a barrier: cat publishes a band's transport-complete event in
+// O(1); this coordinator consumes events in band order, computes that one
+// band's compact grid and cuts, then launches its independent output worker.
+// Band 0 can be written while later bands are still being transported, and no
+// worker waits for a corpus-wide drain.  The only cross-band state is the
+// compact prefix (run base, cut group, sideband carry).
+class Funnel {
+public:
+    U n, nb;
+    bool with_side;
+    std::string row_glob, transport_glob, run_glob, side_glob;
+    std::vector<U> first_row, end_row, intended, job_band;
+    std::vector<int> transport_fd, run_fd;
+    std::vector<std::unique_ptr<RunTape>> tape;
+    std::vector<SymCarry> sym;
+    std::vector<Carry> carry_start;
+    std::vector<U> transport_base, previous_last;
+    std::vector<U> in_group, group_side, band_side_base;
+    std::vector<std::vector<GridPoint>> grid;
+    std::vector<std::vector<Cut>> cuts;
+    std::vector<std::vector<Seg>> segs;
+    std::vector<BandGroup> group;
+    std::vector<U> group_header_len;
+    std::vector<unsigned> group_first_byte;
+    std::vector<uint8_t> group_seen;
+    U rows_total = 0, runs_total = 0, moves = 0, max_rows_moved = 0, total_side = 0;
+    std::vector<U> moves_of;
+    unsigned long long io_bytes = 0, sideband_frames = 0, sideband_transport_bytes = 0;
+    double plan_s = 0, output_s = 0, max_output_s = 0, transport_wait_s = 0;
+    std::vector<double> output_s_of;
+
+    Funnel(U n, U nb, bool with_side, const std::string& row_glob,
+           const std::string& side_glob, std::vector<U> first_row,
+           std::vector<U> end_row, std::vector<U> job_band)
+        : n(n), nb(nb), with_side(with_side), row_glob(row_glob),
+          transport_glob(row_glob + ".transport"), run_glob(row_glob + ".runs"),
+          side_glob(side_glob), first_row(std::move(first_row)),
+          end_row(std::move(end_row)), intended(this->end_row),
+          job_band(std::move(job_band)), transport_base(nb + 1, 0),
+          previous_last(nb, 512) {
+        pfp::check(this->first_row.size() == nb && this->end_row.size() == nb,
+                   "PFP funnel band extent");
+        group.assign(nb, BandGroup{});
+        grid.resize(nb); cuts.resize(nb); segs.resize(nb);
+        in_group.assign(nb, 0); group_side.assign(nb, 0); carry_start.resize(nb);
+        for (U g = 0; g < nb; ++g) group[g].intended_row = this->end_row[g];
+        moves_of.assign(nb, 0);
+        group_header_len.assign(nb, 0);
+        group_first_byte.assign(nb, 0);
+        group_seen.assign(nb, 0);
+        output_s_of.assign(nb, 0);
+        tape.reserve(nb);
+        sym.resize(nb);
+        // The control creates every row sink before consuming columns.  Keep
+        // that early path validation and truncation behavior.  pwrite below
+        // grows each file to exactly its group's contiguous extent.
+        for (U g = 0; g < nb; ++g) {
+            const std::string path = BandFold::path(this->row_glob, g);
+            int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+            pfp::check(fd >= 0, "open PFP shard group sink");
+            pfp::check(::close(fd) == 0, "close PFP shard group sink");
+        }
+        for (U r = 0; r < nb; ++r) {
+            const std::string tpath = BandFold::path(transport_glob, r);
+            int tf = ::open(tpath.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NONBLOCK, 0666);
+            pfp::check(tf >= 0, "open PFP funnel transport");
+            const std::string rpath = BandFold::path(run_glob, r);
+            int rf = ::open(rpath.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NONBLOCK, 0600);
+            pfp::check(rf >= 0, "open PFP funnel run tape");
+            auto t = std::make_unique<RunTape>(with_side);
+            t->fd = rf;
+            tape.push_back(std::move(t));
+            transport_fd.push_back(tf);
+            run_fd.push_back(rf);
+        }
+        tape[0]->base = 0;
+        tape[0]->previous_last = 512;
+    }
+    ~Funnel() {
+        if (coordinator.joinable()) coordinator.join();
+        for (auto& t : workers) if (t.joinable()) t.join();
+        for (int fd : transport_fd) if (fd >= 0) ::close(fd);
+        for (int fd : run_fd) if (fd >= 0) ::close(fd);
+    }
+    std::string transport_path(U r) const { return BandFold::path(transport_glob, r); }
+    std::string run_path(U r) const { return BandFold::path(run_glob, r); }
+    std::string row_path(U g) const { return BandFold::path(row_glob, g); }
+    std::string side_path(U g) const { return SidebandRoute::path(side_glob, g); }
+
+    void observe(U job, const finiteemit::Row* rows, U count, const uint8_t* side_bytes, U side_size) {
+        pfp::check(job < job_band.size(), "PFP funnel job band");
+        const U r = job_band[job];
+        pfp::check(r < nb, "PFP funnel band index");
+        RunTape& t = *tape[r];
+        size_t at = 0;
+        for (U i = 0; i < count; ++i) {
+            const unsigned byte = unsigned(rows[i].tag & 511);
+            U payload = 0;
+            if (with_side) {
+                const U p = U(rows[i].p) | (U((rows[i].tag >> 9) & 2047) << 32);
+                const U h = U(rows[i].h) | (U((rows[i].tag >> 20) & 2047) << 32);
+                pfp::check(p <= n, "sideband row position");
+                const U m = std::min<U>(n - p, 9), shared = std::min<U>(h, m);
+                payload = m - shared;
+                pfp::check(at + payload <= side_size, "PFP shard sideband frame underrun");
+                sym[r].row(m, shared, payload ? side_bytes + at : nullptr);
+                at += payload;
+            }
+            t.row(byte, payload);
+        }
+        pfp::check(at == side_size, "PFP shard sideband frame overrun");
+        io_bytes += 12ull * count;
+        if (with_side) { ++sideband_frames; sideband_transport_bytes += 8ull + side_size; }
+    }
+
+    // Called on cat's thread after the last tile of band r has been observed.
+    // This is O(1) prefix publication, not row forwarding.  It also arms the
+    // next band's local run selector before cat can emit its first row.
+    void transport_end(U r) {
+        pfp::check(r < nb, "PFP funnel band index");
+        if (transport_finished[r]) return;
+        transport_finished[r] = 1;
+        pfp::check(transport_fd[r] >= 0, "PFP funnel transport closed twice");
+        pfp::check(::close(transport_fd[r]) == 0, "close PFP funnel transport");
+        transport_fd[r] = -1;
+        transport_base[r + 1] = transport_base[r] + tape[r]->opened_runs();
+        const U last = tape[r]->rows ? tape[r]->last_byte : previous_last[r];
+        if (r + 1 < nb) {
+            previous_last[r + 1] = last;
+            tape[r + 1]->base = transport_base[r + 1];
+            tape[r + 1]->previous_last = last;
+        }
+        std::lock_guard<std::mutex> lock(mu);
+        transport_done[r] = 1;
+        cv.notify_all();
+    }
+
+    void start() {
+        coordinator = std::thread([this] {
+            pthread_setname_np(pthread_self(), "funnel-plan");
+            try { coordinate(); }
+            catch (const std::exception& e) { std::fprintf(stderr, "pfp: %s\n", e.what()); std::_Exit(1); }
+        });
+    }
+    void join() {
+        if (coordinator.joinable()) coordinator.join();
+        for (auto& t : workers) if (t.joinable()) t.join();
+    }
+    void abort() {
+        {
+            std::lock_guard<std::mutex> lock(mu);
+            aborting = true;
+            cv.notify_all();
+        }
+        if (coordinator.joinable()) coordinator.join();
+        for (auto& t : workers) if (t.joinable()) t.join();
+    }
+
+    U eval(U r, U g, std::vector<Cut>* out) const {
+        size_t i = 0;
+        U last_local = 0;
+        bool have_cut = false;
+        while (g + 1 < nb) {
+            const U threshold = group[g].intended_row;
+            while (i < grid[r].size()) {
+                const GridPoint& p = grid[r][i];
+                if (first_row[r] + p.row >= threshold && (!have_cut || p.row > last_local)) break;
+                ++i;
+            }
+            if (i == grid[r].size()) break;
+            const GridPoint& p = grid[r][i];
+            if (out) out->push_back(Cut{first_row[r] + p.row, p.run, p.side, p.row, g});
+            ++g;
+            have_cut = true;
+            last_local = p.row;
+        }
+        return g;
+    }
+
+    void load_grid(U r) {
+        grid[r].clear();
+        if (!tape[r]->grid_entries) return;
+        const int fd = ::open(run_path(r).c_str(), O_RDONLY | O_CLOEXEC);
+        pfp::check(fd >= 0, "open PFP grid tape");
+        TapeReader reader(fd, with_side, tape[r]->grid_entries);
+        GridPoint p;
+        while (reader.next(p)) grid[r].push_back(p);
+        pfp::check(reader.at_entry == tape[r]->grid_entries, "PFP grid tape length");
+        pfp::check(::close(fd) == 0, "close PFP grid tape");
+    }
+
+    void start_group(U g, U first, U run, U side_at) {
+        group[g].started = true;
+        group[g].first_row = first;
+        group[g].first_run = run;
+        group[g].fresh = true;
+        group_side[g] = side_at;
+        if (with_side) {
+            pfp::check(g == side_next, "sideband groups opened out of order");
+            ++side_next;
+            const int fd = ::open(side_path(g).c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+            pfp::check(fd >= 0, "create shard sideband");
+            pfp::check(::close(fd) == 0, "close shard sideband");
+        }
+    }
+
+    void band_metadata(U r) {
+        const bool first_row_is_cut = !cuts[r].empty() && cuts[r][0].local == 0;
+        if (tape[r]->rows && !first_row_is_cut) {
+            const U g = in_group[r];
+            if (!group[g].started) {
+                const bool fresh = tape[r]->cont == 0;
+                const std::string why = "PFP shard g=" + std::to_string(g) + " would start at row " +
+                    std::to_string(first_row[r]) + " inside global run " +
+                    std::to_string(tape[r]->base - tape[r]->cont) +
+                    ": a shard cut must fall on a run boundary, never inside one";
+                pfp::check(fresh, why.c_str());
+                start_group(g, first_row[r], tape[r]->base - tape[r]->cont, band_side_base[r]);
+            }
+        }
+        for (const Cut& c : cuts[r]) {
+            const U ng = c.g_before + 1;
+            pfp::check(ng < nb, "PFP funnel group overflow");
+            start_group(ng, c.at, c.run, band_side_base[r] + c.side);
+            if (c.at != group[c.g_before].intended_row) {
+                ++moves; ++moves_of[r];
+                max_rows_moved = std::max(max_rows_moved, c.at - group[c.g_before].intended_row);
+            }
+        }
+        U local = 0, side_abs = band_side_base[r], g = in_group[r];
+        for (const Cut& c : cuts[r]) {
+            if (c.local > local) {
+                Seg s; s.g = g; s.begin = local; s.end = c.local; s.side_abs = side_abs;
+                s.side_end_abs = band_side_base[r] + c.side;
+                segs[r].push_back(s);
+            }
+            local = c.local;
+            side_abs = band_side_base[r] + c.side;
+            g = c.g_before + 1;
+        }
+        if (local < tape[r]->rows) {
+            Seg s; s.g = g; s.begin = local; s.end = tape[r]->rows; s.side_abs = side_abs;
+            s.side_end_abs = band_side_base[r + 1];
+            segs[r].push_back(s);
+        }
+        for (Seg& s : segs[r]) {
+            const U absolute = first_row[r] + s.begin;
+            pfp::check(group[s.g].started, "PFP funnel segment in an unstarted group");
+            s.row_off = absolute - group[s.g].first_row;
+            s.header = group[s.g].first_row == absolute && s.end > s.begin;
+            group[s.g].rows += s.end - s.begin;
+        }
+    }
+
+    void coordinate() {
+        Carry carry;
+        U incoming = 0;
+        band_side_base.assign(nb + 1, 0);
+        for (U r = 0; r < nb; ++r) {
+            double waited = omp_get_wtime();
+            {
+                std::unique_lock<std::mutex> lock(mu);
+                cv.wait(lock, [&] { return aborting || transport_done[r]; });
+                if (aborting) break;
+            }
+            transport_wait_s += omp_get_wtime() - waited;
+            const double begin = omp_get_wtime();
+            tape[r]->flush();
+            pfp::check(::close(run_fd[r]) == 0, "close PFP grid tape");
+            run_fd[r] = -1;
+            sym[r].finish();
+            band_side_base[r + 1] = band_side_base[r] + tape[r]->side_bytes;
+            load_grid(r);
+            in_group[r] = incoming;
+            cuts[r].clear();
+            incoming = eval(r, in_group[r], &cuts[r]);
+            band_metadata(r);
+            if (with_side) { carry_start[r] = carry; apply(sym[r], carry); }
+            plan_s += omp_get_wtime() - begin;
+            workers.emplace_back([this, r] {
+                pthread_setname_np(pthread_self(), "funnel-out");
+                const double start = omp_get_wtime();
+                try { output_band(r); }
+                catch (const std::exception& e) { std::fprintf(stderr, "pfp: %s\n", e.what()); std::_Exit(1); }
+                output_s_of[r] = omp_get_wtime() - start;
+                output_s += output_s_of[r];
+                max_output_s = std::max(max_output_s, output_s_of[r]);
+            });
+        }
+        if (!aborting) {
+            runs_total = transport_base[nb];
+            rows_total = n + 1;
+            total_side = band_side_base[nb];
+            for (auto& t : workers) if (t.joinable()) t.join();
+            for (U g = 0; g < nb; ++g) if (group[g].started)
+                pfp::check(group_seen[g], "PFP funnel group has no first row");
+            if (with_side) pfp::check(side_next == nb, "sideband group coverage");
+            // The transport and grid tapes are private to this process attempt.
+            // The public products are the row/sideband extents only.
+            for (U r = 0; r < nb; ++r) {
+                pfp::check(::unlink(transport_path(r).c_str()) == 0, "retire PFP funnel transport");
+                pfp::check(::unlink(run_path(r).c_str()) == 0, "retire PFP grid tape");
+            }
+        }
+    }
+
+    void output_band(U r) {
+        const int fd = ::open(transport_path(r).c_str(), O_RDONLY | O_CLOEXEC);
+        pfp::check(fd >= 0, "open PFP funnel transport");
+        Carry carry = with_side ? carry_start[r] : Carry{};
+        Extent row_out, side_out;
+        size_t si = 0;
+        U local = 0;
+        bool entered = false;
+        auto enter = [&](const finiteemit::Row* first) {
+            pfp::check(si < segs[r].size(), "PFP funnel segment overrun");
+            const Seg& s = segs[r][si];
+            pfp::check(s.begin == local, "PFP funnel segment discontinuity");
+            row_out.start(row_path(s.g), s.row_off * sizeof(finiteemit::Row),
+                           (s.end - s.begin) * sizeof(finiteemit::Row), false);
+            if (s.header) {
+                if (first) group_first_byte[s.g] = unsigned(first->tag & 511);
+                group_seen[s.g] = 1;
+            }
+            if (with_side) {
+                const U side_off = SidebandFile::HEADER + (s.side_abs - group_side[s.g]);
+                side_out.start(side_path(s.g), side_off, s.side_end_abs - s.side_abs, false);
+                if (s.header) {
+                    uint8_t header[SidebandFile::HEADER];
+                    SidebandFile::make_header(header, carry.len, carry.bytes);
+                    Extent::put_at(side_out.fd, header, sizeof(header), 0);
+                    group_header_len[s.g] = carry.len;
+                }
+            }
+            entered = true;
+        };
+        auto leave = [&] {
+            if (!entered) return;
+            row_out.finish();
+            if (with_side) side_out.finish();
+            entered = false;
+        };
+        auto rows_plain = [&](const finiteemit::Row* rows, U count) {
+            U i = 0;
+            while (i < count) {
+                if (!entered) enter(rows + i);
+                const Seg& s = segs[r][si];
+                if (local == s.end) { leave(); ++si; continue; }
+                const U take = std::min<U>(count - i, s.end - local);
+                pfp::check(take > 0, "PFP funnel empty row span");
+                row_out.put(rows + i, take * sizeof(finiteemit::Row));
+                local += take; i += take;
+            }
+        };
+        auto rows_side = [&](const finiteemit::Row* rows, U count, const uint8_t* side_bytes, U side_size) {
+            size_t at = 0;
+            for (U i = 0; i < count; ++i) {
+                if (!entered) enter(rows + i);
+                if (local == segs[r][si].end) {
+                    leave(); ++si;
+                    pfp::check(si < segs[r].size(), "PFP funnel segment overrun");
+                    enter(rows + i);
+                }
+                const Seg& cur = segs[r][si];
+                pfp::check(local >= cur.begin && local < cur.end, "PFP funnel row outside segment");
+                const U p = U(rows[i].p) | (U((rows[i].tag >> 9) & 2047) << 32);
+                const U h = U(rows[i].h) | (U((rows[i].tag >> 20) & 2047) << 32);
+                pfp::check(p <= n, "sideband row position");
+                const U m = std::min<U>(n - p, 9), shared = std::min<U>(h, m), need = m - shared;
+                pfp::check(at + need <= side_size, "PFP shard sideband frame underrun");
+                pfp::check(shared <= carry.len, "sideband carry underrun");
+                const uint8_t* suffix = need ? side_bytes + at : nullptr;
+                uint8_t current[9]{};
+                if (shared) std::memcpy(current, carry.bytes, shared);
+                if (need) std::memcpy(current + shared, suffix, need);
+                carry.len = m;
+                if (m) std::memcpy(carry.bytes, current, m);
+                row_out.put(rows + i, sizeof(finiteemit::Row));
+                if (need) side_out.put(suffix, need);
+                at += need;
+                ++local;
+            }
+            pfp::check(at == side_size, "PFP shard sideband frame overrun");
+        };
+        if (with_side) {
+            std::vector<uint8_t> side_bytes;
+            std::vector<finiteemit::Row> rows;
+            for (;;) {
+                uint32_t frame[2];
+                size_t at = 0;
+                bool more = true;
+                while (at < sizeof(frame)) {
+                    ssize_t z = ::read(fd, reinterpret_cast<char*>(frame) + at, sizeof(frame) - at);
+                    if (z > 0) { at += size_t(z); continue; }
+                    if (z < 0 && errno == EINTR) continue;
+                    pfp::check(z == 0 && at == 0, "PFP shard sideband frame ended early");
+                    more = false; break;
+                }
+                if (!more) break;
+                pfp::check(frame[0] && frame[0] <= 65536 && frame[1] <= frame[0] * 9,
+                           "PFP shard sideband frame extent");
+                side_bytes.resize(frame[1]);
+                at = 0;
+                while (at < side_bytes.size()) {
+                    ssize_t z = ::read(fd, side_bytes.data() + at, side_bytes.size() - at);
+                    if (z > 0) { at += size_t(z); continue; }
+                    pfp::check(z < 0 && errno == EINTR, "PFP shard sideband frame ended early");
+                }
+                rows.resize(frame[0]);
+                at = 0;
+                while (at < rows.size() * sizeof(finiteemit::Row)) {
+                    ssize_t z = ::read(fd, reinterpret_cast<char*>(rows.data()) + at,
+                                       rows.size() * sizeof(finiteemit::Row) - at);
+                    if (z > 0) { at += size_t(z); continue; }
+                    pfp::check(z < 0 && errno == EINTR, "PFP shard sideband frame ended early");
+                }
+                rows_side(rows.data(), frame[0], side_bytes.data(), frame[1]);
+            }
+        } else {
+            std::vector<char> buf(1u << 20);
+            size_t fill = 0;
+            for (;;) {
+                ssize_t z = ::read(fd, buf.data() + fill, buf.size() - fill);
+                if (z < 0) { pfp::check(errno == EINTR, "PFP funnel transport read"); continue; }
+                if (!z) break;
+                fill += size_t(z);
+                const U whole = U(fill / sizeof(finiteemit::Row));
+                if (whole) rows_plain(reinterpret_cast<const finiteemit::Row*>(buf.data()), whole);
+                fill -= whole * sizeof(finiteemit::Row);
+                if (fill) std::memmove(buf.data(), buf.data() + whole * sizeof(finiteemit::Row), fill);
+            }
+            pfp::check(!fill, "PFP funnel transport ended inside a row");
+        }
+        leave();
+        while (si < segs[r].size() && local == segs[r][si].end) ++si;
+        pfp::check(local == tape[r]->rows, "PFP funnel transport row count");
+        pfp::check(si == segs[r].size(), "PFP funnel segment coverage");
+        pfp::check(::close(fd) == 0, "close PFP funnel transport");
+    }
+
+    void fill(BandFold& fold) const {
+        fold.in.assign(nb, -1);
+        fold.out.assign(nb, -1);
+        fold.first_row = first_row;
+        fold.end_row = end_row;
+        fold.base = transport_base;
+        fold.base.resize(nb);
+        fold.group = group;
+        fold.group_of = in_group;
+        fold.moves_of = moves_of;
+        fold.rows_total = rows_total;
+        fold.runs_total = runs_total;
+        fold.moves = moves;
+        fold.max_rows_moved = max_rows_moved;
+        fold.io_bytes = io_bytes;
+        fold.sideband_frames = sideband_frames;
+        fold.sideband_transport_bytes = sideband_transport_bytes;
+        for (U g = 0; g < nb; ++g) if (group[g].started) fold.group[g].first_byte = group_first_byte[g];
+    }
+    void report() const {
+        U grid_points = 0, run_table_bytes = 0;
+        for (U r = 0; r < nb; ++r) { grid_points += grid[r].size(); run_table_bytes += tape[r]->file_bytes; }
+        // Bounded working buffers per band: run-tape staging (1 MiB), row and
+        // side extent buffers (1 MiB each), one transport read/frame buffer
+        // (1 MiB plain, or 65536 rows + 9 bytes/row in the sideband frame).
+        // TilePipe's existing per-lane packet rings are unchanged at Q=3.
+        const U lane_buffers = 4ull * (1ull << 20) + 65536ull * sizeof(finiteemit::Row) + 65536ull * 9ull;
+        std::fprintf(stderr,
+            "PFP_FUNNEL mode=parallel bands=%llu rows=%llu runs=%llu transport_bytes=%llu"
+            " run_table_bytes=%llu grid_points=%llu cuts=%llu moved_cuts=%llu"
+            " transport_wait_s=%.6f plan_s=%.6f output_sum_s=%.6f output_max_s=%.6f"
+            " lane_buffers_bytes=%llu at_64_lanes_buffers_bytes=%llu\n",
+            (unsigned long long)nb, (unsigned long long)rows_total, (unsigned long long)runs_total,
+            (unsigned long long)io_bytes, (unsigned long long)run_table_bytes,
+            (unsigned long long)grid_points, (unsigned long long)moves,
+            (unsigned long long)moves, transport_wait_s, plan_s, output_s, max_output_s,
+            (unsigned long long)lane_buffers, 64ull * lane_buffers);
+    }
+
+private:
+    std::mutex mu;
+    std::condition_variable cv;
+    std::vector<uint8_t> transport_done = std::vector<uint8_t>(nb, 0);
+    std::vector<uint8_t> transport_finished = std::vector<uint8_t>(nb, 0);
+    bool aborting = false;
+    U side_next = 0;
+    std::thread coordinator;
+    std::vector<std::thread> workers;
+};
+// Direct final-row funnel.  The transport candidate above is retained as the
+// explicit `transport` mode for A/B evidence.  This mode removes the transient
+// full row stream: per wave it keeps only one run-opening bit per row, computes
+// the exact group cuts from those bits, then expands the still-resident ordered
+// slots a second time into the final row extents.  Sideband payload is handed
+// to one exact-order writer, so it is never staged as a row transport either.
+class DirectFunnel : public finiteemit::Emit::DirectHooks {
+    using DT=finiteemit::Emit::DirectTile;
+    struct BandState {
+        bool started=false,ended=false,group_start_done=false,rows_seen=false;
+        U base=0,cont=0,local_runs=0,last_byte=512,incoming=0,eval_g=0,last_local=0;
+        bool have_cut=false;
+        size_t cuts_done=0;
+    };
+    struct SideState {
+        int fd=-1;U group=~U(0);U carry_len=0;uint8_t carry[9]{};
+        std::vector<uint8_t> buf;U side_next=0;
+    };
+    struct SideSlot {
+        std::mutex mu;std::condition_variable cv;bool ready=false;
+        U row_begin=0,rows=0;std::vector<uint8_t> side,ms;
+    };
+public:
+    U n,nb;bool with_side;
+    std::string row_glob,side_glob;
+    std::vector<U> first_row,end_row,job_band;
+    std::vector<int> row_fds;
+    std::vector<BandGroup> group;
+    std::vector<U> gfirst,transport_base,in_group,moves_of;
+    std::vector<std::vector<Cut>> cuts;
+    std::vector<BandState> bs;
+    std::vector<U> group_rows,group_header_len,group_first_byte;
+    std::vector<U> band_side_bytes,band_side_base;
+    std::vector<uint8_t> group_seen,side_seen;
+    U moves=0,max_rows_moved=0,rows_total=0,runs_total=0,total_side=0;
+    U running_base=0,running_last=512,current_incoming=0,base_group=0;
+    U wave_base=0,wave_rows=0;
+    std::vector<std::pair<U,U>> starts_all,row_starts;
+    std::vector<std::unique_ptr<SideSlot>> side_slots;
+    std::vector<U> wave_tile_band,tile_side_bytes;
+    SideState ss;
+    std::thread side_thread;
+    std::atomic<bool> side_abort{false};
+    U prep_bits_peak=0,side_payload_peak=0,side_ms_peak=0;
+
+    void feed_grid(U r,U local,U global,BandState& st){
+        const U absolute=first_row[r]+local;
+        while(st.eval_g+1<nb){
+            const U g=st.eval_g;
+            if(absolute>=group[g].intended_row && (!st.have_cut || local>st.last_local)){
+                cuts[r].push_back(Cut{absolute,global,0,local,g});
+                if(absolute!=group[g].intended_row){
+                    ++moves;++moves_of[r];
+                    max_rows_moved=std::max(max_rows_moved,absolute-group[g].intended_row);
+                }
+                st.eval_g=g+1;st.have_cut=true;st.last_local=local;
+                continue;
+            }
+            break;
+        }
+    }
+    void start_group_meta(U g,U first,U run,bool fresh){
+        pfp::check(g<nb,"PFP direct group index");
+        if(group[g].started){
+            pfp::check(group[g].first_row==first && group[g].first_run==run,
+                       "PFP direct duplicate group start");
+            return;
+        }
+        group[g].started=true;group[g].first_row=first;group[g].first_run=run;group[g].fresh=fresh;
+        gfirst[g]=first;
+        if(first>=wave_base && first<wave_base+wave_rows)starts_all.push_back({first,g});
+    }
+    void process_groups(U r){
+        BandState& st=bs[r];
+        if(!st.started || !st.rows_seen)return;
+        if(!st.group_start_done){
+            st.group_start_done=true;
+            const bool first_row_is_cut=!cuts[r].empty() && cuts[r][0].local==0;
+            if(!first_row_is_cut){
+                const U g=st.incoming;
+                if(g<nb && !group[g].started)
+                    start_group_meta(g,first_row[r],st.base-st.cont,st.cont==0);
+            }
+        }
+        while(st.cuts_done<cuts[r].size()){
+            const Cut c=cuts[r][st.cuts_done++];
+            const U ng=c.g_before+1;
+            pfp::check(ng<nb,"PFP direct cut group overflow");
+            start_group_meta(ng,c.at,c.run,true);
+        }
+    }
+    void finalize_band(U r){
+        BandState& st=bs[r];
+        if(st.ended)return;
+        process_groups(r);
+        st.ended=true;
+        if(st.started){
+            // local_runs counts set bits AFTER the continued first-row bit was
+            // cleared, so it is already the number of newly opened global runs.
+            const U opened=st.rows_seen?st.local_runs:0;
+            running_base+=opened;
+            if(st.rows_seen)running_last=st.last_byte;
+            current_incoming=st.eval_g;
+        }else{
+            in_group[r]=current_incoming;
+            transport_base[r]=running_base;
+        }
+        runs_total=running_base;
+    }
+    void open_side_group(U g){
+        pfp::check(with_side,"direct side writer without sideband");
+        if(ss.fd>=0){
+            if(!ss.buf.empty()){SidebandFile::bytes(ss.fd,ss.buf.data(),ss.buf.size());ss.buf.clear();}
+            pfp::check(::close(ss.fd)==0,"close direct shard sideband");
+        }
+        ss.group=g;
+        const std::string path=SidebandRoute::path(side_glob,g);
+        ss.fd=::open(path.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);
+        pfp::check(ss.fd>=0,"create direct shard sideband");
+        uint8_t header[SidebandFile::HEADER];
+        SidebandFile::make_header(header,ss.carry_len,ss.carry);
+        ss.buf.insert(ss.buf.end(),header,header+SidebandFile::HEADER);
+        group_header_len[g]=ss.carry_len;side_seen[g]=1;++ss.side_next;
+    }
+    void side_payload(const uint8_t* p,U len){
+        while(len){
+            if(ss.buf.size()==(1u<<20)){
+                SidebandFile::bytes(ss.fd,ss.buf.data(),ss.buf.size());ss.buf.clear();
+            }
+            const size_t take=std::min<size_t>(len,(1u<<20)-ss.buf.size());
+            ss.buf.insert(ss.buf.end(),p,p+take);p+=take;len-=U(take);
+        }
+    }
+    void side_run(){
+        try{
+            U at=wave_base;size_t si=0;
+            auto advance=[&](){
+                while(si<row_starts.size() && row_starts[si].first<=at){
+                    const U g=row_starts[si].second;++si;
+                    if(g!=ss.group)open_side_group(g);
+                }
+            };
+            if(wave_base==0){
+                advance();                 // row 0: END sentinel, no suffix
+                ss.carry_len=0;++at;
+            }
+            for(U i=0;i<side_slots.size();++i){
+                SideSlot& slot=*side_slots[i];
+                std::unique_lock<std::mutex> lock(slot.mu);
+                slot.cv.wait(lock,[&]{return slot.ready || side_abort.load();});
+                if(side_abort.load())return;
+                const U rows=slot.rows;std::vector<uint8_t> side=std::move(slot.side),ms=std::move(slot.ms);
+                const U row_begin=slot.row_begin;slot.ready=false;lock.unlock();
+                pfp::check(row_begin==at && ms.size()==rows,"direct side tile order");
+                size_t off=0;
+                for(U r=0;r<rows;++r){
+                    advance();
+                    const U m=ms[r]>>4,shared=ms[r]&15;
+                    pfp::check(m<=9 && shared<=m,"direct side extent");
+                    const U need=m-shared;
+                    pfp::check(off+need<=side.size(),"direct side underrun");
+                    pfp::check(shared<=ss.carry_len,"direct side carry underrun");
+                    uint8_t cur[9]{};
+                    if(shared)std::memcpy(cur,ss.carry,shared);
+                    if(need)std::memcpy(cur+shared,side.data()+off,need);
+                    ss.carry_len=m;if(m)std::memcpy(ss.carry,cur,m);
+                    if(need){side_payload(side.data()+off,need);total_side+=need;}
+                    off+=need;++at;
+                }
+                pfp::check(off==side.size(),"direct side tile overrun");
+            }
+            pfp::check(at==wave_base+wave_rows,"direct side wave row count");
+        }catch(const std::exception& e){
+            std::fprintf(stderr,"pfp: %s\n",e.what());std::_Exit(1);
+        }
+    }
+public:
+    DirectFunnel(U n,U nb,bool with_side,const std::string& row_glob,
+                 const std::string& side_glob,std::vector<U> first_row,
+                 std::vector<U> end_row,std::vector<U> job_band)
+        :n(n),nb(nb),with_side(with_side),row_glob(row_glob),side_glob(side_glob),
+         first_row(std::move(first_row)),end_row(std::move(end_row)),job_band(std::move(job_band)){
+        pfp::check(this->first_row.size()==nb && this->end_row.size()==nb && this->job_band.size(),
+                   "PFP direct band extent");
+        group.assign(nb,BandGroup{});
+        for(U g=0;g<nb;++g)group[g].intended_row=this->end_row[g];
+        gfirst.assign(nb,~U(0));transport_base.assign(nb+1,0);in_group.assign(nb,0);moves_of.assign(nb,0);
+        cuts.resize(nb);bs.resize(nb);
+        group_rows.assign(nb,0);group_header_len.assign(nb,0);group_first_byte.assign(nb,0);
+        group_seen.assign(nb,0);side_seen.assign(nb,0);
+        band_side_bytes.assign(nb,0);band_side_base.assign(nb+1,0);
+        for(U g=0;g<nb;++g){
+            const std::string path=BandFold::path(this->row_glob,g);
+            int fd=::open(path.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0666);
+            pfp::check(fd>=0,"open PFP direct group sink");
+            pfp::check(::close(fd)==0,"close PFP direct group sink");
+        }
+        for(U g=0;g<nb;++g){
+            const std::string path=BandFold::path(this->row_glob,g);
+            int fd=::open(path.c_str(),O_WRONLY|O_CLOEXEC);
+            pfp::check(fd>=0,"open PFP direct row extent");
+            row_fds.push_back(fd);
+        }
+        if(with_side)ss.buf.reserve(1u<<20);
+    }
+    ~DirectFunnel(){
+        abort();
+        if(ss.fd>=0)::close(ss.fd);
+        for(int fd:row_fds)if(fd>=0)::close(fd);
+    }
+    void abort(){
+        side_abort.store(true);
+        for(auto& slot:side_slots){std::lock_guard<std::mutex> lock(slot->mu);slot->cv.notify_all();}
+        if(side_thread.joinable())side_thread.join();
+    }
+    U band_of_job(U job)const override{
+        pfp::check(job<job_band.size(),"PFP direct job band");return job_band[job];
+    }
+    bool sideband_mode()const override{return with_side;}
+    void prepass(std::vector<DT>& tiles,U wb,U wr,unsigned sentinel_byte)override{
+        wave_base=wb;wave_rows=wr;starts_all.clear();row_starts.clear();
+        side_slots.clear();side_slots.reserve(tiles.size());
+        wave_tile_band.resize(tiles.size());tile_side_bytes.assign(tiles.size(),0);
+        U bits_bytes=0;
+        for(size_t i=0;i<tiles.size();++i){
+            side_slots.push_back(std::make_unique<SideSlot>());
+            wave_tile_band[i]=tiles[i].band;
+            bits_bytes+=U(tiles[i].bits.size()*sizeof(U));
+        }
+        prep_bits_peak=std::max(prep_bits_peak,bits_bytes);
+        const bool first_wave=(wave_base==0);
+        const bool final_wave=(wave_base+wave_rows==n+1);
+        U max_band=0;for(const auto& t:tiles)max_band=std::max(max_band,t.band);
+        size_t cursor=0;
+        for(U r=0;r<=max_band;++r){
+            const size_t begin=cursor;
+            while(cursor<tiles.size() && tiles[cursor].band==r)++cursor;
+            const size_t end=cursor;
+            if(end>begin){
+                BandState& st=bs[r];
+                if(!st.started){
+                    st.started=true;st.base=running_base;st.incoming=current_incoming;st.eval_g=current_incoming;
+                    transport_base[r]=st.base;in_group[r]=st.incoming;
+                    if(r==0 && first_wave){
+                        st.cont=0;st.local_runs=1;st.last_byte=sentinel_byte;st.rows_seen=true;
+                        feed_grid(r,0,0,st); // global run zero opens at local row zero
+                    }else{
+                        const unsigned fb=tiles[begin].first_byte;
+                        st.cont=(fb==running_last)?1:0;
+                        st.local_runs=0;st.last_byte=running_last;
+                    }
+                }
+                for(size_t i=begin;i<end;++i){
+                    DT& t=tiles[i];if(!t.rows)continue;
+                    st.rows_seen=true;
+                    // ByteBits set bit zero for every tile's first row.  Clear it
+                    // when this tile continues the previous tile's last run.
+                    if(t.first_byte==st.last_byte && !t.bits.empty())t.bits[0]&=~U(1);
+                    U j=st.local_runs;
+                    const U local_base=t.row_begin-first_row[r];
+                    for(size_t w=0;w<t.bits.size();++w){
+                        U word=t.bits[w];
+                        while(word){
+                            const unsigned b=unsigned(std::countr_zero(word));
+                            const U idx=U(w*64)+b;if(idx>=t.rows)break;
+                            // The continued first-row bit was already cleared
+                            // above, so j counts NEW global runs from base.
+                            const U global=st.base+j;
+                            if(global%pfprows::M1_BLOCK_RUNS==0)feed_grid(r,local_base+idx,global,st);
+                            ++j;word&=word-1;
+                        }
+                    }
+                    st.local_runs=j;st.last_byte=t.last_byte;
+                }
+                process_groups(r);
+            }
+            if((r<max_band || final_wave) && bs[r].started && !bs[r].ended)finalize_band(r);
+            else if((r<max_band || final_wave) && !bs[r].started && !bs[r].ended){
+                bs[r].ended=true;in_group[r]=current_incoming;transport_base[r]=running_base;
+            }
+        }
+        row_starts.clear();
+        U g_at=base_group;size_t i=0;
+        while(i<starts_all.size() && starts_all[i].first<=wave_base){
+            if(starts_all[i].first==wave_base)g_at=starts_all[i].second;
+            ++i;
+        }
+        row_starts.push_back({wave_base,g_at});
+        for(;i<starts_all.size();++i)
+            if(starts_all[i].first<wave_base+wave_rows)row_starts.push_back(starts_all[i]);
+        for(size_t k=0;k<row_starts.size();++k){
+            const U begin=row_starts[k].first;
+            const U end=k+1<row_starts.size()?row_starts[k+1].first:wave_base+wave_rows;
+            pfp::check(end>=begin,"direct group row extent");
+            group_rows[row_starts[k].second]+=end-begin;
+        }
+        base_group=row_starts.back().second;
+    }
+    const std::vector<std::pair<U,U>>& wave_starts()const override{return row_starts;}
+    const std::vector<U>& group_first_row()const override{return gfirst;}
+    int row_fd(U g)const override{pfp::check(g<row_fds.size(),"PFP direct row fd");return row_fds[g];}
+    void note_group_first(U g,unsigned byte)override{
+        if(g<nb && !group_seen[g]){group_seen[g]=1;group_first_byte[g]=byte;}
+    }
+    void row_pass_begin(U wb,U wr,U tiles)override{
+        wave_base=wb;wave_rows=wr;
+        pfp::check(tiles==side_slots.size(),"direct side slot count");
+        if(!with_side)return;
+        side_abort.store(false);
+        side_thread=std::thread([this]{side_run();});
+    }
+    void side_tile(U index,U row_begin,U rows,std::vector<uint8_t>&& side,std::vector<uint8_t>&& ms)override{
+        pfp::check(index<side_slots.size(),"direct side tile index");
+        tile_side_bytes[index]=side.size();
+        if(!with_side)return;
+        SideSlot& slot=*side_slots[index];
+        {std::lock_guard<std::mutex> lock(slot.mu);
+         pfp::check(!slot.ready,"direct side tile reused");
+         slot.row_begin=row_begin;slot.rows=rows;slot.side=std::move(side);slot.ms=std::move(ms);slot.ready=true;}
+        slot.cv.notify_all();
+    }
+    void wave_done()override{
+        if(with_side && side_thread.joinable())side_thread.join();
+        U wave_side=0,wave_ms=0;
+        for(size_t i=0;i<side_slots.size();++i){
+            band_side_bytes[wave_tile_band[i]]+=tile_side_bytes[i];
+            wave_side+=tile_side_bytes[i];
+            wave_ms+=side_slots[i]->rows;
+        }
+        side_payload_peak=std::max(side_payload_peak,wave_side);
+        side_ms_peak=std::max(side_ms_peak,wave_ms);
+    }
+    void finish(){
+        if(with_side){
+            if(ss.fd>=0){
+                if(!ss.buf.empty()){SidebandFile::bytes(ss.fd,ss.buf.data(),ss.buf.size());ss.buf.clear();}
+                pfp::check(::close(ss.fd)==0,"close direct shard sideband");ss.fd=-1;
+            }
+            pfp::check(ss.side_next==nb,"direct sideband group coverage");
+        }
+        band_side_base.assign(nb+1,0);
+        for(U r=0;r<nb;++r)band_side_base[r+1]=band_side_base[r]+band_side_bytes[r];
+        total_side=band_side_base[nb];rows_total=n+1;
+        U cover=0;for(U g=0;g<nb;++g)cover+=group_rows[g];
+        pfp::check(cover==rows_total,"direct group row coverage");
+        for(U g=0;g<nb;++g)if(group[g].started)pfp::check(group_seen[g],"direct group has no first row");
+        if(with_side)for(U g=0;g<nb;++g)if(group[g].started)pfp::check(side_seen[g],"direct sideband group has no header");
+    }
+    void fill(BandFold& fold)const{
+        fold.in.assign(nb,-1);fold.out.assign(nb,-1);
+        fold.first_row=first_row;fold.end_row=end_row;
+        fold.base=transport_base;fold.base.resize(nb);
+        fold.group=group;
+        for(U g=0;g<nb;++g)if(group[g].started){
+            fold.group[g].first_byte=group_first_byte[g];
+            fold.group[g].rows=group_rows[g];
+        }
+        fold.group_of=in_group;fold.moves_of=moves_of;
+        fold.rows_total=rows_total;fold.runs_total=runs_total;fold.moves=moves;
+        fold.max_rows_moved=max_rows_moved;
+        fold.io_bytes=12ull*(n+1);
+        fold.sideband_frames=0;fold.sideband_transport_bytes=0;
+    }
+    void report()const{
+        U cut_count=0;for(U r=0;r<nb;++r)cut_count+=cuts[r].size();
+        const U lane_buffers=4ull*(1ull<<20)+65536ull*sizeof(finiteemit::Row)+65536ull*9ull;
+        std::fprintf(stderr,
+            "PFP_FUNNEL mode=direct bands=%llu rows=%llu runs=%llu transport_bytes=0"
+            " run_table_bytes=0 grid_points=0 cuts=%llu moved_cuts=%llu"
+            " transport_wait_s=0 plan_s=0 output_sum_s=0 output_max_s=0"
+            " prep_bits_peak_bytes=%llu side_payload_peak_bytes=%llu side_ms_peak_bytes=%llu"
+            " lane_buffers_bytes=%llu at_64_lanes_buffers_bytes=%llu\n",
+            (unsigned long long)nb,(unsigned long long)rows_total,(unsigned long long)runs_total,
+            (unsigned long long)cut_count,(unsigned long long)moves,
+            (unsigned long long)prep_bits_peak,(unsigned long long)side_payload_peak,
+            (unsigned long long)side_ms_peak,(unsigned long long)lane_buffers,
+            64ull*lane_buffers);
+    }
+};
+} // namespace funnel
+
 } // namespace pfprows
 
 int main(int argc,char** argv) try {
@@ -657,6 +1763,27 @@ int main(int argc,char** argv) try {
           "PFP --band-summary-glob and --band-summary-histogram are one option");
     check(band_summary_glob.empty() || (band_sinks>=2 && !band_glob.empty() && !band_manifest.empty()),
           "PFP range summaries need the --band-sinks row split");
+    const char* funnel_env=std::getenv("XSA_PFP_ROW_FUNNEL");
+    const std::string_view funnel_name=funnel_env?std::string_view(funnel_env):std::string_view();
+    const bool funnel_any=funnel_env && *funnel_env && funnel_name!="0";
+    if(funnel_any)
+        check(funnel_name=="parallel" || funnel_name=="1" || funnel_name=="direct" || funnel_name=="transport",
+              "XSA_PFP_ROW_FUNNEL must be parallel|direct (final-row direct write) or transport (A/B only)");
+    const bool parallel_funnel=funnel_any;
+    // `parallel` (and the historical `1`) stays the exact row-funnel candidate
+    // that writes private transport.  The final-row direct writer is a separate
+    // opt-in; it is byte-exact at the tested scales but its performance gate is
+    // not certified.
+    const bool direct_funnel=funnel_any && funnel_name=="direct";
+    if (parallel_funnel) {
+        check(band_route && band_sinks>=2,
+              "XSA_PFP_ROW_FUNNEL=parallel requires the --band-sinks row route");
+        check(band_summary_glob.empty(),
+              "XSA_PFP_ROW_FUNNEL=parallel does not support --band-summary-glob; use the control path");
+        const char* inside=std::getenv("XSA_PFP_CUT_INSIDE_RUN");
+        check(!(inside && *inside=='1'),
+              "XSA_PFP_ROW_FUNNEL=parallel does not support XSA_PFP_CUT_INSIDE_RUN (the control path refuses this cut)");
+    }
     if (split_runs) {
         const std::string why="PFP --split-runs "+std::to_string(split_runs)+" is not a multiple of the m1 block grid of "+
                               std::to_string(pfprows::M1_BLOCK_RUNS)+" runs: a group that starts off the grid cannot concatenate its m1 blocks";
@@ -757,12 +1884,6 @@ int main(int argc,char** argv) try {
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
 
         pfprows::BandFold fold;
-        if(sideband)fold.sideband=std::make_unique<pfprows::SidebandRoute>(n,band_sideband_glob);
-        if (!band_summary_glob.empty()) {
-            fold.summaries=std::make_unique<rangesummary::Tracker>(
-                rangesummary::CodeMap(band_summary_histogram),band_summary_glob);
-            fold.summaries->start_group(0,0,0);
-        }
         fold.group.resize(nb);fold.go.assign(nb,0);fold.group_of.assign(nb,0);fold.base.assign(nb,0);
         fold.last_byte.assign(nb,512);fold.moves_of.assign(nb,0);fold.first_row.resize(nb);fold.end_row.resize(nb);
         // The partition is decided ONCE, in job indices, and both the producer's
@@ -776,46 +1897,107 @@ int main(int argc,char** argv) try {
         // Only shard cuts, not all job prefixes, need a resident row count.
         std::vector<U> row_at(nb+1);for(U r=0;r<nb;++r){U end=row_at[r];
             for(U j=bound[r];j<bound[r+1];++j)end+=jobs[j].rows;row_at[r+1]=end;}
-        std::vector<int> write_end(nb),read_end(nb);
         for (U r=0;r<nb;++r) {
-            const U b0=bound[r],b1=bound[r+1];
-            std::fprintf(stderr,"PFP_SHARD_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)b0,(unsigned long long)b1,(unsigned long long)(r?1+row_at[r]:0),(unsigned long long)(1+row_at[r+1]));
+            std::fprintf(stderr,"PFP_SHARD_PLAN r=%llu jobs=%llu..%llu first_row=%llu end_row=%llu\n",(unsigned long long)r,(unsigned long long)bound[r],(unsigned long long)bound[r+1],(unsigned long long)(r?1+row_at[r]:0),(unsigned long long)(1+row_at[r+1]));
             fold.first_row[r]=r?1+row_at[r]:0;fold.end_row[r]=1+row_at[r+1];   // row 0 is the sentinel before job 0
             fold.group[r].intended_row=fold.end_row[r];
-            int to[2];check(::pipe(to)==0,"PFP shard drain pipe");
-            const int flags=fcntl(to[1],F_GETFL);check(flags>=0 && !fcntl(to[1],F_SETFL,flags|O_NONBLOCK),"nonblocking shard sink");
-            read_end[r]=to[0];write_end[r]=to[1];
-            const std::string name=pfprows::BandFold::path(band_glob,r);
-            const int fd=::open(name.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0666);
-            check(fd>=0,"open PFP shard group sink");
-            const int of=fcntl(fd,F_GETFL);check(of>=0 && !fcntl(fd,F_SETFL,of|O_NONBLOCK),"nonblocking band group sink");
-            fold.out.push_back(fd);
         }
-        fold.in=read_end;fold.go[0]=1;fold.base[0]=0;
-        { const char* inside=std::getenv("XSA_PFP_CUT_INSIDE_RUN");fold.cut_inside=inside && *inside=='1'; }
         std::vector<U> band_last(nb);
         for (U r=0;r<nb;++r) band_last[r]=bound[r+1]-1;
-        std::vector<std::thread> forward;
-        for (U r=0;r<nb;++r) forward.emplace_back([&fold,r]{try {fold.run(r);} catch (const std::exception& x) {std::fprintf(stderr,"pfp: %s\n",x.what());std::_Exit(1);}});
-        U r=0,jr=0,jc=~U(0);
-        std::function<int(U,U)> tap=[&](U job,U rows){
-            if (job!=jc) {jc=job;jr=0;}
-            jr+=rows;
-            if (r+1<nb && job==band_last[r] && jr==jobs[job].rows) {::close(write_end[r]);++r;return write_end[r];}
-            return write_end[r];
-        };
-        e.band.tile=&tap;
-        try {e.emit_to(write_end[0],jobs.size(),true);} catch (...) {for (U k=0;k<nb;++k) ::close(write_end[k]);for (auto& t:forward) t.join();throw;}
-        ::close(write_end[nb-1]);
-        for (auto& t:forward) t.join();
-        if(fold.sideband){
-            fold.sideband->finish(nb);
-            check(fold.sideband->payload==e.totals.side_bytes,"sideband payload != emitter bytes");
-            check(fold.sideband->rows==n+1,"sideband row total");
-            std::fprintf(stderr,"PFP_SIDEBAND_TRANSPORT frames=%llu frame_bytes=%llu row_pass_bytes=0 source=forward_stream\n",
-                         fold.sideband_frames,fold.sideband_transport_bytes);
+        if (parallel_funnel) {
+            // The candidate keeps the control's artifacts and refuses modes it
+            // cannot make exact rather than silently taking the serial path.
+            std::vector<U> job_band(jobs.size(),0);
+            for (U r=0;r<nb;++r) for (U j=bound[r];j<bound[r+1];++j) job_band[j]=r;
+            if(direct_funnel){
+                auto fn=std::make_unique<pfprows::funnel::DirectFunnel>(
+                    n,nb,sideband,band_glob,band_sideband_glob,fold.first_row,fold.end_row,std::move(job_band));
+                e.direct=fn.get();
+                try {e.emit_to(-1,jobs.size(),true);}
+                catch (...) {fn->abort();throw;}
+                fn->finish();
+                fn->fill(fold);
+                if(sideband){
+                    check(fn->total_side==e.totals.side_bytes,"direct sideband payload != emitter bytes");
+                    check(fn->band_side_base[nb]==e.totals.side_bytes,"direct sideband payload total");
+                    std::fprintf(stderr,"PFP_SIDEBAND_TRANSPORT frames=0 frame_bytes=0 row_pass_bytes=0 source=direct_final\n");
+                }
+                fn->report();
+            } else {
+            auto fn=std::make_unique<pfprows::funnel::Funnel>(
+                n,nb,sideband,band_glob,band_sideband_glob,fold.first_row,fold.end_row,std::move(job_band));
+            fn->start();
+            U jr=0,jc=~U(0);
+            std::function<int(U,U)> tap=[&](U job,U rows){
+                if (job!=jc) {jc=job;jr=0;}
+                jr+=rows;
+                const U b=fn->job_band[job];
+                if (job==band_last[b] && jr==jobs[job].rows) {
+                    fn->transport_end(b);
+                    if (b+1<nb) return fn->transport_fd[b+1];
+                }
+                return fn->transport_fd[b];
+            };
+            std::function<void(U,const finiteemit::Row*,U,const uint8_t*,U)> observe=
+                [&](U job,const finiteemit::Row* rows,U count,const uint8_t* side,U side_bytes){
+                    fn->observe(job,rows,count,side,side_bytes);
+                };
+            e.band.tile=&tap;
+            e.band.observe=&observe;
+            try {e.emit_to(fn->transport_fd[0],jobs.size(),true);}
+            catch (...) {fn->abort();throw;}
+            fn->join(); // coordinator joins each independent output worker
+            fn->fill(fold);
+            if(sideband){
+                check(fn->total_side==e.totals.side_bytes,"sideband payload != emitter bytes");
+                check(fn->band_side_base[nb]==e.totals.side_bytes,"sideband payload total");
+                std::fprintf(stderr,"PFP_SIDEBAND_TRANSPORT frames=%llu frame_bytes=%llu row_pass_bytes=0 source=forward_stream\n",
+                             fn->sideband_frames,fn->sideband_transport_bytes);
+            }
+            fn->report();
+            }
+        } else {
+            if(sideband)fold.sideband=std::make_unique<pfprows::SidebandRoute>(n,band_sideband_glob);
+            if (!band_summary_glob.empty()) {
+                fold.summaries=std::make_unique<rangesummary::Tracker>(
+                    rangesummary::CodeMap(band_summary_histogram),band_summary_glob);
+                fold.summaries->start_group(0,0,0);
+            }
+            std::vector<int> write_end(nb),read_end(nb);
+            for (U r=0;r<nb;++r) {
+                int to[2];check(::pipe(to)==0,"PFP shard drain pipe");
+                const int flags=fcntl(to[1],F_GETFL);check(flags>=0 && !fcntl(to[1],F_SETFL,flags|O_NONBLOCK),"nonblocking shard sink");
+                read_end[r]=to[0];write_end[r]=to[1];
+                const std::string name=pfprows::BandFold::path(band_glob,r);
+                const int fd=::open(name.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0666);
+                check(fd>=0,"open PFP shard group sink");
+                const int of=fcntl(fd,F_GETFL);check(of>=0 && !fcntl(fd,F_SETFL,of|O_NONBLOCK),"nonblocking band group sink");
+                fold.out.push_back(fd);
+            }
+            fold.in=read_end;fold.go[0]=1;fold.base[0]=0;
+            { const char* inside=std::getenv("XSA_PFP_CUT_INSIDE_RUN");fold.cut_inside=inside && *inside=='1'; }
+            std::vector<std::thread> forward;
+            for (U r=0;r<nb;++r) forward.emplace_back([&fold,r]{pthread_setname_np(pthread_self(),"band-fwd");try {fold.run(r);} catch (const std::exception& x) {std::fprintf(stderr,"pfp: %s\n",x.what());std::_Exit(1);}});
+            U r=0,jr=0,jc=~U(0);
+            std::function<int(U,U)> tap=[&](U job,U rows){
+                if (job!=jc) {jc=job;jr=0;}
+                jr+=rows;
+                if (r+1<nb && job==band_last[r] && jr==jobs[job].rows) {::close(write_end[r]);++r;return write_end[r];}
+                return write_end[r];
+            };
+            e.band.tile=&tap;
+            try {e.emit_to(write_end[0],jobs.size(),true);} catch (...) {for (U k=0;k<nb;++k) ::close(write_end[k]);for (auto& t:forward) t.join();throw;}
+            ::close(write_end[nb-1]);
+            for (auto& t:forward) t.join();
+            if(fold.sideband){
+                fold.sideband->finish(nb);
+                check(fold.sideband->payload==e.totals.side_bytes,"sideband payload != emitter bytes");
+                check(fold.sideband->rows==n+1,"sideband row total");
+                std::fprintf(stderr,"PFP_SIDEBAND_TRANSPORT frames=%llu frame_bytes=%llu row_pass_bytes=0 source=forward_stream\n",
+                             fold.sideband_frames,fold.sideband_transport_bytes);
+            }
+            if (fold.summaries) fold.summaries->finish();
         }
-        if (fold.summaries) fold.summaries->finish();
         fold.rows_total=1+row_at.back();
         U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu empty\n",(unsigned long long)g);
             if (fold.group[g].first_run%pfprows::M1_BLOCK_RUNS) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu first_run=%llu off_grid=%llu\n",(unsigned long long)g,(unsigned long long)fold.group[g].first_run,(unsigned long long)(fold.group[g].first_run%pfprows::M1_BLOCK_RUNS));
@@ -862,6 +2044,9 @@ int main(int argc,char** argv) try {
         " gather_cpu_s=%.6f sort_cpu_s=%.6f key_cmp=%" PRIu64 " text_cmp=%" PRIu64 " waves=%" PRIu64 " tiles=%" PRIu64 "\n",
         view.stats.build,ix.census_s,ix.plan_s,ix.encode_s,e.sort_wall,e.stream_wall,
         e.totals.gather,e.totals.sort-e.totals.gather,e.totals.keycmp,e.totals.textcmp,e.waves,e.tiles);
+    std::fprintf(stderr,"PFP_ROW_TRANSPORT sink_writes=%" PRIu64 " sink_bytes=%" PRIu64
+        " sink_send_s=%.6f sink_wait_s=%.6f lane_queue_blocked_s=%.6f\n",
+        e.sink_stats.writes,e.sink_stats.bytes,e.sink_stats.send_s,e.sink_stats.wait,e.queue_blocked);
     std::fprintf(stderr,"PFP_ROWS parse_positions=%" PRIu64 " phrases=%" PRIu64 " offsets=%" PRIu64
         " emit_fixed=%" PRIu64 " slots=%" PRIu64 " ranges=%zu counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64
         " groups=%" PRIu64 " shared_groups=%" PRIu64 " rows=%" PRIu64 " posting_bytes=%" PRIu64 "\n",m,k,d,U(base),slots,ix.bands.size(),counted,routed,e.totals.loaded,e.totals.groups,e.totals.multi,n+1,ix.wire);

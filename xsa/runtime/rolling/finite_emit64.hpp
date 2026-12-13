@@ -31,8 +31,109 @@ struct Emit {
  // sink the next tile takes. The hook owns the band boundaries -- it closes a
  // band's sink at that band's last tile, so no two bands share an open fd and
  // each band's forwarder sees EOF at its own boundary.
- struct BandTap {std::function<int(U job,U rows)>* tile=nullptr;int fd=STDOUT_FILENO;};
+ // `observe`, when present, is the opt-in transport observer: the same ordered
+ // packet bytes cat is about to write to the current band sink. It is used by
+ // the parallel row funnel to build per-band compact run tables while transport
+ // is already happening; it never sees completion order or another band's rows.
+ struct BandTap {
+   std::function<int(U job,U rows)>* tile=nullptr;
+   std::function<void(U job,const Row*,U,const uint8_t*,U)>* observe=nullptr;
+   int fd=STDOUT_FILENO;
+ };
  BandTap band;
+ // Direct final-row admission.  The emitter still computes exact rows, but the
+ // old candidate's full row transport is gone: a wave first makes a compact
+ // run-opening bitmap (one bit per row), the caller turns those bits into exact
+ // group cuts, and the row pass pwrites final row extents directly.  Sideband
+ // bytes are the only per-row payload handed back, in exact row order.
+ struct DirectTile {
+  U job=0,start=0,len=0;
+  Span prev{};
+  bool last=false;
+  U band=0,row_begin=0,rows=0;
+  unsigned first_byte=512,last_byte=512;
+  std::vector<U> bits;             // run openings, bit i = local row i
+  U writes=0,bytes=0;              // direct row pwrite accounting
+ };
+ struct DirectHooks {
+  virtual ~DirectHooks()=default;
+  virtual U band_of_job(U job)const=0;
+  virtual bool sideband_mode()const=0;
+  // Prepass: tiles carry row_begin/rows/bits/first/last.  The implementation
+  // computes this wave's cuts and the row->group map.  sentinel_byte is 512
+  // except in the first wave, where row 0 is the end-predecessor sentinel.
+  virtual void prepass(std::vector<DirectTile>& tiles,U wave_base,U wave_rows,unsigned sentinel_byte)=0;
+  virtual const std::vector<std::pair<U,U>>& wave_starts()const=0;
+  virtual const std::vector<U>& group_first_row()const=0;
+  virtual int row_fd(U group)const=0;
+  virtual void note_group_first(U group,unsigned byte)=0;
+  virtual void row_pass_begin(U wave_base,U wave_rows,U tiles)=0;
+  virtual void side_tile(U index,U row_begin,U rows,std::vector<uint8_t>&& side,std::vector<uint8_t>&& ms)=0;
+  virtual void wave_done()=0;
+ };
+ // One bit per row: the only durable prepass product.  Bytes are not stored.
+ struct ByteBits {
+  std::vector<U> bits;U rows=0;unsigned first=512,last=512,prev=512;
+  void put_byte(unsigned b){
+   if(!rows)first=b;
+   if(b!=prev){const U i=rows;if((i>>6)>=bits.size())bits.resize((i>>6)+1,0);bits[i>>6]|=U(1)<<(i&63);}
+   prev=b;last=b;++rows;
+  }
+  void finish(){bits.resize((rows+63)>>6);}
+  // Unreachable for MODE=2 (the constexpr branches return/continue first), but
+  // the following non-discarded statements still need a valid sink.
+  void put(Row,const uint8_t*,U){}
+ };
+ static void pwrite_full(int fd,const void* data,size_t len,U at){
+  const char* p=static_cast<const char*>(data);
+  while(len){ssize_t z=::pwrite(fd,p,len,off_t(at));
+   if(z>0){p+=z;len-=size_t(z);at+=U(z);continue;}
+   need(z<0 && errno==EINTR,"direct row pwrite");}
+ }
+ // Row-pass sink: resolves each row's final group from the wave's cut table and
+ // pwrites the final extent.  Sideband payload is buffered per tile for the
+ // exact-order side writer; it is not a row transport.
+ struct DirectRows {
+  static constexpr U CAP=1u<<20;
+  DirectHooks& h;const std::vector<std::pair<U,U>>& starts;const std::vector<U>& first_row;
+  U n,at,row_begin,expected,index,rows=0,group=~U(0),base=0;size_t si=0;
+  int fd=-1;std::vector<char> buf;std::vector<uint8_t> side,ms;
+  U writes=0,bytes=0;
+  DirectRows(DirectHooks& hooks,U at_,U expected_,U n_,U index_,
+             const std::vector<std::pair<U,U>>& starts_,const std::vector<U>& first_row_)
+   :h(hooks),starts(starts_),first_row(first_row_),n(n_),at(at_),row_begin(at_),expected(expected_),index(index_){
+   buf.resize(CAP);ms.reserve(expected_);side.reserve(expected_/2+64);
+   auto it=std::upper_bound(starts.begin(),starts.end(),at,[](U value,const std::pair<U,U>& p){return value<p.first;});
+   need(it!=starts.begin(),"direct row before its wave group map");si=size_t(it-starts.begin());
+   set_group(starts[si-1].second);
+  }
+  void set_group(U g){
+   if(fd>=0 && fill){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   group=g;fd=h.row_fd(g);need(fd>=0,"direct row group sink");
+   need(at>=first_row[g],"direct row precedes group");base=(at-first_row[g])*sizeof(Row);
+  }
+  U fill=0;
+  void put(Row r,const uint8_t* bytes,U len){
+   while(si<starts.size() && starts[si].first<=at){set_group(starts[si].second);++si;}
+   need(group<first_row.size() && at>=first_row[group],"direct row group coverage");
+   if(at==first_row[group])h.note_group_first(group,unsigned(r.tag&511));
+   if(fill+sizeof(Row)>buf.size()){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   std::memcpy(buf.data()+fill,&r,sizeof(Row));fill+=sizeof(Row);
+   if(fill==buf.size()){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   const U p=U(r.p)|(U((r.tag>>9)&2047)<<32);
+   const U hh=U(r.h)|(U((r.tag>>20)&2047)<<32);
+   need(p<=n,"direct sideband row position");const U m=std::min<U>(n-p,9),shared=std::min<U>(hh,m);
+   need(len==m-shared,"direct sideband length");
+   if(h.sideband_mode()){ms.push_back(uint8_t((m<<4)|shared));if(len)side.insert(side.end(),bytes,bytes+len);}
+   ++at;++rows;
+  }
+  void finish(){
+   if(fill){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   need(rows==expected,"direct tile row count");
+   h.side_tile(index,row_begin,rows,std::move(side),std::move(ms));
+  }
+ };
+ DirectHooks* direct=nullptr;U direct_rows=0;
  // MID-STAGE RESUME OF EMIT. The stage's products are the ordered row stream, and
  // the checkpoint of that stream is a POSITION IN THE EMITTED SEQUENCE: rows in the
  // sink, the sink's byte offset and the last emitted key (the seam the next range's
@@ -125,13 +226,16 @@ struct Emit {
   plan.visit(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
   c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known);c.sort=omp_get_wtime()-ts;}
- template<class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
+ template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
     if(num<small.size())small[num]=s;else{if(num==small.size())for(U t:small)marks.add(t);marks.add(s);}++num;}
    if(num<=small.size()){begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);}});
-  U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left,h=h0;
+  U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left;
+   if constexpr(MODE==2){out.put_byte(v.before_successor(s,left,p));previous=s;++c.rows;return;}
+   U h=h0;
    if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}
+   if constexpr(MODE==1){out.put(row(p,h,v.before_successor(s,left,p)),nullptr,0);previous=s;++c.rows;return;}
    uint8_t side[9];U len=side_for(job_index,slot,key,known,p,h,side,c);out.put(row(p,h,v.before_successor(s,left,p)),side,len);previous=s;++c.rows;};
   // Each input list already follows successor rank. Merge its heads, don't
   // sort the occurrences again. A larger union selects set ranks in order.
@@ -142,35 +246,45 @@ struct Emit {
  // lists interleave. Split in *successor rank* order instead. Each pass visits
  // only this coarse posting, marks at most `slots` ranks, and resumes at the
  // smallest remaining rank. Carry previous across passes for the seam LCP.
- template<class Out>void exact_windows(U job_index,const Job& job,U known,Span prev,Marks& marks,Out& out,Counts& c)const{
+ template<int MODE=0,class Out>void exact_windows(U job_index,const Job& job,U known,Span prev,Marks& marks,Out& out,Counts& c)const{
   const Span key=job.anchor;need(!key.terminal && key.len>8,"shared EOF/short ordinary key");
-  U previous=0,first_lcp=seam(prev,key),left=key.len-8,passes=0,peak=0;
+  U previous=0,left=key.len-8,passes=0,peak=0;U first_lcp=0;if constexpr(MODE!=2)first_lcp=seam(prev,key);
   for(U lo=1;lo<=m;){U hi=std::min(m+1,lo+slots),next=m+1,start=c.rows;
    plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform rank-window class");
     U end=v.after_head(head),a=head,b=end;while(a<b){U mid=a+(b-a)/2;if(v.successor(mid)<lo)a=mid+1;else b=mid;}
     for(U r=a;r<end;++r){if(!(r%16384))stop.check();U rank=v.successor(r);if(rank>=hi){next=std::min(next,rank);break;}marks.add(rank);}});
    marks.drain([&](U rank){if(!(c.rows%16384))stop.check();need(rank>previous && v.position(rank)>=left,"rank-window successor order");
-    U p=v.position(rank)-left,h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
+    U p=v.position(rank)-left;
+    if constexpr(MODE==2){out.put_byte(v.before_successor(rank,left,p));++c.rows;previous=rank;return;}
+    U h=first_lcp;if(previous){U aligned=rank==previous+1?v.previous_lcp(rank):v.lce(previous,rank);
      need(aligned>=8,"rank-window continuations miss trigger");h=left+aligned;}
+    if constexpr(MODE==1){out.put(row(p,h,v.before_successor(rank,left,p)),nullptr,0);++c.rows;previous=rank;return;}
     uint8_t side[9];U len=side_for(job_index,nullptr,key,known,p,h,side,c);
     out.put(row(p,h,v.before_successor(rank,left,p)),side,len);++c.rows;previous=rank;});
    ++passes;peak=std::max(peak,c.rows-start);lo=next;
   }
   c.loaded+=job.d;++c.multi;++c.bitmaps;
-  std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
+  if constexpr(MODE!=2)std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
  }
- template<class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
+ template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
   const U known=std::max<U>(skip(job.band),job.depth);
-  if(job.exact){auto key=job.anchor;if(plan.local_passes)exact_windows(job_index,job,known,prev,marks,out,c);else union_group(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+  if(job.exact){auto key=job.anchor;
+   if(plan.local_passes)exact_windows<MODE>(job_index,job,known,prev,marks,out,c);
+   else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+   else union_group<MODE>(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
-  for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=seam(prev,key);prev=key;j=i+1;
+  for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=0;if constexpr(MODE!=2)h0=seam(prev,key);prev=key;j=i+1;
    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
-    for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off,h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
+    for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off;
+     if constexpr(MODE==2){out.put_byte(v.at_offset(z,off,p));++c.rows;continue;}
+     U h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
+     if constexpr(MODE==1){out.put(row(p,h,v.at_offset(z,off,p)),nullptr,0);++c.rows;continue;}
      uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c);
      out.put(row(p,h,v.at_offset(z,off,p)),side,len);++c.rows;}}
-   else union_group(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+   else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+   else union_group<MODE>(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
@@ -229,7 +343,10 @@ struct Emit {
   // only the claiming lane's pipe, and TilePipe::cat rejects any packet whose header
   // is not slice i, returning after that slice's last packet. Completion order cannot
   // reach the sink, however the queue hands the slices out.
-  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets,side_fd,&side_stats);
+  std::thread cat([&](){U emitted=0;for(U i=0;i<work.size();++i){const auto& z=work[i];U mass=plan.jobs[z.job].rows;need(emitted<mass,"overrun before last tile");const unsigned lane=queue.hold(i,cat_wait,stop);
+    TilePipe::PacketObserver observe;
+    if(band.observe){const U job=z.job;observe=[this,job](const Row* r,U n,const uint8_t* side,U side_bytes){(*band.observe)(job,r,n,side,side_bytes);};}
+    U rows=pipes[lane]->cat(band.tile?band.fd:sink,i,mass-emitted,sink_stats,packets,side_fd,&side_stats,band.observe?&observe:nullptr);
     need(rows>=z.len,"short tile");max_piece_rows=std::max(max_piece_rows,rows);over_queue+=rows>3*2048;emitted+=rows;if(z.last){need(emitted==mass,"tiled range mass mismatch");emitted=0;}
     if(band.tile) band.fd=(*band.tile)(z.job,rows);}need(!emitted,"incomplete last range");});
 #pragma omp parallel num_threads(w)
@@ -240,7 +357,68 @@ struct Emit {
   {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
    std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu waves=%llu ranges=%u slices=%zu lanes=%d units=%llu units_per_lane_mean=%.2f units_per_lane_max=%llu wave_wall=%.6f cat_wait=%.6f refused_job=%u\n",
     (unsigned long long)waves,(unsigned long long)waves,unsigned(lanes),work.size(),w,(unsigned long long)units,double(units)/double(w),(unsigned long long)max_drawn,omp_get_wtime()-wave_start,cat_wait,queue.refused);}}
- void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0,U* witness_reserve=nullptr){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
+ // Direct row admission for one wave.  The ordered slots stay in the arena:
+ // a byte/run prepass prices the exact cuts, then the same ordered slots are
+ // expanded again into final row extents.  No row transport is written.
+ void order_wave_direct(DirectHooks& hooks,U lo,int lanes,const std::vector<U>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks,U& wave_base){
+  need(at.size()==U(lanes)+1,"direct wave lane prefix size");
+  double start=omp_get_wtime();std::vector<DirectTile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
+  for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];
+   if(job.exact){DirectTile t;t.job=lo+j;t.start=at[j];t.len=job.d;t.prev=prev;t.last=true;t.band=hooks.band_of_job(t.job);work.push_back(std::move(t));prev=job.anchor;continue;}
+   const U known=std::max<U>(skip(job.band),job.depth);
+   for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
+    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
+    DirectTile t;t.job=lo+j;t.start=a;t.len=b-a;t.prev=prev;t.last=(b==end);t.band=hooks.band_of_job(t.job);
+    extended_cuts+=b-wanted;work.push_back(std::move(t));prev=last;a=b;}}
+  need(!work.empty() && work.size()<=bound,"direct tile plan reservation");tiles+=work.size();
+  for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
+  const double wave_start=omp_get_wtime();
+  int w=int(std::min<U>(team,work.size()));
+  // Pass 1: exact ordered run-opening bits.  Independent slice claims; no
+  // central cat and no cross-band admission order.
+  SliceQueue prep(work.size());
+#pragma omp parallel num_threads(w)
+  {int lane=omp_get_thread_num();need(omp_get_num_threads()==w,"missing direct prepass lane");
+   for(U i=prep.claim(unsigned(lane));i<work.size();i=prep.claim(unsigned(lane))){auto& z=work[i];Counts c;ByteBits sink;
+    expand<2>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
+    need(sink.rows==c.rows,"direct prepass row count");z.rows=c.rows;z.first_byte=sink.first;z.last_byte=sink.last;z.bits=std::move(sink.bits);}}
+  U at_row=wave_base+(wave_base==0?1:0);
+  for(auto& z:work){z.row_begin=at_row;at_row+=z.rows;}
+  const U wave_rows=at_row-wave_base;
+  need(at_row<=n+1,"direct wave row overflow");
+  const unsigned sentinel=wave_base==0?v.end_predecessor():512;
+  hooks.prepass(work,wave_base,wave_rows,sentinel);
+  // Pass 2: same ordered slots, final rows.  The only data leaving a lane for
+  // another thread is that tile's sideband payload and 4-bit m/shared pairs.
+  hooks.row_pass_begin(wave_base,wave_rows,work.size());
+  const auto& starts=hooks.wave_starts();const auto& first_row=hooks.group_first_row();
+  SliceQueue rows_q(work.size());std::vector<Counts> results(w);
+#pragma omp parallel num_threads(w)
+  {int lane=omp_get_thread_num();need(omp_get_num_threads()==w,"missing direct row lane");
+   for(U i=rows_q.claim(unsigned(lane));i<work.size();i=rows_q.claim(unsigned(lane))){auto& z=work[i];Counts c;
+    DirectRows sink(hooks,z.row_begin,z.rows,n,i,starts,first_row);
+    expand<0>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
+    z.writes=sink.writes;z.bytes=sink.bytes;add(results[lane],c);}}
+  hooks.wave_done();
+  for(int lane=0;lane<w;++lane)add(totals,results[lane]);
+  U writes=0,bytes=0;for(auto& z:work){writes+=z.writes;bytes+=z.bytes;max_piece_rows=std::max(max_piece_rows,z.rows);}
+  sink_stats.writes+=writes;sink_stats.bytes+=bytes;direct_rows+=wave_rows;
+  if(wave_base==0){
+   // Row 0 is the END sentinel.  It is part of band 0's run/cut accounting but
+   // is not produced by a job, so write it explicitly into its final group.
+   Row first=row(n,0,v.end_predecessor());
+   auto it=std::upper_bound(starts.begin(),starts.end(),U(0),[](U value,const std::pair<U,U>& p){return value<p.first;});
+   need(it!=starts.begin(),"direct sentinel group");const U g=(it-1)->second;
+   need(g<first_row.size() && first_row[g]==0,"direct sentinel group origin");
+   pwrite_full(hooks.row_fd(g),&first,sizeof(first),0);hooks.note_group_first(g,unsigned(first.tag&511));
+   ++sink_stats.writes;sink_stats.bytes+=sizeof(first);
+  }
+  wave_base=at_row;
+  std::fprintf(stderr,"PFP_DIRECT_WAVE wave=%llu ranges=%u slices=%zu lanes=%d rows=%llu row_writes=%llu row_bytes=%llu wave_wall=%.6f\n",
+   (unsigned long long)waves,(unsigned(lanes)),work.size(),w,(unsigned long long)wave_rows,
+   (unsigned long long)writes,(unsigned long long)bytes,omp_get_wtime()-wave_start);
+ }
+  void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0,U* witness_reserve=nullptr){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
 
   // The per-band layouts, the tile bookkeeping and the arena all scale with the
   // REAL range count and slot count, which the caller's pre-plan cannot know.
@@ -278,9 +456,14 @@ struct Emit {
   if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
    if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(next_job-1,jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
-  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());
+  if(!next_job && !direct){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());
    if(sideband && side_fd<0){uint32_t frame[2]={1,0};send_bytes(sink,frame,sizeof frame,stop,side_stats);} // END row, no suffix
-   send(sink,&first,1,stop,sink_stats);}
+   send(sink,&first,1,stop,sink_stats);
+   // Transport observers need the sentinel row too: it is row 0 of band 0 and
+   // can open the first run and the first group.  No bytes are changed.
+   if(band.observe)(*band.observe)(0,&first,1,nullptr,0);}
+  need(!direct || (!adopted && !next_job && tiled),"direct row admission starts at the first tiled range");
+  U wave_base=0;
   for(U lo=next_job,hi=lo;lo<through;lo=hi){
    // One job scan sizes this wave's lane prefix. The vector is initially bounded
    // by the team/remaining jobs, then its logical size is the ACTUAL lane count;
@@ -291,10 +474,13 @@ struct Emit {
    int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
    for(int j=0;j<lanes;++j)order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
-   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();if(tiled){order_wave(sink,lo,lanes,at,arena.data(),prev,marks);stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
+   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();
+   if(tiled){if(direct)order_wave_direct(*direct,lo,lanes,at,arena.data(),prev,marks,wave_base);
+    else order_wave(sink,lo,lanes,at,arena.data(),prev,marks);
+    stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
     // Every range of this wave is fully written: the sink prefix is complete and its
     // boundaries are known, so this is a checkpoint point (and the only one).
-    if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}std::vector<Span> edges(lanes);std::vector<std::unique_ptr<Pipe>> pipes;
+    if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}need(!direct,"direct row admission requires tiled emit");std::vector<Span> edges(lanes);std::vector<std::unique_ptr<Pipe>> pipes;
    for(int j=0;j<lanes;++j){edges[j]=prev;prev=jobs[lo+j].exact?jobs[lo+j].anchor:span(arena[at[j+1]-1]);pipes.emplace_back(std::make_unique<Pipe>(stop));}
    // All lanes are live (never a pool queued behind a blocked later range). Cat does no suffix comparisons.
    std::thread cat([&](){for(int j=0;j<lanes;++j)packets+=pipes[j]->cat(sink,jobs[lo+j].rows,sink_stats);});
@@ -303,7 +489,8 @@ struct Emit {
    cat.join();stream_wall+=omp_get_wtime()-ts;for(auto& p:pipes)queue_blocked+=p->blocked;
    for(auto& c:stats)add(totals,c);if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);}
   next_job=through;stop.check();const U done=(adopted?adopted-1:0)+totals.rows;
-  need(sink_stats.bytes==12*(totals.rows+(adopted?0:1)) && (through<jobs.size()?done<n:done==n),"incomplete byte rows");}
+  if(direct)need(direct_rows==totals.rows+(adopted?0:1) && (through<jobs.size()?done<n:done==n),"incomplete direct byte rows");
+  else need(sink_stats.bytes==12*(totals.rows+(adopted?0:1)) && (through<jobs.size()?done<n:done==n),"incomplete byte rows");}
  void run(int sink,U max_slots,U grant,bool tiled=false,bool cache_order=false){prepare(max_slots,grant,tiled,cache_order);emit_to(sink,plan.jobs.size(),tiled);}
 };
 }
