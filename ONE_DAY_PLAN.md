@@ -87,6 +87,34 @@ remains open.
   per-band summaries independently writable/composable, rather than
   pretending more shards fixes a serialized producer.
 
+## 10 GB result and the assembly correction (append)
+
+The K=64, 64-shard pyramid is exact at 10 GB
+(`5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7`) but
+its first full wall was **2,945.27 s (49.09 min)**, not a one-day pacing.
+Stage census: parse 45.7 s, vocab 373.7 s, pfp_rows 1,647.0 s, range
+contexts/writers 286.9 s, balanced fold 29.0 s, assembly 357.0 s. Row-sort
+comparisons grew superlinearly (75.21 B key / 19.84 B text at 10 GB versus
+5.03 B / 1.10 B at 1 GB), and the 120 GB row spool is the expected
+12-bytes-per-position scratch. Receipt:
+`gates/receipts/pfp-scale/balanced-heap-10g/`.
+
+The assembly stage exposed a shape-selection bug: because the 1.25 GB χ
+bitmap fit the 40 GB grant, `chi_witness::select` chose a random bitmap and
+spilled 2.68 B positions into it, costing 357 s. Global bucket sorting took
+the same 356 s because ingestion/sort is per value. The replacement sorts
+each shard's χ fragment independently, then performs a bounded 64-way range
+merge into storage-ordered replay parts. Exact 10 GB assembly fell to
+**100.26 s**, with the same container bytes and a 21.5 GB peak in the
+40 GB-grant geometry. Duplicates and fanout 1..256 are fixture-tested.
+
+This does not clear the rung by itself. The 10 GB full build is being
+re-run on the final commit; no 100 GB launch follows a mere byte-pass.
+The row sort's superlinear comparisons, vocab, context lookup, and the
+external-memory form of the sorted union are the next gating work. Current
+full-stack pace is still roughly four days at Pile scale if these stages
+scaled linearly, and they do not.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
