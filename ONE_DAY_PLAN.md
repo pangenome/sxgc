@@ -64,6 +64,29 @@ remains open.
   LCP-delta bytes from `pfp_rows`, where suffix bytes already exist. Receipt:
   `gates/receipts/machine-law/context-lcp-carry/`.
 
+## Implementation evidence, 2026-12-12/13 night (append)
+
+- **The two wide-K serial tails are repaired and measured.** Balanced
+  adjacent-window merging cut the K=128 context fold from 140.06 s to
+  4.04 s. A max-heap sweep replacement cut the same K=64 row stage's
+  `expand_pipe_s` from 111.94 s to 52.67 s; a randomized 2.4 M-advance
+  oracle proves the heap and scalar sweep transitions identical. Receipt:
+  `gates/receipts/pfp-scale/balanced-heap-1g/`.
+- **Best represented 1 GB shape:** K=64, `-j64 -m4G`, canonical
+  `5aa10baceb00...`, about 187–198 s depending on the shared-host window;
+  5.0 GB parent max RSS, 100.9 MB final context accumulator, 4 s flat
+  balanced fold. K=128 is similar (187.67 s); additional shards are no
+  longer compounding the fold. K=256 mechanics are tested on fixtures but
+  are not being mistaken for a large-corpus memory shape.
+- **The 10 GB run is in progress** at K=64 `-j64 -m40G --range-summaries`
+  against `5f133df3...`. No 100 GB launch follows unless that exits exact
+  and the per-stage shape remains within the scratch and memory budget.
+- **Next implementation seam:** row forwarding/group metadata is still a
+  serial per-band/per-run cost, and route/index construction is visible
+  beside row sorting. The next design pass must make band row files and
+  per-band summaries independently writable/composable, rather than
+  pretending more shards fixes a serialized producer.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
