@@ -1,0 +1,42 @@
+{
+  "L": 64,
+  "avg_cores": 41.53646871263452,
+  "cpu_s": 4168.6,
+  "digest": "87472b028fdfb5aa395f46b1281e8708c078e441727c0c7e9c541fb806e22c31",
+  "digest_note": "SHA-256 over sorted filename,NUL,bytes,NUL for 129 rows/sideband/manifest files; matches retained direct baseline at identical slot geometry",
+  "involuntary_ctx": 7132,
+  "maxrss_kib": 5339004,
+  "mode": "direct",
+  "occupancy": 0.6490073236349144,
+  "proc_io": {
+    "cancelled_write_bytes": 355037184,
+    "rchar": 7626399205,
+    "read_bytes": 32768,
+    "wchar": 16485052112,
+    "write_bytes": 13917200384
+  },
+  "rc": 0,
+  "row_time": {
+    "aligned_s": 4.453847,
+    "count_s": 0.396246,
+    "expand_cpu_s": 1719.891999,
+    "expand_pipe_s": 37.446216,
+    "gather_cpu_s": 564.375228,
+    "order_cpu_s": 957.029874,
+    "order_s": 24.685132,
+    "plan_s": 0.0,
+    "route_cpu_s": 1437.724078,
+    "route_s": 31.153529,
+    "sort_cpu_s": 384.905204
+  },
+  "slot_geometry": {
+    "arena": 4294967264,
+    "base": 40670480,
+    "grant": 4294967296,
+    "slots": 88559113
+  },
+  "sys_s": 125.55,
+  "user_s": 4043.05,
+  "voluntary_ctx": 406493,
+  "wall_s": 100.36
+}

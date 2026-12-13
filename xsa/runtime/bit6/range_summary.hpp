@@ -135,6 +135,14 @@ struct SweepTracker {
         for (int i = 0; i < 256; ++i) { heap_[i] = i; hpos_[i] = i; }
         for (int i = 127; i >= 0; --i) down(i);
     }
+    // Restore an exact checkpoint (a range summary's post-state) and rebuild
+    // the max-heap index from its rr_len.  The heap is derived state; only the
+    // arrays are part of the summary wire format.
+    void set_state(const SweepState& state) {
+        s = state;
+        for (int i = 0; i < 256; ++i) { heap_[i] = i; hpos_[i] = i; }
+        for (int i = 127; i >= 0; --i) down(i);
+    }
     uint64_t witness(uint64_t pos) const { return pos == 0 ? 0 : n_ - pos; }
     bool before(int a, int b) const { return s.rr_len[heap_[a]] > s.rr_len[heap_[b]]; }
     void swap_at(int a, int b) {
@@ -318,7 +326,17 @@ private:
         need(runs_closed_ == runs_opened_, "unclosed run at range boundary");
         w_.rows = rows_; w_.runs = runs_opened_ - group_start_run_;
         w_.first_run_fields = first_run_fields_; w_.last_run_fields = last_run_fields_;
-        w_.sweep = sweep_.s; w_.sample = sample_.s;
+        // Canonicalize the derived state's padding.  SweepState has alignment
+        // padding after `p` (and tail padding); copying the tracker's live
+        // struct would leak uninitialized bytes into a packed Wire and make
+        // two exact producers disagree byte-for-byte for no semantic reason.
+        SweepState sweep_out{};
+        sweep_out.rr_len = sweep_.s.rr_len; sweep_out.rr_pos = sweep_.s.rr_pos;
+        sweep_out.rr_act = sweep_.s.rr_act; sweep_out.m = sweep_.s.m;
+        sweep_out.p = sweep_.s.p; sweep_out.p_sa_last = sweep_.s.p_sa_last;
+        sweep_out.previous_interior = sweep_.s.previous_interior;
+        sweep_out.first = sweep_.s.first;
+        w_.sweep = sweep_out; w_.sample = sample_.s;
         const size_t nf = sample_.fixes.size() - group_fixes_begin_;
         need(nf <= MAX_FIXES, "too many m13 repairs in one range");
         w_.new_fixes = nf;

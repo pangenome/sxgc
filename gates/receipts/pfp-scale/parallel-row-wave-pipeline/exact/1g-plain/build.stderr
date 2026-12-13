@@ -1,0 +1,154 @@
+build --pfp: m11 sampled-SA stride 1/64 (XSA_SA_STRIDE=6)
+build --pfp: SHARD_PROCESSES shards=64 concurrency=64 per_child_share=66076419 total_grant=4294967296 address_space_limit=none shards_in_flight=1 reason=carry_chain
+build --pfp: FOLD shard=0 rows=15696450 acc_rows=15696450 acc_bytes=1341768 tail_sha256=4214d9c6da10e61e53eedc3a0c54e0dc605d17c60521a133d134eb9ad2186d33 payload_sha256=4886c62b8eef7287411cfd30bb078a28de3f880c641c3017819773704a1572e0
+build --pfp: SHARD_PEAK shard=0 rows=15696450 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=1 rows=17385229 acc_rows=33081679 acc_bytes=1870864 tail_sha256=e11f439d73c5c54681621f07359400776a74069877d92be2ce78604a8cd40954 payload_sha256=3c9c0fd81ee3c73c3adafa1ac39e0ed067191c6c1b7cdb2ce8a23857edd352eb
+build --pfp: SHARD_PEAK shard=1 rows=17385229 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=2 rows=15363659 acc_rows=48445338 acc_bytes=3614584 tail_sha256=8e8da59708f8a5ad6ecf0f5474d4aa844c195140c77bb8a4bba5442b3b6a89cb payload_sha256=bde919a9e160beabf53f1975a71cc1190638c0a52e4334eaa9ca4b83ef086779
+build --pfp: SHARD_PEAK shard=2 rows=15363659 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=3 rows=15958652 acc_rows=64403990 acc_bytes=5617024 tail_sha256=4ac00c641222e3921a9ca58f2de04a8d17837a4f4c61e3c2ecca5148a0066b5f payload_sha256=356178f56a53ea1cf1ea594a356b465a4112c3ac52f30f114fb9c7538897644d
+build --pfp: SHARD_PEAK shard=3 rows=15958652 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=4 rows=15125207 acc_rows=79529197 acc_bytes=6881584 tail_sha256=71e90945b6d2531b42b43bd137e04e32b0b125de5d6bf215f9425abe0abdbb48 payload_sha256=816055017eb86dae138f8eb9168b47f78fcda12c41db0347572a78e59acffb05
+build --pfp: SHARD_PEAK shard=4 rows=15125207 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=5 rows=15497878 acc_rows=95027075 acc_bytes=8098536 tail_sha256=c0510ac8f6b3ae97b9197b659cec70a3a30ade148471f0e43b4de460aee8b4d5 payload_sha256=521aff4386a4972e2cef5ed4f56650e7d3c7a39f29e0d0996a87b1d2352b6aef
+build --pfp: SHARD_PEAK shard=5 rows=15497878 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=6 rows=15362957 acc_rows=110390032 acc_bytes=9401680 tail_sha256=d9559dcaae90daca5295bab7e156cb52e6d10c9fbf4fe5f6f8b35203e38e8a96 payload_sha256=4e1d5021dae07f0f140552494f36b14de9c4e8d556be5b802822c96bdb8b7407
+build --pfp: SHARD_PEAK shard=6 rows=15362957 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=7 rows=15497956 acc_rows=125887988 acc_bytes=10672512 tail_sha256=300f2628dfd2c2acbb991a7e54a5941babcf8be41682a118d6cf012ad70b70f7 payload_sha256=b07fca7bb1d75d48fc05ab73998af9cc33089128bd783dcc9afa9cbe22efa0dc
+build --pfp: SHARD_PEAK shard=7 rows=15497956 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=8 rows=15344875 acc_rows=141232863 acc_bytes=11783768 tail_sha256=41505f4e06eba6f59033db3671c70150a8752e74d97698f36fc92888d235872b payload_sha256=18dc623e13896dea9ec71c0e41b1dcd92459710ca657a2a6c9ccc6901da9b4b4
+build --pfp: SHARD_PEAK shard=8 rows=15344875 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=9 rows=15837583 acc_rows=157070446 acc_bytes=12851688 tail_sha256=1f6373435d9449833148562ae70cfcf86eb703fb41e40870bc0bdf6fc7cd509c payload_sha256=d6ce29fe5b18c4d762c7bb8b08f2f504753ea9bdbf6716333832ce4e4668ed80
+build --pfp: SHARD_PEAK shard=9 rows=15837583 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=10 rows=15310037 acc_rows=172380483 acc_bytes=13875384 tail_sha256=acc1d10d5b27641a393bc76b9190f146e8b2ce2e4d52fc680d6c1557c2f54053 payload_sha256=eca254f62535cb98da5e52fde13770dcebe32420097554242d2e884070d0ec2d
+build --pfp: SHARD_PEAK shard=10 rows=15310037 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=11 rows=15860922 acc_rows=188241405 acc_bytes=15509296 tail_sha256=e62fed3faf79858a9e7bfa845f5c43417af8235556f8e07734f5277bec528dee payload_sha256=7622714724cb220bcabb0347b81e178518ece0799cfef9b25d8e3fd29cc102c0
+build --pfp: SHARD_PEAK shard=11 rows=15860922 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=12 rows=15324566 acc_rows=203565971 acc_bytes=17202056 tail_sha256=397f8ecaa237a74c788d7f5906b5151b82fa99e9565dd8ae59e8e45e23960a8d payload_sha256=c6b30ae46758919b875ee0f4b422a3e99e06ee232e2c4b6dc63b987214ecb049
+build --pfp: SHARD_PEAK shard=12 rows=15324566 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=13 rows=15257325 acc_rows=218823296 acc_bytes=18521072 tail_sha256=3501a53a4067c00eb401dc3853e21504e685ed27981cf091c44b5cb1e376cfbe payload_sha256=f0e53c619ce44470c447cfa39d8b2210e5ce7aaab60c8cbf712a66eb244619a7
+build --pfp: SHARD_PEAK shard=13 rows=15257325 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=14 rows=16315081 acc_rows=235138377 acc_bytes=20384144 tail_sha256=2ccf5b544165fa2b55d441df42b990411527d4806ebf3357d67c355e8730d334 payload_sha256=3f485326bcbddd016a47cdc5b52b9c665f225e88d7e93a3d8b08c904bae65071
+build --pfp: SHARD_PEAK shard=14 rows=16315081 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=15 rows=15554155 acc_rows=250692532 acc_bytes=22178344 tail_sha256=b219a61716832f6b9b5c5c8787a227fe4d6deac9f47c9a221ffe40636abb3fca payload_sha256=6aeffcc291d4dc3ecaf829fc72f12eebc2982d4d3b97b4bd88c4a42c55295542
+build --pfp: SHARD_PEAK shard=15 rows=15554155 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=16 rows=15635158 acc_rows=266327690 acc_bytes=24078080 tail_sha256=e40dc1b880a94590e9b150f038ada5a29a668583bbef5b1a3b0075a513b11f06 payload_sha256=289b5de0d21d1ba7ffa181f51f48be443126089ac22694db99ecc178155d1292
+build --pfp: SHARD_PEAK shard=16 rows=15635158 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=17 rows=15741496 acc_rows=282069186 acc_bytes=26099216 tail_sha256=aeeebdb75888a0bf70279978c975f87f8369436464193b3fa33412efe52d4f27 payload_sha256=670fdb3fc59c9a1eefeb11f7223671255e7d4376b5a23ab06b6540581971b0de
+build --pfp: SHARD_PEAK shard=17 rows=15741496 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=18 rows=16611778 acc_rows=298680964 acc_bytes=28107904 tail_sha256=45e396ee4f455aca0b1fb23d32805aaefa8fcdc27eae06535b36b70186508740 payload_sha256=ea1ff01489f6ac027165b9ef21c8124c0be2e8419016b1c1aa4b9c634bd6e78d
+build --pfp: SHARD_PEAK shard=18 rows=16611778 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=19 rows=15315975 acc_rows=313996939 acc_bytes=29842656 tail_sha256=5c08f314463c67610ff6317690cff84e8f0f7832d6d329c1dc32ef6eda8aff0c payload_sha256=f254b3e4f7d1a108d7362de8b60b7393847435e42e45ae78dbf4cc9b9ccc54cb
+build --pfp: SHARD_PEAK shard=19 rows=15315975 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=20 rows=15613802 acc_rows=329610741 acc_bytes=31450376 tail_sha256=197df6ac3856909ddd8e4dc10892b112034b104c12ce4974df766013030b03d4 payload_sha256=3abed220cd25de53b229e9b898a73569c4b72d5fc26c25a9303b266421a19c79
+build --pfp: SHARD_PEAK shard=20 rows=15613802 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=21 rows=15563066 acc_rows=345173807 acc_bytes=33148696 tail_sha256=69400e73ef469f067924ec39dc4542699ead3cd0f4867bec1fc259cc9145936e payload_sha256=73399370f2680f42ea5586b7bda7fc803907f0f1982a36aea04601e302143524
+build --pfp: SHARD_PEAK shard=21 rows=15563066 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=22 rows=15751855 acc_rows=360925662 acc_bytes=34646440 tail_sha256=7937232a21a80c3109320ac8ded833643cc2c16c7aaa595e4c0721a6539216ac payload_sha256=8febebbe8e2d5502d4d291d00a2d73f8dc401713563f0690539f7a03fcaa0988
+build --pfp: SHARD_PEAK shard=22 rows=15751855 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=23 rows=15259011 acc_rows=376184673 acc_bytes=36310072 tail_sha256=8077482d7d430cbc579b27d97beef6c3c3ba2ff800294b891ad64b0721d1ca94 payload_sha256=d4b8b6529d29f3b2d33b281c149d8c5d5888bcd1fea7976dd4b3b93a29272154
+build --pfp: SHARD_PEAK shard=23 rows=15259011 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=24 rows=16143223 acc_rows=392327896 acc_bytes=37890128 tail_sha256=74596f58fd99d42bcb47032762fc7b7650b9225f8fae672adf5483cc7e4bc247 payload_sha256=ddadc7cc4aec75191e650828525ed4a94cfdb7e4d31c7d437f4110e4efbde6e4
+build --pfp: SHARD_PEAK shard=24 rows=16143223 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=25 rows=15556317 acc_rows=407884213 acc_bytes=39557384 tail_sha256=778709545639aa0a51b13d43dcbc05b8e4a4abeadeb60e3d1ba423df4372e02e payload_sha256=f2162c9c800c836b57931c52fe713f0bb580f8bcd96b38b98e7702b30cd00203
+build --pfp: SHARD_PEAK shard=25 rows=15556317 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=26 rows=15320707 acc_rows=423204920 acc_bytes=41141944 tail_sha256=119481d8c6809208b0a248c5eab039fc567e362c0b7b76dd0ff84e91239b7279 payload_sha256=b79d6784325fc4892462721182d6d2f70d024a48cb689a7278b12c475fcd374f
+build --pfp: SHARD_PEAK shard=26 rows=15320707 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=27 rows=15497577 acc_rows=438702497 acc_bytes=42544064 tail_sha256=2f858f48c954af4508911b9e3529b0644a0d03042f2dd0e48552e1f9a1e39284 payload_sha256=43995cb980c86c3c0ffa639e6b6a66a5725853e2b28d0785f4afb39215785662
+build --pfp: SHARD_PEAK shard=27 rows=15497577 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=28 rows=15594285 acc_rows=454296782 acc_bytes=44081576 tail_sha256=da6da20708e14ff0a4d6a7e8084bb5356bd4e73863ef857a7f7af633ffee6e7e payload_sha256=27d2684e109c4c498be22c0d7b804e8212c9c1ba65045db1de5b99b28ec5da70
+build --pfp: SHARD_PEAK shard=28 rows=15594285 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=29 rows=15755264 acc_rows=470052046 acc_bytes=45778776 tail_sha256=293680c470ba16d1f17268d8a4bc2f6dba034d402ab449e911a042d029a0912f payload_sha256=47c4f31613bd3c59542a23f69faf97e1e051a5abeae9f4dae5c7eda42f9f7cb6
+build --pfp: SHARD_PEAK shard=29 rows=15755264 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=30 rows=15422429 acc_rows=485474475 acc_bytes=47300816 tail_sha256=f0643adcbdaf0df956709fbd6e7db538b7bea4e64e35258cc21675138344dddf payload_sha256=bf4d44532abcdbd307a50dc33b04195cd05ff522ffb2eebe96201a3eee76cfbe
+build --pfp: SHARD_PEAK shard=30 rows=15422429 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=31 rows=16169047 acc_rows=501643522 acc_bytes=48937136 tail_sha256=00ac52182a6d5950f79047a81ce26b7da2d665c16f36a3ed34e15d3dd2f88291 payload_sha256=54fa8e1627d666e1a23857441d8b86ada430694721d455177c3c4612183cefb5
+build --pfp: SHARD_PEAK shard=31 rows=16169047 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=32 rows=15382521 acc_rows=517026043 acc_bytes=50465320 tail_sha256=039caf5bc793fd673b18bc823d36c99b573d243a48f829f028ae995241bb3626 payload_sha256=16f92a12d0434554a122ad9b4247638485b220e04b021a03a84d4459233e7c39
+build --pfp: SHARD_PEAK shard=32 rows=15382521 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=33 rows=15164221 acc_rows=532190264 acc_bytes=52220424 tail_sha256=8040a06cd8ffb217bf25f4f0c68f24af88650186dd801babdfd173f4ed870a68 payload_sha256=e1e9c87eb3560c9866a40df9633ec29bf01746a5752b1b7a14517073ace2cec3
+build --pfp: SHARD_PEAK shard=33 rows=15164221 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=34 rows=16031782 acc_rows=548222046 acc_bytes=53709864 tail_sha256=6b89f79c3ab2ad3b26a67a34fd70053134c5085a609d829e8f4f91ee2ff7c9ce payload_sha256=32e124583e148455ece009f7d4645348357b7ae72ba909c0b8a6da777f6aafc3
+build --pfp: SHARD_PEAK shard=34 rows=16031782 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=35 rows=14967786 acc_rows=563189832 acc_bytes=55309752 tail_sha256=f3b765aa841118daa4844594cafd0e581273c36daffd9a6760bf225b54349f53 payload_sha256=5640258aec46bc0ed798b18b6f77ffb6985990ae5e44d95108f73f488d698299
+build --pfp: SHARD_PEAK shard=35 rows=14967786 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=36 rows=15808049 acc_rows=578997881 acc_bytes=56988496 tail_sha256=daf1e82d74058ff2894af5e0a1c246f55ada896a413525d4a2f7d46f1268f19f payload_sha256=38dfb61a513a245d4a757b559d32637a4d34fb7ba757f275bdef7ee35c4a73a6
+build --pfp: SHARD_PEAK shard=36 rows=15808049 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=37 rows=15788201 acc_rows=594786082 acc_bytes=58304416 tail_sha256=e0b033b49c5bce25b8237a0b23211c0ad982fd61685045c422891109886b38b5 payload_sha256=5d013da217fc86277c9329bdce9b2f7bde5544931b7753da879e94147dfff010
+build --pfp: SHARD_PEAK shard=37 rows=15788201 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=38 rows=15848933 acc_rows=610635015 acc_bytes=59989112 tail_sha256=5a2b82f0d6fd930a9901e7ecb3df71b2746502427d5689f79b82cc844fdc4114 payload_sha256=068e370203a47a4e0a18a529a78057277c8fc9f4f20f0802996c8014a88e858d
+build --pfp: SHARD_PEAK shard=38 rows=15848933 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=39 rows=15197440 acc_rows=625832455 acc_bytes=61787648 tail_sha256=f98035bb5b18e0dc8232e9fa6e612c924cf6934b93d8b73355b8785a26cb1c31 payload_sha256=3497c649a4a9abce5b9286f9da67f9de2132e186f5649ef95cc4c484b2ac4d4f
+build --pfp: SHARD_PEAK shard=39 rows=15197440 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=40 rows=15524541 acc_rows=641356996 acc_bytes=63530248 tail_sha256=9cbb6ddfdc12b9d4fa162315155d74754cb5839dfb8441e96f1ee0a6bdc2a2e4 payload_sha256=2ab2ecb0d512356a473cfc7d5694dca1ff52899c500b22570154eb8fef2e812a
+build --pfp: SHARD_PEAK shard=40 rows=15524541 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=41 rows=15565569 acc_rows=656922565 acc_bytes=65208392 tail_sha256=44c38befc5d54b34890adfa51cc66572c98595c9cb057a9f9c66e8858fc8f412 payload_sha256=bd509cc7f72fc1f1490f746d31e273e88fe874818d48b07443146ae46327d9c8
+build --pfp: SHARD_PEAK shard=41 rows=15565569 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=42 rows=15608468 acc_rows=672531033 acc_bytes=66871136 tail_sha256=2d7df941bfbdc1812113e725aae1544d5d1ef6d26c09994cd165a5da85196448 payload_sha256=a6543f3e6e212489240804c9a0412e2d351b9383be04f110bda8c0c7fdcb6d18
+build --pfp: SHARD_PEAK shard=42 rows=15608468 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=43 rows=15787064 acc_rows=688318097 acc_bytes=68506024 tail_sha256=861b5b5f66e9328c7430a122c6e5fb00858d8f04e2c97ef546e554723c4efd08 payload_sha256=4fc9aed7341f614cb48d07684bc3b5b7ad6f0b2c90b05fcecb1f98ed9935920a
+build --pfp: SHARD_PEAK shard=43 rows=15787064 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=44 rows=15309242 acc_rows=703627339 acc_bytes=70147664 tail_sha256=7b70088467ad900419dfdec7ddabb8188359971fcf4478ad841c87be8b940370 payload_sha256=e5ae4ae28fe1af4eb5368f2b1cebb2bfcb2abd3bc34e61bc28b748cdfb9d09c8
+build --pfp: SHARD_PEAK shard=44 rows=15309242 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=45 rows=15652768 acc_rows=719280107 acc_bytes=71860216 tail_sha256=80bd98f5a24820dea6bf4db9de299208266ddbb7fa4342d1e526b33007b2cd17 payload_sha256=619944281dc255adaa0521159b2d2506ef4f9a570819416765b3f1e0363a52f5
+build --pfp: SHARD_PEAK shard=45 rows=15652768 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=46 rows=16011732 acc_rows=735291839 acc_bytes=73467688 tail_sha256=ef3b5337184a04ec1235e8161ac34609ee3b19a6aa577cf08b8c0c4040663d4e payload_sha256=28b00e5ca2dbc4973d03935572077507f8fd82786e9929fdb7f5dd487d545489
+build --pfp: SHARD_PEAK shard=46 rows=16011732 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=47 rows=15410126 acc_rows=750701965 acc_bytes=75033248 tail_sha256=c7e92aca96dfaccdce438bc76c395b46c5d9391120bef13cd8e179c23fff2e58 payload_sha256=96ce166eb68f6e7723ad723a675a23afc41002399afb76e6e8cec26c47ee0a3c
+build --pfp: SHARD_PEAK shard=47 rows=15410126 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=48 rows=15580959 acc_rows=766282924 acc_bytes=76677592 tail_sha256=d6d978996cd8a478ed681645f8f146b81aab5bcf6a2aa8e9a029cdf832f9cd67 payload_sha256=979f8df01f8a46205c616bae46a879fca3201e94be70fc2ab544cf304b4ddacb
+build --pfp: SHARD_PEAK shard=48 rows=15580959 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=49 rows=15919392 acc_rows=782202316 acc_bytes=78271944 tail_sha256=2efdf5715fe58f76436cf8864787c3c13c299b7e2cdaf6db512d941be01b751e payload_sha256=15e9e430f2d500ac78d548c8a29c24f0190537d08f010e5c7ce3dd40c2ae1608
+build --pfp: SHARD_PEAK shard=49 rows=15919392 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=50 rows=15181897 acc_rows=797384213 acc_bytes=79987384 tail_sha256=551fbe7eb365085fe74ab7d6eed82ab784945aa89e98f3bfb5790a58aca00fc6 payload_sha256=d2ffc1c62258ab1fc2c40292e879266e7e612b355a5dbf60e83dc22de603075f
+build --pfp: SHARD_PEAK shard=50 rows=15181897 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=51 rows=15686442 acc_rows=813070655 acc_bytes=81597360 tail_sha256=5e3f9ffc718db6bc3067f2e339de2b2987098c4c569d0f5364715054ed1ff713 payload_sha256=4a88e4552df65c5b0e076d3b0cb8e42a9f47197db12e95e400b9c26325f41d24
+build --pfp: SHARD_PEAK shard=51 rows=15686442 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=52 rows=15754115 acc_rows=828824770 acc_bytes=83285192 tail_sha256=421bf8a01671bee29f0bbcf6287d171435895674f7c5f99359824c10b865e0d1 payload_sha256=76c1b46f96d92d3d300f2898e3184021cf79221ec8fd72d886fd5eeb0678be4b
+build --pfp: SHARD_PEAK shard=52 rows=15754115 ctx_kb=756596 writer_kb=756596 shard_kb=1513192
+build --pfp: FOLD shard=53 rows=15497835 acc_rows=844322605 acc_bytes=84821168 tail_sha256=cdaa7842f2b9214246ef861da0aabb03ca541300c4968eaa752ed79e144986d2 payload_sha256=d0a013185aa1226ecd201fbb89d76e87263aaf1ca0837178ac06cb246317df7a
+build --pfp: SHARD_PEAK shard=53 rows=15497835 ctx_kb=768232 writer_kb=768232 shard_kb=1536464
+build --pfp: FOLD shard=54 rows=15204581 acc_rows=859527186 acc_bytes=86422608 tail_sha256=c009d0736e288a08bd845febc3bd1e46daa8774f4d2978ba71717942156f8022 payload_sha256=14bd26ca325dc497ea9225efe8c740cf4b6af7373453df9e2f05d0eede7b699e
+build --pfp: SHARD_PEAK shard=54 rows=15204581 ctx_kb=791684 writer_kb=791684 shard_kb=1583368
+build --pfp: FOLD shard=55 rows=15707484 acc_rows=875234670 acc_bytes=88074112 tail_sha256=c53da4653cc7e0348aa92599270e09943bce6f4f4fd4aa173d20b63f4c5434d1 payload_sha256=89b1005fe916ccaa2493549cdb2a12881f5e7d7976a1b2d444b21bc0c08213b7
+build --pfp: SHARD_PEAK shard=55 rows=15707484 ctx_kb=802756 writer_kb=802756 shard_kb=1605512
+build --pfp: FOLD shard=56 rows=15820449 acc_rows=891055119 acc_bytes=89745464 tail_sha256=4fcf5b7486eee628861ac15503763be30e8703b3061312c4bc813a0853e0af4c payload_sha256=0c15bdc5f26b5a6202214f4d5daf9e0bbd54a976c6479742cd586ca49666644e
+build --pfp: SHARD_PEAK shard=56 rows=15820449 ctx_kb=816560 writer_kb=816560 shard_kb=1633120
+build --pfp: FOLD shard=57 rows=15749607 acc_rows=906804726 acc_bytes=90933264 tail_sha256=be2ad6e330f61070974857a76487806e0a2520a121d76fa3d8e37205946108f9 payload_sha256=924005c87b3972a6a1a3ef591e583ab0edbbd18133bed12a5e205337d679ef58
+build --pfp: SHARD_PEAK shard=57 rows=15749607 ctx_kb=830032 writer_kb=830032 shard_kb=1660064
+build --pfp: FOLD shard=58 rows=15450131 acc_rows=922254857 acc_bytes=92353880 tail_sha256=80261a769615a5bc1aa0e36379dba1741fe95f87f108a66ef59f98cd886821aa payload_sha256=0529920ca1e95aa1f83c22c43697761eb67cf010403a81df476de96e41fe6a21
+build --pfp: SHARD_PEAK shard=58 rows=15450131 ctx_kb=837008 writer_kb=837008 shard_kb=1674016
+build --pfp: FOLD shard=59 rows=15474786 acc_rows=937729643 acc_bytes=94015224 tail_sha256=ea869b3b12d4b7d2db0e370e4643cd527c0d39700b87b840304c410c4c85def2 payload_sha256=8239a7886b3eca5c6ccba4cc33ce1bce0dbb0a3f2dc35d9412e0e29b5e90045b
+build --pfp: SHARD_PEAK shard=59 rows=15474786 ctx_kb=846560 writer_kb=846560 shard_kb=1693120
+build --pfp: FOLD shard=60 rows=15885602 acc_rows=953615245 acc_bytes=95767216 tail_sha256=f23d4d30c370b8131bf714e5a7ad7223b015d818cf9ee913ca2e3327dceb6858 payload_sha256=635e0bb9aa6d3f1f17eb525704d375edfc9fd4c2560a3bd542cf59e1c00d4ca5
+build --pfp: SHARD_PEAK shard=60 rows=15885602 ctx_kb=860144 writer_kb=860144 shard_kb=1720288
+build --pfp: FOLD shard=61 rows=15585931 acc_rows=969201176 acc_bytes=97393432 tail_sha256=1401a6e2289e0c3a8707f154be58a104f31ebd58da7a23b84c428cd5114af315 payload_sha256=bf128bf7114c2dbe23a9132afb87c9d9cdc22145ddbf4cfb021c13caf3915820
+build --pfp: SHARD_PEAK shard=61 rows=15585931 ctx_kb=874660 writer_kb=874660 shard_kb=1749320
+build --pfp: FOLD shard=62 rows=15838267 acc_rows=985039443 acc_bytes=99226240 tail_sha256=15809cef49639773a9fdc8e3f23dec83182072a1e5bacd291a2e267e6fa1a131 payload_sha256=605140a67eb0cc0c01be0f9f4ef2f4ce7ac3b513c99baf978859a99c55de5d38
+build --pfp: SHARD_PEAK shard=62 rows=15838267 ctx_kb=886412 writer_kb=886412 shard_kb=1772824
+build --pfp: FOLD shard=63 rows=14961223 acc_rows=1000000666 acc_bytes=100925264 tail_sha256=169b272065125934fab578168b714fd85824229eddd0049596ede72b5c843f6e payload_sha256=a2b072077ce9664841349af9023d702da7007f7a4c05c3b3f178a6650446abe3
+build --pfp: SHARD_PEAK shard=63 rows=14961223 ctx_kb=900956 writer_kb=900956 shard_kb=1801912
+build --pfp: SHARD_MEMORY shards=64 concurrency=64 per_child_share=66076419 total_grant=4294967296 max_shard_kb=1801912 shard_peak_sum_kb=98629184 rerun=64 adopted=0
+	Command being timed: "env XSA_PFP_ROW_FUNNEL=direct XSA_IDENTITY=final-direct-plain xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /tmp/final-product-plain/scratch -o /tmp/final-product-plain/index -j 64 -m 4G --shards 64"
+	User time (seconds): 4443.17
+	System time (seconds): 335.59
+	Percent of CPU this job got: 1488%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:21.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5370768
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 547218
+	Minor (reclaiming a frame) page faults: 5890606
+	Voluntary context switches: 965300
+	Involuntary context switches: 8920
+	Swaps: 0
+	File system inputs: 2451344
+	File system outputs: 53931424
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

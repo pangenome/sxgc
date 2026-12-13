@@ -1,0 +1,137 @@
+PFP_ROW_MARKS parse_positions=31784026 lanes=8 marks_bytes_per_lane=4036088 marks_bytes_total=32288704 backing=scratch
+PFP_ROWS_FLOOR phase=preplan anonymous_bytes=7151452 view_controls=4320 stripes=448 bands=48 layouts=640 planner=2359296 pipes=591808 radix=4194304 minimum_slots=48 tile_controls=540 grant=4294967296
+PFP_ROW_ARENA base=7151344 slots=89256861 arena=4294967272 grant=4294967296
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=9 want=65536
+PFP_PAYLOAD path=/home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/cols/postings fresh_name=0 extent=1165778128
+PFP_ROWS_FLOOR phase=route anonymous_bytes=137024 view_controls=4320 stripes=448 bands=8640 layouts=115200 histogram=0 extent_map=0 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=176112 view_controls=4320 stripes=448 bands=9072 layouts=120960 histogram=32896 extent_map=0 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=178240 view_controls=4320 stripes=448 bands=9216 layouts=122880 histogram=32896 extent_map=64 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=181056 view_controls=4320 stripes=448 bands=9408 layouts=125440 histogram=32896 extent_map=128 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=183872 view_controls=4320 stripes=448 bands=9600 layouts=128000 histogram=32896 extent_map=192 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=183936 view_controls=4320 stripes=448 bands=9600 layouts=128000 histogram=32896 extent_map=256 encoder_decode=8416 grant=4294967296
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=13276299 target=5578554 max_child=12322389 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=184000 view_controls=4320 stripes=448 bands=9600 layouts=128000 histogram=32896 extent_map=320 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=189568 view_controls=4320 stripes=448 bands=9984 layouts=133120 histogram=32896 extent_map=384 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195136 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=448 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195200 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=512 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195264 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=576 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195328 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=640 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195392 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=704 encoder_decode=8416 grant=4294967296
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=8639840 target=5578554 max_child=8248653 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195456 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=768 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195520 view_controls=4320 stripes=448 bands=10368 layouts=138240 histogram=32896 extent_map=832 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=206592 view_controls=4320 stripes=448 bands=11136 layouts=148480 histogram=32896 extent_map=896 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217664 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=960 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217728 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1024 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217792 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1088 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217856 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1152 encoder_decode=8416 grant=4294967296
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=6475443 target=5578554 max_child=6263892 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217920 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1216 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=217984 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1280 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=218048 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1344 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=218112 view_controls=4320 stripes=448 bands=11904 layouts=158720 histogram=32896 extent_map=1408 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=240256 view_controls=4320 stripes=448 bands=13440 layouts=179200 histogram=32896 extent_map=1536 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=283680 view_controls=4320 stripes=448 bands=16416 layouts=219520 histogram=32896 extent_map=1664 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=283744 view_controls=4320 stripes=448 bands=16416 layouts=219520 histogram=32896 extent_map=1728 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=283808 view_controls=4320 stripes=448 bands=16416 layouts=219520 histogram=32896 extent_map=1792 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=284608 view_controls=4320 stripes=448 bands=16512 layouts=220160 histogram=32896 extent_map=1856 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=284736 view_controls=4320 stripes=448 bands=16512 layouts=220160 histogram=32896 extent_map=1984 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=285120 view_controls=4320 stripes=448 bands=16512 layouts=220160 histogram=32896 extent_map=2368 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=373312 view_controls=4320 stripes=448 bands=22656 layouts=302080 histogram=32896 extent_map=2496 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=374848 view_controls=4320 stripes=448 bands=22848 layouts=303360 histogram=32896 extent_map=2560 encoder_decode=8416 grant=4294967296
+PFP_ROWS_FLOOR phase=route anonymous_bytes=550048 view_controls=4320 stripes=448 bands=34848 layouts=465280 histogram=32896 extent_map=3840 encoder_decode=8416 grant=4294967296
+PFP_RADIX w=26 buckets=33006 ranges=278 max_bucket=5523234 depth_passes=25 grant=4294967296 dictionary=25336659 census_bytes=2456901660 census_s=17.456562 refined_offsets=580543099 census_posting_bytes=660194208 posting_extent=1235559568 posting_peak=1235559568 source=rank_view_heads root_offsets=938179281 root_census_s=2.967706 census_unit=logical_key_bytes max_depth_used=26 multiword_buckets=1 target=5578554
+PFP_CONTEXT_SIDEBAND mode=shards glob=/home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/out/sideband.%d header_bytes=32 basis=LCP_delta_need9 text_at_calls=0 source=forward_stream
+PFP_POSTING_RAM bytes=1235562496 limit=2143908012 extent=1235559568
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=7342028 view_controls=4320 stripes=448 bands=13344 layouts=177920 planner=2359296 pipes=591808 radix=4194304 minimum_slots=48 tile_controls=540 grant=4294967296
+PFP_SHARD_PLAN r=0 jobs=0..73 first_row=0 end_row=126192312
+PFP_SHARD_PLAN r=1 jobs=73..104 first_row=126192312 end_row=250925813
+PFP_SHARD_PLAN r=2 jobs=104..132 first_row=250925813 end_row=377219336
+PFP_SHARD_PLAN r=3 jobs=132..164 first_row=377219336 end_row=506194109
+PFP_SHARD_PLAN r=4 jobs=164..190 first_row=506194109 end_row=625831714
+PFP_SHARD_PLAN r=5 jobs=190..218 first_row=625831714 end_row=750698980
+PFP_SHARD_PLAN r=6 jobs=218..246 first_row=750698980 end_row=879330654
+PFP_SHARD_PLAN r=7 jobs=246..278 first_row=879330654 end_row=1000000666
+PFP_ORDER_WAVE wave=1 waves=1 ranges=8 slices=7495 lanes=8 units=11633731 units_per_lane_mean=1454216.38 units_per_lane_max=1525188 wave_wall=1.405101 cat_wait=0.000791 refused_job=8
+PFP_ORDER_WAVE wave=2 waves=2 ranges=8 slices=152 lanes=8 units=226210 units_per_lane_mean=28276.25 units_per_lane_max=32259 wave_wall=0.010275 cat_wait=0.000012 refused_job=8
+PFP_ORDER_WAVE wave=3 waves=3 ranges=8 slices=110 lanes=8 units=163730 units_per_lane_mean=20466.25 units_per_lane_max=23068 wave_wall=0.007446 cat_wait=0.000009 refused_job=8
+PFP_ORDER_WAVE wave=4 waves=4 ranges=8 slices=4180 lanes=8 units=6437399 units_per_lane_mean=804674.88 units_per_lane_max=920973 wave_wall=0.333494 cat_wait=0.000299 refused_job=8
+PFP_ORDER_WAVE wave=5 waves=5 ranges=8 slices=1545 lanes=8 units=2401772 units_per_lane_mean=300221.50 units_per_lane_max=325230 wave_wall=0.181477 cat_wait=0.000118 refused_job=8
+PFP_ORDER_WAVE wave=6 waves=6 ranges=8 slices=3926 lanes=8 units=6207338 units_per_lane_mean=775917.25 units_per_lane_max=869311 wave_wall=0.605195 cat_wait=0.000288 refused_job=8
+PFP_ORDER_WAVE wave=7 waves=7 ranges=8 slices=20743 lanes=8 units=32169522 units_per_lane_mean=4021190.25 units_per_lane_max=4176033 wave_wall=3.828339 cat_wait=0.002103 refused_job=8
+PFP_ORDER_WAVE wave=8 waves=8 ranges=8 slices=17933 lanes=8 units=28349047 units_per_lane_mean=3543630.88 units_per_lane_max=3746971 wave_wall=3.830531 cat_wait=0.001921 refused_job=8
+PFP_ORDER_WAVE wave=9 waves=9 ranges=8 slices=17796 lanes=8 units=27950583 units_per_lane_mean=3493822.88 units_per_lane_max=3684996 wave_wall=3.682882 cat_wait=0.002291 refused_job=8
+PFP_ORDER_WAVE wave=10 waves=10 ranges=8 slices=16548 lanes=8 units=26111552 units_per_lane_mean=3263944.00 units_per_lane_max=3466555 wave_wall=3.664771 cat_wait=0.001863 refused_job=8
+PFP_ORDER_WAVE wave=11 waves=11 ranges=8 slices=11179 lanes=8 units=17912236 units_per_lane_mean=2239029.50 units_per_lane_max=2364416 wave_wall=2.693170 cat_wait=0.001096 refused_job=8
+PFP_ORDER_WAVE wave=12 waves=12 ranges=8 slices=21326 lanes=8 units=33182157 units_per_lane_mean=4147769.62 units_per_lane_max=4300036 wave_wall=3.870459 cat_wait=0.002111 refused_job=8
+PFP_ORDER_WAVE wave=13 waves=13 ranges=8 slices=27533 lanes=8 units=42530758 units_per_lane_mean=5316344.75 units_per_lane_max=5581668 wave_wall=4.339980 cat_wait=0.002745 refused_job=8
+PFP_ORDER_WAVE wave=14 waves=14 ranges=8 slices=28500 lanes=8 units=44094521 units_per_lane_mean=5511815.12 units_per_lane_max=5792447 wave_wall=5.067979 cat_wait=0.003283 refused_job=8
+PFP_ORDER_WAVE wave=15 waves=15 ranges=8 slices=16371 lanes=8 units=25345534 units_per_lane_mean=3168191.75 units_per_lane_max=3236779 wave_wall=3.091511 cat_wait=0.001743 refused_job=8
+PFP_ORDER_WAVE wave=16 waves=16 ranges=8 slices=19521 lanes=8 units=30357892 units_per_lane_mean=3794736.50 units_per_lane_max=3889702 wave_wall=3.748633 cat_wait=0.002124 refused_job=8
+PFP_ORDER_WAVE wave=17 waves=17 ranges=8 slices=22058 lanes=8 units=34313886 units_per_lane_mean=4289235.75 units_per_lane_max=4447335 wave_wall=4.272728 cat_wait=0.002019 refused_job=8
+PFP_ORDER_WAVE wave=18 waves=18 ranges=8 slices=19256 lanes=8 units=30002338 units_per_lane_mean=3750292.25 units_per_lane_max=3867761 wave_wall=3.745514 cat_wait=0.001866 refused_job=8
+PFP_ORDER_WAVE wave=19 waves=19 ranges=8 slices=17696 lanes=8 units=27642111 units_per_lane_mean=3455263.88 units_per_lane_max=3601912 wave_wall=3.650997 cat_wait=0.002040 refused_job=8
+PFP_ORDER_WAVE wave=20 waves=20 ranges=8 slices=21899 lanes=8 units=34013643 units_per_lane_mean=4251705.38 units_per_lane_max=4446886 wave_wall=4.142412 cat_wait=0.002237 refused_job=8
+PFP_ORDER_WAVE wave=21 waves=21 ranges=8 slices=21123 lanes=8 units=32748845 units_per_lane_mean=4093605.62 units_per_lane_max=4220531 wave_wall=4.079243 cat_wait=0.002212 refused_job=8
+PFP_ORDER_WAVE wave=22 waves=22 ranges=8 slices=21277 lanes=8 units=33219115 units_per_lane_mean=4152389.38 units_per_lane_max=4298835 wave_wall=4.017439 cat_wait=0.002247 refused_job=8
+PFP_ORDER_WAVE wave=23 waves=23 ranges=8 slices=20980 lanes=8 units=32649130 units_per_lane_mean=4081141.25 units_per_lane_max=4202907 wave_wall=4.062526 cat_wait=0.002069 refused_job=8
+PFP_ORDER_WAVE wave=24 waves=24 ranges=8 slices=22629 lanes=8 units=35055205 units_per_lane_mean=4381900.62 units_per_lane_max=4569030 wave_wall=4.146796 cat_wait=0.002102 refused_job=8
+PFP_ORDER_WAVE wave=25 waves=25 ranges=8 slices=23861 lanes=8 units=36965880 units_per_lane_mean=4620735.00 units_per_lane_max=4822901 wave_wall=4.462520 cat_wait=0.002429 refused_job=8
+PFP_ORDER_WAVE wave=26 waves=26 ranges=8 slices=18767 lanes=8 units=29104668 units_per_lane_mean=3638083.50 units_per_lane_max=3779335 wave_wall=3.581827 cat_wait=0.001728 refused_job=8
+PFP_ORDER_WAVE wave=27 waves=27 ranges=8 slices=22672 lanes=8 units=35211532 units_per_lane_mean=4401441.50 units_per_lane_max=4581171 wave_wall=4.162240 cat_wait=0.001957 refused_job=8
+PFP_ORDER_WAVE wave=28 waves=28 ranges=8 slices=21518 lanes=8 units=33458751 units_per_lane_mean=4182343.88 units_per_lane_max=4308229 wave_wall=4.076343 cat_wait=0.002112 refused_job=8
+PFP_ORDER_WAVE wave=29 waves=29 ranges=8 slices=19728 lanes=8 units=30617348 units_per_lane_mean=3827168.50 units_per_lane_max=3969371 wave_wall=3.625395 cat_wait=0.001811 refused_job=8
+PFP_ORDER_WAVE wave=30 waves=30 ranges=8 slices=23707 lanes=8 units=36876859 units_per_lane_mean=4609607.38 units_per_lane_max=4842692 wave_wall=4.548431 cat_wait=0.002481 refused_job=8
+PFP_ORDER_WAVE wave=31 waves=31 ranges=8 slices=21952 lanes=8 units=34082896 units_per_lane_mean=4260362.00 units_per_lane_max=4406734 wave_wall=4.162688 cat_wait=0.002257 refused_job=8
+PFP_ORDER_WAVE wave=32 waves=32 ranges=8 slices=11835 lanes=8 units=18628417 units_per_lane_mean=2328552.12 units_per_lane_max=2449336 wave_wall=2.515780 cat_wait=0.001211 refused_job=8
+PFP_ORDER_WAVE wave=33 waves=33 ranges=8 slices=19653 lanes=8 units=30521026 units_per_lane_mean=3815128.25 units_per_lane_max=3956823 wave_wall=3.619807 cat_wait=0.001820 refused_job=8
+PFP_ORDER_WAVE wave=34 waves=34 ranges=8 slices=22829 lanes=8 units=35400476 units_per_lane_mean=4425059.50 units_per_lane_max=4611061 wave_wall=4.178426 cat_wait=0.002192 refused_job=8
+PFP_ORDER_WAVE wave=35 waves=35 ranges=6 slices=14658 lanes=8 units=22593173 units_per_lane_mean=2824146.62 units_per_lane_max=2953522 wave_wall=2.204174 cat_wait=0.001465 refused_job=8
+PFP_SIDEBAND_TRANSPORT frames=622704 frame_bytes=451102002 row_pass_bytes=0 source=forward_stream
+PFP_FUNNEL mode=parallel bands=8 rows=1000000666 runs=368036627 transport_bytes=12000007992 run_table_bytes=2024525 grid_points=359411 cuts=7 moved_cuts=7 transport_wait_s=269.145938 plan_s=0.023903 output_sum_s=25.922098 output_max_s=3.604171 lane_buffers_bytes=5570560 at_64_lanes_buffers_bytes=356515840
+PFP_SHARD_SPLIT shards=8 groups=8 rows=1000000666 runs=368036627 m1_block_runs=1024 moved_cuts=7 max_rows_moved=3378 cut_inside_run=0 manifest=/home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/out/bands.json io_bytes=12000007992
+PFP_SHARD_GROUP g=0 first_row=0 rows=126193461 first_run=0 fresh=1 runs=69775360 first_byte=30 intended_row=126192312 dev_from_intended=+1149 share=125000083 dev_from_share=+1193378
+PFP_SHARD_GROUP g=1 first_row=126193461 rows=124735730 first_run=69775360 fresh=1 runs=77659136 first_byte=45 intended_row=250925813 dev_from_intended=+3378 share=125000083 dev_from_share=-264353
+PFP_SHARD_GROUP g=2 first_row=250929191 rows=126291595 first_run=147434496 fresh=1 runs=37322752 first_byte=9 intended_row=377219336 dev_from_intended=+1450 share=125000083 dev_from_share=+1291512
+PFP_SHARD_GROUP g=3 first_row=377220786 rows=128973558 first_run=184757248 fresh=1 runs=47156224 first_byte=83 intended_row=506194109 dev_from_intended=+235 share=125000083 dev_from_share=+3973475
+PFP_SHARD_GROUP g=4 first_row=506194344 rows=119638111 first_run=231913472 fresh=1 runs=29732864 first_byte=102 intended_row=625831714 dev_from_intended=+741 share=125000083 dev_from_share=-5361972
+PFP_SHARD_GROUP g=5 first_row=625832455 rows=124869510 first_run=261646336 fresh=1 runs=32202752 first_byte=98 intended_row=750698980 dev_from_intended=+2985 share=125000083 dev_from_share=-130573
+PFP_SHARD_GROUP g=6 first_row=750701965 rows=128629032 first_run=293849088 fresh=1 runs=43960320 first_byte=115 intended_row=879330654 dev_from_intended=+343 share=125000083 dev_from_share=+3628949
+PFP_SHARD_GROUP g=7 first_row=879330997 rows=120669669 first_run=337809408 fresh=1 runs=30227219 first_byte=105 intended_row=1000000666 dev_from_intended=+0 share=125000083 dev_from_share=-4330414
+PFP_SHARD_DEV max_rows_moved=3378 max_dev_from_share=5361972 share=125000083 shards=8 grid_runs=1024
+PFP_SHARD b=0 first_row=0 end_row=126192312 first_run=0
+PFP_SHARD b=1 first_row=126192312 end_row=250925813 first_run=69774722
+PFP_SHARD b=2 first_row=250925813 end_row=377219336 first_run=147433517
+PFP_SHARD b=3 first_row=377219336 end_row=506194109 first_run=184756494
+PFP_SHARD b=4 first_row=506194109 end_row=625831714 first_run=231913335
+PFP_SHARD b=5 first_row=625831714 end_row=750698980 first_run=261646228
+PFP_SHARD b=6 first_row=750698980 end_row=879330654 first_run=293848212
+PFP_SHARD b=7 first_row=879330654 end_row=1000000666 first_run=337809113
+PFP_CONTEXT_SIDEBAND_EMIT bytes=446120370 rows=175037798 slot_bytes=446120305 common_bytes=65 key_bytes=0 bytes_per_row=0.4461 input_rows=1000000666 text_at_calls=0
+PFP_ROW_TIME aligned_s=7.847075 count_s=2.967706 plan_s=0.004396 route_s=50.354887 route_cpu_s=291.920741 order_s=144.209990 order_cpu_s=700.427886 expand_pipe_s=123.683541 expand_cpu_s=951.408204 gather_cpu_s=299.650485 sort_cpu_s=389.099585 key_cmp=6431720610 text_cmp=1394567349 waves=35 tiles=602956
+PFP_ROW_TRANSPORT sink_writes=622704 sink_bytes=12000007992 sink_send_s=13.522873 sink_wait_s=66.081733 lane_queue_blocked_s=30.760147
+PFP_ROWS parse_positions=31784026 phrases=25336659 offsets=938179281 emit_fixed=7151344 slots=89256861 ranges=278 counted=938179281 routed=938179281 ordered=938179281 groups=798648752 shared_groups=31474599 rows=1000000666 posting_bytes=1235559568
+PFP_PROC_IO rchar=16110480840 wchar=26779803490 read_bytes=159744 write_bytes=26016632832 cancelled_write_bytes=133754880
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-1t1z1ixn/bundle/pfp_rows /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/cols 8 4294967296 4294967296 --band-sinks 8 --band-sink-glob /home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/out/rows.%d --band-manifest /home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/out/bands.json --band-sideband-glob /home/erikg/worktrees/sxgc/pi-worktree-7fc20f6d-b689-45ac-98bc-d75914979b3c-s0-0/gates/receipts/pfp-scale/parallel-row-wave-pipeline/perf/parallel-L8/out/sideband.%d"
+	User time (seconds): 1934.34
+	System time (seconds): 51.39
+	Percent of CPU this job got: 590%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:36.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5219120
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 164086
+	Minor (reclaiming a frame) page faults: 5742500
+	Voluntary context switches: 292445
+	Involuntary context switches: 4563
+	Swaps: 0
+	File system inputs: 312
+	File system outputs: 50813736
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

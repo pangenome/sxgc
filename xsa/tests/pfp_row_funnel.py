@@ -114,12 +114,40 @@ def main(tools):
         p, _ = arm('candidate-cut-hook', {'XSA_PFP_ROW_FUNNEL': 'parallel',
                                           'XSA_PFP_CUT_INSIDE_RUN': '1'})
         assert p.returncode != 0 and b'does not support XSA_PFP_CUT_INSIDE_RUN' in p.stderr
-        p, _ = arm('direct-summary', {'XSA_PFP_ROW_FUNNEL': 'direct'},
-                   extra_args=('--band-summary-glob', root / 'direct-summary.%d',
-                               '--band-summary-histogram', cols / 'histogram'))
-        assert p.returncode != 0 and b'does not support --band-summary-glob' in p.stderr
+        # Direct range summaries are an exact production route: the direct
+        # rows and the per-group summary Wires must both match the control.
+        c = arm('control-summary', {},
+                extra_args=('--band-summary-glob', root / 'control-summary.%d',
+                            '--band-summary-histogram', cols / 'histogram'))
+        d = arm('direct-summary', {'XSA_PFP_ROW_FUNNEL': 'direct'},
+                extra_args=('--band-summary-glob', root / 'direct-summary.%d',
+                            '--band-summary-histogram', cols / 'histogram'))
+        exact(c, d)
+        cs = sorted(root.glob('control-summary.*'))
+        ds = sorted(root.glob('direct-summary.*'))
+        assert len(cs) == len(ds) == 4, (cs, ds)
+        for a, b in zip(cs, ds):
+            assert a.read_bytes() == b.read_bytes(), a.name
+        assert len(list(root.glob('direct-summary.*'))) == 4
+        if lanes >= 4:
+            # Production shard context uses the sideband and range summaries
+            # together; both artifact families must be exact.
+            c = arm('control-summary-sideband', {}, sideband=True,
+                    extra_args=('--band-summary-glob', root / 'control-ss.%d',
+                                '--band-summary-histogram', cols / 'histogram'))
+            d = arm('direct-summary-sideband', {'XSA_PFP_ROW_FUNNEL': 'direct'},
+                    sideband=True,
+                    extra_args=('--band-summary-glob', root / 'direct-ss.%d',
+                                '--band-summary-histogram', cols / 'histogram'))
+            exact(c, d)
+            cs = sorted(root.glob('control-ss.*'))
+            ds = sorted(root.glob('direct-ss.*'))
+            assert len(cs) == len(ds) == 4, (cs, ds)
+            for a, b in zip(cs, ds):
+                assert a.read_bytes() == b.read_bytes(), a.name
         print(f'PASS parallel row funnel: exact transport and direct rows/manifest '
-              f'({files} files), sideband={lanes >= 4}, deterministic replay, fail-closed modes')
+              f'({files} files), sideband={lanes >= 4}, deterministic replay, '
+              f'direct range summaries, fail-closed transport modes')
 
 
 if __name__ == '__main__':

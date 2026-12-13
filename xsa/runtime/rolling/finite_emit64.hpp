@@ -18,7 +18,8 @@ struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0
  double sort=0,gather=0,produce=0;finitecache::Stats order;};
 struct Emit {
  const Route& ix;const std::vector<U>* learned;Planner plan;const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
- unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
+ unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,sort_cpu=0,stream_cpu=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
+ static double cpu_now(){timespec t{};if(clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t))return 0;return t.tv_sec+t.tv_nsec*1e-9;}
  // Opt-in exact LCP-delta sideband. side_fd receives the raw missing-byte
  // stream in rank order (a small header is written by the caller).
  bool sideband=false;int side_fd=-1;Sink side_stats;
@@ -59,17 +60,34 @@ struct Emit {
   virtual ~DirectHooks()=default;
   virtual U band_of_job(U job)const=0;
   virtual bool sideband_mode()const=0;
-  // Prepass: tiles carry row_begin/rows/bits/first/last.  The implementation
-  // computes this wave's cuts and the row->group map.  sentinel_byte is 512
-  // except in the first wave, where row 0 is the end-predecessor sentinel.
-  virtual void prepass(std::vector<DirectTile>& tiles,U wave_base,U wave_rows,unsigned sentinel_byte)=0;
-  virtual const std::vector<std::pair<U,U>>& wave_starts()const=0;
+  // One fused wave: lanes claim order-independent run-opening prepass tiles,
+  // publish each band's exact cuts as soon as its tiles are done, then claim
+  // final-row tiles whose band has been published.  There is no global
+  // prepass join and no global row-pass join before the side writer starts.
+  // sentinel_byte is 512 except in the first wave, where row 0 is the END
+  // predecessor sentinel.
+  virtual void wave_begin(std::vector<DirectTile>& tiles,U wave_base,unsigned sentinel_byte)=0;
+  virtual U prep_claim()=0;
+  virtual void prep_done(U index)=0;
+  virtual bool publish()=0;
+  virtual U row_claim(U& count)=0;
+  virtual void row_done(U count)=0;
+  virtual void write_rows(U lane,U group,U offset,const char* data,U len)=0;
+  virtual U starts_end(U tile)const=0;
+  virtual const std::pair<U,U>* wave_starts_data()const=0;
   virtual const std::vector<U>& group_first_row()const=0;
   virtual int row_fd(U group)const=0;
   virtual void note_group_first(U group,unsigned byte)=0;
-  virtual void row_pass_begin(U wave_base,U wave_rows,U tiles)=0;
-  virtual void side_tile(U index,U row_begin,U rows,std::vector<uint8_t>&& side,std::vector<uint8_t>&& ms)=0;
+  // Byte-credit backpressure for the exact-order sideband hand-off.  A lane
+  // reserves a bounded chunk's bytes before depositing it; the side writer
+  // returns the credit after consuming that chunk in row order.  Chunks of
+  // one tile stay ordered and a tile is retired only after its last chunk.
+  virtual void side_reserve(U lane,U bytes)=0;
+  virtual void side_chunk(U index,U lane,U row_begin,U rows,std::vector<uint8_t>&& side,
+                          std::vector<uint8_t>&& ms,U reserved,bool last)=0;
   virtual void wave_done()=0;
+  virtual bool finished()const=0;
+  virtual U wave_rows()const=0;
  };
  // One bit per row: the only durable prepass product.  Bytes are not stored.
  struct ByteBits {
@@ -95,42 +113,59 @@ struct Emit {
  // exact-order side writer; it is not a row transport.
  struct DirectRows {
   static constexpr U CAP=1u<<20;
-  DirectHooks& h;const std::vector<std::pair<U,U>>& starts;const std::vector<U>& first_row;
-  U n,at,row_begin,expected,index,rows=0,group=~U(0),base=0;size_t si=0;
+  DirectHooks& h;const std::pair<U,U>* starts;U starts_n;const std::vector<U>& first_row;
+  U n,at,row_begin,expected,index,lane,rows=0,group=~U(0),base=0;size_t si=0;
   int fd=-1;std::vector<char> buf;std::vector<uint8_t> side,ms;
   U writes=0,bytes=0;
-  DirectRows(DirectHooks& hooks,U at_,U expected_,U n_,U index_,
-             const std::vector<std::pair<U,U>>& starts_,const std::vector<U>& first_row_)
-   :h(hooks),starts(starts_),first_row(first_row_),n(n_),at(at_),row_begin(at_),expected(expected_),index(index_){
-   buf.resize(CAP);ms.reserve(expected_);side.reserve(expected_/2+64);
-   auto it=std::upper_bound(starts.begin(),starts.end(),at,[](U value,const std::pair<U,U>& p){return value<p.first;});
-   need(it!=starts.begin(),"direct row before its wave group map");si=size_t(it-starts.begin());
+  static constexpr U SIDE_CHUNK=64u<<10;
+  U chunk_begin=0,chunk_rows=0;
+  DirectRows(DirectHooks& hooks,U at_,U expected_,U n_,U index_,U lane_,
+             const std::pair<U,U>* starts_,U starts_n_,const std::vector<U>& first_row_)
+   :h(hooks),starts(starts_),starts_n(starts_n_),first_row(first_row_),n(n_),at(at_),row_begin(at_),
+    expected(expected_),index(index_),lane(lane_){
+   buf.resize(CAP);ms.reserve(SIDE_CHUNK);side.reserve(SIDE_CHUNK);chunk_begin=at_;
+   auto it=std::upper_bound(starts,starts+starts_n,at,[](U value,const std::pair<U,U>& p){return value<p.first;});
+   need(it!=starts,"direct row before its wave group map");si=size_t(it-starts);
    set_group(starts[si-1].second);
   }
+  void flush_rows(){
+   if(fill){h.write_rows(lane,group,base,buf.data(),fill);++writes;bytes+=fill;base+=fill;fill=0;}
+  }
   void set_group(U g){
-   if(fd>=0 && fill){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   if(fd>=0)flush_rows();
    group=g;fd=h.row_fd(g);need(fd>=0,"direct row group sink");
    need(at>=first_row[g],"direct row precedes group");base=(at-first_row[g])*sizeof(Row);
   }
   U fill=0;
   void put(Row r,const uint8_t* bytes,U len){
-   while(si<starts.size() && starts[si].first<=at){set_group(starts[si].second);++si;}
+   while(si<starts_n && starts[si].first<=at){set_group(starts[si].second);++si;}
    need(group<first_row.size() && at>=first_row[group],"direct row group coverage");
    if(at==first_row[group])h.note_group_first(group,unsigned(r.tag&511));
-   if(fill+sizeof(Row)>buf.size()){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   if(fill+sizeof(Row)>buf.size())flush_rows();
    std::memcpy(buf.data()+fill,&r,sizeof(Row));fill+=sizeof(Row);
-   if(fill==buf.size()){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   if(fill==buf.size())flush_rows();
    const U p=U(r.p)|(U((r.tag>>9)&2047)<<32);
    const U hh=U(r.h)|(U((r.tag>>20)&2047)<<32);
    need(p<=n,"direct sideband row position");const U m=std::min<U>(n-p,9),shared=std::min<U>(hh,m);
    need(len==m-shared,"direct sideband length");
-   if(h.sideband_mode()){ms.push_back(uint8_t((m<<4)|shared));if(len)side.insert(side.end(),bytes,bytes+len);}
+   if(h.sideband_mode()){ms.push_back(uint8_t((m<<4)|shared));if(len)side.insert(side.end(),bytes,bytes+len);
+    ++chunk_rows;
+    if(side.size()+ms.size()>=SIDE_CHUNK)flush_chunk(false);
+   }
    ++at;++rows;
   }
+  void flush_chunk(bool last){
+   if(!h.sideband_mode())return;
+   if(!chunk_rows && !last)return;
+   const U credit=U(side.size()+ms.size());
+   h.side_reserve(lane,credit);
+   h.side_chunk(index,lane,chunk_begin,chunk_rows,std::move(side),std::move(ms),credit,last);
+   side.clear();ms.clear();chunk_begin+=chunk_rows;chunk_rows=0;
+  }
   void finish(){
-   if(fill){pwrite_full(fd,buf.data(),fill,base);++writes;bytes+=fill;base+=fill;fill=0;}
+   flush_rows();
    need(rows==expected,"direct tile row count");
-   h.side_tile(index,row_begin,rows,std::move(side),std::move(ms));
+   flush_chunk(true);
   }
  };
  DirectHooks* direct=nullptr;U direct_rows=0;
@@ -360,6 +395,11 @@ struct Emit {
  // Direct row admission for one wave.  The ordered slots stay in the arena:
  // a byte/run prepass prices the exact cuts, then the same ordered slots are
  // expanded again into final row extents.  No row transport is written.
+ // Direct row admission for one fused wave.  Lanes interleave the exact
+ // run-opening prepass with final-row writes: a band becomes row-writable as
+ // soon as its own prepass tiles and all earlier bands' cuts are published.
+ // There is no prepass join and no second OpenMP row-pass region; the side
+ // writer runs concurrently in exact row order with byte-credit backpressure.
  void order_wave_direct(DirectHooks& hooks,U lo,int lanes,const std::vector<U>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks,U& wave_base){
   need(at.size()==U(lanes)+1,"direct wave lane prefix size");
   double start=omp_get_wtime();std::vector<DirectTile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
@@ -373,33 +413,45 @@ struct Emit {
   need(!work.empty() && work.size()<=bound,"direct tile plan reservation");tiles+=work.size();
   for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
   const double wave_start=omp_get_wtime();
-  int w=int(std::min<U>(team,work.size()));
-  // Pass 1: exact ordered run-opening bits.  Independent slice claims; no
-  // central cat and no cross-band admission order.
-  SliceQueue prep(work.size());
-#pragma omp parallel num_threads(w)
-  {int lane=omp_get_thread_num();need(omp_get_num_threads()==w,"missing direct prepass lane");
-   for(U i=prep.claim(unsigned(lane));i<work.size();i=prep.claim(unsigned(lane))){auto& z=work[i];Counts c;ByteBits sink;
-    expand<2>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
-    need(sink.rows==c.rows,"direct prepass row count");z.rows=c.rows;z.first_byte=sink.first;z.last_byte=sink.last;z.bits=std::move(sink.bits);}}
-  U at_row=wave_base+(wave_base==0?1:0);
-  for(auto& z:work){z.row_begin=at_row;at_row+=z.rows;}
-  const U wave_rows=at_row-wave_base;
-  need(at_row<=n+1,"direct wave row overflow");
+  int w=int(std::min<U>(team,std::max<U>(1,work.size())));
   const unsigned sentinel=wave_base==0?v.end_predecessor():512;
-  hooks.prepass(work,wave_base,wave_rows,sentinel);
-  // Pass 2: same ordered slots, final rows.  The only data leaving a lane for
-  // another thread is that tile's sideband payload and 4-bit m/shared pairs.
-  hooks.row_pass_begin(wave_base,wave_rows,work.size());
-  const auto& starts=hooks.wave_starts();const auto& first_row=hooks.group_first_row();
-  SliceQueue rows_q(work.size());std::vector<Counts> results(w);
+  hooks.wave_begin(work,wave_base,sentinel);
+  std::vector<Counts> results(w);
+  std::vector<double> prep_s(w,0),row_s(w,0),pub_s(w,0),idle_s(w,0);
 #pragma omp parallel num_threads(w)
-  {int lane=omp_get_thread_num();need(omp_get_num_threads()==w,"missing direct row lane");
-   for(U i=rows_q.claim(unsigned(lane));i<work.size();i=rows_q.claim(unsigned(lane))){auto& z=work[i];Counts c;
-    DirectRows sink(hooks,z.row_begin,z.rows,n,i,starts,first_row);
-    expand<0>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
-    z.writes=sink.writes;z.bytes=sink.bytes;add(results[lane],c);}}
+  {int lane=omp_get_thread_num();need(omp_get_num_threads()==w,"missing direct lane");
+   U i=0;
+   for(;;){
+    U claimed=0;const U first=hooks.row_claim(claimed);
+    if(first!=~U(0)){
+     const double t0=omp_get_wtime();
+     for(U k=0;k<claimed;++k){const U j=first+k;auto& z=work[j];Counts c;
+      DirectRows sink(hooks,z.row_begin,z.rows,n,j,lane,hooks.wave_starts_data(),hooks.starts_end(j),
+                      hooks.group_first_row());
+      expand<0>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
+      z.writes=sink.writes;z.bytes=sink.bytes;add(results[lane],c);}
+     hooks.row_done(claimed);
+     row_s[lane]+=omp_get_wtime()-t0;continue;
+    }
+    i=hooks.prep_claim();
+    if(i!=~U(0)){
+     auto& z=work[i];Counts c;ByteBits sink;const double t0=omp_get_wtime();
+     expand<2>(z.job,plan.jobs[z.job],arena+z.start,z.prev,marks[lane],sink,c,z.len);
+     need(sink.rows==c.rows,"direct prepass row count");
+     z.rows=c.rows;z.first_byte=sink.first;z.last_byte=sink.last;z.bits=std::move(sink.bits);
+     hooks.prep_done(i);prep_s[lane]+=omp_get_wtime()-t0;
+     const double tp=omp_get_wtime();hooks.publish();pub_s[lane]+=omp_get_wtime()-tp;continue;
+    }
+    const double tp=omp_get_wtime();
+    if(hooks.publish()){pub_s[lane]+=omp_get_wtime()-tp;continue;}
+    pub_s[lane]+=omp_get_wtime()-tp;
+    if(hooks.finished())break;
+    const double ti=omp_get_wtime();
+    std::this_thread::sleep_for(std::chrono::microseconds(50));
+    idle_s[lane]+=omp_get_wtime()-ti;
+   }}
   hooks.wave_done();
+  const U wave_rows=hooks.wave_rows();
   for(int lane=0;lane<w;++lane)add(totals,results[lane]);
   U writes=0,bytes=0;for(auto& z:work){writes+=z.writes;bytes+=z.bytes;max_piece_rows=std::max(max_piece_rows,z.rows);}
   sink_stats.writes+=writes;sink_stats.bytes+=bytes;direct_rows+=wave_rows;
@@ -407,16 +459,22 @@ struct Emit {
    // Row 0 is the END sentinel.  It is part of band 0's run/cut accounting but
    // is not produced by a job, so write it explicitly into its final group.
    Row first=row(n,0,v.end_predecessor());
-   auto it=std::upper_bound(starts.begin(),starts.end(),U(0),[](U value,const std::pair<U,U>& p){return value<p.first;});
-   need(it!=starts.begin(),"direct sentinel group");const U g=(it-1)->second;
+   const std::pair<U,U>* starts=hooks.wave_starts_data();
+   const U starts_n=hooks.starts_end(0);
+   auto it=std::upper_bound(starts,starts+starts_n,U(0),[](U value,const std::pair<U,U>& p){return value<p.first;});
+   need(it!=starts,"direct sentinel group");const U g=(it-1)->second;
+   const auto& first_row=hooks.group_first_row();
    need(g<first_row.size() && first_row[g]==0,"direct sentinel group origin");
    pwrite_full(hooks.row_fd(g),&first,sizeof(first),0);hooks.note_group_first(g,unsigned(first.tag&511));
    ++sink_stats.writes;sink_stats.bytes+=sizeof(first);
   }
-  wave_base=at_row;
-  std::fprintf(stderr,"PFP_DIRECT_WAVE wave=%llu ranges=%u slices=%zu lanes=%d rows=%llu row_writes=%llu row_bytes=%llu wave_wall=%.6f\n",
+  wave_base+=wave_rows;
+  double prep_sum=0,row_sum=0,pub_sum=0,idle_sum=0;
+  for(int lane=0;lane<w;++lane){prep_sum+=prep_s[lane];row_sum+=row_s[lane];pub_sum+=pub_s[lane];idle_sum+=idle_s[lane];}
+  std::fprintf(stderr,"PFP_DIRECT_WAVE wave=%llu ranges=%u slices=%zu lanes=%d rows=%llu row_writes=%llu row_bytes=%llu wave_wall=%.6f prep_lane_s=%.6f row_lane_s=%.6f publish_lane_s=%.6f idle_lane_s=%.6f\n",
    (unsigned long long)waves,(unsigned(lanes)),work.size(),w,(unsigned long long)wave_rows,
-   (unsigned long long)writes,(unsigned long long)bytes,omp_get_wtime()-wave_start);
+   (unsigned long long)writes,(unsigned long long)bytes,omp_get_wtime()-wave_start,
+   prep_sum/w,row_sum/w,pub_sum/w,idle_sum/w);
  }
   void prepare(U max_slots,U grant,bool tiled,bool cache_order,Big extra=0,U* witness_reserve=nullptr){cached=cache_order;need(n<(U(1)<<43) && max_slots && !slots,"row ABI, repeated or empty arena");stop.check();slots=std::min(max_slots,v.stats.owned);
 
@@ -468,16 +526,33 @@ struct Emit {
    // One job scan sizes this wave's lane prefix. The vector is initially bounded
    // by the team/remaining jobs, then its logical size is the ACTUAL lane count;
    // no per-row allocation and no fixed 64-lane array.
-   std::vector<U> at(std::min<U>(team,through-lo)+1,0);U used=0,lane_count=0;
-   while(lane_count<U(team) && lo+lane_count<through){U d=jobs[lo+lane_count].exact?0:jobs[lo+lane_count].d;if(d>slots-used)break;used+=d;at[lane_count+1]=used;++lane_count;}
+   // A wave may contain several jobs per lane.  Ordering is a work queue,
+   // so one exact/cheap job does not idle a lane while another lane sorts a
+   // large job; the direct prepass/row scheduler already balances tiles.
+   const U wave_job_cap=direct?std::max<U>(1,4*U(team)):U(team);
+   std::vector<U> at(std::min<U>(wave_job_cap,through-lo)+1,0);U used=0,lane_count=0;
+   while(lane_count<wave_job_cap && lo+lane_count<through){U d=jobs[lo+lane_count].exact?0:jobs[lo+lane_count].d;if(d>slots-used)break;used+=d;at[lane_count+1]=used;++lane_count;}
    hi=lo+lane_count;at.resize(lane_count+1);
-   int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();
+   int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();double tc=cpu_now();
+   std::vector<double> job_order_s(lanes,0);
+   if(direct){
+#pragma omp parallel for num_threads(team) schedule(dynamic,1)
+    for(int j=0;j<lanes;++j){const double tj=omp_get_wtime();
+     order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);job_order_s[j]=omp_get_wtime()-tj;}
+   }else{
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
-   for(int j=0;j<lanes;++j)order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
-   sort_wall+=omp_get_wtime()-ts;ts=omp_get_wtime();
+    for(int j=0;j<lanes;++j)order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
+   }
+   sort_wall+=omp_get_wtime()-ts;sort_cpu+=cpu_now()-tc;
+   if(direct){double mx=0,sum=0;int mj=0;for(int j=0;j<lanes;++j){sum+=job_order_s[j];if(job_order_s[j]>mx){mx=job_order_s[j];mj=j;}}
+    std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu jobs=%d lanes=%d order_wall=%.6f job_sum=%.6f job_max=%.6f job_max_index=%d job_max_d=%llu job_max_band=%llu job_max_band_d=%llu job_max_gather=%.6f job_max_sort=%.6f\n",
+     (unsigned long long)waves,lanes,int(team),omp_get_wtime()-ts,sum,mx,mj,
+     (unsigned long long)jobs[lo+mj].d,(unsigned long long)jobs[lo+mj].band,
+     (unsigned long long)ix.bands[jobs[lo+mj].band].load.d,stats[mj].gather,stats[mj].sort);}
+   ts=omp_get_wtime();tc=cpu_now();
    if(tiled){if(direct)order_wave_direct(*direct,lo,lanes,at,arena.data(),prev,marks,wave_base);
     else order_wave(sink,lo,lanes,at,arena.data(),prev,marks);
-    stream_wall+=omp_get_wtime()-ts;for(auto& c:stats)add(totals,c);
+    stream_wall+=omp_get_wtime()-ts;stream_cpu+=cpu_now()-tc;for(auto& c:stats)add(totals,c);
     // Every range of this wave is fully written: the sink prefix is complete and its
     // boundaries are known, so this is a checkpoint point (and the only one).
     if(checkpoint)checkpoint(head+totals.rows,sink_stats.bytes,hi,prev);continue;}need(!direct,"direct row admission requires tiled emit");std::vector<Span> edges(lanes);std::vector<std::unique_ptr<Pipe>> pipes;
