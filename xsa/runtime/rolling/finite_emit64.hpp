@@ -4,6 +4,7 @@
 #include "finite_cache_order64.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <atomic>
 #include <functional>
 #include <memory>
 namespace finiteemit {
@@ -26,6 +27,10 @@ struct Emit {
  // One copy of each job's known common prefix (<=9 bytes), read once in order().
  mutable std::vector<std::array<uint8_t,9>> job_prefix;mutable std::vector<uint8_t> job_common_len;
  static constexpr U GRAIN=1536;
+ // Exact tie batches are claimed dynamically by the order work queue.  A
+ // batch starts and ends on equal-key run boundaries, so a lane can sort its
+ // runs without any per-run metadata shared with another lane.
+ static constexpr U TIE_BATCH=8192;
  struct Tile {U job,start,len;Span prev;bool last;};
  // I1 per-band sinks: the cat hands each tile's rows to the sink of the tile's
  // JOB's band instead of one shared fd, and asks this hook, once per tile, which
@@ -233,11 +238,31 @@ struct Emit {
   // Proper-prefix exhaustion between DIFFERENT finite keys can only be the EOF suffix.
   need((h==a.len && a.terminal && h<b.len) || (h<len && text[a.p+h]<text[b.p+h]),"unordered/split finite key seam");return h;}
  U skip(U b)const{if(learned)return learned->at(b);return ix.bands[b].depth;}
- // Rank by the 8-byte slot key with a counting sort (four 16-bit digits, LSD),
- // then break the remaining equal-key runs with the exact comparator. The key is
- // an unsigned 64-bit word, so this replaces ~2.7e11 comparison calls on the
- // 10 GB tape with four streaming passes over 16-byte slots.
- void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known)const{need(!cached,"slot arena has no cached-order path");
+ // Rank by the 8-byte slot key with a counting sort (four 16-bit digits,
+ // LSD), then break the remaining equal-key runs with the exact comparator.
+ // The direct path claims those runs in contiguous batches on one dynamic
+ // order work queue instead of serializing a whole job's ties in one lane.
+ void exact_tie_sort(Slot* a,U d,U known,std::atomic<U>& keycmp,std::atomic<U>& textcmp)const{
+  Counts c;
+  auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;
+   Span sx=span(x),sy=span(y);U skip=known;
+   // The slot key already proved these 16 bytes equal; do not re-read them.
+   if(known+16<=sx.len && known+16<=sy.len)skip=known+16;
+   return text_less(sx,sy,skip,c);};
+  for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+   if(j-i>1)std::sort(a+i,a+j,exact);i=j;}
+  keycmp.fetch_add(c.keycmp,std::memory_order_relaxed);
+  textcmp.fetch_add(c.textcmp,std::memory_order_relaxed);
+ }
+ // One batch starts and ends on equal-key run boundaries.  The task scans its
+ // own runs, so no per-run metadata is allocated or shared.
+ void claim_tie_batch(Slot* a,U len,U known,std::atomic<U>* keycmp,std::atomic<U>* textcmp)const{
+#pragma omp task firstprivate(a,len,known,keycmp,textcmp)
+  { exact_tie_sort(a,len,known,*keycmp,*textcmp); }
+ }
+ void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known,bool dynamic_ties=false,
+                 std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr)const{
+  need(!cached,"slot arena has no cached-order path");
   auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;return text_less(span(x),span(y),known,c);};
   if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});return;}
   static thread_local std::vector<U> cnt;cnt.assign(65536,0);
@@ -249,8 +274,23 @@ struct Emit {
    for(U i=0;i<d;++i) dst[cnt[(src[i].k1>>shift)&0xFFFFu]++]=src[i];
    std::swap(src,dst);}
   need(src==a,"radix pass parity");
-  for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1) std::sort(a+i,a+j,exact);i=j;}}
- void order(U job_index,const Job& j,Slot* a,Slot* tmp,Counts& c)const{
+  if(!dynamic_ties){
+   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1)std::sort(a+i,a+j,exact);i=j;}
+   return;
+  }
+  need(tie_keycmp && tie_textcmp,"direct tie counters");
+  // Equal-k1 runs are independent exact-sort problems.  Claim them in
+  // contiguous batches; a batch starts and ends on a run boundary, so each
+  // lane sorts only its own runs with its own comparator counters.
+  U batch_begin=0,batch_elems=0;
+  for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+   if(j-i>1){if(!batch_elems)batch_begin=i;batch_elems+=j-i;
+    if(batch_elems>=TIE_BATCH){claim_tie_batch(a+batch_begin,j-batch_begin,known,tie_keycmp,tie_textcmp);batch_elems=0;}}
+   i=j;}
+  if(batch_elems)claim_tie_batch(a+batch_begin,d-batch_begin,known,tie_keycmp,tie_textcmp);
+ }
+ void order(U job_index,const Job& j,Slot* a,Slot* tmp,Counts& c,bool dynamic_ties=false,
+            std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr)const{
   const U known=std::max<U>(skip(j.band),j.depth);
   if(j.exact){if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+j.anchor.p,take);job_common_len[job_index]=uint8_t(take);}return;}
   double ts=omp_get_wtime();const U d=j.d;U i=0;bool first=true;
@@ -260,7 +300,7 @@ struct Emit {
     if(!seen)first_span=s;else need(!known || !std::memcmp(text+first_span.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
   plan.visit(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
-  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known);c.sort=omp_get_wtime()-ts;}
+  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known,dynamic_ties,tie_keycmp,tie_textcmp);c.sort=omp_get_wtime()-ts;}
  template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
   feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
@@ -392,6 +432,26 @@ struct Emit {
   {U units=0,max_drawn=0;for(auto& z:work)units+=z.len;for(int j=0;j<w;++j)max_drawn=std::max(max_drawn,drawn[j]);
    std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu waves=%llu ranges=%u slices=%zu lanes=%d units=%llu units_per_lane_mean=%.2f units_per_lane_max=%llu wave_wall=%.6f cat_wait=%.6f refused_job=%u\n",
     (unsigned long long)waves,(unsigned long long)waves,unsigned(lanes),work.size(),w,(unsigned long long)units,double(units)/double(w),(unsigned long long)max_drawn,omp_get_wtime()-wave_start,cat_wait,queue.refused);}}
+ // Per-job tile metadata constructed by the dynamically claimed order task.
+ // `out_valid` is false only for an empty non-exact job, whose seam is simply
+ // the incoming wave seam.
+ struct DirectTilePlan {
+  std::vector<DirectTile> tiles;
+  Span out_prev{};bool out_valid=false;U extended=0;
+ };
+ DirectTilePlan plan_direct_tiles(U job_index,const Job& job,U begin,U end,const Slot* arena)const{
+  DirectTilePlan plan;
+  if(job.exact){DirectTile t;t.job=job_index;t.start=begin;t.len=job.d;t.last=true;
+   plan.tiles.push_back(std::move(t));plan.out_prev=job.anchor;plan.out_valid=true;return plan;}
+  if(begin==end)return plan;
+  const U known=std::max<U>(skip(job.band),job.depth);Span prev{};
+  plan.tiles.reserve(divup(end-begin,GRAIN)+1);
+  for(U a=begin;a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
+   while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
+   DirectTile t;t.job=job_index;t.start=a;t.len=b-a;t.prev=prev;t.last=(b==end);
+   plan.extended+=b-wanted;plan.tiles.push_back(std::move(t));prev=last;a=b;}
+  plan.out_prev=prev;plan.out_valid=true;return plan;
+ }
  // Direct row admission for one wave.  The ordered slots stay in the arena:
  // a byte/run prepass prices the exact cuts, then the same ordered slots are
  // expanded again into final row extents.  No row transport is written.
@@ -400,18 +460,23 @@ struct Emit {
  // soon as its own prepass tiles and all earlier bands' cuts are published.
  // There is no prepass join and no second OpenMP row-pass region; the side
  // writer runs concurrently in exact row order with byte-credit backpressure.
- void order_wave_direct(DirectHooks& hooks,U lo,int lanes,const std::vector<U>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks,U& wave_base){
-  need(at.size()==U(lanes)+1,"direct wave lane prefix size");
-  double start=omp_get_wtime();std::vector<DirectTile> work;U bound=divup(at[lanes],GRAIN)+U(lanes);work.reserve(bound);
-  for(int j=0;j<lanes;++j){const auto& job=plan.jobs[lo+j];
-   if(job.exact){DirectTile t;t.job=lo+j;t.start=at[j];t.len=job.d;t.prev=prev;t.last=true;t.band=hooks.band_of_job(t.job);work.push_back(std::move(t));prev=job.anchor;continue;}
-   const U known=std::max<U>(skip(job.band),job.depth);
-   for(U a=at[j],end=at[j+1];a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
-    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
-    DirectTile t;t.job=lo+j;t.start=a;t.len=b-a;t.prev=prev;t.last=(b==end);t.band=hooks.band_of_job(t.job);
-    extended_cuts+=b-wanted;work.push_back(std::move(t));prev=last;a=b;}}
-  need(!work.empty() && work.size()<=bound,"direct tile plan reservation");tiles+=work.size();
-  for(auto& tile:work)max_piece=std::max(max_piece,tile.len);tile_plan_s+=omp_get_wtime()-start;
+ // Tile metadata arrived from the same dynamically claimed order tasks, so
+ // there is no serial tile-planning pass in front of the fused body.
+ void order_wave_direct(DirectHooks& hooks,U lo,int lanes,const std::vector<U>& at,const Slot* arena,Span& prev,std::vector<Marks>& marks,U& wave_base,
+                        std::vector<DirectTilePlan>& plans){
+  need(at.size()==U(lanes)+1 && plans.size()==U(lanes),"direct wave lane prefix size");
+  const double plan_start=omp_get_wtime();
+  std::vector<U> offset(lanes+1,0);std::vector<Span> incoming(lanes);
+  Span chain=prev;
+  for(int j=0;j<lanes;++j){incoming[j]=chain;if(plans[j].out_valid)chain=plans[j].out_prev;offset[j+1]=offset[j]+plans[j].tiles.size();}
+  prev=chain;
+  std::vector<DirectTile> work(offset[lanes]);
+  need(!work.empty() && work.size()<=divup(at[lanes],GRAIN)+U(lanes),"direct tile plan reservation");
+#pragma omp parallel for num_threads(team) schedule(static)
+  for(int j=0;j<lanes;++j){auto& src=plans[j].tiles;if(src.empty())continue;src[0].prev=incoming[j];
+   const U o=offset[j];for(U k=0;k<src.size();++k)work[o+k]=std::move(src[k]);}
+  tiles+=work.size();for(auto& tile:work)max_piece=std::max(max_piece,tile.len);
+  tile_plan_s+=omp_get_wtime()-plan_start;
   const double wave_start=omp_get_wtime();
   int w=int(std::min<U>(team,std::max<U>(1,work.size())));
   const unsigned sentinel=wave_base==0?v.end_predecessor():512;
@@ -535,10 +600,37 @@ struct Emit {
    hi=lo+lane_count;at.resize(lane_count+1);
    int lanes=int(lane_count);need(lanes>0,"empty wave");++waves;std::vector<Counts> stats(lanes);double ts=omp_get_wtime();double tc=cpu_now();
    std::vector<double> job_order_s(lanes,0);
+   std::vector<DirectTilePlan> direct_plans(lanes);
    if(direct){
-#pragma omp parallel for num_threads(team) schedule(dynamic,1)
-    for(int j=0;j<lanes;++j){const double tj=omp_get_wtime();
-     order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);job_order_s[j]=omp_get_wtime()-tj;}
+    // One dynamic work queue for the whole direct order stage: a job's
+    // gather/radix work, its exact-tie batches (spawned by the job task), and
+    // its tile plan are all claimable by any lane.  Exact batches are
+    // contiguous run-aligned slices, so no corpus-proportional run metadata
+    // exists and a lane's scratch stays inside its job's arena slice.
+    std::vector<std::atomic<U>> tie_keycmp(lanes),tie_textcmp(lanes);
+    for(int j=0;j<lanes;++j){tie_keycmp[j].store(0,std::memory_order_relaxed);tie_textcmp[j].store(0,std::memory_order_relaxed);}
+#pragma omp parallel num_threads(team)
+    {
+#pragma omp single
+     {
+      for(int j=0;j<lanes;++j){
+#pragma omp task firstprivate(j)
+       {
+        const double tj=omp_get_wtime();
+#pragma omp taskgroup
+        {
+         order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j],
+               true,&tie_keycmp[j],&tie_textcmp[j]);
+        }
+        stats[j].keycmp=tie_keycmp[j].load(std::memory_order_relaxed);
+        stats[j].textcmp=tie_textcmp[j].load(std::memory_order_relaxed);
+        direct_plans[j]=plan_direct_tiles(lo+j,jobs[lo+j],at[j],at[j+1],arena.data());
+        job_order_s[j]=omp_get_wtime()-tj;
+       }
+      }
+     }
+    }
+    for(int j=0;j<lanes;++j)extended_cuts+=direct_plans[j].extended;
    }else{
 #pragma omp parallel for num_threads(lanes) schedule(static,1)
     for(int j=0;j<lanes;++j)order(lo+j,jobs[lo+j],arena.data()+at[j],sort_tmp.data()+at[j],stats[j]);
@@ -550,7 +642,7 @@ struct Emit {
      (unsigned long long)jobs[lo+mj].d,(unsigned long long)jobs[lo+mj].band,
      (unsigned long long)ix.bands[jobs[lo+mj].band].load.d,stats[mj].gather,stats[mj].sort);}
    ts=omp_get_wtime();tc=cpu_now();
-   if(tiled){if(direct)order_wave_direct(*direct,lo,lanes,at,arena.data(),prev,marks,wave_base);
+   if(tiled){if(direct)order_wave_direct(*direct,lo,lanes,at,arena.data(),prev,marks,wave_base,direct_plans);
     else order_wave(sink,lo,lanes,at,arena.data(),prev,marks);
     stream_wall+=omp_get_wtime()-ts;stream_cpu+=cpu_now()-tc;for(auto& c:stats)add(totals,c);
     // Every range of this wave is fully written: the sink prefix is complete and its
