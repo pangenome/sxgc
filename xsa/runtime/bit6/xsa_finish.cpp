@@ -2948,7 +2948,7 @@ struct WitnessBitmap {
     static Shape selected_shape() { return shape_residency::forced("XSA_FINISH_CHI_BUCKETS").value_or(true) ? OWN_FILE : IMMEDIATE_BITMAP; }
     std::unique_ptr<WitnessBuckets> buckets;
     int replay = -1;
-    struct ReplayPart { int fd; uint64_t count; };
+    struct ReplayPart { int fd = -1; uint64_t count = 0; };
     std::vector<ReplayPart> replay_parts;
     uint64_t n, bytes, totalValues = 0, duplicates = 0;
     std::string path;
