@@ -3460,7 +3460,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // 102.87 s) and exact. Select it by the corpus size, not by a stale default.
     let bucket_estimate = n.saturating_mul(186) / 100; // measured 1.85082 bytes/corpus byte, rounded up
     let bucket_fits = bucket_estimate <= grant.at("vocab");
-    let bucket_vocab = a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits);
+    let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));
     if bucket_vocab && !a.bucket_vocab {
         eprintln!(
             "build --pfp: VOCAB_WRITER buckets reason=nonresident_destination estimate={bucket_estimate} grant={}",
