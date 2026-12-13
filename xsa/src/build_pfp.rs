@@ -2448,13 +2448,20 @@ fn band_product(
     // route merges it at assemble), so neither waits on the other.
     let band_stages = |band: usize| -> (Stage, Stage) {
         let (first_row, count) = (split[band].first_row, split[band].rows);
+        let mut ctx_env = vec![("XSA_CTX_ROWS", format!("{first_row}:{}", first_row + count).into())];
+        if std::env::var_os("XSA_M20_LOOKUPS").is_some_and(|v| v == "sideband") {
+            if let Some(base) = std::env::var_os("XSA_PFP_SIDEBAND") {
+                let path = format!("{}.{}", Path::new(&base).display(), band);
+                ctx_env.push(("XSA_CTX_SIDEBAND", path.into()));
+            }
+        }
         let ctx = Stage {
             label: format!("shard {band} context"),
             argv: vec![path_arg(exe), "stream-context".into(), path_arg(raw), path_arg(docs_map), path_arg(context_nav)],
             rows: rows(band),
             echo: 12 * count,
             stdout: Sink::Tail,
-            env: vec![("XSA_CTX_ROWS", format!("{first_row}:{}", first_row + count).into())],
+            env: ctx_env,
         };
         let mut argv = vec![
             tool(tools, "xsa_finish"),
@@ -3123,6 +3130,14 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         && (a.bands <= 1 || a.consumers.is_some() || a.scanners.is_some())
     {
         return Err(Fail::Usage("XSA_M20_LOOKUPS=carry requires shard ranges (no consumers or scanners)".into()));
+    }
+    if m20_mode == m20::Mode::Sideband {
+        if a.bands <= 1 || a.consumers.is_some() || a.scanners.is_some() {
+            return Err(Fail::Usage("XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)".into()));
+        }
+        if std::env::var_os("XSA_PFP_SIDEBAND").is_none() {
+            return Err(Fail::Usage("XSA_M20_LOOKUPS=sideband needs XSA_PFP_SIDEBAND=/scratch/prefix".into()));
+        }
     }
     let launch = crate::identity::Launch::check(true, a.allow_stale_source).map_err(|e| Fail::Run(format!("{e:#}")))?;
     if a.verbose { launch.record(io::stderr().lock()).map_err(|e| e.to_string())?; }
@@ -3992,6 +4007,25 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         );
         left = 0;
         (c.read_s, c.bucket_s + c.replay_s, c.write_s)
+    } else if mode == m20::Mode::Sideband {
+        let path = std::env::var_os("XSA_CTX_SIDEBAND")
+            .or_else(|| std::env::var_os("XSA_PFP_SIDEBAND"))
+            .ok_or_else(|| io::Error::other("sideband requires XSA_CTX_SIDEBAND or XSA_PFP_SIDEBAND"))?;
+        let s = m20::sideband(
+            &mut input,
+            &mut output,
+            &docs,
+            &mut trie,
+            n,
+            left_hint as usize,
+            Path::new(&path),
+        )?;
+        eprintln!(
+            "SIDEBAND_TIME rows={} bytes={} read={:.6} feed={:.6} write={:.6} text_at_calls=0",
+            s.rows, s.bytes, s.read_s, s.feed_s, s.write_s
+        );
+        left = 0;
+        (s.read_s, s.feed_s, s.write_s)
     } else {
         let (mut read_s, mut feed_s, mut write_s) = (0.0f64, 0.0f64, 0.0f64);
         while left > 0 {
@@ -4015,7 +4049,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
                     for p in positions { bucket.request(p?)?; }
                 }
                 m20::Mode::Profile => profile.packet(positions, &text, &docs, &mut trie)?,
-                m20::Mode::Carry => unreachable!(),
+                m20::Mode::Carry | m20::Mode::Sideband => unreachable!(),
             }
             feed_s += t.elapsed().as_secs_f64();
             let t = std::time::Instant::now();

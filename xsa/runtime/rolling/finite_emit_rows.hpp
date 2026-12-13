@@ -22,9 +22,10 @@ class Marks {
 struct Row {uint32_t p,h,tag;};static_assert(sizeof(Row)==12);
 inline Row row(U p,U h,unsigned b){need(p<(U(1)<<43) && h<(U(1)<<43) && b<=256,"row43 wire extent");return {uint32_t(p),uint32_t(h),0x80000000u|(uint32_t(h>>32)<<20)|(uint32_t(p>>32)<<9)|b};}
 struct Sink {U writes=0,again=0,bytes=0;double wait=0,send_s=0;};
-inline void send(int fd,const Row* rows,U count,const rawview::Stop& stop,Sink& s){double start=omp_get_wtime();const char* p=(const char*)rows;U len=sizeof(Row)*count;
+inline void send_bytes(int fd,const void* data,U len,const rawview::Stop& stop,Sink& s){double start=omp_get_wtime();const char* p=(const char*)data;
  while(len){stop.check();ssize_t z=write(fd,p,len);if(z>0){p+=z;len-=U(z);++s.writes;s.bytes+=U(z);continue;}if(z<0 && errno==EINTR)continue;
   need(z<0 && (errno==EAGAIN || errno==EWOULDBLOCK),"row sink closed");++s.again;pollfd out{fd,POLLOUT,0};int rc=poll(&out,1,100);need(rc>=0 || errno==EINTR,"row sink poll");}s.send_s+=omp_get_wtime()-start;}
+inline void send(int fd,const Row* rows,U count,const rawview::Stop& stop,Sink& s){send_bytes(fd,rows,sizeof(Row)*count,stop,s);}
 // One producer and one ordered consumer. Stalled later bands can hold at most Q packets each.
 // A packet is filled in place, not copied through a heap of rows.
 class Pipe {
@@ -34,6 +35,7 @@ class Pipe {
  public:
  double blocked=0;
  explicit Pipe(rawview::Stop guard):stop(guard){}
+ void put(Row r,const uint8_t*,U){put(r);}
  void put(Row r){if(!fill){std::unique_lock<std::mutex> lock(mu);if(made-used==Q){double t=omp_get_wtime();do{stop.check();cv.wait_for(lock,std::chrono::milliseconds(50));}while(made-used==Q);blocked+=omp_get_wtime()-t;}}
   slots[made%Q][fill++]=r;if(fill==K)publish();}
  void finish(){publish();std::lock_guard<std::mutex> lock(mu);done=true;cv.notify_all();}
