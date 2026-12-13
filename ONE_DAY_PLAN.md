@@ -302,6 +302,39 @@ cut/carry metadata so the extra row-opening prepass disappears from the
 production path. Then, and only then, judge L=8/16/32/64 scaling and
 promotability. A precise blocker is better than another queue-depth sweep.
 
+## Direct fused waves on main: exact product, open occupancy (append)
+
+The fused direct wave implementation is merged, and the production-shaped
+1 GB range-summary build is now verified from merged `xsa` with a fresh
+scratch and no tool override (receipt
+`gates/receipts/pfp-scale/parallel-row-wave-pipeline/main-verify-1g-rs/`):
+
+- full product: 846,903,896 bytes,
+  `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b`,
+  exact in both ordinary and `--range-summaries` direct modes;
+- `RANGE_SUMMARY_PREPASS rows_read=0`, so the direct Wires avoided the
+  row-replay carry prepass;
+- no full transport or `.runs` residue;
+- final direct L=64 row-stage occupancy is **0.649**, improved from 0.573
+  in the earlier, different-geometry diagnostic but still not >= 0.8. The
+  full run averaged 29.85 cores at 64 lanes on a contended host, 46.6%;
+- sideband hand-off is bounded at 16.8 MB (256 KiB per lane at 64 lanes),
+  and direct writes are about 13.9 GB at 1 GB, not a second 12 GB row
+  transport.
+
+The remaining row bottlenecks are explicit: fresh-cut byte/run prepass
+(overlapped, not eliminated), order/tie sorting, and roughly 10.3 s of
+`expand_pipe_s` outside fused wave bodies at L=64. The range-summary path is
+exact but scans final rows to compose Wires; reusing prior exact cut/carry
+artifacts is not yet implemented and may not be necessary if the preparatory
+work can be removed.
+
+The next narrow gate is: eliminate or overlap those remaining serial row
+costs at fixed geometry, prove the same direct row/product bytes, and run
+only the smallest exact targeted width check needed to show sustained
+occupancy. No more broad arm/width matrices. After the row stage is near the
+chosen width, return to the still-serial vocab and final assembly stages.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so

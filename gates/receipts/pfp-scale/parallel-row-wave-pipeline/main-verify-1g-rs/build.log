@@ -1,0 +1,93 @@
+build --pfp: m11 sampled-SA stride 1/64 (XSA_SA_STRIDE=6)
+build --pfp: RANGE_SUMMARY_PREPASS ranges=64 summaries=64 carries=63 summary_bytes=1475072 carry_bytes=11187512 source=summary-only rows_read=0
+build --pfp: SHARD_PROCESSES shards=64 concurrency=64 per_child_share=66076419 total_grant=4294967296 address_space_limit=none shards_in_flight=64 reason=summary_carries schedule=concurrent
+build --pfp: SHARD_PEAK shard=57 rows=15749607 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=58 rows=15450131 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=41 rows=15565569 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=32 rows=15382521 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=47 rows=15410126 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=37 rows=15788201 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=59 rows=15474786 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=0 rows=15696450 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=62 rows=15838267 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=1 rows=17385229 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=55 rows=15707484 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=60 rows=15885602 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=29 rows=15755264 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=21 rows=15563066 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=19 rows=15315975 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=23 rows=15259011 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=25 rows=15556317 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=20 rows=15613802 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=26 rows=15320707 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=2 rows=15363659 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=22 rows=15751855 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=13 rows=15257325 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=17 rows=15741496 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=11 rows=15860922 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=24 rows=16143223 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=27 rows=15497577 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=3 rows=15958652 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=16 rows=15635158 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=14 rows=16315081 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=12 rows=15324566 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=18 rows=16611778 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=6 rows=15362957 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=8 rows=15344875 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=4 rows=15125207 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=5 rows=15497878 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=7 rows=15497956 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=9 rows=15837583 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=10 rows=15310037 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=15 rows=15554155 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=28 rows=15594285 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=30 rows=15422429 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=31 rows=16169047 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=33 rows=15164221 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=34 rows=16031782 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=35 rows=14967786 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=36 rows=15808049 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=38 rows=15848933 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=39 rows=15197440 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=40 rows=15524541 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=42 rows=15608468 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=43 rows=15787064 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=44 rows=15309242 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=45 rows=15652768 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=46 rows=16011732 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=48 rows=15580959 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=49 rows=15919392 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=50 rows=15181897 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=51 rows=15686442 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=52 rows=15754115 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=53 rows=15497835 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=54 rows=15204581 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=56 rows=15820449 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=61 rows=15585931 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: SHARD_PEAK shard=63 rows=14961223 ctx_kb=732012 writer_kb=732012 shard_kb=1464024
+build --pfp: BALANCED_FOLD shards=64 merges=63 rows=1000000666 acc_bytes=100925264 acc_sha256=c196bc85aea3974841f576f9264985ac1f46936f026881147b0481f9dd9998d8
+build --pfp: FOLD_TOTAL shards=64 schedule_wall=13.317646s fold_wall=4.033986s mode=balanced
+build --pfp: SHARD_MEMORY shards=64 concurrency=64 per_child_share=66076419 total_grant=4294967296 max_shard_kb=1464024 shard_peak_sum_kb=93697536 rerun=64 adopted=0
+	Command being timed: "env XSA_PFP_ROW_FUNNEL=direct ./xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /tmp/main-direct-rs-1g.BUJ3sK/scratch -o /tmp/main-direct-rs-1g.BUJ3sK/index -j 64 -m 4G --shards 64 --range-summaries"
+	User time (seconds): 4447.32
+	System time (seconds): 317.93
+	Percent of CPU this job got: 2985%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:39.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8946672
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 547288
+	Minor (reclaiming a frame) page faults: 4909869
+	Voluntary context switches: 1132713
+	Involuntary context switches: 69007
+	Swaps: 0
+	File system inputs: 2450800
+	File system outputs: 47885240
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

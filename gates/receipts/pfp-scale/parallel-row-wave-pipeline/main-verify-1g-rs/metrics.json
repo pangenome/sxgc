@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "summary": "Merged-main direct range-summary full 1GB exactness verification. Not a performance/high-parallelism pass.",
+  "source": {
+    "git": "3b4dc3f67dcca9cd6f942f6651378e5bf29d058d",
+    "source_sha256": "c959b4409edeefad2ff38d50010d2cdcc8d4efa272f3bef1d51f022da86b16c3",
+    "bundle": "e981a5adf5e5eeb931d92f5b89a9b096b7277f5c7a5e7cd7c626de01a1545873",
+    "xsa_binary_sha256": "9d8528ff5c7c25c31f793560f6fa0523ac10338af679fbdad2b164baa336b91a"
+  },
+  "command": "bash command.sh",
+  "input": {
+    "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+    "docs_map": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+    "mode": "XSA_PFP_ROW_FUNNEL=direct --range-summaries",
+    "shards": 64,
+    "jobs": 64,
+    "grant": "4G"
+  },
+  "result": {
+    "exit_code": 0,
+    "bytes": 846903896,
+    "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+    "canonical_1g_sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+    "exact": true
+  },
+  "timing": {
+    "wall_s": 159.61,
+    "user_s": 4447.32,
+    "sys_s": 317.93,
+    "cpu_s": 4765.25,
+    "avg_cores_cpu_over_wall": 29.855585489630972,
+    "configured_L": 64,
+    "whole_build_occupancy_diagnostic": 0.46649352327548393,
+    "maxrss_kib": 8946672,
+    "start_loadavg": [
+      22.62,
+      16.4,
+      13.14
+    ],
+    "end_loadavg": [
+      41.91,
+      30.62,
+      19.25
+    ],
+    "contended": true,
+    "note": "Fresh exactness run. Whole-build CPU/wall is not a high-parallelism pass and is not a quiet timing headline."
+  },
+  "scratch": {
+    "apparent_file_bytes": 18985305957,
+    "file_count": 525,
+    "transport_or_runs_residue": []
+  },
+  "row_stage_context": {
+    "same_geometry_l64_occupancy": 0.649,
+    "avg_cores": 41.54,
+    "wall_s": 100.36,
+    "cpu_s": 4168.6,
+    "write_bytes": 13917200384,
+    "source": "worker final-l64 measurement, 4GiB slot geometry, slot=88559113; not measured by this whole-build run"
+  },
+  "range_summary": {
+    "ranges": 64,
+    "summaries": 64,
+    "carries": 63,
+    "summary_bytes": 1475072,
+    "carry_bytes": 11187512,
+    "rows_read": 0,
+    "shard_schedule_wall_s": 13.317646,
+    "fold_wall_s": 4.033986,
+    "fold": "balanced"
+  },
+  "focused_tests": [
+    "pfp_rows.py PASS",
+    "pfp_row_funnel.py PASS transport/direct/sideband/range summary Wires",
+    "build_pfp_range_summaries.py direct PASS canonical 100MB",
+    "build_pfp_sideband.py direct PASS canonical 100MB",
+    "pfp_wide_lanes.py and range_summary_sweep.py passed in worker receipt"
+  ],
+  "high_parallelism_verdict": "NOT PASSED. Direct row stage improves to 0.649 at L=64; whole-build occupancy diagnostic is 0.466 on a contended host. Remaining prepass overlap, order/tie sorting, tile planning, vocab, and assembly are still open. No 100GB/Pile launch follows."
+}
