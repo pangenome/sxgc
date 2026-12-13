@@ -187,6 +187,46 @@ but does not satisfy this gate.
 Until this census exists per stage, "the build took N seconds" is not a
 one-day argument. Reject serial tails first, then re-measure throughput.
 
+## The execution plan: occupy the requested width (append)
+
+The next milestone is not a faster serial kernel or a larger lane count. It
+is exact work decomposed so the configured lanes stay busy.
+
+1. **Instrument before optimizing.** For every stage record wall, CPU-time,
+   runnable/running threads, occupancy = CPU_time/(wall*L), context switches,
+   faults, bytes read/written, and a timeline of low-occupancy gaps. L is the
+   stage's own requested width, not a universal constant. A stage only
+   graduates when its speedup tracks L and its occupancy remains high.
+2. **Delete the row forward funnel.** Replace serial `go[r]` forwarding and
+   the shared per-row summary walk with per-band row files plus compact local
+   run tables. Prefix scans over run counts/offsets choose global m1-grid
+   boundaries; each band then emits its group pieces into disjoint extents.
+   Summary/carry composition must be exact and deterministic, not a hidden
+   serial replay of all rows.
+3. **Make route construction range-decomposable.** Partition roots/radix
+   children into independent jobs and private output extents. Concatenate
+   exact directories with prefix offsets. The serial per-root refine pass is
+   a bug in the design, not an acceptable fixed cost.
+4. **Parallelize vocab by source and target ranges.** Request sorting per
+   source is independent; offset/payload extents are exact prefix sums. The
+   bucket writer must use its streams as parallel work, not one host loop.
+5. **Parallelize final container construction.** Encode member byte ranges
+   independently into preallocated extents. Only directories, headers, and
+   checksum/CRC composition remain, and those are O(ranges) work.
+6. **Overlap stages with bounded queues.** A lane finishing a stripe feeds
+   the next stage's stripe; the machine does not alternate all-hands CPU
+   bursts with global barriers. If a stage cannot accept streamed work, that
+   is the next API to change.
+7. **Then, and only then, choose L.** Measure 8/16/32/64 lanes at 1 GB and
+   10 GB, price memory and scratch per lane, and keep the width that sustains
+   occupancy and one-day arithmetic. At 100 GB the same per-stage trace must
+   still show L busy lanes; only then is the Pile decision meaningful.
+
+Exact bytes and bounded memory remain non-negotiable, but after this point
+they are necessary conditions, not evidence of progress. The pass/fail
+question is: **what fraction of the configured lanes are doing useful work
+right now?**
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
