@@ -33,6 +33,37 @@ remains open.
   No 100 GB launch and no quiet-window latency claim is unlocked by these
   measurements.
 
+## Implementation evidence, later on 2026-12-12 (append)
+
+- **Wide lanes are now mechanically real, but not yet a scale claim.** The
+  fixed 64-entry arrays are gone; `-j`, `--shards`, scanner and consumer
+  bounds are 256. `pfp_wide_lanes.py` executes 65, 128 and 256 lanes and
+  shard fan-out, including a 256-band request clamped to a one-job plan, and
+  the canonical 100 MB pin passed at K=4, K=64, and K=256. `Marks` accounting
+  is printed per lane and in total: at the 1 GB geometry it is 4,036,088
+  bytes per lane (about 0.99 GiB at K=256), so production K must be priced
+  from this mutable per-lane state, not chosen as "all 256 CPUs are free".
+- **The first wide rung is exact but only modestly faster.** At 1 GB,
+  K=64, `-j64 -m4G --range-summaries`: canonical pin, 335.68 s wall, 4.98 GB
+  parent max RSS, pfp_rows 180.02 s. K=256 plumbing exists; a sweep is in
+  progress, but a 1 GB result is not being extrapolated to the Pile.
+- **Shared-prefix suffix compares landed.** `cmp_from` lets `order` and the
+  row-grouping paths skip the `known` prefix already shared by every key in a
+  job. `XSA_PFP_SUFFIX_CHECK=1` independently verifies both the premise (all
+  job spans share `known`) and full-vs-suffix order; canonical 100 MB checks,
+  wide-lane checks, and the 1 GB canonical pin passed. At K=64 the first
+  same-geometry 1 GB run improved pfp_rows from 180.02 s to 174.99 s and wall
+  from 335.68 s to 329.40 s; this is an exact small win, not the missing
+  one-day factor.
+- **LCP sideband is the prescribed context fix.** The census found 71.029 %
+  of adjacent row pairs already share 9 bytes; a depth-8 feed plus
+  continuation need only 0.8049 B/row beyond the previous prefix versus
+  9.0000 B/row read randomly. The `XSA_M20_LOOKUPS=carry` prototype is exact
+  at 100 MB and cuts context feed time, but it is opt-in because its bucket
+  pass has no proven end-to-end win. The production route is to emit the
+  LCP-delta bytes from `pfp_rows`, where suffix bytes already exist. Receipt:
+  `gates/receipts/machine-law/context-lcp-carry/`.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so

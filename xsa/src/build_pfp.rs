@@ -1617,6 +1617,10 @@ fn free_bytes(dir: &Path) -> Option<u64> {
 // whose partial was unlinked is ADOPTED only if the ledger claims it, so a
 // resumed run can never silently drop a band's contribution to the trie.
 const FOLD_LEDGER: &str = "fold.ledger";
+/// The range-summary route folds the same compact partials as a balanced tree;
+/// its ledger and accumulator are content-addressed and replaced atomically.
+const BALANCED_FOLD_LEDGER: &str = "fold.balanced.ledger";
+const BALANCED_FOLD_ACC_PREFIX: &str = "fold.balanced.";
 /// The document map every band's tail carries, kept once for the trailer. It is
 /// the trailer's own trailing bytes verbatim: 8-byte document count, 8-byte map
 /// length, the map.
@@ -1648,6 +1652,123 @@ fn tail_parts<'a>(bytes: &'a [u8], band: usize) -> Result<(&'a [u8], &'a [u8]), 
         )));
     }
     Ok((&bytes[8..8 + len], &bytes[8 + len..]))
+}
+
+/// Merge every shard's compact context partial as a balanced tree. Leaf bytes
+/// are validated before any accumulator is published; the final accumulator and
+/// its all-shard ledger are written to unique content-addressed files and the
+/// ledger is renamed into place last. If a break happens before that rename,
+/// every tail still exists and a resume simply performs this deterministic
+/// fold again; it cannot adopt a half-written prefix as the whole trie.
+fn balanced_fold(
+    tmp: &Path,
+    bands: usize,
+    tail_of: &dyn Fn(usize) -> PathBuf,
+) -> Result<(), Fail> {
+    if bands == 0 {
+        return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
+    }
+    let mut payloads: Vec<Vec<u8>> = Vec::with_capacity(bands);
+    let mut docs: Option<Vec<u8>> = None;
+    let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(bands);
+    for band in 0..bands {
+        let at = tail_of(band);
+        let bytes = fs::read(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        let (payload, tail_docs) = tail_parts(&bytes, band)?;
+        if let Some(keep) = &docs {
+            if keep.as_slice() != tail_docs {
+                return Err(Fail::Run(format!(
+                    "BALANCED_FOLD_REFUSED shard={band} reason=document_map_differs"
+                )));
+            }
+        } else {
+            docs = Some(tail_docs.to_vec());
+        }
+        let tail_sha = format!("{:x}", Sha256::digest(&bytes));
+        let payload_sha = format!("{:x}", Sha256::digest(payload));
+        meta.push((payload_rows(payload), tail_sha, payload_sha));
+        payloads.push(payload.to_vec());
+    }
+    let mut level: Vec<ctx::FoldAcc> = payloads.iter().map(|p| ctx::FoldAcc::start(p)).collect();
+    drop(payloads);
+    let mut merges = 0usize;
+    while level.len() > 1 {
+        let mut pairs = Vec::with_capacity(level.len() / 2);
+        let mut carried = None;
+        let mut iter = level.into_iter();
+        loop {
+            match (iter.next(), iter.next()) {
+                (Some(lower), Some(upper)) => pairs.push((lower, upper)),
+                (Some(only), None) => {
+                    carried = Some(only);
+                    break;
+                }
+                _ => break,
+            }
+        }
+        let mut handles = Vec::with_capacity(pairs.len());
+        for (mut lower, upper) in pairs {
+            handles.push(std::thread::spawn(move || {
+                lower.fold_window(upper);
+                lower
+            }));
+        }
+        let mut next = Vec::with_capacity(handles.len() + usize::from(carried.is_some()));
+        for handle in handles {
+            let joined = handle
+                .join()
+                .map_err(|_| Fail::Run("BALANCED_FOLD_REFUSED reason=merge_thread_panicked".into()))?;
+            next.push(joined);
+            merges += 1;
+        }
+        if let Some(only) = carried {
+            next.push(only);
+        }
+        level = next;
+    }
+    let acc = level.pop().expect("a balanced fold has one accumulator");
+    let rows: u64 = meta.iter().map(|m| m.0).sum();
+    if acc.rows() != rows {
+        return Err(Fail::Run(format!(
+            "BALANCED_FOLD_REFUSED reason=row_sum accumulator={} shards={rows}",
+            acc.rows()
+        )));
+    }
+    let acc_bytes = acc.encode();
+    let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
+    let acc_name = format!("{BALANCED_FOLD_ACC_PREFIX}{acc_sha}.acc");
+    let acc_path = tmp.join(&acc_name);
+    write_durable(&acc_path, &acc_bytes)?;
+    let docs = docs.expect("a balanced fold has a document map");
+    write_durable(&tmp.join(FOLD_DOCS), &docs)?;
+
+    let mut cumulative = 0u64;
+    let mut ledger = String::new();
+    for (band, (band_rows, tail_sha, payload_sha)) in meta.iter().enumerate() {
+        cumulative += *band_rows;
+        ledger.push_str(&FoldClaim {
+            band,
+            rows: *band_rows,
+            tail_sha256: tail_sha.clone(),
+            payload_sha256: payload_sha.clone(),
+            acc_file: acc_name.clone(),
+            acc_bytes: acc_bytes.len() as u64,
+            acc_sha256: acc_sha.clone(),
+            acc_rows: cumulative,
+        }
+        .line());
+        ledger.push('\n');
+    }
+    let staged = tmp.join("fold.balanced.ledger.tmp");
+    write_durable(&staged, ledger.as_bytes())?;
+    fs::rename(&staged, tmp.join(BALANCED_FOLD_LEDGER))
+        .map_err(|e| format!("{}: {e}", tmp.join(BALANCED_FOLD_LEDGER).display()))?;
+    fsync_dir(tmp)?;
+    eprintln!(
+        "build --pfp: BALANCED_FOLD shards={bands} merges={merges} rows={rows} acc_bytes={} acc_sha256={acc_sha}",
+        acc_bytes.len()
+    );
+    Ok(())
 }
 
 /// One line of the fold ledger: which band went in, the bytes it contributed, and
@@ -1710,7 +1831,8 @@ struct BandFold {
 
 impl BandFold {
     fn open(tmp: &Path) -> Result<BandFold, Fail> {
-        let ledger = tmp.join(FOLD_LEDGER);
+        let balanced = tmp.join(BALANCED_FOLD_LEDGER);
+        let ledger = if balanced.is_file() { balanced } else { tmp.join(FOLD_LEDGER) };
         let claims = match fs::read_to_string(&ledger) {
             Ok(text) => {
                 let mut out: Vec<FoldClaim> = Vec::new();
@@ -2847,17 +2969,37 @@ fn summary_band_driver(
             unsafe { libc::waitpid(pid, &mut status, 0) };
         }
     } else {
-        // The fold is ordered even when the writers were not: the accumulator
-        // only ever absorbs the next range's partial.
-        for band in 0..bands {
-            if let Err(fail) = fold
-                .check_receipt(journal, band)
-                .and_then(|()| fold.absorb(band, &tail_of(band)))
-            {
-                failure = Some(fail);
-                break;
+        // The fold is ordered even when the writers were not. Range summaries
+        // let us merge the same compact partials as a balanced tree: leaves are
+        // independent, and level pairs merge concurrently. The ledger is
+        // written only after the complete accumulator is durable, so a break
+        // re-runs a deterministic fold rather than inventing a prefix.
+        let schedule_wall = started.elapsed().as_secs_f64();
+        let fold_started = Instant::now();
+        let tmp = fold.tmp.clone();
+        let mut balanced_ok = true;
+        if let Err(fail) = balanced_fold(&tmp, bands, tail_of) {
+            failure = Some(fail);
+            balanced_ok = false;
+        }
+        if balanced_ok {
+            match BandFold::open(&tmp) {
+                Ok(reopened) => {
+                    *fold = reopened;
+                    for band in 0..bands {
+                        if let Err(fail) = fold.check_receipt(journal, band) {
+                            failure = Some(fail);
+                            break;
+                        }
+                    }
+                }
+                Err(fail) => failure = Some(fail),
             }
         }
+        eprintln!(
+            "build --pfp: FOLD_TOTAL shards={bands} schedule_wall={schedule_wall:.6}s fold_wall={:.6}s mode=balanced",
+            fold_started.elapsed().as_secs_f64()
+        );
     }
     Ok(SummaryBandRun { peaks, rerun, adopted, failure })
 }

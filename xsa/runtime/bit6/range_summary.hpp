@@ -123,9 +123,43 @@ static_assert(sizeof(Wire) > 16 * 1024 && sizeof(Wire) < 32 * 1024,
 // emission order is irrelevant (the seeded writer replay reproduces it).
 struct SweepTracker {
     SweepState s;
-    explicit SweepTracker(uint64_t n = 0) : n_(n) { s.rr_len.fill(-1); }
     uint64_t n_;
+    // A max-heap over the 256 rr_len entries. The scalar version of `advance`
+    // scanned all 256 entries on every run to find the ones above m3; in the
+    // measured row stream that is almost always zero, one or two entries. The
+    // heap visits exactly those entries, preserving the same array updates.
+    int heap_[256];
+    int hpos_[256];
+    explicit SweepTracker(uint64_t n = 0) : n_(n) {
+        s.rr_len.fill(-1);
+        for (int i = 0; i < 256; ++i) { heap_[i] = i; hpos_[i] = i; }
+        for (int i = 127; i >= 0; --i) down(i);
+    }
     uint64_t witness(uint64_t pos) const { return pos == 0 ? 0 : n_ - pos; }
+    bool before(int a, int b) const { return s.rr_len[heap_[a]] > s.rr_len[heap_[b]]; }
+    void swap_at(int a, int b) {
+        const int x = heap_[a], y = heap_[b];
+        heap_[a] = y; heap_[b] = x; hpos_[y] = a; hpos_[x] = b;
+    }
+    void down(int i) {
+        for (;;) {
+            int best = i;
+            const int l = 2 * i + 1, r = l + 1;
+            if (l < 256 && before(l, best)) best = l;
+            if (r < 256 && before(r, best)) best = r;
+            if (best == i) break;
+            swap_at(i, best);
+            i = best;
+        }
+    }
+    void up(int i) {
+        while (i > 0) {
+            const int parent = (i - 1) / 2;
+            if (!before(i, parent)) break;
+            swap_at(i, parent);
+            i = parent;
+        }
+    }
     void advance(uint8_t c, uint64_t h, uint64_t t, uint64_t top, uint64_t interior) {
         const int64_t lcp_b = int64_t(top);
         if (s.first) {
@@ -137,18 +171,22 @@ struct SweepTracker {
         const int64_t mm = std::min(s.m, m2);
         if (c != s.p) {
             const int64_t m3 = std::min(mm, lcp_b);
-            for (unsigned cc = 0; cc < 256; ++cc) {
-                if (m3 >= s.rr_len[cc]) continue;
+            // Replace the old 256-entry scan with the heap's exact set of
+            // rr_len > m3. Setting the root to m3 and sifting restores the
+            // max-heap; no entry outside that set changes.
+            while (s.rr_len[heap_[0]] > m3) {
+                const int cc = heap_[0];
                 s.rr_len[cc] = m3;
-                // END (code 0) is never emitted or cleared by threshold_reset,
-                // but its length still participates in the heap/clamps.
                 if (cc) { s.rr_pos[cc] = 0; s.rr_act[cc] = 0; }
+                down(0);
             }
             if (lcp_b > s.rr_len[s.p]) {
                 s.rr_len[s.p] = lcp_b; s.rr_pos[s.p] = witness(s.p_sa_last); s.rr_act[s.p] = 1;
+                up(hpos_[s.p]);
             }
             if (lcp_b > s.rr_len[c]) {
                 s.rr_len[c] = lcp_b; s.rr_pos[c] = witness(h); s.rr_act[c] = 1;
+                up(hpos_[c]);
             }
             s.m = IINF;
         } else {
@@ -157,7 +195,6 @@ struct SweepTracker {
         s.p = c; s.p_sa_last = t;
     }
 };
-
 // Online, whole-stream sample state.  This is the exact carry_prepass update:
 // a sample's owner is the range whose rows contained its run, and a sample
 // taken in a later range repairs the previous owner's m13 tail stride.
