@@ -3454,8 +3454,16 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // The type table is not a rank input. Materialize after the recursive rank
     // workspaces retire, without changing their grant or census decision.
     let k = refs_len / 24;
+    // The ordinary vocab writer scatters payload through a corpus-sized
+    // destination. Below the measured non-resident regime that is the cheaper
+    // shape; at scale the bucket writer is both faster (10 GB: 373.686 s ->
+    // 102.87 s) and exact. Select it by the corpus size, not by a stale default.
+    let bucket_vocab = a.bucket_vocab || n >= (8u64 << 30);
+    if bucket_vocab && !a.bucket_vocab {
+        eprintln!("build --pfp: VOCAB_WRITER buckets reason=corpus_exceeds_8GiB");
+    }
     let mut vocab_params = vec![("k".to_string(), k.to_string())];
-    if a.bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
+    if bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
     let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
     if typed { vocab_params.extend_from_slice(&parse_params); }
     // Only the typed parse receipt can vouch for vocab before the vocab
@@ -3470,7 +3478,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             if vocab.exists() {
                 fs::remove_file(&vocab).map_err(|e| format!("{}: {e}", vocab.display()))?;
             }
-            let mode = if a.bucket_vocab { "vocab-buckets" } else { "vocab" };
+            let mode = if bucket_vocab { "vocab-buckets" } else { "vocab" };
             let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
             cmd.push(grant.at("vocab").to_string().into());
             phases.run("vocab", &[cmd])?;
