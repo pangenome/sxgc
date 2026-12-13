@@ -152,7 +152,13 @@ Byte identity and bounded memory are not sufficient. A stage that uses 0.7
 of a core, stalls on random I/O, or hides a serial merge tail is not a
 one-day building block even if its output is exact and its RSS is bounded.
 
-The acceptance measurement is per stage, not the build's total wall:
+The acceptance measurement is per stage, not the build's total wall. The
+reference width is the stage's CONFIGURED lane count L, not a universal
+constant: occupancy is CPU_time / (wall * L), with the raw CPU count beside
+it. A 64-lane stage should be doing roughly 64 cores of useful work and a
+64-lane stage downclocked to 8 should be judged against 8 (and the reason
+for choosing 8 recorded). Scaling L must also show a speedup; a stage that
+is serial at every width is not rescued by a small L.
 
 - sample per-process/per-thread CPU time, runnable threads, context switches,
   major/minor faults, and bytes read/written; report the distribution, not a
