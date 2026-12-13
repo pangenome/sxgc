@@ -2948,6 +2948,8 @@ struct WitnessBitmap {
     static Shape selected_shape() { return shape_residency::forced("XSA_FINISH_CHI_BUCKETS").value_or(true) ? OWN_FILE : IMMEDIATE_BITMAP; }
     std::unique_ptr<WitnessBuckets> buckets;
     int replay = -1;
+    struct ReplayPart { int fd; uint64_t count; };
+    std::vector<ReplayPart> replay_parts;
     uint64_t n, bytes, totalValues = 0, duplicates = 0;
     std::string path;
     int fd = -1;
@@ -2956,6 +2958,9 @@ struct WitnessBitmap {
     uint8_t* bits = nullptr;
     std::vector<uint64_t> delta;
     std::vector<uint64_t> pending;   // SPARSE_FILE's write buffer, flushed at 4096 positions
+    // Assembly-only sorted-run union: the readiness/encoding path is one
+    // ordered merge, not a corpus-wide random bitmap or global bucket sort.
+    bool single_pass = false;
     WitnessBitmap(uint64_t size, const std::string& prefix, bool enabled = true, uint64_t resident_budget = 0, Shape shape = selected_shape())
         : n(size), bytes(enabled ? size / 8 + (size % 8 != 0) : 0),
           path(prefix + ".chi-bitmap") {
@@ -2978,6 +2983,130 @@ struct WitnessBitmap {
         }
         open_bitmap(finish_spool::enabled() ? O_TRUNC : O_EXCL, true);
         journal_shape("bitmap",false,0,bytes);
+    }
+    // Build a sorted replay of the union from the shard fragments. Each shard
+    // is sorted independently (and concurrently); a k-way merge then writes
+    // each distinct position once. This is storage-ordered work: no bitmap, no
+    // global bucket index, and no second copy of the position set unless the
+    // caller's external-memory fallback is selected.
+    void build_sorted_union(const std::vector<std::string>& fragments, uint64_t placed) {
+        struct Run { std::vector<uint64_t> values; };
+        std::vector<Run> runs(fragments.size());
+        std::vector<std::exception_ptr> errors(fragments.size());
+        std::vector<std::thread> workers;
+        workers.reserve(fragments.size());
+        for (size_t i = 0; i < fragments.size(); ++i) {
+            workers.emplace_back([&, i] {
+                try {
+                    int fd = ::open(fragments[i].c_str(), O_RDONLY | O_CLOEXEC);
+                    pf_check(fd >= 0, "open chi fragment " + fragments[i] + ": " + std::strerror(errno));
+                    struct stat st {};
+                    pf_check(::fstat(fd, &st) == 0, "stat chi fragment " + fragments[i]);
+                    pf_check(uint64_t(st.st_size) % 8 == 0, "chi fragment length");
+                    const size_t count = size_t(st.st_size / 8);
+                    runs[i].values.resize(count);
+                    if (count) pf_pread_full(fd, runs[i].values.data(), count * 8, 0, "chi fragment");
+                    pf_check(::close(fd) == 0, "close chi fragment");
+                    std::sort(runs[i].values.begin(), runs[i].values.end());
+                    runs[i].values.erase(std::unique(runs[i].values.begin(), runs[i].values.end()),
+                                         runs[i].values.end());
+                } catch (...) {
+                    errors[i] = std::current_exception();
+                }
+            });
+        }
+        for (auto& worker : workers) worker.join();
+        for (const auto& error : errors) if (error) std::rethrow_exception(error);
+
+        using Node = std::pair<uint64_t, uint32_t>;
+        auto later = [](const Node& a, const Node& b) { return a.first > b.first; };
+        std::priority_queue<Node, std::vector<Node>, decltype(later)> heap(later);
+        std::vector<size_t> at(runs.size(), 0);
+        for (size_t i = 0; i < runs.size(); ++i)
+            if (!runs[i].values.empty()) heap.push({runs[i].values[0], uint32_t(i)});
+        // Merge ranges of the position domain concurrently. Each worker does
+        // a k-way merge over the same sorted shard runs, touches only its own
+        // [lo,hi) slice, and writes one storage-ordered replay part. The parts
+        // are disjoint and ordered, so concatenation is the sorted union.
+        size_t range_count = 64;
+        if (const char* v = std::getenv("XSA_CHI_UNION_RANGES")) {
+            char* end = nullptr;
+            unsigned long long want = std::strtoull(v, &end, 10);
+            if (!*v || (end && *end) || !want || want > 256)
+                throw std::runtime_error("XSA_CHI_UNION_RANGES expects 1..256");
+            range_count = size_t(want);
+        }
+        range_count = std::max<size_t>(1, std::min<size_t>(range_count, std::max<size_t>(1, n)));
+        replay_parts.resize(range_count);
+        std::vector<uint64_t> part_counts(range_count, 0);
+        std::vector<std::exception_ptr> merge_errors(range_count);
+        std::vector<std::thread> mergers;
+        mergers.reserve(range_count);
+        for (size_t r = 0; r < range_count; ++r) {
+            mergers.emplace_back([&, r] {
+                try {
+                    const uint64_t lo = uint64_t((__uint128_t(n) * r) / range_count);
+                    const uint64_t hi = uint64_t((__uint128_t(n) * (r + 1)) / range_count);
+                    struct Item { uint64_t value; uint32_t run; };
+                    auto later = [](const Item& a, const Item& b) { return a.value > b.value; };
+                    std::priority_queue<Item, std::vector<Item>, decltype(later)> heap(later);
+                    std::vector<size_t> cur(runs.size(), 0), stop(runs.size(), 0);
+                    for (size_t i = 0; i < runs.size(); ++i) {
+                        const auto& values = runs[i].values;
+                        const size_t a = std::lower_bound(values.begin(), values.end(), lo) - values.begin();
+                        const size_t b = std::lower_bound(values.begin(), values.end(), hi) - values.begin();
+                        cur[i] = a;
+                        stop[i] = b;
+                        if (a < b) heap.push({values[a], uint32_t(i)});
+                    }
+                    const int fd = chi_temp(path);
+                    std::vector<uint64_t> out;
+                    out.reserve(1 << 16);
+                    uint64_t count = 0, last = 0;
+                    bool have = false;
+                    auto flush = [&] {
+                        if (!out.empty()) {
+                            pf_write_full(fd, out.data(), out.size() * 8, "sorted chi range");
+                            out.clear();
+                        }
+                    };
+                    while (!heap.empty()) {
+                        const auto [value, i] = heap.top();
+                        heap.pop();
+                        if (!have || value != last) {
+                            out.push_back(value);
+                            ++count;
+                            last = value;
+                            have = true;
+                            if (out.size() == out.capacity()) flush();
+                        }
+                        const size_t next = ++cur[i];
+                        if (next < stop[i]) heap.push({runs[i].values[next], i});
+                    }
+                    flush();
+                    replay_parts[r] = {fd, count};
+                    part_counts[r] = count;
+                } catch (...) {
+                    merge_errors[r] = std::current_exception();
+                }
+            });
+        }
+        for (auto& merger : mergers) merger.join();
+        for (const auto& error : merge_errors) if (error) std::rethrow_exception(error);
+        uint64_t distinct = 0, min_range = UINT64_MAX, max_range = 0;
+        for (uint64_t count : part_counts) {
+            distinct += count;
+            min_range = std::min(min_range, count);
+            max_range = std::max(max_range, count);
+        }
+        pf_check(distinct <= placed, "sorted chi union has more distinct positions than the fragments");
+        totalValues = distinct;
+        duplicates = placed - distinct;
+        std::fprintf(stderr,
+            "XSA_CHI_UNION_SORTED fragments=%zu ranges=%zu raw=%llu distinct=%llu duplicates=%llu min_range=%llu max_range=%llu\n",
+            fragments.size(), range_count, (unsigned long long)placed,
+            (unsigned long long)distinct, (unsigned long long)(placed - distinct),
+            (unsigned long long)min_range, (unsigned long long)max_range);
     }
     static void journal_shape(const char* shape, bool ram, size_t count, uint64_t bufferBytes) {
         char line[160];
@@ -3054,6 +3183,18 @@ struct WitnessBitmap {
             drain_buckets([&](const uint64_t* p, size_t z) { for (size_t i=0; i<z; ++i) fn(p[i]); });
             return;
         }
+        if (!replay_parts.empty()) {
+            std::array<uint64_t,WitnessBuckets::bufferValues> block;
+            for (const auto& part : replay_parts) {
+                for (uint64_t at = 0; at < part.count;) {
+                    size_t z = std::min<uint64_t>(block.size(), part.count - at);
+                    pf_pread_full(part.fd, block.data(), z * 8, at * 8, "sorted chi range");
+                    for (size_t i = 0; i < z; ++i) fn(block[i]);
+                    at += z;
+                }
+            }
+            return;
+        }
         if (replay >= 0) {
             std::array<uint64_t,WitnessBuckets::bufferValues> block;
             for (uint64_t at=0; at<totalValues;) {
@@ -3096,6 +3237,8 @@ struct WitnessBitmap {
     void cleanup() {
         buckets.reset();
         if (replay >= 0) { ::close(replay); replay = -1; }
+        for (auto& part : replay_parts) if (part.fd >= 0) { ::close(part.fd); part.fd = -1; }
+        replay_parts.clear();
         if (bits) { ::munmap(bits, size_t(bytes)); bits = nullptr; }
         if (fd >= 0) { ::close(fd); fd = -1; if (owns) ::unlink(path.c_str()); }
     }
@@ -5950,16 +6093,16 @@ static void selftest_bucket_m5(const std::string& prefix) {
         pf_check(!::unlink(path.c_str()),"remove selftest fragment");
     }
     pf_check(combined.seal_union(placed)==2*k+2 && combined.totalValues==2*k,"chi bucket overlaps");
-    auto payload=[&](WitnessBitmap& set) {
+    auto payload=[&](WitnessBitmap& set, uint64_t count) {
         ContainerOut out(prefix+".test-m5",1,true);
-        rowfinish::write_chi(out,set,n,2*k);
+        rowfinish::write_chi(out,set,n,count);
         auto& m=out.ms.back();
-        pf_check(m.id==5 && m.codec==105 && m.count==2*k,"selftest m5 directory");
+        pf_check(m.id==5 && m.codec==105 && m.count==count,"selftest m5 directory");
         std::vector<uint8_t> bytes(m.bytes);
         pf_pread_full(out.fd,bytes.data(),m.bytes,m.offset,"selftest m5");
         return bytes;
     };
-    pf_check(payload(reference)==payload(combined),"duplicate fragment m5 differs from bitmap");
+    pf_check(payload(reference,2*k)==payload(combined,2*k),"duplicate fragment m5 differs from bitmap");
     // Force the skew fallback at toy scale, including a one-position range
     // with more identical copies than the maximum sort size.
     WitnessBuckets skew(prefix,0,35,2);
@@ -5969,7 +6112,35 @@ static void selftest_bucket_m5(const std::string& prefix) {
         for (size_t j=0;j<z;++j) pf_check(p[j]==next++,"skewed chi bucket order");
     };
     pf_check(skew.drain_sorted(check,4)==35 && next==35,"skewed chi bucket size");
-    printf("CHI_BUCKET_M5_SELFTEST_PASS placed=%llu distinct=%llu overlaps=%llu m5_identical=1 skew=1\n",
+
+    // The sorted-fragment union must be byte-identical to the reference bitmap
+    // path even when positions repeat within and across fragments.
+    const std::vector<uint64_t> fa{5,1,5,9,0,9,5};
+    const std::vector<uint64_t> fb{1,7,7,100};
+    const std::vector<std::string> frag_paths{prefix+".sorted-a", prefix+".sorted-b"};
+    for (size_t f = 0; f < frag_paths.size(); ++f) {
+        const auto& values = f ? fb : fa;
+        int fd=::open(frag_paths[f].c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+        pf_check(fd >= 0, "sorted-union selftest fragment");
+        pf_write_full(fd, values.data(), values.size()*8, "sorted-union selftest fragment");
+        ::close(fd);
+    }
+    const uint64_t raw = fa.size() + fb.size();
+    WitnessBitmap refs(n, prefix, true, (n+7)/8, WitnessBitmap::IMMEDIATE_BITMAP);
+    for (uint64_t v : fa) refs.add(v);
+    for (uint64_t v : fb) refs.add(v);
+    const uint64_t refs_overlaps = refs.seal_union(raw);
+    WitnessBitmap sorted(n, prefix, false, 0, WitnessBitmap::IMMEDIATE_BITMAP);
+    sorted.single_pass = true;
+    sorted.build_sorted_union(frag_paths, raw);
+    const uint64_t sorted_overlaps = sorted.seal_union(raw);
+    pf_check(sorted_overlaps == refs_overlaps && refs_overlaps == raw - refs.totalValues,
+             "sorted union overlap count");
+    pf_check(payload(sorted, sorted.totalValues) == payload(refs, refs.totalValues),
+             "sorted-fragment union m5 differs from bitmap");
+    for (const auto& path : frag_paths) pf_check(!::unlink(path.c_str()), "remove sorted-union fragment");
+
+    printf("CHI_BUCKET_M5_SELFTEST_PASS placed=%llu distinct=%llu overlaps=%llu m5_identical=1 skew=1 sorted_union=1\n",
            (unsigned long long)placed,(unsigned long long)(2*k),(unsigned long long)(2*k+2));
 }
 
@@ -6445,18 +6616,42 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
                 mergedM1dir.size(), (unsigned long long)out.ms[0].bytes, (unsigned long long)totalRuns);
     }
     {   // Fragment overlaps are legal: encode their union, not their sum.
-        const bool buckets=chi_witness::select(n,grant,0);
-        if (!buckets)
-            ::unlink((chiUnion+".chi-bitmap").c_str()); // scratch from a dead bitmap attempt
-        WitnessBitmap unionBits(n,chiUnion,true,0,buckets ? WitnessBitmap::OWN_FILE : WitnessBitmap::IMMEDIATE_BITMAP);
-        uint64_t placed = 0;
-        for (const auto& f : chiPaths) placed += place_witnesses(unionBits, f);
-        const uint64_t overlaps = unionBits.seal_union(placed);
-        rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
-        fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu overlaps=%llu\n",
+        const bool buckets = chi_witness::select(n, grant, 0);
+        uint64_t raw = 0;
+        for (const auto& path : chiPaths) {
+            int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+            pf_check(fd >= 0, "open chi fragment " + path + ": " + std::strerror(errno));
+            struct stat st {};
+            pf_check(::fstat(fd, &st) == 0, "stat chi fragment " + path);
+            pf_check(uint64_t(st.st_size) % 8 == 0, "chi fragment length");
+            raw += uint64_t(st.st_size) / 8;
+            ::close(fd);
+        }
+        auto forcedSorted = shape_residency::forced("XSA_FINISH_CHI_SORTED_UNION");
+        const bool sortedUnion = !std::getenv("XSA_FINISH_CHI_BUCKETS") &&
+            forcedSorted.value_or(raw * 8 <= grant);
+        uint64_t placed = raw, overlaps = 0, chiValues = 0;
+        if (sortedUnion) {
+            WitnessBitmap unionBits(n, chiUnion, false, 0, WitnessBitmap::IMMEDIATE_BITMAP);
+            unionBits.single_pass = true;
+            unionBits.build_sorted_union(chiPaths, raw);
+            overlaps = unionBits.seal_union(raw);
+            chiValues = unionBits.totalValues;
+            rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
+        } else {
+            if (!buckets)
+                ::unlink((chiUnion+".chi-bitmap").c_str()); // scratch from a dead bitmap attempt
+            WitnessBitmap unionBits(n,chiUnion,true,0,buckets ? WitnessBitmap::OWN_FILE : WitnessBitmap::IMMEDIATE_BITMAP);
+            placed = 0;
+            for (const auto& f : chiPaths) placed += place_witnesses(unionBits, f);
+            overlaps = unionBits.seal_union(placed);
+            chiValues = unionBits.totalValues;
+            rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
+        }
+        fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu overlaps=%llu union=%s\n",
                 groups.size(), chiPaths.size(), (unsigned long long)placed,
-                (unsigned long long)unionBits.totalValues, (unsigned long long)out.ms.back().bytes,
-                (unsigned long long)overlaps);
+                (unsigned long long)chiValues, (unsigned long long)out.ms.back().bytes,
+                (unsigned long long)overlaps, sortedUnion ? "sorted_fragments" : "legacy_bitmap_or_bucket");
     }
     {   // m4, m7, m10: corpus constants, and m10's count is the run total
         out.begin(4, 4, 0); copy_range(*groups[0], groups[0]->at(4).offset, groups[0]->at(4).bytes, out);

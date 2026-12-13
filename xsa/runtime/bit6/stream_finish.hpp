@@ -445,7 +445,7 @@ static void write_chi(ContainerOut& out, WitnessBitmap& bitmap, uint64_t n, uint
         zeros(mark-cursor); high.bit(1); cursor=mark+1;
         if (high.fd<0 && high.mem.size()>=65536) drain(high);
     };
-    if (bitmap.buckets) {
+    if (bitmap.buckets || bitmap.single_pass) {
         high.fd=chi_temp(bitmap.path);
         bitmap.for_each_sorted([&](uint64_t p) {if (l) low_part(p); high_part(p);});
         low.pad(); drain(low);
