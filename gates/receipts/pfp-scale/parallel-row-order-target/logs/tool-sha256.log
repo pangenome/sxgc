@@ -1,0 +1,6 @@
+c21f33e13ec10b3f4442ea6c4d07cf8b9ba72cfbce74993ce8a57b03597f9dd5  xsa/target/release/xsa
+58127f6a488200d468c26290ab8f3560f510da1c76b1e4cf978c7e77195902f3  xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle/pfp_rows
+f81b58a4ce63286d15d715aea71f1790b8ad7d961e7e138dd42ef23eac7cebfa  xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle/pfp_parse
+b4a263debff04b2fc52d1948940a846ef74025c0b413f8fa63a3d1e446b2cb5c  xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle/stream_rank
+a1897b87f20d87097d94daeb1a040fa55de8fa9cf97a286710ff7786e0258b8e  xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle/xsa_finish
+c05a6342be4145a25209f74a8d23860c36758e478dd6f37cb53433bb76c0b6d9  xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle/MANIFEST.sha256

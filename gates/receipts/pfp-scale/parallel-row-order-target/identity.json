@@ -1,0 +1,67 @@
+{
+  "base_commit": "45ba6579a49fd7641682532072730a1f60c9e04e",
+  "changed_files_vs_base": [
+    "xsa/runtime/rolling/finite_emit64.hpp"
+  ],
+  "expected_wip_tree": "20e4edd141f34a05057f94e0e4668baad668bad8",
+  "head_commit": "2985941da2e827a634428755f5bdf42abafd2176",
+  "head_tree": "20e4edd141f34a05057f94e0e4668baad668bad8",
+  "note": "xsa version git.dirty=true only because receipt artifacts existed at build/test time; source_sha256 covers xsa/{runtime,vendor,src}, build.rs and build_tools.py only.",
+  "xsa_version": {
+    "bundle": "c05a6342be4145a25209f74a8d23860c36758e478dd6f37cb53433bb76c0b6d9",
+    "features": {
+      "consumers": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "PFP_CHILD_USAGE",
+        "value": "present"
+      },
+      "naming": {
+        "derived_from": "stage_bytes:pfp_parse",
+        "marker": "naming=msd_radix",
+        "value": "msd_radix"
+      },
+      "plans": {
+        "derived_from": "launcher_source:plan.rs",
+        "marker": "XSA_PLAN v=",
+        "value": "present"
+      },
+      "resume": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "RESUME_ADOPT stage=",
+        "value": "present"
+      },
+      "rows": {
+        "derived_from": "stage_bytes:pfp_rows",
+        "marker": "PFP_ROWS_FLOOR",
+        "value": "file_backed"
+      },
+      "session": {
+        "derived_from": "stage_bytes:libsession_phrase.a",
+        "marker": "SESSION_CLOSE",
+        "value": "present"
+      },
+      "shards": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "SHARD_PROCESSES shards=",
+        "value": "present"
+      },
+      "typed_naming": {
+        "derived_from": "stage_bytes:typed_tape",
+        "marker": "usage: typed_tape",
+        "value": "present"
+      },
+      "vocab": {
+        "derived_from": "stage_bytes:pfp_parse",
+        "marker": "PFP_VOCAB",
+        "value": "present"
+      }
+    },
+    "git": {
+      "dirty": true,
+      "sha": "2985941da2e827a634428755f5bdf42abafd2176"
+    },
+    "source_sha256": "f7b0fcf759190a1d3287d2c67b408dadff21a2c0d895f85e8cf46d5e47d4915b",
+    "stage_hash_count": 10,
+    "version": "0.1.0"
+  }
+}
