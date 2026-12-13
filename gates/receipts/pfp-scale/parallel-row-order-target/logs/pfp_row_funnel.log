@@ -1,0 +1,1 @@
+PASS parallel row funnel: exact transport and direct rows/manifest (5 files), sideband=True, deterministic replay, direct range summaries, fail-closed transport modes

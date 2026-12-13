@@ -1,0 +1,53 @@
+{
+  "L": 16,
+  "avg_cores": 13.783349675491431,
+  "cpu_s": 2951.98,
+  "digest": "b86f9d0ebb2c4bb591f62a105a455db64e9ecfe362699e66c8d14846ff6ec5f8",
+  "digest_note": "Per-shard digest is lane-geometry specific. Logical row stream and header-stripped sideband payload match the exact L=64 output (see logs/cross-l-*.txt).",
+  "end_utc": "2026-12-13T23:18:05Z",
+  "files": 33,
+  "fs_outputs": 26519856,
+  "involuntary_ctx": 5441,
+  "load_end": "20.18 17.08 14.19 2/7087 1941561",
+  "load_start": "7.47 14.56 12.88 4/7089 1938686",
+  "maxrss_kib": 5191784,
+  "mode": "direct",
+  "occupancy": 0.8614593547182144,
+  "one_day_gate_note": "L=16 confirmation only; not the L=64 one-day gate.",
+  "output_bytes": 12446131108,
+  "pfp_rows_sha256": "58127f6a488200d468c26290ab8f3560f510da1c76b1e4cf978c7e77195902f3",
+  "proc_io": {
+    "cancelled_write_bytes": 144957440,
+    "rchar": 4884360573,
+    "read_bytes": 180224,
+    "wchar": 14998283308,
+    "write_bytes": 13578166272
+  },
+  "rc": 0,
+  "row_time": {
+    "aligned_s": 5.85746,
+    "count_s": 1.368014,
+    "expand_cpu_s": 1623.555994,
+    "expand_pipe_s": 100.86987,
+    "gather_cpu_s": 395.548325,
+    "order_cpu_s": 809.935706,
+    "order_s": 61.693691,
+    "plan_s": 0.0,
+    "route_cpu_s": 482.539181,
+    "route_s": 42.343311,
+    "sort_cpu_s": 72.446076
+  },
+  "scratch_bytes": 2460192105,
+  "slot_geometry": {
+    "arena": 4294967288,
+    "base": 11939792,
+    "grant": 4294967296,
+    "slots": 89157182
+  },
+  "start_utc": "2026-12-13T23:14:31Z",
+  "sys_s": 29.64,
+  "tool_bundle": "xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-hyme9zso/bundle",
+  "user_s": 2922.34,
+  "voluntary_ctx": 735904,
+  "wall_s": 214.17000000000002
+}

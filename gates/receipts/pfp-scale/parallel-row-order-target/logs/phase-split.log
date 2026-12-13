@@ -1,0 +1,6 @@
+L=64 waves=19 expand_pipe_s=30.499062 sum_wave_wall=30.408505 outside_wave=0.090557
+  lane-mean sums: prep_lane_s=12.038342 row_lane_s=16.367078 publish_lane_s=0.013555 idle_lane_s=0.896352
+  order_wave_wall_sum=20.584922 job_sum_sum=847.348257 order_s=20.584201
+L=16 waves=17 expand_pipe_s=100.869870 sum_wave_wall=100.783089 outside_wave=0.086781
+  lane-mean sums: prep_lane_s=43.642250 row_lane_s=56.155151 publish_lane_s=0.042578 idle_lane_s=0.703268
+  order_wave_wall_sum=61.693911 job_sum_sum=688.850588 order_s=61.693691
