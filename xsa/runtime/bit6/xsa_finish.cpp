@@ -7069,27 +7069,22 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
         const auto chunk_override = WitnessBitmap::chi_union_chunk_override();
         const bool chunk_requested = chunk_override.has_value();
         const bool raw_fits_grant = raw * 8 <= grant;
-        const bool sortedUnion = !bucket_forced &&
-            (forcedSorted ? *forcedSorted : (chunk_requested || raw_fits_grant));
-        // The whole-shard RAM path remains the automatic geometry.  External
-        // runs are selected by the explicit chunk control, or when an explicit
-        // sorted-union request cannot fit its shard vectors in the grant.
-        const bool forced_over_grant = forcedSorted.value_or(false) && !raw_fits_grant;
-        const bool external = sortedUnion && (chunk_requested || forced_over_grant);
-        if (!sortedUnion && !raw_fits_grant && !bucket_forced)
-            std::fprintf(stderr,
-                "XSA_CHI_UNION_EXTERNAL selected=0 reason=auto_policy_unchanged "
-                "raw_bytes=%llu grant=%llu hint=set_XSA_CHI_UNION_CHUNK_VALUES\n",
-                (unsigned long long)(raw * 8), (unsigned long long)grant);
+        // Storage-ordered union is the default at every size: within the
+        // grant use whole-shard sorted runs; above it, use bounded external
+        // runs rather than silently reverting to a random bitmap. An explicit
+        // XSA_FINISH_CHI_SORTED_UNION=0 or XSA_FINISH_CHI_BUCKETS retains the
+        // legacy A/B controls.
+        const bool sortedUnion = !bucket_forced && (forcedSorted ? *forcedSorted : true);
+        const bool external = sortedUnion && (chunk_requested || !raw_fits_grant);
         uint64_t placed = raw, overlaps = 0, chiValues = 0;
         if (sortedUnion) {
             WitnessBitmap unionBits(n, chiUnion, false, 0, WitnessBitmap::IMMEDIATE_BITMAP);
             unionBits.single_pass = true;
             unionBits.grant_hint = grant;
-            if (forced_over_grant && !chunk_requested) {
+            if (external && !chunk_requested) {
                 const auto plan = WitnessBitmap::external_chunk_plan(raw, grant);
                 unionBits.build_sorted_union_chunked(chiPaths, raw, plan,
-                                                     "forced_sorted_exceeds_grant");
+                                                     raw_fits_grant ? "forced" : "auto_raw_exceeds_grant");
             } else {
                 unionBits.build_sorted_union(chiPaths, raw);
             }

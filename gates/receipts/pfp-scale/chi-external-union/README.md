@@ -113,3 +113,24 @@ hidden.
 * the production auto switch for raw-bytes-over-grant remains an integration
   decision for the parent. The forced external path is exact and bounded by
   construction; it has not been timed at 100 GB or Pile scale.
+
+## Parent integration: automatic external selection
+
+After the worker commit, automatic selection was changed to use the external
+path whenever raw shard bytes exceed the grant, instead of silently returning
+to the legacy random bitmap. `XSA_FINISH_CHI_SORTED_UNION=0` and
+`XSA_FINISH_CHI_BUCKETS` remain legacy A/B controls; `XSA_CHI_UNION_CHUNK_VALUES`
+still forces external runs.
+
+An exact direct assembly of canonical 100 MB with `--grant 1048576` forced
+raw bytes over the grant. It selected `auto_raw_exceeds_grant`, built 3,630
+runs at 8,192 values, used 31,544 KiB peak RSS, preserved the read-once
+invariant, and produced
+
+```
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+```
+
+The automatic external plan is therefore the production default for the
+Pile-scale shape; the forced control remains available for A/B. Timing at
+10 GB/100 GB/Pile is still unmeasured and no pace claim is made.
