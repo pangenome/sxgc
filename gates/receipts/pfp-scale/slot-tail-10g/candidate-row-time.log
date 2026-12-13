@@ -1,0 +1,1 @@
+PFP_ROW_TIME aligned_s=107.859254 count_s=3.960671 plan_s=0.071012 route_s=347.684649 order_s=479.533175 expand_pipe_s=1030.854873 gather_cpu_s=5510.885947 sort_cpu_s=7243.322096 key_cmp=75212806943 text_cmp=15867580703 tail_valid_cmp=12295621846 tail_diff=3976521032 tail_equal=8319100814 tail_short=7548479889 tail_bits=16 waves=41 tiles=5746443
