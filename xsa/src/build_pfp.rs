@@ -532,7 +532,7 @@ impl Journal {
             "vocab" => &["writer"],
             "emit" | "shards" => &["m20_lookups", "shards", "sa_stride", "scanners"],
             "rows" => &["scanners", "cut_inside_run"],
-            n if n.starts_with("shard.") || n.starts_with("shard-") => &["shards", "sa_stride"],
+            n if n.starts_with("shard.") || n.starts_with("shard-") => &["shards", "sa_stride", "sideband"],
             _ => &[],
         };
         for &key in option_keys {
@@ -540,7 +540,7 @@ impl Journal {
                 |p: &[(String, String)]| p.iter().find(|(k, _)| k == key || (key == "shards" && k == "bands")).map(|(_, v)| v.clone());
             let old = value(&r.params);
             let now = value(params);
-            if old != now && (old.is_some() || matches!(key, "writer" | "naming" | "m20_lookups" | "scanners" | "cut_inside_run")) {
+            if old != now && (old.is_some() || matches!(key, "writer" | "naming" | "m20_lookups" | "scanners" | "cut_inside_run" | "sideband")) {
                 resume_note(&format!("RESUME_OPTION_CHANGED stage={name} field={key} stored={old:?} current={now:?}"));
                 return Ok(false);
             }
@@ -2286,6 +2286,7 @@ fn band_product(
     cap: u64,
     sa_stride: u8,
     range_summaries: bool,
+    sideband: bool,
     ins: &[(PathBuf, String)],
 ) -> Result<(), Fail> {
     let glob = tmp.join("rows.%d");
@@ -2307,6 +2308,11 @@ fn band_product(
     let summary_glob = summary_dir.join("summary.%d");
     let summary_carry_dir = tmp.join("summary-carries");
     let summary_carry = |band: usize| summary_carry_dir.join(format!("carry.{band}"));
+    // The private per-shard LCP sideband. It is a peer of rows.<k>: emitted by
+    // pfp_rows' own forward path, hashed into shard-rows, and consumed by the
+    // matching shard context. It is never a later row-file repack.
+    let sideband_glob = tmp.join("sideband.%d");
+    let sideband_file = |band: usize| tmp.join(format!("sideband.{band}"));
     if range_summaries {
         fs::create_dir_all(&summary_dir).map_err(|e| format!("{}: {e}", summary_dir.display()))?;
         fs::create_dir_all(&summary_carry_dir)
@@ -2322,6 +2328,11 @@ fn band_product(
         ("shards".to_string(), bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
     ];
+    // Default builds keep their historical receipt shape; the opt-in artifact
+    // adds the parameter and the per-shard outputs/inputs below.
+    if sideband {
+        band_params.push(("sideband".to_string(), "1".to_string()));
+    }
     if range_summaries {
         band_params.push(("range_summaries".to_string(), "1".to_string()));
     }
@@ -2329,6 +2340,9 @@ fn band_product(
     // so adoption has to keep it for a band to re-run alone.
     let mut outs = vec![manifest.clone()];
     outs.extend((0..bands).map(rows));
+    if sideband {
+        outs.extend((0..bands).map(sideband_file));
+    }
     if range_summaries {
         outs.extend((0..bands).map(summary));
     }
@@ -2354,6 +2368,10 @@ fn band_product(
             cmd.push(path_arg(&summary_glob));
             cmd.push("--band-summary-histogram".into());
             cmd.push(path_arg(hist));
+        }
+        if sideband {
+            cmd.push("--band-sideband-glob".into());
+            cmd.push(path_arg(&sideband_glob));
         }
         phases.run("rows", &[cmd])?;
         journal.append(Receipt::build("shard-rows", &outs, ins, band_params.clone())?)?;
@@ -2429,6 +2447,9 @@ fn band_product(
         let outs = vec![frag(band), chi_frag(band), carry_out(band)];
         let mut inputs = ins.to_vec();
         inputs.push((rows(band), sha256_file(&rows(band))?));
+        if sideband {
+            inputs.push((sideband_file(band), sha256_file(&sideband_file(band))?));
+        }
         if band > 0 {
             let carry_in = if range_summaries { summary_carry(band) } else { carry_out(band - 1) };
             inputs.push((carry_in.clone(), sha256_file(&carry_in)?));
@@ -2449,11 +2470,8 @@ fn band_product(
     let band_stages = |band: usize| -> (Stage, Stage) {
         let (first_row, count) = (split[band].first_row, split[band].rows);
         let mut ctx_env = vec![("XSA_CTX_ROWS", format!("{first_row}:{}", first_row + count).into())];
-        if std::env::var_os("XSA_M20_LOOKUPS").is_some_and(|v| v == "sideband") {
-            if let Some(base) = std::env::var_os("XSA_PFP_SIDEBAND") {
-                let path = format!("{}.{}", Path::new(&base).display(), band);
-                ctx_env.push(("XSA_CTX_SIDEBAND", path.into()));
-            }
+        if sideband {
+            ctx_env.push(("XSA_CTX_SIDEBAND", path_arg(&sideband_file(band))));
         }
         let ctx = Stage {
             label: format!("shard {band} context"),
@@ -3135,9 +3153,8 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         if a.bands <= 1 || a.consumers.is_some() || a.scanners.is_some() {
             return Err(Fail::Usage("XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)".into()));
         }
-        if std::env::var_os("XSA_PFP_SIDEBAND").is_none() {
-            return Err(Fail::Usage("XSA_M20_LOOKUPS=sideband needs XSA_PFP_SIDEBAND=/scratch/prefix".into()));
-        }
+        // The per-shard artifacts live under this build's scratch and are
+        // journaled with shard-rows; no operator-supplied path is needed.
     }
     let launch = crate::identity::Launch::check(true, a.allow_stale_source).map_err(|e| Fail::Run(format!("{e:#}")))?;
     if a.verbose { launch.record(io::stderr().lock()).map_err(|e| e.to_string())?; }
@@ -3623,6 +3640,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 cap,
                 sa_stride,
                 a.range_summaries,
+                m20_mode == m20::Mode::Sideband,
                 &emit_ins[..base_inputs],
             )?;
             emit_ins.truncate(base_inputs);

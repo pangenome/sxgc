@@ -278,7 +278,9 @@ struct Emit {
   if(next_job && seam_pending){const auto& jb=jobs[next_job-1];Counts c;
    if(jb.exact)prev=jb.anchor;else{need(jb.d<=slots,"resume seam range fits the arena");order(next_job-1,jb,arena.data(),sort_tmp.data(),c);prev=span(arena[jb.d-1]);}
    std::fprintf(stderr,"PFP_EMIT_RESUME_SEAM range=%llu key_p=%llu key_len=%llu\n",(unsigned long long)(next_job-1),(unsigned long long)prev.p,(unsigned long long)prev.len);seam_pending=false;}
-  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());send(sink,&first,1,stop,sink_stats);}
+  if(!next_job){int flags=fcntl(sink,F_GETFL);need(flags>=0 && !fcntl(sink,F_SETFL,flags|O_NONBLOCK),"nonblocking row sink");Row first=row(n,0,v.end_predecessor());
+   if(sideband && side_fd<0){uint32_t frame[2]={1,0};send_bytes(sink,frame,sizeof frame,stop,side_stats);} // END row, no suffix
+   send(sink,&first,1,stop,sink_stats);}
   for(U lo=next_job,hi=lo;lo<through;lo=hi){
    // One job scan sizes this wave's lane prefix. The vector is initially bounded
    // by the team/remaining jobs, then its logical size is the ACTUAL lane count;

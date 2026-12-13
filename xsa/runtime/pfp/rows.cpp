@@ -241,6 +241,76 @@ struct BandGroup {
     U intended_row = 0;     // where the dictionary-load partition meant it to end
 };
 
+// ------------------------------------------------- exact LCP-delta sideband
+// Private format: a 32-byte header
+//   magic "XSBAND01", u8 previous-prefix length, 9 previous-prefix bytes,
+//   u8 flags (0 = need9, no document elision), zero padding.
+// followed by the concatenated missing suffix bytes for each row. The length
+// of row i's slice is m-min(h,m), m=min(n-p,9), so there is no per-row length
+// table. A shard's header carries the previous global row's prefix, making
+// every shard independently decodable with no raw lookup.
+//
+// DOCUMENT ELISION IS DELIBERATELY DEFERRED. pfp_rows has no authoritative
+// document oracle, so it always emits flags=0 (need9) and the exact raw nine
+// bytes even across a document boundary. The consumer's flag-1 path is
+// reserved for an emitter that can prove a document clamp.
+struct SidebandFile {
+    static constexpr size_t HEADER=32;
+    static constexpr char MAGIC[8]={'X','S','B','A','N','D','0','1'};
+    static void bytes(int fd,const void* data,size_t len){const char* p=(const char*)data;
+        while(len){ssize_t z=::write(fd,p,len);if(z>0){p+=z;len-=size_t(z);continue;}pfp::check(z<0&&errno==EINTR,"PFP sideband write");}}
+    static void header(int fd,U prev_len,const uint8_t prev[9]){
+        uint8_t h[HEADER]{};std::memcpy(h,MAGIC,8);h[8]=uint8_t(prev_len);if(prev_len)std::memcpy(h+9,prev,prev_len);
+        bytes(fd,h,HEADER);
+    }
+};
+
+// One shard's sideband, written by the forward path itself. The forwarder that
+// owns a group opens its file, writes the header from the previous global row's
+// reconstructed prefix, and appends payload as it forwards rows. A group can be
+// continued by the next band's forwarder, which inherits the open file and the
+// carry through BandFold; no row-file repack pass exists.
+struct SidebandRoute {
+    U n,payload=0,rows=0,opened=0;
+    std::string glob;
+    int fd=-1;U group=~U(0);
+    uint8_t carry[9]{};U carry_len=0;
+    std::vector<uint8_t> out;
+    SidebandRoute(U n,std::string glob):n(n),glob(std::move(glob)){out.reserve(1u<<20);}
+    static std::string path(const std::string& glob,U k){
+        pfp::check(glob.find('%')!=std::string::npos,"PFP --band-sideband-glob needs a %d shard index");
+        char name[4096];pfp::check(std::snprintf(name,sizeof name,glob.c_str(),int(k))>0,"PFP sideband path too long");return name;
+    }
+    void flush(){if(!out.empty()){SidebandFile::bytes(fd,out.data(),out.size());out.clear();}}
+    void open_group(U g){
+        flush();
+        if(fd>=0)pfp::check(::close(fd)==0,"close shard sideband");
+        pfp::check(g==group+1,"sideband groups opened out of order");
+        const std::string path=SidebandRoute::path(glob,g);
+        fd=::open(path.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);pfp::check(fd>=0,"create shard sideband");
+        SidebandFile::header(fd,carry_len,carry);group=g;++opened;
+        std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND shard=%llu file=%s header_prev=%u source=forward_stream\n",
+                     (unsigned long long)g,path.c_str(),unsigned(carry_len));
+    }
+    void row(U p,U h,const uint8_t* suffix,U need){
+        pfp::check(p<=n,"sideband row position");const U m=std::min<U>(n-p,9),shared=std::min<U>(h,m);
+        pfp::check(need==m-shared,"sideband frame payload length");
+        pfp::check(shared<=carry_len,"sideband carry underrun");
+        uint8_t cur[9];if(shared)std::memcpy(cur,carry,shared);if(need)std::memcpy(cur+shared,suffix,need);
+        carry_len=m;if(m)std::memcpy(carry,cur,m);
+        if(need)out.insert(out.end(),suffix,suffix+need);
+        payload+=need;++rows;
+        if(out.size()>=(1u<<20))flush();
+    }
+    void finish(U bands){
+        flush();if(fd>=0)pfp::check(::close(fd)==0,"close shard sideband");fd=-1;
+        pfp::check(opened==bands,"sideband group coverage");
+        std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND_DIRECT shards=%llu rows=%llu payload_bytes=%llu header_bytes=%llu source=forward_stream\n",
+                     (unsigned long long)bands,(unsigned long long)rows,(unsigned long long)payload,
+                     (unsigned long long)(SidebandFile::HEADER*bands));
+    }
+};
+
 // One forwarder per band. It reads its own sink -- the cat closes that sink at the
 // band's last tile, so the thread sees EOF exactly at the boundary -- counts runs
 // the way the writer does (a run opens when the row's byte changes; the byte is
@@ -260,6 +330,9 @@ struct BandFold {
     // Optional first-class boundary summaries.  The producer is already
     // reading every row here, so this adds no row pass.
     std::unique_ptr<rangesummary::Tracker> summaries;
+    // Present only for the opt-in sideband: the per-shard artifact is written
+    // here, in the forward path, from frames in the private band pipes.
+    std::unique_ptr<SidebandRoute> sideband;
     std::vector<char> go;                     // set when band r may write its group
     std::mutex mu; std::condition_variable cv;
     std::vector<U> moves_of;                  // per band: cuts the grid moved
@@ -272,6 +345,9 @@ struct BandFold {
     // Filled by report(): the largest deviation of a band's row count from n/K.
     mutable U max_share_dev = 0;
     unsigned long long io_bytes = 0;
+    // Sideband transport accounting: frame headers + payload carried inside
+    // the private band pipes. There is no extra row pass to price.
+    unsigned long long sideband_frames = 0, sideband_transport_bytes = 0;
 
     // Rows go out in the largest stretches the buffer allows: a group boundary is
     // the only thing that splits one buffer's write.
@@ -315,15 +391,40 @@ struct BandFold {
         unsigned prev = r ? last_byte[r] : 512u;     // no row's byte equals 512
         bool started = false;
         std::vector<char> buf(BUFFER_BYTES);
+        std::vector<uint8_t> frame_rows,frame_side;
         size_t fill = 0, from = 0;
+        // A frame starts with two little-endian u32 counts. EOF is legal only at
+        // a frame boundary; a short frame is corruption, never a row count.
+        auto read_full=[&](void* data,size_t len,bool boundary){
+            size_t at=0;char* p=(char*)data;
+            while(at<len){ssize_t z=::read(in[r],p+at,len-at);
+                if(z>0){at+=size_t(z);continue;}
+                if(z<0 && errno==EINTR)continue;
+                if(!z && boundary && !at)return false;
+                pfp::check(false,"PFP shard sideband frame ended early");}
+            return true;
+        };
         for (;;) {
-            ssize_t z = ::read(in[r], buf.data() + fill, buf.size() - fill);
-            if (z < 0) { pfp::check(errno == EINTR, "PFP shard forward read"); continue; }
-            if (!z) break;
-            io_bytes += (unsigned long long)z;
-            fill += size_t(z);
-            const size_t whole = fill / sizeof(finiteemit::Row);
-            const auto* rows = reinterpret_cast<const finiteemit::Row*>(buf.data());
+            size_t whole=0;const finiteemit::Row* rows=nullptr;const uint8_t* side_bytes=nullptr;size_t side_size=0;
+            if(sideband){
+                uint32_t frame[2];
+                if(!read_full(frame,sizeof frame,true))break;
+                pfp::check(frame[0] && frame[0]<=65536 && frame[1]<=frame[0]*9,"PFP shard sideband frame extent");
+                frame_side.resize(frame[1]);if(frame[1])read_full(frame_side.data(),frame_side.size(),false);
+                frame_rows.resize(size_t(frame[0])*sizeof(finiteemit::Row));read_full(frame_rows.data(),frame_rows.size(),false);
+                whole=frame[0];rows=reinterpret_cast<const finiteemit::Row*>(frame_rows.data());
+                side_bytes=frame_side.data();side_size=frame_side.size();
+                io_bytes+=12ull*whole;++sideband_frames;sideband_transport_bytes+=8ull+frame[1];
+            }else{
+                ssize_t z = ::read(in[r], buf.data() + fill, buf.size() - fill);
+                if (z < 0) { pfp::check(errno == EINTR, "PFP shard forward read"); continue; }
+                if (!z) break;
+                io_bytes += (unsigned long long)z;
+                fill += size_t(z);
+                whole = fill / sizeof(finiteemit::Row);
+                rows = reinterpret_cast<const finiteemit::Row*>(buf.data());
+            }
+            size_t side_at=0;
             for (size_t i = 0; i < whole; ++i) {
                 const unsigned byte = unsigned(rows[i].tag & 511);
                 const bool opens = byte != prev;               // this row starts a new run
@@ -362,6 +463,7 @@ struct BandFold {
                         outfd = out[gi];
                         rows_g = 0;
                         start(gi, at, cur, byte, true);
+                        if(sideband)sideband->open_group(gi);
                     }
                 } else if (candidate && opened_as_candidate) {
                     const std::string why = "PFP shard cut refused: row " + std::to_string(at) + " is " +
@@ -384,15 +486,26 @@ struct BandFold {
                     // records its first row, run and byte; a band that continues an
                     // earlier band's group must not restamp them.
                     start(gi, at, cur, byte, opens);
+                    if(sideband)sideband->open_group(gi);
+                }
+                if(sideband){
+                    const U p=U(rows[i].p)|(U((rows[i].tag>>9)&2047)<<32);
+                    const U h=U(rows[i].h)|(U((rows[i].tag>>20)&2047)<<32);
+                    const U m=std::min<U>(sideband->n-p,9),need=m-std::min<U>(h,m);
+                    pfp::check(side_at+need<=side_size,"PFP shard sideband frame underrun");
+                    pfp::check(sideband->group==gi,"PFP shard sideband group continuity");
+                    sideband->row(p,h,need?side_bytes+side_at:nullptr,need);side_at+=need;
                 }
                 ++rows_g; ++seen; prev = byte;
             }
+            if(sideband)pfp::check(side_at==side_size,"PFP shard sideband frame overrun");
             put(outfd, rows + from, whole - from);
             from = 0;
+            if(sideband)continue;
             fill -= whole * sizeof(finiteemit::Row);
             if (fill) std::memmove(buf.data(), buf.data() + whole * sizeof(finiteemit::Row), fill);
         }
-        pfp::check(!fill, "PFP shard forward ended inside a row");
+        pfp::check(sideband || !fill, "PFP shard forward ended inside a row");
         group[gi].rows += rows_g;
         // `cur` is the global index of the LAST row's run, so the run a fresh
         // first row of the next band opens is cur+1, and the stream's run count is
@@ -481,80 +594,6 @@ struct BandFold {
     }
 };
 
-// ------------------------------------------------- exact LCP-delta sideband
-// Private format (prototype): 32-byte header
-//   magic "XSBAND01", u8 previous-prefix length, 9 previous-prefix bytes,
-//   u8 flags (0 = need9, no document elision), zero padding.
-// followed by the concatenated missing suffix bytes for each row. The length
-// of row i's slice is m-min(h,m), m=min(n-p,9), so there is no per-row length
-// table. A shard's header carries the previous global row's prefix, making
-// every shard independently decodable with no raw lookup.
-struct SidebandFile {
-    static constexpr size_t HEADER=32;
-    static constexpr char MAGIC[8]={'X','S','B','A','N','D','0','1'};
-    static void bytes(int fd,const void* data,size_t len){const char* p=(const char*)data;
-        while(len){ssize_t z=::write(fd,p,len);if(z>0){p+=z;len-=size_t(z);continue;}pfp::check(z<0&&errno==EINTR,"PFP sideband write");}}
-    static void header(int fd,U prev_len,const uint8_t prev[9]){
-        uint8_t h[HEADER]{};std::memcpy(h,MAGIC,8);h[8]=uint8_t(prev_len);if(prev_len)std::memcpy(h+9,prev,prev_len);
-        bytes(fd,h,HEADER);
-    }
-};
-struct SidebandIn {
-    int fd;std::vector<uint8_t> buf;size_t at=0,len=0;U bytes=0;
-    explicit SidebandIn(int f):fd(f),buf(1u<<20){}
-    bool get(uint8_t* out,U n){while(n){if(at==len){ssize_t z=::read(fd,buf.data(),buf.size());pfp::check(z>=0||errno==EINTR,"PFP sideband read");if(z<0)continue;if(!z)return false;at=0;len=size_t(z);}U take=std::min<U>(n,len-at);std::memcpy(out,buf.data()+at,take);at+=take;out+=take;n-=take;bytes+=take;}return true;}
-};
-// Read the 12-byte row stream and the global sideband together. This packaging
-// pass is sequential-only: it performs no text lookup and exists because shard
-// cuts are chosen by BandFold after the emit cat has written its global stream.
-static void split_sideband(const std::string& base,const std::string& row_glob,U bands,
-                           const std::vector<pfprows::BandGroup>& groups,U n,U expected_payload){
-    using namespace pfprows;
-    const std::string global=base+".global";
-    SidebandIn in(::open(global.c_str(),O_RDONLY|O_CLOEXEC));pfp::check(in.fd>=0,"open global sideband");
-    uint8_t h[SidebandFile::HEADER];pfp::check(in.get(h,sizeof h) && !std::memcmp(h,SidebandFile::MAGIC,8) && h[8]==0,"global sideband header");
-    uint8_t carry[9]{},cur[9]{};U carry_len=0,payload=0,rows=0;
-    for(U g=0;g<bands;++g){
-        pfp::check(g<groups.size() && groups[g].started && groups[g].rows,"sideband group coverage");
-        std::string path=BandFold::path(row_glob,g);
-        int rfd=::open(path.c_str(),O_RDONLY|O_CLOEXEC);pfp::check(rfd>=0,"open shard rows for sideband");
-        std::string out_path=base+"."+std::to_string(g);
-        int ofd=::open(out_path.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);pfp::check(ofd>=0,"create shard sideband");
-        const U group_prev=carry_len;
-        SidebandFile::header(ofd,carry_len,carry);
-        std::vector<uint8_t> rowbuf(12*65536),out;out.reserve(1u<<20);
-        U left=groups[g].rows;
-        while(left){
-            const U take=std::min<U>(left,rowbuf.size()/12);const size_t want=size_t(take)*12;size_t at=0;
-            while(at<want){ssize_t z=::read(rfd,rowbuf.data()+at,want-at);pfp::check(z>0||(z<0&&errno==EINTR),"read shard rows for sideband");if(z>0)at+=size_t(z);}
-            for(U i=0;i<take;++i){const uint8_t* r=rowbuf.data()+12*size_t(i);
-                U p=uint32_t(r[0])|U(uint32_t(r[1])<<8)|U(uint32_t(r[2])<<16)|U(uint32_t(r[3])<<24);
-                U h=uint32_t(r[4])|U(uint32_t(r[5])<<8)|U(uint32_t(r[6])<<16)|U(uint32_t(r[7])<<24);
-                U tag=uint32_t(r[8])|U(uint32_t(r[9])<<8)|U(uint32_t(r[10])<<16)|U(uint32_t(r[11])<<24);
-                p|=((tag>>9)&2047)<<32;h|=((tag>>20)&2047)<<32;
-                pfp::check(p<=n,"sideband split row position");U m=std::min<U>(n-p,9),shared=std::min<U>(h,m);
-                pfp::check(shared<=carry_len,"sideband split carry underrun");U need=m-shared;
-                uint8_t suffix[9];pfp::check(in.get(suffix,need),"sideband split payload underrun");payload+=need;
-                std::memcpy(cur,carry,shared);std::memcpy(cur+shared,suffix,need);carry_len=m;std::memcpy(carry,cur,m);
-                out.insert(out.end(),suffix,suffix+need);
-                if(out.size()>=(1u<<20)){SidebandFile::bytes(ofd,out.data(),out.size());out.clear();}
-                ++rows;
-            }
-            left-=take;
-        }
-        pfp::check(::close(rfd)==0,"close shard rows for sideband");
-        if(!out.empty())SidebandFile::bytes(ofd,out.data(),out.size());
-        pfp::check(::close(ofd)==0,"close shard sideband");
-        std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND shard=%llu rows=%llu file=%s header_prev=%u\n",(unsigned long long)g,(unsigned long long)groups[g].rows,out_path.c_str(),unsigned(group_prev));
-    }
-    pfp::check(rows==n+1,"sideband split row total");
-    uint8_t extra;pfp::check(!in.get(&extra,1),"sideband split has unused payload");
-    pfp::check(payload==expected_payload,"sideband split payload != emitter bytes");
-    pfp::check(::close(in.fd)==0,"close global sideband");
-    pfp::check(::unlink(global.c_str())==0,"retire global sideband");
-    std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND split_rows=%llu payload_bytes=%llu header_bytes=%llu groups=%llu source=global_sequential_repack\n",
-                 (unsigned long long)rows,(unsigned long long)payload,(unsigned long long)(SidebandFile::HEADER*bands),(unsigned long long)bands);
-}
 } // namespace pfprows
 
 int main(int argc,char** argv) try {
@@ -563,6 +602,7 @@ int main(int argc,char** argv) try {
                   " [--sinks K] [--sink-glob DIR/rows.%d] [--split-runs N] [--group-manifest PATH]"
                   " [--band-sinks N] [--band-sink-glob DIR/rows.%d] [--band-manifest PATH]"
                   " [--band-summary-glob DIR/summary.%d --band-summary-histogram PATH]"
+                  " [--band-sideband-glob DIR/sideband.%d]"
                   " [XSA_M20_LOOKUPS=sideband XSA_PFP_SIDEBAND=PATH])");
     path dir=argv[2]; U t=pfp::number(argv[3]), grant=pfp::number(argv[4]), cap=pfp::number(argv[5]);
     // I1 step 2: route the ordered stream to K sinks, one group per sink.
@@ -572,7 +612,7 @@ int main(int argc,char** argv) try {
     // K band sinks (I1 step 2b): jobs -> contiguous groups by dictionary load,
     // each group's rows to its own sink, each band forwarded by its own thread.
     U band_sinks=1; std::string band_glob,band_manifest;
-    std::string band_summary_glob,band_summary_histogram;
+    std::string band_summary_glob,band_summary_histogram,band_sideband_glob;
     for (int i=6;i<argc;++i) {
         const std::string_view key=argv[i];
         check(i+1<argc,"PFP row option needs a value");
@@ -585,18 +625,31 @@ int main(int argc,char** argv) try {
         else if (key=="--band-manifest") band_manifest=argv[++i];
         else if (key=="--band-summary-glob") band_summary_glob=argv[++i];
         else if (key=="--band-summary-histogram") band_summary_histogram=argv[++i];
+        else if (key=="--band-sideband-glob") band_sideband_glob=argv[++i];
         else if (key=="--witness-budget-file") witness_budget_path=argv[++i];
         else if (key=="--checkpoint") checkpoint_path=argv[++i];
         else check(false,"unknown pfp_rows option");
     }
     const char* lookup_mode=std::getenv("XSA_M20_LOOKUPS");
-    const bool sideband=lookup_mode && std::string_view(lookup_mode)=="sideband";
+    const bool sideband_mode=lookup_mode && std::string_view(lookup_mode)=="sideband";
     const char* sideband_env=std::getenv("XSA_PFP_SIDEBAND");
-    if(sideband)check(sideband_env && *sideband_env,"XSA_M20_LOOKUPS=sideband needs XSA_PFP_SIDEBAND=PATH");
-    const std::string sideband_base=sideband?sideband_env:"";
+    const std::string sideband_base=sideband_env?sideband_env:"";
     const bool band_route=band_sinks>1 || !band_manifest.empty();
-    if(sideband && !band_route)check(sinks==1 && manifest.empty(),"sideband prototype needs the single pipe or --band-sinks");
-    if(sideband && band_route)check(band_sinks>=2 && !band_glob.empty() && !band_manifest.empty(),"sideband shards need --band-sinks");
+    // The build passes --band-sideband-glob; the env spelling remains for the
+    // standalone producer and for the one-stream route.
+    const bool sideband=sideband_mode || !band_sideband_glob.empty();
+    if(sideband && !band_route){
+        check(sideband_mode && !sideband_base.empty(),"single-stream sideband needs XSA_M20_LOOKUPS=sideband and XSA_PFP_SIDEBAND=PATH");
+        check(sinks==1 && manifest.empty(),"sideband needs the single pipe or --band-sinks");
+    }
+    if(sideband && band_route){
+        check(band_sinks>=2 && !band_glob.empty() && !band_manifest.empty(),"sideband shards need --band-sinks");
+        if(band_sideband_glob.empty()){
+            check(!sideband_base.empty(),"sideband shards need --band-sideband-glob or XSA_PFP_SIDEBAND=PATH");
+            band_sideband_glob=sideband_base+".%d";
+        }
+    }
+    if(!band_sideband_glob.empty())check(band_route,"--band-sideband-glob requires --band-sinks");
     check(t && t<=xsa_limits::WORKERS && t<=U(omp_get_num_procs()) && cap,"PFP row worker/scratch extent");
     check(sinks && sinks<=xsa_limits::SHARDS,"PFP row sink count");
     check(sinks==1 || !glob.empty(),"PFP row K sinks need --sink-glob DIR/rows.%d");
@@ -662,12 +715,20 @@ int main(int argc,char** argv) try {
     Emit e(ix); e.plan.local_passes=true;
     if(sideband){
         e.sideband=true;
-        const std::string path=band_route?sideband_base+".global":sideband_base;
-        e.side_fd=::open(path.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);
-        check(e.side_fd>=0,"open PFP context sideband");
-        pfprows::SidebandFile::header(e.side_fd,0,nullptr);
-        std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND mode=%s file=%s header_bytes=%zu basis=LCP_delta_need9 text_at_calls=0\n",
-                     band_route?"shards":"single",path.c_str(),pfprows::SidebandFile::HEADER);
+        if(band_route){
+            // No global sideband file and no repack: cat frames each packet's
+            // suffix bytes into the private band pipe, and the forwarder that
+            // already owns the row stream writes the per-shard artifact.
+            e.side_fd=-1;
+            std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND mode=shards glob=%s header_bytes=%zu basis=LCP_delta_need9 text_at_calls=0 source=forward_stream\n",
+                         band_sideband_glob.c_str(),pfprows::SidebandFile::HEADER);
+        }else{
+            e.side_fd=::open(sideband_base.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);
+            check(e.side_fd>=0,"open PFP context sideband");
+            pfprows::SidebandFile::header(e.side_fd,0,nullptr);
+            std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND mode=single file=%s header_bytes=%zu basis=LCP_delta_need9 text_at_calls=0\n",
+                         sideband_base.c_str(),pfprows::SidebandFile::HEADER);
+        }
     }
     U posting_ram=ix.resident.charge(ix.wire);
     const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity()).bytes(half,t);
@@ -696,6 +757,7 @@ int main(int argc,char** argv) try {
         const U nb=std::min<U>(band_sinks,U(jobs.size()));
 
         pfprows::BandFold fold;
+        if(sideband)fold.sideband=std::make_unique<pfprows::SidebandRoute>(n,band_sideband_glob);
         if (!band_summary_glob.empty()) {
             fold.summaries=std::make_unique<rangesummary::Tracker>(
                 rangesummary::CodeMap(band_summary_histogram),band_summary_glob);
@@ -746,6 +808,13 @@ int main(int argc,char** argv) try {
         try {e.emit_to(write_end[0],jobs.size(),true);} catch (...) {for (U k=0;k<nb;++k) ::close(write_end[k]);for (auto& t:forward) t.join();throw;}
         ::close(write_end[nb-1]);
         for (auto& t:forward) t.join();
+        if(fold.sideband){
+            fold.sideband->finish(nb);
+            check(fold.sideband->payload==e.totals.side_bytes,"sideband payload != emitter bytes");
+            check(fold.sideband->rows==n+1,"sideband row total");
+            std::fprintf(stderr,"PFP_SIDEBAND_TRANSPORT frames=%llu frame_bytes=%llu row_pass_bytes=0 source=forward_stream\n",
+                         fold.sideband_frames,fold.sideband_transport_bytes);
+        }
         if (fold.summaries) fold.summaries->finish();
         fold.rows_total=1+row_at.back();
         U cover=0;for (U g=0;g<nb;++g) {if (!fold.group[g].rows) std::fprintf(stderr,"PFP_SHARD_NOTE g=%llu empty\n",(unsigned long long)g);
@@ -754,7 +823,6 @@ int main(int argc,char** argv) try {
             cover+=fold.group[g].rows;}
         if (cover!=fold.rows_total) std::fprintf(stderr,"PFP_SHARD_NOTE rows cover=%llu total=%llu\n",(unsigned long long)cover,(unsigned long long)fold.rows_total);
         fold.close_runs();fold.save(band_manifest);fold.report(band_manifest);
-        if(sideband)pfprows::split_sideband(sideband_base,band_glob,band_sinks,fold.group,n,e.totals.side_bytes);
     } else if (sinks==1 && manifest.empty()) {
         // ONE PASS. The ordered rows go straight down stdout into the container
         // writer, so no copy of the stream exists on disk at any point: the durable
@@ -778,7 +846,8 @@ int main(int argc,char** argv) try {
         router.report(manifest);
     }
     if(sideband){
-        check(::close(e.side_fd)==0,"close PFP context sideband");e.side_fd=-1;
+        if(e.side_fd>=0)check(::close(e.side_fd)==0,"close PFP context sideband");
+        e.side_fd=-1;
         std::fprintf(stderr,"PFP_CONTEXT_SIDEBAND_EMIT bytes=%llu rows=%llu slot_bytes=%llu common_bytes=%llu key_bytes=%llu "
                      "bytes_per_row=%.4f input_rows=%llu text_at_calls=0\n",
                      (unsigned long long)e.totals.side_bytes,(unsigned long long)e.totals.side_rows,

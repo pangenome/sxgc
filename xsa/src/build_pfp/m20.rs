@@ -482,10 +482,14 @@ pub(super) fn sideband(
 ) -> io::Result<SidebandStats> {
     let mut side = io::BufReader::with_capacity(1 << 20, File::open(path)?);
     let mut header = [0u8; SIDEBAND_HEADER];
-    side.read_exact(&mut header)?;
+    side.read_exact(&mut header).map_err(|e| io::Error::new(e.kind(), format!("sideband: truncated header: {e}")))?;
     if &header[..8] != SIDEBAND_MAGIC {
         return Err(io::Error::other("sideband: bad magic"));
     }
+    // DOCUMENT ELISION IS DEFERRED. pfp_rows has no authoritative document
+    // oracle, so every producer header is flags=0 (need9): the exact raw nine
+    // bytes, including across a document boundary. Flag 1 is reserved for an
+    // emitter that can prove the clamp.
     let doc_elide = match header[18] {
         0 => false,
         1 => true,
@@ -532,7 +536,9 @@ pub(super) fn sideband(
             let mut prefix = [0u8; 9];
             prefix[..shared].copy_from_slice(&carry[..shared]);
             if missing > 0 {
-                side.read_exact(&mut prefix[shared..shared + missing])?;
+                side.read_exact(&mut prefix[shared..shared + missing]).map_err(|e| {
+                    io::Error::new(e.kind(), format!("sideband: truncated payload at row {done}: {e}"))
+                })?;
                 answer_bytes += missing as u64;
             }
             trie.feed(&prefix[..m], rem as u64, avail, doc);
