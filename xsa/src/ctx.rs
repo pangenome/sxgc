@@ -5809,6 +5809,16 @@ mod fold_tests {
                     }
                     let refs: Vec<&[u8]> = parts.iter().map(|p| p.as_slice()).collect();
                     let one_shot = merge_partials(&refs);
+                    let mut serial = Builder::new(depth, 2, 1);
+                    serial.set_source(SOURCE_IN_BUILD, 0);
+                    for &s in order.iter() {
+                        let p = &text[s as usize..];
+                        let rem = p.len() as u64;
+                        serial.feed(p, rem, rem.max(1), 0);
+                    }
+                    let want_serial = serial.finish(order.len() as u64, text.len() as u64).0;
+                    assert_eq!(one_shot, want_serial,
+                        "full-slice merge at depth {depth} K = {k}: compact fold lost the serial tree");
                     // `kept` never leaves memory; `filed` is written and read back
                     // after every band, the way the build's accumulator does.
                     let mut kept = FoldAcc::start(&parts[0]);
@@ -5824,7 +5834,7 @@ mod fold_tests {
                         assert_eq!(bytes, kept.encode(), "depth = {depth} K = {k}: the round trip is not the tree");
                         filed = FoldAcc::resume(&bytes).expect("an accumulator this type wrote resumes");
                     }
-                    assert_eq!(filed.finish(), one_shot, "depth = {depth} K = {k}: fold is not the one-shot merge");
+                    assert_eq!(filed.finish(), want_serial, "depth = {depth} K = {k}: scratch fold is not the serial member");
                 }
             }
         }
