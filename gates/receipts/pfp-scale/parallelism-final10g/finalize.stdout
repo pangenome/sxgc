@@ -1,0 +1,65 @@
+| stage | L | wall s | CPU s | avg cores | occupancy avg/L | peak interval cores | peak runnable threads | high fraction observed | high fraction full wall (lower bound) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| WHOLE BUILD | 64 | 2463.99 | 42797.83 | 17.37 | 27.1% | 129.01 | 132 | 6.7% | 3.6% |
+| pfp_parse | 64 | 111.95 | 3387.39 | 30.26 | 47.3% | N/A | None | N/A | N/A |
+| rank_lift_id_parse | 64 | 1.94 | N/A | N/A | N/A | N/A | None | N/A | N/A |
+| rank_lift | 64 | 6.03 | N/A | N/A | N/A | N/A | None | N/A | N/A |
+| vocab | 1 | 99.25 | N/A | N/A | N/A | N/A | None | N/A | N/A |
+| pfp_rows | 64 | 1762.85 | 35113.50 | 19.92 | 31.1% | 64.86 | 64 | 5.3% | 3.1% |
+| summary_prepass | 1 | 0.02 | N/A | N/A | N/A | N/A | None | N/A | N/A |
+| shard_context | 64 | 45.92 | 1833.44 | 39.92 | 62.4% | 64.05 | 64 | 59.3% | 58.8% |
+| shard_writer | 64 | 34.92 | 1067.43 | 30.57 | 47.8% | 64.33 | 64 | 30.4% | 30.1% |
+| assembler | 64 | 86.18 | 567.95 | 6.59 | 10.3% | 64.35 | 64 | 6.4% | 6.4% |
+{
+  "build_start_utc": "2026-12-13T13:02:24.640000+00:00",
+  "build_end_from_WALL_utc": "2026-12-13T13:43:28.560000+00:00",
+  "build_wall_log_s": 2463.92,
+  "pfp_rows_start_utc": "2026-12-13T13:07:08.500000+00:00",
+  "pfp_rows_end_utc": "2026-12-13T13:36:31.345114+00:00",
+  "shard_children_first_start_utc": "2026-12-13T13:39:54.170000+00:00",
+  "shard_context_last_end_utc": "2026-12-13T13:40:40.094761+00:00",
+  "shard_writer_last_end_utc": "2026-12-13T13:40:29.092301+00:00",
+  "assembler_start_utc": "2026-12-13T13:41:25.440000+00:00",
+  "assembler_end_utc": "2026-12-13T13:42:51.623217+00:00",
+  "inferred_shard_scheduler_start_utc": "2026-12-13T13:38:13.157761+00:00",
+  "inferred_pre_spawn_input_setup_s": 101.01223918151857,
+  "serial_intervals": [
+    {
+      "name": "post-vocab to pfp_rows spawn",
+      "start_utc": "2026-12-13T13:06:03.804889+00:00",
+      "end_utc": "2026-12-13T13:07:08.500000+00:00",
+      "wall_s": 64.69511103630066,
+      "evidence": "log phase walls + pfp_rows kernel start; setup/hash CPU not separable"
+    },
+    {
+      "name": "pfp_rows exit to shard scheduler timer",
+      "start_utc": "2026-12-13T13:36:31.345114+00:00",
+      "end_utc": "2026-12-13T13:38:13.157761+00:00",
+      "wall_s": 101.81264686584473,
+      "evidence": "xsa single-process setup before summary_band_driver"
+    },
+    {
+      "name": "shard pre-spawn input/journal setup",
+      "start_utc": "2026-12-13T13:38:13.157761+00:00",
+      "end_utc": "2026-12-13T13:39:54.170000+00:00",
+      "wall_s": 101.01223918151857,
+      "evidence": "max context log wall (common timer) minus direct child lifetime envelope"
+    },
+    {
+      "name": "last shard child exit to assembler spawn",
+      "start_utc": "2026-12-13T13:40:40.094761+00:00",
+      "end_utc": "2026-12-13T13:41:25.440000+00:00",
+      "wall_s": 45.34523916244507,
+      "evidence": "kernel starts/last-seen + log; fold/trailer/package work"
+    },
+    {
+      "name": "assembler exit to build exit",
+      "start_utc": "2026-12-13T13:42:51.623217+00:00",
+      "end_utc": "2026-12-13T13:43:28.560000+00:00",
+      "wall_s": 36.93678307533264,
+      "evidence": "assembler kernel last-seen + /usr/bin/time WALL"
+    }
+  ]
+}
+combined high 89.0199749999998 observed 1334.814844 0.0666908788137509 full lower 0.0361283579990878
+interval rows 58 53

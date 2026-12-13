@@ -1,0 +1,18 @@
+{
+  "stages": [
+    "pfp_rows",
+    "wrapper",
+    "xsa_driver"
+  ],
+  "pfp_rows_usage": {
+    "stage": "pfp_rows",
+    "cpu_s": 35113.939897,
+    "pipeline_elapsed_s": 1763.00886,
+    "cores": 19.917,
+    "peak_rss_kib": 51756692
+  },
+  "pfp_rows_time_present": true,
+  "order_waves": 41,
+  "shard_markers": 64,
+  "samples": 2160
+}
