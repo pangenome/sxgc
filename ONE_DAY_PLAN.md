@@ -265,6 +265,43 @@ The implementation order now follows the measured loss:
 A stage can be 100% busy on one core and still fail. The target is high
 parallel occupancy at the chosen width **and** speedup as that width grows.
 
+## Direct row admission: exact foundation, not a pass (append)
+
+The opt-in `XSA_PFP_ROW_FUNNEL=direct` path is now merged as a research
+foundation. It is separate from `parallel` (the transport candidate) and
+from the unchanged default control.
+
+What it proves:
+
+- exact 100 MB canonical output and same-geometry 1 GB row/sideband bytes at
+  L=16/32/64;
+- final row/sideband extents can be written directly, without a full
+  transport file or `.runs` file;
+- rusage `oublock` roughly halves versus the transport candidate, consistent
+  with removing that second full row stream;
+- lane occupancy improves at L=64 from 41.0% (transport candidate) to 57.3%
+  in the unpaired final-source diagnostics.
+
+What it does not prove:
+
+- the prepass repeats ordered expansion and adds CPU; L=16 was slower in
+  the available diagnostics;
+- each wave still has a prepass OpenMP join and a row-pass OpenMP join, so
+  adjacent waves cannot overlap;
+- 57.3% occupancy at L=64 is not the high-parallel target;
+- the exact sideband hand-off needs backpressure and per-band scheduling;
+- `--band-summary-glob` (the range-summary production path) still fails
+  closed, so direct is not yet the production 10 GB route;
+- a full direct 1 GB product build and the required same-geometry
+  wait4/schedstat/load sweep remain to be run.
+
+The next slice must keep exact direct writes and remove the per-wave barrier
+or overlap the prepass and row pass across waves within a bounded grant.
+Preferred integration is to compose the existing exact range-summary
+cut/carry metadata so the extra row-opening prepass disappears from the
+production path. Then, and only then, judge L=8/16/32/64 scaling and
+promotability. A precise blocker is better than another queue-depth sweep.
+
 ## The target, in arithmetic
 
 One pile has N = 1.31e12 byte positions. One day is 86,400 s, so
