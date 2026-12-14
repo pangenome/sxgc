@@ -517,6 +517,8 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
         Some("stream-context") if (3..=4).contains(&args.len()) => build_pfp::context(&args[1], &args[2], args.get(3))
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
+        Some("range-fold") if args.len() >= 4 => build_pfp::fold_command(&args[1..])
+            .unwrap_or_else(|e| die(&format!("range-fold: {e}"))),
         // Private measurement: exact depth-8/9 context-byte census of rows.
         Some("ctx-census") => build_pfp::census::run(&args[1..])
             .unwrap_or_else(|e| die(&format!("ctx-census: {e}"))),
