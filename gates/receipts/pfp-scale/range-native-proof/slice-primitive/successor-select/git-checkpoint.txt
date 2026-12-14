@@ -1,0 +1,5 @@
+successor-select code checkpoints:
+  404397c7 compact successor-run index and range-restricted add path
+  01f9e70c ordinary dense run slice executes with a null slot array
+base: ab9fc1f6 (accepted exact slice oracle + receipts)
+branch: private pi-subagents worker branch; no push, no merge to origin/main

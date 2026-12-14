@@ -1,0 +1,13 @@
+ASan+UBSan (g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer)
+commands:
+  range_native_san slice-test fuzz2-case/raw fuzz2-case/cols 1 4194304 4194304 out1-fuzz-4194304/plan.bin 2 1
+  range_native_san slice-census fuzz2-case/raw fuzz2-case/cols 1 4194304 4194304 out1-fuzz-4194304/plan.bin
+  RANGE_NATIVE_SLICE_FULL=1 range_native_san slice-test fuzz2-case/raw fuzz2-case/cols 1 4194304 4194304 out-fuzz-k1/plan.bin 0 3
+all exit=0; no AddressSanitizer/UBSan diagnostics
+SLICE_TEST PASS jobs=12 intervals=267 exact=72 rows=189573 cut_state_bytes=424 seed_bytes=872
+SLICE_FULL_STREAM PASS rows=1000001 bytes=13029536 sha256=c033502417090bd08a0f0d14c7d2ccaf166ddbae58d903413092170a8de002c5 row_bytes=12000012 row_sha256=1bf36111accb6d9cc1530d8d6f485e52720dd9c1104eb3f5aa6f62e4c268b2dc
+SLICE_TEST PASS jobs=83 intervals=0 exact=0 rows=0 cut_state_bytes=424 seed_bytes=872
+SLICE_COUNTEREXAMPLE_ORDINARY job=1 cut=9819 job_rows=12260 group_rows=79 group_desc=50 slice_rows=1 desc_scanned=50 successor_rows_scanned=79 marks_inserted=40
+SLICE_COUNTEREXAMPLE_EXACT job=15 cut=38 job_d=76 job_rows=76 slice_rows=1 desc_scanned=76 successor_rows_scanned=76 marks_inserted=38
+SLICE_COUNTEREXAMPLE_ORDINARY_HALF job=1 cut=9819 group_rows=79 group_desc=50 slice_rows=40 desc_scanned=50 successor_rows_scanned=79 marks_inserted=40
+SLICE_COUNTEREXAMPLE_EXACT_HALF job=15 cut=38 job_d=76 job_rows=76 slice_rows=38 desc_scanned=76 successor_rows_scanned=76 marks_inserted=38

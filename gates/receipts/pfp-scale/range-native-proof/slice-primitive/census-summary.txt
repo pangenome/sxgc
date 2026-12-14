@@ -1,0 +1,16 @@
+=== census K=4 ===
+SLICE_CENSUS_TOTAL jobs=92 exact_jobs=0 order_calls=92 d=95434516 rows=100000503 order_bytes=2290428384 max_job_order_bytes=33303216 plan_bytes=16536
+SLICE_CENSUS_BOUNDARY jobs=3 d=4120507 rows=4336908 order_bytes=98892168
+SLICE_CENSUS_GROUPS singleton=82004953 small_union=2997238 large_union=105214 max_union_rows=10194 max_union_desc=6545 max_union_job=17 max_union_group=107014 max_union_desc_any=6545 max_union_desc_rows=10194 max_union_desc_job=17 exact_candidates=92 max_exact_d=6545 max_exact_rows=10194
+SLICE_COUNTEREXAMPLE_ORDINARY job=17 cut=134474 job_rows=1076591 group_rows=10194 group_desc=6545 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_EXACT job=17 cut=5097 job_d=6545 job_rows=10194 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_ORDINARY_HALF job=17 cut=134474 group_rows=10194 group_desc=6545 slice_rows=5097 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_EXACT_HALF job=17 cut=5097 job_d=6545 job_rows=10194 slice_rows=5097 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+=== census K=64 ===
+SLICE_CENSUS_TOTAL jobs=92 exact_jobs=0 order_calls=92 d=95434516 rows=100000503 order_bytes=2290428384 max_job_order_bytes=33303216 plan_bytes=19896
+SLICE_CENSUS_BOUNDARY jobs=63 d=70049957 rows=73433642 order_bytes=1681198968
+SLICE_CENSUS_GROUPS singleton=82004953 small_union=2997238 large_union=105214 max_union_rows=10194 max_union_desc=6545 max_union_job=17 max_union_group=107014 max_union_desc_any=6545 max_union_desc_rows=10194 max_union_desc_job=17 exact_candidates=92 max_exact_d=6545 max_exact_rows=10194
+SLICE_COUNTEREXAMPLE_ORDINARY job=17 cut=134474 job_rows=1076591 group_rows=10194 group_desc=6545 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_EXACT job=17 cut=5097 job_d=6545 job_rows=10194 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_ORDINARY_HALF job=17 cut=134474 group_rows=10194 group_desc=6545 slice_rows=5097 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_EXACT_HALF job=17 cut=5097 job_d=6545 job_rows=10194 slice_rows=5097 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097

@@ -1,0 +1,18 @@
+Naive descriptor successor-span interval index (min/max) overfetch:
+SLICE_SPAN_ORDINARY_GEOM job=17 group=107014 group_rows=10194 descriptors=6545 monotonic=1 strict=1 mode=one
+SLICE_SPAN_ORDINARY job=17 interval=[1127648,1127649) descriptors=6545 entries=10194 span_candidates=164 descriptors_with_entries=1 actual_entries=1 duplicate_ranks=0 binary_probes=455
+SLICE_SPAN_ORDINARY_GEOM job=17 group=107014 group_rows=10194 descriptors=6545 monotonic=1 strict=1 mode=half
+SLICE_SPAN_ORDINARY job=17 interval=[1127648,3170532) descriptors=6545 entries=10194 span_candidates=3318 descriptors_with_entries=3318 actual_entries=5097 duplicate_ranks=0 binary_probes=3680
+SLICE_SPAN_EXACT_GEOM job=17 group=107014 d=6545 rows=10194 monotonic=1 strict=1 mode=one
+SLICE_SPAN_EXACT job=17 interval=[1127648,1127649) descriptors=6545 entries=10194 span_candidates=164 descriptors_with_entries=1 actual_entries=1 duplicate_ranks=0 binary_probes=455
+SLICE_SPAN_EXACT_GEOM job=17 group=107014 d=6545 rows=10194 monotonic=1 strict=1 mode=half
+SLICE_SPAN_EXACT job=17 interval=[1127648,3170532) descriptors=6545 entries=10194 span_candidates=3318 descriptors_with_entries=3318 actual_entries=5097 duplicate_ranks=0 binary_probes=3680
+Fuzz example:
+SLICE_SPAN_ORDINARY_GEOM job=1 group=8570 group_rows=79 descriptors=50 monotonic=1 strict=1 mode=one
+SLICE_SPAN_ORDINARY job=1 interval=[2246,2247) descriptors=50 entries=79 span_candidates=2 descriptors_with_entries=1 actual_entries=1 duplicate_ranks=0 binary_probes=7
+SLICE_SPAN_ORDINARY_GEOM job=1 group=8570 group_rows=79 descriptors=50 monotonic=1 strict=1 mode=half
+SLICE_SPAN_ORDINARY job=1 interval=[2246,33559) descriptors=50 entries=79 span_candidates=28 descriptors_with_entries=28 actual_entries=40 duplicate_ranks=0 binary_probes=33
+SLICE_SPAN_EXACT_GEOM job=1 group=8570 d=50 rows=79 monotonic=1 strict=1 mode=one
+SLICE_SPAN_EXACT job=1 interval=[2246,2247) descriptors=50 entries=79 span_candidates=2 descriptors_with_entries=1 actual_entries=1 duplicate_ranks=0 binary_probes=7
+SLICE_SPAN_EXACT_GEOM job=1 group=8570 d=50 rows=79 monotonic=1 strict=1 mode=half
+SLICE_SPAN_EXACT job=1 interval=[2246,33559) descriptors=50 entries=79 span_candidates=28 descriptors_with_entries=28 actual_entries=40 duplicate_ranks=0 binary_probes=33

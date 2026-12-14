@@ -1,0 +1,25 @@
+=== 100M K=1 ===
+SLICE_FULL_STREAM PASS rows=100000504 bytes=1380614681 sha256=8b992ce89ddca3a99c4d9d85e9f7655c4c75a92e0f2e07dd39d3de2d9017342d row_bytes=1200006048 row_sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=666 seed_records=467 cut_state_total=282384 seed_total=407224 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORDER jobs=92 order_calls=92 order_slots=95434516 order_bytes=2290428384 max_job_order_bytes=33303216
+SLICE_ORACLE intervals=471 exact_intervals=96 oracle_expansions=492 oracle_expanded_rows=374724037 slice_rows=5642495 chains=16
+SLICE_WORK max_descriptors_per_slice=15481 max_marks_inserts_per_slice=12267 max_emitted_rows_per_slice=64415 max_seed_rows_scanned_per_job=4927 exact_candidates=8 boundary_jobs=0 selected_jobs=92
+SLICE_TEST PASS jobs=92 intervals=471 exact=96 rows=5642495 cut_state_bytes=424 seed_bytes=872
+=== 100M K=4 ===
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=249 seed_records=245 cut_state_total=105576 seed_total=213640 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORDER jobs=12 order_calls=12 order_slots=12377127 order_bytes=297051048 max_job_order_bytes=33303216
+SLICE_ORACLE intervals=341 exact_intervals=96 oracle_expansions=361 oracle_expanded_rows=328221200 slice_rows=1331026 chains=16
+SLICE_WORK max_descriptors_per_slice=13848 max_marks_inserts_per_slice=10194 max_emitted_rows_per_slice=63314 max_seed_rows_scanned_per_job=3718 exact_candidates=8 boundary_jobs=3 selected_jobs=12
+SLICE_TEST PASS jobs=12 intervals=341 exact=96 rows=1331026 cut_state_bytes=424 seed_bytes=872
+=== 100M K=16 ===
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=295 seed_records=269 cut_state_total=125080 seed_total=234568 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORDER jobs=18 order_calls=18 order_slots=18934814 order_bytes=454435536 max_job_order_bytes=33303216
+SLICE_ORACLE intervals=365 exact_intervals=96 oracle_expansions=385 oracle_expanded_rows=309216683 slice_rows=1477001 chains=16
+SLICE_WORK max_descriptors_per_slice=9437 max_marks_inserts_per_slice=4278 max_emitted_rows_per_slice=65200 max_seed_rows_scanned_per_job=4532 exact_candidates=8 boundary_jobs=15 selected_jobs=18
+SLICE_TEST PASS jobs=18 intervals=365 exact=96 rows=1477001 cut_state_bytes=424 seed_bytes=872
+=== 100M K=64 ===
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=570 seed_records=360 cut_state_total=241680 seed_total=313920 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORDER jobs=65 order_calls=65 order_slots=72601019 order_bytes=1742424456 max_job_order_bytes=33303216
+SLICE_ORACLE intervals=456 exact_intervals=96 oracle_expansions=476 oracle_expanded_rows=297182422 slice_rows=4743608 chains=16
+SLICE_WORK max_descriptors_per_slice=16958 max_marks_inserts_per_slice=10194 max_emitted_rows_per_slice=65440 max_seed_rows_scanned_per_job=3794 exact_candidates=8 boundary_jobs=63 selected_jobs=65
+SLICE_TEST PASS jobs=65 intervals=456 exact=96 rows=4743608 cut_state_bytes=424 seed_bytes=872

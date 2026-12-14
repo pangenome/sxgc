@@ -1,0 +1,8 @@
+ASan+UBSan (g++ -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer)
+commands: range_native_san slice-test (CHECK_RESTRICTED=1), slice-run-counterexample, slice-run-census
+all exit=0; no AddressSanitizer/UBSan diagnostics
+SLICE_TEST PASS jobs=12 intervals=267 exact=72 rows=189573 cut_state_bytes=440 seed_bytes=904
+SLICE_RUN_COUNTEREXAMPLE_MAX ordinary job=1 group=8570 group_rows=79 group_desc=50 run_entries=40 run_bytes=640 build_rows=79 build_marks=79 one_base_desc=50 one_base_successor_rows=1 one_base_probes=7 one_base_marks=0 one_run_desc=0 one_run_successor_rows=0 one_run_probes=7 one_run_ranks=1 half_base_desc=50 half_base_successor_rows=40 half_base_probes=7 half_base_marks=40 half_run_desc=0 half_run_successor_rows=0 half_run_probes=25 half_run_ranks=40
+SLICE_RUN_COUNTEREXAMPLE_MAX exact job=1 group=8570 group_rows=79 group_desc=50 run_entries=40 run_bytes=640 build_rows=79 build_marks=79 one_base_desc=50 one_base_successor_rows=1 one_base_probes=7 one_base_marks=1 one_run_desc=0 one_run_successor_rows=0 one_run_probes=7 one_run_ranks=1 half_base_desc=50 half_base_successor_rows=40 half_base_probes=7 half_base_marks=40 half_run_desc=0 half_run_successor_rows=0 half_run_probes=25 half_run_ranks=40
+SLICE_RUN_ORDINARY groups=1644 descriptors=48988 rows=53125 runs=39816 run_bytes=637056 max_runs=48 max_rows=70 max_run_len=4 max_job=12 max_group=4630 max_runs_desc=69 runs_gt_desc=201 max_runs_per_desc_milli=3000 ratio_runs=18 ratio_desc=6 ratio_rows=18 ratio_job=39 hybrid_bytes=391856
+SLICE_RUN_EXACT jobs=81 descriptors=4455 rows=5017 runs=3147 run_bytes=50352 max_runs=48 max_rows=70 max_run_len=4 max_job=12 max_runs_desc=69 runs_gt_desc=3 max_runs_per_desc_milli=1916 ratio_runs=46 ratio_desc=24 ratio_rows=63 hybrid_bytes=35616

@@ -1,0 +1,6 @@
+source=gates/receipts/pfp-scale/range-native-proof/global-queue-1gb/all64/range-plan.bin
+jobs=278 groups=64 rows=1000000665 total_d=938179281 slot_bytes=24
+full_order_bytes=22516302744
+max_job_d=5577726 max_job_order_bytes=133865424
+boundary_jobs=63 boundary_d=244314873 boundary_order_bytes=5863556952
+note=metadata arithmetic only; no 1 GB plan/exec/census was launched

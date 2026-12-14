@@ -1,0 +1,5 @@
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=173 seed_records=195 cut_state_total=73352 seed_total=170040 slot_bytes=24 marks_bytes_per_lane=4280 order_arena_bytes=1221312 slots=25444 parse_ranks=33558
+SLICE_ORDER jobs=12 order_calls=12 order_slots=147323 order_bytes=3535752 max_job_order_bytes=301056
+SLICE_ORACLE intervals=267 exact_intervals=72 oracle_expansions=282 oracle_expanded_rows=2591531 slice_rows=189573 chains=12
+SLICE_WORK max_descriptors_per_slice=1978 max_marks_inserts_per_slice=1015 max_emitted_rows_per_slice=12598 max_seed_rows_scanned_per_job=155 exact_candidates=6 boundary_jobs=3 selected_jobs=12
+SLICE_TEST PASS jobs=12 intervals=267 exact=72 rows=189573 cut_state_bytes=424 seed_bytes=872

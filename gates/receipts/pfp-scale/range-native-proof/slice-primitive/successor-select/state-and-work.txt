@@ -1,0 +1,25 @@
+=== 100M K=1 ===
+SLICE_FULL_STREAM PASS rows=100000504 bytes=1380614681 sha256=8b992ce89ddca3a99c4d9d85e9f7655c4c75a92e0f2e07dd39d3de2d9017342d row_bytes=1200006048 row_sha256=a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3
+SLICE_STATE cut_state_bytes=440 seed_bytes=904 cut_states=660 seed_records=466 cut_state_total=290400 seed_total=421264 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORACLE intervals=470 exact_intervals=96 restricted_intervals=374 oracle_expansions=491 oracle_expanded_rows=374719203 slice_rows=5717508 chains=16
+SLICE_RUN_INDEX jobs=100 runs=2178235 bytes=34851760 build_rows=5333319 build_marks=5333319
+SLICE_WORK max_descriptors_per_slice=10020 max_marks_inserts_per_slice=0 max_successor_probes_per_slice=0 max_run_probes_per_slice=4663 max_run_ranks_per_slice=8730 max_emitted_rows_per_slice=65321 max_seed_rows_scanned_per_job=3484 exact_candidates=8 boundary_jobs=0 selected_jobs=92
+SLICE_TEST PASS jobs=92 intervals=470 exact=96 rows=5717508 cut_state_bytes=440 seed_bytes=904
+=== 100M K=4 ===
+SLICE_STATE cut_state_bytes=440 seed_bytes=904 cut_states=250 seed_records=245 cut_state_total=110000 seed_total=221480 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORACLE intervals=341 exact_intervals=96 restricted_intervals=245 oracle_expansions=361 oracle_expanded_rows=365056275 slice_rows=1329330 chains=16
+SLICE_RUN_INDEX jobs=20 runs=308945 bytes=4943120 build_rows=795454 build_marks=795454
+SLICE_WORK max_descriptors_per_slice=6538 max_marks_inserts_per_slice=0 max_successor_probes_per_slice=0 max_run_probes_per_slice=2667 max_run_ranks_per_slice=6067 max_emitted_rows_per_slice=64626 max_seed_rows_scanned_per_job=3715 exact_candidates=8 boundary_jobs=3 selected_jobs=12
+SLICE_TEST PASS jobs=12 intervals=341 exact=96 rows=1329330 cut_state_bytes=440 seed_bytes=904
+=== 100M K=16 ===
+SLICE_STATE cut_state_bytes=440 seed_bytes=904 cut_states=293 seed_records=269 cut_state_total=128920 seed_total=243176 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORACLE intervals=365 exact_intervals=96 restricted_intervals=269 oracle_expansions=385 oracle_expanded_rows=309216683 slice_rows=1451781 chains=16
+SLICE_RUN_INDEX jobs=26 runs=369500 bytes=5912000 build_rows=949787 build_marks=949787
+SLICE_WORK max_descriptors_per_slice=7788 max_marks_inserts_per_slice=0 max_successor_probes_per_slice=0 max_run_probes_per_slice=1953 max_run_ranks_per_slice=6622 max_emitted_rows_per_slice=61319 max_seed_rows_scanned_per_job=4351 exact_candidates=8 boundary_jobs=15 selected_jobs=18
+SLICE_TEST PASS jobs=18 intervals=365 exact=96 rows=1451781 cut_state_bytes=440 seed_bytes=904
+=== 100M K=64 ===
+SLICE_STATE cut_state_bytes=440 seed_bytes=904 cut_states=568 seed_records=360 cut_state_total=249920 seed_total=325440 slot_bytes=24 marks_bytes_per_lane=402632 order_arena_bytes=956500896 slots=19927102 parse_ranks=3170531
+SLICE_ORACLE intervals=456 exact_intervals=96 restricted_intervals=360 oracle_expansions=476 oracle_expanded_rows=297354174 slice_rows=4652128 chains=16
+SLICE_RUN_INDEX jobs=73 runs=1587743 bytes=25403888 build_rows=3894452 build_marks=3894452
+SLICE_WORK max_descriptors_per_slice=11458 max_marks_inserts_per_slice=0 max_successor_probes_per_slice=0 max_run_probes_per_slice=3469 max_run_ranks_per_slice=11612 max_emitted_rows_per_slice=64720 max_seed_rows_scanned_per_job=3792 exact_candidates=8 boundary_jobs=63 selected_jobs=65
+SLICE_TEST PASS jobs=65 intervals=456 exact=96 rows=4652128 cut_state_bytes=440 seed_bytes=904

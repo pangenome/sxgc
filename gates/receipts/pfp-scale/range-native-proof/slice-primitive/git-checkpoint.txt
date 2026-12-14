@@ -1,0 +1,5 @@
+code checkpoints:
+  b3dd7790 exact slice primitive + lab commands
+  a8c4c175 half-group counterexample measurement
+merge base: 64b923a8 (main 9ffb63c5 with ed33637e merged first)
+branch: private pi-subagents worker branch; no push, no merge to origin/main

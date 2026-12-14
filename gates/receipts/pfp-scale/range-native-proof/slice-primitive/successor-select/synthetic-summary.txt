@@ -1,0 +1,4 @@
+SLICE_ORACLE intervals=267 exact_intervals=72 restricted_intervals=195 oracle_expansions=282 oracle_expanded_rows=2591531 slice_rows=189573 chains=12
+SLICE_RUN_INDEX jobs=18 runs=6398 bytes=102368 build_rows=8635 build_marks=8635
+SLICE_WORK max_descriptors_per_slice=1204 max_marks_inserts_per_slice=0 max_successor_probes_per_slice=0 max_run_probes_per_slice=862 max_run_ranks_per_slice=1015 max_emitted_rows_per_slice=12598 max_seed_rows_scanned_per_job=155 exact_candidates=6 boundary_jobs=3 selected_jobs=12
+SLICE_TEST PASS jobs=12 intervals=267 exact=72 rows=189573 cut_state_bytes=440 seed_bytes=904
