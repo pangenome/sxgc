@@ -25,6 +25,29 @@ This solves the successor-range enumeration problem for dense/ties.  It does
 is a separate issue, quantified below, and was not hidden behind a
 whole-job ordered-slot fallback.
 
+## Why descriptor-span min/max is not the index
+
+The direct question was whether a per-descriptor `[min_successor,
+max_successor]` interval index answers the exact descriptor set.  It does not
+on the real data: successor lists are sorted but have holes, so spans overlap
+without sharing a selected rank.
+
+For the 100 MB dense counterexample:
+
+```
+one-row: 164 spans match the rank interval, but only 1 descriptor has an
+         entry there (455 binary probes if all 164 are searched)
+half:    3,318 spans match; all 3,318 have entries, covering 5,097 rows
+```
+
+A span index therefore has point-query overfetch (164 descriptors for one row)
+and cannot meet the descriptor <= output + boundaries bound by itself.  The
+union-run representation is the exact alternative: it stores the actual
+sorted union of successor ranks, so a point query touches one run and a range
+query touches exactly the runs with selected rows, independent of descriptor
+spans.  `span-index-summary.txt` has the raw census; strict monotonicity was
+true for every measured descriptor.
+
 ## The dense counterexample after the index
 
 Real 100 MB job 17, largest dense ordinary group and the exact Job re-expressed
@@ -142,6 +165,8 @@ work is claimed.
   including restricted-path re-checks and full K=1 stream.
 * `counterexample-{100m,fuzz}.stderr`, `counterexample-summary.txt` — exact
   one-row/half descriptor and run work counters.
+* `span-index-summary.txt` — naive descriptor-span overfetch and the
+  measured strict successor-span monotonicity.
 * `run-census-100m.stderr`, `run-census-fuzz.stderr`, `run-index-summary.txt`
   — total run counts, descriptor/run ratios, hybrid bounds, and the full
   ordinary-group cost.
