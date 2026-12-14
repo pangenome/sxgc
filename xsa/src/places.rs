@@ -276,6 +276,232 @@ pub fn command(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+fn hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 15) as usize] as char);
+    }
+    out
+}
+
+/// `xsa sample-rows`: exact systematic samples of arbitrary context intervals.
+///
+/// This is deliberately a separate command from `places`: it exposes the row
+/// schedule rather than document shares and does not change places' output
+/// contract. The interval search and offset schedule are the same code path.
+pub fn sample_rows(args: &[String]) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::os::unix::fs::FileExt;
+
+    const USAGE: &str = "xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--jsonl]";
+    let mut container = None;
+    let mut contexts = None;
+    let mut k = None;
+    let mut corpus = None;
+    let mut bytes = None;
+    let mut docs_map = None;
+    let mut separator = b'\n';
+    let mut format_name = "lines";
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--container" => container = Some(value()?.clone()),
+            "--contexts" | "--patterns" => contexts = Some(value()?.clone()),
+            "--patterns-format" => {
+                format_name = match value()?.as_str() {
+                    "lines" => { separator = b'\n'; "lines" }
+                    "records" => { separator = 0x1e; "records" }
+                    _ => bail!("--patterns-format must be lines or records"),
+                };
+            }
+            "--k" => {
+                let n = value()?.parse::<u64>().context("--k needs a positive integer")?;
+                ensure!(n > 0, "--k must be positive");
+                k = Some(n);
+            }
+            "--corpus" => corpus = Some(value()?.clone()),
+            "--bytes" => {
+                let n = value()?.parse::<usize>().context("--bytes needs a byte count")?;
+                bytes = Some(n);
+            }
+            "--docs-map" => docs_map = Some(Path::new(value()?).to_path_buf()),
+            "--jsonl" => {} // the only output contract
+            "--help" | "-h" => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            _ => bail!("unknown option {flag}; {USAGE}"),
+        }
+    }
+    let container = container.context("--container is required")?;
+    let contexts = contexts.context("--contexts is required")?;
+    let k = k.context("--k is required")?;
+    if bytes.is_some() && corpus.is_none() {
+        bail!("--bytes requires --corpus");
+    }
+    let bytes = bytes.unwrap_or(16);
+
+    let reader = Reader::open(&container).map_err(anyhow::Error::msg)?;
+    let text_len = reader.n - 1; // virtual END row
+    let embedded = reader.members.iter().any(|m| m.id == M15);
+    let (doc_starts, doc_source) = if embedded {
+        (Some(DocStarts::from_container(&reader)), "m15")
+    } else if let Some(dir) = docs_map.as_deref() {
+        (Some(DocStarts::from_xsep(dir, text_len)), "docs-map")
+    } else {
+        (None, "unavailable")
+    };
+    let corpus_file = corpus.as_ref().map(|path| {
+        ensure!(doc_starts.is_some(),
+            "--corpus continuation reads require document starts (embedded m15 or --docs-map)");
+        let file = File::open(path).with_context(|| format!("open --corpus {path}"))?;
+        let actual = file.metadata()?.len();
+        ensure!(actual == text_len,
+            "--corpus {path} has {actual} bytes, container text has {text_len}");
+        Ok::<_, anyhow::Error>(file)
+    }).transpose()?;
+
+    let index = Index::open(reader, 1).map_err(anyhow::Error::msg)?;
+    let mut input = BufReader::new(
+        File::open(&contexts).with_context(|| format!("open {contexts}"))?,
+    );
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", json!({
+        "type": "header",
+        "command": "sample-rows",
+        "k_requested": k,
+        "schedule": "floor(i*N/K_eff)",
+        "patterns_format": format_name,
+        "doc_source": doc_source,
+        "corpus": corpus.is_some(),
+    }))?;
+
+    let mut record = Vec::new();
+    let mut context_id = 0u64;
+    let mut total_samples = 0u64;
+    loop {
+        record.clear();
+        if (&mut input).take(65537).read_until(separator, &mut record)? == 0 {
+            ensure!(context_id != 0, "{contexts}: empty context file");
+            break;
+        }
+        if record.last() == Some(&separator) {
+            record.pop();
+        }
+        ensure!((1..=65536).contains(&record.len()),
+            "context {context_id} length must be 1..=65536");
+        let mut hasher = Sha256::new();
+        hasher.update(&record);
+        let digest = hasher.finalize();
+        let mut sha = String::with_capacity(64);
+        for b in digest {
+            sha.push_str(&format!("{b:02x}"));
+        }
+
+        let work: Vec<_> = record.iter().rev()
+            .map(|&b| index.reader.sigma[b as usize]).collect();
+        let (lo, hi) = if work.iter().any(|&s| s == 0 || index.total[s as usize] == 0) {
+            (0, 0)
+        } else {
+            let mut cx = index.ctx();
+            cx.search(&work)
+        };
+        let occurrences = hi - lo;
+        let k_eff = occurrences.min(k);
+        writeln!(out, "{}", json!({
+            "type": "context",
+            "context_id": context_id,
+            "length": record.len(),
+            "sha256": sha,
+            "lo": lo,
+            "hi": hi,
+            "occurrences": occurrences,
+            "k_eff": k_eff,
+            "doc_source": doc_source,
+        }))?;
+
+        let mut cx = index.ctx();
+        for i in 0..k_eff {
+            let offset = (u128::from(i) * u128::from(occurrences)
+                / u128::from(k_eff)) as u64;
+            let row = lo + offset;
+            let (pos, lf_steps) = cx.locate_steps(row);
+            let mut line = json!({
+                "type": "sample",
+                "context_id": context_id,
+                "i": i,
+                "offset": offset,
+                "row": row,
+                "pos": pos,
+                "lf_steps": lf_steps,
+            });
+            let resolved = doc_starts.as_ref().and_then(|ds| {
+                (pos < text_len).then(|| ds.rank_start(pos))
+            });
+            if let Some((docid, base)) = resolved {
+                line["docid"] = json!(docid);
+                line["start_in_doc"] = json!(pos - base);
+                let ds = doc_starts.as_ref().expect("resolved document starts");
+                line["doc_next"] = json!(if docid + 1 < ds.docs {
+                    ds.select(docid + 1)
+                } else {
+                    text_len
+                });
+            }
+            if let Some(file) = &corpus_file {
+                let ds = doc_starts.as_ref().expect("checked above");
+                if pos >= text_len {
+                    line["end_of_text"] = json!(true);
+                    line["continuation_at"] = json!(pos);
+                    line["continuation_bytes"] = json!(0);
+                    line["continuation_hex"] = json!("");
+                } else {
+                    let (docid, base) = resolved.unwrap();
+                    let doc_next = if docid + 1 < ds.docs {
+                        ds.select(docid + 1)
+                    } else {
+                        text_len
+                    };
+                    let at = pos.saturating_add(record.len() as u64);
+                    line["continuation_at"] = json!(at);
+                    if at > doc_next {
+                        line["crossing_document_boundary"] = json!(true);
+                        line["continuation_bytes"] = json!(0);
+                        line["continuation_hex"] = json!("");
+                    } else {
+                        let end_branch = at == doc_next || at == text_len;
+                        let want = if end_branch {
+                            0
+                        } else {
+                            bytes.min((doc_next - at) as usize)
+                        };
+                        let mut continuation = vec![0u8; want];
+                        if want != 0 {
+                            file.read_exact_at(&mut continuation, at)
+                                .with_context(|| format!("read {want} corpus bytes at {at}"))?;
+                        }
+                        line["end_branch"] = json!(end_branch);
+                        line["continuation_bytes"] = json!(want);
+                        line["continuation_hex"] = json!(hex_bytes(&continuation));
+                    }
+                }
+            }
+            writeln!(out, "{line}")?;
+            total_samples += 1;
+        }
+        context_id += 1;
+    }
+    writeln!(out, "{}", json!({
+        "type": "trailer",
+        "contexts": context_id,
+        "samples": total_samples,
+    }))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

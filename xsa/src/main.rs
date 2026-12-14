@@ -373,6 +373,10 @@ fn usage() -> ! {
     eprintln!("           CONSULT.md for the row layout, the journal and the memory law.");
     eprintln!("  {}", places::USAGE);
     eprintln!("           sample SA rows (default 256), locate their starts, report document shares as JSONL");
+    eprintln!("  xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--jsonl]");
+    eprintln!("           exact systematic row positions over an arbitrary byte-context interval:");
+    eprintln!("           row=lo+floor(i*N/K_eff), absolute corpus offset, LF-step cost, optional docid");
+    eprintln!("           and continuation hex. Does not materialize the interval; K_eff=min(K,N)");
     eprintln!("  xsa query <container> <pattern> [<pattern> ...] [-j N] [--output tsv|jsonl] [--all | --count | --limit N] [--docs DIR] [--context N]");
     eprintln!("           --patterns: the corpus contract, rec<0x1e>rec<0x1e>...rec<0x1e>, arbitrary");
     eprintln!("           bytes, no escaping, id = 0-based record index; --patterns-fasta reads FASTA;");
@@ -517,6 +521,7 @@ fn main() {
         Some("ctx-census") => build_pfp::census::run(&args[1..])
             .unwrap_or_else(|e| die(&format!("ctx-census: {e}"))),
         Some("places") => places::command(&args[1..]).unwrap_or_else(|e| die(&format!("places: {e:#}"))),
+        Some("sample-rows") => places::sample_rows(&args[1..]).unwrap_or_else(|e| die(&format!("sample-rows: {e:#}"))),
         Some("sxi-info") => sxi::command(&args[1..]),
         Some("docstarts") => docstarts::command(&args[1..]),
         Some("session") => session::command(&args[1..]).unwrap_or_else(|e| die(&e)),
