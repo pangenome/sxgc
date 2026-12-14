@@ -25,6 +25,7 @@
 #undef main
 
 #include <fstream>
+#include <mutex>
 #include <optional>
 #include <random>
 
@@ -677,6 +678,86 @@ struct StdoutRows {
     }
 };
 
+
+struct VectorRowSink {
+    std::vector<finiteemit::Row>& rows;
+    explicit VectorRowSink(std::vector<finiteemit::Row>& r) : rows(r) {}
+    void put(const finiteemit::Row& r, const uint8_t*, U) { rows.push_back(r); }
+    void put_byte(unsigned) {}
+    void finish() {}
+};
+
+template<class Sink>
+static void expand_job_lane(finiteemit::Emit& emit, std::vector<finiteemit::Slot>& arena,
+                            std::vector<finiteemit::Slot>& sort_tmp,
+                            finiteemit::Marks& marks, U j,
+                            const finiteemit::Span& prev_in, Sink& sink);
+
+// One ordered pass over every job, with job expansion parallelized in bounded
+// batches.  Jobs are independent (the plan carries prev_in), while the single
+// consumer preserves global order for exact group scans and row streaming.
+// Each job is expanded exactly once: no boundary duplication and one Route.
+template<class Consumer>
+static void expand_jobs_parallel(Engine& e, const Plan& p, U lanes,
+                                 Consumer& consumer) {
+    if (const char* env = std::getenv("RANGE_NATIVE_EXPAND_LANES")) {
+        const U requested = pfp::number(env);
+        if (requested) lanes = requested;
+    }
+    lanes = std::max<U>(1, std::min<U>(lanes, p.jobs.size()));
+    std::vector<std::unique_ptr<LaneEngine>> lane;
+    for (U i = 0; i < lanes; ++i)
+        lane.push_back(std::make_unique<LaneEngine>(*e.ix, *e.view, p.h.workers,
+                                                    p.h.grant, e.plan_slots,
+                                                    e.posting_ram));
+    const U batch = std::max<U>(1, lanes);
+    std::vector<std::vector<finiteemit::Row>> rows(batch);
+    const double t0 = omp_get_wtime();
+#pragma omp parallel num_threads(lanes)
+    {
+        const int tid = omp_get_thread_num();
+        auto& le = *lane[tid];
+        for (U base = 0; base < p.jobs.size(); base += batch) {
+            const U count = std::min<U>(batch, p.jobs.size() - base);
+#pragma omp for schedule(dynamic, 1)
+            for (U k = 0; k < count; ++k) {
+                const U j = base + k;
+                auto& out = rows[k];
+                out.clear();
+                out.reserve(p.jobs[j].job.rows);
+                VectorRowSink sink(out);
+                expand_job_lane(*le.emit, le.arena, le.sort_tmp, le.marks.at(0), j,
+                                p.jobs[j].prev_in, sink);
+                pfp::check(out.size() == p.jobs[j].job.rows, "parallel job row count");
+            }
+#pragma omp single
+            {
+                for (U k = 0; k < count; ++k)
+                    for (const auto& r : rows[k]) consumer.put(r);
+            }
+        }
+    }
+    std::fprintf(stderr,
+        "RANGE_NATIVE_PARALLEL_EXPANSION jobs=%llu lanes=%llu batch=%llu rows=%llu wall_s=%.6f\n",
+        (unsigned long long)p.jobs.size(), (unsigned long long)lanes,
+        (unsigned long long)batch,
+        (unsigned long long)std::accumulate(p.jobs.begin(), p.jobs.end(), U(0),
+            [](U a, const JobInfo& ji) { return a + ji.job.rows; }),
+        omp_get_wtime() - t0);
+}
+
+// Expand one job with one caller-owned Emit lane (shared immutable Route).
+template<class Sink>
+static void expand_job_lane(finiteemit::Emit& emit, std::vector<finiteemit::Slot>& arena,
+                            std::vector<finiteemit::Slot>& sort_tmp,
+                            finiteemit::Marks& marks, U j,
+                            const finiteemit::Span& prev_in, Sink& sink) {
+    auto job = emit.plan.jobs[j];
+    finiteemit::Counts c;
+    emit.order(j, job, arena.data(), sort_tmp.data(), c);
+    emit.expand<0>(j, job, arena.data(), prev_in, marks, sink, c, job.d);
+}
+
 // Expand one job fully; caller chooses which rows the consumer sees.
 template<class Sink>
 static void expand_whole_job(Engine& e, U j, const finiteemit::Span& prev_in, Sink& sink) {
@@ -767,7 +848,11 @@ static void cmd_plan(const std::string& raw, const std::string& cols, U workers,
     // Each lane owns an Emit (arena + Marks) but shares the immutable Route.
     // No row-sized product leaves this pass; bits are transient planning state.
     const double t0 = omp_get_wtime();
-    const U lanes = std::min<U>(workers, 8);
+    U lanes = std::min<U>(workers, 8);
+    if (const char* env = std::getenv("RANGE_NATIVE_EXPAND_LANES")) {
+        const U requested = pfp::number(env);
+        if (requested) lanes = std::min<U>(requested, std::max<U>(1, p.h.jobs));
+    }
     std::vector<std::unique_ptr<LaneEngine>> lane_engine;
     for (U i = 0; i < lanes; ++i)
         lane_engine.push_back(std::make_unique<LaneEngine>(*e.ix, *e.view, workers, grant,
@@ -1028,6 +1113,269 @@ static void cmd_exec(const std::string& raw, const std::string& cols, U workers,
         (unsigned long long)out.bytes, omp_get_wtime() - t0);
 }
 
+
+// One group-local scan fed by the single global row stream below.
+struct GroupScanSet {
+    const Plan& p;
+    const rangesummary::CodeMap& codes;
+    std::vector<std::unique_ptr<ScanSink>> scan;
+    std::vector<bool> finished;
+    U row_at = 0, group = 0;
+    GroupScanSet(const Plan& plan, const rangesummary::CodeMap& c)
+        : p(plan), codes(c), scan(p.groups.size()), finished(p.groups.size(), false) {
+        for (U g = 0; g < p.groups.size(); ++g)
+            scan[g] = std::make_unique<ScanSink>(codes, p.groups[g].first_run);
+    }
+    void put(const finiteemit::Row& r) {
+        while (group + 1 < p.groups.size() &&
+               row_at == p.groups[group + 1].first_row) {
+            scan[group]->finish();
+            finished[group] = true;
+            ++group;
+        }
+        pfp::check(group < p.groups.size(), "group row overflow");
+        scan[group]->put(r);
+        ++row_at;
+    }
+    void finish() {
+        for (U g = 0; g < p.groups.size(); ++g) {
+            if (!finished[g]) {
+                scan[g]->finish();
+                finished[g] = true;
+            }
+            pfp::check(scan[g]->rows == p.groups[g].rows, "group scan row count");
+            pfp::check(scan[g]->out.runs == p.groups[g].runs, "group scan run count");
+        }
+        pfp::check(row_at == p.h.n + 1, "global row scan coverage");
+    }
+};
+
+// Build the Route/Planner once, then scan the entire ordered row stream once.
+// Group boundaries are exact row ranges, so no boundary job is re-expanded.
+static void cmd_wire_all(const std::string& raw, const std::string& cols, U workers,
+                         U grant, U cap, const std::string& plan_path,
+                         const std::string& out_glob) {
+    Plan p = load_plan(plan_path);
+    pfp::check(out_glob.find('%') != std::string::npos,
+               "wire-all output needs a %d scan index");
+    pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, false);
+    verify_jobs(p, e);
+    const rangesummary::CodeMap codes(cols + "/histogram");
+    GroupScanSet scans(p, codes);
+    finiteemit::Row sentinel = finiteemit::row(p.h.n, 0, e.view->end_predecessor());
+    scans.put(sentinel);
+    const double t0 = omp_get_wtime();
+    expand_jobs_parallel(e, p, workers, scans);
+    scans.finish();
+    for (U g = 0; g < p.groups.size(); ++g) {
+        const std::string path = direct_summary_path(out_glob, g);
+        save_scan(path, g, scans.scan[g]->out);
+        std::fprintf(stderr,
+            "RANGE_NATIVE_SCAN_SHARED group=%llu rows=%llu runs=%llu logical_rows=%llu path=%s\n",
+            (unsigned long long)g, (unsigned long long)p.groups[g].rows,
+            (unsigned long long)scans.scan[g]->out.runs,
+            (unsigned long long)scans.scan[g]->rows, path.c_str());
+    }
+    std::fprintf(stderr,
+        "RANGE_NATIVE_WIRE_ALL groups=%llu logical_rows=%llu route_builds=1 job_expansions=%llu wall_s=%.6f\n",
+        (unsigned long long)p.groups.size(), (unsigned long long)(p.h.n + 1),
+        (unsigned long long)p.jobs.size(), omp_get_wtime() - t0);
+}
+
+// Build the Route/Planner once and emit the entire global row stream exactly
+// once.  The caller demultiplexes contiguous group intervals to pipes.
+static void cmd_exec_all(const std::string& raw, const std::string& cols, U workers,
+                         U grant, U cap, const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, false);
+    verify_jobs(p, e);
+    StdoutRows out;
+    const double t0 = omp_get_wtime();
+    finiteemit::Row sentinel = finiteemit::row(p.h.n, 0, e.view->end_predecessor());
+    out.put(sentinel);
+    expand_jobs_parallel(e, p, workers, out);
+    out.flush();
+    pfp::check(out.rows == p.h.n + 1, "range-native exec-all row count");
+    std::fprintf(stderr,
+        "RANGE_NATIVE_EXEC_ALL groups=%llu rows=%llu bytes=%llu route_builds=1 job_expansions=%llu wall_s=%.6f\n",
+        (unsigned long long)p.groups.size(), (unsigned long long)out.rows,
+        (unsigned long long)out.bytes, (unsigned long long)p.jobs.size(),
+        omp_get_wtime() - t0);
+}
+
+
+// Multiplexed per-group row frames for the final stage.  One Route and one
+// expansion of every backend job feed all groups, while frames from different
+// groups interleave so no group's context/writer is starved behind an earlier
+// group on the single helper stdout.  Frames are bounded in-memory tiles; no
+// row-equivalent file is created.
+static std::mutex mux_write_mutex;
+
+struct MuxFrameSink {
+    U group;
+    std::vector<char> bytes;
+    U frames = 0, sent = 0;
+    explicit MuxFrameSink(U g) : group(g) { bytes.reserve(256 * 1024 + sizeof(finiteemit::Row)); }
+    static void write_fd(const void* data, size_t len) {
+        const char* p = static_cast<const char*>(data);
+        while (len) {
+            ssize_t n = ::write(STDOUT_FILENO, p, len);
+            if (n > 0) { p += n; len -= size_t(n); continue; }
+            if (n < 0 && errno == EINTR) continue;
+            pfp::check(false, "range-native mux stdout");
+        }
+    }
+    void flush() {
+        if (bytes.empty()) return;
+        const U header[2] = {group, U(bytes.size())};
+        {
+            std::lock_guard<std::mutex> lock(mux_write_mutex);
+            write_fd(header, sizeof(header));
+            write_fd(bytes.data(), bytes.size());
+        }
+        ++frames;
+        sent += bytes.size();
+        bytes.clear();
+    }
+    void put(const finiteemit::Row& r) {
+        const char* p = reinterpret_cast<const char*>(&r);
+        bytes.insert(bytes.end(), p, p + sizeof(r));
+        if (bytes.size() >= 256 * 1024) flush();
+    }
+    void finish() { flush(); }
+};
+
+struct MuxJobSink {
+    MuxFrameSink& out;
+    explicit MuxJobSink(MuxFrameSink& o) : out(o) {}
+    void put(const finiteemit::Row& r, const uint8_t*, U) { out.put(r); }
+    void put_byte(unsigned) {}
+    void finish() {}
+};
+
+static void cmd_exec_mux(const std::string& raw, const std::string& cols, U workers,
+                         U grant, U cap, const std::string& plan_path,
+                         U group_concurrency) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, false);
+    verify_jobs(p, e);
+    group_concurrency = std::max<U>(1, std::min<U>(group_concurrency, p.groups.size()));
+    U lanes = workers;
+    if (const char* env = std::getenv("RANGE_NATIVE_EXPAND_LANES")) {
+        const U requested = pfp::number(env);
+        if (requested) lanes = requested;
+    }
+    lanes = std::max<U>(1, std::min<U>(lanes, std::max<U>(p.jobs.size(), p.groups.size())));
+    std::vector<std::unique_ptr<LaneEngine>> lane;
+    for (U i = 0; i < lanes; ++i)
+        lane.push_back(std::make_unique<LaneEngine>(*e.ix, *e.view, p.h.workers,
+                                                    p.h.grant, e.plan_slots,
+                                                    e.posting_ram));
+
+    // A job that touches multiple groups is expanded once into a boundary
+    // tile.  Every other job is expanded once by its owning group.  Thus every
+    // backend job is still expanded exactly once per final phase.
+    std::vector<U> boundary_jobs;
+    std::vector<int> boundary_index(p.jobs.size(), -1);
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const U jb = p.jobs[j].first_global_row;
+        const U je = jb + p.jobs[j].job.rows;
+        U touches = 0;
+        for (U g = 0; g < p.groups.size(); ++g) {
+            const U lo = p.groups[g].first_row, hi = lo + p.groups[g].rows;
+            if (std::max<U>(jb, lo) < std::min<U>(je, hi)) ++touches;
+        }
+        if (touches > 1) {
+            boundary_index[j] = int(boundary_jobs.size());
+            boundary_jobs.push_back(j);
+        }
+    }
+    std::vector<std::vector<finiteemit::Row>> boundary_rows(boundary_jobs.size());
+    const double t0 = omp_get_wtime();
+#pragma omp parallel num_threads(lanes)
+    {
+        const int tid = omp_get_thread_num();
+        auto& le = *lane[tid];
+#pragma omp for schedule(dynamic, 1)
+        for (U bi = 0; bi < boundary_jobs.size(); ++bi) {
+            const U j = boundary_jobs[bi];
+            auto& out = boundary_rows[bi];
+            out.reserve(p.jobs[j].job.rows);
+            VectorRowSink sink(out);
+            expand_job_lane(*le.emit, le.arena, le.sort_tmp, le.marks.at(0), j,
+                            p.jobs[j].prev_in, sink);
+            pfp::check(out.size() == p.jobs[j].job.rows, "boundary tile row count");
+        }
+    }
+    std::fprintf(stderr,
+        "RANGE_NATIVE_MUX_BOUNDARIES jobs=%zu rows=%llu lanes=%llu wall_s=%.6f\n",
+        boundary_jobs.size(),
+        (unsigned long long)std::accumulate(boundary_rows.begin(), boundary_rows.end(), U(0),
+            [](U a, const std::vector<finiteemit::Row>& r) { return a + r.size(); }),
+        (unsigned long long)lanes, omp_get_wtime() - t0);
+
+    const finiteemit::Row sentinel = finiteemit::row(p.h.n, 0, e.view->end_predecessor());
+    for (U base = 0; base < p.groups.size(); base += group_concurrency) {
+        const U end = std::min<U>(p.groups.size(), base + group_concurrency);
+        const U active = end - base;
+        const U active_lanes = std::max<U>(1, std::min<U>(lanes, active));
+#pragma omp parallel num_threads(active_lanes)
+        {
+            const int tid = omp_get_thread_num();
+            auto& le = *lane[tid];
+#pragma omp for schedule(dynamic, 1)
+            for (U g = base; g < end; ++g) {
+                MuxFrameSink sink(g);
+                if (g == 0) sink.put(sentinel);
+                const U glo = p.groups[g].first_row;
+                const U ghi = glo + p.groups[g].rows;
+                for (U j = 0; j < p.jobs.size(); ++j) {
+                    const U jb = p.jobs[j].first_global_row;
+                    const U je = jb + p.jobs[j].job.rows;
+                    const U lo = std::max<U>(jb, glo), hi = std::min<U>(je, ghi);
+                    if (lo >= hi) continue;
+                    if (boundary_index[j] >= 0) {
+                        const auto& rows = boundary_rows[boundary_index[j]];
+                        for (U at = lo; at < hi; ++at) sink.put(rows[at - jb]);
+                    } else {
+                        MuxJobSink job_sink(sink);
+                        expand_job_lane(*le.emit, le.arena, le.sort_tmp, le.marks.at(0), j,
+                                        p.jobs[j].prev_in, job_sink);
+                    }
+                }
+                sink.finish();
+                std::fprintf(stderr,
+                    "RANGE_NATIVE_MUX_GROUP group=%llu frames=%llu bytes=%llu\n",
+                    (unsigned long long)g, (unsigned long long)sink.frames,
+                    (unsigned long long)sink.sent);
+            }
+        }
+    }
+    std::fprintf(stderr,
+        "RANGE_NATIVE_EXEC_MUX groups=%llu group_concurrency=%llu lanes=%llu route_builds=1 job_expansions=%llu boundary_jobs=%zu wall_s=%.6f\n",
+        (unsigned long long)p.groups.size(),
+        (unsigned long long)group_concurrency, (unsigned long long)lanes,
+        (unsigned long long)p.jobs.size(), boundary_jobs.size(),
+        omp_get_wtime() - t0);
+}
 
 static bool same_carry(const DirectScanCarry& a, const DirectScanCarry& b) {
     if (a.first != b.first || a.m != b.m || a.p != b.p || a.p_sa_last != b.p_sa_last ||
@@ -1394,6 +1742,22 @@ static void cmd_wirecheck(const std::string& plan_path, U g, const std::string& 
 
 } // namespace rn
 
+struct RangeNativeSelfStats {
+    double wall0 = omp_get_wtime();
+    ~RangeNativeSelfStats() {
+        rusage ru{};
+        if (getrusage(RUSAGE_SELF, &ru) != 0) return;
+        std::fprintf(stderr,
+            "RANGE_NATIVE_SELF wall_s=%.6f user_s=%.6f sys_s=%.6f maxrss_kib=%lld read_bytes=%llu write_bytes=%llu\n",
+            omp_get_wtime() - wall0,
+            double(ru.ru_utime.tv_sec) + double(ru.ru_utime.tv_usec) / 1e6,
+            double(ru.ru_stime.tv_sec) + double(ru.ru_stime.tv_usec) / 1e6,
+            (long long)ru.ru_maxrss,
+            (unsigned long long)pfp::proc_io("read_bytes:"),
+            (unsigned long long)pfp::proc_io("write_bytes:"));
+    }
+} range_native_self_stats;
+
 int range_native_main(int argc, char** argv) try {
     using namespace rn;
     pfp::check(argc >= 2, "usage: range_native plan|wire|exec ...");
@@ -1429,6 +1793,15 @@ int range_native_main(int argc, char** argv) try {
                    "usage: range_native plancheck RAW COLS WORKERS GRANT CAP PLAN [--engine]");
         cmd_plancheck(argv[7], argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
                       argc == 9 && std::string(argv[8]) == "--engine");
+    } else if (cmd == "wire-all") {
+        pfp::check(argc == 9, "usage: range_native wire-all RAW COLS WORKERS GRANT CAP PLAN SCAN_GLOB");
+        cmd_wire_all(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]), argv[7], argv[8]);
+    } else if (cmd == "exec-all") {
+        pfp::check(argc == 8, "usage: range_native exec-all RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_exec_all(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]), argv[7]);
+    } else if (cmd == "exec-mux") {
+        pfp::check(argc == 9, "usage: range_native exec-mux RAW COLS WORKERS GRANT CAP PLAN GROUP_CONCURRENCY");
+        cmd_exec_mux(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]), argv[7], num(argv[8]));
     } else if (cmd == "wirecheck") {
         pfp::check(argc == 5, "usage: range_native wirecheck PLAN GROUP WIRE");
         cmd_wirecheck(argv[2], num(argv[3]), argv[4]);

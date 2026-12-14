@@ -1,0 +1,6 @@
+RANGE_NATIVE_STAGE plan wall_s=0.003630 child_cpu_s=0.003084 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=64 bytes=1475072
+RANGE_NATIVE_STAGE wires wall_s=0.127824 child_cpu_s=0.116660 child_read_512_units=0 child_write_512_units=512 child_read_bytes=0 child_write_bytes=262144
+RANGE_NATIVE_ADOPT carries count=63
+RANGE_NATIVE_STAGE carries wall_s=0.014029 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+xsa: error: range-native internal: range-native resume refused: group 63 /tmp/rn-mux16-1g/range-native/final-63/group SHA-256 changed (journal fce1b546a934157649532e7becc64b49ad0a7a9f9735f28e20b78aa5fcd5ddc3, disk 01609c74e7d14e17e8867df2cffb93e8331994a51dd6b22131225ef89ab67e2d)

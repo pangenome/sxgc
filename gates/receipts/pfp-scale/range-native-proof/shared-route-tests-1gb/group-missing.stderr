@@ -1,0 +1,6 @@
+RANGE_NATIVE_STAGE plan wall_s=0.003646 child_cpu_s=0.003080 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=64 bytes=1475072
+RANGE_NATIVE_STAGE wires wall_s=0.113822 child_cpu_s=0.102939 child_read_512_units=16 child_write_512_units=512 child_read_bytes=8192 child_write_bytes=262144
+RANGE_NATIVE_ADOPT carries count=63
+RANGE_NATIVE_STAGE carries wall_s=0.012691 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+xsa: error: range-native internal: range-native resume refused: group 63 /tmp/rn-mux16-1g/range-native/final-63/group: No such file or directory (os error 2)

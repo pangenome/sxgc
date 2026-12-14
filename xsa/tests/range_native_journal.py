@@ -2,6 +2,7 @@
 """Journaled range-native mode: exact output + fail-closed resume tests.
 
 Usage: range_native_journal.py XSA [--raw RAW --map MAP --columns DIR]
+       (the test invokes the hidden xsa build --pfp --range-native-internal mode)
        [--work DIR] [--groups 4] [--workers 8] [--grant 1G] [--cap 1G]
        [--expected-sha HEX --expected-size N] [--reuse]
 
@@ -40,8 +41,8 @@ def main():
     ap.add_argument("--work", type=Path)
     ap.add_argument("--groups", type=int, default=4)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--grant", type=int, default=1 << 30)
-    ap.add_argument("--cap", type=int, default=1 << 30)
+    ap.add_argument("--grant", default=str(1 << 30))
+    ap.add_argument("--cap", default=str(1 << 30))
     ap.add_argument("--expected-sha", default=PIN_100M)
     ap.add_argument("--expected-size", type=int, default=SIZE_100M)
     ap.add_argument("--reuse", action="store_true")
@@ -70,9 +71,11 @@ def main():
         tmp = Path(tempfile.mkdtemp(prefix="xsa-range-native-journal-"))
         work = tmp
     if not a.reuse:
-        cmd = [xsa, "range-native", "run", "--raw", a.raw, "--map", a.docs_map,
-               "--columns", a.columns, "--work", work, "--groups", str(a.groups),
-               "--workers", str(a.workers), "--grant", str(a.grant), "--cap", str(a.cap),
+        cmd = [xsa, "build", "--pfp", a.raw, "--docs-map", a.docs_map,
+               "--range-native-internal", a.columns,
+               "--range-native-work", work, "--range-native-groups", str(a.groups),
+               "--range-native-workers", str(a.workers),
+               "--range-native-grant", str(a.grant), "--range-native-cap", str(a.cap),
                "--expected-sha", a.expected_sha, "--expected-size", str(a.expected_size)]
         p = sp.run([str(x) for x in cmd], capture_output=True, text=True, timeout=3600)
         assert p.returncode == 0, p.stderr[-8000:]
@@ -84,9 +87,12 @@ def main():
     assert index.stat().st_size == a.expected_size
     assert sha(index) == a.expected_sha
 
-    common = [xsa, "range-native", "resume", "--raw", a.raw, "--map", a.docs_map,
-              "--columns", a.columns, "--work", work, "--groups", str(a.groups),
-              "--workers", str(a.workers), "--grant", str(a.grant), "--cap", str(a.cap),
+    common = [xsa, "build", "--pfp", a.raw, "--docs-map", a.docs_map,
+              "--range-native-internal", a.columns,
+              "--range-native-work", work, "--range-native-resume",
+              "--range-native-groups", str(a.groups),
+              "--range-native-workers", str(a.workers),
+              "--range-native-grant", str(a.grant), "--range-native-cap", str(a.cap),
               "--expected-sha", a.expected_sha, "--expected-size", str(a.expected_size)]
 
     def resume(ok=False, extra=()):

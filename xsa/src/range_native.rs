@@ -13,14 +13,13 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, SyncSender};
 
 const FORMAT: &str = "xsa-range-native-v1";
 const PLAN_HEADER: usize = 8 + 14 * 8;
 const JOB_DISK: usize = 19 * 8;
 const GROUP_DISK: usize = 7 * 8;
 const SEG_DISK: usize = 3 * 8;
-const WIRE_BYTES: u64 = 23_048;
 
 #[derive(Clone)]
 struct Config {
@@ -34,6 +33,7 @@ struct Config {
     grant: u64,
     cap: u64,
     stage_concurrency: u64,
+    expand_lanes: u64,
     expected_sha: Option<String>,
     expected_size: Option<u64>,
     allow_unpinned: bool,
@@ -48,7 +48,6 @@ struct Group {
     first_run: u64,
     runs: u64,
     intended_row: u64,
-    first_byte: u64,
     fresh: bool,
 }
 
@@ -82,25 +81,72 @@ impl Layout {
         }
     }
     fn group_dir(&self, g: u64) -> PathBuf { self.base.join(format!("final-{g}")) }
-    fn scan_dir(&self, g: u64) -> PathBuf { self.base.join(format!("scan-{g}")) }
     fn wire(&self, g: u64) -> PathBuf { self.wires.join(format!("summary.{g}")) }
     fn carry(&self, g: u64) -> PathBuf { self.carries.join(format!("carry.{g}")) }
 }
 
 fn io_err(msg: impl Into<String>) -> io::Error { io::Error::other(msg.into()) }
 
+
+fn child_usage() -> (f64, u64, u64) {
+    unsafe {
+        let mut ru: libc::rusage = std::mem::zeroed();
+        if libc::getrusage(libc::RUSAGE_CHILDREN, &mut ru) != 0 {
+            return (0.0, 0, 0);
+        }
+        let cpu = ru.ru_utime.tv_sec as f64 + ru.ru_utime.tv_usec as f64 / 1e6
+            + ru.ru_stime.tv_sec as f64 + ru.ru_stime.tv_usec as f64 / 1e6;
+        (cpu, ru.ru_inblock as u64, ru.ru_oublock as u64)
+    }
+}
+
+struct StageMark {
+    started: std::time::Instant,
+    cpu: f64,
+    read: u64,
+    write: u64,
+}
+
+impl StageMark {
+    fn now() -> Self {
+        let (cpu, read, write) = child_usage();
+        Self { started: std::time::Instant::now(), cpu, read, write }
+    }
+    fn report(&self, label: &str) {
+        let (cpu, read, write) = child_usage();
+        let read_units = read.saturating_sub(self.read);
+        let write_units = write.saturating_sub(self.write);
+        eprintln!(
+            "RANGE_NATIVE_STAGE {label} wall_s={:.6} child_cpu_s={:.6} child_read_512_units={} child_write_512_units={} child_read_bytes={} child_write_bytes={}",
+            self.started.elapsed().as_secs_f64(),
+            (cpu - self.cpu).max(0.0),
+            read_units, write_units,
+            read_units.saturating_mul(512), write_units.saturating_mul(512));
+    }
+}
+
 fn usage() -> io::Error {
     io_err("usage: xsa range-native plan|run|resume --raw RAW --map MAP --columns DIR --work DIR \
- [--output INDEX] [--groups N] [--workers N] [--grant BYTES] [--cap BYTES] [--stage-concurrency N] \
+ [--output INDEX] [--groups N] [--workers N] [--grant BYTES] [--cap BYTES] [--stage-concurrency N] [--expand-lanes N] \
  [--expected-sha HEX --expected-size N | --allow-unpinned]")
 }
 
 fn parse_u64(s: &str) -> io::Result<u64> {
     if let Some(hex) = s.strip_prefix("0x") {
-        u64::from_str_radix(hex, 16).map_err(|_| io_err(format!("bad integer {s}")))
-    } else {
-        s.parse().map_err(|_| io_err(format!("bad integer {s}")))
+        return u64::from_str_radix(hex, 16).map_err(|_| io_err(format!("bad integer {s}")));
     }
+    let split = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    let (digits, suffix) = s.split_at(split);
+    let base: u64 = digits.parse().map_err(|_| io_err(format!("bad integer {s}")))?;
+    let scale = match suffix {
+        "" | "B" => 1,
+        "K" | "KB" | "KiB" => 1 << 10,
+        "M" | "MB" | "MiB" => 1 << 20,
+        "G" | "GB" | "GiB" => 1 << 30,
+        "T" | "TB" | "TiB" => 1u64 << 40,
+        _ => return Err(io_err(format!("bad integer suffix {s}"))),
+    };
+    base.checked_mul(scale).ok_or_else(|| io_err(format!("integer overflow {s}")))
 }
 
 fn parse_args(args: &[String]) -> io::Result<Config> {
@@ -112,6 +158,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
         (None, None, None, None, None);
     let (mut groups, mut workers, mut grant, mut cap) = (64, 8, 1u64 << 30, 1u64 << 30);
     let mut stage_concurrency = 0u64;
+    let mut expand_lanes = 16u64;
     let (mut expected_sha, mut expected_size, mut allow_unpinned) = (None, None, false);
     let mut i = 0;
     while i < rest.len() {
@@ -133,6 +180,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
             "--grant" => grant = parse_u64(value)?,
             "--cap" => cap = parse_u64(value)?,
             "--stage-concurrency" => stage_concurrency = parse_u64(value)?,
+            "--expand-lanes" => expand_lanes = parse_u64(value)?,
             "--expected-sha" => expected_sha = Some(value.clone()),
             "--expected-size" => expected_size = Some(parse_u64(value)?),
             _ => return Err(usage()),
@@ -153,14 +201,15 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
         grant,
         cap,
         stage_concurrency,
+        expand_lanes,
         expected_sha,
         expected_size,
         allow_unpinned,
         resume: mode == "resume",
         plan_only: mode == "plan",
     };
-    if cfg.groups < 2 || cfg.workers == 0 || cfg.grant == 0 || cfg.cap == 0 {
-        return Err(io_err("range-native groups/workers/grant/cap out of range"));
+    if cfg.groups < 2 || cfg.workers == 0 || cfg.grant == 0 || cfg.cap == 0 || cfg.expand_lanes == 0 {
+        return Err(io_err("range-native groups/workers/grant/cap/expand-lanes out of range"));
     }
     if !cfg.allow_unpinned && (!cfg.plan_only || cfg.resume)
         && (cfg.expected_sha.is_none() || cfg.expected_size.is_none())
@@ -288,14 +337,12 @@ fn read_plan(path: &Path, raw_bytes: u64) -> io::Result<(u64, u64, Vec<Group>)> 
     let mut out = Vec::with_capacity(groups as usize);
     for g in 0..groups as usize {
         let at = off + g * GROUP_DISK;
-        let first_byte = u64_at(&data, at + 40)?;
         out.push(Group {
             first_row: u64_at(&data, at)?,
             rows: u64_at(&data, at + 8)?,
             first_run: u64_at(&data, at + 16)?,
             runs: u64_at(&data, at + 24)?,
             intended_row: u64_at(&data, at + 32)?,
-            first_byte,
             fresh: u64_at(&data, at + 48)? != 0,
         });
     }
@@ -394,16 +441,47 @@ fn write_bands(layout: &Layout, groups: &[Group], n: u64) -> io::Result<()> {
     write_atomic(&layout.bands, text.as_bytes())
 }
 
+struct GroupWorker {
+    g: u64,
+    sender: Option<SyncSender<Vec<u8>>>,
+    input: Option<std::thread::JoinHandle<io::Result<()>>>,
+    output: Option<std::thread::JoinHandle<io::Result<()>>>,
+}
+
+impl GroupWorker {
+    fn finish(mut self) -> io::Result<()> {
+        self.sender.take();
+        let input = self.input.take().expect("input thread").join()
+            .map_err(|_| io_err(format!("group {} input thread panicked", self.g)))?;
+        let output = self.output.take().expect("output thread").join()
+            .map_err(|_| io_err(format!("group {} output thread panicked", self.g)))?;
+        input?;
+        output
+    }
+}
+
+fn copy_exact<R: Read, W: Write>(reader: &mut R, mut writer: Option<&mut W>, mut bytes: u64) -> io::Result<()> {
+    let mut buf = vec![0u8; 1 << 20];
+    while bytes > 0 {
+        let want = (bytes.min(buf.len() as u64)) as usize;
+        reader.read_exact(&mut buf[..want]).map_err(|e| io_err(format!("row stream: {e}")))?;
+        if let Some(writer) = writer.as_deref_mut() {
+            writer.write_all(&buf[..want]).map_err(|e| io_err(format!("row consumer: {e}")))?;
+        }
+        bytes -= want as u64;
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
-fn run_final_group(
-    helper: &Path,
+fn spawn_group_worker(
     xsa: &Path,
     xsa_finish: &Path,
     cfg: &Config,
     layout: &Layout,
     groups: &[Group],
     g: u64,
-) -> io::Result<()> {
+) -> io::Result<GroupWorker> {
     let gp = &groups[g as usize];
     let wd = layout.group_dir(g);
     if wd.exists() { fs::remove_dir_all(&wd)?; }
@@ -412,28 +490,17 @@ fn run_final_group(
     let carry_path = wd.join("carry");
     let chi_path = wd.join("chi");
     let tail_path = wd.join("tail");
-    let mut gen = make_command(helper);
-    gen.arg("exec").arg(&cfg.raw).arg(&cfg.columns)
-        .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
-        .arg(&layout.plan).arg(g.to_string())
-        .env("RANGE_NATIVE_POSTINGS", wd.join("postings"))
-        .env_remove("XSA_PFP_ROW_FUNNEL")
-        .stdout(Stdio::piped());
-    let gen_stderr = File::create(wd.join("gen.stderr"))?;
-    gen.stderr(Stdio::from(gen_stderr));
-    let mut gen = gen.spawn().map_err(|e| io_err(format!("group {g} generator: {e}")))?;
-    let gen_out = gen.stdout.take().ok_or_else(|| io_err("generator stdout"))?;
-
     let mut ctx = make_command(xsa);
     ctx.arg("stream-context").arg(&cfg.raw).arg(&cfg.map)
         .env("XSA_CTX_ROWS", format!("{}:{}", gp.first_row, gp.first_row + gp.rows))
         .env("XSA_M20_LOOKUPS", "direct")
         .env_remove("XSA_PFP_ROW_FUNNEL")
-        .stdin(Stdio::from(gen_out))
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped());
     let ctx_stderr = File::create(wd.join("context.stderr"))?;
     ctx.stderr(Stdio::from(ctx_stderr));
     let mut ctx = ctx.spawn().map_err(|e| io_err(format!("group {g} context: {e}")))?;
+    let mut ctx_stdin = ctx.stdin.take().ok_or_else(|| io_err("context stdin"))?;
     let mut ctx_out = ctx.stdout.take().ok_or_else(|| io_err("context stdout"))?;
 
     let mut writer = make_command(xsa_finish);
@@ -451,31 +518,135 @@ fn run_final_group(
     let mut writer = writer.spawn().map_err(|e| io_err(format!("group {g} writer: {e}")))?;
     let mut writer_in = writer.stdin.take().ok_or_else(|| io_err("writer stdin"))?;
 
-    let mut row_bytes = vec![0u8; gp.rows.saturating_mul(12) as usize];
-    let io_result = (|| -> io::Result<()> {
-        ctx_out.read_exact(&mut row_bytes).map_err(|e| io_err(format!("group {g} context row echo: {e}")))?;
-        writer_in.write_all(&row_bytes).map_err(|e| io_err(format!("group {g} writer input: {e}")))?;
-        drop(writer_in);
-        let mut tail = Vec::new();
-        ctx_out.read_to_end(&mut tail).map_err(|e| io_err(format!("group {g} context tail: {e}")))?;
-        fs::write(&tail_path, &tail)?;
+    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(4);
+    let input = std::thread::spawn(move || -> io::Result<()> {
+        for chunk in rx {
+            ctx_stdin.write_all(&chunk).map_err(|e| io_err(format!("group {g} context input: {e}")))?;
+        }
+        drop(ctx_stdin);
         Ok(())
-    })();
-    let ctx_status = ctx.wait()?;
-    let writer_status = writer.wait()?;
-    let gen_status = gen.wait()?;
-    let _ = fs::remove_file(wd.join("postings"));
-    let _ = fs::remove_file(wd.join("postings.tmp"));
-    if let Err(e) = io_result { return Err(e); }
-    if !gen_status.success() || !ctx_status.success() || !writer_status.success() {
-        let read = |name: &str| fs::read_to_string(wd.join(name)).unwrap_or_default();
-        return Err(io_err(format!(
-            "group {g} failed: gen={gen_status} context={ctx_status} writer={writer_status}\ngen: {}\ncontext: {}\nwriter: {}",
-            read("gen.stderr").lines().rev().take(4).collect::<Vec<_>>().join(" | "),
-            read("context.stderr").lines().rev().take(4).collect::<Vec<_>>().join(" | "),
-            read("writer.stderr").lines().rev().take(4).collect::<Vec<_>>().join(" | "))));
+    });
+    let rows = gp.rows;
+    let output = std::thread::spawn(move || -> io::Result<()> {
+        let io_result = (|| -> io::Result<()> {
+            copy_exact(&mut ctx_out, Some(&mut writer_in), rows.saturating_mul(12))?;
+            drop(writer_in);
+            let mut tail = Vec::new();
+            ctx_out.read_to_end(&mut tail).map_err(|e| io_err(format!("group {g} context tail: {e}")))?;
+            fs::write(&tail_path, &tail)?;
+            Ok(())
+        })();
+        let ctx_status = ctx.wait()?;
+        let writer_status = writer.wait()?;
+        if let Err(e) = io_result { return Err(e); }
+        if !ctx_status.success() || !writer_status.success() {
+            let read = |name: &str| fs::read_to_string(wd.join(name)).unwrap_or_default();
+            return Err(io_err(format!(
+                "group {g} failed: context={ctx_status} writer={writer_status}\ncontext: {}\nwriter: {}",
+                read("context.stderr").lines().rev().take(4).collect::<Vec<_>>().join(" | "),
+                read("writer.stderr").lines().rev().take(4).collect::<Vec<_>>().join(" | "))));
+        }
+        Ok(())
+    });
+    Ok(GroupWorker { g, sender: Some(tx), input: Some(input), output: Some(output) })
+}
+
+fn read_mux_header<R: Read>(reader: &mut R) -> io::Result<(u64, u64)> {
+    let mut header = [0u8; 16];
+    reader.read_exact(&mut header).map_err(|e| io_err(format!("exec-mux frame header: {e}")))?;
+    Ok((u64::from_le_bytes(header[..8].try_into().unwrap()),
+        u64::from_le_bytes(header[8..].try_into().unwrap())))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_exec_stream(
+    helper: &Path,
+    xsa: &Path,
+    xsa_finish: &Path,
+    cfg: &Config,
+    layout: &Layout,
+    groups: &[Group],
+    missing: &[u64],
+    plan_sha: &str,
+    wires_digest: &str,
+    concurrency: usize,
+) -> io::Result<Vec<(u64, Value)>> {
+    let mut gen = make_command(helper);
+    gen.arg("exec-mux").arg(&cfg.raw).arg(&cfg.columns)
+        .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
+        .arg(&layout.plan).arg(concurrency.to_string())
+        .env("RANGE_NATIVE_EXPAND_LANES", cfg.expand_lanes.to_string())
+        .env("RANGE_NATIVE_POSTINGS", layout.state.join("postings.exec-mux"))
+        .env_remove("XSA_PFP_ROW_FUNNEL")
+        .stdout(Stdio::piped());
+    let exec_stderr = File::create(layout.logs.join("exec-mux.stderr"))?;
+    gen.stderr(Stdio::from(exec_stderr));
+    let mut gen = gen.spawn().map_err(|e| io_err(format!("exec-mux: {e}")))?;
+    let mut rows = gen.stdout.take().ok_or_else(|| io_err("exec-mux stdout"))?;
+    let mut records = Vec::new();
+    let mut begin = 0usize;
+    while begin < groups.len() {
+        let end = (begin + concurrency).min(groups.len());
+        let width = end - begin;
+        let mut workers = Vec::new();
+        for g in begin..end {
+            if missing.binary_search(&(g as u64)).is_ok() {
+                workers.push(spawn_group_worker(xsa, xsa_finish, cfg, layout, groups, g as u64)?);
+            }
+        }
+        let mut senders: Vec<Option<SyncSender<Vec<u8>>>> = (0..width).map(|_| None).collect();
+        for worker in &mut workers {
+            senders[worker.g as usize - begin] = worker.sender.take();
+        }
+        let mut received = vec![0u64; width];
+        let mut completed = 0usize;
+        while completed < width {
+            let (g, bytes) = read_mux_header(&mut rows)?;
+            if g < begin as u64 || g >= end as u64 {
+                return Err(io_err(format!("exec-mux frame group {g} outside batch {begin}..{end}")));
+            }
+            if bytes % 12 != 0 || bytes > (16 << 20) {
+                return Err(io_err(format!("exec-mux frame size {bytes} for group {g}")));
+            }
+            let idx = g as usize - begin;
+            let expected = groups[g as usize].rows.saturating_mul(12);
+            if received[idx].saturating_add(bytes) > expected {
+                return Err(io_err(format!("exec-mux group {g} exceeded {expected} row bytes")));
+            }
+            if let Some(sender) = &senders[idx] {
+                let mut payload = vec![0u8; bytes as usize];
+                rows.read_exact(&mut payload).map_err(|e| io_err(format!("exec-mux group {g} payload: {e}")))?;
+                sender.send(payload).map_err(|e| io_err(format!("group {g} context channel: {e}")))?;
+            } else {
+                copy_exact::<_, std::io::Sink>(&mut rows, None, bytes)?;
+            }
+            received[idx] += bytes;
+            if received[idx] == expected { completed += 1; }
+        }
+        drop(senders);
+        for worker in workers {
+            let g = worker.g;
+            worker.finish()?;
+            let wd = layout.group_dir(g);
+            let paths = [wd.join("group"), wd.join("carry"), wd.join("chi"), wd.join("tail")];
+            let record = json!({
+                "basis_plan_sha256": plan_sha,
+                "basis_wires_sha256": wires_digest,
+                "artifacts": artifact_map(&paths)?,
+            });
+            records.push((g, record));
+            eprintln!("RANGE_NATIVE_GROUP_DONE group={g}");
+        }
+        begin = end;
     }
-    Ok(())
+    let status = gen.wait()?;
+    let _ = fs::remove_file(layout.state.join("postings.exec-mux"));
+    if !status.success() {
+        let tail = fs::read_to_string(layout.logs.join("exec-mux.stderr")).unwrap_or_default();
+        return Err(io_err(format!("exec-mux failed ({status}): {}",
+            tail.lines().rev().take(6).collect::<Vec<_>>().join(" | "))));
+    }
+    Ok(records)
 }
 
 fn validate_or_initialize_journal(cfg: &Config, layout: &Layout) -> io::Result<Value> {
@@ -527,6 +698,7 @@ pub fn command(args: &[String]) -> io::Result<()> {
     }
     let layout = Layout::new(&cfg.work, &cfg.output);
     let mut journal = validate_or_initialize_journal(&cfg, &layout)?;
+    let mut stage = StageMark::now();
     fs::create_dir_all(&layout.state)?;
     fs::create_dir_all(&layout.logs)?;
     fs::create_dir_all(&layout.wires)?;
@@ -544,6 +716,7 @@ pub fn command(args: &[String]) -> io::Result<()> {
         cmd.arg("plan").arg(&cfg.raw).arg(&cfg.columns)
             .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
             .arg(&layout.plan).arg(cfg.groups.to_string())
+            .env("RANGE_NATIVE_EXPAND_LANES", cfg.expand_lanes.to_string())
             .env("RANGE_NATIVE_POSTINGS", layout.state.join("postings.plan"))
             .env_remove("XSA_PFP_ROW_FUNNEL");
         let (out, err) = log_paths(&layout, "plan");
@@ -565,15 +738,17 @@ pub fn command(args: &[String]) -> io::Result<()> {
     } else {
         helper_plancheck(&helper, &cfg, &layout)?;
     }
+    stage.report("plan");
     if cfg.plan_only {
         println!("RANGE_NATIVE_PLAN_READY path={} jobs={jobs} groups={} bytes={}",
                  layout.plan.display(), groups.len(), fs::metadata(&layout.plan)?.len());
         return Ok(());
     }
+    stage = StageMark::now();
 
     // Wires: if journaled, every Wires file must still be present and exact.
-    // Otherwise all scans are regenerated; a stray unjournaled Wires file is
-    // never adopted.
+    // A fresh Wires scan builds the Route/Planner once and makes one ordered
+    // pass over the global row stream; it never re-expands boundary jobs.
     let wires_were_recorded = verify_artifact_array(journal.get("wires"), &group_paths, "Wires")?;
     let plan_sha = plan_record.as_ref().unwrap().get("sha256").and_then(Value::as_str).unwrap().to_string();
     if wires_were_recorded {
@@ -586,58 +761,40 @@ pub fn command(args: &[String]) -> io::Result<()> {
                   group_paths.iter().map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0)).sum::<u64>());
     } else {
         if cfg.resume { eprintln!("RANGE_NATIVE_REBUILD Wires (no validated journal record)"); }
-        let concurrency = cfg.stage_concurrency.max(1).min(groups.len() as u64);
-        eprintln!("RANGE_NATIVE_WIRES_START groups={} concurrency={concurrency}", groups.len());
-        let mut begin = 0u64;
-        while begin < groups.len() as u64 {
-            let end = (begin + concurrency).min(groups.len() as u64);
-            let mut children = Vec::new();
-            for g in begin..end {
-                let sd = layout.scan_dir(g);
-                if sd.exists() { fs::remove_dir_all(&sd)?; }
-                fs::create_dir_all(&sd)?;
-                let mut cmd = make_command(&helper);
-                cmd.arg("wire").arg(&cfg.raw).arg(&cfg.columns)
-                    .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
-                    .arg(&layout.plan).arg(g.to_string()).arg(sd.join("scan.bin"))
-                    .env("RANGE_NATIVE_POSTINGS", sd.join("postings"))
-                    .env_remove("XSA_PFP_ROW_FUNNEL");
-                let stderr = sd.join("stderr");
-                let child = spawn_logged(cmd, &sd.join("stdout"), &stderr)?;
-                children.push((g, child));
-            }
-            let mut failed = None;
-            for (g, mut child) in children {
-                let status = child.wait()?;
-                if !status.success() && failed.is_none() {
-                    failed = Some(format!("group {g}: {status}; {}",
-                        fs::read_to_string(layout.scan_dir(g).join("stderr")).unwrap_or_default()
-                            .lines().rev().take(5).collect::<Vec<_>>().join(" | ")));
-                }
-            }
-            if let Some(e) = failed { return Err(io_err(format!("range-native Wires scan failed: {e}"))); }
-            begin = end;
-        }
-        for g in 0..groups.len() as u64 { let _ = fs::remove_file(layout.scan_dir(g).join("postings")); }
+        let scans_dir = layout.state.join("wire-scans");
+        if scans_dir.exists() { fs::remove_dir_all(&scans_dir)?; }
+        fs::create_dir_all(&scans_dir)?;
+        let scan_glob = scans_dir.join("scan.%d");
+        let mut cmd = make_command(&helper);
+        cmd.arg("wire-all").arg(&cfg.raw).arg(&cfg.columns)
+            .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
+            .arg(&layout.plan).arg(&scan_glob)
+            .env("RANGE_NATIVE_EXPAND_LANES", cfg.expand_lanes.to_string())
+            .env("RANGE_NATIVE_POSTINGS", layout.state.join("postings.wire-all"))
+            .env_remove("XSA_PFP_ROW_FUNNEL");
+        let (out, err) = log_paths(&layout, "wire-all");
+        eprintln!("RANGE_NATIVE_WIRES_START groups={} shared_route_builds=1 expansion_lanes={}", groups.len(), cfg.expand_lanes);
+        run_logged(cmd, &out, &err, "shared Wires scan")?;
+        let _ = fs::remove_file(layout.state.join("postings.wire-all"));
         let mut cmd = make_command(&helper);
         cmd.arg("compose").arg(&layout.plan).arg(layout.wires.join("summary.%d"));
-        for g in 0..groups.len() as u64 { cmd.arg(layout.scan_dir(g).join("scan.bin")); }
+        for g in 0..groups.len() as u64 { cmd.arg(scans_dir.join(format!("scan.{g}"))); }
         let (out, err) = log_paths(&layout, "compose");
         run_logged(cmd, &out, &err, "Wires compose")?;
-        for g in 0..groups.len() as u64 {
-            helper_wirecheck(&helper, &cfg, &layout, g)?;
-            let _ = fs::remove_file(layout.scan_dir(g).join("scan.bin"));
-        }
+        for g in 0..groups.len() as u64 { helper_wirecheck(&helper, &cfg, &layout, g)?; }
+        let _ = fs::remove_dir_all(&scans_dir);
         let records = artifact_map(&group_paths)?;
         journal["wires"] = records;
         journal["wires_plan_sha256"] = json!(plan_sha);
         journal["state"] = json!("wires");
         write_journal(&layout, &journal)?;
-        eprintln!("RANGE_NATIVE_WIRES groups={} bytes={}", groups.len(),
-                  group_paths.iter().map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0)).sum::<u64>());
+        eprintln!("RANGE_NATIVE_WIRES groups={} bytes={} shared_route_builds=1 boundary_job_reexpansions=0",
+                  groups.len(), group_paths.iter().map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0)).sum::<u64>());
     }
+    stage.report("wires");
     let wires_digest = build_wires_digest(&layout.wires, groups.len() as u64)?;
 
+    stage = StageMark::now();
     // Summary-only carry prepass.  Carries are journaled against the exact
     // Wires digest and cannot silently switch to row replay.
     let carry_paths: Vec<PathBuf> = (1..groups.len() as u64).map(|g| layout.carry(g)).collect();
@@ -666,6 +823,7 @@ pub fn command(args: &[String]) -> io::Result<()> {
         write_journal(&layout, &journal)?;
     }
     write_bands(&layout, &groups, n)?;
+    stage.report("carries");
 
     // FINAL GROUPS.  Journaled groups are fully re-hashed before adoption; a
     // group with a record is never silently regenerated.  Only groups with no
@@ -686,47 +844,26 @@ pub fn command(args: &[String]) -> io::Result<()> {
             missing.push(g);
         }
     }
+    stage = StageMark::now();
     if !missing.is_empty() {
         let concurrency = cfg.stage_concurrency.max(1).min(groups.len() as u64) as usize;
-        eprintln!("RANGE_NATIVE_FINAL_START missing={} concurrency={concurrency}", missing.len());
-        for chunk in missing.chunks(concurrency) {
-            let (tx, rx) = mpsc::channel();
-            for &g in chunk {
-                let (helper, xsa, xsa_finish) = (helper.clone(), xsa.clone(), xsa_finish.clone());
-                let (cfg, layout, groups, tx) = (cfg.clone(), Layout::new(&cfg.work, &cfg.output), groups.clone(), tx.clone());
-                std::thread::spawn(move || {
-                    let result = run_final_group(&helper, &xsa, &xsa_finish, &cfg, &layout, &groups, g);
-                    let _ = tx.send((g, result));
-                });
-            }
-            drop(tx);
-            let mut errors = Vec::new();
-            for (g, result) in rx {
-                match result {
-                    Ok(()) => {
-                        let wd = layout.group_dir(g);
-                        let paths = [wd.join("group"), wd.join("carry"), wd.join("chi"), wd.join("tail")];
-                        let record = json!({
-                            "basis_plan_sha256": plan_sha,
-                            "basis_wires_sha256": wires_digest,
-                            "artifacts": artifact_map(&paths)?,
-                        });
-                        group_records.insert(g.to_string(), record);
-                        journal["group_records"] = Value::Object(group_records.clone());
-                        journal["state"] = json!(format!("groups {}/{}", group_records.len(), groups.len()));
-                        write_journal(&layout, &journal)?;
-                        eprintln!("RANGE_NATIVE_GROUP_DONE group={g} completed={}/{}", group_records.len(), groups.len());
-                    }
-                    Err(e) => errors.push(format!("group {g}: {e}")),
-                }
-            }
-            if !errors.is_empty() { return Err(io_err(errors.join("\n"))); }
+        eprintln!("RANGE_NATIVE_FINAL_START missing={} concurrency={concurrency} shared_route_builds=1 boundary_job_reexpansions=0", missing.len());
+        let records = run_exec_stream(&helper, &xsa, &xsa_finish, &cfg, &layout, &groups,
+                                      &missing, &plan_sha, &wires_digest, concurrency)?;
+        for (g, record) in records {
+            group_records.insert(g.to_string(), record);
+            journal["group_records"] = Value::Object(group_records.clone());
+            journal["state"] = json!(format!("groups {}/{}", group_records.len(), groups.len()));
+            write_journal(&layout, &journal)?;
+            eprintln!("RANGE_NATIVE_GROUP_RECORDED group={g} completed={}/{}", group_records.len(), groups.len());
         }
     } else {
         eprintln!("RANGE_NATIVE_ADOPT groups count={} (validated)", groups.len());
     }
+    stage.report("final_groups");
 
     // Fold only after every group record and artifact is validated.
+    stage = StageMark::now();
     let mut group_basis = Vec::new();
     for g in 0..groups.len() as u64 {
         group_basis.push(group_records.get(&g.to_string()).cloned().ok_or_else(||
@@ -751,6 +888,8 @@ pub fn command(args: &[String]) -> io::Result<()> {
         write_journal(&layout, &journal)?;
     }
 
+    stage.report("fold");
+    stage = StageMark::now();
     // Assemble to a private temp name, verify the canonical pin, publish, and
     // only then journal the index.  Existing public bytes are never trusted
     // unless the journal record matches them.
@@ -770,6 +909,7 @@ pub fn command(args: &[String]) -> io::Result<()> {
         {
             return Err(io_err("range-native resume refused: index belongs to different groups/trailer"));
         }
+        stage.report("assemble_or_adopt");
         println!("RANGE_NATIVE_ADOPT index path={} bytes={}", layout.output.display(), fs::metadata(&layout.output)?.len());
         return Ok(());
     }
@@ -814,7 +954,67 @@ pub fn command(args: &[String]) -> io::Result<()> {
     journal["index"] = record;
     journal["state"] = json!("complete");
     write_journal(&layout, &journal)?;
+    stage.report("assemble_or_adopt");
     println!("RANGE_NATIVE_DONE index={} bytes={bytes} sha256={digest} groups={} plan_jobs={jobs} plan_bytes={}",
              layout.output.display(), groups.len(), fs::metadata(&layout.plan)?.len());
     Ok(())
+}
+
+/// Hidden `xsa build --pfp` entry for the experimental range-native executor.
+/// This keeps the implementation inside the xsa build's private/opt-in surface
+/// instead of a second public product command.  Normal builds never see these
+/// flags; the caller supplies the already-validated PFP column directory.
+pub fn internal_build_command(args: &[String]) -> io::Result<()> {
+    let mut raw = None;
+    let mut map = None;
+    let mut columns = None;
+    let mut work = None;
+    let mut output = None;
+    let mut mode = "run";
+    let mut pass: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let key = args[i].as_str();
+        if key == "--range-native-resume" { mode = "resume"; i += 1; continue; }
+        if key == "--range-native-plan" { mode = "plan"; i += 1; continue; }
+        if key == "--allow-unpinned" { pass.push(key.into()); i += 1; continue; }
+        let value = args.get(i + 1).ok_or_else(||
+            io_err("xsa build --pfp --range-native-internal COLUMNS --range-native-work DIR [--range-native-resume|--range-native-plan] ..."))?;
+        match key {
+            "--pfp" => raw = Some(value.clone()),
+            "--docs-map" => map = Some(value.clone()),
+            "--range-native-internal" => columns = Some(value.clone()),
+            "--range-native-work" => work = Some(value.clone()),
+            "-o" | "--output" => output = Some(value.clone()),
+            "--groups" | "--range-native-groups" => { pass.push("--groups".into()); pass.push(value.clone()); }
+            "--workers" | "--range-native-workers" => { pass.push("--workers".into()); pass.push(value.clone()); }
+            "--grant" | "--range-native-grant" => { pass.push("--grant".into()); pass.push(value.clone()); }
+            "--cap" | "--range-native-cap" => { pass.push("--cap".into()); pass.push(value.clone()); }
+            "--stage-concurrency" | "--range-native-stage-concurrency" => {
+                pass.push("--stage-concurrency".into()); pass.push(value.clone());
+            }
+            "--expand-lanes" | "--range-native-expand-lanes" => {
+                pass.push("--expand-lanes".into()); pass.push(value.clone());
+            }
+            "--expected-sha" => { pass.push(key.into()); pass.push(value.clone()); }
+            "--expected-size" => { pass.push(key.into()); pass.push(value.clone()); }
+            "-j" | "--threads" => { pass.push("--workers".into()); pass.push(value.clone()); }
+            "-m" | "--memory" => {
+                pass.push("--grant".into()); pass.push(value.clone());
+                pass.push("--cap".into()); pass.push(value.clone());
+            }
+            _ => return Err(io_err(format!(
+                "xsa build --pfp --range-native-internal: unsupported option {key}; supply raw/map/columns/work explicitly"))),
+        }
+        i += 2;
+    }
+    let raw = raw.ok_or_else(|| io_err("range-native internal mode needs --pfp RAW"))?;
+    let map = map.ok_or_else(|| io_err("range-native internal mode needs --docs-map MAP"))?;
+    let columns = columns.ok_or_else(|| io_err("range-native internal mode needs --range-native-internal COLUMNS"))?;
+    let work = work.ok_or_else(|| io_err("range-native internal mode needs --range-native-work DIR"))?;
+    let mut argv = vec![mode.to_string(), "--raw".into(), raw, "--map".into(), map,
+                        "--columns".into(), columns, "--work".into(), work];
+    if let Some(output) = output { argv.push("--output".into()); argv.push(output); }
+    argv.extend(pass);
+    command(&argv)
 }

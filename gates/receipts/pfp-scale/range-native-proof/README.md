@@ -135,6 +135,15 @@ The original 100 MB evidence is unchanged. Continuation material is:
 * `production-tests/` — journal corruption/truncation/missing/adoption tests;
 * `phase-E-context-law.md` — direct raw lookup limitation and measured
   remaining cost.
-* `production-1gb/` — compiled private `xsa range-native` exact 1 GB proof;
+* `production-1gb/` — compiled private mode exact 1 GB proof from the earlier
+  `xsa range-native` spelling (now replaced by the hidden `xsa build --pfp
+  --range-native-internal` entry; see `production-mode.md`);
 * `production-tests-1gb/` — the same plan/Wires/group/journal refusal suite at
   64 groups.
+
+## Shared-route follow-up
+
+The newer private entry is `xsa build --pfp --range-native-internal`.
+`shared-route.md` and `shared-route-1gb/` document the removal of per-group
+Route/Planner reconstruction and whole boundary-job re-expansion. The older
+receipts remain as the accepted fallback and are not overwritten.

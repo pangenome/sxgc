@@ -1,0 +1,17 @@
+RANGE_NATIVE_STAGE plan wall_s=17.464717 child_cpu_s=119.738143 child_read_512_units=0 child_write_512_units=149080 child_read_bytes=0 child_write_bytes=76328960
+RANGE_NATIVE_WIRES_START groups=4 shared_route_builds=1 expansion_lanes=16
+RANGE_NATIVE_WIRES groups=4 bytes=92192 shared_route_builds=1 boundary_job_reexpansions=0
+RANGE_NATIVE_STAGE wires wall_s=23.183056 child_cpu_s=135.529910 child_read_512_units=8 child_write_512_units=168496 child_read_bytes=4096 child_write_bytes=86269952
+RANGE_NATIVE_STAGE carries wall_s=0.006246 child_cpu_s=0.003602 child_read_512_units=0 child_write_512_units=152 child_read_bytes=0 child_write_bytes=77824
+RANGE_NATIVE_FINAL_START missing=4 concurrency=4 shared_route_builds=1 boundary_job_reexpansions=0
+RANGE_NATIVE_GROUP_DONE group=0
+RANGE_NATIVE_GROUP_DONE group=1
+RANGE_NATIVE_GROUP_DONE group=2
+RANGE_NATIVE_GROUP_DONE group=3
+RANGE_NATIVE_GROUP_RECORDED group=0 completed=1/4
+RANGE_NATIVE_GROUP_RECORDED group=1 completed=2/4
+RANGE_NATIVE_GROUP_RECORDED group=2 completed=3/4
+RANGE_NATIVE_GROUP_RECORDED group=3 completed=4/4
+RANGE_NATIVE_STAGE final_groups wall_s=39.060110 child_cpu_s=170.058774 child_read_512_units=8 child_write_512_units=768496 child_read_bytes=4096 child_write_bytes=393469952
+RANGE_NATIVE_STAGE fold wall_s=0.703958 child_cpu_s=0.714693 child_read_512_units=8 child_write_512_units=62656 child_read_bytes=4096 child_write_bytes=32079872
+RANGE_NATIVE_STAGE assemble_or_adopt wall_s=2.226484 child_cpu_s=4.685954 child_read_512_units=8 child_write_512_units=663040 child_read_bytes=4096 child_write_bytes=339476480
