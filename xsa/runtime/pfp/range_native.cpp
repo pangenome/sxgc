@@ -3253,7 +3253,8 @@ struct SliceWorkMeasure {
 
 static SliceWorkMeasure measure_slice_work(Engine& e, const finiteemit::SliceSeed& sd,
                                            const finiteemit::Job& job,
-                                           const finiteemit::SliceRunIndex* index) {
+                                           const finiteemit::SliceRunIndex* index,
+                                           bool use_slots) {
     const U d0 = e.emit->slice_work_desc, r0 = e.emit->slice_work_rows;
     const U m0 = e.emit->slice_work_marks;
     const U sp0 = e.emit->slice_work_successor_probes;
@@ -3262,7 +3263,8 @@ static SliceWorkMeasure measure_slice_work(Engine& e, const finiteemit::SliceSee
     const U e0 = e.emit->slice_work_emit;
     SliceCapture cap;
     finiteemit::Counts c;
-    e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), cap, c, index);
+    e.emit->slice_emit(sd, job, use_slots ? e.arena.data() : nullptr,
+                       e.marks.at(0), cap, c, index);
     SliceWorkMeasure w;
     w.descriptors = e.emit->slice_work_desc - d0;
     w.successor_rows = e.emit->slice_work_rows - r0;
@@ -3366,8 +3368,8 @@ static void cmd_slice_run_counterexample(const std::string& raw, const std::stri
                     attach_slice_runs(rst, index, false);
                     finiteemit::SliceSeed base_sd{j, cut, cut + span, st[0], st[1]};
                     finiteemit::SliceSeed run_sd{j, cut, cut + span, rst[0], rst[1]};
-                    auto base = measure_slice_work(e, base_sd, job, nullptr);
-                    auto run = measure_slice_work(e, run_sd, job, &index);
+                    auto base = measure_slice_work(e, base_sd, job, nullptr, true);
+                    auto run = measure_slice_work(e, run_sd, job, &index, false);
                     if (mode == 0) {
                         best_ord_one_base = base; best_ord_one_run = run;
                     } else {
@@ -3405,8 +3407,8 @@ static void cmd_slice_run_counterexample(const std::string& raw, const std::stri
                 attach_slice_runs(rst, index, true);
                 finiteemit::SliceSeed base_sd{j, cut, cut + span, st[0], st[1]};
                 finiteemit::SliceSeed run_sd{j, cut, cut + span, rst[0], rst[1]};
-                auto base = measure_slice_work(e, base_sd, exact_job, nullptr);
-                auto run = measure_slice_work(e, run_sd, exact_job, &index);
+                auto base = measure_slice_work(e, base_sd, exact_job, nullptr, false);
+                auto run = measure_slice_work(e, run_sd, exact_job, &index, false);
                 if (mode == 0) {
                     best_ex_one_base = base; best_ex_one_run = run;
                 } else {

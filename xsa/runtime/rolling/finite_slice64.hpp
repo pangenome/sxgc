@@ -435,13 +435,23 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
   return;
  }
 
- need(a,"ordinary slice needs ordered slots");
+ if(!a){
+  // A run-indexed dense group is self-describing from the cut state: the
+  // seed already carries key, h0, known prefix and rank coordinates.
+  need(run_index && st.run_count && st.kind==3,
+       "ordinary slice without slots needs a run-covered dense group");
+  need(total<=st.group_rows-st.skip,
+       "run-only ordinary slice crosses a group boundary");
+ }else{
+  need(a,"ordinary slice needs ordered slots");
+ }
  U i=st.group_first;
  Span prev=st.prev;
  if(st.skip){
   need(st.group_rows>st.skip && st.group_first<st.group_end,"partial slice group");
   const U take=std::min<U>(total,st.group_rows-st.skip);
   if(st.kind==1){
+   need(a,"singleton slice needs ordered slots");
    const U r=st.desc,off=st.off,hi=v.after_head(r);U z=st.z;
    need(z>=r && z<hi && take<=hi-z,"singleton slice occurrence range");
    for(U k=0;k<take;++k,++z){const U p=v.position(z)+off;
@@ -449,7 +459,7 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
     uint8_t side[9];const U len=side_for(seed.job,&a[st.group_first],st.key,known,p,h,side,c);
     out.put(row(p,h,v.at_offset(z,off,p)),side,len);++emitted;++c.rows;++slice_work_emit;}
   }else if(st.kind==2){
-   need(st.rank_lo,"small ordinary slice starts at group end");
+   need(a && st.rank_lo,"small ordinary slice starts at group end");
    U previous=st.previous_rank;
    slice_small_state(st,seed.job,&a[st.group_first],take,previous,out,c,emitted);
   }else{
