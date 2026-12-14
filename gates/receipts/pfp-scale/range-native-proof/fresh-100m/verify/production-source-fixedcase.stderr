@@ -1,0 +1,1 @@
+RANGE_NATIVE_COUNTEREXAMPLE rows=2 code=95 scan_corpus_n=100000504 raw_apply_n=100000503 whole_rr_len=2 whole_rr_pos=99778477 segmented_raw_n_rr_pos=99778476 segmented_corpus_n_rr_pos=99778477 raw_diverges=1 corrected_exact=1

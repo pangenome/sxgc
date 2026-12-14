@@ -1,0 +1,212 @@
+{
+  "carries": [
+    {
+      "bytes": 16552,
+      "path": "/tmp/rn-checkpoint-100m/range-native/carries/carry.1",
+      "sha256": "f59f2118409ccbb48db7dcc63b77ec37e5baa871d89c34a8d6db9d71b50613a2"
+    },
+    {
+      "bytes": 21768,
+      "path": "/tmp/rn-checkpoint-100m/range-native/carries/carry.2",
+      "sha256": "20b61b4bbabbbe887b2bfe6c994a255f01fb0b4a7bd0fa04cee44ea4c7dbe4d2"
+    },
+    {
+      "bytes": 26984,
+      "path": "/tmp/rn-checkpoint-100m/range-native/carries/carry.3",
+      "sha256": "092f74fae39237eb42338a59d951a2996ab172177cfbdaa9b087772a307680ec"
+    }
+  ],
+  "carries_wires_sha256": "4bf3046e7563a16969d8a573dad4274027052fba403bb2ce1f36ed28e6bfb178",
+  "format": "xsa-range-native-v1",
+  "group_records": {
+    "0": {
+      "artifacts": [
+        {
+          "bytes": 31943352,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-0/group",
+          "sha256": "69d7edf2287510117230ac5823a8491c97dcce8f02a3f65efba045cde9c8b228"
+        },
+        {
+          "bytes": 16552,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-0/carry",
+          "sha256": "f59f2118409ccbb48db7dcc63b77ec37e5baa871d89c34a8d6db9d71b50613a2"
+        },
+        {
+          "bytes": 97189872,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-0/chi",
+          "sha256": "b40949306e5f90c6d5a74741c90b5def14039fdee489173be46c6d2e25f2811c"
+        },
+        {
+          "bytes": 2882248,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-0/tail",
+          "sha256": "8be633e5606e3fae1f9bb9a59f6f76064f5f9bcba38dd19738c81fac74f314a5"
+        }
+      ],
+      "basis_plan_sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12",
+      "basis_wires_sha256": "4bf3046e7563a16969d8a573dad4274027052fba403bb2ce1f36ed28e6bfb178"
+    },
+    "1": {
+      "artifacts": [
+        {
+          "bytes": 15705384,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-1/group",
+          "sha256": "5bff9d245deb93dd32d1d83f1bbe657de5f4b135d11ffede0a61b878e925dd56"
+        },
+        {
+          "bytes": 21768,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-1/carry",
+          "sha256": "20b61b4bbabbbe887b2bfe6c994a255f01fb0b4a7bd0fa04cee44ea4c7dbe4d2"
+        },
+        {
+          "bytes": 53282952,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-1/chi",
+          "sha256": "5dc04ac42d8409e6d7bdb1218683fff38a47911e4311a9f3cf10827e1f2bfb4c"
+        },
+        {
+          "bytes": 3295120,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-1/tail",
+          "sha256": "d07c26490b304988d748feb76e81d8fc2e4fe14234d6708434971da0b726d70b"
+        }
+      ],
+      "basis_plan_sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12",
+      "basis_wires_sha256": "4bf3046e7563a16969d8a573dad4274027052fba403bb2ce1f36ed28e6bfb178"
+    },
+    "2": {
+      "artifacts": [
+        {
+          "bytes": 10978848,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-2/group",
+          "sha256": "2113c09011d7b2f1594660a64d1f02bd6de25fd44d0c0b32545b036c096b44a6"
+        },
+        {
+          "bytes": 26984,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-2/carry",
+          "sha256": "092f74fae39237eb42338a59d951a2996ab172177cfbdaa9b087772a307680ec"
+        },
+        {
+          "bytes": 40881312,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-2/chi",
+          "sha256": "9b817f3c9f39054f5669db1475e6eaa0ecad96ab05247d59863d39bf340f5a44"
+        },
+        {
+          "bytes": 3352480,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-2/tail",
+          "sha256": "657a8a1e3ef5a60392806d66dcc4d560c42086354595e647eeada04b1c7511a0"
+        }
+      ],
+      "basis_plan_sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12",
+      "basis_wires_sha256": "4bf3046e7563a16969d8a573dad4274027052fba403bb2ce1f36ed28e6bfb178"
+    },
+    "3": {
+      "artifacts": [
+        {
+          "bytes": 12600696,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-3/group",
+          "sha256": "016759db522ef8407199209bb772ac5802c8f7388354706f5235a698f18a1bf6"
+        },
+        {
+          "bytes": 32296,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-3/carry",
+          "sha256": "4d6722b82e0259a83b783295b0f9c39a39e0f84496d6957e8db41457345b6b24"
+        },
+        {
+          "bytes": 46376640,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-3/chi",
+          "sha256": "b0dc6672ae4cb72f69c0daaaa67a3caa6d2681e705e0640334e8cc8b76d29086"
+        },
+        {
+          "bytes": 3198296,
+          "path": "/tmp/rn-checkpoint-100m/range-native/final-3/tail",
+          "sha256": "85f3306d95187131298cafbaae646d122724532090b54a748295f67db087997f"
+        }
+      ],
+      "basis_plan_sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12",
+      "basis_wires_sha256": "4bf3046e7563a16969d8a573dad4274027052fba403bb2ce1f36ed28e6bfb178"
+    }
+  },
+  "identity": {
+    "cap": 1073741824,
+    "columns": {
+      "histogram": {
+        "bytes": 2048,
+        "path": "/tmp/range-summary-100m/columns/histogram",
+        "sha256": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff"
+      },
+      "inverse": {
+        "bytes": 25364248,
+        "path": "/tmp/range-summary-100m/columns/inverse",
+        "sha256": "afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67"
+      },
+      "parse.u64": {
+        "bytes": 25364248,
+        "path": "/tmp/range-summary-100m/columns/parse.u64",
+        "sha256": "b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e"
+      },
+      "phrases.ref": {
+        "bytes": 64547208,
+        "path": "/tmp/range-summary-100m/columns/phrases.ref",
+        "sha256": "0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc"
+      },
+      "vocab": {
+        "bytes": 138465988,
+        "path": "/tmp/range-summary-100m/columns/vocab",
+        "sha256": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+      }
+    },
+    "grant": 1073741824,
+    "groups": 4,
+    "map_seps": {
+      "bytes": 68344,
+      "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map/seps.bin",
+      "sha256": "63bb635e128e00d06037eaef5ce9e83d343cc622509b155d010789e4a20654ac"
+    },
+    "raw": {
+      "bytes": 100000503,
+      "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+      "sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383"
+    },
+    "workers": 8
+  },
+  "index": {
+    "basis_groups_sha256": "565aacc4f422d97562075e8eb843707f7072ed7ec530a491a5c2c925678c342a",
+    "basis_trailer_sha256": "20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334",
+    "bytes": 91598584,
+    "path": "/tmp/rn-checkpoint-100m/range-native/index",
+    "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  },
+  "plan": {
+    "bytes": 16536,
+    "path": "/tmp/rn-checkpoint-100m/range-native/range-plan.bin",
+    "sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12"
+  },
+  "state": "complete",
+  "trailer": {
+    "basis_groups_sha256": "565aacc4f422d97562075e8eb843707f7072ed7ec530a491a5c2c925678c342a",
+    "bytes": 6717488,
+    "path": "/tmp/rn-checkpoint-100m/range-native/trailer",
+    "sha256": "20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334"
+  },
+  "wires": [
+    {
+      "bytes": 23048,
+      "path": "/tmp/rn-checkpoint-100m/range-native/wires/summary.0",
+      "sha256": "5836d04a808782eb84c7cace35144c8353133ecec8f65540e3cc451c4ff47c1f"
+    },
+    {
+      "bytes": 23048,
+      "path": "/tmp/rn-checkpoint-100m/range-native/wires/summary.1",
+      "sha256": "9a2a9ecdbe7672fc830c948026127ed6c3113ef4f65e35430932fc2db4b636ae"
+    },
+    {
+      "bytes": 23048,
+      "path": "/tmp/rn-checkpoint-100m/range-native/wires/summary.2",
+      "sha256": "85d310f7f6d0a49d9350365933832d0bf215c37fefa0b43fddf079d9f865a9a3"
+    },
+    {
+      "bytes": 23048,
+      "path": "/tmp/rn-checkpoint-100m/range-native/wires/summary.3",
+      "sha256": "1c161c3bba43827e1ec3aa5177a476c210c516db51ef69d1352dc928b9482ece"
+    }
+  ],
+  "wires_plan_sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12"
+}

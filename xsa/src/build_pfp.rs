@@ -3961,6 +3961,39 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
     Ok(())
 }
 
+/// Private lab helper: fold independent stream-context tails into the exact
+/// trailer the range assembler consumes.  This is the same balanced_fold and
+/// assemble_trailer production code, exposed only to make the range-native
+/// prototype's no-row-spool experiment independently checkable.
+pub fn fold_command(args: &[String]) -> io::Result<()> {
+    if args.len() < 3 {
+        return Err(io::Error::other("range-fold OUT_TRAILER TAIL0 TAIL1 [TAIL...]"));
+    }
+    let out = PathBuf::from(&args[0]);
+    let tails: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
+    let fail_text = |f: Fail| match f {
+        Fail::Help => "help".to_string(),
+        Fail::Usage(m) | Fail::Run(m) => m,
+        Fail::Signal(sig) => format!("signal {sig}"),
+    };
+    let tmp = tempfile::tempdir().map_err(io::Error::other)?;
+    for (i, tail) in tails.iter().enumerate() {
+        let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
+        fs::write(tmp.path().join(format!("tail.{i}")), bytes).map_err(io::Error::other)?;
+    }
+    balanced_fold(tmp.path(), tails.len(), &|band| tmp.path().join(format!("tail.{band}")))
+        .map_err(|e| io::Error::other(fail_text(e)))?;
+    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
+    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
+        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
+    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
+    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), &out)
+        .map_err(|e| io::Error::other(fail_text(e)))?;
+    eprintln!("RANGE_FOLD tails={} out={} bytes={}", tails.len(), out.display(),
+              fs::metadata(&out).map(|m| m.len()).unwrap_or(0));
+    Ok(())
+}
+
 pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     let text = forward::Prefix::open(raw, nav)?;
     let n = text.len();

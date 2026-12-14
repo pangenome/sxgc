@@ -1,0 +1,111 @@
+{
+  "stages": {
+    "plan": {
+      "wall_s": 168.534841,
+      "child_cpu_s": 1683.546488,
+      "child_read_512_units": 520,
+      "child_write_512_units": 2581800,
+      "child_read_bytes": 266240,
+      "child_write_bytes": 1321881600
+    },
+    "wires": {
+      "wall_s": 278.901303,
+      "child_cpu_s": 1927.106508,
+      "child_read_512_units": 488,
+      "child_write_512_units": 3479328,
+      "child_read_bytes": 249856,
+      "child_write_bytes": 1781415936
+    },
+    "carries": {
+      "wall_s": 0.050625,
+      "child_cpu_s": 0.023482,
+      "child_read_512_units": 0,
+      "child_write_512_units": 22104,
+      "child_read_bytes": 0,
+      "child_write_bytes": 11317248
+    },
+    "final_groups": {
+      "wall_s": 218.087974,
+      "child_cpu_s": 2393.621585,
+      "child_read_512_units": 536,
+      "child_write_512_units": 8147912,
+      "child_read_bytes": 274432,
+      "child_write_bytes": 4171730944
+    },
+    "fold": {
+      "wall_s": 6.211117,
+      "child_cpu_s": 11.89542,
+      "child_read_512_units": 16,
+      "child_write_512_units": 546104,
+      "child_read_bytes": 8192,
+      "child_write_bytes": 279605248
+    },
+    "assemble_or_adopt": {
+      "wall_s": 12.149357,
+      "child_cpu_s": 56.989434,
+      "child_read_512_units": 56,
+      "child_write_512_units": 6273576,
+      "child_read_bytes": 28672,
+      "child_write_bytes": 3212070912
+    }
+  },
+  "helpers": {
+    "plan": {
+      "wall_s": 168.523463,
+      "user_s": 1643.262377,
+      "sys_s": 40.276151,
+      "cpu_s": 1683.538528,
+      "maxrss_kib": 52984576,
+      "read_bytes": 266240,
+      "write_bytes": 1321877504
+    },
+    "wires": {
+      "wall_s": 278.709107,
+      "user_s": 1875.651216,
+      "sys_s": 51.304993,
+      "cpu_s": 1926.956209,
+      "maxrss_kib": 51030280,
+      "read_bytes": 249856,
+      "write_bytes": 1779568640,
+      "expansion": {
+        "jobs": 278,
+        "lanes": 16,
+        "batch": 16,
+        "job_rows": 1000000665,
+        "wall_s": 194.059861
+      }
+    },
+    "final_mux": {
+      "wall_s": 218.036006,
+      "user_s": 1904.626868,
+      "sys_s": 63.415471,
+      "cpu_s": 1968.042339,
+      "maxrss_kib": 52916312,
+      "read_bytes": 229376,
+      "write_bytes": 1230901248,
+      "boundary_cache": {
+        "jobs": 63,
+        "rows": 260552288,
+        "lanes": 16,
+        "tile_bytes": 3126627456,
+        "wall_s": 29.151492
+      },
+      "mux": {
+        "groups": 64,
+        "group_concurrency": 64,
+        "lanes": 16,
+        "route_builds": 1,
+        "job_expansions": 278,
+        "boundary_jobs": 63,
+        "wall_s": 133.182366
+      }
+    }
+  },
+  "overall_time": {
+    "user_s": 5882.98,
+    "sys_s": 222.12,
+    "wall_text": "11:26.60",
+    "max_rss_kib": 52984576,
+    "cpu_s": 6105.099999999999
+  }
+}

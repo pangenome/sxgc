@@ -1,0 +1,26 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=16384 entries=0 duplicates=0 storage=fragment
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=9533536
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=9533536 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=9533552
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=9533552 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=10416128 offset=9533808
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=9533808 count=10416128
+PILE_CONTAINER_BEGIN id=11 codec=111 count=162752 offset=9533808
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=9533808 count=162752
+XSA_FINISH_M11 stride=6 every=64 samples=162752 runs=10416128 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=10172 offset=10835840
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=10835840 count=10172
+PILE_CONTAINER_BEGIN id=13 codec=115 count=501850 offset=10918552
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=10918552 count=501850
+SXI2_MEMBER id=1 codec=116 count=10416128 bytes=9533472
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=10416128 bytes=0
+SXI2_MEMBER id=11 codec=111 count=162752 bytes=1302032
+SXI2_MEMBER id=12 codec=112 count=10172 bytes=82712
+SXI2_MEMBER id=13 codec=115 count=501850 bytes=12065776
+SXI2_PASS bytes=22984608 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/rn-final-dyn16-1g/range-native/final-13/carry next_row=221428892 row_base=203438159 run_base=132293632 open_run=0 open_code=38 boundary_fresh=1 runs=10416128 m13_fixes=2136
+XSA_FINISH_ROWS from=203438159 to=221428892 carried=1 run_base=121877504 runs=10416128 open_run=0
+XSA_FINISH_TIME total=117.166272 pre=0.000423 read=114.234069 rows=2.857688 add=0.696627 sweep=1.537834 sweep_finish=0.000000 chi=0.000008 tail=0.068628 runs=10416128 rows_n=1000000666

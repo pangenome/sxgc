@@ -1,0 +1,6 @@
+RANGE_NATIVE_STAGE plan wall_s=0.003206 child_cpu_s=0.002761 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=4 bytes=92192
+RANGE_NATIVE_STAGE wires wall_s=0.007845 child_cpu_s=0.006779 child_read_512_units=0 child_write_512_units=32 child_read_bytes=0 child_write_bytes=16384
+RANGE_NATIVE_ADOPT carries count=3
+RANGE_NATIVE_STAGE carries wall_s=0.001872 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+xsa: error: range-native internal: range-native resume refused: group 3 /tmp/final-source-smoke/range-native/final-3/group SHA-256 changed (journal 016759db522ef8407199209bb772ac5802c8f7388354706f5235a698f18a1bf6, disk ee936ae6558fb42882d625e4c90c4bc104e47cfacf671f043d8c5c5700cf9f90)

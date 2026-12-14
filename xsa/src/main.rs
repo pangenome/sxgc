@@ -24,6 +24,7 @@ mod lcpruns;
 mod agc_adapter;
 mod build;
 mod build_pfp;
+mod range_native;
 mod chain;
 mod scratchgov;
 mod bundle;
@@ -432,6 +433,13 @@ fn main() {
         Some("--version" | "-V" | "version") => return identity::print_version(&raw[1..])
             .unwrap_or_else(|e| die(&format!("{e:#}"))),
         Some("install") => return identity::install(&raw[1..]).unwrap_or_else(|e| die(&format!("{e:#}"))),
+        Some("build") if raw.iter().any(|a| a == "--range-native-internal") => {
+            let args: Vec<String> = raw.into_iter()
+                .map(|a| a.into_string().unwrap_or_else(|_| die("arguments must be UTF-8")))
+                .collect();
+            return range_native::internal_build_command(&args[1..])
+                .unwrap_or_else(|e| die(&format!("range-native internal: {e}")));
+        }
         Some("build") => return build::command(&raw[1..]),
         Some(old @ ("build-pfp" | "build-stream")) => {
             die(&format!("{old} was removed; use `xsa build --pfp` with the same arguments"));
@@ -519,6 +527,8 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
         Some("stream-context") if (3..=4).contains(&args.len()) => build_pfp::context(&args[1], &args[2], args.get(3))
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
+        Some("range-fold") if args.len() >= 4 => build_pfp::fold_command(&args[1..])
+            .unwrap_or_else(|e| die(&format!("range-fold: {e}"))),
         // Private measurement: exact depth-8/9 context-byte census of rows.
         Some("ctx-census") => build_pfp::census::run(&args[1..])
             .unwrap_or_else(|e| die(&format!("ctx-census: {e}"))),

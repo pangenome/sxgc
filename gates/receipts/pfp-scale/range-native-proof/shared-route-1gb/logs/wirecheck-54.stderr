@@ -1,0 +1,2 @@
+RANGE_NATIVE_WIRE_VALID path=/tmp/rn-mux16-1g/range-native/wires/summary.54 group=54 rows=15947041 first_row=844440523 runs=4268032
+RANGE_NATIVE_SELF wall_s=0.000301 user_s=0.000835 sys_s=0.000835 maxrss_kib=18432 read_bytes=0 write_bytes=4096

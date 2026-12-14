@@ -1,0 +1,2 @@
+RANGE_NATIVE_WIRE_REFUSED path=/tmp/rn-plan-corrupt-tests/truncated.wire reason=range-native Wire truncated/missing/size mismatch
+pfp: range-native Wire truncated/missing/size mismatch

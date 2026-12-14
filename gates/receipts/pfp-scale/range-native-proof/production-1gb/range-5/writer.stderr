@@ -1,0 +1,26 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=16384 entries=0 duplicates=0 storage=fragment
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=10723584
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=10723584 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=10723600
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=10723600 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=12942336 offset=10723856
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=10723856 count=12942336
+PILE_CONTAINER_BEGIN id=11 codec=111 count=202224 offset=10723856
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=10723856 count=202224
+XSA_FINISH_M11 stride=6 every=64 samples=202224 runs=12942336 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=12639 offset=12341664
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=12341664 count=12639
+PILE_CONTAINER_BEGIN id=13 codec=115 count=473077 offset=12444424
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=12444424 count=473077
+SXI2_MEMBER id=1 codec=116 count=12942336 bytes=10723520
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=12942336 bytes=0
+SXI2_MEMBER id=11 codec=111 count=202224 bytes=1617808
+SXI2_MEMBER id=12 codec=112 count=12639 bytes=102760
+SXI2_MEMBER id=13 codec=115 count=473077 bytes=11374456
+SXI2_PASS bytes=23819160 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/rnprod-1g/range-native/final-5/carry next_row=97559850 row_base=79529197 run_base=48715776 open_run=0 open_code=97 boundary_fresh=1 runs=12942336 m13_fixes=821
+XSA_FINISH_ROWS from=79529197 to=97559850 carried=1 run_base=35773440 runs=12942336 open_run=0
+XSA_FINISH_TIME total=131.531053 pre=0.000408 read=128.874088 rows=2.588441 add=0.648818 sweep=1.380807 sweep_finish=0.000000 chi=0.000013 tail=0.065793 runs=12942336 rows_n=1000000666

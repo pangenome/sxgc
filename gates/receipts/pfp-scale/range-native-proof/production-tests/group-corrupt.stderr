@@ -1,0 +1,3 @@
+RANGE_NATIVE_ADOPT Wires groups=4 bytes=92192
+RANGE_NATIVE_ADOPT carries count=3
+xsa: error: range-native: range-native resume refused: group 3 /tmp/rnprod-fulltest/range-native/final-3/group SHA-256 changed (journal 016759db522ef8407199209bb772ac5802c8f7388354706f5235a698f18a1bf6, disk ee936ae6558fb42882d625e4c90c4bc104e47cfacf671f043d8c5c5700cf9f90)

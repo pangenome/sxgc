@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/prodbin/xsa_finish --summary-prepass /tmp/rn1g-work/bands.json /tmp/rn1g-work/wires/summary.0 /tmp/rn1g-work/wires/summary.1 /tmp/rn1g-work/wires/summary.2 /tmp/rn1g-work/wires/summary.3 /tmp/rn1g-work/wires/summary.4 /tmp/rn1g-work/wires/summary.5 /tmp/rn1g-work/wires/summary.6 /tmp/rn1g-work/wires/summary.7 /tmp/rn1g-work/wires/summary.8 /tmp/rn1g-work/wires/summary.9 /tmp/rn1g-work/wires/summary.10 /tmp/rn1g-work/wires/summary.11 /tmp/rn1g-work/wires/summary.12 /tmp/rn1g-work/wires/summary.13 /tmp/rn1g-work/wires/summary.14 /tmp/rn1g-work/wires/summary.15 /tmp/rn1g-work/wires/summary.16 /tmp/rn1g-work/wires/summary.17 /tmp/rn1g-work/wires/summary.18 /tmp/rn1g-work/wires/summary.19 /tmp/rn1g-work/wires/summary.20 /tmp/rn1g-work/wires/summary.21 /tmp/rn1g-work/wires/summary.22 /tmp/rn1g-work/wires/summary.23 /tmp/rn1g-work/wires/summary.24 /tmp/rn1g-work/wires/summary.25 /tmp/rn1g-work/wires/summary.26 /tmp/rn1g-work/wires/summary.27 /tmp/rn1g-work/wires/summary.28 /tmp/rn1g-work/wires/summary.29 /tmp/rn1g-work/wires/summary.30 /tmp/rn1g-work/wires/summary.31 /tmp/rn1g-work/wires/summary.32 /tmp/rn1g-work/wires/summary.33 /tmp/rn1g-work/wires/summary.34 /tmp/rn1g-work/wires/summary.35 /tmp/rn1g-work/wires/summary.36 /tmp/rn1g-work/wires/summary.37 /tmp/rn1g-work/wires/summary.38 /tmp/rn1g-work/wires/summary.39 /tmp/rn1g-work/wires/summary.40 /tmp/rn1g-work/wires/summary.41 /tmp/rn1g-work/wires/summary.42 /tmp/rn1g-work/wires/summary.43 /tmp/rn1g-work/wires/summary.44 /tmp/rn1g-work/wires/summary.45 /tmp/rn1g-work/wires/summary.46 /tmp/rn1g-work/wires/summary.47 /tmp/rn1g-work/wires/summary.48 /tmp/rn1g-work/wires/summary.49 /tmp/rn1g-work/wires/summary.50 /tmp/rn1g-work/wires/summary.51 /tmp/rn1g-work/wires/summary.52 /tmp/rn1g-work/wires/summary.53 /tmp/rn1g-work/wires/summary.54 /tmp/rn1g-work/wires/summary.55 /tmp/rn1g-work/wires/summary.56 /tmp/rn1g-work/wires/summary.57 /tmp/rn1g-work/wires/summary.58 /tmp/rn1g-work/wires/summary.59 /tmp/rn1g-work/wires/summary.60 /tmp/rn1g-work/wires/summary.61 /tmp/rn1g-work/wires/summary.62 /tmp/rn1g-work/wires/summary.63 --carries-out /tmp/rn1g-work/carries --histogram /tmp/rn1g-work/columns/histogram"
+	User time (seconds): 0.00
+	System time (seconds): 0.02
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6144
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3417
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 22096
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

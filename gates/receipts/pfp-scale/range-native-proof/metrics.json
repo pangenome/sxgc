@@ -1,0 +1,221 @@
+{
+  "container_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+  "container_bytes": 91598584,
+  "groups": [
+    {
+      "first_row": 0,
+      "rows": 25602544,
+      "first_run": 0,
+      "runs": 15234048,
+      "intended_row": 25601309,
+      "first_byte": 30,
+      "fresh": true
+    },
+    {
+      "first_row": 25602544,
+      "rows": 24689390,
+      "first_run": 15234048,
+      "runs": 8793088,
+      "intended_row": 50287395,
+      "first_byte": 110,
+      "fresh": true
+    },
+    {
+      "first_row": 50291934,
+      "rows": 25424276,
+      "first_run": 24027136,
+      "runs": 6879232,
+      "intended_row": 75715668,
+      "first_byte": 111,
+      "fresh": true
+    },
+    {
+      "first_row": 75716210,
+      "rows": 24284294,
+      "first_run": 30906368,
+      "runs": 7741153,
+      "intended_row": 100000504,
+      "first_byte": 116,
+      "fresh": true
+    }
+  ],
+  "plan": {
+    "jobs": 92,
+    "bytes": 16536,
+    "sha256": "34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12",
+    "scan": {
+      "wall_s": "0:18.98",
+      "user_s": "99.52",
+      "sys_s": "5.48",
+      "max_rss_kib": "8630016",
+      "fs_outputs": "155744"
+    }
+  },
+  "wire_scan_parallel_wall_s": 31.137747793458402,
+  "final_parallel_wall_s": 46.42873457912356,
+  "total_wall_s": 99.50631485134363,
+  "scan": [
+    {
+      "group": 0,
+      "time": {
+        "wall_s": "0:30.86",
+        "user_s": "40.14",
+        "sys_s": "1.16",
+        "max_rss_kib": "1141984",
+        "fs_outputs": "140128"
+      },
+      "log": "RANGE_NATIVE_SCAN group=0 rows=25602544 runs=15234048 logical_rows=25602544 job_expanded_rows=27071690 wall_s=27.750857 path=/tmp/rn-final-work/scan-0/scan.bin"
+    },
+    {
+      "group": 1,
+      "time": {
+        "wall_s": "0:30.14",
+        "user_s": "40.03",
+        "sys_s": "1.12",
+        "max_rss_kib": "1142016",
+        "fs_outputs": "139864"
+      },
+      "log": "RANGE_NATIVE_SCAN group=1 rows=24689390 runs=8793088 logical_rows=24689390 job_expanded_rows=26115461 wall_s=27.025409 path=/tmp/rn-final-work/scan-1/scan.bin"
+    },
+    {
+      "group": 2,
+      "time": {
+        "wall_s": "0:31.13",
+        "user_s": "41.59",
+        "sys_s": "1.10",
+        "max_rss_kib": "1144060",
+        "fs_outputs": "139784"
+      },
+      "log": "RANGE_NATIVE_SCAN group=2 rows=25424276 runs=6879232 logical_rows=25424276 job_expanded_rows=26865424 wall_s=27.767719 path=/tmp/rn-final-work/scan-2/scan.bin"
+    },
+    {
+      "group": 3,
+      "time": {
+        "wall_s": "0:28.07",
+        "user_s": "37.93",
+        "sys_s": "1.11",
+        "max_rss_kib": "1146224",
+        "fs_outputs": "139472"
+      },
+      "log": "RANGE_NATIVE_SCAN group=3 rows=24284294 runs=7741153 logical_rows=24284294 job_expanded_rows=24284836 wall_s=24.973613 path=/tmp/rn-final-work/scan-3/scan.bin"
+    }
+  ],
+  "final": [
+    {
+      "group": 0,
+      "gen": {
+        "wall_s": "0:46.29",
+        "user_s": "43.33",
+        "sys_s": "1.58",
+        "max_rss_kib": "1148120",
+        "fs_outputs": "138744"
+      },
+      "context": {
+        "wall_s": "0:46.35",
+        "user_s": "7.99",
+        "sys_s": "0.29",
+        "max_rss_kib": "110604",
+        "fs_outputs": "8"
+      },
+      "writer": {
+        "wall_s": "0:46.42",
+        "user_s": "5.87",
+        "sys_s": "0.37",
+        "max_rss_kib": "20480",
+        "fs_outputs": "252304"
+      }
+    },
+    {
+      "group": 1,
+      "gen": {
+        "wall_s": "0:41.63",
+        "user_s": "42.21",
+        "sys_s": "1.17",
+        "max_rss_kib": "1146104",
+        "fs_outputs": "138744"
+      },
+      "context": {
+        "wall_s": "0:41.72",
+        "user_s": "7.67",
+        "sys_s": "0.21",
+        "max_rss_kib": "122892",
+        "fs_outputs": "8"
+      },
+      "writer": {
+        "wall_s": "0:41.75",
+        "user_s": "2.99",
+        "sys_s": "0.22",
+        "max_rss_kib": "14336",
+        "fs_outputs": "134848"
+      }
+    },
+    {
+      "group": 2,
+      "gen": {
+        "wall_s": "0:41.96",
+        "user_s": "42.74",
+        "sys_s": "1.36",
+        "max_rss_kib": "1148152",
+        "fs_outputs": "138744"
+      },
+      "context": {
+        "wall_s": "0:42.05",
+        "user_s": "8.24",
+        "sys_s": "0.24",
+        "max_rss_kib": "118844",
+        "fs_outputs": "8"
+      },
+      "writer": {
+        "wall_s": "0:42.06",
+        "user_s": "2.11",
+        "sys_s": "0.22",
+        "max_rss_kib": "12288",
+        "fs_outputs": "101400"
+      }
+    },
+    {
+      "group": 3,
+      "gen": {
+        "wall_s": "0:39.81",
+        "user_s": "39.56",
+        "sys_s": "1.21",
+        "max_rss_kib": "1146088",
+        "fs_outputs": "138744"
+      },
+      "context": {
+        "wall_s": "0:39.88",
+        "user_s": "7.96",
+        "sys_s": "0.23",
+        "max_rss_kib": "120844",
+        "fs_outputs": "8"
+      },
+      "writer": {
+        "wall_s": "0:39.72",
+        "user_s": "3.04",
+        "sys_s": "0.23",
+        "max_rss_kib": "12288",
+        "fs_outputs": "115312"
+      }
+    }
+  ],
+  "summary_prepass": {
+    "wall_s": "0:00.00",
+    "user_s": "0.00",
+    "sys_s": "0.00",
+    "max_rss_kib": "6144",
+    "fs_outputs": "152"
+  },
+  "assemble": {
+    "wall_s": "0:02.09",
+    "user_s": "3.84",
+    "sys_s": "0.81",
+    "max_rss_kib": "260900",
+    "fs_outputs": "663040"
+  },
+  "files": 79,
+  "forbidden_row_spools": [],
+  "logical_rows": 100000504,
+  "wire_expanded_rows": 100000504,
+  "final_expanded_rows": 100000504,
+  "note": "plan byte scan expands n rows; Wires scan and final exec each expand n+1 logical rows. job_expanded_rows in scan logs includes whole boundary jobs re-expanded."
+}

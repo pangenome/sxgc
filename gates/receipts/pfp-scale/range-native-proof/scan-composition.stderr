@@ -1,0 +1,1 @@
+RANGE_NATIVE_FILESELFTEST PASS rows=158007 runs=147456 trials=5000 exact_run_aligned=5000 arbitrary_seam_refused_or_divergent=280 path=/tmp/sumtest/direct/out/rows.0

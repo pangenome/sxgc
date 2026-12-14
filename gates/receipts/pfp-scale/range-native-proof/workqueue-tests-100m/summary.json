@@ -1,0 +1,88 @@
+{
+  "result": "pass",
+  "expected_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+  "expected_bytes": 91598584,
+  "groups": 4,
+  "checks": [
+    {
+      "check": "plan-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-trailing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-2-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-2-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-2-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-3-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-3-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-3-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-truncated",
+      "refused": true,
+      "path_named": true
+    }
+  ]
+}

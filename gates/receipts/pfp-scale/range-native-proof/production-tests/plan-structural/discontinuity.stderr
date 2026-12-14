@@ -1,0 +1,2 @@
+RANGE_NATIVE_PLAN_REFUSED path=/tmp/rn-plan-corrupt-tests/discontinuity.plan reason=range-native group continuity
+pfp: range-native group continuity

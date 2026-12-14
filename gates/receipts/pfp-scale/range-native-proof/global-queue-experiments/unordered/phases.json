@@ -1,0 +1,114 @@
+{
+  "phases": {
+    "plan": {
+      "samples": 356,
+      "cpu_s": 1732.99,
+      "wall_s": 179.112,
+      "max_tree_rss_kib": 52987000,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "R": 3455,
+        "S": 1157
+      },
+      "avg_cores": 9.675454464245835
+    },
+    "wires": {
+      "samples": 384,
+      "cpu_s": 1902.4199999999998,
+      "wall_s": 193.38000000000002,
+      "max_tree_rss_kib": 52152136,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 2961,
+        "R": 3791
+      },
+      "avg_cores": 9.837728824076946
+    },
+    "final_groups": {
+      "samples": 404,
+      "cpu_s": 2038.0,
+      "wall_s": 207.60099999999994,
+      "max_tree_rss_kib": 66257336,
+      "max_contexts": 12,
+      "max_writers": 12,
+      "thread_states": {
+        "S": 26908,
+        "R": 4431
+      },
+      "avg_cores": 9.81690839639501
+    },
+    "fold": {
+      "samples": 14,
+      "cpu_s": 24.96,
+      "wall_s": 7.028999999999996,
+      "max_tree_rss_kib": 2422136,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 18,
+        "R": 47,
+        "D": 7
+      },
+      "avg_cores": 3.551002987622708
+    },
+    "assemble_or_adopt": {
+      "samples": 24,
+      "cpu_s": 52.129999999999995,
+      "wall_s": 12.02800000000002,
+      "max_tree_rss_kib": 3023968,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 22,
+        "R": 2
+      },
+      "avg_cores": 4.334053874293308
+    }
+  },
+  "transitions": [
+    {
+      "stage": "plan",
+      "at_s": 179.11194068193436,
+      "wall_s": 176.388273,
+      "cpu_s": 1730.788016,
+      "read_bytes": 262144,
+      "write_bytes": 1267941376
+    },
+    {
+      "stage": "wires",
+      "at_s": 372.4915371593088,
+      "wall_s": 193.471874,
+      "cpu_s": 1902.95452,
+      "read_bytes": 339968,
+      "write_bytes": 1415389184
+    },
+    {
+      "stage": "carries",
+      "at_s": 372.4915371593088,
+      "wall_s": 0.048779,
+      "cpu_s": 0.023026,
+      "read_bytes": 0,
+      "write_bytes": 11317248
+    },
+    {
+      "stage": "final_groups",
+      "at_s": 580.0933380778879,
+      "wall_s": 207.50444,
+      "cpu_s": 2337.29526,
+      "read_bytes": 458752,
+      "write_bytes": 3963252736
+    },
+    {
+      "stage": "fold",
+      "at_s": 587.1224022191018,
+      "wall_s": 6.953223,
+      "cpu_s": 25.31235,
+      "read_bytes": 4096,
+      "write_bytes": 279605248
+    }
+  ],
+  "wall_s": 599.651305696927,
+  "returncode": 0
+}

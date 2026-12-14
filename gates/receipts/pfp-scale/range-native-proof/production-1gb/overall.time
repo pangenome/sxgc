@@ -1,0 +1,23 @@
+	Command being timed: "xsa/target/release/xsa range-native run --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map --columns /tmp/cols1g --work /tmp/rnprod-1g --groups 64 --workers 8 --grant 4294967296 --cap 4294967296 --stage-concurrency 16 --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b --expected-size 846903896"
+	User time (seconds): 69034.18
+	System time (seconds): 1284.64
+	Percent of CPU this job got: 5400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 21:42.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29150008
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 20282905
+	Minor (reclaiming a frame) page faults: 220708799
+	Voluntary context switches: 1161761
+	Involuntary context switches: 126484
+	Swaps: 0
+	File system inputs: 52624
+	File system outputs: 207001384
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

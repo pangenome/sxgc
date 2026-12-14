@@ -2052,10 +2052,14 @@ static void write_direct_summaries(U n,U nb,U lanes,const std::string& row_glob,
         pfp::check(::munmap(map,bytes)==0,"unmap direct rows for range summary");
     }
     DirectScanCarry carry;
+    // scan cold state is indexed by CodeMap.n (raw bytes + the terminal row),
+    // so the transfer seam must use that same coordinate.  Passing the raw
+    // byte count here silently shifts every sweep position by one.
+    pfp::check(codes.n==n+1,"direct range summary corpus/code extent");
     for(U g=0;g<nb;++g){
         const BandGroup& group=fold.group[g];
         std::vector<std::pair<U,std::array<U,4>>> fixes;
-        direct_apply_scan(scans[g],group.first_row,group.rows,n,carry,fixes);
+        direct_apply_scan(scans[g],group.first_row,group.rows,codes.n,carry,fixes);
         std::sort(fixes.begin(),fixes.end(),[](const auto& a,const auto& b){return a.first<b.first;});
         pfp::check(fixes.size()<=rangesummary::MAX_FIXES,"direct range summary m13 repair count");
         rangesummary::Wire w;

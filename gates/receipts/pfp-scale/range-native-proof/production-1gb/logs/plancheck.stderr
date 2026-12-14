@@ -1,0 +1,1 @@
+RANGE_NATIVE_PLAN_VALID path=/tmp/rnprod-1g/range-native/range-plan.bin jobs=278 groups=64 segments=278 raw=1000000665 engine=0

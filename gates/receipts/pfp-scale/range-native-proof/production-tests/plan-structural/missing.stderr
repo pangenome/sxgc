@@ -1,0 +1,3 @@
+range_native: open range-native plan /tmp/rn-plan-corrupt-tests/missing.plan: No such file or directory
+RANGE_NATIVE_PLAN_REFUSED path=/tmp/rn-plan-corrupt-tests/missing.plan reason=open range-native plan
+pfp: open range-native plan

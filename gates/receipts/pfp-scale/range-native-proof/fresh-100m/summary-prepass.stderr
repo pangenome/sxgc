@@ -1,0 +1,4 @@
+XSA_FINISH_SUMMARY_CARRY range=0 next_row=25602544 next_run=15234048 fixes=0 path=/tmp/rn-a-fresh/carries/carry.1 exact=0
+XSA_FINISH_SUMMARY_CARRY range=1 next_row=50291934 next_run=24027136 fixes=163 path=/tmp/rn-a-fresh/carries/carry.2 exact=0
+XSA_FINISH_SUMMARY_CARRY range=2 next_row=75716210 next_run=30906368 fixes=326 path=/tmp/rn-a-fresh/carries/carry.3 exact=0
+XSA_FINISH_SUMMARY_PREPASS ranges=4 carries=3 bytes=92192 rows=100000504 runs=38647521 checked=0 wall=0.000471

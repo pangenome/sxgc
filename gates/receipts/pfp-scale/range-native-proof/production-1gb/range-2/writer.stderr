@@ -1,0 +1,26 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=16384 entries=0 duplicates=0 storage=fragment
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=10308552
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=10308552 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=10308568
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=10308568 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=10506240 offset=10308824
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=10308824 count=10506240
+PILE_CONTAINER_BEGIN id=11 codec=111 count=164160 offset=10308824
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=10308824 count=164160
+XSA_FINISH_M11 stride=6 every=64 samples=164160 runs=10506240 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=10260 offset=11622120
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=11622120 count=10260
+PILE_CONTAINER_BEGIN id=13 codec=115 count=517275 offset=11705552
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=11705552 count=517275
+SXI2_MEMBER id=1 codec=116 count=10506240 bytes=10308488
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=10506240 bytes=0
+SXI2_MEMBER id=11 codec=111 count=164160 bytes=1313296
+SXI2_MEMBER id=12 codec=112 count=10260 bytes=83432
+SXI2_MEMBER id=13 codec=115 count=517275 bytes=12436440
+SXI2_PASS bytes=24142272 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/rnprod-1g/range-native/final-2/carry next_row=52927183 row_base=33579298 run_base=18131968 open_run=0 open_code=50 boundary_fresh=1 runs=10506240 m13_fixes=330
+XSA_FINISH_ROWS from=33579298 to=52927183 carried=1 run_base=7625728 runs=10506240 open_run=0
+XSA_FINISH_TIME total=126.213021 pre=0.000310 read=123.691227 rows=2.447539 add=0.624867 sweep=1.270022 sweep_finish=0.000000 chi=0.000016 tail=0.069550 runs=10506240 rows_n=1000000666
