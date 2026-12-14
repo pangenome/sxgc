@@ -718,3 +718,39 @@ This is the same target as steps 2 and 3. The direct row writer and its
 measurements are retained as oracle/A-B machinery; they are not evidence
 that the row-spool elimination target has been met.
 
+
+## Range-native 1 GB proof: exact shape, failed scale (append)
+
+The private range-native checkpoint (`193d587a`, not a public mode) produced
+an exact 846,903,896-byte 1 GB container
+`5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b`, with
+64 groups and **no row/sideband/transport/runs spool**. Its plan, Wires,
+carries, and journaled corruption/resume behavior are exact. This is the
+first proof that the row-spool seam can be removed without changing bytes.
+
+It is **not** the efficient machine. Independent executors currently rebuild
+Route/Planner state and re-expand boundary jobs:
+
+- plan: 218.68 s, 1,524.54 CPU-s;
+- Wires scans: 416.82 s wall, **28,859.83 CPU-s**, including 260,552,287
+  boundary job rows re-expanded beyond the logical 1,000,000,666;
+- final generators: **28,690.08 CPU-s** plus 282.76 context CPU-s and
+  118.11 writer CPU-s;
+- total: **1,095.01 s (18.25 min)** on a loaded host versus about 159.61 s
+  for the prior direct range-summary 1 GB route. CPU scaling from the 100 MB
+  proof was 177x for Wires and 157.5x for final generation at 10x bytes.
+
+Thus the no-row proof is exact but fails scale: independent range execution
+must read a shared compact route/posting plan by job extent, not reconstruct
+the whole Route/Planner in every group. Boundary-job re-expansion must be
+replaced by exact segment reads. A larger-run launch or a default change is
+blocked until this superlinear setup is removed and CPU grows roughly with
+the bytes assigned to the range.
+
+The next lane is accordingly narrow: shared/streamed route state and exact
+segment reads first, then the 1 GB exact re-measurement, then integration
+into the single `xsa build` entry with journaled refusal/adoption. The
+separate private `xsa range-native` command is proof machinery, not a
+second public product surface. Context still uses raw `XSA_M20_LOOKUPS=direct`
+random lookups; bounded streamed sideband remains a separate requirement.
+
