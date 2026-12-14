@@ -98,3 +98,71 @@ There is no interval-size cap: only `K_eff` rows are located and printed,
 so output size is controlled by K. Choosing K large deliberately asks
 for that many records. There is no worker/serve protocol in this
 one-shot version, and no normalized/histogram output.
+
+## Serve protocol
+
+The same sampling path is available without restarting xsa per token. It is
+still exact sampling, not a histogram API:
+
+```sh
+xsa sample-rows --serve --container C [--docs-map DIR] [--corpus FILE]
+```
+
+There is no `--contexts`, `--k`, or `--bytes` option in serve mode; K and the
+requested continuation length are per-context fields in each request. The
+server writes one length-prefixed binary response frame per request frame and
+flushes it immediately. Multiple contexts in one frame are answered in order.
+
+All integers are little-endian. A frame starts with a u32 payload length,
+then the payload:
+
+```
+request payload:
+  u32 context_count
+  repeated context_count times:
+    u64 context_id
+    u32 k
+    u32 continuation_bytes_requested
+    u32 context_len
+    u8  context[context_len]
+
+response payload (context_count != 0xffffffff):
+  u32 context_count
+  repeated context_count times:
+    u64 context_id
+    u32 status
+    u32 context_len
+    u64 lo, hi, occurrences, k_eff
+    u32 doc_source        # 0=unavailable, 1=embedded m15, 2=docs-map
+    u32 sample_count      # k_eff when status is 0 or 3, otherwise 0
+    repeated sample_count times:
+      u64 i, offset, row, pos, lf_steps
+      u64 docid           # u64::MAX when no document starts resolve pos
+      u64 start_in_doc    # zero when docid is unavailable
+      u64 doc_next        # zero when docid is unavailable
+      u32 flags
+      u32 continuation_len
+      u8  continuation[continuation_len]
+```
+
+`status` is 0 for normal samples, 1 for an invalid context length, 2 for an
+over-limit K/continuation request, and 3 when positions are valid but
+continuation bytes were requested without a configured `--corpus`.
+`flags & 1` means docid/start/doc_next are valid; bit 2
+(`0x02`) means the context crosses the document boundary; bit 4 (`0x04`) is
+the end branch; bit 8 (`0x08`) is end-of-text; bit 16 (`0x10`) means the
+server has a corpus path (continuation data is present when
+`continuation_len > 0`). A zero `continuation_len` is a valid result, not a
+missing sample.
+
+A framing/protocol error returns `u32 context_count = 0xffffffff`, followed
+by `u32 error_code`, `u32 message_length`, and message bytes. Error codes:
+1 = too many contexts, 2 = malformed/truncated frame, 3 = too many samples,
+4 = request/response frame too large.
+
+Limits are deliberate and shared by one-shot/serve where applicable: 1024
+contexts per frame, K<=65536 per context, 65536 total sampled rows per
+frame, 65536 requested continuation bytes per sample, and 256 MiB request
+and response frames. Context records remain 1..65536 bytes. Split large
+requests into multiple frames. All response fields and positions are exact;
+the same systematic-row caveats as the one-shot command apply.

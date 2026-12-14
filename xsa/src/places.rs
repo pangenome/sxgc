@@ -292,6 +292,9 @@ fn hex_bytes(bytes: &[u8]) -> String {
 /// schedule rather than document shares and does not change places' output
 /// contract. The interval search and offset schedule are the same code path.
 pub fn sample_rows(args: &[String]) -> Result<()> {
+    if args.iter().any(|a| a == "--serve") {
+        return sample_rows_serve(args);
+    }
     use sha2::{Digest, Sha256};
     use std::os::unix::fs::FileExt;
 
@@ -502,6 +505,310 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+const SAMPLE_ROWS_SERVE_USAGE: &str = "xsa sample-rows --serve --container C [--docs-map DIR] [--corpus FILE]";
+const SERVE_MAX_CONTEXTS: u32 = 1024;
+const SERVE_MAX_K: u32 = 65_536;
+const SERVE_MAX_CONT: u32 = 65_536;
+const SERVE_MAX_SAMPLES: u64 = 65_536;
+const SERVE_MAX_FRAME: usize = 256 * 1024 * 1024;
+
+#[derive(Clone, Copy)]
+struct ServeContext {
+    id: u64,
+    context_len: u32,
+    status: u32,
+    lo: u64,
+    hi: u64,
+    occurrences: u64,
+    k_eff: u64,
+    continuation_requested: u32,
+}
+
+fn put_u32(out: &mut Vec<u8>, x: u32) { out.extend_from_slice(&x.to_le_bytes()); }
+fn put_u64(out: &mut Vec<u8>, x: u64) { out.extend_from_slice(&x.to_le_bytes()); }
+
+fn take_bytes<'a>(buf: &'a [u8], at: &mut usize, n: usize) -> Option<&'a [u8]> {
+    let end = at.checked_add(n)?;
+    if end > buf.len() { return None; }
+    let out = &buf[*at..end];
+    *at = end;
+    Some(out)
+}
+
+fn take_u32(buf: &[u8], at: &mut usize) -> Option<u32> {
+    Some(u32::from_le_bytes(take_bytes(buf, at, 4)?.try_into().ok()?))
+}
+
+fn take_u64(buf: &[u8], at: &mut usize) -> Option<u64> {
+    Some(u64::from_le_bytes(take_bytes(buf, at, 8)?.try_into().ok()?))
+}
+
+fn serve_error(code: u32, message: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_u32(&mut out, u32::MAX);
+    put_u32(&mut out, code);
+    put_u32(&mut out, message.len() as u32);
+    out.extend_from_slice(message.as_bytes());
+    out
+}
+
+fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {
+    out.write_all(&(payload.len() as u32).to_le_bytes())?;
+    out.write_all(payload)?;
+    out.flush()
+}
+
+/// One request frame -> one response frame. Context parse errors are reported
+/// per context when the frame can still be delimited; malformed framing gets
+/// a frame-level error. The schema is documented in docs/sample-rows.md.
+fn sample_rows_frame(
+    index: &Index,
+    doc_starts: &Option<DocStarts>,
+    doc_source: &str,
+    text_len: u64,
+    corpus: &Option<File>,
+    payload: &[u8],
+) -> Vec<u8> {
+    let mut at = 0usize;
+    let count = match take_u32(payload, &mut at) {
+        Some(n) if n <= SERVE_MAX_CONTEXTS => n,
+        Some(_) => return serve_error(1, "too many contexts in one frame"),
+        None => return serve_error(2, "truncated context count"),
+    };
+    let doc_code = match doc_source {
+        "m15" => 1u32,
+        "docs-map" => 2u32,
+        _ => 0u32,
+    };
+    let mut parsed: Vec<(ServeContext, &[u8])> = Vec::with_capacity(count as usize);
+    let mut total_samples = 0u64;
+    for _ in 0..count {
+        let header = match take_bytes(payload, &mut at, 20) {
+            Some(h) => h,
+            None => return serve_error(2, "truncated context record"),
+        };
+        let id = u64::from_le_bytes(header[0..8].try_into().unwrap());
+        let k = u32::from_le_bytes(header[8..12].try_into().unwrap());
+        let cont = u32::from_le_bytes(header[12..16].try_into().unwrap());
+        let clen = u32::from_le_bytes(header[16..20].try_into().unwrap());
+        let context = match take_bytes(payload, &mut at, clen as usize) {
+            Some(c) => c,
+            None => return serve_error(2, "truncated context bytes"),
+        };
+        let mut item = ServeContext {
+            id,
+            context_len: clen,
+            status: 0,
+            lo: 0,
+            hi: 0,
+            occurrences: 0,
+            k_eff: 0,
+            continuation_requested: cont,
+        };
+        if !(1..=65536).contains(&clen) {
+            item.status = 1;
+        } else if k > SERVE_MAX_K || cont > SERVE_MAX_CONT {
+            item.status = 2;
+        } else {
+            let work: Vec<_> = context.iter().rev()
+                .map(|&b| index.reader.sigma[b as usize]).collect();
+            let (lo, hi) = if work.iter().any(|&s| s == 0 || index.total[s as usize] == 0) {
+                (0, 0)
+            } else {
+                let mut cx = index.ctx();
+                cx.search(&work)
+            };
+            item.lo = lo;
+            item.hi = hi;
+            item.occurrences = hi - lo;
+            item.k_eff = item.occurrences.min(k as u64);
+            if corpus.is_none() && cont != 0 {
+                item.status = 3; // positions are valid; continuation unavailable
+            } else {
+                item.status = 0;
+            }
+            total_samples = match total_samples.checked_add(item.k_eff) {
+                Some(n) if n <= SERVE_MAX_SAMPLES => n,
+                _ => return serve_error(3, "too many samples in one frame; split the request"),
+            };
+        }
+        parsed.push((item, context));
+    }
+    if at != payload.len() {
+        return serve_error(2, "trailing bytes after context records");
+    }
+
+    let continuation_bytes = if corpus.is_some() {
+        parsed.iter().map(|(c, _)| {
+            if c.status == 0 { c.k_eff.saturating_mul(c.continuation_requested as u64) } else { 0 }
+        }).sum::<u64>()
+    } else {
+        0
+    };
+    let estimated = 4u64
+        .saturating_add(parsed.len() as u64 * 56)
+        .saturating_add(total_samples.saturating_mul(72))
+        .saturating_add(continuation_bytes);
+    if estimated > SERVE_MAX_FRAME as u64 {
+        return serve_error(4, "response frame would exceed 256 MiB; split the request");
+    }
+
+    let mut out = Vec::with_capacity(estimated as usize);
+    put_u32(&mut out, count);
+    for (ctx, _context) in parsed {
+        put_u64(&mut out, ctx.id);
+        put_u32(&mut out, ctx.status);
+        put_u32(&mut out, ctx.context_len);
+        put_u64(&mut out, ctx.lo);
+        put_u64(&mut out, ctx.hi);
+        put_u64(&mut out, ctx.occurrences);
+        put_u64(&mut out, ctx.k_eff);
+        put_u32(&mut out, doc_code);
+        let sample_count = if ctx.status == 0 || ctx.status == 3 { ctx.k_eff } else { 0 };
+        put_u32(&mut out, sample_count as u32);
+        if sample_count == 0 {
+            continue;
+        }
+        let mut cx = index.ctx();
+        for i in 0..ctx.k_eff {
+            let offset = Sampling::Sample(ctx.k_eff).offset(i, ctx.occurrences);
+            let row = ctx.lo + offset;
+            let (pos, lf_steps) = cx.locate_steps(row);
+            let resolved = doc_starts.as_ref().and_then(|ds| {
+                (pos < text_len).then(|| ds.rank_start(pos))
+            });
+            let (mut docid, mut start_in_doc, mut doc_next) = (u64::MAX, 0, 0);
+            let mut flags = 0u32;
+            if let Some((doc, base)) = resolved {
+                docid = doc;
+                start_in_doc = pos - base;
+                let ds = doc_starts.as_ref().unwrap();
+                doc_next = if doc + 1 < ds.docs { ds.select(doc + 1) } else { text_len };
+                flags |= 1;
+            }
+            let mut continuation = Vec::new();
+            if let Some(file) = corpus {
+                flags |= 16;
+                if pos >= text_len {
+                    flags |= 8;
+                } else {
+                    let (doc, _base) = resolved.expect("corpus requires document starts");
+                    let _ = doc;
+                    let at = pos.saturating_add(ctx.context_len as u64);
+                    if at > doc_next {
+                        flags |= 2;
+                    } else {
+                        let end_branch = at == doc_next || at == text_len;
+                        if end_branch { flags |= 4; }
+                        let want = if end_branch {
+                            0
+                        } else {
+                            (ctx.continuation_requested as usize).min((doc_next - at) as usize)
+                        };
+                        continuation.resize(want, 0);
+                        if want != 0 {
+                            use std::os::unix::fs::FileExt as _;
+                            file.read_exact_at(&mut continuation, at)
+                                .expect("validated corpus continuation read");
+                        }
+                    }
+                }
+            }
+            put_u64(&mut out, i);
+            put_u64(&mut out, offset);
+            put_u64(&mut out, row);
+            put_u64(&mut out, pos);
+            put_u64(&mut out, lf_steps);
+            put_u64(&mut out, docid);
+            put_u64(&mut out, start_in_doc);
+            put_u64(&mut out, doc_next);
+            put_u32(&mut out, flags);
+            put_u32(&mut out, continuation.len() as u32);
+            out.extend_from_slice(&continuation);
+        }
+    }
+    out
+}
+
+fn sample_rows_serve(args: &[String]) -> Result<()> {
+    let mut container = None;
+    let mut docs_map = None;
+    let mut corpus = None;
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--serve" => {}
+            "--container" => container = Some(value()?.clone()),
+            "--docs-map" => docs_map = Some(Path::new(value()?).to_path_buf()),
+            "--corpus" => corpus = Some(value()?.clone()),
+            "--contexts" | "--patterns" | "--k" | "--bytes" | "--patterns-format" => {
+                bail!("{flag} is not valid with --serve; put K and optional continuation length in each context record")
+            }
+            "--help" | "-h" => {
+                println!("{SAMPLE_ROWS_SERVE_USAGE}");
+                return Ok(());
+            }
+            _ => bail!("unknown option {flag}; {SAMPLE_ROWS_SERVE_USAGE}"),
+        }
+    }
+    let container = container.context("--container is required")?;
+    let reader = Reader::open(&container).map_err(anyhow::Error::msg)?;
+    let text_len = reader.n - 1;
+    let embedded = reader.members.iter().any(|m| m.id == M15);
+    let (doc_starts, doc_source) = if embedded {
+        (Some(DocStarts::from_container(&reader)), "m15")
+    } else if let Some(dir) = docs_map.as_deref() {
+        (Some(DocStarts::from_xsep(dir, text_len)), "docs-map")
+    } else {
+        (None, "unavailable")
+    };
+    let corpus_file = corpus.as_ref().map(|path| {
+        ensure!(doc_starts.is_some(),
+            "--corpus continuation reads require document starts (embedded m15 or --docs-map)");
+        let file = File::open(path).with_context(|| format!("open --corpus {path}"))?;
+        let actual = file.metadata()?.len();
+        ensure!(actual == text_len,
+            "--corpus {path} has {actual} bytes, container text has {text_len}");
+        Ok::<_, anyhow::Error>(file)
+    }).transpose()?;
+    let index = Index::open(reader, 1).map_err(anyhow::Error::msg)?;
+    let stdin = io::stdin();
+    let mut input = stdin.lock();
+    let mut output = io::stdout().lock();
+    eprintln!("SAMPLE_ROWS_SERVE ready=1 doc_source={doc_source} corpus={} frame=u32le",
+        u8::from(corpus_file.is_some()));
+    let mut len_buf = [0u8; 4];
+    loop {
+        let mut got = 0usize;
+        while got < 4 {
+            match input.read(&mut len_buf[got..])? {
+                0 if got == 0 => return Ok(()),
+                0 => bail!("sample-rows serve: truncated frame length"),
+                n => got += n,
+            }
+        }
+        let len = u32::from_le_bytes(len_buf) as usize;
+        if len > SERVE_MAX_FRAME {
+            let mut left = len;
+            let mut sink = [0u8; 65536];
+            while left != 0 {
+                let cap = left.min(sink.len());
+                let n = input.read(&mut sink[..cap])?;
+                ensure!(n != 0, "sample-rows serve: truncated oversized frame");
+                left -= n;
+            }
+            write_frame(&mut output,
+                &serve_error(4, "request frame exceeds 256 MiB; split the request"))?;
+            continue;
+        }
+        let mut payload = vec![0u8; len];
+        input.read_exact(&mut payload)?;
+        let response = sample_rows_frame(&index, &doc_starts, doc_source,
+            text_len, &corpus_file, &payload);
+        write_frame(&mut output, &response)?;
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

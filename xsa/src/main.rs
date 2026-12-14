@@ -377,6 +377,8 @@ fn usage() -> ! {
     eprintln!("           exact systematic row positions over an arbitrary byte-context interval:");
     eprintln!("           row=lo+floor(i*N/K_eff), absolute corpus offset, LF-step cost, optional docid");
     eprintln!("           and continuation hex. Does not materialize the interval; K_eff=min(K,N)");
+    eprintln!("           --serve: same sampler over framed binary stdin/stdout, multiple contexts/frame;");
+    eprintln!("           persistent process; protocol in docs/sample-rows.md");
     eprintln!("  xsa query <container> <pattern> [<pattern> ...] [-j N] [--output tsv|jsonl] [--all | --count | --limit N] [--docs DIR] [--context N]");
     eprintln!("           --patterns: the corpus contract, rec<0x1e>rec<0x1e>...rec<0x1e>, arbitrary");
     eprintln!("           bytes, no escaping, id = 0-based record index; --patterns-fasta reads FASTA;");

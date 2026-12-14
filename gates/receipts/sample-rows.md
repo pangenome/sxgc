@@ -60,3 +60,25 @@ independent suffix-array oracle, then checks:
   sampled occurrences; population weighting belongs to the caller.
 - This is a one-shot JSONL command. No serve protocol, no histogram or
   normalization, and no tokenizer semantics are provided here.
+
+## Serve wrapper
+
+`xsa sample-rows --serve --container C [--docs-map DIR] [--corpus FILE]`
+uses the same interval search and systematic row schedule in a persistent
+length-prefixed binary protocol (see `docs/sample-rows.md`). One process can
+answer many frames; one frame can carry many contexts with per-context K and
+continuation length. No runtime Python is involved.
+
+`xsa/tests/sample_rows.py` starts a server, sends multiple frames in one
+process, checks exact absolute positions and continuation bytes against the
+same independent suffix-array oracle as the one-shot command, verifies reuse
+across frames, and checks per-context error status plus no-corpus behavior.
+
+```
+python3 xsa/tests/sample_rows.py ./xsa/target/release/xsa
+# includes serve startup/reuse/frames; final line:
+sample-rows: exact systematic row positions, absolute offsets, doc ids, continuations, boundary refusal, format/errors passed
+```
+
+The serve response is binary, not JSONL; context bytes are never echoed.
+The same non-uniform/non-exact-histogram caveats apply to every frame.

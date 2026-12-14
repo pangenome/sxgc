@@ -146,5 +146,92 @@ with tempfile.TemporaryDirectory() as scratch:
         "sample-rows", "--container", str(index), "--contexts", str(contexts), ok=False)
     assert b"--k must be positive" in run(*base_cmd, "--k", "0", ok=False)
 
+
+    # ---- serve protocol: one persistent process, multiple contexts per frame.
+    import struct
+
+    def serve_frames(frames, extra=()):
+        proc = sp.Popen(
+            [xsa, "sample-rows", "--serve", "--container", str(index), *extra],
+            stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE)
+        parsed = []
+        for frame in frames:
+            payload = struct.pack("<I", len(frame))
+            for cid, k, cont, context in frame:
+                payload += struct.pack("<QIII", cid, k, cont, len(context)) + context
+            proc.stdin.write(struct.pack("<I", len(payload)) + payload)
+            proc.stdin.flush()
+            raw = proc.stdout.read(4)
+            assert len(raw) == 4, raw
+            size = struct.unpack("<I", raw)[0]
+            data = proc.stdout.read(size)
+            assert len(data) == size
+            count = struct.unpack_from("<I", data, 0)[0]
+            assert count != 0xffffffff, data
+            off = 4
+            contexts_out = []
+            for _ in range(count):
+                (cid, status, clen, lo, hi, occurrences, k_eff,
+                 doc_source, sample_count) = struct.unpack_from("<QIIQQQQII", data, off)
+                off += struct.calcsize("<QIIQQQQII")
+                samples = []
+                for _ in range(sample_count):
+                    (i, offset, row, pos, lf_steps, docid, start_in_doc,
+                     doc_next, flags, cont_len) = struct.unpack_from("<8QII", data, off)
+                    off += struct.calcsize("<8QII")
+                    cont_bytes = data[off:off + cont_len]
+                    off += cont_len
+                    samples.append(dict(
+                        i=i, offset=offset, row=row, pos=pos, lf_steps=lf_steps,
+                        docid=docid, start_in_doc=start_in_doc, doc_next=doc_next,
+                        flags=flags, continuation=cont_bytes))
+                contexts_out.append(dict(
+                    id=cid, status=status, clen=clen, lo=lo, hi=hi,
+                    occurrences=occurrences, k_eff=k_eff,
+                    doc_source=doc_source, sample_count=sample_count,
+                    samples=samples))
+            assert off == len(data), (off, len(data))
+            parsed.append(contexts_out)
+        proc.stdin.close()
+        assert proc.wait(timeout=30) == 0, proc.stderr.read()
+        return parsed
+
+    frames = [
+        [(100, 4, 7, CTX), (101, 100, 0, CTX), (102, 2, 3, b"not-present"), (103, 2, 0, b"")],
+        [(200, 3, 5, CTX)],
+    ]
+    served = serve_frames(frames, ("--corpus", str(corpus_file)))
+    assert len(served) == 2
+    first = {c["id"]: c for c in served[0]}
+    c = first[100]
+    assert (c["status"], c["occurrences"], c["k_eff"], c["sample_count"]) == (0, n, 4, 4)
+    assert c["doc_source"] == 1  # embedded m15
+    for i, sample in enumerate(c["samples"]):
+        expected_row = lo + (i * n // 4)
+        pos = sa[expected_row]
+        assert sample["i"] == i and sample["offset"] == i * n // 4
+        assert sample["row"] == expected_row and sample["pos"] == pos
+        doc = bisect.bisect_right(starts, pos) - 1
+        assert sample["docid"] == doc
+        assert sample["start_in_doc"] == pos - starts[doc]
+        assert sample["flags"] & 1
+        at = pos + len(CTX)
+        doc_next = starts[doc + 1] if doc + 1 < len(starts) else len(corpus)
+        end = at == doc_next or at == len(corpus)
+        want = b"" if end or at > doc_next else corpus[at:at + min(7, doc_next - at)]
+        assert sample["continuation"] == want
+    assert first[101]["k_eff"] == n == first[101]["sample_count"]
+    assert first[102]["occurrences"] == 0 and first[102]["sample_count"] == 0
+    assert first[103]["status"] == 1  # empty/invalid context, next frame still works
+    assert served[1][0]["id"] == 200 and served[1][0]["k_eff"] == 3
+
+    # No-corpus serve: positions remain valid, continuation is reported absent
+    # instead of reading across an unknown document boundary.
+    no_corpus = serve_frames([[(300, 3, 9, CTX)]])
+    c = no_corpus[0][0]
+    assert c["status"] == 3 and c["sample_count"] == 3
+    assert all(s["continuation"] == b"" and not (s["flags"] & 16) for s in c["samples"])
+    assert {s["pos"] for s in c["samples"]} == {sa[lo + (i * n // 3)] for i in range(3)}
+
 print("sample-rows: exact systematic row positions, absolute offsets, doc ids, "
       "continuations, boundary refusal, format/errors passed")
