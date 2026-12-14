@@ -2019,6 +2019,25 @@ static bool same_slice_state(const finiteemit::SliceCutState& a,
         a.begin == b.begin && a.end == b.end;
 }
 
+static void attach_slice_runs(std::vector<finiteemit::SliceCutState>& states,
+                              const finiteemit::SliceRunIndex& index,
+                              bool exact) {
+    for (auto& st : states) {
+        if (exact) {
+            if (index.exact_count) {
+                st.run_offset = index.exact_offset;
+                st.run_count = index.exact_count;
+            }
+        } else if (st.kind == 3) {
+            U offset = 0, count = 0;
+            if (index.find_group(st.group_first, offset, count) && count) {
+                st.run_offset = offset;
+                st.run_count = count;
+            }
+        }
+    }
+}
+
 static void expand_job_interval_capture(Engine& e, U j, const finiteemit::Job& job,
                                         const finiteemit::Span& prev, U lo, U hi,
                                         SliceCapture& cap) {
@@ -2086,6 +2105,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
     verify_jobs(p, e);
     std::mt19937_64 rng(seed);
     const bool full_stream = env_u64("RANGE_NATIVE_SLICE_FULL", 0) != 0;
+    const bool check_restricted = env_u64("RANGE_NATIVE_SLICE_CHECK_RESTRICTED", 0) != 0;
     U max_jobs = env_u64("RANGE_NATIVE_SLICE_MAX_JOBS",
                          std::max<U>(12, p.groups.size()));
     if (full_stream) max_jobs = p.jobs.size();
@@ -2127,10 +2147,14 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
         full_capture.put(finiteemit::row(p.h.n, 0, e.view->end_predecessor()));
     U order_calls = 0, seed_passes = 0, intervals = 0, exact_intervals = 0;
     U oracle_expansions = 0, oracle_rows = 0, slice_rows = 0, chain_checks = 0;
+    U restricted_intervals = 0;
     U state_count = 0, seed_count = 0, exact_candidates = 0;
     U order_slots = 0, order_bytes = 0;
     U max_job_order_bytes = 0, max_slice_desc = 0, max_slice_marks = 0;
     U max_slice_emit_rows = 0, max_seed_scan_rows = 0;
+    U max_slice_successor_probes = 0, max_slice_run_probes = 0, max_slice_run_ranks = 0;
+    U run_index_jobs = 0, run_index_runs = 0, run_index_bytes = 0;
+    U run_build_rows = 0, run_build_marks = 0;
     std::vector<std::pair<U, std::string>> digests;
 
     auto add_interval = [](std::vector<std::pair<U,U>>& v, U lo, U hi, U rows) {
@@ -2168,6 +2192,24 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
         max_job_order_bytes = std::max<U>(max_job_order_bytes, U(job.d * sizeof(finiteemit::Slot)));
         const auto groups = e.emit->slice_groups(j, job, e.arena.data());
         group_cache[j] = groups;
+        finiteemit::SliceRunIndex run_index;
+        bool have_run_index = false;
+        for (const auto& g : groups) {
+            if (g.kind != 2 || g.rows <= 16) continue;
+            std::vector<U> heads;
+            heads.reserve(g.end - g.first);
+            for (U k = g.first; k < g.end; ++k)
+                heads.push_back(e.emit->unpack(e.arena[k]).first);
+            run_index.add(*e.view, heads, e.marks.at(0), g.first, false);
+            run_build_rows += g.rows;
+            run_build_marks += g.rows;
+            have_run_index = true;
+        }
+        if (have_run_index) {
+            ++run_index_jobs;
+            run_index_runs += run_index.runs.size();
+            run_index_bytes += U(run_index.runs.size() * sizeof(finiteemit::RankRun));
+        }
         std::vector<std::pair<U,U>> ranges;
         const U random_count = is_targeted ? trials + 2 : trials;
         for (U t = 0; t < random_count; ++t) {
@@ -2240,6 +2282,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
         const U seed_rows0 = e.emit->slice_seed_rows_scanned;
         auto states = e.emit->slice_cuts(j, job, e.arena.data(), p.jobs[j].prev_in, cuts,
                                          e.marks.at(0));
+        attach_slice_runs(states, run_index, false);
         ++seed_passes;
         max_seed_scan_rows = std::max<U>(max_seed_scan_rows,
                                          e.emit->slice_seed_rows_scanned - seed_rows0);
@@ -2254,7 +2297,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
             ++seed_count;
             SliceCapture whole;
             finiteemit::Counts c;
-            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), whole, c);
+            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), whole, c, &run_index);
             pfp::check(whole.rows == job.rows, "full-stream job slice row count");
             full_capture.append(whole);
         }
@@ -2263,18 +2306,36 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
             ++seed_count;
             const U d0 = e.emit->slice_work_desc, m0 = e.emit->slice_work_marks;
             const U r0 = e.emit->slice_work_emit;
+            const U sp0 = e.emit->slice_work_successor_probes;
+            const U rp0 = e.emit->slice_work_run_probes;
+            const U rr0 = e.emit->slice_work_run_ranks;
             SliceCapture got;
             finiteemit::Counts c;
-            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), got, c);
+            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), got, c, &run_index);
             max_slice_desc = std::max<U>(max_slice_desc, e.emit->slice_work_desc - d0);
             max_slice_marks = std::max<U>(max_slice_marks, e.emit->slice_work_marks - m0);
             max_slice_emit_rows = std::max<U>(max_slice_emit_rows, e.emit->slice_work_emit - r0);
+            max_slice_successor_probes = std::max<U>(max_slice_successor_probes,
+                e.emit->slice_work_successor_probes - sp0);
+            max_slice_run_probes = std::max<U>(max_slice_run_probes,
+                e.emit->slice_work_run_probes - rp0);
+            max_slice_run_ranks = std::max<U>(max_slice_run_ranks,
+                e.emit->slice_work_run_ranks - rr0);
             SliceCapture want;
             const U glo = p.jobs[j].first_global_row + lo;
             expand_interval(e, p, glo, glo + (hi - lo), want);
             ++oracle_expansions;
             oracle_rows += job.rows;
             check_capture(got, want, j, lo, hi, "ordinary");
+            if (check_restricted) {
+                SliceCapture restricted;
+                finiteemit::Counts rc;
+                e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0),
+                                   restricted, rc, nullptr);
+                if (restricted.rows != want.rows || restricted.bytes != want.bytes)
+                    pfp::check(false, "restricted descriptor-walk slice differs from oracle");
+                ++restricted_intervals;
+            }
         }
         // Full-job concatenation: every slice after the first is seeded from
         // the previous seed's end state.  The result must equal one ordinary
@@ -2295,7 +2356,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
                     have_carry ? carry : state_at(lo), state_at(hi)};
                 SliceCapture part;
                 finiteemit::Counts c;
-                e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), part, c);
+                e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), part, c, &run_index);
                 SliceCapture want;
                 const U glo = p.jobs[j].first_global_row + lo;
                 expand_interval(e, p, glo, glo + (hi - lo), want);
@@ -2354,6 +2415,19 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
             }
         if (!have_exact) continue;
         ++exact_candidates;
+        finiteemit::SliceRunIndex exact_run_index;
+        {
+            std::vector<U> heads;
+            e.emit->plan.visit(exact_job, [&](U head, U, U, finiteemit::Span) {
+                heads.push_back(head);
+            });
+            exact_run_index.add(*e.view, heads, e.marks.at(0), 0, true);
+            ++run_index_jobs;
+            run_index_runs += exact_run_index.runs.size();
+            run_index_bytes += U(exact_run_index.runs.size() * sizeof(finiteemit::RankRun));
+            run_build_rows += exact_job.rows;
+            run_build_marks += exact_job.rows;
+        }
         for (int mode = 0; mode < 2; ++mode) {
             const bool saved = e.emit->plan.local_passes;
             e.emit->plan.local_passes = mode == 0;
@@ -2363,6 +2437,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
             cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
             auto states = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev, cuts,
                                              e.marks.at(0));
+            attach_slice_runs(states, exact_run_index, true);
             auto state_at = [&](U cut) -> const finiteemit::SliceCutState& {
                 auto it = std::lower_bound(cuts.begin(), cuts.end(), cut);
                 pfp::check(it != cuts.end() && *it == cut, "exact cut lookup");
@@ -2381,11 +2456,21 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
                 finiteemit::SliceSeed sd{j, lo, hi, state_at(lo), state_at(hi)};
                 ++seed_count;
                 const U d0 = e.emit->slice_work_desc, m0 = e.emit->slice_work_marks;
+                const U sp0 = e.emit->slice_work_successor_probes;
+                const U rp0 = e.emit->slice_work_run_probes;
+                const U rr0 = e.emit->slice_work_run_ranks;
                 SliceCapture got;
                 finiteemit::Counts c;
-                e.emit->slice_emit(sd, exact_job, nullptr, e.marks.at(0), got, c);
+                e.emit->slice_emit(sd, exact_job, nullptr, e.marks.at(0), got, c,
+                                   &exact_run_index);
                 max_slice_desc = std::max<U>(max_slice_desc, e.emit->slice_work_desc - d0);
                 max_slice_marks = std::max<U>(max_slice_marks, e.emit->slice_work_marks - m0);
+                max_slice_successor_probes = std::max<U>(max_slice_successor_probes,
+                    e.emit->slice_work_successor_probes - sp0);
+                max_slice_run_probes = std::max<U>(max_slice_run_probes,
+                    e.emit->slice_work_run_probes - rp0);
+                max_slice_run_ranks = std::max<U>(max_slice_run_ranks,
+                    e.emit->slice_work_run_ranks - rr0);
                 SliceCapture want;
                 expand_job_interval_capture(e, j, exact_job, exact_prev, lo, hi, want);
                 ++oracle_expansions;
@@ -2401,6 +2486,15 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
                 ++oracle_expansions;
                 oracle_rows += p.jobs[j].job.rows;
                 check_capture(got, ordinary, j, lo, hi, "exact-vs-ordinary");
+                if (check_restricted) {
+                    SliceCapture restricted;
+                    finiteemit::Counts rc;
+                    e.emit->slice_emit(sd, exact_job, nullptr, e.marks.at(0),
+                                       restricted, rc, nullptr);
+                    if (restricted.rows != want.rows || restricted.bytes != want.bytes)
+                        pfp::check(false, "restricted exact slice differs from oracle");
+                    ++restricted_intervals;
+                }
             }
             e.emit->plan.local_passes = saved;
         }
@@ -2448,16 +2542,30 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
         std::to_string((unsigned long long)order_bytes).c_str(),
         (unsigned long long)max_job_order_bytes);
     std::fprintf(stderr,
-        "SLICE_ORACLE intervals=%llu exact_intervals=%llu oracle_expansions=%llu "
-        "oracle_expanded_rows=%llu slice_rows=%llu chains=%llu\n",
+        "SLICE_ORACLE intervals=%llu exact_intervals=%llu restricted_intervals=%llu "
+        "oracle_expansions=%llu oracle_expanded_rows=%llu slice_rows=%llu chains=%llu\n",
         (unsigned long long)intervals, (unsigned long long)exact_intervals,
+        (unsigned long long)restricted_intervals,
         (unsigned long long)oracle_expansions, (unsigned long long)oracle_rows,
         (unsigned long long)slice_rows, (unsigned long long)chain_checks);
     std::fprintf(stderr,
+        "SLICE_RUN_INDEX jobs=%llu runs=%llu bytes=%llu build_rows=%llu "
+        "build_marks=%llu\n",
+        (unsigned long long)run_index_jobs,
+        (unsigned long long)run_index_runs,
+        (unsigned long long)run_index_bytes,
+        (unsigned long long)run_build_rows,
+        (unsigned long long)run_build_marks);
+    std::fprintf(stderr,
         "SLICE_WORK max_descriptors_per_slice=%llu max_marks_inserts_per_slice=%llu "
-        "max_emitted_rows_per_slice=%llu max_seed_rows_scanned_per_job=%llu "
-        "exact_candidates=%llu boundary_jobs=%llu selected_jobs=%zu\n",
+        "max_successor_probes_per_slice=%llu max_run_probes_per_slice=%llu "
+        "max_run_ranks_per_slice=%llu max_emitted_rows_per_slice=%llu "
+        "max_seed_rows_scanned_per_job=%llu exact_candidates=%llu "
+        "boundary_jobs=%llu selected_jobs=%zu\n",
         (unsigned long long)max_slice_desc, (unsigned long long)max_slice_marks,
+        (unsigned long long)max_slice_successor_probes,
+        (unsigned long long)max_slice_run_probes,
+        (unsigned long long)max_slice_run_ranks,
         (unsigned long long)max_slice_emit_rows,
         (unsigned long long)max_seed_scan_rows,
         (unsigned long long)exact_candidates,
@@ -2735,6 +2843,643 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
 }
 
 
+// Successor-span census: verify the orientation needed by range-restricted
+// enumeration and measure descriptor/span overfetch for real dense ties.
+struct SpanInfo {
+    U head = 0, end = 0, count = 0, min_rank = 0, max_rank = 0;
+};
+struct SpanMeasure {
+    U descriptors = 0, entries = 0, monotonic = 1, strict = 1;
+    U span_candidates = 0, actual_entries = 0, descriptors_with_entries = 0;
+    U duplicate_ranks = 0, binary_probes = 0;
+    U interval_lo = 0, interval_hi = 0;
+};
+
+static U successor_lower_bound(const rawview::View& v, U head, U end, U rank,
+                               U* probes = nullptr) {
+    U lo = head, hi = end, steps = 0;
+    while (lo < hi) {
+        const U mid = lo + (hi - lo) / 2;
+        ++steps;
+        if (v.successor(mid) < rank) lo = mid + 1;
+        else hi = mid;
+    }
+    if (probes) *probes += steps;
+    return lo;
+}
+
+static std::vector<SpanInfo> span_infos(const rawview::View& v,
+                                        const std::vector<U>& heads,
+                                        U& monotonic, U& strict) {
+    std::vector<SpanInfo> out;
+    monotonic = strict = 1;
+    for (U head : heads) {
+        SpanInfo s;
+        s.head = head;
+        s.end = v.after_head(head);
+        s.count = s.end > head ? s.end - head : 0;
+        if (!s.count) { out.push_back(s); continue; }
+        s.min_rank = v.successor(head);
+        s.max_rank = v.successor(s.end - 1);
+        for (U r = head; r < s.end; ++r) {
+            const U rank = v.successor(r);
+            if (r > head) {
+                const U prev = v.successor(r - 1);
+                if (rank < prev) monotonic = 0;
+                if (rank <= prev) strict = 0;
+            }
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+
+static SpanMeasure measure_span_interval(const rawview::View& v,
+                                         const std::vector<SpanInfo>& spans,
+                                         U lo, U hi) {
+    SpanMeasure m;
+    m.interval_lo = lo; m.interval_hi = hi;
+    std::vector<U> selected;
+    for (const auto& s : spans) {
+        if (!s.count) continue;
+        if (!(s.min_rank < hi && s.max_rank >= lo)) continue;
+        ++m.span_candidates;
+        U probes = 0;
+        U r = successor_lower_bound(v, s.head, s.end, lo, &probes);
+        m.binary_probes += probes;
+        U got = 0;
+        for (; r < s.end; ++r) {
+            const U rank = v.successor(r);
+            if (rank >= hi) break;
+            selected.push_back(rank);
+            ++got;
+        }
+        m.actual_entries += got;
+        if (got) ++m.descriptors_with_entries;
+    }
+    std::sort(selected.begin(), selected.end());
+    const U unique = U(std::unique(selected.begin(), selected.end()) - selected.begin());
+    m.duplicate_ranks = m.actual_entries - unique;
+    m.descriptors = spans.size();
+    for (const auto& s : spans) m.entries += s.count;
+    return m;
+}
+
+static void print_span_measure(const char* kind, U job, const SpanMeasure& m) {
+    std::fprintf(stderr,
+        "SLICE_SPAN_%s job=%llu interval=[%llu,%llu) descriptors=%llu "
+        "entries=%llu span_candidates=%llu descriptors_with_entries=%llu "
+        "actual_entries=%llu duplicate_ranks=%llu binary_probes=%llu\n",
+        kind, (unsigned long long)job,
+        (unsigned long long)m.interval_lo, (unsigned long long)m.interval_hi,
+        (unsigned long long)m.descriptors, (unsigned long long)m.entries,
+        (unsigned long long)m.span_candidates,
+        (unsigned long long)m.descriptors_with_entries,
+        (unsigned long long)m.actual_entries,
+        (unsigned long long)m.duplicate_ranks,
+        (unsigned long long)m.binary_probes);
+}
+
+static void cmd_slice_span_census(const std::string& raw, const std::string& cols,
+                                  U workers, U grant, U cap,
+                                  const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows || job.exact) continue;
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        U best_union = groups.size(), best_exact_group = groups.size();
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const auto& g = groups[gi];
+            if (g.kind != 2) continue;
+            if (g.rows > 16 && (best_union == groups.size() ||
+                                g.rows > groups[best_union].rows)) best_union = gi;
+            if (g.rows >= 2 && !g.key.terminal && g.key.len > 8 &&
+                (best_exact_group == groups.size() ||
+                 g.rows > groups[best_exact_group].rows)) best_exact_group = gi;
+        }
+        if (best_union < groups.size()) {
+            const auto& g = groups[best_union];
+            std::vector<U> heads;
+            for (U k = g.first; k < g.end; ++k) heads.push_back(e.emit->unpack(e.arena[k]).first);
+            U monotonic = 1, strict = 1;
+            auto spans = span_infos(*e.view, heads, monotonic, strict);
+            const U cut = g.row + g.rows / 2;
+            const U half = g.rows - g.rows / 2;
+            for (int mode = 0; mode < 2; ++mode) {
+                const U lo_cut = cut, hi_cut = mode == 0 ? cut + 1 : cut + half;
+                std::vector<U> cuts{lo_cut, hi_cut};
+                auto st = e.emit->slice_cuts(j, job, e.arena.data(), p.jobs[j].prev_in,
+                                             cuts, e.marks.at(0));
+                U lo = st[0].rank_lo;
+                const U group_end = g.row + g.rows;
+                U hi = (hi_cut == job.rows || hi_cut == group_end) ? e.m + 1 : st[1].rank_lo;
+                auto m = measure_span_interval(*e.view, spans, lo, hi);
+                m.descriptors = heads.size();
+                std::fprintf(stderr,
+                    "SLICE_SPAN_ORDINARY_GEOM job=%llu group=%llu group_rows=%llu "
+                    "descriptors=%llu monotonic=%llu strict=%llu mode=%s\n",
+                    (unsigned long long)j, (unsigned long long)best_union,
+                    (unsigned long long)g.rows, (unsigned long long)heads.size(),
+                    (unsigned long long)monotonic, (unsigned long long)strict,
+                    mode == 0 ? "one" : "half");
+                print_span_measure("ORDINARY", j, m);
+            }
+        }
+        if (best_exact_group < groups.size()) {
+            finiteemit::Job exact_job{};
+            finiteemit::Span exact_prev{};
+            if (find_exact_candidate(e, p, j, groups, best_exact_group,
+                                     exact_job, exact_prev)) {
+                std::vector<U> heads;
+                e.emit->plan.visit(exact_job, [&](U head, U, U, finiteemit::Span) {
+                    heads.push_back(head);
+                });
+                U monotonic = 1, strict = 1;
+                auto spans = span_infos(*e.view, heads, monotonic, strict);
+                const U cut = exact_job.rows / 2;
+                const U half = exact_job.rows - cut;
+                for (int mode = 0; mode < 2; ++mode) {
+                    const U lo_cut = cut, hi_cut = mode == 0 ? cut + 1 : cut + half;
+                    std::vector<U> cuts{lo_cut, hi_cut};
+                    auto st = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev,
+                                                 cuts, e.marks.at(0));
+                    U lo = st[0].rank_lo;
+                    U hi = hi_cut == exact_job.rows ? e.m + 1 : st[1].rank_lo;
+                    auto m = measure_span_interval(*e.view, spans, lo, hi);
+                    m.descriptors = heads.size();
+                    std::fprintf(stderr,
+                        "SLICE_SPAN_EXACT_GEOM job=%llu group=%llu d=%llu rows=%llu "
+                        "monotonic=%llu strict=%llu mode=%s\n",
+                        (unsigned long long)j, (unsigned long long)best_exact_group,
+                        (unsigned long long)exact_job.d,
+                        (unsigned long long)exact_job.rows,
+                        (unsigned long long)monotonic, (unsigned long long)strict,
+                        mode == 0 ? "one" : "half");
+                    print_span_measure("EXACT", j, m);
+                }
+            }
+        }
+    }
+}
+
+
+// Union-run census: can a dense successor union be represented by a compact
+// set of disjoint rank intervals?  Marks is used only as a one-time planning
+// oracle; the production candidate is the run-length interval list.
+struct RunCount {
+    U rows = 0, runs = 0, max_run = 0;
+};
+
+static RunCount union_run_count(finiteemit::Marks& marks, const rawview::View& v,
+                                const std::vector<U>& heads) {
+    RunCount rc;
+    for (U head : heads) {
+        const U end = v.after_head(head);
+        for (U r = head; r < end; ++r) {
+            marks.add(v.successor(r));
+            ++rc.rows;
+        }
+    }
+    if (!rc.rows) return rc;
+    U previous = 0, run_len = 0;
+    bool first = true;
+    marks.drain([&](U rank) {
+        if (first || rank != previous + 1) {
+            if (!first) rc.max_run = std::max(rc.max_run, run_len);
+            ++rc.runs;
+            run_len = 0;
+            first = false;
+        }
+        previous = rank;
+        ++run_len;
+    });
+    rc.max_run = std::max(rc.max_run, run_len);
+    return rc;
+}
+
+static void cmd_slice_run_census(const std::string& raw, const std::string& cols,
+                                 U workers, U grant, U cap,
+                                 const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    U ordinary_groups = 0, ordinary_rows = 0, ordinary_runs = 0, ordinary_desc = 0;
+    U ordinary_max_runs = 0, ordinary_max_rows = 0, ordinary_max_run_len = 0;
+    U ordinary_max_job = 0, ordinary_max_group = 0, ordinary_max_runs_desc = 0;
+    U ordinary_runs_gt_desc = 0, ordinary_ratio_milli = 0, ordinary_ratio_runs = 0;
+    U ordinary_ratio_desc = 0, ordinary_ratio_rows = 0, ordinary_ratio_job = 0;
+    U ordinary_hybrid_bytes = 0, small_hybrid_bytes = 0;
+    U exact_jobs = 0, exact_rows = 0, exact_runs = 0, exact_desc = 0, exact_max_runs = 0;
+    U exact_max_rows = 0, exact_max_run_len = 0, exact_max_job = 0;
+    U exact_max_runs_desc = 0, exact_runs_gt_desc = 0, exact_ratio_milli = 0;
+    U exact_ratio_runs = 0, exact_ratio_desc = 0, exact_ratio_rows = 0;
+    U exact_hybrid_bytes = 0;
+    U all_groups = 0, singleton_groups = 0, small_groups = 0, total_d = 0;
+    U small_rows = 0, small_runs = 0, small_desc = 0;
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows) continue;
+        total_d += job.d;
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        if (job.exact) continue;
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        U best_exact_group = groups.size();
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const auto& g = groups[gi];
+            ++all_groups;
+            if (g.kind == 1) {
+                ++singleton_groups;
+            } else {
+                std::vector<U> heads;
+                for (U k = g.first; k < g.end; ++k)
+                    heads.push_back(e.emit->unpack(e.arena[k]).first);
+                if (g.rows <= 16) {
+                    const RunCount rc = union_run_count(e.marks.at(0), *e.view, heads);
+                    ++small_groups;
+                    small_desc += heads.size();
+                    small_rows += rc.rows;
+                    small_runs += rc.runs;
+                    small_hybrid_bytes += std::min<U>(16 * rc.runs, 8 * heads.size());
+                }
+                if (g.rows > 16) {
+                    const RunCount rc = union_run_count(e.marks.at(0), *e.view, heads);
+                    ++ordinary_groups;
+                    ordinary_desc += heads.size();
+                    ordinary_rows += rc.rows;
+                    ordinary_runs += rc.runs;
+                    ordinary_hybrid_bytes += std::min<U>(16 * rc.runs, 8 * heads.size());
+                    if (rc.runs > heads.size()) ++ordinary_runs_gt_desc;
+                    if (U(rc.runs) * 1000 > ordinary_ratio_milli * U(heads.size())) {
+                        ordinary_ratio_milli = U(rc.runs) * 1000 / U(heads.size());
+                        ordinary_ratio_runs = rc.runs;
+                        ordinary_ratio_desc = heads.size();
+                        ordinary_ratio_rows = rc.rows;
+                        ordinary_ratio_job = j;
+                    }
+                    if (rc.runs > ordinary_max_runs) {
+                        ordinary_max_runs = rc.runs;
+                        ordinary_max_rows = rc.rows;
+                        ordinary_max_run_len = rc.max_run;
+                        ordinary_max_job = j;
+                        ordinary_max_group = gi;
+                        ordinary_max_runs_desc = heads.size();
+                    }
+                }
+            }
+            if (g.kind == 2 && g.rows >= 2 && !g.key.terminal && g.key.len > 8 &&
+                (best_exact_group == groups.size() ||
+                 g.rows > groups[best_exact_group].rows)) best_exact_group = gi;
+        }
+        if (best_exact_group < groups.size()) {
+            finiteemit::Job exact_job{};
+            finiteemit::Span exact_prev{};
+            if (find_exact_candidate(e, p, j, groups, best_exact_group,
+                                     exact_job, exact_prev)) {
+                std::vector<U> heads;
+                e.emit->plan.visit(exact_job, [&](U head, U, U, finiteemit::Span) {
+                    heads.push_back(head);
+                });
+                const RunCount rc = union_run_count(e.marks.at(0), *e.view, heads);
+                ++exact_jobs;
+                exact_desc += heads.size();
+                exact_rows += rc.rows;
+                exact_runs += rc.runs;
+                exact_hybrid_bytes += std::min<U>(16 * rc.runs, 8 * heads.size());
+                if (rc.runs > heads.size()) ++exact_runs_gt_desc;
+                if (U(rc.runs) * 1000 > exact_ratio_milli * U(heads.size())) {
+                    exact_ratio_milli = U(rc.runs) * 1000 / U(heads.size());
+                    exact_ratio_runs = rc.runs;
+                    exact_ratio_desc = heads.size();
+                    exact_ratio_rows = rc.rows;
+                }
+                if (rc.runs > exact_max_runs) {
+                    exact_max_runs = rc.runs;
+                    exact_max_rows = rc.rows;
+                    exact_max_run_len = rc.max_run;
+                    exact_max_job = j;
+                    exact_max_runs_desc = heads.size();
+                }
+            }
+        }
+    }
+    std::fprintf(stderr,
+        "SLICE_RUN_ORDINARY groups=%llu descriptors=%llu rows=%llu runs=%llu "
+        "run_bytes=%llu max_runs=%llu max_rows=%llu max_run_len=%llu "
+        "max_job=%llu max_group=%llu max_runs_desc=%llu runs_gt_desc=%llu "
+        "max_runs_per_desc_milli=%llu ratio_runs=%llu ratio_desc=%llu "
+        "ratio_rows=%llu ratio_job=%llu hybrid_bytes=%llu\n",
+        (unsigned long long)ordinary_groups, (unsigned long long)ordinary_desc,
+        (unsigned long long)ordinary_rows, (unsigned long long)ordinary_runs,
+        (unsigned long long)(ordinary_runs * 16),
+        (unsigned long long)ordinary_max_runs,
+        (unsigned long long)ordinary_max_rows,
+        (unsigned long long)ordinary_max_run_len,
+        (unsigned long long)ordinary_max_job,
+        (unsigned long long)ordinary_max_group,
+        (unsigned long long)ordinary_max_runs_desc,
+        (unsigned long long)ordinary_runs_gt_desc,
+        (unsigned long long)ordinary_ratio_milli,
+        (unsigned long long)ordinary_ratio_runs,
+        (unsigned long long)ordinary_ratio_desc,
+        (unsigned long long)ordinary_ratio_rows,
+        (unsigned long long)ordinary_ratio_job,
+        (unsigned long long)ordinary_hybrid_bytes);
+    std::fprintf(stderr,
+        "SLICE_RUN_EXACT jobs=%llu descriptors=%llu rows=%llu runs=%llu "
+        "run_bytes=%llu max_runs=%llu max_rows=%llu max_run_len=%llu "
+        "max_job=%llu max_runs_desc=%llu runs_gt_desc=%llu "
+        "max_runs_per_desc_milli=%llu ratio_runs=%llu ratio_desc=%llu "
+        "ratio_rows=%llu hybrid_bytes=%llu\n",
+        (unsigned long long)exact_jobs, (unsigned long long)exact_desc,
+        (unsigned long long)exact_rows, (unsigned long long)exact_runs,
+        (unsigned long long)(exact_runs * 16),
+        (unsigned long long)exact_max_runs,
+        (unsigned long long)exact_max_rows,
+        (unsigned long long)exact_max_run_len,
+        (unsigned long long)exact_max_job,
+        (unsigned long long)exact_max_runs_desc,
+        (unsigned long long)exact_runs_gt_desc,
+        (unsigned long long)exact_ratio_milli,
+        (unsigned long long)exact_ratio_runs,
+        (unsigned long long)exact_ratio_desc,
+        (unsigned long long)exact_ratio_rows,
+        (unsigned long long)exact_hybrid_bytes);
+    const U all_run_entries = ordinary_runs + small_runs;
+    const U group_meta_bytes = U(all_groups) * 16;
+    const U all_run_bytes = all_run_entries * 16;
+    std::fprintf(stderr,
+        "SLICE_RUN_ALL_GROUPS groups=%llu singleton=%llu small=%llu large=%llu "
+        "small_desc=%llu small_rows=%llu small_runs=%llu group_meta_bytes=%llu "
+        "run_bytes=%llu total_bytes=%llu hybrid_total_bytes=%llu slot_order_bytes=%llu\n",
+        (unsigned long long)all_groups, (unsigned long long)singleton_groups,
+        (unsigned long long)small_groups, (unsigned long long)ordinary_groups,
+        (unsigned long long)small_desc, (unsigned long long)small_rows,
+        (unsigned long long)small_runs,
+        (unsigned long long)group_meta_bytes,
+        (unsigned long long)all_run_bytes,
+        (unsigned long long)(group_meta_bytes + all_run_bytes),
+        (unsigned long long)(U(all_groups) * 8 + small_hybrid_bytes + ordinary_hybrid_bytes),
+        (unsigned long long)(U(total_d) * sizeof(finiteemit::Slot)));
+}
+
+
+// Dense/exact successor-select counterexample: compare the restricted
+// descriptor walk with the compact union-run index for one-row and
+// half-group slices.
+struct SliceWorkMeasure {
+    U descriptors = 0, successor_rows = 0, marks = 0, successor_probes = 0;
+    U run_probes = 0, run_ranks = 0, emitted = 0;
+};
+
+static SliceWorkMeasure measure_slice_work(Engine& e, const finiteemit::SliceSeed& sd,
+                                           const finiteemit::Job& job,
+                                           const finiteemit::SliceRunIndex* index) {
+    const U d0 = e.emit->slice_work_desc, r0 = e.emit->slice_work_rows;
+    const U m0 = e.emit->slice_work_marks;
+    const U sp0 = e.emit->slice_work_successor_probes;
+    const U rp0 = e.emit->slice_work_run_probes;
+    const U rr0 = e.emit->slice_work_run_ranks;
+    const U e0 = e.emit->slice_work_emit;
+    SliceCapture cap;
+    finiteemit::Counts c;
+    e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), cap, c, index);
+    SliceWorkMeasure w;
+    w.descriptors = e.emit->slice_work_desc - d0;
+    w.successor_rows = e.emit->slice_work_rows - r0;
+    w.marks = e.emit->slice_work_marks - m0;
+    w.successor_probes = e.emit->slice_work_successor_probes - sp0;
+    w.run_probes = e.emit->slice_work_run_probes - rp0;
+    w.run_ranks = e.emit->slice_work_run_ranks - rr0;
+    w.emitted = e.emit->slice_work_emit - e0;
+    pfp::check(w.emitted == cap.rows, "measured slice row count");
+    return w;
+}
+
+static void print_run_counterexample(const char* kind, U job, U group, U group_rows,
+                                     U group_desc, U run_count, U run_bytes,
+                                     U build_rows, U build_marks,
+                                     const SliceWorkMeasure& base,
+                                     const SliceWorkMeasure& run) {
+    std::fprintf(stderr,
+        "SLICE_RUN_COUNTEREXAMPLE kind=%s job=%llu group=%llu group_rows=%llu "
+        "group_desc=%llu run_entries=%llu run_bytes=%llu build_rows=%llu "
+        "build_marks=%llu baseline_desc=%llu baseline_successor_rows=%llu "
+        "baseline_successor_probes=%llu baseline_marks=%llu run_desc=%llu "
+        "run_successor_rows=%llu run_successor_probes=%llu run_marks=%llu "
+        "run_probes=%llu run_ranks=%llu emitted=%llu\n",
+        kind, (unsigned long long)job, (unsigned long long)group,
+        (unsigned long long)group_rows, (unsigned long long)group_desc,
+        (unsigned long long)run_count, (unsigned long long)run_bytes,
+        (unsigned long long)build_rows, (unsigned long long)build_marks,
+        (unsigned long long)base.descriptors,
+        (unsigned long long)base.successor_rows,
+        (unsigned long long)base.successor_probes,
+        (unsigned long long)base.marks,
+        (unsigned long long)run.descriptors,
+        (unsigned long long)run.successor_rows,
+        (unsigned long long)run.successor_probes,
+        (unsigned long long)run.marks,
+        (unsigned long long)run.run_probes,
+        (unsigned long long)run.run_ranks,
+        (unsigned long long)run.emitted);
+}
+
+static void cmd_slice_run_counterexample(const std::string& raw, const std::string& cols,
+                                         U workers, U grant, U cap,
+                                         const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    U best_ord_rows = 0, best_exact_rows = 0;
+    SliceWorkMeasure best_ord_one_base, best_ord_one_run, best_ord_half_base, best_ord_half_run;
+    U best_ord_job = 0, best_ord_group = 0, best_ord_desc = 0;
+    U best_ord_runs = 0, best_ord_run_bytes = 0, best_ord_build_rows = 0;
+    SliceWorkMeasure best_ex_one_base, best_ex_one_run, best_ex_half_base, best_ex_half_run;
+    U best_ex_job = 0, best_ex_group = 0, best_ex_desc = 0;
+    U best_ex_runs = 0, best_ex_run_bytes = 0, best_ex_build_rows = 0;
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows || job.exact) continue;
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        U large = groups.size(), exact_group = groups.size();
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const auto& g = groups[gi];
+            if (g.kind != 2) continue;
+            if (g.rows > 16 && (large == groups.size() || g.rows > groups[large].rows))
+                large = gi;
+            if (g.rows >= 2 && !g.key.terminal && g.key.len > 8 &&
+                (exact_group == groups.size() || g.rows > groups[exact_group].rows))
+                exact_group = gi;
+        }
+        if (large < groups.size()) {
+            const auto& g = groups[large];
+            if (g.rows >= best_ord_rows) {
+                best_ord_rows = g.rows;
+                best_ord_job = j;
+                best_ord_group = large;
+                best_ord_desc = g.end - g.first;
+                std::vector<U> heads;
+                for (U k = g.first; k < g.end; ++k)
+                    heads.push_back(e.emit->unpack(e.arena[k]).first);
+                finiteemit::SliceRunIndex index;
+                index.add(*e.view, heads, e.marks.at(0), g.first, false);
+                best_ord_runs = index.runs.size();
+                best_ord_run_bytes = U(index.runs.size() * sizeof(finiteemit::RankRun));
+                best_ord_build_rows = g.rows;
+                for (int mode = 0; mode < 2; ++mode) {
+                    const U cut = g.row + g.rows / 2;
+                    const U span = mode == 0 ? 1 : g.rows - g.rows / 2;
+                    std::vector<U> cuts{cut, cut + span};
+                    auto st = e.emit->slice_cuts(j, job, e.arena.data(),
+                                                 p.jobs[j].prev_in, cuts,
+                                                 e.marks.at(0));
+                    auto rst = st;
+                    attach_slice_runs(rst, index, false);
+                    finiteemit::SliceSeed base_sd{j, cut, cut + span, st[0], st[1]};
+                    finiteemit::SliceSeed run_sd{j, cut, cut + span, rst[0], rst[1]};
+                    auto base = measure_slice_work(e, base_sd, job, nullptr);
+                    auto run = measure_slice_work(e, run_sd, job, &index);
+                    if (mode == 0) {
+                        best_ord_one_base = base; best_ord_one_run = run;
+                    } else {
+                        best_ord_half_base = base; best_ord_half_run = run;
+                    }
+                }
+            }
+        }
+        if (exact_group < groups.size()) {
+            finiteemit::Job exact_job{};
+            finiteemit::Span exact_prev{};
+            if (!find_exact_candidate(e, p, j, groups, exact_group,
+                                      exact_job, exact_prev)) continue;
+            if (exact_job.rows < best_exact_rows) continue;
+            best_exact_rows = exact_job.rows;
+            best_ex_job = j;
+            best_ex_group = exact_group;
+            best_ex_desc = exact_job.d;
+            std::vector<U> heads;
+            e.emit->plan.visit(exact_job, [&](U head, U, U, finiteemit::Span) {
+                heads.push_back(head);
+            });
+            finiteemit::SliceRunIndex index;
+            index.add(*e.view, heads, e.marks.at(0), 0, true);
+            best_ex_runs = index.runs.size();
+            best_ex_run_bytes = U(index.runs.size() * sizeof(finiteemit::RankRun));
+            best_ex_build_rows = exact_job.rows;
+            for (int mode = 0; mode < 2; ++mode) {
+                const U cut = exact_job.rows / 2;
+                const U span = mode == 0 ? 1 : exact_job.rows - cut;
+                std::vector<U> cuts{cut, cut + span};
+                auto st = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev,
+                                             cuts, e.marks.at(0));
+                auto rst = st;
+                attach_slice_runs(rst, index, true);
+                finiteemit::SliceSeed base_sd{j, cut, cut + span, st[0], st[1]};
+                finiteemit::SliceSeed run_sd{j, cut, cut + span, rst[0], rst[1]};
+                auto base = measure_slice_work(e, base_sd, exact_job, nullptr);
+                auto run = measure_slice_work(e, run_sd, exact_job, &index);
+                if (mode == 0) {
+                    best_ex_one_base = base; best_ex_one_run = run;
+                } else {
+                    best_ex_half_base = base; best_ex_half_run = run;
+                }
+            }
+        }
+    }
+    std::fprintf(stderr,
+        "SLICE_RUN_COUNTEREXAMPLE_MAX ordinary job=%llu group=%llu group_rows=%llu "
+        "group_desc=%llu run_entries=%llu run_bytes=%llu build_rows=%llu build_marks=%llu "
+        "one_base_desc=%llu one_base_successor_rows=%llu one_base_probes=%llu "
+        "one_base_marks=%llu one_run_desc=%llu one_run_successor_rows=%llu "
+        "one_run_probes=%llu one_run_ranks=%llu half_base_desc=%llu "
+        "half_base_successor_rows=%llu half_base_probes=%llu half_base_marks=%llu "
+        "half_run_desc=%llu half_run_successor_rows=%llu half_run_probes=%llu "
+        "half_run_ranks=%llu\n",
+        (unsigned long long)best_ord_job, (unsigned long long)best_ord_group,
+        (unsigned long long)best_ord_rows, (unsigned long long)best_ord_desc,
+        (unsigned long long)best_ord_runs,
+        (unsigned long long)best_ord_run_bytes,
+        (unsigned long long)best_ord_build_rows,
+        (unsigned long long)best_ord_build_rows,
+        (unsigned long long)best_ord_one_base.descriptors,
+        (unsigned long long)best_ord_one_base.successor_rows,
+        (unsigned long long)best_ord_one_base.successor_probes,
+        (unsigned long long)best_ord_one_base.marks,
+        (unsigned long long)best_ord_one_run.descriptors,
+        (unsigned long long)best_ord_one_run.successor_rows,
+        (unsigned long long)best_ord_one_run.run_probes,
+        (unsigned long long)best_ord_one_run.run_ranks,
+        (unsigned long long)best_ord_half_base.descriptors,
+        (unsigned long long)best_ord_half_base.successor_rows,
+        (unsigned long long)best_ord_half_base.successor_probes,
+        (unsigned long long)best_ord_half_base.marks,
+        (unsigned long long)best_ord_half_run.descriptors,
+        (unsigned long long)best_ord_half_run.successor_rows,
+        (unsigned long long)best_ord_half_run.run_probes,
+        (unsigned long long)best_ord_half_run.run_ranks);
+    std::fprintf(stderr,
+        "SLICE_RUN_COUNTEREXAMPLE_MAX exact job=%llu group=%llu group_rows=%llu "
+        "group_desc=%llu run_entries=%llu run_bytes=%llu build_rows=%llu build_marks=%llu "
+        "one_base_desc=%llu one_base_successor_rows=%llu one_base_probes=%llu "
+        "one_base_marks=%llu one_run_desc=%llu one_run_successor_rows=%llu "
+        "one_run_probes=%llu one_run_ranks=%llu half_base_desc=%llu "
+        "half_base_successor_rows=%llu half_base_probes=%llu half_base_marks=%llu "
+        "half_run_desc=%llu half_run_successor_rows=%llu half_run_probes=%llu "
+        "half_run_ranks=%llu\n",
+        (unsigned long long)best_ex_job, (unsigned long long)best_ex_group,
+        (unsigned long long)best_exact_rows, (unsigned long long)best_ex_desc,
+        (unsigned long long)best_ex_runs,
+        (unsigned long long)best_ex_run_bytes,
+        (unsigned long long)best_ex_build_rows,
+        (unsigned long long)best_ex_build_rows,
+        (unsigned long long)best_ex_one_base.descriptors,
+        (unsigned long long)best_ex_one_base.successor_rows,
+        (unsigned long long)best_ex_one_base.successor_probes,
+        (unsigned long long)best_ex_one_base.marks,
+        (unsigned long long)best_ex_one_run.descriptors,
+        (unsigned long long)best_ex_one_run.successor_rows,
+        (unsigned long long)best_ex_one_run.run_probes,
+        (unsigned long long)best_ex_one_run.run_ranks,
+        (unsigned long long)best_ex_half_base.descriptors,
+        (unsigned long long)best_ex_half_base.successor_rows,
+        (unsigned long long)best_ex_half_base.successor_probes,
+        (unsigned long long)best_ex_half_base.marks,
+        (unsigned long long)best_ex_half_run.descriptors,
+        (unsigned long long)best_ex_half_run.successor_rows,
+        (unsigned long long)best_ex_half_run.run_probes,
+        (unsigned long long)best_ex_half_run.run_ranks);
+}
+
+
 static U num(const char* s) { return pfp::number(s); }
 
 // Structural identity check used by the journaled xsa orchestration.  It does
@@ -2858,6 +3603,21 @@ int range_native_main(int argc, char** argv) try {
                    "usage: range_native slice-census RAW COLS WORKERS GRANT CAP PLAN");
         cmd_slice_census(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
                          argv[7]);
+    } else if (cmd == "slice-span-census") {
+        pfp::check(argc == 8,
+                   "usage: range_native slice-span-census RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_slice_span_census(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
+                              argv[7]);
+    } else if (cmd == "slice-run-census") {
+        pfp::check(argc == 8,
+                   "usage: range_native slice-run-census RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_slice_run_census(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
+                             argv[7]);
+    } else if (cmd == "slice-run-counterexample") {
+        pfp::check(argc == 8,
+                   "usage: range_native slice-run-counterexample RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_slice_run_counterexample(argv[2], argv[3], num(argv[4]), num(argv[5]),
+                                     num(argv[6]), argv[7]);
     } else if (cmd == "wirecheck") {
         pfp::check(argc == 5, "usage: range_native wirecheck PLAN GROUP WIRE");
         cmd_wirecheck(argv[2], num(argv[3]), argv[4]);

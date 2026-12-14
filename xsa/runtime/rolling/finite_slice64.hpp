@@ -10,6 +10,40 @@
 #include "finite_emit64.hpp"
 namespace finiteemit {
 
+// Exact successor-span lookup used by the range-restricted primitives.  The
+// production exact_windows() path already relies on this orientation:
+// v.successor(r) is strictly increasing over a descriptor's [head,end).
+inline U successor_lower_bound(const rawview::View& v,U head,U end,U rank,U* probes=nullptr){
+ U lo=head,hi=end,steps=0;
+ while(lo<hi){const U mid=lo+(hi-lo)/2;++steps;if(v.successor(mid)<rank)lo=mid+1;else hi=mid;}
+ if(probes)*probes+=steps;
+ return lo;
+}
+
+// Build a compact sorted union-run list from a descriptor set.  This is a
+// one-time planning operation: it examines each descriptor occurrence once,
+// then drains the same Marks union production uses.  Query slices only touch
+// the selected rank runs.
+inline U SliceRunIndex::add(const rawview::View& v,const std::vector<U>& heads,Marks& marks,U group,bool exact){
+ const U offset=runs.size();U previous=0;bool first=true;
+ for(U head:heads){const U end=v.after_head(head);for(U r=head;r<end;++r)marks.add(v.successor(r));}
+ if(offset==runs.size()){
+  // Do not call drain on an empty Marks: non-empty groups always insert below.
+  // A group with zero successors has an empty run list.
+  bool any=false;for(U head:heads){if(v.after_head(head)>head){any=true;break;}}
+  if(!any){if(exact){exact_offset=offset;exact_count=0;}else{group_first.push_back(group);group_offset.push_back(offset);group_count.push_back(0);}return 0;}
+ }
+ marks.drain([&](U rank){
+  if(first || rank!=previous+1){runs.push_back(RankRun{rank,rank});first=false;}
+  else runs.back().hi=rank;
+  previous=rank;
+ });
+ const U count=U(runs.size())-offset;
+ if(exact){exact_offset=offset;exact_count=count;}
+ else{group_first.push_back(group);group_offset.push_back(offset);group_count.push_back(count);}
+ return count;
+}
+
 inline std::vector<SliceGroup> Emit::slice_groups(U job_index,const Job& job,const Slot* a)const{
  (void)job_index;
  std::vector<SliceGroup> out;
@@ -235,6 +269,41 @@ inline SliceSeed Emit::slice_seed(U job_index,const Job& job,const Slot* a,Span 
  return SliceSeed{job_index,lo,hi,st[0],st[1]};
 }
 
+// Sideband bytes for a union/exact key without relying on a Slot or the job's
+// cached prefix.  The key span contains the same bytes the production slot or
+// job_prefix paths materialize, so this is byte-identical and lets a run-index
+// slice execute without the ordered slot array.
+inline U Emit::side_for_key(Span key,U known,U p,U h,uint8_t* out,Counts& c)const{
+ (void)known;
+ need(p<=n,"sideband row position");const U m=std::min<U>(n-p,9);if(h>=m)return 0;
+ c.side_rows+=1;c.side_bytes+=m-h;
+ for(U at=h;at<m;++at){need(at<key.len,"run sideband key underrun");out[at-h]=text[key.p+at];++c.side_key;}
+ return m-h;
+}
+
+// Emit exactly the union ranks in [rank_lo,rank_hi) from a prebuilt disjoint
+// run index.  No descriptor is visited and no Marks set is rebuilt; work is
+// proportional to the rows in the requested rank interval.
+template<class Out>
+inline void Emit::slice_run_emit(U job_index,Span key,U known,U h0,U rank_lo,U rank_hi,
+    U previous_rank,U take,const SliceRunIndex& index,U offset,U count,Out& out,Counts& c,U& emitted)const{
+ need(!key.terminal && key.len>8,"shared EOF/short run key");
+ const U left=key.len-8;U made=0;
+ const U probes=index.visit(offset,count,rank_lo,rank_hi,[&](U rank)->bool{
+  if(made>=take)return false;
+  need(rank>previous_rank && rank<=m && v.position(rank)>=left,"slice run successor order");
+  const U p=v.position(rank)-left;U h=h0;
+  if(previous_rank){const U aligned=rank==previous_rank+1?v.previous_lcp(rank):v.lce(previous_rank,rank);
+   need(aligned>=8,"slice run continuation misses trigger");h=left+aligned;}
+  uint8_t side[9];const U len=side_for_key(key,known,p,h,side,c);
+  out.put(row(p,h,v.before_successor(rank,left,p)),side,len);
+  previous_rank=rank;++made;++emitted;++c.rows;++slice_work_emit;++slice_work_run_ranks;
+  return true;
+ });
+ slice_work_run_probes+=probes;
+ need(made==take,"slice run short rows");
+}
+
 // Emit a small union from a previously recorded merge cursor.  The caller's
 // marks/output state is not consulted, which is what makes a cut inside a
 // <=16-way tie a genuinely compact O(16) continuation.
@@ -266,14 +335,18 @@ inline void Emit::slice_small_state(const SliceCutState& st,U job_index,const Sl
 // group to the not-yet-emitted successor ranks.
 template<class Out,class Feed>
 inline void Emit::slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,
-    U previous_rank,U rank_floor,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const{
+    U previous_rank,U rank_floor,U rank_hi,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const{
  need(!key.terminal && key.len>8,"shared EOF/short union key");
  const U left=key.len-8;
  std::array<U,16> small{};std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0;
  feed([&](U head){
   const U first=num,end=v.after_head(head);++slice_work_desc;
-  for(U r=head;r<end;++r){const U s=v.successor(r);++slice_work_rows;
-   if(s<rank_floor)continue;
+  if(end<=head)return;
+  const U min_rank=v.successor(head),max_rank=v.successor(end-1);
+  if(max_rank<rank_floor || min_rank>=rank_hi)return;
+  U r=head;
+  if(min_rank<rank_floor)r=successor_lower_bound(v,head,end,rank_floor,&slice_work_successor_probes);
+  for(;r<end;++r){const U s=v.successor(r);if(s>=rank_hi)break;++slice_work_rows;
    if(num<small.size())small[num]=s;
    else{if(num==small.size())for(U t:small){marks.add(t);++slice_work_marks;}marks.add(s);++slice_work_marks;}++num;}
   // rank_floor can leave a descriptor with no remaining successors.  Do not
@@ -304,7 +377,7 @@ inline void Emit::slice_union(U job_index,Span key,U h0,U known,const Slot* slot
 
 template<class Out>
 inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,
-    Out& out,Counts& c)const{
+    Out& out,Counts& c,const SliceRunIndex* run_index)const{
  need(seed.job<plan.jobs.size(),"slice job index");
  need(seed.row_lo<seed.row_hi && seed.row_hi<=job.rows,"slice interval");
  const U total=seed.row_hi-seed.row_lo;U emitted=0;
@@ -312,13 +385,29 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
  const U known=st.known;
  if(job.exact){
   const Span key=job.anchor;const U left=key.len-8;
+  const U rank_hi=total==job.rows-st.skip?m+1:seed.end.rank_lo;
+  if(run_index && st.run_count){
+   need(st.rank_lo,"exact run slice starts at job end");
+   slice_run_emit(seed.job,key,known,st.h0,st.rank_lo,rank_hi,st.previous_rank,
+                  total,*run_index,st.run_offset,st.run_count,out,c,emitted);
+   out.finish();
+   return;
+  }
   if(plan.local_passes){
    need(st.kind==4 && st.rank_lo,"exact slice starts at job end");
-   U previous=st.previous_rank;
+   U previous=st.previous_rank,selected=0;
+   // Range-restricted descriptor walk.  plan.visit still visits every
+   // candidate descriptor; the difference is that only successor entries in
+   // [rank_lo,rank_hi) are probed/inserted.
    plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform rank-window class");
-    const U end=v.after_head(head);++slice_work_desc;
-    for(U r=head;r<end;++r){const U rank=v.successor(r);++slice_work_rows;
-     if(rank<st.rank_lo)continue;marks.add(rank);++slice_work_marks;}});
+    const U end=v.after_head(head);++slice_work_desc;if(end<=head)return;
+    const U min_rank=v.successor(head),max_rank=v.successor(end-1);
+    if(max_rank<st.rank_lo || min_rank>=rank_hi)return;
+    U r=head;
+    if(min_rank<st.rank_lo)r=successor_lower_bound(v,head,end,st.rank_lo,&slice_work_successor_probes);
+    for(;r<end;++r){const U rank=v.successor(r);if(rank>=rank_hi)break;
+     marks.add(rank);++selected;++slice_work_rows;++slice_work_marks;}});
+   need(selected==total,"exact rank-window restricted coverage");
    U idx=0;
    marks.drain([&](U rank){if(idx<total){
      need(rank>previous && rank<=m && v.position(rank)>=left,"exact slice successor order");
@@ -339,7 +428,7 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
     need(st.rank_lo,"exact marks slice starts at job end");
     U previous=st.previous_rank;
     auto feed=[&](auto add){plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(head);});};
-    slice_union(seed.job,key,st.h0,known,nullptr,total,previous,st.rank_lo,marks,out,c,emitted,feed);
+    slice_union(seed.job,key,st.h0,known,nullptr,total,previous,st.rank_lo,rank_hi,marks,out,c,emitted,feed);
    }
   }
   out.finish();
@@ -366,8 +455,15 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
   }else{
    need(st.kind==3 && st.rank_lo,"large ordinary slice starts at group end");
    U previous=st.previous_rank;
-   auto feed=[&](auto add){for(U k=st.group_first;k<st.group_end;++k)add(unpack(a[k]).first);};
-   slice_union(seed.job,st.key,st.h0,known,&a[st.group_first],take,previous,st.rank_lo,marks,out,c,emitted,feed);
+   const U remaining_group=st.group_rows-st.skip;
+   const U rank_hi=total<remaining_group?seed.end.rank_lo:m+1;
+   if(run_index && st.run_count){
+    slice_run_emit(seed.job,st.key,known,st.h0,st.rank_lo,rank_hi,previous,take,
+                   *run_index,st.run_offset,st.run_count,out,c,emitted);
+   }else{
+    auto feed=[&](auto add){for(U k=st.group_first;k<st.group_end;++k)add(unpack(a[k]).first);};
+    slice_union(seed.job,st.key,st.h0,known,&a[st.group_first],take,previous,st.rank_lo,rank_hi,marks,out,c,emitted,feed);
+   }
   }
   prev=st.key;i=st.group_end;
  }
@@ -384,8 +480,14 @@ inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,
   }else{
    U rows=0;for(U k=i;k<j;++k){const U r=unpack(a[k]).first;rows+=v.after_head(r)-r;}
    const U take=std::min(rows,available);U previous=0;
-   auto feed=[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);};
-   slice_union(seed.job,key,h0,known,&a[i],take,previous,0,marks,out,c,emitted,feed);
+   const U rank_hi=take==rows?m+1:seed.end.rank_lo;
+   U run_offset=0,run_count=0;
+   if(run_index && run_index->find_group(i,run_offset,run_count) && run_count){
+    slice_run_emit(seed.job,key,known,h0,0,rank_hi,0,take,*run_index,run_offset,run_count,out,c,emitted);
+   }else{
+    auto feed=[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);};
+    slice_union(seed.job,key,h0,known,&a[i],take,previous,0,rank_hi,marks,out,c,emitted,feed);
+   }
   }
   prev=key;i=j;
  }

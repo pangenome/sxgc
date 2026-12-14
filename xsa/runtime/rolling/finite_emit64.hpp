@@ -38,8 +38,37 @@ struct SliceCutState {
  U rank_lo=0;                    // successor rank of the row at the cut (0 at job end)
  U desc=0,off=0,z=0;             // singleton descriptor/offset/occurrence at cut
  U streams=0;                    // small-union merge width at the cut
+ U run_offset=0,run_count=0;     // SliceRunIndex entry for this group/exact job
  std::array<U,16> small{};       // small-union successor lists
  std::array<unsigned,16> begin{},end{}; // merge cursors at the cut
+};
+// Compact one-time successor-rank run index for one job.  A run is an
+// inclusive interval of successor ranks known to be present in the exact
+// sorted union, so querying [lo,hi) never needs to inspect a descriptor whose
+// rows are outside the slice.  Runs are sorted and disjoint; production
+// Marks/tie semantics already reject duplicate successor ranks.
+struct RankRun {U lo=0,hi=0;};
+struct SliceRunIndex {
+ std::vector<RankRun> runs;
+ std::vector<U> group_first,group_offset,group_count;
+ U exact_offset=0,exact_count=0;
+ U add(const rawview::View& v,const std::vector<U>& heads,Marks& marks,U group,bool exact);
+ bool find_group(U group,U& offset,U& count)const{
+  U lo=0,hi=group_first.size();
+  while(lo<hi){const U mid=lo+(hi-lo)/2;if(group_first[mid]<group)lo=mid+1;else hi=mid;}
+  if(lo==group_first.size() || group_first[lo]!=group)return false;
+  offset=group_offset[lo];count=group_count[lo];return true;
+ }
+ template<class F>U visit(U offset,U count,U lo,U hi,F&& f)const{
+  if(!count || lo>=hi)return 0;
+  U probes=0,l=offset,r=offset+count;
+  while(l<r){const U mid=l+(r-l)/2;++probes;if(runs[mid].hi<lo)l=mid+1;else r=mid;}
+  for(U i=l;i<offset+count && runs[i].lo<hi;++i){
+   ++probes;const U a=std::max(lo,runs[i].lo),b=std::min(hi,runs[i].hi+1);
+   for(U rank=a;rank<b;++rank)if(!f(rank))return probes;
+  }
+  return probes;
+ }
 };
 struct SliceGroup {
  U first=0,end=0,row=0,rows=0,kind=0; // kind 1 singleton, 2 union
@@ -403,12 +432,16 @@ struct Emit {
  std::vector<SliceGroup> slice_groups(U job_index,const Job& job,const Slot* a)const;
  std::vector<SliceCutState> slice_cuts(U job_index,const Job& job,const Slot* a,Span job_prev,const std::vector<U>& cuts,Marks& marks)const;
  SliceSeed slice_seed(U job_index,const Job& job,const Slot* a,Span job_prev,Marks& marks,U lo,U hi)const;
- template<class Out>void slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,Out& out,Counts& c)const;
- template<class Out,class Feed>void slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,U previous_rank,U rank_floor,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const;
- template<class Out>void slice_small_state(const SliceCutState& st,U job_index,const Slot* slot,U take,U& previous_rank,Out& out,Counts& c,U& emitted) const;
+ template<class Out>void slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,Out& out,Counts& c,const SliceRunIndex* run_index=nullptr)const;
+ template<class Out,class Feed>void slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,U previous_rank,U rank_floor,U rank_hi,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const;
+ template<class Out>void slice_small_state(const SliceCutState& st,U job_index,const Slot* slot,U take,U& previous_rank,Out& out,Counts& c,U& emitted)const;
+ template<class Out>void slice_run_emit(U job_index,Span key,U known,U h0,U rank_lo,U rank_hi,U previous_rank,U take,const SliceRunIndex& index,U offset,U count,Out& out,Counts& c,U& emitted)const;
+ U side_for_key(Span key,U known,U p,U h,uint8_t* out,Counts& c)const;
  // Lab work accounting: descriptors/successors examined while building seeds
  // or emitting a slice.  Production control/direct paths never update these.
- mutable U slice_work_desc=0,slice_work_marks=0,slice_work_rows=0,slice_work_emit=0,slice_seed_rows_scanned=0,slice_seed_desc=0;
+ mutable U slice_work_desc=0,slice_work_marks=0,slice_work_rows=0,slice_work_emit=0;
+ mutable U slice_work_successor_probes=0,slice_work_run_probes=0,slice_work_run_ranks=0;
+ mutable U slice_seed_rows_scanned=0,slice_seed_desc=0;
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
   return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobs::RESIDENT)*sizeof(Job)+(2<<20);}
  // PFP rows: the rank view, page locator and tie bitmap are regular file
