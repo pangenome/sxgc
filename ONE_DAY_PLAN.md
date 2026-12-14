@@ -754,3 +754,33 @@ separate private `xsa range-native` command is proof machinery, not a
 second public product surface. Context still uses raw `XSA_M20_LOOKUPS=direct`
 random lookups; bounded streamed sideband remains a separate requirement.
 
+
+## Range-native scheduler checkpoint (append)
+
+The shared route/planner barrier has been removed in the private proof: the
+exact 1 GB container still matches `5aa10...`, route builds are constant, Wires
+and final each expand backend jobs once, no whole boundary job is re-expanded,
+and no row/sideband/transport/runs files exist. The work-conserving Wires
+queue then removed lane-batch barriers; final group execution uses a
+credit-driven slot pool with per-group data sockets and a dynamic worker
+pool. The current private checkpoint is `a478a0f2`.
+
+At 1 GB, Wires expansion reaches about 14.5 busy lanes of 16; complete Wires
+is 189.87 s / 1,889.91 CPU-s, final groups 196.36-203.75 s / 2.30-2.31k
+CPU-s, and total 583.64-591.77 s / 6.00-6.05k CPU-s. The 16-context sliding
+window is within 1.4% of all-64 wall; group slots are reused on completion,
+not on a batch boundary. Exact Wires, carries, groups, containers,
+corruption/refusal and partial-group recovery are retained.
+
+**This is still not a one-day or default result.** The ordinary direct
+range-summary route was 159.61 s / 4,765.25 CPU-s and still materializes row
+artifacts; the no-row route is slower in absolute wall and uses more CPU.
+Remaining causes are explicit: a serial 29.64 s Wires scan/combine (plus
+75.76 s of worker slot-wait in that phase), whole-group final work assignment
+and its per-group cost imbalance/context coupling, three route builds, and
+random-access `XSA_M20_LOOKUPS=direct` contexts. The next required shape is
+one global ordered job/tile stream for final generation too, with exact
+demultiplexing into per-group consumers, rather than assigning whole groups
+to lanes. That must preserve exact bytes and bounded concurrency before the
+1 GB gate is repeated. No 10 GB launch and no public default follows.
+
