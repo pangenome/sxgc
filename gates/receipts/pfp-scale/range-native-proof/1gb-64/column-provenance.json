@@ -1,0 +1,67 @@
+{
+  "source": "/tmp/cols1g",
+  "canonical_reference": "/tmp/main-direct-rs-1g.BUJ3sK/scratch/.xsa-pfp-88afe00515761d2a/columns",
+  "canonical_journal": "gates/receipts/pfp-scale/parallel-row-wave-pipeline/main-verify-1g-rs/checkpoint.journal",
+  "raw": {
+    "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+    "bytes": 1000000665,
+    "sha256": "c382daa53d0e66fdc921c32d356961b7e8189ceee0a435bb3b66e06b203ebb61"
+  },
+  "map": {
+    "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map/seps.bin",
+    "bytes": 683256,
+    "sha256": "98b15b62d092a44044a0ce3b9895d648a1681f392cfff22cbfe348fa6f874f04"
+  },
+  "columns": {
+    "histogram": {
+      "path": "/tmp/cols1g/histogram",
+      "bytes": 2048,
+      "sha256": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+      "canonical_sha256": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+      "canonical_bytes": 2048,
+      "matches_canonical_journal": true,
+      "byte_identical_to_main_direct_scratch": true,
+      "same_inode_as_bench1g": true
+    },
+    "parse.u64": {
+      "path": "/tmp/cols1g/parse.u64",
+      "bytes": 254272208,
+      "sha256": "1edd2abad3e0d74e67f8ebcf8b9f428e63708c2e8a5430e391ead5af1cd109f8",
+      "canonical_sha256": "1edd2abad3e0d74e67f8ebcf8b9f428e63708c2e8a5430e391ead5af1cd109f8",
+      "canonical_bytes": 254272208,
+      "matches_canonical_journal": true,
+      "byte_identical_to_main_direct_scratch": true,
+      "same_inode_as_bench1g": true
+    },
+    "phrases.ref": {
+      "path": "/tmp/cols1g/phrases.ref",
+      "bytes": 608079816,
+      "sha256": "efa0e6dbec1d110e4dfea8ef24462ebe8aff811f878c0981b5b64b086aa0e994",
+      "canonical_sha256": "efa0e6dbec1d110e4dfea8ef24462ebe8aff811f878c0981b5b64b086aa0e994",
+      "canonical_bytes": 608079816,
+      "matches_canonical_journal": true,
+      "byte_identical_to_main_direct_scratch": true,
+      "same_inode_as_bench1g": true
+    },
+    "vocab": {
+      "path": "/tmp/cols1g/vocab",
+      "bytes": 1343565825,
+      "sha256": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815",
+      "canonical_sha256": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815",
+      "canonical_bytes": 1343565825,
+      "matches_canonical_journal": true,
+      "byte_identical_to_main_direct_scratch": true,
+      "same_inode_as_bench1g": true
+    },
+    "inverse": {
+      "path": "/tmp/cols1g/inverse",
+      "bytes": 254272208,
+      "sha256": "890855062487130f8552d040e76620d8f4209935988bd502fe3c2a7d3e9ef658",
+      "canonical_sha256": "890855062487130f8552d040e76620d8f4209935988bd502fe3c2a7d3e9ef658",
+      "canonical_bytes": 254272208,
+      "matches_canonical_journal": true,
+      "byte_identical_to_main_direct_scratch": true,
+      "same_inode_as_bench1g": true
+    }
+  }
+}

@@ -60,6 +60,7 @@ def time_fields(path):
         "user_s": grab(r"User time \(seconds\): ([0-9.]+)"),
         "sys_s": grab(r"System time \(seconds\): ([0-9.]+)"),
         "max_rss_kib": grab(r"Maximum resident set size \(kbytes\): ([0-9]+)"),
+        "fs_inputs": grab(r"File system inputs: ([0-9]+)"),
         "fs_outputs": grab(r"File system outputs: ([0-9]+)"),
     }
 
@@ -78,6 +79,8 @@ def main():
     ap.add_argument("--grant", type=int, default=1 << 30)
     ap.add_argument("--cap", type=int, default=1 << 30)
     ap.add_argument("--groups", type=int, default=4)
+    ap.add_argument("--stage-concurrency", type=int, default=0,
+                    help="concurrent Wires/final executors (default: groups)")
     ap.add_argument("--expected-sha", default=PIN)
     ap.add_argument("--expected-size", type=int, default=SIZE)
     a = ap.parse_args()
@@ -110,6 +113,7 @@ def main():
     n, jobs, groups = plan_groups(plan)
     assert n == a.raw.stat().st_size
     G = len(groups)
+    stage_concurrency = max(1, min(G, a.stage_concurrency or G))
 
     # Wires scan: independent range jobs, each re-expands its group once.
     def scan(g):
@@ -125,7 +129,7 @@ def main():
         return wd
 
     scan_wall0 = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=G) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=stage_concurrency) as pool:
         scan_dirs = list(pool.map(scan, range(G)))
     scan_wall = time.monotonic() - scan_wall0
 
@@ -233,7 +237,7 @@ def main():
         return g, tail_path, wd
 
     final_wall0 = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=G) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=stage_concurrency) as pool:
         results = list(pool.map(execute, range(G)))
     final_wall = time.monotonic() - final_wall0
     results.sort()
@@ -300,7 +304,9 @@ def main():
         "groups": groups,
         "plan": {"jobs": jobs, "bytes": plan.stat().st_size,
                  "sha256": sha(plan), "scan": time_fields(a.work / "plan.time")},
+        "stage_concurrency": stage_concurrency,
         "wire_scan_parallel_wall_s": scan_wall,
+        "io_accounting": "GNU time ru_inblock/ru_oublock, 512-byte units; bytes fields are units*512",
         "final_parallel_wall_s": final_wall,
         "total_wall_s": time.monotonic() - t0,
         "scan": [],
@@ -322,6 +328,19 @@ def main():
                                  "gen": time_fields(a.work / f"final-{g}" / "gen.time"),
                                  "context": time_fields(a.work / f"final-{g}" / "context.time"),
                                  "writer": time_fields(a.work / f"final-{g}" / "writer.time")})
+    def add_io_bytes(obj):
+        if isinstance(obj, dict):
+            for key in list(obj):
+                value = obj[key]
+                if key in ("fs_inputs", "fs_outputs") and isinstance(value, str) and value.isdigit():
+                    obj[key + "_512_units"] = int(value)
+                    obj[key + "_bytes"] = int(value) * 512
+                else:
+                    add_io_bytes(value)
+        elif isinstance(obj, list):
+            for value in obj:
+                add_io_bytes(value)
+    add_io_bytes(metrics)
     (a.proof / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(f"PASS range-native 100MB sha256={digest} bytes={size} groups={G} files={len(entries)}")
     print(f"PLAN jobs={jobs} bytes={plan.stat().st_size} sha256={sha(plan)}")

@@ -24,6 +24,7 @@ mod lcpruns;
 mod agc_adapter;
 mod build;
 mod build_pfp;
+mod range_native;
 mod chain;
 mod scratchgov;
 mod bundle;
@@ -519,6 +520,8 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
         Some("range-fold") if args.len() >= 4 => build_pfp::fold_command(&args[1..])
             .unwrap_or_else(|e| die(&format!("range-fold: {e}"))),
+        Some("range-native") => range_native::command(&args[1..])
+            .unwrap_or_else(|e| die(&format!("range-native: {e}"))),
         // Private measurement: exact depth-8/9 context-byte census of rows.
         Some("ctx-census") => build_pfp::census::run(&args[1..])
             .unwrap_or_else(|e| die(&format!("ctx-census: {e}"))),

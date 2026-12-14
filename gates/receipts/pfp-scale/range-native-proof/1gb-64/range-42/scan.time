@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/range_native_new wire /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rn1g-work/columns 8 4294967296 4294967296 /tmp/rn1g-work/range-plan.bin 42 /tmp/rn1g-work/scan-42/scan.bin"
+	User time (seconds): 419.16
+	System time (seconds): 8.93
+	Percent of CPU this job got: 458%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:33.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5174212
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 157190
+	Minor (reclaiming a frame) page faults: 1721003
+	Voluntary context switches: 1057
+	Involuntary context switches: 661
+	Swaps: 0
+	File system inputs: 752
+	File system outputs: 1500192
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/range_native_new segtest-all /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/rn-final-work/columns 8 1073741824 1073741824 /tmp/rn-final-work/range-plan.bin"
+	User time (seconds): 248.54
+	System time (seconds): 1.33
+	Percent of CPU this job got: 104%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:58.64
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1142056
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 14146
+	Minor (reclaiming a frame) page faults: 468643
+	Voluntary context switches: 162
+	Involuntary context switches: 302
+	Swaps: 0
+	File system inputs: 112
+	File system outputs: 170664
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

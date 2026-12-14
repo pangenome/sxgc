@@ -1,0 +1,5 @@
+PFP_POSTING_NOTE wire=1266536200 posting_cap=1073741824 over=192794376
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=6 want=65536
+PFP_PAYLOAD path=/tmp/rn1g-work/scan-63/postings fresh_name=0 extent=1266536200
+PFP_ROWS_FLOOR phase=route anonymous_bytes=326912 view_controls=4320 stripes=448 bands=21888 layouts=291840 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+raw_rank_view64 refused: short posting write

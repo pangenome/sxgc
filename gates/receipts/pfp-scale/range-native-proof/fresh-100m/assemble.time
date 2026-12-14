@@ -1,0 +1,23 @@
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-ddd42fcc-763c-4d84-bad6-a1ff8ce25485-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-u9geu9vz/bundle/xsa_finish --assemble /tmp/rn-a-fresh/index /tmp/rn-a-fresh/final-0/group /tmp/rn-a-fresh/final-1/group /tmp/rn-a-fresh/final-2/group /tmp/rn-a-fresh/final-3/group --carry /tmp/rn-a-fresh/final-0/carry --carry /tmp/rn-a-fresh/final-1/carry --carry /tmp/rn-a-fresh/final-2/carry --carry /tmp/rn-a-fresh/final-3/carry --chi /tmp/rn-a-fresh/final-0/chi --chi /tmp/rn-a-fresh/final-1/chi --chi /tmp/rn-a-fresh/final-2/chi --chi /tmp/rn-a-fresh/final-3/chi --grant 1073741824 --chi-union /tmp/rn-a-fresh/chi.union --trailer /tmp/rn-a-fresh/trailer"
+	User time (seconds): 3.86
+	System time (seconds): 0.70
+	Percent of CPU this job got: 218%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 261072
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 77501
+	Voluntary context switches: 742
+	Involuntary context switches: 31
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 663040
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

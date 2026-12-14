@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/prodbin/xsa_finish --from-rows /tmp/rn1g-work/columns/histogram /tmp/rn1g-work/final-54/scratch /tmp/rn1g-work/final-54/group --rows 844440523:860387564 --carry-out /tmp/rn1g-work/final-54/carry --chi-fragment /tmp/rn1g-work/final-54/chi --carry-in /tmp/rn1g-work/carries/carry.54 --end-boundary fresh"
+	User time (seconds): 1.19
+	System time (seconds): 0.11
+	Percent of CPU this job got: 1%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:44.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3380
+	Voluntary context switches: 250
+	Involuntary context switches: 19
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 62000
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

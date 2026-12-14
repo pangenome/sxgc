@@ -126,6 +126,10 @@ run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/lift.cpp', '-o', bundle/'p
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'rolling/parse64.cpp', '-o', bundle/'stream_rank', env=env)
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/rows.cpp',
     '-lcrypto', '-o', bundle/'pfp_rows', env=env)
+# Private range-native execution core.  It embeds the same pfp_rows source;
+# the xsa command supplies plan/wires/exec and keeps orchestration in Rust.
+run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/range_native.cpp',
+    '-lcrypto', '-o', bundle/'range_native', env=env)
 # Pieces gate (check_pieces): C, no deps. Replaces the Python M2 checker
 # (struct.unpack over GB-scale columns, 58s at 100MB, RAM = full columns);
 # streams band-by-band so it stays O(band) at pile scale.
