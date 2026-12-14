@@ -269,3 +269,33 @@ requires the K=1 plan and compares the complete stream against the existing
   synthetic exact/dense-tie coverage and sanitizer evidence.
 * `seam-test.stdout`, `sample-rows.stdout`, `range-native-journal.stdout`,
   `range-native-cancel.stdout` — existing private regression oracles.
+
+## Successor-range follow-up: dense/exact scans removed
+
+`successor-select/` records the next checkpoint. The proposed monotonic
+successor orientation was verified, a range-restricted binary-search add path
+was made exact for ordinary/exact/sideband/boundary slices, and a one-time
+union-run index removed the remaining dense/exact descriptor walk.
+
+On the 100 MB job-17 dense counterexample (10,194 rows, 6,545 descriptors), a
+one-row slice now uses 0 descriptors, 0 successor rows, 0 Marks inserts and
+9 run probes; a 5,097-row half-group slice uses 0 descriptors, 0 successor
+rows, 0 Marks inserts, 142 run probes and 5,097 emitted ranks. The run index
+is 260 entries / 4,160 bytes, built once from 10,194 Marks inserts. Across
+the plan, dense ordinary runs are 2,176,865 (34.8 MB) and exact runs 26,557
+(425 KB); the descriptor-code hybrid bound is 21.9 MB and 0.35 MB. K=1/4/16/64
+and synthetic fuzz oracle matrix passes with both the run path and a
+restricted descriptor-walk fallback. The full K=1 100 MB stream remains
+byte-identical to `exec-all`.
+
+Independent integration is still not claimed, but the blocker is now isolated
+from dense/exact enumeration. It is the ordinary group order itself:
+85,107,405 groups (82,004,953 singleton) at 100 MB. A descriptor-code hybrid
+index for all ordinary groups is 769,329,312 bytes, which is descriptor-bounded
+but is still an O(rows) row-order permutation, not compact cut state. The
+follow-up's no-row-permutation constraint therefore stops integration before
+Wires/context work. See `successor-select/README.md` for the work counters,
+size accounting, adaptive run/descriptor-code bound, and exact remaining
+missing representation.
+
+No 1 GB run, defaults, 10 GB, or Pile work was started.

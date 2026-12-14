@@ -204,3 +204,15 @@ O(slice) work without a new successor-rank/order select index. Full order is
 No 1 GB run was launched. See `slice-primitive/README.md` for the measured
 counterexample, state-size accounting, reproduction commands, and the precise
 index required to unblock independent ranges.
+
+## Successor-select follow-up
+
+`slice-primitive/successor-select/` resolves the dense/exact successor-range
+enumeration blocker: a range-restricted binary-search add path plus a one-time
+union-run index reduces one-row dense/exact slices to zero descriptor visits,
+zero successor-row scans and zero Marks inserts (run probes/ranks only), with
+full K=1/4/16/64 byte/sideband oracle equality. The remaining integration
+blocker is isolated: 85.1M ordinary groups (82.0M singleton) would require
+row-order descriptor metadata (769 MB descriptor-code hybrid at 100 MB), which
+is rejected as an O(rows) row permutation rather than compact cut state. No
+independent executor or 1 GB run was claimed.
