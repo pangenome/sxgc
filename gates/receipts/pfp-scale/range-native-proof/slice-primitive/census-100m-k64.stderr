@@ -1,0 +1,83 @@
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=9 want=65536
+PFP_PAYLOAD path=/tmp/slice-work/final-k64/postings.census fresh_name=0 extent=105817784
+PFP_ROWS_FLOOR phase=route anonymous_bytes=66848 view_controls=4320 stripes=448 bands=3744 layouts=49920 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=103872 view_controls=4320 stripes=448 bands=4032 layouts=53760 histogram=32896 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=106688 view_controls=4320 stripes=448 bands=4224 layouts=56320 histogram=32896 extent_map=64 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=108128 view_controls=4320 stripes=448 bands=4320 layouts=57600 histogram=32896 extent_map=128 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=110944 view_controls=4320 stripes=448 bands=4512 layouts=60160 histogram=32896 extent_map=192 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=113760 view_controls=4320 stripes=448 bands=4704 layouts=62720 histogram=32896 extent_map=256 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=1474417 target=1387661 max_child=1377087 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=129664 view_controls=4320 stripes=448 bands=5760 layouts=77440 histogram=32896 extent_map=384 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=151744 view_controls=4320 stripes=448 bands=7296 layouts=97920 histogram=32896 extent_map=448 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=195840 view_controls=4320 stripes=448 bands=10368 layouts=138880 histogram=32896 extent_map=512 encoder_decode=8416 grant=1073741824
+PFP_RADIX w=8 buckets=19895 ranges=92 max_bucket=1383700 depth_passes=7 grant=1073741824 dictionary=2689467 census_bytes=207064082 census_s=0.427028 refined_offsets=16195051 census_posting_bytes=16632880 posting_extent=109244568 posting_peak=109244568 source=rank_view_heads root_offsets=95434516 root_census_s=0.230445 census_unit=logical_key_bytes max_depth_used=8 multiword_buckets=1 target=1387661
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=7214060 view_controls=4320 stripes=448 bands=4416 layouts=58880 planner=2359296 pipes=591808 radix=4194304 minimum_slots=48 tile_controls=540 grant=1073741824
+SLICE_CENSUS_JOB job=7 band=7 d=87635 rows=97023 order_bytes=2103240 boundary=1 exact=0
+SLICE_CENSUS_JOB job=11 band=11 d=174470 rows=192299 order_bytes=4187280 boundary=1 exact=0
+SLICE_CENSUS_JOB job=14 band=14 d=1379628 rows=1445640 order_bytes=33111072 boundary=1 exact=0
+SLICE_CENSUS_JOB job=15 band=15 d=116316 rows=126351 order_bytes=2791584 boundary=1 exact=0
+SLICE_CENSUS_JOB job=17 band=17 d=1029776 rows=1076591 order_bytes=24714624 boundary=1 exact=0
+SLICE_CENSUS_JOB job=19 band=19 d=1225429 rows=1269249 order_bytes=29410296 boundary=1 exact=0
+SLICE_CENSUS_JOB job=20 band=20 d=882018 rows=914841 order_bytes=21168432 boundary=1 exact=0
+SLICE_CENSUS_JOB job=21 band=21 d=1274275 rows=1324632 order_bytes=30582600 boundary=1 exact=0
+SLICE_CENSUS_JOB job=23 band=23 d=1177856 rows=1225695 order_bytes=28268544 boundary=1 exact=0
+SLICE_CENSUS_JOB job=24 band=24 d=468025 rows=486286 order_bytes=11232600 boundary=1 exact=0
+SLICE_CENSUS_JOB job=26 band=26 d=1386396 rows=1462702 order_bytes=33273504 boundary=1 exact=0
+SLICE_CENSUS_JOB job=27 band=27 d=1382566 rows=1435036 order_bytes=33181584 boundary=1 exact=0
+SLICE_CENSUS_JOB job=28 band=28 d=1385715 rows=1470401 order_bytes=33257160 boundary=1 exact=0
+SLICE_CENSUS_JOB job=29 band=29 d=1385248 rows=1459136 order_bytes=33245952 boundary=1 exact=0
+SLICE_CENSUS_JOB job=30 band=30 d=1384283 rows=1470172 order_bytes=33222792 boundary=1 exact=0
+SLICE_CENSUS_JOB job=31 band=31 d=1378335 rows=1470382 order_bytes=33080040 boundary=1 exact=0
+SLICE_CENSUS_JOB job=32 band=32 d=1368207 rows=1459666 order_bytes=32836968 boundary=1 exact=0
+SLICE_CENSUS_JOB job=33 band=33 d=1378472 rows=1477642 order_bytes=33083328 boundary=1 exact=0
+SLICE_CENSUS_JOB job=34 band=34 d=1351552 rows=1425542 order_bytes=32437248 boundary=1 exact=0
+SLICE_CENSUS_JOB job=35 band=35 d=1089249 rows=1140515 order_bytes=26141976 boundary=1 exact=0
+SLICE_CENSUS_JOB job=37 band=37 d=983304 rows=1024426 order_bytes=23599296 boundary=1 exact=0
+SLICE_CENSUS_JOB job=38 band=38 d=1306601 rows=1367031 order_bytes=31358424 boundary=1 exact=0
+SLICE_CENSUS_JOB job=39 band=39 d=1230220 rows=1293437 order_bytes=29525280 boundary=1 exact=0
+SLICE_CENSUS_JOB job=41 band=41 d=388218 rows=410355 order_bytes=9317232 boundary=1 exact=0
+SLICE_CENSUS_JOB job=42 band=42 d=1386223 rows=1443067 order_bytes=33269352 boundary=1 exact=0
+SLICE_CENSUS_JOB job=44 band=44 d=1325113 rows=1382162 order_bytes=31802712 boundary=1 exact=0
+SLICE_CENSUS_JOB job=45 band=45 d=879979 rows=913135 order_bytes=21119496 boundary=1 exact=0
+SLICE_CENSUS_JOB job=46 band=46 d=1009842 rows=1063192 order_bytes=24236208 boundary=1 exact=0
+SLICE_CENSUS_JOB job=48 band=48 d=1089939 rows=1142867 order_bytes=26158536 boundary=1 exact=0
+SLICE_CENSUS_JOB job=49 band=49 d=1025634 rows=1070416 order_bytes=24615216 boundary=1 exact=0
+SLICE_CENSUS_JOB job=50 band=50 d=1380411 rows=1445053 order_bytes=33129864 boundary=1 exact=0
+SLICE_CENSUS_JOB job=51 band=51 d=1365368 rows=1429375 order_bytes=32768832 boundary=1 exact=0
+SLICE_CENSUS_JOB job=52 band=52 d=1386578 rows=1449817 order_bytes=33277872 boundary=1 exact=0
+SLICE_CENSUS_JOB job=54 band=54 d=1240774 rows=1294230 order_bytes=29778576 boundary=1 exact=0
+SLICE_CENSUS_JOB job=55 band=55 d=1380901 rows=1444902 order_bytes=33141624 boundary=1 exact=0
+SLICE_CENSUS_JOB job=56 band=56 d=1095217 rows=1148965 order_bytes=26285208 boundary=1 exact=0
+SLICE_CENSUS_JOB job=57 band=57 d=1252127 rows=1305446 order_bytes=30051048 boundary=1 exact=0
+SLICE_CENSUS_JOB job=59 band=59 d=1291901 rows=1351240 order_bytes=31005624 boundary=1 exact=0
+SLICE_CENSUS_JOB job=60 band=60 d=1370672 rows=1437529 order_bytes=32896128 boundary=1 exact=0
+SLICE_CENSUS_JOB job=61 band=61 d=1200382 rows=1257008 order_bytes=28809168 boundary=1 exact=0
+SLICE_CENSUS_JOB job=62 band=62 d=1246322 rows=1303826 order_bytes=29911728 boundary=1 exact=0
+SLICE_CENSUS_JOB job=63 band=63 d=680704 rows=717040 order_bytes=16336896 boundary=1 exact=0
+SLICE_CENSUS_JOB job=65 band=65 d=1387103 rows=1449449 order_bytes=33290472 boundary=1 exact=0
+SLICE_CENSUS_JOB job=66 band=66 d=1350989 rows=1412860 order_bytes=32423736 boundary=1 exact=0
+SLICE_CENSUS_JOB job=67 band=67 d=1338792 rows=1398441 order_bytes=32131008 boundary=1 exact=0
+SLICE_CENSUS_JOB job=68 band=68 d=1349553 rows=1413301 order_bytes=32389272 boundary=1 exact=0
+SLICE_CENSUS_JOB job=70 band=70 d=1040178 rows=1087085 order_bytes=24964272 boundary=1 exact=0
+SLICE_CENSUS_JOB job=71 band=71 d=1376804 rows=1437151 order_bytes=33043296 boundary=1 exact=0
+SLICE_CENSUS_JOB job=72 band=72 d=997456 rows=1049244 order_bytes=23938944 boundary=1 exact=0
+SLICE_CENSUS_JOB job=73 band=73 d=1354248 rows=1414650 order_bytes=32501952 boundary=1 exact=0
+SLICE_CENSUS_JOB job=75 band=75 d=1322056 rows=1389817 order_bytes=31729344 boundary=1 exact=0
+SLICE_CENSUS_JOB job=76 band=76 d=463312 rows=486194 order_bytes=11119488 boundary=1 exact=0
+SLICE_CENSUS_JOB job=78 band=78 d=1180971 rows=1236308 order_bytes=28343304 boundary=1 exact=0
+SLICE_CENSUS_JOB job=79 band=79 d=887832 rows=928998 order_bytes=21307968 boundary=1 exact=0
+SLICE_CENSUS_JOB job=80 band=80 d=765019 rows=803533 order_bytes=18360456 boundary=1 exact=0
+SLICE_CENSUS_JOB job=82 band=82 d=1021935 rows=1073588 order_bytes=24526440 boundary=1 exact=0
+SLICE_CENSUS_JOB job=83 band=83 d=1382797 rows=1442707 order_bytes=33187128 boundary=1 exact=0
+SLICE_CENSUS_JOB job=84 band=84 d=19061 rows=20547 order_bytes=457464 boundary=1 exact=0
+SLICE_CENSUS_JOB job=86 band=86 d=1347139 rows=1414675 order_bytes=32331336 boundary=1 exact=0
+SLICE_CENSUS_JOB job=88 band=88 d=1302656 rows=1355946 order_bytes=31263744 boundary=1 exact=0
+SLICE_CENSUS_JOB job=89 band=89 d=1384479 rows=1445510 order_bytes=33227496 boundary=1 exact=0
+SLICE_CENSUS_JOB job=90 band=90 d=1387408 rows=1462080 order_bytes=33297792 boundary=1 exact=0
+SLICE_CENSUS_JOB job=91 band=91 d=568288 rows=587238 order_bytes=13638912 boundary=1 exact=0
+SLICE_CENSUS_TOTAL jobs=92 exact_jobs=0 order_calls=92 d=95434516 rows=100000503 order_bytes=2290428384 max_job_order_bytes=33303216 plan_bytes=19896
+SLICE_CENSUS_BOUNDARY jobs=63 d=70049957 rows=73433642 order_bytes=1681198968
+SLICE_CENSUS_GROUPS singleton=82004953 small_union=2997238 large_union=105214 max_union_rows=10194 max_union_desc=6545 max_union_job=17 max_union_group=107014 max_union_desc_any=6545 max_union_desc_rows=10194 max_union_desc_job=17 exact_candidates=92 max_exact_d=6545 max_exact_rows=10194
+SLICE_COUNTEREXAMPLE_ORDINARY job=17 cut=134474 job_rows=1076591 group_rows=10194 group_desc=6545 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+SLICE_COUNTEREXAMPLE_EXACT job=17 cut=5097 job_d=6545 job_rows=10194 slice_rows=1 desc_scanned=6545 successor_rows_scanned=10194 marks_inserted=5097
+RANGE_NATIVE_SELF wall_s=174.679622 user_s=172.443923 sys_s=13.247073 maxrss_kib=1396076 read_bytes=0 write_bytes=70615040

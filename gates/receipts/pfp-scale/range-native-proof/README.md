@@ -181,3 +181,26 @@ re-expands full intersecting jobs, so it cannot be the final independent-range
 implementation.  Until that slice primitive is implemented and passes the
 existing 100 MB/1 GB, journal, recovery, Wires, and container oracles, work
 must not claim independent range execution or move to 10 GB/defaults.
+
+## Row-addressable slice primitive checkpoint
+
+`slice-primitive/` contains the exact row-slice lab primitive and its negative
+compact-state result. `Emit::slice_seed`/`slice_emit` reproduce arbitrary job
+row intervals byte-for-byte against `expand_interval`/`FilterSink`, including
+complete Row+sideband bytes, exact jobs, dense ties, first/last/middle/boundary
+cuts, K=1/4/16/64, and chained continuation. The full K=1 100 MB slice stream
+is also byte-identical to the independent `range_native exec-all` row wire
+(1,200,006,048 bytes, SHA-256
+`a22b816a6fec53658ba9020e8bf36ad2eec1368c6f1aa9b8e8a4413e3dd073a3`).
+
+The checkpoint does **not** claim independent range execution. It proves the
+remaining representation gap: ordinary jobs still need the ordered slot array
+(2,290,428,384 bytes at 100 MB), and one-row slices inside a real dense tie
+still scan 6,545 descriptors and 10,194 successor rows even when order is
+supplied; exact jobs likewise scan every candidate descriptor. The compact
+424-byte cut state/872-byte interval seed is exact but not sufficient for
+O(slice) work without a new successor-rank/order select index. Full order is
+22.5 GB by metadata arithmetic at 1 GB, so it is rejected as the final shape.
+No 1 GB run was launched. See `slice-primitive/README.md` for the measured
+counterexample, state-size accounting, reproduction commands, and the precise
+index required to unblock independent ranges.

@@ -1,0 +1,58 @@
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=9 want=65536
+PFP_PAYLOAD path=/tmp/slice-work/postings.fuzz fresh_name=0 extent=721320
+PFP_ROWS_FLOOR phase=route anonymous_bytes=13400 view_controls=3648 stripes=56 bands=480 layouts=800 histogram=0 extent_map=0 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=18152 view_controls=3648 stripes=56 bands=720 layouts=1200 histogram=4112 extent_map=0 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=18600 view_controls=3648 stripes=56 bands=864 layouts=1440 histogram=4112 extent_map=64 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=19688 view_controls=3648 stripes=56 bands=1248 layouts=2080 histogram=4112 extent_map=128 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=20200 view_controls=3648 stripes=56 bands=1440 layouts=2400 histogram=4112 extent_map=128 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=21240 view_controls=3648 stripes=56 bands=1824 layouts=3120 histogram=4112 extent_map=64 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=23208 view_controls=3648 stripes=56 bands=2592 layouts=4320 histogram=4112 extent_map=64 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=23272 view_controls=3648 stripes=56 bands=2592 layouts=4320 histogram=4112 extent_map=128 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=23336 view_controls=3648 stripes=56 bands=2592 layouts=4320 histogram=4112 extent_map=192 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=27432 view_controls=3648 stripes=56 bands=4128 layouts=6880 histogram=4112 extent_map=192 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=35560 view_controls=3648 stripes=56 bands=7200 layouts=12000 histogram=4112 extent_map=128 encoder_decode=8416 grant=4194304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=35624 view_controls=3648 stripes=56 bands=7200 layouts=12000 histogram=4112 extent_map=192 encoder_decode=8416 grant=4194304
+PFP_RADIX w=4 buckets=84 ranges=83 max_bucket=12544 depth_passes=3 grant=4194304 dictionary=29924 census_bytes=3960106 census_s=0.079501 refined_offsets=1980053 census_posting_bytes=1633160 posting_extent=1135328 posting_peak=1181608 source=rank_view_heads root_offsets=990028 root_census_s=0.003645 census_unit=logical_key_bytes max_depth_used=4 multiword_buckets=0 target=12832
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=2972056 view_controls=3648 stripes=56 bands=3984 layouts=6640 planner=2359296 pipes=73976 radix=524288 minimum_slots=48 tile_controls=120 grant=4194304
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=0 descriptors=56 rows=59 slots=25444 rank_passes=1 max_pass_rows=59
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=3 descriptors=57 rows=63 slots=25444 rank_passes=1 max_pass_rows=63
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=8 descriptors=54 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=11 descriptors=47 rows=61 slots=25444 rank_passes=1 max_pass_rows=61
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=20 descriptors=60 rows=60 slots=25444 rank_passes=1 max_pass_rows=60
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=21 descriptors=62 rows=64 slots=25444 rank_passes=1 max_pass_rows=64
+SLICE_STATE cut_state_bytes=424 seed_bytes=872 cut_states=173 seed_records=195 cut_state_total=73352 seed_total=170040 slot_bytes=24 marks_bytes_per_lane=4280 order_arena_bytes=1221312 slots=25444 parse_ranks=33558
+SLICE_ORDER jobs=12 order_calls=12 order_slots=147323 order_bytes=3535752 max_job_order_bytes=301056
+SLICE_ORACLE intervals=267 exact_intervals=72 oracle_expansions=282 oracle_expanded_rows=2591531 slice_rows=189573 chains=12
+SLICE_WORK max_descriptors_per_slice=1978 max_marks_inserts_per_slice=1015 max_emitted_rows_per_slice=12598 max_seed_rows_scanned_per_job=155 exact_candidates=6 boundary_jobs=3 selected_jobs=12
+SLICE_TEST PASS jobs=12 intervals=267 exact=72 rows=189573 cut_state_bytes=424 seed_bytes=872
+RANGE_NATIVE_SELF wall_s=1.009377 user_s=0.978732 sys_s=0.034990 maxrss_kib=20480 read_bytes=0 write_bytes=1769472
