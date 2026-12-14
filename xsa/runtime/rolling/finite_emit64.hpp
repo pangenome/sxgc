@@ -11,12 +11,45 @@ namespace finiteemit {
 // One arena record: the representative's first bytes past the band's known
 // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
 // bytes is what the row planner already reserves per descriptor slot.
-struct Slot {U k1=0,k2=0,code=0;};   // 16 bytes of representative key + the code
+struct Slot {U k1=0,k2=0,code=0;};   // 24 bytes: 16 representative key bytes + the code
 struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;
  // LCP sideband byte provenance. slot = already materialized in the sort key;
  // common = the job's one shared prefix; key = an additional vocab-key byte.
  U side_rows=0,side_bytes=0,side_slot=0,side_common=0,side_key=0;
  double sort=0,gather=0,produce=0;finitecache::Stats order;};
+// Lab row-addressable slice state.  A cut is a position between two output
+// rows of one job.  The state is O(1) per cut, but it is deliberately honest
+// about the representation it still needs: ordinary jobs need their ordered
+// slot array, and exact/rank-window jobs need a candidate descriptor scan or a
+// successor-rank select index.  See finite_slice64.hpp.
+struct SliceCutState {
+ U at=0;                         // local job row offset of the cut
+ U group_first=0,group_end=0;    // ordered slot interval of the cut's key group
+ U group_row=0,group_rows=0;     // that group's first local row and row count
+ U skip=0;                       // rows of the group before the cut
+ U kind=0;                       // 0 end, 1 singleton, 2 small union, 3 marks union,
+                                 // 4 exact rank-window, 5 exact small union,
+                                 // 6 exact marks union
+ U known=0;                      // order()'s known prefix length for the job
+ Span prev{};                    // key before the group (job prev for group 0)
+ Span key{};                     // the cut group's key
+ U h0=0;                         // seam(prev,key), i.e. first row's LCP
+ U previous_rank=0;              // successor rank of the row before the cut
+ U rank_lo=0;                    // successor rank of the row at the cut (0 at job end)
+ U desc=0,off=0,z=0;             // singleton descriptor/offset/occurrence at cut
+ U streams=0;                    // small-union merge width at the cut
+ std::array<U,16> small{};       // small-union successor lists
+ std::array<unsigned,16> begin{},end{}; // merge cursors at the cut
+};
+struct SliceGroup {
+ U first=0,end=0,row=0,rows=0,kind=0; // kind 1 singleton, 2 union
+ Span key{};
+};
+struct SliceSeed {
+ U job=0;                         // backend job index
+ U row_lo=0,row_hi=0;            // local job row interval [lo,hi)
+ SliceCutState start{},end{};    // compact continuation state at both cuts
+};
 struct Emit {
  const Route& ix;const std::vector<U>* learned;Planner plan;const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
  unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,sort_cpu=0,stream_cpu=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
@@ -364,6 +397,18 @@ struct Emit {
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
  }
+ // Exact row-addressable slice lab API (definitions in finite_slice64.hpp).
+ // slice_cuts builds all requested cut states in one group/rank scan using the
+ // caller's already ordered slot array; it never calls order().
+ std::vector<SliceGroup> slice_groups(U job_index,const Job& job,const Slot* a)const;
+ std::vector<SliceCutState> slice_cuts(U job_index,const Job& job,const Slot* a,Span job_prev,const std::vector<U>& cuts,Marks& marks)const;
+ SliceSeed slice_seed(U job_index,const Job& job,const Slot* a,Span job_prev,Marks& marks,U lo,U hi)const;
+ template<class Out>void slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,Out& out,Counts& c)const;
+ template<class Out,class Feed>void slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,U previous_rank,U rank_floor,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const;
+ template<class Out>void slice_small_state(const SliceCutState& st,U job_index,const Slot* slot,U take,U& previous_rank,Out& out,Counts& c,U& emitted) const;
+ // Lab work accounting: descriptors/successors examined while building seeds
+ // or emitting a slice.  Production control/direct paths never update these.
+ mutable U slice_work_desc=0,slice_work_marks=0,slice_work_rows=0,slice_work_emit=0,slice_seed_rows_scanned=0,slice_seed_desc=0;
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
   return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobs::RESIDENT)*sizeof(Job)+(2<<20);}
  // PFP rows: the rank view, page locator and tie bitmap are regular file
@@ -661,3 +706,4 @@ struct Emit {
  void run(int sink,U max_slots,U grant,bool tiled=false,bool cache_order=false){prepare(max_slots,grant,tiled,cache_order);emit_to(sink,plan.jobs.size(),tiled);}
 };
 }
+#include "finite_slice64.hpp"

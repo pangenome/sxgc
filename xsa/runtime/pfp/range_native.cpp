@@ -645,8 +645,17 @@ struct FilterSink {
     U global, lo, hi;
     bool active;
     FilterSink(Consumer& c, U job_global, U lo_, U hi_) : consumer(c), global(job_global), lo(lo_), hi(hi_), active(true) {}
-    void put(finiteemit::Row r, const uint8_t*, U) {
-        if (global >= lo && global < hi) consumer.put(r);
+    void put(finiteemit::Row r, const uint8_t* bytes, U len) {
+        if (global >= lo && global < hi) {
+            // Exact row-byte oracle: a capture consumer that accepts the
+            // sideband sees the same bytes the production sink saw; legacy
+            // one-argument consumers keep their original behavior.
+            if constexpr (requires(Consumer& c, const finiteemit::Row& rr,
+                                   const uint8_t* b, U n) { c.put(rr, b, n); })
+                consumer.put(r, bytes, len);
+            else
+                consumer.put(r);
+        }
         ++global;
     }
     void put_byte(unsigned) { ++global; }
@@ -883,7 +892,7 @@ static void cmd_plan(const std::string& raw, const std::string& cols, U workers,
     p.h.vocab_bytes = file_size(cols + "/vocab");
     p.h.inverse_bytes = file_size(cols + "/inverse");
     p.h.workers = workers; p.h.grant = grant; p.h.cap = cap;
-    pfp::check(p.h.groups >= 2 && p.h.groups <= p.h.jobs, "range-native group count");
+    pfp::check(p.h.groups >= 1 && p.h.groups <= p.h.jobs, "range-native group count");
     p.jobs.resize(p.h.jobs);
     std::vector<U> row_at(p.h.jobs + 1, 0);
     for (U j = 0; j < p.h.jobs; ++j) {
@@ -1954,6 +1963,705 @@ static void cmd_segtest_all(const std::string& raw, const std::string& cols, U w
     }
 }
 
+// ---------------------------------------------------------------------------
+// Exact row-addressable slice lab tests.  These are private lab commands only;
+// they do not alter the production plan/exec path.
+struct SliceCapture {
+    std::vector<uint8_t> bytes;
+    U rows = 0;
+    void put(const finiteemit::Row& r, const uint8_t* side, U len) {
+        const auto* p = reinterpret_cast<const uint8_t*>(&r);
+        bytes.insert(bytes.end(), p, p + sizeof(r));
+        bytes.push_back(uint8_t(len));
+        if (len) bytes.insert(bytes.end(), side, side + len);
+        ++rows;
+    }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+    void finish() {}
+    void append(const SliceCapture& other) {
+        bytes.insert(bytes.end(), other.bytes.begin(), other.bytes.end());
+        rows += other.rows;
+    }
+    std::string digest() const {
+        viewproof::Sha h;
+        if (!bytes.empty()) h.put(bytes.data(), bytes.size());
+        return viewproof::hex(h.finish());
+    }
+    // The production row wire only: 12-byte Row records, without the lab's
+    // per-row sideband length tag.  This is directly comparable to
+    // `range_native exec-all` stdout.
+    std::string row_digest() const {
+        viewproof::Sha h;
+        size_t at = 0;
+        while (at < bytes.size()) {
+            pfp::check(at + sizeof(finiteemit::Row) < bytes.size(), "capture row extent");
+            h.put(bytes.data() + at, sizeof(finiteemit::Row));
+            at += sizeof(finiteemit::Row);
+            const U len = bytes[at++];
+            pfp::check(at + len <= bytes.size(), "capture sideband extent");
+            at += len;
+        }
+        return viewproof::hex(h.finish());
+    }
+};
+
+static bool same_slice_state(const finiteemit::SliceCutState& a,
+                             const finiteemit::SliceCutState& b) {
+    return a.at == b.at && a.group_first == b.group_first &&
+        a.group_end == b.group_end && a.group_row == b.group_row &&
+        a.group_rows == b.group_rows && a.skip == b.skip && a.kind == b.kind &&
+        a.known == b.known && a.prev.p == b.prev.p && a.prev.len == b.prev.len &&
+        a.prev.terminal == b.prev.terminal && a.key.p == b.key.p &&
+        a.key.len == b.key.len && a.key.terminal == b.key.terminal &&
+        a.h0 == b.h0 && a.previous_rank == b.previous_rank &&
+        a.rank_lo == b.rank_lo && a.desc == b.desc && a.off == b.off &&
+        a.z == b.z && a.streams == b.streams && a.small == b.small &&
+        a.begin == b.begin && a.end == b.end;
+}
+
+static void expand_job_interval_capture(Engine& e, U j, const finiteemit::Job& job,
+                                        const finiteemit::Span& prev, U lo, U hi,
+                                        SliceCapture& cap) {
+    finiteemit::Counts c;
+    e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+    FilterSink<SliceCapture> sink(cap, 0, lo, hi);
+    e.emit->expand<0>(j, job, e.arena.data(), prev, e.marks.at(0), sink, c, job.d);
+}
+
+// Find a real ordinary tie group that can be re-expressed as a standalone
+// exact Job with the same rows.  The Job record is production's own exact
+// representation; the route supplies a real dense-tie candidate instead of a
+// toy model.
+static bool find_exact_candidate(Engine& e, const Plan& p, U j,
+                                 const std::vector<finiteemit::SliceGroup>& groups,
+                                 U gi, finiteemit::Job& out,
+                                 finiteemit::Span& prev_out) {
+    const auto base = e.emit->plan.jobs[j];
+    const auto& g = groups[gi];
+    if (g.kind != 2 || g.rows < 2 || g.key.terminal || g.key.len <= 8) return false;
+    finiteemit::Job cand{};
+    cand.band = base.band;
+    cand.d = g.end - g.first;
+    cand.rows = g.rows;
+    cand.anchor = g.key;
+    cand.depth = g.key.len;
+    cand.lo = 0;
+    cand.hi = 0;
+    cand.filter = true;
+    cand.exact = true;
+    U count = 0, rows = 0;
+    bool equal = true;
+    try {
+        e.emit->plan.visit(cand, [&](U r, U, U, finiteemit::Span s) {
+            ++count;
+            rows += e.view->after_head(r) - r;
+            if (e.emit->cmp(s, g.key)) equal = false;
+        });
+    } catch (const std::exception&) {
+        return false;
+    }
+    if (count != cand.d || rows != cand.rows || !equal) return false;
+    out = cand;
+    prev_out = gi ? groups[gi - 1].key : p.jobs[j].prev_in;
+    return true;
+}
+
+static U env_u64(const char* name, U fallback) {
+    const char* s = std::getenv(name);
+    return s && *s ? pfp::number(s) : fallback;
+}
+
+static void cmd_slice_test(const std::string& raw, const std::string& cols, U workers,
+                           U grant, U cap, const std::string& plan_path,
+                           U trials, U seed) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    std::mt19937_64 rng(seed);
+    const bool full_stream = env_u64("RANGE_NATIVE_SLICE_FULL", 0) != 0;
+    U max_jobs = env_u64("RANGE_NATIVE_SLICE_MAX_JOBS",
+                         std::max<U>(12, p.groups.size()));
+    if (full_stream) max_jobs = p.jobs.size();
+    const U target_jobs = env_u64("RANGE_NATIVE_SLICE_TARGET_JOBS", 4);
+    const U exact_budget = env_u64("RANGE_NATIVE_SLICE_EXACT", 8);
+    std::vector<bool> boundary(p.jobs.size(), false), chosen(p.jobs.size(), false);
+    std::vector<U> selected;
+    auto choose = [&](U j) {
+        if (j < p.jobs.size() && !chosen[j]) { chosen[j] = true; selected.push_back(j); }
+    };
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const U jb = p.jobs[j].first_global_row, je = jb + p.jobs[j].job.rows;
+        for (U g = 1; g < p.groups.size(); ++g) {
+            const U b = p.groups[g].first_row;
+            if (b > jb && b < je) { boundary[j] = true; break; }
+        }
+        if (boundary[j]) choose(j);
+    }
+    const U boundary_count = selected.size();
+    choose(0);
+    choose(p.jobs.size() - 1);
+    U max_d_job = 0;
+    for (U j = 1; j < p.jobs.size(); ++j)
+        if (p.jobs[j].job.d > p.jobs[max_d_job].job.d) max_d_job = j;
+    choose(max_d_job);
+    U attempts = 0;
+    while (selected.size() < max_jobs && attempts++ < 100000)
+        choose(U(rng() % p.jobs.size()));
+    std::sort(selected.begin(), selected.end());
+    std::vector<U> targeted;
+    for (U j : selected) if (boundary[j] && targeted.size() < target_jobs) targeted.push_back(j);
+    for (U j : selected) if (targeted.size() < target_jobs &&
+                             std::find(targeted.begin(), targeted.end(), j) == targeted.end())
+        targeted.push_back(j);
+
+    std::map<U, std::vector<finiteemit::SliceGroup>> group_cache;
+    SliceCapture full_capture;
+    if (full_stream)
+        full_capture.put(finiteemit::row(p.h.n, 0, e.view->end_predecessor()));
+    U order_calls = 0, seed_passes = 0, intervals = 0, exact_intervals = 0;
+    U oracle_expansions = 0, oracle_rows = 0, slice_rows = 0, chain_checks = 0;
+    U state_count = 0, seed_count = 0, exact_candidates = 0;
+    U order_slots = 0, order_bytes = 0;
+    U max_job_order_bytes = 0, max_slice_desc = 0, max_slice_marks = 0;
+    U max_slice_emit_rows = 0, max_seed_scan_rows = 0;
+    std::vector<std::pair<U, std::string>> digests;
+
+    auto add_interval = [](std::vector<std::pair<U,U>>& v, U lo, U hi, U rows) {
+        lo = std::min(lo, rows); hi = std::min(hi, rows);
+        if (lo < hi) v.push_back({lo, hi});
+    };
+    auto check_capture = [&](const SliceCapture& got, const SliceCapture& want,
+                             U j, U lo, U hi, const char* what) {
+        ++intervals;
+        slice_rows += got.rows;
+        if (got.rows != want.rows || got.bytes != want.bytes) {
+            size_t at = 0;
+            while (at < got.bytes.size() && at < want.bytes.size() &&
+                   got.bytes[at] == want.bytes[at]) ++at;
+            std::fprintf(stderr,
+                "SLICE_MISMATCH job=%llu lo=%llu hi=%llu what=%s got_rows=%llu "
+                "want_rows=%llu got_bytes=%zu want_bytes=%zu first_diff=%zu\n",
+                (unsigned long long)j, (unsigned long long)lo,
+                (unsigned long long)hi, what, (unsigned long long)got.rows,
+                (unsigned long long)want.rows, got.bytes.size(), want.bytes.size(), at);
+            pfp::check(false, "row-addressable slice differs from expand_interval oracle");
+        }
+        digests.emplace_back(got.rows, got.digest());
+    };
+
+    for (U j : selected) {
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows) continue;
+        const bool is_targeted = std::find(targeted.begin(), targeted.end(), j) != targeted.end();
+        finiteemit::Counts order_counts;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), order_counts);
+        ++order_calls;
+        order_slots += job.d;
+        order_bytes += U(job.d) * sizeof(finiteemit::Slot);
+        max_job_order_bytes = std::max<U>(max_job_order_bytes, U(job.d * sizeof(finiteemit::Slot)));
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        group_cache[j] = groups;
+        std::vector<std::pair<U,U>> ranges;
+        const U random_count = is_targeted ? trials + 2 : trials;
+        for (U t = 0; t < random_count; ++t) {
+            const U span = std::max<U>(1, std::min<U>(job.rows, 1 + rng() % 65536));
+            const U lo = job.rows == span ? 0 : U(rng() % (job.rows - span + 1));
+            add_interval(ranges, lo, lo + span, job.rows);
+        }
+        if (is_targeted && job.rows > 1) {
+            const U span = std::max<U>(1, std::min<U>(job.rows, 1 + rng() % 4096));
+            add_interval(ranges, 0, span, job.rows);
+            add_interval(ranges, job.rows - span, job.rows, job.rows);
+            const U mid = job.rows / 2;
+            add_interval(ranges, mid, std::min(job.rows, mid + span), job.rows);
+            std::vector<U> pick;
+            auto pick_group = [&](U gi) {
+                if (gi < groups.size() &&
+                    std::find(pick.begin(), pick.end(), gi) == pick.end()) pick.push_back(gi);
+            };
+            if (!groups.empty()) {
+                pick_group(0);
+                pick_group(groups.size() - 1);
+                U largest = 0, first_union = groups.size(), small_union = groups.size();
+                for (U gi = 0; gi < groups.size(); ++gi) {
+                    if (groups[gi].rows > groups[largest].rows) largest = gi;
+                    if (groups[gi].kind == 2 && first_union == groups.size()) first_union = gi;
+                    if (groups[gi].kind == 2 && groups[gi].rows <= 16 && small_union == groups.size())
+                        small_union = gi;
+                }
+                pick_group(largest);
+                pick_group(first_union);
+                pick_group(small_union);
+                const U jb = p.jobs[j].first_global_row;
+                for (U g = 1; g < p.groups.size(); ++g) {
+                    const U b = p.groups[g].first_row;
+                    if (b > jb && b < jb + job.rows) {
+                        const U local = b - jb;
+                        for (U gi = 0; gi < groups.size(); ++gi)
+                            if (groups[gi].row <= local && local < groups[gi].row + groups[gi].rows)
+                                pick_group(gi);
+                    }
+                }
+            }
+            if (pick.size() > 6) pick.resize(6);
+            for (U gi : pick) {
+                const auto& g = groups[gi];
+                const U lend = g.row + g.rows;
+                std::vector<U> cuts{g.row, lend};
+                if (g.rows > 1) cuts.push_back(g.row + 1);
+                if (g.rows > 2) cuts.push_back(g.row + g.rows / 2);
+                if (g.rows > 1) cuts.push_back(lend - 1);
+                for (U cut : cuts) {
+                    if (cut >= job.rows) continue;
+                    const U l = std::max<U>(1, std::min<U>(job.rows, 1 + rng() % 97));
+                    add_interval(ranges, cut, std::min(job.rows, cut + l), job.rows);
+                    if (cut) add_interval(ranges, cut > l ? cut - l : 0, cut, job.rows);
+                }
+            }
+        }
+        std::sort(ranges.begin(), ranges.end());
+        ranges.erase(std::unique(ranges.begin(), ranges.end()), ranges.end());
+        std::vector<U> cuts{0, job.rows};
+        if (is_targeted)
+            for (U q = 1; q < 4; ++q) {
+                const U c = U((__uint128_t(job.rows) * q) / 4);
+                if (c > 0 && c < job.rows) cuts.push_back(c);
+            }
+        for (const auto& r : ranges) { cuts.push_back(r.first); cuts.push_back(r.second); }
+        std::sort(cuts.begin(), cuts.end());
+        cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+        const U seed_rows0 = e.emit->slice_seed_rows_scanned;
+        auto states = e.emit->slice_cuts(j, job, e.arena.data(), p.jobs[j].prev_in, cuts,
+                                         e.marks.at(0));
+        ++seed_passes;
+        max_seed_scan_rows = std::max<U>(max_seed_scan_rows,
+                                         e.emit->slice_seed_rows_scanned - seed_rows0);
+        state_count += states.size();
+        auto state_at = [&](U cut) -> const finiteemit::SliceCutState& {
+            auto it = std::lower_bound(cuts.begin(), cuts.end(), cut);
+            pfp::check(it != cuts.end() && *it == cut, "slice cut lookup");
+            return states[size_t(it - cuts.begin())];
+        };
+        if (full_stream) {
+            finiteemit::SliceSeed sd{j, 0, job.rows, state_at(0), state_at(job.rows)};
+            ++seed_count;
+            SliceCapture whole;
+            finiteemit::Counts c;
+            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), whole, c);
+            pfp::check(whole.rows == job.rows, "full-stream job slice row count");
+            full_capture.append(whole);
+        }
+        for (const auto& [lo, hi] : ranges) {
+            finiteemit::SliceSeed sd{j, lo, hi, state_at(lo), state_at(hi)};
+            ++seed_count;
+            const U d0 = e.emit->slice_work_desc, m0 = e.emit->slice_work_marks;
+            const U r0 = e.emit->slice_work_emit;
+            SliceCapture got;
+            finiteemit::Counts c;
+            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), got, c);
+            max_slice_desc = std::max<U>(max_slice_desc, e.emit->slice_work_desc - d0);
+            max_slice_marks = std::max<U>(max_slice_marks, e.emit->slice_work_marks - m0);
+            max_slice_emit_rows = std::max<U>(max_slice_emit_rows, e.emit->slice_work_emit - r0);
+            SliceCapture want;
+            const U glo = p.jobs[j].first_global_row + lo;
+            expand_interval(e, p, glo, glo + (hi - lo), want);
+            ++oracle_expansions;
+            oracle_rows += job.rows;
+            check_capture(got, want, j, lo, hi, "ordinary");
+        }
+        // Full-job concatenation: every slice after the first is seeded from
+        // the previous seed's end state.  The result must equal one ordinary
+        // expand_interval over the whole job, proving continuation state.
+        if (is_targeted && cuts.size() >= 2) {
+            std::vector<U> chain_cuts{0};
+            for (U q = 1; q < 4; ++q) {
+                const U c = U((__uint128_t(job.rows) * q) / 4);
+                if (c > chain_cuts.back() && c < job.rows) chain_cuts.push_back(c);
+            }
+            if (chain_cuts.back() != job.rows) chain_cuts.push_back(job.rows);
+            SliceCapture joined;
+            finiteemit::SliceCutState carry{};
+            bool have_carry = false;
+            for (size_t k = 0; k + 1 < chain_cuts.size(); ++k) {
+                const U lo = chain_cuts[k], hi = chain_cuts[k + 1];
+                finiteemit::SliceSeed sd{j, lo, hi,
+                    have_carry ? carry : state_at(lo), state_at(hi)};
+                SliceCapture part;
+                finiteemit::Counts c;
+                e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), part, c);
+                SliceCapture want;
+                const U glo = p.jobs[j].first_global_row + lo;
+                expand_interval(e, p, glo, glo + (hi - lo), want);
+                ++oracle_expansions;
+                oracle_rows += job.rows;
+                if (part.bytes != want.bytes || part.rows != want.rows)
+                    pfp::check(false, "chained slice differs from expand_interval oracle");
+                joined.append(part);
+                carry = sd.end;
+                have_carry = true;
+                ++chain_checks;
+            }
+            SliceCapture whole;
+            const U glo = p.jobs[j].first_global_row;
+            expand_interval(e, p, glo, glo + job.rows, whole);
+            ++oracle_expansions;
+            oracle_rows += job.rows;
+            if (joined.bytes != whole.bytes || joined.rows != whole.rows)
+                pfp::check(false, "concatenated chained slices differ from whole job");
+            digests.emplace_back(joined.rows, joined.digest());
+        }
+    }
+
+    // Exact-job coverage.  Real dense tie groups are re-expressed as the
+    // production exact Job record, then both exact emitters (rank windows and
+    // the local_passes=false union path) are checked against expand().
+    U exact_tested = 0;
+    for (U j : selected) {
+        if (exact_tested >= exact_budget) break;
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows) continue;
+        auto cache_it = group_cache.find(j);
+        pfp::check(cache_it != group_cache.end(), "targeted job group cache");
+        const auto& groups = cache_it->second;
+        // Try the largest eligible tie groups until one is a real exact Job.
+        // The route can reject a candidate whose filter also captures a
+        // same-key descriptor outside the original job.
+        std::vector<U> candidates;
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            if (groups[gi].kind != 2 || groups[gi].rows < 2 ||
+                groups[gi].key.terminal || groups[gi].key.len <= 8) continue;
+            candidates.push_back(gi);
+            std::sort(candidates.begin(), candidates.end(),
+                      [&](U a, U b) { return groups[a].rows > groups[b].rows; });
+            if (candidates.size() > 8) candidates.resize(8);
+        }
+        finiteemit::Job exact_job{};
+        finiteemit::Span exact_prev{};
+        bool have_exact = false;
+        U best = groups.size();
+        for (U gi : candidates)
+            if (find_exact_candidate(e, p, j, groups, gi, exact_job, exact_prev)) {
+                have_exact = true;
+                best = gi;
+                break;
+            }
+        if (!have_exact) continue;
+        ++exact_candidates;
+        for (int mode = 0; mode < 2; ++mode) {
+            const bool saved = e.emit->plan.local_passes;
+            e.emit->plan.local_passes = mode == 0;
+            std::vector<U> cuts{0, exact_job.rows, exact_job.rows / 2, 1,
+                                exact_job.rows - 1};
+            std::sort(cuts.begin(), cuts.end());
+            cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+            auto states = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev, cuts,
+                                             e.marks.at(0));
+            auto state_at = [&](U cut) -> const finiteemit::SliceCutState& {
+                auto it = std::lower_bound(cuts.begin(), cuts.end(), cut);
+                pfp::check(it != cuts.end() && *it == cut, "exact cut lookup");
+                return states[size_t(it - cuts.begin())];
+            };
+            std::vector<std::pair<U,U>> ranges;
+            for (size_t k = 0; k + 1 < cuts.size(); ++k)
+                add_interval(ranges, cuts[k], cuts[k + 1], exact_job.rows);
+            const U mid = exact_job.rows / 2;
+            add_interval(ranges, 0, std::max<U>(1, mid), exact_job.rows);
+            add_interval(ranges, mid, exact_job.rows, exact_job.rows);
+            add_interval(ranges, exact_job.rows - 1, exact_job.rows, exact_job.rows);
+            std::sort(ranges.begin(), ranges.end());
+            ranges.erase(std::unique(ranges.begin(), ranges.end()), ranges.end());
+            for (const auto& [lo, hi] : ranges) {
+                finiteemit::SliceSeed sd{j, lo, hi, state_at(lo), state_at(hi)};
+                ++seed_count;
+                const U d0 = e.emit->slice_work_desc, m0 = e.emit->slice_work_marks;
+                SliceCapture got;
+                finiteemit::Counts c;
+                e.emit->slice_emit(sd, exact_job, nullptr, e.marks.at(0), got, c);
+                max_slice_desc = std::max<U>(max_slice_desc, e.emit->slice_work_desc - d0);
+                max_slice_marks = std::max<U>(max_slice_marks, e.emit->slice_work_marks - m0);
+                SliceCapture want;
+                expand_job_interval_capture(e, j, exact_job, exact_prev, lo, hi, want);
+                ++oracle_expansions;
+                oracle_rows += exact_job.rows;
+                ++exact_intervals;
+                check_capture(got, want, j, lo, hi,
+                              mode == 0 ? "exact-window" : "exact-union");
+                // Independent oracle: the same rows are the ordinary tie
+                // group in the production job, reached through expand_interval.
+                const U glo = p.jobs[j].first_global_row + groups[best].row + lo;
+                SliceCapture ordinary;
+                expand_interval(e, p, glo, glo + (hi - lo), ordinary);
+                ++oracle_expansions;
+                oracle_rows += p.jobs[j].job.rows;
+                check_capture(got, ordinary, j, lo, hi, "exact-vs-ordinary");
+            }
+            e.emit->plan.local_passes = saved;
+        }
+        ++exact_tested;
+    }
+
+    if (full_stream) {
+        SliceCapture oracle;
+        expand_interval(e, p, 0, p.h.n + 1, oracle);
+        ++oracle_expansions;
+        oracle_rows += p.h.n + 1;
+        pfp::check(full_capture.rows == oracle.rows &&
+                   full_capture.bytes == oracle.bytes,
+                   "full K=1 slice stream differs from expand_interval oracle");
+        std::fprintf(stderr,
+            "SLICE_FULL_STREAM PASS rows=%llu bytes=%zu sha256=%s "
+            "row_bytes=%llu row_sha256=%s\n",
+            (unsigned long long)full_capture.rows, full_capture.bytes.size(),
+            full_capture.digest().c_str(),
+            (unsigned long long)(full_capture.rows * sizeof(finiteemit::Row)),
+            full_capture.row_digest().c_str());
+    }
+    const U cut_bytes = sizeof(finiteemit::SliceCutState);
+    const U seed_bytes = sizeof(finiteemit::SliceSeed);
+    const U marks_bytes = U(finiteemit::Marks::bytes(e.m));
+    const U order_arena_bytes = U(2 * e.emit->slots * sizeof(finiteemit::Slot));
+    std::fprintf(stderr,
+        "SLICE_STATE cut_state_bytes=%llu seed_bytes=%llu cut_states=%llu "
+        "seed_records=%llu cut_state_total=%llu seed_total=%llu "
+        "slot_bytes=%llu marks_bytes_per_lane=%llu order_arena_bytes=%llu "
+        "slots=%llu parse_ranks=%llu\n",
+        (unsigned long long)cut_bytes, (unsigned long long)seed_bytes,
+        (unsigned long long)state_count, (unsigned long long)seed_count,
+        (unsigned long long)(state_count * cut_bytes),
+        (unsigned long long)(seed_count * seed_bytes),
+        (unsigned long long)sizeof(finiteemit::Slot),
+        (unsigned long long)marks_bytes,
+        (unsigned long long)order_arena_bytes,
+        (unsigned long long)e.emit->slots, (unsigned long long)e.m);
+    std::fprintf(stderr,
+        "SLICE_ORDER jobs=%zu order_calls=%llu order_slots=%s order_bytes=%s "
+        "max_job_order_bytes=%llu\n",
+        selected.size(), (unsigned long long)order_calls,
+        std::to_string((unsigned long long)order_slots).c_str(),
+        std::to_string((unsigned long long)order_bytes).c_str(),
+        (unsigned long long)max_job_order_bytes);
+    std::fprintf(stderr,
+        "SLICE_ORACLE intervals=%llu exact_intervals=%llu oracle_expansions=%llu "
+        "oracle_expanded_rows=%llu slice_rows=%llu chains=%llu\n",
+        (unsigned long long)intervals, (unsigned long long)exact_intervals,
+        (unsigned long long)oracle_expansions, (unsigned long long)oracle_rows,
+        (unsigned long long)slice_rows, (unsigned long long)chain_checks);
+    std::fprintf(stderr,
+        "SLICE_WORK max_descriptors_per_slice=%llu max_marks_inserts_per_slice=%llu "
+        "max_emitted_rows_per_slice=%llu max_seed_rows_scanned_per_job=%llu "
+        "exact_candidates=%llu boundary_jobs=%llu selected_jobs=%zu\n",
+        (unsigned long long)max_slice_desc, (unsigned long long)max_slice_marks,
+        (unsigned long long)max_slice_emit_rows,
+        (unsigned long long)max_seed_scan_rows,
+        (unsigned long long)exact_candidates,
+        (unsigned long long)boundary_count, selected.size());
+    std::fprintf(stderr,
+        "SLICE_TEST PASS jobs=%zu intervals=%llu exact=%llu rows=%llu "
+        "cut_state_bytes=%llu seed_bytes=%llu\n",
+        selected.size(), (unsigned long long)intervals,
+        (unsigned long long)exact_intervals, (unsigned long long)slice_rows,
+        (unsigned long long)cut_bytes, (unsigned long long)seed_bytes);
+}
+
+
+// Compact state census: measure the order/index bytes that a seed does NOT
+// contain, and the boundary-job shape that makes whole-job order unacceptable
+// as the final independent-range representation.
+static void cmd_slice_census(const std::string& raw, const std::string& cols,
+                             U workers, U grant, U cap,
+                             const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    const bool verbose = env_u64("RANGE_NATIVE_CENSUS_VERBOSE", 0) != 0;
+    U jobs = 0, exact_jobs = 0, order_calls = 0;
+    U total_d = 0, total_rows = 0, total_order_bytes = 0, max_job_order_bytes = 0;
+    U boundary_jobs = 0, boundary_d = 0, boundary_rows = 0, boundary_order_bytes = 0;
+    U singleton_groups = 0, small_union_groups = 0, large_union_groups = 0;
+    U max_union_rows = 0, max_union_desc = 0, max_union_job = 0, max_union_gi = 0;
+    U max_union_desc_any = 0, max_union_desc_rows = 0, max_union_desc_job = 0;
+    U exact_candidates = 0, max_exact_d = 0, max_exact_rows = 0;
+    U ce_ord_desc = 0, ce_ord_scan = 0, ce_ord_marks = 0, ce_ord_job = 0, ce_ord_cut = 0;
+    U ce_ord_rows = 0, ce_ord_group_rows = 0, ce_ord_group_desc = 0;
+    U ce_exact_desc = 0, ce_exact_scan = 0, ce_exact_marks = 0, ce_exact_job = 0;
+    U ce_exact_cut = 0, ce_exact_rows = 0, ce_exact_d = 0;
+    for (U j = 0; j < p.jobs.size(); ++j) {
+        const auto job = e.emit->plan.jobs[j];
+        ++jobs;
+        if (job.exact) ++exact_jobs;
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        ++order_calls;
+        const U ob = U(job.d) * sizeof(finiteemit::Slot);
+        total_d += job.d;
+        total_rows += job.rows;
+        total_order_bytes += ob;
+        max_job_order_bytes = std::max(max_job_order_bytes, ob);
+        bool boundary = false;
+        const U jb = p.jobs[j].first_global_row, je = jb + job.rows;
+        for (U g = 1; g < p.groups.size(); ++g) {
+            const U b = p.groups[g].first_row;
+            if (b > jb && b < je) { boundary = true; break; }
+        }
+        if (boundary) {
+            ++boundary_jobs;
+            boundary_d += job.d;
+            boundary_rows += job.rows;
+            boundary_order_bytes += ob;
+        }
+        if (boundary || verbose)
+            std::fprintf(stderr,
+                "SLICE_CENSUS_JOB job=%llu band=%llu d=%llu rows=%llu "
+                "order_bytes=%llu boundary=%d exact=%d\n",
+                (unsigned long long)j, (unsigned long long)job.band,
+                (unsigned long long)job.d, (unsigned long long)job.rows,
+                (unsigned long long)ob, int(boundary), int(job.exact));
+        if (job.exact || !job.d) continue;
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        U best_union = groups.size(), large_union = groups.size();
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const auto& g = groups[gi];
+            if (g.kind == 1) ++singleton_groups;
+            else {
+                if (g.rows <= 16) ++small_union_groups;
+                else {
+                    ++large_union_groups;
+                    if (large_union == groups.size() ||
+                        g.rows > groups[large_union].rows) large_union = gi;
+                }
+                if (g.rows > max_union_rows) {
+                    max_union_rows = g.rows;
+                    max_union_desc = g.end - g.first;
+                    max_union_job = j;
+                    max_union_gi = gi;
+                }
+                if (g.end - g.first > max_union_desc_any) {
+                    max_union_desc_any = g.end - g.first;
+                    max_union_desc_rows = g.rows;
+                    max_union_desc_job = j;
+                }
+                if (g.rows >= 2 && !g.key.terminal && g.key.len > 8 &&
+                    (best_union == groups.size() || g.rows > groups[best_union].rows))
+                    best_union = gi;
+            }
+        }
+        // Measured minimal counterexample shape: a one-row slice in the
+        // largest dense ordinary tie still scans the whole group to rebuild
+        // successor marks, and a one-row exact slice scans all candidates.
+        if (large_union < groups.size()) {
+            const auto& g = groups[large_union];
+            const U cut = g.row + g.rows / 2;
+            const std::vector<U> cuts{cut, cut + 1};
+            auto st = e.emit->slice_cuts(j, job, e.arena.data(), p.jobs[j].prev_in,
+                                         cuts, e.marks.at(0));
+            finiteemit::SliceSeed sd{j, cut, cut + 1, st[0], st[1]};
+            const U d0 = e.emit->slice_work_desc, s0 = e.emit->slice_work_rows;
+            const U m0 = e.emit->slice_work_marks;
+            SliceCapture cap;
+            finiteemit::Counts cc;
+            e.emit->slice_emit(sd, job, e.arena.data(), e.marks.at(0), cap, cc);
+            pfp::check(cap.rows == 1, "ordinary counterexample row count");
+            const U ds = e.emit->slice_work_desc - d0;
+            const U ss = e.emit->slice_work_rows - s0;
+            const U ms = e.emit->slice_work_marks - m0;
+            if (ss > ce_ord_scan || (ss == ce_ord_scan && ds > ce_ord_desc)) {
+                ce_ord_desc = ds; ce_ord_scan = ss; ce_ord_marks = ms;
+                ce_ord_job = j; ce_ord_cut = cut;
+                ce_ord_rows = job.rows; ce_ord_group_rows = g.rows;
+                ce_ord_group_desc = g.end - g.first;
+            }
+        }
+        if (best_union < groups.size()) {
+            finiteemit::Job exact_job{};
+            finiteemit::Span exact_prev{};
+            if (find_exact_candidate(e, p, j, groups, best_union, exact_job, exact_prev)) {
+                ++exact_candidates;
+                max_exact_d = std::max<U>(max_exact_d, exact_job.d);
+                max_exact_rows = std::max<U>(max_exact_rows, exact_job.rows);
+                const U cut = exact_job.rows / 2;
+                const std::vector<U> cuts{cut, cut + 1};
+                auto st = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev, cuts,
+                                             e.marks.at(0));
+                finiteemit::SliceSeed sd{j, cut, cut + 1, st[0], st[1]};
+                const U d0 = e.emit->slice_work_desc, s0 = e.emit->slice_work_rows;
+                const U m0 = e.emit->slice_work_marks;
+                SliceCapture cap;
+                finiteemit::Counts cc;
+                e.emit->slice_emit(sd, exact_job, nullptr, e.marks.at(0), cap, cc);
+                pfp::check(cap.rows == 1, "exact counterexample row count");
+                const U ds = e.emit->slice_work_desc - d0;
+                const U ss = e.emit->slice_work_rows - s0;
+                const U ms = e.emit->slice_work_marks - m0;
+                if (ds > ce_exact_desc || (ds == ce_exact_desc && ss > ce_exact_scan)) {
+                    ce_exact_desc = ds; ce_exact_scan = ss; ce_exact_marks = ms;
+                    ce_exact_job = j; ce_exact_cut = cut;
+                    ce_exact_rows = exact_job.rows; ce_exact_d = exact_job.d;
+                }
+            }
+        }
+    }
+    std::fprintf(stderr,
+        "SLICE_CENSUS_TOTAL jobs=%llu exact_jobs=%llu order_calls=%llu d=%llu "
+        "rows=%llu order_bytes=%llu max_job_order_bytes=%llu plan_bytes=%llu\n",
+        (unsigned long long)jobs, (unsigned long long)exact_jobs,
+        (unsigned long long)order_calls, (unsigned long long)total_d,
+        (unsigned long long)total_rows, (unsigned long long)total_order_bytes,
+        (unsigned long long)max_job_order_bytes,
+        (unsigned long long)file_size(plan_path));
+    std::fprintf(stderr,
+        "SLICE_CENSUS_BOUNDARY jobs=%llu d=%llu rows=%llu order_bytes=%llu\n",
+        (unsigned long long)boundary_jobs, (unsigned long long)boundary_d,
+        (unsigned long long)boundary_rows,
+        (unsigned long long)boundary_order_bytes);
+    std::fprintf(stderr,
+        "SLICE_CENSUS_GROUPS singleton=%llu small_union=%llu large_union=%llu "
+        "max_union_rows=%llu max_union_desc=%llu max_union_job=%llu "
+        "max_union_group=%llu max_union_desc_any=%llu max_union_desc_rows=%llu "
+        "max_union_desc_job=%llu exact_candidates=%llu max_exact_d=%llu "
+        "max_exact_rows=%llu\n",
+        (unsigned long long)singleton_groups,
+        (unsigned long long)small_union_groups,
+        (unsigned long long)large_union_groups,
+        (unsigned long long)max_union_rows, (unsigned long long)max_union_desc,
+        (unsigned long long)max_union_job, (unsigned long long)max_union_gi,
+        (unsigned long long)max_union_desc_any,
+        (unsigned long long)max_union_desc_rows,
+        (unsigned long long)max_union_desc_job,
+        (unsigned long long)exact_candidates, (unsigned long long)max_exact_d,
+        (unsigned long long)max_exact_rows);
+    std::fprintf(stderr,
+        "SLICE_COUNTEREXAMPLE_ORDINARY job=%llu cut=%llu job_rows=%llu "
+        "group_rows=%llu group_desc=%llu slice_rows=1 desc_scanned=%llu "
+        "successor_rows_scanned=%llu marks_inserted=%llu\n",
+        (unsigned long long)ce_ord_job, (unsigned long long)ce_ord_cut,
+        (unsigned long long)ce_ord_rows, (unsigned long long)ce_ord_group_rows,
+        (unsigned long long)ce_ord_group_desc, (unsigned long long)ce_ord_desc,
+        (unsigned long long)ce_ord_scan, (unsigned long long)ce_ord_marks);
+    std::fprintf(stderr,
+        "SLICE_COUNTEREXAMPLE_EXACT job=%llu cut=%llu job_d=%llu job_rows=%llu "
+        "slice_rows=1 desc_scanned=%llu successor_rows_scanned=%llu "
+        "marks_inserted=%llu\n",
+        (unsigned long long)ce_exact_job, (unsigned long long)ce_exact_cut,
+        (unsigned long long)ce_exact_d, (unsigned long long)ce_exact_rows,
+        (unsigned long long)ce_exact_desc, (unsigned long long)ce_exact_scan,
+        (unsigned long long)ce_exact_marks);
+}
+
+
 static U num(const char* s) { return pfp::number(s); }
 
 // Structural identity check used by the journaled xsa orchestration.  It does
@@ -2067,6 +2775,16 @@ int range_native_main(int argc, char** argv) try {
     } else if (cmd == "exec-mux") {
         pfp::check(argc == 10, "usage: range_native exec-mux RAW COLS WORKERS GRANT CAP PLAN GROUP_CONCURRENCY SOCKET_DIR");
         cmd_exec_mux(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]), argv[7], num(argv[8]), argv[9]);
+    } else if (cmd == "slice-test") {
+        pfp::check(argc == 10,
+                   "usage: range_native slice-test RAW COLS WORKERS GRANT CAP PLAN TRIALS SEED");
+        cmd_slice_test(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
+                       argv[7], num(argv[8]), num(argv[9]));
+    } else if (cmd == "slice-census") {
+        pfp::check(argc == 8,
+                   "usage: range_native slice-census RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_slice_census(argv[2], argv[3], num(argv[4]), num(argv[5]), num(argv[6]),
+                         argv[7]);
     } else if (cmd == "wirecheck") {
         pfp::check(argc == 5, "usage: range_native wirecheck PLAN GROUP WIRE");
         cmd_wirecheck(argv[2], num(argv[3]), argv[4]);
