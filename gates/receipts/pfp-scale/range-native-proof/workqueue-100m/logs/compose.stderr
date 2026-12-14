@@ -1,0 +1,5 @@
+RANGE_NATIVE_COMPOSE group=0 rows=25602544 runs=15234048 fixes=0 first_byte=30 last_byte=42 path=/tmp/rn-final-100m/range-native/wires/summary.0
+RANGE_NATIVE_COMPOSE group=1 rows=24689390 runs=8793088 fixes=163 first_byte=110 last_byte=105 path=/tmp/rn-final-100m/range-native/wires/summary.1
+RANGE_NATIVE_COMPOSE group=2 rows=25424276 runs=6879232 fixes=163 first_byte=111 last_byte=121 path=/tmp/rn-final-100m/range-native/wires/summary.2
+RANGE_NATIVE_COMPOSE group=3 rows=24284294 runs=7741153 fixes=163 first_byte=116 last_byte=83 path=/tmp/rn-final-100m/range-native/wires/summary.3
+RANGE_NATIVE_SELF wall_s=0.002222 user_s=0.002093 sys_s=0.003140 maxrss_kib=16384 read_bytes=0 write_bytes=102400

@@ -24,7 +24,7 @@ journal, and defaults. If the hidden flag is absent, this code is unreachable.
 Compiled xsa/C++:
 
 * `xsa/src/range_native.rs` — private build-mode dispatcher, journal,
-  bounded-concurrency orchestration, row-frame demultiplexing, and context /
+  bounded-concurrency orchestration, credit-driven group sockets, and context /
   writer pipes. No runtime Python.
 * `xsa/runtime/pfp/range_native.cpp` — bundled `range_native` helper, built by
   `xsa/build_tools.py`. It embeds `xsa/runtime/pfp/rows.cpp` and uses the
@@ -54,21 +54,25 @@ Wires, and final mux execution:
   `ScanSink` at the exact group row boundaries. Boundary jobs are not
   re-expanded.
 * `exec-mux` also builds one `Engine`. Jobs that touch multiple groups are
-  expanded once into boundary tiles and cached in RAM. Every other job is
-  expanded once by its owning group. Per-group framed row tiles are interleaved
-  on the helper's stdout pipe, so all groups' contexts and writers make
-  progress concurrently instead of starving behind an earlier group on one
-  ordered row stream.
-* Rust demultiplexes frames into bounded per-group channels (four frames per
-  group), then from each context's row echo into its writer. Only compact group
-  artifacts and context tails touch disk. No `rows.*`, `sideband.*`,
-  `*.transport`, `*.runs`, or row-equivalent regular file exists.
+  expanded at most once into boundary tiles; every other job is expanded once
+  by its owning group. A group is only started after Rust grants a
+  context/writer slot, so there is no all-group batch barrier and no lane is
+  lost to an inactive group. Boundary tiles are created lazily by the first
+  token-bearing group that needs them; a resume that runs only one group does
+  not expand unrelated jobs/tiles.
+* Each group has its own Unix data socket, so a slow group applies backpressure
+  only to itself. Rust grants slots through a control socket, starts the
+  context/writer, forwards that group's framed tiles into the context, then
+  forwards the context's row echo into the writer. Only compact group artifacts
+  and context tails touch disk. No `rows.*`, `sideband.*`, `*.transport`,
+  `*.runs`, or row-equivalent regular file exists.
 
 This removes the old per-group `Engine` reconstruction and the old whole
 boundary-job duplication. The cost still present is three one-time Route builds
 per run; a cross-phase serialized Route capsule is not implemented. The final
-mode also holds boundary-job tiles in RAM (3,126,627,456 bytes at 1 GB; see
-`shared-route-1gb/` for the exact accounting). These are backend tiles, not a
+mode also holds boundary-job tiles in RAM only for groups actually being
+executed (3,126,627,456 bytes in a full 1 GB run; see the work-queue receipts
+for exact accounting); unrelated boundary tiles are not built on resume. These are backend tiles, not a
 durable row spool, and they are bounded by the plan's group cuts.
 
 ## Journal and resume
@@ -84,9 +88,11 @@ adopted artifact before running anything.
   trailer/index is refused by name and is not silently rebuilt;
 * a stage with no completion record may run, but an unjournaled file is not
   adopted as validated work;
-* the final mux may stream all groups to preserve one job expansion per phase,
-  but it never rewrites a validated group. Missing groups are regenerated from
-  bounded tiles and compared by the same canonical assembly check;
+* resume sends helper tokens only for missing groups. Valid groups keep their
+  artifacts and no token, context, or tile expansion is launched for them.
+  Missing groups are regenerated from bounded tiles and compared by the same
+  canonical assembly check (a one-group 1 GB recovery expanded 3 backend jobs,
+  not 278);
 * a normal build does not read or write this private journal.
 
 `xsa/tests/range_native_journal.py` exercises plan, Wires, group, and journal

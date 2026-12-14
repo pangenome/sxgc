@@ -1,0 +1,6 @@
+RANGE_NATIVE_STAGE plan wall_s=0.002692 child_cpu_s=0.002266 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=4 bytes=92192
+RANGE_NATIVE_STAGE wires wall_s=0.007524 child_cpu_s=0.006713 child_read_512_units=0 child_write_512_units=32 child_read_bytes=0 child_write_bytes=16384
+RANGE_NATIVE_ADOPT carries count=3
+RANGE_NATIVE_STAGE carries wall_s=0.001014 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+xsa: error: range-native internal: range-native resume refused: group 3 /tmp/final-source-smoke/range-native/final-3/group: No such file or directory (os error 2)

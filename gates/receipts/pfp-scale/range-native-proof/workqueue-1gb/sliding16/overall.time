@@ -1,0 +1,23 @@
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-ddd42fcc-763c-4d84-bad6-a1ff8ce25485-s0-0/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map --range-native-internal /tmp/cols1g --range-native-work /tmp/rn-final-dyn16-1g --range-native-groups 64 --range-native-workers 8 --range-native-grant 4G --range-native-cap 4G --range-native-stage-concurrency 16 --range-native-expand-lanes 16 --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b --expected-size 846903896"
+	User time (seconds): 5837.50
+	System time (seconds): 207.62
+	Percent of CPU this job got: 1021%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:51.77
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 52975364
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 515909
+	Minor (reclaiming a frame) page faults: 57357787
+	Voluntary context switches: 1231762
+	Involuntary context switches: 12321
+	Swaps: 0
+	File system inputs: 1872
+	File system outputs: 19933952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

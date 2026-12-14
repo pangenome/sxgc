@@ -1,0 +1,2 @@
+RANGE_NATIVE_WIRE_VALID path=/tmp/rn-final-100m/range-native/wires/summary.1 group=1 rows=24689390 first_row=25602544 runs=8793088
+RANGE_NATIVE_SELF wall_s=0.000210 user_s=0.001336 sys_s=0.001336 maxrss_kib=16384 read_bytes=0 write_bytes=4096

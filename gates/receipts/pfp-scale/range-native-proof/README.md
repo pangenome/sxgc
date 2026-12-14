@@ -147,3 +147,12 @@ The newer private entry is `xsa build --pfp --range-native-internal`.
 `shared-route.md` and `shared-route-1gb/` document the removal of per-group
 Route/Planner reconstruction and whole boundary-job re-expansion. The older
 receipts remain as the accepted fallback and are not overwritten.
+
+## Barrier-free work queue follow-up
+
+`workqueue-1gb/` (all 64 contexts and a 16-slot sliding window) and
+`workqueue-100m/` are the scheduler-focused checkpoints. Wires expansion no
+longer has lane-batch barriers, and final group execution uses credit-driven
+per-group Unix sockets with a dynamic context/writer window. The associated
+`workqueue-tests-*` directories preserve exact corruption/refusal and
+partial-group recovery evidence.

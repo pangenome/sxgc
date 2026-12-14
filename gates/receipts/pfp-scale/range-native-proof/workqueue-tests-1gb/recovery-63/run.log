@@ -1,0 +1,12 @@
+RANGE_NATIVE_STAGE plan wall_s=0.003322 child_cpu_s=0.002845 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=64 bytes=1475072
+RANGE_NATIVE_STAGE wires wall_s=0.137548 child_cpu_s=0.126724 child_read_512_units=0 child_write_512_units=512 child_read_bytes=0 child_write_bytes=262144
+RANGE_NATIVE_ADOPT carries count=63
+RANGE_NATIVE_STAGE carries wall_s=0.012957 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+RANGE_NATIVE_FINAL_START missing=1 concurrency=16 shared_route_builds=1 boundary_job_reexpansions=0
+RANGE_NATIVE_GROUP_DONE group=63 completed_slots=1/1
+RANGE_NATIVE_GROUP_RECORDED group=63 completed=64/64
+RANGE_NATIVE_STAGE final_groups wall_s=92.542024 child_cpu_s=342.478637 child_read_512_units=504 child_write_512_units=1537200 child_read_bytes=258048 child_write_bytes=787046400
+RANGE_NATIVE_STAGE fold wall_s=6.804873 child_cpu_s=22.946740 child_read_512_units=0 child_write_512_units=546104 child_read_bytes=0 child_write_bytes=279605248
+RANGE_NATIVE_STAGE assemble_or_adopt wall_s=12.479008 child_cpu_s=51.905742 child_read_512_units=56 child_write_512_units=6273576 child_read_bytes=28672 child_write_bytes=3212070912
+RANGE_NATIVE_DONE index=/tmp/rn-final-dyn16-recover/range-native/index bytes=846903896 sha256=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b groups=64 plan_jobs=278 plan_bytes=52632

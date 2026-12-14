@@ -1,0 +1,9 @@
+RANGE_NATIVE_STAGE plan wall_s=0.003319 child_cpu_s=0.002754 child_read_512_units=0 child_write_512_units=8 child_read_bytes=0 child_write_bytes=4096
+RANGE_NATIVE_ADOPT Wires groups=64 bytes=1475072
+RANGE_NATIVE_STAGE wires wall_s=0.123084 child_cpu_s=0.111367 child_read_512_units=0 child_write_512_units=512 child_read_bytes=0 child_write_bytes=262144
+RANGE_NATIVE_ADOPT carries count=63
+RANGE_NATIVE_STAGE carries wall_s=0.017441 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+RANGE_NATIVE_ADOPT groups count=64 (validated)
+RANGE_NATIVE_STAGE final_groups wall_s=0.000013 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+RANGE_NATIVE_STAGE fold wall_s=0.038611 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0
+RANGE_NATIVE_STAGE assemble_or_adopt wall_s=1.626835 child_cpu_s=0.000000 child_read_512_units=0 child_write_512_units=0 child_read_bytes=0 child_write_bytes=0

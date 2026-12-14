@@ -12,7 +12,9 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Condvar, Mutex};
 use std::sync::mpsc::{self, SyncSender};
 
 const FORMAT: &str = "xsa-range-native-v1";
@@ -558,6 +560,33 @@ fn read_mux_header<R: Read>(reader: &mut R) -> io::Result<(u64, u64)> {
         u64::from_le_bytes(header[8..].try_into().unwrap())))
 }
 
+struct SlotPool {
+    limit: usize,
+    used: Mutex<usize>,
+    ready: Condvar,
+}
+
+struct SlotPermit {
+    pool: Arc<SlotPool>,
+}
+
+impl Drop for SlotPermit {
+    fn drop(&mut self) {
+        let mut used = self.pool.used.lock().unwrap();
+        *used = used.saturating_sub(1);
+        self.pool.ready.notify_one();
+    }
+}
+
+fn acquire_slot(pool: &Arc<SlotPool>) -> SlotPermit {
+    let mut used = pool.used.lock().unwrap();
+    while *used >= pool.limit {
+        used = pool.ready.wait(used).unwrap();
+    }
+    *used += 1;
+    SlotPermit { pool: pool.clone() }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_exec_stream(
     helper: &Path,
@@ -571,81 +600,125 @@ fn run_exec_stream(
     wires_digest: &str,
     concurrency: usize,
 ) -> io::Result<Vec<(u64, Value)>> {
+    let socket_dir = layout.state.join("mux-sockets");
+    if socket_dir.exists() { fs::remove_dir_all(&socket_dir)?; }
+    fs::create_dir_all(&socket_dir)?;
+    let mut listeners = Vec::new();
+    for g in 0..groups.len() {
+        let path = socket_dir.join(g.to_string());
+        listeners.push(Some(UnixListener::bind(&path)
+            .map_err(|e| io_err(format!("bind {}: {e}", path.display())))?));
+    }
+    let control_path = socket_dir.join("control");
+    let control_listener = UnixListener::bind(&control_path)
+        .map_err(|e| io_err(format!("bind {}: {e}", control_path.display())))?;
+
     let mut gen = make_command(helper);
     gen.arg("exec-mux").arg(&cfg.raw).arg(&cfg.columns)
         .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
-        .arg(&layout.plan).arg(concurrency.to_string())
+        .arg(&layout.plan).arg(concurrency.to_string()).arg(&socket_dir)
         .env("RANGE_NATIVE_EXPAND_LANES", cfg.expand_lanes.to_string())
         .env("RANGE_NATIVE_POSTINGS", layout.state.join("postings.exec-mux"))
         .env_remove("XSA_PFP_ROW_FUNNEL")
-        .stdout(Stdio::piped());
+        .stdout(Stdio::null());
     let exec_stderr = File::create(layout.logs.join("exec-mux.stderr"))?;
     gen.stderr(Stdio::from(exec_stderr));
     let mut gen = gen.spawn().map_err(|e| io_err(format!("exec-mux: {e}")))?;
-    let mut rows = gen.stdout.take().ok_or_else(|| io_err("exec-mux stdout"))?;
-    let mut records = Vec::new();
-    let mut begin = 0usize;
-    while begin < groups.len() {
-        let end = (begin + concurrency).min(groups.len());
-        let width = end - begin;
-        let mut workers = Vec::new();
-        for g in begin..end {
-            if missing.binary_search(&(g as u64)).is_ok() {
-                workers.push(spawn_group_worker(xsa, xsa_finish, cfg, layout, groups, g as u64)?);
-            }
-        }
-        let mut senders: Vec<Option<SyncSender<Vec<u8>>>> = (0..width).map(|_| None).collect();
-        for worker in &mut workers {
-            senders[worker.g as usize - begin] = worker.sender.take();
-        }
-        let mut received = vec![0u64; width];
-        let mut completed = 0usize;
-        while completed < width {
-            let (g, bytes) = read_mux_header(&mut rows)?;
-            if g < begin as u64 || g >= end as u64 {
-                return Err(io_err(format!("exec-mux frame group {g} outside batch {begin}..{end}")));
-            }
-            if bytes % 12 != 0 || bytes > (16 << 20) {
-                return Err(io_err(format!("exec-mux frame size {bytes} for group {g}")));
-            }
-            let idx = g as usize - begin;
-            let expected = groups[g as usize].rows.saturating_mul(12);
-            if received[idx].saturating_add(bytes) > expected {
-                return Err(io_err(format!("exec-mux group {g} exceeded {expected} row bytes")));
-            }
-            if let Some(sender) = &senders[idx] {
-                let mut payload = vec![0u8; bytes as usize];
-                rows.read_exact(&mut payload).map_err(|e| io_err(format!("exec-mux group {g} payload: {e}")))?;
-                sender.send(payload).map_err(|e| io_err(format!("group {g} context channel: {e}")))?;
-            } else {
-                copy_exact::<_, std::io::Sink>(&mut rows, None, bytes)?;
-            }
-            received[idx] += bytes;
-            if received[idx] == expected { completed += 1; }
-        }
-        drop(senders);
-        for worker in workers {
-            let g = worker.g;
-            worker.finish()?;
-            let wd = layout.group_dir(g);
-            let paths = [wd.join("group"), wd.join("carry"), wd.join("chi"), wd.join("tail")];
-            let record = json!({
-                "basis_plan_sha256": plan_sha,
-                "basis_wires_sha256": wires_digest,
-                "artifacts": artifact_map(&paths)?,
-            });
-            records.push((g, record));
-            eprintln!("RANGE_NATIVE_GROUP_DONE group={g}");
-        }
-        begin = end;
+    let (control, _) = control_listener.accept()
+        .map_err(|e| io_err(format!("accept control socket: {e}")))?;
+    let control = Arc::new(Mutex::new(Some(control)));
+    let pool = Arc::new(SlotPool { limit: concurrency.max(1), used: Mutex::new(0), ready: Condvar::new() });
+    let (done_tx, done_rx) = mpsc::channel::<(u64, io::Result<Option<Value>>)>();
+
+    for g in 0..groups.len() as u64 {
+        let listener = listeners[g as usize].take().unwrap();
+        let (xsa, xsa_finish, cfg, layout, groups) =
+            (xsa.to_path_buf(), xsa_finish.to_path_buf(), cfg.clone(), Layout::new(&cfg.work, &cfg.output), groups.to_vec());
+        let pool = pool.clone();
+        let control = control.clone();
+        let done = done_tx.clone();
+        let plan_sha = plan_sha.to_string();
+        let wires_digest = wires_digest.to_string();
+        let needed = missing.binary_search(&g).is_ok();
+        std::thread::spawn(move || {
+            let result = (|| -> io::Result<Option<Value>> {
+                if !needed {
+                    // Validated groups are not executed: no context, no
+                    // helper token, and no artifact rewrite.
+                    return Ok(None);
+                }
+                let _permit = acquire_slot(&pool);
+                {
+                    let mut control = control.lock().unwrap();
+                    let stream = control.as_mut().ok_or_else(|| io_err("control socket closed"))?;
+                    stream.write_all(&g.to_le_bytes())?;
+                }
+                // Start the context/writer as soon as a slot is granted so
+                // every active group's process is already draining its socket.
+                // Waiting to accept first would hide group concurrency behind
+                // the helper's lane order.
+                let mut worker = spawn_group_worker(&xsa, &xsa_finish, &cfg, &layout, &groups, g)?;
+                let sender = worker.sender.take().ok_or_else(|| io_err("group sender"))?;
+                let _ = &listener;
+                let (mut stream, _) = listener.accept()
+                    .map_err(|e| io_err(format!("group {g} socket accept: {e}")))?;
+                let expected = groups[g as usize].rows.saturating_mul(12);
+                let mut received = 0u64;
+                while received < expected {
+                    let (fg, bytes) = read_mux_header(&mut stream)?;
+                    if fg != g || bytes % 12 != 0 || bytes > (16 << 20)
+                        || received.saturating_add(bytes) > expected
+                    {
+                        return Err(io_err(format!(
+                            "exec-mux frame group={fg} bytes={bytes} expected_group={g} remaining={}",
+                            expected - received)));
+                    }
+                    let mut payload = vec![0u8; bytes as usize];
+                    stream.read_exact(&mut payload)
+                        .map_err(|e| io_err(format!("group {g} frame payload: {e}")))?;
+                    sender.send(payload).map_err(|e| io_err(format!("group {g} context channel: {e}")))?;
+                    received += bytes;
+                }
+                drop(sender);
+                worker.finish()?;
+                let wd = layout.group_dir(g);
+                let paths = [wd.join("group"), wd.join("carry"), wd.join("chi"), wd.join("tail")];
+                Ok(Some(json!({
+                    "basis_plan_sha256": plan_sha,
+                    "basis_wires_sha256": wires_digest,
+                    "artifacts": artifact_map(&paths)?,
+                })))
+            })();
+            let _ = done.send((g, result));
+        });
     }
+    drop(done_tx);
+    let mut records = Vec::new();
+    let mut first_error = None;
+    for (g, result) in done_rx {
+        match result {
+            Ok(Some(record)) => {
+                records.push((g, record));
+                eprintln!("RANGE_NATIVE_GROUP_DONE group={g} completed_slots={}/{}",
+                          records.len(), missing.len());
+            }
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("RANGE_NATIVE_GROUP_ERROR group={g}: {e}");
+                if first_error.is_none() { first_error = Some(e); }
+            }
+        }
+    }
+    drop(control);
     let status = gen.wait()?;
-    let _ = fs::remove_file(layout.state.join("postings.exec-mux"));
+    let _ = fs::remove_dir_all(&socket_dir);
+    if let Some(e) = first_error { return Err(e); }
     if !status.success() {
         let tail = fs::read_to_string(layout.logs.join("exec-mux.stderr")).unwrap_or_default();
         return Err(io_err(format!("exec-mux failed ({status}): {}",
             tail.lines().rev().take(6).collect::<Vec<_>>().join(" | "))));
     }
+    records.sort_by_key(|(g, _)| *g);
     Ok(records)
 }
 

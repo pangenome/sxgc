@@ -82,3 +82,27 @@ neither a streamed sideband nor a reduced-RAM lower tier is claimed.
 
 `shared-route-tests-1gb/` contains the full 64-group corruption/refusal suite
 and the 100 MB partial-group recovery proof.
+
+## Barrier-free work-queue follow-up
+
+`workqueue-1gb/` and `workqueue-100m/` remove the remaining lane-batch barriers:
+
+* Wires uses one atomic job claim queue and a bounded ready-ring of per-job row
+  tiles (32 slots at 16 lanes), then one exact ordered consumer. Worker
+  expansion sum is about 14.5 lanes busy; the old lane-batched expansion phase
+  was 194.06 s and the work-queue expansion is 105.40 s;
+* final uses a token/credit-driven per-group Unix-socket mux. A control socket
+  grants groups as Rust context/writer slots become free; one data socket per
+  group prevents head-of-line blocking between groups;
+* the all-groups proof has 64 live contexts. `sliding16` restricts live
+  contexts/writers to 16 with no batch tail and finishes within 1.4% of the
+  all-groups wall, with lower context occupancy (but helper RSS still
+  dominates total RSS);
+* both 1 GB runs are exact and have byte-identical plan/Wires/carries to the
+  accepted proof.
+
+The work-queue whole-run result is 583.64 s wall / 6,002.94 s CPU (all64) and
+591.77 s / 6,045.12 s CPU (16 slots), versus 686.60 s / 6,105.10 s for the
+previous shared-route checkpoint. The normal direct range-summary route
+(159.61 s / 4,765.25 s / 8.95 GB RSS) remains a context only; it writes row
+artifacts. This private no-row path is not a one-day claim.

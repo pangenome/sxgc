@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=4 merges=3 rows=100000504 acc_bytes=12572968 acc_sha256=8e8599bacea676fb51d0720a50bfc22e3a3269e07c30f3bb04dfa0e2774a9f3f
+RANGE_FOLD tails=4 out=/tmp/rn-final-100m/range-native/trailer bytes=6717488

@@ -1,0 +1,114 @@
+{
+  "phases": {
+    "plan": {
+      "samples": 75,
+      "cpu_s": 117.44,
+      "wall_s": 18.971,
+      "max_tree_rss_kib": 16108408,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "R": 471,
+        "S": 430
+      },
+      "avg_cores": 6.1905012914448365
+    },
+    "wires": {
+      "samples": 72,
+      "cpu_s": 127.12,
+      "wall_s": 18.242,
+      "max_tree_rss_kib": 15740232,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 554,
+        "R": 510
+      },
+      "avg_cores": 6.968534151957022
+    },
+    "final_groups": {
+      "samples": 252,
+      "cpu_s": 173.69,
+      "wall_s": 65.121,
+      "max_tree_rss_kib": 15470840,
+      "max_contexts": 2,
+      "max_writers": 2,
+      "thread_states": {
+        "S": 7435,
+        "R": 630,
+        "Z": 1
+      },
+      "avg_cores": 2.667188771671197
+    },
+    "fold": {
+      "samples": 3,
+      "cpu_s": 0.5300000000000002,
+      "wall_s": 0.7549999999999955,
+      "max_tree_rss_kib": 154340,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 3,
+        "R": 2
+      },
+      "avg_cores": 0.701986754966892
+    },
+    "assemble_or_adopt": {
+      "samples": 8,
+      "cpu_s": 4.2700000000000005,
+      "wall_s": 2.010000000000005,
+      "max_tree_rss_kib": 253960,
+      "max_contexts": 0,
+      "max_writers": 0,
+      "thread_states": {
+        "S": 7,
+        "R": 1
+      },
+      "avg_cores": 2.124378109452731
+    }
+  },
+  "transitions": [
+    {
+      "stage": "plan",
+      "at_s": 18.97108398284763,
+      "wall_s": 18.42868,
+      "cpu_s": 117.180192,
+      "read_bytes": 4096,
+      "write_bytes": 87937024
+    },
+    {
+      "stage": "wires",
+      "at_s": 37.21341738477349,
+      "wall_s": 18.354889,
+      "cpu_s": 127.477169,
+      "read_bytes": 8192,
+      "write_bytes": 85372928
+    },
+    {
+      "stage": "carries",
+      "at_s": 37.21341738477349,
+      "wall_s": 0.006767,
+      "cpu_s": 0.005336,
+      "read_bytes": 0,
+      "write_bytes": 77824
+    },
+    {
+      "stage": "final_groups",
+      "at_s": 102.33379018492997,
+      "wall_s": 65.120094,
+      "cpu_s": 173.091473,
+      "read_bytes": 8192,
+      "write_bytes": 384688128
+    },
+    {
+      "stage": "fold",
+      "at_s": 103.08874922804534,
+      "wall_s": 0.707459,
+      "cpu_s": 0.719701,
+      "read_bytes": 4096,
+      "write_bytes": 32079872
+    }
+  ],
+  "wall_s": 105.35030992142856,
+  "returncode": 0
+}
