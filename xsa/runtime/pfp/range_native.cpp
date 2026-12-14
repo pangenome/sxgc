@@ -2499,6 +2499,12 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
     U ce_ord_rows = 0, ce_ord_group_rows = 0, ce_ord_group_desc = 0;
     U ce_exact_desc = 0, ce_exact_scan = 0, ce_exact_marks = 0, ce_exact_job = 0;
     U ce_exact_cut = 0, ce_exact_rows = 0, ce_exact_d = 0;
+    U ce_ord_half_desc = 0, ce_ord_half_scan = 0, ce_ord_half_marks = 0;
+    U ce_ord_half_job = 0, ce_ord_half_cut = 0, ce_ord_half_slice_rows = 0;
+    U ce_ord_half_group_rows = 0, ce_ord_half_group_desc = 0;
+    U ce_exact_half_desc = 0, ce_exact_half_scan = 0, ce_exact_half_marks = 0;
+    U ce_exact_half_job = 0, ce_exact_half_cut = 0, ce_exact_half_slice_rows = 0;
+    U ce_exact_half_d = 0, ce_exact_half_rows = 0;
     for (U j = 0; j < p.jobs.size(); ++j) {
         const auto job = e.emit->plan.jobs[j];
         ++jobs;
@@ -2584,6 +2590,28 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
                 ce_ord_rows = job.rows; ce_ord_group_rows = g.rows;
                 ce_ord_group_desc = g.end - g.first;
             }
+            const U half = g.rows - g.rows / 2;
+            const std::vector<U> half_cuts{cut, cut + half};
+            auto hst = e.emit->slice_cuts(j, job, e.arena.data(), p.jobs[j].prev_in,
+                                          half_cuts, e.marks.at(0));
+            finiteemit::SliceSeed hsd{j, cut, cut + half, hst[0], hst[1]};
+            const U hd0 = e.emit->slice_work_desc, hs0 = e.emit->slice_work_rows;
+            const U hm0 = e.emit->slice_work_marks;
+            SliceCapture hcap;
+            finiteemit::Counts hcc;
+            e.emit->slice_emit(hsd, job, e.arena.data(), e.marks.at(0), hcap, hcc);
+            pfp::check(hcap.rows == half, "ordinary half counterexample row count");
+            const U hds = e.emit->slice_work_desc - hd0;
+            const U hss = e.emit->slice_work_rows - hs0;
+            const U hms = e.emit->slice_work_marks - hm0;
+            if (hss > ce_ord_half_scan ||
+                (hss == ce_ord_half_scan && hds > ce_ord_half_desc)) {
+                ce_ord_half_desc = hds; ce_ord_half_scan = hss;
+                ce_ord_half_marks = hms; ce_ord_half_job = j;
+                ce_ord_half_cut = cut; ce_ord_half_slice_rows = half;
+                ce_ord_half_group_rows = g.rows;
+                ce_ord_half_group_desc = g.end - g.first;
+            }
         }
         if (best_union < groups.size()) {
             finiteemit::Job exact_job{};
@@ -2610,6 +2638,28 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
                     ce_exact_desc = ds; ce_exact_scan = ss; ce_exact_marks = ms;
                     ce_exact_job = j; ce_exact_cut = cut;
                     ce_exact_rows = exact_job.rows; ce_exact_d = exact_job.d;
+                }
+                const U half = exact_job.rows - exact_job.rows / 2;
+                const std::vector<U> half_cuts{cut, cut + half};
+                auto hst = e.emit->slice_cuts(j, exact_job, nullptr, exact_prev,
+                                              half_cuts, e.marks.at(0));
+                finiteemit::SliceSeed hsd{j, cut, cut + half, hst[0], hst[1]};
+                const U hd0 = e.emit->slice_work_desc, hs0 = e.emit->slice_work_rows;
+                const U hm0 = e.emit->slice_work_marks;
+                SliceCapture hcap;
+                finiteemit::Counts hcc;
+                e.emit->slice_emit(hsd, exact_job, nullptr, e.marks.at(0), hcap, hcc);
+                pfp::check(hcap.rows == half, "exact half counterexample row count");
+                const U hds = e.emit->slice_work_desc - hd0;
+                const U hss = e.emit->slice_work_rows - hs0;
+                const U hms = e.emit->slice_work_marks - hm0;
+                if (hds > ce_exact_half_desc ||
+                    (hds == ce_exact_half_desc && hss > ce_exact_half_scan)) {
+                    ce_exact_half_desc = hds; ce_exact_half_scan = hss;
+                    ce_exact_half_marks = hms; ce_exact_half_job = j;
+                    ce_exact_half_cut = cut; ce_exact_half_slice_rows = half;
+                    ce_exact_half_d = exact_job.d;
+                    ce_exact_half_rows = exact_job.rows;
                 }
             }
         }
@@ -2659,6 +2709,29 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
         (unsigned long long)ce_exact_d, (unsigned long long)ce_exact_rows,
         (unsigned long long)ce_exact_desc, (unsigned long long)ce_exact_scan,
         (unsigned long long)ce_exact_marks);
+    std::fprintf(stderr,
+        "SLICE_COUNTEREXAMPLE_ORDINARY_HALF job=%llu cut=%llu "
+        "group_rows=%llu group_desc=%llu slice_rows=%llu desc_scanned=%llu "
+        "successor_rows_scanned=%llu marks_inserted=%llu\n",
+        (unsigned long long)ce_ord_half_job, (unsigned long long)ce_ord_half_cut,
+        (unsigned long long)ce_ord_half_group_rows,
+        (unsigned long long)ce_ord_half_group_desc,
+        (unsigned long long)ce_ord_half_slice_rows,
+        (unsigned long long)ce_ord_half_desc,
+        (unsigned long long)ce_ord_half_scan,
+        (unsigned long long)ce_ord_half_marks);
+    std::fprintf(stderr,
+        "SLICE_COUNTEREXAMPLE_EXACT_HALF job=%llu cut=%llu job_d=%llu "
+        "job_rows=%llu slice_rows=%llu desc_scanned=%llu "
+        "successor_rows_scanned=%llu marks_inserted=%llu\n",
+        (unsigned long long)ce_exact_half_job,
+        (unsigned long long)ce_exact_half_cut,
+        (unsigned long long)ce_exact_half_d,
+        (unsigned long long)ce_exact_half_rows,
+        (unsigned long long)ce_exact_half_slice_rows,
+        (unsigned long long)ce_exact_half_desc,
+        (unsigned long long)ce_exact_half_scan,
+        (unsigned long long)ce_exact_half_marks);
 }
 
 
