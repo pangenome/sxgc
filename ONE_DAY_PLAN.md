@@ -636,3 +636,85 @@ the measured range; scratch and inode high-water logged.
 
 A step that misses a gate stays in its branch, with the failure
 recorded. It does not become the next step's dependency.
+
+## Course correction: the direct row writer is not the range-native program (append)
+
+The target in sections D/E and steps 2/3 is a range executor, not a faster
+way to write `rows.<k>` files. The current direct mode does not meet that
+target. Its remaining seam is explicit:
+
+```
+pfp_rows prepass/row pass -> rows.<k> + sideband.<k> + optional Wires
+  -> xsa_finish --summary-prepass (carry from Wires)
+  -> per-range contexts/writers read rows.<k>/sideband.<k>
+  -> assembly reads fragments and performs global directory/union work
+```
+
+`write_direct_summaries()` scans the final row files to build Wires; shard
+contexts and writers then read those same row files. `--range-summaries`
+removes the carry chain, not the row spool. Direct removes the extra
+candidate transport, not the production row materialization. L=64 row
+occupancy of 0.761 does not make that the one-day architecture.
+
+### The program to build
+
+A range-native route needs four things, in this order:
+
+1. **A compact upfront assignment.** Existing `plan.jobs` gives global
+   row-count extents before row bytes are emitted. Add a cheap parallel
+   scan that supplies run counts and enough exact boundary/scan metadata
+   to place the m1-grid cuts without retaining row files. A range must be
+   selected by global row/run coordinates, not by independent raw byte
+   chunks (raw chunks cannot know global suffix order).
+2. **Exact final-group Wires from that metadata.** The current
+   `rangesummary::Wire` machinery is the right carry/boundary format.
+   `DirectGroupScan` and `direct_apply_scan` show that sweep/sample state
+   can be applied from a compact per-range state-transfer summary. The
+   missing proof is that per-job/per-tile scans can be composed exactly
+   into the final cut groups, including runs that cross job boundaries
+   and m13 sample ownership. The current implementation computes scans by
+   reading final row files; that is the barrier. Boundary re-expansion
+   must be bounded and reported explicitly.
+3. **Range executors that never see a row file.** After cuts and carries
+   are known, independent range jobs re-expand their assigned compact
+   rows once and stream them directly into context/finish consumers.
+   Each range writes its final group/carry/chi/trailer/context extents.
+   Sideband metadata travels with the stream; no `rows.*`,
+   `sideband.*`, `.transport`, or `.runs` files are permitted in the
+   production fused route. Missing/corrupt work is re-executed from the
+   journaled compact plan rather than replayed from row shards.
+4. **Concatenate, do not re-sort the corpus.** Final assembly consumes
+   per-range fragments and compact directory/CRC inputs in storage
+   order. The existing compact context fold, balanced fold, m1-grid
+   boundaries, and external χ range union are pieces of this; any
+   remaining global run/row scan or serial member repair is still a
+   blocker, not a rounding error.
+
+The number of row-expansion passes is part of the gate. A
+correctness-first implementation may use a planning/scan pass plus a
+final context/write pass, but it must report expanded rows and CPU per
+phase. Re-expansion is permitted only when the alternative is a
+corpus-sized row spool, and the measured cost must be explicit. "No row
+file" with an unexplained third full expansion is not a one-day pass.
+
+### Gate for the range-native proof
+
+Start at 100 MB and 1 GB, with the current direct/default routes as exact
+oracles:
+
+- full container and member bytes exact;
+- no row-spool files named above in scratch, and no hidden equivalent
+  under another name;
+- a compact, hashed/journaled range plan with exact boundaries and
+  carry/fix inputs;
+- per-range independent final writes and aggregate CPU/wall scaling;
+- exact resume/corruption refusal on the new journal shape;
+- total scratch and expanded rows reported, so a replay is not mistaken
+  for eliminated work;
+- only after that, a fresh 10 GB exact rung. No 100 GB/Pile claim and
+  no production default follows from a row-stage micro-win.
+
+This is the same target as steps 2 and 3. The direct row writer and its
+measurements are retained as oracle/A-B machinery; they are not evidence
+that the row-spool elimination target has been met.
+
