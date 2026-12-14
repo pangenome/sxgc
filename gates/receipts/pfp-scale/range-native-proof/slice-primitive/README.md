@@ -5,8 +5,8 @@
 Private branch only; no push and no merge to `origin/main`.  The worktree was
 based on current `main` (`9ffb63c5`) and merged `ed33637e` first (`64b923a8`),
 preserving both the current sample-rows/serve code and the private range-native
-checkpoint.  The code checkpoint is `b3dd7790`; the receipt is committed
-separately.
+checkpoint.  The code checkpoints are `b3dd7790` and `a8c4c175`; the receipt is
+committed separately.
 
 This is the exact row-addressable slice attempt requested by
 `INDEPENDENT_RANGE_TARGET.md`, not a scheduler/default/queue experiment.  No
@@ -157,14 +157,20 @@ must re-enumerate the group's descriptors and successors into `Marks`.
 Real 100 MB counterexample (job 17, largest dense ordinary union):
 
 ```
-group rows=10,194, descriptors=6,545, slice rows=1 at local cut 134,474
-slice work: descriptors=6,545, successor rows scanned=10,194,
-            Marks inserted=5,097
+group rows=10,194, descriptors=6,545
+one-row slice at local cut 134,474:
+  descriptors=6,545, successor rows scanned=10,194, Marks inserted=5,097
+half-group slice (5,097 rows) at the same cut:
+  descriptors=6,545, successor rows scanned=10,194, Marks inserted=5,097
 ```
 
-A one-row slice does group-sized work.  A compact O(1) cut state cannot avoid
-it; the required extra state is a rank/select or merge index for the union,
-which is O(group descriptors) or O(group rows) in the worst case.
+A one-row fast path could emit `rank_lo` directly, but the second row already
+requires the next selected successor rank, which is not in O(1) cut state.  An
+L-row slice needs L successor ranks or the select index; the half-group case
+shows that this is not merely a fixed two-row curiosity.  A compact O(1) cut
+state cannot avoid the scan; the required extra state is a rank/select or
+merge index for the union, which is O(group descriptors) or O(group rows) in
+the worst case.
 
 ### Exact jobs
 
@@ -180,10 +186,11 @@ slice work: descriptors=6,545, successor rows scanned=10,194,
             Marks inserted=5,097
 ```
 
-The missing exact-job field is a candidate/successor-rank index (or materialized
-rank-window membership).  Without it, every slice scans the whole exact job.
-Storing the candidate descriptors is O(job.d), which is row-sized on the
-measured plans.
+The half-group exact case is the same: emitting 5,097 rows still scans all
+6,545 descriptors and 10,194 successor rows.  The missing exact-job field is a
+candidate/successor-rank index (or materialized rank-window membership).
+Without it, every slice scans the whole exact job.  Storing the candidate
+descriptors is O(job.d), which is row-sized on the measured plans.
 
 ### Conclusion and next primitive
 
