@@ -9,12 +9,15 @@
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 use std::sync::mpsc::{self, SyncSender};
 
 const FORMAT: &str = "xsa-range-native-v1";
@@ -443,11 +446,34 @@ fn write_bands(layout: &Layout, groups: &[Group], n: u64) -> io::Result<()> {
     write_atomic(&layout.bands, text.as_bytes())
 }
 
+static CHILD_PIDS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+fn spawn_tracked(cmd: &mut Command) -> io::Result<Child> {
+    let child = cmd.spawn()?;
+    CHILD_PIDS.lock().unwrap().push(child.id());
+    Ok(child)
+}
+
+fn wait_tracked(child: &mut Child) -> io::Result<std::process::ExitStatus> {
+    let pid = child.id();
+    let status = child.wait();
+    CHILD_PIDS.lock().unwrap().retain(|p| *p != pid);
+    status
+}
+
+fn kill_tracked_children() {
+    let pids = CHILD_PIDS.lock().unwrap().clone();
+    for pid in pids {
+        unsafe { libc::kill(pid as i32, libc::SIGKILL); }
+    }
+}
+
 struct GroupWorker {
     g: u64,
     sender: Option<SyncSender<Vec<u8>>>,
     input: Option<std::thread::JoinHandle<io::Result<()>>>,
     output: Option<std::thread::JoinHandle<io::Result<()>>>,
+    pids: Vec<u32>,
 }
 
 impl GroupWorker {
@@ -459,6 +485,15 @@ impl GroupWorker {
             .map_err(|_| io_err(format!("group {} output thread panicked", self.g)))?;
         input?;
         output
+    }
+
+    fn abort(mut self) {
+        self.sender.take();
+        for pid in &self.pids {
+            unsafe { libc::kill(*pid as i32, libc::SIGKILL); }
+        }
+        if let Some(input) = self.input.take() { let _ = input.join(); }
+        if let Some(output) = self.output.take() { let _ = output.join(); }
     }
 }
 
@@ -501,7 +536,8 @@ fn spawn_group_worker(
         .stdout(Stdio::piped());
     let ctx_stderr = File::create(wd.join("context.stderr"))?;
     ctx.stderr(Stdio::from(ctx_stderr));
-    let mut ctx = ctx.spawn().map_err(|e| io_err(format!("group {g} context: {e}")))?;
+    let mut ctx = spawn_tracked(&mut ctx).map_err(|e| io_err(format!("group {g} context: {e}")))?;
+    let ctx_pid = ctx.id();
     let mut ctx_stdin = ctx.stdin.take().ok_or_else(|| io_err("context stdin"))?;
     let mut ctx_out = ctx.stdout.take().ok_or_else(|| io_err("context stdout"))?;
 
@@ -517,10 +553,11 @@ fn spawn_group_worker(
     let writer_stdout = File::create(wd.join("writer.stdout"))?;
     let writer_stderr = File::create(wd.join("writer.stderr"))?;
     writer.stdout(Stdio::from(writer_stdout)).stderr(Stdio::from(writer_stderr));
-    let mut writer = writer.spawn().map_err(|e| io_err(format!("group {g} writer: {e}")))?;
+    let mut writer = spawn_tracked(&mut writer).map_err(|e| io_err(format!("group {g} writer: {e}")))?;
+    let writer_pid = writer.id();
     let mut writer_in = writer.stdin.take().ok_or_else(|| io_err("writer stdin"))?;
 
-    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(4);
+    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(1);
     let input = std::thread::spawn(move || -> io::Result<()> {
         for chunk in rx {
             ctx_stdin.write_all(&chunk).map_err(|e| io_err(format!("group {g} context input: {e}")))?;
@@ -538,8 +575,8 @@ fn spawn_group_worker(
             fs::write(&tail_path, &tail)?;
             Ok(())
         })();
-        let ctx_status = ctx.wait()?;
-        let writer_status = writer.wait()?;
+        let ctx_status = wait_tracked(&mut ctx)?;
+        let writer_status = wait_tracked(&mut writer)?;
         if let Err(e) = io_result { return Err(e); }
         if !ctx_status.success() || !writer_status.success() {
             let read = |name: &str| fs::read_to_string(wd.join(name)).unwrap_or_default();
@@ -550,14 +587,40 @@ fn spawn_group_worker(
         }
         Ok(())
     });
-    Ok(GroupWorker { g, sender: Some(tx), input: Some(input), output: Some(output) })
+    Ok(GroupWorker { g, sender: Some(tx), input: Some(input), output: Some(output),
+                     pids: vec![ctx_pid, writer_pid] })
 }
 
-fn read_mux_header<R: Read>(reader: &mut R) -> io::Result<(u64, u64)> {
-    let mut header = [0u8; 16];
+struct MuxChunk {
+    group: u64,
+    seq: u64,
+    job_bytes: u64,
+    offset: u64,
+    bytes: u64,
+}
+
+fn read_mux_chunk<R: Read>(reader: &mut R) -> io::Result<(MuxChunk, Vec<u8>)> {
+    let mut header = [0u8; 40];
     reader.read_exact(&mut header).map_err(|e| io_err(format!("exec-mux frame header: {e}")))?;
-    Ok((u64::from_le_bytes(header[..8].try_into().unwrap()),
-        u64::from_le_bytes(header[8..].try_into().unwrap())))
+    let group = u64::from_le_bytes(header[0..8].try_into().unwrap());
+    let seq = u64::from_le_bytes(header[8..16].try_into().unwrap());
+    let job_bytes = u64::from_le_bytes(header[16..24].try_into().unwrap());
+    let offset = u64::from_le_bytes(header[24..32].try_into().unwrap());
+    let bytes = u64::from_le_bytes(header[32..40].try_into().unwrap());
+    if job_bytes % 12 != 0 || offset % 12 != 0 || bytes % 12 != 0 || bytes > (16 << 20)
+        || offset.saturating_add(bytes) > job_bytes
+    {
+        return Err(io_err(format!("exec-mux bad chunk group={group} seq={seq} job_bytes={job_bytes} offset={offset} bytes={bytes}")));
+    }
+    let mut payload = vec![0u8; bytes as usize];
+    reader.read_exact(&mut payload).map_err(|e| io_err(format!("exec-mux chunk payload: {e}")))?;
+    Ok((MuxChunk { group, seq, job_bytes, offset, bytes }, payload))
+}
+
+struct PendingJob {
+    bytes: u64,
+    data: Vec<u8>,
+    received: u64,
 }
 
 struct SlotPool {
@@ -578,13 +641,16 @@ impl Drop for SlotPermit {
     }
 }
 
-fn acquire_slot(pool: &Arc<SlotPool>) -> SlotPermit {
+fn acquire_slot(pool: &Arc<SlotPool>, abort: &AtomicBool) -> Option<SlotPermit> {
     let mut used = pool.used.lock().unwrap();
     while *used >= pool.limit {
-        used = pool.ready.wait(used).unwrap();
+        if abort.load(Ordering::SeqCst) { return None; }
+        let waited = pool.ready.wait_timeout(used, Duration::from_millis(50)).unwrap();
+        used = waited.0;
     }
+    if abort.load(Ordering::SeqCst) { return None; }
     *used += 1;
-    SlotPermit { pool: pool.clone() }
+    Some(SlotPermit { pool: pool.clone() })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -606,12 +672,15 @@ fn run_exec_stream(
     let mut listeners = Vec::new();
     for g in 0..groups.len() {
         let path = socket_dir.join(g.to_string());
-        listeners.push(Some(UnixListener::bind(&path)
-            .map_err(|e| io_err(format!("bind {}: {e}", path.display())))?));
+        let listener = UnixListener::bind(&path)
+            .map_err(|e| io_err(format!("bind {}: {e}", path.display())))?;
+        listener.set_nonblocking(true)?;
+        listeners.push(Some(listener));
     }
     let control_path = socket_dir.join("control");
     let control_listener = UnixListener::bind(&control_path)
         .map_err(|e| io_err(format!("bind {}: {e}", control_path.display())))?;
+    control_listener.set_nonblocking(true)?;
 
     let mut gen = make_command(helper);
     gen.arg("exec-mux").arg(&cfg.raw).arg(&cfg.columns)
@@ -623,10 +692,39 @@ fn run_exec_stream(
         .stdout(Stdio::null());
     let exec_stderr = File::create(layout.logs.join("exec-mux.stderr"))?;
     gen.stderr(Stdio::from(exec_stderr));
-    let mut gen = gen.spawn().map_err(|e| io_err(format!("exec-mux: {e}")))?;
-    let (control, _) = control_listener.accept()
-        .map_err(|e| io_err(format!("accept control socket: {e}")))?;
-    let control = Arc::new(Mutex::new(Some(control)));
+    let mut gen = spawn_tracked(&mut gen).map_err(|e| io_err(format!("exec-mux: {e}")))?;
+    let helper_pid = gen.id();
+    let (helper_tx, helper_rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let status = wait_tracked(&mut gen);
+        let _ = helper_tx.send(status);
+    });
+
+    let abort = Arc::new(AtomicBool::new(false));
+    let control = {
+        let mut control = None;
+        let started = std::time::Instant::now();
+        loop {
+            if let Ok(status) = helper_rx.try_recv() {
+                return Err(match status {
+                    Ok(status) => io_err(format!("exec-mux exited before control connection: {status}")),
+                    Err(e) => io_err(format!("exec-mux wait failed: {e}")),
+                });
+            }
+            match control_listener.accept() {
+                Ok((stream, _)) => { control = Some(stream); break; }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                    if started.elapsed() > Duration::from_secs(30) {
+                        kill_tracked_children();
+                        return Err(io_err("exec-mux control connection timed out"));
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => return Err(io_err(format!("accept control socket: {e}"))),
+            }
+        }
+        Arc::new(Mutex::new(Some(control.unwrap())))
+    };
     let pool = Arc::new(SlotPool { limit: concurrency.max(1), used: Mutex::new(0), ready: Condvar::new() });
     let (done_tx, done_rx) = mpsc::channel::<(u64, io::Result<Option<Value>>)>();
 
@@ -636,50 +734,83 @@ fn run_exec_stream(
             (xsa.to_path_buf(), xsa_finish.to_path_buf(), cfg.clone(), Layout::new(&cfg.work, &cfg.output), groups.to_vec());
         let pool = pool.clone();
         let control = control.clone();
+        let abort = abort.clone();
         let done = done_tx.clone();
         let plan_sha = plan_sha.to_string();
         let wires_digest = wires_digest.to_string();
         let needed = missing.binary_search(&g).is_ok();
         std::thread::spawn(move || {
-            let result = (|| -> io::Result<Option<Value>> {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> io::Result<Option<Value>> {
                 if !needed {
                     // Validated groups are not executed: no context, no
                     // helper token, and no artifact rewrite.
                     return Ok(None);
                 }
-                let _permit = acquire_slot(&pool);
+                let Some(_permit) = acquire_slot(&pool, &abort) else { return Ok(None); };
+                if abort.load(Ordering::SeqCst) { return Ok(None); }
                 {
                     let mut control = control.lock().unwrap();
                     let stream = control.as_mut().ok_or_else(|| io_err("control socket closed"))?;
                     stream.write_all(&g.to_le_bytes())?;
                 }
-                // Start the context/writer as soon as a slot is granted so
-                // every active group's process is already draining its socket.
-                // Waiting to accept first would hide group concurrency behind
-                // the helper's lane order.
+                // A group only opens its data socket after it has a slot and
+                // has told the helper it exists.  Poll so an aborted helper or
+                // a dead producer cannot leave this thread in accept forever.
+                let mut stream = loop {
+                    if abort.load(Ordering::SeqCst) { return Ok(None); }
+                    match listener.accept() {
+                        Ok((stream, _)) => break stream,
+                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
+                        Err(e) => return Err(io_err(format!("group {g} socket accept: {e}"))),
+                    }
+                };
+                stream.set_nonblocking(false)?;
                 let mut worker = spawn_group_worker(&xsa, &xsa_finish, &cfg, &layout, &groups, g)?;
                 let sender = worker.sender.take().ok_or_else(|| io_err("group sender"))?;
-                let _ = &listener;
-                let (mut stream, _) = listener.accept()
-                    .map_err(|e| io_err(format!("group {g} socket accept: {e}")))?;
-                let expected = groups[g as usize].rows.saturating_mul(12);
-                let mut received = 0u64;
-                while received < expected {
-                    let (fg, bytes) = read_mux_header(&mut stream)?;
-                    if fg != g || bytes % 12 != 0 || bytes > (16 << 20)
-                        || received.saturating_add(bytes) > expected
-                    {
-                        return Err(io_err(format!(
-                            "exec-mux frame group={fg} bytes={bytes} expected_group={g} remaining={}",
-                            expected - received)));
+                let frame_result = (|| -> io::Result<()> {
+                    let expected = groups[g as usize].rows.saturating_mul(12);
+                    let mut received = 0u64;
+                    let mut next_seq = 0u64;
+                    let mut pending: BTreeMap<u64, PendingJob> = BTreeMap::new();
+                    // C++ keeps one job per group in flight, so sequence order
+                    // is already exact.  Usually `pending` therefore holds only
+                    // the job currently being delivered, not later jobs.
+                    while received < expected {
+                        let (chunk, payload) = read_mux_chunk(&mut stream)?;
+                        if chunk.group != g {
+                            return Err(io_err(format!("exec-mux chunk for group {} arrived on group {g}", chunk.group)));
+                        }
+                        let entry = pending.entry(chunk.seq).or_insert_with(|| PendingJob {
+                            bytes: chunk.job_bytes,
+                            data: vec![0u8; chunk.job_bytes as usize],
+                            received: 0,
+                        });
+                        if entry.bytes != chunk.job_bytes {
+                            return Err(io_err(format!("exec-mux chunk job size changed for group {g} seq {}", chunk.seq)));
+                        }
+                        let end = chunk.offset.saturating_add(chunk.bytes);
+                        if end > entry.bytes || entry.received.saturating_add(chunk.bytes) > entry.bytes {
+                            return Err(io_err(format!("exec-mux chunk overflow for group {g} seq {}", chunk.seq)));
+                        }
+                        entry.data[chunk.offset as usize..end as usize].copy_from_slice(&payload);
+                        entry.received += chunk.bytes;
+                        while let Some(done) = pending.get(&next_seq) {
+                            if done.received != done.bytes { break; }
+                            let done = pending.remove(&next_seq).unwrap();
+                            sender.send(done.data).map_err(|e| io_err(format!("group {g} context channel: {e}")))?;
+                            received = received.saturating_add(done.bytes);
+                            next_seq += 1;
+                        }
                     }
-                    let mut payload = vec![0u8; bytes as usize];
-                    stream.read_exact(&mut payload)
-                        .map_err(|e| io_err(format!("group {g} frame payload: {e}")))?;
-                    sender.send(payload).map_err(|e| io_err(format!("group {g} context channel: {e}")))?;
-                    received += bytes;
-                }
+                    Ok(())
+                })();
                 drop(sender);
+                if let Err(e) = frame_result {
+                    worker.abort();
+                    return Err(e);
+                }
                 worker.finish()?;
                 let wd = layout.group_dir(g);
                 let paths = [wd.join("group"), wd.join("carry"), wd.join("chi"), wd.join("tail")];
@@ -688,29 +819,74 @@ fn run_exec_stream(
                     "basis_wires_sha256": wires_digest,
                     "artifacts": artifact_map(&paths)?,
                 })))
-            })();
+            }));
+            let result = match result {
+                Ok(value) => value,
+                Err(_) => Err(io_err(format!("group {g} worker panicked"))),
+            };
             let _ = done.send((g, result));
         });
     }
     drop(done_tx);
     let mut records = Vec::new();
     let mut first_error = None;
-    for (g, result) in done_rx {
-        match result {
-            Ok(Some(record)) => {
-                records.push((g, record));
-                eprintln!("RANGE_NATIVE_GROUP_DONE group={g} completed_slots={}/{}",
-                          records.len(), missing.len());
+    let mut helper_status = None;
+    let mut aborted = false;
+    let mut last_progress = std::time::Instant::now();
+    loop {
+        match done_rx.recv_timeout(Duration::from_millis(100)) {
+            Ok((g, result)) => {
+                last_progress = std::time::Instant::now();
+                match result {
+                    Ok(Some(record)) => {
+                        records.push((g, record));
+                        eprintln!("RANGE_NATIVE_GROUP_DONE group={g} completed_slots={}/{}",
+                                  records.len(), missing.len());
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        eprintln!("RANGE_NATIVE_GROUP_ERROR group={g}: {e}");
+                        if first_error.is_none() { first_error = Some(e); }
+                        aborted = true;
+                        abort.store(true, Ordering::SeqCst);
+                        kill_tracked_children();
+                    }
+                }
             }
-            Ok(None) => {}
-            Err(e) => {
-                eprintln!("RANGE_NATIVE_GROUP_ERROR group={g}: {e}");
-                if first_error.is_none() { first_error = Some(e); }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        if let Ok(status) = helper_rx.try_recv() {
+            if !status.as_ref().is_ok_and(|s| s.success()) {
+                eprintln!("RANGE_NATIVE_HELPER_STOP status={status:?}");
+                aborted = true;
+                abort.store(true, Ordering::SeqCst);
+                kill_tracked_children();
             }
+            helper_status = Some(status);
+        }
+        if aborted && last_progress.elapsed() > Duration::from_secs(20) {
+            if first_error.is_none() {
+                first_error = Some(io_err("exec-mux cancellation did not reap all group workers"));
+            }
+            kill_tracked_children();
+            break;
         }
     }
+    abort.store(true, Ordering::SeqCst);
     drop(control);
-    let status = gen.wait()?;
+    if aborted { kill_tracked_children(); }
+    let status = match helper_status {
+        Some(status) => status,
+        None => match helper_rx.recv_timeout(Duration::from_secs(10)) {
+            Ok(status) => status,
+            Err(_) => {
+                unsafe { libc::kill(helper_pid as i32, libc::SIGKILL); }
+                kill_tracked_children();
+                Err(io_err("exec-mux did not exit after group workers stopped"))
+            }
+        },
+    }?;
     let _ = fs::remove_dir_all(&socket_dir);
     if let Some(e) = first_error { return Err(e); }
     if !status.success() {

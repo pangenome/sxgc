@@ -1,0 +1,46 @@
+{
+  "returncode": 0,
+  "wall_s": 603.954641927965,
+  "transitions": [
+    {
+      "stage": "plan",
+      "at_s": 182.99248391017318,
+      "wall_s": 179.90765,
+      "cpu_s": 1783.607212,
+      "read_bytes": 241664,
+      "write_bytes": 1418338304
+    },
+    {
+      "stage": "wires",
+      "at_s": 371.9193152282387,
+      "wall_s": 188.874651,
+      "cpu_s": 1907.390615,
+      "read_bytes": 389120,
+      "write_bytes": 1405849600
+    },
+    {
+      "stage": "carries",
+      "at_s": 371.9193152282387,
+      "wall_s": 0.049758,
+      "cpu_s": 0.023837,
+      "read_bytes": 0,
+      "write_bytes": 11317248
+    },
+    {
+      "stage": "final_groups",
+      "at_s": 582.3795275101438,
+      "wall_s": 210.589915,
+      "cpu_s": 2328.035062,
+      "read_bytes": 376832,
+      "write_bytes": 3975311360
+    },
+    {
+      "stage": "fold",
+      "at_s": 590.4110000627115,
+      "wall_s": 8.196312,
+      "cpu_s": 24.002943,
+      "read_bytes": 8192,
+      "write_bytes": 279605248
+    }
+  ]
+}

@@ -1340,11 +1340,24 @@ static int connect_group_socket(const std::string& dir, U group) {
     return connect_unix_path(dir + "/" + std::to_string(group));
 }
 
-struct GroupTokenQueue {
+struct MuxDelivery {
+    U group = 0, seq = 0, job = 0;
+};
+struct GroupDeliveryQueue {
     std::mutex mutex;
     std::condition_variable cv;
-    std::deque<U> groups;
+    std::deque<MuxDelivery> deliveries;
+    // A group contributes only its next job to the global ready set.  This
+    // keeps write order exact without making a lane own the whole group.
+    std::vector<U> next_seq;
+    std::vector<bool> inflight;
+    U inflight_count = 0;
     bool done = false;
+    explicit GroupDeliveryQueue(size_t groups)
+        : next_seq(groups, 0), inflight(groups, false) {}
+    bool eligible(const MuxDelivery& d) const {
+        return d.seq == next_seq[d.group] && !inflight[d.group];
+    }
 };
 
 struct MuxSocketSink {
@@ -1419,39 +1432,34 @@ static const std::vector<finiteemit::Row>& boundary_tile(
     return tile.rows;
 }
 
-// One shared Route, one expansion of every backend job, and one work-conserving
-// OpenMP group queue.  Each group writes only to its own Unix socket, so a
-// slow/inactive group's context cannot head-of-line block another group.
+// TRANSITIONAL REGRESSION VEHICLE: one shared Route feeds a central delivery
+// queue and per-group row sockets.  This is exact, but it is not the target
+// independent-range architecture (see range-native-proof/
+// INDEPENDENT_RANGE_TARGET.md).  Do not extend this row ferry; replace it with
+// exact plan slices that let each range own its pipeline.
+struct GroupConnection {
+    std::mutex mutex;
+    int fd = -1;
+};
+static void write_mux_chunk(GroupConnection& conn, const std::string& dir, U group,
+                            U seq, U job_bytes, U offset, const char* data, U bytes) {
+    std::lock_guard<std::mutex> lock(conn.mutex);
+    if (conn.fd < 0) conn.fd = connect_group_socket(dir, group);
+    const U header[5] = {group, seq, job_bytes, offset, bytes};
+    write_socket_all(conn.fd, header, sizeof(header));
+    write_socket_all(conn.fd, data, bytes);
+}
+
+// Global work queue of group/job slices.  A delivery is one group's portion of
+// one backend job; a boundary job has one delivery per adjacent group but its
+// rows are expanded once into a shared tile.  Every delivery carries its
+// group-local sequence number.  At most one delivery per group is in flight,
+// so a lane cannot deliver that group's later rows before its earlier rows.
+// Rust still validates ordered demultiplexing independently.
 static void cmd_exec_mux(const std::string& raw, const std::string& cols, U workers,
                          U grant, U cap, const std::string& plan_path,
                          U group_concurrency, const std::string& socket_dir) {
     const int control_fd = connect_unix_path(socket_dir + "/control");
-    GroupTokenQueue tokens;
-    std::thread control([&] {
-        pthread_setname_np(pthread_self(), "rn-mux-control");
-        for (;;) {
-            U g = 0;
-            size_t off = 0;
-            while (off < sizeof(g)) {
-                ssize_t n = ::read(control_fd, reinterpret_cast<char*>(&g) + off, sizeof(g) - off);
-                if (n > 0) { off += size_t(n); continue; }
-                if (n < 0 && errno == EINTR) continue;
-                break;
-            }
-            if (off != sizeof(g)) break;
-            {
-                std::lock_guard<std::mutex> lock(tokens.mutex);
-                tokens.groups.push_back(g);
-            }
-            tokens.cv.notify_one();
-        }
-        {
-            std::lock_guard<std::mutex> lock(tokens.mutex);
-            tokens.done = true;
-        }
-        tokens.cv.notify_all();
-        ::close(control_fd);
-    });
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
                p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
@@ -1473,6 +1481,17 @@ static void cmd_exec_mux(const std::string& raw, const std::string& cols, U work
                                                     p.h.grant, e.plan_slots,
                                                     e.posting_ram));
 
+    // Jobs by group, in global job order.  These are delivery descriptors, not
+    // per-group lane assignments: all lanes drain one shared work queue.
+    std::vector<std::vector<U>> group_jobs(p.groups.size());
+    for (U g = 0; g < p.groups.size(); ++g) {
+        const U glo = p.groups[g].first_row, ghi = glo + p.groups[g].rows;
+        for (U j = 0; j < p.jobs.size(); ++j) {
+            const U jb = p.jobs[j].first_global_row;
+            const U je = jb + p.jobs[j].job.rows;
+            if (std::max<U>(jb, glo) < std::min<U>(je, ghi)) group_jobs[g].push_back(j);
+        }
+    }
     std::vector<U> boundary_jobs;
     std::vector<int> boundary_index(p.jobs.size(), -1);
     for (U j = 0; j < p.jobs.size(); ++j) {
@@ -1492,58 +1511,129 @@ static void cmd_exec_mux(const std::string& raw, const std::string& cols, U work
     for (size_t i = 0; i < boundary_jobs.size(); ++i)
         boundary_tiles.push_back(std::make_unique<BoundaryTile>());
     std::atomic<U> expanded_jobs{0};
+    GroupDeliveryQueue queue(p.groups.size());
+    std::vector<GroupConnection> connections(p.groups.size());
     const double t0 = omp_get_wtime();
 
-    const finiteemit::Row sentinel = finiteemit::row(p.h.n, 0, e.view->end_predecessor());
+    std::thread control([&] {
+        pthread_setname_np(pthread_self(), "rn-mux-control");
+        std::vector<bool> activated(p.groups.size(), false);
+        for (;;) {
+            U g = 0;
+            size_t off = 0;
+            while (off < sizeof(g)) {
+                ssize_t n = ::read(control_fd, reinterpret_cast<char*>(&g) + off, sizeof(g) - off);
+                if (n > 0) { off += size_t(n); continue; }
+                if (n < 0 && errno == EINTR) continue;
+                break;
+            }
+            if (off != sizeof(g)) break;
+            {
+                std::lock_guard<std::mutex> lock(queue.mutex);
+                if (g < p.groups.size() && !activated[g]) {
+                    activated[g] = true;
+                    U seq = 0;
+                    if (g == 0) queue.deliveries.push_back(MuxDelivery{g, seq++, UINT64_MAX});
+                    for (U j : group_jobs[g]) queue.deliveries.push_back(MuxDelivery{g, seq++, j});
+                }
+            }
+            queue.cv.notify_all();
+        }
+        {
+            std::lock_guard<std::mutex> lock(queue.mutex);
+            queue.done = true;
+        }
+        queue.cv.notify_all();
+        ::close(control_fd);
+    });
+
     std::vector<std::thread> lane_threads;
     for (U t = 0; t < lanes; ++t) {
         lane_threads.emplace_back([&, t] {
             pthread_setname_np(pthread_self(), "rn-mux-lane");
             auto& le = *lane[t];
             for (;;) {
-                U g = 0;
+                MuxDelivery delivery;
                 {
-                    std::unique_lock<std::mutex> lock(tokens.mutex);
-                    tokens.cv.wait(lock, [&] { return tokens.done || !tokens.groups.empty(); });
-                    if (tokens.groups.empty()) {
-                        if (tokens.done) break;
-                        continue;
-                    }
-                    g = tokens.groups.front();
-                    tokens.groups.pop_front();
+                    std::unique_lock<std::mutex> lock(queue.mutex);
+                    queue.cv.wait(lock, [&] {
+                        if (queue.done && queue.deliveries.empty() && queue.inflight_count == 0)
+                            return true;
+                        for (const auto& d : queue.deliveries)
+                            if (queue.eligible(d)) return true;
+                        return false;
+                    });
+                    if (queue.done && queue.deliveries.empty() && queue.inflight_count == 0)
+                        break;
+                    auto it = queue.deliveries.begin();
+                    while (it != queue.deliveries.end() && !queue.eligible(*it)) ++it;
+                    if (it == queue.deliveries.end()) continue;
+                    delivery = *it;
+                    queue.deliveries.erase(it);
+                    queue.inflight[delivery.group] = true;
+                    ++queue.inflight_count;
                 }
-                const int fd = connect_group_socket(socket_dir, g);
-                MuxSocketSink sink(g, fd);
-                if (g == 0) sink.put(sentinel);
-                const U glo = p.groups[g].first_row;
-                const U ghi = glo + p.groups[g].rows;
-                for (U j = 0; j < p.jobs.size(); ++j) {
-                    const U jb = p.jobs[j].first_global_row;
-                    const U je = jb + p.jobs[j].job.rows;
+                const U g = delivery.group, j = delivery.job;
+                if (j == UINT64_MAX) {
+                    const finiteemit::Row sentinel = finiteemit::row(p.h.n, 0, e.view->end_predecessor());
+                    write_mux_chunk(connections[g], socket_dir, g, delivery.seq,
+                                    sizeof(sentinel), 0,
+                                    reinterpret_cast<const char*>(&sentinel), sizeof(sentinel));
+                } else {
+                    const U glo = p.groups[g].first_row, ghi = glo + p.groups[g].rows;
+                    const U jb = p.jobs[j].first_global_row, je = jb + p.jobs[j].job.rows;
                     const U lo = std::max<U>(jb, glo), hi = std::min<U>(je, ghi);
-                    if (lo >= hi) continue;
-                    if (boundary_index[j] >= 0) {
-                        const auto& rows = boundary_tile(boundary_index[j], j, p, le,
-                                                          boundary_tiles, expanded_jobs);
-                        for (U at = lo; at < hi; ++at) sink.put(rows[at - jb]);
-                    } else {
-                        MuxSocketJobSink job_sink(sink);
-                        expand_job_lane(*le.emit, le.arena, le.sort_tmp, le.marks.at(0), j,
-                                        p.jobs[j].prev_in, job_sink);
-                        expanded_jobs.fetch_add(1, std::memory_order_relaxed);
+                    const U job_bytes = (hi - lo) * sizeof(finiteemit::Row);
+                    if (lo < hi) {
+                        if (boundary_index[j] >= 0) {
+                            const auto& rows = boundary_tile(boundary_index[j], j, p, le,
+                                                              boundary_tiles, expanded_jobs);
+                            const U base = lo - jb;
+                            for (U off = 0; off < job_bytes;) {
+                                const U chunk = std::min<U>(12 * 16384, job_bytes - off);
+                                write_mux_chunk(connections[g], socket_dir, g, delivery.seq,
+                                                job_bytes, off,
+                                                reinterpret_cast<const char*>(rows.data()) + base * sizeof(finiteemit::Row) + off,
+                                                chunk);
+                                off += chunk;
+                            }
+                        } else {
+                            std::vector<finiteemit::Row> rows;
+                            rows.reserve(p.jobs[j].job.rows);
+                            VectorRowSink sink(rows);
+                            expand_job_lane(*le.emit, le.arena, le.sort_tmp, le.marks.at(0), j,
+                                            p.jobs[j].prev_in, sink);
+                            pfp::check(rows.size() == p.jobs[j].job.rows, "delivery job row count");
+                            expanded_jobs.fetch_add(1, std::memory_order_relaxed);
+                            const U base = lo - jb;
+                            for (U off = 0; off < job_bytes;) {
+                                const U chunk = std::min<U>(12 * 16384, job_bytes - off);
+                                write_mux_chunk(connections[g], socket_dir, g, delivery.seq,
+                                                job_bytes, off,
+                                                reinterpret_cast<const char*>(rows.data()) + base * sizeof(finiteemit::Row) + off,
+                                                chunk);
+                                off += chunk;
+                            }
+                        }
                     }
+                    std::fprintf(stderr,
+                        "RANGE_NATIVE_MUX_DELIVERY group=%llu seq=%llu job=%llu bytes=%llu\n",
+                        (unsigned long long)g, (unsigned long long)delivery.seq,
+                        (unsigned long long)j, (unsigned long long)job_bytes);
                 }
-                sink.finish();
-                ::close(fd);
-                std::fprintf(stderr,
-                    "RANGE_NATIVE_MUX_GROUP group=%llu frames=%llu bytes=%llu\n",
-                    (unsigned long long)g, (unsigned long long)sink.frames,
-                    (unsigned long long)sink.sent);
+                {
+                    std::lock_guard<std::mutex> lock(queue.mutex);
+                    queue.inflight[g] = false;
+                    ++queue.next_seq[g];
+                    --queue.inflight_count;
+                }
+                queue.cv.notify_all();
             }
         });
     }
     for (auto& worker : lane_threads) worker.join();
     control.join();
+    for (auto& conn : connections) if (conn.fd >= 0) ::close(conn.fd);
     std::fprintf(stderr,
         "RANGE_NATIVE_EXEC_MUX groups=%llu group_concurrency=%llu lanes=%llu route_builds=1 expanded_jobs=%llu boundary_jobs=%zu wall_s=%.6f\n",
         (unsigned long long)p.groups.size(),

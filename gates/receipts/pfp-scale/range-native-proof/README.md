@@ -156,3 +156,28 @@ longer has lane-batch barriers, and final group execution uses credit-driven
 per-group Unix sockets with a dynamic context/writer window. The associated
 `workqueue-tests-*` directories preserve exact corruption/refusal and
 partial-group recovery evidence.
+
+## Independent-range correction
+
+`INDEPENDENT_RANGE_TARGET.md` is the current architecture contract and blocker
+report.  The operator’s end state is independent range workers reading exact
+compact plan slices, not another global queue or mux parameter.  The global
+Wires consumer, `exec-mux`, per-group row sockets, reassembly, and whole
+boundary-job expansion are marked for removal.
+
+The exact private checkpoint is preserved in `global-queue-1gb/`,
+`global-queue-100m/`, and the matching `global-queue-tests-*` directories.
+It includes helper/descendant cancellation and one-group recovery.  Wires
+remains the barrier-free workqueue from the prior checkpoint.  The final mux
+uses one in-flight job per active group, with exact job-order delivery into a
+bounded context/writer window; it is not a claim that the central row handoff
+is acceptable for production.
+
+The exact missing primitive is a row-addressable `finiteemit::Emit` slice:
+`order()`/`expand()` currently need a whole job (or at best a slot prefix),
+the exact path rejects partial jobs, and `Job.prev_in` seeds only job row zero.
+`ExpandInterval`/`FilterSink` provides the exact semantic oracle but
+re-expands full intersecting jobs, so it cannot be the final independent-range
+implementation.  Until that slice primitive is implemented and passes the
+existing 100 MB/1 GB, journal, recovery, Wires, and container oracles, work
+must not claim independent range execution or move to 10 GB/defaults.

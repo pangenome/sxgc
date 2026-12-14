@@ -111,3 +111,23 @@ validated resume that must not change Wires/group mtimes or hashes.
   shared-route receipts report current CPU scaling honestly.
 * `--allow-unpinned` exists for fixtures. Canonical runs use the expected
   SHA-256/size pin and refuse a mismatch before publication.
+
+## Architecture correction: central queue/mux is transitional
+
+The current exact private checkpoint retains a global delivery queue and
+per-group row sockets (`exec-mux`).  This is a bounded regression vehicle, not
+the independent-range end state.  A range does not own its execution: lanes still fetch its jobs from a central
+queue, boundary jobs are still represented by whole-job shared tiles, and
+Rust still reassembles framed row payloads.  These mechanisms are explicitly
+marked for removal; do not tune or extend them as a production answer.
+
+The next implementation must follow `INDEPENDENT_RANGE_TARGET.md`: an
+up-front compact range/slice plan, exact row-addressable emit slices, local
+Wires scans plus a compact carry prefix, and final assembly from independent
+range fragments only.  The current `expand_interval(..., FilterSink)` is the
+exact semantic oracle but is not acceptable as the final executor because it
+re-expands whole intersecting jobs.
+
+Exact cancellation and recovery guarantees from this checkpoint must carry
+forward: helper death kills/reaps context/writer descendants, no context waits
+forever on a missing producer, and resume regenerates only missing ranges.

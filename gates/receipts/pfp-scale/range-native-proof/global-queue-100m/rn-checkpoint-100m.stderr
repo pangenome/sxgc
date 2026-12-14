@@ -1,0 +1,40 @@
+RANGE_NATIVE_STAGE plan wall_s=18.083430 child_cpu_s=111.469117 child_read_512_units=0 child_write_512_units=149088 child_read_bytes=0 child_write_bytes=76333056
+RANGE_NATIVE_WIRES_START groups=4 shared_route_builds=1 expansion_lanes=16
+RANGE_NATIVE_WIRES groups=4 bytes=92192 shared_route_builds=1 boundary_job_reexpansions=0
+RANGE_NATIVE_STAGE wires wall_s=18.169743 child_cpu_s=124.379056 child_read_512_units=16 child_write_512_units=166472 child_read_bytes=8192 child_write_bytes=85233664
+RANGE_NATIVE_STAGE carries wall_s=0.006778 child_cpu_s=0.004136 child_read_512_units=0 child_write_512_units=152 child_read_bytes=0 child_write_bytes=77824
+RANGE_NATIVE_FINAL_START missing=4 concurrency=2 shared_route_builds=1 boundary_job_reexpansions=0
+RANGE_NATIVE_GROUP_DONE group=0 completed_slots=1/4
+RANGE_NATIVE_GROUP_DONE group=1 completed_slots=2/4
+RANGE_NATIVE_GROUP_DONE group=3 completed_slots=3/4
+RANGE_NATIVE_GROUP_DONE group=2 completed_slots=4/4
+RANGE_NATIVE_GROUP_RECORDED group=0 completed=1/4
+RANGE_NATIVE_GROUP_RECORDED group=1 completed=2/4
+RANGE_NATIVE_GROUP_RECORDED group=2 completed=3/4
+RANGE_NATIVE_GROUP_RECORDED group=3 completed=4/4
+RANGE_NATIVE_STAGE final_groups wall_s=70.846293 child_cpu_s=173.267209 child_read_512_units=8 child_write_512_units=760936 child_read_bytes=4096 child_write_bytes=389599232
+RANGE_NATIVE_STAGE fold wall_s=0.738052 child_cpu_s=0.751455 child_read_512_units=0 child_write_512_units=62656 child_read_bytes=0 child_write_bytes=32079872
+RANGE_NATIVE_STAGE assemble_or_adopt wall_s=2.301269 child_cpu_s=4.631071 child_read_512_units=8 child_write_512_units=663040 child_read_bytes=4096 child_write_bytes=339476480
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-ddd42fcc-763c-4d84-bad6-a1ff8ce25485-s0-0/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/range-summary-100m/columns --range-native-work /tmp/rn-checkpoint-100m --range-native-groups 4 --range-native-workers 8 --range-native-grant 1G --range-native-cap 1G --range-native-stage-concurrency 2 --range-native-expand-lanes 16 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584"
+	User time (seconds): 386.88
+	System time (seconds): 30.61
+	Percent of CPU this job got: 377%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:50.48
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 16103228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 46075
+	Minor (reclaiming a frame) page faults: 12333988
+	Voluntary context switches: 104686
+	Involuntary context switches: 1080
+	Swaps: 0
+	File system inputs: 32
+	File system outputs: 1827408
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
