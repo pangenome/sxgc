@@ -33,13 +33,16 @@ from it: 10,194 rows, 6,545 descriptors.
 | slice | path | descriptors | successor rows | successor probes | Marks inserts | run probes | run ranks |
 |---|---|---:|---:|---:|---:|---:|---:|
 | one row | range-restricted descriptor walk | 6,545 | 1 | 454 | 0 ordinary / 1 exact | - | - |
-| one row | union runs | 0 | 0 | 0 | 0 | 9 | 1 |
+| one row | union runs (no slot array) | 0 | 0 | 0 | 0 | 9 | 1 |
 | half (5,097 rows) | range-restricted descriptor walk | 6,545 | 5,097 | 454 | 5,097 | - | - |
-| half (5,097 rows) | union runs | 0 | 0 | 0 | 0 | 142 | 5,097 |
+| half (5,097 rows) | union runs (no slot array) | 0 | 0 | 0 | 0 | 142 | 5,097 |
 
 The descriptor walk is already range-restricted: `successor_rows` counts only
 selected entries, not the old 10,194-row scan.  Its remaining cost is the
-6,545-entry `plan.visit`/slot walk.  The run path removes that too.
+6,545-entry `plan.visit`/slot walk.  The run path removes that too.  The
+ordinary run rows in this table were executed with a **null slot pointer**:
+the cut state supplies key/h0/known/rank coordinates and the run index
+supplies the union ranks, so no ordered slot array is touched.
 
 The run index for this group has 260 entries (4,160 bytes), built once from
 10,194 successor insertions/Marks drains.  A one-row query costs 9 probes
