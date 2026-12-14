@@ -85,3 +85,27 @@ No larger run was launched. No public default was changed. CPU evidence shows
 that independent group re-expansion is large (28.9k CPU-s Wires plus 28.7k
 CPU-s final generation at 1 GB), so linear wall-clock scaling must not be
 claimed.
+
+## CPU scaling against the fresh 100 MB proof (not a one-day claim)
+
+The fresh 100 MB run (`../fresh-100m/metrics.json`) and this 1 GB run used the
+same lab primitives, but 4 groups at 100 MB versus 64 groups at 1 GB and a 4
+GiB route grant/cap at 1 GB. CPU totals below are user+sys sums over the
+stage's processes, not elapsed time:
+
+| phase | fresh 100 MB CPU (s) | 1 GB CPU (s) | ratio for 10x bytes |
+|---|---:|---:|---:|
+| plan | 112.06 | 1,524.54 | 13.6x |
+| Wires scans | 163.05 | 28,859.83 | 177.0x |
+| final generators | 182.15 | 28,690.08 | 157.5x |
+| contexts | 35.48 | 282.76 | 8.0x |
+| writers | 16.46 | 118.11 | 7.2x |
+| assemble | 4.56 | 52.73 | 11.6x |
+| **total wall** | **102.57 s** | **1,095.01 s** | **10.7x** |
+
+The non-linear CPU cost is the per-group `Engine`/Route/Planner rebuild and
+boundary-job re-expansion: 64 independent consumers pay the full-corpus routing
+setup even though each emits roughly 1/64 of the rows. Context construction and
+writing scale much more closely with bytes. Until route state is shared or
+streamed between groups (or a single-producer plan feeds bounded consumers),
+this is a scaling blocker, not evidence for a one-day large-corpus run.

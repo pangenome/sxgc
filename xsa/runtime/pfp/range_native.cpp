@@ -1237,8 +1237,6 @@ static void cmd_fileselftest(const std::string& path, U trials, const std::strin
                         (unsigned long long)whole_scan.out.cold.rr_pos[c],
                         (unsigned long long)whole.rr_act[c], (unsigned long long)got.rr_act[c],
                         (unsigned long long)whole_scan.out.cold.rr_act[c],
-                        (unsigned long long)whole.rr_pos[c], (unsigned long long)got.rr_pos[c],
-                        (unsigned long long)whole.rr_act[c], (unsigned long long)got.rr_act[c],
                         (unsigned long long)whole.occ[c], (unsigned long long)got.occ[c],
                         (unsigned long long)whole.cum[c], (unsigned long long)got.cum[c],
                         (unsigned long long)whole.lastSample[c], (unsigned long long)got.lastSample[c],

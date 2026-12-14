@@ -1,0 +1,2 @@
+RANGE_NATIVE_PLAN_REFUSED path=/tmp/rn-plan-corrupt-tests/magic.plan reason=range-native plan magic/version
+pfp: range-native plan magic/version

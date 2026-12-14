@@ -119,3 +119,22 @@ python3 gates/prototypes/range-native/run_100m.py \
 The `columns` argument is the canonical production parse/vocab fixture; it is
 read-only and hard-linked into scratch. `RANGE_NATIVE_POSTINGS` gives each
 concurrent job a private posting file.
+
+## Phase 2 continuation
+
+The original 100 MB evidence is unchanged. Continuation material is:
+
+* `fresh-100m/` — fresh lab rerun with byte comparisons and current-source
+  composition tests;
+* `direct-seam-regression/` — production `write_direct_summaries` `codes.n`
+  fix, with pre-fix/post-fix canonical Wires byte comparison;
+* `1gb-64/` and `1gb-64-enospc/` — exact 1 GB result and the preserved
+  routing-scratch failure that bounded concurrency had to address;
+* `production-mode.md` — compiled `xsa/src/range_native.rs` +
+  `xsa/runtime/pfp/range_native.cpp` versus test-only Python;
+* `production-tests/` — journal corruption/truncation/missing/adoption tests;
+* `phase-E-context-law.md` — direct raw lookup limitation and measured
+  remaining cost.
+* `production-1gb/` — compiled private `xsa range-native` exact 1 GB proof;
+* `production-tests-1gb/` — the same plan/Wires/group/journal refusal suite at
+  64 groups.

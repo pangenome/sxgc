@@ -45,9 +45,21 @@ def main():
     ap.add_argument("--expected-sha", default=PIN_100M)
     ap.add_argument("--expected-size", type=int, default=SIZE_100M)
     ap.add_argument("--reuse", action="store_true")
+    ap.add_argument("--evidence", type=Path, help="write each refusal's stderr and a summary here")
     a = ap.parse_args()
     xsa = a.xsa.resolve()
     assert xsa.is_file(), xsa
+    evidence = a.evidence
+    if evidence:
+        if evidence.exists():
+            shutil.rmtree(evidence)
+        evidence.mkdir(parents=True)
+    checks = []
+    def record(name, p):
+        if evidence:
+            (evidence / (name + ".stderr")).write_text(p.stderr)
+        checks.append({"check": name, "refused": p.returncode != 0,
+                       "path_named": "range-native" in p.stderr})
     tmp = None
     if a.work:
         work = a.work
@@ -124,6 +136,7 @@ def main():
         ("trailing", saved + b"junk", "size"),
     ]:
         def check(p, path, needle=needle, label=label):
+            record("plan-" + label, p)
             err = p.stderr
             assert "range-native resume refused" in err, err[-4000:]
             assert "range-plan.bin" in err, err[-4000:]
@@ -134,6 +147,7 @@ def main():
     saved_plan = plan.read_bytes()
     plan.unlink()
     p = resume()
+    record("plan-missing", p)
     assert "range-plan.bin" in p.stderr and "resume refused" in p.stderr, p.stderr[-4000:]
     check_no_rows()
     plan.write_bytes(saved_plan)
@@ -144,11 +158,12 @@ def main():
     for g in (0, a.groups // 2, a.groups - 1):
         wire = wires[g]
         mutate_restore(wire, bytes([saved[wire][0] ^ 1]) + saved[wire][1:],
-                       lambda p, path: refused_named(p, path, "Wires"))
+                       lambda p, path, g=g: (record(f"wires-{g}-corrupt", p), refused_named(p, path, "Wires"))[1])
         mutate_restore(wire, saved[wire][:100],
-                       lambda p, path: refused_named(p, path, "Wires"))
+                       lambda p, path, g=g: (record(f"wires-{g}-truncated", p), refused_named(p, path, "Wires"))[1])
         wire.unlink()
         p = resume()
+        record(f"wires-{g}-missing", p)
         assert "Wires" in p.stderr and wire.name in p.stderr, p.stderr[-4000:]
         wire.write_bytes(saved[wire])
         assert wire.read_bytes() == saved[wire]
@@ -159,11 +174,13 @@ def main():
     saved_group = victim.read_bytes()
     victim.write_bytes(bytes([saved_group[0] ^ 1]) + saved_group[1:])
     p = resume()
+    record("group-corrupt", p)
     assert "group" in p.stderr and "final-%d" % (a.groups - 1) in p.stderr and "refused" in p.stderr, p.stderr[-4000:]
     assert victim.read_bytes() != saved_group, "corrupt group was silently rebuilt"
     victim.write_bytes(saved_group)
     victim.unlink()
     p = resume()
+    record("group-missing", p)
     assert "group" in p.stderr and "final-%d" % (a.groups - 1) in p.stderr, p.stderr[-4000:]
     victim.write_bytes(saved_group)
     check_no_rows()
@@ -172,6 +189,7 @@ def main():
     j_saved = journal.read_bytes()
     journal.write_bytes(j_saved[: len(j_saved) // 2])
     p = resume()
+    record("journal-truncated", p)
     assert "journal" in p.stderr and "resume refused" in p.stderr, p.stderr[-4000:]
     journal.write_bytes(j_saved)
     check_no_rows()
@@ -180,11 +198,19 @@ def main():
     # reruns, and the canonical container remains exact.
     before = {p: (p.stat().st_mtime_ns, sha(p)) for p in [*wires, *groups]}
     p = resume(ok=True)
+    if evidence:
+        (evidence / "validated-resume.stdout").write_text(p.stdout)
+        (evidence / "validated-resume.stderr").write_text(p.stderr)
     assert "RANGE_NATIVE_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p)) for p in [*wires, *groups]}
     assert before == after, "resume rewrote validated Wires/groups"
     assert sha(index) == a.expected_sha
     check_no_rows()
+    if evidence:
+        (evidence / "summary.json").write_text(__import__("json").dumps({
+            "result": "pass", "expected_sha256": a.expected_sha,
+            "expected_bytes": a.expected_size, "groups": a.groups,
+            "checks": checks}, indent=2) + "\n")
     print(f"PASS range-native journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/journal")
     if tmp:
         shutil.rmtree(tmp)

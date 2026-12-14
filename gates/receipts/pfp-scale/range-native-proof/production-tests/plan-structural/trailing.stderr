@@ -1,0 +1,2 @@
+RANGE_NATIVE_PLAN_REFUSED path=/tmp/rn-plan-corrupt-tests/trailing.plan reason=range-native plan extent/length mismatch
+pfp: range-native plan extent/length mismatch
