@@ -133,6 +133,23 @@ clean (`sanitizer-summary.txt`).
 These numbers reject "cache the whole job order" as the final independent
 range shape.  It is not tiny or bounded at the required scale.
 
+### Expanded-row accounting
+
+The oracle is intentionally expensive; its work is counted, not hidden.  The
+final logs contain both oracle expansion counts and slice-emitted rows:
+
+| groups | oracle expansions | oracle expanded rows | interval slice rows |
+|---|---:|---:|---:|
+| 1 | 492 | 374,724,037 | 5,642,495 (plus the full 100,000,504-row stream) |
+| 4 | 361 | 328,221,200 | 1,331,026 |
+| 16 | 385 | 309,216,683 | 1,477,001 |
+| 64 | 476 | 297,182,422 | 4,743,608 |
+
+`SLICE_WORK` separately reports the work done by slice emission itself
+(descriptors scanned, Marks insertions, successor rows scanned).  The
+one-row and half-group counterexamples isolate that boundary-group work; they
+are the reason the exact primitive is not an independent executor.
+
 ## The precise missing state (why integration stops here)
 
 ### Ordinary jobs
