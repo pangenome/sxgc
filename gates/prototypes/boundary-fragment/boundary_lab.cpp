@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -19,6 +20,7 @@
 #include <set>
 #include <stdexcept>
 #include <sys/resource.h>
+#include <sys/wait.h>
 
 namespace bf {
 using u64 = uint64_t; using u32 = uint32_t; using u8 = uint8_t;
@@ -565,6 +567,9 @@ static void write_tail_members(ContainerOut& out, const CorpusCodes& codes,
     samples.write(out, runs);
 }
 
+static StreamRunIndex assembled_samples(u64 n, const AssemblyResult& a);
+static u64 get_le(const u8* p, unsigned n);
+
 static void write_section_container(const std::string& path, const CorpusCodes& codes,
                                     unsigned sa_stride, u64 n,
                                     const AssemblyResult& a) {
@@ -575,6 +580,12 @@ static void write_section_container(const std::string& path, const CorpusCodes& 
     if (!a.payload.empty()) out.append(a.payload.data(), a.payload.size());
     if (!a.directory.empty()) out.append(a.directory.data(), 16 * a.directory.size());
     out.ms[0].count = a.runs;
+    StreamRunIndex samples = assembled_samples(n, a);
+    write_tail_members(out, codes, sa_stride, n, a.runs, a.m11, samples);
+    out.finish(n, 1, a.runs, 1ull | 8 | 16 | PF_FLAG_M1_BLOCKED | 256 | 512);
+}
+
+static StreamRunIndex assembled_samples(u64 n, const AssemblyResult& a) {
     StreamRunIndex samples;
     samples.row = n;
     samples.runStart = a.m12;
@@ -584,8 +595,97 @@ static void write_section_container(const std::string& path, const CorpusCodes& 
         samples.dirRun[c] = a.dir_run[c]; samples.dirCum[c] = a.dir_cum[c];
         samples.dirStride[c] = a.dir_stride[c];
     }
+    return samples;
+}
+
+// Attach the production chi-fragment union and context trailer to the exact
+// fragment-built m1/m4/m7/m10/m11/m12/m13 sections.  Member write order is the
+// production order (m1,m5,m4,m7,m10,m11,m12,m13,m20,m15) and writeVersion is
+// the v10 wire version; ContainerOut then lays out byte-identical offsets and
+// directory entries when the payloads are identical.
+static void write_full_container(const std::string& path, const CorpusCodes& codes,
+                                 unsigned sa_stride, u64 n, const AssemblyResult& a,
+                                 const std::vector<std::string>& chi_paths,
+                                 const std::string& chi_union, u64 grant,
+                                 const std::string& trailer_path) {
+    std::vector<u8> trailer = read_file(trailer_path);
+    check(trailer.size() >= 24, "short context trailer");
+    const u64 m20_bytes = get_le(trailer.data(), 8);
+    check(m20_bytes <= trailer.size() && 8 + m20_bytes + 16 <= trailer.size(),
+          "context trailer m20 extent");
+    const u64 docs = get_le(trailer.data() + 8 + m20_bytes, 8);
+    const u64 m15_bytes = get_le(trailer.data() + 8 + m20_bytes + 8, 8);
+    check(docs > 0 && docs < n, "context trailer document count");
+    check(24 + m20_bytes + m15_bytes == trailer.size(), "context trailer length");
+    ::unlink(path.c_str()); ::unlink((path + ".partial").c_str());
+    ContainerOut out(path, 10, true);
+    out.hashDiagnostics = false;
+    out.writeVersion = 10;
+    Blocks blocks(out, codes.freq, sa_stride);
+    (void)blocks; // canonical m1 header/codebook
+    if (!a.payload.empty()) out.append(a.payload.data(), a.payload.size());
+    if (!a.directory.empty()) out.append(a.directory.data(), 16 * a.directory.size());
+    out.ms[0].count = a.runs;
+
+    u64 raw = 0;
+    for (const auto& p : chi_paths) {
+        struct stat st {};
+        check(::stat(p.c_str(), &st) == 0 && st.st_size >= 0 && st.st_size % 8 == 0,
+              "chi fragment " + p);
+        raw += u64(st.st_size) / 8;
+    }
+    const auto forced_sorted = shape_residency::forced("XSA_FINISH_CHI_SORTED_UNION");
+    const bool bucket_forced = std::getenv("XSA_FINISH_CHI_BUCKETS") != nullptr;
+    const auto chunk_override = WitnessBitmap::chi_union_chunk_override();
+    const bool chunk_requested = chunk_override.has_value();
+    const bool raw_fits = raw * 8 <= grant;
+    const bool sorted_union = !bucket_forced && (forced_sorted ? *forced_sorted : true);
+    const bool external = sorted_union && (chunk_requested || !raw_fits);
+    u64 overlaps = 0, chi = 0;
+    if (sorted_union) {
+        WitnessBitmap union_bits(n, chi_union, false, 0, WitnessBitmap::IMMEDIATE_BITMAP);
+        union_bits.single_pass = true;
+        union_bits.grant_hint = grant;
+        if (external) {
+            auto plan = WitnessBitmap::external_chunk_plan(raw, grant);
+            if (chunk_override) plan.chunk_values = *chunk_override;
+            union_bits.build_sorted_union_chunked(chi_paths, raw, plan,
+                                                 chunk_requested ? "environment" :
+                                                 raw_fits ? "forced" : "auto_raw_exceeds_grant");
+        } else {
+            union_bits.build_sorted_union(chi_paths, raw);
+        }
+        overlaps = union_bits.seal_union(raw);
+        chi = union_bits.totalValues;
+        rowfinish::write_chi(out, union_bits, n, chi);
+    } else {
+        const bool buckets = chi_witness::select(n, grant, 0);
+        if (!buckets) ::unlink((chi_union + ".chi-bitmap").c_str());
+        WitnessBitmap union_bits(n, chi_union, true, 0,
+                                buckets ? WitnessBitmap::OWN_FILE : WitnessBitmap::IMMEDIATE_BITMAP);
+        u64 placed = 0;
+        for (const auto& f : chi_paths) placed += place_witnesses(union_bits, f);
+        overlaps = union_bits.seal_union(placed);
+        chi = union_bits.totalValues;
+        rowfinish::write_chi(out, union_bits, n, chi);
+    }
+    std::fprintf(stderr,
+        "BOUNDARY_FULL_M5 fragments=%zu raw=%llu chi=%llu overlaps=%llu bytes=%llu union=%s\n",
+        chi_paths.size(), (unsigned long long)raw, (unsigned long long)chi,
+        (unsigned long long)overlaps, (unsigned long long)out.ms.back().bytes,
+        external ? "external_sorted" : sorted_union ? "sorted" : "bitmap");
+
+    StreamRunIndex samples = assembled_samples(n, a);
     write_tail_members(out, codes, sa_stride, n, a.runs, a.m11, samples);
+    out.begin(20, 20, n - 1);
+    out.write(trailer.data() + 8, m20_bytes);
+    out.begin(15, 15, docs);
+    out.write(trailer.data() + 24 + m20_bytes, m15_bytes);
     out.finish(n, 1, a.runs, 1ull | 8 | 16 | PF_FLAG_M1_BLOCKED | 256 | 512);
+    std::fprintf(stderr,
+        "BOUNDARY_FULL_CONTAINER_WRITTEN path=%s runs=%llu m20_bytes=%llu docs=%llu m15_bytes=%llu\n",
+        path.c_str(), (unsigned long long)a.runs, (unsigned long long)m20_bytes,
+        (unsigned long long)docs, (unsigned long long)m15_bytes);
 }
 
 struct TestRun { u8 c; u64 len, h, t, row_start, row_end; };
@@ -1111,16 +1211,173 @@ static u64 scan_range_rows(rn::Engine& e, const RangePlan& r,
     return rows;
 }
 
+static void write_all_fd(int fd, const void* data, size_t n, const std::string& what) {
+    const u8* p = static_cast<const u8*>(data);
+    while (n) {
+        ssize_t z = ::write(fd, p, n);
+        if (z > 0) { p += z; n -= size_t(z); continue; }
+        if (z < 0 && errno == EINTR) continue;
+        throw std::runtime_error(what + ": " + std::strerror(errno));
+    }
+}
+
 struct FragRowSink {
     FragEncoder& enc;
     const rangesummary::CodeMap& codes;
     u64 rows = 0;
+    std::vector<int> fds;
+    std::vector<std::vector<u8>> tee;
+    static constexpr size_t TEE_CAP = 1 << 20;
+    void flush_one(size_t i) {
+        if (i >= tee.size() || tee[i].empty()) return;
+        write_all_fd(fds[i], tee[i].data(), tee[i].size(), "range tee");
+        tee[i].clear();
+    }
+    void flush() { for (size_t i = 0; i < tee.size(); ++i) flush_one(i); }
+    void close_tees() {
+        flush();
+        for (int fd : fds) if (fd >= 0) ::close(fd);
+        fds.clear(); tee.clear();
+    }
     void put(const finiteemit::Row& r) {
         const unsigned b = unsigned(r.tag & 511);
         const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
         const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
         enc.put_row(p, h, codes.code(b)); ++rows;
+        if (!fds.empty()) {
+            static_assert(sizeof(r) == 12, "row43 wire frame");
+            const u8* raw = reinterpret_cast<const u8*>(&r);
+            for (size_t i = 0; i < fds.size(); ++i) {
+                auto& b = tee[i];
+                b.insert(b.end(), raw, raw + sizeof(r));
+                if (b.size() >= TEE_CAP) flush_one(i);
+            }
+        }
     }
+};
+
+struct ChildProc {
+    pid_t pid = -1;
+    int in = -1;
+    int out = -1;
+    std::string name;
+};
+
+static ChildProc spawn_piped(const std::vector<std::string>& args,
+                             const std::vector<std::pair<std::string,std::string>>& envs,
+                             const std::vector<std::string>& unset_envs,
+                             const std::string& stdout_path,
+                             const std::string& stderr_path,
+                             bool stdout_pipe = false) {
+    check(!args.empty(), "empty child command");
+    int p[2];
+    check(::pipe(p) == 0, "pipe: " + std::string(std::strerror(errno)));
+    int op[2] = {-1, -1};
+    if (stdout_pipe) check(::pipe(op) == 0, "stdout pipe: " + std::string(std::strerror(errno)));
+    pid_t pid = ::fork();
+    check(pid >= 0, "fork: " + std::string(std::strerror(errno)));
+    if (pid == 0) {
+        ::dup2(p[0], STDIN_FILENO); ::close(p[0]); ::close(p[1]);
+        int out = -1;
+        if (stdout_pipe) {
+            ::dup2(op[1], STDOUT_FILENO); ::close(op[0]); ::close(op[1]);
+        } else {
+            out = ::open(stdout_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+            if (out < 0) _exit(127);
+            ::dup2(out, STDOUT_FILENO); ::close(out);
+        }
+        int err = ::open(stderr_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+        if (err < 0) _exit(127);
+        ::dup2(err, STDERR_FILENO); ::close(err);
+        for (const auto& kv : envs) ::setenv(kv.first.c_str(), kv.second.c_str(), 1);
+        for (const auto& k : unset_envs) ::unsetenv(k.c_str());
+        std::vector<char*> argv;
+        for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+        argv.push_back(nullptr);
+        ::execv(argv[0], argv.data());
+        _exit(127);
+    }
+    ::close(p[0]);
+    if (stdout_pipe) ::close(op[1]);
+    ChildProc c; c.pid = pid; c.in = p[1]; c.name = args[0];
+    c.out = stdout_pipe ? op[0] : -1;
+    return c;
+}
+
+static void wait_child(ChildProc& c) {
+    if (c.in >= 0) { ::close(c.in); c.in = -1; }
+    int status = 0;
+    while (::waitpid(c.pid, &status, 0) < 0 && errno == EINTR) {}
+    check(WIFEXITED(status) && WEXITSTATUS(status) == 0,
+          c.name + " exited with status " + num(WIFEXITED(status) ? WEXITSTATUS(status) : -1));
+    c.pid = -1;
+}
+
+static void pump_context_tail(int fd, u64 echo_bytes, const std::string& tail_path,
+                              std::exception_ptr& error) {
+    try {
+        int out = ::open(tail_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+        check(out >= 0, "create context tail " + tail_path);
+        std::vector<u8> buf(1 << 20);
+        u64 left = echo_bytes;
+        while (left) {
+            const size_t want = size_t(std::min<u64>(left, buf.size()));
+            ssize_t z = ::read(fd, buf.data(), want);
+            if (z > 0) { left -= u64(z); continue; }
+            if (z < 0 && errno == EINTR) continue;
+            check(z != 0, "context echo ended early");
+            check(z > 0, "read context echo: " + std::string(std::strerror(errno)));
+        }
+        for (;;) {
+            ssize_t z = ::read(fd, buf.data(), buf.size());
+            if (z > 0) { write_all_fd(out, buf.data(), size_t(z), "context tail"); continue; }
+            if (z < 0 && errno == EINTR) continue;
+            check(z == 0, "read context tail: " + std::string(std::strerror(errno)));
+            break;
+        }
+        check(::close(out) == 0, "close context tail");
+        ::close(fd);
+    } catch (...) { error = std::current_exception(); }
+}
+
+static void run_child(const std::vector<std::string>& args,
+                      const std::vector<std::pair<std::string,std::string>>& envs,
+                      const std::vector<std::string>& unset_envs,
+                      const std::string& stdout_path,
+                      const std::string& stderr_path) {
+    int in = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+    check(in >= 0, "open /dev/null");
+    pid_t pid = ::fork();
+    check(pid >= 0, "fork: " + std::string(std::strerror(errno)));
+    if (pid == 0) {
+        ::dup2(in, STDIN_FILENO); ::close(in);
+        int out = ::open(stdout_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+        int err = ::open(stderr_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+        if (out < 0 || err < 0) _exit(127);
+        ::dup2(out, STDOUT_FILENO); ::dup2(err, STDERR_FILENO);
+        ::close(out); ::close(err);
+        for (const auto& kv : envs) ::setenv(kv.first.c_str(), kv.second.c_str(), 1);
+        for (const auto& k : unset_envs) ::unsetenv(k.c_str());
+        std::vector<char*> argv;
+        for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+        argv.push_back(nullptr);
+        ::execv(argv[0], argv.data());
+        _exit(127);
+    }
+    ::close(in);
+    int status = 0;
+    while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+    check(WIFEXITED(status) && WEXITSTATUS(status) == 0,
+          args[0] + " exited with status " + num(WIFEXITED(status) ? WEXITSTATUS(status) : -1));
+}
+
+struct FullConfig {
+    bool enabled = false;
+    std::string map, xsa_finish, xsa;
+};
+struct FullRangeArtifacts {
+    std::string dir, chi, tail, group, carry, writer_stdout, writer_stderr, context_stderr;
+    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0;
 };
 
 struct IntegrationStats {
@@ -1128,7 +1385,9 @@ struct IntegrationStats {
     u64 wires_jobs = 0, wires_rows = 0, fragment_jobs = 0, fragment_rows = 0;
     u64 fragment_bytes = 0, wire_bytes = 0, carry_bytes = 0, plan_bytes = 0;
     u64 job_dir_bytes = 0, route_builds = 1;
+    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0;
     double route_s = 0, boundary_s = 0, wires_s = 0, fragment_s = 0, assemble_s = 0;
+    double fold_s = 0, full_s = 0;
 };
 
 static double now_s() {
@@ -1157,12 +1416,15 @@ static void write_bands_manifest(const std::string& path, u64 n,
 static int integrate(const std::string& raw, const std::string& cols,
                      u64 workers, u64 grant, u64 cap, const std::string& outdir,
                      u64 range_count, u64 plan_target,
-                     const std::string& canonical) {
+                     const std::string& canonical,
+                     const FullConfig& full = FullConfig()) {
     const double t_begin = now_s(), cpu_begin = cpu_s();
+    if (full.enabled) std::signal(SIGPIPE, SIG_IGN);
     std::filesystem::remove_all(outdir);
     std::filesystem::create_directories(outdir + "/wires");
     std::filesystem::create_directories(outdir + "/carries");
     std::filesystem::create_directories(outdir + "/fragments");
+    if (full.enabled) std::filesystem::create_directories(outdir + "/full");
     IntegrationStats st;
     st.ranges = range_count;
     setenv("RANGE_NATIVE_PLAN_TARGET", num(plan_target).c_str(), 1);
@@ -1202,6 +1464,13 @@ static int integrate(const std::string& raw, const std::string& cols,
     pfprows::funnel::DirectScanCarry carry;
     std::vector<CarryIn> carry_in(range_count);
     carry_in[0].prev = e.n; carry_in[0].boundary_fresh = true;
+    std::vector<GroupCarry> full_carries;
+    if (full.enabled) {
+        full_carries.resize(range_count);
+        full_carries[0].n = codes.n; full_carries[0].row_base = 0;
+        full_carries[0].run_base = 0; full_carries[0].prev = e.n;
+        full_carries[0].boundary_fresh = true;
+    }
     std::vector<std::array<u64,4>> all_fixes;
     u64 carry_checks = 0;
     u64 run_prefix = 0;
@@ -1277,6 +1546,7 @@ static int integrate(const std::string& raw, const std::string& cols,
                   "compact carry differs from production GroupCarry");
             ++carry_checks;
             carry_in[g + 1] = nx;
+            if (full.enabled) full_carries[g + 1] = gc;
         }
         std::fprintf(stderr,
             "BOUNDARY_WIRE g=%llu first_run=%llu runs=%llu rows=%llu first_byte=%llu last_byte=%llu fixes=%zu\n",
@@ -1302,6 +1572,8 @@ static int integrate(const std::string& raw, const std::string& cols,
     // prefix, never from a global ordered row stream.
     const double t_frag = now_s();
     std::vector<Frag> fragments;
+    std::vector<FullRangeArtifacts> full_ranges;
+    if (full.enabled) full_ranges.resize(range_count);
     for (u64 g = 0; g < range_count; ++g) {
         CarryIn in = read_compact_carry(outdir + "/carries/carry." + num(g), g,
                                         ranges[g].row_base, ranges[g].rows);
@@ -1310,11 +1582,73 @@ static int integrate(const std::string& raw, const std::string& cols,
               "compact carry does not match fresh range boundary");
         FragEncoder enc(g, ranges[g].row_base, ranges[g].rows, in, ccodes, sa_stride);
         FragRowSink sink{enc, codes, 0};
+        ChildProc chi_writer, ctx;
+        const double full_range_start = now_s();
+        if (full.enabled) {
+            FullRangeArtifacts& a = full_ranges[g];
+            a.dir = outdir + "/full/range." + num(g);
+            std::filesystem::create_directories(a.dir + "/scratch");
+            a.group = a.dir + "/group";
+            a.chi = a.dir + "/chi";
+            a.tail = a.dir + "/tail";
+            a.writer_stdout = a.dir + "/writer.stdout";
+            a.writer_stderr = a.dir + "/writer.stderr";
+            a.context_stderr = a.dir + "/context.stderr";
+            a.carry = a.dir + "/chi-carry";
+            GroupCarry cc = full_carries[g];
+            // The writer's local m1 blocks are unused.  Its run_base check is
+            // an m1-concatenation rule, not a chi/sweep rule, so keep the
+            // sweep/open state exact while giving the unused m1 stream a
+            // locally valid grid origin.
+            cc.run_base = 0;
+            cc.save(a.carry);
+            const std::string rows_arg = num(ranges[g].row_base) + ":" + num(ranges[g].row_end);
+            std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
+                cols + "/histogram", a.dir + "/scratch", a.group,
+                "--rows", rows_arg,
+                "--carry-out", a.dir + "/writer-carry",
+                "--chi-fragment", a.chi};
+            if (g) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
+            if (g + 1 < range_count) { wa.push_back("--end-boundary"); wa.push_back("fresh"); }
+            chi_writer = spawn_piped(wa, {}, {}, a.writer_stdout, a.writer_stderr);
+            ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
+                {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
+                {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true);
+            sink.fds = {chi_writer.in, ctx.in};
+            sink.tee.resize(2);
+            chi_writer.in = -1; ctx.in = -1;
+        }
+        std::exception_ptr tail_error;
+        std::thread tail_thread;
+        if (full.enabled)
+            tail_thread = std::thread(pump_context_tail, ctx.out,
+                                      ranges[g].rows * 12, full_ranges[g].tail,
+                                      std::ref(tail_error));
         u64 jobs_expanded = 0, rows_expanded = 0;
         scan_range_rows(e, ranges[g], ranges[g].prev_in, sink, jobs_expanded, rows_expanded);
+        sink.close_tees();
         check(sink.rows == ranges[g].rows, "fragment row sink count");
         st.fragment_jobs += jobs_expanded; st.fragment_rows += rows_expanded;
         Frag f = enc.finish(true);
+        if (full.enabled) {
+            wait_child(chi_writer);
+            wait_child(ctx);
+            tail_thread.join();
+            if (tail_error) std::rethrow_exception(tail_error);
+            ctx.out = -1;
+            FullRangeArtifacts& a = full_ranges[g];
+            a.chi_bytes = std::filesystem::file_size(a.chi);
+            a.tail_bytes = std::filesystem::file_size(a.tail);
+            a.group_bytes = std::filesystem::file_size(a.group);
+            st.chi_bytes += a.chi_bytes; st.tail_bytes += a.tail_bytes;
+            st.group_bytes += a.group_bytes;
+            check(a.chi_bytes > 0 && a.tail_bytes > 0, "empty chi/context artifact");
+            std::fprintf(stderr,
+                "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=direct\n",
+                (unsigned long long)g, (unsigned long long)a.chi_bytes,
+                (unsigned long long)a.tail_bytes, (unsigned long long)a.group_bytes,
+                now_s() - full_range_start);
+        }
         check(!f.h.open_flag && f.h.runs_closed == ranges[g].runs,
               "fresh range fragment run/open state");
         const std::string fp = outdir + "/fragments/frag." + num(g);
@@ -1367,13 +1701,53 @@ static int integrate(const std::string& raw, const std::string& cols,
         }
         check(ok, "fragment sections differ from canonical container");
     }
+    if (full.enabled) {
+        const double t_fold = now_s();
+        std::vector<std::string> fold = {full.xsa, "range-fold", outdir + "/full/trailer"};
+        std::vector<std::string> chi_paths;
+        for (const auto& a : full_ranges) {
+            fold.push_back(a.tail);
+            chi_paths.push_back(a.chi);
+        }
+        run_child(fold, {}, {"XSA_PFP_ROW_FUNNEL"}, outdir + "/full/fold.stdout",
+                  outdir + "/full/fold.stderr");
+        st.fold_s = now_s() - t_fold;
+        const std::string full_index = outdir + "/index";
+        const double t_full = now_s();
+        write_full_container(full_index, ccodes, sa_stride, codes.n, ar, chi_paths,
+                             outdir + "/full/chi-union", grant, outdir + "/full/trailer");
+        st.full_s = now_s() - t_full;
+        bool full_same = false;
+        if (!canonical.empty()) {
+            full_same = same_file(full_index, canonical);
+            for (u32 id : {5u,20u,15u}) {
+                const bool same = member_equal(canonical, full_index, id);
+                std::fprintf(stderr,
+                    "BOUNDARY_FULL_MEMBER_CMP m%u equal=%d canonical_bytes=%zu full_bytes=%zu\n",
+                    id, int(same), member_bytes(canonical, id).size(),
+                    member_bytes(full_index, id).size());
+                check(same, "full context/chi member differs from canonical");
+            }
+            check(full_same, "full container differs from canonical");
+        }
+        std::fprintf(stderr,
+            "BOUNDARY_FULL_PASS ranges=%llu bytes=%llu canonical_cmp=%d chi_bytes=%llu "
+            "tail_bytes=%llu group_bytes=%llu fold_s=%.6f full_s=%.6f "
+            "context_lookup=direct context_solution=INCOMPLETE\n",
+            (unsigned long long)range_count,
+            (unsigned long long)std::filesystem::file_size(full_index),
+            int(full_same), (unsigned long long)st.chi_bytes,
+            (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
+            st.fold_s, st.full_s);
+    }
     const double wall = now_s() - t_begin;
     std::fprintf(stderr,
         "BOUNDARY_INTEGRATION_PASS ranges=%llu jobs=%llu rows=%llu runs=%llu "
         "route_builds=%llu edge_jobs=%llu edge_rows=%llu wires_jobs=%llu wires_rows=%llu "
         "fragment_jobs=%llu fragment_rows=%llu fragment_bytes=%llu wire_bytes=%llu "
         "carry_bytes=%llu plan_bytes=%llu job_dir_bytes=%llu route_s=%.6f boundary_s=%.6f "
-        "wires_s=%.6f fragment_s=%.6f assemble_s=%.6f wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
+        "wires_s=%.6f fragment_s=%.6f assemble_s=%.6f fold_s=%.6f full_s=%.6f "
+        "chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
         "mode=sequential-range-scans scaling_claim=0\n",
         (unsigned long long)st.ranges, (unsigned long long)st.jobs,
         (unsigned long long)codes.n, (unsigned long long)ar.runs,
@@ -1384,7 +1758,35 @@ static int integrate(const std::string& raw, const std::string& cols,
         (unsigned long long)st.wire_bytes, (unsigned long long)st.carry_bytes,
         (unsigned long long)st.plan_bytes, (unsigned long long)st.job_dir_bytes,
         st.route_s, st.boundary_s, st.wires_s, st.fragment_s, st.assemble_s,
+        st.fold_s, st.full_s, (unsigned long long)st.chi_bytes,
+        (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
         wall, cpu_s() - cpu_begin, maxrss_kib());
+    return 0;
+}
+
+static int test_full_writer(const std::string& out, const std::string& canonical,
+                             const std::string& frag_dir, const std::string& hist,
+                             const std::string& trailer,
+                             const std::vector<std::string>& chi_paths) {
+    std::vector<std::pair<u64,std::string>> fps;
+    for (const auto& e : std::filesystem::directory_iterator(frag_dir)) {
+        const std::string name = e.path().filename().string();
+        if (name.rfind("frag.", 0) == 0)
+            fps.push_back({std::stoull(name.substr(5)), e.path().string()});
+    }
+    std::sort(fps.begin(), fps.end());
+    std::vector<Frag> fragments;
+    for (const auto& p : fps) fragments.push_back(Frag::read(p.second));
+    check(!fragments.empty(), "no test fragments");
+    const CorpusCodes codes(hist);
+    const unsigned stride = pf_sa_stride();
+    const AssemblyResult ar = assemble_sections(fragments, codes.n, stride);
+    write_full_container(out, codes, stride, codes.n, ar, chi_paths,
+                         out + ".chi-union", 1ull << 30, trailer);
+    const bool same = same_file(out, canonical);
+    std::fprintf(stderr, "TEST_FULL_WRITER same=%d out=%s canonical=%s\n",
+                 int(same), out.c_str(), canonical.c_str());
+    check(same, "test full writer differs from canonical");
     return 0;
 }
 
@@ -1405,9 +1807,27 @@ int main(int argc, char** argv) {
             return bf::integrate(raw, cols, workers, grant, cap, argv[7], ranges,
                                  target, canonical);
         }
+        if (argc >= 8 && std::string(argv[1]) == "test-full-writer") {
+            std::vector<std::string> chi;
+            for (int i = 7; i < argc; ++i) chi.push_back(argv[i]);
+            return bf::test_full_writer(argv[2], argv[3], argv[4], argv[5], argv[6], chi);
+        }
+        if (argc >= 12 && std::string(argv[1]) == "integrate-full") {
+            const std::string raw = argv[2], cols = argv[3], map = argv[4];
+            const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
+            const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
+            const uint64_t target = std::stoull(argv[10]);
+            bf::FullConfig full;
+            full.enabled = true; full.map = map;
+            full.xsa_finish = argv[11]; full.xsa = argv[12];
+            const std::string canonical = argc > 13 ? argv[13] : "";
+            return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
+                                 target, canonical, full);
+        }
         std::fprintf(stderr,
             "usage: boundary_lab selftest [OUTDIR]\n"
-            "       boundary_lab integrate RAW COLS WORKERS GRANT CAP OUTDIR RANGES [PLAN_TARGET] [CANONICAL]\n");
+            "       boundary_lab integrate RAW COLS WORKERS GRANT CAP OUTDIR RANGES [PLAN_TARGET] [CANONICAL]\n"
+            "       boundary_lab integrate-full RAW COLS MAP WORKERS GRANT CAP OUTDIR RANGES PLAN_TARGET XSA_FINISH XSA [CANONICAL]\n");
         return 2;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "BOUNDARY_LAB_FATAL: %s\n", e.what());
