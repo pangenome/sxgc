@@ -34,6 +34,7 @@ mod corpus;
 mod pilemap;
 mod corpusv2;
 mod docstarts;
+mod tier1;
 mod docnames;
 mod names;
 
@@ -374,7 +375,7 @@ fn usage() -> ! {
     eprintln!("           CONSULT.md for the row layout, the journal and the memory law.");
     eprintln!("  {}", places::USAGE);
     eprintln!("           sample SA rows (default 256), locate their starts, report document shares as JSONL");
-    eprintln!("  xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--jsonl]");
+    eprintln!("  xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--tier1-manifest PATH] [--jsonl]");
     eprintln!("           exact systematic row positions over an arbitrary byte-context interval:");
     eprintln!("           row=lo+floor(i*N/K_eff), absolute corpus offset, LF-step cost, optional docid");
     eprintln!("           and continuation hex. Does not materialize the interval; K_eff=min(K,N)");

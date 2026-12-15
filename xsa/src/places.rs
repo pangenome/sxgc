@@ -298,13 +298,14 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
     use sha2::{Digest, Sha256};
     use std::os::unix::fs::FileExt;
 
-    const USAGE: &str = "xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--jsonl]";
+    const USAGE: &str = "xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--tier1-manifest PATH] [--jsonl]";
     let mut container = None;
     let mut contexts = None;
     let mut k = None;
     let mut corpus = None;
     let mut bytes = None;
     let mut docs_map = None;
+    let mut tier1_manifest = None;
     let mut separator = b'\n';
     let mut format_name = "lines";
     let mut it = args.iter();
@@ -331,6 +332,7 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
                 bytes = Some(n);
             }
             "--docs-map" => docs_map = Some(Path::new(value()?).to_path_buf()),
+            "--tier1-manifest" => tier1_manifest = Some(value()?.clone()),
             "--jsonl" => {} // the only output contract
             "--help" | "-h" => {
                 println!("{USAGE}");
@@ -367,12 +369,29 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
         Ok::<_, anyhow::Error>(file)
     }).transpose()?;
 
+    let tier1 = if let Some(manifest_path) = tier1_manifest.as_deref() {
+        ensure!(embedded,
+            "--tier1-manifest requires embedded m15 document starts in the container");
+        let ds = doc_starts.as_ref().expect("embedded m15 doc starts");
+        let tier1 = crate::tier1::Tier1::open(
+            manifest_path,
+            &container,
+            &reader,
+            ds,
+            docs_map.as_deref(),
+            corpus.as_deref(),
+            corpus_file.as_ref().map(|f| f.metadata().map(|m| m.len())).transpose()?,
+        )?;
+        Some(tier1)
+    } else {
+        None
+    };
     let index = Index::open(reader, 1).map_err(anyhow::Error::msg)?;
     let mut input = BufReader::new(
         File::open(&contexts).with_context(|| format!("open {contexts}"))?,
     );
     let mut out = io::stdout().lock();
-    writeln!(out, "{}", json!({
+    let mut header = json!({
         "type": "header",
         "command": "sample-rows",
         "k_requested": k,
@@ -380,7 +399,12 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
         "patterns_format": format_name,
         "doc_source": doc_source,
         "corpus": corpus.is_some(),
-    }))?;
+    });
+    if let Some(t1) = &tier1 {
+        header["tier1_bound"] = json!(true);
+        header["tier1_manifest_sha256"] = json!(t1.manifest_sha256());
+    }
+    writeln!(out, "{header}")?;
 
     let mut record = Vec::new();
     let mut context_id = 0u64;
@@ -492,20 +516,35 @@ pub fn sample_rows(args: &[String]) -> Result<()> {
                     }
                 }
             }
+            if let Some(t1) = &tier1 {
+                let join = t1.sample_row_join(pos, resolved.map(|(docid, _)| docid))?;
+                line["tier1_status"] = json!(join.status.name());
+                if join.status == crate::tier1::Tier1Status::Boundary {
+                    line["token_id"] = json!(join.token_id);
+                    line["token_index_local"] = json!(join.token_index_local);
+                    line["token_global_index"] = json!(join.token_global_index);
+                    line["doc_token_count"] = json!(join.doc_token_count);
+                }
+            }
             writeln!(out, "{line}")?;
             total_samples += 1;
         }
         context_id += 1;
     }
-    writeln!(out, "{}", json!({
+    let mut trailer = json!({
         "type": "trailer",
         "contexts": context_id,
         "samples": total_samples,
-    }))?;
+    });
+    if let Some(t1) = &tier1 {
+        trailer["tier1_bound"] = json!(true);
+        trailer["tier1_manifest_sha256"] = json!(t1.manifest_sha256());
+    }
+    writeln!(out, "{trailer}")?;
     Ok(())
 }
 
-const SAMPLE_ROWS_SERVE_USAGE: &str = "xsa sample-rows --serve --container C [--docs-map DIR] [--corpus FILE]";
+const SAMPLE_ROWS_SERVE_USAGE: &str = "xsa sample-rows --serve --container C [--docs-map DIR] [--corpus FILE] [--tier1-manifest PATH]";
 const SERVE_MAX_CONTEXTS: u32 = 1024;
 const SERVE_MAX_K: u32 = 65_536;
 const SERVE_MAX_CONT: u32 = 65_536;
@@ -567,13 +606,14 @@ fn sample_rows_frame(
     doc_source: &str,
     text_len: u64,
     corpus: &Option<File>,
+    tier1: Option<&crate::tier1::Tier1>,
     payload: &[u8],
-) -> Vec<u8> {
+) -> Result<Vec<u8>> {
     let mut at = 0usize;
     let count = match take_u32(payload, &mut at) {
         Some(n) if n <= SERVE_MAX_CONTEXTS => n,
-        Some(_) => return serve_error(1, "too many contexts in one frame"),
-        None => return serve_error(2, "truncated context count"),
+        Some(_) => return Ok(serve_error(1, "too many contexts in one frame")),
+        None => return Ok(serve_error(2, "truncated context count")),
     };
     let doc_code = match doc_source {
         "m15" => 1u32,
@@ -585,7 +625,7 @@ fn sample_rows_frame(
     for _ in 0..count {
         let header = match take_bytes(payload, &mut at, 20) {
             Some(h) => h,
-            None => return serve_error(2, "truncated context record"),
+            None => return Ok(serve_error(2, "truncated context record")),
         };
         let id = u64::from_le_bytes(header[0..8].try_into().unwrap());
         let k = u32::from_le_bytes(header[8..12].try_into().unwrap());
@@ -593,7 +633,7 @@ fn sample_rows_frame(
         let clen = u32::from_le_bytes(header[16..20].try_into().unwrap());
         let context = match take_bytes(payload, &mut at, clen as usize) {
             Some(c) => c,
-            None => return serve_error(2, "truncated context bytes"),
+            None => return Ok(serve_error(2, "truncated context bytes")),
         };
         let mut item = ServeContext {
             id,
@@ -629,13 +669,13 @@ fn sample_rows_frame(
             }
             total_samples = match total_samples.checked_add(item.k_eff) {
                 Some(n) if n <= SERVE_MAX_SAMPLES => n,
-                _ => return serve_error(3, "too many samples in one frame; split the request"),
+                _ => return Ok(serve_error(3, "too many samples in one frame; split the request")),
             };
         }
         parsed.push((item, context));
     }
     if at != payload.len() {
-        return serve_error(2, "trailing bytes after context records");
+        return Ok(serve_error(2, "trailing bytes after context records"));
     }
 
     let continuation_bytes = if corpus.is_some() {
@@ -645,12 +685,18 @@ fn sample_rows_frame(
     } else {
         0
     };
+    let tier1_tail_bytes = if tier1.is_some() {
+        total_samples.saturating_mul(32)
+    } else {
+        0
+    };
     let estimated = 4u64
         .saturating_add(parsed.len() as u64 * 56)
         .saturating_add(total_samples.saturating_mul(72))
-        .saturating_add(continuation_bytes);
+        .saturating_add(continuation_bytes)
+        .saturating_add(tier1_tail_bytes);
     if estimated > SERVE_MAX_FRAME as u64 {
-        return serve_error(4, "response frame would exceed 256 MiB; split the request");
+        return Ok(serve_error(4, "response frame would exceed 256 MiB; split the request"));
     }
 
     let mut out = Vec::with_capacity(estimated as usize);
@@ -725,15 +771,24 @@ fn sample_rows_frame(
             put_u32(&mut out, flags);
             put_u32(&mut out, continuation.len() as u32);
             out.extend_from_slice(&continuation);
+            if let Some(t1) = tier1 {
+                let join = t1.sample_row_join(pos, resolved.map(|(doc, _)| doc))?;
+                put_u32(&mut out, join.status.code());
+                put_u32(&mut out, join.token_id);
+                put_u64(&mut out, join.token_index_local);
+                put_u64(&mut out, join.token_global_index);
+                put_u64(&mut out, join.doc_token_count);
+            }
         }
     }
-    out
+    Ok(out)
 }
 
 fn sample_rows_serve(args: &[String]) -> Result<()> {
     let mut container = None;
     let mut docs_map = None;
     let mut corpus = None;
+    let mut tier1_manifest = None;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
@@ -742,6 +797,7 @@ fn sample_rows_serve(args: &[String]) -> Result<()> {
             "--container" => container = Some(value()?.clone()),
             "--docs-map" => docs_map = Some(Path::new(value()?).to_path_buf()),
             "--corpus" => corpus = Some(value()?.clone()),
+            "--tier1-manifest" => tier1_manifest = Some(value()?.clone()),
             "--contexts" | "--patterns" | "--k" | "--bytes" | "--patterns-format" => {
                 bail!("{flag} is not valid with --serve; put K and optional continuation length in each context record")
             }
@@ -772,12 +828,33 @@ fn sample_rows_serve(args: &[String]) -> Result<()> {
             "--corpus {path} has {actual} bytes, container text has {text_len}");
         Ok::<_, anyhow::Error>(file)
     }).transpose()?;
+    let tier1 = if let Some(manifest_path) = tier1_manifest.as_deref() {
+        ensure!(embedded,
+            "--tier1-manifest requires embedded m15 document starts in the container");
+        let ds = doc_starts.as_ref().expect("embedded m15 doc starts");
+        let tier1 = crate::tier1::Tier1::open(
+            manifest_path,
+            &container,
+            &reader,
+            ds,
+            docs_map.as_deref(),
+            corpus.as_deref(),
+            corpus_file.as_ref().map(|f| f.metadata().map(|m| m.len())).transpose()?,
+        )?;
+        Some(tier1)
+    } else {
+        None
+    };
     let index = Index::open(reader, 1).map_err(anyhow::Error::msg)?;
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let mut output = io::stdout().lock();
-    eprintln!("SAMPLE_ROWS_SERVE ready=1 doc_source={doc_source} corpus={} frame=u32le",
-        u8::from(corpus_file.is_some()));
+    let tier1_suffix = match &tier1 {
+        Some(t1) => format!(" tier1=1 tier1_manifest_sha256={}", t1.manifest_sha256()),
+        None => String::new(),
+    };
+    eprintln!("SAMPLE_ROWS_SERVE ready=1 doc_source={doc_source} corpus={} frame=u32le{}",
+        u8::from(corpus_file.is_some()), tier1_suffix);
     let mut len_buf = [0u8; 4];
     loop {
         let mut got = 0usize;
@@ -805,7 +882,7 @@ fn sample_rows_serve(args: &[String]) -> Result<()> {
         let mut payload = vec![0u8; len];
         input.read_exact(&mut payload)?;
         let response = sample_rows_frame(&index, &doc_starts, doc_source,
-            text_len, &corpus_file, &payload);
+            text_len, &corpus_file, tier1.as_ref(), &payload)?;
         write_frame(&mut output, &response)?;
     }
 }
