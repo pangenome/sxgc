@@ -1,0 +1,8 @@
+K=4
+  no rows/sideband/transport/runs spool
+K=16
+  no rows/sideband/transport/runs spool
+K=64
+  no rows/sideband/transport/runs spool
+midrun K=4
+  no rows/sideband/transport/runs spool
