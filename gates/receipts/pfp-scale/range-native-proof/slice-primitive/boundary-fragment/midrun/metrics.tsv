@@ -1,0 +1,2 @@
+ranges	lanes	continuation_job	seam_len	edge_jobs	edge_rows	wires_s	fragment_s	fold_s	full_s	wall_s	cpu_s	maxrss_kib	chi_bytes	tail_bytes	group_bytes	index_sha256
+4	1	5835	2541	518	3342037	66.608374	117.082059	0.687137	1.919805	214.515536	256.054755	1563868	237730776	12726104	71229160	ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c

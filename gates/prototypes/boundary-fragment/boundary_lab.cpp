@@ -21,6 +21,8 @@
 #include <stdexcept>
 #include <sys/resource.h>
 #include <sys/wait.h>
+#include <spawn.h>
+extern char **environ;
 
 namespace bf {
 using u64 = uint64_t; using u32 = uint32_t; using u8 = uint8_t;
@@ -1065,9 +1067,29 @@ static int selftest(const std::string& dir) {
 
 namespace bf {
 
+struct ByteEdgeSink {
+    u64 rows = 0, first_run_len = 0, last_run_len = 0;
+    unsigned first = 512, last = 512, prev = 512, cur = 512;
+    u64 cur_len = 0;
+    void put_byte(unsigned b) {
+        if (!rows) { first = b; cur = b; cur_len = 1; }
+        else if (b == cur) ++cur_len;
+        else {
+            if (!first_run_len) first_run_len = cur_len;
+            cur = b; cur_len = 1;
+        }
+        prev = b; last = b; last_run_len = cur_len; ++rows;
+    }
+    void put(finiteemit::Row, const uint8_t*, U) {}
+    void finish() {
+        if (!first_run_len) first_run_len = rows;
+        if (!cur_len) last_run_len = 0;
+    }
+};
+
 struct EdgeInfo {
     bool valid = false, out_valid = false;
-    u64 first = 512, last = 512, rows = 0;
+    u64 first = 512, last = 512, rows = 0, first_run_len = 0, last_run_len = 0;
     finiteemit::Span out{};
 };
 
@@ -1082,11 +1104,12 @@ struct EdgeCache {
         const auto job = e.emit->plan.jobs[j];
         finiteemit::Counts c;
         e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c, false, nullptr, nullptr);
-        finiteemit::Emit::ByteBits sink;
+        ByteEdgeSink sink;
         e.emit->expand<2>(j, job, e.arena.data(), finiteemit::Span{}, e.marks.at(0),
                           sink, c, job.d);
         check(sink.rows == job.rows, "boundary scan row count");
         x.first = sink.first; x.last = sink.last; x.rows = sink.rows;
+        x.first_run_len = sink.first_run_len; x.last_run_len = sink.last_run_len;
         if (job.exact) { x.out = job.anchor; x.out_valid = true; }
         else if (job.d) { x.out = e.emit->span(e.arena[job.d - 1]); x.out_valid = true; }
         x.valid = true;
@@ -1098,12 +1121,14 @@ struct EdgeCache {
 struct RangePlan {
     u64 j0 = 0, j1 = 0, row_base = 0, row_end = 0, rows = 0;
     u64 first_run = 0, runs = 0, first_byte = 512, last_byte = 512;
+    bool start_open = false, end_open = false;
     finiteemit::Span prev_in{};
 };
-struct BoundaryPick { u64 j = 0, row_base = 0; finiteemit::Span prev_in{}; };
+struct BoundaryPick { u64 j = 0, row_base = 0; finiteemit::Span prev_in{}; bool continuation = false; };
 
 static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
-                                                   EdgeCache& cache, u64& search_jobs) {
+                                                   EdgeCache& cache, u64& search_jobs,
+                                                   int continuation_boundary = -1) {
     const auto& jobs = e.emit->plan.jobs;
     const u64 J = jobs.size();
     check(ranges >= 1 && ranges <= J, "range count must be in [1,jobs]");
@@ -1126,7 +1151,7 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
         auto lo_it = edge_row.begin() + lo_j, hi_it = edge_row.begin() + hi_j + 1;
         u64 pos = u64(std::lower_bound(lo_it, hi_it, target) - edge_row.begin());
         if (pos > hi_j) pos = hi_j;
-        u64 best_j = 0, best_dist = ~0ull;
+        u64 best_j = 0, best_dist = ~0ull, best_seam = 0;
         u64 radius = 0;
         for (;;) {
             const u64 wlo = pos > radius ? std::max(lo_j, pos - radius) : lo_j;
@@ -1134,17 +1159,32 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
             for (u64 j = wlo; j <= whi; ++j) {
                 const EdgeInfo& left = cache.get(j - 1);
                 const EdgeInfo& right = cache.get(j);
-                if (left.last == right.first) continue; // continuation of one run
+                const bool continuation = int(g) == continuation_boundary;
+                if (continuation ? left.last != right.first : left.last == right.first) continue;
                 const u64 d = edge_row[j] > target ? edge_row[j] - target : target - edge_row[j];
-                if (d < best_dist) { best_dist = d; best_j = j; }
+                if (continuation) {
+                    const u64 seam = left.last_run_len + right.first_run_len;
+                    if (seam > best_seam || (seam == best_seam && d < best_dist)) {
+                        best_seam = seam; best_dist = d; best_j = j;
+                    }
+                } else if (d < best_dist) { best_dist = d; best_j = j; }
             }
-            if (best_j || (wlo == lo_j && whi == hi_j)) break;
+            // For a continuation, keep a bounded local search so the proof can
+            // exercise a non-trivial merged length instead of the first 1+1
+            // seam.  Fresh boundaries keep the original nearest-first search.
+            if (best_j && (continuation_boundary != int(g) || radius >= 256)) break;
+            if (wlo == lo_j && whi == hi_j) break;
             radius = radius ? radius * 2 : 1;
         }
-        check(best_j, "no fresh job edge found for range " + num(g) +
-              " (search bound reached)");
+        check(best_j, "no " + std::string(continuation_boundary == int(g) ? "continued" : "fresh") +
+              " job edge found for range " + num(g) + " (search bound reached)");
+        if (continuation_boundary == int(g))
+            std::fprintf(stderr, "BOUNDARY_CONTINUATION g=%llu job=%llu seam_len=%llu\n",
+                         (unsigned long long)g, (unsigned long long)best_j,
+                         (unsigned long long)best_seam);
         BoundaryPick b;
         b.j = best_j; b.row_base = edge_row[best_j];
+        b.continuation = int(g) == continuation_boundary;
         const EdgeInfo& left = cache.get(best_j - 1);
         check(left.out_valid, "boundary job has no row-out seam");
         b.prev_in = left.out;
@@ -1168,7 +1208,11 @@ static std::vector<RangePlan> make_ranges(rn::Engine& e, u64 range_count,
         x.row_base = prev_row;
         x.row_end = g == range_count - 1 ? e.n + 1 : bounds[g].row_base;
         x.rows = x.row_end - x.row_base;
-        if (g) x.prev_in = bounds[g - 1].prev_in;
+        if (g) {
+            x.prev_in = bounds[g - 1].prev_in;
+            x.start_open = bounds[g - 1].continuation;
+        }
+        if (g + 1 < range_count) x.end_open = bounds[g].continuation;
         check(x.j1 > x.j0 && x.row_end > x.row_base, "empty range");
         r[g] = x;
         prev_j = x.j1; prev_row = x.row_end;
@@ -1256,6 +1300,208 @@ struct FragRowSink {
     }
 };
 
+template<class Consumer>
+static u64 scan_range_rows_lane(rn::LaneEngine& e, u64 n, rawview::View& view,
+                                const RangePlan& r, const finiteemit::Span& prev_in,
+                                Consumer& consumer, u64& jobs_expanded,
+                                u64& job_rows_expanded) {
+    finiteemit::Span prev = prev_in;
+    u64 rows = 0;
+    if (r.row_base == 0) {
+        finiteemit::Row sentinel = finiteemit::row(n, 0, view.end_predecessor());
+        consumer.put(sentinel); ++rows;
+    }
+    for (u64 j = r.j0; j < r.j1; ++j) {
+        const auto job = e.emit->plan.jobs[j];
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        ForwardRows<Consumer> sink{consumer};
+        e.emit->expand<1>(j, job, e.arena.data(), prev, e.marks.at(0), sink, c, job.d);
+        rows += job.rows; ++jobs_expanded; job_rows_expanded += job.rows;
+        if (job.exact) prev = job.anchor;
+        else { check(job.d > 0, "empty ordinary job"); prev = e.emit->span(e.arena[job.d - 1]); }
+    }
+    check(rows == r.rows, "lane range row scan coverage");
+    return rows;
+}
+
+struct OpenHints {
+    bool start_open = false;
+    rangesummary::RunFields start{};
+    bool leave_open = false;
+};
+
+// Range-local Wires scanner with an open run on either boundary.  It mirrors
+// production ScanSink's state transition, but can merge the first local run
+// with an incoming open prefix and can leave the last local run unadvanced.
+struct OpenScanSink {
+    pfprows::funnel::DirectGroupScan out;
+    rangesummary::SweepTracker sweep;
+    rangesummary::RunFields cur{};
+    const rangesummary::CodeMap& codes;
+    u64 first_run;
+    bool open = false, first_to_close = true, have_open = false;
+    rangesummary::RunFields open_run{};
+    OpenHints hints;
+    u64 rows = 0;
+    OpenScanSink(const rangesummary::CodeMap& c, u64 fr, const OpenHints& h)
+        : sweep(c.n), codes(c), first_run(fr), hints(h) {}
+    void close_run() {
+        rangesummary::RunFields f = cur;
+        if (first_to_close && hints.start_open) {
+            check(f.code == hints.start.code, "open run code changes at range start");
+            f.len = hints.start.len + cur.len;
+            f.h = hints.start.h;
+            f.t = cur.t;
+            f.top = hints.start.top;
+            f.interior = std::min(hints.start.interior, cur.interior);
+        }
+        first_to_close = false;
+        if (!out.have_run) { out.first_run = f; out.have_run = true; }
+        else {
+            out.min_clamp = std::min(out.min_clamp,
+                int64_t(std::min<u64>(sweep.s.previous_interior, f.top)));
+            out.max_raise[sweep.s.p] = std::max(out.max_raise[sweep.s.p], int64_t(f.top));
+            out.max_raise[f.code] = std::max(out.max_raise[f.code], int64_t(f.top));
+        }
+        sweep.advance(uint8_t(f.code), f.h, f.t, f.top, f.interior);
+        auto& t = out.tail[f.code];
+        auto& h = out.head[f.code];
+        const u64 run_index = first_run + out.runs;
+        if (h.size() < rangesummary::RUN_DIR_OCC) h.push_back(run_index);
+        if (t.size() < rangesummary::RUN_DIR_OCC) t.push_back(run_index);
+        else t[out.count[f.code] % rangesummary::RUN_DIR_OCC] = run_index;
+        ++out.count[f.code]; out.bytes[f.code] += f.len;
+        ++out.runs; out.last_run = f;
+    }
+    void put(const finiteemit::Row& r) {
+        const unsigned b = unsigned(r.tag & 511);
+        const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
+        const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
+        if (!rows) { out.first_p = p; out.first_h = h; out.first_b = b; }
+        out.last_p = p; out.last_h = h; out.last_b = b;
+        const unsigned code = codes.code(b);
+        if (open && cur.code == code) {
+            ++cur.len; cur.t = p; cur.interior = std::min(cur.interior, h);
+        } else {
+            if (open) close_run();
+            cur = rangesummary::RunFields{code, 1, p, p, h, rangesummary::INF64};
+            open = true;
+        }
+        ++rows;
+    }
+    void finish() {
+        if (open) {
+            if (hints.leave_open) {
+                open_run = cur;
+                if (first_to_close && hints.start_open) {
+                    open_run.len = hints.start.len + cur.len;
+                    open_run.h = hints.start.h;
+                    open_run.t = cur.t;
+                    open_run.top = hints.start.top;
+                    open_run.interior = std::min(hints.start.interior, cur.interior);
+                }
+                have_open = true;
+                open = false;
+            } else close_run();
+        }
+        out.cold = sweep.s;
+        check(out.have_run || have_open, "empty component scan");
+    }
+};
+struct OpenCollector {
+    OpenScanSink& scan;
+    u64 rows = 0;
+    void put(const finiteemit::Row& r) { scan.put(r); ++rows; }
+};
+
+static double now_s();
+
+struct WireScanResult {
+    pfprows::funnel::DirectGroupScan sc;
+    rangesummary::RunFields open_run{};
+    bool have_open = false;
+    u64 rows = 0, jobs = 0, rows_expanded = 0;
+};
+
+static WireScanResult scan_wire_engine(rn::Engine& e,
+                                       const rangesummary::CodeMap& codes,
+                                       const RangePlan& rp,
+                                       const OpenHints& hints) {
+    OpenScanSink scan(codes, 0, hints);
+    OpenCollector collector{scan};
+    u64 jobs = 0, rows = 0;
+    scan_range_rows(e, rp, rp.prev_in, collector, jobs, rows);
+    scan.finish();
+    WireScanResult r;
+    r.sc = std::move(scan.out); r.open_run = scan.open_run; r.have_open = scan.have_open;
+    r.rows = scan.rows; r.jobs = jobs; r.rows_expanded = rows;
+    check(r.rows == rp.rows, "wire scan row count");
+    return r;
+}
+
+static std::vector<WireScanResult> scan_wires_parallel(
+        rn::Engine& base, const rangesummary::CodeMap& codes,
+        const std::vector<RangePlan>& ranges, int lanes, u64 workers, u64 grant,
+        double& prep_s) {
+    std::vector<WireScanResult> out(ranges.size());
+    std::atomic<u64> next{0};
+    std::vector<double> prep(lanes, 0.0);
+    std::vector<std::thread> pool;
+    for (int t = 0; t < lanes; ++t) {
+        pool.emplace_back([&, t] {
+            const double p0 = now_s();
+            rn::LaneEngine le(*base.ix, *base.view, workers, grant,
+                              base.plan_slots, base.posting_ram);
+            prep[t] = now_s() - p0;
+            for (;;) {
+                const u64 g = next.fetch_add(1, std::memory_order_relaxed);
+                if (g >= ranges.size()) break;
+                OpenHints hints; // every parallel range is fresh at both ends
+                OpenScanSink scan(codes, 0, hints);
+                OpenCollector collector{scan};
+                u64 jobs = 0, rows = 0;
+                scan_range_rows_lane(le, base.n, *base.view, ranges[g], ranges[g].prev_in,
+                                     collector, jobs, rows);
+                scan.finish();
+                WireScanResult r;
+                r.sc = std::move(scan.out); r.open_run = scan.open_run;
+                r.have_open = scan.have_open; r.rows = scan.rows;
+                r.jobs = jobs; r.rows_expanded = rows;
+                check(r.rows == ranges[g].rows, "parallel wire scan row count");
+                out[g] = std::move(r);
+            }
+        });
+    }
+    for (auto& t : pool) t.join();
+    prep_s = 0; for (double v : prep) prep_s = std::max(prep_s, v);
+    return out;
+}
+
+static GroupCarry open_full_carry(const pfprows::funnel::DirectScanCarry& state,
+                                  const CarryIn& nx, u64 n,
+                                  const std::vector<std::array<u64,4>>& fixes) {
+    GroupCarry g;
+    g.n = n; g.row_base = 0; // caller fills row_base
+    g.run_base = nx.run_base; g.prev = nx.prev;
+    g.open = nx.open; g.c = nx.c; g.len = nx.len; g.h = nx.h; g.t = nx.t;
+    g.top = nx.top; g.interior = nx.interior; g.boundary_fresh = false;
+    g.first = state.first; g.m = state.m; g.p = state.p;
+    g.p_sa_last = state.p_sa_last; g.previous_interior = state.previous_interior;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.rr_len[c] = state.rr_len[c]; g.rr_pos[c] = state.rr_pos[c];
+        g.rr_act[c] = state.rr_act[c];
+    }
+    g.idx_row = nx.idx_row;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.occ[c] = nx.occ[c]; g.cum[c] = nx.cum[c];
+        g.lastSample[c] = nx.lastSample[c]; g.lastSampleOcc[c] = nx.lastSampleOcc[c];
+        g.sample_group[c] = state.sample_group[c];
+    }
+    g.fixes = fixes;
+    return g;
+}
+
 struct ChildProc {
     pid_t pid = -1;
     int in = -1;
@@ -1271,36 +1517,57 @@ static ChildProc spawn_piped(const std::vector<std::string>& args,
                              bool stdout_pipe = false) {
     check(!args.empty(), "empty child command");
     int p[2];
-    check(::pipe(p) == 0, "pipe: " + std::string(std::strerror(errno)));
+    check(::pipe2(p, O_CLOEXEC) == 0, "pipe: " + std::string(std::strerror(errno)));
     int op[2] = {-1, -1};
-    if (stdout_pipe) check(::pipe(op) == 0, "stdout pipe: " + std::string(std::strerror(errno)));
-    pid_t pid = ::fork();
-    check(pid >= 0, "fork: " + std::string(std::strerror(errno)));
-    if (pid == 0) {
-        ::dup2(p[0], STDIN_FILENO); ::close(p[0]); ::close(p[1]);
-        int out = -1;
-        if (stdout_pipe) {
-            ::dup2(op[1], STDOUT_FILENO); ::close(op[0]); ::close(op[1]);
-        } else {
-            out = ::open(stdout_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
-            if (out < 0) _exit(127);
-            ::dup2(out, STDOUT_FILENO); ::close(out);
-        }
-        int err = ::open(stderr_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
-        if (err < 0) _exit(127);
-        ::dup2(err, STDERR_FILENO); ::close(err);
-        for (const auto& kv : envs) ::setenv(kv.first.c_str(), kv.second.c_str(), 1);
-        for (const auto& k : unset_envs) ::unsetenv(k.c_str());
-        std::vector<char*> argv;
-        for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
-        argv.push_back(nullptr);
-        ::execv(argv[0], argv.data());
-        _exit(127);
+    if (stdout_pipe) check(::pipe2(op, O_CLOEXEC) == 0,
+                           "stdout pipe: " + std::string(std::strerror(errno)));
+    int outfd = -1, errfd = -1;
+    if (!stdout_pipe)
+        outfd = ::open(stdout_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+    errfd = ::open(stderr_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
+    check(errfd >= 0 && (stdout_pipe || outfd >= 0), "child log files");
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_adddup2(&fa, p[0], STDIN_FILENO);
+    posix_spawn_file_actions_addclose(&fa, p[0]);
+    posix_spawn_file_actions_addclose(&fa, p[1]);
+    if (stdout_pipe) {
+        posix_spawn_file_actions_adddup2(&fa, op[1], STDOUT_FILENO);
+        posix_spawn_file_actions_addclose(&fa, op[0]);
+        posix_spawn_file_actions_addclose(&fa, op[1]);
+    } else {
+        posix_spawn_file_actions_adddup2(&fa, outfd, STDOUT_FILENO);
     }
+    posix_spawn_file_actions_adddup2(&fa, errfd, STDERR_FILENO);
+    if (outfd >= 0) posix_spawn_file_actions_addclose(&fa, outfd);
+    if (errfd >= 0) posix_spawn_file_actions_addclose(&fa, errfd);
+    std::vector<std::string> env;
+    for (char** e = environ; e && *e; ++e) env.emplace_back(*e);
+    auto set_env = [&](const std::string& k, const std::string& v) {
+        const std::string prefix = k + "=";
+        for (auto& x : env) if (x.rfind(prefix, 0) == 0) { x = prefix + v; return; }
+        env.push_back(prefix + v);
+    };
+    for (const auto& kv : envs) set_env(kv.first, kv.second);
+    for (const auto& k : unset_envs) {
+        const std::string prefix = k + "=";
+        env.erase(std::remove_if(env.begin(), env.end(),
+                  [&](const std::string& x) { return x.rfind(prefix, 0) == 0; }), env.end());
+    }
+    std::vector<char*> argv, envp;
+    for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+    for (auto& e : env) envp.push_back(e.data());
+    envp.push_back(nullptr);
+    pid_t pid = -1;
+    const int rc = ::posix_spawn(&pid, argv[0], &fa, nullptr, argv.data(), envp.data());
+    posix_spawn_file_actions_destroy(&fa);
+    if (outfd >= 0) ::close(outfd);
+    if (errfd >= 0) ::close(errfd);
     ::close(p[0]);
     if (stdout_pipe) ::close(op[1]);
-    ChildProc c; c.pid = pid; c.in = p[1]; c.name = args[0];
-    c.out = stdout_pipe ? op[0] : -1;
+    check(rc == 0, "posix_spawn " + args[0] + ": " + std::strerror(rc));
+    ChildProc c; c.pid = pid; c.in = p[1]; c.out = stdout_pipe ? op[0] : -1; c.name = args[0];
     return c;
 }
 
@@ -1345,34 +1612,14 @@ static void run_child(const std::vector<std::string>& args,
                       const std::vector<std::string>& unset_envs,
                       const std::string& stdout_path,
                       const std::string& stderr_path) {
-    int in = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
-    check(in >= 0, "open /dev/null");
-    pid_t pid = ::fork();
-    check(pid >= 0, "fork: " + std::string(std::strerror(errno)));
-    if (pid == 0) {
-        ::dup2(in, STDIN_FILENO); ::close(in);
-        int out = ::open(stdout_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
-        int err = ::open(stderr_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
-        if (out < 0 || err < 0) _exit(127);
-        ::dup2(out, STDOUT_FILENO); ::dup2(err, STDERR_FILENO);
-        ::close(out); ::close(err);
-        for (const auto& kv : envs) ::setenv(kv.first.c_str(), kv.second.c_str(), 1);
-        for (const auto& k : unset_envs) ::unsetenv(k.c_str());
-        std::vector<char*> argv;
-        for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
-        argv.push_back(nullptr);
-        ::execv(argv[0], argv.data());
-        _exit(127);
-    }
-    ::close(in);
-    int status = 0;
-    while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
-    check(WIFEXITED(status) && WEXITSTATUS(status) == 0,
-          args[0] + " exited with status " + num(WIFEXITED(status) ? WEXITSTATUS(status) : -1));
+    ChildProc c = spawn_piped(args, envs, unset_envs, stdout_path, stderr_path, false);
+    if (c.in >= 0) { ::close(c.in); c.in = -1; }
+    wait_child(c);
 }
 
 struct FullConfig {
     bool enabled = false;
+    int continuation_boundary = -1;
     std::string map, xsa_finish, xsa;
 };
 struct FullRangeArtifacts {
@@ -1385,9 +1632,9 @@ struct IntegrationStats {
     u64 wires_jobs = 0, wires_rows = 0, fragment_jobs = 0, fragment_rows = 0;
     u64 fragment_bytes = 0, wire_bytes = 0, carry_bytes = 0, plan_bytes = 0;
     u64 job_dir_bytes = 0, route_builds = 1;
-    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0;
-    double route_s = 0, boundary_s = 0, wires_s = 0, fragment_s = 0, assemble_s = 0;
-    double fold_s = 0, full_s = 0;
+    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0, lanes = 1;
+    double route_s = 0, boundary_s = 0, wires_s = 0, wires_scan_s = 0, lane_prepare_s = 0;
+    double fragment_s = 0, assemble_s = 0, fold_s = 0, full_s = 0;
 };
 
 static double now_s() {
@@ -1407,10 +1654,112 @@ static void write_bands_manifest(const std::string& path, u64 n,
         s += "{\"first_row\":" + num(r.row_base) + ",\"rows\":" + num(r.rows) +
              ",\"first_run\":" + num(r.first_run) + ",\"runs\":" + num(r.runs) +
              ",\"intended_row\":" + num(r.row_base) +
-             ",\"first_byte\":" + num(r.first_byte) + ",\"fresh\":true}";
+             ",\"first_byte\":" + num(r.first_byte) + ",\"fresh\":" +
+             (r.start_open ? "false" : "true") + "}""";
     }
     s += "]}\n";
     write_file(path, s.data(), s.size());
+}
+
+struct EmitRangeResult {
+    Frag frag;
+    FullRangeArtifacts artifact;
+    u64 jobs = 0, rows = 0, fragment_bytes = 0;
+    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0;
+    double wall = 0;
+};
+
+template<class E>
+static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
+                                      const rangesummary::CodeMap& codes,
+                                      const CorpusCodes& ccodes,
+                                      unsigned sa_stride, u64 range_id,
+                                      const std::string& raw,
+                                      const std::string& hist,
+                                      const RangePlan& rp,
+                                      const CarryIn& in,
+                                      const FullConfig& full,
+                                      const std::string& outdir,
+                                      const GroupCarry& full_carry,
+                                      u64 corpus_n) {
+    const double begin = now_s();
+    EmitRangeResult res;
+    FragEncoder enc(range_id, rp.row_base, rp.rows, in, ccodes, sa_stride);
+    FragRowSink sink{enc, codes, 0};
+    ChildProc chi_writer, ctx;
+    FullRangeArtifacts a;
+    const bool full_mode = full.enabled;
+    if (full_mode) {
+        a.dir = outdir + "/full/range." + num(range_id);
+        std::filesystem::create_directories(a.dir + "/scratch");
+        a.group = a.dir + "/group";
+        a.chi = a.dir + "/chi";
+        a.tail = a.dir + "/tail";
+        a.writer_stdout = a.dir + "/writer.stdout";
+        a.writer_stderr = a.dir + "/writer.stderr";
+        a.context_stderr = a.dir + "/context.stderr";
+        a.carry = a.dir + "/chi-carry";
+        GroupCarry cc = full_carry;
+        // The writer's local m1 stream is unused; its grid checks are an
+        // m1-concatenation rule.  Sweep/open/sample state remains exact.
+        cc.run_base = 0;
+        cc.save(a.carry);
+        const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
+        std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
+            hist, a.dir + "/scratch", a.group,
+            "--rows", rows_arg,
+            "--carry-out", a.dir + "/writer-carry",
+            "--chi-fragment", a.chi};
+        if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
+        if (rp.row_end != corpus_n) {
+            wa.push_back("--end-boundary");
+            wa.push_back(rp.end_open ? "continue" : "fresh");
+        }
+        chi_writer = spawn_piped(wa, {}, {}, a.writer_stdout, a.writer_stderr);
+        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
+            {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
+            {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true);
+        sink.fds = {chi_writer.in, ctx.in};
+        sink.tee.resize(2);
+        chi_writer.in = -1; ctx.in = -1;
+    }
+    std::exception_ptr tail_error;
+    std::thread tail_thread;
+    if (full_mode)
+        tail_thread = std::thread(pump_context_tail, ctx.out, rp.rows * 12,
+                                  a.tail, std::ref(tail_error));
+    u64 jobs = 0, rows = 0;
+    if constexpr (std::is_same_v<E, rn::Engine>)
+        scan_range_rows(eng, rp, rp.prev_in, sink, jobs, rows);
+    else
+        scan_range_rows_lane(eng, base->n, *base->view, rp, rp.prev_in, sink, jobs, rows);
+    sink.close_tees();
+    Frag f = enc.finish(!rp.end_open);
+    if (rp.end_open) {
+        check(f.h.open_flag && f.h.open_start_row + f.h.open_len == rp.row_end &&
+              f.h.runs_closed == rp.runs, "continued range fragment open state");
+    } else {
+        check(!f.h.open_flag && f.h.runs_closed == rp.runs,
+              "fresh range fragment run/open state");
+    }
+    if (full_mode) {
+        wait_child(chi_writer);
+        wait_child(ctx);
+        tail_thread.join();
+        if (tail_error) std::rethrow_exception(tail_error);
+        ctx.out = -1;
+        a.chi_bytes = std::filesystem::file_size(a.chi);
+        a.tail_bytes = std::filesystem::file_size(a.tail);
+        a.group_bytes = std::filesystem::file_size(a.group);
+        res.chi_bytes = a.chi_bytes; res.tail_bytes = a.tail_bytes;
+        res.group_bytes = a.group_bytes;
+        check(a.chi_bytes > 0 && a.tail_bytes > 0, "empty chi/context artifact");
+    }
+    res.jobs = jobs; res.rows = rows;
+    res.frag = std::move(f);
+    res.artifact = std::move(a);
+    res.wall = now_s() - begin;
+    return res;
 }
 
 static int integrate(const std::string& raw, const std::string& cols,
@@ -1427,6 +1776,8 @@ static int integrate(const std::string& raw, const std::string& cols,
     if (full.enabled) std::filesystem::create_directories(outdir + "/full");
     IntegrationStats st;
     st.ranges = range_count;
+    if (const char* le = std::getenv("BOUNDARY_RANGE_LANES"))
+        st.lanes = std::max<u64>(1, std::min<u64>(range_count, std::stoull(le)));
     setenv("RANGE_NATIVE_PLAN_TARGET", num(plan_target).c_str(), 1);
     const double t_route = now_s();
     rn::Engine e(raw, cols, workers, grant, cap, true);
@@ -1440,7 +1791,9 @@ static int integrate(const std::string& raw, const std::string& cols,
     const double t_boundary = now_s();
     EdgeCache edges(e);
     u64 search_jobs = 0;
-    const std::vector<BoundaryPick> bounds = choose_boundaries(e, range_count, edges, search_jobs);
+    const std::vector<BoundaryPick> bounds = choose_boundaries(e, range_count, edges,
+                                                             search_jobs,
+                                                             full.continuation_boundary);
     std::vector<RangePlan> ranges = make_ranges(e, range_count, bounds);
     st.edge_jobs = edges.scans; st.edge_rows = edges.rows;
     st.boundary_s = now_s() - t_boundary;
@@ -1458,8 +1811,9 @@ static int integrate(const std::string& raw, const std::string& cols,
             (unsigned long long)ranges[g].row_end, (unsigned long long)ranges[g].rows,
             int(g != 0));
 
-    // Local per-range Wires scans, with local run indices.  No row or run spool
-    // is written; only the O(1)-per-range summary leaves this phase.
+    // Local per-range Wires scans, with local run indices.  Open boundaries
+    // merge the continuing run's prefix/suffix and leave its last sample
+    // unobserved until the range that closes it.
     const double t_wires = now_s();
     pfprows::funnel::DirectScanCarry carry;
     std::vector<CarryIn> carry_in(range_count);
@@ -1472,30 +1826,55 @@ static int integrate(const std::string& raw, const std::string& cols,
         full_carries[0].boundary_fresh = true;
     }
     std::vector<std::array<u64,4>> all_fixes;
-    u64 carry_checks = 0;
-    u64 run_prefix = 0;
+    u64 carry_checks = 0, open_carry_checks = 0, run_prefix = 0;
     u64 previous_last_byte = 512;
+    bool any_open = false;
+    for (const auto& r : ranges) any_open |= r.start_open || r.end_open;
+    const bool parallel_wires = st.lanes > 1 && !any_open;
+    std::vector<WireScanResult> pre_scans;
+    if (parallel_wires) {
+        const double t_scan = now_s();
+        pre_scans = scan_wires_parallel(e, codes, ranges, int(st.lanes), workers, grant,
+                                        st.lane_prepare_s);
+        st.wires_scan_s = now_s() - t_scan;
+    }
     for (u64 g = 0; g < range_count; ++g) {
-        rn::ScanSink scan(codes, 0);
-        rn::RowCollector collector(scan);
-        u64 jobs_expanded = 0, rows_expanded = 0;
-        scan_range_rows(e, ranges[g], ranges[g].prev_in, collector, jobs_expanded, rows_expanded);
-        scan.finish();
-        check(collector.rows == ranges[g].rows && scan.rows == ranges[g].rows,
-              "wire scan row count");
-        st.wires_jobs += jobs_expanded; st.wires_rows += rows_expanded;
-        if (g) check(scan.out.first_b != previous_last_byte,
-                     "range does not begin on a fresh run");
-        previous_last_byte = scan.out.last_b;
-        pfprows::funnel::DirectGroupScan sc = scan.out;
+        WireScanResult wr;
+        if (parallel_wires) {
+            wr = std::move(pre_scans[g]);
+        } else {
+            OpenHints hints;
+            hints.start_open = ranges[g].start_open;
+            hints.leave_open = ranges[g].end_open;
+            if (hints.start_open) {
+                hints.start.code = carry_in[g].c;
+                hints.start.len = carry_in[g].len;
+                hints.start.h = carry_in[g].h;
+                hints.start.t = carry_in[g].t;
+                hints.start.top = carry_in[g].top;
+                hints.start.interior = carry_in[g].interior;
+                check(hints.start.len > 0 && carry_in[g].idx_row == carry_in[g].start_row,
+                      "bad incoming open run");
+            }
+            wr = scan_wire_engine(e, codes, ranges[g], hints);
+        }
+        st.wires_jobs += wr.jobs; st.wires_rows += wr.rows_expanded;
+        if (g && !ranges[g].start_open)
+            check(wr.sc.first_b != previous_last_byte, "range does not begin on a fresh run");
+        previous_last_byte = wr.sc.last_b;
+        pfprows::funnel::DirectGroupScan sc = std::move(wr.sc);
+        check(sc.runs > 0 || ranges[g].end_open, "scan closed no run and has no open run");
+        if (ranges[g].end_open) check(wr.have_open, "missing open run at range end");
         for (unsigned c = 0; c < 256; ++c) {
             for (auto& k : sc.head[c]) k += run_prefix;
             for (auto& k : sc.tail[c]) k += run_prefix;
         }
         std::vector<std::pair<u64,std::array<u64,4>>> fixes;
-        pfprows::funnel::direct_apply_scan(sc, ranges[g].row_base, ranges[g].rows,
-                                           codes.n, carry, fixes);
-        carry.idx_row = ranges[g].row_base + ranges[g].rows;
+        if (sc.runs)
+            pfprows::funnel::direct_apply_scan(sc, ranges[g].row_base, ranges[g].rows,
+                                               codes.n, carry, fixes);
+        carry.idx_row = ranges[g].end_open
+            ? ranges[g].row_end - wr.open_run.len : ranges[g].row_end;
         std::sort(fixes.begin(), fixes.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         check(fixes.size() <= rangesummary::MAX_FIXES, "wire fix count");
         rangesummary::Wire w{};
@@ -1503,7 +1882,8 @@ static int integrate(const std::string& raw, const std::string& cols,
         w.rows = ranges[g].rows; w.first_run = run_prefix; w.runs = sc.runs;
         w.first_p = sc.first_p; w.first_h = sc.first_h; w.first_b = sc.first_b;
         w.last_p = sc.last_p; w.last_h = sc.last_h; w.last_b = sc.last_b;
-        w.first_run_fields = sc.first_run; w.last_run_fields = sc.last_run;
+        w.first_run_fields = sc.first_run;
+        w.last_run_fields = sc.runs ? sc.last_run : wr.open_run;
         w.sweep.rr_len = carry.rr_len; w.sweep.rr_pos = carry.rr_pos;
         for (unsigned c = 0; c < 256; ++c) w.sweep.rr_act[c] = u8(carry.rr_act[c]);
         w.sweep.m = carry.m; w.sweep.p = carry.p; w.sweep.p_sa_last = carry.p_sa_last;
@@ -1522,38 +1902,57 @@ static int integrate(const std::string& raw, const std::string& cols,
         run_prefix += sc.runs;
         if (g + 1 < range_count) {
             CarryIn nx;
-            nx.run_base = run_prefix; nx.idx_row = ranges[g].row_end;
-            nx.open = false; nx.c = u8(sc.last_run.code);
-            nx.top = sc.last_run.top; nx.interior = sc.last_run.interior;
-            nx.prev = sc.last_p; nx.boundary_fresh = true;
+            nx.run_base = run_prefix; nx.idx_row = carry.idx_row;
+            nx.open = ranges[g + 1].start_open;
+            nx.boundary_fresh = !nx.open;
+            nx.prev = sc.last_p;
+            if (nx.open) {
+                check(ranges[g].end_open, "next range starts open without a continued boundary");
+                nx.c = u8(wr.open_run.code); nx.len = wr.open_run.len;
+                nx.h = wr.open_run.h; nx.t = wr.open_run.t;
+                nx.top = wr.open_run.top; nx.interior = wr.open_run.interior;
+                nx.start_row = carry.idx_row;
+            } else {
+                check(!ranges[g].end_open, "next range starts fresh after a continued boundary");
+                nx.c = u8(sc.last_run.code); nx.top = sc.last_run.top;
+                nx.interior = sc.last_run.interior; nx.start_row = carry.idx_row;
+            }
             std::copy(carry.occ.begin(), carry.occ.end(), nx.occ.begin());
             std::copy(carry.cum.begin(), carry.cum.end(), nx.cum.begin());
             std::copy(carry.lastSample.begin(), carry.lastSample.end(), nx.lastSample.begin());
             std::copy(carry.lastSampleOcc.begin(), carry.lastSampleOcc.end(), nx.lastSampleOcc.begin());
-            // Independent production cross-check of the compact m12/m13
-            // carry.  The full GroupCarry also carries chi sweep transforms
-            // and cumulative m13 fixes, which global section assembly does
-            // not need and therefore does not serialize.
-            rowfinish::BandBoundary next{ranges[g + 1].row_base, ranges[g + 1].rows,
-                              run_prefix, true};
-            GroupCarry gc = rowfinish::carry_from_summary(w, next, codes.n, all_fixes);
-            check(gc.row_base == ranges[g + 1].row_base && gc.run_base == nx.run_base &&
-                  gc.idx_row == nx.idx_row && gc.prev == nx.prev && gc.c == nx.c &&
-                  gc.len == 0 && gc.top == nx.top && gc.interior == nx.interior &&
-                  gc.open == nx.open && gc.boundary_fresh && gc.occ == nx.occ &&
-                  gc.cum == nx.cum && gc.lastSample == nx.lastSample &&
-                  gc.lastSampleOcc == nx.lastSampleOcc,
-                  "compact carry differs from production GroupCarry");
-            ++carry_checks;
             carry_in[g + 1] = nx;
-            if (full.enabled) full_carries[g + 1] = gc;
+            if (full.enabled) {
+                GroupCarry gc;
+                if (nx.open) {
+                    gc = open_full_carry(carry, nx, codes.n, all_fixes);
+                    gc.row_base = ranges[g + 1].row_base;
+                    ++open_carry_checks;
+                } else {
+                    rowfinish::BandBoundary next{ranges[g + 1].row_base,
+                        ranges[g + 1].rows, run_prefix, true};
+                    gc = rowfinish::carry_from_summary(w, next, codes.n, all_fixes);
+                    check(gc.row_base == ranges[g + 1].row_base && gc.run_base == nx.run_base &&
+                          gc.idx_row == nx.idx_row && gc.prev == nx.prev && gc.c == nx.c &&
+                          gc.len == 0 && gc.top == nx.top && gc.interior == nx.interior &&
+                          !gc.open && gc.boundary_fresh && gc.occ == nx.occ &&
+                          gc.cum == nx.cum && gc.lastSample == nx.lastSample &&
+                          gc.lastSampleOcc == nx.lastSampleOcc,
+                          "compact carry differs from production GroupCarry");
+                    ++carry_checks;
+                }
+                full_carries[g + 1] = gc;
+            }
         }
         std::fprintf(stderr,
-            "BOUNDARY_WIRE g=%llu first_run=%llu runs=%llu rows=%llu first_byte=%llu last_byte=%llu fixes=%zu\n",
+            "BOUNDARY_WIRE g=%llu first_run=%llu runs=%llu rows=%llu first_byte=%llu "
+            "last_byte=%llu fixes=%zu start_open=%d end_open=%d open_len=%llu\n",
             (unsigned long long)g, (unsigned long long)ranges[g].first_run,
             (unsigned long long)ranges[g].runs, (unsigned long long)ranges[g].rows,
             (unsigned long long)ranges[g].first_byte,
-            (unsigned long long)ranges[g].last_byte, fixes.size());
+            (unsigned long long)ranges[g].last_byte, fixes.size(),
+            int(ranges[g].start_open), int(ranges[g].end_open),
+            (unsigned long long)(ranges[g].end_open ? wr.open_run.len : 0));
     }
     st.wires_s = now_s() - t_wires;
     const std::string manifest = outdir + "/bands.json";
@@ -1564,97 +1963,68 @@ static int integrate(const std::string& raw, const std::string& cols,
         write_compact_carry(cp, g, ranges[g].row_base, ranges[g].rows, carry_in[g]);
         st.carry_bytes += std::filesystem::file_size(cp);
     }
-    std::fprintf(stderr, "BOUNDARY_CARRY_CHECK compact_ranges=%llu production_fields_match=1\n",
-                 (unsigned long long)carry_checks);
+    std::fprintf(stderr,
+        "BOUNDARY_CARRY_CHECK compact_ranges=%llu production_fields_match=%llu open_carry_checks=%llu\n",
+        (unsigned long long)(carry_checks + open_carry_checks),
+        (unsigned long long)carry_checks, (unsigned long long)open_carry_checks);
 
-    // Second independent range pass: emit canonical-section fragments.  The
-    // global run bases and sample state come from the compact Wires/carry
-    // prefix, never from a global ordered row stream.
+    // Second independent range pass: emit canonical-section fragments (and,
+    // in full mode, tee the same rows into chi and context children).  Lanes
+    // share one immutable Route; each lane owns its Emit/arena/Marks and its
+    // range's children.  No row bytes are retained.
     const double t_frag = now_s();
+    std::vector<EmitRangeResult> emitted(range_count);
+    if (st.lanes > 1) {
+        std::atomic<u64> next{0};
+        std::vector<std::exception_ptr> errors(range_count);
+        std::vector<double> prep(st.lanes, 0.0);
+        std::vector<std::thread> pool;
+        for (u64 t = 0; t < st.lanes; ++t) {
+            pool.emplace_back([&, t] {
+                try {
+                    const double p0 = now_s();
+                    rn::LaneEngine le(*e.ix, *e.view, workers, grant,
+                                      e.plan_slots, e.posting_ram);
+                    prep[t] = now_s() - p0;
+                    for (;;) {
+                        const u64 g = next.fetch_add(1, std::memory_order_relaxed);
+                        if (g >= range_count) break;
+                        emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
+                            raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                            outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+                    }
+                } catch (...) { errors[t] = std::current_exception(); }
+            });
+        }
+        for (auto& th : pool) th.join();
+        for (const auto& e0 : errors) if (e0) std::rethrow_exception(e0);
+        for (double v : prep) st.lane_prepare_s = std::max(st.lane_prepare_s, v);
+    } else {
+        for (u64 g = 0; g < range_count; ++g)
+            emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
+                raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+    }
     std::vector<Frag> fragments;
     std::vector<FullRangeArtifacts> full_ranges;
     if (full.enabled) full_ranges.resize(range_count);
     for (u64 g = 0; g < range_count; ++g) {
-        CarryIn in = read_compact_carry(outdir + "/carries/carry." + num(g), g,
-                                        ranges[g].row_base, ranges[g].rows);
-        check(in.run_base == ranges[g].first_run && in.idx_row == ranges[g].row_base &&
-              !in.open && in.boundary_fresh,
-              "compact carry does not match fresh range boundary");
-        FragEncoder enc(g, ranges[g].row_base, ranges[g].rows, in, ccodes, sa_stride);
-        FragRowSink sink{enc, codes, 0};
-        ChildProc chi_writer, ctx;
-        const double full_range_start = now_s();
+        st.fragment_jobs += emitted[g].jobs; st.fragment_rows += emitted[g].rows;
+        st.fragment_bytes += emitted[g].fragment_bytes;
+        st.chi_bytes += emitted[g].chi_bytes; st.tail_bytes += emitted[g].tail_bytes;
+        st.group_bytes += emitted[g].group_bytes;
         if (full.enabled) {
-            FullRangeArtifacts& a = full_ranges[g];
-            a.dir = outdir + "/full/range." + num(g);
-            std::filesystem::create_directories(a.dir + "/scratch");
-            a.group = a.dir + "/group";
-            a.chi = a.dir + "/chi";
-            a.tail = a.dir + "/tail";
-            a.writer_stdout = a.dir + "/writer.stdout";
-            a.writer_stderr = a.dir + "/writer.stderr";
-            a.context_stderr = a.dir + "/context.stderr";
-            a.carry = a.dir + "/chi-carry";
-            GroupCarry cc = full_carries[g];
-            // The writer's local m1 blocks are unused.  Its run_base check is
-            // an m1-concatenation rule, not a chi/sweep rule, so keep the
-            // sweep/open state exact while giving the unused m1 stream a
-            // locally valid grid origin.
-            cc.run_base = 0;
-            cc.save(a.carry);
-            const std::string rows_arg = num(ranges[g].row_base) + ":" + num(ranges[g].row_end);
-            std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
-                cols + "/histogram", a.dir + "/scratch", a.group,
-                "--rows", rows_arg,
-                "--carry-out", a.dir + "/writer-carry",
-                "--chi-fragment", a.chi};
-            if (g) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
-            if (g + 1 < range_count) { wa.push_back("--end-boundary"); wa.push_back("fresh"); }
-            chi_writer = spawn_piped(wa, {}, {}, a.writer_stdout, a.writer_stderr);
-            ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
-                {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
-                {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true);
-            sink.fds = {chi_writer.in, ctx.in};
-            sink.tee.resize(2);
-            chi_writer.in = -1; ctx.in = -1;
-        }
-        std::exception_ptr tail_error;
-        std::thread tail_thread;
-        if (full.enabled)
-            tail_thread = std::thread(pump_context_tail, ctx.out,
-                                      ranges[g].rows * 12, full_ranges[g].tail,
-                                      std::ref(tail_error));
-        u64 jobs_expanded = 0, rows_expanded = 0;
-        scan_range_rows(e, ranges[g], ranges[g].prev_in, sink, jobs_expanded, rows_expanded);
-        sink.close_tees();
-        check(sink.rows == ranges[g].rows, "fragment row sink count");
-        st.fragment_jobs += jobs_expanded; st.fragment_rows += rows_expanded;
-        Frag f = enc.finish(true);
-        if (full.enabled) {
-            wait_child(chi_writer);
-            wait_child(ctx);
-            tail_thread.join();
-            if (tail_error) std::rethrow_exception(tail_error);
-            ctx.out = -1;
-            FullRangeArtifacts& a = full_ranges[g];
-            a.chi_bytes = std::filesystem::file_size(a.chi);
-            a.tail_bytes = std::filesystem::file_size(a.tail);
-            a.group_bytes = std::filesystem::file_size(a.group);
-            st.chi_bytes += a.chi_bytes; st.tail_bytes += a.tail_bytes;
-            st.group_bytes += a.group_bytes;
-            check(a.chi_bytes > 0 && a.tail_bytes > 0, "empty chi/context artifact");
+            full_ranges[g] = std::move(emitted[g].artifact);
             std::fprintf(stderr,
                 "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=direct\n",
-                (unsigned long long)g, (unsigned long long)a.chi_bytes,
-                (unsigned long long)a.tail_bytes, (unsigned long long)a.group_bytes,
-                now_s() - full_range_start);
+                (unsigned long long)g, (unsigned long long)emitted[g].chi_bytes,
+                (unsigned long long)emitted[g].tail_bytes,
+                (unsigned long long)emitted[g].group_bytes, emitted[g].wall);
         }
-        check(!f.h.open_flag && f.h.runs_closed == ranges[g].runs,
-              "fresh range fragment run/open state");
         const std::string fp = outdir + "/fragments/frag." + num(g);
-        f.write(fp);
+        emitted[g].frag.write(fp);
         st.fragment_bytes += std::filesystem::file_size(fp);
-        fragments.push_back(std::move(f));
+        fragments.push_back(std::move(emitted[g].frag));
     }
     st.fragment_s = now_s() - t_frag;
     u64 split_blocks = 0, max_ranges_per_block = 0, non_grid_starts = 0, block_segments = 0;
@@ -1746,9 +2116,10 @@ static int integrate(const std::string& raw, const std::string& cols,
         "route_builds=%llu edge_jobs=%llu edge_rows=%llu wires_jobs=%llu wires_rows=%llu "
         "fragment_jobs=%llu fragment_rows=%llu fragment_bytes=%llu wire_bytes=%llu "
         "carry_bytes=%llu plan_bytes=%llu job_dir_bytes=%llu route_s=%.6f boundary_s=%.6f "
-        "wires_s=%.6f fragment_s=%.6f assemble_s=%.6f fold_s=%.6f full_s=%.6f "
-        "chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
-        "mode=sequential-range-scans scaling_claim=0\n",
+        "wires_s=%.6f wires_scan_s=%.6f lane_prepare_s=%.6f fragment_s=%.6f "
+        "assemble_s=%.6f fold_s=%.6f full_s=%.6f chi_bytes=%llu tail_bytes=%llu "
+        "group_bytes=%llu wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
+        "mode=%s scaling_claim=0 lanes=%llu\n",
         (unsigned long long)st.ranges, (unsigned long long)st.jobs,
         (unsigned long long)codes.n, (unsigned long long)ar.runs,
         (unsigned long long)st.route_builds, (unsigned long long)st.edge_jobs,
@@ -1757,10 +2128,13 @@ static int integrate(const std::string& raw, const std::string& cols,
         (unsigned long long)st.fragment_rows, (unsigned long long)st.fragment_bytes,
         (unsigned long long)st.wire_bytes, (unsigned long long)st.carry_bytes,
         (unsigned long long)st.plan_bytes, (unsigned long long)st.job_dir_bytes,
-        st.route_s, st.boundary_s, st.wires_s, st.fragment_s, st.assemble_s,
+        st.route_s, st.boundary_s, st.wires_s, st.wires_scan_s,
+        st.lane_prepare_s, st.fragment_s, st.assemble_s,
         st.fold_s, st.full_s, (unsigned long long)st.chi_bytes,
         (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
-        wall, cpu_s() - cpu_begin, maxrss_kib());
+        wall, cpu_s() - cpu_begin, maxrss_kib(),
+        st.lanes > 1 ? "lane-parallel" : "sequential-range-scans",
+        (unsigned long long)st.lanes);
     return 0;
 }
 
@@ -1821,6 +2195,30 @@ int main(int argc, char** argv) {
             full.enabled = true; full.map = map;
             full.xsa_finish = argv[11]; full.xsa = argv[12];
             const std::string canonical = argc > 13 ? argv[13] : "";
+            return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
+                                 target, canonical, full);
+        }
+        if (argc >= 11 && std::string(argv[1]) == "integrate-midrun") {
+            const std::string raw = argv[2], cols = argv[3];
+            const uint64_t workers = std::stoull(argv[4]), grant = std::stoull(argv[5]);
+            const uint64_t cap = std::stoull(argv[6]), ranges = std::stoull(argv[8]);
+            const uint64_t target = std::stoull(argv[9]);
+            bf::FullConfig full;
+            full.continuation_boundary = int(std::stoull(argv[10]));
+            const std::string canonical = argc > 11 ? argv[11] : "";
+            return bf::integrate(raw, cols, workers, grant, cap, argv[7], ranges,
+                                 target, canonical, full);
+        }
+        if (argc >= 14 && std::string(argv[1]) == "integrate-full-midrun") {
+            const std::string raw = argv[2], cols = argv[3], map = argv[4];
+            const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
+            const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
+            const uint64_t target = std::stoull(argv[10]);
+            bf::FullConfig full;
+            full.enabled = true; full.map = map;
+            full.continuation_boundary = int(std::stoull(argv[11]));
+            full.xsa_finish = argv[12]; full.xsa = argv[13];
+            const std::string canonical = argc > 14 ? argv[14] : "";
             return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
                                  target, canonical, full);
         }

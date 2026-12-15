@@ -1,0 +1,3 @@
+K=4
+  no rows/sideband/transport/runs spool
+  files=64 bytes=721606884

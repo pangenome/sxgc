@@ -1,0 +1,24 @@
+canonical=/tmp/alt-run-1-2/index
+canonical_bytes=91598584
+canonical_sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+midrun_bytes=91598584
+midrun_sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+full_cmp_rc=0
+BOUNDARY_FULL_MEMBER_CMP m5 equal=1 canonical_bytes=13679143 full_bytes=13679143
+BOUNDARY_FULL_MEMBER_CMP m20 equal=1 canonical_bytes=6680272 full_bytes=6680272
+BOUNDARY_FULL_MEMBER_CMP m15 equal=1 canonical_bytes=37192 full_bytes=37192
+--- continuation/wires
+BOUNDARY_CONTINUATION g=1 job=5835 seam_len=2541
+BOUNDARY_WIRE g=0 first_run=0 runs=15183734 rows=25444913 first_byte=30 last_byte=61 fixes=0 start_open=0 end_open=1 open_len=30
+BOUNDARY_WIRE g=1 first_run=15183734 runs=8776728 rows=24561553 first_byte=61 last_byte=110 fixes=163 start_open=1 end_open=0 open_len=0
+BOUNDARY_WIRE g=2 first_run=23960462 runs=6765794 rows=24998546 first_byte=114 last_byte=110 fixes=163 start_open=0 end_open=0 open_len=0
+BOUNDARY_WIRE g=3 first_run=30726256 runs=7921265 rows=24995492 first_byte=75 last_byte=83 fixes=163 start_open=0 end_open=0 open_len=0
+BOUNDARY_CARRY_CHECK compact_ranges=3 production_fields_match=2 open_carry_checks=1
+--- section members
+BOUNDARY_MEMBER_CMP m1 equal=1 canonical_bytes=35967704 fragment_bytes=35967704
+BOUNDARY_MEMBER_CMP m4 equal=1 canonical_bytes=12 fragment_bytes=12
+BOUNDARY_MEMBER_CMP m7 equal=1 canonical_bytes=256 fragment_bytes=256
+BOUNDARY_MEMBER_CMP m10 equal=1 canonical_bytes=0 fragment_bytes=0
+BOUNDARY_MEMBER_CMP m11 equal=1 canonical_bytes=4830960 fragment_bytes=4830960
+BOUNDARY_MEMBER_CMP m12 equal=1 canonical_bytes=306720 fragment_bytes=306720
+BOUNDARY_MEMBER_CMP m13 equal=1 canonical_bytes=30095856 fragment_bytes=30095856
