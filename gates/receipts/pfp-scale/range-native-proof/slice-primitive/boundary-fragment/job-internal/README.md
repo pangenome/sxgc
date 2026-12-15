@@ -17,10 +17,14 @@ ordinary-order `expand_interval` row slicer.
 The planner accounts for its boundary-local search separately:
 
 ```
-edge_jobs=517 edge_rows=3,331,878 boundary_s=2.125
+edge_jobs=517 edge_rows=3,331,878 boundary_s=2.380
 slice_index_builds=1 slice_index_rows=9,661
 slice_index_marks=9,661 slice_index_bytes=300,256
 ```
+
+The final source rerun spends 87.835 s total wall
+(13.901 s shared Route, 24.508 s local-Wires scan, 43.198 s replay,
+0.888 s concat, 0.721 s fold, 2.010 s full write).
 
 `edge_rows` is the one-time boundary job byte/run scan, not the corpus; the
 local Wires and replay scans together touch 18,436 job intervals (the split
@@ -68,4 +72,6 @@ cmp_rc = 0
 
 This is with parallel local Wires, parallel replay, parallel/streaming
 canonical concat, and the same context direct-lookup law used by the other
-exact gates (`context_solution=INCOMPLETE`).
+exact gates (`context_solution=INCOMPLETE`).  The final rerun also uses the
+optimized concat ingest and no-section-copy verifier described in
+`../occupancy/`; `full_s=2.010` includes context/trailer construction.

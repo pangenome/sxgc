@@ -210,7 +210,27 @@ static std::vector<u8> bits_snapshot(const BitsOut& b) {
 }
 static void append_bits(BitsOut& dst, const std::vector<u8>& bytes, u64 nbits) {
     check(bytes.size() == (nbits + 7) / 8, "packed bit byte count");
-    for (u64 i = 0; i < nbits; ++i) dst.bit((bytes[size_t(i >> 3)] >> (i & 7)) & 1);
+    // BitOut is LSB-first with at most seven live bits in `acc`.  Full source
+    // bytes can be appended with one accumulator insert and at most one flush,
+    // avoiding a call/branch per bit in canonical concat ingest.
+    const u64 whole = nbits / 8, rem = nbits % 8;
+    for (u64 i = 0; i < whole; ++i) {
+        dst.acc |= __uint128_t(bytes[size_t(i)]) << dst.nbits;
+        dst.nbits += 8; dst.bitPos += 8;
+        if (dst.nbits >= 8) {
+            dst.byte(u8(dst.acc));
+            dst.acc >>= 8; dst.nbits -= 8;
+        }
+    }
+    if (rem) {
+        const u8 v = bytes[size_t(whole)] & u8((1u << rem) - 1);
+        dst.acc |= __uint128_t(v) << dst.nbits;
+        dst.nbits += unsigned(rem); dst.bitPos += rem;
+        if (dst.nbits >= 8) {
+            dst.byte(u8(dst.acc));
+            dst.acc >>= 8; dst.nbits -= 8;
+        }
+    }
 }
 
 struct CarryIn {
@@ -1919,6 +1939,7 @@ static std::vector<LocalWireSummary> scan_local_wires(
     std::vector<LocalWireSummary> out(ranges.size());
     if (lanes <= 1) {
         prep_s = 0;
+        const double c0 = thread_cpu_s();
         for (u64 g = 0; g < ranges.size(); ++g) {
             out[g] = scan_local_engine(base, codes, ranges[g]);
             if (std::getenv("BOUNDARY_LOCAL_WIRES_DEBUG"))
@@ -1926,6 +1947,7 @@ static std::vector<LocalWireSummary> scan_local_wires(
                     (unsigned long long)g, (unsigned long long)out[g].local_runs,
                     (unsigned long long)out[g].mid.runs);
         }
+        cpu_sum = thread_cpu_s() - c0;
         return out;
     }
     std::atomic<u64> next{0};
@@ -3172,11 +3194,12 @@ static int integrate(const std::string& raw, const std::string& cols,
         st.concat_lanes = 1;
     }
     check(ar.runs == run_prefix, "fragment/wire total run disagreement");
-    write_section_container(section, ccodes, sa_stride, codes.n, ar);
+    if (!full.enabled || std::getenv("BOUNDARY_WRITE_SECTION"))
+        write_section_container(section, ccodes, sa_stride, codes.n, ar);
     st.assemble_s = now_s() - t_assemble;
 
     const double t_section_compare = now_s();
-    if (!canonical.empty()) {
+    if (!canonical.empty() && !full.enabled) {
         std::filesystem::create_directories(outdir + "/compare");
         bool ok = true;
         u64 canonical_runs = 0;
@@ -3215,13 +3238,39 @@ static int integrate(const std::string& raw, const std::string& cols,
         bool full_same = false;
         const double t_full_compare = now_s();
         if (!canonical.empty()) {
-            full_same = same_file(full_index, canonical);
+            const std::vector<u8> ca = read_file(canonical), cb = read_file(full_index);
+            full_same = ca.size() == cb.size() &&
+                        (ca.empty() || std::memcmp(ca.data(), cb.data(), ca.size()) == 0);
+            auto member_map = [&](const std::vector<u8>& f, const std::string& path) {
+                check(f.size() >= 64 && !std::memcmp(f.data(), "SXI2", 4),
+                      path + ": full compare header");
+                const u64 count = get_le(f.data() + 32, 4), length = get_le(f.data() + 40, 8);
+                check(length == f.size() && length >= 40 * count,
+                      path + ": full compare directory");
+                const u64 dir = length - 40 * count;
+                std::map<u32,std::pair<u64,u64>> out;
+                for (u64 i = 0; i < count; ++i) {
+                    const u8* d = f.data() + dir + 40 * i;
+                    const u32 id = u32(get_le(d, 4));
+                    const u64 off = get_le(d + 8, 8), bytes = get_le(d + 16, 8);
+                    check(off <= length && bytes <= length - off,
+                          path + ": full compare member bounds");
+                    out[id] = {off, bytes};
+                }
+                return out;
+            };
+            const auto ma = member_map(ca, canonical), mb = member_map(cb, full_index);
             for (u32 id : {5u,20u,15u}) {
-                const bool same = member_equal(canonical, full_index, id);
+                const auto ia = ma.find(id), ib = mb.find(id);
+                check(ia != ma.end() && ib != mb.end(), "full compare member missing");
+                const bool same = ia->second.second == ib->second.second &&
+                    (ia->second.second == 0 ||
+                     std::memcmp(ca.data() + ia->second.first,
+                                 cb.data() + ib->second.first,
+                                 ia->second.second) == 0);
                 std::fprintf(stderr,
                     "BOUNDARY_FULL_MEMBER_CMP m%u equal=%d canonical_bytes=%zu full_bytes=%zu\n",
-                    id, int(same), member_bytes(canonical, id).size(),
-                    member_bytes(full_index, id).size());
+                    id, int(same), size_t(ia->second.second), size_t(ib->second.second));
                 check(same, "full context/chi member differs from canonical");
             }
             check(full_same, "full container differs from canonical");

@@ -1,7 +1,3 @@
-boundary: BOUNDARY_INTERNAL g=1 job=5828 cut=4829 run_len=4429 row_base=25398733 exact=0
 canonical bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
 internal bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
 full_cmp_rc=0
-BOUNDARY_FULL_MEMBER_CMP m5 equal=1 canonical_bytes=13679143 full_bytes=13679143
-BOUNDARY_FULL_MEMBER_CMP m20 equal=1 canonical_bytes=6680272 full_bytes=6680272
-BOUNDARY_FULL_MEMBER_CMP m15 equal=1 canonical_bytes=37192 full_bytes=37192
