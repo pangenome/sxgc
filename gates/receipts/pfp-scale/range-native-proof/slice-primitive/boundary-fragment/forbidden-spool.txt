@@ -1,0 +1,9 @@
+K=4
+  no rows/sideband/transport/runs spool
+  files=28 bytes=301416554
+K=16
+  no rows/sideband/transport/runs spool
+  files=64 bytes=301823014
+K=64
+  no rows/sideband/transport/runs spool
+  files=208 bytes=303448819

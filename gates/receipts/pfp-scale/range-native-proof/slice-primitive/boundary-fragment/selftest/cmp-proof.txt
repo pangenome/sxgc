@@ -1,0 +1,15 @@
+case0
+ed28f4106197570852b29afa553905d2f3e0d6f6d4d82529f4eb320b54b6aa3d  /tmp/boundary-lab-selftest/case0/reference.sxi
+ed28f4106197570852b29afa553905d2f3e0d6f6d4d82529f4eb320b54b6aa3d  /tmp/boundary-lab-selftest/case0/assembled.sxi
+ed28f4106197570852b29afa553905d2f3e0d6f6d4d82529f4eb320b54b6aa3d  /tmp/boundary-lab-selftest/case0/assembled-reread.sxi
+ reference vs assembled cmp_rc=0
+ reference vs reread cmp_rc=0
+case1
+fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e  /tmp/boundary-lab-selftest/case1/reference.sxi
+fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e  /tmp/boundary-lab-selftest/case1/assembled.sxi
+fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e  /tmp/boundary-lab-selftest/case1/assembled-reread.sxi
+ reference vs assembled cmp_rc=0
+ reference vs reread cmp_rc=0
+fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e  /tmp/boundary-lab-selftest/resume/reference.sxi
+fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e  /tmp/boundary-lab-selftest/resume/assembled.sxi
+resume reference vs assembled cmp_rc=0

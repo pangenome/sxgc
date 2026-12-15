@@ -61,8 +61,11 @@ run_base            # global index of the first run this range closes
 runs_closed         # runs closed (encoded) by this range
 first_run_row       # global row where run_base starts (>= row_base when mid-run)
 row_at_start        # sample/directory row before any open run is closed
+start_open_flag, start_open_code, start_open_len, start_open_tail
+start_open_start_row, start_open_h, start_open_top, start_open_interior
 open_flag           # range ends inside a run
 open_code, open_len, open_tail, open_start_row
+open_h, open_top, open_interior
 block_count, m11_count, m12_count, m13_count
 code_run_counts[256]  # closed runs per code, for final m13 strides
 header_bytes, payload_bytes, checksum64
@@ -113,12 +116,12 @@ the final stride from the total closed-run count for that code.
 
 ## 4. Carry/resume state and open runs
 
-The boundary carry needed by a fragment encoder is the production
-`rowfinish::GroupCarry` state for m12/m13 plus the open run:
+The boundary carry needed by a fragment encoder is the **compact m1/m12/m13
+carry**, not the full chi-context carry:
 
-* `run_base`, `idx_row`, `occ`, `cum`, `lastSample`, `lastSampleOcc`,
-  `sample_group`, and m13 repair records;
-* `open`, `c`, `len`, `h`, `t`, `top`, `interior`, and `boundary_fresh`.
+* `run_base`, `idx_row`, `occ`, `cum`, `lastSample`, `lastSampleOcc`;
+* `open`, `c`, `len`, `h`, `t`, `top`, `interior`, `start_row`;
+* `prev` and `boundary_fresh` for the production cross-check.
 
 `idx_row` is the row before the open run (its true first row), not the row at
 the range boundary.  When the open run closes in the next range, the m12
@@ -126,11 +129,24 @@ sample row and m13 `cum` use `idx_row`/`len` from the carry, and the merged
 run is encoded once with its full length.  A range that starts and ends inside
 the same run emits no m1 block record; it only advances the open length.
 
-Fresh job-edge ranges have no open run.  Their carry is produced by the
-existing Wires/`summary_prepass` path after local run indices are offset by
-the global run prefix.  Resume uses the same carry plus fragment header
-validation; a fragment whose range ID, row/run bases, block coverage, sample
-ordering, length, checksum, or trailing-byte shape disagrees is refused.
+The compact carry is 8,336 bytes in the implementation, linear in K.  The
+full `rowfinish::GroupCarry` additionally holds sweep/chi transforms and the
+cumulative m13 repair vector, which grows across ranges.  Those fields are
+needed by the context writer, but the **global** fragment assembler does not
+need them: it reconstructs final m13 strides from all samples and total
+per-code run counts.  Integration therefore constructs the compact carry
+from the production Wires state, then constructs
+`rowfinish::carry_from_summary` in memory for every boundary and checks the
+m12/m13/open fields above before discarding the larger object.  This keeps
+the proof tied to production Wires algebra without serializing O(K^2) repair
+history.
+
+Fresh job-edge ranges have no open run.  Their compact carry is built after
+local run indices are offset by the global run prefix and
+`direct_apply_scan` advances the Wires state.  Resume uses the compact carry
+plus fragment header validation; a fragment whose range ID, row/run bases,
+block coverage, sample ordering, length, checksum, or trailing-byte shape
+disagrees is refused.
 
 ## 5. Assembly
 
