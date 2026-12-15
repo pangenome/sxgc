@@ -2046,7 +2046,7 @@ static void write_bands_manifest(const std::string& path, u64 n,
              ",\"first_run\":" + num(r.first_run) + ",\"runs\":" + num(r.runs) +
              ",\"intended_row\":" + num(r.row_base) +
              ",\"first_byte\":" + num(r.first_byte) + ",\"fresh\":" +
-             (r.start_open ? "false" : "true") + "}""";
+             (r.start_open ? "false" : "true") + "}";
     }
     s += "]}\n";
     write_file(path, s.data(), s.size());
@@ -2784,18 +2784,6 @@ int main(int argc, char** argv) {
             full.continuation_boundary = int(std::stoull(argv[11]));
             full.xsa_finish = argv[12]; full.xsa = argv[13];
             const std::string canonical = argc > 14 ? argv[14] : "";
-            return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
-                                 target, canonical, full);
-        }
-        if (false && argc >= 12 && std::string(argv[1]) == "integrate-full") {
-            const std::string raw = argv[2], cols = argv[3], map = argv[4];
-            const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
-            const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
-            const uint64_t target = std::stoull(argv[10]);
-            bf::FullConfig full;
-            full.enabled = true; full.map = map;
-            full.xsa_finish = argv[11]; full.xsa = argv[12];
-            const std::string canonical = argc > 13 ? argv[13] : "";
             return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
                                  target, canonical, full);
         }
