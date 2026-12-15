@@ -222,3 +222,18 @@ range machine.  The recommended next experiment is local, boundary-only route
 refinement with a shared Route: split only bands near selected grid cuts,
 require edge-aligned whole-job groups, and measure jobs/plan bytes/expansions.
 Until that exists, ordinary independent slices remain blocked.
+
+## Local-refinement feasibility addendum
+
+`local-refinement-feasibility.md` traces the exact code dependency and returns
+**NO-GO for removing corpus-wide ordered row expansion under the current
+format**. Local refinement can avoid duplicate boundary expansion and can
+avoid retaining corpus-wide bitmaps by discarding per-job bits after a
+run-count pass, but it cannot bootstrap global `run_base` or the selected
+1024-grid openings from route metadata: `Load` has only descriptor/row counts,
+and Wires/range summaries are outputs of the ordered row pass. A streaming
+planner can keep only O(1) state per job, but it still scans every row once.
+The addendum also specifies the unimplemented, separately gated boundary-m1
+fragment format that would be needed for non-grid groups, including m12/m13
+and carry implications. Next smallest experiment: boundary-local planning
+with shared Route and explicit jobs/bytes/bit-storage accounting.

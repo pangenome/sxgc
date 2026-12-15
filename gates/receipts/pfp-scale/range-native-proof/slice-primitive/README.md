@@ -320,3 +320,16 @@ plan bytes) completed Wires scans with no duplicate job expansion but timed
 out with only 18/64 final execs, so it is explicitly INCOMPLETE and is not an
 independent-range claim. The recommended next step is local, boundary-only
 route refinement with a shared Route, not a compact descriptor permutation.
+
+## Local-refinement feasibility
+
+`ordinary-order/local-refinement-feasibility.md` returns NO-GO for removing
+corpus-wide ordered row expansion under the current format. Local refinement
+can avoid duplicate boundary expansion and can avoid retaining corpus-wide
+bits by discarding them after a run-count pass, but exact `run_base` and grid
+openings still require an ordered byte scan of every job; Wires and range
+summaries are outputs of that pass, not independent sources. The addendum
+specifies the boundary-m1-fragment format decision that would be needed for
+non-grid groups, with m12/m13/carry gates, and the smallest next experiment:
+boundary-local planning with a shared Route and explicit jobs, plan bytes,
+bit-storage and expansion accounting.
