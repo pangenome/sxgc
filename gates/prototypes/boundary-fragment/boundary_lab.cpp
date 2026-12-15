@@ -412,6 +412,9 @@ struct AssemblyResult {
     std::vector<std::array<u64,2>> directory;
     std::vector<u8> payload;
     u64 payload_bytes = 0;
+    u64 concat_blocks = 0, concat_max_queue = 0;
+    int concat_lanes = 1;
+    double concat_encode_s = 0, concat_wait_s = 0;
 };
 
 static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
@@ -554,6 +557,260 @@ static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
         m13_total += v.size();
     }
     check(m13_total == m13.size(), "m13 grouping count");
+    return a;
+}
+
+static double now_s();
+
+struct BlockTask {
+    u64 block_index = 0, first_run = 0, run_count = 0;
+    BitsOut heads, lengths;
+};
+struct BlockResult {
+    u64 block_index = ~0ull;
+    std::vector<u8> payload;
+    std::vector<std::array<u64,2>> directory;
+};
+
+// Bounded producer/consumer block encoder.  Fragment bitstreams are ingested
+// once; only completed canonical blocks and the resulting payload are kept.
+class BlockEncoderPool {
+public:
+    BlockEncoderPool(int lanes, u64 capacity)
+        : lanes_(std::max(1, lanes)), capacity_(capacity), results_(capacity) {
+        for (int t = 0; t < lanes_; ++t) workers_.emplace_back([this, t] { run(t); });
+    }
+    void submit(std::unique_ptr<BlockTask> task) {
+        std::unique_lock<std::mutex> lock(mu_);;
+        cv_space_.wait(lock, [&] { return queue_.size() < size_t(lanes_ * 2); });
+        max_queue_ = std::max<u64>(max_queue_, queue_.size() + 1);
+        queue_.push_back(std::move(task));
+        cv_.notify_one();
+    }
+    void finish() {
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            done_ = true;
+        }
+        cv_.notify_all();
+        for (auto& t : workers_) t.join();
+        joined_ = true;
+        if (error_) std::rethrow_exception(error_);
+    }
+    ~BlockEncoderPool() {
+        if (joined_) return;
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            done_ = true;
+        }
+        cv_.notify_all();
+        for (auto& t : workers_) if (t.joinable()) t.join();
+    }
+    std::vector<BlockResult> results_;
+    std::atomic<u64> blocks_{0};
+    u64 max_queue_ = 0;
+    double encode_s_ = 0, wait_s_ = 0;
+private:
+    int lanes_;
+    u64 capacity_;
+    std::mutex mu_;
+    std::condition_variable cv_, cv_space_;
+    std::deque<std::unique_ptr<BlockTask>> queue_;
+    bool done_ = false;
+    std::vector<std::thread> workers_;
+    std::exception_ptr error_;
+    bool joined_ = false;
+    void run(int t) {
+        double encode = 0, wait = 0;
+        for (;;) {
+            std::unique_ptr<BlockTask> task;
+            {
+                std::unique_lock<std::mutex> lock(mu_);
+                const double w0 = now_s();
+                cv_.wait(lock, [&] { return done_ || !queue_.empty(); });
+                wait += now_s() - w0;
+                if (queue_.empty()) {
+                    if (done_) break;
+                    continue;
+                }
+                task = std::move(queue_.front()); queue_.pop_front();
+                cv_space_.notify_one();
+            }
+            const double e0 = now_s();
+            try {
+                check(task->block_index < capacity_, "block index exceeds capacity");
+                BlockResult r;
+                r.block_index = task->block_index;
+                u64 payload = 0;
+                Blocks::encode_block(task->heads, task->lengths, r.payload,
+                                     r.directory, payload);
+                check(r.directory.size() == 1, "block encoder directory shape");
+                results_[task->block_index] = std::move(r);
+                blocks_.fetch_add(1, std::memory_order_relaxed);
+            } catch (...) {
+                std::lock_guard<std::mutex> lock(mu_);
+                if (!error_) error_ = std::current_exception();
+            }
+            encode += now_s() - e0;
+        }
+        encode_[t] = encode; wait_[t] = wait;
+    }
+public:
+    std::vector<double> encode_, wait_;
+    void init_stats() { encode_.assign(lanes_, 0); wait_.assign(lanes_, 0); }
+};
+
+// Stream fragment files one at a time, hand completed canonical blocks to a
+// bounded encoder pool, and retain only encoded payload/results plus the final
+// sample directories.  No range's block/sample vectors survive its turn.
+static AssemblyResult assemble_sections_stream(const std::vector<std::string>& paths,
+                                               u64 n, unsigned sa_stride,
+                                               int lanes) {
+    AssemblyResult a;
+    u64 row_at = 0, run_at = 0;
+    FragHeader prev{}; bool have_prev = false;
+    std::array<u64,256> code_runs{};
+    std::vector<M11Disk> m11; std::vector<M12Disk> m12;
+    std::array<std::vector<M13Disk>,256> per;
+    u64 m13_records = 0;
+    const u64 capacity = n / BLOCK_RUNS + 2;
+    BlockEncoderPool pool(std::max(1, lanes), capacity);
+    pool.init_stats();
+    std::unique_ptr<BlockTask> cur;
+    u64 max_block = 0;
+    auto submit_current = [&] {
+        if (!cur) return;
+        max_block = std::max(max_block, cur->block_index);
+        pool.submit(std::move(cur));
+    };
+    for (size_t i = 0; i < paths.size(); ++i) {
+        Frag f = Frag::read(paths[i]);
+        check(f.h.range_id == i, "stream fragment range id");
+        check(f.h.row_base == row_at, "stream fragment row base");
+        check(f.h.run_base == run_at, "stream fragment run base");
+        check(f.h.row_at_start == f.h.first_run_row,
+              "stream fragment first-run/row-at-start");
+        if (f.h.start_open_flag)
+            check(f.h.first_run_row <= f.h.row_base, "stream open run starts after range");
+        else
+            check(f.h.first_run_row == f.h.row_base, "stream fresh fragment starts mid-run");
+        if (have_prev) {
+            if (prev.open_flag) {
+                check(f.h.start_open_flag, "stream open run not inherited");
+                check(f.h.start_open_code == prev.open_code &&
+                      f.h.start_open_len == prev.open_len &&
+                      f.h.start_open_tail == prev.open_tail &&
+                      f.h.start_open_start_row == prev.open_start_row,
+                      "stream open carry mismatch");
+            } else {
+                check(!f.h.start_open_flag, "stream fresh boundary starts open");
+            }
+            check(f.h.run_base == prev.run_base + prev.runs_closed,
+                  "stream run base continuity");
+        }
+        row_at += f.h.row_count; run_at += f.h.runs_closed;
+        for (unsigned c = 0; c < 256; ++c) code_runs[c] += f.h.code_runs[c];
+        m11.insert(m11.end(), f.m11.begin(), f.m11.end());
+        m12.insert(m12.end(), f.m12.begin(), f.m12.end());
+        m13_records += f.m13.size();
+        for (const auto& s : f.m13) {
+            check(s.code < 256, "stream m13 code");
+            per[s.code].push_back(s);
+        }
+        for (const auto& b : f.blocks) {
+            if (cur && cur->block_index != b.d.block_index) {
+                check(b.d.block_index > cur->block_index &&
+                      cur->run_count == BLOCK_RUNS,
+                      "stream partial block before next block");
+                submit_current();
+            }
+            if (!cur) {
+                cur = std::make_unique<BlockTask>();
+                cur->block_index = b.d.block_index;
+                cur->first_run = b.d.first_run;
+            }
+            check(cur->block_index == b.d.block_index &&
+                  cur->first_run + cur->run_count == b.d.first_run,
+                  "stream block segment continuity");
+            append_bits(cur->heads, b.heads, b.d.heads_nbits);
+            append_bits(cur->lengths, b.lengths, b.d.lengths_nbits);
+            cur->run_count += b.d.run_count;
+            check(cur->run_count <= BLOCK_RUNS, "stream block overflow");
+            if (cur->run_count == BLOCK_RUNS) submit_current();
+        }
+        prev = f.h; have_prev = true;
+    }
+    check(have_prev && row_at == n, "stream fragment row coverage");
+    check(!prev.open_flag, "stream ends with open run");
+    check(run_at > 0, "stream has no runs");
+    submit_current();
+    pool.finish();
+    for (double v : pool.encode_) a.concat_encode_s += v;
+    for (double v : pool.wait_) a.concat_wait_s += v;
+    a.concat_blocks = pool.blocks_;
+    a.concat_max_queue = pool.max_queue_;
+    a.concat_lanes = lanes;
+    a.runs = run_at; a.rows = row_at;
+    const u64 block_count = (run_at + BLOCK_RUNS - 1) / BLOCK_RUNS;
+    check(a.concat_blocks == block_count, "stream encoded block count");
+    for (u64 b = 0; b < block_count; ++b) {
+        BlockResult& r = pool.results_[b];
+        check(r.block_index == b && r.directory.size() == 1,
+              "stream missing encoded block " + num(b));
+        for (auto d : r.directory) {
+            d[0] += a.payload_bytes;
+            a.directory.push_back(d);
+        }
+        a.payload.insert(a.payload.end(), r.payload.begin(), r.payload.end());
+        a.payload_bytes += r.payload.size();
+        std::vector<u8>().swap(r.payload);
+        std::vector<std::array<u64,2>>().swap(r.directory);
+    }
+
+    const u64 stride = 1ULL << sa_stride;
+    const u64 want11 = (run_at + stride - 1) / stride;
+    check(m11.size() == want11, "stream m11 sample count");
+    std::sort(m11.begin(), m11.end(), [](const M11Disk& x, const M11Disk& y) { return x.run < y.run; });
+    for (u64 i = 0; i < want11; ++i) {
+        check(m11[size_t(i)].run == i * stride, "stream m11 grid");
+        a.m11.push_back(m11[size_t(i)].tail);
+    }
+    const u64 want12 = (run_at + PF_RUNSTART_STRIDE - 1) / PF_RUNSTART_STRIDE;
+    check(m12.size() == want12, "stream m12 sample count");
+    std::sort(m12.begin(), m12.end(), [](const M12Disk& x, const M12Disk& y) { return x.run < y.run; });
+    for (u64 i = 0; i < want12; ++i) {
+        check(m12[size_t(i)].run == i * PF_RUNSTART_STRIDE, "stream m12 grid");
+        check(m12[size_t(i)].row < n, "stream m12 row range");
+        a.m12.push_back(m12[size_t(i)].row);
+    }
+    u64 m13_total = 0;
+    for (unsigned c = 0; c < 256; ++c) {
+        auto& v = per[c];
+        std::stable_sort(v.begin(), v.end(), [](const M13Disk& x, const M13Disk& y) {
+            return x.run < y.run;
+        });
+        const u64 total = code_runs[c];
+        check((total != 0) == !v.empty(), "stream m13 presence");
+        u64 prev_run = 0, prev_occ = 0;
+        for (size_t i = 0; i < v.size(); ++i) {
+            check(v[i].run < run_at && v[i].occ < total, "stream m13 range");
+            if (i) {
+                check(v[i].run > prev_run && v[i].occ > prev_occ, "stream m13 order");
+                check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "stream m13 gap");
+            }
+            check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "stream m13 first gap");
+            a.dir_run[c].push_back(v[i].run);
+            a.dir_cum[c].push_back(v[i].cum);
+            a.dir_stride[c].push_back(i + 1 < v.size()
+                ? uint16_t(v[i + 1].occ - v[i].occ) : 0);
+            prev_run = v[i].run; prev_occ = v[i].occ;
+        }
+        if (!v.empty()) check(total - prev_occ <= PF_RUNDIR_OCC, "stream m13 final gap");
+        a.occ[c] = total;
+        a.last_sample_occ[c] = v.empty() ? 0 : v.back().occ;
+        m13_total += v.size();
+    }
+    check(m13_total == m13_records, "stream m13 count");
     return a;
 }
 
@@ -940,6 +1197,14 @@ static int selftest(const std::string& dir) {
         const std::string got2 = cdir + "/assembled-reread.sxi";
         write_section_container(got2, codes, sa_stride, total_rows, ar2);
         check(same_file(ref, got2), "reread fragment container differs (case " + num(style) + ")");
+        std::vector<std::string> stream_paths;
+        for (size_t g = 0; g + 1 < bounds.size(); ++g)
+            stream_paths.push_back(cdir + "/frag." + num(g));
+        const AssemblyResult ar3 = assemble_sections_stream(stream_paths, total_rows,
+                                                            sa_stride, 2);
+        const std::string got3 = cdir + "/assembled-stream.sxi";
+        write_section_container(got3, codes, sa_stride, total_rows, ar3);
+        check(same_file(ref, got3), "stream-assembled container differs (case " + num(style) + ")");
         ++cases;
     }
 
@@ -2026,6 +2291,9 @@ struct IntegrationStats {
     u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0, lanes = 1, row_expansions = 2;
     double route_s = 0, boundary_s = 0, wires_s = 0, wires_scan_s = 0, lane_prepare_s = 0;
     double prefix_s = 0, fragment_s = 0, assemble_s = 0, fold_s = 0, full_s = 0;
+    u64 concat_blocks = 0, concat_max_queue = 0;
+    int concat_lanes = 1;
+    double concat_encode_s = 0, concat_wait_s = 0;
 };
 
 static double now_s() {
@@ -2613,7 +2881,27 @@ static int integrate(const std::string& raw, const std::string& cols,
         (unsigned long long)non_grid_starts, (unsigned long long)block_segments);
     const double t_assemble = now_s();
     const std::string section = outdir + "/sections.sxi";
-    const AssemblyResult ar = assemble_sections(fragments, codes.n, sa_stride);
+    const bool stream_assemble = std::getenv("BOUNDARY_STREAM_ASSEMBLE") == nullptr ||
+                                 std::string(std::getenv("BOUNDARY_STREAM_ASSEMBLE")) != "0";
+    int concat_lanes = int(st.lanes);
+    if (const char* cl = std::getenv("BOUNDARY_CONCAT_LANES"))
+        concat_lanes = std::max(1, std::min(64, int(std::stoul(cl))));
+    AssemblyResult ar;
+    if (stream_assemble) {
+        std::vector<std::string> fragment_paths;
+        for (u64 g = 0; g < range_count; ++g)
+            fragment_paths.push_back(outdir + "/fragments/frag." + num(g));
+        std::vector<Frag>().swap(fragments); // release range payloads before ingest
+        ar = assemble_sections_stream(fragment_paths, codes.n, sa_stride, concat_lanes);
+        st.concat_blocks = ar.concat_blocks;
+        st.concat_max_queue = ar.concat_max_queue;
+        st.concat_lanes = ar.concat_lanes;
+        st.concat_encode_s = ar.concat_encode_s;
+        st.concat_wait_s = ar.concat_wait_s;
+    } else {
+        ar = assemble_sections(fragments, codes.n, sa_stride);
+        st.concat_lanes = 1;
+    }
     check(ar.runs == run_prefix, "fragment/wire total run disagreement");
     write_section_container(section, ccodes, sa_stride, codes.n, ar);
     st.assemble_s = now_s() - t_assemble;
@@ -2689,7 +2977,9 @@ static int integrate(const std::string& raw, const std::string& cols,
         "fragment_s=%.6f assemble_s=%.6f fold_s=%.6f full_s=%.6f "
         "chi_bytes=%llu tail_bytes=%llu "
         "group_bytes=%llu wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
-        "mode=%s scaling_claim=0 lanes=%llu row_expansions=%llu\n",
+        "concat_blocks=%llu concat_lanes=%d concat_encode_s=%.6f "
+        "concat_wait_s=%.6f concat_max_queue=%llu mode=%s scaling_claim=0 "
+        "lanes=%llu row_expansions=%llu\n",
         (unsigned long long)st.ranges, (unsigned long long)st.jobs,
         (unsigned long long)codes.n, (unsigned long long)ar.runs,
         (unsigned long long)st.route_builds, (unsigned long long)st.edge_jobs,
@@ -2703,6 +2993,9 @@ static int integrate(const std::string& raw, const std::string& cols,
         st.fold_s, st.full_s, (unsigned long long)st.chi_bytes,
         (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
         wall, cpu_s() - cpu_begin, maxrss_kib(),
+        (unsigned long long)st.concat_blocks, st.concat_lanes,
+        st.concat_encode_s, st.concat_wait_s,
+        (unsigned long long)st.concat_max_queue,
         fused ? "fused-sequential-one-pass" :
             (local_wires ? "local-wires-two-pass-parallel" :
              (st.lanes > 1 ? "lane-parallel" : "sequential-range-scans")),
