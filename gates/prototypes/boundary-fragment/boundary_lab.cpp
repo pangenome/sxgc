@@ -1325,6 +1325,390 @@ static u64 scan_range_rows_lane(rn::LaneEngine& e, u64 n, rawview::View& view,
     return rows;
 }
 
+static double now_s();
+
+struct LocalWireSummary {
+    u64 rows = 0, local_runs = 0;
+    u64 first_p = 0, first_h = 0, first_b = 512;
+    u64 last_p = 0, last_h = 0, last_b = 512;
+    rangesummary::RunFields first{}, last{};
+    pfprows::funnel::DirectGroupScan mid;
+    std::array<u64,256> count{}, bytes{};
+};
+
+// A prefix-free local Wires scan: first and last runs are boundary records;
+// only runs known to be strictly interior are in the composable middle
+// summary.  The scan has no incoming carry and can run in any lane.
+struct LocalWiresSink {
+    LocalWireSummary s;
+    rangesummary::SweepTracker sweep;
+    rangesummary::RunFields cur{};
+    const rangesummary::CodeMap& codes;
+    bool open = false;
+    u64 index = 0;
+    explicit LocalWiresSink(const rangesummary::CodeMap& c) : sweep(c.n), codes(c) {}
+    void advance_middle(const rangesummary::RunFields& f, u64 idx) {
+        auto& out = s.mid;
+        if (!out.runs) { out.first_run = f; out.have_run = true; }
+        else {
+            out.min_clamp = std::min(out.min_clamp,
+                int64_t(std::min<u64>(sweep.s.previous_interior, f.top)));
+            out.max_raise[sweep.s.p] = std::max(out.max_raise[sweep.s.p], int64_t(f.top));
+            out.max_raise[f.code] = std::max(out.max_raise[f.code], int64_t(f.top));
+        }
+        sweep.advance(u8(f.code), f.h, f.t, f.top, f.interior);
+        auto& t = out.tail[f.code];
+        auto& h = out.head[f.code];
+        if (h.size() < rangesummary::RUN_DIR_OCC) h.push_back(idx);
+        if (t.size() < rangesummary::RUN_DIR_OCC) t.push_back(idx);
+        else t[out.count[f.code] % rangesummary::RUN_DIR_OCC] = idx;
+        ++out.count[f.code]; out.bytes[f.code] += f.len;
+        ++out.runs; out.last_run = f;
+    }
+    void end_run() {
+        const u64 idx = index;
+        s.count[cur.code]++; s.bytes[cur.code] += cur.len;
+        if (idx == 0) s.first = cur;
+        if (idx >= 1) advance_middle(cur, idx);
+        ++index;
+    }
+    void put(const finiteemit::Row& r) {
+        const unsigned b = unsigned(r.tag & 511);
+        const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
+        const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
+        if (!s.rows) { s.first_p = p; s.first_h = h; s.first_b = b; }
+        s.last_p = p; s.last_h = h; s.last_b = b;
+        const unsigned code = codes.code(b);
+        if (open && cur.code == code) {
+            ++cur.len; cur.t = p; cur.interior = std::min(cur.interior, h);
+        } else {
+            if (open) end_run();
+            cur = rangesummary::RunFields{code, 1, p, p, h, rangesummary::INF64};
+            open = true;
+        }
+        ++s.rows;
+    }
+    void finish() {
+        if (open) {
+            const u64 idx = index;
+            s.count[cur.code]++; s.bytes[cur.code] += cur.len;
+            if (idx == 0) { s.first = cur; s.last = cur; }
+            else s.last = cur;
+            ++index;
+        }
+        s.local_runs = index;
+        s.mid.cold = sweep.s;
+        check(s.local_runs > 0, "empty local Wires scan");
+        check(s.mid.runs == (s.local_runs >= 2 ? s.local_runs - 2 : 0),
+              "local Wires middle run count");
+    }
+};
+struct LocalCollector {
+    LocalWiresSink& scan;
+    u64 rows = 0;
+    void put(const finiteemit::Row& r) { scan.put(r); ++rows; }
+};
+
+static LocalWireSummary scan_local_engine(rn::Engine& e,
+                                          const rangesummary::CodeMap& codes,
+                                          const RangePlan& rp) {
+    LocalWiresSink scan(codes);
+    LocalCollector collector{scan};
+    u64 jobs = 0, rows = 0;
+    scan_range_rows(e, rp, rp.prev_in, collector, jobs, rows);
+    scan.finish();
+    check(collector.rows == rp.rows && scan.s.rows == rp.rows, "local Wires row count");
+    scan.s.mid.first_p = scan.s.first_p; scan.s.mid.first_h = scan.s.first_h;
+    scan.s.mid.first_b = scan.s.first_b;
+    scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
+    scan.s.mid.last_b = scan.s.last_b;
+    return std::move(scan.s);
+}
+
+static LocalWireSummary scan_local_lane(rn::LaneEngine& le, u64 n, rawview::View& view,
+                                        const rangesummary::CodeMap& codes,
+                                        const RangePlan& rp) {
+    LocalWiresSink scan(codes);
+    LocalCollector collector{scan};
+    u64 jobs = 0, rows = 0;
+    scan_range_rows_lane(le, n, view, rp, rp.prev_in, collector, jobs, rows);
+    scan.finish();
+    check(collector.rows == rp.rows && scan.s.rows == rp.rows, "local Wires lane row count");
+    scan.s.mid.first_p = scan.s.first_p; scan.s.mid.first_h = scan.s.first_h;
+    scan.s.mid.first_b = scan.s.first_b;
+    scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
+    scan.s.mid.last_b = scan.s.last_b;
+    return std::move(scan.s);
+}
+
+static std::vector<LocalWireSummary> scan_local_wires(
+        rn::Engine& base, const rangesummary::CodeMap& codes,
+        const std::vector<RangePlan>& ranges, int lanes, u64 workers, u64 grant,
+        double& prep_s) {
+    std::vector<LocalWireSummary> out(ranges.size());
+    if (lanes <= 1) {
+        prep_s = 0;
+        for (u64 g = 0; g < ranges.size(); ++g) {
+            out[g] = scan_local_engine(base, codes, ranges[g]);
+            if (std::getenv("BOUNDARY_LOCAL_WIRES_DEBUG"))
+                std::fprintf(stderr, "LOCAL_WIRES g=%llu runs=%llu mid=%llu\\n",
+                    (unsigned long long)g, (unsigned long long)out[g].local_runs,
+                    (unsigned long long)out[g].mid.runs);
+        }
+        return out;
+    }
+    std::atomic<u64> next{0};
+    std::vector<double> prep(lanes, 0.0);
+    std::vector<std::exception_ptr> errors(lanes);
+    std::vector<std::thread> pool;
+    for (int t = 0; t < lanes; ++t) {
+        pool.emplace_back([&, t] {
+            try {
+                const double p0 = now_s();
+                rn::LaneEngine le(*base.ix, *base.view, workers, grant,
+                                  base.plan_slots, base.posting_ram);
+                prep[t] = now_s() - p0;
+                for (;;) {
+                    const u64 g = next.fetch_add(1, std::memory_order_relaxed);
+                    if (g >= ranges.size()) break;
+                    out[g] = scan_local_lane(le, base.n, *base.view, codes, ranges[g]);
+                }
+            } catch (...) { errors[t] = std::current_exception(); }
+        });
+    }
+    for (auto& th : pool) th.join();
+    for (const auto& e : errors) if (e) std::rethrow_exception(e);
+    prep_s = 0; for (double v : prep) prep_s = std::max(prep_s, v);
+    return out;
+}
+
+static rangesummary::RunFields merge_local_runs(const rangesummary::RunFields& a,
+                                                const rangesummary::RunFields& b) {
+    check(a.code == b.code, "merged run code mismatch");
+    rangesummary::RunFields r;
+    r.code = a.code; r.len = a.len + b.len; r.h = a.h; r.t = b.t;
+    r.top = a.top; r.interior = std::min(a.interior, b.interior);
+    return r;
+}
+static void carry_sweep_from_tracker(pfprows::funnel::DirectScanCarry& c,
+                                     const rangesummary::SweepTracker& tr) {
+    c.first = tr.s.first != 0; c.m = tr.s.m; c.p = tr.s.p;
+    c.p_sa_last = tr.s.p_sa_last; c.previous_interior = tr.s.previous_interior;
+    c.rr_len = tr.s.rr_len; c.rr_pos = tr.s.rr_pos;
+    for (unsigned x = 0; x < 256; ++x) c.rr_act[x] = tr.s.rr_act[x];
+}
+static void advance_boundary_run(pfprows::funnel::DirectScanCarry& carry,
+                                 const rangesummary::RunFields& f, u64 n) {
+    rangesummary::SweepTracker tr(n);
+    rangesummary::SweepState in{};
+    in.rr_len = carry.rr_len; in.rr_pos = carry.rr_pos;
+    for (unsigned c = 0; c < 256; ++c) in.rr_act[c] = u8(carry.rr_act[c]);
+    in.m = carry.m; in.p = carry.p; in.p_sa_last = carry.p_sa_last;
+    in.previous_interior = carry.previous_interior; in.first = carry.first ? 1 : 0;
+    tr.set_state(in);
+    tr.advance(u8(f.code), f.h, f.t, f.top, f.interior);
+    carry_sweep_from_tracker(carry, tr);
+}
+static void observe_carry_run(pfprows::funnel::DirectScanCarry& carry, u64 k,
+                              unsigned c, u64 len, u64 owner,
+                              std::vector<std::pair<u64,std::array<u64,4>>>& fixes) {
+    const u64 previous_occ = carry.lastSampleOcc[c];
+    const u64 previous_group = carry.sample_group[c];
+    const u64 previous_run = carry.lastSample[c];
+    if (carry.occ[c] % rangesummary::RUN_DIR_OCC == 0 ||
+        k - carry.lastSample[c] >= rangesummary::RUN_DIR_GAP) {
+        carry.lastSample[c] = k; carry.lastSampleOcc[c] = carry.occ[c];
+    }
+    carry.idx_row += len; carry.cum[c] += len; ++carry.occ[c];
+    if (carry.lastSample[c] == k) {
+        if (previous_group != rangesummary::NO_GROUP && previous_group != owner)
+            fixes.push_back({k, {previous_group, previous_run, c,
+                                   carry.lastSampleOcc[c] - previous_occ}});
+        carry.sample_group[c] = owner;
+    }
+}
+static GroupCarry make_group_carry(const pfprows::funnel::DirectScanCarry& state,
+                                   const CarryIn& nx, u64 n, u64 row_base,
+                                   const std::vector<std::array<u64,4>>& fixes) {
+    GroupCarry g;
+    g.n = n; g.row_base = row_base; g.run_base = nx.run_base; g.prev = nx.prev;
+    g.open = nx.open; g.c = nx.c; g.len = nx.len; g.h = nx.h; g.t = nx.t;
+    g.top = nx.top; g.interior = nx.interior; g.boundary_fresh = nx.boundary_fresh;
+    g.first = state.first; g.m = state.m; g.p = state.p;
+    g.p_sa_last = state.p_sa_last; g.previous_interior = state.previous_interior;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.rr_len[c] = state.rr_len[c]; g.rr_pos[c] = state.rr_pos[c];
+        g.rr_act[c] = state.rr_act[c];
+    }
+    g.idx_row = nx.idx_row;
+    for (unsigned c = 0; c < 256; ++c) {
+        g.occ[c] = nx.occ[c]; g.cum[c] = nx.cum[c];
+        g.lastSample[c] = nx.lastSample[c]; g.lastSampleOcc[c] = nx.lastSampleOcc[c];
+        g.sample_group[c] = state.sample_group[c];
+    }
+    g.fixes = fixes;
+    return g;
+}
+
+static void compose_local_wires(std::vector<LocalWireSummary>& scans,
+                                const rangesummary::CodeMap& codes,
+                                std::vector<RangePlan>& ranges,
+                                std::vector<CarryIn>& carry_in,
+                                std::vector<GroupCarry>& full_carries,
+                                bool full_enabled,
+                                std::vector<std::array<u64,4>>& all_fixes,
+                                u64& run_total,
+                                u64& fresh_checks, u64& open_checks) {
+    const u64 K = scans.size();
+    std::vector<u64> run_prefix(K + 1, 0);
+    std::vector<bool> cont(K ? K - 1 : 0, false);
+    for (u64 g = 0; g < K; ++g) {
+        check(scans[g].local_runs > 0, "empty local Wires range");
+        if (g + 1 < K) {
+            cont[g] = scans[g].last_b == scans[g + 1].first_b;
+            check(cont[g] == (scans[g].last.code == scans[g + 1].first.code),
+                  "boundary byte/code continuation mismatch");
+        }
+        ranges[g].start_open = g ? cont[g - 1] : false;
+        ranges[g].end_open = g + 1 < K ? cont[g] : false;
+        ranges[g].first_run = run_prefix[g];
+        ranges[g].runs = scans[g].local_runs - (ranges[g].end_open ? 1 : 0);
+        ranges[g].first_byte = scans[g].first_b;
+        ranges[g].last_byte = scans[g].last_b;
+        run_prefix[g + 1] = run_prefix[g] + ranges[g].runs;
+        // Middle local run i has global index run_prefix[g]+i.
+        for (unsigned c = 0; c < 256; ++c) {
+            for (auto& k : scans[g].mid.head[c]) k += run_prefix[g];
+            for (auto& k : scans[g].mid.tail[c]) k += run_prefix[g];
+        }
+    }
+    run_total = run_prefix[K];
+    pfprows::funnel::DirectScanCarry carry;
+    bool have_open = false;
+    rangesummary::RunFields open_run{};
+    u64 open_start = 0;
+    carry_in.assign(K, CarryIn{});
+    carry_in[0].prev = codes.n - 1; carry_in[0].boundary_fresh = true;
+    if (full_enabled) {
+        full_carries.assign(K, GroupCarry{});
+        full_carries[0].n = codes.n; full_carries[0].row_base = 0;
+        full_carries[0].run_base = 0; full_carries[0].prev = codes.n - 1;
+        full_carries[0].boundary_fresh = true;
+    }
+    fresh_checks = open_checks = 0;
+    for (u64 g = 0; g < K; ++g) {
+        auto& s = scans[g];
+        std::vector<std::pair<u64,std::array<u64,4>>> fixes_g;
+        const u64 owner = ranges[g].row_base;
+        u64 row_cursor = ranges[g].row_base;
+        if (s.local_runs == 1) {
+            rangesummary::RunFields f = s.first;
+            if (ranges[g].start_open) {
+                check(have_open, "local Wires missing incoming open run");
+                f = merge_local_runs(open_run, f);
+                row_cursor = open_start;
+            }
+            if (ranges[g].end_open) {
+                have_open = true; open_run = f; open_start = row_cursor;
+                carry.idx_row = open_start;
+            } else {
+                advance_boundary_run(carry, f, codes.n);
+                observe_carry_run(carry, run_prefix[g], f.code, f.len, owner, fixes_g);
+                carry.idx_row = row_cursor + f.len;
+                have_open = false;
+            }
+        } else {
+            rangesummary::RunFields first = s.first;
+            if (ranges[g].start_open) {
+                check(have_open, "local Wires missing incoming first run");
+                first = merge_local_runs(open_run, first);
+                row_cursor = open_start;
+            }
+            advance_boundary_run(carry, first, codes.n);
+            observe_carry_run(carry, run_prefix[g], first.code, first.len, owner, fixes_g);
+            row_cursor += first.len;
+            if (s.mid.runs) {
+                u64 mid_rows = 0;
+                for (unsigned c = 0; c < 256; ++c) mid_rows += s.mid.bytes[c];
+                pfprows::funnel::direct_apply_scan(s.mid, owner, 0, codes.n, carry, fixes_g);
+                row_cursor += mid_rows;
+                carry.idx_row = row_cursor;
+            }
+            rangesummary::RunFields last = s.last;
+            const u64 last_start = ranges[g].row_end - last.len;
+            check(last_start == row_cursor, "local Wires row cursor/last run mismatch");
+            if (ranges[g].end_open) {
+                have_open = true; open_run = last; open_start = last_start;
+                carry.idx_row = open_start;
+            } else {
+                advance_boundary_run(carry, last, codes.n);
+                observe_carry_run(carry, run_prefix[g] + s.local_runs - 1,
+                                  last.code, last.len, owner, fixes_g);
+                have_open = false;
+                carry.idx_row = row_cursor + last.len;
+                check(carry.idx_row == ranges[g].row_end, "local Wires end row");
+            }
+        }
+        std::sort(fixes_g.begin(), fixes_g.end(),
+                  [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& f : fixes_g) all_fixes.push_back(f.second);
+        if (g + 1 < K) {
+            CarryIn nx;
+            nx.run_base = run_prefix[g + 1]; nx.open = cont[g];
+            nx.boundary_fresh = !cont[g]; nx.prev = s.last_p;
+            nx.idx_row = have_open ? open_start : ranges[g].row_end;
+            nx.start_row = nx.idx_row;
+            if (nx.open) {
+                check(have_open, "missing open carry at local boundary");
+                nx.c = u8(open_run.code); nx.len = open_run.len; nx.h = open_run.h;
+                nx.t = open_run.t; nx.top = open_run.top; nx.interior = open_run.interior;
+                ++open_checks;
+                check(open_run.code == scans[g + 1].first.code,
+                      "open run code does not meet next range");
+                check(run_prefix[g + 1] == run_prefix[g] + s.local_runs -
+                      (ranges[g].end_open ? 1 : 0), "open run index continuity");
+            } else {
+                nx.c = u8(s.last.code); nx.len = 0; nx.top = s.last.top;
+                nx.interior = s.last.interior;
+                ++fresh_checks;
+            }
+            std::copy(carry.occ.begin(), carry.occ.end(), nx.occ.begin());
+            std::copy(carry.cum.begin(), carry.cum.end(), nx.cum.begin());
+            std::copy(carry.lastSample.begin(), carry.lastSample.end(), nx.lastSample.begin());
+            std::copy(carry.lastSampleOcc.begin(), carry.lastSampleOcc.end(), nx.lastSampleOcc.begin());
+            carry_in[g + 1] = nx;
+            if (full_enabled)
+                full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
+                                                       ranges[g + 1].row_base, all_fixes);
+        }
+    }
+    check(!have_open, "corpus ends inside an open local Wires run");
+}
+
+static void save_local_wires(const std::string& path, const LocalWireSummary& s) {
+    std::vector<u8> out;
+    auto put = [&](const auto& v) {
+        const u8* p = reinterpret_cast<const u8*>(&v);
+        out.insert(out.end(), p, p + sizeof(v));
+    };
+    const char magic[8] = {'X','S','L','W','I','R','E','1'};
+    out.insert(out.end(), magic, magic + 8);
+    put(s.rows); put(s.local_runs); put(s.first_p); put(s.first_h); put(s.first_b);
+    put(s.last_p); put(s.last_h); put(s.last_b); put(s.first); put(s.last);
+    put(s.count); put(s.bytes);
+    put(s.mid.runs); put(s.mid.min_clamp); put(s.mid.max_raise); put(s.mid.cold);
+    put(s.mid.count); put(s.mid.bytes);
+    for (unsigned c = 0; c < 256; ++c) {
+        const u64 hn = s.mid.head[c].size(), tn = s.mid.tail[c].size();
+        put(hn); put(tn);
+        if (hn) out.insert(out.end(), reinterpret_cast<const u8*>(s.mid.head[c].data()),
+                           reinterpret_cast<const u8*>(s.mid.head[c].data()) + hn * sizeof(u64));
+        if (tn) out.insert(out.end(), reinterpret_cast<const u8*>(s.mid.tail[c].data()),
+                           reinterpret_cast<const u8*>(s.mid.tail[c].data()) + tn * sizeof(u64));
+    }
+    write_file(path, out.data(), out.size());
+}
+
 struct OpenHints {
     bool start_open = false;
     rangesummary::RunFields start{};
@@ -1604,7 +1988,13 @@ static void pump_context_tail(int fd, u64 echo_bytes, const std::string& tail_pa
         }
         check(::close(out) == 0, "close context tail");
         ::close(fd);
-    } catch (...) { error = std::current_exception(); }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "TAIL_PUMP_ERROR %s\n", e.what());
+        error = std::current_exception();
+    } catch (...) {
+        std::fprintf(stderr, "TAIL_PUMP_ERROR unknown\n");
+        error = std::current_exception();
+    }
 }
 
 static void run_child(const std::vector<std::string>& args,
@@ -1619,6 +2009,7 @@ static void run_child(const std::vector<std::string>& args,
 
 struct FullConfig {
     bool enabled = false;
+    bool fused = false;
     int continuation_boundary = -1;
     std::string map, xsa_finish, xsa;
 };
@@ -1632,9 +2023,9 @@ struct IntegrationStats {
     u64 wires_jobs = 0, wires_rows = 0, fragment_jobs = 0, fragment_rows = 0;
     u64 fragment_bytes = 0, wire_bytes = 0, carry_bytes = 0, plan_bytes = 0;
     u64 job_dir_bytes = 0, route_builds = 1;
-    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0, lanes = 1;
+    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0, lanes = 1, row_expansions = 2;
     double route_s = 0, boundary_s = 0, wires_s = 0, wires_scan_s = 0, lane_prepare_s = 0;
-    double fragment_s = 0, assemble_s = 0, fold_s = 0, full_s = 0;
+    double prefix_s = 0, fragment_s = 0, assemble_s = 0, fold_s = 0, full_s = 0;
 };
 
 static double now_s() {
@@ -1762,6 +2153,94 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     return res;
 }
 
+struct RangeEmitSession {
+    FragEncoder enc;
+    FragRowSink sink;
+    ChildProc chi_writer, ctx;
+    FullRangeArtifacts art;
+    std::exception_ptr tail_error;
+    std::thread tail_thread;
+    RangePlan rp;
+    bool full_mode = false;
+    RangeEmitSession(u64 range_id, const RangePlan& rp_, const CarryIn& in,
+                     const rangesummary::CodeMap& codes, const CorpusCodes& ccodes,
+                     unsigned sa_stride, const FullConfig& full,
+                     const std::string& raw, const std::string& hist,
+                     const std::string& outdir, const GroupCarry& full_carry,
+                     u64 corpus_n)
+        : enc(range_id, rp_.row_base, rp_.rows, in, ccodes, sa_stride),
+          sink(enc, codes, 0), rp(rp_), full_mode(full.enabled) {
+        if (!full_mode) return;
+        art.dir = outdir + "/full/range." + num(range_id);
+        std::filesystem::create_directories(art.dir + "/scratch");
+        art.group = art.dir + "/group";
+        art.chi = art.dir + "/chi";
+        art.tail = art.dir + "/tail";
+        art.writer_stdout = art.dir + "/writer.stdout";
+        art.writer_stderr = art.dir + "/writer.stderr";
+        art.context_stderr = art.dir + "/context.stderr";
+        art.carry = art.dir + "/chi-carry";
+        GroupCarry cc = full_carry;
+        cc.run_base = 0; // unused local m1 grid; sweep/open state is exact
+        cc.save(art.carry);
+        const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
+        std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
+            hist, art.dir + "/scratch", art.group,
+            "--rows", rows_arg,
+            "--carry-out", art.dir + "/writer-carry",
+            "--chi-fragment", art.chi};
+        if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(art.carry); }
+        if (rp.row_end != corpus_n) {
+            wa.push_back("--end-boundary");
+            wa.push_back(rp.end_open ? "continue" : "fresh");
+        }
+        chi_writer = spawn_piped(wa, {}, {}, art.writer_stdout, art.writer_stderr);
+        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
+            {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
+            {"XSA_PFP_ROW_FUNNEL"}, "", art.context_stderr, true);
+        sink.fds = {chi_writer.in, ctx.in};
+        sink.tee.resize(2);
+        chi_writer.in = -1; ctx.in = -1;
+        tail_thread = std::thread(pump_context_tail, ctx.out, rp.rows * 12,
+                                  art.tail, std::ref(tail_error));
+    }
+    ~RangeEmitSession() {
+        if (tail_thread.joinable()) tail_thread.join();
+    }
+    Frag finish() {
+        sink.close_tees();
+        Frag f = enc.finish(!rp.end_open);
+        if (rp.end_open) {
+            check(f.h.open_flag && f.h.open_start_row + f.h.open_len == rp.row_end &&
+                  f.h.runs_closed == rp.runs, "continued range fragment open state");
+        } else {
+            check(!f.h.open_flag && f.h.runs_closed == rp.runs,
+                  "fresh range fragment run/open state");
+        }
+        if (full_mode) {
+            std::exception_ptr child_error;
+            try { wait_child(chi_writer); } catch (...) { child_error = std::current_exception(); }
+            try { wait_child(ctx); } catch (...) { if (!child_error) child_error = std::current_exception(); }
+            if (tail_thread.joinable()) tail_thread.join();
+            if (child_error) std::rethrow_exception(child_error);
+            if (tail_error) std::rethrow_exception(tail_error);
+            ctx.out = -1;
+            art.chi_bytes = std::filesystem::file_size(art.chi);
+            art.tail_bytes = std::filesystem::file_size(art.tail);
+            art.group_bytes = std::filesystem::file_size(art.group);
+            check(art.chi_bytes > 0 && art.tail_bytes > 0, "empty chi/context artifact");
+        }
+        return f;
+    }
+};
+
+struct FusedCollector {
+    OpenScanSink& wires;
+    FragRowSink& frag;
+    u64 rows = 0;
+    void put(const finiteemit::Row& r) { wires.put(r); frag.put(r); ++rows; }
+};
+
 static int integrate(const std::string& raw, const std::string& cols,
                      u64 workers, u64 grant, u64 cap, const std::string& outdir,
                      u64 range_count, u64 plan_target,
@@ -1778,6 +2257,10 @@ static int integrate(const std::string& raw, const std::string& cols,
     st.ranges = range_count;
     if (const char* le = std::getenv("BOUNDARY_RANGE_LANES"))
         st.lanes = std::max<u64>(1, std::min<u64>(range_count, std::stoull(le)));
+    const bool fused = full.enabled && (full.fused || std::getenv("BOUNDARY_FUSED") != nullptr);
+    const bool local_wires = std::getenv("BOUNDARY_LOCAL_WIRES") != nullptr;
+    check(!fused || st.lanes == 1, "fused one-expansion mode is a sequential carry chain; use BOUNDARY_RANGE_LANES=1");
+    check(!(fused && local_wires), "local Wires is the two-pass parallel mode; do not combine it with fused");
     setenv("RANGE_NATIVE_PLAN_TARGET", num(plan_target).c_str(), 1);
     const double t_route = now_s();
     rn::Engine e(raw, cols, workers, grant, cap, true);
@@ -1825,12 +2308,41 @@ static int integrate(const std::string& raw, const std::string& cols,
         full_carries[0].run_base = 0; full_carries[0].prev = e.n;
         full_carries[0].boundary_fresh = true;
     }
+    std::vector<Frag> fragments;
+    std::vector<FullRangeArtifacts> full_ranges;
+    if (full.enabled) full_ranges.resize(range_count);
     std::vector<std::array<u64,4>> all_fixes;
     u64 carry_checks = 0, open_carry_checks = 0, run_prefix = 0;
+    if (local_wires) {
+        const double t_scan = now_s();
+        std::vector<LocalWireSummary> scans = scan_local_wires(
+            e, codes, ranges, int(st.lanes), workers, grant, st.lane_prepare_s);
+        st.wires_scan_s = now_s() - t_scan;
+        std::fprintf(stderr, "BOUNDARY_LOCAL_WIRES ranges=%llu lanes=%llu scan_s=%.6f\n",
+                     (unsigned long long)range_count, (unsigned long long)st.lanes,
+                     st.wires_scan_s);
+        const double t_prefix = now_s();
+        compose_local_wires(scans, codes, ranges, carry_in, full_carries,
+                            full.enabled, all_fixes, run_prefix,
+                            carry_checks, open_carry_checks);
+        st.prefix_s = now_s() - t_prefix;
+        for (u64 g = 0; g < range_count; ++g) {
+            const std::string lp = outdir + "/wires/local." + num(g);
+            save_local_wires(lp, scans[g]);
+            st.wire_bytes += std::filesystem::file_size(lp);
+            st.wires_jobs += ranges[g].j1 - ranges[g].j0;
+            st.wires_rows += scans[g].rows - (ranges[g].row_base == 0 ? 1 : 0);
+        }
+        std::fprintf(stderr,
+            "BOUNDARY_LOCAL_PREFIX ranges=%llu runs=%llu fresh=%llu open=%llu prefix_s=%.6f\n",
+            (unsigned long long)range_count, (unsigned long long)run_prefix,
+            (unsigned long long)carry_checks, (unsigned long long)open_carry_checks,
+            st.prefix_s);
+    } else {
     u64 previous_last_byte = 512;
     bool any_open = false;
     for (const auto& r : ranges) any_open |= r.start_open || r.end_open;
-    const bool parallel_wires = st.lanes > 1 && !any_open;
+    const bool parallel_wires = !fused && st.lanes > 1 && !any_open;
     std::vector<WireScanResult> pre_scans;
     if (parallel_wires) {
         const double t_scan = now_s();
@@ -1840,7 +2352,35 @@ static int integrate(const std::string& raw, const std::string& cols,
     }
     for (u64 g = 0; g < range_count; ++g) {
         WireScanResult wr;
-        if (parallel_wires) {
+        std::unique_ptr<RangeEmitSession> fused_emit;
+        Frag fused_frag;
+        if (fused) {
+            OpenHints hints;
+            hints.start_open = ranges[g].start_open;
+            hints.leave_open = ranges[g].end_open;
+            if (hints.start_open) {
+                hints.start.code = carry_in[g].c;
+                hints.start.len = carry_in[g].len;
+                hints.start.h = carry_in[g].h;
+                hints.start.t = carry_in[g].t;
+                hints.start.top = carry_in[g].top;
+                hints.start.interior = carry_in[g].interior;
+                check(hints.start.len > 0 && carry_in[g].idx_row == carry_in[g].start_row,
+                      "bad incoming open run");
+            }
+            auto scan = std::make_unique<OpenScanSink>(codes, 0, hints);
+            fused_emit = std::make_unique<RangeEmitSession>(g, ranges[g], carry_in[g],
+                codes, ccodes, sa_stride, full, raw, cols + "/histogram", outdir,
+                full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+            FusedCollector collector{*scan, fused_emit->sink, 0};
+            u64 jobs = 0, rows = 0;
+            scan_range_rows(e, ranges[g], ranges[g].prev_in, collector, jobs, rows);
+            scan->finish();
+            wr.sc = std::move(scan->out); wr.open_run = scan->open_run;
+            wr.have_open = scan->have_open; wr.rows = scan->rows;
+            wr.jobs = jobs; wr.rows_expanded = rows;
+            check(collector.rows == ranges[g].rows, "fused collector row count");
+        } else if (parallel_wires) {
             wr = std::move(pre_scans[g]);
         } else {
             OpenHints hints;
@@ -1953,6 +2493,28 @@ static int integrate(const std::string& raw, const std::string& cols,
             (unsigned long long)ranges[g].last_byte, fixes.size(),
             int(ranges[g].start_open), int(ranges[g].end_open),
             (unsigned long long)(ranges[g].end_open ? wr.open_run.len : 0));
+        if (fused) {
+            fused_emit->rp.runs = ranges[g].runs;
+            fused_emit->rp.first_run = ranges[g].first_run;
+            fused_frag = fused_emit->finish();
+            const std::string fp = outdir + "/fragments/frag." + num(g);
+            fused_frag.write(fp);
+            st.fragment_bytes += std::filesystem::file_size(fp);
+            if (full.enabled) {
+                full_ranges[g] = fused_emit->art;
+                st.chi_bytes += fused_emit->art.chi_bytes;
+                st.tail_bytes += fused_emit->art.tail_bytes;
+                st.group_bytes += fused_emit->art.group_bytes;
+                std::fprintf(stderr,
+                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=0 context_lookup=direct\n",
+                    (unsigned long long)g,
+                    (unsigned long long)fused_emit->art.chi_bytes,
+                    (unsigned long long)fused_emit->art.tail_bytes,
+                    (unsigned long long)fused_emit->art.group_bytes);
+            }
+            fragments.push_back(std::move(fused_frag));
+        }
+    }
     }
     st.wires_s = now_s() - t_wires;
     const std::string manifest = outdir + "/bands.json";
@@ -1973,60 +2535,64 @@ static int integrate(const std::string& raw, const std::string& cols,
     // share one immutable Route; each lane owns its Emit/arena/Marks and its
     // range's children.  No row bytes are retained.
     const double t_frag = now_s();
-    std::vector<EmitRangeResult> emitted(range_count);
-    if (st.lanes > 1) {
-        std::atomic<u64> next{0};
-        std::vector<std::exception_ptr> errors(range_count);
-        std::vector<double> prep(st.lanes, 0.0);
-        std::vector<std::thread> pool;
-        for (u64 t = 0; t < st.lanes; ++t) {
-            pool.emplace_back([&, t] {
-                try {
-                    const double p0 = now_s();
-                    rn::LaneEngine le(*e.ix, *e.view, workers, grant,
-                                      e.plan_slots, e.posting_ram);
-                    prep[t] = now_s() - p0;
-                    for (;;) {
-                        const u64 g = next.fetch_add(1, std::memory_order_relaxed);
-                        if (g >= range_count) break;
-                        emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
-                            raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                            outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
-                    }
-                } catch (...) { errors[t] = std::current_exception(); }
-            });
-        }
-        for (auto& th : pool) th.join();
-        for (const auto& e0 : errors) if (e0) std::rethrow_exception(e0);
-        for (double v : prep) st.lane_prepare_s = std::max(st.lane_prepare_s, v);
+    if (fused) {
+        st.row_expansions = 1;
+        st.fragment_jobs = st.wires_jobs;
+        st.fragment_rows = st.wires_rows;
+        st.fragment_s = 0;
     } else {
-        for (u64 g = 0; g < range_count; ++g)
-            emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
-                raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
-    }
-    std::vector<Frag> fragments;
-    std::vector<FullRangeArtifacts> full_ranges;
-    if (full.enabled) full_ranges.resize(range_count);
-    for (u64 g = 0; g < range_count; ++g) {
-        st.fragment_jobs += emitted[g].jobs; st.fragment_rows += emitted[g].rows;
-        st.fragment_bytes += emitted[g].fragment_bytes;
-        st.chi_bytes += emitted[g].chi_bytes; st.tail_bytes += emitted[g].tail_bytes;
-        st.group_bytes += emitted[g].group_bytes;
-        if (full.enabled) {
-            full_ranges[g] = std::move(emitted[g].artifact);
-            std::fprintf(stderr,
-                "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=direct\n",
-                (unsigned long long)g, (unsigned long long)emitted[g].chi_bytes,
-                (unsigned long long)emitted[g].tail_bytes,
-                (unsigned long long)emitted[g].group_bytes, emitted[g].wall);
+        std::vector<EmitRangeResult> emitted(range_count);
+        if (st.lanes > 1) {
+            std::atomic<u64> next{0};
+            std::vector<std::exception_ptr> errors(range_count);
+            std::vector<double> prep(st.lanes, 0.0);
+            std::vector<std::thread> pool;
+            for (u64 t = 0; t < st.lanes; ++t) {
+                pool.emplace_back([&, t] {
+                    try {
+                        const double p0 = now_s();
+                        rn::LaneEngine le(*e.ix, *e.view, workers, grant,
+                                          e.plan_slots, e.posting_ram);
+                        prep[t] = now_s() - p0;
+                        for (;;) {
+                            const u64 g = next.fetch_add(1, std::memory_order_relaxed);
+                            if (g >= range_count) break;
+                            emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
+                                raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+                        }
+                    } catch (...) { errors[t] = std::current_exception(); }
+                });
+            }
+            for (auto& th : pool) th.join();
+            for (const auto& e0 : errors) if (e0) std::rethrow_exception(e0);
+            for (double v : prep) st.lane_prepare_s = std::max(st.lane_prepare_s, v);
+        } else {
+            for (u64 g = 0; g < range_count; ++g)
+                emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
+                    raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                    outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
         }
-        const std::string fp = outdir + "/fragments/frag." + num(g);
-        emitted[g].frag.write(fp);
-        st.fragment_bytes += std::filesystem::file_size(fp);
-        fragments.push_back(std::move(emitted[g].frag));
+        for (u64 g = 0; g < range_count; ++g) {
+            st.fragment_jobs += emitted[g].jobs; st.fragment_rows += emitted[g].rows;
+            st.fragment_bytes += emitted[g].fragment_bytes;
+            st.chi_bytes += emitted[g].chi_bytes; st.tail_bytes += emitted[g].tail_bytes;
+            st.group_bytes += emitted[g].group_bytes;
+            if (full.enabled) {
+                full_ranges[g] = std::move(emitted[g].artifact);
+                std::fprintf(stderr,
+                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=direct\n",
+                    (unsigned long long)g, (unsigned long long)emitted[g].chi_bytes,
+                    (unsigned long long)emitted[g].tail_bytes,
+                    (unsigned long long)emitted[g].group_bytes, emitted[g].wall);
+            }
+            const std::string fp = outdir + "/fragments/frag." + num(g);
+            emitted[g].frag.write(fp);
+            st.fragment_bytes += std::filesystem::file_size(fp);
+            fragments.push_back(std::move(emitted[g].frag));
+        }
+        st.fragment_s = now_s() - t_frag;
     }
-    st.fragment_s = now_s() - t_frag;
     u64 split_blocks = 0, max_ranges_per_block = 0, non_grid_starts = 0, block_segments = 0;
     {
         std::map<u64,std::set<u64>> spans;
@@ -2111,15 +2677,19 @@ static int integrate(const std::string& raw, const std::string& cols,
             st.fold_s, st.full_s);
     }
     const double wall = now_s() - t_begin;
+    if (fused) std::fprintf(stderr,
+        "BOUNDARY_FUSED_PASS ranges=%llu row_expansions_per_range=1 rows=%llu\n",
+        (unsigned long long)range_count, (unsigned long long)codes.n);
     std::fprintf(stderr,
         "BOUNDARY_INTEGRATION_PASS ranges=%llu jobs=%llu rows=%llu runs=%llu "
         "route_builds=%llu edge_jobs=%llu edge_rows=%llu wires_jobs=%llu wires_rows=%llu "
         "fragment_jobs=%llu fragment_rows=%llu fragment_bytes=%llu wire_bytes=%llu "
         "carry_bytes=%llu plan_bytes=%llu job_dir_bytes=%llu route_s=%.6f boundary_s=%.6f "
-        "wires_s=%.6f wires_scan_s=%.6f lane_prepare_s=%.6f fragment_s=%.6f "
-        "assemble_s=%.6f fold_s=%.6f full_s=%.6f chi_bytes=%llu tail_bytes=%llu "
+        "wires_s=%.6f wires_scan_s=%.6f lane_prepare_s=%.6f prefix_s=%.6f "
+        "fragment_s=%.6f assemble_s=%.6f fold_s=%.6f full_s=%.6f "
+        "chi_bytes=%llu tail_bytes=%llu "
         "group_bytes=%llu wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld "
-        "mode=%s scaling_claim=0 lanes=%llu\n",
+        "mode=%s scaling_claim=0 lanes=%llu row_expansions=%llu\n",
         (unsigned long long)st.ranges, (unsigned long long)st.jobs,
         (unsigned long long)codes.n, (unsigned long long)ar.runs,
         (unsigned long long)st.route_builds, (unsigned long long)st.edge_jobs,
@@ -2129,12 +2699,14 @@ static int integrate(const std::string& raw, const std::string& cols,
         (unsigned long long)st.wire_bytes, (unsigned long long)st.carry_bytes,
         (unsigned long long)st.plan_bytes, (unsigned long long)st.job_dir_bytes,
         st.route_s, st.boundary_s, st.wires_s, st.wires_scan_s,
-        st.lane_prepare_s, st.fragment_s, st.assemble_s,
+        st.lane_prepare_s, st.prefix_s, st.fragment_s, st.assemble_s,
         st.fold_s, st.full_s, (unsigned long long)st.chi_bytes,
         (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
         wall, cpu_s() - cpu_begin, maxrss_kib(),
-        st.lanes > 1 ? "lane-parallel" : "sequential-range-scans",
-        (unsigned long long)st.lanes);
+        fused ? "fused-sequential-one-pass" :
+            (local_wires ? "local-wires-two-pass-parallel" :
+             (st.lanes > 1 ? "lane-parallel" : "sequential-range-scans")),
+        (unsigned long long)st.lanes, (unsigned long long)st.row_expansions);
     return 0;
 }
 
@@ -2186,7 +2758,36 @@ int main(int argc, char** argv) {
             for (int i = 7; i < argc; ++i) chi.push_back(argv[i]);
             return bf::test_full_writer(argv[2], argv[3], argv[4], argv[5], argv[6], chi);
         }
-        if (argc >= 12 && std::string(argv[1]) == "integrate-full") {
+        if (argc >= 12 && (std::string(argv[1]) == "integrate-full-fused" ||
+                           std::string(argv[1]) == "integrate-full")) {
+            const bool fused_mode = std::string(argv[1]) == "integrate-full-fused";
+            const std::string raw = argv[2], cols = argv[3], map = argv[4];
+            const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
+            const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
+            const uint64_t target = std::stoull(argv[10]);
+            bf::FullConfig full;
+            full.enabled = true; full.fused = fused_mode; full.map = map;
+            full.xsa_finish = argv[11]; full.xsa = argv[12];
+            const std::string canonical = argc > 13 ? argv[13] : "";
+            return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
+                                 target, canonical, full);
+        }
+        if (argc >= 14 && (std::string(argv[1]) == "integrate-full-midrun-fused" ||
+                           std::string(argv[1]) == "integrate-full-midrun")) {
+            const bool fused_mode = std::string(argv[1]) == "integrate-full-midrun-fused";
+            const std::string raw = argv[2], cols = argv[3], map = argv[4];
+            const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
+            const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
+            const uint64_t target = std::stoull(argv[10]);
+            bf::FullConfig full;
+            full.enabled = true; full.fused = fused_mode; full.map = map;
+            full.continuation_boundary = int(std::stoull(argv[11]));
+            full.xsa_finish = argv[12]; full.xsa = argv[13];
+            const std::string canonical = argc > 14 ? argv[14] : "";
+            return bf::integrate(raw, cols, workers, grant, cap, argv[8], ranges,
+                                 target, canonical, full);
+        }
+        if (false && argc >= 12 && std::string(argv[1]) == "integrate-full") {
             const std::string raw = argv[2], cols = argv[3], map = argv[4];
             const uint64_t workers = std::stoull(argv[5]), grant = std::stoull(argv[6]);
             const uint64_t cap = std::stoull(argv[7]), ranges = std::stoull(argv[9]);
@@ -2225,7 +2826,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr,
             "usage: boundary_lab selftest [OUTDIR]\n"
             "       boundary_lab integrate RAW COLS WORKERS GRANT CAP OUTDIR RANGES [PLAN_TARGET] [CANONICAL]\n"
-            "       boundary_lab integrate-full RAW COLS MAP WORKERS GRANT CAP OUTDIR RANGES PLAN_TARGET XSA_FINISH XSA [CANONICAL]\n");
+            "       boundary_lab integrate-full RAW COLS MAP WORKERS GRANT CAP OUTDIR RANGES PLAN_TARGET XSA_FINISH XSA [CANONICAL]\n"
+            "       boundary_lab integrate-full-fused RAW COLS MAP WORKERS GRANT CAP OUTDIR RANGES PLAN_TARGET XSA_FINISH XSA [CANONICAL]\n"
+            "       boundary_lab integrate-full-midrun-fused RAW COLS MAP WORKERS GRANT CAP OUTDIR RANGES PLAN_TARGET MID_BOUNDARY XSA_FINISH XSA [CANONICAL]\n");
         return 2;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "BOUNDARY_LAB_FATAL: %s\n", e.what());
