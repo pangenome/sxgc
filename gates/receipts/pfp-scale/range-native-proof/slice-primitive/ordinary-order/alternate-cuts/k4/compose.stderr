@@ -1,0 +1,5 @@
+RANGE_NATIVE_COMPOSE group=0 rows=12801867 runs=7223296 fixes=0 first_byte=30 last_byte=77 path=/tmp/alt-run-1-2/wires/summary.0
+RANGE_NATIVE_COMPOSE group=1 rows=25143794 runs=11876352 fixes=164 first_byte=115 last_byte=101 path=/tmp/alt-run-1-2/wires/summary.1
+RANGE_NATIVE_COMPOSE group=2 rows=25064600 runs=8332288 fixes=162 first_byte=110 last_byte=92 path=/tmp/alt-run-1-2/wires/summary.2
+RANGE_NATIVE_COMPOSE group=3 rows=36990243 runs=11215585 fixes=163 first_byte=46 last_byte=83 path=/tmp/alt-run-1-2/wires/summary.3
+RANGE_NATIVE_SELF wall_s=0.002932 user_s=0.001068 sys_s=0.004273 maxrss_kib=20480 read_bytes=0 write_bytes=102400

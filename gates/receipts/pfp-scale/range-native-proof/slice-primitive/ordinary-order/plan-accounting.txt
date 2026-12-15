@@ -1,0 +1,10 @@
+canonical-jobs-92: file=/tmp/slice-work/plan.bin bytes=16536 jobs=92 groups=4 segments=92
+  rows=100000503 descriptors=95434516 slots=19927102
+  job_records=13984 group_records=224 segment_records=2208
+  logical_bits_bytes=12500408 (sum ceil(rows/64)*8; vector capacity/allocator overhead excluded)
+  sha256=34d797c07d309c9374971c07fa08104032be2ffe680aa01150e5f19ea8510c12
+target1000-jobs-189492: file=/tmp/slice-work/jobplan-t1000-k64/plan.bin bytes=33086696 jobs=189492 groups=64 segments=178342
+  rows=100000503 descriptors=95434516 slots=14381852
+  job_records=28802784 group_records=3584 segment_records=4280208
+  logical_bits_bytes=13310080 (sum ceil(rows/64)*8; vector capacity/allocator overhead excluded)
+  sha256=5e1ac7f9e6aa9beea99e7a1a15a469ffd922c5af205fc5e43502923678043929

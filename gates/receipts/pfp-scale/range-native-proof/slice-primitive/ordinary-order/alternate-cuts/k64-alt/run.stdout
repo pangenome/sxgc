@@ -1,0 +1,6 @@
+PREBUILT_PLAN /tmp/slice-work/altplan-k64-1-2/plan.bin -> /tmp/alt-run-k64-alt/range-plan.bin
+ALT_RESULT sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c bytes=91598584 expected_sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c expected_size=91598584
+PASS range-native 100MB sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c bytes=91598584 groups=64 files=981
+PLAN jobs=92 bytes=19896 sha256=202d2d55c094077c3bfd73a79b9ef8eac211e15f52d3064c52693716225634eb
+WIRES bytes=1475072
+SCAN_PARALLEL_WALL 21.637 FINAL_PARALLEL_WALL 21.919 TOTAL 66.468

@@ -1,0 +1,17 @@
+RANGE_NATIVE_COMPOSE group=0 rows=3284683 runs=759808 fixes=0 first_byte=30 last_byte=57 path=/tmp/alt-run-k16-alt/wires/summary.0
+RANGE_NATIVE_COMPOSE group=1 rows=6357044 runs=4097024 fixes=163 first_byte=32 last_byte=103 path=/tmp/alt-run-k16-alt/wires/summary.1
+RANGE_NATIVE_COMPOSE group=2 rows=6601601 runs=4981760 fixes=163 first_byte=115 last_byte=116 path=/tmp/alt-run-k16-alt/wires/summary.2
+RANGE_NATIVE_COMPOSE group=3 rows=6441563 runs=3876864 fixes=164 first_byte=114 last_byte=101 path=/tmp/alt-run-k16-alt/wires/summary.3
+RANGE_NATIVE_COMPOSE group=4 rows=5834709 runs=2501632 fixes=164 first_byte=109 last_byte=10 path=/tmp/alt-run-k16-alt/wires/summary.4
+RANGE_NATIVE_COMPOSE group=5 rows=6592854 runs=2134016 fixes=163 first_byte=32 last_byte=99 path=/tmp/alt-run-k16-alt/wires/summary.5
+RANGE_NATIVE_COMPOSE group=6 rows=6354024 runs=1863680 fixes=158 first_byte=110 last_byte=32 path=/tmp/alt-run-k16-alt/wires/summary.6
+RANGE_NATIVE_COMPOSE group=7 rows=5746564 runs=2664448 fixes=148 first_byte=42 last_byte=116 path=/tmp/alt-run-k16-alt/wires/summary.7
+RANGE_NATIVE_COMPOSE group=8 rows=6307220 runs=1755136 fixes=154 first_byte=118 last_byte=111 path=/tmp/alt-run-k16-alt/wires/summary.8
+RANGE_NATIVE_COMPOSE group=9 rows=6454717 runs=1779712 fixes=152 first_byte=116 last_byte=115 path=/tmp/alt-run-k16-alt/wires/summary.9
+RANGE_NATIVE_COMPOSE group=10 rows=6234417 runs=2004992 fixes=159 first_byte=104 last_byte=97 path=/tmp/alt-run-k16-alt/wires/summary.10
+RANGE_NATIVE_COMPOSE group=11 rows=6273771 runs=1726464 fixes=162 first_byte=121 last_byte=32 path=/tmp/alt-run-k16-alt/wires/summary.11
+RANGE_NATIVE_COMPOSE group=12 rows=6421839 runs=1701888 fixes=154 first_byte=111 last_byte=50 path=/tmp/alt-run-k16-alt/wires/summary.12
+RANGE_NATIVE_COMPOSE group=13 rows=6341608 runs=2497536 fixes=156 first_byte=43 last_byte=32 path=/tmp/alt-run-k16-alt/wires/summary.13
+RANGE_NATIVE_COMPOSE group=14 rows=6509255 runs=2131968 fixes=156 first_byte=45 last_byte=32 path=/tmp/alt-run-k16-alt/wires/summary.14
+RANGE_NATIVE_COMPOSE group=15 rows=8244635 runs=2170593 fixes=163 first_byte=47 last_byte=83 path=/tmp/alt-run-k16-alt/wires/summary.15
+RANGE_NATIVE_SELF wall_s=0.007769 user_s=0.004855 sys_s=0.006798 maxrss_kib=20480 read_bytes=0 write_bytes=397312

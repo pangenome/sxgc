@@ -1,0 +1,318 @@
+{
+  "container_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+  "container_bytes": 91598584,
+  "groups": [
+    {
+      "first_row": 0,
+      "rows": 12801867,
+      "first_run": 0,
+      "runs": 7223296,
+      "intended_row": 12800654,
+      "first_byte": 30,
+      "fresh": true
+    },
+    {
+      "first_row": 12801867,
+      "rows": 25143794,
+      "first_run": 7223296,
+      "runs": 11876352,
+      "intended_row": 37944352,
+      "first_byte": 115,
+      "fresh": true
+    },
+    {
+      "first_row": 37945661,
+      "rows": 25064600,
+      "first_run": 19099648,
+      "runs": 8332288,
+      "intended_row": 63001531,
+      "first_byte": 110,
+      "fresh": true
+    },
+    {
+      "first_row": 63010261,
+      "rows": 36990243,
+      "first_run": 27431936,
+      "runs": 11215585,
+      "intended_row": 87858086,
+      "first_byte": 46,
+      "fresh": true
+    }
+  ],
+  "plan": {
+    "jobs": 92,
+    "bytes": 16536,
+    "sha256": "12afbc9bcf3cd04cffa598827ccd3e4389b09c5a986a46c3a06d8438566f29a7",
+    "scan": {
+      "wall_s": "0:19.69",
+      "user_s": "107.34",
+      "sys_s": "4.72",
+      "max_rss_kib": "8638916",
+      "fs_inputs": "8",
+      "fs_outputs": "148544",
+      "fs_inputs_512_units": 8,
+      "fs_inputs_bytes": 4096,
+      "fs_outputs_512_units": 148544,
+      "fs_outputs_bytes": 76054528
+    }
+  },
+  "stage_concurrency": 4,
+  "wire_scan_parallel_wall_s": 46.72590172011405,
+  "io_accounting": "GNU time ru_inblock/ru_oublock, 512-byte units; bytes fields are units*512",
+  "final_parallel_wall_s": 63.03500029351562,
+  "total_wall_s": 132.16396921221167,
+  "scan": [
+    {
+      "group": 0,
+      "time": {
+        "wall_s": "0:18.84",
+        "user_s": "30.03",
+        "sys_s": "1.01",
+        "max_rss_kib": "1143204",
+        "fs_inputs": "8",
+        "fs_outputs": "138336",
+        "fs_inputs_512_units": 8,
+        "fs_inputs_bytes": 4096,
+        "fs_outputs_512_units": 138336,
+        "fs_outputs_bytes": 70828032
+      },
+      "log": "RANGE_NATIVE_SELF wall_s=18.838075 user_s=30.034596 sys_s=1.013345 maxrss_kib=1143204 read_bytes=4096 write_bytes=70828032"
+    },
+    {
+      "group": 1,
+      "time": {
+        "wall_s": "0:31.67",
+        "user_s": "43.33",
+        "sys_s": "1.01",
+        "max_rss_kib": "1143364",
+        "fs_inputs": "0",
+        "fs_outputs": "140024",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 140024,
+        "fs_outputs_bytes": 71692288
+      },
+      "log": "RANGE_NATIVE_SELF wall_s=31.666789 user_s=43.338656 sys_s=1.011478 maxrss_kib=1143364 read_bytes=0 write_bytes=71692288"
+    },
+    {
+      "group": 2,
+      "time": {
+        "wall_s": "0:33.89",
+        "user_s": "45.02",
+        "sys_s": "1.06",
+        "max_rss_kib": "1143380",
+        "fs_inputs": "8",
+        "fs_outputs": "139720",
+        "fs_inputs_512_units": 8,
+        "fs_inputs_bytes": 4096,
+        "fs_outputs_512_units": 139720,
+        "fs_outputs_bytes": 71536640
+      },
+      "log": "RANGE_NATIVE_SELF wall_s=33.888066 user_s=45.023973 sys_s=1.067928 maxrss_kib=1143380 read_bytes=4096 write_bytes=71536640"
+    },
+    {
+      "group": 3,
+      "time": {
+        "wall_s": "0:46.69",
+        "user_s": "58.16",
+        "sys_s": "1.01",
+        "max_rss_kib": "1147448",
+        "fs_inputs": "8",
+        "fs_outputs": "142608",
+        "fs_inputs_512_units": 8,
+        "fs_inputs_bytes": 4096,
+        "fs_outputs_512_units": 142608,
+        "fs_outputs_bytes": 73015296
+      },
+      "log": "RANGE_NATIVE_SELF wall_s=46.695606 user_s=58.169795 sys_s=1.016909 maxrss_kib=1147448 read_bytes=4096 write_bytes=73015296"
+    }
+  ],
+  "final": [
+    {
+      "group": 0,
+      "gen": {
+        "wall_s": "0:28.63",
+        "user_s": "33.22",
+        "sys_s": "1.00",
+        "max_rss_kib": "1147456",
+        "fs_inputs": "0",
+        "fs_outputs": "137944",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 137944,
+        "fs_outputs_bytes": 70627328
+      },
+      "context": {
+        "wall_s": "0:28.67",
+        "user_s": "4.05",
+        "sys_s": "0.13",
+        "max_rss_kib": "106496",
+        "fs_inputs": "0",
+        "fs_outputs": "8",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 8,
+        "fs_outputs_bytes": 4096
+      },
+      "writer": {
+        "wall_s": "0:28.71",
+        "user_s": "3.04",
+        "sys_s": "0.18",
+        "max_rss_kib": "16384",
+        "fs_inputs": "0",
+        "fs_outputs": "119432",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 119432,
+        "fs_outputs_bytes": 61149184
+      }
+    },
+    {
+      "group": 1,
+      "gen": {
+        "wall_s": "0:47.32",
+        "user_s": "43.77",
+        "sys_s": "1.15",
+        "max_rss_kib": "1145248",
+        "fs_inputs": "16",
+        "fs_outputs": "138720",
+        "fs_inputs_512_units": 16,
+        "fs_inputs_bytes": 8192,
+        "fs_outputs_512_units": 138720,
+        "fs_outputs_bytes": 71024640
+      },
+      "context": {
+        "wall_s": "0:47.40",
+        "user_s": "9.56",
+        "sys_s": "0.25",
+        "max_rss_kib": "122880",
+        "fs_inputs": "0",
+        "fs_outputs": "8",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 8,
+        "fs_outputs_bytes": 4096
+      },
+      "writer": {
+        "wall_s": "0:47.46",
+        "user_s": "4.80",
+        "sys_s": "0.31",
+        "max_rss_kib": "20480",
+        "fs_inputs": "8",
+        "fs_outputs": "193848",
+        "fs_inputs_512_units": 8,
+        "fs_inputs_bytes": 4096,
+        "fs_outputs_512_units": 193848,
+        "fs_outputs_bytes": 99250176
+      }
+    },
+    {
+      "group": 2,
+      "gen": {
+        "wall_s": "0:48.29",
+        "user_s": "48.57",
+        "sys_s": "1.17",
+        "max_rss_kib": "1149124",
+        "fs_inputs": "0",
+        "fs_outputs": "138736",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 138736,
+        "fs_outputs_bytes": 71032832
+      },
+      "context": {
+        "wall_s": "0:48.37",
+        "user_s": "8.53",
+        "sys_s": "0.23",
+        "max_rss_kib": "122880",
+        "fs_inputs": "0",
+        "fs_outputs": "8",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 8,
+        "fs_outputs_bytes": 4096
+      },
+      "writer": {
+        "wall_s": "0:48.39",
+        "user_s": "3.31",
+        "sys_s": "0.24",
+        "max_rss_kib": "16384",
+        "fs_inputs": "0",
+        "fs_outputs": "124552",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 124552,
+        "fs_outputs_bytes": 63770624
+      }
+    },
+    {
+      "group": 3,
+      "gen": {
+        "wall_s": "1:02.92",
+        "user_s": "56.21",
+        "sys_s": "1.27",
+        "max_rss_kib": "1147512",
+        "fs_inputs": "0",
+        "fs_outputs": "139528",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 139528,
+        "fs_outputs_bytes": 71438336
+      },
+      "context": {
+        "wall_s": "1:03.02",
+        "user_s": "14.47",
+        "sys_s": "0.33",
+        "max_rss_kib": "133120",
+        "fs_inputs": "0",
+        "fs_outputs": "8",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 8,
+        "fs_outputs_bytes": 4096
+      },
+      "writer": {
+        "wall_s": "1:02.86",
+        "user_s": "4.07",
+        "sys_s": "0.33",
+        "max_rss_kib": "14336",
+        "fs_inputs": "0",
+        "fs_outputs": "165984",
+        "fs_inputs_512_units": 0,
+        "fs_inputs_bytes": 0,
+        "fs_outputs_512_units": 165984,
+        "fs_outputs_bytes": 84983808
+      }
+    }
+  ],
+  "summary_prepass": {
+    "wall_s": "0:00.00",
+    "user_s": "0.00",
+    "sys_s": "0.00",
+    "max_rss_kib": "6144",
+    "fs_inputs": "0",
+    "fs_outputs": "152",
+    "fs_inputs_512_units": 0,
+    "fs_inputs_bytes": 0,
+    "fs_outputs_512_units": 152,
+    "fs_outputs_bytes": 77824
+  },
+  "assemble": {
+    "wall_s": "0:01.88",
+    "user_s": "3.80",
+    "sys_s": "0.83",
+    "max_rss_kib": "261324",
+    "fs_inputs": "0",
+    "fs_outputs": "663040",
+    "fs_inputs_512_units": 0,
+    "fs_inputs_bytes": 0,
+    "fs_outputs_512_units": 663040,
+    "fs_outputs_bytes": 339476480
+  },
+  "files": 81,
+  "forbidden_row_spools": [],
+  "logical_rows": 100000504,
+  "wire_expanded_rows": 100000504,
+  "final_expanded_rows": 100000504,
+  "note": "plan byte scan expands n rows; Wires scan and final exec each expand n+1 logical rows. job_expanded_rows in scan logs includes whole boundary jobs re-expanded."
+}

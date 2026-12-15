@@ -1,0 +1,10 @@
+cmp: byte comparison of completed alternate-cut containers
+K4-alt == K16-base: identical
+K16-base == K16-alt: identical
+K16-base == K64-base: identical
+K64-base == K64-alt: identical
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/alt-run-1-2/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/alt-run-k16-base/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/alt-run-k16-alt/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/alt-run-k64-base/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/alt-run-k64-alt/index

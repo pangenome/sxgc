@@ -216,3 +216,18 @@ blocker is isolated: 85.1M ordinary groups (82.0M singleton) would require
 row-order descriptor metadata (769 MB descriptor-code hybrid at 100 MB), which
 is rejected as an O(rows) row permutation rather than compact cut state. No
 independent executor or 1 GB run was claimed.
+
+## Ordinary-order / alternate-cut checkpoint
+
+`slice-primitive/ordinary-order/` completes the ordinary-order investigation.
+M1-grid cut movement is canonical-byte invariant for K=4, K=16 and K=64
+(direct `cmp` against the canonical 100 MB container), but non-grid groups are
+refused by the plan loader and the production m1 codec/directory. `plan.visit`
+is route decode order, not suffix order; the measured singleton permutation is
+near-random (841,037 entries, 339,999 adjacent inversions, 340,000 ascending
+runs in one job), so run/delta/exception encodings are O(rows). The uniform
+fine-job experiment (189,492 jobs, 33 MB plan) is marked INCOMPLETE: Wires
+scans finished with no duplicate job expansion, but only 18/64 final execs
+completed before the timeout. It is not an independent-range result. The next
+step is local boundary-only route refinement with a shared Route; dense/exact
+successor indexing remains solved in `successor-select/`.

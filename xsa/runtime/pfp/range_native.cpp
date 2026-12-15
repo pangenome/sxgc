@@ -507,6 +507,10 @@ struct Engine {
         U slots = Emit::fit_rows_slots(preliminary, workers, d, grant);
         pfp::check(slots, "rows anonymous floor exceeds grant");
         U target = pfp::ceildiv(slots, 2 * workers);
+        if (const char* forced = std::getenv("RANGE_NATIVE_PLAN_TARGET")) {
+            target = pfp::number(forced);
+            pfp::check(target > 0, "RANGE_NATIVE_PLAN_TARGET must be positive");
+        }
         ix = std::make_unique<Route>(*view, types->bytes(), n, m, int(workers), stop);
         Route::Disjoint budget{cap, slots};
         const U half = std::max<U>(1, slots / 2);
@@ -992,7 +996,61 @@ static void cmd_plan(const std::string& raw, const std::string& cols, U workers,
             ji.prev_in = chain;
             if (ji.out_valid) chain = ji.out_prev;
         }
-        compute_groups(p, nb, job_band, first_row, end_row);
+        if (std::getenv("RANGE_NATIVE_JOB_ALIGNED_GROUPS")) {
+            std::vector<U> candidates;
+            for (U j = 1; j < p.h.jobs; ++j) {
+                const auto& ji = p.jobs[j];
+                if (ji.cont == 0 && ji.run_base % M1_BLOCK_RUNS == 0 &&
+                    ji.first_global_row > 0 && ji.first_global_row <= p.h.n)
+                    candidates.push_back(j);
+            }
+            pfp::check(candidates.size() >= nb - 1,
+                       "job-aligned groups: not enough run-grid job boundaries");
+            p.groups.assign(nb, GroupInfo{});
+            p.groups[0].first_row = 0;
+            p.groups[0].first_run = 0;
+            p.groups[0].fresh = 1;
+            for (U g = 1; g < nb; ++g) {
+                const U ci = U((__uint128_t(candidates.size()) * g) / nb);
+                const auto& ji = p.jobs[candidates[ci]];
+                p.groups[g].first_row = ji.first_global_row;
+                p.groups[g].first_run = ji.run_base;
+                p.groups[g].fresh = 1;
+            }
+            const U run_total = p.jobs.back().run_base + p.jobs.back().opened;
+            U covered_rows = 0, covered_runs = 0;
+            for (U g = 0; g < nb; ++g) {
+                const U end = g + 1 < nb ? p.groups[g + 1].first_row : p.h.n + 1;
+                const U rend = g + 1 < nb ? p.groups[g + 1].first_run : run_total;
+                pfp::check(end > p.groups[g].first_row && rend > p.groups[g].first_run,
+                           "job-aligned group extent");
+                pfp::check(g == 0 || p.groups[g].first_run % M1_BLOCK_RUNS == 0,
+                           "job-aligned group grid");
+                p.groups[g].rows = end - p.groups[g].first_row;
+                p.groups[g].runs = rend - p.groups[g].first_run;
+                p.groups[g].intended_row = p.groups[g].first_row;
+                p.groups[g].first_byte = 512;
+                covered_rows += p.groups[g].rows;
+                covered_runs += p.groups[g].runs;
+            }
+            pfp::check(covered_rows == p.h.n + 1 && covered_runs == run_total,
+                       "job-aligned group coverage");
+            std::fprintf(stderr,
+                "RANGE_NATIVE_JOB_ALIGNED_GROUPS jobs=%llu candidates=%zu groups=%llu\n",
+                (unsigned long long)p.h.jobs,
+                candidates.size(), (unsigned long long)nb);
+        } else {
+        std::vector<U> target_row = end_row;
+        if (const char* alt = std::getenv("RANGE_NATIVE_ALT_TARGET_NUM")) {
+            const U num = pfp::number(alt);
+            const char* denv = std::getenv("RANGE_NATIVE_ALT_TARGET_DEN");
+            const U den = denv && *denv ? pfp::number(denv) : 2;
+            pfp::check(num && den && num < den, "alternate target fraction");
+            for (U r = 0; r < nb; ++r)
+                target_row[r] = first_row[r] + U((__uint128_t(end_row[r] - first_row[r]) * num) / den);
+        }
+        compute_groups(p, nb, job_band, first_row, target_row);
+        }
     }
     compute_segments(p);
     // first_byte of each group is learned by the wire scan; leave a sentinel
@@ -3482,6 +3540,218 @@ static void cmd_slice_run_counterexample(const std::string& raw, const std::stri
 }
 
 
+// Ordinary-order census: what permutation does plan.visit present to
+// Emit::order, and is it already compactly representable?
+struct OrderPermutationStats {
+    U descriptors = 0, groups = 0;
+    U adjacent_inversions = 0, ascending_runs = 0, unit_steps = 0, in_place = 0;
+    U max_abs_delta = 0;
+    unsigned __int128 sum_abs_delta = 0;
+    U group_blocks = 0, group_adjacent_same = 0;
+    U singleton_groups = 0, small_groups = 0, large_groups = 0;
+    U singleton_blocks = 0, small_blocks = 0, large_blocks = 0;
+    U singleton_desc = 0, small_desc = 0, large_desc = 0;
+    U direction_runs = 0;
+    U singleton_inv = 0, singleton_asc_runs = 1, singleton_unit_steps = 0;
+    U singleton_in_place = 0, singleton_max_delta = 0;
+    unsigned __int128 singleton_sum_abs_delta = 0;
+    U head_rank_inv = 0, head_rank_unit = 0, head_rank_in_place = 0;
+    U head_rank_max_delta = 0;
+    unsigned __int128 head_rank_sum_abs = 0;
+};
+
+static void cmd_slice_order_census(const std::string& raw, const std::string& cols,
+                                   U workers, U grant, U cap,
+                                   const std::string& plan_path) {
+    Plan p = load_plan(plan_path);
+    pfp::check(p.h.raw_bytes == file_size(raw) &&
+               p.h.parse_bytes == file_size(cols + "/parse.u64") &&
+               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.vocab_bytes == file_size(cols + "/vocab") &&
+               p.h.inverse_bytes == file_size(cols + "/inverse") &&
+               p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
+               "range-native plan input identity mismatch");
+    Engine e(raw, cols, workers, grant, cap, true);
+    verify_jobs(p, e);
+    const U max_jobs = env_u64("RANGE_NATIVE_ORDER_MAX_JOBS", 8);
+    const U only_job = env_u64("RANGE_NATIVE_ORDER_JOB", p.jobs.size());
+    U done = 0;
+    for (U j = 0; j < p.jobs.size() && done < max_jobs; ++j) {
+        if (only_job < p.jobs.size() && j != only_job) continue;
+        const auto job = e.emit->plan.jobs[j];
+        if (!job.rows || job.exact) continue;
+        ++done;
+        const U known = std::max<U>(e.emit->skip(job.band), job.depth);
+        finiteemit::Counts c;
+        e.emit->order(j, job, e.arena.data(), e.sort_tmp.data(), c);
+        const auto groups = e.emit->slice_groups(j, job, e.arena.data());
+        std::vector<U> group_of_slot(job.d, 0), group_kind(groups.size(), 0);
+        std::vector<U> group_desc(groups.size(), 0);
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const auto& g = groups[gi];
+            const U desc = g.end - g.first;
+            group_desc[gi] = desc;
+            if (desc == 1) group_kind[gi] = 1;
+            else if (g.rows <= 16) group_kind[gi] = 2;
+            else group_kind[gi] = 3;
+            for (U k = g.first; k < g.end; ++k) group_of_slot[k] = gi;
+        }
+        std::unordered_map<U, U> sorted_index;
+        sorted_index.reserve(job.d * 2);
+        for (U i = 0; i < job.d; ++i) sorted_index[e.arena[i].code] = i;
+        OrderPermutationStats st;
+        st.descriptors = job.d;
+        st.groups = groups.size();
+        st.ascending_runs = 1;
+        U previous = 0;
+        bool have_previous = false;
+        int previous_dir = 0;
+        U blocks = 0, last_group = groups.size();
+        std::vector<U> category_blocks(4, 0), category_last(4, groups.size());
+        std::vector<U> category_desc(4, 0), category_groups(4, 0);
+        U singleton_seen = 0, singleton_previous = 0;
+        bool have_singleton = false;
+        U head_seen = 0, head_previous = 0;
+        bool have_head = false;
+        for (U gi = 0; gi < groups.size(); ++gi) {
+            const U kind = group_kind[gi];
+            ++category_groups[kind];
+            category_desc[kind] += group_desc[gi];
+        }
+        st.singleton_groups = category_groups[1];
+        st.small_groups = category_groups[2];
+        st.large_groups = category_groups[3];
+        st.singleton_desc = category_desc[1];
+        st.small_desc = category_desc[2];
+        st.large_desc = category_desc[3];
+        e.emit->plan.visit(job, [&](U r, U off, U tok, finiteemit::Span span) {
+            if (have_head) {
+                if (r < head_previous) ++st.head_rank_inv;
+                const U delta = r > head_previous ? r - head_previous : head_previous - r;
+                st.head_rank_sum_abs += delta;
+                st.head_rank_max_delta = std::max<U>(st.head_rank_max_delta, delta);
+                if (r == head_previous + 1) ++st.head_rank_unit;
+            }
+            if (r == head_seen) ++st.head_rank_in_place;
+            ++head_seen;
+            head_previous = r;
+            have_head = true;
+            const finiteemit::Slot slot = e.emit->pack(r, off, tok, known, span);
+            auto it = sorted_index.find(slot.code);
+            pfp::check(it != sorted_index.end(), "visited descriptor missing from order");
+            const U pos = it->second;
+            const U gi = group_of_slot[pos];
+            const U kind = group_kind[gi];
+            if (kind == 1) {
+                if (have_singleton) {
+                    if (gi < singleton_previous) { ++st.singleton_inv; ++st.singleton_asc_runs; }
+                    const U delta = gi > singleton_previous ? gi - singleton_previous
+                                                            : singleton_previous - gi;
+                    st.singleton_sum_abs_delta += delta;
+                    st.singleton_max_delta = std::max<U>(st.singleton_max_delta, delta);
+                    if (gi == singleton_previous + 1) ++st.singleton_unit_steps;
+                } else {
+                    st.singleton_asc_runs = 1;
+                }
+                if (gi == singleton_seen) ++st.singleton_in_place;
+                ++singleton_seen;
+                singleton_previous = gi;
+                have_singleton = true;
+            }
+            if (have_previous) {
+                if (pos < previous) ++st.adjacent_inversions;
+                const U delta = pos > previous ? pos - previous : previous - pos;
+                st.sum_abs_delta += delta;
+                st.max_abs_delta = std::max<U>(st.max_abs_delta, delta);
+                if (pos == previous + 1) ++st.unit_steps;
+                const int dir = pos > previous ? 1 : (pos < previous ? -1 : 0);
+                if (dir && dir != previous_dir) { ++st.direction_runs; previous_dir = dir; }
+            } else {
+                st.direction_runs = 1;
+            }
+            if (have_previous && pos <= previous) ++st.ascending_runs;
+            if (gi != last_group) { ++blocks; last_group = gi; }
+            for (U k = 1; k <= 3; ++k)
+                if (kind == k && gi != category_last[k]) {
+                    ++category_blocks[k];
+                    category_last[k] = gi;
+                }
+            previous = pos;
+            have_previous = true;
+        });
+        // In-place is computed separately without relying on visit count.
+        st.in_place = 0;
+        U visited = 0;
+        e.emit->plan.visit(job, [&](U r, U off, U tok, finiteemit::Span span) {
+            if (have_head) {
+                if (r < head_previous) ++st.head_rank_inv;
+                const U delta = r > head_previous ? r - head_previous : head_previous - r;
+                st.head_rank_sum_abs += delta;
+                st.head_rank_max_delta = std::max<U>(st.head_rank_max_delta, delta);
+                if (r == head_previous + 1) ++st.head_rank_unit;
+            }
+            if (r == head_seen) ++st.head_rank_in_place;
+            ++head_seen;
+            head_previous = r;
+            have_head = true;
+            const finiteemit::Slot slot = e.emit->pack(r, off, tok, known, span);
+            auto it = sorted_index.find(slot.code);
+            if (it != sorted_index.end() && it->second == visited) ++st.in_place;
+            ++visited;
+        });
+        pfp::check(visited == job.d, "order census visit count");
+        st.group_blocks = blocks;
+        st.group_adjacent_same = st.descriptors - blocks;
+        st.singleton_blocks = category_blocks[1];
+        st.small_blocks = category_blocks[2];
+        st.large_blocks = category_blocks[3];
+        std::fprintf(stderr,
+            "SLICE_ORDER_CENSUS job=%llu d=%llu groups=%llu "
+            "adj_inv=%llu asc_runs=%llu direction_runs=%llu unit_steps=%llu "
+            "in_place=%llu sum_abs_delta=%s max_abs_delta=%llu "
+            "group_blocks=%llu group_adj_same=%llu "
+            "singleton_groups=%llu singleton_desc=%llu singleton_blocks=%llu "
+            "small_groups=%llu small_desc=%llu small_blocks=%llu "
+            "large_groups=%llu large_desc=%llu large_blocks=%llu "
+            "singleton_inv=%llu singleton_asc_runs=%llu singleton_unit=%llu "
+            "singleton_in_place=%llu singleton_sum_abs=%s singleton_max_delta=%llu "
+            "head_rank_inv=%llu head_rank_unit=%llu head_rank_in_place=%llu "
+            "head_rank_sum_abs=%s head_rank_max_delta=%llu\n",
+            (unsigned long long)j, (unsigned long long)st.descriptors,
+            (unsigned long long)st.groups,
+            (unsigned long long)st.adjacent_inversions,
+            (unsigned long long)st.ascending_runs,
+            (unsigned long long)st.direction_runs,
+            (unsigned long long)st.unit_steps,
+            (unsigned long long)st.in_place,
+            std::to_string((unsigned long long)st.sum_abs_delta).c_str(),
+            (unsigned long long)st.max_abs_delta,
+            (unsigned long long)st.group_blocks,
+            (unsigned long long)st.group_adjacent_same,
+            (unsigned long long)st.singleton_groups,
+            (unsigned long long)st.singleton_desc,
+            (unsigned long long)st.singleton_blocks,
+            (unsigned long long)st.small_groups,
+            (unsigned long long)st.small_desc,
+            (unsigned long long)st.small_blocks,
+            (unsigned long long)st.large_groups,
+            (unsigned long long)st.large_desc,
+            (unsigned long long)st.large_blocks,
+            (unsigned long long)st.singleton_inv,
+            (unsigned long long)st.singleton_asc_runs,
+            (unsigned long long)st.singleton_unit_steps,
+            (unsigned long long)st.singleton_in_place,
+            std::to_string((unsigned long long)st.singleton_sum_abs_delta).c_str(),
+            (unsigned long long)st.singleton_max_delta,
+            (unsigned long long)st.head_rank_inv,
+            (unsigned long long)st.head_rank_unit,
+            (unsigned long long)st.head_rank_in_place,
+            std::to_string((unsigned long long)st.head_rank_sum_abs).c_str(),
+            (unsigned long long)st.head_rank_max_delta);
+    }
+}
+
+
 static U num(const char* s) { return pfp::number(s); }
 
 // Structural identity check used by the journaled xsa orchestration.  It does
@@ -3620,6 +3890,11 @@ int range_native_main(int argc, char** argv) try {
                    "usage: range_native slice-run-counterexample RAW COLS WORKERS GRANT CAP PLAN");
         cmd_slice_run_counterexample(argv[2], argv[3], num(argv[4]), num(argv[5]),
                                      num(argv[6]), argv[7]);
+    } else if (cmd == "slice-order-census") {
+        pfp::check(argc == 8,
+                   "usage: range_native slice-order-census RAW COLS WORKERS GRANT CAP PLAN");
+        cmd_slice_order_census(argv[2], argv[3], num(argv[4]), num(argv[5]),
+                               num(argv[6]), argv[7]);
     } else if (cmd == "wirecheck") {
         pfp::check(argc == 5, "usage: range_native wirecheck PLAN GROUP WIRE");
         cmd_wirecheck(argv[2], num(argv[3]), argv[4]);

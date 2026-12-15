@@ -1,0 +1,16 @@
+XSA_FINISH_SUMMARY_CARRY range=0 next_row=3284683 next_run=759808 fixes=0 path=/tmp/alt-run-k16-alt/carries/carry.1 exact=0
+XSA_FINISH_SUMMARY_CARRY range=1 next_row=9641727 next_run=4856832 fixes=163 path=/tmp/alt-run-k16-alt/carries/carry.2 exact=0
+XSA_FINISH_SUMMARY_CARRY range=2 next_row=16243328 next_run=9838592 fixes=326 path=/tmp/alt-run-k16-alt/carries/carry.3 exact=0
+XSA_FINISH_SUMMARY_CARRY range=3 next_row=22684891 next_run=13715456 fixes=490 path=/tmp/alt-run-k16-alt/carries/carry.4 exact=0
+XSA_FINISH_SUMMARY_CARRY range=4 next_row=28519600 next_run=16217088 fixes=654 path=/tmp/alt-run-k16-alt/carries/carry.5 exact=0
+XSA_FINISH_SUMMARY_CARRY range=5 next_row=35112454 next_run=18351104 fixes=817 path=/tmp/alt-run-k16-alt/carries/carry.6 exact=0
+XSA_FINISH_SUMMARY_CARRY range=6 next_row=41466478 next_run=20214784 fixes=975 path=/tmp/alt-run-k16-alt/carries/carry.7 exact=0
+XSA_FINISH_SUMMARY_CARRY range=7 next_row=47213042 next_run=22879232 fixes=1123 path=/tmp/alt-run-k16-alt/carries/carry.8 exact=0
+XSA_FINISH_SUMMARY_CARRY range=8 next_row=53520262 next_run=24634368 fixes=1277 path=/tmp/alt-run-k16-alt/carries/carry.9 exact=0
+XSA_FINISH_SUMMARY_CARRY range=9 next_row=59974979 next_run=26414080 fixes=1429 path=/tmp/alt-run-k16-alt/carries/carry.10 exact=0
+XSA_FINISH_SUMMARY_CARRY range=10 next_row=66209396 next_run=28419072 fixes=1588 path=/tmp/alt-run-k16-alt/carries/carry.11 exact=0
+XSA_FINISH_SUMMARY_CARRY range=11 next_row=72483167 next_run=30145536 fixes=1750 path=/tmp/alt-run-k16-alt/carries/carry.12 exact=0
+XSA_FINISH_SUMMARY_CARRY range=12 next_row=78905006 next_run=31847424 fixes=1904 path=/tmp/alt-run-k16-alt/carries/carry.13 exact=0
+XSA_FINISH_SUMMARY_CARRY range=13 next_row=85246614 next_run=34344960 fixes=2060 path=/tmp/alt-run-k16-alt/carries/carry.14 exact=0
+XSA_FINISH_SUMMARY_CARRY range=14 next_row=91755869 next_run=36476928 fixes=2216 path=/tmp/alt-run-k16-alt/carries/carry.15 exact=0
+XSA_FINISH_SUMMARY_PREPASS ranges=16 carries=15 bytes=368768 rows=100000504 runs=38647521 checked=0 wall=0.002756

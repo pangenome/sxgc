@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/slice-work/range_native_O3 wire /tmp/raw100 /tmp/job-run-k64/columns 8 1073741824 1073741824 /tmp/job-run-k64/range-plan.bin 63 /tmp/job-run-k64/scan-63/scan.bin"
+	User time (seconds): 2596.92
+	System time (seconds): 17.53
+	Percent of CPU this job got: 469%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:16.29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 972928
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 14139
+	Minor (reclaiming a frame) page faults: 565237
+	Voluntary context switches: 68053
+	Involuntary context switches: 266815
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 141880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -299,3 +299,24 @@ size accounting, adaptive run/descriptor-code bound, and exact remaining
 missing representation.
 
 No 1 GB run, defaults, 10 GB, or Pile work was started.
+
+## Ordinary-order / alternate-cut checkpoint
+
+`ordinary-order/` records the final ordinary-order investigation. Completed
+100 MB assemblies prove that moving cuts among m1-grid run openings does not
+change canonical bytes: K=4 alternate, K=16 base/alternate and K=64
+base/alternate are byte-identical to the 91,598,584-byte canonical container
+(SHA-256 `ee8d83b1…570a9c`, direct `cmp`). Non-grid grouping was not
+assembled; the plan loader and the production m1 codec/directory require every
+group after zero to start at a fresh run whose global run index is divisible
+by 1024 and to contain whole m1 blocks.
+
+The ordinary order itself is not compact. `plan.visit` yields route posting
+order, and `order()` must sort it into suffix order. On job 17 the singleton
+subsequence alone has 841,037 entries, 339,999 adjacent inversions and 340,000
+ascending runs; run/delta/exception encodings are therefore O(rows), not
+compact cut state. The uniform fine-job alternative (189,492 jobs, 33,086,696
+plan bytes) completed Wires scans with no duplicate job expansion but timed
+out with only 18/64 final execs, so it is explicitly INCOMPLETE and is not an
+independent-range claim. The recommended next step is local, boundary-only
+route refinement with a shared Route, not a compact descriptor permutation.

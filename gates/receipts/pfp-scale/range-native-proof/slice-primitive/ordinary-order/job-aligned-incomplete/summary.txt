@@ -1,0 +1,6 @@
+job-aligned target=1000 K=64 (INCOMPLETE final execution)
+scan_dirs=64
+final_dirs=64
+final_exec_logs_complete=18
+wires_scan_rows=100000504 wires_job_expanded_rows=100000503 duplicate_rows=-1
+final_container_sha=INCOMPLETE (pipeline timed out at 1800s; no index/sha.txt/cmp)
