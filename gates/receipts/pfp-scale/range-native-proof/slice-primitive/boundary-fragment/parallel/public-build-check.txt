@@ -1,0 +1,10 @@
+Default-macro production xsa_finish compile (no XSA_LAB_SKIP_GROUP_GRID_CHECKS):
+  g++ -std=c++20 -O2 -g -fopenmp -I<staged deps> xsa/runtime/bit6/xsa_finish.cpp ...
+  rc=0
+
+xsa_finish_public_check --selftest-packed-bits:
+  PACKED_BITS_SELFTEST_PASS fragments=16512 offsets=64 empty=1 padding=1 large=1
+  rc=0
+
+The lab-only grid-check guard is #ifndef XSA_LAB_SKIP_GROUP_GRID_CHECKS; the
+macro is set only by build_xsa_finish_lab.sh.  Public defaults are unchanged.
