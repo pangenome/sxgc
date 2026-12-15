@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=4 merges=3 rows=100000504 acc_bytes=12572968 acc_sha256=ddc55735e3ad0fcf36ca0f2da212316f237cc7253cc9c9c70a6105d2bbbd7077
+RANGE_FOLD tails=4 out=/tmp/internal-final-k4/full/trailer bytes=6717488

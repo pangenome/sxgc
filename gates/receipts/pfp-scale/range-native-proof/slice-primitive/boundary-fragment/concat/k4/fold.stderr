@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=4 merges=3 rows=100000504 acc_bytes=12572968 acc_sha256=458815f31ca8f15e5b7274047cf67143ae14a74c87ee9c1f2bc4fb2a00d07d95
+RANGE_FOLD tails=4 out=/tmp/stream2-k4/full/trailer bytes=6717488

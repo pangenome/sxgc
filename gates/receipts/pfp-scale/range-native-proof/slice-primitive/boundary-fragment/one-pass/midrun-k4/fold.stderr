@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=4 merges=3 rows=100000504 acc_bytes=12572968 acc_sha256=76d099a412d4ab3a39e84bd8d9f6ba8a07b8b3290f00b0fd3dab437911c7e746
+RANGE_FOLD tails=4 out=/tmp/final-fused-mid-k4/full/trailer bytes=6717488
