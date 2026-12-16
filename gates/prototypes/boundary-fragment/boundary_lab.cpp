@@ -1690,7 +1690,7 @@ static std::vector<RangePlan> make_ranges(rn::Engine& e, u64 range_count,
 template<class Consumer>
 struct ForwardRows {
     Consumer& consumer;
-    void put(const finiteemit::Row& r, const u8*, u64) { consumer.put(r); }
+    void put(const finiteemit::Row& r, const u8* side, u64 len) { consumer.put(r, side, len); }
     void put_byte(unsigned) {}
     void finish() {}
 };
@@ -1698,7 +1698,7 @@ struct ForwardRows {
 template<class Consumer>
 struct SliceForward {
     Consumer& consumer;
-    void put(const finiteemit::Row& r, const u8*, u64) { consumer.put(r); }
+    void put(const finiteemit::Row& r, const u8* side, u64 len) { consumer.put(r, side, len); }
     void finish() {}
 };
 
@@ -1728,14 +1728,19 @@ template<class E, class Consumer>
 static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
                               u64 lo, u64 hi, const finiteemit::Span& job_prev,
                               Consumer& consumer, SliceWork* work = nullptr,
-                              const finiteemit::SliceRunIndex* run_index = nullptr) {
+                              const finiteemit::SliceRunIndex* run_index = nullptr,
+                              bool sideband = false) {
     check(lo < hi && hi <= job.rows, "job interval bounds");
     if (lo == 0 && hi == job.rows) {
         finiteemit::Counts c;
         eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c);
         ForwardRows<Consumer> sink{consumer};
-        eng.emit->template expand<1>(j, job, eng.arena.data(), job_prev,
-                            eng.marks.at(0), sink, c, job.d);
+        if (sideband)
+            eng.emit->template expand<0>(j, job, eng.arena.data(), job_prev,
+                                eng.marks.at(0), sink, c, job.d);
+        else
+            eng.emit->template expand<1>(j, job, eng.arena.data(), job_prev,
+                                eng.marks.at(0), sink, c, job.d);
         return;
     }
     const SliceWork before = read_slice_work(eng);
@@ -1771,7 +1776,7 @@ template<class Consumer>
 static u64 scan_range_rows(rn::Engine& e, const RangePlan& r,
                            const finiteemit::Span& prev_in, Consumer& consumer,
                            u64& jobs_expanded, u64& job_rows_expanded,
-                           SliceWork* work = nullptr) {
+                           SliceWork* work = nullptr, bool sideband = false) {
     finiteemit::Span prev = prev_in;
     u64 rows = 0;
     if (r.row_base == 0) {
@@ -1786,7 +1791,7 @@ static u64 scan_range_rows(rn::Engine& e, const RangePlan& r,
         const finiteemit::SliceRunIndex* sindex = nullptr;
         if (j == r.j0 && r.first_slice_index) sindex = r.first_slice_index.get();
         if (j + 1 == r.j1 && r.last_slice_index) sindex = r.last_slice_index.get();
-        emit_job_interval(e, j, job, lo, hi, prev, consumer, work, sindex);
+        emit_job_interval(e, j, job, lo, hi, prev, consumer, work, sindex, sideband);
         rows += hi - lo; ++jobs_expanded; job_rows_expanded += hi - lo;
         if (job.exact) prev = job.anchor;
         else { check(job.d > 0, "empty ordinary job"); prev = e.emit->span(e.arena[job.d - 1]); }
@@ -1805,12 +1810,66 @@ static void write_all_fd(int fd, const void* data, size_t n, const std::string& 
     }
 }
 
+struct SidePump {
+    int fd;
+    std::thread th;
+    std::mutex mu;
+    std::condition_variable cv;
+    std::deque<std::vector<u8>> q;
+    bool done = false;
+    std::exception_ptr err;
+    explicit SidePump(int f) : fd(f), th([this] {
+        try {
+            for (;;) {
+                std::vector<u8> chunk;
+                {
+                    std::unique_lock<std::mutex> lk(mu);
+                    cv.wait(lk, [&] { return done || !q.empty(); });
+                    if (q.empty()) break;
+                    chunk = std::move(q.front()); q.pop_front();
+                    cv.notify_all();
+                }
+                write_all_fd(fd, chunk.data(), chunk.size(), "sideband pipe");
+            }
+        } catch (...) {
+            err = std::current_exception();
+            { std::lock_guard<std::mutex> lk(mu); done = true; }
+            cv.notify_all();
+        }
+    }) {}
+    ~SidePump() { try { finish(); } catch (...) {} }
+    void put(const u8* p, u64 n) {
+        if (!n) return;
+        std::vector<u8> chunk(p, p + n);
+        std::unique_lock<std::mutex> lk(mu);
+        cv.wait(lk, [&] { return q.size() < 8 || done; });
+        if (!done) q.push_back(std::move(chunk));
+        cv.notify_all();
+    }
+    void finish() {
+        if (th.joinable()) {
+            { std::lock_guard<std::mutex> lk(mu); done = true; }
+            cv.notify_all();
+            th.join();
+        }
+        if (fd >= 0) { ::close(fd); fd = -1; }
+        if (err) { std::exception_ptr e = err; err = nullptr; std::rethrow_exception(e); }
+    }
+};
+
 struct FragRowSink {
     FragEncoder& enc;
     const rangesummary::CodeMap& codes;
     u64 rows = 0;
     std::vector<int> fds;
     std::vector<std::vector<u8>> tee;
+    int side_fd = -1;
+    int side_raw_fd = -1;
+    u64 side_n = 0;
+    std::unique_ptr<SidePump> side_pump;
+    bool side_header_written = false;
+    std::vector<u8> side_buf;
+    u64 side_bytes = 0;
     static constexpr size_t TEE_CAP = 1 << 20;
     void flush_one(size_t i) {
         if (i >= tee.size() || tee[i].empty()) return;
@@ -1818,23 +1877,58 @@ struct FragRowSink {
         tee[i].clear();
     }
     void flush() { for (size_t i = 0; i < tee.size(); ++i) flush_one(i); }
+    void flush_side() {
+        if (side_pump && !side_buf.empty()) {
+            side_pump->put(side_buf.data(), side_buf.size());
+            side_buf.clear();
+        }
+    }
     void close_tees() {
+        flush_side();
         flush();
+        if (side_pump) { side_pump->finish(); side_pump.reset(); side_fd = -1; }
+        else if (side_fd >= 0) { ::close(side_fd); side_fd = -1; }
+        if (side_raw_fd >= 0) { ::close(side_raw_fd); side_raw_fd = -1; }
         for (int fd : fds) if (fd >= 0) ::close(fd);
         fds.clear(); tee.clear();
     }
-    void put(const finiteemit::Row& r) {
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+    void put(const finiteemit::Row& r, const u8* side, u64 len) {
         const unsigned b = unsigned(r.tag & 511);
         const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
         const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
         enc.put_row(p, h, codes.code(b)); ++rows;
+        if (side_pump) {
+            if (!side_header_written) {
+                u8 head[32]{};
+                std::memcpy(head, "XSBAND01", 8);
+                if (side_raw_fd >= 0 && p < side_n) {
+                    const u64 m = std::min<u64>(side_n - p, 9);
+                    size_t got = 0;
+                    while (got < m) {
+                        ssize_t z = ::pread(side_raw_fd, head + 9 + got, size_t(m - got), off_t(p + got));
+                        check(z > 0 || (z < 0 && errno == EINTR), "sideband header pread");
+                        if (z > 0) got += size_t(z);
+                    }
+                    head[8] = u8(m);
+                }
+                side_buf.insert(side_buf.end(), head, head + sizeof(head));
+                side_header_written = true;
+                flush_side();
+            }
+            if (len) {
+                side_buf.insert(side_buf.end(), side, side + len);
+                side_bytes += len;
+            }
+            if (side_buf.size() >= (1u << 20)) flush_side();
+        }
         if (!fds.empty()) {
             static_assert(sizeof(r) == 12, "row43 wire frame");
             const u8* raw = reinterpret_cast<const u8*>(&r);
             for (size_t i = 0; i < fds.size(); ++i) {
                 auto& b = tee[i];
                 b.insert(b.end(), raw, raw + sizeof(r));
-                if (b.size() >= TEE_CAP) flush_one(i);
+                if (b.size() >= TEE_CAP) { flush_side(); flush_one(i); }
             }
         }
     }
@@ -1844,7 +1938,8 @@ template<class Consumer>
 static u64 scan_range_rows_lane(rn::LaneEngine& e, u64 n, rawview::View& view,
                                 const RangePlan& r, const finiteemit::Span& prev_in,
                                 Consumer& consumer, u64& jobs_expanded,
-                                u64& job_rows_expanded, SliceWork* work = nullptr) {
+                                u64& job_rows_expanded, SliceWork* work = nullptr,
+                                bool sideband = false) {
     finiteemit::Span prev = prev_in;
     u64 rows = 0;
     if (r.row_base == 0) {
@@ -1859,7 +1954,7 @@ static u64 scan_range_rows_lane(rn::LaneEngine& e, u64 n, rawview::View& view,
         const finiteemit::SliceRunIndex* sindex = nullptr;
         if (j == r.j0 && r.first_slice_index) sindex = r.first_slice_index.get();
         if (j + 1 == r.j1 && r.last_slice_index) sindex = r.last_slice_index.get();
-        emit_job_interval(e, j, job, lo, hi, prev, consumer, work, sindex);
+        emit_job_interval(e, j, job, lo, hi, prev, consumer, work, sindex, sideband);
         rows += hi - lo; ++jobs_expanded; job_rows_expanded += hi - lo;
         if (job.exact) prev = job.anchor;
         else { check(job.d > 0, "empty ordinary job"); prev = e.emit->span(e.arena[job.d - 1]); }
@@ -1951,7 +2046,8 @@ struct LocalWiresSink {
 struct LocalCollector {
     LocalWiresSink& scan;
     u64 rows = 0;
-    void put(const finiteemit::Row& r) { scan.put(r); ++rows; }
+    void put(const finiteemit::Row& r, const u8*, u64) { scan.put(r); ++rows; }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
 };
 
 static LocalWireSummary scan_local_engine(rn::Engine& e,
@@ -2346,7 +2442,8 @@ struct OpenScanSink {
 struct OpenCollector {
     OpenScanSink& scan;
     u64 rows = 0;
-    void put(const finiteemit::Row& r) { scan.put(r); ++rows; }
+    void put(const finiteemit::Row& r, const u8*, u64) { scan.put(r); ++rows; }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
 };
 
 static double now_s();
@@ -2448,7 +2545,8 @@ static ChildProc spawn_piped(const std::vector<std::string>& args,
                              const std::vector<std::string>& unset_envs,
                              const std::string& stdout_path,
                              const std::string& stderr_path,
-                             bool stdout_pipe = false) {
+                             bool stdout_pipe = false,
+                             int extra_fd = -1) {
     check(!args.empty(), "empty child command");
     int p[2];
     check(::pipe2(p, O_CLOEXEC) == 0, "pipe: " + std::string(std::strerror(errno)));
@@ -2475,6 +2573,10 @@ static ChildProc spawn_piped(const std::vector<std::string>& args,
     posix_spawn_file_actions_adddup2(&fa, errfd, STDERR_FILENO);
     if (outfd >= 0) posix_spawn_file_actions_addclose(&fa, outfd);
     if (errfd >= 0) posix_spawn_file_actions_addclose(&fa, errfd);
+    if (extra_fd >= 0) {
+        posix_spawn_file_actions_adddup2(&fa, extra_fd, 3);
+        if (extra_fd != 3) posix_spawn_file_actions_addclose(&fa, extra_fd);
+    }
     std::vector<std::string> env;
     for (char** e = environ; e && *e; ++e) env.emplace_back(*e);
     auto set_env = [&](const std::string& k, const std::string& v) {
@@ -2633,6 +2735,23 @@ struct EmitRangeResult {
     double wall = 0;
 };
 
+static bool row_sideband_enabled() {
+    const char* s = std::getenv("BOUNDARY_M20_SIDEBAND");
+    return s && std::string(s) == "1";
+}
+static void write_range_sideband_header(int fd, const finiteemit::Span& prev_in,
+                                        u64 row_base, const uint8_t* text, u64 n) {
+    u8 h[32]{};
+    std::memcpy(h, "XSBAND01", 8);
+    if (row_base && prev_in.p < n) {
+        const u64 m = std::min<u64>(n - prev_in.p, 9);
+        check(m <= 9, "sideband header extent");
+        h[8] = u8(m);
+        std::memcpy(h + 9, text + prev_in.p, m);
+    }
+    write_all_fd(fd, h, sizeof(h), "sideband header");
+}
+
 template<class E>
 static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                       const rangesummary::CodeMap& codes,
@@ -2679,10 +2798,28 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
         }
-        chi_writer = spawn_piped(wa, {}, {}, a.writer_stdout, a.writer_stderr);
+        chi_writer = spawn_piped(wa, {{"XSA_PFP_FRAGMENT_WRITER", "1"}}, {}, a.writer_stdout, a.writer_stderr);
+        const bool side = row_sideband_enabled();
+        int sb[2] = {-1, -1};
+        if (side) check(::pipe2(sb, O_CLOEXEC) == 0, "sideband pipe");
         ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
-            {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
-            {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true);
+            side ? std::vector<std::pair<std::string,std::string>>{
+                       {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_M20_LOOKUPS", "sideband"},
+                       {"XSA_CTX_SIDEBAND_FD", "3"}}
+                 : std::vector<std::pair<std::string,std::string>>{
+                       {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_M20_LOOKUPS", "direct"}},
+            {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true,
+            side ? sb[0] : -1);
+        if (side) {
+            ::close(sb[0]); sb[0] = -1;
+            sink.side_fd = sb[1];
+            sink.side_pump = std::make_unique<SidePump>(sb[1]);
+            sink.side_raw_fd = ::open(raw.c_str(), O_RDONLY | O_CLOEXEC);
+            check(sink.side_raw_fd >= 0, "open raw for sideband header");
+            sink.side_n = eng.emit->n;
+        }
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
         chi_writer.in = -1; ctx.in = -1;
@@ -2693,10 +2830,11 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         tail_thread = std::thread(pump_context_tail, ctx.out, rp.rows * 12,
                                   a.tail, std::ref(tail_error));
     u64 jobs = 0, rows = 0;
+    const bool side = full_mode && row_sideband_enabled();
     if constexpr (std::is_same_v<E, rn::Engine>)
-        scan_range_rows(eng, rp, rp.prev_in, sink, jobs, rows, &res.slice);
+        scan_range_rows(eng, rp, rp.prev_in, sink, jobs, rows, &res.slice, side);
     else
-        scan_range_rows_lane(eng, base->n, *base->view, rp, rp.prev_in, sink, jobs, rows, &res.slice);
+        scan_range_rows_lane(eng, base->n, *base->view, rp, rp.prev_in, sink, jobs, rows, &res.slice, side);
     sink.close_tees();
     Frag f = enc.finish(!rp.end_open);
     if (rp.end_open) {
@@ -2740,7 +2878,7 @@ struct RangeEmitSession {
                      unsigned sa_stride, const FullConfig& full,
                      const std::string& raw, const std::string& hist,
                      const std::string& outdir, const GroupCarry& full_carry,
-                     u64 corpus_n)
+                     u64 corpus_n, const uint8_t* text = nullptr, u64 n = 0)
         : enc(range_id, rp_.row_base, rp_.rows, in, ccodes, sa_stride),
           sink(enc, codes, 0), rp(rp_), full_mode(full.enabled) {
         if (!full_mode) return;
@@ -2767,10 +2905,28 @@ struct RangeEmitSession {
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
         }
-        chi_writer = spawn_piped(wa, {}, {}, art.writer_stdout, art.writer_stderr);
+        chi_writer = spawn_piped(wa, {{"XSA_PFP_FRAGMENT_WRITER", "1"}}, {}, art.writer_stdout, art.writer_stderr);
+        const bool side = row_sideband_enabled();
+        int sb[2] = {-1, -1};
+        if (side) check(::pipe2(sb, O_CLOEXEC) == 0, "sideband pipe");
         ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
-            {{"XSA_CTX_ROWS", rows_arg}, {"XSA_M20_LOOKUPS", "direct"}},
-            {"XSA_PFP_ROW_FUNNEL"}, "", art.context_stderr, true);
+            side ? std::vector<std::pair<std::string,std::string>>{
+                       {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_M20_LOOKUPS", "sideband"},
+                       {"XSA_CTX_SIDEBAND_FD", "3"}}
+                 : std::vector<std::pair<std::string,std::string>>{
+                       {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_M20_LOOKUPS", "direct"}},
+            {"XSA_PFP_ROW_FUNNEL"}, "", art.context_stderr, true,
+            side ? sb[0] : -1);
+        if (side) {
+            ::close(sb[0]); sb[0] = -1;
+            sink.side_fd = sb[1];
+            sink.side_pump = std::make_unique<SidePump>(sb[1]);
+            sink.side_raw_fd = raw.empty() ? -1 : ::open(raw.c_str(), O_RDONLY | O_CLOEXEC);
+            check(raw.empty() || sink.side_raw_fd >= 0, "open raw for sideband header");
+            sink.side_n = n;
+        }
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
         chi_writer.in = -1; ctx.in = -1;
@@ -2811,7 +2967,10 @@ struct FusedCollector {
     OpenScanSink& wires;
     FragRowSink& frag;
     u64 rows = 0;
-    void put(const finiteemit::Row& r) { wires.put(r); frag.put(r); ++rows; }
+    void put(const finiteemit::Row& r, const u8* side, u64 len) {
+        wires.put(r); frag.put(r, side, len); ++rows;
+    }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
 };
 
 static int integrate(const std::string& raw, const std::string& cols,
@@ -2971,10 +3130,12 @@ static int integrate(const std::string& raw, const std::string& cols,
             auto scan = std::make_unique<OpenScanSink>(codes, 0, hints);
             fused_emit = std::make_unique<RangeEmitSession>(g, ranges[g], carry_in[g],
                 codes, ccodes, sa_stride, full, raw, cols + "/histogram", outdir,
-                full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+                full.enabled ? full_carries[g] : GroupCarry(), codes.n,
+                e.emit->text, e.emit->n);
             FusedCollector collector{*scan, fused_emit->sink, 0};
             u64 jobs = 0, rows = 0;
-            scan_range_rows(e, ranges[g], ranges[g].prev_in, collector, jobs, rows);
+            const bool side = full.enabled && row_sideband_enabled();
+            scan_range_rows(e, ranges[g], ranges[g].prev_in, collector, jobs, rows, nullptr, side);
             scan->finish();
             wr.sc = std::move(scan->out); wr.open_run = scan->open_run;
             wr.have_open = scan->have_open; wr.rows = scan->rows;
@@ -3106,11 +3267,12 @@ static int integrate(const std::string& raw, const std::string& cols,
                 st.tail_bytes += fused_emit->art.tail_bytes;
                 st.group_bytes += fused_emit->art.group_bytes;
                 std::fprintf(stderr,
-                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=0 context_lookup=direct\n",
+                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=0 context_lookup=%s\n",
                     (unsigned long long)g,
                     (unsigned long long)fused_emit->art.chi_bytes,
                     (unsigned long long)fused_emit->art.tail_bytes,
-                    (unsigned long long)fused_emit->art.group_bytes);
+                    (unsigned long long)fused_emit->art.group_bytes,
+                    row_sideband_enabled() ? "sideband" : "direct");
             }
             fragments.push_back(std::move(fused_frag));
         }
@@ -3195,10 +3357,11 @@ static int integrate(const std::string& raw, const std::string& cols,
             if (full.enabled) {
                 full_ranges[g] = std::move(emitted[g].artifact);
                 std::fprintf(stderr,
-                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=direct\n",
+                    "BOUNDARY_FULL_RANGE g=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f context_lookup=%s\n",
                     (unsigned long long)g, (unsigned long long)emitted[g].chi_bytes,
                     (unsigned long long)emitted[g].tail_bytes,
-                    (unsigned long long)emitted[g].group_bytes, emitted[g].wall);
+                    (unsigned long long)emitted[g].group_bytes, emitted[g].wall,
+                    row_sideband_enabled() ? "sideband" : "direct");
             }
             const std::string fp = outdir + "/fragments/frag." + num(g);
             emitted[g].frag.write(fp);
@@ -3338,12 +3501,14 @@ static int integrate(const std::string& raw, const std::string& cols,
         std::fprintf(stderr,
             "BOUNDARY_FULL_PASS ranges=%llu bytes=%llu canonical_cmp=%d chi_bytes=%llu "
             "tail_bytes=%llu group_bytes=%llu fold_s=%.6f full_s=%.6f "
-            "context_lookup=direct context_solution=INCOMPLETE\n",
+            "context_lookup=%s context_solution=%s\n",
             (unsigned long long)range_count,
             (unsigned long long)std::filesystem::file_size(full_index),
             int(full_same), (unsigned long long)st.chi_bytes,
             (unsigned long long)st.tail_bytes, (unsigned long long)st.group_bytes,
-            st.fold_s, st.full_s);
+            st.fold_s, st.full_s,
+            row_sideband_enabled() ? "sideband" : "direct",
+            row_sideband_enabled() ? "sideband_exact" : "INCOMPLETE");
     }
     const double wall = now_s() - t_begin;
     if (fused) std::fprintf(stderr,

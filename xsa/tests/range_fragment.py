@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Journaled boundary-fragment range-native mode: exact output + fail-closed resume.
+
+Usage: range_fragment.py XSA [--raw RAW --map MAP --columns DIR]
+       (invokes the hidden xsa build --pfp --range-native-internal --range-native-fragments mode)
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import tempfile
+
+PIN_100M = "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+SIZE_100M = 91_598_584
+DEFAULT_INPUTS = "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs"
+DEFAULT_COLUMNS = "/tmp/range-summary-100m/columns"
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while b := f.read(1 << 20):
+            h.update(b)
+    return h.hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("xsa", type=Path)
+    ap.add_argument("--raw", type=Path, default=Path(DEFAULT_INPUTS) / "raw")
+    ap.add_argument("--map", dest="docs_map", type=Path, default=Path(DEFAULT_INPUTS) / "map")
+    ap.add_argument("--columns", type=Path, default=Path(DEFAULT_COLUMNS))
+    ap.add_argument("--work", type=Path)
+    ap.add_argument("--groups", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--lanes", type=int, default=4)
+    ap.add_argument("--target", type=int, default=1_000_000)
+    ap.add_argument("--grant", default=str(1 << 30))
+    ap.add_argument("--cap", default=str(1 << 30))
+    ap.add_argument("--expected-sha", default=PIN_100M)
+    ap.add_argument("--expected-size", type=int, default=SIZE_100M)
+    ap.add_argument("--reuse", action="store_true")
+    ap.add_argument("--evidence", type=Path)
+    a = ap.parse_args()
+    xsa = a.xsa.resolve()
+    assert xsa.is_file(), xsa
+    evidence = a.evidence
+    if evidence:
+        if evidence.exists():
+            shutil.rmtree(evidence)
+        evidence.mkdir(parents=True)
+    checks = []
+    def record(name, p):
+        if evidence:
+            (evidence / (name + ".stderr")).write_text(p.stderr)
+        checks.append({"check": name, "refused": p.returncode != 0,
+                       "path_named": "range-fragment" in p.stderr})
+    tmp = None
+    if a.work:
+        work = a.work
+        if not a.reuse and work.exists():
+            shutil.rmtree(work)
+        work.mkdir(parents=True, exist_ok=True)
+    else:
+        tmp = Path(tempfile.mkdtemp(prefix="xsa-range-fragment-"))
+        work = tmp
+    common = [xsa, "build", "--pfp", a.raw, "--docs-map", a.docs_map,
+              "--range-native-internal", a.columns,
+              "--range-native-work", work, "--range-native-fragments",
+              "--range-native-groups", str(a.groups),
+              "--range-native-workers", str(a.workers),
+              "--range-native-expand-lanes", str(a.lanes),
+              "--range-native-target", str(a.target),
+              "--range-native-grant", str(a.grant), "--range-native-cap", str(a.cap)]
+    if not a.reuse:
+        cmd = [*common, "--expected-sha", a.expected_sha,
+               "--expected-size", str(a.expected_size)]
+        p = sp.run([str(x) for x in cmd], capture_output=True, text=True, timeout=3600)
+        assert p.returncode == 0, p.stderr[-8000:]
+        assert "RANGE_FRAG_DONE" in p.stdout, p.stdout[-2000:]
+    base = work / "range-fragment"
+    journal = base / "journal.json"
+    assert journal.is_file(), journal
+    index = base / "index"
+    assert index.stat().st_size == a.expected_size
+    assert sha(index) == a.expected_sha
+    for g in range(a.groups):
+        ctx = (base / "full" / f"range.{g}" / "context.stderr").read_text()
+        assert "SIDEBAND_TIME" in ctx and "text_at_calls=0" in ctx, (g, ctx[-2000:])
+    resume_common = [*common, "--range-native-resume",
+                     "--expected-sha", a.expected_sha,
+                     "--expected-size", str(a.expected_size)]
+
+    def resume(ok=False, extra=()):
+        p = sp.run([str(x) for x in [*resume_common, *extra]],
+                   capture_output=True, text=True, timeout=900)
+        if ok:
+            assert p.returncode == 0, p.stderr[-8000:]
+        else:
+            assert p.returncode != 0, (p.stdout[-2000:], p.stderr[-2000:])
+        return p
+
+    def check_no_rows():
+        assert not list(work.rglob("rows.*")), "row spool appeared"
+        assert not list(work.rglob("sideband.*")), "sideband appeared"
+        assert not list(work.rglob("*.transport")), "transport appeared"
+        assert not list(work.rglob("*.runs")), "runs appeared"
+        names = {p.name for p in work.rglob("*") if p.is_file()}
+        assert not any("row" in n.lower() and n not in {"range-fragment"} for n in names), names
+
+    plan = base / "range-plan.txt"
+    wires = [base / "wires" / f"local.{g}" for g in range(a.groups)]
+    carries = [base / "carries" / f"carry.{g}" for g in range(a.groups)]
+    fulls = [base / "carries" / f"full.{g}" for g in range(a.groups)]
+    ranges = base / "ranges.txt"
+    frags = [base / "fragments" / f"frag.{g}" for g in range(a.groups)]
+    groups = [base / "full" / f"range.{g}" / "group" for g in range(a.groups)]
+
+    def refused_named(p, needle):
+        err = p.stderr
+        assert "range-fragment resume refused" in err, err[-4000:]
+        low = err.lower()
+        for n in needle:
+            assert n.lower() in low, (n, err[-4000:])
+        check_no_rows()
+
+    def mutate_restore(path, data, check, restore=True):
+        saved = path.read_bytes()
+        try:
+            path.write_bytes(data)
+            p = resume()
+            check(p, path)
+            if restore:
+                assert path.read_bytes() == data, f"{path} was silently rebuilt"
+        finally:
+            if restore:
+                path.write_bytes(saved)
+
+    saved = plan.read_bytes()
+    for label, data, needle in [
+        ("corrupt", bytes([saved[0] ^ 1]) + saved[1:], "sha"),
+        ("truncated", saved[: len(saved) // 2], "size"),
+        ("trailing", saved + b"junk", "size"),
+    ]:
+        def check(p, path, needle=needle):
+            record("plan-" + label, p)
+            refused_named(p, ["range-plan.txt", needle])
+        mutate_restore(plan, data, check)
+    saved_plan = plan.read_bytes()
+    plan.unlink()
+    p = resume()
+    record("plan-missing", p)
+    refused_named(p, ["range-plan.txt"])
+    plan.write_bytes(saved_plan)
+
+    for g in (0, a.groups // 2, a.groups - 1):
+        wire = wires[g]
+        saved_w = wire.read_bytes()
+        mutate_restore(wire, bytes([saved_w[0] ^ 1]) + saved_w[1:],
+                       lambda p, path, g=g: (record(f"wires-{g}-corrupt", p),
+                                             refused_named(p, ["Wires", f"local.{g}"]))[1])
+        mutate_restore(wire, saved_w[:100],
+                       lambda p, path, g=g: (record(f"wires-{g}-truncated", p),
+                                             refused_named(p, ["Wires", f"local.{g}"]))[1])
+        wire.unlink()
+        p = resume()
+        record(f"wires-{g}-missing", p)
+        refused_named(p, ["Wires", f"local.{g}"])
+        wire.write_bytes(saved_w)
+
+    for g in (0, a.groups - 1):
+        carry = carries[g]
+        saved_c = carry.read_bytes()
+        mutate_restore(carry, bytes([saved_c[0] ^ 1]) + saved_c[1:],
+                       lambda p, path, g=g: (record(f"carry-{g}-corrupt", p),
+                                             refused_named(p, ["Wires", f"carry.{g}"]))[1])
+        full = fulls[g]
+        saved_f = full.read_bytes()
+        mutate_restore(full, bytes([saved_f[0] ^ 1]) + saved_f[1:],
+                       lambda p, path, g=g: (record(f"fullcarry-{g}-corrupt", p),
+                                             refused_named(p, ["Wires", f"full.{g}"]))[1])
+
+    ranges_saved = ranges.read_bytes()
+    mutate_restore(ranges, bytes([ranges_saved[0] ^ 1]) + ranges_saved[1:],
+                   lambda p, path: (record("ranges-corrupt", p),
+                                    refused_named(p, ["Wires ranges"]))[1])
+
+    victim = frags[-1]
+    saved_frag = victim.read_bytes()
+    victim.write_bytes(bytes([saved_frag[0] ^ 1]) + saved_frag[1:])
+    p = resume()
+    record("group-fragment-corrupt", p)
+    refused_named(p, [f"group {a.groups - 1} fragment", victim.name])
+    assert victim.read_bytes() != saved_frag, "corrupt fragment was silently rebuilt"
+    victim.write_bytes(saved_frag)
+    victim.unlink()
+    p = resume()
+    record("group-fragment-missing", p)
+    refused_named(p, [f"group {a.groups - 1} fragment", victim.name])
+    victim.write_bytes(saved_frag)
+
+    victim = groups[-1]
+    saved_group = victim.read_bytes()
+    victim.write_bytes(bytes([saved_group[0] ^ 1]) + saved_group[1:])
+    p = resume()
+    record("group-corrupt", p)
+    refused_named(p, [f"group {a.groups - 1} group", "group"])
+    assert victim.read_bytes() != saved_group, "corrupt group was silently rebuilt"
+    victim.write_bytes(saved_group)
+    victim.unlink()
+    p = resume()
+    record("group-missing", p)
+    refused_named(p, [f"group {a.groups - 1} group", "group"])
+    victim.write_bytes(saved_group)
+
+    trailer = base / "trailer"
+    trailer_saved = trailer.read_bytes()
+    mutate_restore(trailer, bytes([trailer_saved[0] ^ 1]) + trailer_saved[1:],
+                   lambda p, path: (record("trailer-corrupt", p),
+                                    refused_named(p, ["trailer"]))[1])
+    trail_bad = trailer_saved[: len(trailer_saved) // 2]
+    mutate_restore(trailer, trail_bad,
+                   lambda p, path: (record("trailer-truncated", p),
+                                    refused_named(p, ["trailer"]))[1])
+    trailer.unlink()
+    p = resume()
+    record("trailer-missing", p)
+    refused_named(p, ["trailer"])
+    trailer.write_bytes(trailer_saved)
+
+    index_saved = index.read_bytes()
+    index.write_bytes(bytes([index_saved[0] ^ 1]) + index_saved[1:])
+    p = resume()
+    record("index-corrupt", p)
+    refused_named(p, ["index", "sha"])
+    index.write_bytes(index_saved)
+    index.unlink()
+    p = resume()
+    record("index-missing", p)
+    refused_named(p, ["index"])
+    index.write_bytes(index_saved)
+    check_no_rows()
+
+    j_saved = journal.read_bytes()
+    journal.write_bytes(j_saved[: len(j_saved) // 2])
+    p = resume()
+    record("journal-truncated", p)
+    refused_named(p, ["journal"])
+    journal.write_bytes(j_saved)
+    check_no_rows()
+
+    before = {p: (p.stat().st_mtime_ns, sha(p))
+              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+    p = resume(ok=True)
+    if evidence:
+        (evidence / "validated-resume.stdout").write_text(p.stdout)
+        (evidence / "validated-resume.stderr").write_text(p.stderr)
+    assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
+    after = {p: (p.stat().st_mtime_ns, sha(p))
+             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+    assert before == after, "resume rewrote validated artifacts"
+    assert sha(index) == a.expected_sha
+    check_no_rows()
+    if evidence:
+        (evidence / "summary.json").write_text(json.dumps({
+            "result": "pass", "expected_sha256": a.expected_sha,
+            "expected_bytes": a.expected_size, "groups": a.groups,
+            "checks": checks}, indent=2) + "\n")
+    print(f"PASS range-fragment journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/journal")
+    if tmp:
+        shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    main()
