@@ -4857,6 +4857,10 @@ struct ContainerOut {
     durable_piece::Sha256 memberSha;
     bool resume = false;
     bool hashDiagnostics = true; // unnecessary for the fresh ordered-row path
+    // Optional wall instrumentation for the assembly writer (profile=false elsewhere).
+    bool profile = false;
+    double prof_pwrite_s = 0, prof_crc_s = 0, prof_fsync_s = 0, prof_hash_s = 0, prof_finish_s = 0;
+    uint64_t prof_write_calls = 0, prof_write_bytes = 0;
     std::string m1ShaHex() const { durable_piece::Sha256 t = memberSha; return t.finish(); }
     uint64_t headerBytes() const { return streaming ? 64 : 64 + 40 * uint64_t(count); }
     // RESUME: reopen the retained .partial for append instead of creating it.
@@ -4932,8 +4936,16 @@ struct ContainerOut {
     void append(const void* p, size_t z) {
         pf_check(streamIdx >= 0, "container append without a streaming member");
         auto& m = ms.at(size_t(streamIdx));
+        double t0 = profile ? tnow() : 0;
         pf_pwrite_full_or_seek(fd, (const unsigned char*)p, z, m.offset + m.bytes);
+        if (profile) {
+            double t1 = tnow(); prof_pwrite_s += t1 - t0; t0 = t1;
+        }
         m.bytes += z; m.checksum = crc(m.checksum, (const unsigned char*)p, z);
+        if (profile) {
+            double t1 = tnow(); prof_crc_s += t1 - t0;
+            ++prof_write_calls; prof_write_bytes += z;
+        }
         if (hashDiagnostics && streaming && int64_t(ms.size()) > streamIdx) memberSha.update(p, z);
         extent = std::max(extent, m.offset + m.bytes);
         unsynced += z;
@@ -4968,9 +4980,15 @@ struct ContainerOut {
     void write(const void* p, size_t z) {
         auto& m = ms.back();
         const unsigned char* q = (const unsigned char*)p;
+        double t0 = profile ? tnow() : 0;
         pf_pwrite_full_or_seek(fd, q, z, m.offset + m.bytes);
+        if (profile) { double t1 = tnow(); prof_pwrite_s += t1 - t0; t0 = t1; }
         m.bytes += z;
         m.checksum = crc(m.checksum, q, z);
+        if (profile) {
+            double t1 = tnow(); prof_crc_s += t1 - t0;
+            ++prof_write_calls; prof_write_bytes += z;
+        }
     }
     void num(uint64_t v, unsigned w = 8) {
         unsigned char b[8]{};
@@ -4978,6 +4996,7 @@ struct ContainerOut {
         write(b, w);
     }
     void finish(uint64_t n, uint64_t k, uint64_t r, uint64_t flags) {
+        const double t_finish0 = profile ? tnow() : 0;
         std::sort(ms.begin(), ms.end(), [](const sxi::Member& a, const sxi::Member& b) { return a.id < b.id; });
         uint64_t membersEnd = 0;
         for (auto& m : ms) membersEnd = std::max(membersEnd, m.offset + m.bytes);
@@ -5019,10 +5038,14 @@ struct ContainerOut {
             pf_pwrite_full_or_seek(fd, h.data(), h.size(), 0);
         }
         pf_check(fsync(fd) == 0, "fsync container");
+        if (profile) {
+            prof_fsync_s += tnow() - t_finish0;
+        }
         if (streaming && hashDiagnostics) {
             // CONTAINER_FINAL: the published object's size and digest, measured
             // on the bytes that are now durable. Sequential read-back; this is
             // the only pass over the finished object.
+            const double h0 = profile ? tnow() : 0;
             durable_piece::Sha256 sha;
             std::array<uint8_t, 1 << 20> buf{};
             for (uint64_t pos = 0; pos < length;) {
@@ -5030,6 +5053,7 @@ struct ContainerOut {
                 pf_pread_full(fd, buf.data(), z, pos, "container hash read-back");
                 sha.update(buf.data(), z); pos += z;
             }
+            if (profile) prof_hash_s += tnow() - h0;
             fprintf(stderr, "CONTAINER_FINAL bytes=%llu sha256=%s members=%zu\n",
                     (unsigned long long)length, sha.finish().c_str(), ms.size());
         }
@@ -5049,6 +5073,14 @@ struct ContainerOut {
         finish_spool::syncdir(std::filesystem::path(path).parent_path().empty()?".":std::filesystem::path(path).parent_path().string());
         pf_check(::unlink(temp.c_str()) == 0, "unlink container partial");
         done = true;
+        if (profile) {
+            prof_finish_s = tnow() - t_finish0;
+            fprintf(stderr,
+                "CONTAINER_PROFILE write_calls=%llu write_bytes=%llu pwrite_s=%.6f "
+                "crc_s=%.6f fsync_s=%.6f hash_s=%.6f finish_s=%.6f\n",
+                (unsigned long long)prof_write_calls, (unsigned long long)prof_write_bytes,
+                prof_pwrite_s, prof_crc_s, prof_fsync_s, prof_hash_s, prof_finish_s);
+        }
         fprintf(stderr, "SXI2_PASS bytes=%llu lite=1 members=%zu\n", (unsigned long long)length, ms.size());
     }
 };

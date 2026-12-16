@@ -13,6 +13,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
+use std::time::Instant;
 
 const FORMAT: &str = "xsa-range-fragment-v1";
 
@@ -657,9 +658,12 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     if let Some(record) = journal.get("index") {
         verify_record(record, &layout.output, "index")?;
         if let (Some(sha), Some(size)) = (expected_sha, expected_size) {
-            let actual = sha256_file(&layout.output)?;
-            if actual != sha || fs::metadata(&layout.output)?.len() != size {
-                return Err(io_err("range-fragment resume refused: journaled index does not match canonical pin"));
+            // verify_record just proved the disk object equals this journal record;
+            // compare the recorded identity (no second full-file hash pass).
+            let stored_sha = record.get("sha256").and_then(Value::as_str).unwrap_or("");
+            let stored_bytes = record.get("bytes").and_then(Value::as_u64).unwrap_or(u64::MAX);
+            if stored_sha != sha || stored_bytes != size {
+                return Err(io_err("range-fragment resume refused: journaled index does not match canonical pin (sha/size)"));
             }
         }
         if record.get("basis_groups_sha256").and_then(Value::as_str) != Some(group_set_digest.as_str())
@@ -678,9 +682,14 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         .arg(cfg.lanes.to_string()).arg(&layout.ranges).arg(&layout.base)
         .arg(&tmp).arg(&layout.trailer);
     let (out, err) = layout.log("assemble");
+    let t_assemble = Instant::now();
     run_logged(cmd, &out, &err, "range-fragment container assembly")?;
+    let assemble_s = t_assemble.elapsed().as_secs_f64();
     let bytes = fs::metadata(&tmp)?.len();
+    let t_hash = Instant::now();
     let digest = sha256_file(&tmp)?;
+    let hash_s = t_hash.elapsed().as_secs_f64();
+    eprintln!("RANGE_FRAG_ASSEMBLE_HASH bytes={bytes} assemble_wall_s={assemble_s:.6} hash_wall_s={hash_s:.6}");
     if let Some(size) = expected_size {
         if bytes != size {
             let _ = fs::remove_file(&tmp);
@@ -697,7 +706,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     if let Some(parent) = layout.output.parent() {
         if let Ok(dir) = File::open(parent) { let _ = dir.sync_all(); }
     }
-    let mut record = file_info(&layout.output)?;
+    let mut record = json!({"path": &layout.output, "bytes": bytes, "sha256": digest});
     record["basis_groups_sha256"] = json!(group_set_digest);
     record["basis_trailer_sha256"] = json!(journal.get("trailer").and_then(|r| r.get("sha256")).and_then(Value::as_str).unwrap_or(""));
     journal["index"] = record;
