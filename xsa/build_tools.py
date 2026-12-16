@@ -130,6 +130,20 @@ run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/rows.cpp',
 # the xsa command supplies plan/wires/exec and keeps orchestration in Rust.
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/range_native.cpp',
     '-lcrypto', '-o', bundle/'range_native', env=env)
+# Boundary-fragment range executor: includes the exact finisher/row writer code
+# and the range-native planner; internal stage only, same build path.
+run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread',
+    '-I', repo/'bit6/pfp_ds_vendor', '-I', deps/'pfp_ds/include',
+    '-I', deps/'spdlog/include', '-I', deps/'gsacak',
+    '-I', deps/'teratools/src/include', '-I', deps/'sdsl/include',
+    '-I', work/'rpfbwt-build/_deps/divsufsort-build/include',
+    '-I', repo/'runtime', '-I', repo,
+    repo/'pfp/range_fragment.cpp',
+    work/'rpfbwt-build/gsacak64.o',
+    work/'rpfbwt-build/_deps/sdsl-build/lib/libsdsl.a',
+    work/'rpfbwt-build/_deps/divsufsort-build/lib/libdivsufsort.a',
+    work/'rpfbwt-build/_deps/divsufsort-build/lib/libdivsufsort64.a',
+    '-lcrypto', '-o', bundle/'range_fragment', env=env)
 # Pieces gate (check_pieces): C, no deps. Replaces the Python M2 checker
 # (struct.unpack over GB-scale columns, 58s at 100MB, RAM = full columns);
 # streams band-by-band so it stays O(band) at pile scale.

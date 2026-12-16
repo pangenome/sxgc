@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/xsa-frag-build6 build --pfp /tmp/raw1g --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map --range-native-internal /tmp/cols1g --range-native-work /tmp/xsa-frag-1g-e2e --range-native-fragments --range-native-groups 64 --range-native-workers 8 --range-native-expand-lanes 16 --range-native-target 10000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b --expected-size 846903896"
+	User time (seconds): 3790.15
+	System time (seconds): 119.55
+	Percent of CPU this job got: 1019%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 6:23.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20634924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 500138
+	Minor (reclaiming a frame) page faults: 24148842
+	Voluntary context switches: 1660044
+	Involuntary context switches: 8071
+	Swaps: 0
+	File system inputs: 1720
+	File system outputs: 31006152
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

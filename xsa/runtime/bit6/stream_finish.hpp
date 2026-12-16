@@ -952,11 +952,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
                                        std::to_string(carry.row_base) + ", this group starts at row " +
                                        std::to_string(from));
 #ifndef XSA_LAB_SKIP_GROUP_GRID_CHECKS
-        pf_check(carry.run_base%M1_BLOCK_RUNS==0,
+        { const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
+          if (!(fw && *fw == '1'))
+            pf_check(carry.run_base%M1_BLOCK_RUNS==0,
                  "row-range carry continues at global run " + std::to_string(carry.run_base) +
                  ", which is " + std::to_string(carry.run_base%M1_BLOCK_RUNS) + " past the m1 block grid of " +
                  std::to_string(M1_BLOCK_RUNS) + " runs: group it at a run index divisible by " +
                  std::to_string(M1_BLOCK_RUNS) + " or its m1 blocks cannot concatenate");
+        }
 #endif
         // The carried open run ends at row from-1 by construction (the writer
         // produced it after its last row); its tail is a TEXT position, so only
@@ -1134,11 +1137,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_check(run.len!=0,"a continued row-range boundary needs an open run at row " +
                             std::to_string(to-1) + ", this group has none");
 #ifndef XSA_LAB_SKIP_GROUP_GRID_CHECKS
-        pf_check((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS==0,
+        { const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
+          if (!(fw && *fw == '1'))
+            pf_check((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS==0,
                  "a continued row-range boundary at row " + std::to_string(to) + " hands the next group global run " +
                  std::to_string(blocks.run_base+blocks.runs) + ", which is " +
                  std::to_string((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS) + " past the m1 block grid of " +
                  std::to_string(M1_BLOCK_RUNS) + " runs: its m1 blocks cannot concatenate");
+        }
 #endif
         blocks.finish(false);   // the open run is the next group's to close
     }

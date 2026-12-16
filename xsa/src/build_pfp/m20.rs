@@ -5,6 +5,7 @@ use super::{ctx, forward::Prefix, Docs};
 use std::{
     fs::File,
     io::{self, BufReader, BufWriter, Read, Seek, Write},
+    os::unix::io::FromRawFd,
     path::Path,
     time::Instant,
 };
@@ -480,7 +481,19 @@ pub(super) fn sideband(
     rows: usize,
     path: &Path,
 ) -> io::Result<SidebandStats> {
-    let mut side = io::BufReader::with_capacity(1 << 20, File::open(path)?);
+    let side_file = match std::env::var_os("XSA_CTX_SIDEBAND_FD") {
+        Some(v) => {
+            let fd: i32 = v.to_string_lossy().parse().map_err(|_| {
+                io::Error::other("sideband: bad XSA_CTX_SIDEBAND_FD")
+            })?;
+            if fd < 0 {
+                return Err(io::Error::other("sideband: negative XSA_CTX_SIDEBAND_FD"));
+            }
+            unsafe { File::from_raw_fd(fd) }
+        }
+        None => File::open(path)?,
+    };
+    let mut side = io::BufReader::with_capacity(1 << 20, side_file);
     let mut header = [0u8; SIDEBAND_HEADER];
     side.read_exact(&mut header).map_err(|e| io::Error::new(e.kind(), format!("sideband: truncated header: {e}")))?;
     if &header[..8] != SIDEBAND_MAGIC {

@@ -25,6 +25,7 @@ mod agc_adapter;
 mod build;
 mod build_pfp;
 mod range_native;
+mod range_fragment;
 mod chain;
 mod scratchgov;
 mod bundle;
@@ -435,9 +436,14 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("{e:#}"))),
         Some("install") => return identity::install(&raw[1..]).unwrap_or_else(|e| die(&format!("{e:#}"))),
         Some("build") if raw.iter().any(|a| a == "--range-native-internal") => {
+            let fragments = raw.iter().any(|a| a == "--range-native-fragments");
             let args: Vec<String> = raw.into_iter()
                 .map(|a| a.into_string().unwrap_or_else(|_| die("arguments must be UTF-8")))
                 .collect();
+            if fragments {
+                return range_fragment::internal_build_command(&args[1..])
+                    .unwrap_or_else(|e| die(&format!("range-fragment internal: {e}")));
+            }
             return range_native::internal_build_command(&args[1..])
                 .unwrap_or_else(|e| die(&format!("range-native internal: {e}")));
         }

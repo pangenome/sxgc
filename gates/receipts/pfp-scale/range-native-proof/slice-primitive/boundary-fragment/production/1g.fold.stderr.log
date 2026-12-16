@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=64 merges=63 rows=1000000666 acc_bytes=100925264 acc_sha256=76b36cbc07a7c0086ac9f48776fe8dbac29e50efb3048b5f2a17df20fac31396
+RANGE_FOLD tails=64 out=/tmp/xsa-frag-1g-e2e/range-fragment/trailer bytes=53306768

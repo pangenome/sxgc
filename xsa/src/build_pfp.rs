@@ -3595,6 +3595,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if a.bands > 1 && !route_changed && journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k,v)| (k=="shards" || k=="bands") && v==&a.bands.to_string())) {
         for p in &shard_files { emit_ins.push((p.clone(),sha256_file(p)?)); }
     }
+    let use_range_fragments = std::env::var_os("XSA_BUILD_RANGE_FRAGMENTS").is_some()
+        && a.bands == 1 && a.scanners.is_none();
+    if use_range_fragments {
+        emit_params.push(("range_native".into(), "fragments".into()));
+        emit_params.push(("m20_lookups".into(), "sideband".into()));
+    }
     let emit_ok = if route_changed || (journal.last(emit_name).is_none() && !index.exists()) { false }
         else { journal.adopt(emit_name, &emit_ins, &emit_out, &emit_params)? };
     if fused && emit_ok {
@@ -3604,6 +3610,42 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
     if !emit_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, vocab_bytes)?; }
+        if use_range_fragments {
+            let work = tmp.join("range-fragment-work");
+            let groups = std::env::var("XSA_RANGE_FRAGMENT_GROUPS").ok()
+                .and_then(|v| v.parse::<u64>().ok()).unwrap_or(64);
+            let lanes = std::env::var("XSA_RANGE_FRAGMENT_LANES").ok()
+                .and_then(|v| v.parse::<u64>().ok()).unwrap_or(16);
+            let grant_bytes = std::env::var("XSA_RANGE_FRAGMENT_GRANT").ok()
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or_else(|| grant.at("emit").min(1u64 << 30));
+            let workers_n = workers.parse::<u64>().unwrap_or(8);
+            let mut rf: Vec<String> = vec![
+                "--pfp".into(), raw.to_string_lossy().into_owned(),
+                "--docs-map".into(), docs_map.to_string_lossy().into_owned(),
+                "--range-native-internal".into(), cols.to_string_lossy().into_owned(),
+                "--range-native-work".into(), work.to_string_lossy().into_owned(),
+                "--range-native-fragments".into(),
+                "--range-native-groups".into(), groups.to_string(),
+                "--range-native-workers".into(), workers_n.to_string(),
+                "--range-native-expand-lanes".into(), lanes.to_string(),
+                "--range-native-grant".into(), grant_bytes.to_string(),
+                "--range-native-cap".into(), grant_bytes.to_string(),
+                "-o".into(), index.to_string_lossy().into_owned(),
+                "--allow-unpinned".into(),
+            ];
+            if let Ok(v) = std::env::var("XSA_RANGE_FRAGMENT_TARGET") {
+                if let Ok(n) = v.parse::<u64>() {
+                    rf.push("--range-native-target".into());
+                    rf.push(n.to_string());
+                }
+            }
+            if work.join("range-fragment/journal.json").exists() {
+                rf.push("--range-native-resume".into());
+            }
+            crate::range_fragment::internal_build_command(&rf)
+                .map_err(|e| Fail::Run(format!("range-fragment: {e}")))?;
+        } else {
         if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }
         if m20_mode == m20::Mode::Bucket {
             let workspace = m20::workspace(n as usize + 1) as u64;
@@ -3726,6 +3768,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             }
             phases.run(emit_name, &pipeline)?;
             fs::remove_file(&witness_budget).map_err(|e| format!("{}: {e}", witness_budget.display()))?;
+        }
         }
         if let Some(tsv) = names {
             crate::docnames::append(&index, &names_path, &tsv)?;
@@ -4067,9 +4110,15 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         left = 0;
         (c.read_s, c.bucket_s + c.replay_s, c.write_s)
     } else if mode == m20::Mode::Sideband {
+        let fd_env = std::env::var_os("XSA_CTX_SIDEBAND_FD");
         let path = std::env::var_os("XSA_CTX_SIDEBAND")
-            .or_else(|| std::env::var_os("XSA_PFP_SIDEBAND"))
-            .ok_or_else(|| io::Error::other("sideband requires XSA_CTX_SIDEBAND or XSA_PFP_SIDEBAND"))?;
+            .or_else(|| std::env::var_os("XSA_PFP_SIDEBAND"));
+        if path.is_none() && fd_env.is_none() {
+            return Err(io::Error::other(
+                "sideband requires XSA_CTX_SIDEBAND_FD, XSA_CTX_SIDEBAND or XSA_PFP_SIDEBAND",
+            ));
+        }
+        let path = path.unwrap_or_else(|| std::ffi::OsString::new());
         let s = m20::sideband(
             &mut input,
             &mut output,
