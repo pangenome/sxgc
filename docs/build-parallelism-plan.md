@@ -1,8 +1,8 @@
 # SXGC build parallelism workstream
 
-**Status:** active. One workstream: make the one `xsa build` range-native path
-Pile-ready in parallelism and memory. Non-SXGC DMs are disposition-only and do
-not become implementation work.
+**Status:** M1 accepted; M2 active. One workstream: make the one `xsa build`
+range-native path Pile-ready in parallelism and memory. Non-SXGC DMs route to
+the Emender liaison worker and do not become implementation work.
 
 ## Baseline (main 53716152)
 
@@ -27,8 +27,15 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 ## Ordered milestones
 
-1. **M1 - one Route build.** Remove repeated Route construction across plan,
-   Wires, and replay; measure route_s and total wall; exact 100 MB/1 GB/10 GB.
+1. **M1 - one Route build (DONE, commit `17517542`).** Long-lived compiled
+   helper session reuses one Engine/View/Route across plan/Wires/replay; Rust
+   keeps journal/adoption/refusal ownership. Also fixed latent `SidePump`
+   thread/member construction race and added test timeouts. Exact 100 MB
+   (`ee8d83b1...`) and 1 GB (`5aa10bac...`); 64/64 sideband contexts; no spool;
+   same-host 100 MB wall 35.33 -> 29.21 s, 1 GB 400.93 -> 333.63 s; Route
+   payload builds 3 -> 1; paired evidence in
+   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m1-one-route/`.
+   Open: independent 10 GB exact confirmation after merge.
 2. **M2 - streaming parallel assembly.** Instrument assembly substages; remove
    corpus-sized anonymous vectors; parallel/fuse chi union + m5 bitstream;
    stream m1/m13 and avoid duplicate materialization; exact gates.
