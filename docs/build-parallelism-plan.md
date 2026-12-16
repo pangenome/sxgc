@@ -35,7 +35,9 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    same-host 100 MB wall 35.33 -> 29.21 s, 1 GB 400.93 -> 333.63 s; Route
    payload builds 3 -> 1; paired evidence in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m1-one-route/`.
-   Open: independent 10 GB exact confirmation after merge.
+   Independent post-merge 10 GB exact confirmation passed: pin `5f133df3...`,
+   7,780,454,408 B, `cmp_rc=0`, 64/64 sideband contexts, one Route build
+   246.48 s, wall 41:57.56 vs baseline 46:30.17 (-272.61 s, -9.8%).
 2. **M2 - streaming parallel assembly.** Instrument assembly substages; remove
    corpus-sized anonymous vectors; parallel/fuse chi union + m5 bitstream;
    stream m1/m13 and avoid duplicate materialization; exact gates.

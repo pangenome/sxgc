@@ -111,3 +111,17 @@ unlinked scratch fd, ~12 GB) is now retained across stages rather than written
 and unlinked three times, so peak scratch extent is unchanged and disk writes
 fall.  One-route process max RSS at 100 MB and 1 GB is equal to baseline within
 0.11%.
+
+## Independent 10 GB confirmation (post-merge main)
+
+Fresh scratch `/tmp/xsa-frag-10g-m1`, binary built from merged main source
+(`RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=246.481147 cpu_s=3472.146272
+maxrss_kib=26497016`; one `PFP_PAYLOAD path=`), same geometry (64 groups,
+32 workers, 32 lanes, target 50M, grant/cap 4 GiB), run concurrently with M2
+worker development builds (load before 9.36/11.88/15.76, after
+12.58/19.42/25.22). Exact pin `5f133df3...`, 7,780,454,408 B, `cmp_rc=0`;
+64/64 contexts `text_at_calls=0`; no rows/sideband/transport/runs files.
+GNU time wall **41:57.56** (2517.56 s) vs baseline receipt 46:30.17
+(2790.17 s), **-272.61 s (-9.8%)**; user 49,165.59 s vs 50,852.91 s; max RSS
+166,397,800 KiB vs 166,720,056 KiB. Combined session helper wall 2193.585 s
+(route 246.48 s once); assembly 212.244 s.
