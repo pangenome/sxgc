@@ -104,3 +104,44 @@ Validated one-command 100 MB exact build (fresh scratch): output SHA
 `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c`,
 91,598,584 B, byte-identical (`cmp_rc=0`) to the canonical container; no rows
 files in scratch.  The sideband context path is used (`text_at_calls=0`).
+
+## Streaming final assembly (M2)
+
+`assemble-native` streams the final container instead of retaining the
+corpus-sized m1 payload/directory, m11/m12/m13 vectors or a merged chi position
+array:
+
+- **m1.** Fragments are read sequentially with a bounded buffer and a single
+  pass over each file (preserving the fragment FNV check).  Canonical blocks
+  are encoded by a bounded fixed-ring block pool and drained strictly in block
+  order; payload bytes are appended directly to the streaming m1 member in
+  8 MiB batches and only the 16 B/block directory spills to an unlinked temp
+  before being copied to its member.
+- **m13.** The ingest pass validates and counts every sample in range (global
+  run) order and collects only the level-2 table; no per-symbol sample vectors
+  or global sorts are retained.  Once the directory header/counts/l2 table is
+  written, fragment m13 slices are re-read in parallel and each entry is
+  pwritten directly into its final member offset with per-segment CRC
+  combination.
+- **m11/m12.** Streamed from the journaled fragment m11/m12 slices in range
+  order (the grid/order checks are asserted instead of sorting).
+- **m5/chi union.** The chi fragments are either sorted in memory (when the raw
+  union fits the grant) or into unlinked external chunk runs; a parallel count
+  merge computes each position range's distinct count and the starting global
+  index/cursor, then a second parallel merge encodes low/high Elias-Fano bit
+  slices directly into the preallocated m5 member (byte-boundary partials are
+  merged once).  The replay-array temp and the high-bit temp are gone; the
+  member CRC is combined from the per-range segment CRCs.
+- **context trailer.** The fold trailer is read and written as a streamed file
+  region (m20/m15), not loaded whole.
+- **CRC/final hash.** `sxi::crc` is slice-by-16 with a `crc_combine` helper for
+  parallel segment CRCs (same CRC-32 state); the Rust coordinator hashes the
+  output once (the second full-file hash after rename and the duplicate resume
+  pin hash are removed).
+
+Assembly instrumentation is emitted in `logs/assemble.stderr`:
+`BOUNDARY_CONCAT_PROFILE`, `BOUNDARY_ASSEMBLE_PROFILE`, `CONTAINER_PROFILE`,
+`XSA_CHI_UNION_*`, `BOUNDARY_FULL_M5` and `BOUNDARY_FULL_CONTAINER_WRITTEN`;
+the coordinator logs `RANGE_FRAG_ASSEMBLE_HASH bytes=… assemble_wall_s=…
+hash_wall_s=…` after hashing.  See
+`gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.

@@ -99,6 +99,12 @@ def main():
         assert stages_log.is_file(), stages_log
         route_builds = stages_log.read_text().count("RANGE_FRAG_ROUTE_BUILD builds=1")
         assert route_builds == 1, f"expected one Route build, saw {route_builds}"
+        assemble_log = (base / "logs" / "assemble.stderr").read_text()
+        for token in ("BOUNDARY_CONCAT_PROFILE", "BOUNDARY_ASSEMBLE_PROFILE",
+                      "CONTAINER_PROFILE", "XSA_CHI_UNION_SORTED",
+                      "BOUNDARY_FULL_M5", "BOUNDARY_FULL_CONTAINER_WRITTEN"):
+            assert token in assemble_log, (token, assemble_log[-2000:])
+        assert "RANGE_FRAG_ASSEMBLE_HASH" in p.stderr and "hash_wall_s=" in p.stderr, p.stderr[-2000:]
     stage_log_saved = stages_log.read_bytes() if stages_log.is_file() else None
     resume_common = [*common, "--range-native-resume",
                      "--expected-sha", a.expected_sha,

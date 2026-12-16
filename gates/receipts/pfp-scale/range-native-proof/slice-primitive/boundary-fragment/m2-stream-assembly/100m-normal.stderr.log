@@ -1,0 +1,41 @@
+RANGE_FRAG_PLAN path=/tmp/m2-normal-100m/.xsa-pfp-7098f3e37aff24a3/range-fragment-work/range-fragment/range-plan.txt sha256=42642cb89bde4506d740951a8a0b13682d45336538962b153bb8ff98ba18c61f
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=1.581386 hash_wall_s=0.084089
+	Command being timed: "env XSA_BUILD_RANGE_FRAGMENTS=1 XSA_RANGE_FRAGMENT_GROUPS=16 XSA_RANGE_FRAGMENT_LANES=16 XSA_RANGE_FRAGMENT_TARGET=1000000 XSA_RANGE_FRAGMENT_GRANT=1073741824 xsa/target/release/xsa build --pfp /tmp/raw100 --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /tmp/m2-normal-100m -o /tmp/m2-normal-100m/index"
+	User time (seconds): 273.78
+	System time (seconds): 31.68
+	Percent of CPU this job got: 945%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:32.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 16183756
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 18235
+	Minor (reclaiming a frame) page faults: 8137773
+	Voluntary context switches: 197802
+	Involuntary context switches: 726
+	Swaps: 0
+	File system inputs: 234304
+	File system outputs: 2037152
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
