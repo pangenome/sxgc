@@ -1,0 +1,1007 @@
+{
+ "schema": "sxgc-arch-b-a10-depth-sample-v1",
+ "created_utc": "2026-12-16T22:30:00Z",
+ "description": "Pre-declared A10 depth-1..16 stratified sample for Architecture B token-space parity; expected values read-only from the frozen Tier-2 lazy oracle.",
+ "selection_rule": [
+  "Deterministic doc-grid windows from the A10 Tier-1 per-document table and 17-bit token stream (read-only).",
+  "End windows end at document content_end (SEP-next stratum); mid windows follow content tokens.",
+  "Rare single-token candidates chosen from longest-spelling bound-vocabulary tokens with oracle support 1..20 and histogram<=8.",
+  "Synthetic off-corpus patterns [100277, 100276, ..., ] depth 1..16 confirmed OFF_CORPUS by the frozen oracle.",
+  "Byte width measured by byte-space xsa query --count only for economic selection; selection frozen before token-view parity."
+ ],
+ "frozen_oracle": {
+  "a10_tier2_manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+  "a10_tier2_manifest_sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+  "a10_tier1_manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+  "a10_tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+  "container_path": "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+  "container_sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+  "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+ },
+ "entries": [
+  {
+   "depth": 1,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 7,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 2,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 22,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 3,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 37,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 4,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 51,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 5,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 65,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 6,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 79,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 7,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 93,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 8,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 107,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 9,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 121,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 10,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 135,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 11,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 149,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 12,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 163,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 13,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 173,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 14,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 185,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 15,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264,
+    100263
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 201,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 16,
+   "stratum": "off_corpus_synthetic",
+   "kind": "synthetic",
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264,
+    100263,
+    100262
+   ],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_histogram_raw": {},
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "byte_spelling_len": 220,
+   "byte_interval_width": 0,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 1,
+   "stratum": "content_next_rare_token_fork",
+   "kind": "rare_token",
+   "pattern": [
+    84057
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 17,
+   "expected_histogram_raw": {
+    "1021": 15,
+    "15044": 1,
+    "83546": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 17,
+   "byte_spelling_len": 23,
+   "byte_interval_width": 17,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 1,
+   "stratum": "content_next_rare_token_forced",
+   "kind": "rare_token",
+   "pattern": [
+    73303
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 5,
+   "expected_histogram_raw": {
+    "10127": 5
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 5,
+   "byte_spelling_len": 40,
+   "byte_interval_width": 5,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 2,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    60,
+    30058
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 9,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 3,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    15,
+    60,
+    30058
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 10,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 4,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 11,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 5,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 12,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 6,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 17,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 7,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 19,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 8,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 21,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 9,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 24,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 10,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 25,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 11,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 27,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 12,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 29,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 13,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 36,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 14,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 42,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 15,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    856,
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 45,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 16,
+   "stratum": "sep_next_doc_end_window",
+   "kind": "doc_end",
+   "pattern": [
+    323,
+    856,
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "100278": 1
+   },
+   "expected_sep_count": 1,
+   "expected_content_support": 0,
+   "byte_spelling_len": 49,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 3,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    19465,
+    61086,
+    1253
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 8,
+   "expected_histogram_raw": {
+    "387": 2,
+    "617": 2,
+    "1121": 1,
+    "1514": 1,
+    "3493": 1,
+    "4799": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 8,
+   "byte_spelling_len": 24,
+   "byte_interval_width": 8,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 4,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    13,
+    16,
+    374,
+    7554
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 2,
+   "expected_histogram_raw": {
+    "13": 1,
+    "779": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 2,
+   "byte_spelling_len": 13,
+   "byte_interval_width": 2,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 5,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 2,
+   "expected_histogram_raw": {
+    "311": 1,
+    "20717": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 2,
+   "byte_spelling_len": 20,
+   "byte_interval_width": 2,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 6,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    627,
+    40,
+    2846,
+    4560,
+    311,
+    1501
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 6,
+   "expected_histogram_raw": {
+    "430": 4,
+    "1124": 1,
+    "7682": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 6,
+   "byte_spelling_len": 20,
+   "byte_interval_width": 7,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 7,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    627,
+    40,
+    2846,
+    4560,
+    311,
+    1501,
+    430
+   ],
+   "expected_status": "FORK",
+   "expected_raw_support": 4,
+   "expected_histogram_raw": {
+    "279": 1,
+    "400": 1,
+    "420": 1,
+    "904": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 4,
+   "byte_spelling_len": 25,
+   "byte_interval_width": 5,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 8,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25,
+    311,
+    1440,
+    279
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "1614": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 1,
+   "byte_spelling_len": 32,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  },
+  {
+   "depth": 16,
+   "stratum": "content_next_mid_window",
+   "kind": "doc_mid",
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25,
+    311,
+    1440,
+    279,
+    1614,
+    315,
+    264,
+    12235,
+    320,
+    14965,
+    25241,
+    433
+   ],
+   "expected_status": "FORCED",
+   "expected_raw_support": 1,
+   "expected_histogram_raw": {
+    "11": 1
+   },
+   "expected_sep_count": 0,
+   "expected_content_support": 1,
+   "byte_spelling_len": 62,
+   "byte_interval_width": 1,
+   "selected_before_token_view_parity": true
+  }
+ ]
+}
