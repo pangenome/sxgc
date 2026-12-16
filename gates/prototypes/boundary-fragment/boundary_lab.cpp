@@ -1400,10 +1400,39 @@ struct EdgeInfo {
     finiteemit::Span out{};
 };
 
+static finiteemit::Span scan_job_last_span(rn::Engine& e, u64 j) {
+    const auto job = e.emit->plan.jobs[j];
+    finiteemit::Span best{};
+    if (job.exact) {
+        check(job.d && job.anchor.len, "exact edge job has no anchor");
+        return job.anchor;
+    }
+    const U known = std::max<U>(e.emit->skip(job.band), job.depth);
+    bool have = false;
+    u64 got = 0;
+    finiteemit::Slot best_slot{};
+    e.emit->plan.visit(job, [&](U r, U off, U tok, finiteemit::Span s) {
+        const finiteemit::Slot sl = e.emit->pack(r, off, tok, known, s);
+        if (!have) { best = s; best_slot = sl; have = true; }
+        else if (sl.k1 != best_slot.k1 || sl.k2 != best_slot.k2) {
+            if (sl.k1 > best_slot.k1 ||
+                (sl.k1 == best_slot.k1 && sl.k2 > best_slot.k2)) {
+                best = s; best_slot = sl;
+            }
+        } else if (e.emit->cmp_from(best, s, known) < 0) {
+            best = s; best_slot = sl;
+        }
+        ++got;
+    });
+    check(have && got == job.d, "edge last-span descriptor coverage");
+    return best;
+}
+
 struct EdgeCache {
     rn::Engine& e;
     std::vector<EdgeInfo> v;
     u64 scans = 0, rows = 0;
+    u64 last_peeks = 0;
     u64 run_index_builds = 0, run_index_rows = 0, run_index_marks = 0, run_index_bytes = 0;
     explicit EdgeCache(rn::Engine& e_) : e(e_), v(e_.emit->plan.jobs.size()) {}
     EdgeInfo& get(u64 j) {
@@ -1485,6 +1514,10 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
                                                    int internal_boundary = -1) {
     const auto& jobs = e.emit->plan.jobs;
     const u64 J = jobs.size();
+    const char* fast_env = std::getenv("BOUNDARY_FAST_EDGES");
+    const bool fast_edges = fast_env && *fast_env == '1';
+    check(!fast_edges || (continuation_boundary < 0 && internal_boundary < 0),
+          "BOUNDARY_FAST_EDGES is only for ordinary fresh/continued job edges");
     check(ranges >= 1 && ranges <= J, "range count must be in [1,jobs]");
     std::vector<u64> row_at(J + 1, 0);
     for (u64 j = 0; j < J; ++j) row_at[j + 1] = row_at[j] + jobs[j].rows;
@@ -1494,6 +1527,8 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
     std::vector<u64> edge_row(J + 1, 0);
     for (u64 j = 1; j < J; ++j) edge_row[j] = row_at[j] + 1;
     edge_row[J] = total_rows;
+    // Fast mode chooses the nearest job edge and derives the seam spans from
+    // route postings, without any row expansion for boundary planning.
     std::vector<BoundaryPick> out;
     u64 prev_j = 0;
     for (u64 g = 1; g < ranges; ++g) {
@@ -1505,6 +1540,16 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
         auto lo_it = edge_row.begin() + lo_j, hi_it = edge_row.begin() + hi_j + 1;
         u64 pos = u64(std::lower_bound(lo_it, hi_it, target) - edge_row.begin());
         if (pos > hi_j) pos = hi_j;
+        if (fast_edges) {
+            const u64 best_j = std::max<u64>(lo_j, std::min<u64>(hi_j, pos));
+            BoundaryPick b;
+            b.j = best_j; b.row_base = edge_row[best_j];
+            // The local Wires pass discovers fresh/continued boundaries from
+            // the actual BWT bytes of adjacent ranges.  The preceding job's
+            // seam span is collected in parallel after all cuts are chosen.
+            out.push_back(b); prev_j = best_j;
+            continue;
+        }
         if (int(g) == internal_boundary) {
             u64 best_j = 0, best_cut = 0, best_len = 0, best_dist = ~0ull;
             u64 radius = 0;
@@ -1587,6 +1632,15 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
         b.prev_in = left.out;
         out.push_back(b);
         prev_j = best_j;
+    }
+    if (fast_edges) {
+        std::vector<finiteemit::Span> last(out.size());
+        const int threads = int(std::min<u64>(32, out.size()));
+#pragma omp parallel for num_threads(threads) schedule(static)
+        for (size_t i = 0; i < out.size(); ++i)
+            last[i] = scan_job_last_span(e, out[i].j - 1);
+        for (size_t i = 0; i < out.size(); ++i) out[i].prev_in = last[i];
+        cache.last_peeks += out.size();
     }
     search_jobs = cache.scans;
     return out;
@@ -2778,6 +2832,10 @@ static int integrate(const std::string& raw, const std::string& cols,
         st.lanes = std::max<u64>(1, std::min<u64>(range_count, std::stoull(le)));
     const bool fused = full.enabled && (full.fused || std::getenv("BOUNDARY_FUSED") != nullptr);
     const bool local_wires = std::getenv("BOUNDARY_LOCAL_WIRES") != nullptr;
+    const char* fast_env = std::getenv("BOUNDARY_FAST_EDGES");
+    const bool fast_edges = fast_env && *fast_env == '1';
+    check(!fast_edges || local_wires,
+          "BOUNDARY_FAST_EDGES requires the local Wires parallel path");
     check(!fused || st.lanes == 1, "fused one-expansion mode is a sequential carry chain; use BOUNDARY_RANGE_LANES=1");
     check(!(fused && local_wires), "local Wires is the two-pass parallel mode; do not combine it with fused");
     setenv("RANGE_NATIVE_PLAN_TARGET", num(plan_target).c_str(), 1);
@@ -2815,10 +2873,11 @@ static int integrate(const std::string& raw, const std::string& cols,
     st.boundary_s = now_s() - t_boundary;
     check(edges.scans == search_jobs, "edge accounting");
     std::fprintf(stderr,
-        "BOUNDARY_PLAN ranges=%llu jobs=%llu edge_jobs=%llu edge_rows=%llu target=%llu\n",
+        "BOUNDARY_PLAN ranges=%llu jobs=%llu edge_jobs=%llu edge_rows=%llu target=%llu fast_edges=%d edge_peeks=%llu\n",
         (unsigned long long)range_count, (unsigned long long)st.jobs,
         (unsigned long long)st.edge_jobs, (unsigned long long)st.edge_rows,
-        (unsigned long long)plan_target);
+        (unsigned long long)plan_target, int(fast_edges),
+        (unsigned long long)edges.last_peeks);
     for (u64 g = 0; g < range_count; ++g)
         std::fprintf(stderr,
             "BOUNDARY_RANGE g=%llu jobs=[%llu,%llu) rows=[%llu,%llu) count=%llu prev_in=%d\n",

@@ -1,0 +1,6 @@
+BOUNDARY_LOCAL_PREFIX ranges=4 runs=38647521 fresh=2 open=1 prefix_s=0.001229
+BOUNDARY_CARRY_CHECK compact_ranges=3 production_fields_match=2 open_carry_checks=1
+BOUNDARY_LOCAL_PREFIX ranges=16 runs=38647521 fresh=13 open=2 prefix_s=0.003929
+BOUNDARY_CARRY_CHECK compact_ranges=15 production_fields_match=13 open_carry_checks=2
+BOUNDARY_LOCAL_PREFIX ranges=64 runs=38647521 fresh=50 open=13 prefix_s=0.023213
+BOUNDARY_CARRY_CHECK compact_ranges=63 production_fields_match=50 open_carry_checks=13

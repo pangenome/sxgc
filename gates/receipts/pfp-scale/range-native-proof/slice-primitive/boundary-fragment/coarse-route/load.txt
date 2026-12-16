@@ -1,0 +1,4 @@
+final-t1m-k4-L4   before 7.59 10.07 9.03   after 8.88 9.93 9.07
+final-t1m-k16-L16 before 8.88 9.93 9.07    after 12.24 10.67 9.34
+final-t1m-k64-L32 before 12.24 10.67 9.34  after 15.05 11.45 9.63
+Note: unrelated Emender tier2_compact_builder shard_00001 scratch build was running on one core during these points.
