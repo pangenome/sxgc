@@ -1,8 +1,10 @@
 # SXGC build parallelism workstream
 
-**Status:** M1 accepted; M2 active. One workstream: make the one `xsa build`
+**Status:** M1 and M2 accepted. One workstream: make the one `xsa build`
 range-native path Pile-ready in parallelism and memory. Non-SXGC DMs route to
-the Emender liaison worker and do not become implementation work.
+the Emender liaison worker and do not become implementation work. Architecture B
+(tokenizer sidecar/token-space view) is the current operator focus; M2 is
+merged and its full 10 GB pipeline rerun is optional confirmation.
 
 ## Baseline (main 53716152)
 
@@ -38,9 +40,16 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    Independent post-merge 10 GB exact confirmation passed: pin `5f133df3...`,
    7,780,454,408 B, `cmp_rc=0`, 64/64 sideband contexts, one Route build
    246.48 s, wall 41:57.56 vs baseline 46:30.17 (-272.61 s, -9.8%).
-2. **M2 - streaming parallel assembly.** Instrument assembly substages; remove
-   corpus-sized anonymous vectors; parallel/fuse chi union + m5 bitstream;
-   stream m1/m13 and avoid duplicate materialization; exact gates.
+2. **M2 - streaming parallel assembly (DONE, commit `aede26ae`).** Instrumented
+   assembly; streaming bounded m1 payload/directory; streaming/parallel
+   m11/m12/m13 with no global sorts; parallel temp-free m5 with external/in-
+   memory runs encoded directly into member; streamed m20/m15; slice-by-16 CRC
+   combine; removed duplicate hash. Exact 100 MB, 1 GB and 10 GB assembly pin
+   `5f133df3...`; 10 GB assembly 204.24 -> 90.17 s (-55.8%), RSS 14.50 -> 1.97
+   GiB (-86.4%), write_bytes 48.0 -> 27.2 GiB; no corpus-sized anonymous
+   vectors. Full 10 GB three-stage pipeline not rerun in M2; stage exact and
+   full 100 MB/1 GB gates pass. Receipt in
+   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.
 3. **M3 - collapse duplicate row work.** Reduce the two full ordering/row
    expansion passes (Wires + replay) to the mathematically necessary state;
    exact chi/context and no row spool; measure CPU/wall reduction.
