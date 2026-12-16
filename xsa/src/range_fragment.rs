@@ -9,10 +9,10 @@
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::os::unix::process::CommandExt;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 const FORMAT: &str = "xsa-range-fragment-v1";
 
@@ -287,6 +287,115 @@ fn run_logged(mut cmd: Command, stdout: &Path, stderr: &Path, what: &str) -> io:
     Ok(())
 }
 
+fn stderr_tail(path: &Path) -> String {
+    let tail = fs::read_to_string(path).unwrap_or_default();
+    tail.chars().rev().take(4000).collect::<String>().chars().rev().collect()
+}
+
+// A single helper process owns one Engine/Route build across the plan, Wires
+// and replay stages.  The coordinator keeps journaling and artifact checks:
+// commands on stdin select the next stage after the journal record is durable.
+struct Session {
+    child: std::process::Child,
+    stdin: Option<std::process::ChildStdin>,
+    out: BufReader<std::process::ChildStdout>,
+    stdout_log: File,
+    stderr_path: PathBuf,
+    finished: bool,
+}
+
+impl Session {
+    fn spawn(mut cmd: Command, stdout_path: &Path, stderr_path: &Path) -> io::Result<Self> {
+        let stdout_log = File::create(stdout_path)
+            .map_err(|e| io_err(format!("{}: {e}", stdout_path.display())))?;
+        let stderr_log = File::create(stderr_path)
+            .map_err(|e| io_err(format!("{}: {e}", stderr_path.display())))?;
+        unsafe {
+            cmd.pre_exec(|| {
+                if libc::setpgid(0, 0) != 0 { return Err(io::Error::last_os_error()); }
+                Ok(())
+            });
+        }
+        let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr_log)
+            .spawn().map_err(|e| io_err(format!("run range-fragment session: {e}")))?;
+        let stdin = child.stdin.take()
+            .ok_or_else(|| io_err("range-fragment session stdin pipe"))?;
+        let stdout = child.stdout.take()
+            .ok_or_else(|| io_err("range-fragment session stdout pipe"))?;
+        Ok(Session { child, stdin: Some(stdin), out: BufReader::new(stdout), stdout_log,
+                     stderr_path: stderr_path.to_path_buf(), finished: false })
+    }
+    fn send(&mut self, line: &str) -> io::Result<()> {
+        let stdin = self.stdin.as_mut()
+            .ok_or_else(|| io_err("range-fragment session stdin closed"))?;
+        writeln!(stdin, "{line}").map_err(|e| io_err(format!("range-fragment session write: {e}")))?;
+        stdin.flush().map_err(|e| io_err(format!("range-fragment session flush: {e}")))?;
+        Ok(())
+    }
+    fn fail(&mut self, msg: String, what: &str) -> io::Error {
+        unsafe { libc::kill(-(self.child.id() as i32), libc::SIGKILL); }
+        let status = self.child.wait();
+        self.finished = true;
+        let _ = self.stdout_log.flush();
+        let tail = stderr_tail(&self.stderr_path);
+        let st = match status { Ok(s) => format!(" ({s})"), Err(_) => String::new() };
+        io_err(format!("{what} failed: {msg}{st}: {tail}"))
+    }
+    fn stage(&mut self, want: &str, what: &str) -> io::Result<()> {
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let n = self.out.read_line(&mut line)
+                .map_err(|e| io_err(format!("{what} read: {e}")))?;
+            if n == 0 {
+                return Err(self.fail(format!("helper session ended before {want} stage"), what));
+            }
+            let _ = self.stdout_log.write_all(line.as_bytes());
+            let _ = self.stdout_log.flush();
+            let text = line.trim();
+            if let Some(rest) = text.strip_prefix("RANGE_FRAG_STAGE ") {
+                if rest.trim() == want { return Ok(()); }
+                return Err(self.fail(
+                    format!("helper reported stage {} while {want} was expected", rest.trim()), what));
+            }
+        }
+    }
+    fn finish(&mut self, what: &str) -> io::Result<()> {
+        self.stdin.take();
+        let status = self.child.wait().map_err(|e| io_err(format!("{what} wait: {e}")))?;
+        self.finished = true;
+        if !status.success() {
+            unsafe { libc::kill(-(self.child.id() as i32), libc::SIGKILL); }
+            let tail = stderr_tail(&self.stderr_path);
+            return Err(io_err(format!("{what} failed ({status}): {tail}")));
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if !self.finished {
+            unsafe { libc::kill(-(self.child.id() as i32), libc::SIGKILL); }
+            let _ = self.child.wait();
+        }
+    }
+}
+
+fn check_group_basis(records: &[Option<Value>], plan_sha: &str,
+                     wires_digest: &str) -> io::Result<()> {
+    for (g, rec) in records.iter().enumerate() {
+        if let Some(rec) = rec {
+            if rec.get("basis_plan_sha256").and_then(Value::as_str) != Some(plan_sha)
+                || rec.get("basis_wires_sha256").and_then(Value::as_str) != Some(wires_digest) {
+                return Err(io_err(format!(
+                    "range-fragment resume refused: group {g} belongs to different plan/Wires")));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn verify_wires(journal: &Value, layout: &Layout, groups: u64) -> io::Result<bool> {
     let Some(w) = journal.get("wires") else { return Ok(false); };
     verify_record(w.get("ranges").ok_or_else(|| io_err("range-fragment journal wires: missing ranges"))?, &layout.ranges, "Wires ranges")?;
@@ -396,87 +505,114 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     fs::create_dir_all(&layout.wire)?;
     fs::create_dir_all(&layout.carries)?;
 
-    // PLAN
-    let plan_record = if cfg.resume {
-        let record = journal.get("plan").cloned()
-            .ok_or_else(|| io_err("range-fragment resume refused: range-plan.txt is not journaled"))?;
-        verify_record(&record, &layout.plan, "range-plan.txt")?;
-        record
-    } else {
-        let mut cmd = Command::new(&helper);
-        cmd.arg("plan-native").arg(&cfg.raw).arg(&cfg.columns)
-            .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
-            .arg(cfg.groups.to_string()).arg(cfg.target.to_string()).arg(&layout.plan);
-        let (out, err) = layout.log("plan");
-        run_logged(cmd, &out, &err, "range-fragment plan")?;
-        let rec = file_info(&layout.plan)?;
-        journal["plan"] = rec.clone();
-        journal["state"] = json!("plan");
-        write_journal(&layout, &journal)?;
-        rec
-    };
-    let plan_sha = plan_record.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
-    eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
-    if cfg.plan_only { return Ok(()); }
-
-    // WIRES + compact/full carries
-    let wires_ok = if cfg.resume { verify_wires(&journal, &layout, cfg.groups)? } else { false };
-    let wires_digest = if wires_ok {
-        eprintln!("RANGE_FRAG_ADOPT wires count={}", cfg.groups);
-        record_digest(journal.get("wires").unwrap_or(&Value::Null))
-    } else {
-        let mut cmd = Command::new(&helper);
-        cmd.arg("wires-native").arg(&cfg.raw).arg(&cfg.columns)
-            .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
-            .arg(cfg.lanes.to_string()).arg(&layout.plan).arg(&layout.base).arg(&layout.ranges);
-        let (out, err) = layout.log("wires");
-        run_logged(cmd, &out, &err, "range-fragment wires")?;
-        let mut locals = Vec::new();
-        let mut carries = Vec::new();
-        let mut fulls = Vec::new();
-        for g in 0..cfg.groups {
-            locals.push(file_info(&layout.local_wire(g))?);
-            carries.push(file_info(&layout.carry(g))?);
-            fulls.push(file_info(&layout.full_carry(g))?);
-        }
-        let ranges = file_info(&layout.ranges)?;
-        let w = json!({"ranges": ranges, "local": locals, "carries": carries,
-                       "full_carries": fulls, "basis_plan_sha256": plan_sha});
-        journal["wires"] = w;
-        journal["state"] = json!("wires");
-        write_journal(&layout, &journal)?;
-        record_digest(journal.get("wires").unwrap_or(&Value::Null))
-    };
-
-    // RANGE FRAGMENTS / CHI / CONTEXT TAILS
-    let mut group_records = verify_groups(&journal, &layout, cfg.groups)?;
-    let mut missing = Vec::new();
-    for g in 0..cfg.groups {
-        match &group_records[g as usize] {
-            Some(rec) => {
-                if rec.get("basis_plan_sha256").and_then(Value::as_str) != Some(plan_sha.as_str())
-                    || rec.get("basis_wires_sha256").and_then(Value::as_str) != Some(wires_digest.as_str()) {
-                    return Err(io_err(format!("range-fragment resume refused: group {g} belongs to different plan/Wires")));
-                }
-            }
-            None => missing.push(g),
-        }
-    }
-    if !missing.is_empty() {
+    let start_session = || -> io::Result<Session> {
         let mut cmd = Command::new(&helper);
         cmd.arg("run-native").arg(&cfg.raw).arg(&cfg.columns).arg(&cfg.map)
             .arg(cfg.workers.to_string()).arg(cfg.grant.to_string()).arg(cfg.cap.to_string())
             .arg(cfg.lanes.to_string()).arg(&layout.plan).arg(&layout.ranges)
-            .arg(&layout.base).arg(&xsa_finish).arg(&xsa);
-        for g in &missing { cmd.arg(g.to_string()); }
-        cmd.env("BOUNDARY_M20_SIDEBAND", "1");
+            .arg(&layout.base).arg(&xsa_finish).arg(&xsa)
+            .env("XSA_RANGE_FRAGMENT_SESSION", "1")
+            .env("RANGE_NATIVE_PLAN_TARGET", cfg.target.to_string())
+            .env("BOUNDARY_M20_SIDEBAND", "1");
         cmd.env_remove("XSA_M20_LOOKUPS");
         cmd.env_remove("XSA_CTX_SIDEBAND");
         cmd.env_remove("XSA_CTX_SIDEBAND_FD");
-        let (out, err) = layout.log("ranges");
-        run_logged(cmd, &out, &err, "range-fragment run")?;
+        let (out, err) = layout.log("stages");
+        Session::spawn(cmd, &out, &err)
+    };
+
+    // PLAN: verify adoption first; never run a producer on a corrupted artifact.
+    let plan_record = if cfg.resume {
+        let record = journal.get("plan").cloned()
+            .ok_or_else(|| io_err("range-fragment resume refused: range-plan.txt is not journaled"))?;
+        verify_record(&record, &layout.plan, "range-plan.txt")?;
+        Some(record)
+    } else { None };
+    let mut plan_sha = plan_record.as_ref()
+        .and_then(|r| r.get("sha256")).and_then(Value::as_str).unwrap_or("").to_string();
+    if cfg.resume {
+        eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+    }
+    if cfg.plan_only {
+        if plan_record.is_none() {
+            let mut sess = start_session()?;
+            sess.send(&format!("plan {}", cfg.groups))?;
+            sess.stage("plan", "range-fragment plan")?;
+            let rec = file_info(&layout.plan)?;
+            plan_sha = rec.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
+            journal["plan"] = rec;
+            journal["state"] = json!("plan");
+            write_journal(&layout, &journal)?;
+            eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+            sess.finish("range-fragment plan")?;
+        }
+        return Ok(());
+    }
+
+    // WIRES + compact/full carries, then groups.  All journaled artifacts are
+    // checked before a session is started.
+    let wires_ok = if cfg.resume { verify_wires(&journal, &layout, cfg.groups)? } else { false };
+    let mut wires_digest = if wires_ok {
+        eprintln!("RANGE_FRAG_ADOPT wires count={}", cfg.groups);
+        Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)))
+    } else { None };
+    let mut group_records = verify_groups(&journal, &layout, cfg.groups)?;
+    if let Some(d) = wires_digest.as_deref() {
+        check_group_basis(&group_records, &plan_sha, d)?;
+    }
+    let need_plan = plan_record.is_none();
+    let mut missing: Vec<u64> = (0..cfg.groups)
+        .filter(|g| group_records[*g as usize].is_none()).collect();
+
+    if need_plan || !wires_ok || !missing.is_empty() {
+        let mut sess = start_session()?;
+        if need_plan {
+            sess.send(&format!("plan {}", cfg.groups))?;
+            sess.stage("plan", "range-fragment plan")?;
+            let rec = file_info(&layout.plan)?;
+            plan_sha = rec.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
+            journal["plan"] = rec;
+            journal["state"] = json!("plan");
+            write_journal(&layout, &journal)?;
+            eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+        }
+        if !wires_ok {
+            sess.send("wires")?;
+            sess.stage("wires", "range-fragment wires")?;
+            let mut locals = Vec::new();
+            let mut carries = Vec::new();
+            let mut fulls = Vec::new();
+            for g in 0..cfg.groups {
+                locals.push(file_info(&layout.local_wire(g))?);
+                carries.push(file_info(&layout.carry(g))?);
+                fulls.push(file_info(&layout.full_carry(g))?);
+            }
+            let ranges = file_info(&layout.ranges)?;
+            let w = json!({"ranges": ranges, "local": locals, "carries": carries,
+                           "full_carries": fulls, "basis_plan_sha256": plan_sha});
+            journal["wires"] = w;
+            journal["state"] = json!("wires");
+            write_journal(&layout, &journal)?;
+            wires_digest = Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)));
+            check_group_basis(&group_records, &plan_sha, wires_digest.as_deref().unwrap())?;
+            missing = (0..cfg.groups)
+                .filter(|g| group_records[*g as usize].is_none()).collect();
+        }
+        if !missing.is_empty() {
+            let mut line = String::from("run");
+            for g in &missing { line.push(' '); line.push_str(&g.to_string()); }
+            sess.send(&line)?;
+            sess.stage("run", "range-fragment run")?;
+            sess.finish("range-fragment run")?;
+        } else {
+            sess.finish("range-fragment session")?;
+        }
+    }
+
+    // RANGE FRAGMENTS / CHI / CONTEXT TAILS
+    if !missing.is_empty() {
         for g in &missing {
-            let rec = group_record(&layout, *g, &plan_sha, &wires_digest)?;
+            let rec = group_record(&layout, *g, &plan_sha, wires_digest.as_deref().unwrap_or(""))?;
             group_records[*g as usize] = Some(rec);
             let done = group_records.iter().filter(|x| x.is_some()).count();
             journal["groups"] = json!(&group_records);
