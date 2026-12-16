@@ -72,5 +72,6 @@ was run with the final build from the worktree source without
   available for isolated gates.
 - The run recorded in `1g.*` was made with the production helper before the
   final dead-code/log cleanup build; the final source revalidated the 100 MB
-  exact and journal/cancellation suites.  10 GB is tracked separately in
-  `gates/receipts/.../production-10g/` when complete.
+  exact and journal/cancellation suites.  The 10 GB exact production receipt
+  is in `../production-10g/` (SHA `5f133df3...`, 46:30 wall, 159 GiB RSS;
+  includes the 1 GiB planner-capacity cliff finding).
