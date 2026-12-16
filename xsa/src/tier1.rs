@@ -92,8 +92,19 @@ impl SampleJoin {
     }
 }
 
+/// Per-document metadata the token-space view needs from the bounded sidecar.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DocInfo {
+    pub content_start: u64,
+    pub content_end: u64,
+    pub token_first: u64,
+    pub token_count: u32,
+}
+
 pub struct Tier1 {
     manifest_sha256: String,
+    tokenizer_path: String,
+    tokenizer_sha256: String,
     n_docs: u64,
     text_len: u64,
     content_start: Vec<u64>,
@@ -121,6 +132,40 @@ impl Tier1 {
     #[allow(dead_code)]
     pub fn n_docs(&self) -> u64 {
         self.n_docs
+    }
+
+    pub(crate) fn tokenizer_path(&self) -> &str {
+        &self.tokenizer_path
+    }
+
+    pub(crate) fn tokenizer_sha256(&self) -> &str {
+        &self.tokenizer_sha256
+    }
+
+    pub(crate) fn vocab_size(&self) -> u64 {
+        self.vocab_size
+    }
+
+    pub(crate) fn doc_info(&self, doc_id: u64) -> Result<DocInfo> {
+        ensure!(doc_id < self.n_docs, "tier1: doc id {doc_id} out of range");
+        let i = doc_id as usize;
+        Ok(DocInfo {
+            content_start: self.content_start[i],
+            content_end: self.content_end[i],
+            token_first: self.token_first[i],
+            token_count: self.token_counts[i],
+        })
+    }
+
+    pub(crate) fn token_ids_at_global(&self, start: u64, count: usize) -> Result<Vec<u32>> {
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count as u64 {
+            let g = start
+                .checked_add(i)
+                .ok_or_else(|| anyhow!("tier1: token index overflow"))?;
+            out.push(self.token_id_at(g)?);
+        }
+        Ok(out)
     }
 
     /// Sample-rows join domain: `pos` is a global raw byte offset and `docid`
@@ -234,7 +279,7 @@ impl Tier1 {
         })
     }
 
-    fn bit_at(&self, pos: u64) -> Result<bool> {
+    pub(crate) fn bit_at(&self, pos: u64) -> Result<bool> {
         ensure!(
             pos < self.text_len,
             "tier1: boundary bit position {pos} at/past text_len {}",
@@ -245,7 +290,7 @@ impl Tier1 {
         Ok((self.bits[byte] >> (pos & 7)) & 1 == 1)
     }
 
-    fn rank1(&self, pos: u64) -> Result<u64> {
+    pub(crate) fn rank1(&self, pos: u64) -> Result<u64> {
         ensure!(
             pos <= self.text_len,
             "tier1: rank position {pos} past text_len {}",
@@ -278,7 +323,7 @@ impl Tier1 {
         Ok(sum)
     }
 
-    fn token_id_at(&self, global_index: u64) -> Result<u32> {
+    pub(crate) fn token_id_at(&self, global_index: u64) -> Result<u32> {
         ensure!(
             global_index < self.total_tokens,
             "tier1: token global index {global_index} out of range (total {})",
@@ -936,6 +981,21 @@ impl Tier1 {
             vocab_size == VOCAB_SIZE,
             "tier1 manifest: vocab_size {vocab_size} != required {VOCAB_SIZE}"
         );
+        if let Some(stp) = root.get("special_token_policy").and_then(Value::as_object) {
+            if let Some(v) = stp.get("boundary_id") {
+                ensure!(
+                    as_u64(v, "special_token_policy.boundary_id")? == VOCAB_SIZE,
+                    "tier1 manifest: special_token_policy.boundary_id must be {VOCAB_SIZE}"
+                );
+            }
+            if let Some(v) = stp.get("guard_id") {
+                ensure!(
+                    as_u64(v, "special_token_policy.guard_id")? == VOCAB_SIZE + 1,
+                    "tier1 manifest: special_token_policy.guard_id must be {}",
+                    VOCAB_SIZE + 1
+                );
+            }
+        }
 
         let bits_v = field(&root, "boundary_bitvector", "manifest")?;
         let bits_path = str_field(bits_v, "path", "boundary_bitvector")?;
@@ -1974,6 +2034,8 @@ impl Tier1 {
 
         Ok(Self {
             manifest_sha256,
+            tokenizer_path,
+            tokenizer_sha256: tokenizer_sha,
             n_docs,
             text_len,
             content_start,
@@ -2128,6 +2190,8 @@ mod tests {
         let total = counts.iter().map(|&c| u64::from(c)).sum();
         let tier1 = Tier1 {
             manifest_sha256: "test-manifest".to_string(),
+            tokenizer_path: String::new(),
+            tokenizer_sha256: String::new(),
             n_docs: starts.len() as u64,
             text_len,
             content_start: starts.to_vec(),

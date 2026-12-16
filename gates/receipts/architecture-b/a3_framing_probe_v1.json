@@ -1,0 +1,24 @@
+{
+ "schema": "sxgc-arch-b-a3-framing-probe-v1",
+ "description": "A3 framing probe for Architecture B token-space parity: token id 218 spells raw byte 0x1E; A3 has 2,208 framing 0x1E bytes and zero 0x1E content tokens, so the token-space view must reject every framing byte occurrence and report OFF_CORPUS with support 0.",
+ "expected_source": {
+  "oracle": "frozen Tier-2 A3 lazy oracle read-only query",
+  "tier2_a3_manifest_sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+  "a3_tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+  "a3_container_sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+  "a3_0x1e_bytes_total": 2208,
+  "a3_0x1e_token_occurrences": 0
+ },
+ "entries": [
+  {
+   "depth": 1,
+   "stratum": "framing_probe_0x1e_token",
+   "pattern": [218],
+   "expected_status": "OFF_CORPUS",
+   "expected_raw_support": 0,
+   "expected_sep_count": 0,
+   "expected_content_support": 0,
+   "expected_histogram_raw": {}
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "schema": "sxgc-arch-b-token-view-gate-summary-v1",
+ "created_unix": 1797461029,
+ "stages": {
+  "a3": {
+   "all_match": true,
+   "patterns": 20,
+   "refusals": 5,
+   "cost_wall_sec": 1.8723397254943848
+  },
+  "a10": {
+   "all_match": true,
+   "patterns": 81,
+   "refusals": 3,
+   "cost_wall_sec": 515.2421364784241
+  }
+ },
+ "no_mutation": {
+  "checked_paths": 22,
+  "changed_paths": [],
+  "passed": true
+ },
+ "frozen_sources_verified": [
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+  },
+  {
+   "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  }
+ ]
+}
