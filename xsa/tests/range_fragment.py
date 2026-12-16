@@ -44,6 +44,10 @@ def main():
     ap.add_argument("--expected-size", type=int, default=SIZE_100M)
     ap.add_argument("--reuse", action="store_true")
     ap.add_argument("--evidence", type=Path)
+    ap.add_argument("--timeout", type=int, default=1200,
+                    help="fresh-build command timeout in seconds")
+    ap.add_argument("--resume-timeout", type=int, default=300,
+                    help="resume/refusal command timeout in seconds")
     a = ap.parse_args()
     xsa = a.xsa.resolve()
     assert xsa.is_file(), xsa
@@ -78,7 +82,7 @@ def main():
     if not a.reuse:
         cmd = [*common, "--expected-sha", a.expected_sha,
                "--expected-size", str(a.expected_size)]
-        p = sp.run([str(x) for x in cmd], capture_output=True, text=True, timeout=3600)
+        p = sp.run([str(x) for x in cmd], capture_output=True, text=True, timeout=a.timeout)
         assert p.returncode == 0, p.stderr[-8000:]
         assert "RANGE_FRAG_DONE" in p.stdout, p.stdout[-2000:]
     base = work / "range-fragment"
@@ -90,13 +94,19 @@ def main():
     for g in range(a.groups):
         ctx = (base / "full" / f"range.{g}" / "context.stderr").read_text()
         assert "SIDEBAND_TIME" in ctx and "text_at_calls=0" in ctx, (g, ctx[-2000:])
+    stages_log = base / "logs" / "stages.stderr"
+    if not a.reuse:
+        assert stages_log.is_file(), stages_log
+        route_builds = stages_log.read_text().count("RANGE_FRAG_ROUTE_BUILD builds=1")
+        assert route_builds == 1, f"expected one Route build, saw {route_builds}"
+    stage_log_saved = stages_log.read_bytes() if stages_log.is_file() else None
     resume_common = [*common, "--range-native-resume",
                      "--expected-sha", a.expected_sha,
                      "--expected-size", str(a.expected_size)]
 
     def resume(ok=False, extra=()):
         p = sp.run([str(x) for x in [*resume_common, *extra]],
-                   capture_output=True, text=True, timeout=900)
+                   capture_output=True, text=True, timeout=a.resume_timeout)
         if ok:
             assert p.returncode == 0, p.stderr[-8000:]
         else:
@@ -126,6 +136,8 @@ def main():
         for n in needle:
             assert n.lower() in low, (n, err[-4000:])
         check_no_rows()
+        if stage_log_saved is not None:
+            assert stages_log.read_bytes() == stage_log_saved, "producer session ran on refusal"
 
     def mutate_restore(path, data, check, restore=True):
         saved = path.read_bytes()
@@ -254,6 +266,8 @@ def main():
 
     before = {p: (p.stat().st_mtime_ns, sha(p))
               for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+    if stages_log.is_file():
+        before[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     p = resume(ok=True)
     if evidence:
         (evidence / "validated-resume.stdout").write_text(p.stdout)
@@ -261,6 +275,8 @@ def main():
     assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p))
              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+    if stages_log.is_file():
+        after[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     assert before == after, "resume rewrote validated artifacts"
     assert sha(index) == a.expected_sha
     check_no_rows()

@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -1814,31 +1815,35 @@ static void write_all_fd(int fd, const void* data, size_t n, const std::string& 
 
 struct SidePump {
     int fd;
-    std::thread th;
     std::mutex mu;
     std::condition_variable cv;
     std::deque<std::vector<u8>> q;
     bool done = false;
     std::exception_ptr err;
-    explicit SidePump(int f) : fd(f), th([this] {
-        try {
-            for (;;) {
-                std::vector<u8> chunk;
-                {
-                    std::unique_lock<std::mutex> lk(mu);
-                    cv.wait(lk, [&] { return done || !q.empty(); });
-                    if (q.empty()) break;
-                    chunk = std::move(q.front()); q.pop_front();
-                    cv.notify_all();
+    // Declared last: the pump thread reads every preceding member, so all of
+    // them must be constructed before it can start.
+    std::thread th;
+    explicit SidePump(int f) : fd(f) {
+        th = std::thread([this] {
+            try {
+                for (;;) {
+                    std::vector<u8> chunk;
+                    {
+                        std::unique_lock<std::mutex> lk(mu);
+                        cv.wait(lk, [&] { return done || !q.empty(); });
+                        if (q.empty()) break;
+                        chunk = std::move(q.front()); q.pop_front();
+                        cv.notify_all();
+                    }
+                    write_all_fd(fd, chunk.data(), chunk.size(), "sideband pipe");
                 }
-                write_all_fd(fd, chunk.data(), chunk.size(), "sideband pipe");
+            } catch (...) {
+                err = std::current_exception();
+                { std::lock_guard<std::mutex> lk(mu); done = true; }
+                cv.notify_all();
             }
-        } catch (...) {
-            err = std::current_exception();
-            { std::lock_guard<std::mutex> lk(mu); done = true; }
-            cv.notify_all();
-        }
-    }) {}
+        });
+    }
     ~SidePump() { try { finish(); } catch (...) {} }
     void put(const u8* p, u64 n) {
         if (!n) return;
@@ -3681,15 +3686,8 @@ static void set_plan_target(const FragPlan& p) {
     setenv("RANGE_NATIVE_PLAN_TARGET", num(p.target).c_str(), 1);
 }
 
-static void frag_plan(const std::string& raw, const std::string& cols,
-                      u64 workers, u64 grant, u64 cap, u64 ranges,
-                      u64 target, const std::string& plan_path) {
-    check(ranges >= 2 && workers && grant && cap && target, "fragment plan geometry");
-    setenv("RANGE_NATIVE_PLAN_TARGET", num(target).c_str(), 1);
-    if (!std::getenv("RANGE_NATIVE_POSTINGS"))
-        setenv("RANGE_NATIVE_POSTINGS", (plan_path + ".postings").c_str(), 1);
-    setenv("BOUNDARY_FAST_EDGES", "1", 1);
-    rn::Engine e(raw, cols, workers, grant, cap, true);
+static void plan_with_engine(rn::Engine& e, u64 ranges, u64 workers, u64 grant,
+                              u64 cap, u64 target, const std::string& plan_path) {
     EdgeCache edges(e);
     u64 search_jobs = 0;
     auto bounds = choose_boundaries(e, ranges, edges, search_jobs, -1, -1);
@@ -3705,20 +3703,22 @@ static void frag_plan(const std::string& raw, const std::string& cols,
                  (unsigned long long)p.target);
 }
 
-static void frag_wires(const std::string& raw, const std::string& cols,
-                       u64 workers, u64 grant, u64 cap, u64 lanes,
-                       const std::string& plan_path, const std::string& workdir,
-                       const std::string& ranges_path) {
-    FragPlan p = load_frag_plan(plan_path);
-    check(p.workers == workers && p.grant == grant && p.cap == cap,
-          "fragment wires geometry differs from plan");
-    set_plan_target(p);
-    std::filesystem::create_directories(workdir + "/wires");
-    std::filesystem::create_directories(workdir + "/carries");
-    std::filesystem::create_directories(workdir + "/state");
+static void frag_plan(const std::string& raw, const std::string& cols,
+                      u64 workers, u64 grant, u64 cap, u64 ranges,
+                      u64 target, const std::string& plan_path) {
+    check(ranges >= 2 && workers && grant && cap && target, "fragment plan geometry");
+    setenv("RANGE_NATIVE_PLAN_TARGET", num(target).c_str(), 1);
     if (!std::getenv("RANGE_NATIVE_POSTINGS"))
-        setenv("RANGE_NATIVE_POSTINGS", (workdir + "/state/postings.wires").c_str(), 1);
+        setenv("RANGE_NATIVE_POSTINGS", (plan_path + ".postings").c_str(), 1);
+    setenv("BOUNDARY_FAST_EDGES", "1", 1);
     rn::Engine e(raw, cols, workers, grant, cap, true);
+    plan_with_engine(e, ranges, workers, grant, cap, target, plan_path);
+}
+
+static void wires_with_engine(rn::Engine& e, const std::string& cols,
+                               u64 workers, u64 grant, u64 cap, u64 lanes,
+                               FragPlan p, const std::string& workdir,
+                               const std::string& ranges_path) {
     check(e.n + 1 == p.n && e.m == p.m && e.emit->plan.jobs.size() == p.jobs,
           "fragment wires view/plan mismatch");
     const rangesummary::CodeMap codes(cols + "/histogram");
@@ -3750,31 +3750,38 @@ static void frag_wires(const std::string& raw, const std::string& cols,
                  wires_s, lane_prepare_s);
 }
 
-static void frag_run(const std::string& raw, const std::string& cols,
-                     const std::string& map, u64 workers, u64 grant, u64 cap,
-                     u64 lanes, const std::string& plan_path,
-                     const std::string& ranges_path, const std::string& workdir,
-                     const std::string& xsa_finish_path, const std::string& xsa_path,
-                     const std::vector<u64>& ids) {
-    FragPlan plan = load_frag_plan(plan_path);
-    FragPlan rp = load_frag_plan(ranges_path);
-    check(plan.n == rp.n && plan.m == rp.m && plan.jobs == rp.jobs &&
-          plan.ranges == rp.ranges && plan.target == rp.target,
-          "fragment ranges/plan mismatch");
-    check(plan.workers == workers && plan.grant == grant && plan.cap == cap,
-          "fragment run geometry differs from plan");
-    set_plan_target(plan);
+static void frag_wires(const std::string& raw, const std::string& cols,
+                       u64 workers, u64 grant, u64 cap, u64 lanes,
+                       const std::string& plan_path, const std::string& workdir,
+                       const std::string& ranges_path) {
+    FragPlan p = load_frag_plan(plan_path);
+    check(p.workers == workers && p.grant == grant && p.cap == cap,
+          "fragment wires geometry differs from plan");
+    set_plan_target(p);
+    std::filesystem::create_directories(workdir + "/wires");
+    std::filesystem::create_directories(workdir + "/carries");
+    std::filesystem::create_directories(workdir + "/state");
+    if (!std::getenv("RANGE_NATIVE_POSTINGS"))
+        setenv("RANGE_NATIVE_POSTINGS", (workdir + "/state/postings.wires").c_str(), 1);
     rn::Engine e(raw, cols, workers, grant, cap, true);
-    check(e.n + 1 == plan.n && e.m == plan.m && e.emit->plan.jobs.size() == plan.jobs,
-          "fragment run view/plan mismatch");
+    wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir, ranges_path);
+}
+
+static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
+                                    const std::string& cols, const std::string& map,
+                                    u64 workers, u64 grant,
+                                    u64 cap, u64 lanes,
+                                    const std::vector<RangePlan>& ranges,
+                                    const std::string& workdir,
+                                    const std::string& xsa_finish_path,
+                                    const std::string& xsa_path,
+                                    const std::vector<u64>& ids) {
     const rangesummary::CodeMap codes(cols + "/histogram");
     const CorpusCodes ccodes(cols + "/histogram");
     const unsigned sa_stride = pf_sa_stride();
     std::filesystem::create_directories(workdir + "/fragments");
     std::filesystem::create_directories(workdir + "/full");
     std::filesystem::create_directories(workdir + "/state");
-    if (!std::getenv("RANGE_NATIVE_POSTINGS"))
-        setenv("RANGE_NATIVE_POSTINGS", (workdir + "/state/postings.run").c_str(), 1);
     FullConfig full;
     full.enabled = true; full.map = map;
     full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
@@ -3791,8 +3798,8 @@ static void frag_run(const std::string& raw, const std::string& cols,
                 size_t i = next.fetch_add(1, std::memory_order_relaxed);
                 if (i >= ids.size()) break;
                 u64 g = ids[i];
-                check(g < rp.ranges, "fragment range id");
-                const RangePlan& r = rp.r[g];
+                check(g < ranges.size(), "fragment range id");
+                const RangePlan& r = ranges[g];
                 std::string cp = workdir + "/carries/carry." + num(g);
                 std::string fp = workdir + "/carries/full." + num(g);
                 CarryIn in = read_compact_carry(cp, g, r.row_base, r.rows);
@@ -3816,6 +3823,108 @@ static void frag_run(const std::string& raw, const std::string& cols,
     for (size_t t = 0; t < nlanes; ++t) pool.emplace_back(work, t);
     for (auto& th : pool) th.join();
     for (const auto& ex : errs) if (ex) std::rethrow_exception(ex);
+}
+
+static void frag_run(const std::string& raw, const std::string& cols,
+                     const std::string& map, u64 workers, u64 grant, u64 cap,
+                     u64 lanes, const std::string& plan_path,
+                     const std::string& ranges_path, const std::string& workdir,
+                     const std::string& xsa_finish_path, const std::string& xsa_path,
+                     const std::vector<u64>& ids) {
+    FragPlan plan = load_frag_plan(plan_path);
+    FragPlan rp = load_frag_plan(ranges_path);
+    check(plan.n == rp.n && plan.m == rp.m && plan.jobs == rp.jobs &&
+          plan.ranges == rp.ranges && plan.target == rp.target,
+          "fragment ranges/plan mismatch");
+    check(plan.workers == workers && plan.grant == grant && plan.cap == cap,
+          "fragment run geometry differs from plan");
+    set_plan_target(plan);
+    rn::Engine e(raw, cols, workers, grant, cap, true);
+    check(e.n + 1 == plan.n && e.m == plan.m && e.emit->plan.jobs.size() == plan.jobs,
+          "fragment run view/plan mismatch");
+    if (!std::getenv("RANGE_NATIVE_POSTINGS"))
+        setenv("RANGE_NATIVE_POSTINGS", (workdir + "/state/postings.run").c_str(), 1);
+    emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
+                            workdir, xsa_finish_path, xsa_path, ids);
+}
+
+// One Engine/Route build serves the plan, Wires and replay stages of one
+// production run.  The Rust coordinator owns the journal and the artifact
+// checks, and drives this session with short commands on stdin after each
+// stage's completion line on stdout.  This keeps the one-command surface and
+// journaled adoption/refusal unchanged while building Route exactly once.
+static void session_stage(const char* name) {
+    std::printf("RANGE_FRAG_STAGE %s\n", name);
+    std::fflush(stdout);
+}
+
+static void frag_session(const std::string& raw, const std::string& cols,
+                         const std::string& map, u64 workers, u64 grant, u64 cap,
+                         u64 lanes, const std::string& plan_path,
+                         const std::string& ranges_path, const std::string& workdir,
+                         const std::string& xsa_finish_path, const std::string& xsa_path) {
+    check(workers && grant && cap && lanes, "fragment session geometry");
+    const char* target_env = std::getenv("RANGE_NATIVE_PLAN_TARGET");
+    check(target_env && *target_env, "fragment session target");
+    const u64 target = std::stoull(target_env);
+    check(target > 0, "fragment session target positive");
+    setenv("BOUNDARY_FAST_EDGES", "1", 1);
+    std::filesystem::create_directories(workdir + "/state");
+    if (!std::getenv("RANGE_NATIVE_POSTINGS"))
+        setenv("RANGE_NATIVE_POSTINGS", (workdir + "/state/postings.route").c_str(), 1);
+    const double route_cpu0 = process_cpu_s();
+    const double route_t0 = now_s();
+    rn::Engine e(raw, cols, workers, grant, cap, true);
+    const double route_wall = now_s() - route_t0;
+    const double route_cpu = process_cpu_s() - route_cpu0;
+    std::fprintf(stderr,
+                 "RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld\n",
+                 route_wall, route_cpu, maxrss_kib());
+    std::string cmd;
+    while (std::getline(std::cin, cmd)) {
+        std::istringstream in(cmd);
+        std::string op;
+        in >> op;
+        if (op.empty()) continue;
+        if (op == "plan") {
+            u64 ranges = 0;
+            in >> ranges;
+            check(!in.fail() && ranges >= 2, "fragment session plan ranges");
+            plan_with_engine(e, ranges, workers, grant, cap, target, plan_path);
+            session_stage("plan");
+        } else if (op == "wires") {
+            FragPlan p = load_frag_plan(plan_path);
+            check(p.workers == workers && p.grant == grant && p.cap == cap,
+                  "fragment wires geometry differs from plan");
+            std::filesystem::create_directories(workdir + "/wires");
+            std::filesystem::create_directories(workdir + "/carries");
+            wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir,
+                              ranges_path);
+            session_stage("wires");
+        } else if (op == "run") {
+            std::vector<u64> ids;
+            u64 id = 0;
+            while (in >> id) ids.push_back(id);
+            check(!in.fail() || in.eof(), "fragment session run ids");
+            FragPlan plan = load_frag_plan(plan_path);
+            FragPlan rp = load_frag_plan(ranges_path);
+            check(plan.n == rp.n && plan.m == rp.m && plan.jobs == rp.jobs &&
+                  plan.ranges == rp.ranges && plan.target == rp.target,
+                  "fragment ranges/plan mismatch");
+            check(plan.workers == workers && plan.grant == grant && plan.cap == cap,
+                  "fragment run geometry differs from plan");
+            check(e.n + 1 == plan.n && e.m == plan.m &&
+                  e.emit->plan.jobs.size() == plan.jobs,
+                  "fragment run view/plan mismatch");
+            emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
+                                    workdir, xsa_finish_path, xsa_path, ids);
+            session_stage("run");
+        } else if (op == "quit") {
+            break;
+        } else {
+            check(false, "fragment session unknown command " + op);
+        }
+    }
 }
 
 static void frag_assemble(const std::string& cols, u64 grant, u64 lanes,
@@ -3855,6 +3964,14 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (argc >= 14 && std::string(argv[1]) == "run-native") {
+            const char* session = std::getenv("XSA_RANGE_FRAGMENT_SESSION");
+            if (session && std::string(session) == "1") {
+                bf::frag_session(argv[2], argv[3], argv[4], std::stoull(argv[5]),
+                                 std::stoull(argv[6]), std::stoull(argv[7]),
+                                 std::stoull(argv[8]), argv[9], argv[10], argv[11],
+                                 argv[12], argv[13]);
+                return 0;
+            }
             std::vector<uint64_t> ids;
             for (int i = 14; i < argc; ++i) ids.push_back(std::stoull(argv[i]));
             bf::frag_run(argv[2], argv[3], argv[4], std::stoull(argv[5]), std::stoull(argv[6]),

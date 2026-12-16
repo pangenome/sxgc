@@ -43,6 +43,22 @@ fragment, group, trailer or index is refused by name and no producer is run.
 An unjournaled stage may execute; an unjournaled file is never adopted.
 Fresh mode refuses a non-empty `WORK/range-fragment/`.
 
+## One Route build
+
+The production path starts one long-lived compiled `range_fragment` helper
+session; its single `rn::Engine` (View + Route + postings) serves the plan,
+Wires and replay stages.  The Rust coordinator keeps journal ownership and
+artifact verification: it sends `plan`, `wires` and `run <ids>` commands on the
+helper stdin only after the previous stage's journal record is durable, and the
+helper reports completion lines on stdout (`logs/stages.stdout` /
+`logs/stages.stderr`).  It still verifies every adopted artifact and refuses
+corruption before starting the session.  The session logs
+`RANGE_FRAG_ROUTE_BUILD builds=1` after its one Route construction.  This
+avoids serializing Route state across processes (which would require persisting
+the View's scratch mappings and posting payload) while keeping one public
+`xsa build` surface, compiled helpers only, bounded RAM, and the existing
+journal/adoption semantics.
+
 The boundary-protocol ranges may cut inside a run and off the m1 1024-run grid;
 the fragment assembler rebuilds canonical m1/m11/m12/m13, and the private
 `XSA_PFP_FRAGMENT_WRITER` environment only relaxes the standalone finisher's
