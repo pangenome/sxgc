@@ -63,11 +63,13 @@ bundle `740ece2b3c88f88560d5d31df33a728465d8d94b58403b76b5b69f1d52c26388`).
 
 The first 10 GB attempt used grant/cap 1 GiB at the same 50M-row target.  It
 fits 1 GB because maximum band `d` fits the 1 GiB slot arena there, but at
-10 GB `slots` (~22M) is below band `d` (~33–50M), so `PlanJobs` entered
-single-threaded local refinement (`Planner::build` after
-`PFP_ROWS_FLOOR phase=emit`) and made no plan progress after 19 min (one core
-active; helper terminated).  Raising this run to 4 GiB slots fit all bands
-(plan 231 s) and produced the exact container above.
+10 GB `slots` (~22M) is below the largest band `d` (bands are sized by
+50M rows, so a dense high-entropy band can approach ~50M descriptors), so
+`PlanJobs` entered single-threaded local refinement for deficient band(s)
+(`Planner::build` after `PFP_ROWS_FLOOR phase=emit`) and made no plan
+progress after 19 min (one core active; helper terminated).  Raising this run
+to 4 GiB slots fit all bands (plan 231 s) and produced the exact container
+above.
 
 Therefore 10 GB exactness is proven, but the Pile machine still needs bounded
 capacity-managed slot/lane allocation (or parallel/slice-based planner
