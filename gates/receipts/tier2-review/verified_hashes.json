@@ -1,0 +1,257 @@
+{
+  "schema": "sxgc-tier2-review-verified-hashes-v1",
+  "gate_id": "A10-T2-HOST-FIELD-V1",
+  "claim_row": "C0-A10-T2-host-field-dev1",
+  "review_date": "2026-12-16",
+  "all_match": true,
+  "count": 41,
+  "artifacts": [
+    {
+      "path": "/home/erikg/emender/docs/paper/PREREG_A10_TIER2_HOST_FIELD_V1.md",
+      "expected_sha256": "40fb48d414af896a17fa401f18a804beddb7efaef24725f0427b509e5a604291",
+      "actual_sha256": "40fb48d414af896a17fa401f18a804beddb7efaef24725f0427b509e5a604291",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/docs/paper/PREREG_A10_TIER2_HOST_FIELD_V1.json",
+      "expected_sha256": "c4484e78263e30c941499580960f3087bb51da6f24683c5d96c7574cfdcf3068",
+      "actual_sha256": "c4484e78263e30c941499580960f3087bb51da6f24683c5d96c7574cfdcf3068",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/docs/paper/RESULT_A10_TIER2_HOST_FIELD_V1.md",
+      "expected_sha256": "81bd9f7ea714510c6b324ca338409855fb90bb1e4eabcd425e2e649f10198009",
+      "actual_sha256": "81bd9f7ea714510c6b324ca338409855fb90bb1e4eabcd425e2e649f10198009",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/preflight_receipt.json",
+      "expected_sha256": "99c06d787f3540384250c3ffd6b324448b0ba0b24c939957728cc1a2f57889ae",
+      "actual_sha256": "99c06d787f3540384250c3ffd6b324448b0ba0b24c939957728cc1a2f57889ae",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/preflight_tokens_0_39.npz",
+      "expected_sha256": "25eb1ef47d45ac96b74304d34562e9bdc2f29b1b607b332948c2ffe917dca6db",
+      "actual_sha256": "25eb1ef47d45ac96b74304d34562e9bdc2f29b1b607b332948c2ffe917dca6db",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/cal_archive.npz",
+      "expected_sha256": "e79213dd4f53a029c42aca82340128c7fb602388d1a93c765d571ddf06d446ae",
+      "actual_sha256": "e79213dd4f53a029c42aca82340128c7fb602388d1a93c765d571ddf06d446ae",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/cal_field.npz",
+      "expected_sha256": "38a58da87ee2ec160066e61474891739af17c0f3043ee1a504011d5cac0c4bcd",
+      "actual_sha256": "38a58da87ee2ec160066e61474891739af17c0f3043ee1a504011d5cac0c4bcd",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/target_invariance_audit.json",
+      "expected_sha256": "04708bbfdd775e8bedc070787350332b17e8bcb23a8ab1d72dba73faf8b36b0f",
+      "actual_sha256": "04708bbfdd775e8bedc070787350332b17e8bcb23a8ab1d72dba73faf8b36b0f",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/manifest.json",
+      "expected_sha256": "3b86d9bef39b410135bffd6d426147e5fb3f5dfb65c73793e42729da253e9117",
+      "actual_sha256": "3b86d9bef39b410135bffd6d426147e5fb3f5dfb65c73793e42729da253e9117",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/fold-0.pt",
+      "expected_sha256": "176841e50fab4586f66dc016cbbee57c75a11dfaa3c0cee04b67985669c2531e",
+      "actual_sha256": "176841e50fab4586f66dc016cbbee57c75a11dfaa3c0cee04b67985669c2531e",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/fold-1.pt",
+      "expected_sha256": "70f85cb459d5bf602d6bcc10255fe89e51fd2f71a8b3bcb9acb0ca8c8669a523",
+      "actual_sha256": "70f85cb459d5bf602d6bcc10255fe89e51fd2f71a8b3bcb9acb0ca8c8669a523",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/fold-2.pt",
+      "expected_sha256": "62d38eadcab4ee41585ed3258feeb061620f8b7ae9e292a501ccd881588a0c25",
+      "actual_sha256": "62d38eadcab4ee41585ed3258feeb061620f8b7ae9e292a501ccd881588a0c25",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/fold-3.pt",
+      "expected_sha256": "d421d1692694c2dcd3d6d8ba501a15ac129cd9ccf1badfbeb2b121a238299b5a",
+      "actual_sha256": "d421d1692694c2dcd3d6d8ba501a15ac129cd9ccf1badfbeb2b121a238299b5a",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/fold-4.pt",
+      "expected_sha256": "cbffef4584e6b67d7a2f0cf8e4104c05ac081fd00b0e61c74c8d733e9367bffe",
+      "actual_sha256": "cbffef4584e6b67d7a2f0cf8e4104c05ac081fd00b0e61c74c8d733e9367bffe",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_archive.npz",
+      "expected_sha256": "230d8ea5f29ba06a5c20f39031d4e22f8b6eff72a1732ca5146b02f8a9d569c8",
+      "actual_sha256": "230d8ea5f29ba06a5c20f39031d4e22f8b6eff72a1732ca5146b02f8a9d569c8",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_field.npz",
+      "expected_sha256": "31c1add133ba585300b4c341f2be5bc69d9d431646af33a37f1bf2849575aa1c",
+      "actual_sha256": "31c1add133ba585300b4c341f2be5bc69d9d431646af33a37f1bf2849575aa1c",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_result.json",
+      "expected_sha256": "96031c772f8fcb74fb34f2aa1e05f2294b9a50da654bf96e14f08d22c7add313",
+      "actual_sha256": "96031c772f8fcb74fb34f2aa1e05f2294b9a50da654bf96e14f08d22c7add313",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_result.probs.npz",
+      "expected_sha256": "edd9e87c2dd38646375d1aaf6fa5cdf0a34ad115c43bd8fabe089bab70382b15",
+      "actual_sha256": "edd9e87c2dd38646375d1aaf6fa5cdf0a34ad115c43bd8fabe089bab70382b15",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_per_document.json",
+      "expected_sha256": "50a989efcb44f9f22eebfdd15ca9bfc393fee9ddd3a0d6e7b6d381c54eeb3408",
+      "actual_sha256": "50a989efcb44f9f22eebfdd15ca9bfc393fee9ddd3a0d6e7b6d381c54eeb3408",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_document_sign_test.json",
+      "expected_sha256": "7aac3167f77a5f53dd10b3e2b0232a2ceb06ee7211e70d6a61e08daeae48a6f1",
+      "actual_sha256": "7aac3167f77a5f53dd10b3e2b0232a2ceb06ee7211e70d6a61e08daeae48a6f1",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/eval_depth_bands_complete.json",
+      "expected_sha256": "d3f97e491666cf7b7e7a1d7521f2af2f0efd20446bac48f19563306005f6a06c",
+      "actual_sha256": "d3f97e491666cf7b7e7a1d7521f2af2f0efd20446bac48f19563306005f6a06c",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/emender_byte/preflight_a10_tier2_host_field_data.py",
+      "expected_sha256": "8094d3c25a0963fbe09f1ca655938aab2fdc49d68ee29b5e520b23c41e836ca6",
+      "actual_sha256": "8094d3c25a0963fbe09f1ca655938aab2fdc49d68ee29b5e520b23c41e836ca6",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/emender_byte/extract_a10_tier2_host_field.py",
+      "expected_sha256": "60ea2d0ae39a5378e2d237d81db70b0f9117a74d094d37a23bdb0f5d60805567",
+      "actual_sha256": "60ea2d0ae39a5378e2d237d81db70b0f9117a74d094d37a23bdb0f5d60805567",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/emender_byte/audit_a10_tier2_host_field_invariance.py",
+      "expected_sha256": "b5f15d9b1c2047cbff8ca8fdd72ed47b5b9155d1f38dd68115601d4c8287c519",
+      "actual_sha256": "b5f15d9b1c2047cbff8ca8fdd72ed47b5b9155d1f38dd68115601d4c8287c519",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/emender_byte/train_a10_tier2_host_field_gate.py",
+      "expected_sha256": "3d76360555301a4b5dd862706be8bc8685fbc32e8cd9d083a27881b489c2905a",
+      "actual_sha256": "3d76360555301a4b5dd862706be8bc8685fbc32e8cd9d083a27881b489c2905a",
+      "match": true
+    },
+    {
+      "path": "/home/erikg/emender/emender_byte/evaluate_a10_tier2_host_field_gate.py",
+      "expected_sha256": "10d2e9032a6382becbfd4f127a813b46ac6b0fdd641495054528d7d2b4364090",
+      "actual_sha256": "10d2e9032a6382becbfd4f127a813b46ac6b0fdd641495054528d7d2b4364090",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+      "expected_sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+      "actual_sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+      "expected_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+      "actual_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/scale/out/s3-v2/shard_00000/docs.npz",
+      "expected_sha256": "beded66071c710e2915fc9f1226ff58524b6747c92a2136738c45ddbb8e69700",
+      "actual_sha256": "beded66071c710e2915fc9f1226ff58524b6747c92a2136738c45ddbb8e69700",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/scale/out/s3-v2/shard_00000/manifest.json",
+      "expected_sha256": "9136f932fc8ad35919832435f0f4b08437936b8bdd0e4c9c55fee8fddf38b198",
+      "actual_sha256": "9136f932fc8ad35919832435f0f4b08437936b8bdd0e4c9c55fee8fddf38b198",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/submission_receipt.json",
+      "expected_sha256": "774cb95500ff538adcebb7c33766bc5d75eac9372a19a1bee80b8af2bed16dc7",
+      "actual_sha256": "774cb95500ff538adcebb7c33766bc5d75eac9372a19a1bee80b8af2bed16dc7",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_host_field_v1/calibration_ensemble/calibration_oof.npz",
+      "expected_sha256": "686ae1d4f876bf62ac02bee3bf907af235516e24d92736af4b082cc9806966a1",
+      "actual_sha256": "686ae1d4f876bf62ac02bee3bf907af235516e24d92736af4b082cc9806966a1",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+      "expected_sha256": "eb81a9593a6fd69ab023911bfda2202d349713abda3ba329f14db3bfccccbeae",
+      "actual_sha256": "eb81a9593a6fd69ab023911bfda2202d349713abda3ba329f14db3bfccccbeae",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+      "expected_sha256": "f7ae8dceb0b8b4403c08279e01ff76c7cb5ae35b472a98f207a376f603ff6305",
+      "actual_sha256": "f7ae8dceb0b8b4403c08279e01ff76c7cb5ae35b472a98f207a376f603ff6305",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+      "expected_sha256": "20bd09b7bc72cedc1bb1cf201879a92fd96599c00e4992964e40acef157f2189",
+      "actual_sha256": "20bd09b7bc72cedc1bb1cf201879a92fd96599c00e4992964e40acef157f2189",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+      "expected_sha256": "d9bf40ea59d9c6329f67368184e0d8970bdc20c1e457ce7e10d2ec96f5bb0eeb",
+      "actual_sha256": "d9bf40ea59d9c6329f67368184e0d8970bdc20c1e457ce7e10d2ec96f5bb0eeb",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+      "expected_sha256": "6ff195426b1381372fe5d87e5c5d62db554df4678a08f8b0bddf853aff69d0d9",
+      "actual_sha256": "6ff195426b1381372fe5d87e5c5d62db554df4678a08f8b0bddf853aff69d0d9",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+      "expected_sha256": "e26dee6874f6d7b363381ce7243c3bd851993c45a522f5f8cf4deacd204d6f1a",
+      "actual_sha256": "e26dee6874f6d7b363381ce7243c3bd851993c45a522f5f8cf4deacd204d6f1a",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+      "expected_sha256": "ab6ab4aae654819b21a9da87f6ac147a4bcf6bfd647c76cd7df83b3d440c1b88",
+      "actual_sha256": "ab6ab4aae654819b21a9da87f6ac147a4bcf6bfd647c76cd7df83b3d440c1b88",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+      "expected_sha256": "33e0dd8d9a28ccada6633dba1ca3bd42628b558602144a1259e7eeab1e9541a4",
+      "actual_sha256": "33e0dd8d9a28ccada6633dba1ca3bd42628b558602144a1259e7eeab1e9541a4",
+      "match": true
+    },
+    {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+      "expected_sha256": "e19ca1b8159bd1a72b3237cb65a4b1c07a3252c0198d6ce2e90a62b1fe079840",
+      "actual_sha256": "e19ca1b8159bd1a72b3237cb65a4b1c07a3252c0198d6ce2e90a62b1fe079840",
+      "match": true
+    }
+  ],
+  "note": "Expected values from Emender submission_receipt.json, prereg, accepted G3 manifest hashes, and the accepted A10 Tier-2 manifest shard table. Shard file hashes verified on disk against the accepted manifest."
+}
