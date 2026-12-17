@@ -1,6 +1,6 @@
 # SXGC build parallelism workstream
 
-**Status:** M1-M5 merged (M5 100 GB exact gate still running detached; final receipt pending). One workstream:
+**Status:** M1-M5 merged; 100 GB exact gate complete (pin 312958d1..., 69,146,841,904 B). One workstream:
 make the one `xsa build` range-native path Pile-ready in parallelism and memory.
 Ordinary `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX` now defaults to PFP
 and the compiled boundary-fragment range-native executor, with no `--pfp` or
@@ -84,7 +84,7 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    `target=16,385,089` clamp, `planner scans=0`, 393 retained/119 bounded
    two-pass ranges, 512/512 contexts `text_at_calls=0`, `cmp_rc=0`. Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m4-capacity/`.
-5. **M5 - clean occupancy series and 100 GB gate (merged `dfa5e80e`; final gate in progress).** Clean L=8/16/32/64 series recorded; scaled default range geometry gives exact 10 GB default build in 1,268 s vs 5,288 s M4 default (4.17x) and exact 100 MB/1 GB pins. 100 GB exact gate is running detached on fresh scratch (512 ranges, 64 lanes, 1 GiB/lane, pin `312958d1...`); receipt currently marks in-progress and will be finalized on pin/cmp completion.
+5. **M5 - clean occupancy series and 100 GB gate (merged `dfa5e80e`; 100 GB exact complete).** Clean L=8/16/32/64 series recorded; scaled default range geometry gives exact 10 GB default build in 1,268 s vs 5,288 s M4 default (4.17x) and exact 100 MB/1 GB pins. 100 GB exact gate completed: pin `312958d1...` / 69,146,841,904 B, external `cmp_rc=0`, wall 5:49:43, 512/512 contexts `text_at_calls=0`, 1 GiB/lane 64 lanes, 512/512 ranges non-retained, max RSS 255,066,504 KiB; receipt `m5-lane-series/100g/final/`.
 
 ## Acceptance invariant
 

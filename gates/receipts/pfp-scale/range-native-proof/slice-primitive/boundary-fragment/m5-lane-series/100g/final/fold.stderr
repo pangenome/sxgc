@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=512 merges=511 rows=100000000001 acc_bytes=4252773328 acc_sha256=0e492b04abfeef7446771455763345acefd3984c3ce33f1fbb9bb5b38ec552a2
+RANGE_FOLD tails=512 out=/mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/trailer bytes=2305821176

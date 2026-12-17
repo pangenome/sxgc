@@ -285,6 +285,32 @@ contexts `text_at_calls=0`, zero spool files, one Route build, and update this
 section with wall/CPU/occupancy/RSS/working-disk/load; no acceptance is claimed
 until then.
 
+### Final 100 GB result
+
+The detached gate completed normally on 2026-12-17 13:26 UTC:
+
+- `rc=0`; output **69,146,841,904 B**, SHA-256
+  **312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542**;
+  external **`cmp_rc=0`** against the certified reference container.
+- GNU time wall **5:49:43 (20,983 s)**; user 748,531.54 s + sys 34,429.39 s
+  = 37.31 avg cores (**58.3% of L64**); max RSS **255,066,504 KiB (~243 GiB)**;
+  512/512 context logs `text_at_calls=0`; one Route build; no
+  rows/sideband/transport/runs files.
+- Helper `RANGE_NATIVE_SELF`: wall 19,182.51 s, user 702,305.73 s + sys
+  28,138.84 s (38.08 avg cores), max RSS 255,066,504 KiB, 604,269,039,616
+  bytes read / 2,362,648,387,584 bytes written cumulative; Route+View
+  `RANGE_FRAG_ROUTE_BUILD` 8,555.62 s at 20.19 cores; Wires 4,559.52 s; replay
+  `RANGE_FRAG_RUN` 5,920.91 s (512 ranges, 64 lanes, all non-retained at
+  1 GiB/lane, `order_calls=12,372`, `order_desc=84,966,237,833`,
+  `expand_rows=100,000,000,000`, `replay_order_calls=0` not applicable since
+  run replay ordered all); fold trailer 2,305,821,176 B; assembly helper
+  830.07 s (ingest 405.12, chi generate 205.33/count 63.75/encode 101.56,
+  m13 29.31, finish 3.98), post-assembly hash 53.06 s; 512 group records
+  hashed/recorded sequentially after helper exit (serial tail).
+- 100 GB gate timing is contended/shared-host upper bound; see
+  `100g/final/time.txt`, `stages.stderr`, `assemble.stderr`, `cmp.txt`,
+  `spool-files.txt`, `contexts.txt`.
+
 ## 4. Tests and pins
 
 - Release build: `cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa`
@@ -320,7 +346,7 @@ until then.
 - 10 GB default-geometry exact run on prebuilt columns (`series/10g-w64-L64/`):
   pin `5f133df3...`, 7,780,454,408 B, 1,268.37 s, 512/512 contexts
   `text_at_calls=0`, no spool, one Route build, max RSS 67.27 GiB.
-- 100 GB: see section 3 (running checkpoint).
+- 100 GB: exact final result in section 3 (69,146,841,904 B, SHA `312958d1...`, `cmp_rc=0`).
 - All series points in this receipt verified their exact pin internally before
   rename; `series/*/index.sha256`, `contexts.txt`, `spool-files.txt`,
   `command.txt`, `time.txt`, `stages.stderr` are retained under `series/`.
