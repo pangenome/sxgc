@@ -1,0 +1,11 @@
+SUMMARY_WORDS sizeof=10864 words=1358
+EXHAUSTIVE_SMALL cases=2289291
+EXHAUSTIVE_SINGLE_COLUMN_GRID cases=2427531
+RANDOM_ABSOLUTE cases=2477531
+RANDOM_NONCYCLIC cases=2482531
+COMPOSITION_SPLITS=10932 total_cases=2493463
+M3_PROBE cold=3 hot=5 cold_first=9989 hot_first=9500
+AABBAB_CUT cut_rank=5 cold_suffix=2 carried_suffix=4
+ACTUAL_SA cases=1400 prefixes=27164
+M3_CENSUS_PRODUCTION trials=2000 differing=1804 mean_symdiff=2.591 max_symdiff=8 max_per_column_count_diff=2
+CHI_TRANSDUCER_ORACLE_PASS cases=2551197 failures=0 summary_bytes=10864 summary_words=1358 max_deferred=29 deferred_total=4525033 cases_incoming=1906995 cases_candidate=913762 cases_code0=1889784

@@ -32,6 +32,11 @@
 #include <cinttypes>
 #include <optional>
 #include "range_summary.hpp"
+#ifdef CHI_TRANSDUCER_SHADOW
+#include "chi_transducer.hpp"
+#include <functional>
+#include <memory>
+#endif
 namespace rowfinish {
 // Wall intervals for the three consumers of this stage. Reporting only.
 static inline double now_s() {
@@ -1019,6 +1024,41 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         // above the threshold and its witnesses are emitted in ascending order.
         sweep.heapInit();
     }
+#ifdef CHI_TRANSDUCER_SHADOW
+    const bool chi_shadow = [] {
+        const char* e = std::getenv("CHI_TRANSDUCER_SHADOW");
+        return e && *e == '1';
+    }();
+    chi_transducer::Transducer::Builder chi_builder(n, true);
+    std::vector<uint64_t> chi_ordinary, chi_ref_out;
+    using ChiRefSink = std::function<void(uint64_t)>;
+    std::unique_ptr<SweepImpl<ChiRefSink>> chi_ref;
+    chi_transducer::State chi_incoming;
+    uint64_t chi_events = 0;
+    if (chi_shadow) {
+        if (carried) {
+            for (unsigned cc=0;cc<256;++cc) {
+                chi_incoming.rr_len[cc]=carry.rr_len[cc];
+                chi_incoming.rr_pos[cc]=carry.rr_pos[cc];
+                chi_incoming.rr_act[cc]=carry.rr_act[cc]!=0;
+            }
+            chi_incoming.m=carry.m; chi_incoming.p=carry.p;
+            chi_incoming.p_sa_last=carry.p_sa_last;
+            chi_incoming.previous_interior=carry.previous_interior;
+            chi_incoming.first=carry.first;
+        }
+        chi_ref=std::make_unique<SweepImpl<ChiRefSink>>(n,[&](uint64_t v){chi_ref_out.push_back(v);},false);
+        if (carried) {
+            chi_ref->m=carry.m; chi_ref->p=carry.p; chi_ref->p_sa_last=carry.p_sa_last;
+            chi_ref->previous_interior=carry.previous_interior; chi_ref->first=carry.first;
+            for (unsigned cc=0;cc<256;++cc) {
+                chi_ref->rr_len[cc]=carry.rr_len[cc]; chi_ref->rr_pos[cc]=carry.rr_pos[cc];
+                chi_ref->rr_act[cc]=carry.rr_act[cc]!=0;
+            }
+            chi_ref->heapInit();
+        }
+    }
+#endif
     RunScanner scan(n-1);
     auto& run=scan.run;
     auto& top=scan.top; auto& interior=scan.interior; auto& prev=scan.prev;
@@ -1034,6 +1074,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     }
     double spend_add=0,spend_sweep=0;
     auto close_run=[&]{if(run.len){
+#ifdef CHI_TRANSDUCER_SHADOW
+        if (chi_shadow) {
+            chi_transducer::Event ev{uint8_t(run.c), run.h, run.t, top, interior};
+            chi_builder.push(ev, [&](uint64_t v) { chi_ordinary.push_back(v); });
+            chi_ref->advance(run, top, interior);
+            ++chi_events;
+        }
+#endif
         if (enc) {
             blocks.observe(run); sweep.advance(run,top,interior); enc->closed(run,top,interior);
             if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
@@ -1151,6 +1199,51 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
 #endif
         blocks.finish(false);   // the open run is the next group's to close
     }
+#ifdef CHI_TRANSDUCER_SHADOW
+    if (chi_shadow) {
+        auto sum = chi_builder.finish();
+        chi_transducer::Transducer chi_tr(n, true);
+        auto res = chi_tr.resolve(sum, chi_incoming);
+        const size_t ordinary_n = chi_ordinary.size();
+        std::vector<uint64_t> got = std::move(chi_ordinary);
+        got.insert(got.end(), res.deferred.begin(), res.deferred.end());
+        chi_transducer::State got_state = res.out;
+        const bool finished = (to == n);
+        if (finished) {
+            auto extra = chi_transducer::finish_clamp(got_state, n, true);
+            got.insert(got.end(), extra.begin(), extra.end());
+            chi_ref->finish();
+        }
+        std::sort(got.begin(), got.end());
+        std::sort(chi_ref_out.begin(), chi_ref_out.end());
+        const bool emit_ok = (got == chi_ref_out);
+        auto state_of = [](auto& src) {
+            chi_transducer::State st;
+            for (unsigned cc=0;cc<256;++cc) {
+                st.rr_len[cc]=src.rr_len[cc]; st.rr_pos[cc]=src.rr_pos[cc];
+                st.rr_act[cc]=src.rr_act[cc]?1:0;
+            }
+            st.m=src.m; st.p=src.p; st.p_sa_last=src.p_sa_last;
+            st.previous_interior=src.previous_interior; st.first=src.first?1:0;
+            return st;
+        };
+        const bool state_ok = chi_transducer::same_state(got_state, state_of(sweep));
+        const bool ref_state_ok = chi_transducer::same_state(got_state, state_of(*chi_ref));
+        std::fprintf(stderr,
+            "CHI_TRANSDUCER_SHADOW range_from=%llu range_to=%llu rows=%llu events=%llu "
+            "carried=%d finished=%d ordinary=%zu deferred=%zu total=%zu ref=%zu "
+            "emit_ok=%d state_ok=%d ref_state_ok=%d summary_bytes=%zu summary_words=%zu "
+            "deferred_columns=%llu\n",
+            (unsigned long long)from, (unsigned long long)to,
+            (unsigned long long)(to - from), (unsigned long long)chi_events,
+            int(carried), int(finished), ordinary_n, res.deferred.size(), got.size(),
+            chi_ref_out.size(), int(emit_ok), int(state_ok), int(ref_state_ok),
+            sizeof(chi_transducer::Summary), sum.words(),
+            (unsigned long long)res.deferred_columns);
+        pf_check(emit_ok && state_ok && ref_state_ok,
+                 "chi transducer shadow mismatch");
+    }
+#endif
     if (to==n) pf_check(std::equal(freq.begin(),freq.end(),blocks.samples.cum),"BWT histogram differs from corpus");
     else for(unsigned c=0;c<256;++c)
         pf_check(blocks.samples.cum[c]<=freq[c],"group run histogram overruns the corpus histogram");

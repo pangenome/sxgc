@@ -1,0 +1,2 @@
+trials=2000 differing=1862 mean_symdiff=2.914 max_symdiff=9 max_per_column_count_diff=2 per_column_count_diff_hist={-1: 67, 0: 27061, 1: 3624, 2: 362}
+same_m1_different_chi=1 a=[9970, 9980, 9989] b=[9940, 9960, 9978]

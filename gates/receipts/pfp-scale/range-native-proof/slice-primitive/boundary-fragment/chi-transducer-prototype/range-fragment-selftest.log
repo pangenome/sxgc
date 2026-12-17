@@ -1,0 +1,3 @@
+SXI2_PASS bytes=13752 lite=1 members=7
+BOUNDARY_SELFTEST_PASS cases=2 fragments=237 open_ranges=231 zero_run_ranges=174 split_blocks=7 max_ranges_per_block=18 dir=/tmp/chi-transducer-w1/selftest-final
+RANGE_NATIVE_SELF wall_s=0.131282 user_s=0.046082 sys_s=0.053095 maxrss_kib=16384 read_bytes=4096 write_bytes=1216512
