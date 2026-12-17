@@ -336,14 +336,58 @@ class View {
    need(eof<k && slot==m && bytes==n,"PFP dictionary census");stats.groups=k;vocab.terminal=eof;
    if(scratch_dir)stride.mem.advise(MADV_RANDOM); // lexical IDs in text order
    double t_census=omp_get_wtime();
-   Reader parse{ids,0,m,0,0,{}},ranks{inverse,0,m,0,0,{}};U r=ranks.get(),p=0;
-   for(int t=0;t<team;++t){auto& s=stripe[t];s.ord=cut(m,t,team);s.count=cut(m,t+1,team)-s.ord;s.first=s.count?r:0;
-    for(U j=s.ord;j<s.ord+s.count;++j){U id=parse.get(),next=j+1==m?0:ranks.get();
-     need(id<k && (id==eof)==(j+1==m) && r && r<=m && next<=m,"PFP text-order token or rank");
-     U width=stride.get(id);need(width<=n-p,"PFP position overflow");pos.set(r-1,p);psi.set(r-1,next);vocab.ordinal.set(r-1,j);vocab.starts.set(j,p);p+=width;r=next;
+   // Source stripes make the parse/inverse projection parallel without a spool:
+   // pass 1 validates the inverse permutation and writes each occurrence width
+   // into starts (the exact width(n) column), pass 2 turns that into the prefix
+   // position and scatters the rank-indexed columns. The claim bitmap reuses pos
+   // memory until the permutation is proven, so no column or RAM is added.
+   for(int t=0;t<team;++t){auto& s=stripe[t];s.ord=cut(m,t,team);s.count=cut(m,t+1,team)-s.ord;s.first=0;}
+   const U claim_words=blocks;
+   const bool reuse_pos=pos.mem.size>=claim_words*8;
+   std::vector<U> claim_small;
+   U* claim=nullptr;
+   if(reuse_pos)claim=reinterpret_cast<U*>(pos.mem.ptr);
+   else{claim_small.assign(claim_words,0);claim=claim_small.data();}
+   std::vector<Big> width_sum(team,0),base(team,0);
+   int duplicate=0;
+   if(scratch_dir)vocab.starts.mem.advise(MADV_SEQUENTIAL);
+#pragma omp parallel num_threads(team)
+   {
+    need(omp_get_num_threads()==team,"runtime team");
+    const int t=omp_get_thread_num();auto& s=stripe[t];const U last=s.ord+s.count;
+    {
+     Reader ranks{inverse,s.ord,last+U(last<m),0,0,{}};U r=s.count?ranks.get():0;s.first=r;Big sum=0;
+     for(U j=s.ord;j<last;++j){if(!((j-s.ord)%16384))stop.check();
+      U next=j+1<m?ranks.get():0,id=vocab.ids[j];
+      need(id<k && (id==eof)==(j+1==m) && r && r<=m && next<=m,"PFP text-order token or rank");
+      U at=r-1,bit=U(1)<<(at%B);
+      if(__atomic_fetch_or(claim+at/B,bit,__ATOMIC_RELAXED)&bit)__atomic_store_n(&duplicate,1,__ATOMIC_RELAXED);
+      U width=stride.get(id);need(width && width<=n,"PFP position overflow");
+      vocab.starts.set(j,width);sum+=width;r=next;
+     }
+     width_sum[t]=sum;
+    }
+#pragma omp barrier
+#pragma omp single
+    {
+     Big sum=0;for(int q=0;q<team;++q){base[q]=sum;sum+=width_sum[q];}
+     if(__atomic_load_n(&duplicate,__ATOMIC_RELAXED))refuse("PFP inverse permutation");
+     if(sum!=n)refuse("incomplete PFP tape");
+    }
+    if(reuse_pos){const U w0=cut(claim_words,t,team),w1=cut(claim_words,t+1,team);
+     for(U w=w0;w<w1;++w){if(!((w-w0)%16384))stop.check();claim[w]=0;}}
+#pragma omp barrier
+    {
+     Reader ranks{inverse,s.ord,last+U(last<m),0,0,{}};U r=s.count?ranks.get():0,p=U(base[t]);
+     for(U j=s.ord;j<last;++j){if(!((j-s.ord)%16384))stop.check();
+      U width=vocab.starts.get(j),next=j+1<m?ranks.get():0;
+      need(width<=n-p,"PFP position overflow");const U at=r-1;
+      pos.set(at,p);psi.set(at,next);vocab.ordinal.set(at,j);vocab.starts.set(j,p);p+=width;r=next;
+     }
+     need(p==U(base[t]+width_sum[t]),"incomplete PFP stripe");
     }
    }
-   need(p==n && !r,"incomplete PFP tape");
+   if(scratch_dir)vocab.starts.mem.advise(MADV_RANDOM);
    pt.vocab_open=t_vocab-start;pt.columns_open=t_cols-t_vocab;
    pt.census=t_census-t_cols;pt.scatter=omp_get_wtime()-t_census;
   } // Drop text-order stride lookup before allocating aligned LCP.

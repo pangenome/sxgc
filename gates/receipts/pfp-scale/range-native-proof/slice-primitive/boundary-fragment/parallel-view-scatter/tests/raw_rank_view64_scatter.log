@@ -1,0 +1,1 @@
+PASS parallel View::from_parse scatter: exhaustive fixtures + 6 refusals

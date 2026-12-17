@@ -50,3 +50,5 @@ lean_lib PfpGridAlgebra
 lean_lib ChiFirstTouch
 -- Route fixed-grant slot-capacity clamp and fit-only arithmetic obstruction.
 lean_lib RouteCapacity
+-- Parallel View source-stripe cut partition invariant.
+lean_lib ViewScatter
