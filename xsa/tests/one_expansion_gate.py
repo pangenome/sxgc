@@ -10,8 +10,10 @@ Compares the gated 100 MB run with the unchanged default replay run:
   * per-range raw chi multiset equality (raw chi order is not claimed);
   * v4 journal / chi-only writer / tail-v2 / groups.ndjson contract;
   * 16/16 context tails text_at_calls=0 and no spool files;
-  * ONE_EXPANSION_GRID counters (zero sampled-tail position reads, no
-    fallback/exact jobs at 100 MB) and ONE_EXPANSION_WRITER totals.
+  * ONE_EXPANSION_GRID counters (primary Wires derivation, zero sampled-tail
+    position reads, explicit homogeneous-tie endpoint probes, no fallback/exact
+    jobs at 100 MB), RANGE_FRAG_WIRES expand_rows=0 (row_expansions=1) and
+    ONE_EXPANSION_WRITER totals.
 """
 import argparse
 import hashlib
@@ -72,6 +74,22 @@ def check_work(root, gated):
         assert f["m11_samples_seed"] == "603868", f
         assert f["cache_verify_mismatches"] == "0", f
         assert f["rows"] == "100000504", f
+        assert f["primary_wires"] == str(GROUPS), f
+        for key in ("run_seam_calls", "run_position_reads", "run_lce_calls",
+                    "run_prev_lcp_calls", "homog_tie_endpoint_successor_probes",
+                    "homog_tie_second_tail_probes"):
+            assert key in f, (key, f)
+        assert int(f["homog_tie_endpoint_successor_probes"]) > 0, f
+        wires = [line for line in stages.splitlines()
+                 if line.startswith("RANGE_FRAG_WIRES ")]
+        assert len(wires) == 1, wires
+        wf = fields(wires[0])
+        assert wf["expand_rows"] == "0" and wf["expand_s"] == "0.000000", wf
+        retain = [line for line in stages.splitlines()
+                  if line.startswith("RANGE_FRAG_RETAIN ")]
+        assert len(retain) == 1, retain
+        rf = fields(retain[0])
+        assert rf["replay_rows"] == "100000503", rf
         writers = [line for line in stages.splitlines() if line.startswith("ONE_EXPANSION_WRITER ")]
         assert len(writers) == GROUPS, len(writers)
         total = dict(events=0, ordinary=0, deferred=0, finish=0, total=0)
@@ -108,6 +126,11 @@ def main():
                      "full/range.%d/chi-carry" % g):
             assert (base_d / name).read_bytes() == (base_o / name).read_bytes(), name
             exact += 1
+    writer_carry = 0
+    for g in range(GROUPS):
+        name = "full/range.%d/writer-carry" % g
+        assert (base_d / name).read_bytes() == (base_o / name).read_bytes(), name
+        writer_carry += 1
     chi_raw = 0
     byte_equal = 0
     for g in range(GROUPS):
@@ -120,6 +143,7 @@ def main():
                           (base_o / "full" / f"range.{g}" / "chi").read_bytes())
     assert chi_raw == RAW_TOTAL, chi_raw
     print(f"ONE_EXPANSION_GATE_PASS pin={a.pin[:16]} exact_artifacts={exact}/{GROUPS*3} "
+          f"writer_carry_equal={writer_carry}/{GROUPS} "
           f"chi_multiset_equal=1 chi_raw={chi_raw} chi_byte_identical_ranges={byte_equal}/{GROUPS} "
           f"contexts_text_at_zero={GROUPS}/{GROUPS} spool_count=0 "
           f"ordinary={totals['ordinary']} deferred={totals['deferred']} finish={totals['finish']} "

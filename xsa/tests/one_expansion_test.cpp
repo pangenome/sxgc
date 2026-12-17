@@ -66,6 +66,33 @@ static void test_grid_ownership() {
     }
 }
 
+static void test_local_sample_phase() {
+    using namespace descriptor_grid;
+    // A run crossing three range seams plus one continuing out of range 2:
+    // global sample indices must equal each range's locally closed run indices
+    // tested with that range's global base phase.
+    std::vector<Grid> gs;
+    gs.push_back(single_run(5, 2));
+    gs.push_back(compose(single_run(5, 3), single_run(6, 1)));
+    gs.push_back(compose(single_run(6, 2), single_run(7, 3)));
+    gs.push_back(single_run(7, 1));
+    const auto closed = closed_runs(gs);
+    const auto bases = closed_bases(gs);
+    U total = 0;
+    for (U c : closed) total += c;
+    check(total == 3, "phase fixture closed total");
+    check(gs[1].F == 3 && gs[1].L == 1 && gs[2].F == 2 && gs[2].L == 3,
+          "open-run first/last length composition");
+    for (unsigned exp = 4; exp <= 10; ++exp) {
+        const U stride = U(1) << exp;
+        std::vector<U> local;
+        for (size_t g = 0; g < gs.size(); ++g)
+            for (U j = 0; j < closed[g]; ++j)
+                if ((bases[g] + j) % stride == 0) local.push_back(bases[g] + j);
+        check(local == sample_indices(total, exp), "local phase sample indices");
+    }
+}
+
 static void test_capsule() {
     chi_transducer::Summary sum;
     sum.n = 1234567;
@@ -167,10 +194,11 @@ static void test_finish_clamp_code_zero() {
 int main() {
     try {
         test_grid_ownership();
+        test_local_sample_phase();
         test_capsule();
         test_append_only();
         test_finish_clamp_code_zero();
-        std::printf("ONE_EXPANSION_TEST_PASS cases=4 failures=0\n");
+        std::printf("ONE_EXPANSION_TEST_PASS cases=5 failures=0\n");
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "ONE_EXPANSION_TEST_FAIL: %s\n", e.what());
