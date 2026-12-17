@@ -119,6 +119,27 @@ theorem fit_only_square_lower_bound (a b slots descriptors : Nat) :
   rw [hr] at h
   exact h
 
+
+/-- Byte-credit admission: if each concurrent unit needs `unit > 0` bytes
+and `tasks` concurrent units fit inside `credit`, then `tasks` is at most
+`credit / unit`.  Mirrors `refine_parallel` admitting classification histograms
+or encoder fan-out batches only while their byte credit fits. -/
+theorem credit_task_bound (credit unit tasks : Nat) (hpos : 0 < unit)
+    (h : tasks * unit <= credit) : tasks <= credit / unit := by
+  exact (Nat.le_div_iff_mul_le hpos).2 h
+
+/-- Explicit refusal below one unit: a credit smaller than a single unit
+admits no positive number of concurrent units.  Mirrors
+`PFP_ROUTE_REFINE_REFUSED kind=classify_credit|encode_credit` when the
+declared byte budget cannot hold one minimum task. -/
+theorem credit_refuses_below_unit (credit unit : Nat)
+    (h : credit < unit) : ∀ n : Nat, 0 < n -> ¬ (n * unit <= credit) := by
+  intro n hn hfit
+  have hle : unit <= n * unit := by
+    have := Nat.mul_le_mul_right unit hn
+    simpa using this
+  omega
+
 #eval ("RouteCapacity: effectiveTarget(100, 18) = " ++
   toString (effectiveTarget 100 18) ++ "; effectiveTarget(10, 18) = " ++
   toString (effectiveTarget 10 18))
@@ -127,5 +148,7 @@ theorem fit_only_square_lower_bound (a b slots descriptors : Nat) :
 #print axioms four_mul_effectiveTarget_le_three_mul_capacity
 #print axioms four_mul_le_sq_add
 #print axioms fit_only_square_lower_bound
+#print axioms credit_task_bound
+#print axioms credit_refuses_below_unit
 
 end RouteCapacity

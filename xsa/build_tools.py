@@ -94,6 +94,9 @@ jobs = str(max(1, min(4, int(os.environ.get('BUILD_JOBS', os.environ.get('NUM_JO
 env = dict(os.environ, BUILD_JOBS=jobs, CARGO_BUILD_JOBS=jobs,
            SXI_DEPS=str(deps), SXI_RPFBWT_BUILD=str(work/'rpfbwt-build'))
 oe_flags = ['-DONE_EXPANSION_PROTOTYPE'] if os.environ.get('XSA_BUILD_ONE_EXPANSION_PROTOTYPE') == '1' else []
+# Private W10 prototype gate: default build has no parallel Route refinement.
+parallel_route_flags = (['-DPFP_PARALLEL_ROUTE_REFINE']
+                        if os.environ.get('XSA_BUILD_PARALLEL_ROUTE_REFINE') == '1' else [])
 if oe_flags:
     env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags)
 # Nested Cargo must not inherit the outer jobserver or target settings.
@@ -128,15 +131,18 @@ run('g++', '-O3', '-std=c++20', repo/'pfp/typed/typed_tape.cpp', '-lz', '-o', bu
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/lift.cpp', '-o', bundle/'pfp_lift', env=env)
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'rolling/parse64.cpp', '-o', bundle/'stream_rank', env=env)
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/rows.cpp',
+    *parallel_route_flags,
     '-lcrypto', '-o', bundle/'pfp_rows', env=env)
 # Private range-native execution core.  It embeds the same pfp_rows source;
 # the xsa command supplies plan/wires/exec and keeps orchestration in Rust.
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/range_native.cpp',
+    *parallel_route_flags,
     '-lcrypto', '-o', bundle/'range_native', env=env)
 # Boundary-fragment range executor: includes the exact finisher/row writer code
 # and the range-native planner; internal stage only, same build path.
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread',
     *oe_flags,
+    *parallel_route_flags,
     '-I', repo/'bit6/pfp_ds_vendor', '-I', deps/'pfp_ds/include',
     '-I', deps/'spdlog/include', '-I', deps/'gsacak',
     '-I', deps/'teratools/src/include', '-I', deps/'sdsl/include',
