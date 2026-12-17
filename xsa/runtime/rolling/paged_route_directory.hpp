@@ -405,11 +405,9 @@ class PagedRouteDirectory {
   return dir;
  }
 
- static void write_directory(int fd, const std::vector<Band>& bands, const std::vector<Layout>& layouts,
-                             U team, U cache_pages, U credit_bytes) {
+ template<class Fill>
+ static void write_directory_pages(int fd, U nb, U team, U cache_pages, U credit_bytes, Fill fill) {
   need(team && team <= UINT32_MAX, "paged route directory team bounds");
-  need(layouts.size() == bands.size() * team, "paged route directory band/layout coverage");
-  const U nb = U(bands.size());
   const U payload = page_payload_bytes(PAGE_BANDS, team);
   const U stride = page_stride(PAGE_BANDS, team);
   const U pages = expected_page_count(nb, PAGE_BANDS);
@@ -430,16 +428,7 @@ class PagedRouteDirectory {
    ph.page_index = pi; ph.band_lo = band_lo; ph.band_count = count; ph.team = team;
    ph.payload_bytes = payload; ph.checksum = 0;
    char* payloadp = buf.data() + sizeof(PageHeader);
-   for (U i = 0; i < count; ++i) {
-    const U b = band_lo + i;
-    const DirBand d = encode_band(bands[size_t(b)]);
-    std::memcpy(payloadp + i * sizeof(DirBand), &d, sizeof d);
-    for (U lane = 0; lane < team; ++lane) {
-     const DirLayout l = encode_layout(layouts[size_t(b * team + lane)]);
-     const U at = PAGE_BANDS * U(sizeof(DirBand)) + (i * team + lane) * U(sizeof(DirLayout));
-     std::memcpy(payloadp + at, &l, sizeof l);
-    }
-   }
+   fill(pi, payloadp, count);
    ph.checksum = page_sum(ph, payloadp, size_t(payload));
    std::memcpy(buf.data(), &ph, sizeof ph);
    pwrite_full(fd, header_bytes + pi * stride, buf.data(), size_t(stride));
@@ -455,6 +444,65 @@ class PagedRouteDirectory {
   std::vector<char> hbuf(size_t(header_bytes), 0);
   std::memcpy(hbuf.data(), &h, sizeof h);
   pwrite_full(fd, 0, hbuf.data(), hbuf.size());
+ }
+
+ static void write_directory(int fd, const std::vector<Band>& bands, const std::vector<Layout>& layouts,
+                             U team, U cache_pages, U credit_bytes) {
+  need(team && team <= UINT32_MAX, "paged route directory team bounds");
+  need(layouts.size() == bands.size() * team, "paged route directory band/layout coverage");
+  const U nb = U(bands.size());
+  write_directory_pages(fd, nb, team, cache_pages, credit_bytes,
+   [&](U pi, char* payloadp, U count) {
+    const U band_lo = pi * PAGE_BANDS;
+    for (U i = 0; i < count; ++i) {
+     const U b = band_lo + i;
+     const DirBand d = encode_band(bands[size_t(b)]);
+     std::memcpy(payloadp + i * sizeof(DirBand), &d, sizeof d);
+     for (U lane = 0; lane < team; ++lane) {
+      const DirLayout l = encode_layout(layouts[size_t(b * team + lane)]);
+      const U at = PAGE_BANDS * U(sizeof(DirBand)) + (i * team + lane) * U(sizeof(DirLayout));
+      std::memcpy(payloadp + at, &l, sizeof l);
+     }
+    }
+   });
+ }
+
+ // Publish a W21 directory from a page-backed construction source. The
+ // callback fills one page payload in the exact W21 lexical band-major layout;
+ // the page-payload bytes and the digest are identical to write_directory()
+ // over the same bands and layouts.
+ template<class Fill>
+ static std::unique_ptr<PagedRouteDirectory> create_scratch_stream(const char* path_template,
+   U nb, U team, U cache_pages, U credit_bytes, U plan_cache_jobs, Fill fill) {
+  std::string name(path_template ? path_template : "");
+  if (name.empty() || name.find("XXXXXX") == std::string::npos)
+   refuse_directory("invalid_path", "scratch template requires XXXXXX");
+  int wfd = ::mkstemp(name.data());
+  if (wfd < 0) {
+   char b[256]; std::snprintf(b, sizeof b, "template=%s errno=%d", path_template, errno);
+   refuse_directory("create", b);
+  }
+  (void)::fcntl(wfd, F_SETFD, FD_CLOEXEC);
+  write_directory_pages(wfd, nb, team, cache_pages, credit_bytes, fill);
+  int rfd = ::open(name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+  if (rfd < 0) {
+   const int e = errno; ::close(wfd); (void)::unlink(name.c_str());
+   char b[256]; std::snprintf(b, sizeof b, "template=%s errno=%d", name.c_str(), e);
+   refuse_directory("open", b);
+  }
+  if (::close(wfd) != 0) { ::close(rfd); (void)::unlink(name.c_str()); refuse_directory("io", "close writer failed"); }
+  if (::unlink(name.c_str()) != 0) { ::close(rfd); refuse_directory("io", "unlink private directory failed"); }
+  auto dir = std::unique_ptr<PagedRouteDirectory>(new PagedRouteDirectory());
+  dir->fd_ = rfd;
+  dir->h_ = read_header(rfd);
+  if (!cache_pages || cache_pages > MAX_CACHE_PAGES) refuse_directory("invalid_control", "cache_pages out of range");
+  if (!plan_cache_jobs || plan_cache_jobs > MAX_PLAN_CACHE_JOBS) refuse_directory("invalid_control", "plan_cache out of range");
+  const U required_credit = narrow(Big(dir->h_.page_bytes) * cache_pages);
+  const U credit = credit_bytes ? credit_bytes : required_credit;
+  check_credit(dir->h_.page_bytes, cache_pages, credit);
+  dir->cache_pages_ = cache_pages; dir->credit_bytes_ = credit; dir->plan_cache_jobs_ = plan_cache_jobs;
+  dir->cache_.reserve(size_t(cache_pages));
+  return dir;
  }
 
  U version() const { return h_.version; }

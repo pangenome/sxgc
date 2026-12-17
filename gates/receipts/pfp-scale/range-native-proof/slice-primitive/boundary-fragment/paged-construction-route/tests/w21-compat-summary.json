@@ -1,0 +1,577 @@
+{
+  "arms": {
+    "gate-off": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "radix": {
+        "w": "13",
+        "buckets": "21113",
+        "ranges": "137",
+        "max_bucket": "1038338",
+        "depth_passes": "12",
+        "dictionary": "2689467",
+        "census_bytes": "221594042",
+        "refined_offsets": "30725011",
+        "census_posting_bytes": "32218464",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "13",
+        "multiword_buckets": "1",
+        "target": "1048576",
+        "grant": "1073741824"
+      }
+    },
+    "gate-on": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "publish": {
+        "phase": "publish",
+        "version": "1",
+        "magic": "XRPAGED1",
+        "bands": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_band_bytes": "6576",
+        "flat_layout_bytes": "175360",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "plan_cache_jobs": "4096",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "digest": "04c2982174a58478",
+        "lexical_order": "1",
+        "publish_s": "0.001349",
+        "released_bytes": "181936"
+      },
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "lookups": "456",
+        "page_hits": "453",
+        "page_loads": "3",
+        "evictions": "0",
+        "page_read_bytes": "258048",
+        "max_cached_pages": "3",
+        "pinned_peak_bytes": "258048",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "4096",
+        "plan_cache_credit": "294912",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19418993",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000002"
+      },
+      "radix": {
+        "w": "13",
+        "buckets": "21113",
+        "ranges": "137",
+        "max_bucket": "1038338",
+        "depth_passes": "12",
+        "dictionary": "2689467",
+        "census_bytes": "221594042",
+        "refined_offsets": "30725011",
+        "census_posting_bytes": "32218464",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "13",
+        "multiword_buckets": "1",
+        "target": "1048576",
+        "grant": "1073741824"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20880356",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "258048",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "pages-1": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "digest": "04c2982174a58478",
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "1",
+        "credit_bytes": "86016",
+        "lookups": "456",
+        "page_hits": "444",
+        "page_loads": "12",
+        "evictions": "11",
+        "page_read_bytes": "1032192",
+        "max_cached_pages": "1",
+        "pinned_peak_bytes": "86016",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "4096",
+        "plan_cache_credit": "294912",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19422575",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000001"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20708324",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "86016",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "pages-2": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "digest": "04c2982174a58478",
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "2",
+        "credit_bytes": "172032",
+        "lookups": "456",
+        "page_hits": "444",
+        "page_loads": "12",
+        "evictions": "10",
+        "page_read_bytes": "1032192",
+        "max_cached_pages": "2",
+        "pinned_peak_bytes": "172032",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "4096",
+        "plan_cache_credit": "294912",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19420784",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000002"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20794340",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "172032",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "pages-16": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "digest": "04c2982174a58478",
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "16",
+        "credit_bytes": "1376256",
+        "lookups": "456",
+        "page_hits": "453",
+        "page_loads": "3",
+        "evictions": "0",
+        "page_read_bytes": "258048",
+        "max_cached_pages": "3",
+        "pinned_peak_bytes": "258048",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "4096",
+        "plan_cache_credit": "294912",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19418993",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000001"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20880356",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "258048",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "plan-cache-16": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "digest": "04c2982174a58478",
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "lookups": "456",
+        "page_hits": "453",
+        "page_loads": "3",
+        "evictions": "0",
+        "page_read_bytes": "258048",
+        "max_cached_pages": "3",
+        "pinned_peak_bytes": "258048",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "16",
+        "plan_cache_credit": "1152",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19425108",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000001"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20586596",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "258048",
+        "shared_plan_cache_bytes": "1152",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "plan-cache-16384": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "digest": "04c2982174a58478",
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "lookups": "456",
+        "page_hits": "453",
+        "page_loads": "3",
+        "evictions": "0",
+        "page_read_bytes": "258048",
+        "max_cached_pages": "3",
+        "pinned_peak_bytes": "258048",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "16384",
+        "plan_cache_credit": "1179648",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19400576",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000001"
+      },
+      "bounded_floor": {
+        "phase": "emit",
+        "anonymous_bytes": "21765092",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "258048",
+        "shared_plan_cache_bytes": "1179648",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "refuse-gate": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control gate=PFP_PAGED_ROUTE_DIRECTORY value=maybe expected=1"
+    },
+    "refuse-pages-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=pages value=0 max=64"
+    },
+    "refuse-pages-65": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=pages value=65 max=64"
+    },
+    "refuse-pages-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=pages value=abc max=64"
+    },
+    "refuse-credit-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=credit value=0 max=18446744073709551615"
+    },
+    "refuse-plan-cache-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=plan_cache value=0 max=16384"
+    },
+    "refuse-plan-cache-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=plan_cache value=16385 max=16384"
+    },
+    "refuse-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit required=688128 budget=172032 page_bytes=86016 pages=8"
+    },
+    "refuse-credit-tiny": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit required=688128 budget=1024 page_bytes=86016 pages=8"
+    },
+    "refuse-capacity-over-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit term=directory_window over_credit=1 declared=688129 bounded=688128"
+    }
+  },
+  "checks": [
+    {
+      "check": "gate-off",
+      "ok": true
+    },
+    {
+      "check": "gate-on-parity",
+      "ok": true
+    },
+    {
+      "check": "pages-1",
+      "ok": true
+    },
+    {
+      "check": "pages-2",
+      "ok": true
+    },
+    {
+      "check": "pages-16",
+      "ok": true
+    },
+    {
+      "check": "plan-cache-16",
+      "ok": true
+    },
+    {
+      "check": "plan-cache-16384",
+      "ok": true
+    },
+    {
+      "check": "refuse-gate",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-65",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-plan-cache-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-plan-cache-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-tiny",
+      "ok": true
+    },
+    {
+      "check": "refuse-capacity-over-credit",
+      "ok": true
+    }
+  ]
+}

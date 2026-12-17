@@ -27,6 +27,7 @@ struct Load {U d=0,rows=0;};
 struct Band {U lo=0,hi=0; Load load;unsigned depth=0,width=0;U prefix_at=0;};
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
 #include "paged_route_directory.hpp"
+#include "paged_construction_route.hpp"
 #endif
 struct Stripe {U lo=0,hi=0,base=0,pages=0,longest=0,counted=0,routed=0;}; // rank-1 slices; virtual coordinates concatenated in same order
 // Same packed EF offsets on either backing. Keep the already-unlinked scratch
@@ -58,6 +59,7 @@ struct Route {
  std::vector<Stripe> stripe;std::vector<Band> bands;std::vector<Layout> slices;Pages pages;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
  std::unique_ptr<paged::PagedRouteDirectory> directory;
+ std::unique_ptr<paged::PagedConstructionRoute> construction;
  U published_band_capacity=0,published_layout_capacity=0,flat_band_bytes=0,flat_layout_bytes=0;
  double directory_publish_s=0;
  mutable U plan_builds=0,plan_adopts=0;
@@ -67,6 +69,7 @@ struct Route {
  U band_count()const{
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
   if(directory)return directory->bands();
+  if(construction)return construction->output_bands();
 #endif
   return U(bands.size());
  }
@@ -95,6 +98,25 @@ struct Route {
   need(b<bands.size() && lane>=0 && U(lane)<U(team),"route layout bounds");return slices[size_t(b)*team+size_t(lane)];
  }
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
+ void report_paged_construction()const{
+  if(!construction)return;
+  const auto st=construction->stats();
+  const U hist_b=U(team)*DIGITS*sizeof(Load);
+  const U unit=sizeof(PostingEncoder<1>)+2*sizeof(InBuf);
+  const U bounded_floor=narrow(Big(route_base(0))+construction->window_credit_bytes()+
+   construction->work_credit_bytes()+hist_b+unit);
+  std::fprintf(stderr,"PFP_ROUTE_CONSTRUCTION phase=final version=%" PRIu64 " magic=%.8s bands_in=%" PRIu64 " bands_out=%" PRIu64 " team=%" PRIu64 " page_bands=%" PRIu64 " pages_in=%" PRIu64 " pages_frontier=%" PRIu64 " pages_out=%" PRIu64 " page_bytes=%" PRIu64 " payload_bytes=%" PRIu64 " file_extent_bytes=%" PRIu64 " touched_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " window_credit_bytes=%" PRIu64 " work_credit_bytes=%" PRIu64 " work_required_bytes=%" PRIu64 " frontier_reserved=%" PRIu64 " frontier_peak=%" PRIu64 " lookups=%" PRIu64 " page_hits=%" PRIu64 " page_loads=%" PRIu64 " evictions=%" PRIu64 " page_read_bytes=%" PRIu64 " page_write_bytes=%" PRIu64 " pages_written=%" PRIu64 " max_cached_pages=%" PRIu64 " cached_peak_bytes=%" PRIu64 " pinned_peak_bytes=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " input_digest=%016" PRIx64 " output_digest=%016" PRIx64 " bounded_floor_bytes=%" PRIu64 " lexical_order=1\n",
+   construction->version(),paged::CONS_MAGIC,construction->input_bands(),construction->output_bands(),
+   construction->team(),construction->page_bands(),construction->input_pages(),
+   construction->frontier_pages(),construction->output_pages(),construction->page_bytes(),
+   construction->payload_bytes(),construction->file_extent_bytes(),construction->touched_bytes(),
+   construction->cache_pages(),construction->credit_bytes(),construction->window_credit_bytes(),
+   construction->work_credit_bytes(),construction->work_required_bytes(),construction->frontier_capacity(),
+   st.frontier_peak_frames,st.lookups,st.page_hits,st.page_loads,st.evictions,st.page_read_bytes,
+   st.page_write_bytes,st.pages_written,st.max_cached_pages,st.cached_peak_bytes,
+   st.pinned_peak_bytes,paged::PagedConstructionRoute::FDS_USED,paged::PagedConstructionRoute::FDS_PEAK,
+   construction->input_digest(),construction->output_digest(),bounded_floor);
+ }
  void publish_paged_directory(const char* path){
   need(!directory,"duplicate paged route directory publication");
   const double t0=omp_get_wtime();
@@ -103,13 +125,30 @@ struct Route {
   const auto slash=dir.rfind('/');
   const std::string prefix=slash==std::string::npos?std::string():(slash?dir.substr(0,slash+1):std::string("/"));
   const std::string tmpl=prefix+".route-dir-XXXXXX";
-  const U nb=band_count(),ns=U(slices.size());
-  need(ns==nb*U(team),"paged route directory layout coverage");
-  flat_band_bytes=narrow(Big(bands.capacity())*sizeof(Band));
-  flat_layout_bytes=narrow(Big(slices.capacity())*sizeof(Layout));
-  published_band_capacity=U(bands.capacity());published_layout_capacity=U(slices.capacity());
-  directory=paged::PagedRouteDirectory::create_scratch(tmpl.c_str(),bands,slices,U(team),cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs);
-  std::vector<Band>().swap(bands);std::vector<Layout>().swap(slices);
+  const U nb=band_count();
+  if(construction){
+   const U out_bands=construction->output_bands();
+   need(out_bands==nb,"paged route construction output bands");
+   flat_band_bytes=narrow(Big(out_bands)*sizeof(Band));
+   flat_layout_bytes=narrow(Big(out_bands)*U(team)*sizeof(Layout));
+   published_band_capacity=out_bands;published_layout_capacity=narrow(Big(out_bands)*U(team));
+   report_paged_construction();
+   directory=paged::PagedRouteDirectory::create_scratch_stream(tmpl.c_str(),out_bands,U(team),
+    cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs,
+    [&](U pi,char* payloadp,U count){
+     (void)count;
+     construction->copy_output_page_payload(pi,payloadp);
+    });
+   construction.reset();
+  }else{
+   const U ns=U(slices.size());
+   need(ns==nb*U(team),"paged route directory layout coverage");
+   flat_band_bytes=narrow(Big(bands.capacity())*sizeof(Band));
+   flat_layout_bytes=narrow(Big(slices.capacity())*sizeof(Layout));
+   published_band_capacity=U(bands.capacity());published_layout_capacity=U(slices.capacity());
+   directory=paged::PagedRouteDirectory::create_scratch(tmpl.c_str(),bands,slices,U(team),cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs);
+   std::vector<Band>().swap(bands);std::vector<Layout>().swap(slices);
+  }
   directory_publish_s=omp_get_wtime()-t0;
   std::fprintf(stderr,"PFP_ROUTE_DIRECTORY phase=publish version=%" PRIu64 " magic=%.8s bands=%" PRIu64 " team=%d page_bands=%" PRIu64 " pages=%" PRIu64 " page_bytes=%" PRIu64 " file_bytes=%" PRIu64 " flat_band_bytes=%" PRIu64 " flat_layout_bytes=%" PRIu64 " flat_metadata_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " plan_cache_jobs=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " digest=%016" PRIx64 " lexical_order=1 publish_s=%.6f released_bytes=%" PRIu64 "\n",
    directory->version(),paged::DIR_MAGIC,nb,team,directory->page_bands(),directory->page_count(),directory->page_bytes(),directory->file_bytes(),flat_band_bytes,flat_layout_bytes,narrow(Big(flat_band_bytes)+flat_layout_bytes),cfg.cache_pages,directory->credit_bytes(),cfg.plan_cache_jobs,paged::PagedRouteDirectory::FDS_USED,paged::PagedRouteDirectory::FDS_PEAK,directory->digest(),directory_publish_s,narrow(Big(flat_band_bytes)+flat_layout_bytes));
@@ -174,14 +213,20 @@ struct Route {
  // Non-PFP routes still use the original resident rank-view census budget.
  Big route_base(U pg)const{return v.scratch_dir?v.control_bytes()+team*sizeof(Stripe):census_arrays(n,m,team)+Pages::bytes(pg);}
  U route_floor=0;
- void record_rows_floor(U band_bytes,U layout_bytes,U hist_bytes,U extent_map_bytes,U grant){
+ void record_rows_floor(U band_bytes,U layout_bytes,U hist_bytes,U extent_map_bytes,U grant,
+                        U construction_window=0,U construction_working=0){
   if(!v.scratch_dir)return;
   U unit=sizeof(PostingEncoder<1>)+2*sizeof(InBuf),fixed=narrow(route_base(0));
-  U floor=narrow(Big(fixed)+band_bytes+layout_bytes+hist_bytes+extent_map_bytes+unit);
+  U floor=narrow(Big(fixed)+band_bytes+layout_bytes+hist_bytes+extent_map_bytes+
+                 construction_window+construction_working+unit);
   if(floor<=route_floor)return;
   route_floor=floor;
-  std::fprintf(stderr,"PFP_ROWS_FLOOR phase=route anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%zu bands=%" PRIu64 " layouts=%" PRIu64 " histogram=%" PRIu64 " extent_map=%" PRIu64 " encoder_decode=%" PRIu64 " grant=%" PRIu64 "\n",
-   floor,v.control_bytes(),team*sizeof(Stripe),band_bytes,layout_bytes,hist_bytes,extent_map_bytes,unit,grant);
+  if(construction_window||construction_working)
+   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=route anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%zu bands=%" PRIu64 " layouts=%" PRIu64 " histogram=%" PRIu64 " extent_map=%" PRIu64 " encoder_decode=%" PRIu64 " grant=%" PRIu64 " construction_window=%" PRIu64 " construction_working=%" PRIu64 "\n",
+    floor,v.control_bytes(),team*sizeof(Stripe),band_bytes,layout_bytes,hist_bytes,extent_map_bytes,unit,grant,construction_window,construction_working);
+  else
+   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=route anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%zu bands=%" PRIu64 " layouts=%" PRIu64 " histogram=%" PRIu64 " extent_map=%" PRIu64 " encoder_decode=%" PRIu64 " grant=%" PRIu64 "\n",
+    floor,v.control_bytes(),team*sizeof(Stripe),band_bytes,layout_bytes,hist_bytes,extent_map_bytes,unit,grant);
  }
  static Big encoder_bytes(U team,U active_bands){return Big(active_bands)*team*sizeof(Encoder);}
  static Big build_arrays(U n,U m,U team,U nb,U pg,U active_bands){need(active_bands<=nb,"too many active encoders");return census_arrays(n,m,team)+Pages::bytes(pg)+Big(nb)*(team*sizeof(Layout)+sizeof(Band))+encoder_bytes(team,active_bands)+Big(team)*sizeof(InBuf)*2;}
@@ -1312,6 +1357,87 @@ struct Route {
   return true;
  }
 #endif
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+ // W24 private construction paging: exact serial refinement over the
+ // page-backed band/layout input and output stores and a paged DFS frontier.
+ // Only one split's children/dest/histogram stay in the declared bounded
+ // working buffer; the transient root/frontier/leaf metadata never occupies
+ // flat vectors during refinement.
+ void refine_paged(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c,
+                   paged::PagedConstructionRoute& store,U page_window_bytes,U work_bytes){
+  static_assert(DIGITS==paged::CONS_DIGIT_BUCKETS,"construction page digit buckets");
+  PostingSpace space;c.peak_wire=std::max(c.peak_wire,wire);
+  auto weight=[&](Load z){return by_slots?z.d:z.rows;};
+  std::vector<Band> children;children.reserve(DIGITS);
+  std::vector<Layout> dest,src(team),input_layouts(team);dest.reserve(DIGITS*size_t(team));
+  std::vector<std::array<Load,DIGITS>> hist(team);
+  auto finish=[&](const Band& b,const Layout* s){store.append_output_group(b,s);};
+  for(U i=0;i<store.input_bands();++i){
+   Band root;store.input_group(i,root,input_layouts.data());
+   if(weight(root.load)<=target){finish(root,input_layouts.data());continue;}
+   store.frontier_push_group(root,input_layouts.data());
+   while(store.frontier_size()){
+    Band parent;store.frontier_pop_group(parent,src.data());
+    ++c.refine_steps;
+    if(weight(parent.load)<=target){finish(parent,src.data());continue;}
+    ++c.refine_parents;
+    const unsigned previous=parent.width;
+    need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
+    if(parent.depth<previous || previous==UINT_MAX){
+     bool equal=parent.depth<previous; // END is followed by implicit zeros forever.
+     if(!equal){ // At the journal limit distinguish exhausted keys from a real unexamined tail.
+      equal=true;for(int lane=0;lane<team && equal;++lane){auto& s=stripe[lane];decode(writer,src[lane],s.pages*PAGE,stop,[&](U rel){
+       auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});}}
+     std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",
+      previous,word_number(previous),parent.lo,parent.hi,weight(parent.load),target,equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
+     ++c.refine_keep;c.max_bucket=std::max(c.max_bucket,weight(parent.load));finish(parent,src.data());continue;
+    }
+    unsigned width=previous+1,local=local_width(width);c.width=std::max(c.width,width);
+    auto scan=[&](int lane,auto visit){auto& s=stripe[lane];decode(writer,src[lane],s.pages*PAGE,stop,[&](U rel){
+     auto [rank,off]=pages.locate(s.base*PAGE+rel);auto w=v.word(rank);visit(rel,rank,digit(text+w.p,w.len,off,previous),w.p+off);});};
+    double t=omp_get_wtime();for(auto& h:hist)h.fill(Load{});U bytes=0,witness=UINT64_MAX;
+#pragma omp parallel for num_threads(team) reduction(+:bytes) reduction(min:witness)
+    for(int lane=0;lane<team;++lane){scan(lane,[&](U,U r,unsigned d,U pos){auto& z=hist[lane][d];++z.d;z.rows+=v.after_head(r)-r;bytes+=d!=0;
+      if(local==1)witness=std::min(witness,pos);});}
+    c.seconds+=omp_get_wtime()-t;c.bytes+=bytes;c.visits+=parent.load.d;
+    for(int lane=0;lane<team;++lane)c.posting_read+=8*(src[lane].fmt.low+src[lane].used_high);
+    U base=local==1?0:parent.lo,prefix_at=local==1?witness:parent.prefix_at;
+    children.clear();std::array<unsigned,DIGITS> child{};Load total;--c.buckets;U max_child=0;
+    for(unsigned d=0;d<DIGITS;++d){Load z;for(auto& h:hist){z.d+=h[d].d;z.rows+=h[d].rows;}if(!z.d)continue;
+     add_prefix(children,base+U(d)*unit(local),width,z,target,by_slots,prefix_at);child[d]=children.size()-1;
+     total.d+=z.d;total.rows+=z.rows;++c.buckets;max_child=std::max(max_child,weight(z));if(weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));}
+    need(total.d==parent.load.d && total.rows==parent.load.rows,"radix child coverage");
+    if(local==1){c.multiword_buckets+=previous==WORD_DIGITS;
+     std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",
+      previous,word_number(previous),word_number(width),weight(parent.load),target,max_child,children.size());}
+    dest.assign(children.size()*size_t(team),Layout{});
+    if(children.size()==1){++c.refine_unary;std::copy(src.begin(),src.end(),dest.begin());}else{
+     ++c.refine_splits;c.refine_write_offsets+=total.d;
+     double tsp=omp_get_wtime();
+     for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){auto& z=dest[size_t(child[d])*team+lane];z.count+=hist[lane][d].d;z.rows+=hist[lane][d].rows;}
+     for(U j=0;j<children.size();++j)for(int lane=0;lane<team;++lane){auto& z=dest[size_t(j)*team+lane];space.place(z,stripe[lane].pages*PAGE,wire);}
+     c.space_seconds+=omp_get_wtime()-tsp;
+     need(wire<=INT64_MAX && (by_slots || Big(other_files)+wire<=2*Big(n)),"refined posting scratch extent");
+     if(resident.charge(wire)>resident.limit)resident.spill(writer);
+     c.peak_wire=std::max(c.peak_wire,wire);need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
+     U hist_bytes=team*DIGITS*sizeof(Load),extent_map_bytes=space.free.size()*64;
+     Big fixed=Big(route_base(pages.count))+hist_bytes+extent_map_bytes+page_window_bytes+work_bytes;
+     record_rows_floor(0,0,hist_bytes,extent_map_bytes,arrays,page_window_bytes,work_bytes);
+     double tenc=omp_get_wtime();
+     encode_stripes(writer,children.size(),fixed,arrays,by_slots?Big(INT64_MAX):2*Big(n)-other_files,c.peak_wire,[&](int lane,auto& enc){scan(lane,[&](U rel,U,unsigned d,U){U j=child[d];enc[j].put(writer,dest[size_t(j)*team+lane],stripe[lane].pages*PAGE,rel,stop);});
+      for(U j=0;j<children.size();++j)enc[j].finish(writer,dest[size_t(j)*team+lane]);});
+     c.encode_seconds+=omp_get_wtime()-tenc;
+     double tsr=omp_get_wtime();
+     for(int lane=0;lane<team;++lane)space.release(src[lane].low_at,src[lane].end(),wire);
+     c.space_seconds+=omp_get_wtime()-tsr;
+    }
+    for(U j=children.size();j--;)store.frontier_push_group(children[j],dest.data()+size_t(j)*team);
+   }
+  }
+  store.finalize_output();
+  need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
+ }
+#endif
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
   stop.check();need(target && (disjoint ? disjoint->posting_cap && disjoint->slots : other_files>=8*m && Big(other_files)<=2*Big(n)),"route target/other scratch");
   double t=omp_get_wtime();
@@ -1394,17 +1520,41 @@ struct Route {
   census.root_encode_s=omp_get_wtime()-tenroot;
   pages.finish(m,stop);if(v.scratch_dir){pages.flags_mem.advise(MADV_RANDOM);pages.dir_mem.advise(MADV_RANDOM);}
   double tref=omp_get_wtime();
-  refine(writer,target,disjoint,arrays,other_files,census);
+  bool used_construction=false;
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(disjoint && paged::paged_route_directory_enabled()
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+      && !parallel_route_refine_enabled()
+#endif
+  ){
+   const paged::ConstructionConfig ccfg=paged::construction_config();
+   std::string cdir=payload;
+   const auto cslash=cdir.rfind('/');
+   const std::string cprefix=cslash==std::string::npos?std::string():(cslash?cdir.substr(0,cslash+1):std::string("/"));
+   const std::string ctmpl=cprefix+".route-cons-XXXXXX";
+   construction=paged::PagedConstructionRoute::create_scratch(ctmpl.c_str(),bands,slices,U(team),ccfg);
+   const U cwin=construction->window_credit_bytes(),cwork=construction->work_credit_bytes();
+   std::vector<Band>().swap(bands);std::vector<Layout>().swap(slices);
+   refine_paged(writer,target,disjoint,arrays,other_files,census,*construction,cwin,cwork);
+   used_construction=true;
+  }
+#endif
+  if(!used_construction)refine(writer,target,disjoint,arrays,other_files,census);
   census.refine_s=omp_get_wtime()-tref;
+  const size_t range_count=
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   construction?size_t(construction->output_bands()):
+#endif
+   bands.size();
   if(disjoint && census.peak_wire>disjoint->posting_cap)std::fprintf(stderr,"PFP_POSTING_NOTE peak=%" PRIu64 " posting_cap=%" PRIu64 "\n",census.peak_wire,disjoint->posting_cap);
   std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=rank_view_heads root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes max_depth_used=%u multiword_buckets=%" PRIu64 " target=%" PRIu64 "\n",
-   census.width,census.buckets,bands.size(),census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);
+   census.width,census.buckets,range_count,census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);
   const double decode_s = census.seconds > census.root_s ? census.seconds - census.root_s : 0;
   root_census_s=census.root_s;root_plan_s=census.root_plan_s;root_encode_s=census.root_encode_s;
   refine_s=census.refine_s;refine_decode_s=decode_s;refine_encode_s=census.encode_seconds;refine_space_s=census.space_seconds;
   refine_parents=census.refine_parents;refine_steps=census.refine_steps;refine_splits=census.refine_splits;
   refine_unary=census.refine_unary;refine_keep=census.refine_keep;refine_write_offsets=census.refine_write_offsets;
-  root_buckets=census.root_buckets;final_bands=U(bands.size());max_depth_used=census.width;
+  root_buckets=census.root_buckets;final_bands=U(range_count);max_depth_used=census.width;
   refined_offsets=census.visits;root_offsets=v.stats.owned;census_bytes=census.bytes;posting_read=census.posting_read;
   posting_extent=wire;posting_peak=census.peak_wire;
   {const rawview::ProcIo io=rawview::proc_io();const rawview::ProcMem mem=rawview::proc_mem();
@@ -1412,12 +1562,19 @@ struct Route {
     census.root_s,census.root_plan_s,census.root_encode_s,census.refine_s,decode_s,census.encode_seconds,census.space_seconds,
     (unsigned long long)census.refine_parents,(unsigned long long)census.refine_steps,(unsigned long long)census.refine_splits,
     (unsigned long long)census.refine_unary,(unsigned long long)census.refine_keep,(unsigned long long)census.refine_write_offsets,
-    (unsigned long long)census.root_buckets,bands.size(),census.width,(unsigned long long)census.visits,(unsigned long long)v.stats.owned,
+    (unsigned long long)census.root_buckets,range_count,census.width,(unsigned long long)census.visits,(unsigned long long)v.stats.owned,
     (unsigned long long)census.bytes,(unsigned long long)census.posting_read,(unsigned long long)wire,(unsigned long long)census.peak_wire,
     (unsigned long long)io.rchar,(unsigned long long)io.wchar,(unsigned long long)io.syscr,(unsigned long long)io.syscw,
     (unsigned long long)io.read_bytes,(unsigned long long)io.write_bytes,(unsigned long long)io.minflt,(unsigned long long)io.majflt,
     (unsigned long long)io.inblock,(unsigned long long)io.oublock,(unsigned long long)io.maxrss_kib,(unsigned long long)mem.pss_anon,
     (unsigned long long)mem.pss_file,(unsigned long long)mem.rss,(unsigned long long)mem.vm_hwm);}
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(construction){
+   std::vector<Layout> snap;snap.resize(size_t(team));
+   for(U b=0;b<construction->output_bands();++b){construction->copy_output_layouts(b,snap.data());
+    for(int lane=0;lane<team;++lane){const Layout& s=snap[size_t(lane)];transferred+=8*(s.fmt.low+s.used_high);}}
+  }else
+#endif
   for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
   if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;
