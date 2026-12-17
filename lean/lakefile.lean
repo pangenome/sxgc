@@ -64,3 +64,6 @@ lean_lib ChiWitnessAppend
 
 -- Private W19 append-only repair-history prefix invariant.
 lean_lib RepairLedger
+
+-- Private W21 paged Route directory page-index/window invariants.
+lean_lib PagedRouteDirectory

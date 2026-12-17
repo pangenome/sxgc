@@ -1,0 +1,451 @@
+PFP_VIEW_SCRATCH scratch_bytes=647599548 peak_bytes=647599548 ordinal_bytes=127136104 starts_bytes=127136108 position_bytes=127136104 psi_bytes=127136104 heads_bytes=3973008 stride_bytes=101346636 aligned_bytes=127136104 rmq_bytes=7946016 input_parse_bytes=254272208 input_vocab_bytes=1343565825
+PFP_VIEW_PHASES vocab_open_s=0.000295 columns_open_s=0.000316 census_s=0.340454 scatter_s=0.366912 aligned_open_s=0.000216 plcp_s=0.701881 rmq_s=0.019242 total_s=1.438398 scratch_bytes=647599548 scratch_peak_bytes=647599548 rchar=1116633554 wchar=296 syscr=17101 syscw=3 read_bytes=0 write_bytes=748969984 minflt=89266 majflt=125880 inblock=0 oublock=1462832 maxrss_kib=2149036 pss_anon_kib=25824 pss_file_kib=2194215 rss_kib=2224812 vm_hwm_kib=2224812
+RANGE_NATIVE_PLAN_CAPACITY workers=64 descriptors=938179281 grant=1073741824 slots=18243776 requested_target=10000006 capacity_target=13682832 target=10000006 action=keep
+PFP_POSTING_NOTE wire=1084325864 posting_cap=1073741824 over=10584040
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=5 want=65536
+PFP_PAYLOAD path=/mnt/nvme1n1/erikg/w21/full1g-off/work/range-fragment/state/postings.route fresh_name=0 extent=1084325864
+PFP_ROWS_FLOOR phase=route anonymous_bytes=585024 view_controls=9712 stripes=3584 bands=5232 layouts=558080 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=884368 view_controls=9712 stripes=3584 bands=5568 layouts=593920 histogram=263168 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=910272 view_controls=9712 stripes=3584 bands=5808 layouts=619520 histogram=263168 extent_map=64 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=910336 view_controls=9712 stripes=3584 bands=5808 layouts=619520 histogram=263168 extent_map=128 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=951744 view_controls=9712 stripes=3584 bands=6192 layouts=660480 histogram=263168 extent_map=192 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=951872 view_controls=9712 stripes=3584 bands=6192 layouts=660480 histogram=263168 extent_map=320 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=13276299 target=10000006 max_child=12322389 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=951936 view_controls=9712 stripes=3584 bands=6192 layouts=660480 histogram=263168 extent_map=384 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=952064 view_controls=9712 stripes=3584 bands=6192 layouts=660480 histogram=263168 extent_map=512 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=1034816 view_controls=9712 stripes=3584 bands=6960 layouts=742400 histogram=263168 extent_map=576 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=1035072 view_controls=9712 stripes=3584 bands=6960 layouts=742400 histogram=263168 extent_map=832 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=1112800 view_controls=9712 stripes=3584 bands=7632 layouts=819200 histogram=263168 extent_map=1088 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=1283456 view_controls=9712 stripes=3584 bands=9264 layouts=988160 histogram=263168 extent_map=1152 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=1614400 view_controls=9712 stripes=3584 bands=12336 layouts=1315840 histogram=263168 extent_map=1344 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=2276288 view_controls=9712 stripes=3584 bands=18480 layouts=1971200 histogram=263168 extent_map=1728 encoder_decode=8416 grant=1073741824
+PFP_POSTING_NOTE peak=1122591648 posting_cap=1073741824
+PFP_RADIX w=12 buckets=28403 ranges=142 max_bucket=9852966 depth_passes=11 grant=1073741824 dictionary=25336659 census_bytes=2166602641 census_s=1.975753 refined_offsets=290244080 census_posting_bytes=303757840 posting_extent=1122591648 posting_peak=1122591648 source=rank_view_heads root_offsets=938179281 root_census_s=0.392081 census_unit=logical_key_bytes max_depth_used=12 multiword_buckets=1 target=10000006
+PFP_RADIX_PHASES root_census_s=0.392081 root_plan_s=0.049307 root_encode_s=2.293043 refine_s=3.460574 refine_decode_s=1.583673 refine_encode_s=1.867794 refine_space_s=0.001922 refine_parents=21 refine_steps=65 refine_splits=21 refine_unary=0 refine_keep=0 refine_write_offsets=290244080 root_buckets=25871 final_bands=142 max_depth=12 refined_offsets=290244080 root_offsets=938179281 census_bytes=2166602641 posting_read_bytes=303757840 posting_extent=1122591648 posting_peak=1122591648 rchar=1724151929 wchar=1410415562 syscr=168097 syscw=355315 read_bytes=0 write_bytes=1879310336 minflt=120754 majflt=125941 inblock=0 oublock=3670528 maxrss_kib=2151084 pss_anon_kib=35744 pss_file_kib=2201806 rss_kib=2242328 vm_hwm_kib=2242328
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+RANGE_NATIVE_CAPACITY slots=18230807 slot_bytes=24 arena_bytes=875078736 marks_window_bytes=2315048 margin_bytes=8388608 budget_bytes=1073741800 posting_ram=0 posting_extent=1122591648 grant=1073741824 workers=64
+RANGE_NATIVE_PLAN_REFINE jobs=142 scans=0 exact=0 decodes=938179281 seconds=0.000003 local_passes=1 target=10000006 slots=18230807
+RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=7.715341 cpu_s=292.819036 maxrss_kib=2151084
+RANGE_FRAG_ROUTE_PHASES view_s=1.475472 route_s=6.239800 root_census_s=0.392081 root_plan_s=0.049307 root_encode_s=2.293043 refine_s=3.460574 refine_decode_s=1.583673 refine_encode_s=1.867794 refine_space_s=0.001922 planner_s=0.000003 prepare_s=0.000025 engine_s=7.715296 route_wall_s=7.715341 route_cpu_s=292.819036 refine_parents=21 refine_steps=65 refine_splits=21 refine_unary=0 refine_keep=0 refine_write_offsets=290244080 root_buckets=25871 final_bands=142 max_depth=12 refined_offsets=290244080 root_offsets=938179281 census_bytes=2166602641 posting_read_bytes=303757840 posting_extent=1122591648 posting_peak=1122591648 posting_ram=0 workers=64 grant=1073741824 rchar=1724154381 wchar=1410417173 syscr=168104 syscw=355330 read_bytes=0 write_bytes=1879310336 minflt=120761 majflt=125941 inblock=0 oublock=3670528 maxrss_kib=2151084 pss_anon_kib=35752 pss_file_kib=2201806 rss_kib=2242336 vm_hwm_kib=2242336
+RANGE_FRAG_PLAN_PHASES plan_s=5.699783 edge_jobs=0 edge_rows=0 edge_peeks=141 slice_index_builds=0 slice_index_rows=0 slice_index_marks=0 slice_index_bytes=0 jobs=142 ranges=142 requested=142 target=10000006 parallel_workers=64 parallel_probes=141 max_in_flight=64
+RANGE_FRAG_PLAN n=1000000666 m=31784026 jobs=142 ranges=142 requested=142 target=10000006
+RANGE_NATIVE_POOL lanes=64 slot_cap=18230807 total_slot_capacity=1166771648 arena_bytes_per_lane=875078736 total_arena_bytes=56005039104 marks_window_bytes_per_lane=2315048 total_marks_window_bytes=148163072 margin_bytes_per_lane=8388608 total_margin_bytes=536870912 posting_extent=1122591648 posting_ram=0 grant_per_lane=1073741824 workers=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=49788412 view_controls=9712 stripes=3584 bands=6816 layouts=727040 planner=2359296 pipes=4734464 radix=33554432 marks_window=512 margin=8388608 minimum_slots=48 tile_controls=3900 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=18230807 arena_bytes=875078736 marks_window_bytes=148163072 fixed_bytes=41395344 margin_bytes=8388608 tile_bytes=716040 total_bytes=1073741800 grant=1073741824 team=64
+RANGE_FRAG_SCAN g=140 rows=10320044 wall_s=10.826197 end_s=7604355.680811 retained=1 load=9912015
+RANGE_FRAG_SCAN g=46 rows=10615882 wall_s=13.465845 end_s=7604358.316083 retained=1 load=9975940
+RANGE_FRAG_SCAN g=47 rows=10489131 wall_s=14.386487 end_s=7604359.238593 retained=1 load=9999093
+RANGE_FRAG_SCAN g=52 rows=10181272 wall_s=14.430414 end_s=7604359.289225 retained=1 load=9274420
+RANGE_FRAG_SCAN g=22 rows=10178110 wall_s=14.802937 end_s=7604359.660949 retained=1 load=9592484
+RANGE_FRAG_SCAN g=102 rows=9095566 wall_s=15.043872 end_s=7604359.906242 retained=1 load=8562502
+RANGE_FRAG_SCAN g=105 rows=9289795 wall_s=15.393762 end_s=7604360.255555 retained=1 load=8780633
+RANGE_FRAG_SCAN g=1 rows=1503280 wall_s=2.404576 end_s=7604360.720731 retained=1 load=1410303
+RANGE_FRAG_SCAN g=41 rows=10731810 wall_s=15.902084 end_s=7604360.751547 retained=1 load=9982958
+RANGE_FRAG_SCAN g=24 rows=9351641 wall_s=15.956436 end_s=7604360.818026 retained=1 load=8754412
+RANGE_FRAG_SCAN g=94 rows=9629855 wall_s=16.017669 end_s=7604360.878234 retained=1 load=9038303
+RANGE_FRAG_SCAN g=74 rows=9551579 wall_s=16.352089 end_s=7604361.213066 retained=1 load=8936402
+RANGE_FRAG_SCAN g=86 rows=9363653 wall_s=16.746739 end_s=7604361.608137 retained=1 load=8782934
+RANGE_FRAG_SCAN g=109 rows=9911980 wall_s=16.754494 end_s=7604361.614472 retained=1 load=9286482
+RANGE_FRAG_SCAN g=60 rows=9967438 wall_s=17.033094 end_s=7604361.892877 retained=1 load=9307704
+RANGE_FRAG_SCAN g=48 rows=10942721 wall_s=17.089966 end_s=7604361.939035 retained=1 load=9892262
+RANGE_FRAG_SCAN g=61 rows=9568524 wall_s=17.124446 end_s=7604361.985218 retained=1 load=8956592
+RANGE_FRAG_SCAN g=49 rows=10755714 wall_s=17.169685 end_s=7604362.019521 retained=1 load=9916246
+RANGE_FRAG_SCAN g=80 rows=10284021 wall_s=17.175666 end_s=7604362.031930 retained=1 load=9682334
+RANGE_FRAG_SCAN g=139 rows=10927617 wall_s=17.224318 end_s=7604362.073073 retained=1 load=9996341
+RANGE_FRAG_SCAN g=50 rows=10849006 wall_s=17.244674 end_s=7604362.093552 retained=1 load=9995403
+RANGE_FRAG_SCAN g=125 rows=10071451 wall_s=17.335813 end_s=7604362.194227 retained=1 load=9576984
+RANGE_FRAG_SCAN g=138 rows=10559039 wall_s=17.408535 end_s=7604362.259827 retained=1 load=9965802
+RANGE_FRAG_SCAN g=95 rows=10339881 wall_s=17.431166 end_s=7604362.286851 retained=1 load=9694456
+RANGE_FRAG_SCAN g=122 rows=10322219 wall_s=17.482371 end_s=7604362.338448 retained=1 load=9698020
+RANGE_FRAG_SCAN g=75 rows=10436475 wall_s=17.509810 end_s=7604362.364164 retained=1 load=9837559
+RANGE_FRAG_SCAN g=51 rows=10886839 wall_s=17.518489 end_s=7604362.367291 retained=1 load=9991060
+RANGE_FRAG_SCAN g=134 rows=10561173 wall_s=17.518301 end_s=7604362.370609 retained=1 load=9880619
+RANGE_FRAG_SCAN g=136 rows=10492640 wall_s=17.568303 end_s=7604362.421607 retained=1 load=9846390
+RANGE_FRAG_SCAN g=23 rows=10191246 wall_s=17.581820 end_s=7604362.439265 retained=1 load=9627382
+RANGE_FRAG_SCAN g=117 rows=10347229 wall_s=17.592436 end_s=7604362.448304 retained=1 load=9683542
+RANGE_FRAG_SCAN g=101 rows=10371567 wall_s=17.665893 end_s=7604362.520774 retained=1 load=9786581
+RANGE_FRAG_SCAN g=92 rows=10668921 wall_s=17.794044 end_s=7604362.644044 retained=1 load=9992171
+RANGE_FRAG_SCAN g=62 rows=10013972 wall_s=17.816748 end_s=7604362.675737 retained=1 load=9338271
+RANGE_FRAG_SCAN g=133 rows=9959448 wall_s=17.861881 end_s=7604362.721272 retained=1 load=9343794
+RANGE_FRAG_SCAN g=97 rows=10281633 wall_s=17.974987 end_s=7604362.831438 retained=1 load=9636464
+RANGE_FRAG_SCAN g=56 rows=9639522 wall_s=17.993134 end_s=7604362.853507 retained=1 load=9125737
+RANGE_FRAG_SCAN g=32 rows=9195559 wall_s=18.026453 end_s=7604362.888523 retained=1 load=8733896
+RANGE_FRAG_SCAN g=71 rows=10648393 wall_s=18.057936 end_s=7604362.908715 retained=1 load=9929767
+RANGE_FRAG_SCAN g=78 rows=10266267 wall_s=18.133911 end_s=7604362.990532 retained=1 load=9635656
+RANGE_FRAG_SCAN g=98 rows=1176090 wall_s=2.301074 end_s=7604363.052667 retained=1 load=1110982
+RANGE_FRAG_SCAN g=2 rows=71053 wall_s=0.126904 end_s=7604363.179615 retained=1 load=67677
+RANGE_FRAG_SCAN g=64 rows=10396134 wall_s=18.370731 end_s=7604363.224804 retained=1 load=9887648
+RANGE_FRAG_SCAN g=6 rows=36371 wall_s=0.059273 end_s=7604363.238930 retained=1 load=34606
+RANGE_FRAG_SCAN g=77 rows=10168742 wall_s=18.421694 end_s=7604363.279920 retained=1 load=9587941
+RANGE_FRAG_SCAN g=108 rows=10587565 wall_s=18.483370 end_s=7604363.335073 retained=1 load=9912140
+RANGE_FRAG_SCAN g=110 rows=10175189 wall_s=18.554384 end_s=7604363.412214 retained=1 load=9629723
+RANGE_FRAG_SCAN g=115 rows=10217634 wall_s=18.579456 end_s=7604363.437092 retained=1 load=9598464
+RANGE_FRAG_SCAN g=43 rows=9425278 wall_s=18.589684 end_s=7604363.450884 retained=1 load=8951337
+RANGE_FRAG_SCAN g=85 rows=10452468 wall_s=18.631418 end_s=7604363.484962 retained=1 load=9859062
+RANGE_FRAG_SCAN g=96 rows=10611979 wall_s=18.681677 end_s=7604363.532082 retained=1 load=9972516
+RANGE_FRAG_SCAN g=45 rows=10542352 wall_s=18.690843 end_s=7604363.544650 retained=1 load=9762910
+RANGE_FRAG_SCAN g=88 rows=10332123 wall_s=18.715363 end_s=7604363.570864 retained=1 load=9772239
+RANGE_FRAG_SCAN g=29 rows=9793037 wall_s=18.724865 end_s=7604363.585009 retained=1 load=9256765
+RANGE_FRAG_SCAN g=16 rows=1068831 wall_s=1.526140 end_s=7604363.619739 retained=1 load=920655
+RANGE_FRAG_SCAN g=72 rows=10072469 wall_s=18.942813 end_s=7604363.801426 retained=1 load=9489724
+RANGE_FRAG_SCAN g=65 rows=848626 wall_s=1.778455 end_s=7604363.851724 retained=1 load=801321
+RANGE_FRAG_SCAN g=12 rows=184886 wall_s=0.335454 end_s=7604363.955237 retained=1 load=164758
+RANGE_FRAG_SCAN g=10 rows=30300 wall_s=0.050968 end_s=7604364.006244 retained=1 load=29033
+RANGE_FRAG_SCAN g=119 rows=10172410 wall_s=19.222815 end_s=7604364.079656 retained=1 load=9692656
+RANGE_FRAG_SCAN g=131 rows=1033643 wall_s=2.270657 end_s=7604364.209738 retained=1 load=957268
+RANGE_FRAG_SCAN g=0 rows=10816509 wall_s=19.391942 end_s=7604364.241192 retained=1 load=9993319
+RANGE_FRAG_SCAN g=83 rows=10553718 wall_s=19.496225 end_s=7604364.348141 retained=1 load=9943728
+RANGE_FRAG_SCAN g=36 rows=928878 wall_s=2.018983 end_s=7604364.386304 retained=1 load=882552
+RANGE_FRAG_SCAN g=68 rows=10582187 wall_s=19.610619 end_s=7604364.461618 retained=1 load=9975702
+RANGE_FRAG_SCAN g=18 rows=1304313 wall_s=1.820929 end_s=7604364.465011 retained=1 load=1118724
+RANGE_FRAG_SCAN g=59 rows=10590921 wall_s=19.649715 end_s=7604364.501191 retained=1 load=9933654
+RANGE_FRAG_SCAN g=4 rows=45583 wall_s=0.081523 end_s=7604364.546580 retained=1 load=43325
+RANGE_FRAG_SCAN g=99 rows=10482856 wall_s=19.713242 end_s=7604364.565815 retained=1 load=9933997
+RANGE_FRAG_SCAN g=107 rows=2964978 wall_s=5.374020 end_s=7604364.612663 retained=1 load=2797087
+RANGE_FRAG_SCAN g=9 rows=30989 wall_s=0.066392 end_s=7604364.613020 retained=1 load=29708
+RANGE_FRAG_SCAN g=137 rows=10212392 wall_s=19.809498 end_s=7604364.666548 retained=1 load=9641805
+RANGE_FRAG_SCAN g=63 rows=5170946 wall_s=9.054841 end_s=7604364.735716 retained=1 load=4823760
+RANGE_FRAG_SCAN g=130 rows=10363515 wall_s=19.976055 end_s=7604364.831365 retained=1 load=9763981
+RANGE_FRAG_SCAN g=38 rows=1237916 wall_s=2.886816 end_s=7604364.906383 retained=1 load=1176173
+RANGE_FRAG_SCAN g=76 rows=351720 wall_s=0.743588 end_s=7604364.953371 retained=1 load=332606
+RANGE_FRAG_SCAN g=5 rows=37627 wall_s=0.065966 end_s=7604364.972388 retained=1 load=35807
+RANGE_FRAG_SCAN g=7 rows=34905 wall_s=0.036579 end_s=7604365.008999 retained=1 load=33255
+RANGE_FRAG_SCAN g=40 rows=10460130 wall_s=20.160261 end_s=7604365.013300 retained=1 load=9900168
+RANGE_FRAG_SCAN g=25 rows=10478342 wall_s=20.483374 end_s=7604365.336193 retained=1 load=9932753
+RANGE_FRAG_SCAN g=141 rows=2282610 wall_s=3.094321 end_s=7604365.354195 retained=1 load=2206574
+RANGE_FRAG_SCAN g=14 rows=728664 wall_s=1.018998 end_s=7604365.405350 retained=1 load=621149
+RANGE_FRAG_SCAN g=37 rows=9919891 wall_s=20.592888 end_s=7604365.452479 retained=1 load=9372834
+RANGE_FRAG_SCAN g=19 rows=1817775 wall_s=2.680474 end_s=7604365.589234 retained=1 load=1569416
+RANGE_FRAG_SCAN g=126 rows=840390 wall_s=1.985855 end_s=7604365.837615 retained=1 load=801827
+RANGE_FRAG_SCAN g=17 rows=1212870 wall_s=1.777899 end_s=7604366.019135 retained=1 load=1041426
+RANGE_FRAG_SCAN g=3 rows=51180 wall_s=0.089197 end_s=7604366.108375 retained=1 load=48694
+RANGE_FRAG_SCAN g=8 rows=33856 wall_s=0.050232 end_s=7604366.158648 retained=1 load=32270
+RANGE_FRAG_SCAN g=28 rows=10197290 wall_s=21.734164 end_s=7604366.591442 retained=1 load=9633877
+RANGE_FRAG_SCAN g=118 rows=1707856 wall_s=3.266648 end_s=7604366.798779 retained=1 load=1601272
+RANGE_FRAG_SCAN g=20 rows=2008063 wall_s=2.683210 end_s=7604367.144870 retained=1 load=1743084
+RANGE_FRAG_SCAN g=21 rows=2593898 wall_s=3.431441 end_s=7604367.932680 retained=1 load=2267808
+RANGE_FRAG_SCAN g=84 rows=2550712 wall_s=4.818025 end_s=7604368.153144 retained=1 load=2432008
+RANGE_FRAG_SCAN g=26 rows=3157559 wall_s=6.747418 end_s=7604369.118072 retained=1 load=3003136
+RANGE_FRAG_SCAN g=89 rows=2694440 wall_s=4.790966 end_s=7604369.139151 retained=1 load=2515180
+RANGE_FRAG_SCAN g=70 rows=4098398 wall_s=7.690399 end_s=7604370.112051 retained=1 load=3879402
+RANGE_FRAG_SCAN g=116 rows=7320367 wall_s=11.059361 end_s=7604370.720392 retained=1 load=6826970
+RANGE_FRAG_SCAN g=103 rows=4980022 wall_s=8.616029 end_s=7604370.980241 retained=1 load=4662046
+RANGE_FRAG_SCAN g=129 rows=3476708 wall_s=6.474179 end_s=7604371.040040 retained=1 load=3298832
+RANGE_FRAG_SCAN g=54 rows=5924588 wall_s=9.367864 end_s=7604371.706361 retained=1 load=5593939
+RANGE_FRAG_SCAN g=58 rows=4542590 wall_s=8.363571 end_s=7604371.848588 retained=1 load=4310479
+RANGE_FRAG_SCAN g=82 rows=4778303 wall_s=8.881465 end_s=7604372.106308 retained=1 load=4549209
+RANGE_FRAG_SCAN g=39 rows=5187846 wall_s=9.616708 end_s=7604372.137530 retained=1 load=4913464
+RANGE_FRAG_SCAN g=121 rows=5841672 wall_s=10.066040 end_s=7604372.514393 retained=1 load=5498955
+RANGE_FRAG_SCAN g=30 rows=4039916 wall_s=7.578074 end_s=7604372.591421 retained=1 load=3880251
+RANGE_FRAG_SCAN g=73 rows=6091464 wall_s=10.610256 end_s=7604372.642231 retained=1 load=5736907
+RANGE_FRAG_SCAN g=93 rows=7980969 wall_s=13.374742 end_s=7604372.664018 retained=1 load=7508907
+RANGE_FRAG_SCAN g=114 rows=5575983 wall_s=9.155866 end_s=7604372.726783 retained=1 load=5254669
+RANGE_FRAG_SCAN g=123 rows=5625731 wall_s=10.498121 end_s=7604372.785017 retained=1 load=5299166
+RANGE_FRAG_SCAN g=42 rows=8640808 wall_s=12.047934 end_s=7604372.926206 retained=1 load=8062452
+RANGE_FRAG_SCAN g=27 rows=4673788 wall_s=9.471183 end_s=7604373.015893 retained=1 load=4394217
+RANGE_FRAG_SCAN g=120 rows=4026226 wall_s=7.681659 end_s=7604373.017892 retained=1 load=3829571
+RANGE_FRAG_SCAN g=87 rows=6476159 wall_s=10.420767 end_s=7604373.411520 retained=1 load=6031990
+RANGE_FRAG_SCAN g=100 rows=6416784 wall_s=10.780528 end_s=7604373.612013 retained=1 load=6012508
+RANGE_FRAG_SCAN g=128 rows=7054657 wall_s=11.797988 end_s=7604374.237292 retained=1 load=6611932
+RANGE_FRAG_SCAN g=91 rows=5519615 wall_s=9.408744 end_s=7604374.240158 retained=1 load=5214320
+RANGE_FRAG_SCAN g=127 rows=6626817 wall_s=10.266562 end_s=7604374.933146 retained=1 load=6101122
+RANGE_FRAG_SCAN g=135 rows=8680161 wall_s=13.787728 end_s=7604375.001070 retained=1 load=8163904
+RANGE_FRAG_SCAN g=53 rows=8826655 wall_s=14.328668 end_s=7604375.146741 retained=1 load=8275910
+RANGE_FRAG_SCAN g=79 rows=9069968 wall_s=15.532691 end_s=7604375.439160 retained=1 load=8478873
+RANGE_FRAG_SCAN g=66 rows=8008132 wall_s=12.772050 end_s=7604375.447831 retained=1 load=7486588
+RANGE_FRAG_SCAN g=90 rows=6527043 wall_s=11.615877 end_s=7604375.695574 retained=1 load=6072938
+RANGE_FRAG_SCAN g=112 rows=8160590 wall_s=14.163055 end_s=7604375.777575 retained=1 load=7612943
+RANGE_FRAG_SCAN g=132 rows=8119548 wall_s=13.894599 end_s=7604375.787519 retained=1 load=7553835
+RANGE_FRAG_SCAN g=67 rows=7201548 wall_s=12.381661 end_s=7604375.793919 retained=1 load=6751256
+RANGE_FRAG_SCAN g=35 rows=7572887 wall_s=13.788138 end_s=7604375.982581 retained=1 load=7205942
+RANGE_FRAG_SCAN g=81 rows=7155499 wall_s=12.569693 end_s=7604376.006843 retained=1 load=6757372
+RANGE_FRAG_SCAN g=113 rows=8664972 wall_s=14.207530 end_s=7604376.192940 retained=1 load=8161498
+RANGE_FRAG_SCAN g=124 rows=8033005 wall_s=13.780810 end_s=7604376.502127 retained=1 load=7500894
+RANGE_FRAG_SCAN g=104 rows=7612086 wall_s=13.309755 end_s=7604376.589718 retained=1 load=7106589
+RANGE_FRAG_SCAN g=55 rows=7752112 wall_s=12.816740 end_s=7604376.618209 retained=1 load=7258807
+RANGE_FRAG_SCAN g=111 rows=8867148 wall_s=13.937369 end_s=7604376.825933 retained=1 load=8281195
+RANGE_FRAG_SCAN g=11 rows=10860464 wall_s=32.043584 end_s=7604376.892419 retained=1 load=9992104
+RANGE_FRAG_SCAN g=106 rows=8221079 wall_s=13.625526 end_s=7604377.210580 retained=1 load=7714984
+RANGE_FRAG_SCAN g=57 rows=6764007 wall_s=11.146450 end_s=7604377.737936 retained=1 load=6372065
+RANGE_FRAG_SCAN g=15 rows=1011821 wall_s=1.185164 end_s=7604378.077649 retained=1 load=867669
+RANGE_FRAG_SCAN g=69 rows=8480239 wall_s=15.517215 end_s=7604378.370769 retained=1 load=8029013
+RANGE_FRAG_SCAN g=13 rows=688010 wall_s=0.808174 end_s=7604378.885866 retained=1 load=585698
+RANGE_FRAG_SCAN g=33 rows=8013522 wall_s=14.300022 end_s=7604379.752550 retained=1 load=7574385
+RANGE_FRAG_SCAN g=31 rows=8764576 wall_s=18.147258 end_s=7604379.755443 retained=1 load=8302530
+RANGE_FRAG_SCAN g=34 rows=8690270 wall_s=17.207817 end_s=7604380.658933 retained=1 load=8225814
+RANGE_FRAG_SCAN g=44 rows=8751141 wall_s=20.616032 end_s=7604380.871634 retained=1 load=8373169
+RANGE_FRAG_RANGE g=10 rows=30300 chi_bytes=10312 tail_bytes=1752 group_bytes=0 wall_s=0.054758 end_s=7604380.986099 retained=1 load=29033
+RANGE_FRAG_RANGE g=5 rows=37627 chi_bytes=12992 tail_bytes=3480 group_bytes=0 wall_s=0.059303 end_s=7604380.990761 retained=1 load=35807
+RANGE_FRAG_RANGE g=4 rows=45583 chi_bytes=38768 tail_bytes=5616 group_bytes=0 wall_s=0.093893 end_s=7604381.026095 retained=1 load=43325
+RANGE_FRAG_RANGE g=2 rows=71053 chi_bytes=113576 tail_bytes=9000 group_bytes=0 wall_s=0.098120 end_s=7604381.030097 retained=1 load=67677
+RANGE_FRAG_RANGE g=7 rows=34905 chi_bytes=11160 tail_bytes=2248 group_bytes=0 wall_s=0.041395 end_s=7604381.032564 retained=1 load=33255
+RANGE_FRAG_RANGE g=9 rows=30989 chi_bytes=7912 tail_bytes=1752 group_bytes=0 wall_s=0.037740 end_s=7604381.064863 retained=1 load=29708
+RANGE_FRAG_RANGE g=6 rows=36371 chi_bytes=13192 tail_bytes=2752 group_bytes=0 wall_s=0.042985 end_s=7604381.073578 retained=1 load=34606
+RANGE_FRAG_RANGE g=12 rows=184886 chi_bytes=38704 tail_bytes=1768 group_bytes=0 wall_s=0.195089 end_s=7604381.181848 retained=1 load=164758
+RANGE_FRAG_RANGE g=14 rows=728664 chi_bytes=331448 tail_bytes=1768 group_bytes=0 wall_s=0.623853 end_s=7604381.556424 retained=1 load=621149
+RANGE_FRAG_RANGE g=65 rows=848626 chi_bytes=1924320 tail_bytes=86984 group_bytes=0 wall_s=1.096152 end_s=7604382.029393 retained=1 load=801321
+RANGE_FRAG_RANGE g=16 rows=1068831 chi_bytes=488944 tail_bytes=27728 group_bytes=0 wall_s=0.893357 end_s=7604382.076360 retained=1 load=920655
+RANGE_FRAG_RANGE g=18 rows=1304313 chi_bytes=638040 tail_bytes=108312 group_bytes=0 wall_s=1.084399 end_s=7604382.150626 retained=1 load=1118724
+RANGE_FRAG_RANGE g=19 rows=1817775 chi_bytes=2005616 tail_bytes=164912 group_bytes=0 wall_s=1.766357 end_s=7604382.700174 retained=1 load=1569416
+RANGE_FRAG_RANGE g=38 rows=1237916 chi_bytes=5739976 tail_bytes=67408 group_bytes=0 wall_s=1.706927 end_s=7604382.745080 retained=1 load=1176173
+RANGE_FRAG_RANGE g=36 rows=928878 chi_bytes=4313784 tail_bytes=90320 group_bytes=0 wall_s=1.324012 end_s=7604382.885146 retained=1 load=882552
+RANGE_FRAG_RANGE g=20 rows=2008063 chi_bytes=1481768 tail_bytes=209760 group_bytes=0 wall_s=2.075273 end_s=7604383.013190 retained=1 load=1743084
+RANGE_FRAG_RANGE g=1 rows=1503280 chi_bytes=5531280 tail_bytes=165192 group_bytes=0 wall_s=2.079561 end_s=7604383.017127 retained=1 load=1410303
+RANGE_FRAG_RANGE g=126 rows=840390 chi_bytes=3032080 tail_bytes=80456 group_bytes=0 wall_s=1.253296 end_s=7604383.285029 retained=1 load=801827
+RANGE_FRAG_RANGE g=21 rows=2593898 chi_bytes=2778560 tail_bytes=296696 group_bytes=0 wall_s=2.646386 end_s=7604383.581642 retained=1 load=2267808
+RANGE_FRAG_RANGE g=84 rows=2550712 chi_bytes=4051432 tail_bytes=235048 group_bytes=0 wall_s=3.295319 end_s=7604384.231016 retained=1 load=2432008
+RANGE_FRAG_RANGE g=26 rows=3157559 chi_bytes=14925816 tail_bytes=267464 group_bytes=0 wall_s=4.609753 end_s=7604385.561899 retained=1 load=3003136
+RANGE_FRAG_RANGE g=58 rows=4542590 chi_bytes=7390328 tail_bytes=497424 group_bytes=0 wall_s=5.906990 end_s=7604386.853218 retained=1 load=4310479
+RANGE_FRAG_RANGE g=70 rows=4098398 chi_bytes=15449280 tail_bytes=347760 group_bytes=0 wall_s=5.908406 end_s=7604386.861611 retained=1 load=3879402
+RANGE_FRAG_RANGE g=30 rows=4039916 chi_bytes=19730152 tail_bytes=356304 group_bytes=0 wall_s=6.099778 end_s=7604387.054968 retained=1 load=3880251
+RANGE_FRAG_RANGE g=63 rows=5170946 chi_bytes=7972944 tail_bytes=512352 group_bytes=0 wall_s=6.163816 end_s=7604387.105526 retained=1 load=4823760
+RANGE_FRAG_RANGE g=27 rows=4673788 chi_bytes=20487888 tail_bytes=417944 group_bytes=0 wall_s=6.930047 end_s=7604387.885889 retained=1 load=4394217
+RANGE_FRAG_RANGE g=91 rows=5519615 chi_bytes=7217232 tail_bytes=615968 group_bytes=0 wall_s=7.123144 end_s=7604388.065842 retained=1 load=5214320
+RANGE_FRAG_RANGE g=39 rows=5187846 chi_bytes=25601152 tail_bytes=400200 group_bytes=0 wall_s=7.339679 end_s=7604388.299772 retained=1 load=4913464
+RANGE_FRAG_RANGE g=73 rows=6091464 chi_bytes=9417888 tail_bytes=669800 group_bytes=0 wall_s=7.651460 end_s=7604388.597924 retained=1 load=5736907
+RANGE_FRAG_RANGE g=54 rows=5924588 chi_bytes=9992920 tail_bytes=660528 group_bytes=0 wall_s=7.681469 end_s=7604388.628296 retained=1 load=5593939
+RANGE_FRAG_RANGE g=90 rows=6527043 chi_bytes=8913344 tail_bytes=617816 group_bytes=0 wall_s=8.120717 end_s=7604389.066900 retained=1 load=6072938
+RANGE_FRAG_RANGE g=127 rows=6626817 chi_bytes=15181920 tail_bytes=774176 group_bytes=0 wall_s=8.303021 end_s=7604389.253501 retained=1 load=6101122
+RANGE_FRAG_RANGE g=11 rows=10860464 chi_bytes=4514280 tail_bytes=1784 group_bytes=0 wall_s=8.972828 end_s=7604389.908759 retained=1 load=9992104
+RANGE_FRAG_RANGE g=81 rows=7155499 chi_bytes=11185792 tail_bytes=829304 group_bytes=0 wall_s=8.996697 end_s=7604389.945481 retained=1 load=6757372
+RANGE_FRAG_RANGE g=67 rows=7201548 chi_bytes=10901456 tail_bytes=759776 group_bytes=0 wall_s=9.202335 end_s=7604390.150598 retained=1 load=6751256
+RANGE_FRAG_RANGE g=13 rows=688010 chi_bytes=418296 tail_bytes=1768 group_bytes=0 wall_s=0.575020 end_s=7604390.488148 retained=1 load=585698
+RANGE_FRAG_RANGE g=124 rows=8033005 chi_bytes=11737512 tail_bytes=820552 group_bytes=0 wall_s=9.943227 end_s=7604390.893393 retained=1 load=7500894
+RANGE_FRAG_RANGE g=55 rows=7752112 chi_bytes=17032032 tail_bytes=860768 group_bytes=0 wall_s=10.164908 end_s=7604391.119066 retained=1 load=7258807
+RANGE_FRAG_RANGE g=15 rows=1011821 chi_bytes=1013792 tail_bytes=2120 group_bytes=0 wall_s=0.903606 end_s=7604391.393201 retained=1 load=867669
+RANGE_FRAG_RANGE g=44 rows=8751141 chi_bytes=21658064 tail_bytes=665688 group_bytes=0 wall_s=10.473627 end_s=7604391.441792 retained=1 load=8373169
+RANGE_FRAG_RANGE g=42 rows=8640808 chi_bytes=28437336 tail_bytes=982528 group_bytes=0 wall_s=10.698741 end_s=7604391.675125 retained=1 load=8062452
+RANGE_FRAG_RANGE g=79 rows=9069968 chi_bytes=7276816 tail_bytes=870208 group_bytes=0 wall_s=10.970555 end_s=7604391.920445 retained=1 load=8478873
+RANGE_FRAG_RANGE g=35 rows=7572887 chi_bytes=35284360 tail_bytes=620464 group_bytes=0 wall_s=11.119491 end_s=7604392.089793 retained=1 load=7205942
+RANGE_FRAG_RANGE g=33 rows=8013522 chi_bytes=37300168 tail_bytes=582416 group_bytes=0 wall_s=11.199717 end_s=7604392.171462 retained=1 load=7574385
+RANGE_FRAG_RANGE g=52 rows=10181272 chi_bytes=25741192 tail_bytes=1185832 group_bytes=0 wall_s=11.796636 end_s=7604392.766741 retained=1 load=9274420
+RANGE_FRAG_RANGE g=61 rows=9568524 chi_bytes=11933280 tail_bytes=1038080 group_bytes=0 wall_s=11.815792 end_s=7604392.768339 retained=1 load=8956592
+RANGE_FRAG_RANGE g=48 rows=10942721 chi_bytes=25807768 tail_bytes=1248576 group_bytes=0 wall_s=12.025743 end_s=7604392.984482 retained=1 load=9892262
+RANGE_FRAG_RANGE g=60 rows=9967438 chi_bytes=12085096 tail_bytes=1107488 group_bytes=0 wall_s=12.080840 end_s=7604393.034201 retained=1 load=9307704
+RANGE_FRAG_RANGE g=56 rows=9639522 chi_bytes=13178648 tail_bytes=953336 group_bytes=0 wall_s=12.125416 end_s=7604393.082432 retained=1 load=9125737
+RANGE_FRAG_RANGE g=62 rows=10013972 chi_bytes=12089496 tail_bytes=972336 group_bytes=0 wall_s=12.430780 end_s=7604393.380946 retained=1 load=9338271
+RANGE_FRAG_RANGE g=117 rows=10347229 chi_bytes=11208152 tail_bytes=1153064 group_bytes=0 wall_s=12.485115 end_s=7604393.431600 retained=1 load=9683542
+RANGE_FRAG_RANGE g=76 rows=351720 chi_bytes=544584 tail_bytes=41480 group_bytes=0 wall_s=0.446706 end_s=7604393.434089 retained=1 load=332606
+RANGE_FRAG_RANGE g=109 rows=9911980 chi_bytes=15640920 tail_bytes=1041024 group_bytes=0 wall_s=12.493806 end_s=7604393.448515 retained=1 load=9286482
+RANGE_FRAG_RANGE g=78 rows=10266267 chi_bytes=9752168 tail_bytes=1073776 group_bytes=0 wall_s=12.541305 end_s=7604393.488860 retained=1 load=9635656
+RANGE_FRAG_RANGE g=34 rows=8690270 chi_bytes=40014984 tail_bytes=630440 group_bytes=0 wall_s=12.565084 end_s=7604393.545564 retained=1 load=8225814
+RANGE_FRAG_RANGE g=74 rows=9551579 chi_bytes=19144856 tail_bytes=957128 group_bytes=0 wall_s=12.624395 end_s=7604393.588197 retained=1 load=8936402
+RANGE_FRAG_RANGE g=24 rows=9351641 chi_bytes=33498080 tail_bytes=1166976 group_bytes=0 wall_s=12.628708 end_s=7604393.608815 retained=1 load=8754412
+RANGE_FRAG_RANGE g=96 rows=10611979 chi_bytes=21521736 tail_bytes=1187528 group_bytes=0 wall_s=12.666280 end_s=7604393.614822 retained=1 load=9972516
+RANGE_FRAG_RANGE g=41 rows=10731810 chi_bytes=28264640 tail_bytes=1350736 group_bytes=0 wall_s=12.568357 end_s=7604393.671692 retained=1 load=9982958
+RANGE_FRAG_RANGE g=95 rows=10339881 chi_bytes=15425192 tail_bytes=1162480 group_bytes=0 wall_s=12.749516 end_s=7604393.698738 retained=1 load=9694456
+RANGE_FRAG_RANGE g=97 rows=10281633 chi_bytes=15397720 tail_bytes=1065056 group_bytes=0 wall_s=12.794179 end_s=7604393.744587 retained=1 load=9636464
+RANGE_FRAG_RANGE g=31 rows=8764576 chi_bytes=42042248 tail_bytes=666832 group_bytes=0 wall_s=12.825279 end_s=7604393.808207 retained=1 load=8302530
+RANGE_FRAG_RANGE g=32 rows=9195559 chi_bytes=41401080 tail_bytes=835104 group_bytes=0 wall_s=13.006633 end_s=7604393.985188 retained=1 load=8733896
+RANGE_FRAG_RANGE g=83 rows=10553718 chi_bytes=12040152 tail_bytes=969712 group_bytes=0 wall_s=13.075793 end_s=7604394.018250 retained=1 load=9943728
+RANGE_FRAG_RANGE g=22 rows=10178110 chi_bytes=38280896 tail_bytes=1151456 group_bytes=0 wall_s=13.303981 end_s=7604394.288043 retained=1 load=9592484
+RANGE_FRAG_RANGE g=0 rows=10816508 chi_bytes=30800816 tail_bytes=1158904 group_bytes=0 wall_s=13.423418 end_s=7604394.390479 retained=1 load=9993319
+RANGE_FRAG_RANGE g=3 rows=51180 chi_bytes=48392 tail_bytes=6880 group_bytes=0 wall_s=0.056620 end_s=7604394.450860 retained=1 load=48694
+RANGE_FRAG_RANGE g=138 rows=10559039 chi_bytes=25208536 tail_bytes=1233456 group_bytes=0 wall_s=13.514437 end_s=7604394.466116 retained=1 load=9965802
+RANGE_FRAG_RANGE g=64 rows=10396134 chi_bytes=24293808 tail_bytes=1085032 group_bytes=0 wall_s=13.518625 end_s=7604394.476173 retained=1 load=9887648
+RANGE_FRAG_RANGE g=8 rows=33856 chi_bytes=15800 tail_bytes=1688 group_bytes=0 wall_s=0.040298 end_s=7604394.491634 retained=1 load=32270
+RANGE_FRAG_RANGE g=75 rows=10436475 chi_bytes=24152312 tail_bytes=1050000 group_bytes=0 wall_s=13.606850 end_s=7604394.562375 retained=1 load=9837559
+RANGE_FRAG_RANGE g=131 rows=1033643 chi_bytes=663216 tail_bytes=100368 group_bytes=0 wall_s=1.157457 end_s=7604394.592923 retained=1 load=957268
+RANGE_FRAG_RANGE g=77 rows=10168742 chi_bytes=26737648 tail_bytes=1004448 group_bytes=0 wall_s=13.660186 end_s=7604394.620756 retained=1 load=9587941
+RANGE_FRAG_RANGE g=99 rows=10482856 chi_bytes=25803880 tail_bytes=1098896 group_bytes=0 wall_s=13.689491 end_s=7604394.641986 retained=1 load=9933997
+RANGE_FRAG_RANGE g=47 rows=10489131 chi_bytes=39997088 tail_bytes=1208640 group_bytes=0 wall_s=13.702280 end_s=7604394.680508 retained=1 load=9999093
+RANGE_FRAG_RANGE g=88 rows=10332123 chi_bytes=28179264 tail_bytes=871264 group_bytes=0 wall_s=13.829863 end_s=7604394.788635 retained=1 load=9772239
+RANGE_FRAG_RANGE g=29 rows=9793037 chi_bytes=45002048 tail_bytes=807064 group_bytes=0 wall_s=13.943637 end_s=7604394.925822 retained=1 load=9256765
+RANGE_FRAG_RANGE g=98 rows=1176090 chi_bytes=1278480 tail_bytes=140456 group_bytes=0 wall_s=1.339093 end_s=7604395.013623 retained=1 load=1110982
+RANGE_FRAG_RANGE g=23 rows=10191246 chi_bytes=39486464 tail_bytes=1274560 group_bytes=0 wall_s=14.213796 end_s=7604395.195609 retained=1 load=9627382
+RANGE_FRAG_RANGE g=49 rows=10755714 chi_bytes=20454472 tail_bytes=1396168 group_bytes=0 wall_s=12.648658 end_s=7604395.417035 retained=1 load=9916246
+RANGE_FRAG_RANGE g=50 rows=10849006 chi_bytes=21438800 tail_bytes=1389248 group_bytes=0 wall_s=13.379175 end_s=7604395.478907 retained=1 load=9995403
+RANGE_FRAG_RANGE g=92 rows=10668921 chi_bytes=20070168 tail_bytes=1106904 group_bytes=0 wall_s=13.360483 end_s=7604395.526702 retained=1 load=9992171
+RANGE_FRAG_RANGE g=17 rows=1212870 chi_bytes=842224 tail_bytes=77528 group_bytes=0 wall_s=1.080548 end_s=7604395.573538 retained=1 load=1041426
+RANGE_FRAG_RANGE g=118 rows=1707856 chi_bytes=4522984 tail_bytes=189736 group_bytes=0 wall_s=2.089434 end_s=7604395.708338 retained=1 load=1601272
+RANGE_FRAG_RANGE g=28 rows=10197290 chi_bytes=47308576 tail_bytes=750056 group_bytes=0 wall_s=14.863533 end_s=7604395.843935 retained=1 load=9633877
+RANGE_FRAG_RANGE g=139 rows=10927617 chi_bytes=20593528 tail_bytes=1247416 group_bytes=0 wall_s=12.801045 end_s=7604396.108116 retained=1 load=9996341
+RANGE_FRAG_RANGE g=25 rows=10478342 chi_bytes=50134376 tail_bytes=816112 group_bytes=0 wall_s=15.164587 end_s=7604396.145145 retained=1 load=9932753
+RANGE_FRAG_RANGE g=71 rows=10648393 chi_bytes=25936560 tail_bytes=1148088 group_bytes=0 wall_s=13.523403 end_s=7604396.245608 retained=1 load=9929767
+RANGE_FRAG_RANGE g=46 rows=10615882 chi_bytes=30628744 tail_bytes=1193688 group_bytes=0 wall_s=13.307744 end_s=7604396.360798 retained=1 load=9975940
+RANGE_FRAG_RANGE g=140 rows=10320044 chi_bytes=9617704 tail_bytes=1180976 group_bytes=0 wall_s=9.299526 end_s=7604396.417202 retained=1 load=9912015
+RANGE_FRAG_RANGE g=51 rows=10886839 chi_bytes=21391248 tail_bytes=1388720 group_bytes=0 wall_s=13.522879 end_s=7604396.431867 retained=1 load=9991060
+RANGE_FRAG_RANGE g=68 rows=10582187 chi_bytes=31922504 tail_bytes=1062344 group_bytes=0 wall_s=13.819028 end_s=7604396.856677 retained=1 load=9975702
+RANGE_FRAG_RANGE g=141 rows=2282610 chi_bytes=7710424 tail_bytes=259528 group_bytes=0 wall_s=2.471970 end_s=7604396.947504 retained=1 load=2206574
+RANGE_FRAG_RANGE g=59 rows=10590921 chi_bytes=20837544 tail_bytes=937768 group_bytes=0 wall_s=13.450394 end_s=7604397.048438 retained=1 load=9933654
+RANGE_FRAG_RANGE g=89 rows=2694440 chi_bytes=2763296 tail_bytes=268376 group_bytes=0 wall_s=3.168176 end_s=7604397.189389 retained=1 load=2515180
+RANGE_FRAG_RANGE g=108 rows=10587565 chi_bytes=14100400 tail_bytes=1052952 group_bytes=0 wall_s=13.001443 end_s=7604397.243963 retained=1 load=9912140
+RANGE_FRAG_RANGE g=134 rows=10561173 chi_bytes=13262904 tail_bytes=1179888 group_bytes=0 wall_s=12.477166 end_s=7604398.051351 retained=1 load=9880619
+RANGE_FRAG_RANGE g=107 rows=2964978 chi_bytes=2970504 tail_bytes=304368 group_bytes=0 wall_s=3.439829 end_s=7604398.125046 retained=1 load=2797087
+RANGE_FRAG_RANGE g=129 rows=3476708 chi_bytes=3217256 tail_bytes=281528 group_bytes=0 wall_s=4.106416 end_s=7604398.752377 retained=1 load=3298832
+RANGE_FRAG_RANGE g=85 rows=10452468 chi_bytes=13485464 tail_bytes=1160728 group_bytes=0 wall_s=12.775315 end_s=7604399.640302 retained=1 load=9859062
+RANGE_FRAG_RANGE g=136 rows=10492640 chi_bytes=16896632 tail_bytes=1129744 group_bytes=0 wall_s=12.863269 end_s=7604399.737243 retained=1 load=9846390
+RANGE_FRAG_RANGE g=130 rows=10363515 chi_bytes=3729840 tail_bytes=719296 group_bytes=0 wall_s=11.946033 end_s=7604400.014857 retained=1 load=9763981
+RANGE_FRAG_RANGE g=82 rows=4778303 chi_bytes=3481384 tail_bytes=437816 group_bytes=0 wall_s=5.585873 end_s=7604400.066102 retained=1 load=4549209
+RANGE_FRAG_RANGE g=123 rows=5625731 chi_bytes=6563176 tail_bytes=605776 group_bytes=0 wall_s=6.746129 end_s=7604400.450019 retained=1 load=5299166
+RANGE_FRAG_RANGE g=103 rows=4980022 chi_bytes=6119040 tail_bytes=549776 group_bytes=0 wall_s=5.924724 end_s=7604400.492177 retained=1 load=4662046
+RANGE_FRAG_RANGE g=101 rows=10371567 chi_bytes=14862336 tail_bytes=1075152 group_bytes=0 wall_s=12.447729 end_s=7604400.763150 retained=1 load=9786581
+RANGE_FRAG_RANGE g=80 rows=10284021 chi_bytes=9966400 tail_bytes=1180424 group_bytes=0 wall_s=12.474056 end_s=7604401.079423 retained=1 load=9682334
+RANGE_FRAG_RANGE g=121 rows=5841672 chi_bytes=19231752 tail_bytes=649896 group_bytes=0 wall_s=7.751803 end_s=7604401.199055 retained=1 load=5498955
+RANGE_FRAG_RANGE g=87 rows=6476159 chi_bytes=7986000 tail_bytes=726416 group_bytes=0 wall_s=7.747572 end_s=7604401.242475 retained=1 load=6031990
+RANGE_FRAG_RANGE g=137 rows=10212392 chi_bytes=8477008 tail_bytes=1028344 group_bytes=0 wall_s=12.123208 end_s=7604401.382826 retained=1 load=9641805
+RANGE_FRAG_RANGE g=122 rows=10322219 chi_bytes=18674352 tail_bytes=1073408 group_bytes=0 wall_s=12.811796 end_s=7604401.453202 retained=1 load=9698020
+RANGE_FRAG_RANGE g=114 rows=5575983 chi_bytes=8103176 tail_bytes=617880 group_bytes=0 wall_s=6.693601 end_s=7604401.488927 retained=1 load=5254669
+RANGE_FRAG_RANGE g=40 rows=10460130 chi_bytes=48314656 tail_bytes=799632 group_bytes=0 wall_s=14.424330 end_s=7604401.526156 retained=1 load=9900168
+RANGE_FRAG_RANGE g=45 rows=10542352 chi_bytes=43832552 tail_bytes=1195144 group_bytes=0 wall_s=13.595323 end_s=7604401.528693 retained=1 load=9762910
+RANGE_FRAG_RANGE g=100 rows=6416784 chi_bytes=12377032 tail_bytes=682912 group_bytes=0 wall_s=7.860372 end_s=7604401.613546 retained=1 load=6012508
+RANGE_FRAG_RANGE g=120 rows=4026226 chi_bytes=16911912 tail_bytes=344096 group_bytes=0 wall_s=5.586377 end_s=7604401.744238 retained=1 load=3829571
+RANGE_FRAG_RANGE g=115 rows=10217634 chi_bytes=15675728 tail_bytes=966320 group_bytes=0 wall_s=12.477997 end_s=7604402.434461 retained=1 load=9598464
+RANGE_FRAG_RANGE g=102 rows=9095566 chi_bytes=8687928 tail_bytes=948088 group_bytes=0 wall_s=10.541679 end_s=7604402.467397 retained=1 load=8562502
+RANGE_FRAG_RANGE g=93 rows=7980969 chi_bytes=16585264 tail_bytes=991064 group_bytes=0 wall_s=10.080694 end_s=7604402.858296 retained=1 load=7508907
+RANGE_FRAG_RANGE g=110 rows=10175189 chi_bytes=16760768 tail_bytes=1066728 group_bytes=0 wall_s=12.697197 end_s=7604402.861046 retained=1 load=9629723
+RANGE_FRAG_RANGE g=105 rows=9289795 chi_bytes=14399544 tail_bytes=1080960 group_bytes=0 wall_s=11.456527 end_s=7604402.908770 retained=1 load=8780633
+RANGE_FRAG_RANGE g=112 rows=8160590 chi_bytes=8571872 tail_bytes=763888 group_bytes=0 wall_s=9.512498 end_s=7604402.968070 retained=1 load=7612943
+RANGE_FRAG_RANGE g=133 rows=9959448 chi_bytes=14124192 tail_bytes=1016464 group_bytes=0 wall_s=12.086169 end_s=7604402.989444 retained=1 load=9343794
+RANGE_FRAG_RANGE g=116 rows=7320367 chi_bytes=9027792 tail_bytes=836656 group_bytes=0 wall_s=8.760620 end_s=7604403.058224 retained=1 load=6826970
+RANGE_FRAG_RANGE g=66 rows=8008132 chi_bytes=14830032 tail_bytes=866976 group_bytes=0 wall_s=9.816520 end_s=7604403.207883 retained=1 load=7486588
+RANGE_FRAG_RANGE g=132 rows=8119548 chi_bytes=18819872 tail_bytes=680408 group_bytes=0 wall_s=10.192254 end_s=7604403.240271 retained=1 load=7553835
+RANGE_FRAG_RANGE g=113 rows=8664972 chi_bytes=20606480 tail_bytes=1022120 group_bytes=0 wall_s=10.458084 end_s=7604403.240337 retained=1 load=8161498
+RANGE_FRAG_RANGE g=119 rows=10172410 chi_bytes=41736760 tail_bytes=975848 group_bytes=0 wall_s=14.249153 end_s=7604403.348506 retained=1 load=9692656
+RANGE_FRAG_RANGE g=94 rows=9629855 chi_bytes=17001432 tail_bytes=1075304 group_bytes=0 wall_s=11.774642 end_s=7604403.465285 retained=1 load=9038303
+RANGE_FRAG_RANGE g=104 rows=7612086 chi_bytes=9744368 tail_bytes=794480 group_bytes=0 wall_s=9.096465 end_s=7604403.724036 retained=1 load=7106589
+RANGE_FRAG_RANGE g=69 rows=8480239 chi_bytes=26800376 tail_bytes=773408 group_bytes=0 wall_s=10.793578 end_s=7604403.896290 retained=1 load=8029013
+RANGE_FRAG_RANGE g=135 rows=8680161 chi_bytes=9553112 tail_bytes=955776 group_bytes=0 wall_s=10.306377 end_s=7604403.902020 retained=1 load=8163904
+RANGE_FRAG_RANGE g=53 rows=8826655 chi_bytes=15633840 tail_bytes=996008 group_bytes=0 wall_s=10.287348 end_s=7604403.912641 retained=1 load=8275910
+RANGE_FRAG_RANGE g=106 rows=8221079 chi_bytes=5545032 tail_bytes=793336 group_bytes=0 wall_s=9.146340 end_s=7604404.077945 retained=1 load=7714984
+RANGE_FRAG_RANGE g=57 rows=6764007 chi_bytes=10000280 tail_bytes=739536 group_bytes=0 wall_s=8.226491 end_s=7604404.079062 retained=1 load=6372065
+RANGE_FRAG_RANGE g=72 rows=10072469 chi_bytes=30081528 tail_bytes=960744 group_bytes=0 wall_s=13.019702 end_s=7604404.161797 retained=1 load=9489724
+RANGE_FRAG_RANGE g=128 rows=7054657 chi_bytes=14951352 tail_bytes=693672 group_bytes=0 wall_s=8.982242 end_s=7604404.189564 retained=1 load=6611932
+RANGE_FRAG_RANGE g=111 rows=8867148 chi_bytes=11038632 tail_bytes=953376 group_bytes=0 wall_s=10.245908 end_s=7604404.241026 retained=1 load=8281195
+RANGE_FRAG_RANGE g=86 rows=9363653 chi_bytes=18105072 tail_bytes=959880 group_bytes=0 wall_s=11.372216 end_s=7604405.198761 retained=1 load=8782934
+RANGE_FRAG_RANGE g=125 rows=10071451 chi_bytes=35735896 tail_bytes=1077792 group_bytes=0 wall_s=13.472505 end_s=7604405.586280 retained=1 load=9576984
+RANGE_FRAG_RANGE g=37 rows=9919891 chi_bytes=49344856 tail_bytes=378488 group_bytes=0 wall_s=14.192209 end_s=7604406.401872 retained=1 load=9372834
+RANGE_FRAG_RANGE g=43 rows=9425278 chi_bytes=45991208 tail_bytes=953584 group_bytes=0 wall_s=13.098450 end_s=7604406.693383 retained=1 load=8951337
+RANGE_FRAG_WIRES_PHASES lane_prepare_s=0.014963 oversize_scan_s=0.000000 retained_scan_s=36.023491 compose_s=0.057752 replay_s=25.768729 save_s=0.123494 wires_s=61.992563 lanes=64 ranges=142
+RANGE_FRAG_WIRES ranges=142 runs=368036627 fresh=117 open=24 wires_s=61.992563 lane_prepare_s=0.014963 order_calls=142 order_desc=938179281 expand_rows=1000000665 order_s=841.177365 expand_s=904.609059
+RANGE_FRAG_RETAIN ranges=142 lanes=64 batches=1 oversize_batches=0 slot_cap=18230807 total_slot_capacity=1166771648 retained_ranges=142 nonretained_ranges=0 replayed=142 replay_rows=1000000665 replay_order_calls=0 replay_order_desc=0 replay_expand_s=1244.705528
+RANGE_FRAG_RUN ranges=0 adopted_retained=142
+RANGE_FRAG_SESSION_PHASES plan_s=5.700452 wires_s=65.190267 run_s=0.000015 session_wall_s=78.725413
+RANGE_NATIVE_SELF wall_s=79.092647 user_s=3243.101783 sys_s=132.748070 maxrss_kib=39988392 read_bytes=4096 write_bytes=5260476416

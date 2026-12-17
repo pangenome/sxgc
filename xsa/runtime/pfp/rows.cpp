@@ -2251,7 +2251,7 @@ int main(int argc,char** argv) try {
         }
     }
     U posting_ram=ix.resident.charge(ix.wire);
-    const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity(),m).bytes(half,t);
+    const auto half_wave=Emit::RowsFloor(view,t,ix.band_capacity(),ix.layout_capacity(),m).bytes(half,t);
     bool buckets=!witness_budget_path.empty() && chi_witness::select(n+1,grant,route64::narrow(half_wave));
     U witness_bytes=chi_witness::reservation(n+1,buckets);
     // Reserve the selected witness placement workspace before the EF spool.
@@ -2267,7 +2267,7 @@ int main(int argc,char** argv) try {
         std::fprintf(stderr,"PFP_WITNESS_RESERVE bytes=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",witness_bytes,e.arrays,grant);
     }
     if(e.plan.scans)std::fprintf(stderr,"PFP_LOCAL_PLAN bands=%zu leaves=%zu scans=%" PRIu64 " equal_classes=%" PRIu64 " realized_slots=%" PRIu64 "\n",
-        ix.bands.size(),e.plan.jobs.size(),e.plan.scans,e.plan.exact,e.slots);
+        ix.band_count(),e.plan.jobs.size(),e.plan.scans,e.plan.exact,e.slots);
     // K band sinks: the cat writes a tile straight to its band's sink, so run
     // formation is band-local and the members are cat'd afterwards.
     if (band_sinks>1 || !band_manifest.empty()) {
@@ -2446,7 +2446,7 @@ int main(int argc,char** argv) try {
         e.sink_stats.writes,e.sink_stats.bytes,e.sink_stats.send_s,e.sink_stats.wait,e.queue_blocked);
     std::fprintf(stderr,"PFP_ROWS parse_positions=%" PRIu64 " phrases=%" PRIu64 " offsets=%" PRIu64
         " emit_fixed=%" PRIu64 " slots=%" PRIu64 " ranges=%zu counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64
-        " groups=%" PRIu64 " shared_groups=%" PRIu64 " rows=%" PRIu64 " posting_bytes=%" PRIu64 "\n",m,k,d,U(base),slots,ix.bands.size(),counted,routed,e.totals.loaded,e.totals.groups,e.totals.multi,n+1,ix.wire);
+        " groups=%" PRIu64 " shared_groups=%" PRIu64 " rows=%" PRIu64 " posting_bytes=%" PRIu64 "\n",m,k,d,U(base),slots,ix.band_count(),counted,routed,e.totals.loaded,e.totals.groups,e.totals.multi,n+1,ix.wire);
     // Exact block-layer byte counters at stage exit (see /proc/self/io).
     if(FILE* io=std::fopen("/proc/self/io","r")){
         unsigned long long rchar=0,wchar=0,read_bytes=0,write_bytes=0,cancelled=0;

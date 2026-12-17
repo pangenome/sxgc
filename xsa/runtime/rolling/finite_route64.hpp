@@ -4,6 +4,19 @@
 #include <cstring>
 #include <memory>
 #include <map>
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+namespace finiteemit { struct SharedPlanData; }
+#include <algorithm>
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include "finite_route_bits.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
@@ -12,6 +25,9 @@ struct Load {U d=0,rows=0;};
 // dictionary representative, not a variable-length key per posting. [lo,hi)
 // bounds the last word; all unexamined less significant words are unrestricted.
 struct Band {U lo=0,hi=0; Load load;unsigned depth=0,width=0;U prefix_at=0;};
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+#include "paged_route_directory.hpp"
+#endif
 struct Stripe {U lo=0,hi=0,base=0,pages=0,longest=0,counted=0,routed=0;}; // rank-1 slices; virtual coordinates concatenated in same order
 // Same packed EF offsets on either backing. Keep the already-unlinked scratch
 // fd for fallback: a larger refinement or a tighter metadata floor can move
@@ -40,6 +56,71 @@ struct PostingRam {
 struct Route {
  const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
  std::vector<Stripe> stripe;std::vector<Band> bands;std::vector<Layout> slices;Pages pages;
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+ std::unique_ptr<paged::PagedRouteDirectory> directory;
+ U published_band_capacity=0,published_layout_capacity=0,flat_band_bytes=0,flat_layout_bytes=0;
+ double directory_publish_s=0;
+ mutable U plan_builds=0,plan_adopts=0;
+ U shared_plan_jobs=0,shared_plan_resident_bytes=0;bool shared_plan_from_bands=false;
+ std::shared_ptr<const finiteemit::SharedPlanData> shared_plan;
+#endif
+ U band_count()const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory)return directory->bands();
+#endif
+  return U(bands.size());
+ }
+ U band_capacity()const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory)return published_band_capacity;
+#endif
+  return U(bands.capacity());
+ }
+ U layout_capacity()const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory)return published_layout_capacity;
+#endif
+  return U(slices.capacity());
+ }
+ Band band(U b)const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory)return directory->band(b);
+#endif
+  need(b<bands.size(),"route band bounds");return bands[size_t(b)];
+ }
+ Layout layout(U b,int lane)const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory)return directory->layout(b,lane);
+#endif
+  need(b<bands.size() && lane>=0 && U(lane)<U(team),"route layout bounds");return slices[size_t(b)*team+size_t(lane)];
+ }
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+ void publish_paged_directory(const char* path){
+  need(!directory,"duplicate paged route directory publication");
+  const double t0=omp_get_wtime();
+  const paged::DirectoryConfig cfg=paged::directory_config();
+  std::string dir=path?path:"";
+  const auto slash=dir.rfind('/');
+  const std::string prefix=slash==std::string::npos?std::string():(slash?dir.substr(0,slash+1):std::string("/"));
+  const std::string tmpl=prefix+".route-dir-XXXXXX";
+  const U nb=band_count(),ns=U(slices.size());
+  need(ns==nb*U(team),"paged route directory layout coverage");
+  flat_band_bytes=narrow(Big(bands.capacity())*sizeof(Band));
+  flat_layout_bytes=narrow(Big(slices.capacity())*sizeof(Layout));
+  published_band_capacity=U(bands.capacity());published_layout_capacity=U(slices.capacity());
+  directory=paged::PagedRouteDirectory::create_scratch(tmpl.c_str(),bands,slices,U(team),cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs);
+  std::vector<Band>().swap(bands);std::vector<Layout>().swap(slices);
+  directory_publish_s=omp_get_wtime()-t0;
+  std::fprintf(stderr,"PFP_ROUTE_DIRECTORY phase=publish version=%" PRIu64 " magic=%.8s bands=%" PRIu64 " team=%d page_bands=%" PRIu64 " pages=%" PRIu64 " page_bytes=%" PRIu64 " file_bytes=%" PRIu64 " flat_band_bytes=%" PRIu64 " flat_layout_bytes=%" PRIu64 " flat_metadata_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " plan_cache_jobs=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " digest=%016" PRIx64 " lexical_order=1 publish_s=%.6f released_bytes=%" PRIu64 "\n",
+   directory->version(),paged::DIR_MAGIC,nb,team,directory->page_bands(),directory->page_count(),directory->page_bytes(),directory->file_bytes(),flat_band_bytes,flat_layout_bytes,narrow(Big(flat_band_bytes)+flat_layout_bytes),cfg.cache_pages,directory->credit_bytes(),cfg.plan_cache_jobs,paged::PagedRouteDirectory::FDS_USED,paged::PagedRouteDirectory::FDS_PEAK,directory->digest(),directory_publish_s,narrow(Big(flat_band_bytes)+flat_layout_bytes));
+ }
+ void report_paged_directory()const{
+  if(!directory)return;
+  const auto st=directory->stats();
+  std::fprintf(stderr,"PFP_ROUTE_DIRECTORY phase=final version=%" PRIu64 " bands=%" PRIu64 " pages=%" PRIu64 " page_bytes=%" PRIu64 " file_bytes=%" PRIu64 " flat_metadata_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " lookups=%" PRIu64 " page_hits=%" PRIu64 " page_loads=%" PRIu64 " evictions=%" PRIu64 " page_read_bytes=%" PRIu64 " max_cached_pages=%" PRIu64 " pinned_peak_bytes=%" PRIu64 " verify_pages=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " plan_builds=%" PRIu64 " plan_adopts=%" PRIu64 " plan_jobs=%" PRIu64 " plan_resident_bytes=%" PRIu64 " plan_from_bands=%u digest=%016" PRIx64 "\n",
+   directory->version(),directory->bands(),directory->page_count(),directory->page_bytes(),directory->file_bytes(),narrow(Big(flat_band_bytes)+flat_layout_bytes),directory->cache_pages(),directory->credit_bytes(),st.lookups,st.page_hits,st.page_loads,st.evictions,st.page_read_bytes,st.max_cached_pages,st.pinned_peak_bytes,st.verify_pages,paged::PagedRouteDirectory::FDS_USED,paged::PagedRouteDirectory::FDS_PEAK,plan_builds,plan_adopts,shared_plan_jobs,shared_plan_resident_bytes,unsigned(shared_plan_from_bands),directory->digest());
+ }
+#endif
  PostingRam resident;
  int fd=-1;U active_lo=0,active_hi=UINT64_MAX,wire=0,transferred=0,array_bound=0;double census_s=0,plan_s=0,encode_s=0,fsync_s=0;
  // Exact Route phase split (additive instrumentation; no algorithm change).
@@ -48,7 +129,11 @@ struct Route {
  U root_buckets=0,final_bands=0,max_depth_used=0,refined_offsets=0,root_offsets=0,census_bytes=0,posting_read=0,posting_extent=0,posting_peak=0;
  Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
  int scratch_fd()const{return resident.scratch>=0?resident.scratch:fd;}
- Route(const Route&)=delete;~Route(){if(fd!=-1)close(fd);}
+ Route(const Route&)=delete;~Route(){
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  report_paged_directory();
+#endif
+  if(fd!=-1)close(fd);}
  static constexpr unsigned DIGITS=257,WORD_DIGITS=7,ROOT_WIDTH=2;
  static constexpr unsigned local_width(unsigned w){return (w-1)%WORD_DIGITS+1;}
  static constexpr unsigned word_number(unsigned w){return (w-1)/WORD_DIGITS+1;}
@@ -1335,7 +1420,11 @@ struct Route {
     (unsigned long long)mem.pss_file,(unsigned long long)mem.rss,(unsigned long long)mem.vm_hwm);}
   for(const auto& s:slices)transferred+=8*(s.fmt.low+s.used_high);
   double te=omp_get_wtime();stop.check();
-  if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;return;} // private scratch; no fsync or reopen
+  if(disjoint){fd=writer;census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   if(paged::paged_route_directory_enabled())publish_paged_directory(payload);
+#endif
+   return;} // private scratch; no fsync or reopen
   if(fsync(writer)!=0)rawview::refuse_file("sync posting payload",payload,errno,requested,budget);
   struct stat a{},b{};
   if(fstat(writer,&a)!=0 || U(a.st_size)!=wire || a.st_nlink!=1)
@@ -1346,7 +1435,14 @@ struct Route {
    rawview::refuse_file("posting handoff: reopened file is not the one written",payload,errno,requested,budget);
   stop.check();census_s=tc-t;plan_s=tp-tc;encode_s=te-tp;fsync_s=omp_get_wtime()-te;
  }
- template<class Visit>void visit(U b,Visit action)const{need(b>=active_lo && b<active_hi && b<bands.size() && fd>=0,"route band bounds");stop.check();
+ template<class Visit>void visit(U b,Visit action)const{need(b>=active_lo && b<active_hi && b<band_count() && fd>=0,"route band bounds");stop.check();
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(directory){thread_local std::vector<Layout> snapshot;snapshot.resize(size_t(team));
+   directory->copy_layouts(b,snapshot.data());
+   for(int lane=0;lane<team;++lane){const Layout& s=snapshot[size_t(lane)];auto& span=stripe[lane];
+    decode(fd,s,span.pages*PAGE,stop,[&](U rel){U token=span.base*PAGE+rel;auto [rank,off]=pages.locate(token);
+     need(rank>span.lo && rank<=span.hi && v.is_head(rank),"posting does not name a head");action(rank,off,token);});}return;}
+#endif
   for(int lane=0;lane<team;++lane){auto& s=slices[b*team+lane];auto& span=stripe[lane];
    decode(fd,s,span.pages*PAGE,stop,[&](U rel){U token=span.base*PAGE+rel;auto [rank,off]=pages.locate(token);
     need(rank>span.lo && rank<=span.hi && v.is_head(rank),"posting does not name a head");action(rank,off,token);});}}
