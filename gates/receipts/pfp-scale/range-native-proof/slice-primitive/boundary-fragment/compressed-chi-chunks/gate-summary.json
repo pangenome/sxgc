@@ -1,0 +1,105 @@
+{
+  "lane": "W15 compressed chi witness chunks prototype",
+  "base_commit": "972940b2",
+  "compile_gate": "XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 (-DPFP_COMPRESSED_CHI_CHUNKS)",
+  "runtime_gate": "PFP_COMPRESSED_CHI_CHUNKS=1",
+  "private_controls": [
+    "PFP_CHI_CHUNK_VALUES",
+    "PFP_CHI_BUFFER_VALUES",
+    "PFP_CHI_MERGE_FANIN"
+  ],
+  "exact_pins": {
+    "100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "groups": 16,
+      "raw_multiset": 29716347,
+      "distinct": 29716347,
+      "duplicates": 0
+    },
+    "1g": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "groups": 142,
+      "raw_multiset": 283296927,
+      "distinct": 283296927,
+      "duplicates": 0
+    }
+  },
+  "disk": {
+    "100m": {
+      "raw_chi_bytes": 237730776,
+      "chunk_chi_bytes": 28095643,
+      "saved_bytes": 209635133,
+      "ratio": 8.461,
+      "chunks": 463,
+      "work_total_default": 446637399,
+      "work_total_chunk": 237004472
+    },
+    "1g": {
+      "raw_chi_bytes": 2266375416,
+      "chunk_chi_bytes": 368794637,
+      "saved_bytes": 1897580779,
+      "ratio": 6.145,
+      "chunks": 4401,
+      "work_total_default": 4278000762,
+      "work_total_chunk": 2380437931
+    }
+  },
+  "artifacts_identical": [
+    "fragment",
+    "tail",
+    "chi_carry",
+    "writer_carry",
+    "wires",
+    "trailer",
+    "index"
+  ],
+  "contracts": {
+    "journal": "xsa-range-fragment-v4",
+    "writer_mode": "chi-only",
+    "tail_contract": "xsa-range-tail-v2",
+    "group_artifact": false,
+    "spool_files": false
+  },
+  "unit_selftest": {
+    "roundtrips": 102,
+    "determinism": 136,
+    "queries": 2400,
+    "refusals": 12,
+    "pool_fd_bound": 3,
+    "zero_witness": true,
+    "union": true
+  },
+  "conversion": {
+    "100m_fragments": 16,
+    "raw_bytes": 237730776,
+    "chunk_bytes": 28095643,
+    "exact": true,
+    "gated_byte_identical": 16,
+    "1g_range0_exact": true,
+    "1g_range0_gated_byte_identical": true
+  },
+  "lean": {
+    "module": "ChiWitnessChunks",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "mathlib": false,
+    "sorry": false
+  },
+  "remaining_integration": [
+    "range_fragment.cpp external chunk path decodes chunk fragments into unlinked raw u64 runs before the exact merge; at 1 GB this used a raw run crest (~2.27 GB) and at 100 GB would rebuild the ~193 GB assembly raw crest. Implement a chunk-native decode cursor in the existing merge to remove the temporary raw runs.",
+    "xsa_finish --assemble legacy band union (build_sorted_union_chunked) is not chunk-native under the runtime gate; build_sorted_union currently decodes chunk fragments into memory. Add a bounded external chunk-native path if the legacy band assembler is used at scale.",
+    "The non-sorted bucket path is chunk-aware through place_witnesses but was not benchmarked at 1 GB/100 GB.",
+    "The writer stores per-chunk raw_count and a sorted-raw checksum, not per-value multiplicities; exact per-value multiplicity queries would require a run-length/delta-0 encoding.",
+    "The one-expansion deferred witness append path is explicitly refused when PFP_COMPRESSED_CHI_CHUNKS=1 is also on; combined support needs a chunk append/merge API.",
+    "Journal v4 has no chi-format field; resume verifies the compressed chi bytes/SHA as a normal artifact. Mixed raw/chunk work directories are not refused by a journal field (the strict gated reader refuses non-chunk files by magic/version).",
+    "Writer spill files are unlinked raw u64 runs sized to a range raw fragment when a range exceeds the 2M-value buffer; at Pile scale measure and, if needed, merge compressed runs to avoid the temporary raw crest.",
+    "ReaderPool bounded-FD cache is unit-tested but the range-native assembly path opens fragments sequentially with or without raw merge fds (existing external_fd_budget); no Pile-scale FD telemetry.",
+    "No 100 GB/Pile measurement of the prototype; the 100 GB 193.483 GB raw chi stocktake estimate suggests ~38-40 GB ideal EF and the 45-55 GB budget remains unmeasured.",
+    "Chunk artefact checksums are 64-bit FNV; journal SHA-256 covers the published artifact. Widen to a cryptographic digest per chunk if chunk-level authenticity is required."
+  ]
+}

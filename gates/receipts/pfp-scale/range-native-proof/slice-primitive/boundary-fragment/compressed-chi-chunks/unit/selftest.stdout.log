@@ -1,0 +1,13 @@
+REFUSAL_PASS case=magic message=chi chunk magic mismatch (/tmp/w15/chi-unit/selftest/corrupt-magic.chi)
+REFUSAL_PASS case=version message=chi chunk version mismatch (got 2, expected 1; /tmp/w15/chi-unit/selftest/corrupt-version.chi)
+REFUSAL_PASS case=header-length message=chi chunk header length mismatch (/tmp/w15/chi-unit/selftest/corrupt-header-length.chi)
+REFUSAL_PASS case=header-checksum message=chi chunk header checksum mismatch (/tmp/w15/chi-unit/selftest/corrupt-header-checksum.chi)
+REFUSAL_PASS case=truncated-header message=chi chunk truncated header (/tmp/w15/chi-unit/selftest/corrupt-truncated-header.chi)
+REFUSAL_PASS case=truncated-tail message=chi chunk truncated (/tmp/w15/chi-unit/selftest/corrupt-truncated-tail.chi: 5260 < 5265)
+REFUSAL_PASS case=trailing message=chi chunk trailing bytes (/tmp/w15/chi-unit/selftest/corrupt-trailing.chi)
+REFUSAL_PASS case=index-checksum message=chi chunk index checksum mismatch (/tmp/w15/chi-unit/selftest/corrupt-index-checksum.chi)
+REFUSAL_PASS case=chunk-checksum message=chi chunk checksum mismatch (chunk 0; /tmp/w15/chi-unit/selftest/corrupt-chunk-checksum.chi)
+REFUSAL_PASS case=codec message=chi chunk codec unsupported (got 8; /tmp/w15/chi-unit/selftest/corrupt-codec.chi)
+REFUSAL_PASS case=zero-flag message=chi chunk zero-witness flag inconsistent (/tmp/w15/chi-unit/selftest/corrupt-zero-flag.chi)
+REFUSAL_PASS case=reserved message=chi chunk reserved header fields nonzero (/tmp/w15/chi-unit/selftest/corrupt-reserved.chi)
+CHI_CHUNKS_SELFTEST_PASS roundtrips=102 determinism=136 queries=2400 refusals=12 pool_fd_bound=3 zero_witness=1 union=1

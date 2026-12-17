@@ -52,3 +52,6 @@ lean_lib ChiFirstTouch
 lean_lib RouteCapacity
 -- Parallel View source-stripe cut partition invariant.
 lean_lib ViewScatter
+
+-- Compressed chi witness chunk mark-bound invariant.
+lean_lib ChiWitnessChunks
