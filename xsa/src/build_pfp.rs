@@ -331,16 +331,18 @@ enum BuildRoute {
 /// slots in a lane arena), but it is an upper bound: the helper clamps it to
 /// the Route job count and the coordinator adopts that actual count from the
 /// plan.  Lanes are bounded by the planned ranges; the grant is the operator's
-/// `-m` upper bound (or the box grant) capped at 1 GiB per lane; the Route
-/// target stays near a hundred ordered jobs per corpus and is capped at 10 MiB
-/// so a band's descriptor mass stays below the slots a 1 GiB lane grant fits
-/// (avoiding the unary refinement cliff on larger corpora).
+/// `-m` upper bound (or the box grant) capped at 1 GiB per lane.  The Route
+/// target request is ~a hundred ordered jobs per corpus, capped at 256 MiB;
+/// the helper clamps the effective target to 3/4 of the lane slot capacity
+/// (RANGE_NATIVE_PLAN_CAPACITY), so a band always fits a lane arena and Route
+/// refinement does not take the deep multiword path just above an artificial
+/// 10 MiB ceiling on large corpora.
 const RANGE_FRAGMENT_BYTES_PER_GROUP: u64 = 6_250_000;
 const RANGE_FRAGMENT_MAX_GROUPS: u64 = 512;
 const RANGE_FRAGMENT_MAX_LANES: u64 = 16;
 const RANGE_FRAGMENT_TARGET_DIVISOR: u64 = 100;
 const RANGE_FRAGMENT_MIN_TARGET: u64 = 1 << 20;
-const RANGE_FRAGMENT_MAX_TARGET: u64 = 10 << 20;
+const RANGE_FRAGMENT_MAX_TARGET: u64 = 256 << 20;
 const RANGE_FRAGMENT_GRANT_CAP: u64 = 1 << 30;
 
 struct RangeFragmentGeometry {

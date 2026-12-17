@@ -1,0 +1,12 @@
+== 10g retained range-fragment scratch (unique bytes) ==
+total_range_fragment_gb=40.236
+  31.452 GB range-fragment/full
+  7.500 GB range-fragment/fragments
+  0.690 GB range-fragment/carries
+  0.369 GB range-fragment/trailer
+  0.225 GB range-fragment/wires
+  0.001 GB range-fragment/journal.json
+  0.000 GB range-fragment/logs
+  0.000 GB range-fragment/ranges.txt
+  0.000 GB range-fragment/range-plan.txt
+output_index_bytes=7780454408

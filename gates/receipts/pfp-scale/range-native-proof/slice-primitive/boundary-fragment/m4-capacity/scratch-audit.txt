@@ -1,0 +1,46 @@
+== 100m retained scratch files (unique bytes; hardlinks once) ==
+total_files_gb=0.772
+  0.324 GB range-fragment/full
+  0.254 GB columns_input
+  0.092 GB index
+  0.088 GB range-fragment/fragments
+  0.008 GB range-fragment/wires
+  0.007 GB range-fragment/trailer
+  0.001 GB range-fragment/carries
+  0.000 GB range-fragment/journal
+  0.000 GB range-fragment/logs
+  0.000 GB checkpoint.journal
+  0.000 GB errors.log
+  0.000 GB range-fragment/ranges
+  0.000 GB range-fragment/range-plan
+  PFP_VIEW_SCRATCH scratch_bytes=58258522 peak_bytes=58258522 ordinal_bytes=9511593 starts_bytes=12682128 position_bytes=12682124 psi_bytes=9511593 heads_bytes=396320 stride_bytes=10757868 aligned_bytes=12682124 rmq_bytes=792640 input_parse_bytes=25364248 input_vocab_bytes=138465988
+  RANGE_NATIVE_POOL lanes=16 slot_cap=19664352 total_slot_capacity=314629632 arena_bytes_per_lane=943888896 total_arena_bytes=15102222336 marks_window_bytes_per_lane=402632 total_marks_window_bytes=6442112 margin_bytes_per_lane=8388608 total_margin_bytes=134217728 posting_extent=114274896 posting_ram=114278400 grant_per_lane=1073741824 workers=4
+  RANGE_NATIVE_CAPACITY slots=19664352 slot_bytes=24 arena_bytes=943888896 marks_window_bytes=402632 margin_bytes=8388608 budget_bytes=1073741796 posting_ram=114278400 posting_extent=114274896 grant=1073741824 workers=4
+  RANGE_NATIVE_PLAN_CAPACITY workers=4 descriptors=95434516 grant=1073741824 slots=22044259 requested_target=1048576 capacity_target=16533194 target=1048576 action=keep
+  RANGE_NATIVE_PLAN_REFINE jobs=137 scans=0 exact=0 decodes=95434516 seconds=0.000002 local_passes=1 target=1048576 slots=19664352
+== 1g retained scratch files (unique bytes; hardlinks once) ==
+total_files_gb=7.453
+  3.178 GB range-fragment/full
+  2.460 GB columns_input
+  0.847 GB index
+  0.811 GB range-fragment/fragments
+  0.053 GB range-fragment/trailer
+  0.053 GB range-fragment/wires
+  0.049 GB range-fragment/carries
+  0.000 GB range-fragment/journal
+  0.000 GB range-fragment/logs
+  0.000 GB range-fragment/ranges
+  0.000 GB range-fragment/range-plan
+  0.000 GB checkpoint.journal
+  0.000 GB errors.log
+  PFP_VIEW_SCRATCH scratch_bytes=647599548 peak_bytes=647599548 ordinal_bytes=127136104 starts_bytes=127136108 position_bytes=127136104 psi_bytes=127136104 heads_bytes=3973008 stride_bytes=101346636 aligned_bytes=127136104 rmq_bytes=7946016 input_parse_bytes=254272208 input_vocab_bytes=1343565825
+  RANGE_NATIVE_POOL lanes=16 slot_cap=21845717 total_slot_capacity=349531472 arena_bytes_per_lane=1048594416 total_arena_bytes=16777510656 marks_window_bytes_per_lane=2774088 total_marks_window_bytes=44385408 margin_bytes_per_lane=8388608 total_margin_bytes=134217728 posting_extent=1136898744 posting_ram=0 grant_per_lane=1073741824 workers=4
+  RANGE_NATIVE_CAPACITY slots=21845717 slot_bytes=24 arena_bytes=1048594416 marks_window_bytes=2774088 margin_bytes=8388608 budget_bytes=1073741780 posting_ram=0 posting_extent=1136898744 grant=1073741824 workers=4
+  RANGE_NATIVE_PLAN_CAPACITY workers=4 descriptors=938179281 grant=1073741824 slots=21846786 requested_target=10000006 capacity_target=16385089 target=10000006 action=keep
+  RANGE_NATIVE_PLAN_REFINE jobs=142 scans=0 exact=0 decodes=938179281 seconds=0.000002 local_passes=1 target=10000006 slots=21845717
+== 10g plan-only ==
+  PFP_VIEW_SCRATCH scratch_bytes=7437094933 peak_bytes=7437094933 ordinal_bytes=1272657952 starts_bytes=1590822445 position_bytes=1590822440 psi_bytes=1272657952 heads_bytes=39770568 stride_bytes=1172363615 aligned_bytes=1590822440 rmq_bytes=79541136 input_parse_bytes=2545315904 input_vocab_bytes=12880853680
+  RANGE_NATIVE_CAPACITY slots=19977984 slot_bytes=24 arena_bytes=958943232 marks_window_bytes=2536912 margin_bytes=8388608 budget_bytes=1073741540 posting_ram=0 posting_extent=14059827040 grant=1073741824 workers=32
+  RANGE_NATIVE_PLAN_CAPACITY workers=32 descriptors=9129290112 grant=1073741824 slots=20034246 requested_target=100000000 capacity_target=15025684 target=15025684 action=clamp
+  RANGE_NATIVE_PLAN_REFINE jobs=1125 scans=0 exact=0 decodes=9129290112 seconds=0.000007 local_passes=1 target=15025684 slots=19977984
+  PFP_RADIX w=98 buckets=72741 ranges=1125 max_bucket=15020644 depth_passes=97 grant=1073741824 dictionary=234472723 census_bytes=30558092050 census_s=141.386986 refined_offsets=12299511828 census_posting_bytes=15475859776 posting_extent=14059827040 posting_peak=14059827040 source=rank_view_heads root_offsets=9129290112 root_census_s=6.817214 census_unit=logical_key_bytes max_depth_used=98 multiword_buckets=2 target=15025684

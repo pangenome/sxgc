@@ -1,12 +1,14 @@
 # SXGC build parallelism workstream
 
-**Status:** M1, M2, M3 and default-route promotion merged; M4 next. One workstream:
+**Status:** M1, M2, M3 and default-route promotion merged; M4 implemented in this
+worktree (receipt below; commit not merged); M5 next. One workstream:
 make the one `xsa build` range-native path Pile-ready in parallelism and memory.
 Ordinary `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX` now defaults to PFP
 and the compiled boundary-fragment range-native executor, with no `--pfp` or
 env gate; legacy controls remain explicit/fallback only. Architecture B
-(tokenizer sidecar/token-space view) is merged separately. M3 (duplicate row
-work/occupancy) is next. Non-SXGC DMs route to the Emender liaison worker.
+(tokenizer sidecar/token-space view) is merged separately. M5 (clean occupancy
+series and the 100 GB gate) is next. Non-SXGC DMs route to the Emender liaison
+worker.
 
 ## Baseline (main 53716152)
 
@@ -65,9 +67,24 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    41:57.56 M1 (-16.0%; Wires+replay 2017 -> 1519.5 s, -24.7%), occupancy
    20.52/32 cores (64.1%), max RSS 165.7 GiB.  Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m3-single-pass/`.
-4. **M4 - bounded capacity and lane memory.** No corpus-proportional anonymous
-   RAM or uncounted scratch; replace global planner-refinement cliff with
-   slice/job capacity or parallel refinement; fixed per-lane margins.
+4. **M4 - bounded capacity and lane memory (DONE on worktree).** `SlotArena`
+   uninitialized live-only slots; lazy/windowed `Marks` (k-way wide-tie heap,
+   `min(m,slots)` exact window; 0 allocations on default 100 MB/1 GB/10 GB plan
+   runs); explicit 8 MiB per-lane margin and `RowsFloor` Marks-window charge;
+   `RANGE_NATIVE_LANE_BUDGET`/`CAPACITY`/`POOL` and `PFP_VIEW_SCRATCH` audit
+   anonymous vs file-backed/working disk. Route target request ceiling 256 MiB
+   with helper clamp to 3/4 preliminary slot capacity, so `Planner::build` is
+   fit-only (`scans=0`) on default 100 MB/1 GB/10 GB plan geometry; bounded
+   `REFINE_PASSES=2` refusal guard replaces the serial local-refinement tail.
+   Oversized ranges scan on the parallel lane pool and replay through the
+   parallel two-pass `run` stage (no control-thread serial fallback); cost hint
+   `rows+d`. Exact pins: 100 MB `ee8d83b1...` (26.36 s, 2.86 GiB RSS vs M3
+   16.2 GiB), 1 GB `5aa10bac...` (305.11 s, 13.56 GiB RSS vs 20.6 GiB),
+   forced-oversize 100 MB exact; default-geometry 10 GB exact re-confirmed
+   pin `5f133df3...` in 1:28:08 with 37.05 GiB RSS (vs M3 production 158 GiB),
+   `target=16,385,089` clamp, `planner scans=0`, 393 retained/119 bounded
+   two-pass ranges, 512/512 contexts `text_at_calls=0`, `cmp_rc=0`. Receipt in
+   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m4-capacity/`.
 5. **M5 - clean occupancy series and 100 GB gate.** L=8/16/32/64 quiet series
    with occupancy, high-parallel fraction and serial-tail seconds; then 100 GB
    exact production gate.

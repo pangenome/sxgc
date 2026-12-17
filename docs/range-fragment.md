@@ -28,11 +28,52 @@ the corpus size and the requested workers/memory:
   actual count in the journal (`ranges`); the coordinator adopts that count.
   A tiny corpus therefore gets a one-range plan rather than an invalid request.
 - `lanes = min(groups, 16)`; `workers = -j` (the normal default, up to 4);
-  `grant = min(-m or three quarters of the box grant, 1 GiB)`.
-- `target = clamp((n + 1) / 100, 1 MiB, 10 MiB)`: about a hundred ordered Route
-  jobs per corpus at small/mid sizes, with a floor that keeps small or
-  repetitive corpora out of unary route refinement and a ceiling that keeps a
-  band's descriptor mass inside the slot capacity of a 1 GiB lane grant.
+  `grant = min(-m or three quarters of the box grant, 1 GiB)` is a fixed
+  per-lane budget, not a corpus-scaled quantity.  The pool budget is
+  `lanes x grant` (16 GiB maximum at the default geometry) and is reported by
+  `RANGE_NATIVE_POOL`.
+- `target = clamp((n + 1) / 100, 1 MiB, 256 MiB)`: about a hundred ordered
+  Route jobs per corpus at small/mid sizes, with a floor that keeps small or
+  repetitive corpora out of unary route refinement.  The helper clamps the
+  **effective** Route target to `3/4` of its computed preliminary slot
+  capacity (`RANGE_NATIVE_PLAN_CAPACITY`) so a band always fits a lane arena
+  and `Planner::build` takes its fit-only path.  The 256 MiB request ceiling
+  is an upper bound only: on large corpora the capacity clamp chooses the real
+  target, avoiding the deep multiword Route refinement that a 10 MiB ceiling
+  forced on dense buckets just above it.  This is deterministic and never
+  silently falls back to the legacy row pipe.
+
+### Fixed lane budget and bounded capacity (M4)
+
+`Emit::RowsFloor` is the explicit per-lane budget: fixed controls + the two
+`Slot` arrays + a bounded per-lane `Marks` rank window
+(`Marks::bytes(min(m, slots))`, not `bytes(m)`) + an explicit 8 MiB
+`LANE_MARGIN` + tile controls.  `RANGE_NATIVE_LANE_BUDGET` reports each
+component, `RANGE_NATIVE_CAPACITY` reports the post-fit lane geometry, and
+`RANGE_NATIVE_POOL` reports the whole lane pool.  Slot storage is raw
+uninitialized memory until `order()` fills a live job prefix, so peak RSS
+tracks live slots rather than every page of the fixed grant.
+
+`Marks` is lazy and windowed: `exact_windows` allocates at most one
+slot-capacity rank window, small ties keep their 16-entry merge, and wide ties
+use a k-way heap bounded by the job's descriptor count.  No default-route
+structure allocates a corpus-proportional per-lane rank bitmap or uncounted
+mark scratch.  The default route's file-backed scratch is the private posting
+extent (`PFP_RADIX posting_extent`, `RANGE_NATIVE_POOL posting_extent`) plus
+the bounded Marks window and the journaled range artifacts; no rows, sideband,
+transport, runs, or descriptor spool is created.
+
+The retained schedule still uses `slot_cap = plan_slots`.  Ranges whose
+descriptor load fits a lane arena are packed into prefix batches bounded by
+aggregate lane capacity; ranges above `slot_cap` (for example at 100 GB with
+the fixed 512-range/16-lane/1 GiB default geometry, where a range averages
+~178M descriptors against ~21M slots) are scanned in the same parallel lane
+pool, never the control thread, and are replayed by the parallel two-pass
+`run` stage.  `RANGE_FRAG_RETAIN` records `retained_ranges`, `nonretained_ranges`,
+`oversize_batches`, `slot_cap`, `total_slot_capacity` and replay work.  Cost
+dispatch uses `rows + descriptors`.  A non-exact band still over slot capacity
+is bounded by `Planner::REFINE_PASSES=2`: it refuses with numbers
+(`PFP_PLAN_REFINE_REFUSED`) instead of a single-core refinement tail.
 
 One-range plans are supported: the per-range fragment child always runs as a
 group writer (its own chi fragment and carry-out), and final assembly folds the
@@ -233,3 +274,32 @@ Work counters are emitted in `RANGE_FRAG_WIRES` (`order_calls`, `order_desc`,
 (`retained_ranges`, `nonretained_ranges`, `replayed`, `replay_order_calls`,
 `replay_order_desc`, `replay_expand_s`); `RANGE_FRAG_SCAN`/`RANGE_FRAG_RANGE`
 record each range's end time and wall for occupancy/tail accounting.
+
+## Bounded capacity and lane memory (M4)
+
+The default geometry stays the fixed M3 shape (`groups <= 512`,
+`lanes <= 16`, `grant <= 1 GiB` per lane) with an explicit requested target
+ceiling of 256 MiB; the helper clamps the effective target to `3/4` of the lane
+slot capacity.  The requested ceiling is only an upper bound (capacity chooses
+the real target on large corpora), so dense buckets just above the old 10 MiB
+ceiling no longer trigger deep multiword Route refinement.  Three changes
+remove the M3/default capacity cliffs without adding a spool or a new public
+surface:
+
+- `Marks` is lazy and windowed (`exact_windows` at most `min(m, slots)` bits;
+  wide ties use a k-way descriptor merge).  `RowsFloor` charges the bounded
+  window and an explicit 8 MiB per-lane margin; slot arenas are uninitialized
+  until filled, so RSS is live-slot proportional.
+- The helper clamps the effective Route target to `3/4` of preliminary slot
+  capacity before `Route::build` (request ceiling 256 MiB), keeping
+  `Planner::build` on its fit-only path (`RANGE_NATIVE_PLAN_REFINE scans=0`)
+  and avoiding deep multiword Route refinement just above an artificial 10 MiB
+  ceiling.  Any remaining over-capacity non-exact band has a bounded
+  `REFINE_PASSES=2` guard that refuses with numbers.
+- Oversized ranges are scanned in parallel on the lane pool (no control-thread
+  serial fallback) and replayed by the parallel two-pass `run` path; fitting
+  ranges keep the retained single-sort schedule.  The plan and retain logs
+  expose capacity, oversized ranges, batches and slots.
+
+Measurements and the memory/disk audit are in
+`gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m4-capacity/`.

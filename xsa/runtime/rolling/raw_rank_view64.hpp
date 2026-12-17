@@ -185,7 +185,7 @@ struct TypeTape {
 class View {
  const uint8_t* text;const U n,m;const int team;Stop stop;
  TypeTape vocab;
- Column pos,psi,aligned;Mem head_mem,tree_mem;U* head=nullptr;U* tree=nullptr;const U blocks;
+ Column pos,psi,aligned;Mem head_mem,tree_mem;U* head=nullptr;U* tree=nullptr;const U blocks;U scratch_peak=0;
  struct Stripe {U count=0,ord=0,first=0,high=0,max_h=0;Big extended=0,carried=0;double plcp_s=0;};
  std::vector<Stripe> stripe;
  std::array<Shard,viewproof::shards> shards{};
@@ -203,6 +203,11 @@ class View {
  Stats stats;
  View(const uint8_t* raw,U size,U count,int workers,Stop guard,const char* dir=nullptr):text(raw),n(size),m(count),team(workers),stop(guard),blocks(divup(m,B)),stripe(workers),scratch_dir(dir){}
  U control_bytes()const{return sizeof(*this)+stripe.capacity()*sizeof(Stripe);}
+ // File-backed scratch columns created by this View in scratch_dir, plus the
+ // transient stride column live during from_parse.  Input parse/vocab mappings
+ // and the read-only raw text are reported separately by the caller.
+ U scratch_bytes()const{return U(vocab.ordinal.mem.size+vocab.starts.mem.size+pos.mem.size+psi.mem.size+head_mem.size+aligned.mem.size+tree_mem.size);}
+ U scratch_peak_bytes()const{return scratch_peak;}
  U slot(U rank)const{need(rank && rank<=m,"rank outside view");return rank-1;}
  U position(U r)const{return pos.get(slot(r));}U successor(U r)const{return psi.get(slot(r));}U previous_lcp(U r)const{return aligned.get(slot(r));}
  Word word(U r)const{
@@ -281,8 +286,9 @@ class View {
   vocab.open(types,bytes,k,n,m,ids,scratch_dir);
   pos.open(m,n,scratch_dir,"position");psi.open(m,m,scratch_dir,"psi");
   head_mem.work(8*Big(blocks),scratch_dir,"heads",MADV_SEQUENTIAL);head=head_mem.words();
+  U stride_bytes=0;
   {
-   Column stride;stride.open(k,n,scratch_dir,"stride");if(scratch_dir)stride.mem.advise(MADV_SEQUENTIAL);Reader words{refs,0,3*k,0,0,{}};
+   Column stride;stride.open(k,n,scratch_dir,"stride");stride_bytes=U(stride.mem.size);if(scratch_dir)stride.mem.advise(MADV_SEQUENTIAL);Reader words{refs,0,3*k,0,0,{}};
    U slot=0,eof=k;Big bytes=0;
    for(U id=0;id<k;++id){U p=words.get(),width=words.get(),freq=words.get();
     need(p<n && width && width<=n-p && freq && freq<=m-slot,"PFP reference extent");bool last=width==n-p;
@@ -302,7 +308,19 @@ class View {
    }
    need(p==n && !r,"incomplete PFP tape");
   } // Drop text-order stride lookup before allocating aligned LCP.
+  const U base_cols=U(vocab.ordinal.mem.size+vocab.starts.mem.size+pos.mem.size+psi.mem.size+head_mem.size);
   double grouped=omp_get_wtime();stats.scatter=grouped-start;finish_aligned(start,grouped);
+  if(scratch_dir){
+   scratch_peak=std::max(scratch_peak,std::max<U>(base_cols+stride_bytes,scratch_bytes()));
+   std::fprintf(stderr,
+    "PFP_VIEW_SCRATCH scratch_bytes=%" PRIu64 " peak_bytes=%" PRIu64 " ordinal_bytes=%" PRIu64
+    " starts_bytes=%" PRIu64 " position_bytes=%" PRIu64 " psi_bytes=%" PRIu64
+    " heads_bytes=%" PRIu64 " stride_bytes=%" PRIu64 " aligned_bytes=%" PRIu64
+    " rmq_bytes=%" PRIu64 " input_parse_bytes=%" PRIu64 " input_vocab_bytes=%" PRIu64 "\n",
+    scratch_bytes(),scratch_peak,U(vocab.ordinal.mem.size),U(vocab.starts.mem.size),
+    U(pos.mem.size),U(psi.mem.size),U(head_mem.size),stride_bytes,U(aligned.mem.size),
+    U(tree_mem.size),U(vocab.parse.size),U(bytes));
+  }
  }
  private:
  // This check runs BEFORE the byte radix planner. The slices that exist here

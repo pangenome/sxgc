@@ -2,7 +2,7 @@
 #include "finite_emit_rows.hpp"
 namespace finiteemit {
 struct Span {U p=0,len=0;bool terminal=false;};
-struct Job {U band=0,d=0,rows=0;Span anchor{};U depth=0;unsigned lo=0,hi=256;bool filter=false,exact=false;};
+struct Job {U band=0,d=0,rows=0;Span anchor{};U depth=0;unsigned lo=0,hi=256;bool filter=false,exact=false;unsigned passes=0;};
 // Fit-only plans are already indexed by the route. For a refined plan keep a
 // bounded resident prefix; excess leaves (or DFS stack entries) are metadata,
 // not keys or rows. Spill them beside the postings, never into a global /tmp.
@@ -29,6 +29,10 @@ class PlanJobs {
 struct Planner {
  // The legacy sampled epoch estimator charges this resident cache size.
  static constexpr U LIMIT=PlanJobs::RESIDENT,WORK=16;
+ // Bounded fallback: a non-exact band over the lane slot capacity may split at
+ // most this many times along one path; the default route clamps the Route
+ // target below slot capacity so this path is only a deterministic guard.
+ static constexpr unsigned REFINE_PASSES=2;
  const Route& ix;PlanJobs jobs;bool local_passes=false;U scans=0,exact=0,decodes=0,max_stack=0;double seconds=0;
  explicit Planner(const Route& i):ix(i),jobs(i){}
  Span span(U r,U off)const{auto w=ix.v.word(r);need(off<w.len-(w.next?8:0),"finite offset exceeds owned stride");return {w.p+off,w.len-off,!w.next};}
@@ -51,10 +55,12 @@ struct Planner {
   for(U b=0;b<ix.bands.size();++b){const auto& coarse=ix.bands[b];pending.push_back({b,coarse.load.d,coarse.load.rows});
    while(pending.size()){ix.stop.check();Job j=pending.pop();
     if(j.d<=slots){charge(coarse.load.d);jobs.push_back(j);continue;}
+    if(j.passes>=REFINE_PASSES){std::fprintf(stderr,"PFP_PLAN_REFINE_REFUSED band=%" PRIu64 " descriptors=%" PRIu64 " slots=%" PRIu64 " passes=%u action=refuse\n",j.band,j.d,slots,j.passes);
+     rawview::refuse("planner local refinement exceeds bounded capacity (raise grant or lower target)");}
     ++scans;charge(coarse.load.d);std::array<Load,257> hist{};Span witness{};U h=0,seen=0,mass=0;
     visit(j,[&](U r,U,U,Span s){if(!seen){witness=s;h=s.len;}else{U z=prefix(witness,s,h);if(z<h){h=z;hist.fill({});hist[code(witness,h)]={seen,mass};}}
      U freq=ix.v.after_head(r)-r;auto& c=hist[code(s,h)];++c.d;c.rows+=freq;++seen;mass+=freq;});need(mass==j.rows && (!j.filter || h>=j.depth),"refinement prefix/mass");
-    if(hist[0].d==j.d){j.exact=true;
+    if(hist[0].d==j.d){j.exact=true;j.passes=0;
      // Preserve the input predicate: witness of equality may differ from the ancestor anchor
      // but shares its entire prefix, so substituting it leaves membership unchanged.
      j.anchor=witness;charge(coarse.load.d);jobs.push_back(j);++exact;continue;}
@@ -62,7 +68,7 @@ struct Planner {
      if(!count || children[count-1].d>slots || c.d>slots-children[count-1].d){children[count++]={b,0,0,witness,h,i,i,true,false};}
      auto& z=children[count-1];z.hi=i;z.d+=c.d;z.rows+=c.rows;}
     need(count>=2,"nonprogressing local split");
-    while(count){auto z=children[--count];need(z.d<j.d,"nonshrinking cell");pending.push_back(z);}max_stack=std::max<U>(max_stack,pending.size());
+    while(count){auto z=children[--count];need(z.d<j.d,"nonshrinking cell");z.passes=j.passes+1;pending.push_back(z);}max_stack=std::max<U>(max_stack,pending.size());
    }}U d=0,rows=0;for(U i=0;i<jobs.size();++i){auto j=jobs[i];d+=j.d;rows+=j.rows;}need(d==ix.v.stats.owned && rows==ix.n,"refined coverage");seconds=omp_get_wtime()-t;}
 };
 }

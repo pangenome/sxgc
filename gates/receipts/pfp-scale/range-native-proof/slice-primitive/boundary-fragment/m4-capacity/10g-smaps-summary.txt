@@ -1,0 +1,4 @@
+samples=1472 (2s cadence helper smaps_rollup, route phase + Wires/replay/run phases)
+Rss_kib min=20562320 max=39022280
+Anonymous_kib min=1872 max=16613328
+Pss_File_kib min=17863845 max=22404625

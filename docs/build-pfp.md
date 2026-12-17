@@ -13,9 +13,13 @@ range-native executor ([range-fragment.md](range-fragment.md)): one long-lived
 helper session, journaled plan/Wires/ranges, no row/sideband/transport/runs
 spool, and canonical fragments assembled directly into the container.  Its
 default geometry follows corpus size (one requested range per 6.25 MB, capped
-at 64 and clamped to the Route job count; lanes `min(groups,16)`; workers `-j`;
-grant `min(-m or box grant, 1 GiB)`; Route target `clamp((n+1)/100, 1 MiB,
-10 MiB)`).
+at 512 and clamped to the Route job count; lanes `min(groups,16)`; workers `-j`;
+grant `min(-m or box grant, 1 GiB)` per lane; Route target request
+`clamp((n+1)/100, 1 MiB, 256 MiB)` clamped to `3/4` of the lane slot capacity).  Lane slot
+storage, the bounded Marks window and an explicit 8 MiB margin are reported by
+`RANGE_NATIVE_LANE_BUDGET`/`RANGE_NATIVE_CAPACITY`/`RANGE_NATIVE_POOL`; ranges
+above one lane arena use the parallel bounded two-pass fallback rather than a
+serial control-thread tail.
 Small corpora use a one-range plan through the same route.
 
 Compatibility boundaries are explicit: `--vocab=buckets`, `--naming=hash-split`

@@ -11,7 +11,20 @@ namespace finiteemit {
 // One arena record: the representative's first bytes past the band's known
 // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
 // bytes is what the row planner already reserves per descriptor slot.
-struct Slot {U k1=0,k2=0,code=0;};   // 24 bytes: 16 representative key bytes + the code
+struct Slot {U k1,k2,code;};   // 24 bytes: 16 representative key bytes + the code
+// Raw uninitialized slot storage: reserving a lane arena must not touch every
+// page of the grant when only a batch prefix is live.  order() writes [0,d)
+// before any reader or sorter sees the arena.
+struct SlotArena {
+ std::unique_ptr<Slot[]> p; U n=0;
+ SlotArena()=default;
+ void resize(U count){if(count<=n)return;p=std::make_unique_for_overwrite<Slot[]>(count);n=count;}
+ U size()const{return n;}
+ Slot* data(){return p.get();}
+ const Slot* data()const{return p.get();}
+ Slot& operator[](U i){return p[i];}
+ const Slot& operator[](U i)const{return p[i];}
+};
 struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;
  // LCP sideband byte provenance. slot = already materialized in the sort key;
  // common = the job's one shared prefix; key = an additional vocab-key byte.
@@ -304,6 +317,7 @@ struct Emit {
  // LSD), then break the remaining equal-key runs with the exact comparator.
  // The direct path claims those runs in contiguous batches on one dynamic
  // order work queue instead of serializing a whole job's ties in one lane.
+ static constexpr U LANE_MARGIN=8u<<20; // explicit fixed per-lane reserve for allocator/pipe/control slack
  void exact_tie_sort(Slot* a,U d,U known,std::atomic<U>& keycmp,std::atomic<U>& textcmp)const{
   Counts c;
   auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;
@@ -364,21 +378,61 @@ struct Emit {
     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
   c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known,dynamic_ties,tie_keycmp,tie_textcmp);c.sort=omp_get_wtime()-ts;}
  template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
-  need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;std::array<U,16> small;std::array<unsigned,16> begin{},end_at{};unsigned streams=0;U num=0,start=c.rows;
-  feed([&](U head){U first=num,end=v.after_head(head);for(U r=head;r<end;++r){if(!(num%16384))stop.check();U s=v.successor(r);
-    if(num<small.size())small[num]=s;else{if(num==small.size())for(U t:small)marks.add(t);marks.add(s);}++num;}
-   if(num<=small.size()){begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);}});
+  (void)marks;
+  need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;
+  std::array<U,16> small{};std::array<unsigned,16> begin{},end_at{};
+  std::array<U,16> stream_head{},stream_end{};unsigned streams=0;U num=0,start=c.rows;bool big=false;
+  std::vector<std::pair<U,U>> bstreams;
+  auto add_head=[&](U head){
+   const U end=v.after_head(head);
+   if(big){bstreams.push_back({head,end});return;}
+   if(streams<stream_head.size()){
+    const U first=num;
+    for(U r=head;r<end;++r){
+     if(!(num%16384))stop.check();
+     const U s=v.successor(r);
+     if(num<small.size()){small[num]=s;++num;}
+     else{big=true;break;}
+    }
+    if(big){bstreams.reserve(17);for(unsigned k=0;k<streams;++k)bstreams.push_back({stream_head[k],stream_end[k]});
+     bstreams.push_back({head,end});return;}
+    stream_head[streams]=head;stream_end[streams]=end;
+    begin[streams]=unsigned(first);end_at[streams++]=unsigned(num);
+    return;
+   }
+   big=true;bstreams.reserve(18);for(unsigned k=0;k<stream_head.size();++k)bstreams.push_back({stream_head[k],stream_end[k]});
+   bstreams.push_back({head,end});
+  };
+  feed(add_head);
   U left=key.len-8,previous=0;auto emit=[&](U s){if(!(c.rows%16384))stop.check();need(s>previous && s<=m && v.position(s)>=left,"tie successor order");U p=v.position(s)-left;
    if constexpr(MODE==2){out.put_byte(v.before_successor(s,left,p));previous=s;++c.rows;return;}
    U h=h0;
    if(previous){U aligned=s==previous+1?v.previous_lcp(s):v.lce(previous,s);need(aligned>=8,"tie continuations miss trigger");h=left+aligned;}
    if constexpr(MODE==1){out.put(row(p,h,v.before_successor(s,left,p)),nullptr,0);previous=s;++c.rows;return;}
    uint8_t side[9];U len=side_for(job_index,slot,key,known,p,h,side,c);out.put(row(p,h,v.before_successor(s,left,p)),side,len);previous=s;++c.rows;};
-  // Each input list already follows successor rank. Merge its heads, don't
-  // sort the occurrences again. A larger union selects set ranks in order.
-  if(num<=small.size()){for(U i=0;i<num;++i){unsigned best=streams;for(unsigned j=0;j<streams;++j){
-    if(begin[j]<end_at[j] && (best==streams || small[begin[j]]<small[begin[best]]))best=j;
-   }need(best!=streams,"short continuation lists");emit(small[begin[best]++]);}}else{++c.bitmaps;marks.drain(emit);}need(c.rows-start==num,"lost tie occurrences");}
+  if(!big){
+   // Each input list already follows successor rank. Merge its heads, don't
+   // sort the occurrences again.
+   for(U i=0;i<num;++i){unsigned best=streams;for(unsigned j=0;j<streams;++j){
+     if(begin[j]<end_at[j] && (best==streams || small[begin[j]]<small[begin[best]]))best=j;
+    }need(best!=streams,"short continuation lists");emit(small[begin[best]++]);}
+  }else{
+   // Wide tie: k-way merge over the descriptor streams, bounded by the job's
+   // descriptor count instead of a corpus-sized rank bitmap.
+   ++c.bitmaps;num=0;for(auto& st:bstreams)num+=st.second-st.first;
+   struct Entry{U rank,stream;};
+   auto later=[](const Entry& a,const Entry& b){return a.rank>b.rank;};
+   std::vector<Entry> heap;heap.reserve(bstreams.size());
+   for(U k=0;k<bstreams.size();++k){auto& st=bstreams[k];if(st.first<st.second){U s=v.successor(st.first);heap.push_back({s,k});}}
+   std::make_heap(heap.begin(),heap.end(),later);
+   while(!heap.empty()){
+    std::pop_heap(heap.begin(),heap.end(),later);Entry e=heap.back();heap.pop_back();
+    emit(e.rank);
+    auto& st=bstreams[e.stream];++st.first;
+    if(st.first<st.second){U s=v.successor(st.first);heap.push_back({s,e.stream});std::push_heap(heap.begin(),heap.end(),later);}
+   }
+  }
+  need(c.rows-start==num,"lost tie occurrences");}
  // Equal representatives cannot be cut in descriptor order: their occurrence
  // lists interleave. Split in *successor rank* order instead. Each pass visits
  // only this coarse posting, marks at most `slots` ranks, and resumes at the
@@ -387,6 +441,7 @@ struct Emit {
   const Span key=job.anchor;need(!key.terminal && key.len>8,"shared EOF/short ordinary key");
   U previous=0,left=key.len-8,passes=0,peak=0;U first_lcp=0;if constexpr(MODE!=2)first_lcp=seam(prev,key);
   for(U lo=1;lo<=m;){U hi=std::min(m+1,lo+slots),next=m+1,start=c.rows;
+   marks.begin_window(lo,hi-lo);
    plan.visit(job,[&](U head,U,U,Span s){need(!cmp(s,key),"nonuniform rank-window class");
     U end=v.after_head(head),a=head,b=end;while(a<b){U mid=a+(b-a)/2;if(v.successor(mid)<lo)a=mid+1;else b=mid;}
     for(U r=a;r<end;++r){if(!(r%16384))stop.check();U rank=v.successor(r);if(rank>=hi){next=std::min(next,rank);break;}marks.add(rank);}});
@@ -447,15 +502,18 @@ struct Emit {
  // PFP rows: the rank view, page locator and tie bitmap are regular file
  // mappings. Only reserve the wave, controls and retained route metadata.
  struct RowsFloor {
-  U view,stripes,bands,layouts,planner,pipes,radix;
-  RowsFloor(const rawview::View& v,U team,U nb,U ns):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
-    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)){}
+  U view,stripes,bands,layouts,planner,pipes,radix,ranks;
+  RowsFloor(const rawview::View& v,U team,U nb,U ns,U ranks_=0):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
+    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){}
   U fixed()const{return view+stripes+bands+layouts+planner+pipes+radix;}
   static U tile_controls(U s,U t){return (divup(s,GRAIN)+t)*(sizeof(Tile)+sizeof(unsigned));}
-  Big bytes(U s,U t)const{return fixed()+2*sizeof(Slot)*Big(s)+tile_controls(s,t);}
+  // Marks is a bounded rank window per lane; exact_windows uses at most one
+  // slot-capacity window, so min(ranks,slots) is the per-lane worst case.
+  Big marks(U s,U t)const{return Big(t)*Marks::bytes(std::min<U>(ranks,s));}
+  Big bytes(U s,U t)const{return fixed()+marks(s,t)+Big(LANE_MARGIN)+2*sizeof(Slot)*Big(s)+tile_controls(s,t);}
   void report(const char* phase,U t,U grant)const{
-   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "\n",
-    phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,2*sizeof(Slot),tile_controls(1,t),grant);
+   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "\n",
+    phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls(1,t),grant);
   }
  };
  static U fit_rows_slots(const RowsFloor& floor,U team,U max,U grant,Big extra=0){
@@ -625,7 +683,7 @@ struct Emit {
   // REAL range count and slot count, which the caller's pre-plan cannot know.
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
-  const RowsFloor rows(v,team,ix.bands.capacity(),ix.slices.capacity());
+  const RowsFloor rows(v,team,ix.bands.capacity(),ix.slices.capacity(),m);
   auto need_bytes=[&](U s){if(v.scratch_dir)return rows.bytes(s,team)+extra;
    return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.bands.capacity()-ix.bands.size())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
@@ -640,10 +698,17 @@ struct Emit {
   if(v.scratch_dir){rows.report("emit",team,grant);slots=fit_rows_slots(rows,team,slots,grant,extra);want=need_bytes(slots);
    if(!slots){std::fprintf(stderr,"PFP_ROWS_REFUSED fixed_plus_one_slot=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64 "\n",narrow(rows.bytes(1,team)),narrow(extra),grant);rawview::refuse("rows anonymous arena");}}
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
-  need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);plan.build(slots);
+  need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);
+  if(v.scratch_dir){
+   const U marks_b=narrow(rows.marks(slots,team));
+   const U fixed_b=rows.fixed(),tile_b=rows.tile_controls(slots,team),arena_b=narrow(2*sizeof(Slot)*Big(slots));
+   std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " team=%llu\n",
+    slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,(unsigned long long)team);
+  }
+  plan.build(slots);
   job_prefix.assign(plan.jobs.size(),{});job_common_len.assign(plan.jobs.size(),0);}
  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
-  std::vector<Slot> arena(slots),sort_tmp(slots);
+  SlotArena arena,sort_tmp;arena.resize(slots);sort_tmp.resize(slots);
   // The arena is read and written at random for the whole job; ask for huge
   // pages (the host only grants them on request).
   { uintptr_t lo=(uintptr_t)arena.data(), hi=lo+sizeof(Slot)*slots, pg=4096;
