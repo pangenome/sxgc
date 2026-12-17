@@ -8,6 +8,11 @@
 #include "range_native.cpp"
 #undef RANGE_NATIVE_NO_MAIN
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+#include "../bit6/one_expansion_capsule.hpp"
+#include "../bit6/one_expansion_grid.hpp"
+#endif
+
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
@@ -3578,6 +3583,9 @@ struct LocalWireSummary {
     rangesummary::RunFields first{}, last{};
     pfprows::funnel::DirectGroupScan mid;
     std::array<u64,256> count{}, bytes{};
+#ifdef ONE_EXPANSION_PROTOTYPE
+    one_expansion::GridRange oe_grid;
+#endif
 };
 
 // A prefix-free local Wires scan: first and last runs are boundary records;
@@ -3694,11 +3702,30 @@ static LocalWireSummary scan_local_lane(rn::LaneEngine& le, u64 n, rawview::View
 static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
         rawview::View& view, const rangesummary::CodeMap& codes,
         const RangePlan& rp, std::vector<u64>& offsets, SliceWork& work,
-        u64 base_slots = 0) {
+        u64 base_slots = 0
+#ifdef ONE_EXPANSION_PROTOTYPE
+        , const one_expansion::Cert* oe_cert = nullptr
+#endif
+        ) {
     const size_t jobs_n = size_t(rp.j1 - rp.j0);
     offsets.assign(jobs_n, 0);
     LocalWiresSink scan(codes);
     LocalCollector collector{scan};
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") && oe_cert != nullptr;
+    const bool oe_cache_available = le.emit->pair && le.emit->payload <= 56;
+    one_expansion::GridRange oe_grid;
+    one_expansion::OrderCacheStats oe_order;
+    std::unique_ptr<one_expansion::GridAccum> oe_acc;
+    if (oe_enabled) {
+        oe_acc = std::make_unique<one_expansion::GridAccum>(view, codes, *le.emit, oe_cert,
+                                                            oe_cache_available, oe_cache_available,
+                                                            oe_grid);
+        if (rp.row_base == 0)
+            oe_acc->init_sentinel(uint16_t(codes.code(uint16_t(view.end_predecessor()))));
+    }
+    const double oe_t0 = oe_enabled ? now_s() : 0.0;
+#endif
     u64 rows = 0, used_slots = base_slots;
     if (rp.row_base == 0) {
         finiteemit::Row sentinel = finiteemit::row(n, 0, view.end_predecessor());
@@ -3715,6 +3742,18 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
         check(used_slots <= arena_slots && job.d <= arena_slots - used_slots,
               "range ordered slots exceed lane arena");
         finiteemit::Counts c;
+#ifdef ONE_EXPANSION_PROTOTYPE
+        if (oe_enabled) {
+            const double oe_ord0 = now_s();
+            one_expansion::order_cached(*le.emit, j, job, le.arena.data() + used_slots,
+                                        le.sort_tmp.data(), c, oe_cache_available, oe_order);
+            c.sort = now_s() - oe_ord0;
+            const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
+            const double oe_g0 = now_s();
+            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known);
+            oe_grid.grid_cpu += now_s() - oe_g0;
+        } else
+#endif
         le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c);
         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
         ForwardRows<LocalCollector> sink{collector};
@@ -3740,6 +3779,30 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
     scan.s.mid.first_b = scan.s.first_b;
     scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
     scan.s.mid.last_b = scan.s.last_b;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (oe_enabled) {
+        oe_acc->finish();
+        oe_grid.order = oe_order;
+        oe_grid.c.sampled_tail_position_reads = 0;
+        // Keep the existing Wires summary as the authoritative/fallback path.
+        // A supported grid must agree with it; exact/unsupported jobs record an
+        // explicit fallback instead of silently claiming equality.
+        if (oe_grid.supported) {
+            check(oe_grid.rows == scan.s.rows && oe_grid.runs == scan.s.local_runs,
+                  "one-expansion grid rows/runs differ from Wires summary");
+            check(oe_grid.count == scan.s.count && oe_grid.bytes == scan.s.bytes,
+                  "one-expansion grid m12/m13 seeds differ from Wires summary");
+            check(oe_grid.first_code == scan.s.first.code &&
+                  oe_grid.first_len == scan.s.first.len &&
+                  oe_grid.last_code == scan.s.last.code &&
+                  oe_grid.last_len == scan.s.last.len,
+                  "one-expansion grid first/last run differs from Wires summary");
+        }
+        scan.s.oe_grid = std::move(oe_grid);
+        scan.s.oe_grid.enabled = true;
+        (void)oe_t0;
+    }
+#endif
     return std::move(scan.s);
 }
 
@@ -4373,6 +4436,129 @@ static void wait_child(ChildProc& c) {
     c.pid = -1;
 }
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+// Bounded private result channel: read the chi-only child's fixed-size capsule
+// while the parent is still streaming rows, so a full pipe can never deadlock.
+struct CapsulePipeReader {
+    int fd = -1;
+    std::thread th;
+    std::vector<u8> bytes;
+    std::exception_ptr err;
+    explicit CapsulePipeReader(int f) : fd(f) {
+        if (fd >= 0)
+            th = std::thread([this] {
+                try {
+                    std::vector<u8> buf(1 << 14);
+                    for (;;) {
+                        ssize_t z = ::read(fd, buf.data(), buf.size());
+                        if (z > 0) { bytes.insert(bytes.end(), buf.data(), buf.data() + z); continue; }
+                        if (z < 0 && errno == EINTR) continue;
+                        check(z == 0, std::string("read one-expansion capsule: ") + std::strerror(errno));
+                        break;
+                    }
+                } catch (...) { err = std::current_exception(); }
+            });
+    }
+    ~CapsulePipeReader() {
+        if (th.joinable()) th.join();
+        if (fd >= 0) { ::close(fd); fd = -1; }
+    }
+    std::vector<u8> take() {
+        if (th.joinable()) th.join();
+        if (fd >= 0) { ::close(fd); fd = -1; }
+        if (err) { std::exception_ptr e = err; err = nullptr; std::rethrow_exception(e); }
+        return std::move(bytes);
+    }
+};
+
+static chi_transducer::State state_from_group_carry(const GroupCarry& g) {
+    chi_transducer::State s;
+    for (unsigned cc = 0; cc < 256; ++cc) {
+        s.rr_len[cc] = g.rr_len[cc];
+        s.rr_pos[cc] = g.rr_pos[cc];
+        s.rr_act[cc] = g.rr_act[cc] ? 1 : 0;
+    }
+    s.m = g.m;
+    s.p = g.p;
+    s.p_sa_last = g.p_sa_last;
+    s.previous_interior = g.previous_interior;
+    s.first = g.first ? 1 : 0;
+    return s;
+}
+
+static bool carry_matches_state(const GroupCarry& g, const chi_transducer::State& s) {
+    if (g.first != (s.first != 0) || g.m != s.m || g.p != s.p ||
+        g.p_sa_last != s.p_sa_last || g.previous_interior != s.previous_interior)
+        return false;
+    for (unsigned cc = 0; cc < 256; ++cc) {
+        if (g.rr_len[cc] != s.rr_len[cc] || g.rr_pos[cc] != s.rr_pos[cc] ||
+            (g.rr_act[cc] != 0) != (s.rr_act[cc] != 0))
+            return false;
+    }
+    return true;
+}
+
+static void write_carry_state(GroupCarry& g, const chi_transducer::State& s) {
+    g.first = s.first != 0; g.m = s.m; g.p = s.p; g.p_sa_last = s.p_sa_last;
+    g.previous_interior = s.previous_interior;
+    for (unsigned cc = 0; cc < 256; ++cc) {
+        g.rr_len[cc] = s.rr_len[cc]; g.rr_pos[cc] = s.rr_pos[cc];
+        g.rr_act[cc] = s.rr_act[cc] ? 1 : 0;
+    }
+}
+
+// Delayed chi resolution (W7 Phase B/C): the child streamed ordinary first-touch
+// witnesses into the sparse fragment and returned only the bounded summary.
+// Resolve against the exact incoming carry, append the deferred witnesses
+// without O_TRUNC reopening, and apply the finish clamp only at corpus end.
+static void resolve_one_expansion_writer(const std::string& chi_path,
+                                         const std::string& writer_carry_path,
+                                         const std::vector<u8>& capsule_bytes,
+                                         u64 range_id, u64 range_from, u64 range_to,
+                                         u64 corpus_n, const GroupCarry& incoming) {
+    const one_expansion::Capsule cap = one_expansion::parse_capsule(capsule_bytes);
+    one_expansion::check_capsule_identity(cap, range_id, range_from, range_to, corpus_n);
+    const u64 before = std::filesystem::file_size(chi_path);
+    check(before == cap.header.ordinary * 8,
+          "one-expansion ordinary chi fragment length differs from capsule count");
+    chi_transducer::Transducer tr(corpus_n, true);
+    const chi_transducer::State incoming_state = state_from_group_carry(incoming);
+    chi_transducer::Result res = tr.resolve(cap.summary, incoming_state);
+    check(chi_transducer::same_state(res.out, cap.ref_state),
+          "one-expansion resolved state differs from child reference sweep");
+    check(cap.header.ordinary + res.deferred.size() == cap.header.ref_chi,
+          "one-expansion witness count differs from child reference sweep");
+    chi_transducer::State post = res.out;
+    std::vector<uint64_t> tail = res.deferred;
+    u64 finish_extra = 0;
+    if (range_to == corpus_n) {
+        auto extra = chi_transducer::finish_clamp(post, corpus_n, true);
+        finish_extra = extra.size();
+        tail.insert(tail.end(), extra.begin(), extra.end());
+    }
+    const u64 appended = one_expansion::append_u64s(chi_path, tail);
+    const u64 after = std::filesystem::file_size(chi_path);
+    check(after == before + appended && after == (cap.header.ordinary + tail.size()) * 8,
+          "one-expansion deferred append length mismatch");
+    GroupCarry wc = GroupCarry::load(writer_carry_path);
+    check(wc.n == corpus_n,
+          "one-expansion writer carry corpus extent differs");
+    check(carry_matches_state(wc, post),
+          "one-expansion writer carry state differs from resolved state");
+    write_carry_state(wc, post);
+    wc.save(writer_carry_path);
+    std::fprintf(stderr,
+        "ONE_EXPANSION_WRITER range_id=%llu from=%llu to=%llu events=%llu ordinary=%llu "
+        "deferred=%zu finish=%llu ref_chi=%llu total=%llu state_ok=1 carry_ok=1 chi_bytes=%llu\n",
+        (unsigned long long)range_id, (unsigned long long)range_from,
+        (unsigned long long)range_to, (unsigned long long)cap.header.events,
+        (unsigned long long)cap.header.ordinary, res.deferred.size(),
+        (unsigned long long)finish_extra, (unsigned long long)cap.header.ref_chi,
+        (unsigned long long)(cap.header.ordinary + res.deferred.size() + finish_extra),
+        (unsigned long long)after);
+}
+#endif
+
 // The private range-tail contract (`xsa-range-tail-v2`) suppresses the context
 // worker's 12-bytes/row echo: the range helper discards it, so the child writes
 // only its magic-tagged m20 partial and document-map identity.
@@ -4527,6 +4713,10 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     ChildProc chi_writer, ctx;
     FullRangeArtifacts a;
     const bool full_mode = full.enabled;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool oe_proto = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    std::unique_ptr<CapsulePipeReader> oe_reader;
+#endif
     if (full_mode) {
         a.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(a.dir + "/scratch");
@@ -4552,7 +4742,22 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
         }
-        chi_writer = spawn_piped(wa, {{"XSA_PFP_FRAGMENT_WRITER", "1"}}, {}, a.writer_stdout, a.writer_stderr);
+        chi_writer = [&]() {
+#ifdef ONE_EXPANSION_PROTOTYPE
+            if (oe_proto) {
+                write_file(a.writer_stdout, "", 0);
+                ChildProc c = spawn_piped(wa,
+                    {{"XSA_PFP_FRAGMENT_WRITER", "1"},
+                     {"ONE_EXPANSION_PROTOTYPE", "1"},
+                     {"ONE_EXPANSION_RANGE_ID", num(range_id)}},
+                    {}, a.writer_stdout, a.writer_stderr, true);
+                oe_reader = std::make_unique<CapsulePipeReader>(c.out);
+                c.out = -1;
+                return c;
+            }
+#endif
+            return spawn_piped(wa, {{"XSA_PFP_FRAGMENT_WRITER", "1"}}, {}, a.writer_stdout, a.writer_stderr);
+        }();
         const bool side = row_sideband_enabled();
         int sb[2] = {-1, -1};
         if (side) check(::pipe2(sb, O_CLOEXEC) == 0, "sideband pipe");
@@ -4610,9 +4815,22 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         try { wait_child(chi_writer); } catch (...) { child_error = std::current_exception(); }
         try { wait_child(ctx); } catch (...) { if (!child_error) child_error = std::current_exception(); }
         tail_thread.join();
+#ifdef ONE_EXPANSION_PROTOTYPE
+        std::vector<u8> oe_capsule;
+        if (oe_proto && oe_reader) {
+            try { oe_capsule = oe_reader->take(); }
+            catch (...) { if (!child_error) child_error = std::current_exception(); }
+        }
+#endif
         if (child_error) std::rethrow_exception(child_error);
         if (tail_error) std::rethrow_exception(tail_error);
         ctx.out = -1;
+#ifdef ONE_EXPANSION_PROTOTYPE
+        if (oe_proto)
+            resolve_one_expansion_writer(a.chi, a.dir + "/writer-carry", oe_capsule,
+                                         range_id, rp.row_base, rp.row_end, corpus_n,
+                                         full_carry);
+#endif
         a.chi_bytes = std::filesystem::file_size(a.chi);
         a.tail_bytes = std::filesystem::file_size(a.tail);
         res.chi_bytes = a.chi_bytes; res.tail_bytes = a.tail_bytes;
@@ -4643,6 +4861,10 @@ struct RangeEmitSession {
                      u64 corpus_n, const uint8_t* text = nullptr, u64 n = 0)
         : enc(range_id, rp_.row_base, rp_.rows, in, ccodes, sa_stride),
           sink(enc, codes, 0), rp(rp_), full_mode(full.enabled) {
+#ifdef ONE_EXPANSION_PROTOTYPE
+        check(!one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE"),
+              "one-expansion prototype is not wired into the fused RangeEmitSession");
+#endif
         if (!full_mode) return;
         art.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(art.dir + "/scratch");
@@ -5681,6 +5903,20 @@ static std::vector<bool> wires_and_replay_with_engine(
     FullConfig full;
     full.enabled = true; full.map = map;
     full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    std::unique_ptr<one_expansion::Cert> oe_cert;
+    std::vector<u64> oe_m11_expected;
+    bool oe_expected_valid = false;
+    if (oe_enabled) {
+        oe_cert = std::make_unique<one_expansion::Cert>(
+            one_expansion::build_cert(*e.view, codes, e.m));
+        std::fprintf(stderr,
+            "ONE_EXPANSION_GRID_CERT ops=%llu after_head=%llu bytes=%llu cpu_s=%.6f\n",
+            (unsigned long long)oe_cert->ops, (unsigned long long)oe_cert->build_after_head,
+            (unsigned long long)oe_cert->bytes, oe_cert->cpu);
+    }
+#endif
 
     std::vector<RangePlan> ranges = p.r;
     std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
@@ -5857,7 +6093,11 @@ static std::vector<bool> wires_and_replay_with_engine(
                             const double ts = now_s();
                             scans[size_t(g)] = scan_local_lane_retained(
                                 *lane[t], e.n, *e.view, codes, ranges[size_t(g)],
-                                range_offsets[size_t(g)], lane_work[t], range_base[size_t(g)]);
+                                range_offsets[size_t(g)], lane_work[t], range_base[size_t(g)]
+#ifdef ONE_EXPANSION_PROTOTYPE
+                                , oe_cert.get()
+#endif
+                                );
                             std::fprintf(stderr,
                                 "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=1 load=%llu\n",
                                 (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
@@ -5905,6 +6145,11 @@ static std::vector<bool> wires_and_replay_with_engine(
                                 sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
                                 carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
                                 codes.n, &range_offsets[size_t(g)]);
+#ifdef ONE_EXPANSION_PROTOTYPE
+                            if (oe_expected_valid && g < oe_m11_expected.size())
+                                check(res.frag.m11.size() == oe_m11_expected[size_t(g)],
+                                      "one-expansion grid m11 seed count differs from fragment");
+#endif
                             res.frag.write(workdir + "/fragments/frag." + num(g));
                             std::fprintf(stderr,
                                 "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f retained=1 load=%llu\n",
@@ -5963,6 +6208,84 @@ static std::vector<bool> wires_and_replay_with_engine(
     }
     composer.finish();
     for (u8 done : scanned) check(done, "wires range scan coverage");
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (oe_enabled) {
+        u64 checked = 0, unsupported = 0, grid_rows = 0, grid_local_runs = 0;
+        u64 grid_closed_runs = 0;
+        bool ownership_ok = false;
+        u64 m11_expected = 0;
+        one_expansion::Counters tot;
+        one_expansion::OrderCacheStats ord;
+        double grid_cpu = 0;
+        std::vector<descriptor_grid::Grid> gs(static_cast<size_t>(K));
+        for (u64 g = 0; g < K; ++g) {
+            const auto& gr = scans[size_t(g)].oe_grid;
+            if (!gr.enabled || !gr.supported) { ++unsupported; continue; }
+            ++checked;
+            grid_rows += gr.rows; grid_local_runs += gr.runs;
+            tot.add(gr.c); ord.add(gr.order); grid_cpu += gr.grid_cpu;
+            gs[size_t(g)] = gr.grid;
+        }
+        oe_m11_expected.assign(static_cast<size_t>(K), 0);
+        if (checked == K && unsupported == 0) {
+            const auto closed = descriptor_grid::closed_runs(gs);
+            const auto bases = descriptor_grid::closed_bases(gs);
+            u64 sum = 0;
+            bool ok = true;
+            const u64 stride = 1ULL << sa_stride;
+            for (u64 g = 0; g < K; ++g) {
+                if (closed[size_t(g)] != ranges[size_t(g)].runs ||
+                    bases[size_t(g)] != ranges[size_t(g)].first_run) ok = false;
+                sum += closed[size_t(g)];
+                u64 cnt = 0;
+                for (u64 k = bases[size_t(g)]; k < bases[size_t(g)] + closed[size_t(g)]; ++k)
+                    if ((k & (stride - 1)) == 0) ++cnt;
+                oe_m11_expected[size_t(g)] = cnt;
+                m11_expected += cnt;
+            }
+            grid_closed_runs = sum;
+            if (sum != composer.run_prefix ||
+                m11_expected != descriptor_grid::sample_count(composer.run_prefix, sa_stride))
+                ok = false;
+            ownership_ok = ok;
+            check(ok, "one-expansion grid global ownership/m11 seed mismatch");
+            oe_expected_valid = true;
+        }
+        std::fprintf(stderr,
+            "ONE_EXPANSION_GRID enabled=1 ranges=%llu checked=%llu fallback=%llu "
+            "exact_jobs=%llu rows=%llu local_runs=%llu closed_runs=%llu ownership=%d "
+            "m11_samples_seed=%llu "
+            "view_ops=%llu position_reads=%llu pos_singletons=%llu zero_singletons=%llu "
+            "ties=%llu homog_ties=%llu mixed_ties=%llu successor_reads=%llu "
+            "slot_cache_reads=%llu after_head=%llu span=%llu heap_ops=%llu "
+            "cache_verify=%llu cache_verify_mismatches=%llu order_cached=%llu "
+            "order_monotonic_checks=%llu grid_cpu_s=%.6f cert_ops=%llu cert_bytes=%llu cert_cpu_s=%.6f\n",
+            (unsigned long long)K, (unsigned long long)checked, (unsigned long long)unsupported,
+            (unsigned long long)tot.exact_jobs, (unsigned long long)grid_rows,
+            (unsigned long long)grid_local_runs, (unsigned long long)grid_closed_runs,
+            int(ownership_ok), (unsigned long long)m11_expected,
+            (unsigned long long)tot.view_ops(),
+            (unsigned long long)tot.sampled_tail_position_reads,
+            (unsigned long long)tot.pos_singletons, (unsigned long long)tot.zero_singletons,
+            (unsigned long long)tot.ties, (unsigned long long)tot.homog_ties,
+            (unsigned long long)tot.mixed_ties, (unsigned long long)tot.successor_reads,
+            (unsigned long long)tot.slot_symbol_cache_reads,
+            (unsigned long long)tot.after_head_calls, (unsigned long long)tot.span_calls,
+            (unsigned long long)tot.heap_ops, (unsigned long long)tot.cache_verify_probes,
+            (unsigned long long)tot.cache_verify_mismatches,
+            (unsigned long long)ord.cached_descriptors,
+            (unsigned long long)ord.monotonic_checks, grid_cpu,
+            (unsigned long long)(oe_cert ? oe_cert->ops : 0),
+            (unsigned long long)(oe_cert ? oe_cert->bytes : 0),
+            oe_cert ? oe_cert->cpu : 0.0);
+        if (unsupported)
+            std::fprintf(stderr,
+                "ONE_EXPANSION_GRID_FALLBACK ranges=%llu unsupported=%llu exact_jobs=%llu source=Wires\n",
+                (unsigned long long)K, (unsigned long long)unsupported,
+                (unsigned long long)tot.exact_jobs);
+        check(oe_expected_valid || unsupported > 0, "one-expansion grid failed without a fallback count");
+    }
+#endif
     for (u64 g = 0; g < K; ++g) {
         save_local_wires(workdir + "/wires/local." + num(g), scans[size_t(g)]);
         write_compact_carry(workdir + "/carries/carry." + num(g), g,

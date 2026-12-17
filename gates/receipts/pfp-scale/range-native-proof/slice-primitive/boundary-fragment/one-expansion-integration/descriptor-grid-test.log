@@ -1,0 +1,1 @@
+DESCRIPTOR_GRID_PASS cases=fixtures+random ownership=ok strides=4..10 aabcb=ok aabbab=ok run3ranges=ok openrun=ok

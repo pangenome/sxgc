@@ -32,10 +32,13 @@
 #include <cinttypes>
 #include <optional>
 #include "range_summary.hpp"
-#ifdef CHI_TRANSDUCER_SHADOW
+#if defined(CHI_TRANSDUCER_SHADOW) || defined(ONE_EXPANSION_PROTOTYPE)
 #include "chi_transducer.hpp"
 #include <functional>
 #include <memory>
+#endif
+#ifdef ONE_EXPANSION_PROTOTYPE
+#include "one_expansion_capsule.hpp"
 #endif
 namespace rowfinish {
 // Wall intervals for the three consumers of this stage. Reporting only.
@@ -962,6 +965,11 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const auto& freq = codes.freq;
     const uint64_t n = codes.n;
     const bool chi_only = range.chi_only;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool oe_proto = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+#else
+    const bool oe_proto = false;
+#endif
     if (chi_only) {
         const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
         pf_check(fw && *fw == '1', "--chi-only is private to the range-native helper writer child");
@@ -975,6 +983,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     // even when its range is the whole corpus (one-range builds): that is a
     // group writer whose m20/m15 trailer is assembled from the context tail.
     const bool group = from || to != n || !range.carry_out.empty() || !range.chi_fragment.empty();
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (oe_proto) {
+        pf_check(chi_only && group && !ctx && consumers == 1,
+                 "one-expansion prototype requires a private chi-only group writer");
+        pf_check(!range.chi_fragment.empty(),
+                 "one-expansion prototype requires --chi-fragment");
+    }
+#endif
     pf_check(from<to && to<=n,
              "row range " + std::to_string(from) + ":" + std::to_string(to) +
              " is not a non-empty range inside 0:" + std::to_string(n));
@@ -1060,6 +1076,34 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         // above the threshold and its witnesses are emitted in ascending order.
         sweep.heapInit();
     }
+#ifdef ONE_EXPANSION_PROTOTYPE
+    std::unique_ptr<chi_transducer::Transducer::Builder> oe_builder;
+    std::unique_ptr<SweepImpl<ChiNullSink>> oe_ref;
+    uint64_t oe_events = 0;
+    if (oe_proto) {
+        oe_builder = std::make_unique<chi_transducer::Transducer::Builder>(n, true);
+        oe_ref = std::make_unique<SweepImpl<ChiNullSink>>(n);
+        if (carried) {
+            oe_ref->m=carry.m; oe_ref->p=carry.p; oe_ref->p_sa_last=carry.p_sa_last;
+            oe_ref->previous_interior=carry.previous_interior; oe_ref->first=carry.first;
+            for (unsigned cc=0;cc<256;++cc) {
+                oe_ref->rr_len[cc]=carry.rr_len[cc]; oe_ref->rr_pos[cc]=carry.rr_pos[cc];
+                oe_ref->rr_act[cc]=carry.rr_act[cc]!=0;
+            }
+            oe_ref->heapInit();
+        }
+    }
+    auto oe_ref_state = [&]() {
+        chi_transducer::State s;
+        for (unsigned cc=0;cc<256;++cc) {
+            s.rr_len[cc]=oe_ref->rr_len[cc]; s.rr_pos[cc]=oe_ref->rr_pos[cc];
+            s.rr_act[cc]=oe_ref->rr_act[cc]?1:0;
+        }
+        s.m=oe_ref->m; s.p=oe_ref->p; s.p_sa_last=oe_ref->p_sa_last;
+        s.previous_interior=oe_ref->previous_interior; s.first=oe_ref->first?1:0;
+        return s;
+    };
+#endif
 #ifdef CHI_TRANSDUCER_SHADOW
     const bool chi_shadow = [] {
         const char* e = std::getenv("CHI_TRANSDUCER_SHADOW");
@@ -1110,6 +1154,16 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     }
     double spend_add=0,spend_sweep=0;
     auto close_run=[&]{if(run.len){
+#ifdef ONE_EXPANSION_PROTOTYPE
+        if (oe_proto) {
+            blocks->add(run);
+            chi_transducer::Event ev{uint8_t(run.c), run.h, run.t, top, interior};
+            oe_builder->push(ev, [&](uint64_t v) { bitmap->add(v); });
+            oe_ref->advance(run, top, interior);
+            ++oe_events;
+            return;
+        }
+#endif
 #ifdef CHI_TRANSDUCER_SHADOW
         if (chi_shadow) {
             chi_transducer::Event ev{uint8_t(run.c), run.h, run.t, top, interior};
@@ -1212,7 +1266,8 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     bool boundary_fresh=range.end_fresh;
     unsigned boundary_code=0;
     if (to==n) {
-        close_run();double sweep_s=now_s();sweep.finish();
+        close_run();double sweep_s=now_s();
+        if (!oe_proto) sweep.finish();
         if (enc) enc->finish();
         blocks->finish(true,enc!=nullptr);
         if (pending_probe) pending_probe->report(n);
@@ -1296,6 +1351,21 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     // only the one that ends the stream -- a group's positions are its own bytes
     // and the last of them are still in the writer's buffer.
     if (group) bitmap->flushFragment();
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (oe_proto) {
+        const chi_transducer::Summary sum = oe_builder->finish();
+        const chi_transducer::State ref = oe_ref_state();
+        uint64_t range_id = 0;
+        if (const char* e = std::getenv("ONE_EXPANSION_RANGE_ID")) {
+            char* end = nullptr; range_id = std::strtoull(e, &end, 10);
+            pf_check(e && *e && end && *end == '\0', "ONE_EXPANSION_RANGE_ID is not decimal");
+        }
+        const std::vector<uint8_t> cap = one_expansion::serialize_capsule(
+            range_id, from, to, n, oe_events, bitmap->totalValues, oe_ref->chi,
+            sum, ref);
+        pf_write_full(STDOUT_FILENO, cap.data(), cap.size(), "one-expansion capsule");
+    }
+#endif
     if (!chi_only && to==n && !group) write_chi(*out,*bitmap,n,sweep.chi);
     const double chi_s=now_s()-s;s=now_s();
     const uint64_t global_runs=blocks->run_base+blocks->runs;
@@ -1342,6 +1412,20 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         for (unsigned cc=0;cc<256;++cc) {
             next.rr_len[cc]=sweep.rr_len[cc];next.rr_pos[cc]=sweep.rr_pos[cc];next.rr_act[cc]=sweep.rr_act[cc]?1:0;
         }
+#ifdef ONE_EXPANSION_PROTOTYPE
+        if (oe_proto) {
+            chi_transducer::State out_state = oe_ref_state();
+            if (to == n) chi_transducer::finish_clamp(out_state, n, true);
+            next.first=out_state.first; next.m=out_state.m; next.p=out_state.p;
+            next.p_sa_last=out_state.p_sa_last;
+            next.previous_interior=out_state.previous_interior;
+            for (unsigned cc=0;cc<256;++cc) {
+                next.rr_len[cc]=out_state.rr_len[cc];
+                next.rr_pos[cc]=out_state.rr_pos[cc];
+                next.rr_act[cc]=out_state.rr_act[cc]?1:0;
+            }
+        }
+#endif
         next.idx_row=dir_row;
         for(unsigned cc=0;cc<256;++cc) {
             next.occ[cc]=blocks->samples.occ[cc];next.cum[cc]=blocks->samples.cum[cc];
