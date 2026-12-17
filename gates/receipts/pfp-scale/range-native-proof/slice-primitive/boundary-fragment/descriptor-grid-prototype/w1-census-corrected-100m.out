@@ -1,0 +1,9 @@
+CHI_CENSUS rows=100000504 plan_rows=100000503 descriptors=95434516 jobs=137
+SINGLETON_POS descriptors=79315486 mass=81658180 const_probes=79315486 sample_checks=706 sample_mismatches=0
+SINGLETON_ZERO descriptors=2689467 mass=3170531 homog_mass=2912874 mixed_mass=257657 visits=3170531
+TIES groups=3102452 descriptors=13429563 mass=15171792 homog_groups=2110181 homog_mass=7758202 mixed_groups=992271 mixed_mass=7413590 visits=15171792 successor_reads=15171792
+EXACT jobs=0 descriptors=0 mass=0
+RUN_GRID total_runs=38647521 expected_runs=38647521 rows=100000504 expected_rows=100000504 equal=1
+PREDECESSOR_COST const_descriptor_probes=79315486 zero_offset_visits=3170531 tie_visits=15171792 successor_reads=15171792 sampled_tail_position_reads=603867 total_view_ops=113433468 ops_per_row=1.134329
+CONSTANT_COVERAGE const_mass=81658180 traversed_mass=18342323 const_fraction=0.816578
+M11 stride=64 samples=603868 from_constant_interval=510504 from_traversed=93364 total_expected=603868 tail_hash=1519472a554bdf69 tail_out_of_range=0
