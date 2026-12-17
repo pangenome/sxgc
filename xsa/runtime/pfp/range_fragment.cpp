@@ -3966,6 +3966,96 @@ static LocalWireSummary local_wire_from_grid(one_expansion::DerivedWires& d,
     m.tail = std::move(d.mid_tail);
     return ws;
 }
+
+// Oversized/two-pass ranges: order each whole job into the lane's bounded
+// per-job slot arena (offset 0, reused for the next job so no range slots are
+// retained across jobs) and accumulate the exact descriptor grid in ascending
+// job order.  The derived LocalWireSummary supplies the range's Wires/carry/
+// m12/m13 fields exactly as the retained pass (W11/W12), so the Wires expand<1>
+// row expansion is skipped here; the range's single full expansion is the later
+// replay.  Exact/rank-window jobs and partial-job intervals keep the unchanged
+// Wires row scan as the explicit `source=Wires` fallback.
+static LocalWireSummary scan_local_lane_oversize(rn::LaneEngine& le, u64 n,
+        rawview::View& view, const rangesummary::CodeMap& codes,
+        const RangePlan& rp, const one_expansion::Cert* oe_cert) {
+    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") && oe_cert != nullptr;
+    const bool oe_cache_available = le.emit->pair && le.emit->payload <= 56;
+    const char* oe_verify_env = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
+    const bool oe_verify_wires = oe_enabled && oe_verify_env && std::string(oe_verify_env) == "1";
+    bool oe_primary_supported = oe_enabled;
+    if (oe_primary_supported)
+        for (u64 j = rp.j0; j < rp.j1; ++j) {
+            const auto& job = le.emit->plan.jobs[j];
+            const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+            const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+            if (job.exact || lo != 0 || hi != job.rows || job.d == 0 ||
+                job.d > le.arena.size() || job.d > le.sort_tmp.size())
+                oe_primary_supported = false;
+        }
+    if (!oe_primary_supported)
+        return scan_local_lane(le, n, view, codes, rp);
+    one_expansion::GridRange oe_grid;
+    one_expansion::OrderCacheStats oe_order;
+    one_expansion::GridAccum oe_acc(view, codes, *le.emit, oe_cert,
+                                    oe_cache_available, oe_cache_available, oe_grid);
+    if (rp.row_base == 0) {
+        const uint16_t end_pred = view.end_predecessor();
+        oe_acc.init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
+    }
+    SliceWork work;
+    finiteemit::Span prev = rp.prev_in;
+    // The row-0 END sentinel row is counted by the grid's init_sentinel block.
+    u64 rows = rp.row_base == 0 ? 1 : 0;
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto job = le.emit->plan.jobs[j];
+        finiteemit::Counts c;
+        const double oe_ord0 = now_s();
+        one_expansion::order_cached(*le.emit, j, job, le.arena.data(),
+                                    le.sort_tmp.data(), c, oe_cache_available, oe_order);
+        c.sort = now_s() - oe_ord0;
+        const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
+        const double oe_g0 = now_s();
+        oe_acc.process_job(job, le.arena.data(), job.d, known, prev);
+        oe_grid.grid_cpu += now_s() - oe_g0;
+        work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
+        rows += job.rows;
+        check(job.d > 0, "empty ordinary job");
+        prev = le.emit->span(le.arena[job.d - 1]);
+    }
+    check(rows == rp.rows, "oversize local Wires range coverage");
+    oe_acc.finish();
+    oe_grid.order = oe_order;
+    oe_grid.c.sampled_tail_position_reads = 0;
+    LocalWireSummary ws;
+    if (oe_grid.supported) {
+        check(oe_grid.rows == rp.rows, "one-expansion grid range row count");
+        LocalWireSummary derived = local_wire_from_grid(oe_acc.derived(), oe_grid);
+        check(oe_grid.rows == derived.rows && oe_grid.runs == derived.local_runs,
+              "one-expansion grid rows/runs differ from derived Wires summary");
+        check(oe_grid.count == derived.count && oe_grid.bytes == derived.bytes,
+              "one-expansion grid m12/m13 seeds differ from derived Wires summary");
+        check(oe_grid.first_code == derived.first.code &&
+              oe_grid.first_len == derived.first.len &&
+              oe_grid.last_code == derived.last.code &&
+              oe_grid.last_len == derived.last.len,
+              "one-expansion grid first/last run differs from derived Wires summary");
+        if (oe_verify_wires) {
+            LocalWireSummary reference = scan_local_lane(le, n, view, codes, rp);
+            check_local_wire_equal(derived, reference, "oversize grid vs Wires expansion");
+            work.add(reference.slice);
+        }
+        oe_grid.primary_wires = true;
+        ws = std::move(derived);
+    } else {
+        // Defensive explicit fallback for an unsupported grid (exact jobs are
+        // pre-filtered above): the Wires row scan owns the summary.
+        ws = scan_local_lane(le, n, view, codes, rp);
+    }
+    ws.slice.add(work);
+    ws.oe_grid = std::move(oe_grid);
+    ws.oe_grid.enabled = true;
+    return ws;
+}
 #endif
 
 // Pass 1 of the retained two-pass schedule: one order() per job, with the
@@ -6385,7 +6475,12 @@ static std::vector<bool> wires_and_replay_with_engine(
                         if (i >= oversize_ids.size()) break;
                         const u64 g = oversize_ids[i];
                         const double ts = now_s();
+#ifdef ONE_EXPANSION_PROTOTYPE
+                        scans[size_t(g)] = scan_local_lane_oversize(*lane[t], e.n, *e.view, codes,
+                                                                    ranges[size_t(g)], oe_cert.get());
+#else
                         scans[size_t(g)] = scan_local_lane(*lane[t], e.n, *e.view, codes, ranges[size_t(g)]);
+#endif
                         lane_work[t].add(scans[size_t(g)].slice);
                         std::fprintf(stderr,
                             "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0 load=%llu\n",

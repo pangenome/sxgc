@@ -281,6 +281,29 @@ theorem stride_partition (ranges : List (List Nat)) (S : Nat) :
       (List.range (runs ranges.flatten).length).filter (fun k => k % S == 0) := by
   rw [samples_eq, ownership_partition]
 
+/-- Per-job ordered accumulation: folding each job's row grid in ascending job
+order under `concat` is the grid of the flattened job rows, so an oversized
+range can accumulate bounded per-job grids without retaining range slots. -/
+def foldJobs : List Grid → Grid
+  | [] => empty
+  | g :: gs => concat g (foldJobs gs)
+
+theorem foldJobs_append (as bs : List Grid) :
+    foldJobs (as ++ bs) = concat (foldJobs as) (foldJobs bs) := by
+  induction as with
+  | nil => simp [foldJobs, empty_concat]
+  | cons a as ih =>
+    simp only [List.cons_append, foldJobs]
+    rw [ih, concat_assoc]
+
+theorem grid_flatten_jobs (jobs : List (List Nat)) :
+    grid jobs.flatten = foldJobs (jobs.map grid) := by
+  induction jobs with
+  | nil => rfl
+  | cons xs rest ih =>
+    simp only [List.flatten_cons, List.map_cons, foldJobs]
+    rw [grid_append, ih]
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -312,4 +335,6 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.sampled_end
 #print axioms PfpGridAlgebra.samples_eq
 #print axioms PfpGridAlgebra.stride_partition
+#print axioms PfpGridAlgebra.foldJobs_append
+#print axioms PfpGridAlgebra.grid_flatten_jobs
 #print axioms PfpGridAlgebra.continued_demo

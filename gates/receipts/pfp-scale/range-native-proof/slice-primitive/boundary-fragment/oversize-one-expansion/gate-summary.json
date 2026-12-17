@@ -1,0 +1,569 @@
+{
+  "lane": "W20 gated one-expansion Phase A primary grid/derived LocalWireSummary for oversized/two-pass ranges (100 GB production geometry class)",
+  "base_commit": "da8035d9",
+  "compile_gate": "XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 (plus XSA_BUILD_PARALLEL_ROUTE_REFINE=1 XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 for the all-flags binary)",
+  "runtime_gates": [
+    "ONE_EXPANSION_PROTOTYPE=1",
+    "PFP_COMPRESSED_CHI_CHUNKS=1 (combined chunk tests only)",
+    "PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 (10 GB arm)"
+  ],
+  "default_contract": "unchanged: no production paths outside ONE_EXPANSION_PROTOTYPE; default binary and gated binary with runtime env unset produce identical pins, journal v4, chi-only writer, tail-v2; no new spool or corpus-proportional state",
+  "exact_pins": {
+    "100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "chi_raw": 29716347
+    },
+    "1g": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "chi_raw": 283296927
+    },
+    "exact_fixture": {
+      "sha256": "da91df56193d2c4d...",
+      "bytes": 275008,
+      "exact_jobs": 1,
+      "exact_desc": 20000,
+      "exact_mass": 20000
+    },
+    "10g": {
+      "sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+      "bytes": 7780454408
+    }
+  },
+  "runs": {
+    "100m-g16-retained-oe": {
+      "plan": {
+        "n": "100000504",
+        "m": "3170531",
+        "jobs": "146",
+        "ranges": "16",
+        "requested": "16",
+        "target": "1000000"
+      },
+      "session_phases": {
+        "plan_s": "0.170523",
+        "wires_s": "15.372681",
+        "run_s": "0.000014",
+        "session_wall_s": "17.478398"
+      },
+      "grid": {
+        "ranges": "16",
+        "checked": "16",
+        "fallback": "0",
+        "primary_wires": "16",
+        "rows": "100000504",
+        "local_runs": "38647523",
+        "closed_runs": "38647521",
+        "ownership": "1",
+        "m11_samples_seed": "603868",
+        "position_reads": "0",
+        "run_position_reads": "39224835",
+        "run_lce_calls": "5839526",
+        "run_prev_lcp_calls": "4438881",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "run_seam_slot_cached": "85107259",
+        "sweep_witness_raises": "39224779",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "46.850087"
+      },
+      "wires": {
+        "ranges": "16",
+        "runs": "38647521",
+        "wires_s": "15.063725",
+        "order_calls": "146",
+        "order_desc": "95434516",
+        "expand_rows": "0",
+        "order_s": "45.420600",
+        "expand_s": "0.000000"
+      },
+      "retain": {
+        "slot_cap": "19399952",
+        "retained_ranges": "16",
+        "nonretained_ranges": "0",
+        "replayed": "16",
+        "replay_rows": "100000503"
+      },
+      "run": {
+        "ranges": "0",
+        "rows": null,
+        "order_calls": null,
+        "expand_rows": null,
+        "order_s": null,
+        "expand_s": null,
+        "wall_s": null
+      },
+      "time": null
+    },
+    "100m-g4-oversize-oe": {
+      "plan": {
+        "n": "100000504",
+        "m": "3170531",
+        "jobs": "146",
+        "ranges": "4",
+        "requested": "4",
+        "target": "1000000"
+      },
+      "session_phases": {
+        "plan_s": "0.168524",
+        "wires_s": "29.415641",
+        "run_s": "40.982897",
+        "session_wall_s": "72.854157"
+      },
+      "grid": {
+        "ranges": "4",
+        "checked": "4",
+        "fallback": "0",
+        "primary_wires": "4",
+        "rows": "100000504",
+        "local_runs": "38647522",
+        "closed_runs": "38647521",
+        "ownership": "1",
+        "m11_samples_seed": "603868",
+        "position_reads": "0",
+        "run_position_reads": "39224811",
+        "run_lce_calls": "5839526",
+        "run_prev_lcp_calls": "4438881",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "run_seam_slot_cached": "85107259",
+        "sweep_witness_raises": "39224797",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "54.808569"
+      },
+      "wires": {
+        "ranges": "4",
+        "runs": "38647521",
+        "wires_s": "29.387014",
+        "order_calls": "146",
+        "order_desc": "95434516",
+        "expand_rows": "0",
+        "order_s": "47.286309",
+        "expand_s": "0.000000"
+      },
+      "retain": {
+        "slot_cap": "19399952",
+        "retained_ranges": "0",
+        "nonretained_ranges": "4",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "4",
+        "rows": "100000503",
+        "order_calls": "146",
+        "expand_rows": "100000503",
+        "order_s": "50.998396",
+        "expand_s": "102.506418",
+        "wall_s": "40.982760"
+      },
+      "time": null
+    },
+    "100m-g4-oversize-verify": {
+      "plan": {
+        "n": "100000504",
+        "m": "3170531",
+        "jobs": "146",
+        "ranges": "4",
+        "requested": "4",
+        "target": "1000000"
+      },
+      "session_phases": {
+        "plan_s": "0.178317",
+        "wires_s": "44.638633",
+        "run_s": "34.277886",
+        "session_wall_s": "81.009720"
+      },
+      "grid": {
+        "ranges": "4",
+        "checked": "4",
+        "fallback": "0",
+        "primary_wires": "4",
+        "rows": "100000504",
+        "local_runs": "38647522",
+        "closed_runs": "38647521",
+        "ownership": "1",
+        "m11_samples_seed": "603868",
+        "position_reads": "0",
+        "run_position_reads": "39224811",
+        "run_lce_calls": "5839526",
+        "run_prev_lcp_calls": "4438881",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "run_seam_slot_cached": "85107259",
+        "sweep_witness_raises": "39224797",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "38.841071"
+      },
+      "wires": {
+        "ranges": "4",
+        "runs": "38647521",
+        "wires_s": "44.620978",
+        "order_calls": "292",
+        "order_desc": "190869032",
+        "expand_rows": "100000503",
+        "order_s": "70.929646",
+        "expand_s": "47.255996"
+      },
+      "retain": {
+        "slot_cap": "19399952",
+        "retained_ranges": "0",
+        "nonretained_ranges": "4",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "4",
+        "rows": "100000503",
+        "order_calls": "146",
+        "expand_rows": "100000503",
+        "order_s": "39.762096",
+        "expand_s": "84.748599",
+        "wall_s": "34.277779"
+      },
+      "time": null
+    },
+    "100m-g4-chunk-oe": {
+      "plan": {
+        "n": "100000504",
+        "m": "3170531",
+        "jobs": "146",
+        "ranges": "4",
+        "requested": "4",
+        "target": "1000000"
+      },
+      "session_phases": {
+        "plan_s": "0.172187",
+        "wires_s": "28.716870",
+        "run_s": "37.853485",
+        "session_wall_s": "68.770913"
+      },
+      "grid": {
+        "ranges": "4",
+        "checked": "4",
+        "fallback": "0",
+        "primary_wires": "4",
+        "rows": "100000504",
+        "local_runs": "38647522",
+        "closed_runs": "38647521",
+        "ownership": "1",
+        "m11_samples_seed": "603868",
+        "position_reads": "0",
+        "run_position_reads": "39224811",
+        "run_lce_calls": "5839526",
+        "run_prev_lcp_calls": "4438881",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "run_seam_slot_cached": "85107259",
+        "sweep_witness_raises": "39224797",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "53.447941"
+      },
+      "wires": {
+        "ranges": "4",
+        "runs": "38647521",
+        "wires_s": "28.693306",
+        "order_calls": "146",
+        "order_desc": "95434516",
+        "expand_rows": "0",
+        "order_s": "47.563706",
+        "expand_s": "0.000000"
+      },
+      "retain": {
+        "slot_cap": "19399952",
+        "retained_ranges": "0",
+        "nonretained_ranges": "4",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "4",
+        "rows": "100000503",
+        "order_calls": "146",
+        "expand_rows": "100000503",
+        "order_s": "40.312927",
+        "expand_s": "87.879591",
+        "wall_s": "37.853383"
+      },
+      "time": {
+        "elapsed": "1:11.37",
+        "maxrss_kib": 546768
+      }
+    },
+    "1g-g16-oversize-default": {
+      "plan": {
+        "n": "1000000666",
+        "m": "31784026",
+        "jobs": "142",
+        "ranges": "16",
+        "requested": "16",
+        "target": "10000006"
+      },
+      "session_phases": {
+        "plan_s": "2.159740",
+        "wires_s": "101.485646",
+        "run_s": "111.974005",
+        "session_wall_s": "223.743081"
+      },
+      "grid": {
+        "ranges": null,
+        "checked": null,
+        "fallback": null,
+        "primary_wires": null,
+        "rows": null,
+        "local_runs": null,
+        "closed_runs": null,
+        "ownership": null,
+        "m11_samples_seed": null,
+        "position_reads": null,
+        "run_position_reads": null,
+        "run_lce_calls": null,
+        "run_prev_lcp_calls": null,
+        "homog_tie_endpoint_successor_probes": null,
+        "homog_tie_second_tail_probes": null,
+        "run_seam_slot_cached": null,
+        "sweep_witness_raises": null,
+        "cache_verify_mismatches": null,
+        "grid_cpu_s": null
+      },
+      "wires": {
+        "ranges": "16",
+        "runs": "368036627",
+        "wires_s": "100.813820",
+        "order_calls": "142",
+        "order_desc": "938179281",
+        "expand_rows": "1000000665",
+        "order_s": "649.574194",
+        "expand_s": "748.399436"
+      },
+      "retain": {
+        "slot_cap": "18230807",
+        "retained_ranges": "0",
+        "nonretained_ranges": "16",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "16",
+        "rows": "1000000665",
+        "order_calls": "142",
+        "expand_rows": "1000000665",
+        "order_s": "594.634052",
+        "expand_s": "964.008966",
+        "wall_s": "111.973902"
+      },
+      "time": {
+        "elapsed": "4:08.21",
+        "maxrss_kib": 10410808
+      }
+    },
+    "1g-g16-oversize-oe": {
+      "plan": {
+        "n": "1000000666",
+        "m": "31784026",
+        "jobs": "142",
+        "ranges": "16",
+        "requested": "16",
+        "target": "10000006"
+      },
+      "session_phases": {
+        "plan_s": "2.558956",
+        "wires_s": "142.473537",
+        "run_s": "120.074996",
+        "session_wall_s": "273.987680"
+      },
+      "grid": {
+        "ranges": "16",
+        "checked": "16",
+        "fallback": "0",
+        "primary_wires": "16",
+        "rows": "1000000666",
+        "local_runs": "368036627",
+        "closed_runs": "368036627",
+        "ownership": "1",
+        "m11_samples_seed": "5750573",
+        "position_reads": "0",
+        "run_position_reads": "375181786",
+        "run_lce_calls": "86538292",
+        "run_prev_lcp_calls": "56604520",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "run_seam_slot_cached": "798648610",
+        "sweep_witness_raises": "375181727",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "821.064336"
+      },
+      "wires": {
+        "ranges": "16",
+        "runs": "368036627",
+        "wires_s": "141.546134",
+        "order_calls": "142",
+        "order_desc": "938179281",
+        "expand_rows": "0",
+        "order_s": "763.929692",
+        "expand_s": "0.000000"
+      },
+      "retain": {
+        "slot_cap": "18230807",
+        "retained_ranges": "0",
+        "nonretained_ranges": "16",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "16",
+        "rows": "1000000665",
+        "order_calls": "142",
+        "expand_rows": "1000000665",
+        "order_s": "642.600021",
+        "expand_s": "1043.618663",
+        "wall_s": "120.074852"
+      },
+      "time": {
+        "elapsed": "4:58.64",
+        "maxrss_kib": 10393388
+      }
+    },
+    "1g-g16-oversize-verify": {
+      "plan": {
+        "n": "1000000666",
+        "m": "31784026",
+        "jobs": "142",
+        "ranges": "16",
+        "requested": "16",
+        "target": "10000006"
+      },
+      "session_phases": {
+        "plan_s": "2.036129",
+        "wires_s": "184.926151",
+        "run_s": "110.252840",
+        "session_wall_s": "304.781680"
+      },
+      "grid": {
+        "ranges": "16",
+        "checked": "16",
+        "fallback": "0",
+        "primary_wires": "16",
+        "rows": "1000000666",
+        "local_runs": "368036627",
+        "closed_runs": "368036627",
+        "ownership": "1",
+        "m11_samples_seed": "5750573",
+        "position_reads": "0",
+        "run_position_reads": "375181786",
+        "run_lce_calls": "86538292",
+        "run_prev_lcp_calls": "56604520",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "run_seam_slot_cached": "798648610",
+        "sweep_witness_raises": "375181727",
+        "cache_verify_mismatches": "0",
+        "grid_cpu_s": "580.112547"
+      },
+      "wires": {
+        "ranges": "16",
+        "runs": "368036627",
+        "wires_s": "184.267767",
+        "order_calls": "284",
+        "order_desc": "1876358562",
+        "expand_rows": "1000000665",
+        "order_s": "1188.173132",
+        "expand_s": "654.931078"
+      },
+      "retain": {
+        "slot_cap": "18230807",
+        "retained_ranges": "0",
+        "nonretained_ranges": "16",
+        "replayed": "0",
+        "replay_rows": "0"
+      },
+      "run": {
+        "ranges": "16",
+        "rows": "1000000665",
+        "order_calls": "142",
+        "expand_rows": "1000000665",
+        "order_s": "595.668350",
+        "expand_s": "947.664782",
+        "wall_s": "110.252559"
+      },
+      "time": {
+        "elapsed": "5:29.31",
+        "maxrss_kib": 10466988
+      }
+    }
+  },
+  "gates": {
+    "one_expansion_primary_test_py": "retained g16 + forced-oversize g4 + ONE_EXPANSION_VERIFY_WIRES=1 pass; exact fixture fallback pass",
+    "one_expansion_oversize_gate_py": "100 MB retained (16/16), 100 MB oversize (4/4), 1 GB oversize (16/16) all pass exact pin/artifacts/chi-multiset/context/journal/spool/m11/ownership/one-expansion",
+    "one_expansion_chunk_gate_py": "100 MB g4 forced oversize combined one-expansion + compressed chi chunks pass; 16/16 artifacts, 455/455 canonical byte-identical chunks, 209635... saved bytes",
+    "verify_wires": "100 MB g4 and 1 GB g16 oversize ONE_EXPANSION_VERIFY_WIRES=1 rc=0 (every LocalWireSummary field matched Wires expansion)",
+    "unit": "one_expansion_test cases=5 failures=0; descriptor_grid_test pass; chi_witness_chunks_test selftest pass refusals=22",
+    "lean": "lean/PfpGridAlgebra.lean foldJobs_append + grid_flatten_jobs built; standard axioms only (propext, Classical.choice, Quot.sound)"
+  },
+  "ten_gb": {
+    "status": "partial_aborted_after_wires_stage_plus_1_run_range",
+    "geometry": "g64 w32 L32 target50000000 grant=cap4294967296",
+    "runtime_gates": [
+      "ONE_EXPANSION_PROTOTYPE=1",
+      "PFP_COMPRESSED_CHI_CHUNKS=1",
+      "PFP_PARALLEL_ROUTE_REFINE=1",
+      "PFP_ROUTE_LOOKAHEAD=128",
+      "PFP_ROUTE_POOL=64"
+    ],
+    "plan_sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e",
+    "jobs": 297,
+    "ranges": 64,
+    "final_bands": 297,
+    "root_offsets": 9129290112,
+    "slot_cap": 81844151,
+    "retained_ranges": 0,
+    "nonretained_ranges": 64,
+    "scan_load_min": 135987391,
+    "scan_load_max": 165359846,
+    "grid": {
+      "checked": 64,
+      "primary_wires": 64,
+      "fallback": 0,
+      "exact_jobs": 0,
+      "rows": 10000000001,
+      "local_runs": 3474883893,
+      "closed_runs": 3474883891,
+      "ownership": 1,
+      "m11_samples_seed": 54295061,
+      "position_reads": 0,
+      "cache_verify_mismatches": 0,
+      "grid_cpu_s": 8623.97204,
+      "cert_ops": 275219929,
+      "cert_bytes": 636328980,
+      "cert_cpu_s": 205.580315
+    },
+    "wires": {
+      "runs": 3474883891,
+      "order_calls": 297,
+      "order_desc": 9129290112,
+      "expand_rows": 0,
+      "order_s": 11079.177644,
+      "wires_s": 992.46461,
+      "oversize_scan_s": 785.309827
+    },
+    "first_run_range": {
+      "g": 14,
+      "rows": 162836848,
+      "wall_s": 316.140703,
+      "ordinary": 57878365,
+      "deferred": 109,
+      "finish": 0,
+      "total": 57878474,
+      "chunks": 884,
+      "chi_bytes": 67682130,
+      "text_at_calls": 0
+    },
+    "not_completed": [
+      "remaining 63 run-stage ranges",
+      "64/64 contexts",
+      "assemble and cmp",
+      "64/64 chunk byte identity"
+    ]
+  }
+}

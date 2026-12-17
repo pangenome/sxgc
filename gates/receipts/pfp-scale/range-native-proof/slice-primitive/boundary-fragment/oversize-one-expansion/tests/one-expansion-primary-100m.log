@@ -1,0 +1,4 @@
+ONE_EXPANSION_PRIMARY_PASS pin=ee8d83b1d41a9cca size=91598584 groups=16 retained=16 primary_wires=16 scan_expand_rows=0 replay_rows=100000503 chi_raw=29716347 default_off_clean=1
+ONE_EXPANSION_OVERSIZE_PASS pin=ee8d83b1d41a9cca size=91598584 groups=4 retained=0 nonretained=4 primary_wires=4 scan_expand_rows=0 replay_rows=100000503 row_expansions=1 chi_raw=29716347
+VERIFY_WIRES_EXACT=1 groups=4 verify_scan_expand_rows=100000503
+ONE_EXPANSION_TEST_PASS pin=ee8d83b1d41a9cca size=91598584 retained=16 oversize="oversize_groups=4 retained=0 nonretained=4 scan_expand_rows=0 run_expand_rows=100000503 chi_raw=29716347" exact="none"
