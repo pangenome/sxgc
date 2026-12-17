@@ -544,8 +544,8 @@ struct Engine {
         emit = std::make_unique<Emit>(*ix);
         emit->plan.local_passes = true;
         posting_ram = ix->resident.charge(ix->wire);
-        const auto half_wave = Emit::RowsFloor(*view, workers, ix->bands.capacity(),
-                                               ix->slices.capacity(), m).bytes(half, workers);
+        const auto half_wave = Emit::RowsFloor(*view, workers, ix->band_capacity(),
+                                               ix->layout_capacity(), m).bytes(half, workers);
         if (half_wave + posting_ram > grant) { ix->resident.spill(ix->fd); posting_ram = 0; }
         emit->prepare(slots, grant, true, false, posting_ram, nullptr);
         plan_slots = emit->slots;
@@ -573,6 +573,29 @@ struct Engine {
                 emit->plan.seconds, int(emit->plan.local_passes),
                 (unsigned long long)target, (unsigned long long)plan_slots);
         }
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+        // Publish one immutable shared plan for every lane once the lane slot
+        // geometry is final. Later LaneEngine Emits adopt this exact plan.
+        if (route64::paged::paged_route_directory_enabled() && !ix->shared_plan) {
+            const double tpub = omp_get_wtime();
+            const route64::paged::DirectoryConfig dcfg = route64::paged::directory_config();
+            emit->plan.publish_shared(dcfg.plan_cache_jobs, plan_slots);
+            ix->shared_plan = emit->plan.shared_plan;
+            ix->shared_plan_jobs = ix->shared_plan ? ix->shared_plan->count : 0;
+            ix->shared_plan_resident_bytes = ix->shared_plan ? ix->shared_plan->resident_bytes() : 0;
+            ix->shared_plan_from_bands = ix->shared_plan ? ix->shared_plan->from_bands : false;
+            std::fprintf(stderr,
+                "RANGE_NATIVE_SHARED_PLAN mode=immutable source=%s jobs=%" PRIu64 " resident_bytes=%" PRIu64
+                " plan_cache_jobs=%" PRIu64 " slots=%" PRIu64 " scans=%" PRIu64 " exact=%" PRIu64
+                " decodes=%" PRIu64 " publishes=1 publish_s=%.6f\n",
+                (ix->shared_plan && ix->shared_plan->from_bands) ? "fit_only_bands" : "refined_jobs",
+                (unsigned long)ix->shared_plan_jobs,
+                (unsigned long)ix->shared_plan_resident_bytes,
+                (unsigned long)dcfg.plan_cache_jobs, (unsigned long)plan_slots,
+                (unsigned long)emit->plan.scans, (unsigned long)emit->plan.exact,
+                (unsigned long)emit->plan.decodes, omp_get_wtime() - tpub);
+        }
+#endif
         (void)base;
         if (make_marks) {
             arena.resize(emit->slots);

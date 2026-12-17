@@ -312,7 +312,7 @@ struct Emit {
   while(h<len && text[a.p+h]==text[b.p+h])++h;
   // Proper-prefix exhaustion between DIFFERENT finite keys can only be the EOF suffix.
   need((h==a.len && a.terminal && h<b.len) || (h<len && text[a.p+h]<text[b.p+h]),"unordered/split finite key seam");return h;}
- U skip(U b)const{if(learned)return learned->at(b);return ix.bands[b].depth;}
+ U skip(U b)const{if(learned)return learned->at(b);return ix.band(b).depth;}
  // Rank by the 8-byte slot key with a counting sort (four 16-bit digits,
  // LSD), then break the remaining equal-key runs with the exact comparator.
  // The direct path claims those runs in contiguous batches on one dynamic
@@ -683,9 +683,9 @@ struct Emit {
   // REAL range count and slot count, which the caller's pre-plan cannot know.
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
-  const RowsFloor rows(v,team,ix.bands.capacity(),ix.slices.capacity(),m);
+  const RowsFloor rows(v,team,ix.band_capacity(),ix.layout_capacity(),m);
   auto need_bytes=[&](U s){if(v.scratch_dir)return rows.bytes(s,team)+extra;
-   return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.bands.size(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.bands.capacity()-ix.bands.size())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
+   return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.band_count(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.band_capacity()-ix.band_count())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
   // undershoot the excess and refuse a wave that does fit. Shrink until it fits:
   // a smaller wave is the adaptation, not an error.
@@ -705,7 +705,16 @@ struct Emit {
    std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " team=%llu\n",
     slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,(unsigned long long)team);
   }
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(ix.shared_plan){
+   if(ix.shared_plan->slots!=slots){
+    std::fprintf(stderr,"PFP_ROUTE_DIRECTORY_REFUSED kind=plan_geometry required=%" PRIu64 " budget=%" PRIu64 "\n",ix.shared_plan->slots,slots);
+    rawview::refuse("shared route plan adopted at different slot geometry");}
+   plan.adopt_shared(ix.shared_plan);++ix.plan_adopts;
+  }else{plan.build(slots);++ix.plan_builds;}
+#else
   plan.build(slots);
+#endif
   job_prefix.assign(plan.jobs.size(),{});job_common_len.assign(plan.jobs.size(),0);}
  void emit_to(int sink,U through,bool tiled){const auto& jobs=plan.jobs;need(next_job<through && through<=jobs.size(),"epoch job coverage");stop.check();band.fd=sink;
   SlotArena arena,sort_tmp;arena.resize(slots);sort_tmp.resize(slots);
@@ -783,7 +792,7 @@ struct Emit {
     std::fprintf(stderr,"PFP_ORDER_WAVE wave=%llu jobs=%d lanes=%d order_wall=%.6f job_sum=%.6f job_max=%.6f job_max_index=%d job_max_d=%llu job_max_band=%llu job_max_band_d=%llu job_max_gather=%.6f job_max_sort=%.6f\n",
      (unsigned long long)waves,lanes,int(team),omp_get_wtime()-ts,sum,mx,mj,
      (unsigned long long)jobs[lo+mj].d,(unsigned long long)jobs[lo+mj].band,
-     (unsigned long long)ix.bands[jobs[lo+mj].band].load.d,stats[mj].gather,stats[mj].sort);}
+     (unsigned long long)ix.band(jobs[lo+mj].band).load.d,stats[mj].gather,stats[mj].sort);}
    ts=omp_get_wtime();tc=cpu_now();
    if(tiled){if(direct)order_wave_direct(*direct,lo,lanes,at,arena.data(),prev,marks,wave_base,direct_plans);
     else order_wave(sink,lo,lanes,at,arena.data(),prev,marks);

@@ -102,8 +102,11 @@ compressed_chi_flags = (['-DPFP_COMPRESSED_CHI_CHUNKS']
                         if os.environ.get('XSA_BUILD_COMPRESSED_CHI_CHUNKS') == '1' else [])
 repair_ledger_flags = (['-DXSA_BUILD_REPAIR_LEDGER']
                        if os.environ.get('XSA_BUILD_REPAIR_LEDGER') == '1' else [])
-if oe_flags or compressed_chi_flags or repair_ledger_flags:
-    env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags + repair_ledger_flags)
+# Private W21 prototype gate: default build has no paged Route directory path.
+paged_route_flags = (['-DPFP_PAGED_ROUTE_DIRECTORY']
+                     if os.environ.get('XSA_BUILD_PAGED_ROUTE_DIRECTORY') == '1' else [])
+if oe_flags or compressed_chi_flags or repair_ledger_flags or paged_route_flags:
+    env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags + repair_ledger_flags + paged_route_flags)
 # Nested Cargo must not inherit the outer jobserver or target settings.
 for name in ('CARGO_MAKEFLAGS', 'MAKEFLAGS', 'MFLAGS', 'CARGO_ENCODED_RUSTFLAGS'):
     env.pop(name, None)
@@ -137,11 +140,13 @@ run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'pfp/lift.cpp', '-o', bundle/'p
 run('g++', '-O3', '-std=c++20', '-fopenmp', repo/'rolling/parse64.cpp', '-o', bundle/'stream_rank', env=env)
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/rows.cpp',
     *parallel_route_flags,
+    *paged_route_flags,
     '-lcrypto', '-o', bundle/'pfp_rows', env=env)
 # Private range-native execution core.  It embeds the same pfp_rows source;
 # the xsa command supplies plan/wires/exec and keeps orchestration in Rust.
 run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread', repo/'pfp/range_native.cpp',
     *parallel_route_flags,
+    *paged_route_flags,
     '-lcrypto', '-o', bundle/'range_native', env=env)
 # Boundary-fragment range executor: includes the exact finisher/row writer code
 # and the range-native planner; internal stage only, same build path.
@@ -150,6 +155,7 @@ run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread',
     *parallel_route_flags,
     *compressed_chi_flags,
     *repair_ledger_flags,
+    *paged_route_flags,
     '-I', repo/'bit6/pfp_ds_vendor', '-I', deps/'pfp_ds/include',
     '-I', deps/'spdlog/include', '-I', deps/'gsacak',
     '-I', deps/'teratools/src/include', '-I', deps/'sdsl/include',

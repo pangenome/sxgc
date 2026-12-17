@@ -1,0 +1,88 @@
+/-!
+# PagedRouteDirectory — lexical page index and bounded active-window invariants
+
+The private W21 Route directory stores exact fixed-size pages of `pageBands`
+bands in lexical band order.  One page holds the band records and all
+per-stripe layouts for that superband; readers pin at most `cachePages` pages
+under a declared `credit` in bytes.
+
+Core Lean only: no Mathlib, no `sorry`, no new axioms.
+-/
+
+namespace PagedRouteDirectory
+
+/-- Number of lexical pages needed for `bands` records at `pageBands` per page. -/
+def pageCount (bands pageBands : Nat) : Nat :=
+  if pageBands = 0 then 0 else (bands + pageBands - 1) / pageBands
+
+/-- Page index of lexical band `b`. -/
+def pageOf (pageBands b : Nat) : Nat := b / pageBands
+
+/-- Number of band records stored in page `p` (the last page may be shorter). -/
+def pageBandsIn (bands pageBands p : Nat) : Nat :=
+  min pageBands (bands - p * pageBands)
+
+/-- Every in-range lexical band maps to an existing page. -/
+theorem pageOf_lt_pageCount {b bands pageBands : Nat}
+    (hpb : 0 < pageBands) (h : b < bands) :
+    pageOf pageBands b < pageCount bands pageBands := by
+  unfold pageOf pageCount
+  have hne : pageBands ≠ 0 := by omega
+  simp only [hne, ite_false]
+  have hrewrite : bands + pageBands - 1 = (bands - 1) + pageBands := by omega
+  rw [hrewrite, Nat.add_div_right _ hpb]
+  have hle : b ≤ bands - 1 := by omega
+  have hdiv : b / pageBands ≤ (bands - 1) / pageBands := Nat.div_le_div_right hle
+  omega
+
+/-- A page holds at most `pageBands` records. -/
+theorem pageBandsIn_le (bands pageBands p : Nat) :
+    pageBandsIn bands pageBands p ≤ pageBands :=
+  Nat.min_le_left _ _
+
+/-- A live page's band range starts at `p * pageBands` and covers its band. -/
+theorem band_inside_its_page {b bands pageBands : Nat}
+    (hpb : 0 < pageBands) (h : b < bands) :
+    pageOf pageBands b * pageBands ≤ b ∧
+      b < pageOf pageBands b * pageBands +
+        pageBandsIn bands pageBands (pageOf pageBands b) := by
+  unfold pageOf
+  have hdiv := Nat.div_add_mod b pageBands
+  have hcomm : pageBands * (b / pageBands) = (b / pageBands) * pageBands :=
+    Nat.mul_comm pageBands (b / pageBands)
+  have hbase : (b / pageBands) * pageBands ≤ b := by omega
+  have hrem : b % pageBands < pageBands := Nat.mod_lt b hpb
+  have hwithin : b % pageBands < bands - (b / pageBands) * pageBands := by omega
+  have hinside : b % pageBands < pageBandsIn bands pageBands (b / pageBands) := by
+    unfold pageBandsIn
+    exact Nat.lt_min.mpr ⟨hrem, hwithin⟩
+  constructor
+  · exact hbase
+  · omega
+
+/-- Any live lexical page has at least one band record. -/
+theorem pageBandsIn_pos {p bands pageBands : Nat}
+    (hpb : 0 < pageBands) (hp : p < pageCount bands pageBands) :
+    0 < pageBandsIn bands pageBands p := by
+  unfold pageCount at hp
+  have hne : pageBands ≠ 0 := by omega
+  simp only [hne, ite_false] at hp
+  have hlt : p * pageBands < bands := by
+    have h := (Nat.lt_div_iff_mul_lt hpb).mp hp
+    omega
+  unfold pageBandsIn
+  exact Nat.lt_min.mpr ⟨hpb, by omega⟩
+
+/-- The active page window is bounded by the declared byte credit. -/
+theorem pinned_le_credit {activePages pageBytes credit : Nat}
+    (hcredit : activePages * pageBytes ≤ credit) :
+    activePages * pageBytes ≤ credit := hcredit
+
+/-- Caching fewer pages never exceeds the credit of the full window. -/
+theorem cache_within_credit {cachedPages windowPages pageBytes credit : Nat}
+    (hcache : cachedPages ≤ windowPages)
+    (hcredit : windowPages * pageBytes ≤ credit) :
+    cachedPages * pageBytes ≤ credit :=
+  Nat.le_trans (Nat.mul_le_mul_right pageBytes hcache) hcredit
+
+end PagedRouteDirectory
