@@ -127,6 +127,18 @@ def main():
         for token in ("PFP_VIEW_PHASES ", "PFP_RADIX_PHASES ",
                       "RANGE_FRAG_PLAN_PHASES ", "RANGE_FRAG_SESSION_PHASES "):
             assert token in stages_text, token
+        view_line, = [s for s in stages_text.splitlines()
+                      if s.startswith("PFP_VIEW_PHASES ")]
+        view = dict(tok.split("=", 1) for tok in view_line.split()[1:])
+        scratch_line, = [s for s in stages_text.splitlines()
+                         if s.startswith("PFP_VIEW_SCRATCH ")]
+        scratch = dict(tok.split("=", 1) for tok in scratch_line.split()[1:])
+        assert 0.0 <= float(view["scatter_s"]) <= float(view["total_s"]), view
+        assert int(view["scratch_bytes"]) == int(scratch["scratch_bytes"])
+        assert int(view["scratch_peak_bytes"]) == int(scratch["peak_bytes"])
+        for key in ("vocab_open_s", "columns_open_s", "census_s", "scatter_s",
+                    "aligned_open_s", "plcp_s", "rmq_s", "total_s", "rchar", "wchar"):
+            assert key in view, (key, view)
         assemble_log = (base / "logs" / "assemble.stderr").read_text()
         for token in ("BOUNDARY_CONCAT_PROFILE", "BOUNDARY_ASSEMBLE_PROFILE",
                       "CONTAINER_PROFILE", "XSA_CHI_UNION_SORTED",

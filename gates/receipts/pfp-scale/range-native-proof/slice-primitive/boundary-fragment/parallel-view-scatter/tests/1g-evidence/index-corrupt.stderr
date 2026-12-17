@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w9/range-fragment-1g/range-fragment/range-plan.txt sha256=f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+RANGE_FRAG_ADOPT wires count=142
+RANGE_FRAG_ADOPT groups count=142 (validated)
+xsa: error: range-fragment internal: range-fragment resume refused: index /mnt/nvme1n1/erikg/w9/range-fragment-1g/range-fragment/index SHA-256 changed (journal 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b, disk 575eb9435e63343d217cadb1232469a8f443606e5cce3fed76f26bf1c876f84e)

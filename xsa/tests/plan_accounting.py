@@ -60,6 +60,19 @@ def main():
                   "aligned_open_s", "plcp_s", "rmq_s", "total_s", "scratch_peak_bytes",
                   "rchar", "wchar", "minflt", "majflt", "pss_anon_kib", "pss_file_kib"):
             assert k in view, (k, view)
+        scratch = one(stages, "PFP_VIEW_SCRATCH")
+        for k in ("scratch_bytes", "peak_bytes", "ordinal_bytes", "starts_bytes",
+                  "position_bytes", "psi_bytes", "heads_bytes", "stride_bytes",
+                  "aligned_bytes", "rmq_bytes", "input_parse_bytes", "input_vocab_bytes"):
+            assert k in scratch, (k, scratch)
+        assert int(view["scratch_bytes"]) == int(scratch["scratch_bytes"])
+        assert int(view["scratch_peak_bytes"]) == int(scratch["peak_bytes"])
+        assert int(scratch["peak_bytes"]) >= int(scratch["scratch_bytes"])
+        phases = sum(float(view[k]) for k in ("vocab_open_s", "columns_open_s", "census_s",
+                                              "scatter_s", "aligned_open_s", "plcp_s",
+                                              "rmq_s"))
+        assert 0.0 <= float(view["scatter_s"]) <= float(view["total_s"]), view
+        assert phases <= float(view["total_s"]) + 1e-3, (phases, view["total_s"])
         radix = one(stages, "PFP_RADIX_PHASES")
         assert radix["final_bands"] == one(stages, "PFP_RADIX")["ranges"]
         assert radix["max_depth"] == one(stages, "PFP_RADIX")["w"]
