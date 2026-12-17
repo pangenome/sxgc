@@ -65,6 +65,36 @@ inline FsFree fs_free(const char* path){ // statvfs of the DIRECTORY the path la
  dir=slash==std::string::npos?std::string("."):(slash?dir.substr(0,slash):std::string("/"));
  struct statvfs v{};if(!statvfs(dir.c_str(),&v)){f.known=true;f.free_bytes=U(v.f_bavail)*U(v.f_frsize);f.total_bytes=U(v.f_blocks)*U(v.f_frsize);}
  return f;}
+// Low-overhead process accounting read only at phase boundaries: logical IO
+// calls, block IO, page faults and peak RSS. Temporary scratch is unlinked, so
+// /proc/self/io is the only cumulative device counter available in-process.
+struct ProcIo {U rchar=0,wchar=0,syscr=0,syscw=0,read_bytes=0,write_bytes=0;
+ U minflt=0,majflt=0,inblock=0,oublock=0,maxrss_kib=0;};
+inline ProcIo proc_io(){
+ ProcIo p{};if(FILE* f=std::fopen("/proc/self/io","r")){char line[128];
+  while(std::fgets(line,sizeof line,f)){char key[32]={};unsigned long long v=0;
+   if(std::sscanf(line,"%31s %llu",key,&v)==2){
+    if(!std::strcmp(key,"rchar:"))p.rchar=v;else if(!std::strcmp(key,"wchar:"))p.wchar=v;
+    else if(!std::strcmp(key,"syscr:"))p.syscr=v;else if(!std::strcmp(key,"syscw:"))p.syscw=v;
+    else if(!std::strcmp(key,"read_bytes:"))p.read_bytes=v;else if(!std::strcmp(key,"write_bytes:"))p.write_bytes=v;
+   }}std::fclose(f);}
+ struct rusage ru{};if(!getrusage(RUSAGE_SELF,&ru)){p.minflt=U(ru.ru_minflt);p.majflt=U(ru.ru_majflt);
+  p.inblock=U(ru.ru_inblock);p.oublock=U(ru.ru_oublock);p.maxrss_kib=U(ru.ru_maxrss);}
+ return p;}
+struct ProcMem {U pss_anon=0,pss_file=0,pss_shmem=0,rss=0,anon=0,vm_hwm=0;};
+inline ProcMem proc_mem(){
+ ProcMem m{};if(FILE* f=std::fopen("/proc/self/smaps_rollup","r")){char line[160];
+  while(std::fgets(line,sizeof line,f)){char key[48]={};unsigned long long v=0;char unit[8]={};
+   if(std::sscanf(line,"%47[^:]: %llu %7s",key,&v,unit)>=2){
+    if(!std::strcmp(key,"Pss_Anon"))m.pss_anon=v;else if(!std::strcmp(key,"Pss_File"))m.pss_file=v;
+    else if(!std::strcmp(key,"Pss_Shmem"))m.pss_shmem=v;else if(!std::strcmp(key,"Rss"))m.rss=v;
+    else if(!std::strcmp(key,"Anonymous"))m.anon=v;
+   }}std::fclose(f);}
+ if(FILE* f=std::fopen("/proc/self/status","r")){char line[160];
+  while(std::fgets(line,sizeof line,f)){char key[48]={};unsigned long long v=0;
+   if(std::sscanf(line,"%47[^:]: %llu",key,&v)==2 && !std::strcmp(key,"VmHWM"))m.vm_hwm=v;
+  }std::fclose(f);}
+ return m;}
 inline void io_fields(const char* path,int err,U requested,const char* budget){
  FdState f=fd_state();FsFree s=fs_free(path);std::string dir(path?path:"");auto slash=dir.rfind('/');
  dir=slash==std::string::npos?std::string("."):(slash?dir.substr(0,slash):std::string("/"));
@@ -143,6 +173,9 @@ struct Stats {
  U groups=0,owned=0,tape=0,high=0,max_h=0;Big extended=0,carried=0;
  double scan=0,scatter=0,groups_s=0,plcp=0,minima=0,build=0;
 };
+// Local from_parse() subphase ledger, kept off View so control_bytes()/slot
+// capacity accounting cannot change with logging.
+struct ViewPhaseTimes {double vocab_open=0,columns_open=0,census=0,scatter=0,aligned_open=0,plcp=0,rmq=0;};
 struct Shard {U group_count=0,owned=0,bytes=0,last_width=0,begin_key=0,carry_key=0;};
 struct Word {U p,len,next;};
 // Byte-level rows navigation. Ordinals follow the parse (not suffix rank).
@@ -283,12 +316,15 @@ class View {
  void from_parse(int ids,int refs,U k,int inverse,U grant,const uint8_t* types,U bytes){
   (void)grant;   // sizes the arena elsewhere; the mapping is page cache
   need(k && k<=m,"PFP column/view grant");double start=omp_get_wtime();
+  ViewPhaseTimes pt{};
   vocab.open(types,bytes,k,n,m,ids,scratch_dir);
+  double t_vocab=omp_get_wtime();
   pos.open(m,n,scratch_dir,"position");psi.open(m,m,scratch_dir,"psi");
   head_mem.work(8*Big(blocks),scratch_dir,"heads",MADV_SEQUENTIAL);head=head_mem.words();
   U stride_bytes=0;
   {
    Column stride;stride.open(k,n,scratch_dir,"stride");stride_bytes=U(stride.mem.size);if(scratch_dir)stride.mem.advise(MADV_SEQUENTIAL);Reader words{refs,0,3*k,0,0,{}};
+   double t_cols=omp_get_wtime();
    U slot=0,eof=k;Big bytes=0;
    for(U id=0;id<k;++id){U p=words.get(),width=words.get(),freq=words.get();
     need(p<n && width && width<=n-p && freq && freq<=m-slot,"PFP reference extent");bool last=width==n-p;
@@ -299,6 +335,7 @@ class View {
    }
    need(eof<k && slot==m && bytes==n,"PFP dictionary census");stats.groups=k;vocab.terminal=eof;
    if(scratch_dir)stride.mem.advise(MADV_RANDOM); // lexical IDs in text order
+   double t_census=omp_get_wtime();
    Reader parse{ids,0,m,0,0,{}},ranks{inverse,0,m,0,0,{}};U r=ranks.get(),p=0;
    for(int t=0;t<team;++t){auto& s=stripe[t];s.ord=cut(m,t,team);s.count=cut(m,t+1,team)-s.ord;s.first=s.count?r:0;
     for(U j=s.ord;j<s.ord+s.count;++j){U id=parse.get(),next=j+1==m?0:ranks.get();
@@ -307,9 +344,11 @@ class View {
     }
    }
    need(p==n && !r,"incomplete PFP tape");
+   pt.vocab_open=t_vocab-start;pt.columns_open=t_cols-t_vocab;
+   pt.census=t_census-t_cols;pt.scatter=omp_get_wtime()-t_census;
   } // Drop text-order stride lookup before allocating aligned LCP.
   const U base_cols=U(vocab.ordinal.mem.size+vocab.starts.mem.size+pos.mem.size+psi.mem.size+head_mem.size);
-  double grouped=omp_get_wtime();stats.scatter=grouped-start;finish_aligned(start,grouped);
+  double grouped=omp_get_wtime();stats.scatter=grouped-start;finish_aligned(start,grouped,&pt);
   if(scratch_dir){
    scratch_peak=std::max(scratch_peak,std::max<U>(base_cols+stride_bytes,scratch_bytes()));
    std::fprintf(stderr,
@@ -320,6 +359,18 @@ class View {
     scratch_bytes(),scratch_peak,U(vocab.ordinal.mem.size),U(vocab.starts.mem.size),
     U(pos.mem.size),U(psi.mem.size),U(head_mem.size),stride_bytes,U(aligned.mem.size),
     U(tree_mem.size),U(vocab.parse.size),U(bytes));
+   const ProcIo io=proc_io();const ProcMem mem=proc_mem();
+   std::fprintf(stderr,
+    "PFP_VIEW_PHASES vocab_open_s=%.6f columns_open_s=%.6f census_s=%.6f scatter_s=%.6f"
+    " aligned_open_s=%.6f plcp_s=%.6f rmq_s=%.6f total_s=%.6f scratch_bytes=%" PRIu64
+    " scratch_peak_bytes=%" PRIu64 " rchar=%" PRIu64 " wchar=%" PRIu64 " syscr=%" PRIu64
+    " syscw=%" PRIu64 " read_bytes=%" PRIu64 " write_bytes=%" PRIu64 " minflt=%" PRIu64
+    " majflt=%" PRIu64 " inblock=%" PRIu64 " oublock=%" PRIu64 " maxrss_kib=%" PRIu64
+    " pss_anon_kib=%" PRIu64 " pss_file_kib=%" PRIu64 " rss_kib=%" PRIu64 " vm_hwm_kib=%" PRIu64 "\n",
+    pt.vocab_open,pt.columns_open,pt.census,pt.scatter,
+    pt.aligned_open,pt.plcp,pt.rmq,stats.build,scratch_bytes(),scratch_peak,
+    io.rchar,io.wchar,io.syscr,io.syscw,io.read_bytes,io.write_bytes,io.minflt,io.majflt,
+    io.inblock,io.oublock,io.maxrss_kib,mem.pss_anon,mem.pss_file,mem.rss,mem.vm_hwm);
   }
  }
  private:
@@ -345,9 +396,9 @@ class View {
    rank-1,q,rank,p,carry,h,byte(q,h),byte(p,h),diff,p==q?"none":std::to_string(diff).c_str(),byte(q,diff),byte(p,diff),
    left.id,left.lo,left.hi,right.id,right.lo,right.hi,boundary.c_str());std::_Exit(75);
  }
- void finish_aligned(double start,double grouped){
+ void finish_aligned(double start,double grouped,ViewPhaseTimes* pt=nullptr){
   aligned.open(m,n,scratch_dir,"aligned"); // PLCP follows Psi, scattering LCP by rank
-
+  double t_aligned=omp_get_wtime();
 #pragma omp parallel for schedule(static,1) num_threads(team)
   for(int t=0;t<team;++t){auto& s=stripe[t];U rank=s.first,h=0;double lane_start=omp_get_wtime();
    for(U j=0;j<s.count;++j){if(!(j%16384))stop.check();U p=position(rank),next=successor(rank);
@@ -362,13 +413,14 @@ class View {
    U a=t+1;while(a<U(team) && !stripe[a].count)++a;if(s.count)need(rank==(a==U(team)?0:stripe[a].first),"Psi crossed wrong stripe seam");s.plcp_s=omp_get_wtime()-lane_start;}
   for(const auto& s:stripe){stats.extended+=s.extended;stats.carried+=s.carried;stats.max_h=std::max(stats.max_h,s.max_h);}
   need(stats.extended<=Big(n)*(team+1)+Big(W)*m,"sparse PLCP extension bound");double plcp=omp_get_wtime();
+  if(pt){pt->aligned_open=t_aligned-grouped;pt->plcp=plcp-t_aligned;}
   if(scratch_dir)aligned.mem.advise(MADV_SEQUENTIAL); // block-minimum scan
   tree_mem.work(16*Big(blocks),scratch_dir,"rmq",MADV_SEQUENTIAL);tree=tree_mem.words();
 #pragma omp parallel for schedule(static) num_threads(team)
   for(U b=0;b<blocks;++b){if(!(b%1024))stop.check();U h=UINT64_MAX;for(U j=b*B;j<std::min(m,(b+1)*B);++j)h=std::min(h,aligned.get(j));tree[blocks+b]=h;}
   for(U b=blocks-1;b;--b){if(!(b%65536))stop.check();tree[b]=std::min(tree[2*b],tree[2*b+1]);}stop.check();double end=omp_get_wtime();
   if(scratch_dir){aligned.mem.advise(MADV_RANDOM);tree_mem.advise(MADV_RANDOM);} // RMQ endpoints and ancestors
-  stats.plcp=plcp-grouped;stats.minima=end-plcp;stats.build=end-start;
+  stats.plcp=plcp-grouped;stats.minima=end-plcp;stats.build=end-start;if(pt)pt->rmq=end-plcp;
  }
 };
 } // namespace rawview

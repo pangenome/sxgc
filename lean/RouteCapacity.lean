@@ -1,0 +1,131 @@
+/-!
+# RouteCapacity — fixed-grant slot-capacity clamp and the fit-only obstruction
+
+Instrumentation of the M4/M5 Route geometry (`RANGE_NATIVE_PLAN_CAPACITY`,
+`RANGE_NATIVE_CAPACITY`, `RANGE_NATIVE_POOL`) records three numbers per lane:
+
+* preliminary slot capacity `S` fitted into the lane grant `G` by `RowsFloor`,
+* requested Route target `R`,
+* effective target `T = min R (3 * S / 4)`.
+
+`effectiveTarget` is the exact clamp used by `rn::Engine` in
+`xsa/runtime/pfp/range_native.cpp`.  The first group of theorems proves what
+the clamp guarantees: `T <= S`, `T <= R`, and the quarter-capacity headroom
+`4*T <= 3*S` that absorbs final-metadata growth (as observed when final slots
+fall slightly below preliminary slots).
+
+The second group is the arithmetic core of the stocktake's fit-only flat-layout
+obstruction.  If a per-lane layout with `S` slots and `D` descriptors costs
+`G - F >= a*S + b*D/S`, then multiplying by `S` gives
+`(a*S^2 + b*D)^2 >= 4*a*b*D*S^2`, i.e. the minimum over `S` is at least
+`2*sqrt(a*b*D)`.  `fit_only_square_lower_bound` proves the cross-multiplied
+inequality directly over `Nat`, so a fixed grant cannot fit arbitrary `D`
+without changing the layout (a bounded directory/active window, or refusal).
+
+Lean core only: no Mathlib, no `sorry`, no new axioms.
+-/
+
+namespace RouteCapacity
+
+/-- Exact effective Route target: request clamped to 3/4 of preliminary slots. -/
+def effectiveTarget (request capacity : Nat) : Nat :=
+  min request ((3 * capacity) / 4)
+
+theorem effectiveTarget_le_request (request capacity : Nat) :
+    effectiveTarget request capacity <= request := by
+  unfold effectiveTarget
+  exact Nat.min_le_left _ _
+
+theorem effectiveTarget_le_capacity (request capacity : Nat) :
+    effectiveTarget request capacity <= capacity := by
+  unfold effectiveTarget
+  have hquarter : (3 * capacity) / 4 <= capacity := by omega
+  have hmin : min request ((3 * capacity) / 4) <= (3 * capacity) / 4 :=
+    Nat.min_le_right _ _
+  omega
+
+/-- The clamp leaves at least a quarter of slot capacity outside the target. -/
+theorem four_mul_effectiveTarget_le_three_mul_capacity
+    (request capacity : Nat) :
+    4 * effectiveTarget request capacity <= 3 * capacity := by
+  unfold effectiveTarget
+  have hmin : min request ((3 * capacity) / 4) <= (3 * capacity) / 4 :=
+    Nat.min_le_right _ _
+  have hquarter : 4 * ((3 * capacity) / 4) <= 3 * capacity := by omega
+  omega
+
+theorem effectiveTarget_eq_request_of_le (request capacity : Nat)
+    (h : request <= (3 * capacity) / 4) :
+    effectiveTarget request capacity = request := by
+  unfold effectiveTarget
+  exact Nat.min_eq_left h
+
+theorem effectiveTarget_eq_quarter_of_ge (request capacity : Nat)
+    (h : (3 * capacity) / 4 <= request) :
+    effectiveTarget request capacity = (3 * capacity) / 4 := by
+  unfold effectiveTarget
+  exact Nat.min_eq_right h
+
+/-- `(a+b)^2 = a^2 + 2ab + b^2` over `Nat`. -/
+theorem sq_add (a b : Nat) :
+    (a + b) * (a + b) = a * a + 2 * (a * b) + b * b := by
+  rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_comm b a]
+  have h2 : 2 * (a * b) = a * b + a * b := by rw [Nat.two_mul]
+  omega
+
+private theorem mul_ac_22 (x : Nat) : (2 * x) * (2 * x) = 4 * (x * x) := by
+  ac_rfl
+
+private theorem mul_ac_2_2 (x d : Nat) : 2 * ((2 * x) * d) = 4 * (x * d) := by
+  ac_rfl
+
+private theorem mul_dist4 (x d : Nat) :
+    4 * x * (x + d) = 4 * (x * x) + 4 * (x * d) := by
+  rw [Nat.mul_add, Nat.mul_assoc, Nat.mul_assoc]
+
+private theorem mul_dist4_right (y d : Nat) :
+    4 * (y + d) * y = 4 * (y * y) + 4 * (y * d) := by
+  rw [Nat.mul_assoc, Nat.add_mul, Nat.mul_add, Nat.mul_comm d y]
+
+/-- AM-GM for two naturals: `4xy <= (x+y)^2`. -/
+theorem four_mul_le_sq_add (x y : Nat) :
+    (x + y) * (x + y) >= 4 * x * y := by
+  cases Nat.le_total x y with
+  | inl h =>
+    let d := y - x
+    have hy : y = x + d := by omega
+    rw [hy]
+    have hsum : x + (x + d) = 2 * x + d := by omega
+    rw [hsum, sq_add (2 * x) d, mul_ac_22 x, mul_ac_2_2 x d, mul_dist4 x d]
+    omega
+  | inr h =>
+    let d := x - y
+    have hx : x = y + d := by omega
+    rw [hx]
+    have hsum : y + d + y = 2 * y + d := by omega
+    rw [hsum, sq_add (2 * y) d, mul_ac_22 y, mul_ac_2_2 y d, mul_dist4_right y d]
+    omega
+
+/-- Cross-multiplied fit-only obstruction with `a = 48 + 8/63 + ... <= 57`,
+`b = 5168` bytes/band per stripe set, `S` slots and `D` descriptors:
+`(a*S^2 + b*D)^2 >= 4*a*b*D*S^2`. -/
+theorem fit_only_square_lower_bound (a b slots descriptors : Nat) :
+    (a * slots * slots + b * descriptors) *
+      (a * slots * slots + b * descriptors)
+      >= 4 * a * b * descriptors * slots * slots := by
+  have h := four_mul_le_sq_add (a * slots * slots) (b * descriptors)
+  have hr : 4 * (a * slots * slots) * (b * descriptors)
+      = 4 * a * b * descriptors * slots * slots := by ac_rfl
+  rw [hr] at h
+  exact h
+
+#eval ("RouteCapacity: effectiveTarget(100, 18) = " ++
+  toString (effectiveTarget 100 18) ++ "; effectiveTarget(10, 18) = " ++
+  toString (effectiveTarget 10 18))
+
+#print axioms effectiveTarget_le_capacity
+#print axioms four_mul_effectiveTarget_le_three_mul_capacity
+#print axioms four_mul_le_sq_add
+#print axioms fit_only_square_lower_bound
+
+end RouteCapacity

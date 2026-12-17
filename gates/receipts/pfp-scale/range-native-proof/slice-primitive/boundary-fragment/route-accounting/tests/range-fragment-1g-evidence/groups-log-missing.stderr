@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w4/rf-1g-final/range-fragment/range-plan.txt sha256=f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+RANGE_FRAG_ADOPT wires count=142
+xsa: error: range-fragment internal: range-fragment resume refused: journal groups log /mnt/nvme1n1/erikg/w4/rf-1g-final/range-fragment/groups.ndjson missing while 142 groups are journaled

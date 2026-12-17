@@ -48,3 +48,5 @@ lean_lib PfpDocAcc
 
 lean_lib PfpGridAlgebra
 lean_lib ChiFirstTouch
+-- Route fixed-grant slot-capacity clamp and fit-only arithmetic obstruction.
+lean_lib RouteCapacity

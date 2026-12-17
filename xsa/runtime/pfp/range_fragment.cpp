@@ -5692,15 +5692,27 @@ static void plan_with_engine(rn::Engine& e, u64 requested_ranges, u64 workers, u
     const u64 jobs = e.emit->plan.jobs.size();
     check(jobs > 0, "route has no jobs");
     const u64 ranges = std::max<u64>(1, std::min<u64>(requested_ranges, jobs));
+    const double t_plan0 = now_s();
     EdgeCache edges(e);
     u64 search_jobs = 0;
     auto bounds = choose_boundaries(e, ranges, edges, search_jobs, -1, -1);
     auto rr = make_ranges(e, ranges, bounds);
+    const double plan_s = now_s() - t_plan0;
     FragPlan p;
     p.n = e.n + 1; p.m = e.m; p.jobs = jobs; p.ranges = ranges;
     p.target = target; p.workers = workers; p.grant = grant; p.cap = cap;
     p.r.assign(rr.begin(), rr.end());
     save_frag_plan(plan_path, p);
+    std::fprintf(stderr,
+        "RANGE_FRAG_PLAN_PHASES plan_s=%.6f edge_jobs=%llu edge_rows=%llu edge_peeks=%llu "
+        "slice_index_builds=%llu slice_index_rows=%llu slice_index_marks=%llu "
+        "slice_index_bytes=%llu jobs=%llu ranges=%llu requested=%llu target=%llu\n",
+        plan_s, (unsigned long long)edges.scans, (unsigned long long)edges.rows,
+        (unsigned long long)edges.last_peeks, (unsigned long long)edges.run_index_builds,
+        (unsigned long long)edges.run_index_rows, (unsigned long long)edges.run_index_marks,
+        (unsigned long long)edges.run_index_bytes, (unsigned long long)jobs,
+        (unsigned long long)ranges, (unsigned long long)requested_ranges,
+        (unsigned long long)target);
     std::fprintf(stderr, "RANGE_FRAG_PLAN n=%llu m=%llu jobs=%llu ranges=%llu requested=%llu target=%llu\n",
                  (unsigned long long)p.n, (unsigned long long)p.m,
                  (unsigned long long)p.jobs, (unsigned long long)p.ranges,
@@ -5892,6 +5904,8 @@ static std::vector<bool> wires_and_replay_with_engine(
         return std::vector<bool>(static_cast<size_t>(K), false);
     }
     const double t_all0 = now_s();
+    double lane_prepare_s = 0, oversize_scan_s = 0, retained_scan_s = 0;
+    double compose_s = 0, replay_s = 0, save_s = 0;
     std::filesystem::create_directories(workdir + "/wires");
     std::filesystem::create_directories(workdir + "/carries");
     std::filesystem::create_directories(workdir + "/fragments");
@@ -5955,6 +5969,7 @@ static std::vector<bool> wires_and_replay_with_engine(
     }
     std::vector<std::unique_ptr<rn::LaneEngine>> lane(nlanes);
     {
+        const double t_prep = now_s();
         std::vector<std::exception_ptr> lerr(nlanes);
         std::vector<std::thread> lpool;
         for (u64 t = 0; t < nlanes; ++t) {
@@ -5967,6 +5982,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         }
         for (auto& th : lpool) th.join();
         for (const auto& ex : lerr) if (ex) std::rethrow_exception(ex);
+        lane_prepare_s = now_s() - t_prep;
     }
     std::vector<u64> lane_used(nlanes, 0);
     std::vector<double> lane_cost(nlanes, 0);
@@ -5987,6 +6003,7 @@ static std::vector<bool> wires_and_replay_with_engine(
     for (u64 g = 0; g < K; ++g)
         if (load[g] > slot_cap) oversize_ids.push_back(g);
     if (!oversize_ids.empty()) {
+        const double t_oversize = now_s();
         std::sort(oversize_ids.begin(), oversize_ids.end(), [&](u64 a, u64 b) {
             if (cost[size_t(a)] != cost[size_t(b)]) return cost[size_t(a)] > cost[size_t(b)];
             return a < b;
@@ -6022,6 +6039,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         check(oversize_count == oversize_ids.size(), "oversize scan accounting");
         for (const auto& w : lane_work) pass1_work.add(w);
         ++batches; ++oversize_batches;
+        oversize_scan_s = now_s() - t_oversize;
     }
 
     while (next_comp < K) {
@@ -6082,6 +6100,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                 lane_used[t] = used_after[t];
                 lane_cost[t] = cost_after[t];
             }
+            const double t_retained_scan = now_s();
             std::vector<std::exception_ptr> errors(nlanes);
             std::vector<SliceWork> lane_work(nlanes);
             std::vector<std::thread> pool;
@@ -6110,11 +6129,13 @@ static std::vector<bool> wires_and_replay_with_engine(
             for (auto& th : pool) th.join();
             for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
             for (const auto& w : lane_work) pass1_work.add(w);
+            retained_scan_s += now_s() - t_retained_scan;
             scan_cursor = end;
             ++batches;
             scanned_this_round = true;
         }
         u64 progressed = 0;
+        const double t_compose = now_s();
         while (next_comp < K && scanned[size_t(next_comp)] &&
                (next_comp == K - 1 || scanned[size_t(next_comp + 1)])) {
             bool end_open = false;
@@ -6125,6 +6146,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             ++next_comp;
             ++progressed;
         }
+        compose_s += now_s() - t_compose;
         std::vector<std::vector<u64>> replay_by_lane(nlanes);
         for (u64 g = 0; g < next_comp; ++g)
             if (composed[size_t(g)] && retained[size_t(g)] && !replayed[size_t(g)])
@@ -6132,6 +6154,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         bool any_replay = false;
         for (auto& v : replay_by_lane) any_replay = any_replay || !v.empty();
         if (any_replay) {
+            const double t_replay = now_s();
             std::vector<std::exception_ptr> errors(nlanes);
             std::vector<u64> lane_rows(nlanes, 0), lane_replayed(nlanes, 0);
             std::mutex replay_mu;
@@ -6201,6 +6224,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                     lane_used[t] = load[size_t(g)];
                 }
             }
+            replay_s += now_s() - t_replay;
         }
         if (!scanned_this_round && progressed == 0) {
             check(next_comp == K, "composer stalled before range scan coverage");
@@ -6286,6 +6310,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         check(oe_expected_valid || unsupported > 0, "one-expansion grid failed without a fallback count");
     }
 #endif
+    const double t_save = now_s();
     for (u64 g = 0; g < K; ++g) {
         save_local_wires(workdir + "/wires/local." + num(g), scans[size_t(g)]);
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
@@ -6295,12 +6320,18 @@ static std::vector<bool> wires_and_replay_with_engine(
     }
     p.r = ranges;
     save_frag_plan(ranges_path, p);
+    save_s = now_s() - t_save;
     const double total_s = now_s() - t_all0;
+    std::fprintf(stderr,
+        "RANGE_FRAG_WIRES_PHASES lane_prepare_s=%.6f oversize_scan_s=%.6f retained_scan_s=%.6f "
+        "compose_s=%.6f replay_s=%.6f save_s=%.6f wires_s=%.6f lanes=%llu ranges=%llu\n",
+        lane_prepare_s, oversize_scan_s, retained_scan_s, compose_s, replay_s, save_s,
+        total_s, (unsigned long long)nlanes, (unsigned long long)K);
     std::fprintf(stderr,
         "RANGE_FRAG_WIRES ranges=%llu runs=%llu fresh=%llu open=%llu wires_s=%.6f lane_prepare_s=%.6f order_calls=%llu order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f\n",
         (unsigned long long)p.ranges, (unsigned long long)composer.run_prefix,
         (unsigned long long)composer.fresh_checks, (unsigned long long)composer.open_checks,
-        total_s, 0.0,
+        total_s, lane_prepare_s,
         (unsigned long long)pass1_work.order_calls,
         (unsigned long long)pass1_work.order_desc,
         (unsigned long long)pass1_work.expand_rows,
@@ -6379,11 +6410,50 @@ static void frag_session(const std::string& raw, const std::string& cols,
     std::fprintf(stderr,
                  "RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld\n",
                  route_wall, route_cpu, maxrss_kib());
+    {
+        const rawview::ProcIo io = rawview::proc_io();
+        const rawview::ProcMem mem = rawview::proc_mem();
+        const auto& ix = *e.ix;
+        std::fprintf(stderr,
+            "RANGE_FRAG_ROUTE_PHASES view_s=%.6f route_s=%.6f root_census_s=%.6f "
+            "root_plan_s=%.6f root_encode_s=%.6f "
+            "refine_s=%.6f refine_decode_s=%.6f refine_encode_s=%.6f refine_space_s=%.6f "
+            "planner_s=%.6f prepare_s=%.6f engine_s=%.6f route_wall_s=%.6f route_cpu_s=%.6f "
+            "refine_parents=%llu refine_steps=%llu refine_splits=%llu refine_unary=%llu "
+            "refine_keep=%llu refine_write_offsets=%llu root_buckets=%llu final_bands=%llu "
+            "max_depth=%llu refined_offsets=%llu root_offsets=%llu census_bytes=%llu "
+            "posting_read_bytes=%llu posting_extent=%llu posting_peak=%llu posting_ram=%llu "
+            "workers=%llu grant=%llu rchar=%llu wchar=%llu syscr=%llu syscw=%llu "
+            "read_bytes=%llu write_bytes=%llu minflt=%llu majflt=%llu inblock=%llu "
+            "oublock=%llu maxrss_kib=%llu pss_anon_kib=%llu pss_file_kib=%llu rss_kib=%llu "
+            "vm_hwm_kib=%llu\n",
+            e.view_s, e.route_build_s, ix.root_census_s,
+            ix.root_plan_s, ix.root_encode_s, ix.refine_s, ix.refine_decode_s,
+            ix.refine_encode_s, ix.refine_space_s, e.planner_s, e.prepare_s, e.total_s,
+            route_wall, route_cpu, (unsigned long long)ix.refine_parents,
+            (unsigned long long)ix.refine_steps, (unsigned long long)ix.refine_splits,
+            (unsigned long long)ix.refine_unary, (unsigned long long)ix.refine_keep,
+            (unsigned long long)ix.refine_write_offsets, (unsigned long long)ix.root_buckets,
+            (unsigned long long)ix.final_bands, (unsigned long long)ix.max_depth_used,
+            (unsigned long long)ix.refined_offsets, (unsigned long long)ix.root_offsets,
+            (unsigned long long)ix.census_bytes, (unsigned long long)ix.posting_read,
+            (unsigned long long)ix.posting_extent, (unsigned long long)ix.posting_peak,
+            (unsigned long long)e.posting_ram, (unsigned long long)workers,
+            (unsigned long long)grant, (unsigned long long)io.rchar,
+            (unsigned long long)io.wchar, (unsigned long long)io.syscr,
+            (unsigned long long)io.syscw, (unsigned long long)io.read_bytes,
+            (unsigned long long)io.write_bytes, (unsigned long long)io.minflt,
+            (unsigned long long)io.majflt, (unsigned long long)io.inblock,
+            (unsigned long long)io.oublock, (unsigned long long)io.maxrss_kib,
+            (unsigned long long)mem.pss_anon, (unsigned long long)mem.pss_file,
+            (unsigned long long)mem.rss, (unsigned long long)mem.vm_hwm);
+    }
     // Ranges whose fragment/chi/context artifacts this session produced while
     // sorting their jobs once for the Wires summary.  A resumed or restarted
     // session starts empty and replays every missing range through the
     // ordinary two-pass path.
     std::vector<bool> produced;
+    double plan_stage_s = 0, wires_stage_s = 0, run_stage_s = 0;
     std::string cmd;
     while (std::getline(std::cin, cmd)) {
         std::istringstream in(cmd);
@@ -6394,7 +6464,9 @@ static void frag_session(const std::string& raw, const std::string& cols,
             u64 ranges = 0;
             in >> ranges;
             check(!in.fail() && ranges >= 1, "fragment session plan ranges");
+            const double tp0 = now_s();
             plan_with_engine(e, ranges, workers, grant, cap, target, plan_path);
+            plan_stage_s += now_s() - tp0;
             session_stage("plan");
         } else if (op == "wires") {
             FragPlan p = load_frag_plan(plan_path);
@@ -6402,8 +6474,10 @@ static void frag_session(const std::string& raw, const std::string& cols,
                   "fragment wires geometry differs from plan");
             std::filesystem::create_directories(workdir + "/wires");
             std::filesystem::create_directories(workdir + "/carries");
+            const double tw0 = now_s();
             produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
                 cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path);
+            wires_stage_s += now_s() - tw0;
             session_stage("wires");
         } else if (op == "run") {
             std::vector<u64> ids;
@@ -6429,11 +6503,13 @@ static void frag_session(const std::string& raw, const std::string& cols,
                     std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi-carry");
                 if (!have) todo.push_back(g);
             }
+            const double tr0 = now_s();
             if (!todo.empty())
                 emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
                                         workdir, xsa_finish_path, xsa_path, todo);
             else
                 std::fprintf(stderr, "RANGE_FRAG_RUN ranges=0 adopted_retained=%zu\n", ids.size());
+            run_stage_s += now_s() - tr0;
             session_stage("run");
         } else if (op == "quit") {
             break;
@@ -6441,6 +6517,9 @@ static void frag_session(const std::string& raw, const std::string& cols,
             check(false, "fragment session unknown command " + op);
         }
     }
+    std::fprintf(stderr,
+                 "RANGE_FRAG_SESSION_PHASES plan_s=%.6f wires_s=%.6f run_s=%.6f session_wall_s=%.6f\n",
+                 plan_stage_s, wires_stage_s, run_stage_s, now_s() - route_t0);
 }
 
 static void frag_assemble(const std::string& cols, u64 grant, u64 lanes,
@@ -6457,9 +6536,14 @@ static void frag_assemble(const std::string& cols, u64 grant, u64 lanes,
         chi_paths.push_back(workdir + "/full/range." + num(g) + "/chi");
     }
     AssemblyProfile prof;
+    const double t_assemble = now_s();
     write_full_container(out_path, codes, sa_stride, p.n, paths, chi_paths,
                          workdir + "/chi-union", grant, trailer_path, int(lanes), prof);
+    const double assemble_s = now_s() - t_assemble;
     print_assembly_profile(prof);
+    std::fprintf(stderr, "RANGE_FRAG_ASSEMBLE_PHASES assemble_s=%.6f ranges=%llu bytes=%llu\n",
+                 assemble_s, (unsigned long long)p.ranges,
+                 (unsigned long long)std::filesystem::file_size(out_path));
     std::fprintf(stderr, "RANGE_FRAG_ASSEMBLE ranges=%llu bytes=%llu\n",
                  (unsigned long long)p.ranges,
                  (unsigned long long)std::filesystem::file_size(out_path));

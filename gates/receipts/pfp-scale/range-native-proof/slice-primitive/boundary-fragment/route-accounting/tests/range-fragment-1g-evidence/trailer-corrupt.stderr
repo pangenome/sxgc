@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w4/rf-1g-final/range-fragment/range-plan.txt sha256=f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+RANGE_FRAG_ADOPT wires count=142
+RANGE_FRAG_ADOPT groups count=142 (validated)
+xsa: error: range-fragment internal: range-fragment resume refused: trailer /mnt/nvme1n1/erikg/w4/rf-1g-final/range-fragment/trailer SHA-256 changed (journal 20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6, disk 68aef1be88a6f0730e1aa7971035ecb443313c947e88aea3659b4d6cc4b8a0d2)
