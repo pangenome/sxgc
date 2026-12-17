@@ -1,0 +1,4 @@
+run	wall_s	user_s	sys_s	maxrss_kib	helper_s	load_avg_1m
+default	20.817470	237.24	8.60	2977856	17.830594	9.04
+gated	21.676851	223.76	8.53	2966880	18.759229	11.67
+gated-after	-	-	-	-	-	13.24

@@ -77,9 +77,13 @@ def check_work(root, gated):
         assert f["primary_wires"] == str(GROUPS), f
         for key in ("run_seam_calls", "run_position_reads", "run_lce_calls",
                     "run_prev_lcp_calls", "homog_tie_endpoint_successor_probes",
-                    "homog_tie_second_tail_probes"):
+                    "homog_tie_second_tail_probes", "run_seam_slot_cached",
+                    "sweep_witness_raises", "exact_desc", "exact_mass"):
             assert key in f, (key, f)
         assert int(f["homog_tie_endpoint_successor_probes"]) > 0, f
+        assert int(f["run_seam_slot_cached"]) > 0, f
+        assert int(f["sweep_witness_raises"]) > 0, f
+        assert f["exact_desc"] == "0" and f["exact_mass"] == "0", f
         wires = [line for line in stages.splitlines()
                  if line.startswith("RANGE_FRAG_WIRES ")]
         assert len(wires) == 1, wires

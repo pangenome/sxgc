@@ -1,0 +1,2 @@
+ONE_EXPANSION_EXACT_PASS pin=da91df56193d2c4d size=275008 groups=2 checked=1 unsupported=1 exact_jobs=1 exact_desc=20000 fallback="ONE_EXPANSION_GRID_FALLBACK ranges=2 unsupported=1 exact_jobs=1 exact_desc=20000 exact_mass=20000 source=Wires"
+ONE_EXPANSION_PRIMARY_PASS pin=da91df56193d2c4d size=275008 primary_wires=2 expand_rows=0 default_off_clean=1 fallback="none"
