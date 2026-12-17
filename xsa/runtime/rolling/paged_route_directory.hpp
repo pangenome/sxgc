@@ -557,5 +557,53 @@ class PagedRouteDirectory {
   return s;
  }
 };
+
+// Bounded-window RowsFloor capacity credits (W22). When the immutable
+// directory and one shared plan are active the flat Band/Layout vectors have
+// been released; the floor charges the declared bounded directory page window
+// plus explicit shared-plan cache/tail credits instead. Every term is checked
+// 128-bit arithmetic; an overflowing term or a declared directory credit above
+// the bounded window refuses explicitly as kind=capacity_credit.
+struct CapacityCredits {
+ U directory_window = 0, shared_plan_cache = 0, shared_plan_tail = 0, total = 0;
+};
+inline U capacity_credit_mul(U a, U b, const char* term) {
+ const Big p = Big(a) * Big(b);
+ if (p > Big(UINT64_MAX)) {
+  char s[192]; std::snprintf(s, sizeof s, "term=%s a=%" PRIu64 " b=%" PRIu64, term, a, b);
+  refuse_directory("capacity_credit", s);
+ }
+ return U(p);
+}
+inline U capacity_credit_add(U a, U b, const char* term) {
+ if (a > UINT64_MAX - b) {
+  char s[192]; std::snprintf(s, sizeof s, "term=%s a=%" PRIu64 " b=%" PRIu64, term, a, b);
+  refuse_directory("capacity_credit", s);
+ }
+ return a + b;
+}
+inline CapacityCredits bounded_capacity_credits(const PagedRouteDirectory& d,
+                                                U plan_job_bytes, U tail_record_bytes) {
+ const U required = capacity_credit_mul(d.page_bytes(), d.cache_pages(), "directory_window");
+ if (d.credit_bytes() < required) {
+  char s[224]; std::snprintf(s, sizeof s, "term=directory_window declared=%" PRIu64 " required=%" PRIu64,
+                             d.credit_bytes(), required);
+  refuse_directory("directory_credit", s);
+ }
+ if (d.credit_bytes() > required) {
+  char s[224]; std::snprintf(s, sizeof s, "term=directory_window over_credit=1 declared=%" PRIu64 " bounded=%" PRIu64,
+                             d.credit_bytes(), required);
+  refuse_directory("capacity_credit", s);
+ }
+ if (!plan_job_bytes || !tail_record_bytes) refuse_directory("capacity_credit", "term=shared_plan zero_record_bytes");
+ const U pages = d.page_count() < d.cache_pages() ? d.page_count() : d.cache_pages();
+ CapacityCredits c;
+ c.directory_window = capacity_credit_mul(pages, d.page_bytes(), "directory_window_charged");
+ c.shared_plan_cache = capacity_credit_mul(d.plan_cache_jobs(), plan_job_bytes, "shared_plan_cache");
+ c.shared_plan_tail = capacity_credit_mul(U(1), tail_record_bytes, "shared_plan_tail");
+ c.total = capacity_credit_add(capacity_credit_add(c.directory_window, c.shared_plan_cache, "bounded_total"),
+                               c.shared_plan_tail, "bounded_total");
+ return c;
+}
 }
 #endif

@@ -2251,7 +2251,11 @@ int main(int argc,char** argv) try {
         }
     }
     U posting_ram=ix.resident.charge(ix.wire);
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+    const auto half_wave=Emit::RowsFloor(view,ix,t,m).bytes(half,t);
+#else
     const auto half_wave=Emit::RowsFloor(view,t,ix.band_capacity(),ix.layout_capacity(),m).bytes(half,t);
+#endif
     bool buckets=!witness_budget_path.empty() && chi_witness::select(n+1,grant,route64::narrow(half_wave));
     U witness_bytes=chi_witness::reservation(n+1,buckets);
     // Reserve the selected witness placement workspace before the EF spool.

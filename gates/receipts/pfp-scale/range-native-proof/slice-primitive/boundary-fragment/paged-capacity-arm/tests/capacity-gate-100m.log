@@ -1,0 +1,1 @@
+PASS paged capacity arm gate: arms=8 checks=8 plan_sha=84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2 off_slots=19426718 on_slots=19418993 credits=553032 flat_metadata=181936 gain_slots=19428712 gain_credits=86160

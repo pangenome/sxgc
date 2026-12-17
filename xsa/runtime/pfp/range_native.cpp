@@ -544,8 +544,12 @@ struct Engine {
         emit = std::make_unique<Emit>(*ix);
         emit->plan.local_passes = true;
         posting_ram = ix->resident.charge(ix->wire);
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+        const auto half_wave = Emit::RowsFloor(*view, *ix, workers, m).bytes(half, workers);
+#else
         const auto half_wave = Emit::RowsFloor(*view, workers, ix->band_capacity(),
                                                ix->layout_capacity(), m).bytes(half, workers);
+#endif
         if (half_wave + posting_ram > grant) { ix->resident.spill(ix->fd); posting_ram = 0; }
         emit->prepare(slots, grant, true, false, posting_ram, nullptr);
         plan_slots = emit->slots;
@@ -584,14 +588,30 @@ struct Engine {
             ix->shared_plan_jobs = ix->shared_plan ? ix->shared_plan->count : 0;
             ix->shared_plan_resident_bytes = ix->shared_plan ? ix->shared_plan->resident_bytes() : 0;
             ix->shared_plan_from_bands = ix->shared_plan ? ix->shared_plan->from_bands : false;
+            const U cache_credit = route64::paged::capacity_credit_mul(
+                dcfg.plan_cache_jobs, U(sizeof(finiteemit::Job)), "shared_plan_cache");
+            if (ix->shared_plan_resident_bytes > cache_credit) {
+                char msg[224]; std::snprintf(msg, sizeof msg,
+                    "term=shared_plan_cache resident=%" PRIu64 " credit=%" PRIu64,
+                    (unsigned long)ix->shared_plan_resident_bytes,
+                    (unsigned long)cache_credit);
+                route64::paged::refuse_directory("capacity_credit", msg);
+            }
+            const U plan_tail_bytes = ix->shared_plan && !ix->shared_plan->from_bands &&
+                ix->shared_plan->count > ix->shared_plan->prefix.size()
+                ? route64::narrow(route64::Big(ix->shared_plan->count - ix->shared_plan->prefix.size()) * sizeof(finiteemit::Job))
+                : U(0);
             std::fprintf(stderr,
                 "RANGE_NATIVE_SHARED_PLAN mode=immutable source=%s jobs=%" PRIu64 " resident_bytes=%" PRIu64
-                " plan_cache_jobs=%" PRIu64 " slots=%" PRIu64 " scans=%" PRIu64 " exact=%" PRIu64
+                " plan_cache_jobs=%" PRIu64 " plan_cache_credit=%" PRIu64 " plan_tail_credit=%" PRIu64
+                " plan_tail_bytes=%" PRIu64 " slots=%" PRIu64 " scans=%" PRIu64 " exact=%" PRIu64
                 " decodes=%" PRIu64 " publishes=1 publish_s=%.6f\n",
                 (ix->shared_plan && ix->shared_plan->from_bands) ? "fit_only_bands" : "refined_jobs",
                 (unsigned long)ix->shared_plan_jobs,
                 (unsigned long)ix->shared_plan_resident_bytes,
-                (unsigned long)dcfg.plan_cache_jobs, (unsigned long)plan_slots,
+                (unsigned long)dcfg.plan_cache_jobs, (unsigned long)cache_credit,
+                (unsigned long)sizeof(finiteemit::Job), (unsigned long)plan_tail_bytes,
+                (unsigned long)plan_slots,
                 (unsigned long)emit->plan.scans, (unsigned long)emit->plan.exact,
                 (unsigned long)emit->plan.decodes, omp_get_wtime() - tpub);
         }
