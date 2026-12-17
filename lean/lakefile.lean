@@ -45,3 +45,6 @@ lean_lib PfpEnd
 
 -- m20's document accumulator: the DocAcc merge laws and `dtop` correctness.
 lean_lib PfpDocAcc
+
+lean_lib PfpGridAlgebra
+lean_lib ChiFirstTouch

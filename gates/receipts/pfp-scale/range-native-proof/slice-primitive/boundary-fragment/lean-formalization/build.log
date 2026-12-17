@@ -1,0 +1,47 @@
+Lake version 5.0.0-src+6be762c (Lean version 4.37.1)
+Lean (version 4.37.1, x86_64-unknown-linux-gnu, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)
+✔ [5/12] Built PfpRunConcat (397ms)
+ℹ [7/12] Built ChiFirstTouch (884ms)
+info: ChiFirstTouch.lean:323:0: 'ChiFirstTouch.bind_assoc' depends on axioms: [propext]
+info: ChiFirstTouch.lean:324:0: 'ChiFirstTouch.zero_reset' depends on axioms: [propext]
+info: ChiFirstTouch.lean:325:0: 'ChiFirstTouch.clamp_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:326:0: 'ChiFirstTouch.zero_never_emits' depends on axioms: [propext]
+info: ChiFirstTouch.lean:327:0: 'ChiFirstTouch.sweep_append' depends on axioms: [propext, Quot.sound]
+info: ChiFirstTouch.lean:328:0: 'ChiFirstTouch.track_correct' depends on axioms: [propext]
+info: ChiFirstTouch.lean:329:0: 'ChiFirstTouch.resolve_prepend' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:330:0: 'ChiFirstTouch.first_touch' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:331:0: 'ChiFirstTouch.sweep_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:332:0: 'ChiFirstTouch.first_touch_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:333:0: 'ChiFirstTouch.deferred_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:334:0: 'ChiFirstTouch.bind_equivalent' does not depend on any axioms
+info: ChiFirstTouch.lean:335:0: 'ChiFirstTouch.segments_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:336:0: 'ChiFirstTouch.finish_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:337:0: 'ChiFirstTouch.columns_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChiFirstTouch.lean:338:0: 'ChiFirstTouch.m3_cold_ne_hot' depends on axioms: [propext]
+info: ChiFirstTouch.lean:339:0: 'ChiFirstTouch.zero_retains_payload' does not depend on any axioms
+info: ChiFirstTouch.lean:340:0: 'ChiFirstTouch.duplicate_zero_witness' does not depend on any axioms
+ℹ [10/12] Built PfpGridAlgebra (592ms)
+info: PfpGridAlgebra.lean:286:0: 'PfpGridAlgebra.join_runs' does not depend on any axioms
+info: PfpGridAlgebra.lean:287:0: 'PfpGridAlgebra.join_edges' does not depend on any axioms
+info: PfpGridAlgebra.lean:288:0: 'PfpGridAlgebra.project_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:289:0: 'PfpGridAlgebra.grid_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:290:0: 'PfpGridAlgebra.empty_concat' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:291:0: 'PfpGridAlgebra.concat_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:292:0: 'PfpGridAlgebra.concat_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:293:0: 'PfpGridAlgebra.closed_next' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:294:0: 'PfpGridAlgebra.closed_last' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:295:0: 'PfpGridAlgebra.ends_length' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:296:0: 'PfpGridAlgebra.ends_append' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:297:0: 'PfpGridAlgebra.ends_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:298:0: 'PfpGridAlgebra.closed_le' does not depend on any axioms
+info: PfpGridAlgebra.lean:299:0: 'PfpGridAlgebra.sum_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:300:0: 'PfpGridAlgebra.base_cons' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:301:0: 'PfpGridAlgebra.local_closed_end' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:302:0: 'PfpGridAlgebra.numbers_eq' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:303:0: 'PfpGridAlgebra.ownership_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:304:0: 'PfpGridAlgebra.sample_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:305:0: 'PfpGridAlgebra.sampled_end' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:306:0: 'PfpGridAlgebra.samples_eq' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:307:0: 'PfpGridAlgebra.stride_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:308:0: 'PfpGridAlgebra.continued_demo' does not depend on any axioms
+Build completed successfully (12 jobs).
