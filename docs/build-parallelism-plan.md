@@ -1,6 +1,6 @@
 # SXGC build parallelism workstream
 
-**Status:** M1 and M2 accepted; default-route promotion merged. One workstream:
+**Status:** M1, M2, M3 and default-route promotion merged; M4 next. One workstream:
 make the one `xsa build` range-native path Pile-ready in parallelism and memory.
 Ordinary `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX` now defaults to PFP
 and the compiled boundary-fragment range-native executor, with no `--pfp` or
@@ -52,8 +52,8 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    vectors. Full 10 GB three-stage pipeline not rerun in M2; stage exact and
    full 100 MB/1 GB gates pass. Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.
-3. **M3 - collapse duplicate row work and raise occupancy (DONE, branch
-   receipt).** Default route is now PFP range-native (commit `60af1709`,
+3. **M3 - collapse duplicate row work and raise occupancy (DONE, merged
+   `8fc3accb`).** Default route is now PFP range-native (commit `60af1709`,
    default-route receipt): 100 MB no-flag exact `ee8d83b1...` in 29.41 s (vs
    107.06 s legacy opt-out); 1 GB no-flag exact `5aa10bac...` in 355.59 s.
    M3 proves exact chi needs the carried sweep state plus the ordered per-run
