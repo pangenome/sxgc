@@ -1,0 +1,167 @@
+{
+  "lane": "W24 gated construction-time paged Route metadata prototype",
+  "base_commit": "ab2f61a65879e8698c87d44295611dbbacd0e3fb",
+  "compile_gate": "XSA_BUILD_PAGED_ROUTE_DIRECTORY=1 -> -DPFP_PAGED_ROUTE_DIRECTORY for pfp_rows/range_native/range_fragment",
+  "runtime_gate": "PFP_PAGED_ROUTE_DIRECTORY=1 (0/unset default; default-compiled binary ignores all controls)",
+  "private_controls": {
+    "PFP_ROUTE_CONSTRUCTION_PAGES": "1..64 default 8 (construction page window)",
+    "PFP_ROUTE_CONSTRUCTION_CREDIT": "bytes; default pages*page_bytes; refused if under/over",
+    "PFP_ROUTE_CONSTRUCTION_WORK_CREDIT": "bytes; default bounded active work; refused if under/over",
+    "PFP_ROUTE_CONSTRUCTION_FRONTIER": "1..65536 frames default 1024; explicit frontier_credit refusal"
+  },
+  "format": {
+    "magic": "XRCONS01",
+    "version": 1,
+    "page_magic": "XRCONP01",
+    "page_bands": 64,
+    "dir_band_bytes": 48,
+    "dir_layout_bytes": 80,
+    "header_bytes": 4096,
+    "page_bytes_team64": 331776,
+    "page_bytes_team16": 86016,
+    "regions": "input | frontier (reserved stack) | output (lexical append)",
+    "records": "same DirBand/DirLayout encoding and band-major payload layout as W21 directory",
+    "fd": "one fd (mkstemp/unlink or named exact), pread/pwrite; fd_used=1 fd_peak=1",
+    "checks": "header magic/version/checksum/geometry; per-page magic/region/index/geometry/checksum; direct verify_all input+output digests; checked 128-bit cons_mul/cons_add overflow refusals"
+  },
+  "default_contract": "unchanged: gate off/default binary emit no PFP_ROUTE_CONSTRUCTION/PFP_ROUTE_DIRECTORY lines; flat path, plan bytes, logical fields, capacity/slots and full pins exact",
+  "exact_pins": {
+    "100m_full": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "groups": 16,
+      "gate_off_on_default": "exact",
+      "plan_sha_off_on_default": "918c3ea90ad3b64271e60b81843aaa3d804f0d791a757f605a175c2e343c6c61",
+      "directory_digest": "08ba15f46d4899b1"
+    },
+    "1g_full": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "groups": 142,
+      "gate_off_on_default": "exact",
+      "plan_sha_off_on_default": "f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2",
+      "directory_digest": "6e5da91b5e714d63"
+    },
+    "10g_plan_1g": {
+      "plan_sha": "cf97a5b064fc14acf190ecc78f83a1e00a28e502b483488308e311becd12c22f",
+      "slots": 18191360,
+      "slots_w22_bounded": 18191360,
+      "slots_w21_off": 18129124,
+      "target": 13682832,
+      "final_bands": 1247,
+      "max_depth": 109,
+      "refined_offsets": 12773300016,
+      "posting_peak": 14174441152
+    },
+    "10g_plan_4g": {
+      "plan_sha": "ac0f172316b9b6d4f89a03c6bf2008152bb587fb1e21f1efc98340fec7c9d6ec",
+      "slots": 75560911,
+      "slots_w22_bounded": 75560911,
+      "slots_w21_off": 75571776,
+      "target": 56696711,
+      "final_bands": 260,
+      "max_depth": 22,
+      "refined_offsets": 4968877554,
+      "posting_peak": 11885175976
+    }
+  },
+  "construction_gate_100m": {
+    "arms": 19,
+    "checks": 19,
+    "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+    "on": {
+      "bands_in": "103",
+      "bands_out": "137",
+      "pages_in": "2",
+      "pages_out": "3",
+      "page_bytes": "86016",
+      "file_extent_bytes": "1810432",
+      "touched_bytes": "520192",
+      "cache_pages": "8",
+      "window_credit_bytes": "688128",
+      "work_credit_bytes": "581680",
+      "bounded_floor_bytes": "1350016",
+      "frontier_peak": "12",
+      "lookups": "507",
+      "page_hits": "501",
+      "page_loads": "2",
+      "evictions": "0",
+      "page_read_bytes": "172032",
+      "page_write_bytes": "516096",
+      "max_cached_pages": "6",
+      "cached_peak_bytes": "516096",
+      "output_digest": "fd0f1afe5f245233"
+    },
+    "cpages_1": {
+      "cache_pages": "1",
+      "window_credit_bytes": "86016",
+      "bounded_floor_bytes": "747904",
+      "page_loads": "283",
+      "evictions": "286",
+      "page_read_bytes": "24342528",
+      "page_write_bytes": "13762560",
+      "output_digest": "fd0f1afe5f245233"
+    },
+    "cpages_2": {
+      "cache_pages": "2",
+      "window_credit_bytes": "172032",
+      "bounded_floor_bytes": "833920",
+      "page_loads": "33",
+      "evictions": "35",
+      "output_digest": "fd0f1afe5f245233"
+    },
+    "cpages_16": {
+      "cache_pages": "16",
+      "window_credit_bytes": "1376256",
+      "bounded_floor_bytes": "2038144",
+      "page_loads": "2",
+      "evictions": "0",
+      "output_digest": "fd0f1afe5f245233"
+    },
+    "refusals": [
+      "refuse-pages-0",
+      "refuse-pages-65",
+      "refuse-pages-invalid",
+      "refuse-credit-0",
+      "refuse-work-0",
+      "refuse-frontier-0",
+      "refuse-frontier-over",
+      "refuse-credit-under",
+      "refuse-credit-over",
+      "refuse-work-under",
+      "refuse-work-over",
+      "refuse-frontier"
+    ]
+  },
+  "construction_10g_metrics": [
+    "arm\tgrant_per_lane\tplan_sha\tslots_final\ttarget\tfinal_bands\tmax_depth\trefined_offsets\tposting_peak\tbands_in\tbands_out\tpages_in\tpages_frontier_reserved\tpages_out\tpage_bytes\tfile_extent_bytes\ttouched_bytes\tcache_pages\twindow_credit_bytes\twork_credit_bytes\tbounded_floor_bytes\tfrontier_peak\tlookups\tpage_hits\tpage_loads\tevictions\tpage_read_bytes\tpage_write_bytes\tpages_written\tmax_cached_pages\tcached_peak_bytes\tpinned_peak_bytes\tpeak_route_floor_bytes\tpeak_route_floor_flat_ref\tpublish_s\tplan_builds\tplan_adopts\toutput_digest\twall_s\troute_wall_s\trefine_s\tplan_s\tmaxrss_kib\tpss_anon_kib\tpss_file_kib\tsampled_rss_kib\twrite_bytes\tload_start\tload_end",
+    "g1G\t1073741824\tcf97a5b064fc14acf190ecc78f83a1e00a28e502b483488308e311becd12c22f\t18191360\t13682832\t1247\t109\t12773300016\t14174441152\t454\t1247\t8\t16\t20\t331776\t14602240\t9957376\t8\t2654208\t2265136\t5204224\t111\t5546\t5496\t28\t42\t9289728\t9953280\t30\t8\t2654208\t0\t5239424\t13971888\t0.024088\t1\t0\t9d2537482f40bec9\t263.86\t207.521020\t163.339561\t30.315414\t22544300\t272176\t22403679\t22656500\t31217405952\t50.48 62.66 46.29 6/6056 3040148\t75.06 67.38 52.10 3/6018 3042378",
+    "g4G\t4294967296\tac0f172316b9b6d4f89a03c6bf2008152bb587fb1e21f1efc98340fec7c9d6ec\t75560911\t56696711\t260\t22\t4968877554\t11885175976\t177\t260\t3\t16\t5\t331776\t7966720\t2990080\t8\t2654208\t2265136\t5204224\t21\t1021\t1011\t4\t2\t1327104\t2985984\t9\t8\t2654208\t0\t5209984\t2714176\t0.079491\t1\t0\t96ff62b2619d6c09\t162.15\t98.951483\t54.962566\t37.427746\t22427712\t127668\t22403775\t22514344\t24056061952\t75.06 67.38 52.10 3/6018 3042378\t71.26 67.18 54.34 67/6036 3043564"
+  ],
+  "sizing": [
+    "CONS_SIZING bands=1247 team=64 pages_out=20 page_bytes=331776 file_extent_bytes=11948032 touched_bytes=6639616 flat_metadata_bytes=6444496 cache_pages=8 window_credit_bytes=2654208 work_credit_bytes=2265136 bounded_floor_bytes=4919344 saved_vs_flat=3790288 window_ratio=0.4119",
+    "CONS_SIZING bands=6210 team=64 pages_out=98 page_bytes=331776 file_extent_bytes=37826560 touched_bytes=32518144 flat_metadata_bytes=32093280 cache_pages=8 window_credit_bytes=2654208 work_credit_bytes=2265136 bounded_floor_bytes=4919344 saved_vs_flat=29439072 window_ratio=0.0827",
+    "CONS_SIZING bands=12420 team=64 pages_out=195 page_bytes=331776 file_extent_bytes=70008832 touched_bytes=64700416 flat_metadata_bytes=64186560 cache_pages=8 window_credit_bytes=2654208 work_credit_bytes=2265136 bounded_floor_bytes=4919344 saved_vs_flat=61532352 window_ratio=0.0414",
+    "CONS_SIZING bands=162696 team=64 pages_out=2543 page_bytes=331776 file_extent_bytes=849018880 touched_bytes=843710464 flat_metadata_bytes=840812928 cache_pages=8 window_credit_bytes=2654208 work_credit_bytes=2265136 bounded_floor_bytes=4919344 saved_vs_flat=838158720 window_ratio=0.0032"
+  ],
+  "compat": {
+    "w21_gate": "PASS arms=17 checks=17 digest=04c2982174a58478 flat=181936",
+    "w22_gate": "PASS arms=7 checks=7 off_slots=19426718 on_slots=19418993"
+  },
+  "lean": {
+    "file": "lean/PagedRouteDirectory.lean",
+    "new_theorems": [
+      "construction_credit_sum",
+      "construction_credit_refuses_shortfall",
+      "construction_work_refuses_shortfall",
+      "construction_frontier_push_bound"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "host_note": "10 GB ladder ran on CPUs 64-127 while an independent W23 100 GB plan-only job (task pinned 0-63) ran concurrently; load_start/end recorded per arm. Timings are indicative, not a controlled comparison; exact plan bytes/SHAs/logical fields are the deterministic result.",
+  "limits": "Serial Route refinement path only; PFP_PARALLEL_ROUTE_REFINE/lookahead falls back to flat path. No 100 GB plan/full run; Pile not run; no one-day/Pile performance claim."
+}

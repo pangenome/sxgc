@@ -1,0 +1,534 @@
+{
+  "arms": {
+    "gate-off": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "radix": {
+        "w": "13",
+        "buckets": "21113",
+        "ranges": "137",
+        "max_bucket": "1038338",
+        "depth_passes": "12",
+        "dictionary": "2689467",
+        "census_bytes": "221594042",
+        "refined_offsets": "30725011",
+        "census_posting_bytes": "32218464",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "13",
+        "multiword_buckets": "1",
+        "target": "1048576",
+        "grant": "1073741824"
+      }
+    },
+    "gate-on": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "construction": {
+        "phase": "final",
+        "version": "1",
+        "magic": "XRCONS01",
+        "bands_in": "103",
+        "bands_out": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages_in": "2",
+        "pages_frontier": "16",
+        "pages_out": "3",
+        "page_bytes": "86016",
+        "payload_bytes": "84992",
+        "file_extent_bytes": "1810432",
+        "touched_bytes": "520192",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "window_credit_bytes": "688128",
+        "work_credit_bytes": "581680",
+        "work_required_bytes": "581680",
+        "frontier_reserved": "1024",
+        "frontier_peak": "12",
+        "lookups": "507",
+        "page_hits": "501",
+        "page_loads": "2",
+        "evictions": "0",
+        "page_read_bytes": "172032",
+        "page_write_bytes": "516096",
+        "pages_written": "6",
+        "max_cached_pages": "6",
+        "cached_peak_bytes": "516096",
+        "pinned_peak_bytes": "0",
+        "fd_used": "1",
+        "fd_peak": "1",
+        "input_digest": "19526020ab0c234c",
+        "output_digest": "fd0f1afe5f245233",
+        "bounded_floor_bytes": "1350016",
+        "lexical_order": "1"
+      },
+      "publish": {
+        "phase": "publish",
+        "version": "1",
+        "magic": "XRPAGED1",
+        "bands": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_band_bytes": "6576",
+        "flat_layout_bytes": "175360",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "plan_cache_jobs": "4096",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "digest": "04c2982174a58478",
+        "lexical_order": "1",
+        "publish_s": "0.001230",
+        "released_bytes": "181936"
+      },
+      "final": {
+        "phase": "final",
+        "version": "1",
+        "bands": "137",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "lookups": "456",
+        "page_hits": "453",
+        "page_loads": "3",
+        "evictions": "0",
+        "page_read_bytes": "258048",
+        "max_cached_pages": "3",
+        "pinned_peak_bytes": "258048",
+        "verify_pages": "0",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "plan_builds": "1",
+        "plan_adopts": "0",
+        "plan_jobs": "137",
+        "plan_resident_bytes": "0",
+        "plan_from_bands": "1",
+        "digest": "04c2982174a58478"
+      },
+      "shared_plan": {
+        "mode": "immutable",
+        "source": "fit_only_bands",
+        "jobs": "137",
+        "resident_bytes": "0",
+        "plan_cache_jobs": "4096",
+        "plan_cache_credit": "294912",
+        "plan_tail_credit": "72",
+        "plan_tail_bytes": "0",
+        "slots": "19418993",
+        "scans": "0",
+        "exact": "0",
+        "decodes": "95434516",
+        "publishes": "1",
+        "publish_s": "0.000001"
+      },
+      "route_floor": {
+        "phase": "route",
+        "anonymous_bytes": "1351424",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "histogram": "65792",
+        "extent_map": "1408",
+        "encoder_decode": "8416",
+        "grant": "1073741824",
+        "construction_window": "688128",
+        "construction_working": "581680"
+      },
+      "radix": {
+        "w": "13",
+        "buckets": "21113",
+        "ranges": "137",
+        "max_bucket": "1038338",
+        "depth_passes": "12",
+        "dictionary": "2689467",
+        "census_bytes": "221594042",
+        "refined_offsets": "30725011",
+        "census_posting_bytes": "32218464",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "13",
+        "multiword_buckets": "1",
+        "target": "1048576",
+        "grant": "1073741824"
+      }
+    },
+    "cpages-1": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "construction": {
+        "phase": "final",
+        "version": "1",
+        "magic": "XRCONS01",
+        "bands_in": "103",
+        "bands_out": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages_in": "2",
+        "pages_frontier": "16",
+        "pages_out": "3",
+        "page_bytes": "86016",
+        "payload_bytes": "84992",
+        "file_extent_bytes": "1810432",
+        "touched_bytes": "520192",
+        "cache_pages": "1",
+        "credit_bytes": "86016",
+        "window_credit_bytes": "86016",
+        "work_credit_bytes": "581680",
+        "work_required_bytes": "581680",
+        "frontier_reserved": "1024",
+        "frontier_peak": "12",
+        "lookups": "507",
+        "page_hits": "220",
+        "page_loads": "283",
+        "evictions": "286",
+        "page_read_bytes": "24342528",
+        "page_write_bytes": "13762560",
+        "pages_written": "160",
+        "max_cached_pages": "1",
+        "cached_peak_bytes": "86016",
+        "pinned_peak_bytes": "0",
+        "fd_used": "1",
+        "fd_peak": "1",
+        "input_digest": "19526020ab0c234c",
+        "output_digest": "fd0f1afe5f245233",
+        "bounded_floor_bytes": "747904",
+        "lexical_order": "1"
+      },
+      "publish": {
+        "phase": "publish",
+        "version": "1",
+        "magic": "XRPAGED1",
+        "bands": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_band_bytes": "6576",
+        "flat_layout_bytes": "175360",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "plan_cache_jobs": "4096",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "digest": "04c2982174a58478",
+        "lexical_order": "1",
+        "publish_s": "0.001496",
+        "released_bytes": "181936"
+      },
+      "route_floor": {
+        "phase": "route",
+        "anonymous_bytes": "749312",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "histogram": "65792",
+        "extent_map": "1408",
+        "encoder_decode": "8416",
+        "grant": "1073741824",
+        "construction_window": "86016",
+        "construction_working": "581680"
+      }
+    },
+    "cpages-2": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "construction": {
+        "phase": "final",
+        "version": "1",
+        "magic": "XRCONS01",
+        "bands_in": "103",
+        "bands_out": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages_in": "2",
+        "pages_frontier": "16",
+        "pages_out": "3",
+        "page_bytes": "86016",
+        "payload_bytes": "84992",
+        "file_extent_bytes": "1810432",
+        "touched_bytes": "520192",
+        "cache_pages": "2",
+        "credit_bytes": "172032",
+        "window_credit_bytes": "172032",
+        "work_credit_bytes": "581680",
+        "work_required_bytes": "581680",
+        "frontier_reserved": "1024",
+        "frontier_peak": "12",
+        "lookups": "507",
+        "page_hits": "470",
+        "page_loads": "33",
+        "evictions": "35",
+        "page_read_bytes": "2838528",
+        "page_write_bytes": "2064384",
+        "pages_written": "24",
+        "max_cached_pages": "2",
+        "cached_peak_bytes": "172032",
+        "pinned_peak_bytes": "0",
+        "fd_used": "1",
+        "fd_peak": "1",
+        "input_digest": "19526020ab0c234c",
+        "output_digest": "fd0f1afe5f245233",
+        "bounded_floor_bytes": "833920",
+        "lexical_order": "1"
+      },
+      "publish": {
+        "phase": "publish",
+        "version": "1",
+        "magic": "XRPAGED1",
+        "bands": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_band_bytes": "6576",
+        "flat_layout_bytes": "175360",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "plan_cache_jobs": "4096",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "digest": "04c2982174a58478",
+        "lexical_order": "1",
+        "publish_s": "0.001663",
+        "released_bytes": "181936"
+      },
+      "route_floor": {
+        "phase": "route",
+        "anonymous_bytes": "835328",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "histogram": "65792",
+        "extent_map": "1408",
+        "encoder_decode": "8416",
+        "grant": "1073741824",
+        "construction_window": "172032",
+        "construction_working": "581680"
+      }
+    },
+    "cpages-16": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "construction": {
+        "phase": "final",
+        "version": "1",
+        "magic": "XRCONS01",
+        "bands_in": "103",
+        "bands_out": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages_in": "2",
+        "pages_frontier": "16",
+        "pages_out": "3",
+        "page_bytes": "86016",
+        "payload_bytes": "84992",
+        "file_extent_bytes": "1810432",
+        "touched_bytes": "520192",
+        "cache_pages": "16",
+        "credit_bytes": "1376256",
+        "window_credit_bytes": "1376256",
+        "work_credit_bytes": "581680",
+        "work_required_bytes": "581680",
+        "frontier_reserved": "1024",
+        "frontier_peak": "12",
+        "lookups": "507",
+        "page_hits": "501",
+        "page_loads": "2",
+        "evictions": "0",
+        "page_read_bytes": "172032",
+        "page_write_bytes": "516096",
+        "pages_written": "6",
+        "max_cached_pages": "6",
+        "cached_peak_bytes": "516096",
+        "pinned_peak_bytes": "0",
+        "fd_used": "1",
+        "fd_peak": "1",
+        "input_digest": "19526020ab0c234c",
+        "output_digest": "fd0f1afe5f245233",
+        "bounded_floor_bytes": "2038144",
+        "lexical_order": "1"
+      },
+      "publish": {
+        "phase": "publish",
+        "version": "1",
+        "magic": "XRPAGED1",
+        "bands": "137",
+        "team": "16",
+        "page_bands": "64",
+        "pages": "3",
+        "page_bytes": "86016",
+        "file_bytes": "262144",
+        "flat_band_bytes": "6576",
+        "flat_layout_bytes": "175360",
+        "flat_metadata_bytes": "181936",
+        "cache_pages": "8",
+        "credit_bytes": "688128",
+        "plan_cache_jobs": "4096",
+        "fd_used": "1",
+        "fd_peak": "2",
+        "digest": "04c2982174a58478",
+        "lexical_order": "1",
+        "publish_s": "0.001193",
+        "released_bytes": "181936"
+      },
+      "route_floor": {
+        "phase": "route",
+        "anonymous_bytes": "2039552",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "histogram": "65792",
+        "extent_map": "1408",
+        "encoder_decode": "8416",
+        "grant": "1073741824",
+        "construction_window": "1376256",
+        "construction_working": "581680"
+      }
+    },
+    "gate-off-controls": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2"
+    },
+    "refuse-pages-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=0 max=64"
+    },
+    "refuse-pages-65": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=65 max=64"
+    },
+    "refuse-pages-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=abc max=64"
+    },
+    "refuse-credit-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=credit value=0 max=18446744073709551615"
+    },
+    "refuse-work-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=work_credit value=0 max=18446744073709551615"
+    },
+    "refuse-frontier-0": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=frontier value=0 max=65536"
+    },
+    "refuse-frontier-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=frontier value=65537 max=65536"
+    },
+    "refuse-credit-under": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_credit term=window_credit required=688128 budget=688127 page_bytes=86016 pages=8"
+    },
+    "refuse-credit-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit term=window_credit over_credit=1 declared=688129 bounded=688128"
+    },
+    "refuse-work-under": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit term=working_credit required=581680 budget=1"
+    },
+    "refuse-work-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit term=working_credit over_credit=1 declared=581681 bounded=581680"
+    },
+    "refuse-frontier": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=2 budget=1"
+    },
+    "default-compile-gate": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2"
+    }
+  },
+  "checks": [
+    {
+      "check": "gate-off",
+      "ok": true
+    },
+    {
+      "check": "gate-on-parity",
+      "ok": true
+    },
+    {
+      "check": "cpages-1",
+      "ok": true
+    },
+    {
+      "check": "cpages-2",
+      "ok": true
+    },
+    {
+      "check": "cpages-16",
+      "ok": true
+    },
+    {
+      "check": "gate-off-ignores-controls",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-65",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-work-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-frontier-0",
+      "ok": true
+    },
+    {
+      "check": "refuse-frontier-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-under",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-work-under",
+      "ok": true
+    },
+    {
+      "check": "refuse-work-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-frontier",
+      "ok": true
+    },
+    {
+      "check": "compile-gate-off",
+      "ok": true
+    }
+  ]
+}

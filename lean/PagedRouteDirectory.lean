@@ -111,4 +111,29 @@ theorem credit_refuses_shortfall {cachePages pageBytes credit : Nat}
     ¬ (cachePages * pageBytes ≤ credit) := by
   omega
 
+/-- The construction page window and the active working allowance are additive
+bounded credits: summing them in either order gives the same total. -/
+theorem construction_credit_sum (window work : Nat) :
+    window + work = work + window := by
+  omega
+
+/-- A declared construction page-window credit shorter than `cachePages *
+    pageBytes` cannot admit the window: the named construction_credit refusal. -/
+theorem construction_credit_refuses_shortfall {cachePages pageBytes credit : Nat}
+    (h : credit < cachePages * pageBytes) :
+    ¬ (cachePages * pageBytes ≤ credit) := by
+  omega
+
+/-- A declared active-working credit shorter than the required bounded working
+    allowance cannot admit one split: the named working_credit refusal. -/
+theorem construction_work_refuses_shortfall {required workCredit : Nat}
+    (h : workCredit < required) : ¬ (required ≤ workCredit) := by
+  omega
+
+/-- A DFS frontier push is admitted only while the stack strictly grows within
+    the reserved frame capacity. -/
+theorem construction_frontier_push_bound {used capacity : Nat}
+    (h : used < capacity) : used + 1 ≤ capacity := by
+  omega
+
 end PagedRouteDirectory
