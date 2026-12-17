@@ -140,6 +140,41 @@ theorem credit_refuses_below_unit (credit unit : Nat)
     simpa using this
   omega
 
+/-- Fixed lexical window arithmetic: a wave of `n` nodes processed in
+windows of positive width `W` needs `ceil(n / W)` windows, each of at most
+`W` nodes.  Mirrors `PARALLEL_ROUTE_WINDOW` in `refine_parallel`, where the
+extent allocation/encode/release window is a constant independent of the
+pool size and byte credits. -/
+def windowCount (W n : Nat) : Nat := (n + W - 1) / W
+
+/-- Positive fixed windows cover every node of the wave: no node is left
+unprocessed at a window boundary. -/
+theorem windowCount_cover (W n : Nat) (hW : 0 < W) :
+    n <= windowCount W n * W := by
+  unfold windowCount
+  have hdm := Nat.div_add_mod (n + W - 1) W
+  have hmod : (n + W - 1) % W < W := Nat.mod_lt _ hW
+  rw [Nat.mul_comm] at hdm
+  omega
+
+/-- A fixed window cannot need more windows than there are wave nodes. -/
+theorem windowCount_le_nodes (W n : Nat) (hW : 0 < W) :
+    windowCount W n <= n := by
+  unfold windowCount
+  cases n with
+  | zero =>
+    have hzero : (0 + W - 1) / W = 0 := by
+      apply Nat.div_eq_of_lt
+      omega
+    rw [hzero]
+    exact Nat.le_refl 0
+  | succ k =>
+    have hle : k + 1 + W - 1 <= W * (k + 1) := by
+      have hk : k <= W * k := Nat.le_mul_of_pos_left k hW
+      rw [Nat.mul_add, Nat.mul_one]
+      omega
+    exact Nat.div_le_of_le_mul hle
+
 #eval ("RouteCapacity: effectiveTarget(100, 18) = " ++
   toString (effectiveTarget 100 18) ++ "; effectiveTarget(10, 18) = " ++
   toString (effectiveTarget 10 18))
@@ -150,5 +185,7 @@ theorem credit_refuses_below_unit (credit unit : Nat)
 #print axioms fit_only_square_lower_bound
 #print axioms credit_task_bound
 #print axioms credit_refuses_below_unit
+#print axioms windowCount_cover
+#print axioms windowCount_le_nodes
 
 end RouteCapacity

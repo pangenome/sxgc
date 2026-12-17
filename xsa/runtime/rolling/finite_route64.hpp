@@ -123,10 +123,10 @@ struct Route {
    if(it!=free.begin()){auto prev=std::prev(it);if(prev->second==lo){lo=prev->first;free.erase(prev);}}
    if(it!=free.end() && hi==it->first){hi=it->second;free.erase(it);}
    if(hi==extent)extent=lo;else free.emplace(lo,hi);}
-  void place(Layout& s,U universe,U& extent){s.place(0,universe);U len=s.end();if(!len)return;
+  U place(Layout& s,U universe,U& extent){s.place(0,universe);U len=s.end();if(!len)return 0;
    for(auto i=free.begin();i!=free.end();++i){U at=i->first,end=i->second;if(end-at<len)continue;
-    free.erase(i);if(at+len<end)free.emplace(at+len,end);s.low_at=at;s.high_at+=at;return;}
-   s.low_at=extent;s.high_at+=extent;extent=s.end();}
+    free.erase(i);if(at+len<end)free.emplace(at+len,end);s.low_at=at;s.high_at+=at;return len;}
+   s.low_at=extent;s.high_at+=extent;extent=s.end();return len;}
  };
  // The byte grant buys concurrent encoding stripes, not permanently live
  // 4 KiB buffers for every (range,stripe). Short-buffer mode has exactly the
@@ -262,6 +262,9 @@ struct Route {
  struct ParallelPlan {enum Kind:unsigned char{Keep,Unary,Split};Kind kind=Keep;Band band;std::vector<Band> children;U split=UINT64_MAX;};
  struct ParallelSplit {U node=0;std::array<unsigned,DIGITS> child{};U nchild=0;std::vector<Layout> dest;unsigned enc_type=0;U per=0;};
  struct ParallelJob {unsigned split;int lane;};
+ // Fixed lexical window size for allocation/encode/release; a constant, not
+ // derived from pool/credit, so scratch extent placement is deterministic.
+ static constexpr U PARALLEL_ROUTE_WINDOW=8;
  bool refine_parallel(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c){
   if(!parallel_route_refine_enabled())return false;
   int pool=int(team);
@@ -289,11 +292,18 @@ struct Route {
    if(weight(b.load)<=target){leaves.push_back(b);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
    else{wave_bands.push_back(b);wave_layouts.insert(wave_layouts.end(),src,src+team);++c.refine_steps;++c.refine_parents;}
   }
+  U configured_extent=0;bool extent_set=false;
+  if(const char* s=std::getenv("PFP_ROUTE_EXTENT_CREDIT")){
+   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=extent_credit value=%s\n",s);rawview::refuse("parallel route refine: invalid PFP_ROUTE_EXTENT_CREDIT");}
+   configured_extent=v;extent_set=true;
+  }
   const U hist_unit=U(team)*DIGITS*sizeof(Load);
-  auto measure=[&](const std::vector<ParallelPlan>& pl,const std::vector<ParallelSplit>& spv,U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out){
-   Big bb=Big(bands.capacity()+leaves.capacity()+wave_bands.capacity())*sizeof(Band);
+  auto measure=[&](const std::vector<ParallelPlan>& pl,const std::vector<ParallelSplit>& spv,
+                   const std::vector<Band>& next_l,const std::vector<Layout>& next_layouts,
+                   U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out){
+   Big bb=Big(bands.capacity()+leaves.capacity()+wave_bands.capacity()+next_l.capacity())*sizeof(Band);
    for(const auto& p:pl)bb+=Big(p.children.capacity())*sizeof(Band);
-   Big lb=Big(slices.capacity()+leaf_layouts.capacity()+wave_layouts.capacity())*sizeof(Layout);
+   Big lb=Big(slices.capacity()+leaf_layouts.capacity()+wave_layouts.capacity()+next_layouts.capacity())*sizeof(Layout);
    for(const auto& sp:spv)lb+=Big(sp.dest.capacity())*sizeof(Layout);
    band_bytes_out=narrow(bb);layout_bytes_out=narrow(lb);
    const U map_bytes=U(space.free.size())*64;
@@ -305,225 +315,241 @@ struct Route {
    credit_out=cap;
   };
   U wave_no=0,max_wave=0,peak_credit=0,jobs_total=0,splits_total=0,credit_budget_min=UINT64_MAX,credit_seen=0;
+  U windows_total=0,max_window=0,extent_reserve_peak=0;
   while(!wave_bands.empty()){
    ++wave_no;const U nw=wave_bands.size();max_wave=std::max(max_wave,nw);
-   std::vector<ParallelPlan> plans(static_cast<size_t>(nw));
-   std::vector<ParallelSplit> splits;
-   std::vector<char> is_keep(size_t(nw),0);
-   for(U i=0;i<nw;++i){
-    const Band parent=wave_bands[i];const unsigned previous=parent.width;
-    need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
-    if(parent.depth<previous || previous==UINT_MAX){
-     bool equal=parent.depth<previous;
-     if(!equal)for(int lane=0;lane<team && equal;++lane){
-      const Layout& src=wave_layouts[i*U(team)+U(lane)];auto& s=stripe[lane];
-      decode(writer,src,s.pages*PAGE,stop,[&](U rel){auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});
-     }
-     ParallelEvent e{};e.note=true;e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.bucket=weight(parent.load);e.target=target;e.equal=equal;
-     events.push_back(e);
-     ++c.refine_keep;c.max_bucket=std::max(c.max_bucket,weight(parent.load));
-     plans[size_t(i)].kind=ParallelPlan::Keep;plans[size_t(i)].band=parent;is_keep[size_t(i)]=1;
-    }
-   }
-   U at=0;
-   while(at<nw){
-    U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,fixed,cap,bb,lb);
-    credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
-    bool pending=false;for(U i=at;i<nw;++i)if(!is_keep[size_t(i)]){pending=true;break;}
-    if(!pending)break;
-    if(cap<hist_unit){
-     std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
-     rawview::refuse("parallel route refine: classify credit budget too small");
-    }
-    U max_nodes=cap/hist_unit;if(!max_nodes)max_nodes=1;
-    U b=at,cnt=0;
-    while(b<nw){if(!is_keep[size_t(b)]){if(cnt>=max_nodes)break;++cnt;}++b;}
-    std::vector<U> cls;cls.reserve(size_t(cnt));
-    for(U i=at;i<b;++i)if(!is_keep[size_t(i)])cls.push_back(i);
-    at=b;
-    if(cls.empty())continue;
-    const U ncls=cls.size();
-    const U pairs=ncls*U(team);
-    std::vector<std::array<Load,DIGITS>> hist(static_cast<size_t>(pairs));
-    std::vector<U> lbytes(size_t(pairs),0),lwit(size_t(pairs),UINT64_MAX);
-    peak_credit=std::max(peak_credit,ncls*hist_unit);
-    const int threads=int(std::min<U>(U(pool),pairs));
-    const double tcls=omp_get_wtime();
-#pragma omp parallel for num_threads(threads) schedule(dynamic,1)
-    for(U t=0;t<pairs;++t){
-     const U ci=t%ncls;const int lane=int(t/ncls);
-     const U wi=cls[size_t(ci)];
-     const Band& parent=wave_bands[size_t(wi)];
-     const unsigned previous=parent.width,width=previous+1,local=local_width(width);
-     const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
-     auto& st=stripe[lane];
-     auto& h=hist[size_t(ci)*team+size_t(lane)];
-     U bytes=0,wit=UINT64_MAX;
-     decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-      auto [rank,off]=pages.locate(st.base*PAGE+rel);
-      auto w=v.word(rank);
-      unsigned d=digit(text+w.p,w.len,off,previous);
-      auto& z=h[d];++z.d;z.rows+=v.after_head(rank)-rank;
-      if(d)++bytes;
-      if(local==1){U pos=w.p+off;if(pos<wit)wit=pos;}
-     });
-     lbytes[size_t(ci)*team+size_t(lane)]=bytes;lwit[size_t(ci)*team+size_t(lane)]=wit;
-    }
-    c.seconds+=omp_get_wtime()-tcls;
-    for(U ci=0;ci<ncls;++ci){
-     const U wi=cls[size_t(ci)];const Band parent=wave_bands[size_t(wi)];
-     const unsigned previous=parent.width,width=previous+1,local=local_width(width);
-     U bytes_sum=0,wit=UINT64_MAX;
-     for(int lane=0;lane<team;++lane){
-      const size_t idx=size_t(ci)*team+size_t(lane);
-      bytes_sum+=lbytes[idx];
-      if(local==1)wit=std::min(wit,lwit[idx]);
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
-      c.posting_read+=8*(src.fmt.low+src.used_high);
-     }
-     c.bytes+=bytes_sum;c.visits+=parent.load.d;c.width=std::max(c.width,width);
-     std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;U max_child=0;
-     const U base=local==1?0:parent.lo;
-     const U prefix_at=local==1?wit:parent.prefix_at;
-     --c.buckets;
-     for(unsigned d=0;d<DIGITS;++d){
-      Load z;
-      for(int lane=0;lane<team;++lane){const auto& zz=hist[size_t(ci)*team+size_t(lane)][d];z.d+=zz.d;z.rows+=zz.rows;}
-      if(!z.d)continue;
-      add_prefix(children,base+U(d)*unit(local),width,z,target,by_slots,prefix_at);
-      child[d]=unsigned(children.size()-1);
-      total.d+=z.d;total.rows+=z.rows;
-      ++c.buckets;
-      max_child=std::max(max_child,weight(z));
-      if(weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));
-     }
-     need(total.d==parent.load.d && total.rows==parent.load.rows,"radix child coverage");
-     if(local==1){
-      c.multiword_buckets+=previous==WORD_DIGITS;
-      ParallelEvent e{};e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.next_word=word_number(width);e.bucket=weight(parent.load);e.target=target;e.max_child=max_child;e.children=children.size();
-      events.push_back(e);
-     }
-     c.refine_steps+=children.size();
-     if(children.size()==1){
-      ++c.refine_unary;
-      plans[size_t(wi)].kind=ParallelPlan::Unary;plans[size_t(wi)].children=std::move(children);
-     }else{
-      ++c.refine_splits;++splits_total;
-      c.refine_write_offsets+=total.d;
-      plans[size_t(wi)].kind=ParallelPlan::Split;plans[size_t(wi)].children=std::move(children);
-      ParallelSplit sp;sp.node=wi;sp.child=child;sp.nchild=plans[size_t(wi)].children.size();
-      sp.dest.resize(size_t(sp.nchild)*size_t(team));
-      for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){
-       const U j=child[d];
-       auto& z=sp.dest[size_t(j)*team+size_t(lane)];
-       const auto& zz=hist[size_t(ci)*team+size_t(lane)][d];
-       z.count+=zz.d;z.rows+=zz.rows;
+   std::vector<Band> next_bands;std::vector<Layout> next_layouts;
+   for(U w0=0;w0<nw;w0+=PARALLEL_ROUTE_WINDOW){
+    const U w1=std::min(nw,w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
+    ++windows_total;max_window=std::max(max_window,win);
+    std::vector<ParallelPlan> plans(static_cast<size_t>(win));
+    std::vector<ParallelSplit> splits;
+    std::vector<char> is_keep(static_cast<size_t>(win),0);
+    for(U li=0;li<win;++li){
+     const U wi=w0+li;
+     const Band parent=wave_bands[size_t(wi)];const unsigned previous=parent.width;
+     need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
+     if(parent.depth<previous || previous==UINT_MAX){
+      bool equal=parent.depth<previous;
+      if(!equal)for(int lane=0;lane<team && equal;++lane){
+       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& s=stripe[lane];
+       decode(writer,src,s.pages*PAGE,stop,[&](U rel){auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});
       }
-      plans[size_t(wi)].split=splits.size();
-      splits.push_back(std::move(sp));
+      ParallelEvent e{};e.note=true;e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.bucket=weight(parent.load);e.target=target;e.equal=equal;
+      events.push_back(e);
+      ++c.refine_keep;c.max_bucket=std::max(c.max_bucket,weight(parent.load));
+      plans[size_t(li)].kind=ParallelPlan::Keep;plans[size_t(li)].band=parent;is_keep[size_t(li)]=1;
      }
-     for(const auto& ch:plans[size_t(wi)].children)if(weight(ch.load)>target)++c.refine_parents;
     }
-   }
-   U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,fixed,cap,bb,lb);
-   credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
-   const double tsp=omp_get_wtime();
-   for(U i=0;i<nw;++i){
-    if(plans[size_t(i)].kind!=ParallelPlan::Split)continue;
-    ParallelSplit& sp=splits[size_t(plans[size_t(i)].split)];
-    for(U j=0;j<sp.nchild;++j)for(int lane=0;lane<team;++lane)
-     space.place(sp.dest[size_t(j)*team+size_t(lane)],stripe[lane].pages*PAGE,wire);
-    need(wire<=INT64_MAX && (by_slots || Big(other_files)+Big(wire)<=2*Big(n)),"refined posting scratch extent");
-    c.peak_wire=std::max(c.peak_wire,wire);
-   }
-   need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
-   c.space_seconds+=omp_get_wtime()-tsp;
-   record_rows_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
-   for(auto& sp:splits){
-    const U n=sp.nchild;
-    const U pb=n*U(sizeof(PostingEncoder<BUF>))+U(2)*sizeof(InBuf);
-    const U p8=n*U(sizeof(PostingEncoder<8>))+U(2)*sizeof(InBuf);
-    const U p1=n*U(sizeof(PostingEncoder<1>))+U(2)*sizeof(InBuf);
-    if(pb<=cap){sp.enc_type=0;sp.per=pb;}
-    else if(p8<=cap){sp.enc_type=1;sp.per=p8;}
-    else if(p1<=cap){sp.enc_type=2;sp.per=p1;}
-    else{
-     std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=encode_credit node=%" PRIu64 " children=%" PRIu64 " required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 "\n",U(sp.node),U(n),p1,cap,fixed,arrays);
-     rawview::refuse("parallel route refine: encoder credit budget too small");
-    }
-   }
-   std::vector<ParallelJob> jobs;jobs.reserve(splits.size()*size_t(team));
-   for(int lane=0;lane<team;++lane)for(unsigned si=0;si<splits.size();++si)jobs.push_back({si,lane});
-   jobs_total+=jobs.size();
-   const double tenc=omp_get_wtime();
-   U pos=0;
-   while(pos<jobs.size()){
-    U end=pos,batch=0;
-    while(end<jobs.size() && end-pos<U(pool)){
-     const U per=splits[size_t(jobs[size_t(end)].split)].per;
-     if(end>pos && per>cap-batch)break;
-     batch+=per;++end;
-    }
-    const U count=end-pos;
-    peak_credit=std::max(peak_credit,batch);
-    array_bound=std::max(array_bound,narrow(Big(fixed)+Big(batch)));
-    const int threads=int(std::min<U>(U(pool),count));
+    U at=0;
+    while(at<win){
+     U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_bands,next_layouts,fixed,cap,bb,lb);
+     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
+     bool pending=false;for(U li=at;li<win;++li)if(!is_keep[size_t(li)]){pending=true;break;}
+     if(!pending)break;
+     if(cap<hist_unit){
+      std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
+      rawview::refuse("parallel route refine: classify credit budget too small");
+     }
+     U max_nodes=cap/hist_unit;if(!max_nodes)max_nodes=1;
+     U b=at,cnt=0;
+     while(b<win){if(!is_keep[size_t(b)]){if(cnt>=max_nodes)break;++cnt;}++b;}
+     std::vector<U> cls;cls.reserve(size_t(cnt));
+     for(U li=at;li<b;++li)if(!is_keep[size_t(li)])cls.push_back(li);
+     at=b;
+     if(cls.empty())continue;
+     const U ncls=cls.size();
+     const U pairs=ncls*U(team);
+     std::vector<std::array<Load,DIGITS>> hist(static_cast<size_t>(pairs));
+     std::vector<U> lbytes(size_t(pairs),0),lwit(size_t(pairs),UINT64_MAX);
+     peak_credit=std::max(peak_credit,ncls*hist_unit);
+     const int threads=int(std::min<U>(U(pool),pairs));
+     const double tcls=omp_get_wtime();
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
-    for(U qi=0;qi<count;++qi){
-     const ParallelJob job=jobs[size_t(pos+qi)];
-     ParallelSplit& sp=splits[size_t(job.split)];
-     const Band& parent=wave_bands[size_t(sp.node)];
-     const unsigned previous=parent.width;
-     const Layout& src=wave_layouts[size_t(sp.node)*team+size_t(job.lane)];
-     auto& st=stripe[job.lane];
-     auto run=[&]<unsigned N>(){
-      using E=PostingEncoder<N>;
-      std::vector<E> enc(static_cast<size_t>(sp.nchild));
+     for(U t=0;t<pairs;++t){
+      const U ci=t%ncls;const int lane=int(t/ncls);
+      const U li=cls[size_t(ci)],wi=w0+li;
+      const Band& parent=wave_bands[size_t(wi)];
+      const unsigned previous=parent.width,width=previous+1,local=local_width(width);
+      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      auto& st=stripe[lane];
+      auto& h=hist[size_t(ci)*team+size_t(lane)];
+      U bytes=0,wit=UINT64_MAX;
       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
        auto [rank,off]=pages.locate(st.base*PAGE+rel);
        auto w=v.word(rank);
        unsigned d=digit(text+w.p,w.len,off,previous);
-       const U j=sp.child[d];
-       enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rel,stop);
+       auto& z=h[d];++z.d;z.rows+=v.after_head(rank)-rank;
+       if(d)++bytes;
+       if(local==1){U pos=w.p+off;if(pos<wit)wit=pos;}
       });
-      for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
-     };
-     if(sp.enc_type==0)run.template operator()<BUF>();
-     else if(sp.enc_type==1)run.template operator()<8>();
-     else run.template operator()<1>();
+      lbytes[size_t(ci)*team+size_t(lane)]=bytes;lwit[size_t(ci)*team+size_t(lane)]=wit;
+     }
+     c.seconds+=omp_get_wtime()-tcls;
+     for(U ci=0;ci<ncls;++ci){
+      const U li=cls[size_t(ci)],wi=w0+li;const Band parent=wave_bands[size_t(wi)];
+      const unsigned previous=parent.width,width=previous+1,local=local_width(width);
+      U bytes_sum=0,wit=UINT64_MAX;
+      for(int lane=0;lane<team;++lane){
+       const size_t idx=size_t(ci)*team+size_t(lane);
+       bytes_sum+=lbytes[idx];
+       if(local==1)wit=std::min(wit,lwit[idx]);
+       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+       c.posting_read+=8*(src.fmt.low+src.used_high);
+      }
+      c.bytes+=bytes_sum;c.visits+=parent.load.d;c.width=std::max(c.width,width);
+      std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;U max_child=0;
+      const U base=local==1?0:parent.lo;
+      const U prefix_at=local==1?wit:parent.prefix_at;
+      --c.buckets;
+      for(unsigned d=0;d<DIGITS;++d){
+       Load z;
+       for(int lane=0;lane<team;++lane){const auto& zz=hist[size_t(ci)*team+size_t(lane)][d];z.d+=zz.d;z.rows+=zz.rows;}
+       if(!z.d)continue;
+       add_prefix(children,base+U(d)*unit(local),width,z,target,by_slots,prefix_at);
+       child[d]=unsigned(children.size()-1);
+       total.d+=z.d;total.rows+=z.rows;
+       ++c.buckets;
+       max_child=std::max(max_child,weight(z));
+       if(weight(z)<=target)c.max_bucket=std::max(c.max_bucket,weight(z));
+      }
+      need(total.d==parent.load.d && total.rows==parent.load.rows,"radix child coverage");
+      if(local==1){
+       c.multiword_buckets+=previous==WORD_DIGITS;
+       ParallelEvent e{};e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.next_word=word_number(width);e.bucket=weight(parent.load);e.target=target;e.max_child=max_child;e.children=children.size();
+       events.push_back(e);
+      }
+      c.refine_steps+=children.size();
+      if(children.size()==1){
+       ++c.refine_unary;
+       plans[size_t(li)].kind=ParallelPlan::Unary;plans[size_t(li)].children=std::move(children);
+      }else{
+       ++c.refine_splits;++splits_total;
+       c.refine_write_offsets+=total.d;
+       plans[size_t(li)].kind=ParallelPlan::Split;plans[size_t(li)].children=std::move(children);
+       ParallelSplit sp;sp.node=wi;sp.child=child;sp.nchild=plans[size_t(li)].children.size();
+       sp.dest.resize(size_t(sp.nchild)*size_t(team));
+       for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){
+        const U j=child[d];
+        auto& z=sp.dest[size_t(j)*team+size_t(lane)];
+        const auto& zz=hist[size_t(ci)*team+size_t(lane)][d];
+        z.count+=zz.d;z.rows+=zz.rows;
+       }
+       plans[size_t(li)].split=splits.size();
+       splits.push_back(std::move(sp));
+      }
+      for(const auto& ch:plans[size_t(li)].children)if(weight(ch.load)>target)++c.refine_parents;
+     }
     }
-    pos=end;
-   }
-   c.encode_seconds+=omp_get_wtime()-tenc;
-   const double tsr=omp_get_wtime();
-   for(U i=0;i<nw;++i){
-    if(plans[size_t(i)].kind!=ParallelPlan::Split)continue;
-    for(int lane=0;lane<team;++lane){
-     const Layout& src=wave_layouts[size_t(i)*team+size_t(lane)];
-     space.release(src.low_at,src.end(),wire);
+    U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_bands,next_layouts,fixed,cap,bb,lb);
+    credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
+    const double tsp=omp_get_wtime();
+    Big reserve_big=0;
+    for(U li=0;li<win;++li){
+     if(plans[size_t(li)].kind!=ParallelPlan::Split)continue;
+     ParallelSplit& sp=splits[size_t(plans[size_t(li)].split)];
+     for(U j=0;j<sp.nchild;++j)for(int lane=0;lane<team;++lane)
+      reserve_big+=Big(space.place(sp.dest[size_t(j)*team+size_t(lane)],stripe[lane].pages*PAGE,wire));
+     need(wire<=INT64_MAX && (by_slots || Big(other_files)+Big(wire)<=2*Big(n)),"refined posting scratch extent");
+     c.peak_wire=std::max(c.peak_wire,wire);
     }
-   }
-   need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
-   c.space_seconds+=omp_get_wtime()-tsr;
-   std::vector<Band> next_bands;std::vector<Layout> next_layouts;
-   for(U i=0;i<nw;++i){
-    const ParallelPlan& plan=plans[size_t(i)];
-    const Layout* src=wave_layouts.data()+size_t(i)*team;
-    if(plan.kind==ParallelPlan::Keep){
-     leaves.push_back(plan.band);leaf_layouts.insert(leaf_layouts.end(),src,src+team);continue;
+    need(reserve_big<=Big(UINT64_MAX),"parallel route refine: extent reservation overflow");
+    const U reserve=U(reserve_big);
+    extent_reserve_peak=std::max(extent_reserve_peak,reserve);
+    if(extent_set && reserve>configured_extent){
+     std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=extent_credit required=%" PRIu64 " budget=%" PRIu64 " wave=%" PRIu64 " window=%" PRIu64 "\n",reserve,configured_extent,wave_no,win);
+     rawview::refuse("parallel route refine: window extent reservation exceeds PFP_ROUTE_EXTENT_CREDIT");
     }
-    if(plan.kind==ParallelPlan::Unary){
-     const Band& ch=plan.children[0];
-     if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
-     else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),src,src+team);}
-     continue;
+    need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
+    c.space_seconds+=omp_get_wtime()-tsp;
+    record_rows_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
+    for(auto& sp:splits){
+     const U n=sp.nchild;
+     const U pb=n*U(sizeof(PostingEncoder<BUF>))+U(2)*sizeof(InBuf);
+     const U p8=n*U(sizeof(PostingEncoder<8>))+U(2)*sizeof(InBuf);
+     const U p1=n*U(sizeof(PostingEncoder<1>))+U(2)*sizeof(InBuf);
+     if(pb<=cap){sp.enc_type=0;sp.per=pb;}
+     else if(p8<=cap){sp.enc_type=1;sp.per=p8;}
+     else if(p1<=cap){sp.enc_type=2;sp.per=p1;}
+     else{
+      std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=encode_credit node=%" PRIu64 " children=%" PRIu64 " required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 "\n",U(sp.node),U(n),p1,cap,fixed,arrays);
+      rawview::refuse("parallel route refine: encoder credit budget too small");
+     }
     }
-    const ParallelSplit& sp=splits[size_t(plan.split)];
-    for(U j=0;j<sp.nchild;++j){
-     const Band& ch=plan.children[size_t(j)];
-     const Layout* dsp=sp.dest.data()+size_t(j)*team;
-     if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),dsp,dsp+team);}
-     else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),dsp,dsp+team);}
+    std::vector<ParallelJob> jobs;jobs.reserve(splits.size()*size_t(team));
+    for(int lane=0;lane<team;++lane)for(unsigned si=0;si<splits.size();++si)jobs.push_back({si,lane});
+    jobs_total+=jobs.size();
+    const double tenc=omp_get_wtime();
+    U pos=0;
+    while(pos<jobs.size()){
+     U end=pos,batch=0;
+     while(end<jobs.size() && end-pos<U(pool)){
+      const U per=splits[size_t(jobs[size_t(end)].split)].per;
+      if(end>pos && per>cap-batch)break;
+      batch+=per;++end;
+     }
+     const U count=end-pos;
+     peak_credit=std::max(peak_credit,batch);
+     array_bound=std::max(array_bound,narrow(Big(fixed)+Big(batch)));
+     const int threads=int(std::min<U>(U(pool),count));
+#pragma omp parallel for num_threads(threads) schedule(dynamic,1)
+     for(U qi=0;qi<count;++qi){
+      const ParallelJob job=jobs[size_t(pos+qi)];
+      ParallelSplit& sp=splits[size_t(job.split)];
+      const Band& parent=wave_bands[size_t(sp.node)];
+      const unsigned previous=parent.width;
+      const Layout& src=wave_layouts[size_t(sp.node)*team+size_t(job.lane)];
+      auto& st=stripe[job.lane];
+      auto run=[&]<unsigned N>(){
+       using E=PostingEncoder<N>;
+       std::vector<E> enc(static_cast<size_t>(sp.nchild));
+       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
+        auto [rank,off]=pages.locate(st.base*PAGE+rel);
+        auto w=v.word(rank);
+        unsigned d=digit(text+w.p,w.len,off,previous);
+        const U j=sp.child[d];
+        enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rel,stop);
+       });
+       for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
+      };
+      if(sp.enc_type==0)run.template operator()<BUF>();
+      else if(sp.enc_type==1)run.template operator()<8>();
+      else run.template operator()<1>();
+     }
+     pos=end;
+    }
+    c.encode_seconds+=omp_get_wtime()-tenc;
+    const double tsr=omp_get_wtime();
+    for(U li=0;li<win;++li){
+     if(plans[size_t(li)].kind!=ParallelPlan::Split)continue;
+     const U wi=w0+li;
+     for(int lane=0;lane<team;++lane){
+      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      space.release(src.low_at,src.end(),wire);
+     }
+    }
+    need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
+    c.space_seconds+=omp_get_wtime()-tsr;
+    for(U li=0;li<win;++li){
+     const U wi=w0+li;
+     const ParallelPlan& plan=plans[size_t(li)];
+     const Layout* src=wave_layouts.data()+size_t(wi)*team;
+     if(plan.kind==ParallelPlan::Keep){
+      leaves.push_back(plan.band);leaf_layouts.insert(leaf_layouts.end(),src,src+team);continue;
+     }
+     if(plan.kind==ParallelPlan::Unary){
+      const Band& ch=plan.children[0];
+      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
+      else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),src,src+team);}
+      continue;
+     }
+     const ParallelSplit& sp=splits[size_t(plan.split)];
+     for(U j=0;j<sp.nchild;++j){
+      const Band& ch=plan.children[size_t(j)];
+      const Layout* dsp=sp.dest.data()+size_t(j)*team;
+      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),dsp,dsp+team);}
+      else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),dsp,dsp+team);}
+     }
     }
    }
    wave_bands.swap(next_bands);wave_layouts.swap(next_layouts);
@@ -572,8 +598,8 @@ struct Route {
    if(e.note)std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",e.w,e.word,e.lo,e.hi,e.bucket,e.target,e.equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
    else std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",e.w,e.word,e.next_word,e.bucket,e.target,e.max_child,e.children);
   }
-  std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=wave team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu splits=%llu jobs=%llu log_events=%zu fallback=0\n",
-   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)splits_total,(unsigned long long)jobs_total,events.size());
+  std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=wave team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu window=%llu windows=%llu max_window=%llu extent_reserve_peak=%llu extent_credit=%llu splits=%llu jobs=%llu log_events=%zu fallback=0\n",
+   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,events.size());
   return true;
  }
 #endif
