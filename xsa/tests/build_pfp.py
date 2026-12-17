@@ -110,6 +110,10 @@ with tempfile.TemporaryDirectory() as directory:
             assert token in assemble, (token, assemble[-2000:])
         stages = (rf / 'logs' / 'stages.stderr').read_text()
         assert stages.count('RANGE_FRAG_ROUTE_BUILD builds=1') == 1
+        assert stages.count('RANGE_FRAG_ROUTE_PHASES view_s=') == 1
+        for token in ('PFP_VIEW_PHASES ', 'PFP_RADIX_PHASES ',
+                      'RANGE_FRAG_PLAN_PHASES ', 'RANGE_FRAG_SESSION_PHASES '):
+            assert token in stages, token
     ctx = (rf / 'full' / 'range.0' / 'context.stderr').read_text()
     assert 'SIDEBAND_TIME' in ctx and 'text_at_calls=0' in ctx
     assert not list(scratch.rglob('rows.*')) and not list(scratch.rglob('sideband.*'))

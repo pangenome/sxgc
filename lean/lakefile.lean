@@ -45,3 +45,6 @@ lean_lib PfpEnd
 
 -- m20's document accumulator: the DocAcc merge laws and `dtop` correctness.
 lean_lib PfpDocAcc
+
+-- Route fixed-grant slot-capacity clamp and fit-only arithmetic obstruction.
+lean_lib RouteCapacity

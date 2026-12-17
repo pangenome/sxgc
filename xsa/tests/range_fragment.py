@@ -119,8 +119,13 @@ def main():
     stages_log = base / "logs" / "stages.stderr"
     if not a.reuse:
         assert stages_log.is_file(), stages_log
-        route_builds = stages_log.read_text().count("RANGE_FRAG_ROUTE_BUILD builds=1")
+        stages_text = stages_log.read_text()
+        route_builds = stages_text.count("RANGE_FRAG_ROUTE_BUILD builds=1")
         assert route_builds == 1, f"expected one Route build, saw {route_builds}"
+        assert stages_text.count("RANGE_FRAG_ROUTE_PHASES view_s=") == 1
+        for token in ("PFP_VIEW_PHASES ", "PFP_RADIX_PHASES ",
+                      "RANGE_FRAG_PLAN_PHASES ", "RANGE_FRAG_SESSION_PHASES "):
+            assert token in stages_text, token
         assemble_log = (base / "logs" / "assemble.stderr").read_text()
         for token in ("BOUNDARY_CONCAT_PROFILE", "BOUNDARY_ASSEMBLE_PROFILE",
                       "CONTAINER_PROFILE", "XSA_CHI_UNION_SORTED",

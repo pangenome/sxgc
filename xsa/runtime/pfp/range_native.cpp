@@ -481,9 +481,14 @@ struct Engine {
     std::vector<finiteemit::Marks> marks;
     U posting_ram = 0;
     U plan_slots = 0;
+    // Exact Engine phase split: View subphases are emitted by from_parse
+    // (PFP_VIEW_PHASES), Route subphases live in ix, planner fit-only time in
+    // emit->plan.seconds.
+    double view_s = 0, route_build_s = 0, prepare_s = 0, planner_s = 0, total_s = 0;
     Engine(const std::string& raw_path, const std::string& cols, U workers, U grant, U cap,
            bool make_marks) {
         using namespace pfp;
+        const double t_engine0 = omp_get_wtime();
         File raw(raw_path.c_str());
         n = raw.size();
         File refs(cols + "/phrases.ref"), parse(cols + "/parse.u64"), inverse(cols + "/inverse");
@@ -498,6 +503,8 @@ struct Engine {
         rawview::Stop stop{nullptr, 0};
         view = std::make_unique<rawview::View>(nullptr, n, m, int(workers), stop, cols.c_str());
         view->from_parse(parse.fd, refs.fd, k, inverse.fd, grant, types->bytes(), types->size);
+        const double t_view = omp_get_wtime();
+        view_s = t_view - t_engine0;
         refs.close(); parse.close(); inverse.close();
         using finiteemit::Emit; using route64::Route;
         U d = view->stats.owned;
@@ -532,6 +539,8 @@ struct Engine {
         const std::string postings_path = postings_env && *postings_env
             ? std::string(postings_env) : cols + "/postings";
         ix->build(postings_path.c_str(), target, grant, 0, &budget);
+        const double t_route = omp_get_wtime();
+        route_build_s = t_route - t_view;
         emit = std::make_unique<Emit>(*ix);
         emit->plan.local_passes = true;
         posting_ram = ix->resident.charge(ix->wire);
@@ -540,6 +549,10 @@ struct Engine {
         if (half_wave + posting_ram > grant) { ix->resident.spill(ix->fd); posting_ram = 0; }
         emit->prepare(slots, grant, true, false, posting_ram, nullptr);
         plan_slots = emit->slots;
+        const double t_prepare = omp_get_wtime();
+        prepare_s = t_prepare - t_route;
+        planner_s = emit->plan.seconds;
+        total_s = t_prepare - t_engine0;
         {
             const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<U>(m, plan_slots)));
             const U arena_bytes = plan_slots * 2 * sizeof(finiteemit::Slot);
