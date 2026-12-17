@@ -1,0 +1,15 @@
+ℹ [3/5] Built RouteCapacity (510ms)
+info: RouteCapacity.lean:203:0: "RouteCapacity: effectiveTarget(100, 18) = 13; effectiveTarget(10, 18) = 10"
+info: RouteCapacity.lean:207:0: 'RouteCapacity.effectiveTarget_le_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:208:0: 'RouteCapacity.four_mul_effectiveTarget_le_three_mul_capacity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RouteCapacity.lean:209:0: 'RouteCapacity.four_mul_le_sq_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:210:0: 'RouteCapacity.fit_only_square_lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:211:0: 'RouteCapacity.credit_task_bound' depends on axioms: [propext]
+info: RouteCapacity.lean:212:0: 'RouteCapacity.credit_refuses_below_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:213:0: 'RouteCapacity.windowCount_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:214:0: 'RouteCapacity.windowCount_le_nodes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:215:0: 'RouteCapacity.lookaheadBins_le_hard_cap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:216:0: 'RouteCapacity.lookaheadWidth_gt' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (5 jobs).
