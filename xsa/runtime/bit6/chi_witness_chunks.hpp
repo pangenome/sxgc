@@ -634,6 +634,10 @@ struct ReaderConfig {
     bool verify_on_open = false;
 };
 
+// Bounded-memory forward cursor over one chunk file's values in a window.
+class WindowCursor;
+class ChunkBitStream;
+
 class Reader {
 public:
     explicit Reader(const std::string& path, ReaderConfig cfg = ReaderConfig())
@@ -654,6 +658,21 @@ public:
 
     const Metadata& meta() const { return meta_; }
     const std::string& path() const { return path_; }
+    const std::vector<Entry>& entries() const { return entries_; }
+
+    // Verify every chunk payload checksum and the body checksum in one
+    // sequential pass.  The chunk cursor below validates decoded structure as
+    // it walks only the chunks intersecting a window.
+    void validate_payload() const {
+        std::vector<uint8_t> data;
+        uint64_t body_sum = FNV_OFFSET;
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            read_chunk_data(i, data);
+            body_sum = fnv1a_bytes(body_sum, data.data(), data.size());
+        }
+        if (body_sum != meta_.body_checksum)
+            fail("body checksum mismatch (" + path_ + ")");
+    }
 
     template<class Fn>
     void for_each(Fn&& fn) {
@@ -765,6 +784,8 @@ public:
     }
 
 private:
+    friend class WindowCursor;
+    friend class ChunkBitStream;
     void read_header() {
         if (file_size_ < HEADER_BYTES) fail("truncated header (" + path_ + ")");
         uint8_t h[HEADER_BYTES];
@@ -899,7 +920,7 @@ private:
         }
     }
 
-    void read_chunk_data(size_t i, std::vector<uint8_t>& data) {
+    void read_chunk_data(size_t i, std::vector<uint8_t>& data) const {
         const Entry& e = entries_[i];
         if (e.data_bytes > cfg_.max_chunk_bytes)
             fail("chunk data bytes exceed reader bound (" + path_ + ")");
@@ -910,7 +931,7 @@ private:
             fail("checksum mismatch (chunk " + std::to_string(i) + "; " + path_ + ")");
     }
 
-    void decode_chunk(size_t i, const std::vector<uint8_t>& data, std::vector<uint64_t>& out) {
+    void decode_chunk(size_t i, const std::vector<uint8_t>& data, std::vector<uint64_t>& out) const {
         const Entry& e = entries_[i];
         const uint64_t universe = e.last - e.first + 1;
         const uint64_t l = e.low_width;
@@ -975,6 +996,332 @@ private:
     std::vector<Entry> entries_;
     std::vector<CachedChunk> cache_;
 };
+
+// Bounded per-cursor read block.  The two Elias-Fano streams of the active
+// chunk are consumed sequentially through blocks of this many bytes, so a
+// merge worker never materialises a chunk (let alone a fragment) per slice.
+struct CursorConfig {
+    size_t block_bytes = 4096;
+};
+
+// Split `budget_bytes` (an assembly-wide merge read-buffer allowance) across
+// the concurrently active range workers, the active cursor slices in one
+// worker and the two streams of each cursor.  Returns the block size each
+// cursor stream may hold; total cursor buffers stay below a quarter of the
+// allowance (apart from the one-byte floor on an extremely small budget).
+inline size_t cursor_block_bytes(uint64_t budget_bytes, uint64_t concurrent_jobs,
+                                 size_t active_cursors) {
+    constexpr size_t kDefault = 4096;
+    constexpr size_t kMax = 8192;
+    if (!budget_bytes) return kDefault;
+    if (!concurrent_jobs) concurrent_jobs = 1;
+    if (!active_cursors) active_cursors = 1;
+    const uint64_t per_job = budget_bytes / concurrent_jobs / 4;
+    const uint64_t per_stream = per_job / (uint64_t(active_cursors) * 2);
+    if (per_stream < 1) return 1;
+    if (per_stream > kMax) return kMax;
+    return size_t(per_stream);
+}
+
+// First active chunk and one-past-last active chunk for the position window
+// [lo,hi): entries are disjoint and strictly ordered so the candidates form a
+// contiguous slice found by two binary searches.
+inline std::pair<size_t, size_t> locate_chunks(const Reader& reader, uint64_t lo,
+                                               uint64_t hi) {
+    const auto& entries = reader.entries();
+    if (lo >= hi || entries.empty()) return {0, 0};
+    size_t a = 0, b = entries.size();
+    while (a < b) {
+        const size_t m = a + (b - a) / 2;
+        if (entries[m].last < lo) a = m + 1;
+        else b = m;
+    }
+    if (a >= entries.size() || entries[a].first >= hi) return {a, a};
+    size_t c = a, d = entries.size();
+    while (c < d) {
+        const size_t m = c + (d - c) / 2;
+        if (entries[m].first < hi) c = m + 1;
+        else d = m;
+    }
+    return {a, c};
+}
+
+// Bounded bit-stream reader over one Elias-Fano stream of a chunk payload.
+class ChunkBitStream {
+public:
+    void reset(const Reader* reader, uint64_t off, uint64_t bytes,
+               uint64_t bit_limit, size_t block_bytes) {
+        reader_ = reader;
+        off_ = off;
+        bytes_ = bytes;
+        bit_limit_ = bit_limit;
+        block_bytes_ = std::max<size_t>(1, block_bytes);
+        block_.resize(block_bytes_);
+        block_start_ = 0;
+        block_len_ = 0;
+        win_ = 0;
+        win_bits_ = 0;
+        fill_bits_ = 0;
+        bits_ = 0;
+    }
+    uint64_t get_lsb(unsigned w) {
+        if (!w) return 0;
+        if (w <= 56) {
+            ensure(w);
+            if (bit_limit_ - bits_ < w) fail("payload truncated");
+            const uint64_t mask = (uint64_t(1) << w) - 1;
+            const uint64_t v = win_ & mask;
+            win_ >>= w;
+            win_bits_ -= w;
+            bits_ += w;
+            return v;
+        }
+        uint64_t v = 0;
+        for (unsigned i = 0; i < w; ++i) v |= uint64_t(get_bit()) << i;
+        return v;
+    }
+    // Number of zero bits before the next one; consumes the one.
+    uint64_t next_zero_run() {
+        uint64_t zeros = 0;
+        for (;;) {
+            const uint64_t remaining = bit_limit_ - bits_;
+            if (!remaining) fail("payload truncated");
+            const unsigned want = unsigned(std::min<uint64_t>(56, remaining));
+            ensure(want);
+            const uint64_t avail64 = std::min<uint64_t>(win_bits_, remaining);
+            const unsigned avail = unsigned(std::min<uint64_t>(avail64, 56));
+            if (!avail) fail("payload truncated");
+            const uint64_t mask = (uint64_t(1) << avail) - 1;
+            const uint64_t word = win_ & mask;
+            if (word) {
+                const unsigned z = unsigned(__builtin_ctzll(word));
+                const unsigned take = z + 1;
+                win_ >>= take;
+                win_bits_ -= take;
+                bits_ += take;
+                return zeros + z;
+            }
+            zeros += avail;
+            win_ >>= avail;
+            win_bits_ -= avail;
+            bits_ += avail;
+        }
+    }
+    uint64_t position() const { return bits_; }
+    uint64_t limit() const { return bit_limit_; }
+private:
+    unsigned get_bit() {
+        ensure(1);
+        if (bit_limit_ - bits_ < 1) fail("payload truncated");
+        const unsigned b = unsigned(win_ & 1);
+        win_ >>= 1;
+        --win_bits_;
+        ++bits_;
+        return b;
+    }
+    void ensure(unsigned k) {
+        while (win_bits_ < k && fill_bits_ < bit_limit_) {
+            const uint8_t b = byte_at(fill_bits_ >> 3);
+            win_ |= uint64_t(b) << win_bits_;
+            win_bits_ += 8;
+            fill_bits_ += 8;
+        }
+    }
+    uint8_t byte_at(uint64_t index) {
+        if (index < block_start_ || index >= block_start_ + block_len_)
+            refill(index);
+        return block_[size_t(index - block_start_)];
+    }
+    void refill(uint64_t index) {
+        if (index >= bytes_) fail("payload truncated");
+        const uint64_t take = std::min<uint64_t>(block_bytes_, bytes_ - index);
+        pread_all(reader_->fd_, block_.data(), size_t(take), off_ + index,
+                  "chunk cursor read");
+        block_start_ = index;
+        block_len_ = take;
+    }
+    const Reader* reader_ = nullptr;
+    uint64_t off_ = 0, bytes_ = 0, bit_limit_ = 0;
+    size_t block_bytes_ = 0;
+    std::vector<uint8_t> block_;
+    uint64_t block_start_ = 0, block_len_ = 0;
+    uint64_t win_ = 0;
+    unsigned win_bits_ = 0;
+    uint64_t fill_bits_ = 0, bits_ = 0;
+};
+
+// Forward cursor over one fragment's values in [lo,hi).  Only the chunks
+// intersecting the window are opened and only the active chunks' two streams
+// are buffered; values outside the window are skipped in ascending order so
+// the cursor yields the exact sorted fragment subset.
+class WindowCursor {
+public:
+    WindowCursor(const Reader& reader, uint64_t lo, uint64_t hi,
+                 size_t first_chunk, size_t end_chunk,
+                 CursorConfig cfg = CursorConfig())
+        : r_(&reader), lo_(lo), hi_(hi), cfg_(cfg) {
+        if (!cfg_.block_bytes || cfg_.block_bytes > (1u << 20))
+            fail("cursor block bytes out of range");
+        const size_t n = reader.entries().size();
+        chunk_ = std::min(first_chunk, n);
+        end_ = std::min(std::max(end_chunk, chunk_), n);
+        if (chunk_ >= end_ || reader.entries()[chunk_].first >= hi_) {
+            done_ = true;
+            return;
+        }
+        begin_chunk();
+    }
+    WindowCursor(const WindowCursor&) = delete;
+    WindowCursor& operator=(const WindowCursor&) = delete;
+    WindowCursor(WindowCursor&& o) noexcept
+        : r_(o.r_), lo_(o.lo_), hi_(o.hi_), cfg_(o.cfg_), chunk_(o.chunk_),
+          end_(o.end_), done_(o.done_), e_(o.e_), unique_(o.unique_),
+          first_(o.first_), last_(o.last_), universe_(o.universe_),
+          l_(o.l_), k_(o.k_), prev_(o.prev_), mark_cursor_(o.mark_cursor_),
+          low_(std::move(o.low_)), high_(std::move(o.high_)) {
+        o.done_ = true;
+    }
+
+    bool next(uint64_t& out) {
+        while (!done_) {
+            if (k_ >= unique_) {
+                if (!advance_chunk()) return false;
+                continue;
+            }
+            const uint64_t v = decode_one();
+            if (v < lo_) continue;
+            if (v >= hi_) {
+                done_ = true;
+                return false;
+            }
+            out = v;
+            return true;
+        }
+        return false;
+    }
+    bool done() const { return done_; }
+private:
+    std::string chunk_name() const {
+        return "chunk " + std::to_string(chunk_) + "; " + r_->path_;
+    }
+    void begin_chunk() {
+        const Entry& e = r_->entries()[chunk_];
+        e_ = &e;
+        unique_ = e.unique_count;
+        first_ = e.first;
+        last_ = e.last;
+        universe_ = last_ - first_ + 1;
+        l_ = unsigned(e.low_width);
+        uint64_t low_bytes = 0, high_bits = 0;
+        ef_geometry(universe_, unique_, l_, low_bytes, high_bits);
+        const uint64_t high_bytes = (high_bits + 7) / 8;
+        if (e.data_bytes != low_bytes + high_bytes)
+            fail("encoded length mismatch (" + chunk_name() + ")");
+        low_.reset(r_, e.data_offset, low_bytes, unique_ * uint64_t(l_),
+                   cfg_.block_bytes);
+        high_.reset(r_, e.data_offset + low_bytes, high_bytes, high_bits,
+                    cfg_.block_bytes);
+        k_ = 0;
+        prev_ = 0;
+        mark_cursor_ = 0;
+    }
+    bool advance_chunk() {
+        ++chunk_;
+        if (chunk_ >= end_ || r_->entries()[chunk_].first >= hi_) {
+            done_ = true;
+            return false;
+        }
+        begin_chunk();
+        return true;
+    }
+    uint64_t decode_one() {
+        const uint64_t lo_bits = l_ ? low_.get_lsb(l_) : 0;
+        const uint64_t zeros = high_.next_zero_run();
+        const uint64_t mark = mark_cursor_ + zeros;
+        if (mark < k_) fail("high mark underflow (" + chunk_name() + ")");
+        const uint64_t hi_part = mark - k_;
+        const __uint128_t off128 = (__uint128_t(hi_part) << l_) | __uint128_t(lo_bits);
+        if (off128 >= __uint128_t(universe_))
+            fail("offset out of range (" + chunk_name() + ")");
+        const uint64_t v = first_ + uint64_t(off128);
+        if (v > last_) fail("value past partition end (" + chunk_name() + ")");
+        if (k_ == 0) {
+            if (v != first_)
+                fail("partition first mismatch (" + chunk_name() + ")");
+        } else if (v <= prev_) {
+            fail("chunk not strictly increasing (" + chunk_name() + ")");
+        }
+        prev_ = v;
+        mark_cursor_ = mark + 1;
+        ++k_;
+        if (k_ == unique_) {
+            if (mark_cursor_ != high_.limit())
+                fail("high stream extent mismatch (" + chunk_name() + ")");
+            if (v != last_)
+                fail("partition extent mismatch (" + chunk_name() + ")");
+        }
+        return v;
+    }
+    const Reader* r_ = nullptr;
+    uint64_t lo_ = 0, hi_ = 0;
+    CursorConfig cfg_{};
+    size_t chunk_ = 0, end_ = 0;
+    bool done_ = false;
+    const Entry* e_ = nullptr;
+    uint64_t unique_ = 0, first_ = 0, last_ = 0, universe_ = 0;
+    unsigned l_ = 0;
+    uint64_t k_ = 0, prev_ = 0, mark_cursor_ = 0;
+    ChunkBitStream low_, high_;
+};
+
+// Exact distinct k-way merge of already-windowed chunk cursors.  Duplicate
+// values across fragments are emitted once; values within one cursor are
+// strictly increasing and each cursor stays inside its window.
+template <class Emit>
+inline uint64_t merge_windows(std::vector<WindowCursor>& cursors, Emit&& emit) {
+    if (cursors.size() > UINT32_MAX) fail("cursor count overflow");
+    struct Item { uint64_t value; uint32_t cursor; };
+    auto sift_down = [](std::vector<Item>& h, size_t i) {
+        const size_t n = h.size();
+        for (;;) {
+            size_t b = i;
+            const size_t l = 2 * i + 1, r = l + 1;
+            if (l < n && h[l].value < h[b].value) b = l;
+            if (r < n && h[r].value < h[b].value) b = r;
+            if (b == i) break;
+            std::swap(h[i], h[b]);
+            i = b;
+        }
+    };
+    std::vector<Item> heap;
+    heap.reserve(cursors.size());
+    for (size_t i = 0; i < cursors.size(); ++i) {
+        uint64_t v = 0;
+        if (cursors[i].next(v)) heap.push_back({v, uint32_t(i)});
+    }
+    for (size_t i = heap.size() / 2; i-- > 0;) sift_down(heap, i);
+    uint64_t emitted = 0, last = 0;
+    bool have = false;
+    while (!heap.empty()) {
+        const Item top = heap[0];
+        if (!have || top.value != last) {
+            emit(top.value);
+            ++emitted;
+            last = top.value;
+            have = true;
+        }
+        uint64_t next_value = 0;
+        if (cursors[top.cursor].next(next_value)) {
+            heap[0].value = next_value;
+            sift_down(heap, 0);
+        } else {
+            heap[0] = heap.back();
+            heap.pop_back();
+            if (!heap.empty()) sift_down(heap, 0);
+        }
+    }
+    return emitted;
+}
 
 // Bounded multi-reader FD cache: at most `max_open` chi chunk files stay open.
 class ReaderPool {

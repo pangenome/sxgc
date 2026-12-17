@@ -1,0 +1,1 @@
+CHI_CHUNKS_CHECK_PASS groups=16 raw_multiset=29716347 distinct=29716347 duplicates=0 raw_chi_bytes=237730776 chunk_chi_bytes=28095643 saved_bytes=209635133 ratio=8.461 chunks=463 chunk_windows=1024 max_block_bytes=8192 cursor_buffer_credit_bytes=16777216 fragment_tail_carry_wires_trailer_index=identical journal_v4_chi_only_tail_v2=1 no_group=1 no_spool=1

@@ -55,3 +55,6 @@ lean_lib ViewScatter
 
 -- Compressed chi witness chunk mark-bound invariant.
 lean_lib ChiWitnessChunks
+
+-- Compressed chi chunk window-projection and merge-disjointness invariants.
+lean_lib ChiWitnessMerge

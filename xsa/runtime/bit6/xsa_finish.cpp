@@ -2997,20 +2997,165 @@ struct WitnessBitmap {
     // each distinct position once. This is storage-ordered work: no bitmap, no
     // global bucket index, and no second copy of the position set unless the
     // caller's external-memory fallback is selected.
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    // Chunk-native external union for the legacy --assemble path: fragment
+    // chunk indexes partition the position domain, so each range worker opens
+    // only the active chunks' windows and merges them directly into the
+    // ordered replay parts.  No fragment is decoded into a raw array or raw
+    // run set, and reader fds/cursor buffers/fan-in stay bounded.
+    void build_sorted_union_chunk_external(const std::vector<std::string>& fragments,
+                                           uint64_t placed, uint64_t budget_bytes,
+                                           const char* source, const char* reason) {
+        const double began = tnow();
+        const size_t nfrag = fragments.size();
+        pf_check(nfrag <= UINT32_MAX, "chi chunk fragment count is too large");
+        external_fd_budget(uint64_t(nfrag) + 64);
+        std::vector<std::unique_ptr<chi_chunks::Reader>> readers(nfrag);
+        std::vector<uint64_t> frag_unique(nfrag, 0), frag_first(nfrag, 0), frag_last(nfrag, 0);
+        uint64_t raw = 0, chunks = 0;
+        for (size_t i = 0; i < nfrag; ++i) {
+            readers[i] = std::make_unique<chi_chunks::Reader>(fragments[i]);
+            const auto& m = readers[i]->meta();
+            pf_check(m.corpus_n == n, "chi chunk corpus extent differs from union");
+            readers[i]->validate_payload();
+            raw += m.raw_count;
+            chunks += m.chunk_count;
+            frag_unique[i] = m.unique_count;
+            frag_first[i] = m.first;
+            frag_last[i] = m.last;
+        }
+        pf_check(raw == placed, "chi chunk raw count disagrees with placement");
+        const double opened = tnow();
+        const size_t range_count = chi_union_ranges(n);
+        replay_parts.assign(range_count, ReplayPart{});
+        std::vector<uint64_t> part_counts(range_count, 0);
+        std::vector<uint64_t> range_active(range_count, 0);
+        std::vector<uint64_t> range_block(range_count, 0);
+        std::vector<uint64_t> range_credit(range_count, 0);
+        std::vector<std::exception_ptr> merge_errors(range_count);
+        auto merge_range = [&](size_t r) {
+            int output_fd = -1;
+            try {
+                const uint64_t lo = uint64_t((__uint128_t(n) * r) / range_count);
+                const uint64_t hi = uint64_t((__uint128_t(n) * (r + 1)) / range_count);
+                struct Active { uint32_t frag; uint32_t a; uint32_t b; };
+                std::vector<Active> active;
+                active.reserve(std::min<size_t>(nfrag, 4096));
+                for (size_t i = 0; i < nfrag; ++i) {
+                    if (!frag_unique[i]) continue;
+                    if (frag_last[i] < lo || frag_first[i] >= hi) continue;
+                    const auto loc = chi_chunks::locate_chunks(*readers[i], lo, hi);
+                    if (loc.first >= loc.second) continue;
+                    if (loc.first > UINT32_MAX || loc.second > UINT32_MAX)
+                        chi_chunks::fail("chunk index exceeds cursor bound");
+                    active.push_back({uint32_t(i), uint32_t(loc.first), uint32_t(loc.second)});
+                }
+                range_active[r] = active.size();
+                const size_t block = chi_chunks::cursor_block_bytes(
+                    budget_bytes, range_count, active.size());
+                range_block[r] = block;
+                range_credit[r] = uint64_t(active.size()) * 2 * uint64_t(block);
+                chi_chunks::CursorConfig cfg;
+                cfg.block_bytes = block;
+                std::vector<chi_chunks::WindowCursor> cursors;
+                cursors.reserve(active.size());
+                for (const auto& a : active)
+                    cursors.emplace_back(*readers[a.frag], lo, hi, a.a, a.b, cfg);
+                output_fd = chi_temp(path);
+                std::vector<uint64_t> out;
+                out.reserve(1 << 16);
+                uint64_t count = 0;
+                auto flush = [&] {
+                    if (!out.empty()) {
+                        pf_write_full(output_fd, out.data(), out.size() * 8, "sorted chi range");
+                        out.clear();
+                    }
+                };
+                chi_chunks::merge_windows(cursors, [&](uint64_t value) {
+                    pf_check(value >= lo && value < hi && value < n,
+                             "chi chunk value outside range");
+                    out.push_back(value);
+                    ++count;
+                    if (out.size() == out.capacity()) flush();
+                });
+                flush();
+                replay_parts[r] = {output_fd, count};
+                output_fd = -1;
+                part_counts[r] = count;
+            } catch (...) {
+                if (output_fd >= 0) ::close(output_fd);
+                merge_errors[r] = std::current_exception();
+            }
+        };
+        std::vector<std::thread> mergers;
+        mergers.reserve(range_count);
+        for (size_t r = 0; r < range_count; ++r) mergers.emplace_back(merge_range, r);
+        for (auto& merger : mergers) merger.join();
+        for (const auto& error : merge_errors) if (error) std::rethrow_exception(error);
+        const double merged = tnow();
+        uint64_t distinct = 0, min_range = UINT64_MAX, max_range = 0;
+        uint64_t windows = 0, max_active = 0, max_block = 0, credit_bytes = 0;
+        for (size_t r = 0; r < range_count; ++r) {
+            distinct += part_counts[r];
+            min_range = std::min(min_range, part_counts[r]);
+            max_range = std::max(max_range, part_counts[r]);
+            windows += range_active[r];
+            max_active = std::max(max_active, range_active[r]);
+            max_block = std::max(max_block, range_block[r]);
+            credit_bytes += range_credit[r];
+        }
+        if (range_count == 0) min_range = 0;
+        pf_check(distinct <= placed, "sorted chi union has more distinct positions than the fragments");
+        totalValues = distinct;
+        duplicates = placed - distinct;
+        struct rusage ru {};
+        pf_check(::getrusage(RUSAGE_SELF, &ru) == 0, "external chi getrusage");
+        std::fprintf(stderr,
+            "XSA_CHI_CHUNK_MERGE kind=assemble reason=%s chunk_source=%s fragments=%zu "
+            "chunks=%llu ranges=%zu windows=%llu max_active=%llu max_block_bytes=%llu "
+            "cursor_buffer_credit_bytes=%llu budget_bytes=%llu reader_fds=%zu raw=%llu "
+            "distinct=%llu duplicates=%llu open_s=%.6f merge_s=%.6f peak_rss_kb=%llu\n",
+            reason, source, nfrag, (unsigned long long)chunks, range_count,
+            (unsigned long long)windows, (unsigned long long)max_active,
+            (unsigned long long)max_block, (unsigned long long)credit_bytes,
+            (unsigned long long)budget_bytes, nfrag, (unsigned long long)placed,
+            (unsigned long long)distinct, (unsigned long long)(placed - distinct),
+            opened - began, merged - opened, (unsigned long long)ru.ru_maxrss);
+        std::fprintf(stderr,
+            "XSA_CHI_UNION_SORTED fragments=%zu ranges=%zu raw=%llu distinct=%llu "
+            "duplicates=%llu min_range=%llu max_range=%llu external=1\n",
+            nfrag, range_count, (unsigned long long)placed,
+            (unsigned long long)distinct, (unsigned long long)(placed - distinct),
+            (unsigned long long)min_range, (unsigned long long)max_range);
+    }
+#endif
     void build_sorted_union(const std::vector<std::string>& fragments, uint64_t placed) {
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
         const bool chunk_mode = chi_chunks::runtime_enabled();
 #else
         const bool chunk_mode = false;
 #endif
-        if (!chunk_mode) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chunk_mode) {
+            ExternalChunkPlan plan = external_chunk_plan(placed, grant_hint);
+            const char* reason = grant_hint && placed * 8 > grant_hint
+                ? "auto_raw_exceeds_grant" : "forced";
             if (const auto chunk = chi_union_chunk_override()) {
-                ExternalChunkPlan plan = external_chunk_plan(placed, grant_hint);
                 plan.chunk_values = *chunk;
                 plan.source = "environment";
-                build_sorted_union_chunked(fragments, placed, plan, "XSA_CHI_UNION_CHUNK_VALUES");
-                return;
+                reason = "environment";
             }
+            build_sorted_union_chunk_external(fragments, placed, plan.budget_bytes,
+                                              plan.source, reason);
+            return;
+        }
+#endif
+        if (const auto chunk = chi_union_chunk_override()) {
+            ExternalChunkPlan plan = external_chunk_plan(placed, grant_hint);
+            plan.chunk_values = *chunk;
+            plan.source = "environment";
+            build_sorted_union_chunked(fragments, placed, plan, "XSA_CHI_UNION_CHUNK_VALUES");
+            return;
         }
         struct Run { std::vector<uint64_t> values; };
         std::vector<Run> runs(fragments.size());
@@ -3020,14 +3165,6 @@ struct WitnessBitmap {
         for (size_t i = 0; i < fragments.size(); ++i) {
             workers.emplace_back([&, i] {
                 try {
-#ifdef PFP_COMPRESSED_CHI_CHUNKS
-                    if (chunk_mode) {
-                        chi_chunks::Reader rd(fragments[i]);
-                        runs[i].values.reserve(size_t(rd.meta().unique_count));
-                        rd.for_each([&](uint64_t v) { runs[i].values.push_back(v); });
-                        return;
-                    }
-#endif
                     int fd = ::open(fragments[i].c_str(), O_RDONLY | O_CLOEXEC);
                     pf_check(fd >= 0, "open chi fragment " + fragments[i] + ": " + std::strerror(errno));
                     struct stat st {};
@@ -7152,10 +7289,15 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     }
     {   // Fragment overlaps are legal: encode their union, not their sum.
         const bool buckets = chi_witness::select(n, grant, 0);
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        const bool chunk_mode = chi_chunks::runtime_enabled();
+#else
+        const bool chunk_mode = false;
+#endif
         uint64_t raw = 0;
         for (const auto& path : chiPaths) {
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
-            if (chi_chunks::runtime_enabled()) {
+            if (chunk_mode) {
                 chi_chunks::Reader rd(path);
                 raw += rd.meta().raw_count;
                 continue;
@@ -7187,7 +7329,7 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
             WitnessBitmap unionBits(n, chiUnion, false, 0, WitnessBitmap::IMMEDIATE_BITMAP);
             unionBits.single_pass = true;
             unionBits.grant_hint = grant;
-            if (external && !chunk_requested) {
+            if (external && !chunk_requested && !chunk_mode) {
                 const auto plan = WitnessBitmap::external_chunk_plan(raw, grant);
                 unionBits.build_sorted_union_chunked(chiPaths, raw, plan,
                                                      raw_fits_grant ? "forced" : "auto_raw_exceeds_grant");
@@ -7208,6 +7350,9 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
             rowfinish::write_chi(out, unionBits, n, unionBits.totalValues);
         }
         const char* union_shape = !sortedUnion ? "legacy_bitmap_or_bucket"
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+            : chunk_mode ? "sorted_chunks_external"
+#endif
             : external ? "sorted_fragments_external" : "sorted_fragments";
         fprintf(stderr, "XSA_ASSEMBLE_M5 groups=%zu fragments=%zu placed=%llu chi=%llu bytes=%llu overlaps=%llu union=%s\n",
                 groups.size(), chiPaths.size(), (unsigned long long)placed,
