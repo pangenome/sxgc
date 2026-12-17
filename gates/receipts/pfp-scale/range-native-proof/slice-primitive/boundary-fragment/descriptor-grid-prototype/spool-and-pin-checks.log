@@ -1,0 +1,20 @@
+default production work spool files:
+0
+shadow work spool files:
+0
+default index sha/size:
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/w6-rf-100m/range-fragment/index
+91598584
+shadow index sha/size:
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /tmp/w6-shadow-100m/index
+91598584
+default production contexts text_at_calls=0 count:
+16
+default production route builds=1 count:
+1
+default production RANGE_FRAG_WIRES line:
+RANGE_FRAG_WIRES ranges=16 runs=38647521 fresh=13 open=2 wires_s=11.959571 lane_prepare_s=0.000000 order_calls=146 order_desc=95434516 expand_rows=100000503 order_s=37.302605 expand_s=47.211175
+shadow writer ranges with emit_ok=1 state_ok=1 ref_state_ok=1:
+16
+shadow lab contexts STREAM_CONTEXT_TIME count:
+16

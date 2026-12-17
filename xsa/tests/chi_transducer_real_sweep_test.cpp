@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <numeric>
 #include <random>
+#include <string>
 #include <unistd.h>
 #include <vector>
 
@@ -89,6 +90,50 @@ static void die(const char* msg) {
     std::fprintf(stderr, "REAL_SWEEP_FAIL: %s\n", msg);
     std::exit(1);
 }
+
+// Build the maximal-run sweep event stream from a small text's actual suffix
+// array.  One symbol domain: '$' (END) maps to code 0, A..Z to 1..26.
+struct FixtureEvents {
+    std::vector<ct::Event> ev;
+    int n = 0;
+};
+static FixtureEvents events_from_text(const std::string& text) {
+    FixtureEvents out;
+    const int tn = int(text.size());
+    out.n = tn;
+    std::vector<int> sa(tn);
+    std::iota(sa.begin(), sa.end(), 0);
+    std::sort(sa.begin(), sa.end(), [&](int x, int y) {
+        return std::lexicographical_compare(text.begin() + x, text.end(),
+                                            text.begin() + y, text.end());
+    });
+    std::vector<int> lcp(tn, 0);
+    for (int i = 1; i < tn; ++i) {
+        int a = sa[i - 1], b = sa[i], h = 0;
+        while (a + h < tn && b + h < tn && text[a + h] == text[b + h]) ++h;
+        lcp[i] = h;
+    }
+    auto code_of = [](unsigned char ch) -> uint8_t {
+        if (ch == '$') return 0;
+        return uint8_t(ch - 'A' + 1);
+    };
+    std::vector<uint8_t> bwt(tn);
+    for (int i = 0; i < tn; ++i)
+        bwt[i] = code_of((unsigned char)text[(sa[i] + tn - 1) % tn]);
+    for (int i = 0; i < tn;) {
+        int j = i + 1;
+        uint64_t interior = INF64;
+        while (j < tn && bwt[j] == bwt[i]) {
+            interior = std::min(interior, uint64_t(lcp[j]));
+            ++j;
+        }
+        out.ev.push_back({bwt[i], uint64_t(sa[i]), uint64_t(sa[j - 1]),
+                          uint64_t(lcp[i]), interior});
+        i = j;
+    }
+    return out;
+}
+
 
 int main() {
     uint64_t cases = 0, finish_cases = 0;
@@ -305,6 +350,153 @@ int main() {
         got.insert(got.end(), extra.begin(), extra.end());
         if (sorted_copy(got) != sorted_copy(r.out) || !ct::same_state(to_ct(r.state), gs))
             die("real AABBAB mismatch");
+        ++cases;
+    }
+
+
+    // AABCB$ actual suffix array, code-zero payload parity, and composed
+    // multi-range parity with empty/single-run ranges.
+    {
+        FixtureEvents fx = events_from_text("AABCB$");
+        if (fx.ev.size() != 6) die("AABCB$ event count");
+        ct::State cold;
+        RealRun real = run_real(fx.ev, cold, fx.n, true);
+        // Prefix B,$,A,C leaves column zero clamped to 0 with retained active
+        // payload on production SweepImpl (memo §2.2); the transducer must
+        // reproduce the same threshold, position and active flag.
+        std::vector<ct::Event> prefix(fx.ev.begin(), fx.ev.begin() + 4);
+        RealRun rp = run_real(prefix, cold, fx.n, false);
+        if (rp.state.rr_len[0] != 0 || rp.state.rr_act[0] != 1)
+            die("AABCB$ production code-zero payload not retained");
+        ct::Transducer tr(fx.n, true);
+        std::vector<uint64_t> ord;
+        auto sum = tr.build(prefix, &ord);
+        auto res = tr.resolve(sum, cold);
+        ct::State gs = res.out;
+        if (!ct::same_state(to_ct(rp.state), gs) ||
+            gs.rr_len[0] != 0 || gs.rr_act[0] != 1)
+            die("AABCB$ transducer code-zero payload mismatch");
+        std::printf("AABCB_CODE0 len0=%lld act0=%u pos0=%llu\n",
+                    (long long)rp.state.rr_len[0], unsigned(rp.state.rr_act[0]),
+                    (unsigned long long)rp.state.rr_pos[0]);
+        if (sorted_copy(rp.out) != sorted_copy(res.deferred))
+            die("AABCB$ prefix emission mismatch");
+        // Full block against the real SweepImpl.
+        auto sum_full = tr.build(fx.ev, &ord);
+        auto res_full = tr.resolve(sum_full, cold);
+        std::vector<uint64_t> got_full = ord;
+        got_full.insert(got_full.end(), res_full.deferred.begin(), res_full.deferred.end());
+        ct::State gsf = res_full.out;
+        auto extra = ct::finish_clamp(gsf, fx.n, true);
+        got_full.insert(got_full.end(), extra.begin(), extra.end());
+        if (sorted_copy(got_full) != sorted_copy(real.out) ||
+            !ct::same_state(to_ct(real.state), gsf))
+            die("AABCB$ full block mismatch");
+        ++cases;
+        // Every 3-range partition, including empty (zero-run) and single-run
+        // ranges; compare carried composition with the uninterrupted real run.
+        const size_t m = fx.ev.size();
+        for (size_t i = 0; i <= m; ++i)
+            for (size_t j = i; j <= m; ++j) {
+                std::array<std::pair<size_t, size_t>, 3> parts = {
+                    std::pair<size_t, size_t>{0, i},
+                    std::pair<size_t, size_t>{i, j},
+                    std::pair<size_t, size_t>{j, m}};
+                ct::State carry;
+                std::vector<uint64_t> got;
+                for (const auto& p : parts) {
+                    std::vector<ct::Event> slice(fx.ev.begin() + p.first,
+                                                 fx.ev.begin() + p.second);
+                    std::vector<uint64_t> o;
+                    auto s = tr.build(slice, &o);
+                    auto r = tr.resolve(s, carry);
+                    got.insert(got.end(), o.begin(), o.end());
+                    got.insert(got.end(), r.deferred.begin(), r.deferred.end());
+                    carry = r.out;
+                }
+                auto fin = ct::finish_clamp(carry, fx.n, true);
+                got.insert(got.end(), fin.begin(), fin.end());
+                if (sorted_copy(got) != sorted_copy(real.out) ||
+                    !ct::same_state(to_ct(real.state), carry))
+                    die("AABCB$ 3-range composition mismatch");
+                ++cases;
+            }
+    }
+    // AABBAB$ composed ranges against the real SweepImpl (including empty
+    // and single-run ranges).
+    {
+        FixtureEvents fx = events_from_text("AABBAB$");
+        ct::State cold;
+        RealRun real = run_real(fx.ev, cold, fx.n, true);
+        ct::Transducer tr(fx.n, true);
+        const size_t m = fx.ev.size();
+        for (size_t i = 0; i <= m; ++i)
+            for (size_t j = i; j <= m; ++j) {
+                std::array<std::pair<size_t, size_t>, 3> parts = {
+                    std::pair<size_t, size_t>{0, i},
+                    std::pair<size_t, size_t>{i, j},
+                    std::pair<size_t, size_t>{j, m}};
+                ct::State carry;
+                std::vector<uint64_t> got;
+                for (const auto& p : parts) {
+                    std::vector<ct::Event> slice(fx.ev.begin() + p.first,
+                                                 fx.ev.begin() + p.second);
+                    std::vector<uint64_t> o;
+                    auto s = tr.build(slice, &o);
+                    auto r = tr.resolve(s, carry);
+                    got.insert(got.end(), o.begin(), o.end());
+                    got.insert(got.end(), r.deferred.begin(), r.deferred.end());
+                    carry = r.out;
+                }
+                auto fin = ct::finish_clamp(carry, fx.n, true);
+                got.insert(got.end(), fin.begin(), fin.end());
+                if (sorted_copy(got) != sorted_copy(real.out) ||
+                    !ct::same_state(to_ct(real.state), carry))
+                    die("AABBAB$ 3-range composition mismatch");
+                ++cases;
+            }
+    }
+    // A run spanning three row ranges: row-level fragment merge must fold the
+    // first continued row's LCP (top_B) into the merged interior before the
+    // sweep, matching an uninterrupted run event.
+    {
+        const uint64_t lcp[5] = {9, 1, 7, 5, 2};
+        auto frag = [&](size_t lo, size_t hi) {
+            ct::Event e{};
+            e.code = 3;
+            e.h = lo;
+            e.t = hi - 1;
+            e.top = lcp[lo];
+            e.interior = (hi - lo == 1) ? INF64
+                : *std::min_element(&lcp[lo + 1], &lcp[hi]);
+            return e;
+        };
+        auto merge = [](const ct::Event& a, const ct::Event& b) {
+            ct::Event m{};
+            m.code = a.code;
+            m.h = a.h;
+            m.t = b.t;
+            m.top = a.top;
+            m.interior = std::min({a.interior, b.top, b.interior});
+            return m;
+        };
+        ct::Event direct{};
+        direct.code = 3; direct.h = 0; direct.t = 4; direct.top = lcp[0];
+        direct.interior = *std::min_element(&lcp[1], &lcp[5]);
+        ct::Event merged = merge(merge(frag(0, 1), frag(1, 3)), frag(3, 5));
+        if (merged.top != direct.top || merged.interior != direct.interior ||
+            merged.h != direct.h || merged.t != direct.t)
+            die("run spanning three ranges merge");
+        std::vector<ct::Event> ev_direct = {direct,
+            {1, 10, 11, 2, INF64}, {2, 20, 21, 0, INF64}};
+        std::vector<ct::Event> ev_merged = {merged,
+            {1, 10, 11, 2, INF64}, {2, 20, 21, 0, INF64}};
+        ct::State cold;
+        RealRun rd = run_real(ev_direct, cold, 100, true);
+        RealRun rm = run_real(ev_merged, cold, 100, true);
+        if (sorted_copy(rd.out) != sorted_copy(rm.out) ||
+            !ct::same_state(to_ct(rd.state), to_ct(rm.state)))
+            die("merged run sweep mismatch");
         ++cases;
     }
 
