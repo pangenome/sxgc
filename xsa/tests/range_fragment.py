@@ -85,9 +85,31 @@ def main():
         p = sp.run([str(x) for x in cmd], capture_output=True, text=True, timeout=a.timeout)
         assert p.returncode == 0, p.stderr[-8000:]
         assert "RANGE_FRAG_DONE" in p.stdout, p.stdout[-2000:]
+        if evidence:
+            (evidence / "fresh.stderr").write_text(p.stderr)
+        summary, = [line for line in p.stderr.splitlines()
+                    if line.startswith("RANGE_FRAG_COORDINATOR ")]
+        fields = dict(tok.split("=", 1) for tok in summary.split()[1:])
+        for key in ("helper_ran", "helper_exit_s", "group_hash_wall_s", "group_hash_workers",
+                    "journal_writes", "journal_bytes", "journal_json_writes",
+                    "journal_json_bytes", "group_log_writes", "group_log_bytes",
+                    "fold_wall_s", "assemble_wall_s", "hash_wall_s", "post_helper_tail_s"):
+            assert key in fields, (key, summary)
+        assert fields["helper_ran"] == "1", summary
+        assert int(fields["group_hash_workers"]) >= 1, summary
+        assert int(fields["group_hash_files"]) == a.groups * 4, summary
+        assert int(fields["group_hash_bytes"]) > 0, summary
+        assert int(fields["group_hash_batches"]) == (a.groups + 31) // 32, summary
+        assert int(fields["journal_json_writes"]) == 5, summary
+        assert int(fields["group_log_writes"]) == (a.groups + 31) // 32, summary
+        assert int(fields["journal_writes"]) == 5 + (a.groups + 31) // 32, summary
+        assert int(fields["journal_bytes"]) > int(fields["journal_json_bytes"]) > 0, summary
+        assert float(fields["post_helper_tail_s"]) >= float(fields["group_hash_wall_s"]) > 0.0, summary
     base = work / "range-fragment"
     journal = base / "journal.json"
+    groups_log = base / "groups.ndjson"
     assert journal.is_file(), journal
+    assert groups_log.is_file(), groups_log
     index = base / "index"
     assert index.stat().st_size == a.expected_size
     assert sha(index) == a.expected_sha
@@ -136,9 +158,14 @@ def main():
     chis = [base / "full" / f"range.{g}" / "chi" for g in range(a.groups)]
     assert not list(base.glob("full/range.*/group")), "chi-only writer produced a group container"
     journal_data = json.loads(journal.read_text())
+    assert journal_data.get("format") == "xsa-range-fragment-v3", journal_data.get("format")
     assert journal_data.get("writer_mode") == "chi-only", journal_data.get("writer_mode")
-    assert all(rec and rec.get("writer_mode") == "chi-only" and "group" not in rec
-               for rec in journal_data["groups"]), journal_data["groups"]
+    assert journal_data.get("groups", {}).get("count") == a.groups, journal_data.get("groups")
+    log_entries = [json.loads(line) for line in groups_log.read_text().splitlines()]
+    assert len(log_entries) == a.groups, len(log_entries)
+    assert sorted(e["g"] for e in log_entries) == list(range(a.groups))
+    assert all(e["record"].get("writer_mode") == "chi-only" and "group" not in e["record"]
+               for e in log_entries), log_entries[:2]
 
     def refused_named(p, needle):
         err = p.stderr
@@ -236,12 +263,28 @@ def main():
 
     journal_saved = journal.read_bytes()
     changed = json.loads(journal_saved)
-    changed["groups"][a.groups - 1]["writer_mode"] = "full"
+    changed["writer_mode"] = "full"
     journal.write_text(json.dumps(changed, indent=2))
     p = resume()
-    record("writer-mode-changed", p)
-    refused_named(p, ["writer_mode", f"group {a.groups - 1}"])
+    record("journal-writer-mode-changed", p)
+    refused_named(p, ["writer_mode", "full"])
+    changed = json.loads(journal_saved)
+    del changed["writer_mode"]
+    journal.write_text(json.dumps(changed, indent=2))
+    p = resume()
+    record("journal-writer-mode-missing", p)
+    refused_named(p, ["writer_mode", "missing"])
     journal.write_bytes(journal_saved)
+
+    log_saved = groups_log.read_bytes()
+    log_lines = log_saved.splitlines(keepends=True)
+    entry = json.loads(log_lines[-1])
+    entry["record"]["writer_mode"] = "full"
+    mutate_restore(groups_log, b"".join(log_lines[:-1]) +
+                   (json.dumps(entry, separators=(",", ":")) + "\n").encode(),
+                   lambda p, path: (record("writer-mode-changed", p),
+                                    refused_named(p, ["writer_mode",
+                                                      f"group {a.groups - 1}"]))[1])
 
     trailer = base / "trailer"
     trailer_saved = trailer.read_bytes()
@@ -279,8 +322,38 @@ def main():
     journal.write_bytes(j_saved)
     check_no_rows()
 
+    j_value = json.loads(j_saved)
+    j_value["format"] = "xsa-range-fragment-v1"
+    mutate_restore(journal, json.dumps(j_value).encode(),
+                   lambda p, path: (record("journal-v1", p),
+                                    refused_named(p, ["journal format", "v1", "incompatible"]))[1])
+    j_value = json.loads(j_saved)
+    j_value["format"] = "xsa-range-fragment-v2"
+    mutate_restore(journal, json.dumps(j_value).encode(),
+                   lambda p, path: (record("journal-v2", p),
+                                    refused_named(p, ["journal format", "v2", "incompatible"]))[1])
+
+    saved_log = groups_log.read_bytes()
+    mutate_restore(groups_log, bytes([saved_log[0] ^ 1]) + saved_log[1:],
+                   lambda p, path: (record("groups-log-corrupt", p),
+                                    refused_named(p, ["groups log", groups_log.name]))[1])
+    mutate_restore(groups_log, saved_log[: len(saved_log) // 2],
+                   lambda p, path: (record("groups-log-truncated", p),
+                                    refused_named(p, ["groups log", groups_log.name]))[1])
+    log_lines = saved_log.splitlines(keepends=True)
+    mutate_restore(groups_log, b"".join(log_lines[:-1]),
+                   lambda p, path: (record("groups-log-unrecorded", p),
+                                    refused_named(p, ["groups log", "committed"]))[1])
+    groups_log.unlink()
+    p = resume()
+    record("groups-log-missing", p)
+    refused_named(p, ["groups log", "missing"])
+    groups_log.write_bytes(saved_log)
+    check_no_rows()
+
     before = {p: (p.stat().st_mtime_ns, sha(p))
-              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, base / "trailer"]}
+              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis,
+                        base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         before[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     p = resume(ok=True)
@@ -289,7 +362,8 @@ def main():
         (evidence / "validated-resume.stderr").write_text(p.stderr)
     assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p))
-             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, base / "trailer"]}
+             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis,
+                       base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         after[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     assert before == after, "resume rewrote validated artifacts"
@@ -300,7 +374,7 @@ def main():
             "result": "pass", "expected_sha256": a.expected_sha,
             "expected_bytes": a.expected_size, "groups": a.groups,
             "checks": checks}, indent=2) + "\n")
-    print(f"PASS range-fragment journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/chi/writer-mode/journal")
+    print(f"PASS range-fragment journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/chi/writer-mode/journal/group-log")
     if tmp:
         shutil.rmtree(tmp)
 

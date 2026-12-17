@@ -13,14 +13,21 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-const FORMAT: &str = "xsa-range-fragment-v2";
+const FORMAT: &str = "xsa-range-fragment-v3";
+const LEGACY_FORMATS: [&str; 2] = ["xsa-range-fragment-v1", "xsa-range-fragment-v2"];
+const GROUP_LOG_FORMAT: &str = "xsa-range-fragment-group-log-v1";
+const GROUP_HASH_MAX_WORKERS: usize = 8;
+const GROUP_RECORD_BATCH: usize = 32;
 // The range-native helper child runs the private exact chi-only writer: no
-// local m1/m11/m12/m13 group container exists, so it is not journaled or
-// adopted.  A journal whose writer_mode differs (or an older journal without
-// this field) refuses by name instead of ignoring missing group files.
+// local m1/m11/m12/m13 group container exists, so the group log records and
+// resume verifies only the real outputs.  A journal or group record whose
+// writer_mode differs (or an older journal without this field) refuses by
+// name instead of ignoring missing group files.
 const WRITER_MODE: &str = "chi-only";
+const GROUP_FILE_KINDS: [&str; 4] = ["fragment", "chi", "tail", "chi_carry"];
 
 #[derive(Clone)]
 struct Config {
@@ -55,6 +62,7 @@ struct Layout {
     full: PathBuf,
     trailer: PathBuf,
     journal: PathBuf,
+    group_log: PathBuf,
     chi_union: PathBuf,
     output: PathBuf,
 }
@@ -73,6 +81,7 @@ impl Layout {
             full: base.join("full"),
             trailer: base.join("trailer"),
             journal: base.join("journal.json"),
+            group_log: base.join("groups.ndjson"),
             chi_union: base.join("chi-union"),
             output: output.to_path_buf(),
             base,
@@ -272,9 +281,61 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-fn write_journal(layout: &Layout, journal: &Value) -> io::Result<()> {
+fn write_journal(layout: &Layout, journal: &Value, stats: &mut JournalStats) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(journal).map_err(|e| io_err(e.to_string()))?;
-    write_atomic(&layout.journal, &bytes)
+    write_atomic(&layout.journal, &bytes)?;
+    stats.journal_json_writes += 1;
+    stats.journal_json_bytes += bytes.len() as u64;
+    Ok(())
+}
+
+#[derive(Default)]
+struct JournalStats {
+    journal_json_writes: u64,
+    journal_json_bytes: u64,
+    group_log_writes: u64,
+    group_log_bytes: u64,
+}
+
+#[derive(Default)]
+struct CoordinatorStats {
+    journal: JournalStats,
+    helper_ran: bool,
+    helper_session_wall_s: f64,
+    helper_exit_s: f64,
+    helper_exit_wait_s: f64,
+    group_hash_wall_s: f64,
+    group_commit_wall_s: f64,
+    group_verify_wall_s: f64,
+    group_hash_workers: usize,
+    group_hash_batches: u64,
+    group_hash_files: u64,
+    group_hash_bytes: u64,
+    fold_wall_s: f64,
+    assemble_wall_s: f64,
+    hash_wall_s: f64,
+}
+
+fn report_coordinator(cfg: &Config, stats: &CoordinatorStats, post_helper_tail_s: f64,
+                      total_wall_s: f64) {
+    if cfg.quiet { return; }
+    let journal_writes = stats.journal.journal_json_writes + stats.journal.group_log_writes;
+    let journal_bytes = stats.journal.journal_json_bytes + stats.journal.group_log_bytes;
+    eprintln!(
+        "RANGE_FRAG_COORDINATOR helper_ran={} helper_session_wall_s={:.6} helper_exit_s={:.6} \
+         helper_exit_wait_s={:.6} group_hash_wall_s={:.6} group_commit_wall_s={:.6} \
+         group_verify_wall_s={:.6} group_hash_workers={} group_hash_batches={} group_hash_files={} \
+         group_hash_bytes={} journal_writes={journal_writes} journal_bytes={journal_bytes} \
+         journal_json_writes={} journal_json_bytes={} group_log_writes={} group_log_bytes={} \
+         fold_wall_s={:.6} assemble_wall_s={:.6} hash_wall_s={:.6} post_helper_tail_s={:.6} \
+         total_wall_s={:.6}",
+        stats.helper_ran as u8, stats.helper_session_wall_s, stats.helper_exit_s,
+        stats.helper_exit_wait_s, stats.group_hash_wall_s, stats.group_commit_wall_s,
+        stats.group_verify_wall_s, stats.group_hash_workers, stats.group_hash_batches,
+        stats.group_hash_files, stats.group_hash_bytes, stats.journal.journal_json_writes,
+        stats.journal.journal_json_bytes, stats.journal.group_log_writes,
+        stats.journal.group_log_bytes, stats.fold_wall_s, stats.assemble_wall_s,
+        stats.hash_wall_s, post_helper_tail_s, total_wall_s);
 }
 
 fn record_digest(value: &Value) -> String {
@@ -447,48 +508,211 @@ fn verify_wires(journal: &Value, layout: &Layout, groups: u64) -> io::Result<boo
     Ok(true)
 }
 
+fn validate_group_record(g: u64, rec: &Value) -> io::Result<()> {
+    let mode = rec.get("writer_mode").and_then(Value::as_str).ok_or_else(||
+        io_err(format!("range-fragment resume refused: group {g} missing writer_mode (expected {WRITER_MODE})")))?;
+    if mode != WRITER_MODE {
+        return Err(io_err(format!(
+            "range-fragment resume refused: group {g} writer_mode {mode} != {WRITER_MODE}")));
+    }
+    if rec.get("group").is_some() {
+        return Err(io_err(format!(
+            "range-fragment resume refused: group {g} writer_mode {WRITER_MODE} has no group artifact")));
+    }
+    Ok(())
+}
+
 fn verify_groups(journal: &Value, layout: &Layout, groups: u64) -> io::Result<Vec<Option<Value>>> {
-    let mut out = vec![None; groups as usize];
-    let Some(groups_val) = journal.get("groups") else { return Ok(out); };
-    let arr = groups_val.as_array().ok_or_else(|| io_err("range-fragment journal groups: expected array"))?;
-    if arr.len() != groups as usize {
-        return Err(io_err(format!("range-fragment resume refused: groups count {} != {groups}", arr.len())));
-    }
-    for (g, rec) in arr.iter().enumerate() {
-        if rec.is_null() { continue; }
-        let mode = rec.get("writer_mode").and_then(Value::as_str).ok_or_else(||
-            io_err(format!("range-fragment resume refused: group {g} missing writer_mode (expected {WRITER_MODE})")))?;
-        if mode != WRITER_MODE {
+    let (out, log_present) = read_group_log(layout, groups)?;
+    if let Some(summary) = journal.get("groups") {
+        if !log_present {
             return Err(io_err(format!(
-                "range-fragment resume refused: group {g} writer_mode {mode} != {WRITER_MODE}")));
+                "range-fragment resume refused: journal groups log {} missing while {groups} groups are journaled",
+                layout.group_log.display())));
         }
-        if rec.get("group").is_some() {
+        let obj = summary.as_object().ok_or_else(|| io_err(
+            "range-fragment journal groups: expected committed count/digest object"))?;
+        let count = obj.get("count").and_then(Value::as_u64)
+            .ok_or_else(|| io_err("range-fragment journal groups: missing count"))?;
+        if count != groups {
+            return Err(io_err(format!("range-fragment resume refused: groups count {count} != {groups}")));
+        }
+        let recorded = out.iter().filter(|rec| rec.is_some()).count() as u64;
+        if recorded != groups {
             return Err(io_err(format!(
-                "range-fragment resume refused: group {g} writer_mode {WRITER_MODE} has no group artifact")));
+                "range-fragment resume refused: journal groups log {} records {recorded} of {groups} committed groups",
+                layout.group_log.display())));
         }
-        verify_record(rec.get("fragment").ok_or_else(|| io_err("range-fragment journal group: missing fragment"))?,
-                      &layout.fragment(g as u64), &format!("group {g} fragment"))?;
-        verify_record(rec.get("chi").ok_or_else(|| io_err("range-fragment journal group: missing chi"))?,
-                      &layout.chi(g as u64), &format!("group {g} chi"))?;
-        verify_record(rec.get("tail").ok_or_else(|| io_err("range-fragment journal group: missing tail"))?,
-                      &layout.tail(g as u64), &format!("group {g} tail"))?;
-        verify_record(rec.get("chi_carry").ok_or_else(|| io_err("range-fragment journal group: missing chi_carry"))?,
-                      &layout.chi_carry(g as u64), &format!("group {g} chi_carry"))?;
-        out[g] = Some(rec.clone());
+        let expected = obj.get("sha256").and_then(Value::as_str)
+            .ok_or_else(|| io_err("range-fragment journal groups: missing SHA-256"))?;
+        let actual = record_digest(&json!(&out));
+        if actual != expected {
+            return Err(io_err(format!(
+                "range-fragment resume refused: journal groups log {} set digest changed (journal {expected}, log {actual})",
+                layout.group_log.display())));
+        }
     }
+    let tasks: Vec<(u64, usize)> = out.iter().enumerate()
+        .filter(|(_, rec)| rec.is_some())
+        .flat_map(|(g, _)| (0..GROUP_FILE_KINDS.len()).map(move |kind| (g as u64, kind)))
+        .collect();
+    let checks = parallel_map(tasks.len(), GROUP_HASH_MAX_WORKERS, |i| {
+        let (g, kind) = tasks[i];
+        let rec = out[g as usize].as_ref().expect("recorded group");
+        let name = GROUP_FILE_KINDS[kind];
+        let value = rec.get(name)
+            .ok_or_else(|| io_err(format!("range-fragment journal group: missing {name}")))?;
+        verify_record(value, &group_file_path(layout, g, kind), &format!("group {g} {name}"))
+    });
+    for check in checks { check?; }
     Ok(out)
 }
 
-fn group_record(layout: &Layout, g: u64, plan_sha: &str, wires_sha: &str) -> io::Result<Value> {
-    Ok(json!({
-        "writer_mode": WRITER_MODE,
-        "fragment": file_info(&layout.fragment(g))?,
-        "chi": file_info(&layout.chi(g))?,
-        "tail": file_info(&layout.tail(g))?,
-        "chi_carry": file_info(&layout.chi_carry(g))?,
-        "basis_plan_sha256": plan_sha,
-        "basis_wires_sha256": wires_sha,
-    }))
+fn read_group_log(layout: &Layout, groups: u64) -> io::Result<(Vec<Option<Value>>, bool)> {
+    let path = &layout.group_log;
+    let mut out: Vec<Option<Value>> = vec![None; groups as usize];
+    let file = match File::open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((out, false)),
+        Err(e) => return Err(io_err(format!(
+            "range-fragment resume refused: journal groups log {}: {e}", path.display()))),
+    };
+    let mut reader = BufReader::new(file);
+    let mut line = String::new();
+    let mut lineno = 0u64;
+    loop {
+        line.clear();
+        let n = reader.read_line(&mut line).map_err(|e| io_err(format!(
+            "range-fragment resume refused: journal groups log {}: {e}", path.display())))?;
+        if n == 0 { break; }
+        lineno += 1;
+        let text = line.trim_end_matches(|c| c == '\n' || c == '\r');
+        let fail = |what: String| io_err(format!(
+            "range-fragment resume refused: journal groups log {}: line {lineno} {what}", path.display()));
+        if text.is_empty() { return Err(fail("empty".into())); }
+        let entry: Value = serde_json::from_str(text).map_err(|e| fail(format!("corrupt: {e}")))?;
+        let g = entry.get("g").and_then(Value::as_u64)
+            .ok_or_else(|| fail("missing range id".into()))?;
+        if g >= groups {
+            return Err(fail(format!("range {g} outside 0..{groups}")));
+        }
+        if out[g as usize].is_some() {
+            return Err(fail(format!("duplicate record for group {g}")));
+        }
+        let digest = entry.get("digest").and_then(Value::as_str)
+            .ok_or_else(|| fail("missing record digest".into()))?;
+        let record = entry.get("record")
+            .ok_or_else(|| fail("missing record".into()))?;
+        if !record.is_object() {
+            return Err(fail(format!("group {g} record is not an object")));
+        }
+        validate_group_record(g, record)?;
+        let actual = record_digest(record);
+        if actual != digest {
+            return Err(fail(format!(
+                "group {g} record digest changed (recorded {digest}, actual {actual})")));
+        }
+        out[g as usize] = Some(record.clone());
+    }
+    Ok((out, true))
+}
+
+fn append_group_records(layout: &Layout, records: &[(u64, Value)], stats: &mut JournalStats) -> io::Result<()> {
+    if records.is_empty() { return Ok(()); }
+    let mut buf = Vec::new();
+    for (g, record) in records {
+        let line = json!({"g": g, "digest": record_digest(record), "record": record});
+        serde_json::to_writer(&mut buf, &line)
+            .map_err(|e| io_err(format!("range-fragment journal groups log: {e}")))?;
+        buf.push(b'\n');
+    }
+    let existed = layout.group_log.exists();
+    let mut f = fs::OpenOptions::new().create(true).append(true).open(&layout.group_log)
+        .map_err(|e| io_err(format!("{}: {e}", layout.group_log.display())))?;
+    f.write_all(&buf).map_err(|e| io_err(format!("{}: {e}", layout.group_log.display())))?;
+    f.sync_all().map_err(|e| io_err(format!("{}: {e}", layout.group_log.display())))?;
+    if !existed {
+        if let Some(parent) = layout.group_log.parent() {
+            if let Ok(dir) = File::open(parent) { let _ = dir.sync_all(); }
+        }
+    }
+    stats.group_log_writes += 1;
+    stats.group_log_bytes += buf.len() as u64;
+    Ok(())
+}
+
+fn bounded_workers(tasks: usize, cap: usize) -> usize {
+    if tasks == 0 { 0 } else { cap.max(1).min(tasks) }
+}
+
+fn parallel_map<T: Send>(tasks: usize, cap: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    if tasks == 0 { return Vec::new(); }
+    let workers = bounded_workers(tasks, cap);
+    let next = AtomicUsize::new(0);
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, T)>();
+    let out = std::thread::scope(|scope| {
+        for _ in 0..workers {
+            let tx = tx.clone();
+            let next = &next;
+            let f = &f;
+            scope.spawn(move || loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= tasks { break; }
+                if tx.send((i, f(i))).is_err() { break; }
+            });
+        }
+        drop(tx);
+        let mut out: Vec<Option<T>> = (0..tasks).map(|_| None).collect();
+        for (i, value) in rx { out[i] = Some(value); }
+        out
+    });
+    out.into_iter().map(|value| value.expect("bounded task result")).collect()
+}
+
+fn group_file_path(layout: &Layout, g: u64, kind: usize) -> PathBuf {
+    match kind {
+        0 => layout.fragment(g),
+        1 => layout.chi(g),
+        2 => layout.tail(g),
+        3 => layout.chi_carry(g),
+        _ => unreachable!("group file kind"),
+    }
+}
+
+struct GroupBatchHash {
+    records: Vec<(u64, Value)>,
+    files: u64,
+    bytes: u64,
+    workers: usize,
+}
+
+fn hash_group_batch(layout: &Layout, batch: &[u64], plan_sha: &str, wires_sha: &str)
+    -> io::Result<GroupBatchHash> {
+    let tasks: Vec<(u64, usize)> = batch.iter()
+        .flat_map(|&g| (0..GROUP_FILE_KINDS.len()).map(move |kind| (g, kind)))
+        .collect();
+    let workers = bounded_workers(tasks.len(), GROUP_HASH_MAX_WORKERS);
+    let mut infos = parallel_map(tasks.len(), GROUP_HASH_MAX_WORKERS, |i| {
+        let (g, kind) = tasks[i];
+        file_info(&group_file_path(layout, g, kind))
+    }).into_iter();
+    let mut records = Vec::with_capacity(batch.len());
+    let mut files = 0u64;
+    let mut bytes = 0u64;
+    for &g in batch {
+        let mut rec = serde_json::Map::new();
+        rec.insert("writer_mode".into(), json!(WRITER_MODE));
+        for name in GROUP_FILE_KINDS.iter() {
+            let info = infos.next().expect("group file task")?;
+            bytes += info.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+            files += 1;
+            rec.insert((*name).into(), info);
+        }
+        rec.insert("basis_plan_sha256".into(), json!(plan_sha));
+        rec.insert("basis_wires_sha256".into(), json!(wires_sha));
+        records.push((g, Value::Object(rec)));
+    }
+    Ok(GroupBatchHash { records, files, bytes, workers })
 }
 
 fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
@@ -498,7 +722,12 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
             .map_err(|e| io_err(format!("range-fragment resume refused: {}: {e}", layout.journal.display())))?;
         let journal: Value = serde_json::from_slice(&bytes)
             .map_err(|e| io_err(format!("range-fragment resume refused: {}: corrupt journal: {e}", layout.journal.display())))?;
-        if journal.get("format").and_then(Value::as_str) != Some(FORMAT) {
+        let format = journal.get("format").and_then(Value::as_str);
+        if let Some(old) = format.filter(|f| LEGACY_FORMATS.contains(f)) {
+            return Err(io_err(format!(
+                "range-fragment resume refused: journal format {old} is incompatible with {FORMAT}; use a fresh work directory")));
+        }
+        if format != Some(FORMAT) {
             return Err(io_err(format!(
                 "range-fragment resume refused: journal format (expected {FORMAT}, writer_mode {WRITER_MODE})")));
         }
@@ -508,6 +737,12 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
                 "range-fragment resume refused: journal writer_mode {mode} != {WRITER_MODE}"))),
             None => return Err(io_err(format!(
                 "range-fragment resume refused: journal writer_mode missing (expected {WRITER_MODE})"))),
+        }
+        let expected_log = json!({"path": &layout.group_log, "format": GROUP_LOG_FORMAT});
+        if journal.get("group_log") != Some(&expected_log) {
+            return Err(io_err(format!(
+                "range-fragment resume refused: journal groups log contract {} expected {GROUP_LOG_FORMAT}",
+                layout.group_log.display())));
         }
         if journal.get("identity") != Some(&identity) {
             return Err(io_err("range-fragment resume refused: raw/map/columns/geometry identity changed"));
@@ -525,10 +760,17 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
     for p in [&layout.state, &layout.logs, &layout.wire, &layout.carries, &layout.fragments, &layout.full] {
         fs::create_dir_all(p)?;
     }
-    Ok(json!({"format": FORMAT, "writer_mode": WRITER_MODE, "identity": identity, "state": "initialized"}))
+    Ok(json!({
+        "format": FORMAT,
+        "writer_mode": WRITER_MODE,
+        "identity": identity,
+        "group_log": {"path": &layout.group_log, "format": GROUP_LOG_FORMAT},
+        "state": "initialized",
+    }))
 }
 
 fn internal_command(args: &[String]) -> io::Result<()> {
+    let t0 = Instant::now();
     let cfg = parse_args(args)?;
     let bundle = crate::bundle::resolve().map_err(io_err)?;
     let helper = bundle.join("range_fragment");
@@ -548,6 +790,8 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     let layout = Layout::new(&cfg.work, &cfg.output);
     let mut journal = validate_or_init(&cfg, &layout)?;
     let mut groups = cfg.groups;
+    let mut stats = CoordinatorStats::default();
+    let mut t_helper_exit: Option<Instant> = None;
     fs::create_dir_all(&layout.state)?;
     fs::create_dir_all(&layout.logs)?;
     fs::create_dir_all(&layout.wire)?;
@@ -589,6 +833,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     }
     if cfg.plan_only {
         if plan_record.is_none() {
+            let t_session = Instant::now();
             let mut sess = start_session()?;
             sess.send(&format!("plan {}", cfg.groups))?;
             sess.stage("plan", "range-fragment plan")?;
@@ -598,12 +843,24 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             journal["plan"] = rec;
             journal["ranges"] = json!(groups);
             journal["state"] = json!("plan");
-            write_journal(&layout, &journal)?;
+            write_journal(&layout, &journal, &mut stats.journal)?;
             if !cfg.quiet {
                 eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
             }
+            let t_finish = Instant::now();
             sess.finish("range-fragment plan")?;
+            stats.helper_ran = true;
+            stats.helper_session_wall_s = t_session.elapsed().as_secs_f64();
+            stats.helper_exit_wait_s = t_finish.elapsed().as_secs_f64();
+            stats.helper_exit_s = t0.elapsed().as_secs_f64();
+            t_helper_exit = Some(Instant::now());
+            if !cfg.quiet {
+                eprintln!("RANGE_FRAG_HELPER_EXIT helper_session_wall_s={:.6} helper_exit_s={:.6} helper_exit_wait_s={:.6}",
+                          stats.helper_session_wall_s, stats.helper_exit_s, stats.helper_exit_wait_s);
+            }
         }
+        let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+        report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
         return Ok(());
     }
 
@@ -616,11 +873,13 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         }
         Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)))
     } else { None };
+    let t_verify = Instant::now();
     let mut group_records = if plan_record.is_some() {
         verify_groups(&journal, &layout, groups)?
     } else {
         Vec::new()
     };
+    stats.group_verify_wall_s = t_verify.elapsed().as_secs_f64();
     if let Some(d) = wires_digest.as_deref() {
         check_group_basis(&group_records, &plan_sha, d)?;
     }
@@ -630,6 +889,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     } else { Vec::new() };
 
     if need_plan || !wires_ok || !missing.is_empty() {
+        let t_session = Instant::now();
         let mut sess = start_session()?;
         if need_plan {
             sess.send(&format!("plan {}", cfg.groups))?;
@@ -640,7 +900,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             journal["plan"] = rec;
             journal["ranges"] = json!(groups);
             journal["state"] = json!("plan");
-            write_journal(&layout, &journal)?;
+            write_journal(&layout, &journal, &mut stats.journal)?;
             if !cfg.quiet {
                 eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
             }
@@ -663,34 +923,56 @@ fn internal_command(args: &[String]) -> io::Result<()> {
                            "full_carries": fulls, "basis_plan_sha256": plan_sha});
             journal["wires"] = w;
             journal["state"] = json!("wires");
-            write_journal(&layout, &journal)?;
+            write_journal(&layout, &journal, &mut stats.journal)?;
             wires_digest = Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)));
             check_group_basis(&group_records, &plan_sha, wires_digest.as_deref().unwrap())?;
             missing = (0..groups)
                 .filter(|g| group_records[*g as usize].is_none()).collect();
         }
+        let t_finish;
         if !missing.is_empty() {
             let mut line = String::from("run");
             for g in &missing { line.push(' '); line.push_str(&g.to_string()); }
             sess.send(&line)?;
             sess.stage("run", "range-fragment run")?;
+            t_finish = Instant::now();
             sess.finish("range-fragment run")?;
         } else {
+            t_finish = Instant::now();
             sess.finish("range-fragment session")?;
+        }
+        stats.helper_ran = true;
+        stats.helper_session_wall_s = t_session.elapsed().as_secs_f64();
+        stats.helper_exit_wait_s = t_finish.elapsed().as_secs_f64();
+        stats.helper_exit_s = t0.elapsed().as_secs_f64();
+        t_helper_exit = Some(Instant::now());
+        if !cfg.quiet {
+            eprintln!("RANGE_FRAG_HELPER_EXIT helper_session_wall_s={:.6} helper_exit_s={:.6} helper_exit_wait_s={:.6}",
+                      stats.helper_session_wall_s, stats.helper_exit_s, stats.helper_exit_wait_s);
         }
     }
 
     // RANGE FRAGMENTS / CHI / CONTEXT TAILS
     if !missing.is_empty() {
-        for g in &missing {
-            let rec = group_record(&layout, *g, &plan_sha, wires_digest.as_deref().unwrap_or(""))?;
-            group_records[*g as usize] = Some(rec);
-            let done = group_records.iter().filter(|x| x.is_some()).count();
-            journal["groups"] = json!(&group_records);
-            journal["state"] = json!(format!("groups {done}/{groups}"));
-            write_journal(&layout, &journal)?;
-            if !cfg.quiet {
-                eprintln!("RANGE_FRAG_RANGE_RECORDED range={g} completed={done}/{groups}");
+        for batch in missing.chunks(GROUP_RECORD_BATCH) {
+            let t_hash = Instant::now();
+            let hashed = hash_group_batch(&layout, batch, &plan_sha,
+                                          wires_digest.as_deref().unwrap_or(""))?;
+            stats.group_hash_wall_s += t_hash.elapsed().as_secs_f64();
+            stats.group_hash_batches += 1;
+            stats.group_hash_workers = stats.group_hash_workers.max(hashed.workers);
+            stats.group_hash_files += hashed.files;
+            stats.group_hash_bytes += hashed.bytes;
+            let t_commit = Instant::now();
+            append_group_records(&layout, &hashed.records, &mut stats.journal)?;
+            stats.group_commit_wall_s += t_commit.elapsed().as_secs_f64();
+            let mut done = group_records.iter().filter(|x| x.is_some()).count();
+            for (g, rec) in hashed.records {
+                group_records[g as usize] = Some(rec);
+                done += 1;
+                if !cfg.quiet {
+                    eprintln!("RANGE_FRAG_RANGE_RECORDED range={g} completed={done}/{groups}");
+                }
             }
         }
     } else if !cfg.quiet {
@@ -701,9 +983,13 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             return Err(io_err(format!("range-fragment journal missing range {g} after execution")));
         }
     }
-    journal["groups"] = json!(&group_records);
-    write_journal(&layout, &journal)?;
-    let group_set_digest = record_digest(journal.get("groups").unwrap_or(&Value::Null));
+    let group_set_digest = record_digest(&json!(&group_records));
+    let groups_commit = json!({"count": groups, "sha256": group_set_digest});
+    if journal.get("groups") != Some(&groups_commit) {
+        journal["groups"] = groups_commit;
+        journal["state"] = json!(format!("groups {groups}/{groups}"));
+        write_journal(&layout, &journal, &mut stats.journal)?;
+    }
 
     // TRAILER
     if let Some(record) = journal.get("trailer") {
@@ -716,12 +1002,14 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         cmd.arg("range-fold").arg(&layout.trailer);
         for g in 0..groups { cmd.arg(layout.tail(g)); }
         let (out, err) = layout.log("fold");
+        let t_fold = Instant::now();
         run_logged(cmd, &out, &err, "range-fragment balanced trailer fold")?;
+        stats.fold_wall_s += t_fold.elapsed().as_secs_f64();
         let mut record = file_info(&layout.trailer)?;
         record["basis_groups_sha256"] = json!(group_set_digest);
         journal["trailer"] = record;
         journal["state"] = json!("trailer");
-        write_journal(&layout, &journal)?;
+        write_journal(&layout, &journal, &mut stats.journal)?;
     }
 
     // ASSEMBLE / PUBLISH
@@ -746,6 +1034,8 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         if !cfg.quiet {
             println!("RANGE_FRAG_ADOPT index path={} bytes={}", layout.output.display(), fs::metadata(&layout.output)?.len());
         }
+        let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+        report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
         return Ok(());
     }
     if let Some(parent) = layout.output.parent() { fs::create_dir_all(parent)?; }
@@ -759,10 +1049,12 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     let t_assemble = Instant::now();
     run_logged(cmd, &out, &err, "range-fragment container assembly")?;
     let assemble_s = t_assemble.elapsed().as_secs_f64();
+    stats.assemble_wall_s = assemble_s;
     let bytes = fs::metadata(&tmp)?.len();
     let t_hash = Instant::now();
     let digest = sha256_file(&tmp)?;
     let hash_s = t_hash.elapsed().as_secs_f64();
+    stats.hash_wall_s = hash_s;
     if !cfg.quiet {
         eprintln!("RANGE_FRAG_ASSEMBLE_HASH bytes={bytes} assemble_wall_s={assemble_s:.6} hash_wall_s={hash_s:.6}");
     }
@@ -787,11 +1079,13 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     record["basis_trailer_sha256"] = json!(journal.get("trailer").and_then(|r| r.get("sha256")).and_then(Value::as_str).unwrap_or(""));
     journal["index"] = record;
     journal["state"] = json!("complete");
-    write_journal(&layout, &journal)?;
+    write_journal(&layout, &journal, &mut stats.journal)?;
     if !cfg.quiet {
         println!("RANGE_FRAG_DONE index={} bytes={bytes} sha256={digest} ranges={groups} plan_sha256={plan_sha}",
                  layout.output.display());
     }
+    let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+    report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
     Ok(())
 }
 
