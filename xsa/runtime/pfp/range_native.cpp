@@ -477,7 +477,7 @@ struct Engine {
     std::unique_ptr<rawview::View> view;
     std::unique_ptr<route64::Route> ix;
     std::unique_ptr<finiteemit::Emit> emit;
-    std::vector<finiteemit::Slot> arena, sort_tmp;
+    finiteemit::SlotArena arena, sort_tmp;
     std::vector<finiteemit::Marks> marks;
     U posting_ram = 0;
     U plan_slots = 0;
@@ -501,16 +501,29 @@ struct Engine {
         refs.close(); parse.close(); inverse.close();
         using finiteemit::Emit; using route64::Route;
         U d = view->stats.owned;
-        Emit::RowsFloor preliminary(*view, workers, 1, workers);
+        Emit::RowsFloor preliminary(*view, workers, 1, workers, m);
         auto need_bytes = [&](U s) { return preliminary.bytes(s, workers); };
         U base = route64::narrow(need_bytes(0));
         U slots = Emit::fit_rows_slots(preliminary, workers, d, grant);
         pfp::check(slots, "rows anonymous floor exceeds grant");
-        U target = pfp::ceildiv(slots, 2 * workers);
+        U requested_target = pfp::ceildiv(slots, 2 * workers);
         if (const char* forced = std::getenv("RANGE_NATIVE_PLAN_TARGET")) {
-            target = pfp::number(forced);
-            pfp::check(target > 0, "RANGE_NATIVE_PLAN_TARGET must be positive");
+            requested_target = pfp::number(forced);
+            pfp::check(requested_target > 0, "RANGE_NATIVE_PLAN_TARGET must be positive");
         }
+        // A Route band over the lane slot arena sends Planner::build into
+        // byte-wise local refinement. Keep the requested target below the
+        // bounded lane capacity so the fit-only path is the default; any
+        // remaining over-target path has a deterministic Planner guard.
+        const U capacity_target = std::max<U>(1, (slots * 3) / 4);
+        const U target = std::min(requested_target, capacity_target);
+        std::fprintf(stderr,
+            "RANGE_NATIVE_PLAN_CAPACITY workers=%llu descriptors=%llu grant=%llu slots=%llu "
+            "requested_target=%llu capacity_target=%llu target=%llu action=%s\n",
+            (unsigned long long)workers, (unsigned long long)d,
+            (unsigned long long)grant, (unsigned long long)slots,
+            (unsigned long long)requested_target, (unsigned long long)capacity_target,
+            (unsigned long long)target, target < requested_target ? "clamp" : "keep");
         ix = std::make_unique<Route>(*view, types->bytes(), n, m, int(workers), stop);
         Route::Disjoint budget{cap, slots};
         const U half = std::max<U>(1, slots / 2);
@@ -523,10 +536,31 @@ struct Engine {
         emit->plan.local_passes = true;
         posting_ram = ix->resident.charge(ix->wire);
         const auto half_wave = Emit::RowsFloor(*view, workers, ix->bands.capacity(),
-                                               ix->slices.capacity()).bytes(half, workers);
+                                               ix->slices.capacity(), m).bytes(half, workers);
         if (half_wave + posting_ram > grant) { ix->resident.spill(ix->fd); posting_ram = 0; }
         emit->prepare(slots, grant, true, false, posting_ram, nullptr);
         plan_slots = emit->slots;
+        {
+            const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<U>(m, plan_slots)));
+            const U arena_bytes = plan_slots * 2 * sizeof(finiteemit::Slot);
+            std::fprintf(stderr,
+                "RANGE_NATIVE_CAPACITY slots=%llu slot_bytes=%zu arena_bytes=%llu "
+                "marks_window_bytes=%llu margin_bytes=%llu budget_bytes=%llu "
+                "posting_ram=%llu posting_extent=%llu grant=%llu workers=%llu\n",
+                (unsigned long long)plan_slots, sizeof(finiteemit::Slot),
+                (unsigned long long)arena_bytes, (unsigned long long)marks_win,
+                (unsigned long long)finiteemit::Emit::LANE_MARGIN,
+                (unsigned long long)emit->arrays, (unsigned long long)posting_ram,
+                (unsigned long long)ix->wire, (unsigned long long)grant,
+                (unsigned long long)workers);
+            std::fprintf(stderr,
+                "RANGE_NATIVE_PLAN_REFINE jobs=%zu scans=%llu exact=%llu decodes=%llu seconds=%.6f local_passes=%d target=%llu slots=%llu\n",
+                emit->plan.jobs.size(), (unsigned long long)emit->plan.scans,
+                (unsigned long long)emit->plan.exact, (unsigned long long)emit->plan.decodes,
+                emit->plan.seconds, int(emit->plan.local_passes),
+                (unsigned long long)target, (unsigned long long)plan_slots);
+        }
+        (void)base;
         if (make_marks) {
             arena.resize(emit->slots);
             sort_tmp.resize(emit->slots);
@@ -541,7 +575,7 @@ struct Engine {
 // independent plan/arena/Marks may scan a disjoint job subset concurrently.
 struct LaneEngine {
     std::unique_ptr<finiteemit::Emit> emit;
-    std::vector<finiteemit::Slot> arena, sort_tmp;
+    finiteemit::SlotArena arena, sort_tmp;
     std::vector<finiteemit::Marks> marks;
     LaneEngine(route64::Route& ix, rawview::View& view, U workers, U grant,
                U plan_slots, U posting_ram) {
@@ -552,7 +586,7 @@ struct LaneEngine {
         arena.resize(emit->slots);
         sort_tmp.resize(emit->slots);
         marks.reserve(1);
-        marks.emplace_back(view.stats.owned ? ix.m : ix.m, view.scratch_dir);
+        marks.emplace_back(ix.m, view.scratch_dir);
     }
 };
 
@@ -705,8 +739,8 @@ struct VectorRowSink {
 };
 
 template<class Sink>
-static void expand_job_lane(finiteemit::Emit& emit, std::vector<finiteemit::Slot>& arena,
-                            std::vector<finiteemit::Slot>& sort_tmp,
+static void expand_job_lane(finiteemit::Emit& emit, finiteemit::SlotArena& arena,
+                            finiteemit::SlotArena& sort_tmp,
                             finiteemit::Marks& marks, U j,
                             const finiteemit::Span& prev_in, Sink& sink);
 
@@ -809,8 +843,8 @@ static void expand_jobs_parallel(Engine& e, const Plan& p, U lanes,
 
 // Expand one job with one caller-owned Emit lane (shared immutable Route).
 template<class Sink>
-static void expand_job_lane(finiteemit::Emit& emit, std::vector<finiteemit::Slot>& arena,
-                            std::vector<finiteemit::Slot>& sort_tmp,
+static void expand_job_lane(finiteemit::Emit& emit, finiteemit::SlotArena& arena,
+                            finiteemit::SlotArena& sort_tmp,
                             finiteemit::Marks& marks, U j,
                             const finiteemit::Span& prev_in, Sink& sink) {
     auto job = emit.plan.jobs[j];

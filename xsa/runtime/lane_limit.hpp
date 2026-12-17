@@ -16,11 +16,12 @@
 //     256 bands is about 256 MiB of transport buffers;
 //   * descriptors stay O(K) and far below the 1,048,576 fd limit here.
 //
-// This bound is NOT a claim that K=256 is a useful shape. Emit currently builds
-// one corpus-proportional Marks bitmap per lane (about m/8 bytes, m = parse
-// positions), so wide lanes can be disqualified by scratch/memory pressure even
-// though the dynamic lane mechanics are safe. Capacity planning must price
-// Marks before choosing K; see Emit::emit_arrays / RowsFloor and Marks::bytes.
+// This bound is NOT a claim that K=256 is a useful shape. The default emitter
+// prices a bounded per-lane Marks rank window (min(m,slots), not m/8) plus the
+// explicit lane margin in RowsFloor; the legacy non-scratch emit_arrays term
+// still conservatively prices team*Marks::bytes(m). Capacity planning must
+// still price the lane budget before choosing K; see Emit::emit_arrays /
+// RowsFloor, Marks::bytes, and RANGE_NATIVE_POOL.
 namespace xsa_limits {
 inline constexpr std::uint64_t WORKERS = 256;
 inline constexpr std::uint64_t SHARDS = 256;

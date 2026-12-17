@@ -2195,12 +2195,6 @@ int main(int argc,char** argv) try {
     File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
     U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
     check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
-    // Make the per-lane Marks cost visible: it is corpus-proportional, unlike
-    // the fixed per-team controls in RowsFloor, and is scratch-backed here.
-    const U marks_lane=route64::narrow(finiteemit::Marks::bytes(m));
-    std::fprintf(stderr,"PFP_ROW_MARKS parse_positions=%" PRIu64 " lanes=%" PRIu64
-        " marks_bytes_per_lane=%" PRIu64 " marks_bytes_total=%" PRIu64 " backing=scratch\n",
-        m,t,marks_lane,marks_lane*t);
     // Only the immutable input's extent is needed. Finite-key spans now
     // address complete words in the vocab; emitted row positions stay raw.
     raw.close();File vocab(dir/"vocab");rawview::Mem types;types.open(vocab.size(),vocab.fd);
@@ -2216,13 +2210,18 @@ int main(int argc,char** argv) try {
 
     using finiteemit::Emit; using route64::Route;
     U d=view.stats.owned;
-    Emit::RowsFloor preliminary(view,t,1,t);
+    Emit::RowsFloor preliminary(view,t,1,t,m);
     preliminary.report("preplan",t,grant);
     auto need_bytes=[&](U s){return preliminary.bytes(s,t);};
     U base=route64::narrow(need_bytes(0)),slots=Emit::fit_rows_slots(preliminary,t,d,grant);
     check(slots,"rows anonymous floor exceeds grant (PFP_ROWS_FLOOR phase=preplan)");
     std::fprintf(stderr,"PFP_ROW_ARENA base=%" PRIu64 " slots=%" PRIu64 " arena=%" PRIu64 " grant=%" PRIu64 "\n",
         base,slots,route64::narrow(need_bytes(slots)),grant);
+    // Marks is lazy and windowed: one slot-capacity rank window per lane, not m/8.
+    const U marks_lane=route64::narrow(finiteemit::Marks::bytes(std::min<U>(m,slots)));
+    std::fprintf(stderr,"PFP_ROW_MARKS parse_positions=%" PRIu64 " lanes=%" PRIu64
+        " marks_bytes_per_lane=%" PRIu64 " marks_bytes_total=%" PRIu64 " backing=scratch bounded_window=slots\n",
+        m,t,marks_lane,marks_lane*t);
     U target=pfp::ceildiv(slots,2*t);
     Route ix(view,types.bytes(),n,m,int(t),stop); Route::Disjoint budget{cap,slots};
     // Buy the private EF payload only out of the unused half-wave. Growing
@@ -2252,7 +2251,7 @@ int main(int argc,char** argv) try {
         }
     }
     U posting_ram=ix.resident.charge(ix.wire);
-    const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity()).bytes(half,t);
+    const auto half_wave=Emit::RowsFloor(view,t,ix.bands.capacity(),ix.slices.capacity(),m).bytes(half,t);
     bool buckets=!witness_budget_path.empty() && chi_witness::select(n+1,grant,route64::narrow(half_wave));
     U witness_bytes=chi_witness::reservation(n+1,buckets);
     // Reserve the selected witness placement workspace before the EF spool.

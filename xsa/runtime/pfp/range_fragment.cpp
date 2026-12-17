@@ -5584,7 +5584,7 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
         u64 d = 0;
         for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
             d += e.emit->plan.jobs[j].d;
-        cost[g] = double(ranges[g].rows) + double(d) * 0.25;
+        cost[g] = double(ranges[g].rows) + double(d);
     }
     std::sort(order.begin(), order.end(), [&](u64 a, u64 b) {
         if (cost[a] != cost[b]) return cost[a] > cost[b];
@@ -5696,9 +5696,29 @@ static std::vector<bool> wires_and_replay_with_engine(
         for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
             d += e.emit->plan.jobs[j].d;
         load[g] = d;
-        cost[g] = double(ranges[g].rows) + double(d) * 0.25;
+        cost[g] = double(ranges[g].rows) + double(d);
     }
     const u64 slot_cap = e.plan_slots;
+    {
+        const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<u64>(e.m, slot_cap)));
+        const U per_lane_arena = slot_cap * 2 * sizeof(finiteemit::Slot);
+        std::fprintf(stderr,
+            "RANGE_NATIVE_POOL lanes=%llu slot_cap=%llu total_slot_capacity=%llu "
+            "arena_bytes_per_lane=%llu total_arena_bytes=%llu "
+            "marks_window_bytes_per_lane=%llu total_marks_window_bytes=%llu "
+            "margin_bytes_per_lane=%llu total_margin_bytes=%llu posting_extent=%llu "
+            "posting_ram=%llu grant_per_lane=%llu workers=%llu\n",
+            (unsigned long long)nlanes, (unsigned long long)slot_cap,
+            (unsigned long long)(nlanes * slot_cap),
+            (unsigned long long)per_lane_arena,
+            (unsigned long long)(nlanes * per_lane_arena),
+            (unsigned long long)marks_win,
+            (unsigned long long)(nlanes * marks_win),
+            (unsigned long long)finiteemit::Emit::LANE_MARGIN,
+            (unsigned long long)(nlanes * finiteemit::Emit::LANE_MARGIN),
+            (unsigned long long)e.ix->wire, (unsigned long long)e.posting_ram,
+            (unsigned long long)grant, (unsigned long long)workers);
+    }
     std::vector<std::unique_ptr<rn::LaneEngine>> lane(nlanes);
     {
         std::vector<std::exception_ptr> lerr(nlanes);
@@ -5722,129 +5742,147 @@ static std::vector<bool> wires_and_replay_with_engine(
     std::vector<u8> scanned(static_cast<size_t>(K), 0), composed(static_cast<size_t>(K), 0);
     std::vector<u8> retained(static_cast<size_t>(K), 0), replayed(static_cast<size_t>(K), 0);
     SliceWork pass1_work, replay_work;
-    u64 retained_count = 0, oversize_count = 0, batches = 0, replay_rows = 0;
+    u64 retained_count = 0, oversize_count = 0, batches = 0, oversize_batches = 0, replay_rows = 0;
     u64 replayed_count = 0;
-    u64 next_scan = 0, next_comp = 0;
+    u64 scan_cursor = 0, next_comp = 0;
+
+    // Ranges whose ordered slots cannot fit one lane arena are scanned in the
+    // same parallel lane pool as ordinary Wires work (never the control thread)
+    // and are left for the parallel two-pass replay in the run stage.
+    std::vector<u64> oversize_ids;
+    for (u64 g = 0; g < K; ++g)
+        if (load[g] > slot_cap) oversize_ids.push_back(g);
+    if (!oversize_ids.empty()) {
+        std::sort(oversize_ids.begin(), oversize_ids.end(), [&](u64 a, u64 b) {
+            if (cost[size_t(a)] != cost[size_t(b)]) return cost[size_t(a)] > cost[size_t(b)];
+            return a < b;
+        });
+        std::atomic<size_t> next_os{0};
+        std::vector<std::exception_ptr> errors(nlanes);
+        std::vector<SliceWork> lane_work(nlanes);
+        std::vector<std::thread> pool;
+        for (u64 t = 0; t < nlanes; ++t) {
+            pool.emplace_back([&, t] {
+                try {
+                    for (;;) {
+                        const size_t i = next_os.fetch_add(1, std::memory_order_relaxed);
+                        if (i >= oversize_ids.size()) break;
+                        const u64 g = oversize_ids[i];
+                        const double ts = now_s();
+                        scans[size_t(g)] = scan_local_lane(*lane[t], e.n, *e.view, codes, ranges[size_t(g)]);
+                        lane_work[t].add(scans[size_t(g)].slice);
+                        std::fprintf(stderr,
+                            "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0 load=%llu\n",
+                            (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
+                            now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
+                        scanned[size_t(g)] = 1;
+                        ++oversize_count;
+                    }
+                } catch (...) { errors[t] = std::current_exception(); }
+            });
+        }
+        for (auto& th : pool) th.join();
+        for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
+        for (const auto& w : lane_work) pass1_work.add(w);
+        ++batches; ++oversize_batches;
+    }
 
     while (next_comp < K) {
-        if (next_scan < K) {
-            const u64 s = next_scan;
-            u64 end = s;
-            bool non_retained = false;
+        while (scan_cursor < K && scanned[size_t(scan_cursor)]) ++scan_cursor;
+        bool scanned_this_round = false;
+        if (scan_cursor < K) {
+            const u64 s = scan_cursor;
+            check(load[s] <= slot_cap, "retained batch meets an oversized range");
             std::vector<std::vector<u64>> assign(nlanes);
             std::vector<u64> used_after;
             std::vector<double> cost_after;
-            if (load[s] > slot_cap) {
-                non_retained = true; end = s + 1;
-            } else {
-                u64 total_free = 0;
-                for (u64 f : lane_used) total_free += slot_cap - f;
-                u64 sumd = 0;
-                while (end < K && load[end] <= slot_cap && load[end] <= total_free - sumd) {
-                    sumd += load[end]; ++end;
+            u64 total_free = 0;
+            for (u64 f : lane_used) total_free += slot_cap - f;
+            u64 sumd = 0, end = s;
+            while (end < K) {
+                if (scanned[size_t(end)]) { ++end; continue; }
+                check(load[end] <= slot_cap, "oversize range inside retained batch");
+                if (load[end] > total_free - sumd) break;
+                sumd += load[end]; ++end;
+            }
+            auto try_pack = [&](u64 lo, u64 hi) {
+                std::vector<u64> ids;
+                for (u64 g = lo; g < hi; ++g)
+                    if (!scanned[size_t(g)]) ids.push_back(g);
+                std::sort(ids.begin(), ids.end(), [&](u64 a, u64 b) {
+                    if (cost[size_t(a)] != cost[size_t(b)])
+                        return cost[size_t(a)] > cost[size_t(b)];
+                    return a < b;
+                });
+                for (auto& v : assign) v.clear();
+                used_after = lane_used;
+                cost_after = lane_cost;
+                for (u64 g : ids) {
+                    u64 best = nlanes;
+                    for (u64 t = 0; t < nlanes; ++t) {
+                        if (load[g] > slot_cap - used_after[t]) continue;
+                        if (best == nlanes || cost_after[t] < cost_after[best]) best = t;
+                    }
+                    if (best == nlanes) return false;
+                    assign[best].push_back(g);
+                    used_after[best] += load[g];
+                    cost_after[best] += cost[size_t(g)];
                 }
-                auto try_pack = [&](u64 lo, u64 hi) {
-                    std::vector<u64> ids;
-                    for (u64 g = lo; g < hi; ++g) ids.push_back(g);
-                    std::sort(ids.begin(), ids.end(), [&](u64 a, u64 b) {
-                        if (cost[size_t(a)] != cost[size_t(b)])
-                            return cost[size_t(a)] > cost[size_t(b)];
-                        return a < b;
-                    });
-                    for (auto& v : assign) v.clear();
-                    used_after = lane_used;
-                    cost_after = lane_cost;
-                    for (u64 g : ids) {
-                        u64 best = nlanes;
-                        for (u64 t = 0; t < nlanes; ++t) {
-                            if (load[g] > slot_cap - used_after[t]) continue;
-                            if (best == nlanes || cost_after[t] < cost_after[best]) best = t;
+                return true;
+            };
+            while (end > s && !try_pack(s, end)) --end;
+            check(end > s, "retained batch has no fitting range");
+            for (u64 t = 0; t < nlanes; ++t) {
+                u64 cursor = lane_used[t];
+                for (u64 g : assign[t]) {
+                    range_lane[size_t(g)] = t;
+                    range_base[size_t(g)] = cursor;
+                    cursor += load[size_t(g)];
+                    retained[size_t(g)] = 1;
+                    ++retained_count;
+                }
+                check(cursor == used_after[t], "retained lane base accounting");
+                lane_used[t] = used_after[t];
+                lane_cost[t] = cost_after[t];
+            }
+            std::vector<std::exception_ptr> errors(nlanes);
+            std::vector<SliceWork> lane_work(nlanes);
+            std::vector<std::thread> pool;
+            for (u64 t = 0; t < nlanes; ++t) {
+                if (assign[t].empty()) continue;
+                pool.emplace_back([&, t] {
+                    try {
+                        for (u64 g : assign[t]) {
+                            const double ts = now_s();
+                            scans[size_t(g)] = scan_local_lane_retained(
+                                *lane[t], e.n, *e.view, codes, ranges[size_t(g)],
+                                range_offsets[size_t(g)], lane_work[t], range_base[size_t(g)]);
+                            std::fprintf(stderr,
+                                "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=1 load=%llu\n",
+                                (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
+                                now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
+                            scanned[size_t(g)] = 1;
                         }
-                        if (best == nlanes) return false;
-                        assign[best].push_back(g);
-                        used_after[best] += load[g];
-                        cost_after[best] += cost[size_t(g)];
-                    }
-                    return true;
-                };
-                while (end > s && !try_pack(s, end)) --end;
-                if (end == s) {
-                    non_retained = true; end = s + 1;
-                }
+                    } catch (...) { errors[t] = std::current_exception(); }
+                });
             }
-            if (non_retained) {
-                u64 chosen = nlanes;
-                for (u64 t = 0; t < nlanes; ++t)
-                    if (lane_used[t] == 0) { chosen = t; break; }
-                if (chosen == nlanes) {
-                    chosen = 0;
-                    for (u64 t = 1; t < nlanes; ++t)
-                        if (lane_used[t] < lane_used[chosen]) chosen = t;
-                }
-                const double ts = now_s();
-                check(lane_used[chosen] == 0,
-                      "non-retained scan needs an empty lane arena");
-                scans[size_t(s)] = scan_local_lane(*lane[chosen], e.n, *e.view, codes, ranges[size_t(s)]);
-                std::fprintf(stderr,
-                    "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0\n",
-                    (unsigned long long)s, (unsigned long long)ranges[size_t(s)].rows,
-                    now_s() - ts, now_s());
-                scanned[size_t(s)] = 1;
-                ++oversize_count;
-                next_scan = s + 1;
-            } else {
-                for (u64 t = 0; t < nlanes; ++t) {
-                    u64 cursor = lane_used[t];
-                    for (u64 g : assign[t]) {
-                        range_lane[size_t(g)] = t;
-                        range_base[size_t(g)] = cursor;
-                        cursor += load[size_t(g)];
-                        retained[size_t(g)] = 1;
-                        ++retained_count;
-                    }
-                    check(cursor == used_after[t], "retained lane base accounting");
-                    lane_used[t] = used_after[t];
-                    lane_cost[t] = cost_after[t];
-                }
-                std::vector<std::exception_ptr> errors(nlanes);
-                std::vector<SliceWork> lane_work(nlanes);
-                std::vector<std::thread> pool;
-                for (u64 t = 0; t < nlanes; ++t) {
-                    if (assign[t].empty()) continue;
-                    pool.emplace_back([&, t] {
-                        try {
-                            for (u64 g : assign[t]) {
-                                const double ts = now_s();
-                                scans[size_t(g)] = scan_local_lane_retained(
-                                    *lane[t], e.n, *e.view, codes, ranges[size_t(g)],
-                                    range_offsets[size_t(g)], lane_work[t], range_base[size_t(g)]);
-                                std::fprintf(stderr,
-                                    "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=1\n",
-                                    (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
-                                    now_s() - ts, now_s());
-                                scanned[size_t(g)] = 1;
-                            }
-                        } catch (...) { errors[t] = std::current_exception(); }
-                    });
-                }
-                for (auto& th : pool) th.join();
-                for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
-                for (const auto& w : lane_work) pass1_work.add(w);
-                next_scan = end;
-            }
+            for (auto& th : pool) th.join();
+            for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
+            for (const auto& w : lane_work) pass1_work.add(w);
+            scan_cursor = end;
             ++batches;
+            scanned_this_round = true;
         }
-        while (next_comp < K &&
-               (next_comp == K - 1 || next_comp + 1 < next_scan)) {
-            check(scanned[size_t(next_comp)], "composer range unscanned");
+        u64 progressed = 0;
+        while (next_comp < K && scanned[size_t(next_comp)] &&
+               (next_comp == K - 1 || scanned[size_t(next_comp + 1)])) {
             bool end_open = false;
-            if (next_comp + 1 < K) {
-                check(scanned[size_t(next_comp + 1)], "composer next range unscanned");
+            if (next_comp + 1 < K)
                 end_open = scans[size_t(next_comp)].last_b == scans[size_t(next_comp + 1)].first_b;
-            }
             composer.step(next_comp, end_open);
             composed[size_t(next_comp)] = 1;
             ++next_comp;
+            ++progressed;
         }
         std::vector<std::vector<u64>> replay_by_lane(nlanes);
         for (u64 g = 0; g < next_comp; ++g)
@@ -5868,11 +5906,12 @@ static std::vector<bool> wires_and_replay_with_engine(
                                 codes.n, &range_offsets[size_t(g)]);
                             res.frag.write(workdir + "/fragments/frag." + num(g));
                             std::fprintf(stderr,
-                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f retained=1\n",
+                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f retained=1 load=%llu\n",
                                 (unsigned long long)g, (unsigned long long)res.rows,
                                 (unsigned long long)res.chi_bytes,
                                 (unsigned long long)res.tail_bytes,
-                                (unsigned long long)res.group_bytes, res.wall, now_s());
+                                (unsigned long long)res.group_bytes, res.wall, now_s(),
+                                (unsigned long long)load[size_t(g)]);
                             lane_rows[t] += res.rows;
                             { std::lock_guard<std::mutex> lk(replay_mu);
                               replay_work.add(res.slice); }
@@ -5892,7 +5931,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                 // held range (highest scanned, not yet composed) remains.  Move
                 // it to offset 0 so a freed hole cannot overlap a later batch.
                 std::vector<u64> remain;
-                for (u64 g = 0; g < next_scan; ++g)
+                for (u64 g = 0; g < K; ++g)
                     if (retained[size_t(g)] && !replayed[size_t(g)] &&
                         range_lane[size_t(g)] == t) remain.push_back(g);
                 check(remain.size() <= 1, "multiple held ranges on one lane");
@@ -5917,12 +5956,12 @@ static std::vector<bool> wires_and_replay_with_engine(
                 }
             }
         }
-        if (next_scan >= K && next_comp < K) {
-            check(next_comp == K - 1, "composer stalled before last range");
+        if (!scanned_this_round && progressed == 0) {
+            check(next_comp == K, "composer stalled before range scan coverage");
         }
     }
     composer.finish();
-    check(next_scan == K, "wires range scan coverage");
+    for (u8 done : scanned) check(done, "wires range scan coverage");
     for (u64 g = 0; g < K; ++g) {
         save_local_wires(workdir + "/wires/local." + num(g), scans[size_t(g)]);
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
@@ -5943,8 +5982,12 @@ static std::vector<bool> wires_and_replay_with_engine(
         (unsigned long long)pass1_work.expand_rows,
         pass1_work.order_s, pass1_work.expand_s);
     std::fprintf(stderr,
-        "RANGE_FRAG_RETAIN ranges=%llu lanes=%llu batches=%llu retained_ranges=%llu nonretained_ranges=%llu replayed=%llu replay_rows=%llu replay_order_calls=%llu replay_order_desc=%llu replay_expand_s=%.6f\n",
+        "RANGE_FRAG_RETAIN ranges=%llu lanes=%llu batches=%llu oversize_batches=%llu "
+        "slot_cap=%llu total_slot_capacity=%llu retained_ranges=%llu nonretained_ranges=%llu "
+        "replayed=%llu replay_rows=%llu replay_order_calls=%llu replay_order_desc=%llu replay_expand_s=%.6f\n",
         (unsigned long long)K, (unsigned long long)nlanes, (unsigned long long)batches,
+        (unsigned long long)oversize_batches, (unsigned long long)e.plan_slots,
+        (unsigned long long)(nlanes * e.plan_slots),
         (unsigned long long)retained_count, (unsigned long long)oversize_count,
         (unsigned long long)replayed_count,
         (unsigned long long)replay_rows,

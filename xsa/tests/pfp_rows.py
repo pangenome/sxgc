@@ -51,7 +51,8 @@ def check(tools, text, vary=False, shared=False):
             floor = next(line for line in got.stderr.splitlines() if line.startswith(b'PFP_ROWS_FLOOR phase=preplan '))
             terms = {k:int(v) for k,v in re.findall(rb'([a-z_]+)=(\d+)',floor)}
             expected = sum(terms[k] for k in (b'view_controls',b'stripes',b'bands',b'layouts',b'planner',
-                                               b'pipes',b'radix',b'minimum_slots',b'tile_controls'))
+                                               b'pipes',b'radix',b'marks_window',b'margin',
+                                               b'minimum_slots',b'tile_controls'))
             assert terms[b'anonymous_bytes']==expected<=grant, floor
             m['preplan_floor'] = expected
             return m

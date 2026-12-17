@@ -8,16 +8,32 @@ namespace finiteemit {
 using namespace route64;
 // Sparse in time, bounded in space: each nonempty word has a presence bit in its parent.
 // Drain in increasing one-based successor rank and clear ONLY touched words; no O(m) reset per tie.
+// Storage is allocated lazily and can be a bounded rank window (exact_windows uses one
+// slot-capacity window at a time), so the per-lane cost is O(min(m,slots)) not O(m).
 class Marks {
- rawview::Mem storage;std::vector<U*> lev;U m=0;
+ rawview::Mem storage;std::vector<U*> lev;U m=0;const char* scratch_dir=nullptr;U capacity=0,base=1,extent=0;bool dirty=false;
+ void ensure(U want){need(want && want<=m,"mark capacity outside universe");if(want<=capacity)return;
+  storage.drop();lev.clear();storage.work(bytes(want),scratch_dir,"marks",MADV_RANDOM);capacity=want;
+  std::fprintf(stderr,"RANGE_NATIVE_MARKS_ALLOC window_ranks=%" PRIu64 " bytes=%" PRIu64 " backing=%s\n",
+   want,U(bytes(want)),scratch_dir?"scratch":"anonymous");
+  U size=want,at=0;do{size=divup(size,64);lev.push_back(storage.words()+at);at+=size;}while(size>1);}
  public:
  static Big bytes(U m){Big total=0;do{m=divup(m,64);total+=8*Big(m);}while(m>1);return total;}
- explicit Marks(U ranks,const char* scratch=nullptr):m(ranks){need(m,"empty successor universe");storage.work(bytes(m),scratch,"marks",MADV_RANDOM);
-  U size=m,at=0;do{size=divup(size,64);lev.push_back(storage.words()+at);at+=size;}while(size>1);}
- void add(U rank){need(rank && rank<=m,"invalid tie continuation");U i=rank-1;for(auto& level:lev){U w=i/64,mask=U(1)<<(i%64),old=level[w];need(!(old&mask),"duplicate successor in tie");level[w]=old|mask;if(old)break;i=w;}}
- template<class F>void drain(F f){std::array<U,11> word{},bits{};unsigned top=unsigned(lev.size()-1),l=top;need(top<bits.size(),"rank bitmap levels");bits[l]=lev[l][0];lev[l][0]=0;
+ explicit Marks(U ranks,const char* scratch=nullptr):m(ranks),scratch_dir(scratch){need(m,"empty successor universe");}
+ void begin_window(U lo,U len){need(!dirty,"mark window with pending ranks");need(len && lo>=1 && lo-1<=m && len<=m-(lo-1),"mark window extent");
+  ensure(len);base=lo;extent=len;}
+ void add(U rank){
+  U i=0;
+  if(extent){need(rank>=base && rank-base<extent,"invalid tie continuation outside window");i=rank-base;}
+  else{need(rank && rank<=m,"invalid tie continuation");if(capacity<m)ensure(m);i=rank-1;}
+  for(auto& level:lev){U w=i/64,mask=U(1)<<(i%64),old=level[w];need(!(old&mask),"duplicate successor in tie");level[w]=old|mask;if(old)break;i=w;}
+  dirty=true;
+ }
+ template<class F>void drain(F f){if(lev.empty()){base=1;extent=0;dirty=false;return;}
+  std::array<U,11> word{},bits{};unsigned top=unsigned(lev.size()-1),l=top;need(top<bits.size(),"rank bitmap levels");bits[l]=lev[l][0];lev[l][0]=0;
   for(;;){if(!bits[l]){if(l==top)break;++l;continue;}U i=64*word[l]+std::countr_zero(bits[l]);bits[l]&=bits[l]-1;
-   if(!l){f(i+1);continue;}--l;word[l]=i;bits[l]=lev[l][i];need(bits[l],"missing marked child");lev[l][i]=0;}}
+   if(!l){f(base+i);continue;}--l;word[l]=i;bits[l]=lev[l][i];need(bits[l],"missing marked child");lev[l][i]=0;}
+  base=1;extent=0;dirty=false;}
 };
 struct Row {uint32_t p,h,tag;};static_assert(sizeof(Row)==12);
 inline Row row(U p,U h,unsigned b){need(p<(U(1)<<43) && h<(U(1)<<43) && b<=256,"row43 wire extent");return {uint32_t(p),uint32_t(h),0x80000000u|(uint32_t(h>>32)<<20)|(uint32_t(p>>32)<<9)|b};}

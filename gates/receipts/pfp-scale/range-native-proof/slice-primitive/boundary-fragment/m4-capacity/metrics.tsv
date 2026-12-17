@@ -1,0 +1,5 @@
+scale	mode	wall_s	cpu_s	max_rss_kib	scan_high_parallel_active	scan_serial_tail_s	replay_high_parallel_active	replay_serial_tail_s	ranges	retained	nonretained	plan_scans	requested_target	effective_target	pin
+100m	default-noflag	26.36	247.04	2995808	0.8691	1.130	0.9051	0.914	16	16	0	0	1048576	1048576	ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+1g	default-noflag	305.11	3210.73	14216024	0.8601	16.972	0.9183	8.337	142	142	0	0	10000006	10000006	5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b
+oversize-100m	default-noflag-m64M	30.60	292.86	972836	not-applicable	not-applicable	not-applicable	not-applicable	16	0	16	0	1048576	833671	ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+10g	default-noflag-prebuild-cols	5288.43	48912.84	38861400	0.7498	465.710	0.8109	295.851	512	393	119	0	100000000	16385089	5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
