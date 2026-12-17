@@ -27,11 +27,18 @@ the corpus size and the requested workers/memory:
   upper bound: the helper clamps it to the Route job count and records the
   actual count in the journal (`ranges`); the coordinator adopts that count.
   A tiny corpus therefore gets a one-range plan rather than an invalid request.
-- `lanes = min(groups, 16)`; `workers = -j` (the normal default, up to 4);
-  `grant = min(-m or three quarters of the box grant, 1 GiB)` is a fixed
-  per-lane budget, not a corpus-scaled quantity.  The pool budget is
-  `lanes x grant` (16 GiB maximum at the default geometry) and is reported by
-  `RANGE_NATIVE_POOL`.
+- `lanes = min(groups, workers, min(CPU affinity, 64))`; without an explicit
+  `-j`, `workers = clamp(max(4, groups), 1, min(CPU affinity, 64))` (16 at
+  100 MB, 64 from 1 GB up on this host); an explicit `-j N` sets the worker
+  team and the lane width together (still bounded by the range count and the
+  64-lane cap). `grant = min(-m or three quarters of the box grant, 1 GiB)` is
+  a fixed per-lane budget, not a corpus-scaled quantity.  The pool budget is
+  `lanes x grant` (at most 64 GiB under the fixed 64-lane/1 GiB policy) and is
+  reported by `RANGE_NATIVE_POOL`.  This scaling settles the M4 4-worker/16-lane
+  default: the lane series in
+  `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m5-lane-series/`
+  shows 2.5x at 1 GB and 4.2x at 10 GB for L=64 versus the M4 default while
+  the per-lane budget and uninitialized-slot memory bound are unchanged.
 - `target = clamp((n + 1) / 100, 1 MiB, 256 MiB)`: about a hundred ordered
   Route jobs per corpus at small/mid sizes, with a floor that keeps small or
   repetitive corpora out of unary route refinement.  The helper clamps the
@@ -66,8 +73,8 @@ transport, runs, or descriptor spool is created.
 The retained schedule still uses `slot_cap = plan_slots`.  Ranges whose
 descriptor load fits a lane arena are packed into prefix batches bounded by
 aggregate lane capacity; ranges above `slot_cap` (for example at 100 GB with
-the fixed 512-range/16-lane/1 GiB default geometry, where a range averages
-~178M descriptors against ~21M slots) are scanned in the same parallel lane
+the fixed 512-range/64-lane/1 GiB default geometry, where a range averages
+~178M descriptors against ~18M slots) are scanned in the same parallel lane
 pool, never the control thread, and are replayed by the parallel two-pass
 `run` stage.  `RANGE_FRAG_RETAIN` records `retained_ranges`, `nonretained_ranges`,
 `oversize_batches`, `slot_cap`, `total_slot_capacity` and replay work.  Cost

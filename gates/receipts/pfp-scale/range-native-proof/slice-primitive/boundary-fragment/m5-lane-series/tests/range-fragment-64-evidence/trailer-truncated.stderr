@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/m5/rf-test64-work/range-fragment/range-plan.txt sha256=fe66c698bb17882dae1f62e0ac1ec31c3d96ce88ca94a50cf332d26a968fafea
+RANGE_FRAG_ADOPT wires count=64
+RANGE_FRAG_ADOPT groups count=64 (validated)
+xsa: error: range-fragment internal: range-fragment resume refused: trailer /mnt/nvme1n1/erikg/m5/rf-test64-work/range-fragment/trailer truncated/size changed (journal 6717488, disk 3358744)

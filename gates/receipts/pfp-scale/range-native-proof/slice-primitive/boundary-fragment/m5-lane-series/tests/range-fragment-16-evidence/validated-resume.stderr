@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/m5/rf-test-work/range-fragment/range-plan.txt sha256=918c3ea90ad3b64271e60b81843aaa3d804f0d791a757f605a175c2e343c6c61
+RANGE_FRAG_ADOPT wires count=16
+RANGE_FRAG_ADOPT groups count=16 (validated)
