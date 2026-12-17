@@ -78,7 +78,9 @@ options:
                         scratch parent (default: the -o directory, so the scratch
                         and the product are one filesystem; -v journals its
                         statvfs as PFP_SCRATCH free= used= projected=)
-  -j, --threads N       sort workers (default: up to 4; 1..=256, limited by CPU affinity)
+  -j, --threads N       worker/lane width (default: up to 4 for legacy stages;
+                        the range-native default scales with corpus size up to
+                        min(CPU affinity, 64); 1..=256, limited by CPU affinity)
   -m, --sort-memory SIZE
                         sort array budget, not total RSS (default: what the box
                         can give at THAT STAGE'S start - 3/4 of MemAvailable, and
@@ -299,6 +301,7 @@ struct Options {
     output: PathBuf,
     tmpdir: Option<PathBuf>,
     threads: usize,
+    threads_explicit: bool,
     sort_memory: Option<u64>,
     bands: usize,
     explicit_shards: bool,
@@ -330,16 +333,24 @@ enum BuildRoute {
 /// work items to balance the lane batch schedule and fit one range's ordered
 /// slots in a lane arena), but it is an upper bound: the helper clamps it to
 /// the Route job count and the coordinator adopts that actual count from the
-/// plan.  Lanes are bounded by the planned ranges; the grant is the operator's
-/// `-m` upper bound (or the box grant) capped at 1 GiB per lane.  The Route
-/// target request is ~a hundred ordered jobs per corpus, capped at 256 MiB;
-/// the helper clamps the effective target to 3/4 of the lane slot capacity
-/// (RANGE_NATIVE_PLAN_CAPACITY), so a band always fits a lane arena and Route
-/// refinement does not take the deep multiword path just above an artificial
-/// 10 MiB ceiling on large corpora.
+/// plan.  The grant is the operator's `-m` upper bound (or the box grant)
+/// capped at 1 GiB per lane.  The Route target request is ~a hundred ordered
+/// jobs per corpus, capped at 256 MiB; the helper clamps the effective target
+/// to 3/4 of the lane slot capacity (RANGE_NATIVE_PLAN_CAPACITY), so a band
+/// always fits a lane arena and Route refinement does not take the deep
+/// multiword path just above an artificial 10 MiB ceiling on large corpora.
+///
+/// Without an explicit `-j`, the range-native worker team and lane pool scale
+/// with the planned range count and the CPU affinity, bounded by the fixed
+/// 64-lane pool cap: `workers = clamp(max(4, groups), 1, min(affinity, 64))`
+/// and `lanes = min(groups, workers, min(affinity, 64))`.  An explicit `-j N`
+/// sets the worker team and the lane width together (still bounded by the
+/// range count and the 64-lane cap).  The per-lane grant stays the fixed M4
+/// budget (`min(-m or box grant, 1 GiB)`), so the pool memory is bounded by
+/// `lanes * grant <= 64 GiB` and is never corpus-proportional anonymous RAM.
 const RANGE_FRAGMENT_BYTES_PER_GROUP: u64 = 6_250_000;
 const RANGE_FRAGMENT_MAX_GROUPS: u64 = 512;
-const RANGE_FRAGMENT_MAX_LANES: u64 = 16;
+const RANGE_FRAGMENT_MAX_LANES: u64 = 64;
 const RANGE_FRAGMENT_TARGET_DIVISOR: u64 = 100;
 const RANGE_FRAGMENT_MIN_TARGET: u64 = 1 << 20;
 const RANGE_FRAGMENT_MAX_TARGET: u64 = 256 << 20;
@@ -353,12 +364,27 @@ struct RangeFragmentGeometry {
     target: u64,
 }
 
-fn range_fragment_geometry(n: u64, threads: usize, grant: &Grant) -> RangeFragmentGeometry {
+fn range_fragment_default_workers(groups: u64, cpus: usize) -> u64 {
+    let cap = RANGE_FRAGMENT_MAX_LANES.min(cpus.max(1) as u64);
+    groups.max(4.min(cap)).min(cap)
+}
+
+fn range_fragment_lanes(groups: u64, workers: u64, cpus: usize) -> u64 {
+    let cap = RANGE_FRAGMENT_MAX_LANES.min(cpus.max(1) as u64);
+    groups.min(workers).min(cap)
+}
+
+fn range_fragment_geometry(n: u64, threads: usize, threads_explicit: bool, cpus: usize, grant: &Grant) -> RangeFragmentGeometry {
     let groups = (n / RANGE_FRAGMENT_BYTES_PER_GROUP).clamp(1, RANGE_FRAGMENT_MAX_GROUPS);
+    let workers = if threads_explicit {
+        threads.max(1) as u64
+    } else {
+        range_fragment_default_workers(groups, cpus)
+    };
     RangeFragmentGeometry {
         groups,
-        lanes: groups.min(RANGE_FRAGMENT_MAX_LANES),
-        workers: threads.max(1) as u64,
+        lanes: range_fragment_lanes(groups, workers, cpus),
+        workers,
         grant: grant.at("emit").min(RANGE_FRAGMENT_GRANT_CAP),
         target: ((n + 1) / RANGE_FRAGMENT_TARGET_DIVISOR)
             .clamp(RANGE_FRAGMENT_MIN_TARGET, RANGE_FRAGMENT_MAX_TARGET),
@@ -1099,6 +1125,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         _ => return Err(usage("one of the arguments RAW --input is required".into())),
     };
     let cpus = affinity();
+    let threads_explicit = threads.is_some();
     let threads = match threads {
         Some(n) if n >= 1 && n <= (MAX_WORKERS.min(cpus)) as i64 => n as usize,
         Some(_) => return Err(usage(format!("thread count exceeds available CPUs or the {MAX_WORKERS}-worker limit"))),
@@ -1137,6 +1164,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         output: output.unwrap(),
         tmpdir,
         threads,
+        threads_explicit,
         no_resume,
         allow_stale_source,
         sort_memory,
@@ -3701,7 +3729,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             let mut keep: Vec<&str> = PFP_COLUMNS.to_vec();
             keep.extend_from_slice(&["range-fragment-work", "index"]);
             retire_working_set(&tmp, &keep)?;
-            let geometry = range_fragment_geometry(n, a.threads, &grant);
+            let geometry = range_fragment_geometry(n, a.threads, a.threads_explicit, affinity(), &grant);
             let work = tmp.join("range-fragment-work");
             let mut rf: Vec<String> = vec![
                 "--pfp".into(), raw.to_string_lossy().into_owned(),
@@ -4309,5 +4337,37 @@ mod receipt_tests {
         assert_eq!((read.name, read.params, read.inputs, read.outputs), (r.name, r.params, r.inputs, r.outputs));
         let legacy = Receipt::parse(&format!("PFP_STAGE\tvocab\tk=1\t{h}|p%3B\t{h}|7|o%3B")).unwrap();
         assert_eq!((legacy.inputs[0].0.as_str(), legacy.outputs[0].0.as_str()), ("p%3B", "o%3B"));
+    }
+
+    #[test]
+    fn range_fragment_geometry_scales_with_corpus_and_affinity() {
+        assert_eq!(range_fragment_default_workers(1, 256), 4);
+        assert_eq!(range_fragment_lanes(1, 4, 256), 1);
+        assert_eq!(range_fragment_default_workers(16, 256), 16);
+        assert_eq!(range_fragment_lanes(16, 16, 256), 16);
+        assert_eq!(range_fragment_default_workers(160, 256), 64);
+        assert_eq!(range_fragment_lanes(160, 64, 256), 64);
+        assert_eq!(range_fragment_default_workers(512, 8), 8);
+        assert_eq!(range_fragment_lanes(512, 8, 8), 8);
+        assert_eq!(range_fragment_lanes(160, 4, 256), 4);
+        assert_eq!(range_fragment_lanes(512, 128, 256), 64);
+
+        let grant = Grant(Some(1 << 30));
+        let g = |n| range_fragment_geometry(n, 4, false, 256, &grant);
+        let small = g(100_000_503);
+        assert_eq!((small.groups, small.workers, small.lanes, small.grant, small.target),
+                   (16, 16, 16, 1 << 30, 1 << 20));
+        let oneg = g(1_000_000_665);
+        assert_eq!((oneg.groups, oneg.workers, oneg.lanes, oneg.grant, oneg.target),
+                   (160, 64, 64, 1 << 30, 10_000_006));
+        let teng = g(10_000_000_000);
+        assert_eq!((teng.groups, teng.workers, teng.lanes, teng.grant, teng.target),
+                   (512, 64, 64, 1 << 30, 100_000_000));
+        let hundredg = g(100_000_000_000);
+        assert_eq!((hundredg.groups, hundredg.workers, hundredg.lanes, hundredg.grant, hundredg.target),
+                   (512, 64, 64, 1 << 30, 256 << 20));
+        // An explicit -j sets the worker team and the lane width together.
+        let expl = range_fragment_geometry(10_000_000_000, 32, true, 256, &grant);
+        assert_eq!((expl.workers, expl.lanes), (32, 32));
     }
 }

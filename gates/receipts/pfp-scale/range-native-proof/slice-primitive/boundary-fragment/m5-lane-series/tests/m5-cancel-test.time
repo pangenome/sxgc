@@ -1,0 +1,23 @@
+	Command being timed: "python3 xsa/tests/range_fragment_cancel.py xsa/target/release/xsa --timeout 180"
+	User time (seconds): 125.69
+	System time (seconds): 1.22
+	Percent of CPU this job got: 409%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:31.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 404608
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 14048
+	Minor (reclaiming a frame) page faults: 189776
+	Voluntary context switches: 1078
+	Involuntary context switches: 321
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 141928
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
