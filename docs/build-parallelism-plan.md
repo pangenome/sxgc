@@ -1,7 +1,6 @@
 # SXGC build parallelism workstream
 
-**Status:** M1, M2, M3 and default-route promotion merged; M4 implemented in this
-worktree (receipt below; commit not merged); M5 next. One workstream:
+**Status:** M1, M2, M3, M4 and default-route promotion merged; M5 next. One workstream:
 make the one `xsa build` range-native path Pile-ready in parallelism and memory.
 Ordinary `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX` now defaults to PFP
 and the compiled boundary-fragment range-native executor, with no `--pfp` or
@@ -67,7 +66,7 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    41:57.56 M1 (-16.0%; Wires+replay 2017 -> 1519.5 s, -24.7%), occupancy
    20.52/32 cores (64.1%), max RSS 165.7 GiB.  Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m3-single-pass/`.
-4. **M4 - bounded capacity and lane memory (DONE on worktree).** `SlotArena`
+4. **M4 - bounded capacity and lane memory (DONE, merged `e7c36ae4`).** `SlotArena`
    uninitialized live-only slots; lazy/windowed `Marks` (k-way wide-tie heap,
    `min(m,slots)` exact window; 0 allocations on default 100 MB/1 GB/10 GB plan
    runs); explicit 8 MiB per-lane margin and `RowsFloor` Marks-window charge;
