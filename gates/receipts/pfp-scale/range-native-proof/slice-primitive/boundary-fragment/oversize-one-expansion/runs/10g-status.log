@@ -1,0 +1,14 @@
+W20 10 GB full geometry gated arm snapshot
+snapshot_utc=2026-12-17T21:03:43Z
+status=partial_aborted_after_wires_stage_plus_1_run_range
+rc_file_exists=no
+scan_lines=64
+range_lines=1
+retain_line: RANGE_FRAG_RETAIN ranges=64 lanes=32 batches=1 oversize_batches=1 slot_cap=81844151 total_slot_capacity=2619012832 retained_ranges=0 nonretained_ranges=64 replayed=0 replay_rows=0 replay_order_calls=0 replay_order_desc=0 replay_expand_s=0.000000
+wires_line: RANGE_FRAG_WIRES ranges=64 runs=3474883891 fresh=61 open=2 wires_s=992.464610 lane_prepare_s=0.007432 order_calls=297 order_desc=9129290112 expand_rows=0 order_s=11079.177644 expand_s=0.000000
+grid_line: ONE_EXPANSION_GRID enabled=1 ranges=64 checked=64 fallback=0 primary_wires=64 exact_jobs=0 exact_desc=0 exact_mass=0 rows=10000000001 local_runs=3474883893 closed_runs=3474883891 ownership=1 m11_samples_seed=54295061 view_ops=2499945124 position_reads=0 pos_singletons=6843814446 zero_singletons=234472723 ties=307328928 homog_ties=202449263 mixed_ties=104879665 successor_reads=2445947282 slot_cache_reads=8894817389 after_head=9129290112 span=11590826413 heap_ops=3210600904 cache_verify=1085756 cache_verify_mismatches=0 order_cached=8894817389 order_monotonic_checks=9129289815 run_seam_calls=7385616097 run_position_reads=3552785473 run_lce_calls=1195460934 run_prev_lcp_calls=733488169 homog_tie_endpoint_successor_probes=825553394 homog_tie_second_tail_probes=15093436 run_seam_slot_cached=7385615800 sweep_witness_raises=3552785232 grid_cpu_s=8623.972040 cert_ops=275219929 cert_bytes=636328980 cert_cpu_s=205.580315
+cert_line: ONE_EXPANSION_GRID_CERT ops=275219929 after_head=234472723 bytes=636328980 cpu_s=205.580315
+plan_sha=RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w20-10g/work/range-fragment/range-plan.txt sha256=d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e
+range14_writer: ONE_EXPANSION_WRITER range_id=14 from=2193478821 to=2356315669 events=74146745 ordinary=57878365 deferred=109 finish=0 ref_chi=57878474 total=57878474 state_ok=1 carry_ok=1 chi_bytes=67682130
+range14_chunk_merge: ONE_EXPANSION_CHUNK_MERGE range_id=14 ordinary=57878365 deferred=109 finish=0 raw=57878474 unique=57878474 chunks=884 adopted=0 chi_bytes=67682130
+range14_line: RANGE_FRAG_RANGE g=14 rows=162836848 chi_bytes=67682130 tail_bytes=18456240 group_bytes=0 wall_s=316.140703 end_s=7607413.783947

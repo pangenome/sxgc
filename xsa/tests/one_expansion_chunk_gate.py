@@ -121,6 +121,9 @@ def main():
     ap.add_argument("--finish", type=int)
     ap.add_argument("--byte-identical", action="store_true",
                     help="convert default raw chi and require byte-identical chunk files")
+    ap.add_argument("--expect-oversize", action="store_true",
+                    help="require the combined run to be all nonretained/oversized "
+                         "with the single expansion in the run stage")
     a = ap.parse_args()
 
     default = find_base(a.default)
@@ -175,6 +178,22 @@ def main():
     wires = parse_prefix(cstage.splitlines(), "RANGE_FRAG_WIRES")
     assert len(wires) == 1 and wires[0]["expand_rows"] == "0" and \
         wires[0]["expand_s"] == "0.000000", wires
+    if a.expect_oversize:
+        retain = parse_prefix(cstage.splitlines(), "RANGE_FRAG_RETAIN")
+        assert len(retain) == 1, retain
+        rf = retain[0]
+        assert rf["retained_ranges"] == "0" and rf["nonretained_ranges"] == str(groups), rf
+        assert rf["replayed"] == "0" and rf["replay_rows"] == "0", rf
+        scans = parse_prefix(cstage.splitlines(), "RANGE_FRAG_SCAN")
+        assert len(scans) == groups, (len(scans), groups)
+        for sc in scans:
+            assert sc["retained"] == "0" and int(sc["load"]) > int(rf["slot_cap"]), (sc, rf)
+        run = parse_prefix(cstage.splitlines(), "RANGE_FRAG_RUN")
+        assert len(run) == 1, run
+        corpus_rows = a.corpus_n - 1
+        assert run[0]["ranges"] == str(groups), run
+        assert run[0]["rows"] == str(corpus_rows), (run[0], corpus_rows)
+        assert run[0]["expand_rows"] == str(corpus_rows), (run[0], corpus_rows)
     writers = parse_prefix(cstage.splitlines(), "ONE_EXPANSION_WRITER")
     merges = parse_prefix(cstage.splitlines(), "ONE_EXPANSION_CHUNK_MERGE")
     assert len(writers) == groups, len(writers)
@@ -302,6 +321,7 @@ def main():
         assert rtot == totals, (rtot, totals)
 
     print(f"ONE_EXPANSION_CHUNK_GATE_PASS groups={groups} pin={a.pin[:16]} size={a.size} "
+          f"oversize={int(a.expect_oversize)} scan_expand_rows=0 "
           f"exact_artifacts={exact}/{groups * 4} contexts_text_at_zero={ctx_zero}/{groups} "
           f"chi_raw={c_raw} phase1_chunks={phase1_chunks} final_chunks={c_chunks} "
           f"phase1_bytes={phase1_bytes} chunk_bytes={c_bytes} raw_bytes={raw_bytes} "

@@ -1,0 +1,6 @@
+XSA_FINISH_WRITER_MODE mode=chi-only container=0 m1=0 m11=0 m12=0 m13=0 chi=1
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=97231340 entries=0 duplicates=0 storage=fragment
+XSA_FINISH_CHI_CHUNKS path=/mnt/nvme1n1/erikg/w20-10g/work/range-fragment/full/range.14/chi raw=57878365 unique=57878365 chunks=884 bytes=67681969
+XSA_FINISH_ROW_CARRY out=/mnt/nvme1n1/erikg/w20-10g/work/range-fragment/full/range.14/writer-carry next_row=2356315669 row_base=2193478821 run_base=74146745 open_run=0 open_code=41 boundary_fresh=1 runs=74146745 m13_fixes=2491
+XSA_FINISH_ROWS from=2193478821 to=2356315669 carried=1 run_base=0 runs=74146745 open_run=0
+XSA_FINISH_TIME total=309.080256 pre=0.000387 read=284.575792 rows=19.230205 add=0.000000 sweep=0.000000 sweep_finish=0.000000 chi=5.269286 tail=0.000136 runs=74146745 rows_n=10000000001
