@@ -1,0 +1,35 @@
+W17 10 GB exact pin: 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
+expected size: 7780454408
+
+arm1-default (compile gate none; runtime env none)
+  index bytes: 7780454408
+  index sha256: 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
+  external cmp vs /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2: cmp_rc=0
+  plan sha256: d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e (5926 B)
+  trailer sha256: 7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7 (368694320 B)
+  groups.ndjson: 64 records, format xsa-range-fragment-group-log-v1, all writer_mode=chi-only
+  group set digest: 819821cc5ae30eac7496d623ec51b9787ad73baa0fb067b674d5b49548be12c9 (path-dependent)
+  journal: format xsa-range-fragment-v4, state complete, writer_mode chi-only, tail_contract xsa-range-tail-v2
+
+arm2-gated-route-lookahead (compile XSA_BUILD_PARALLEL_ROUTE_REFINE=1; runtime PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64)
+  index bytes: 7780454408
+  index sha256: 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
+  external cmp vs /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2: cmp_rc=0
+  plan sha256: d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e (5926 B)  [identical to arm1]
+  trailer sha256: 7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7 (368694320 B) [identical]
+  groups.ndjson: 64 records, all writer_mode=chi-only
+  group set digest: df07db79d19f57bff16ff87a0091c337df44192e0b2b126828d5dc2fe30db776 (differs only because journal records embed absolute work paths)
+  journal: format xsa-range-fragment-v4, state complete, writer_mode chi-only, tail_contract xsa-range-tail-v2
+
+smoke-3flag (compile XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 XSA_BUILD_PARALLEL_ROUTE_REFINE=1 XSA_BUILD_COMPRESSED_CHI_CHUNKS=1; runtime envs unset)
+  rf100m index: 91598584 B sha256 ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c, cmp vs /tmp/alt-run-1-2/index rc=0
+  default no-flag 100m: 91598584 B sha256 ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+  no PFP_ROUTE_LOOKAHEAD / PFP_ROUTE_PARALLEL / PFP_COMPRESSED_CHI / ONE_EXPANSION runtime lines observed
+
+xsa identity (all three builds)
+  git: f451548879a03632112fdb54e0a6a5fb86c6bef0 (dirty=false)
+  source_sha256: ab2b022dccb5d662feb5115eee115715eeffd2b11ad65e931616da0e116b0d4c
+  default bundle 23c652d377e970595c1acf416df6b8e540f2069b22ff4e7034eba8626140a3c9 (binary db607c6233ab248a98e671c87e12e9d098b393ccf206ba86851b8358a05c37a9)
+  gated   bundle 3296f8fd7a6a9be5327a6108a69357c6a6d36bd873a29fb71ec309571fd3ee78 (binary a6ccb8a8d6e5a543ba80fda30a95dee58a9a95e037b17d2d12d3c372e55eba46)
+  3flag   bundle ea3ae43d216fea10713430db177b470e87d8eff8bd14363643ae7c560a1c6d4f (binary bb6d86a18af772f4c3478c08e6908de30762b5c150ffa856e5c150ad8275bbf8)
+  bundle manifest sha256 == bundle id; 49 manifest files verified, 0 mismatches (see */bundle-verify.txt)

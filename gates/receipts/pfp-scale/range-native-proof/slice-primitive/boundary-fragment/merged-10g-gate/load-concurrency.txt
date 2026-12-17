@@ -1,0 +1,25 @@
+Host: lambda01, AMD EPYC 7713 64-Core (256 visible CPUs), 1.0 TiB RAM, shared host.
+All arm timing commands pinned with taskset -c 0-63 (64 distinct physical cores on node 0).
+/proc/loadavg is host-wide over 256 CPUs and includes other users' work.
+
+Arm 1 default 10 GB run (start 2026-12-17T18:01:56Z, end 2026-12-17T18:46:24Z):
+  load before: 16.56 22.13 23.17
+  load after:  5.42 12.88 26.42
+  sampled during run: 35.26 (18:08), 69.00 46.94 35.04 (18:18), 40.16 (18:28), 15.52 (18:38), 10.85 (18:43), 5.37 (18:46)
+  concurrent at launch: W16 gated 1 GB compressed-chi range_fragment test (PID 900667 /tmp/w16/xsa-gated ... --range-native-resume) from another lane; it finished early in the run (see concurrent-start.txt; concurrent-end.txt empty).
+  no other build of ours ran during the rest of the timed command.
+
+Arm 2 gated 10 GB run (start 2026-12-17T18:51:17Z, end 2026-12-17T19:30:27Z):
+  load before: 5.88 8.92 21.13
+  load after:  9.51 22.55 34.25
+  sampled during run: 27.61 (18:53), 32.89 (18:55), 64.36 53.63 37.94 (19:05), 42.66 (19:16), 43.77 55.98 47.00 (19:23), 11.33 (19:27)
+  concurrent at launch: none (concurrent-start.txt empty).
+  concurrent at end: another lane's W19 cargo release build (worktree d0f717c8... XSA_BUILD_REPAIR_LEDGER=1) appeared around 19:25 UTC during final assembly/group records (concurrent-end.txt).
+  no other build of ours overlapped the bulk of the run.
+
+Builds (not pinned):
+  default release build 2026-12-17T17:57Z: load before 9.28 18.25 22.22; after not recorded; elapsed 3:46.74.
+  gated release build 2026-12-17T18:47Z: load before 9.02 12.32 25.30; after 5.96 8.99 21.22; elapsed 3:42.79.
+  3-flag release build 2026-12-17T19:34Z: load before 8.81 21.76 33.80; after 38.17 34.44 34.08; elapsed 4:11 (clean rebuild after hiding untracked receipt; earlier build 3:55.63 dirty flag only from receipt files).
+
+Honest note: arm1 ran through a higher shared-host load excursion (peak 69) than arm2 (peak 64) and M1's confirmation (9.36-25.22). Both arms are pinned; wall/CPU deltas are contended-host observations, not a controlled speedup. Work counters and exact pins are load-independent.

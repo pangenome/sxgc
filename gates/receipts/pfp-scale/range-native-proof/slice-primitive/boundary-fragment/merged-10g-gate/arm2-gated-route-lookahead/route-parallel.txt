@@ -1,0 +1,2 @@
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=39 passes=39 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=35 extra_decodes=4 max_children=44 look_bytes=460288
+PFP_ROUTE_PARALLEL mode=lookahead team=32 pool=32 credit_budget_min=4293563024 credit_configured=4293675192 credit_peak=11913216 waves=2 max_wave=38 window=8 windows=6 max_window=8 extent_reserve_peak=1022310792 extent_credit=0 splits=39 jobs=1248 log_events=0 fallback=0
