@@ -6434,10 +6434,34 @@ static std::vector<bool> wires_and_replay_with_engine(
         one_expansion::Counters tot;
         one_expansion::OrderCacheStats ord;
         double grid_cpu = 0;
+        // Exact/rank-window jobs exceed the lane slot arena (the planner only
+        // marks a cell exact when its descriptor mass exceeds `slots`), so the
+        // range holding one is never retained and never reaches GridAccum.
+        // Count them from the shared plan so the fallback line reports the
+        // real exact-job total instead of a grid-only zero.
+        std::vector<u64> range_exact(static_cast<size_t>(K), 0);
+        u64 plan_exact_jobs = 0, plan_exact_desc = 0, plan_exact_mass = 0;
+        for (u64 g = 0; g < K; ++g)
+            for (u64 j = ranges[size_t(g)].j0; j < ranges[size_t(g)].j1; ++j) {
+                const auto& jb = e.emit->plan.jobs[size_t(j)];
+                if (!jb.exact) continue;
+                ++range_exact[size_t(g)];
+                ++plan_exact_jobs;
+                plan_exact_desc += jb.d;
+                plan_exact_mass += jb.rows;
+            }
         std::vector<descriptor_grid::Grid> gs(static_cast<size_t>(K));
         for (u64 g = 0; g < K; ++g) {
             const auto& gr = scans[size_t(g)].oe_grid;
-            if (!gr.enabled || !gr.supported) { ++unsupported; continue; }
+            if (!gr.enabled || !gr.supported) {
+                ++unsupported;
+                std::fprintf(stderr,
+                    "ONE_EXPANSION_GRID_UNSUPPORTED g=%llu enabled=%d supported=%d "
+                    "exact_jobs=%llu source=Wires\n",
+                    (unsigned long long)g, int(gr.enabled), int(gr.supported),
+                    (unsigned long long)range_exact[size_t(g)]);
+                continue;
+            }
             ++checked;
             if (gr.primary_wires) ++primary_wires;
             grid_rows += gr.rows; grid_local_runs += gr.runs;
@@ -6471,7 +6495,8 @@ static std::vector<bool> wires_and_replay_with_engine(
         }
         std::fprintf(stderr,
             "ONE_EXPANSION_GRID enabled=1 ranges=%llu checked=%llu fallback=%llu "
-            "primary_wires=%llu exact_jobs=%llu rows=%llu local_runs=%llu closed_runs=%llu "
+            "primary_wires=%llu exact_jobs=%llu exact_desc=%llu exact_mass=%llu "
+            "rows=%llu local_runs=%llu closed_runs=%llu "
             "ownership=%d m11_samples_seed=%llu "
             "view_ops=%llu position_reads=%llu pos_singletons=%llu zero_singletons=%llu "
             "ties=%llu homog_ties=%llu mixed_ties=%llu successor_reads=%llu "
@@ -6480,10 +6505,14 @@ static std::vector<bool> wires_and_replay_with_engine(
             "order_monotonic_checks=%llu run_seam_calls=%llu run_position_reads=%llu "
             "run_lce_calls=%llu run_prev_lcp_calls=%llu "
             "homog_tie_endpoint_successor_probes=%llu homog_tie_second_tail_probes=%llu "
+            "run_seam_slot_cached=%llu sweep_witness_raises=%llu "
             "grid_cpu_s=%.6f cert_ops=%llu cert_bytes=%llu cert_cpu_s=%.6f\n",
             (unsigned long long)K, (unsigned long long)checked, (unsigned long long)unsupported,
             (unsigned long long)primary_wires,
-            (unsigned long long)tot.exact_jobs, (unsigned long long)grid_rows,
+            (unsigned long long)plan_exact_jobs,
+            (unsigned long long)plan_exact_desc,
+            (unsigned long long)plan_exact_mass,
+            (unsigned long long)grid_rows,
             (unsigned long long)grid_local_runs, (unsigned long long)grid_closed_runs,
             int(ownership_ok), (unsigned long long)m11_expected,
             (unsigned long long)tot.view_ops(),
@@ -6501,15 +6530,20 @@ static std::vector<bool> wires_and_replay_with_engine(
             (unsigned long long)tot.run_lce_calls, (unsigned long long)tot.run_prev_lcp_calls,
             (unsigned long long)tot.homog_tie_endpoint_successor_probes,
             (unsigned long long)tot.homog_tie_second_tail_probes,
+            (unsigned long long)tot.run_seam_slot_cached,
+            (unsigned long long)tot.sweep_witness_raises,
             grid_cpu,
             (unsigned long long)(oe_cert ? oe_cert->ops : 0),
             (unsigned long long)(oe_cert ? oe_cert->bytes : 0),
             oe_cert ? oe_cert->cpu : 0.0);
         if (unsupported)
             std::fprintf(stderr,
-                "ONE_EXPANSION_GRID_FALLBACK ranges=%llu unsupported=%llu exact_jobs=%llu source=Wires\n",
+                "ONE_EXPANSION_GRID_FALLBACK ranges=%llu unsupported=%llu "
+                "exact_jobs=%llu exact_desc=%llu exact_mass=%llu source=Wires\n",
                 (unsigned long long)K, (unsigned long long)unsupported,
-                (unsigned long long)tot.exact_jobs);
+                (unsigned long long)plan_exact_jobs,
+                (unsigned long long)plan_exact_desc,
+                (unsigned long long)plan_exact_mass);
         check(oe_expected_valid || unsupported > 0, "one-expansion grid failed without a fallback count");
     }
 #endif

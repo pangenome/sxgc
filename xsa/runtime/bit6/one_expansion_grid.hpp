@@ -82,6 +82,8 @@ struct Counters {
     U run_prev_lcp_calls = 0;
     U homog_tie_endpoint_successor_probes = 0;
     U homog_tie_second_tail_probes = 0;
+    U run_seam_slot_cached = 0;
+    U sweep_witness_raises = 0;
 
     U view_ops() const {
         return pos_desc_symbol_probes + tie_desc_symbol_probes + zero_occ_probes +
@@ -115,6 +117,8 @@ struct Counters {
         run_prev_lcp_calls += o.run_prev_lcp_calls;
         homog_tie_endpoint_successor_probes += o.homog_tie_endpoint_successor_probes;
         homog_tie_second_tail_probes += o.homog_tie_second_tail_probes;
+        run_seam_slot_cached += o.run_seam_slot_cached;
+        sweep_witness_raises += o.sweep_witness_raises;
     }
 };
 
@@ -266,7 +270,8 @@ public:
                       "grid sentinel predecessor mapping");
         BlockMeta b;
         b.head = b.tail = TailRef{4, known_pos, 0};
-        b.top = 0; b.internal_min = rangesummary::INF64; b.last_h = 0;
+        b.top = 0; b.internal_min = rangesummary::INF64;
+        b.lh_kind = 0; b.lh_val = 0;
         append_block(sym, 1, b);
     }
 
@@ -280,6 +285,7 @@ public:
             return;
         }
         finiteemit::Span prev_key = job_prev;
+        const finiteemit::Slot* prev_slot = nullptr;
         U i = 0;
         while (i < d) {
             auto key = emit_.span(a[i]);
@@ -292,8 +298,10 @@ public:
                 if (!emit_.suffix_less(key, sj, known)) ++j2;
                 else break;
             }
-            const U h0 = emit_.seam(prev_key, key);
+            const U h0 = prev_slot ? seam_cached(*prev_slot, a[i], prev_key, key, known)
+                                   : emit_.seam(prev_key, key);
             ++c_.run_seam_calls;
+            if (prev_slot) ++c_.run_seam_slot_cached;
             if (j2 == i + 1) {
                 auto [r, off] = emit_.unpack(a[i]);
                 const U hi = view_.after_head(r);
@@ -479,6 +487,7 @@ public:
                 }
             }
             prev_key = key;
+            prev_slot = &a[i];
             i = j2;
         }
     }
@@ -488,6 +497,7 @@ public:
         out_.grid = grid_.finish();
         rawview::need(out_.grid.r == out_.runs,
                       "grid run count differs from accumulator");
+        finalize_derived();
         c_.sampled_tail_position_reads = 0;
         out_.c = c_;
         d_.rows = out_.rows;
@@ -516,15 +526,36 @@ public:
     }
 
 private:
+    // A run keeps only its boundary TailRefs plus a compact descriptor for
+    // the last row's LCP.  Positions and last-row LCPs are resolved on demand:
+    // the Wires summary only needs the four boundary runs (first, last,
+    // first/last middle) and the sweep witness raises; everything between is
+    // counted without touching position().  Lazy resolution yields exactly the
+    // same LocalWireSummary fields as the eager Wires row stream.
     struct BlockMeta {
         TailRef head{}, tail{};
-        U top = 0, internal_min = rangesummary::INF64, last_h = 0;
+        U top = 0, internal_min = rangesummary::INF64;
+        // last-row h descriptor: 0 = value, 1 = previous_lcp(a)-b,
+        // 2 = c + (a==b+1 ? previous_lcp(a) : lce(b,a)).
+        uint8_t lh_kind = 0;
+        U lh_val = 0, lh_a = 0, lh_b = 0, lh_c = 0;
+    };
+    struct RunMeta {
+        uint16_t code = 0;
+        U len = 0;
+        TailRef head_ref{}, tail_ref{};
+        U top = 0, interior = rangesummary::INF64;
+        bool head_resolved = false, tail_resolved = false;
+        U head_pos = 0, tail_pos = 0;
+        uint8_t lh_kind = 0;
+        U lh_val = 0, lh_a = 0, lh_b = 0, lh_c = 0;
     };
 
     BlockMeta row_block(const TailRef& ref, U h) const {
         BlockMeta b;
         b.head = b.tail = ref;
-        b.top = h; b.internal_min = rangesummary::INF64; b.last_h = h;
+        b.top = h; b.internal_min = rangesummary::INF64;
+        b.lh_kind = 0; b.lh_val = h;
         return b;
     }
 
@@ -532,16 +563,22 @@ private:
         BlockMeta b;
         b.head = TailRef{1, r, off};
         b.tail = TailRef{1, hi - 1, off};
-        b.top = h0; b.last_h = h0;
-        if (mass > 1) {
+        b.top = h0;
+        if (mass == 1) {
+            b.lh_kind = 0; b.lh_val = h0;
+        } else if (mass == 2) {
+            // lce(r, hi-1) and previous_lcp(hi-1) are the same single value.
+            ++c_.run_prev_lcp_calls;
+            const U pl = view_.previous_lcp(hi - 1);
+            rawview::need(pl >= off, "singleton last-row lcp");
+            b.internal_min = pl - off;
+            b.lh_kind = 0; b.lh_val = pl - off;
+        } else {
             ++c_.run_lce_calls;
             const U l = view_.lce(r, hi - 1);
             rawview::need(l >= off, "singleton run interior lce");
             b.internal_min = l - off;
-            ++c_.run_prev_lcp_calls;
-            const U pl = view_.previous_lcp(hi - 1);
-            rawview::need(pl >= off, "singleton last-row lcp");
-            b.last_h = pl - off;
+            b.lh_kind = 1; b.lh_a = hi - 1; b.lh_b = off;
         }
         return b;
     }
@@ -574,39 +611,35 @@ private:
         BlockMeta b;
         b.head = TailRef{3, s_min, left};
         b.tail = TailRef{3, s_max, left};
-        b.top = h0; b.last_h = h0;
-        if (mass > 1) {
-            ++c_.run_lce_calls;
-            const U aligned = view_.lce(s_min, s_max);
-            rawview::need(aligned >= 8, "homogeneous tie interior lce");
-            b.internal_min = left + aligned;
-            U second = 0;
-            for (U k = 0; k < cnt; ++k) {
-                if (tail_s[k] == s_max) {
-                    if (streams[k].end - streams[k].at >= 2) {
-                        const U s2 = view_.successor(streams[k].end - 2);
-                        ++c_.successor_reads;
-                        ++c_.homog_tie_second_tail_probes;
-                        rawview::need(s2 >= head_s[k] && s2 < s_max,
-                                      "homogeneous tie second tail");
-                        second = std::max(second, s2);
-                    }
-                } else {
-                    second = std::max(second, tail_s[k]);
+        b.top = h0;
+        b.lh_kind = 0; b.lh_val = h0;
+        // mass >= 2: at least two descriptors, each with at least one row.
+        ++c_.run_lce_calls;
+        const U aligned = view_.lce(s_min, s_max);
+        rawview::need(aligned >= 8, "homogeneous tie interior lce");
+        b.internal_min = left + aligned;
+        U second = 0;
+        for (U k = 0; k < cnt; ++k) {
+            if (tail_s[k] == s_max) {
+                if (streams[k].end - streams[k].at >= 2) {
+                    const U s2 = view_.successor(streams[k].end - 2);
+                    ++c_.successor_reads;
+                    ++c_.homog_tie_second_tail_probes;
+                    rawview::need(s2 >= head_s[k] && s2 < s_max,
+                                  "homogeneous tie second tail");
+                    second = std::max(second, s2);
                 }
-            }
-            rawview::need(second > 0 && second < s_max,
-                          "homogeneous tie second max successor");
-            U aligned2;
-            if (s_max == second + 1) {
-                ++c_.run_prev_lcp_calls;
-                aligned2 = view_.previous_lcp(s_max);
             } else {
-                ++c_.run_lce_calls;
-                aligned2 = view_.lce(second, s_max);
+                second = std::max(second, tail_s[k]);
             }
-            rawview::need(aligned2 >= 8, "homogeneous tie last-row lce");
-            b.last_h = left + aligned2;
+        }
+        rawview::need(second > 0 && second < s_max,
+                      "homogeneous tie second max successor");
+        if (second == s_min) {
+            // aligned2 == aligned, already computed for the run interior.
+            b.lh_kind = 0; b.lh_val = b.internal_min;
+        } else {
+            b.lh_kind = 2; b.lh_a = s_max; b.lh_b = second; b.lh_c = left;
         }
         return b;
     }
@@ -640,28 +673,159 @@ private:
         }
     }
 
-    void process_mid(U idx, const rangesummary::RunFields& f) {
+    U resolve_head(RunMeta& m) {
+        if (!m.head_resolved) {
+            if (same_tail_ref(m.head_ref, m.tail_ref) && m.tail_resolved)
+                m.head_pos = m.tail_pos;
+            else m.head_pos = resolve_ref(m.head_ref);
+            m.head_resolved = true;
+        }
+        return m.head_pos;
+    }
+
+    U resolve_tail(RunMeta& m) {
+        if (!m.tail_resolved) {
+            if (same_tail_ref(m.head_ref, m.tail_ref) && m.head_resolved)
+                m.tail_pos = m.head_pos;
+            else m.tail_pos = resolve_ref(m.tail_ref);
+            m.tail_resolved = true;
+        }
+        return m.tail_pos;
+    }
+
+    rangesummary::RunFields materialize_fields(RunMeta& m) {
+        const U hp = resolve_head(m);
+        const U tp = resolve_tail(m);
+        return rangesummary::RunFields{m.code, m.len, hp, tp, m.top, m.interior};
+    }
+
+    U resolve_last_h(const RunMeta& m) {
+        switch (m.lh_kind) {
+            case 0:
+                return m.lh_val;
+            case 1: {
+                ++c_.run_prev_lcp_calls;
+                const U pl = view_.previous_lcp(m.lh_a);
+                rawview::need(pl >= m.lh_b, "singleton last-row lcp");
+                return pl - m.lh_b;
+            }
+            case 2: {
+                U aligned2;
+                if (m.lh_a == m.lh_b + 1) {
+                    ++c_.run_prev_lcp_calls;
+                    aligned2 = view_.previous_lcp(m.lh_a);
+                } else {
+                    ++c_.run_lce_calls;
+                    aligned2 = view_.lce(m.lh_b, m.lh_a);
+                }
+                rawview::need(aligned2 >= 8, "homogeneous tie last-row lce");
+                return m.lh_c + aligned2;
+            }
+            default:
+                rawview::need(false, "grid last-row lcp reference");
+                return 0;
+        }
+    }
+
+    U sweep_last_tail() {
+        if (!last_tail_resolved_) {
+            last_tail_pos_ = resolve_ref(last_tail_ref_);
+            last_tail_resolved_ = true;
+        }
+        sweep_.s.p_sa_last = last_tail_pos_;
+        return last_tail_pos_;
+    }
+
+    void advance_mid(RunMeta& r) {
+        rangesummary::SweepState& s = sweep_.s;
+        const int64_t lcp_b = int64_t(r.top);
+        if (s.first) {
+            const U t = resolve_tail(r);
+            s.p = r.code; s.p_sa_last = t; s.previous_interior = r.interior;
+            s.m = rangesummary::IINF; s.first = 0;
+            last_tail_ref_ = r.tail_ref;
+            last_tail_resolved_ = true;
+            last_tail_pos_ = t;
+            return;
+        }
+        const int64_t m2 = s.previous_interior == rangesummary::INF64
+                               ? rangesummary::IINF
+                               : int64_t(s.previous_interior);
+        s.previous_interior = r.interior;
+        const int64_t mm = std::min(s.m, m2);
+        if (r.code != s.p) {
+            const int64_t m3 = std::min(mm, lcp_b);
+            while (s.rr_len[sweep_.heap_[0]] > m3) {
+                const int cc = sweep_.heap_[0];
+                s.rr_len[cc] = m3;
+                if (cc) { s.rr_pos[cc] = 0; s.rr_act[cc] = 0; }
+                sweep_.down(0);
+            }
+            if (lcp_b > s.rr_len[s.p]) {
+                s.rr_len[s.p] = lcp_b;
+                s.rr_pos[s.p] = sweep_.witness(sweep_last_tail());
+                s.rr_act[s.p] = 1;
+                sweep_.up(sweep_.hpos_[s.p]);
+                ++c_.sweep_witness_raises;
+            }
+            if (lcp_b > s.rr_len[r.code]) {
+                s.rr_len[r.code] = lcp_b;
+                s.rr_pos[r.code] = sweep_.witness(resolve_head(r));
+                s.rr_act[r.code] = 1;
+                sweep_.up(sweep_.hpos_[r.code]);
+                ++c_.sweep_witness_raises;
+            }
+            s.m = rangesummary::IINF;
+        } else {
+            s.m = std::min(mm, lcp_b);
+        }
+        s.p = r.code;
+        last_tail_ref_ = r.tail_ref;
+        last_tail_resolved_ = false;
+        last_tail_pos_ = 0;
+    }
+
+    void process_mid(U idx, RunMeta& r) {
         if (mid_runs_ == 0) {
-            mid_first_ = f;
+            mid_first_ = materialize_fields(r);
         } else {
             rawview::need(sweep_.s.p >= 0 && sweep_.s.p < 256, "grid sweep code");
             min_clamp_ = std::min(min_clamp_,
-                int64_t(std::min<U>(sweep_.s.previous_interior, f.top)));
+                int64_t(std::min<U>(sweep_.s.previous_interior, r.top)));
             max_raise_[size_t(sweep_.s.p)] =
-                std::max(max_raise_[size_t(sweep_.s.p)], int64_t(f.top));
-            max_raise_[size_t(f.code)] =
-                std::max(max_raise_[size_t(f.code)], int64_t(f.top));
+                std::max(max_raise_[size_t(sweep_.s.p)], int64_t(r.top));
+            max_raise_[size_t(r.code)] =
+                std::max(max_raise_[size_t(r.code)], int64_t(r.top));
         }
-        sweep_.advance(uint8_t(f.code), f.h, f.t, f.top, f.interior);
-        auto& t = mid_tail_[size_t(f.code)];
-        auto& h = mid_head_[size_t(f.code)];
+        advance_mid(r);
+        mid_last_meta_ = r;
+        auto& t = mid_tail_[size_t(r.code)];
+        auto& h = mid_head_[size_t(r.code)];
         if (h.size() < rangesummary::RUN_DIR_OCC) h.push_back(idx);
         if (t.size() < rangesummary::RUN_DIR_OCC) t.push_back(idx);
-        else t[mid_count_[size_t(f.code)] % rangesummary::RUN_DIR_OCC] = idx;
-        ++mid_count_[size_t(f.code)];
-        mid_bytes_[size_t(f.code)] += f.len;
+        else t[mid_count_[size_t(r.code)] % rangesummary::RUN_DIR_OCC] = idx;
+        ++mid_count_[size_t(r.code)];
+        mid_bytes_[size_t(r.code)] += r.len;
         ++mid_runs_;
-        mid_last_ = f;
+    }
+
+    void finalize_derived() {
+        rawview::need(out_.runs > 0, "grid range has no runs");
+        if (mid_runs_ > 0) {
+            if (mid_runs_ == 1) mid_last_ = mid_first_;
+            else mid_last_ = materialize_fields(mid_last_meta_);
+            sweep_.s.p_sa_last = mid_last_.t;
+        }
+        const rangesummary::RunFields f0 = materialize_fields(first_run_);
+        d_.first = f0;
+        d_.first_p = f0.h;
+        d_.first_h = first_run_.top;
+        d_.first_b = raw_of(first_run_.code);
+        const rangesummary::RunFields fl = materialize_fields(last_run_);
+        d_.last = fl;
+        d_.last_p = fl.t;
+        d_.last_h = resolve_last_h(last_run_);
+        d_.last_b = raw_of(last_run_.code);
     }
 
     void check_cached_symbol(U r, U off, uint16_t sym) {
@@ -671,46 +835,74 @@ private:
         if (ref != sym) ++c_.cache_verify_mismatches;
     }
 
+    U seam_cached(const finiteemit::Slot& pa, const finiteemit::Slot& pb,
+                  const finiteemit::Span& a, const finiteemit::Span& b, U known) {
+        rawview::need(known <= a.len && known <= b.len, "cached seam prefix extent");
+        const U lim = std::min(a.len, b.len) - known;
+        const U take = std::min<U>(lim, 16);
+        for (U i = 0; i < take; ++i) {
+            const uint8_t x = finiteemit::Emit::slot_byte(pa, i);
+            const uint8_t y = finiteemit::Emit::slot_byte(pb, i);
+            if (x != y) {
+                rawview::need(x < y, "unordered/split finite key seam");
+                return known + i;
+            }
+        }
+        if (lim <= 16) {
+            const U h = known + lim;
+            rawview::need(h == a.len && a.terminal && h < b.len,
+                          "unordered/split finite key seam");
+            return h;
+        }
+        const U start = known + 16;
+        const finiteemit::Span a2{a.p + start, a.len - start, a.terminal};
+        const finiteemit::Span b2{b.p + start, b.len - start, b.terminal};
+        return start + emit_.seam(a2, b2);
+    }
+
     void append_block(uint16_t sym, U mass, const BlockMeta& b) {
         if (!mass) return;
         if (!have_) {
             have_ = true;
             cur_sym_ = sym; cur_len_ = mass;
             run_head_ = b.head; run_tail_ = b.tail;
-            run_top_ = b.top; run_interior_ = b.internal_min; run_last_h_ = b.last_h;
+            run_top_ = b.top; run_interior_ = b.internal_min;
+            run_lh_kind_ = b.lh_kind; run_lh_val_ = b.lh_val;
+            run_lh_a_ = b.lh_a; run_lh_b_ = b.lh_b; run_lh_c_ = b.lh_c;
         } else if (sym == cur_sym_) {
             cur_len_ += mass;
             run_tail_ = b.tail;
             run_interior_ = std::min(run_interior_, std::min(b.top, b.internal_min));
-            run_last_h_ = b.last_h;
+            run_lh_kind_ = b.lh_kind; run_lh_val_ = b.lh_val;
+            run_lh_a_ = b.lh_a; run_lh_b_ = b.lh_b; run_lh_c_ = b.lh_c;
         } else {
             close_run();
             have_ = true;
             cur_sym_ = sym; cur_len_ = mass;
             run_head_ = b.head; run_tail_ = b.tail;
-            run_top_ = b.top; run_interior_ = b.internal_min; run_last_h_ = b.last_h;
+            run_top_ = b.top; run_interior_ = b.internal_min;
+            run_lh_kind_ = b.lh_kind; run_lh_val_ = b.lh_val;
+            run_lh_a_ = b.lh_a; run_lh_b_ = b.lh_b; run_lh_c_ = b.lh_c;
         }
         out_.rows += mass;
     }
 
     void close_run() {
         if (!have_) return;
-        const U head_p = resolve_ref(run_head_);
-        const U tail_p = same_tail_ref(run_head_, run_tail_) ? head_p : resolve_ref(run_tail_);
-        const rangesummary::RunFields f{cur_sym_, cur_len_, head_p, tail_p,
-                                        run_top_, run_interior_};
+        RunMeta m;
+        m.code = cur_sym_; m.len = cur_len_;
+        m.head_ref = run_head_; m.tail_ref = run_tail_;
+        m.top = run_top_; m.interior = run_interior_;
+        m.lh_kind = run_lh_kind_; m.lh_val = run_lh_val_;
+        m.lh_a = run_lh_a_; m.lh_b = run_lh_b_; m.lh_c = run_lh_c_;
         const U run_idx = out_.runs;
         if (run_idx == 0) {
-            d_.first = f;
-            d_.first_p = head_p; d_.first_h = run_top_;
-            d_.first_b = raw_of(cur_sym_);
+            first_run_ = m;
             out_.first_code = cur_sym_; out_.first_len = cur_len_;
         }
-        if (pending_valid_ && pending_idx_ >= 1) process_mid(pending_idx_, pending_f_);
-        pending_valid_ = true; pending_idx_ = run_idx; pending_f_ = f;
-        d_.last = f;
-        d_.last_p = tail_p; d_.last_h = run_last_h_;
-        d_.last_b = raw_of(cur_sym_);
+        if (pending_valid_ && pending_idx_ >= 1) process_mid(pending_idx_, pending_);
+        pending_valid_ = true; pending_idx_ = run_idx; pending_ = m;
+        last_run_ = m;
         out_.last_code = cur_sym_; out_.last_len = cur_len_;
         ++out_.runs;
         ++out_.count[cur_sym_];
@@ -736,12 +928,19 @@ private:
     uint16_t cur_sym_ = 0;
     U cur_len_ = 0;
     TailRef run_head_{}, run_tail_{};
-    U run_top_ = 0, run_interior_ = rangesummary::INF64, run_last_h_ = 0;
+    U run_top_ = 0, run_interior_ = rangesummary::INF64;
+    uint8_t run_lh_kind_ = 0;
+    U run_lh_val_ = 0, run_lh_a_ = 0, run_lh_b_ = 0, run_lh_c_ = 0;
     bool pending_valid_ = false;
     U pending_idx_ = 0;
-    rangesummary::RunFields pending_f_{};
+    RunMeta pending_{};
+    RunMeta first_run_{}, last_run_{};
+    TailRef last_tail_ref_{};
+    bool last_tail_resolved_ = false;
+    U last_tail_pos_ = 0;
     U mid_runs_ = 0;
     rangesummary::RunFields mid_first_{}, mid_last_{};
+    RunMeta mid_last_meta_{};
     int64_t min_clamp_ = INT64_MAX;
     std::array<int64_t, 256> max_raise_{};
     std::array<U, 256> mid_count_{}, mid_bytes_{};

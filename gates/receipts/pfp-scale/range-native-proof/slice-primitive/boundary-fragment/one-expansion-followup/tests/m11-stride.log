@@ -1,0 +1,8 @@
+STRIDE exp=4 stride=16 samples=2415471 m11_samples_seed=2415471 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=7f35bf530177dfda
+STRIDE exp=5 stride=32 samples=1207736 m11_samples_seed=1207736 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=a29a9a30c0877155
+STRIDE exp=6 stride=64 samples=603868 m11_samples_seed=603868 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=ee8d83b1d41a9cca
+STRIDE exp=7 stride=128 samples=301934 m11_samples_seed=301934 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=4122ded86dcf2e35
+STRIDE exp=8 stride=256 samples=150967 m11_samples_seed=150967 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=58f129f01e421da3
+STRIDE exp=9 stride=512 samples=75484 m11_samples_seed=75484 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=991aec891d1fd544
+STRIDE exp=10 stride=1024 samples=37742 m11_samples_seed=37742 runs=38647521 fragments_equal=16/16 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=100000503 events=38647521 raw_chi=29716347 index_sha=e99fb40e1e11d57a
+ONE_EXPANSION_M11_STRIDE_PASS strides=4,5,6,7,8,9,10

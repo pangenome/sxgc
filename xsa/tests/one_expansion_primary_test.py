@@ -10,7 +10,12 @@ Checks:
   * gated primary run produces the same index bytes as the default/off run and
     reports primary_wires=GROUPS, expand_rows=0, position_reads=0;
   * optional forced-oversize geometry keeps the exact index and reports
-    ONE_EXPANSION_GRID_FALLBACK ... source=Wires with expand_rows>0.
+    ONE_EXPANSION_GRID_FALLBACK ... source=Wires with expand_rows>0;
+  * optional --exact-fixture DIR + --exact-grant G runs a real exact/rank-window
+    fixture: the planner marks exact jobs, the range holding them is an
+    explicit Wires fallback (ONE_EXPANSION_GRID_FALLBACK exact_jobs>0
+    source=Wires) while remaining ranges stay grid-primary, and default/gated
+    artifacts are byte-identical.
 """
 import argparse
 import hashlib
@@ -29,6 +34,17 @@ def sha(path):
         while b := f.read(1 << 20):
             h.update(b)
     return h.hexdigest()
+
+
+def artifact_bytes(base, groups):
+    out = {"index": (base / "index").read_bytes()}
+    for g in range(groups):
+        for rel in (f"fragments/frag.{g}", f"full/range.{g}/tail",
+                    f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry"):
+            p = base / rel
+            if p.is_file():
+                out[rel] = p.read_bytes()
+    return out
 
 
 def run_build(xsa, raw, docs_map, columns, work, groups, workers, lanes, target,
@@ -68,6 +84,9 @@ def main():
     ap.add_argument("--grant", type=int, default=1 << 30)
     ap.add_argument("--cap", type=int, default=1 << 30)
     ap.add_argument("--fallback-groups", type=int, default=0)
+    ap.add_argument("--exact-fixture", type=Path)
+    ap.add_argument("--exact-grant", type=int)
+    ap.add_argument("--exact-groups", type=int, default=2)
     a = ap.parse_args()
     import os
     env_off = {k: v for k, v in os.environ.items() if k != "ONE_EXPANSION_PROTOTYPE"}
@@ -116,6 +135,60 @@ def main():
                      if l.startswith("RANGE_FRAG_WIRES ")][0])
         assert int(fw["expand_rows"]) > 0, fw
         fallback_line = fb[0].strip()
+    if a.exact_fixture:
+        assert a.exact_grant, "--exact-fixture needs --exact-grant"
+        fx = a.exact_fixture
+        fraw = fx / "raw"
+        fmap = fx / "map" if (fx / "map").is_dir() else fx
+        fcols = fx / "columns"
+        assert fraw.is_file() and (fmap / "seps.bin").is_file() and fcols.is_dir(), fx
+        work_ed = a.work / "exact-default"
+        base_ed, _ = run_build(a.xsa, fraw, fmap, fcols, work_ed, a.exact_groups,
+                               a.workers, a.lanes, a.target, a.exact_grant,
+                               a.exact_grant, env_off, None)
+        stage_ed = (base_ed / "logs" / "stages.stderr").read_text()
+        assert "ONE_EXPANSION_GRID " not in stage_ed, "exact gate-off ran the grid"
+        assert "ONE_EXPANSION_WRITER " not in stage_ed, "exact gate-off ran the writer"
+        pin_e = (sha(base_ed / "index"), (base_ed / "index").stat().st_size)
+        base_eo, _ = run_build(a.xsa, fraw, fmap, fcols, a.work / "exact-oe",
+                               a.exact_groups, a.workers, a.lanes, a.target,
+                               a.exact_grant, a.exact_grant, env_on, pin_e)
+        assert artifact_bytes(base_ed, a.exact_groups) == \
+               artifact_bytes(base_eo, a.exact_groups), "exact fixture artifacts differ"
+        stage_eo = (base_eo / "logs" / "stages.stderr").read_text()
+        refine = [l for l in stage_eo.splitlines()
+                  if l.startswith("RANGE_NATIVE_PLAN_REFINE ")]
+        assert len(refine) == 1 and int(fields(refine[0])["exact"]) > 0, refine
+        grid_e = [l for l in stage_eo.splitlines()
+                  if l.startswith("ONE_EXPANSION_GRID ")]
+        assert len(grid_e) == 1, grid_e
+        eg = fields(grid_e[0])
+        assert eg["enabled"] == "1", eg
+        assert int(eg["exact_jobs"]) > 0, eg
+        assert int(eg["checked"]) >= 1, eg
+        assert eg["primary_wires"] == eg["checked"], eg
+        assert int(eg["fallback"]) == a.exact_groups - int(eg["checked"]), eg
+        assert eg["position_reads"] == "0", eg
+        fb_e = [l for l in stage_eo.splitlines()
+                if l.startswith("ONE_EXPANSION_GRID_FALLBACK ")]
+        assert len(fb_e) == 1 and "source=Wires" in fb_e[0], fb_e
+        ef = fields(fb_e[0])
+        assert ef["exact_jobs"] == eg["exact_jobs"] and int(ef["exact_jobs"]) > 0, ef
+        assert int(ef["unsupported"]) == int(eg["fallback"]), ef
+        unsup = [l for l in stage_eo.splitlines()
+                 if l.startswith("ONE_EXPANSION_GRID_UNSUPPORTED ")]
+        assert len(unsup) == int(ef["unsupported"]), unsup
+        assert any("source=Wires" in l and int(fields(l)["exact_jobs"]) > 0 for l in unsup), unsup
+        wires_e = fields([l for l in stage_eo.splitlines()
+                          if l.startswith("RANGE_FRAG_WIRES ")][0])
+        assert int(wires_e["expand_rows"]) > 0, wires_e
+        retain_e = fields([l for l in stage_eo.splitlines()
+                           if l.startswith("RANGE_FRAG_RETAIN ")][0])
+        assert int(retain_e["nonretained_ranges"]) >= 1, retain_e
+        print(f"ONE_EXPANSION_EXACT_PASS pin={pin_e[0][:16]} size={pin_e[1]} "
+              f"groups={a.exact_groups} checked={eg['checked']} unsupported={eg['fallback']} "
+              f"exact_jobs={eg['exact_jobs']} exact_desc={eg['exact_desc']} "
+              f"fallback=\"{fb_e[0].strip()}\"")
     print(f"ONE_EXPANSION_PRIMARY_PASS pin={pin[0][:16]} size={pin[1]} "
           f"primary_wires={a.groups} expand_rows=0 default_off_clean=1 "
           f"fallback=\"{fallback_line}\"")
