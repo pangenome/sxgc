@@ -326,15 +326,17 @@ enum BuildRoute {
 }
 
 /// Default range geometry.  The requested range count follows corpus size
-/// (one range per 6.25 MB, capped at 64), but it is an upper bound: the helper
-/// clamps it to the Route job count and the coordinator adopts that actual
-/// count from the plan.  Lanes are bounded by the planned ranges; the grant is
-/// the operator's `-m` upper bound (or the box grant) capped at 1 GiB per lane;
-/// the Route target stays near a hundred ordered jobs per corpus and is capped
-/// at 10 MiB so a band's descriptor mass stays below the slots a 1 GiB lane
-/// grant fits (avoiding the unary refinement cliff on larger corpora).
+/// (one range per 6.25 MB, capped at 512 so large corpora have enough fine
+/// work items to balance the lane batch schedule and fit one range's ordered
+/// slots in a lane arena), but it is an upper bound: the helper clamps it to
+/// the Route job count and the coordinator adopts that actual count from the
+/// plan.  Lanes are bounded by the planned ranges; the grant is the operator's
+/// `-m` upper bound (or the box grant) capped at 1 GiB per lane; the Route
+/// target stays near a hundred ordered jobs per corpus and is capped at 10 MiB
+/// so a band's descriptor mass stays below the slots a 1 GiB lane grant fits
+/// (avoiding the unary refinement cliff on larger corpora).
 const RANGE_FRAGMENT_BYTES_PER_GROUP: u64 = 6_250_000;
-const RANGE_FRAGMENT_MAX_GROUPS: u64 = 64;
+const RANGE_FRAGMENT_MAX_GROUPS: u64 = 512;
 const RANGE_FRAGMENT_MAX_LANES: u64 = 16;
 const RANGE_FRAGMENT_TARGET_DIVISOR: u64 = 100;
 const RANGE_FRAGMENT_MIN_TARGET: u64 = 1 << 20;

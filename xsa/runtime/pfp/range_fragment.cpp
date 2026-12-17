@@ -2660,7 +2660,64 @@ static void expect_throw(const std::string& what, const std::function<void()>& f
     check(threw, "malformed fragment accepted: " + what);
 }
 
+// Exact-chi carry probe.  SweepImpl emits a witness when a raised threshold is
+// later clamped below it; its witness set is therefore a function of the
+// incoming 256-column state AND of the ordered per-run (code, head, tail, top,
+// interior) sequence.  These checks record the two blockers for a single-pass
+// fragment: (a) the same rows under a cold local sweep and under the exact
+// carry emit different positions; (b) two runs with the same m1-visible
+// (code, length) but different LCP/positions emit different positions, so a
+// fragment m1 payload cannot reconstruct chi.
+static void chi_carry_probe() {
+    using Sink = std::function<void(u64)>;
+    using Sweep = SweepImpl<Sink>;
+    auto adv = [](Sweep& s, unsigned c, u64 h, u64 t, u64 top, u64 interior) {
+        s.advance(NRun{uint8_t(c), 1, h, t}, top, interior);
+    };
+    // Same local run sequence: exact carry vs cold local sweep.
+    auto local = [&](Sweep& s, std::vector<u64>& out) {
+        adv(s, 1, 10, 11, 5, INF);
+        adv(s, 2, 20, 21, 3, INF);
+        adv(s, 3, 30, 31, 1, INF);
+        s.finish();
+        (void)out;
+    };
+    std::vector<u64> cold_out, hot_out;
+    Sweep cold(10000, [&](u64 v) { cold_out.push_back(v); }, false);
+    local(cold, cold_out);
+    Sweep hot(10000, [&](u64 v) { hot_out.push_back(v); }, false);
+    adv(hot, 9, 400, 401, 10, INF);   // establish carry p=9, tail=401
+    hot.rr_len[4] = 10; hot.rr_pos[4] = hot.witness(500); hot.rr_act[4] = true;
+    hot.first = false; hot.previous_interior = INF;
+    hot.heapInit();
+    local(hot, hot_out);
+    check(cold_out != hot_out, "chi carry probe: carry did not change witness output");
+    // Same m1 (code, length) sequence, different LCP/positions.
+    std::vector<u64> a_out, b_out;
+    {
+        Sweep s(10000, [&](u64 v) { a_out.push_back(v); }, false);
+        adv(s, 1, 100, 101, 2, INF);
+        adv(s, 2, 200, 201, 9, INF);
+        adv(s, 3, 300, 301, 4, INF);
+        s.finish();
+    }
+    {
+        Sweep s(10000, [&](u64 v) { b_out.push_back(v); }, false);
+        adv(s, 1, 150, 151, 2, INF);
+        adv(s, 2, 250, 251, 9, INF);
+        adv(s, 3, 350, 351, 4, INF);
+        s.finish();
+    }
+    check(a_out != b_out, "chi probe: m1-only run stream cannot determine witnesses");
+    std::fprintf(stderr,
+        "BOUNDARY_CHI_CARRY_PROBE cold=%zu hot=%zu same_m1_different_chi=1 cold_first=%llu hot_first=%llu\n",
+        cold_out.size(), hot_out.size(),
+        (unsigned long long)(cold_out.empty() ? 0 : cold_out.front()),
+        (unsigned long long)(hot_out.empty() ? 0 : hot_out.front()));
+}
+
 static int selftest(const std::string& dir) {
+    chi_carry_probe();
     {
         std::array<u8, 37> data{};
         for (size_t i = 0; i < data.size(); ++i) data[i] = u8(i * 37 + 11);
@@ -3229,10 +3286,17 @@ struct SliceForward {
 struct SliceWork {
     u64 desc = 0, marks = 0, emit = 0, successor_probes = 0;
     u64 run_probes = 0, run_ranks = 0, seed_rows = 0, seed_desc = 0;
+    // Order/expand work of the production whole-job path: one order() call per
+    // job sorts its descriptor slots, then expand() walks every row.  These
+    // counters make the Wires/replay duplicate measurable without timing alone.
+    u64 order_calls = 0, order_desc = 0, expand_rows = 0;
+    double order_s = 0, expand_s = 0;
     void add(const SliceWork& o) {
         desc += o.desc; marks += o.marks; emit += o.emit;
         successor_probes += o.successor_probes; run_probes += o.run_probes;
         run_ranks += o.run_ranks; seed_rows += o.seed_rows; seed_desc += o.seed_desc;
+        order_calls += o.order_calls; order_desc += o.order_desc;
+        expand_rows += o.expand_rows; order_s += o.order_s; expand_s += o.expand_s;
     }
 };
 template<class E>
@@ -3258,6 +3322,10 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
     if (lo == 0 && hi == job.rows) {
         finiteemit::Counts c;
         eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c);
+        if (work) {
+            ++work->order_calls; work->order_desc += c.loaded;
+            work->order_s += c.sort;
+        }
         ForwardRows<Consumer> sink{consumer};
         if (sideband)
             eng.emit->template expand<0>(j, job, eng.arena.data(), job_prev,
@@ -3265,6 +3333,7 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
         else
             eng.emit->template expand<1>(j, job, eng.arena.data(), job_prev,
                                 eng.marks.at(0), sink, c, job.d);
+        if (work) { work->expand_rows += c.rows; work->expand_s += c.produce; }
         return;
     }
     const SliceWork before = read_slice_work(eng);
@@ -3273,7 +3342,12 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
         finiteemit::Counts c;
         eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c);
         slots = eng.arena.data();
+        if (work) {
+            ++work->order_calls; work->order_desc += c.loaded;
+            work->order_s += c.sort;
+        }
     }
+    const double slice_t0 = now_s();
     const std::vector<u64> cuts{lo, hi};
     auto states = eng.emit->slice_cuts(j, job, slots, job_prev, cuts, eng.marks.at(0));
     if (run_index) rn::attach_slice_runs(states, *run_index, job.exact);
@@ -3283,6 +3357,8 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
     eng.emit->slice_emit(seed, job, slots, eng.marks.at(0), sink, c, run_index);
     check(c.rows == hi - lo, "slice interval row count");
     if (work) {
+        work->expand_rows += hi - lo;
+        work->expand_s += now_s() - slice_t0;
         const SliceWork after = read_slice_work(eng);
         SliceWork delta;
         delta.desc = after.desc - before.desc; delta.marks = after.marks - before.marks;
@@ -3610,6 +3686,109 @@ static LocalWireSummary scan_local_lane(rn::LaneEngine& le, u64 n, rawview::View
     return std::move(scan.s);
 }
 
+// Pass 1 of the retained two-pass schedule: one order() per job, with the
+// ordered slot array kept in the lane arena at a recorded offset.  The row
+// expansion feeds the local Wires summary exactly as scan_local_lane does;
+// the retained slots are what lets the replay pass expand the same job without
+// sorting its descriptors again.
+static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
+        rawview::View& view, const rangesummary::CodeMap& codes,
+        const RangePlan& rp, std::vector<u64>& offsets, SliceWork& work,
+        u64 base_slots = 0) {
+    const size_t jobs_n = size_t(rp.j1 - rp.j0);
+    offsets.assign(jobs_n, 0);
+    LocalWiresSink scan(codes);
+    LocalCollector collector{scan};
+    u64 rows = 0, used_slots = base_slots;
+    if (rp.row_base == 0) {
+        finiteemit::Row sentinel = finiteemit::row(n, 0, view.end_predecessor());
+        collector.put(sentinel); ++rows;
+    }
+    finiteemit::Span prev = rp.prev_in;
+    const u64 arena_slots = le.arena.size();
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto job = le.emit->plan.jobs[j];
+        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+        check(lo == 0 && hi == job.rows, "retained Wires scan needs whole jobs");
+        check(job.d <= le.sort_tmp.size(), "retained job exceeds sort scratch");
+        check(used_slots <= arena_slots && job.d <= arena_slots - used_slots,
+              "range ordered slots exceed lane arena");
+        finiteemit::Counts c;
+        le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c);
+        work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
+        ForwardRows<LocalCollector> sink{collector};
+        le.emit->template expand<1>(j, job, le.arena.data() + used_slots, prev,
+                                    le.marks.at(0), sink, c, job.d);
+        work.expand_rows += c.rows; work.expand_s += c.produce;
+        offsets[size_t(j - rp.j0)] = used_slots;
+        // Keep the slot-array offset aligned to the job's own slice for replay.
+        check(used_slots <= UINT64_MAX - job.d, "retained slot offset overflow");
+        const u64 last_slot = used_slots + job.d;
+        used_slots = last_slot;
+        rows += hi - lo;
+        if (job.exact) prev = job.anchor;
+        else {
+            check(job.d > 0, "empty ordinary job");
+            prev = le.emit->span(le.arena[last_slot - 1]);
+        }
+    }
+    scan.finish();
+    check(collector.rows == rp.rows && scan.s.rows == rp.rows, "retained local Wires row count");
+    check(rows == rp.rows, "retained local Wires range coverage");
+    scan.s.mid.first_p = scan.s.first_p; scan.s.mid.first_h = scan.s.first_h;
+    scan.s.mid.first_b = scan.s.first_b;
+    scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
+    scan.s.mid.last_b = scan.s.last_b;
+    return std::move(scan.s);
+}
+
+// Replay a range from the ordered slots pass 1 retained at `offsets`: no
+// order(), no descriptor gather.  The row stream is identical to
+// scan_range_rows_lane (same prev chain, sentinel, sideband mode).
+template<class Consumer>
+static u64 scan_range_rows_slots_lane(rn::LaneEngine& le, u64 n, rawview::View& view,
+        const RangePlan& rp, const finiteemit::Span& prev_in, Consumer& consumer,
+        u64& jobs_expanded, u64& job_rows_expanded, SliceWork* work,
+        bool sideband, const std::vector<u64>& offsets) {
+    check(offsets.size() == size_t(rp.j1 - rp.j0), "retained slot offsets shape");
+    finiteemit::Span prev = prev_in;
+    u64 rows = 0;
+    if (rp.row_base == 0) {
+        finiteemit::Row sentinel = finiteemit::row(n, 0, view.end_predecessor());
+        consumer.put(sentinel); ++rows;
+    }
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto job = le.emit->plan.jobs[j];
+        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+        check(lo == 0 && hi == job.rows, "retained replay needs whole jobs");
+        const u64 off = offsets[size_t(j - rp.j0)];
+        check(off <= le.arena.size() && job.d <= le.arena.size() - off,
+              "retained slot offset bounds");
+        finiteemit::Counts c;
+        ForwardRows<Consumer> sink{consumer};
+        if (sideband)
+            le.emit->template expand<0>(j, job, le.arena.data() + off, prev,
+                                        le.marks.at(0), sink, c, job.d);
+        else
+            le.emit->template expand<1>(j, job, le.arena.data() + off, prev,
+                                        le.marks.at(0), sink, c, job.d);
+        if (work) {
+            work->expand_rows += c.rows;
+            work->expand_s += c.produce;
+        }
+        rows += hi - lo; ++jobs_expanded; job_rows_expanded += hi - lo;
+        if (job.exact) prev = job.anchor;
+        else {
+            check(job.d > 0, "empty ordinary job");
+            prev = le.emit->span(le.arena[off + job.d - 1]);
+        }
+    }
+    check(rows == rp.rows, "retained replay row coverage");
+    return rows;
+}
+
 static std::vector<LocalWireSummary> scan_local_wires(
         rn::Engine& base, const rangesummary::CodeMap& codes,
         const std::vector<RangePlan>& ranges, int lanes, u64 workers, u64 grant,
@@ -3629,6 +3808,12 @@ static std::vector<LocalWireSummary> scan_local_wires(
         cpu_sum = thread_cpu_s() - c0;
         return out;
     }
+    std::vector<u64> order(ranges.size());
+    for (u64 i = 0; i < order.size(); ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&](u64 a, u64 b) {
+        if (ranges[a].rows != ranges[b].rows) return ranges[a].rows > ranges[b].rows;
+        return a < b;
+    });
     std::atomic<u64> next{0};
     std::vector<double> prep(lanes, 0.0), cpu(lanes, 0.0);
     std::vector<std::exception_ptr> errors(lanes);
@@ -3642,8 +3827,9 @@ static std::vector<LocalWireSummary> scan_local_wires(
                                   base.plan_slots, base.posting_ram);
                 prep[t] = now_s() - p0;
                 for (;;) {
-                    const u64 g = next.fetch_add(1, std::memory_order_relaxed);
-                    if (g >= ranges.size()) break;
+                    const u64 i = next.fetch_add(1, std::memory_order_relaxed);
+                    if (i >= order.size()) break;
+                    const u64 g = order[i];
                     out[g] = scan_local_lane(le, base.n, *base.view, codes, ranges[g]);
                 }
             } catch (...) { errors[t] = std::current_exception(); }
@@ -3662,7 +3848,11 @@ static rangesummary::RunFields merge_local_runs(const rangesummary::RunFields& a
     check(a.code == b.code, "merged run code mismatch");
     rangesummary::RunFields r;
     r.code = a.code; r.len = a.len + b.len; r.h = a.h; r.t = b.t;
-    r.top = a.top; r.interior = std::min(a.interior, b.interior);
+    r.top = a.top;
+    // b.top is the first continued row's LCP, which the writer's RunScanner
+    // folds into interior; b.interior alone excludes it and would drop a
+    // clamp/witness at a range boundary inside an open run.
+    r.interior = std::min(a.interior, std::min(b.top, b.interior));
     return r;
 }
 static void carry_sweep_from_tracker(pfprows::funnel::DirectScanCarry& c,
@@ -3725,54 +3915,66 @@ static GroupCarry make_group_carry(const pfprows::funnel::DirectScanCarry& state
     return g;
 }
 
-static void compose_local_wires(std::vector<LocalWireSummary>& scans,
-                                const rangesummary::CodeMap& codes,
-                                std::vector<RangePlan>& ranges,
-                                std::vector<CarryIn>& carry_in,
-                                std::vector<GroupCarry>& full_carries,
-                                bool full_enabled,
-                                std::vector<std::array<u64,4>>& all_fixes,
-                                u64& run_total,
-                                u64& fresh_checks, u64& open_checks) {
-    const u64 K = scans.size();
-    std::vector<u64> run_prefix(K + 1, 0);
-    std::vector<bool> cont(K ? K - 1 : 0, false);
-    for (u64 g = 0; g < K; ++g) {
-        check(scans[g].local_runs > 0, "empty local Wires range");
-        if (g + 1 < K) {
-            cont[g] = scans[g].last_b == scans[g + 1].first_b;
-            check(cont[g] == (scans[g].last.code == scans[g + 1].first.code),
-                  "boundary byte/code continuation mismatch");
-        }
-        ranges[g].start_open = g ? cont[g - 1] : false;
-        ranges[g].end_open = g + 1 < K ? cont[g] : false;
-        ranges[g].first_run = run_prefix[g];
-        ranges[g].runs = scans[g].local_runs - (ranges[g].end_open ? 1 : 0);
-        ranges[g].first_byte = scans[g].first_b;
-        ranges[g].last_byte = scans[g].last_b;
-        run_prefix[g + 1] = run_prefix[g] + ranges[g].runs;
-        // Middle local run i has global index run_prefix[g]+i.
-        for (unsigned c = 0; c < 256; ++c) {
-            for (auto& k : scans[g].mid.head[c]) k += run_prefix[g];
-            for (auto& k : scans[g].mid.tail[c]) k += run_prefix[g];
-        }
-    }
-    run_total = run_prefix[K];
+// Incremental local Wires carry composer.  One call per range in plan order;
+// the caller supplies the next boundary's first byte (or end_open=false for the
+// last range).  This is the same transition compose_local_wires used to run in
+// one loop, split so a range can be replayed as soon as its own carry and the
+// following range's first byte exist.
+struct LocalWireComposer {
+    std::vector<LocalWireSummary>& scans;
+    const rangesummary::CodeMap& codes;
+    std::vector<RangePlan>& ranges;
+    std::vector<CarryIn>& carry_in;
+    std::vector<GroupCarry>& full_carries;
+    bool full_enabled;
+    std::vector<std::array<u64,4>> all_fixes;
     pfprows::funnel::DirectScanCarry carry;
-    bool have_open = false;
     rangesummary::RunFields open_run{};
-    u64 open_start = 0;
-    carry_in.assign(K, CarryIn{});
-    carry_in[0].prev = codes.n - 1; carry_in[0].boundary_fresh = true;
-    if (full_enabled) {
-        full_carries.assign(K, GroupCarry{});
-        full_carries[0].n = codes.n; full_carries[0].row_base = 0;
-        full_carries[0].run_base = 0; full_carries[0].prev = codes.n - 1;
-        full_carries[0].boundary_fresh = true;
+    u64 open_start = 0, run_prefix = 0;
+    u64 fresh_checks = 0, open_checks = 0, stepped = 0;
+    bool have_open = false, prev_end_open = false;
+    LocalWireComposer(std::vector<LocalWireSummary>& s, const rangesummary::CodeMap& c,
+                      std::vector<RangePlan>& r, std::vector<CarryIn>& ci,
+                      std::vector<GroupCarry>& fc, bool full)
+        : scans(s), codes(c), ranges(r), carry_in(ci), full_carries(fc), full_enabled(full) {
+        const u64 K = scans.size();
+        carry_in.assign(K, CarryIn{});
+        carry_in[0].prev = codes.n - 1; carry_in[0].boundary_fresh = true;
+        if (full_enabled) {
+            full_carries.assign(K, GroupCarry{});
+            full_carries[0].n = codes.n; full_carries[0].row_base = 0;
+            full_carries[0].run_base = 0; full_carries[0].prev = codes.n - 1;
+            full_carries[0].boundary_fresh = true;
+        }
     }
-    fresh_checks = open_checks = 0;
-    for (u64 g = 0; g < K; ++g) {
+    void step(u64 g, bool end_open) {
+        const u64 K = scans.size();
+        check(g == stepped && g < K, "local Wires composition order");
+        check(scans[g].local_runs > 0, "empty local Wires range");
         auto& s = scans[g];
+        if (end_open) {
+            check(g + 1 < K, "last range cannot end open");
+            check(scans[g].last_b == scans[g + 1].first_b,
+                  "boundary byte continuation mismatch");
+            check(scans[g].last.code == scans[g + 1].first.code,
+                  "boundary code continuation mismatch");
+        } else if (g + 1 < K) {
+            check(scans[g].last_b != scans[g + 1].first_b,
+                  "fresh boundary bytes are equal");
+            check(scans[g].last.code != scans[g + 1].first.code,
+                  "fresh boundary codes are equal");
+        }
+        ranges[g].start_open = g ? prev_end_open : false;
+        ranges[g].end_open = end_open;
+        ranges[g].first_run = run_prefix;
+        ranges[g].runs = s.local_runs - (end_open ? 1 : 0);
+        ranges[g].first_byte = s.first_b;
+        ranges[g].last_byte = s.last_b;
+        for (unsigned c = 0; c < 256; ++c) {
+            for (auto& k : s.mid.head[c]) k += run_prefix;
+            for (auto& k : s.mid.tail[c]) k += run_prefix;
+        }
+        const u64 next_prefix = run_prefix + ranges[g].runs;
         std::vector<std::pair<u64,std::array<u64,4>>> fixes_g;
         const u64 owner = ranges[g].row_base;
         u64 row_cursor = ranges[g].row_base;
@@ -3788,7 +3990,7 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                 carry.idx_row = open_start;
             } else {
                 advance_boundary_run(carry, f, codes.n);
-                observe_carry_run(carry, run_prefix[g], f.code, f.len, owner, fixes_g);
+                observe_carry_run(carry, run_prefix, f.code, f.len, owner, fixes_g);
                 carry.idx_row = row_cursor + f.len;
                 have_open = false;
             }
@@ -3800,7 +4002,7 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                 row_cursor = open_start;
             }
             advance_boundary_run(carry, first, codes.n);
-            observe_carry_run(carry, run_prefix[g], first.code, first.len, owner, fixes_g);
+            observe_carry_run(carry, run_prefix, first.code, first.len, owner, fixes_g);
             row_cursor += first.len;
             if (s.mid.runs) {
                 u64 mid_rows = 0;
@@ -3817,7 +4019,7 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                 carry.idx_row = open_start;
             } else {
                 advance_boundary_run(carry, last, codes.n);
-                observe_carry_run(carry, run_prefix[g] + s.local_runs - 1,
+                observe_carry_run(carry, run_prefix + s.local_runs - 1,
                                   last.code, last.len, owner, fixes_g);
                 have_open = false;
                 carry.idx_row = row_cursor + last.len;
@@ -3827,10 +4029,11 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
         std::sort(fixes_g.begin(), fixes_g.end(),
                   [](const auto& a, const auto& b) { return a.first < b.first; });
         for (const auto& f : fixes_g) all_fixes.push_back(f.second);
+        run_prefix = next_prefix;
         if (g + 1 < K) {
             CarryIn nx;
-            nx.run_base = run_prefix[g + 1]; nx.open = cont[g];
-            nx.boundary_fresh = !cont[g]; nx.prev = s.last_p;
+            nx.run_base = run_prefix; nx.open = end_open;
+            nx.boundary_fresh = !end_open; nx.prev = s.last_p;
             nx.idx_row = have_open ? open_start : ranges[g].row_end;
             nx.start_row = nx.idx_row;
             if (nx.open) {
@@ -3840,7 +4043,7 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                 ++open_checks;
                 check(open_run.code == scans[g + 1].first.code,
                       "open run code does not meet next range");
-                check(run_prefix[g + 1] == run_prefix[g] + s.local_runs -
+                check(run_prefix == ranges[g].first_run + s.local_runs -
                       (ranges[g].end_open ? 1 : 0), "open run index continuity");
             } else {
                 nx.c = u8(s.last.code); nx.len = 0; nx.top = s.last.top;
@@ -3856,8 +4059,33 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                 full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
                                                        ranges[g + 1].row_base, all_fixes);
         }
+        prev_end_open = end_open;
+        ++stepped;
     }
-    check(!have_open, "corpus ends inside an open local Wires run");
+    void finish() { check(!have_open, "corpus ends inside an open local Wires run"); }
+};
+
+static void compose_local_wires(std::vector<LocalWireSummary>& scans,
+                                const rangesummary::CodeMap& codes,
+                                std::vector<RangePlan>& ranges,
+                                std::vector<CarryIn>& carry_in,
+                                std::vector<GroupCarry>& full_carries,
+                                bool full_enabled,
+                                std::vector<std::array<u64,4>>& all_fixes,
+                                u64& run_total,
+                                u64& fresh_checks, u64& open_checks) {
+    const u64 K = scans.size();
+    LocalWireComposer c(scans, codes, ranges, carry_in, full_carries, full_enabled);
+    for (u64 g = 0; g < K; ++g) {
+        bool end_open = false;
+        if (g + 1 < K) end_open = scans[g].last_b == scans[g + 1].first_b;
+        c.step(g, end_open);
+    }
+    c.finish();
+    all_fixes = c.all_fixes;
+    run_total = c.run_prefix;
+    fresh_checks = c.fresh_checks;
+    open_checks = c.open_checks;
 }
 
 static void save_local_wires(const std::string& path, const LocalWireSummary& s) {
@@ -4293,7 +4521,8 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                       const FullConfig& full,
                                       const std::string& outdir,
                                       const GroupCarry& full_carry,
-                                      u64 corpus_n) {
+                                      u64 corpus_n,
+                                      const std::vector<u64>* retained_offsets = nullptr) {
     const double begin = now_s();
     EmitRangeResult res;
     FragEncoder enc(range_id, rp.row_base, rp.rows, in, ccodes, sa_stride);
@@ -4360,10 +4589,15 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                   a.tail, std::ref(tail_error));
     u64 jobs = 0, rows = 0;
     const bool side = full_mode && row_sideband_enabled();
-    if constexpr (std::is_same_v<E, rn::Engine>)
+    if constexpr (std::is_same_v<E, rn::Engine>) {
+        check(retained_offsets == nullptr, "retained slots need a lane engine");
         scan_range_rows(eng, rp, rp.prev_in, sink, jobs, rows, &res.slice, side);
-    else
+    } else if (retained_offsets) {
+        scan_range_rows_slots_lane(eng, base->n, *base->view, rp, rp.prev_in, sink,
+                                   jobs, rows, &res.slice, side, *retained_offsets);
+    } else {
         scan_range_rows_lane(eng, base->n, *base->view, rp, rp.prev_in, sink, jobs, rows, &res.slice, side);
+    }
     sink.close_tees();
     Frag f = enc.finish(!rp.end_open);
     if (rp.end_open) {
@@ -5294,10 +5528,16 @@ static void wires_with_engine(rn::Engine& e, const std::string& cols,
     }
     p.r = ranges;
     save_frag_plan(ranges_path, p);
-    std::fprintf(stderr, "RANGE_FRAG_WIRES ranges=%llu runs=%llu fresh=%llu open=%llu wires_s=%.6f lane_prepare_s=%.6f\n",
+    SliceWork totals;
+    for (u64 g = 0; g < p.ranges; ++g) totals.add(scans[g].slice);
+    std::fprintf(stderr, "RANGE_FRAG_WIRES ranges=%llu runs=%llu fresh=%llu open=%llu wires_s=%.6f lane_prepare_s=%.6f order_calls=%llu order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f\n",
                  (unsigned long long)p.ranges, (unsigned long long)run_prefix,
                  (unsigned long long)carry_checks, (unsigned long long)open_carry_checks,
-                 wires_s, lane_prepare_s);
+                 wires_s, lane_prepare_s,
+                 (unsigned long long)totals.order_calls,
+                 (unsigned long long)totals.order_desc,
+                 (unsigned long long)totals.expand_rows,
+                 totals.order_s, totals.expand_s);
 }
 
 static void frag_wires(const std::string& raw, const std::string& cols,
@@ -5336,18 +5576,37 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
     full.enabled = true; full.map = map;
     full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
     if (ids.empty()) return;
+    // Cost-aware dispatch (longest expected range first): range work scales
+    // with rows and with the descriptors that must be ordered/expanded.
+    std::vector<u64> order = ids;
+    std::vector<double> cost(ranges.size(), 0);
+    for (u64 g : ids) {
+        u64 d = 0;
+        for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
+            d += e.emit->plan.jobs[j].d;
+        cost[g] = double(ranges[g].rows) + double(d) * 0.25;
+    }
+    std::sort(order.begin(), order.end(), [&](u64 a, u64 b) {
+        if (cost[a] != cost[b]) return cost[a] > cost[b];
+        return a < b;
+    });
+    const double run_t0 = now_s();
+    u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, order.size()));
     std::atomic<size_t> next{0};
-    std::vector<std::exception_ptr> errs(ids.size());
+    std::vector<std::exception_ptr> errs(nlanes);
     std::atomic<size_t> failed{0};
-    std::mutex err_mu;
-    u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, ids.size()));
+    std::mutex err_mu, stats_mu;
+    SliceWork totals;
+    u64 total_rows = 0;
     auto work = [&](size_t lane) {
+        SliceWork lane_work;
+        u64 lane_rows = 0;
         try {
             rn::LaneEngine le(*e.ix, *e.view, workers, grant, e.plan_slots, e.posting_ram);
             while (!failed.load(std::memory_order_relaxed)) {
                 size_t i = next.fetch_add(1, std::memory_order_relaxed);
-                if (i >= ids.size()) break;
-                u64 g = ids[i];
+                if (i >= order.size()) break;
+                u64 g = order[i];
                 check(g < ranges.size(), "fragment range id");
                 const RangePlan& r = ranges[g];
                 std::string cp = workdir + "/carries/carry." + num(g);
@@ -5357,22 +5616,344 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
                 EmitRangeResult res = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
                     raw, cols + "/histogram", r, in, full, workdir, gc, codes.n);
                 res.frag.write(workdir + "/fragments/frag." + num(g));
-                std::fprintf(stderr, "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f\n",
+                lane_work.add(res.slice);
+                lane_rows += res.rows;
+                std::fprintf(stderr, "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f\n",
                              (unsigned long long)g, (unsigned long long)res.rows,
                              (unsigned long long)res.chi_bytes,
                              (unsigned long long)res.tail_bytes,
-                             (unsigned long long)res.group_bytes, res.wall);
+                             (unsigned long long)res.group_bytes, res.wall, now_s());
             }
         } catch (...) {
             failed.store(1);
             std::lock_guard<std::mutex> lock(err_mu);
             errs[lane] = std::current_exception();
         }
+        std::lock_guard<std::mutex> lock(stats_mu);
+        totals.add(lane_work);
+        total_rows += lane_rows;
     };
     std::vector<std::thread> pool;
     for (size_t t = 0; t < nlanes; ++t) pool.emplace_back(work, t);
     for (auto& th : pool) th.join();
     for (const auto& ex : errs) if (ex) std::rethrow_exception(ex);
+    std::fprintf(stderr,
+                 "RANGE_FRAG_RUN ranges=%zu lanes=%llu rows=%llu order_calls=%llu order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f wall_s=%.6f\n",
+                 order.size(), (unsigned long long)nlanes, (unsigned long long)total_rows,
+                 (unsigned long long)totals.order_calls,
+                 (unsigned long long)totals.order_desc,
+                 (unsigned long long)totals.expand_rows,
+                 totals.order_s, totals.expand_s, now_s() - run_t0);
+}
+
+// Retained single-sort production schedule.  Each range's jobs are ordered
+// once into a lane's arena (bounded by that lane's plan slots), the local Wires
+// summary is computed from the same row expansion, and the ordered slots stay
+// in the lane until the range's exact carry exists.  The replay pass then
+// expands the same rows from those retained slots: no second descriptor
+// gather, no second radix sort.  Work is batched over a prefix of ranges so the
+// aggregate retained descriptors never exceed the existing per-lane arenas.
+// Ranges whose descriptors exceed one lane arena fall back to the ordinary
+// two-pass path (their replay is left to the run stage).
+static std::vector<bool> wires_and_replay_with_engine(
+        rn::Engine& e, const std::string& raw, const std::string& cols,
+        const std::string& map, u64 workers, u64 grant, u64 cap, u64 lanes,
+        FragPlan p, const std::string& workdir, const std::string& ranges_path,
+        const std::string& xsa_finish_path, const std::string& xsa_path) {
+    check(e.n + 1 == p.n && e.m == p.m && e.emit->plan.jobs.size() == p.jobs,
+          "fragment wires view/plan mismatch");
+    const u64 K = p.ranges;
+    std::vector<u8> prod(static_cast<size_t>(K), 0);
+    const u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, K));
+    if (nlanes <= 1) {
+        // Single-lane geometry is the sequential carry chain already covered by
+        // the original path; keep it unchanged.
+        wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir, ranges_path);
+        return std::vector<bool>(static_cast<size_t>(K), false);
+    }
+    const double t_all0 = now_s();
+    std::filesystem::create_directories(workdir + "/wires");
+    std::filesystem::create_directories(workdir + "/carries");
+    std::filesystem::create_directories(workdir + "/fragments");
+    std::filesystem::create_directories(workdir + "/full");
+    std::filesystem::create_directories(workdir + "/state");
+    const rangesummary::CodeMap codes(cols + "/histogram");
+    const CorpusCodes ccodes(cols + "/histogram");
+    const unsigned sa_stride = pf_sa_stride();
+    FullConfig full;
+    full.enabled = true; full.map = map;
+    full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
+
+    std::vector<RangePlan> ranges = p.r;
+    std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
+    std::vector<CarryIn> carry_in;
+    std::vector<GroupCarry> full_carries;
+    LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true);
+    std::vector<u64> load(static_cast<size_t>(K), 0);
+    std::vector<double> cost(static_cast<size_t>(K), 0);
+    for (u64 g = 0; g < K; ++g) {
+        u64 d = 0;
+        for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
+            d += e.emit->plan.jobs[j].d;
+        load[g] = d;
+        cost[g] = double(ranges[g].rows) + double(d) * 0.25;
+    }
+    const u64 slot_cap = e.plan_slots;
+    std::vector<std::unique_ptr<rn::LaneEngine>> lane(nlanes);
+    {
+        std::vector<std::exception_ptr> lerr(nlanes);
+        std::vector<std::thread> lpool;
+        for (u64 t = 0; t < nlanes; ++t) {
+            lpool.emplace_back([&, t] {
+                try {
+                    lane[t] = std::make_unique<rn::LaneEngine>(*e.ix, *e.view, workers, grant,
+                                                               e.plan_slots, e.posting_ram);
+                } catch (...) { lerr[t] = std::current_exception(); }
+            });
+        }
+        for (auto& th : lpool) th.join();
+        for (const auto& ex : lerr) if (ex) std::rethrow_exception(ex);
+    }
+    std::vector<u64> lane_used(nlanes, 0);
+    std::vector<double> lane_cost(nlanes, 0);
+    std::vector<u64> range_lane(static_cast<size_t>(K), ~0ull);
+    std::vector<u64> range_base(static_cast<size_t>(K), 0);
+    std::vector<std::vector<u64>> range_offsets(static_cast<size_t>(K));
+    std::vector<u8> scanned(static_cast<size_t>(K), 0), composed(static_cast<size_t>(K), 0);
+    std::vector<u8> retained(static_cast<size_t>(K), 0), replayed(static_cast<size_t>(K), 0);
+    SliceWork pass1_work, replay_work;
+    u64 retained_count = 0, oversize_count = 0, batches = 0, replay_rows = 0;
+    u64 replayed_count = 0;
+    u64 next_scan = 0, next_comp = 0;
+
+    while (next_comp < K) {
+        if (next_scan < K) {
+            const u64 s = next_scan;
+            u64 end = s;
+            bool non_retained = false;
+            std::vector<std::vector<u64>> assign(nlanes);
+            std::vector<u64> used_after;
+            std::vector<double> cost_after;
+            if (load[s] > slot_cap) {
+                non_retained = true; end = s + 1;
+            } else {
+                u64 total_free = 0;
+                for (u64 f : lane_used) total_free += slot_cap - f;
+                u64 sumd = 0;
+                while (end < K && load[end] <= slot_cap && load[end] <= total_free - sumd) {
+                    sumd += load[end]; ++end;
+                }
+                auto try_pack = [&](u64 lo, u64 hi) {
+                    std::vector<u64> ids;
+                    for (u64 g = lo; g < hi; ++g) ids.push_back(g);
+                    std::sort(ids.begin(), ids.end(), [&](u64 a, u64 b) {
+                        if (cost[size_t(a)] != cost[size_t(b)])
+                            return cost[size_t(a)] > cost[size_t(b)];
+                        return a < b;
+                    });
+                    for (auto& v : assign) v.clear();
+                    used_after = lane_used;
+                    cost_after = lane_cost;
+                    for (u64 g : ids) {
+                        u64 best = nlanes;
+                        for (u64 t = 0; t < nlanes; ++t) {
+                            if (load[g] > slot_cap - used_after[t]) continue;
+                            if (best == nlanes || cost_after[t] < cost_after[best]) best = t;
+                        }
+                        if (best == nlanes) return false;
+                        assign[best].push_back(g);
+                        used_after[best] += load[g];
+                        cost_after[best] += cost[size_t(g)];
+                    }
+                    return true;
+                };
+                while (end > s && !try_pack(s, end)) --end;
+                if (end == s) {
+                    non_retained = true; end = s + 1;
+                }
+            }
+            if (non_retained) {
+                u64 chosen = nlanes;
+                for (u64 t = 0; t < nlanes; ++t)
+                    if (lane_used[t] == 0) { chosen = t; break; }
+                if (chosen == nlanes) {
+                    chosen = 0;
+                    for (u64 t = 1; t < nlanes; ++t)
+                        if (lane_used[t] < lane_used[chosen]) chosen = t;
+                }
+                const double ts = now_s();
+                check(lane_used[chosen] == 0,
+                      "non-retained scan needs an empty lane arena");
+                scans[size_t(s)] = scan_local_lane(*lane[chosen], e.n, *e.view, codes, ranges[size_t(s)]);
+                std::fprintf(stderr,
+                    "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0\n",
+                    (unsigned long long)s, (unsigned long long)ranges[size_t(s)].rows,
+                    now_s() - ts, now_s());
+                scanned[size_t(s)] = 1;
+                ++oversize_count;
+                next_scan = s + 1;
+            } else {
+                for (u64 t = 0; t < nlanes; ++t) {
+                    u64 cursor = lane_used[t];
+                    for (u64 g : assign[t]) {
+                        range_lane[size_t(g)] = t;
+                        range_base[size_t(g)] = cursor;
+                        cursor += load[size_t(g)];
+                        retained[size_t(g)] = 1;
+                        ++retained_count;
+                    }
+                    check(cursor == used_after[t], "retained lane base accounting");
+                    lane_used[t] = used_after[t];
+                    lane_cost[t] = cost_after[t];
+                }
+                std::vector<std::exception_ptr> errors(nlanes);
+                std::vector<SliceWork> lane_work(nlanes);
+                std::vector<std::thread> pool;
+                for (u64 t = 0; t < nlanes; ++t) {
+                    if (assign[t].empty()) continue;
+                    pool.emplace_back([&, t] {
+                        try {
+                            for (u64 g : assign[t]) {
+                                const double ts = now_s();
+                                scans[size_t(g)] = scan_local_lane_retained(
+                                    *lane[t], e.n, *e.view, codes, ranges[size_t(g)],
+                                    range_offsets[size_t(g)], lane_work[t], range_base[size_t(g)]);
+                                std::fprintf(stderr,
+                                    "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=1\n",
+                                    (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
+                                    now_s() - ts, now_s());
+                                scanned[size_t(g)] = 1;
+                            }
+                        } catch (...) { errors[t] = std::current_exception(); }
+                    });
+                }
+                for (auto& th : pool) th.join();
+                for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
+                for (const auto& w : lane_work) pass1_work.add(w);
+                next_scan = end;
+            }
+            ++batches;
+        }
+        while (next_comp < K &&
+               (next_comp == K - 1 || next_comp + 1 < next_scan)) {
+            check(scanned[size_t(next_comp)], "composer range unscanned");
+            bool end_open = false;
+            if (next_comp + 1 < K) {
+                check(scanned[size_t(next_comp + 1)], "composer next range unscanned");
+                end_open = scans[size_t(next_comp)].last_b == scans[size_t(next_comp + 1)].first_b;
+            }
+            composer.step(next_comp, end_open);
+            composed[size_t(next_comp)] = 1;
+            ++next_comp;
+        }
+        std::vector<std::vector<u64>> replay_by_lane(nlanes);
+        for (u64 g = 0; g < next_comp; ++g)
+            if (composed[size_t(g)] && retained[size_t(g)] && !replayed[size_t(g)])
+                replay_by_lane[range_lane[size_t(g)]].push_back(g);
+        bool any_replay = false;
+        for (auto& v : replay_by_lane) any_replay = any_replay || !v.empty();
+        if (any_replay) {
+            std::vector<std::exception_ptr> errors(nlanes);
+            std::vector<u64> lane_rows(nlanes, 0), lane_replayed(nlanes, 0);
+            std::mutex replay_mu;
+            std::vector<std::thread> pool;
+            for (u64 t = 0; t < nlanes; ++t) {
+                if (replay_by_lane[t].empty()) continue;
+                pool.emplace_back([&, t] {
+                    try {
+                        for (u64 g : replay_by_lane[t]) {
+                            EmitRangeResult res = emit_range_one(*lane[t], &e, codes, ccodes,
+                                sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
+                                carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
+                                codes.n, &range_offsets[size_t(g)]);
+                            res.frag.write(workdir + "/fragments/frag." + num(g));
+                            std::fprintf(stderr,
+                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f retained=1\n",
+                                (unsigned long long)g, (unsigned long long)res.rows,
+                                (unsigned long long)res.chi_bytes,
+                                (unsigned long long)res.tail_bytes,
+                                (unsigned long long)res.group_bytes, res.wall, now_s());
+                            lane_rows[t] += res.rows;
+                            { std::lock_guard<std::mutex> lk(replay_mu);
+                              replay_work.add(res.slice); }
+                            replayed[size_t(g)] = 1;
+                            prod[size_t(g)] = 1;
+                            ++lane_replayed[t];
+                        }
+                    } catch (...) { errors[t] = std::current_exception(); }
+                });
+            }
+            for (auto& th : pool) th.join();
+            for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
+            for (u64 t = 0; t < nlanes; ++t) {
+                replay_rows += lane_rows[t];
+                replayed_count += lane_replayed[t];
+                // Recompute the lane's retained occupancy; at most the single
+                // held range (highest scanned, not yet composed) remains.  Move
+                // it to offset 0 so a freed hole cannot overlap a later batch.
+                std::vector<u64> remain;
+                for (u64 g = 0; g < next_scan; ++g)
+                    if (retained[size_t(g)] && !replayed[size_t(g)] &&
+                        range_lane[size_t(g)] == t) remain.push_back(g);
+                check(remain.size() <= 1, "multiple held ranges on one lane");
+                if (remain.empty()) {
+                    lane_used[t] = 0;
+                    lane_cost[t] = 0;
+                } else {
+                    const u64 g = remain[0];
+                    lane_cost[t] = cost[size_t(g)];
+                    const u64 base = range_base[size_t(g)];
+                    if (base) {
+                        std::memmove(lane[t]->arena.data(),
+                                     lane[t]->arena.data() + base,
+                                     size_t(load[size_t(g)]) * sizeof(finiteemit::Slot));
+                        for (u64& off : range_offsets[size_t(g)]) {
+                            check(off >= base, "held range slot base");
+                            off -= base;
+                        }
+                        range_base[size_t(g)] = 0;
+                    }
+                    lane_used[t] = load[size_t(g)];
+                }
+            }
+        }
+        if (next_scan >= K && next_comp < K) {
+            check(next_comp == K - 1, "composer stalled before last range");
+        }
+    }
+    composer.finish();
+    check(next_scan == K, "wires range scan coverage");
+    for (u64 g = 0; g < K; ++g) {
+        save_local_wires(workdir + "/wires/local." + num(g), scans[size_t(g)]);
+        write_compact_carry(workdir + "/carries/carry." + num(g), g,
+                            ranges[size_t(g)].row_base, ranges[size_t(g)].rows,
+                            carry_in[size_t(g)]);
+        full_carries[size_t(g)].save(workdir + "/carries/full." + num(g));
+    }
+    p.r = ranges;
+    save_frag_plan(ranges_path, p);
+    const double total_s = now_s() - t_all0;
+    std::fprintf(stderr,
+        "RANGE_FRAG_WIRES ranges=%llu runs=%llu fresh=%llu open=%llu wires_s=%.6f lane_prepare_s=%.6f order_calls=%llu order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f\n",
+        (unsigned long long)p.ranges, (unsigned long long)composer.run_prefix,
+        (unsigned long long)composer.fresh_checks, (unsigned long long)composer.open_checks,
+        total_s, 0.0,
+        (unsigned long long)pass1_work.order_calls,
+        (unsigned long long)pass1_work.order_desc,
+        (unsigned long long)pass1_work.expand_rows,
+        pass1_work.order_s, pass1_work.expand_s);
+    std::fprintf(stderr,
+        "RANGE_FRAG_RETAIN ranges=%llu lanes=%llu batches=%llu retained_ranges=%llu nonretained_ranges=%llu replayed=%llu replay_rows=%llu replay_order_calls=%llu replay_order_desc=%llu replay_expand_s=%.6f\n",
+        (unsigned long long)K, (unsigned long long)nlanes, (unsigned long long)batches,
+        (unsigned long long)retained_count, (unsigned long long)oversize_count,
+        (unsigned long long)replayed_count,
+        (unsigned long long)replay_rows,
+        (unsigned long long)replay_work.order_calls,
+        (unsigned long long)replay_work.order_desc,
+        replay_work.expand_s);
+    std::vector<bool> produced(static_cast<size_t>(K), false);
+    for (u64 g = 0; g < K; ++g) produced[size_t(g)] = prod[size_t(g)] != 0;
+    return produced;
 }
 
 static void frag_run(const std::string& raw, const std::string& cols,
@@ -5431,6 +6012,11 @@ static void frag_session(const std::string& raw, const std::string& cols,
     std::fprintf(stderr,
                  "RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=%.6f cpu_s=%.6f maxrss_kib=%ld\n",
                  route_wall, route_cpu, maxrss_kib());
+    // Ranges whose fragment/chi/context artifacts this session produced while
+    // sorting their jobs once for the Wires summary.  A resumed or restarted
+    // session starts empty and replays every missing range through the
+    // ordinary two-pass path.
+    std::vector<bool> produced;
     std::string cmd;
     while (std::getline(std::cin, cmd)) {
         std::istringstream in(cmd);
@@ -5449,8 +6035,8 @@ static void frag_session(const std::string& raw, const std::string& cols,
                   "fragment wires geometry differs from plan");
             std::filesystem::create_directories(workdir + "/wires");
             std::filesystem::create_directories(workdir + "/carries");
-            wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir,
-                              ranges_path);
+            produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
+                cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path);
             session_stage("wires");
         } else if (op == "run") {
             std::vector<u64> ids;
@@ -5467,8 +6053,20 @@ static void frag_session(const std::string& raw, const std::string& cols,
             check(e.n + 1 == plan.n && e.m == plan.m &&
                   e.emit->plan.jobs.size() == plan.jobs,
                   "fragment run view/plan mismatch");
-            emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
-                                    workdir, xsa_finish_path, xsa_path, ids);
+            std::vector<u64> todo;
+            for (u64 g : ids) {
+                const bool have = g < produced.size() && produced[size_t(g)] &&
+                    std::filesystem::is_regular_file(workdir + "/fragments/frag." + num(g)) &&
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/group") &&
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi") &&
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail");
+                if (!have) todo.push_back(g);
+            }
+            if (!todo.empty())
+                emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
+                                        workdir, xsa_finish_path, xsa_path, todo);
+            else
+                std::fprintf(stderr, "RANGE_FRAG_RUN ranges=0 adopted_retained=%zu\n", ids.size());
             session_stage("run");
         } else if (op == "quit") {
             break;

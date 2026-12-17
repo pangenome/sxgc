@@ -52,11 +52,19 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    vectors. Full 10 GB three-stage pipeline not rerun in M2; stage exact and
    full 100 MB/1 GB gates pass. Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.
-3. **M3 - collapse duplicate row work and raise occupancy.** Default route is
-   now PFP range-native (commit `60af1709`, default-route receipt): 100 MB
-   no-flag exact `ee8d83b1...` in 29.41 s (vs 107.06 s legacy opt-out); 1 GB
-   no-flag exact `5aa10bac...` in 355.59 s. M3 now attacks duplicate full
-   Wires+replay order/expand, range tail, and measured CPU/wall/occupancy.
+3. **M3 - collapse duplicate row work and raise occupancy (DONE, branch
+   receipt).** Default route is now PFP range-native (commit `60af1709`,
+   default-route receipt): 100 MB no-flag exact `ee8d83b1...` in 29.41 s (vs
+   107.06 s legacy opt-out); 1 GB no-flag exact `5aa10bac...` in 355.59 s.
+   M3 proves exact chi needs the carried sweep state plus the ordered per-run
+   LCP/position stream (so a compact run/fragment replay is blocked) and
+   removes the duplicate full job order/sort with a retained single-sort
+   batch schedule; default geometry becomes up to 512 ranges with cost-aware
+   packing.  Exact pins preserved at 100 MB (`ee8d83b1...`), 1 GB
+   (`5aa10bac...`) and 10 GB (`5f133df3...`); 10 GB full wall 35:14.32 vs
+   41:57.56 M1 (-16.0%; Wires+replay 2017 -> 1519.5 s, -24.7%), occupancy
+   20.52/32 cores (64.1%), max RSS 165.7 GiB.  Receipt in
+   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m3-single-pass/`.
 4. **M4 - bounded capacity and lane memory.** No corpus-proportional anonymous
    RAM or uncounted scratch; replace global planner-refinement cliff with
    slice/job capacity or parallel refinement; fixed per-lane margins.

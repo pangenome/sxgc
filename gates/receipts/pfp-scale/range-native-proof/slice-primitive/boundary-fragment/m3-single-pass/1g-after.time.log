@@ -1,0 +1,23 @@
+	Command being timed: "xsa/target/release/xsa build /tmp/raw1g --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /tmp/m3-final2-1g -o /tmp/m3-final2-1g.sxi2"
+	User time (seconds): 3224.68
+	System time (seconds): 142.45
+	Percent of CPU this job got: 1034%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:25.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20584196
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 225486
+	Minor (reclaiming a frame) page faults: 22708552
+	Voluntary context switches: 1937521
+	Involuntary context switches: 8261
+	Swaps: 0
+	File system inputs: 2450688
+	File system outputs: 27612904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

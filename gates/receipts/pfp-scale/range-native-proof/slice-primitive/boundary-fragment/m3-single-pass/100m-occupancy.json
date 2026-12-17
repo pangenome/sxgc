@@ -1,0 +1,73 @@
+{
+  "lanes": 16,
+  "process": {
+    "cpu_occupancy": 8.436,
+    "max_rss_kib": 16205936,
+    "occupancy_vs_lanes": 0.5273,
+    "sys_s": 22.2,
+    "user_s": 230.81,
+    "wall_s": 29.99
+  },
+  "replay": {
+    "average_concurrent_ranges": 13.309,
+    "high_parallel_fraction": 0.8428,
+    "high_parallel_fraction_active": 0.8428,
+    "ideal_lane_wall_s": 6.088242,
+    "makespan_s": 7.319093,
+    "peak_concurrent_ranges": 16,
+    "per_phase": [
+      {
+        "average_concurrent_ranges": 13.309,
+        "high_parallel_fraction": 0.8428,
+        "ideal_lane_wall_s": 6.088242,
+        "makespan_s": 7.319093,
+        "peak_concurrent_ranges": 16,
+        "range_wall_max_s": 7.313237,
+        "range_wall_min_s": 4.894152,
+        "ranges": 16,
+        "serial_tail_s": 1.230851,
+        "sum_range_wall_s": 97.411877
+      }
+    ],
+    "phase_active_makespan_s": 7.319093,
+    "phase_ideal_lane_wall_s": 6.088242,
+    "phase_serial_tail_s": 1.230851,
+    "phases": 1,
+    "range_wall_max_s": 7.313237,
+    "range_wall_min_s": 4.894152,
+    "ranges": 16,
+    "serial_tail_s": 1.230851,
+    "sum_range_wall_s": 97.411877
+  },
+  "scan": {
+    "average_concurrent_ranges": 13.249,
+    "high_parallel_fraction": 0.83,
+    "high_parallel_fraction_active": 0.83,
+    "ideal_lane_wall_s": 6.298357,
+    "makespan_s": 7.605922,
+    "peak_concurrent_ranges": 16,
+    "per_phase": [
+      {
+        "average_concurrent_ranges": 13.249,
+        "high_parallel_fraction": 0.83,
+        "ideal_lane_wall_s": 6.298357,
+        "makespan_s": 7.605922,
+        "peak_concurrent_ranges": 16,
+        "range_wall_max_s": 7.603938,
+        "range_wall_min_s": 4.774902,
+        "ranges": 16,
+        "serial_tail_s": 1.307565,
+        "sum_range_wall_s": 100.773713
+      }
+    ],
+    "phase_active_makespan_s": 7.605922,
+    "phase_ideal_lane_wall_s": 6.298357,
+    "phase_serial_tail_s": 1.307565,
+    "phases": 1,
+    "range_wall_max_s": 7.603938,
+    "range_wall_min_s": 4.774902,
+    "ranges": 16,
+    "serial_tail_s": 1.307565,
+    "sum_range_wall_s": 100.773713
+  }
+}
