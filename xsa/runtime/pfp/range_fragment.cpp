@@ -3615,6 +3615,7 @@ static std::vector<LocalWireSummary> scan_local_wires(
         const std::vector<RangePlan>& ranges, int lanes, u64 workers, u64 grant,
         double& prep_s, double& cpu_sum) {
     std::vector<LocalWireSummary> out(ranges.size());
+    lanes = int(std::max<u64>(1, std::min<u64>(u64(std::max(1, lanes)), ranges.size())));
     if (lanes <= 1) {
         prep_s = 0;
         const double c0 = thread_cpu_s();
@@ -4373,9 +4374,11 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
               "fresh range fragment run/open state");
     }
     if (full_mode) {
-        wait_child(chi_writer);
-        wait_child(ctx);
+        std::exception_ptr child_error;
+        try { wait_child(chi_writer); } catch (...) { child_error = std::current_exception(); }
+        try { wait_child(ctx); } catch (...) { if (!child_error) child_error = std::current_exception(); }
         tail_thread.join();
+        if (child_error) std::rethrow_exception(child_error);
         if (tail_error) std::rethrow_exception(tail_error);
         ctx.out = -1;
         a.chi_bytes = std::filesystem::file_size(a.chi);
@@ -5230,27 +5233,30 @@ static void set_plan_target(const FragPlan& p) {
     setenv("RANGE_NATIVE_PLAN_TARGET", num(p.target).c_str(), 1);
 }
 
-static void plan_with_engine(rn::Engine& e, u64 ranges, u64 workers, u64 grant,
+static void plan_with_engine(rn::Engine& e, u64 requested_ranges, u64 workers, u64 grant,
                               u64 cap, u64 target, const std::string& plan_path) {
+    const u64 jobs = e.emit->plan.jobs.size();
+    check(jobs > 0, "route has no jobs");
+    const u64 ranges = std::max<u64>(1, std::min<u64>(requested_ranges, jobs));
     EdgeCache edges(e);
     u64 search_jobs = 0;
     auto bounds = choose_boundaries(e, ranges, edges, search_jobs, -1, -1);
     auto rr = make_ranges(e, ranges, bounds);
     FragPlan p;
-    p.n = e.n + 1; p.m = e.m; p.jobs = e.emit->plan.jobs.size(); p.ranges = ranges;
+    p.n = e.n + 1; p.m = e.m; p.jobs = jobs; p.ranges = ranges;
     p.target = target; p.workers = workers; p.grant = grant; p.cap = cap;
     p.r.assign(rr.begin(), rr.end());
     save_frag_plan(plan_path, p);
-    std::fprintf(stderr, "RANGE_FRAG_PLAN n=%llu m=%llu jobs=%llu ranges=%llu target=%llu\n",
+    std::fprintf(stderr, "RANGE_FRAG_PLAN n=%llu m=%llu jobs=%llu ranges=%llu requested=%llu target=%llu\n",
                  (unsigned long long)p.n, (unsigned long long)p.m,
                  (unsigned long long)p.jobs, (unsigned long long)p.ranges,
-                 (unsigned long long)p.target);
+                 (unsigned long long)requested_ranges, (unsigned long long)p.target);
 }
 
 static void frag_plan(const std::string& raw, const std::string& cols,
                       u64 workers, u64 grant, u64 cap, u64 ranges,
                       u64 target, const std::string& plan_path) {
-    check(ranges >= 2 && workers && grant && cap && target, "fragment plan geometry");
+    check(ranges >= 1 && workers && grant && cap && target, "fragment plan geometry");
     setenv("RANGE_NATIVE_PLAN_TARGET", num(target).c_str(), 1);
     if (!std::getenv("RANGE_NATIVE_POSTINGS"))
         setenv("RANGE_NATIVE_POSTINGS", (plan_path + ".postings").c_str(), 1);
@@ -5407,6 +5413,7 @@ static void frag_session(const std::string& raw, const std::string& cols,
                          u64 lanes, const std::string& plan_path,
                          const std::string& ranges_path, const std::string& workdir,
                          const std::string& xsa_finish_path, const std::string& xsa_path) {
+    std::signal(SIGPIPE, SIG_IGN);
     check(workers && grant && cap && lanes, "fragment session geometry");
     const char* target_env = std::getenv("RANGE_NATIVE_PLAN_TARGET");
     check(target_env && *target_env, "fragment session target");
@@ -5433,7 +5440,7 @@ static void frag_session(const std::string& raw, const std::string& cols,
         if (op == "plan") {
             u64 ranges = 0;
             in >> ranges;
-            check(!in.fail() && ranges >= 2, "fragment session plan ranges");
+            check(!in.fail() && ranges >= 1, "fragment session plan ranges");
             plan_with_engine(e, ranges, workers, grant, cap, target, plan_path);
             session_stage("plan");
         } else if (op == "wires") {

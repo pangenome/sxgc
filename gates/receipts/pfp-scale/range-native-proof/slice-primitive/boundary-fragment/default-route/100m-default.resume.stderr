@@ -1,0 +1,11 @@
+XSA_IDENTITY version=0.1.0 git=15eb645eb6b8562b1d9f67a2ea97a9c8055b0f2d-dirty source_sha256=63055edebc5ac8742793b1ac8524cb8281b2d592bee8b57660369b64506ffe4b bundle=13134aa8b4b17e2507409f5c82979779b3322057a6ec0d8da55febc4f7dc83eb features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+BUILD_ROUTE name=range-fragment reason=default
+PFP_SCRATCH free=1347828125696 used=772796416 projected=200001006 path=/tmp/rn-final-100m/scratch/.xsa-pfp-09e4e778c8b3b753
+RESUME_ADOPT stage=parse outputs=3 bytes=89913504
+RESUME_ADOPT stage=rank outputs=1 bytes=25364248
+PFP_GRANT stage=vocab bytes=623174363136 source=memavailable=830899150848 cgroup_memory_max=none of_which_3_4=623174363136 discovered=1
+RESUME_ADOPT stage=vocab outputs=1 bytes=138465988
+RESUME_ADOPT stage=emit outputs=1 bytes=91598584
+RESUME_UNIT stage=emit unit=range-fragment
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/tmp/rn-final-100m/index
+build --pfp: /tmp/rn-final-100m/index (91598584 bytes); raw-to-prepared 0.421s

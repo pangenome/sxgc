@@ -35,6 +35,7 @@ struct Config {
     allow_unpinned: bool,
     resume: bool,
     plan_only: bool,
+    quiet: bool,
 }
 
 struct Layout {
@@ -128,12 +129,14 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
     let (mut expected_sha, mut expected_size, mut allow_unpinned) = (None, None, false);
     let mut resume = false;
     let mut plan_only = false;
+    let mut quiet = false;
     let mut i = 0;
     while i < args.len() {
         let key = args[i].as_str();
         if key == "--range-native-fragments" { i += 1; continue; }
         if key == "--range-native-resume" { resume = true; i += 1; continue; }
         if key == "--range-native-plan" { plan_only = true; i += 1; continue; }
+        if key == "--range-native-quiet" { quiet = true; i += 1; continue; }
         if key == "--allow-unpinned" { allow_unpinned = true; i += 1; continue; }
         let value = args.get(i + 1).ok_or_else(usage)?;
         match key {
@@ -162,7 +165,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
     let columns = columns.ok_or_else(usage)?;
     let work = work.ok_or_else(usage)?;
     let output = output.unwrap_or_else(|| work.join("range-fragment/index"));
-    if groups < 2 || workers == 0 || grant == 0 || cap == 0 || lanes == 0 {
+    if groups < 1 || workers == 0 || grant == 0 || cap == 0 || lanes == 0 {
         return Err(io_err("range-fragment groups/workers/grant/cap/lanes out of range"));
     }
     if target == 0 {
@@ -180,7 +183,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
         }
     }
     Ok(Config { raw, map, columns, work, output, groups, workers, grant, cap, lanes, target,
-        expected_sha, expected_size, allow_unpinned, resume, plan_only })
+        expected_sha, expected_size, allow_unpinned, resume, plan_only, quiet })
 }
 
 fn sha256_file(path: &Path) -> io::Result<String> {
@@ -199,6 +202,29 @@ fn file_info(path: &Path) -> io::Result<Value> {
     let md = fs::metadata(path).map_err(|e| io_err(format!("{}: {e}", path.display())))?;
     if !md.is_file() { return Err(io_err(format!("{}: not a regular file", path.display()))); }
     Ok(json!({"path": path, "bytes": md.len(), "sha256": sha256_file(path)?}))
+}
+
+/// The plan records the actual range count chosen by the helper after clamping
+/// the requested count to the Route job count.  The coordinator reads it back
+/// from the same journaled file the helper wrote.
+fn plan_range_count(path: &Path) -> io::Result<u64> {
+    let text = fs::read_to_string(path).map_err(|e| io_err(format!("{}: {e}", path.display())))?;
+    let mut lines = text.lines();
+    if lines.next() != Some("XSAFRAGPLAN1") {
+        return Err(io_err(format!("{}: bad plan magic", path.display())));
+    }
+    let header = lines.next().ok_or_else(|| io_err(format!("{}: missing plan header", path.display())))?;
+    let fields: Vec<&str> = header.split_whitespace().collect();
+    if fields.len() < 5 || fields[0] != "H" {
+        return Err(io_err(format!("{}: malformed plan header", path.display())));
+    }
+    let ranges: u64 = fields[4]
+        .parse()
+        .map_err(|_| io_err(format!("{}: bad plan range count", path.display())))?;
+    if ranges == 0 {
+        return Err(io_err(format!("{}: zero plan ranges", path.display())));
+    }
+    Ok(ranges)
 }
 
 fn verify_record(record: &Value, expected: &Path, label: &str) -> io::Result<()> {
@@ -501,6 +527,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     }
     let layout = Layout::new(&cfg.work, &cfg.output);
     let mut journal = validate_or_init(&cfg, &layout)?;
+    let mut groups = cfg.groups;
     fs::create_dir_all(&layout.state)?;
     fs::create_dir_all(&layout.logs)?;
     fs::create_dir_all(&layout.wire)?;
@@ -527,11 +554,17 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         let record = journal.get("plan").cloned()
             .ok_or_else(|| io_err("range-fragment resume refused: range-plan.txt is not journaled"))?;
         verify_record(&record, &layout.plan, "range-plan.txt")?;
+        groups = plan_range_count(&layout.plan)?;
+        if let Some(recorded) = journal.get("ranges").and_then(Value::as_u64) {
+            if recorded != groups {
+                return Err(io_err("range-fragment resume refused: journal range count differs from plan"));
+            }
+        }
         Some(record)
     } else { None };
     let mut plan_sha = plan_record.as_ref()
         .and_then(|r| r.get("sha256")).and_then(Value::as_str).unwrap_or("").to_string();
-    if cfg.resume {
+    if cfg.resume && !cfg.quiet {
         eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
     }
     if cfg.plan_only {
@@ -541,10 +574,14 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             sess.stage("plan", "range-fragment plan")?;
             let rec = file_info(&layout.plan)?;
             plan_sha = rec.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
+            groups = plan_range_count(&layout.plan)?;
             journal["plan"] = rec;
+            journal["ranges"] = json!(groups);
             journal["state"] = json!("plan");
             write_journal(&layout, &journal)?;
-            eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+            if !cfg.quiet {
+                eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+            }
             sess.finish("range-fragment plan")?;
         }
         return Ok(());
@@ -552,18 +589,25 @@ fn internal_command(args: &[String]) -> io::Result<()> {
 
     // WIRES + compact/full carries, then groups.  All journaled artifacts are
     // checked before a session is started.
-    let wires_ok = if cfg.resume { verify_wires(&journal, &layout, cfg.groups)? } else { false };
+    let wires_ok = if cfg.resume { verify_wires(&journal, &layout, groups)? } else { false };
     let mut wires_digest = if wires_ok {
-        eprintln!("RANGE_FRAG_ADOPT wires count={}", cfg.groups);
+        if !cfg.quiet {
+            eprintln!("RANGE_FRAG_ADOPT wires count={groups}");
+        }
         Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)))
     } else { None };
-    let mut group_records = verify_groups(&journal, &layout, cfg.groups)?;
+    let mut group_records = if plan_record.is_some() {
+        verify_groups(&journal, &layout, groups)?
+    } else {
+        Vec::new()
+    };
     if let Some(d) = wires_digest.as_deref() {
         check_group_basis(&group_records, &plan_sha, d)?;
     }
     let need_plan = plan_record.is_none();
-    let mut missing: Vec<u64> = (0..cfg.groups)
-        .filter(|g| group_records[*g as usize].is_none()).collect();
+    let mut missing: Vec<u64> = if plan_record.is_some() {
+        (0..groups).filter(|g| group_records[*g as usize].is_none()).collect()
+    } else { Vec::new() };
 
     if need_plan || !wires_ok || !missing.is_empty() {
         let mut sess = start_session()?;
@@ -572,10 +616,16 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             sess.stage("plan", "range-fragment plan")?;
             let rec = file_info(&layout.plan)?;
             plan_sha = rec.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
+            groups = plan_range_count(&layout.plan)?;
             journal["plan"] = rec;
+            journal["ranges"] = json!(groups);
             journal["state"] = json!("plan");
             write_journal(&layout, &journal)?;
-            eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+            if !cfg.quiet {
+                eprintln!("RANGE_FRAG_PLAN path={} sha256={plan_sha}", layout.plan.display());
+            }
+            group_records = vec![None; groups as usize];
+            missing = (0..groups).collect();
         }
         if !wires_ok {
             sess.send("wires")?;
@@ -583,7 +633,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             let mut locals = Vec::new();
             let mut carries = Vec::new();
             let mut fulls = Vec::new();
-            for g in 0..cfg.groups {
+            for g in 0..groups {
                 locals.push(file_info(&layout.local_wire(g))?);
                 carries.push(file_info(&layout.carry(g))?);
                 fulls.push(file_info(&layout.full_carry(g))?);
@@ -596,7 +646,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             write_journal(&layout, &journal)?;
             wires_digest = Some(record_digest(journal.get("wires").unwrap_or(&Value::Null)));
             check_group_basis(&group_records, &plan_sha, wires_digest.as_deref().unwrap())?;
-            missing = (0..cfg.groups)
+            missing = (0..groups)
                 .filter(|g| group_records[*g as usize].is_none()).collect();
         }
         if !missing.is_empty() {
@@ -617,14 +667,16 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             group_records[*g as usize] = Some(rec);
             let done = group_records.iter().filter(|x| x.is_some()).count();
             journal["groups"] = json!(&group_records);
-            journal["state"] = json!(format!("groups {done}/{}", cfg.groups));
+            journal["state"] = json!(format!("groups {done}/{groups}"));
             write_journal(&layout, &journal)?;
-            eprintln!("RANGE_FRAG_RANGE_RECORDED range={g} completed={done}/{}", cfg.groups);
+            if !cfg.quiet {
+                eprintln!("RANGE_FRAG_RANGE_RECORDED range={g} completed={done}/{groups}");
+            }
         }
-    } else {
-        eprintln!("RANGE_FRAG_ADOPT groups count={} (validated)", cfg.groups);
+    } else if !cfg.quiet {
+        eprintln!("RANGE_FRAG_ADOPT groups count={groups} (validated)");
     }
-    for g in 0..cfg.groups {
+    for g in 0..groups {
         if group_records[g as usize].is_none() {
             return Err(io_err(format!("range-fragment journal missing range {g} after execution")));
         }
@@ -642,7 +694,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     } else {
         let mut cmd = Command::new(&xsa);
         cmd.arg("range-fold").arg(&layout.trailer);
-        for g in 0..cfg.groups { cmd.arg(layout.tail(g)); }
+        for g in 0..groups { cmd.arg(layout.tail(g)); }
         let (out, err) = layout.log("fold");
         run_logged(cmd, &out, &err, "range-fragment balanced trailer fold")?;
         let mut record = file_info(&layout.trailer)?;
@@ -671,7 +723,9 @@ fn internal_command(args: &[String]) -> io::Result<()> {
                 != journal.get("trailer").and_then(|r| r.get("sha256")).and_then(Value::as_str) {
             return Err(io_err("range-fragment resume refused: index belongs to different groups/trailer"));
         }
-        println!("RANGE_FRAG_ADOPT index path={} bytes={}", layout.output.display(), fs::metadata(&layout.output)?.len());
+        if !cfg.quiet {
+            println!("RANGE_FRAG_ADOPT index path={} bytes={}", layout.output.display(), fs::metadata(&layout.output)?.len());
+        }
         return Ok(());
     }
     if let Some(parent) = layout.output.parent() { fs::create_dir_all(parent)?; }
@@ -689,7 +743,9 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     let t_hash = Instant::now();
     let digest = sha256_file(&tmp)?;
     let hash_s = t_hash.elapsed().as_secs_f64();
-    eprintln!("RANGE_FRAG_ASSEMBLE_HASH bytes={bytes} assemble_wall_s={assemble_s:.6} hash_wall_s={hash_s:.6}");
+    if !cfg.quiet {
+        eprintln!("RANGE_FRAG_ASSEMBLE_HASH bytes={bytes} assemble_wall_s={assemble_s:.6} hash_wall_s={hash_s:.6}");
+    }
     if let Some(size) = expected_size {
         if bytes != size {
             let _ = fs::remove_file(&tmp);
@@ -712,8 +768,10 @@ fn internal_command(args: &[String]) -> io::Result<()> {
     journal["index"] = record;
     journal["state"] = json!("complete");
     write_journal(&layout, &journal)?;
-    println!("RANGE_FRAG_DONE index={} bytes={bytes} sha256={digest} ranges={} plan_sha256={plan_sha}",
-             layout.output.display(), cfg.groups);
+    if !cfg.quiet {
+        println!("RANGE_FRAG_DONE index={} bytes={bytes} sha256={digest} ranges={groups} plan_sha256={plan_sha}",
+                 layout.output.display());
+    }
     Ok(())
 }
 

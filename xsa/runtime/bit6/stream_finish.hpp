@@ -939,7 +939,10 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const uint64_t n = codes.n;
     // ---- the row range and the carried state a continued group starts from
     const uint64_t from=range.from, to=range.to?range.to:n;
-    const bool group = from || to != n;
+    // A fragment-mode child always carries its own chi fragment and carry-out,
+    // even when its range is the whole corpus (one-range builds): that is a
+    // group writer whose m20/m15 trailer is assembled from the context tail.
+    const bool group = from || to != n || !range.carry_out.empty() || !range.chi_fragment.empty();
     pf_check(from<to && to<=n,
              "row range " + std::to_string(from) + ":" + std::to_string(to) +
              " is not a non-empty range inside 0:" + std::to_string(n));

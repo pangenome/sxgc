@@ -42,12 +42,13 @@ with tempfile.TemporaryDirectory() as directory:
         return p
     assert b'xsa build --pfp' in run([xsa,'build','--help']).stdout
     assert b'xsa build --pfp' in run([xsa,'build','--pfp','--help']).stdout
+    assert b'mutually exclusive' in run([xsa,'build','--dataset',d,'--tape','-o',d/'bad'],False).stderr
     for old in ('build-pfp','build-stream'):
         assert b'use `xsa build --pfp`' in run([xsa,old,*cmd[3:]],False).stderr
     for other in ('--bin','--tape','--agc','--fasta','--fastq','--selftest'):
         assert b'mutually exclusive' in run([xsa,'build',other,*cmd[2:]],False).stderr
     assert b'not allowed' in run([*cmd,'--input',raw],False).stderr
-    # Without --pfp the raw and genomic forms still go to their original parsers.
+    # Without -o an --input spelling still reaches the legacy chain, which needs --scratch.
     assert b'need --scratch' in run([xsa,'build','--input',raw],False).stderr
     # The genomic source route was REMOVED with the interpreter it ran: the
     # numbered adapter refusal names it and states that nothing was written.
@@ -66,20 +67,50 @@ with tempfile.TemporaryDirectory() as directory:
     assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 1
     build = run(cmd)
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
+    first = index.read_bytes()
+    # The ordinary product build no longer needs --pfp: PFP is the default route
+    # and --pfp is the accepted compatibility spelling.  Same exact bytes.
+    plain_scratch = d/'plain-scratch'
+    plain_scratch.mkdir()
+    plain_index = d/'plain-index'
+    plain = run([xsa, 'build', raw, '--docs-map', d, '-T', plain_scratch,
+                 '-o', plain_index, '-j', '1'])
+    assert not plain.stdout and not plain.stderr, (plain.stdout, plain.stderr)
+    assert plain_index.read_bytes() == first
+    # The non-default legacy opt-out is explicit and produces the same bytes.
+    legacy_scratch = d/'legacy-scratch'
+    legacy_scratch.mkdir()
+    legacy_index = d/'legacy-index'
+    run([xsa, 'build', raw, '--docs-map', d, '-T', legacy_scratch,
+         '-o', legacy_index, '-j', '1'], env=dict(os.environ, XSA_BUILD_RANGE_FRAGMENTS='0'))
+    assert legacy_index.read_bytes() == first
     # The shape and actual backing are build diagnostics, not product bytes.
     journal = next(scratch.glob('.xsa-pfp-*/checkpoint.journal')).read_text()
     forced = os.getenv('XSA_FINISH_CHI_BUCKETS')
     shape = 'bucket' if forced and int(forced) else 'bitmap'
     choice = 'buckets' if shape == 'bucket' else 'resident'
     reason = ('forced_' + choice) if forced is not None else 'footprint_fits_grant'
-    line, = [s for s in journal.splitlines() if s.startswith('XSA_SHAPE site=chi ')]
-    fields = dict(x.split('=', 1) for x in line.split()[1:])
-    assert fields['choice'] == choice and fields['reason'] == reason, line
-    assert int(fields['footprint']) == (len(text)+1+7)//8
-    assert int(fields['sequential_footprint']) == int(fields['buffer_bytes']) + int(fields['spool_estimate'])
     assert 'XSA_SHAPE site=vocab choice=resident ' in journal
-    assert f'XSA_FINISH_WITNESS shape={shape} backing=' in journal
-    first = index.read_bytes()
+    rf = next(scratch.glob('.xsa-pfp-*/range-fragment-work/range-fragment'))
+    assert 'range_native=fragments' in journal and 'unit=range-fragment' in journal
+    if forced is not None:
+        line, = [s for s in journal.splitlines() if s.startswith('XSA_SHAPE site=chi ')]
+        fields = dict(x.split('=', 1) for x in line.split()[1:])
+        assert fields['choice'] == choice and fields['reason'] == reason, line
+        assert int(fields['footprint']) == (len(text)+1+7)//8
+        assert int(fields['sequential_footprint']) == int(fields['buffer_bytes']) + int(fields['spool_estimate'])
+    else:
+        writer = (rf / 'full' / 'range.0' / 'writer.stderr').read_text()
+        assert 'XSA_FINISH_CHI_BITMAP ' in writer and 'storage=fragment' in writer
+        assemble = (rf / 'logs' / 'assemble.stderr').read_text()
+        for token in ('XSA_CHI_UNION_SORTED', 'BOUNDARY_FULL_M5', 'BOUNDARY_FULL_CONTAINER_WRITTEN'):
+            assert token in assemble, (token, assemble[-2000:])
+        stages = (rf / 'logs' / 'stages.stderr').read_text()
+        assert stages.count('RANGE_FRAG_ROUTE_BUILD builds=1') == 1
+    ctx = (rf / 'full' / 'range.0' / 'context.stderr').read_text()
+    assert 'SIDEBAND_TIME' in ctx and 'text_at_calls=0' in ctx
+    assert not list(scratch.rglob('rows.*')) and not list(scratch.rglob('sideband.*'))
+    assert not list(scratch.rglob('*.transport')) and not list(scratch.rglob('*.runs'))
     assert first[:4]==b'SXI2' and int.from_bytes(first[4:8],'little')==10
     table = {r[0]:r for r in struct.iter_unpack('<IIQQQQ',first[-400:])}
     assert list(table)==[1,4,5,7,10,11,12,13,15,20] and table[15][4]==2
@@ -146,7 +177,7 @@ with tempfile.TemporaryDirectory() as directory:
     second = run([xsa,'build','--input',raw,'--scratch',scratch,'--pfp',
                   '--docs-map',d,'--output',index,'--threads',team,'-v','--no-resume'])
     assert b'RESUME_DISCARDED' in second.stderr, second.stderr
-    assert b'PFP_PARSE' in second.stderr and b'trigger_scans=1' in second.stderr and b'PFP_ROWS' in second.stderr
+    assert b'PFP_PARSE' in second.stderr and b'trigger_scans=1' in second.stderr and b'RANGE_FRAG_RANGE_RECORDED' in second.stderr
     assert index.read_bytes()==first  # deterministic across sort workers
     # A changed input is refused BY NAME and its stale product is never adopted.
     index.unlink()
