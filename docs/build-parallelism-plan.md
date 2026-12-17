@@ -114,7 +114,7 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 28. **W22 gated bounded-window RowsFloor capacity arm (merged `74b4050c`).** Under paged gate, RowsFloor charges bounded directory window + shared-plan cache/tail credits instead of flat bands/layouts; checked arithmetic and explicit `capacity_credit`/`directory_credit`/invalid refusals; default/gate-off accounting unchanged; construction metadata still flat. Exact 100 MB/1 GB/10 GB pins gate off/on/default and plan bytes; 10 GB 1 GiB slots 18,129,124 -> 18,191,360 (+62,236, +0.343%) with same plan/bands/depth; 4 GiB default 8-page window slightly reduces slots (-10,865), PAGES=3 gives +956; 10 GB full exact pin 5f133df3... with bounded arm (slots -6,910 at 32-lane geometry, output exact); core Lean credit invariants. No 100 GB run/wall claim. Receipt `paged-capacity-arm/`.
 
-**Active next lanes:** W23 full 10 GB combined gate (all gates, W20 geometry) + 100 GB plan-only paged/lookahead arm if feasible. Further: paged construction metadata, repair cap policy, matched-load measurements and updated one-day Pile math before any default activation.
+**Active next lanes:** W23 full 10 GB combined gate (all gates, W20 geometry) + 100 GB plan-only paged/lookahead arm if feasible; W24 gated construction-time paged Route metadata prototype. Further: repair cap policy, matched-load measurements and updated one-day Pile math before any default activation.
 
 ## Acceptance invariant
 
