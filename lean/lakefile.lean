@@ -61,3 +61,6 @@ lean_lib ChiWitnessMerge
 
 -- Compressed chi sealed-fragment append raw-multiplicity invariants.
 lean_lib ChiWitnessAppend
+
+-- Private W19 append-only repair-history prefix invariant.
+lean_lib RepairLedger

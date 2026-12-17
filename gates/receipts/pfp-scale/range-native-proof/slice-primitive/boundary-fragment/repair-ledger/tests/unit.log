@@ -1,0 +1,1 @@
+REPAIR_LEDGER_TEST_PASS ranges=8192 repairs=1048576 local=128 ledger_bytes=33751040 local_slice_bytes=33554432 naive_prefix_bytes=137455730688 digest=248f89474b1d0383 over_cap_refusal=1 bounded_ratio=4072.6

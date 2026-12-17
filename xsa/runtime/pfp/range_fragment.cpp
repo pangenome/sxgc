@@ -37,6 +37,11 @@ using u64 = uint64_t; using u32 = uint32_t; using u8 = uint8_t;
 using rowfinish::Blocks;
 using rowfinish::CorpusCodes;
 using rowfinish::GroupCarry;
+using rowfinish::RepairLedger;
+using rowfinish::RepairLedgerMode;
+using rowfinish::RepairPrefix;
+using rowfinish::repair_ledger_mode;
+using rowfinish::repair_ledger_mode_name;
 static constexpr u64 BLOCK_RUNS = XSA_FINISH_M1_BLOCK_RUNS;
 static constexpr u64 INF = rangesummary::INF64;
 
@@ -4297,6 +4302,9 @@ struct LocalWireComposer {
     std::vector<CarryIn>& carry_in;
     std::vector<GroupCarry>& full_carries;
     bool full_enabled;
+    RepairLedgerMode ledger_mode = RepairLedgerMode::Off;
+    bool use_ledger = false;
+    RepairLedger ledger;
     std::vector<std::array<u64,4>> all_fixes;
     pfprows::funnel::DirectScanCarry carry;
     rangesummary::RunFields open_run{};
@@ -4305,8 +4313,10 @@ struct LocalWireComposer {
     bool have_open = false, prev_end_open = false;
     LocalWireComposer(std::vector<LocalWireSummary>& s, const rangesummary::CodeMap& c,
                       std::vector<RangePlan>& r, std::vector<CarryIn>& ci,
-                      std::vector<GroupCarry>& fc, bool full)
-        : scans(s), codes(c), ranges(r), carry_in(ci), full_carries(fc), full_enabled(full) {
+                      std::vector<GroupCarry>& fc, bool full,
+                      RepairLedgerMode lm = RepairLedgerMode::Off)
+        : scans(s), codes(c), ranges(r), carry_in(ci), full_carries(fc), full_enabled(full),
+          ledger_mode(lm), use_ledger(lm != RepairLedgerMode::Off) {
         const u64 K = scans.size();
         carry_in.assign(K, CarryIn{});
         carry_in[0].prev = codes.n - 1; carry_in[0].boundary_fresh = true;
@@ -4315,6 +4325,13 @@ struct LocalWireComposer {
             full_carries[0].n = codes.n; full_carries[0].row_base = 0;
             full_carries[0].run_base = 0; full_carries[0].prev = codes.n - 1;
             full_carries[0].boundary_fresh = true;
+            if (use_ledger) {
+                full_carries[0].ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
+                full_carries[0].repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                full_carries[0].repair_prefix_offset = 0;
+                full_carries[0].repair_prefix_count = 0;
+                full_carries[0].repair_prefix_digest = rowfinish::REPAIR_LEDGER_FNV_OFFSET;
+            }
         }
     }
     void step(u64 g, bool end_open) {
@@ -4398,7 +4415,15 @@ struct LocalWireComposer {
         }
         std::sort(fixes_g.begin(), fixes_g.end(),
                   [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (const auto& f : fixes_g) all_fixes.push_back(f.second);
+        std::vector<std::array<u64,4>> fixes_local;
+        RepairPrefix prefix{};
+        if (use_ledger) {
+            fixes_local.reserve(fixes_g.size());
+            for (const auto& f : fixes_g) fixes_local.push_back(f.second);
+            prefix = ledger.append(fixes_local);
+        } else {
+            for (const auto& f : fixes_g) all_fixes.push_back(f.second);
+        }
         run_prefix = next_prefix;
         if (g + 1 < K) {
             CarryIn nx;
@@ -4425,9 +4450,21 @@ struct LocalWireComposer {
             std::copy(carry.lastSample.begin(), carry.lastSample.end(), nx.lastSample.begin());
             std::copy(carry.lastSampleOcc.begin(), carry.lastSampleOcc.end(), nx.lastSampleOcc.begin());
             carry_in[g + 1] = nx;
-            if (full_enabled)
-                full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
-                                                       ranges[g + 1].row_base, all_fixes);
+            if (full_enabled) {
+                if (use_ledger) {
+                    full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
+                                                           ranges[g + 1].row_base, fixes_local);
+                    auto& gc = full_carries[g + 1];
+                    gc.ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
+                    gc.repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                    gc.repair_prefix_offset = prefix.offset;
+                    gc.repair_prefix_count = prefix.count;
+                    gc.repair_prefix_digest = prefix.digest;
+                } else {
+                    full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
+                                                           ranges[g + 1].row_base, all_fixes);
+                }
+            }
         }
         prev_end_open = end_open;
         ++stepped;
@@ -4443,19 +4480,55 @@ static void compose_local_wires(std::vector<LocalWireSummary>& scans,
                                 bool full_enabled,
                                 std::vector<std::array<u64,4>>& all_fixes,
                                 u64& run_total,
-                                u64& fresh_checks, u64& open_checks) {
+                                u64& fresh_checks, u64& open_checks,
+                                RepairLedger* ledger_out = nullptr,
+                                RepairLedgerMode ledger_mode = RepairLedgerMode::Off) {
     const u64 K = scans.size();
-    LocalWireComposer c(scans, codes, ranges, carry_in, full_carries, full_enabled);
+    LocalWireComposer c(scans, codes, ranges, carry_in, full_carries, full_enabled, ledger_mode);
     for (u64 g = 0; g < K; ++g) {
         bool end_open = false;
         if (g + 1 < K) end_open = scans[g].last_b == scans[g + 1].first_b;
         c.step(g, end_open);
     }
     c.finish();
-    all_fixes = c.all_fixes;
+    if (ledger_mode == RepairLedgerMode::Off) all_fixes = c.all_fixes;
+    else all_fixes.clear();
+    if (ledger_out) *ledger_out = std::move(c.ledger);
     run_total = c.run_prefix;
     fresh_checks = c.fresh_checks;
     open_checks = c.open_checks;
+}
+
+static void log_repair_ledger(const char* where, const RepairLedger& ledger,
+                              RepairLedgerMode mode) {
+    if (mode == RepairLedgerMode::Off) return;
+    u64 max_prefix = 0, prefix_sum = 0;
+    for (const auto& p : ledger.prefixes) {
+        max_prefix = std::max(max_prefix, p.count);
+        prefix_sum += p.count;
+    }
+    std::fprintf(stderr,
+        "REPAIR_LEDGER where=%s mode=%s ranges=%zu repairs=%llu max_local=%llu "
+        "max_prefix=%llu prefix_sum=%llu ledger_bytes=%llu local_slice_bytes=%llu "
+        "naive_prefix_bytes=%llu digest=%016llx\n",
+        where, repair_ledger_mode_name(mode), ledger.prefixes.size(),
+        (unsigned long long)ledger.entries.size(),
+        (unsigned long long)ledger.max_local, (unsigned long long)max_prefix,
+        (unsigned long long)prefix_sum, (unsigned long long)ledger.ledger_bytes(),
+        (unsigned long long)ledger.local_slice_fix_bytes(),
+        (unsigned long long)ledger.naive_prefix_fix_bytes(),
+        (unsigned long long)ledger.digest);
+}
+
+static void save_carry_with_ledger(const std::string& path, const GroupCarry& carry,
+                                   const RepairLedger& ledger, RepairLedgerMode mode) {
+    if (mode == RepairLedgerMode::Memory) {
+        GroupCarry out = carry;
+        materialize_repair_prefix(out, ledger);
+        out.save(path);
+    } else {
+        carry.save(path);
+    }
 }
 
 static void save_local_wires(const std::string& path, const LocalWireSummary& s) {
@@ -4882,6 +4955,14 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
     GroupCarry wc = GroupCarry::load(writer_carry_path);
     check(wc.n == corpus_n,
           "one-expansion writer carry corpus extent differs");
+#ifdef XSA_BUILD_REPAIR_LEDGER
+    {
+        const RepairLedgerMode rm = repair_ledger_mode();
+        check(wc.ledger_compact == (rm == RepairLedgerMode::Compact),
+              std::string("one-expansion writer carry format differs from PFP_REPAIR_LEDGER mode ") +
+              repair_ledger_mode_name(rm));
+    }
+#endif
     check(carry_matches_state(wc, post),
           "one-expansion writer carry state differs from resolved state");
     write_carry_state(wc, post);
@@ -5056,7 +5137,9 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                       const std::string& outdir,
                                       const GroupCarry& full_carry,
                                       u64 corpus_n,
-                                      const std::vector<u64>* retained_offsets = nullptr) {
+                                      const std::vector<u64>* retained_offsets = nullptr,
+                                      const RepairLedger* ledger = nullptr,
+                                      RepairLedgerMode ledger_mode = RepairLedgerMode::Off) {
     const double begin = now_s();
     EmitRangeResult res;
     FragEncoder enc(range_id, rp.row_base, rp.rows, in, ccodes, sa_stride);
@@ -5083,6 +5166,10 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         a.context_stderr = a.dir + "/context.stderr";
         a.carry = a.dir + "/chi-carry";
         GroupCarry cc = full_carry;
+        if (ledger_mode == RepairLedgerMode::Memory) {
+            check(ledger != nullptr, "repair-ledger memory mode needs the helper ledger");
+            materialize_repair_prefix(cc, *ledger);
+        }
         // The private chi-only child constructs no m1/m11/m12/m13 member or
         // local group container; its grid checks are an m1 rule and are off.
         cc.run_base = 0;
@@ -5214,7 +5301,9 @@ struct RangeEmitSession {
                      unsigned sa_stride, const FullConfig& full,
                      const std::string& raw, const std::string& hist,
                      const std::string& outdir, const GroupCarry& full_carry,
-                     u64 corpus_n, const uint8_t* text = nullptr, u64 n = 0)
+                     u64 corpus_n, const uint8_t* text = nullptr, u64 n = 0,
+                     const RepairLedger* ledger = nullptr,
+                     RepairLedgerMode ledger_mode = RepairLedgerMode::Off)
         : enc(range_id, rp_.row_base, rp_.rows, in, ccodes, sa_stride),
           sink(enc, codes, 0), rp(rp_), full_mode(full.enabled) {
 #ifdef ONE_EXPANSION_PROTOTYPE
@@ -5231,6 +5320,10 @@ struct RangeEmitSession {
         art.context_stderr = art.dir + "/context.stderr";
         art.carry = art.dir + "/chi-carry";
         GroupCarry cc = full_carry;
+        if (ledger_mode == RepairLedgerMode::Memory) {
+            check(ledger != nullptr, "repair-ledger memory mode needs the helper ledger");
+            materialize_repair_prefix(cc, *ledger);
+        }
         cc.run_base = 0; // unused local m1 grid; chi-only writer constructs no m1
         cc.save(art.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
@@ -5331,6 +5424,7 @@ static int integrate(const std::string& raw, const std::string& cols,
         st.lanes = std::max<u64>(1, std::min<u64>(range_count, std::stoull(le)));
     const bool fused = full.enabled && (full.fused || std::getenv("BOUNDARY_FUSED") != nullptr);
     const bool local_wires = std::getenv("BOUNDARY_LOCAL_WIRES") != nullptr;
+    const RepairLedgerMode ledger_mode = full.enabled ? repair_ledger_mode() : RepairLedgerMode::Off;
     const char* fast_env = std::getenv("BOUNDARY_FAST_EDGES");
     const bool fast_edges = fast_env && *fast_env == '1';
     check(!fast_edges || local_wires,
@@ -5402,11 +5496,19 @@ static int integrate(const std::string& raw, const std::string& cols,
         full_carries[0].n = codes.n; full_carries[0].row_base = 0;
         full_carries[0].run_base = 0; full_carries[0].prev = e.n;
         full_carries[0].boundary_fresh = true;
+        if (ledger_mode != RepairLedgerMode::Off) {
+            full_carries[0].ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
+            full_carries[0].repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+            full_carries[0].repair_prefix_offset = 0;
+            full_carries[0].repair_prefix_count = 0;
+            full_carries[0].repair_prefix_digest = rowfinish::REPAIR_LEDGER_FNV_OFFSET;
+        }
     }
     std::vector<Frag> fragments;
     std::vector<FullRangeArtifacts> full_ranges;
     if (full.enabled) full_ranges.resize(range_count);
     std::vector<std::array<u64,4>> all_fixes;
+    RepairLedger ledger;
     u64 carry_checks = 0, open_carry_checks = 0, run_prefix = 0;
     if (local_wires) {
         const double t_scan = now_s();
@@ -5420,7 +5522,8 @@ static int integrate(const std::string& raw, const std::string& cols,
         const double t_prefix = now_s();
         compose_local_wires(scans, codes, ranges, carry_in, full_carries,
                             full.enabled, all_fixes, run_prefix,
-                            carry_checks, open_carry_checks);
+                            carry_checks, open_carry_checks, &ledger, ledger_mode);
+        log_repair_ledger("integrate-local", ledger, ledger_mode);
         st.prefix_s = now_s() - t_prefix;
         for (u64 g = 0; g < range_count; ++g) {
             const std::string lp = outdir + "/wires/local." + num(g);
@@ -5475,7 +5578,7 @@ static int integrate(const std::string& raw, const std::string& cols,
             fused_emit = std::make_unique<RangeEmitSession>(g, ranges[g], carry_in[g],
                 codes, ccodes, sa_stride, full, raw, cols + "/histogram", outdir,
                 full.enabled ? full_carries[g] : GroupCarry(), codes.n,
-                e.emit->text, e.emit->n);
+                e.emit->text, e.emit->n, full.enabled ? &ledger : nullptr, ledger_mode);
             FusedCollector collector{*scan, fused_emit->sink, 0};
             u64 jobs = 0, rows = 0;
             const bool side = full.enabled && row_sideband_enabled();
@@ -5541,7 +5644,14 @@ static int integrate(const std::string& raw, const std::string& cols,
         for (size_t i = 0; i < fixes.size(); ++i) w.fixes[i] = fixes[i].second;
         const std::string wp = outdir + "/wires/wire." + num(g);
         w.save(wp); st.wire_bytes += sizeof(w);
-        for (u64 i = 0; i < w.new_fixes; ++i) all_fixes.push_back(w.fixes[i]);
+        std::vector<std::array<u64,4>> fixes_local;
+        RepairPrefix prefix{};
+        if (ledger_mode != RepairLedgerMode::Off) {
+            fixes_local.assign(w.fixes.begin(), w.fixes.begin() + w.new_fixes);
+            prefix = ledger.append(fixes_local);
+        } else {
+            for (u64 i = 0; i < w.new_fixes; ++i) all_fixes.push_back(w.fixes[i]);
+        }
         ranges[g].first_run = run_prefix; ranges[g].runs = sc.runs;
         ranges[g].first_byte = sc.first_b; ranges[g].last_byte = sc.last_b;
         run_prefix += sc.runs;
@@ -5569,14 +5679,16 @@ static int integrate(const std::string& raw, const std::string& cols,
             carry_in[g + 1] = nx;
             if (full.enabled) {
                 GroupCarry gc;
+                const auto& carry_fixes =
+                    ledger_mode != RepairLedgerMode::Off ? fixes_local : all_fixes;
                 if (nx.open) {
-                    gc = open_full_carry(carry, nx, codes.n, all_fixes);
+                    gc = open_full_carry(carry, nx, codes.n, carry_fixes);
                     gc.row_base = ranges[g + 1].row_base;
                     ++open_carry_checks;
                 } else {
                     rowfinish::BandBoundary next{ranges[g + 1].row_base,
                         ranges[g + 1].rows, run_prefix, true};
-                    gc = rowfinish::carry_from_summary(w, next, codes.n, all_fixes);
+                    gc = rowfinish::carry_from_summary(w, next, codes.n, carry_fixes);
                     check(gc.row_base == ranges[g + 1].row_base && gc.run_base == nx.run_base &&
                           gc.idx_row == nx.idx_row && gc.prev == nx.prev && gc.c == nx.c &&
                           gc.len == 0 && gc.top == nx.top && gc.interior == nx.interior &&
@@ -5585,6 +5697,13 @@ static int integrate(const std::string& raw, const std::string& cols,
                           gc.lastSampleOcc == nx.lastSampleOcc,
                           "compact carry differs from production GroupCarry");
                     ++carry_checks;
+                }
+                if (ledger_mode != RepairLedgerMode::Off) {
+                    gc.ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
+                    gc.repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                    gc.repair_prefix_offset = prefix.offset;
+                    gc.repair_prefix_count = prefix.count;
+                    gc.repair_prefix_digest = prefix.digest;
                 }
                 full_carries[g + 1] = gc;
             }
@@ -5622,6 +5741,7 @@ static int integrate(const std::string& raw, const std::string& cols,
         }
     }
     }
+    if (!local_wires) log_repair_ledger("integrate", ledger, ledger_mode);
     st.wires_s = now_s() - t_wires;
     const std::string manifest = outdir + "/bands.json";
     write_bands_manifest(manifest, e.n, ranges);
@@ -5666,7 +5786,8 @@ static int integrate(const std::string& raw, const std::string& cols,
                             if (g >= range_count) break;
                             emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
                                 raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+                                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
+                                nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
                         }
                     } catch (...) { errors[t] = std::current_exception(); }
                     cpu[t] = thread_cpu_s() - c0;
@@ -5683,7 +5804,8 @@ static int integrate(const std::string& raw, const std::string& cols,
             for (u64 g = 0; g < range_count; ++g)
                 emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
                     raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                    outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n);
+                    outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
+                    nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
             st.replay_lane_cpu_s = thread_cpu_s() - c0;
         }
         for (u64 g = 0; g < range_count; ++g) {
@@ -6104,6 +6226,8 @@ static void wires_with_engine(rn::Engine& e, const std::string& cols,
     const rangesummary::CodeMap codes(cols + "/histogram");
     const bool local_wires = true;
     (void)local_wires;
+    const RepairLedgerMode ledger_mode = repair_ledger_mode();
+    RepairLedger ledger;
     std::vector<RangePlan> ranges = p.r;
     std::vector<CarryIn> carry_in(ranges.size());
     std::vector<GroupCarry> full_carries(ranges.size());
@@ -6115,12 +6239,15 @@ static void wires_with_engine(rn::Engine& e, const std::string& cols,
     std::vector<std::array<u64,4>> all_fixes;
     u64 carry_checks = 0, open_carry_checks = 0, run_prefix = 0;
     compose_local_wires(scans, codes, ranges, carry_in, full_carries, true,
-                        all_fixes, run_prefix, carry_checks, open_carry_checks);
+                        all_fixes, run_prefix, carry_checks, open_carry_checks,
+                        &ledger, ledger_mode);
+    log_repair_ledger("wires", ledger, ledger_mode);
     for (u64 g = 0; g < p.ranges; ++g) {
         save_local_wires(workdir + "/wires/local." + num(g), scans[g]);
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
                             ranges[g].row_base, ranges[g].rows, carry_in[g]);
-        full_carries[g].save(workdir + "/carries/full." + num(g));
+        save_carry_with_ledger(workdir + "/carries/full." + num(g), full_carries[g],
+                               ledger, ledger_mode);
     }
     p.r = ranges;
     save_frag_plan(ranges_path, p);
@@ -6186,6 +6313,8 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
         if (cost[a] != cost[b]) return cost[a] > cost[b];
         return a < b;
     });
+    const RepairLedgerMode emit_ledger_mode = repair_ledger_mode();
+    const bool want_compact = emit_ledger_mode == RepairLedgerMode::Compact;
     const double run_t0 = now_s();
     u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, order.size()));
     std::atomic<size_t> next{0};
@@ -6209,6 +6338,10 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
                 std::string fp = workdir + "/carries/full." + num(g);
                 CarryIn in = read_compact_carry(cp, g, r.row_base, r.rows);
                 GroupCarry gc = GroupCarry::load(fp);
+                check(gc.ledger_compact == want_compact,
+                      "fragment full carry format differs from PFP_REPAIR_LEDGER mode (compact=" +
+                      num(gc.ledger_compact) + ", mode=" +
+                      std::string(repair_ledger_mode_name(emit_ledger_mode)) + ")");
                 EmitRangeResult res = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
                     raw, cols + "/histogram", r, in, full, workdir, gc, codes.n);
                 res.frag.write(workdir + "/fragments/frag." + num(g));
@@ -6300,7 +6433,8 @@ static std::vector<bool> wires_and_replay_with_engine(
     std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
     std::vector<CarryIn> carry_in;
     std::vector<GroupCarry> full_carries;
-    LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true);
+    const RepairLedgerMode ledger_mode = repair_ledger_mode();
+    LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true, ledger_mode);
     std::vector<u64> load(static_cast<size_t>(K), 0);
     std::vector<double> cost(static_cast<size_t>(K), 0);
     for (u64 g = 0; g < K; ++g) {
@@ -6531,7 +6665,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                             EmitRangeResult res = emit_range_one(*lane[t], &e, codes, ccodes,
                                 sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
                                 carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
-                                codes.n, &range_offsets[size_t(g)]);
+                                codes.n, &range_offsets[size_t(g)], &composer.ledger, ledger_mode);
 #ifdef ONE_EXPANSION_PROTOTYPE
                             if (oe_expected_valid && g < oe_m11_expected.size())
                                 check(res.frag.m11.size() == oe_m11_expected[size_t(g)],
@@ -6724,8 +6858,10 @@ static std::vector<bool> wires_and_replay_with_engine(
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
                             ranges[size_t(g)].row_base, ranges[size_t(g)].rows,
                             carry_in[size_t(g)]);
-        full_carries[size_t(g)].save(workdir + "/carries/full." + num(g));
+        save_carry_with_ledger(workdir + "/carries/full." + num(g),
+                               full_carries[size_t(g)], composer.ledger, ledger_mode);
     }
+    log_repair_ledger("wires", composer.ledger, ledger_mode);
     p.r = ranges;
     save_frag_plan(ranges_path, p);
     save_s = now_s() - t_save;

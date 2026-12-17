@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/tmp/w19-final-100m-compact/range-fragment/range-plan.txt sha256=84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2
+RANGE_FRAG_ADOPT wires count=16
+xsa: error: range-fragment internal: range-fragment resume refused: group 15 chi /tmp/w19-final-100m-compact/range-fragment/full/range.15/chi SHA-256 changed (journal b3a71c87a371aba37c67107d4f294f15468844b5f597e27371a9228e97ae6e97, disk 975d30eb575b789ccb6be4760a4519ff9d6d04cb6b8212e48c494cc5fe87c0b6)
