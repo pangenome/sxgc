@@ -175,6 +175,31 @@ theorem windowCount_le_nodes (W n : Nat) (hW : 0 < W) :
       omega
     exact Nat.div_le_of_le_mul hle
 
+/-- Bins emitted by a bounded first-divergence window of `L` digits: one
+`lower(h)` and one `higher(h)` bin per divergence position plus the `match`
+bin.  Mirrors the hard `PARALLEL_LOOKAHEAD_BINS = 2*256 + 1 = 513` cap in
+`refine_lookahead`. -/
+def lookaheadBins (L : Nat) : Nat := 2 * L + 1
+
+/-- A window bounded by the hard lookahead cap never exceeds the declared
+per-parent bin fan-out cap. -/
+theorem lookaheadBins_le_hard_cap (L : Nat) (h : L <= 256) :
+    lookaheadBins L <= 513 := by
+  unfold lookaheadBins
+  omega
+
+/-- A matching lookahead window of `L` digits advances the proven common
+prefix width from `w` to `w + L`; mirrors the `match` band width in
+`refine_lookahead`. -/
+def lookaheadWidth (w L : Nat) : Nat := w + L
+
+/-- A nonempty lookahead window strictly advances the proven prefix, so a
+single-bucket no-divergence step makes bounded progress one block at a time. -/
+theorem lookaheadWidth_gt (w L : Nat) (h : 0 < L) :
+    w < lookaheadWidth w L := by
+  unfold lookaheadWidth
+  omega
+
 #eval ("RouteCapacity: effectiveTarget(100, 18) = " ++
   toString (effectiveTarget 100 18) ++ "; effectiveTarget(10, 18) = " ++
   toString (effectiveTarget 10 18))
@@ -187,5 +212,7 @@ theorem windowCount_le_nodes (W n : Nat) (hW : 0 < W) :
 #print axioms credit_refuses_below_unit
 #print axioms windowCount_cover
 #print axioms windowCount_le_nodes
+#print axioms lookaheadBins_le_hard_cap
+#print axioms lookaheadWidth_gt
 
 end RouteCapacity
