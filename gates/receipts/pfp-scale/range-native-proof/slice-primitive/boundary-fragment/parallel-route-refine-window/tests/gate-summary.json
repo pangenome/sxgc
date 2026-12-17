@@ -1,0 +1,369 @@
+{
+  "arms": {
+    "serial": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      },
+      "phases": {
+        "refine_parents": "23",
+        "refine_steps": "71",
+        "refine_splits": "23",
+        "refine_unary": "0",
+        "refine_keep": "0",
+        "refine_write_offsets": "32788983",
+        "root_buckets": "18889",
+        "final_bands": "146",
+        "max_depth": "14",
+        "refined_offsets": "32788983",
+        "root_offsets": "95434516",
+        "census_bytes": "223658014",
+        "posting_read_bytes": "34526128"
+      }
+    },
+    "pool-1": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "1",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "526336",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      },
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      }
+    },
+    "pool-2": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "2",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "526336",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      },
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      }
+    },
+    "pool-4": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "4",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "526336",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      },
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      }
+    },
+    "pool-8": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "8",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "526336",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      },
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      }
+    },
+    "pool-16": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "16",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "530176",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      },
+      "radix": {
+        "w": "14",
+        "buckets": "21333",
+        "ranges": "146",
+        "max_bucket": "995860",
+        "depth_passes": "13",
+        "dictionary": "2689467",
+        "census_bytes": "223658014",
+        "refined_offsets": "32788983",
+        "census_posting_bytes": "34526128",
+        "source": "rank_view_heads",
+        "root_offsets": "95434516",
+        "census_unit": "logical_key_bytes",
+        "max_depth_used": "14",
+        "multiword_buckets": "1",
+        "target": "1000000",
+        "grant": "209715200"
+      }
+    },
+    "budget": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "8",
+        "credit_budget_min": "262144",
+        "credit_configured": "262144",
+        "credit_peak": "232000",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "0",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      }
+    },
+    "extent-budget": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+      "parallel": {
+        "mode": "wave",
+        "team": "16",
+        "pool": "8",
+        "credit_budget_min": "209217456",
+        "credit_configured": "209218704",
+        "credit_peak": "526336",
+        "waves": "12",
+        "max_wave": "11",
+        "window": "8",
+        "windows": "13",
+        "max_window": "8",
+        "extent_reserve_peak": "14086032",
+        "extent_credit": "1073741824",
+        "splits": "23",
+        "jobs": "368",
+        "log_events": "1",
+        "fallback": "0"
+      }
+    },
+    "refuse-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=65792 budget=1024 fixed=341984 arrays=209715200 team=16"
+    },
+    "refuse-pool": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_REFINE_REFUSED kind=pool value=0 team=16"
+    },
+    "refuse-credit-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_REFINE_REFUSED kind=credit value=abc"
+    },
+    "refuse-extent-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_REFINE_REFUSED kind=extent_credit required=14086032 budget=1024 wave=1 window=8"
+    },
+    "refuse-extent-credit-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_REFINE_REFUSED kind=extent_credit value=abc"
+    },
+    "fallback": {
+      "plan_sha": "918c3ea90ad3b64271e60b81843aaa3d804f0d791a757f605a175c2e343c6c61",
+      "fallback": "PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings wire=110661232 limit=523485660"
+    },
+    "default-compile-gate": {
+      "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7"
+    }
+  },
+  "checks": [
+    {
+      "check": "determinism-pool-1",
+      "ok": true
+    },
+    {
+      "check": "determinism-pool-2",
+      "ok": true
+    },
+    {
+      "check": "determinism-pool-4",
+      "ok": true
+    },
+    {
+      "check": "determinism-pool-8",
+      "ok": true
+    },
+    {
+      "check": "determinism-pool-16",
+      "ok": true
+    },
+    {
+      "check": "budget",
+      "ok": true
+    },
+    {
+      "check": "extent-budget",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit",
+      "ok": true
+    },
+    {
+      "check": "refuse-pool",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-extent-credit",
+      "ok": true
+    },
+    {
+      "check": "refuse-extent-credit-invalid",
+      "ok": true
+    },
+    {
+      "check": "fallback",
+      "ok": true
+    },
+    {
+      "check": "compile-gate-off",
+      "ok": true
+    }
+  ]
+}

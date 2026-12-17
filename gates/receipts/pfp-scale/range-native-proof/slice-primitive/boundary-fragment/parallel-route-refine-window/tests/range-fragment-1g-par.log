@@ -1,0 +1,20 @@
+gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/parallel-route-refine-window/tests/range-fragment-1g-par.log
+Command (fresh work under /mnt/nvme1n1/erikg/w13/rf-1g):
+  PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_POOL=64 python3 -B xsa/tests/range_fragment.py \
+    /tmp/w13-xsa-gated \
+    --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+    --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+    --columns /mnt/nvme2n1/erikg/ladder/d1g-scratch/.xsa-pfp-88afe00515761d2a/columns \
+    --groups 142 --workers 64 --lanes 64 --target 10000006 \
+    --grant 1073741824 --cap 1073741824 \
+    --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b \
+    --expected-size 846903896 --work /mnt/nvme1n1/erikg/w13/rf-1g
+Observed:
+  PASS range-fragment journal: exact=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b groups=142 refusals=plan/Wires/groups/chi/writer-mode/journal/group-log
+  3711.39user 227.95system 3:35.99elapsed 1823%CPU (0avgtext+0avgdata 39995760maxresident)k
+  48inputs+23276080outputs (125862major+16713491minor)pagefaults 0swaps
+  sha256(index) = 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b
+  sha256(range-plan.txt) = f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+  PFP_ROUTE_PARALLEL mode=wave team=64 pool=64 credit_budget_min=1071819760 credit_configured=1071824848 credit_peak=2120704 waves=10 max_wave=11 window=8 windows=11 max_window=8 extent_reserve_peak=136698144 extent_credit=0 splits=21 jobs=1344 log_events=1 fallback=0
+  RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=7.884027 cpu_s=321.489555 maxrss_kib=2155764
+  RANGE_NATIVE_CAPACITY slots=18230807 slot_bytes=24 arena_bytes=875078736 marks_window_bytes=2315048 margin_bytes=8388608 budget_bytes=1073741800 posting_ram=0 posting_extent=1221024008 grant=1073741824 workers=64

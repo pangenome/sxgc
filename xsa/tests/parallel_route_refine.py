@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Private W10 gate tests for parallel Route refinement.
+"""Private gated tests for parallel Route refinement (W10/W13 window).
 
 Exercises the compile/runtime-gated prototype (`PFP_PARALLEL_ROUTE_REFINE`):
 
 * exact plan parity (plan bytes, capacity/planner/radix logical fields) against
   the same binary's serial path;
 * determinism across task-pool sizes and credit caps;
-* bounded byte credits (reported peak <= configured credit);
-* explicit refusal when the configured credit/pool is too small or invalid;
+* bounded byte credits (reported peak <= configured credit) and an explicit
+  refusal when a fixed-window destination reservation exceeds
+  `PFP_ROUTE_EXTENT_CREDIT`;
+* explicit refusal when the configured credit/pool/extent credit is too small
+  or invalid;
 * fallback to the serial DFS when the resident posting memfd is active, and
   default-compiled binaries ignoring the runtime gate.
 
@@ -28,11 +31,12 @@ DEFAULT_COLUMNS = "/tmp/range-summary-100m/columns"
 PARALLEL_ENV = "PFP_PARALLEL_ROUTE_REFINE"
 POOL_ENV = "PFP_ROUTE_POOL"
 CREDIT_ENV = "PFP_ROUTE_CREDIT"
+EXTENT_CREDIT_ENV = "PFP_ROUTE_EXTENT_CREDIT"
 
 
 def clean_env():
     env = dict(os.environ)
-    for key in (PARALLEL_ENV, POOL_ENV, CREDIT_ENV):
+    for key in (PARALLEL_ENV, POOL_ENV, CREDIT_ENV, EXTENT_CREDIT_ENV):
         env.pop(key, None)
     return env
 
@@ -141,6 +145,8 @@ def assert_parallel_active(run, label):
     d = parallel_line(run)
     assert d, f"{label}: missing PFP_ROUTE_PARALLEL"
     assert d.get("mode") == "wave" and d.get("fallback") == "0", (label, d)
+    assert 0 < int(d["window"]), (label, d)
+    assert int(d["max_window"]) <= int(d["window"]), (label, d)
     return d
 
 
@@ -214,11 +220,26 @@ def main():
     results["arms"]["budget"] = {"plan_sha": run["plan_sha"], "parallel": pd}
     results["checks"].append({"check": "budget", "ok": True})
 
+    # Extent-credit arm: a bounded window reservation credit is honored and
+    # does not change the deterministic window boundaries or logical output.
+    extent_credit = 1 << 30
+    run = plan_arm(xsa, a, root / "extent-budget",
+                   {PARALLEL_ENV: "1", POOL_ENV: "8", EXTENT_CREDIT_ENV: str(extent_credit)},
+                   a.credit_grant)
+    compare_parity(serial, run, "extent-budget")
+    pd = assert_parallel_active(run, "extent-budget")
+    assert int(pd["extent_credit"]) == extent_credit, ("extent_credit", pd)
+    assert int(pd["extent_reserve_peak"]) <= extent_credit, ("extent_reserve_peak", pd)
+    results["arms"]["extent-budget"] = {"plan_sha": run["plan_sha"], "parallel": pd}
+    results["checks"].append({"check": "extent-budget", "ok": True})
+
     # Refusal arms: explicit budget/pool refusals with no silent overflow.
     for label, env_extra, token in (
         ("refuse-credit", {PARALLEL_ENV: "1", CREDIT_ENV: "1024"}, "kind=classify_credit"),
         ("refuse-pool", {PARALLEL_ENV: "1", POOL_ENV: "0"}, "kind=pool"),
         ("refuse-credit-invalid", {PARALLEL_ENV: "1", CREDIT_ENV: "abc"}, "kind=credit"),
+        ("refuse-extent-credit", {PARALLEL_ENV: "1", EXTENT_CREDIT_ENV: "1024"}, "kind=extent_credit"),
+        ("refuse-extent-credit-invalid", {PARALLEL_ENV: "1", EXTENT_CREDIT_ENV: "abc"}, "kind=extent_credit"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra, a.credit_grant)
         assert run["rc"] != 0, (label, "did not refuse", run["stderr"][-2000:])
