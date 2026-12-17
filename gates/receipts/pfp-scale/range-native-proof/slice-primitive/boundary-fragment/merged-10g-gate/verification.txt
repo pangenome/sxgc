@@ -1,0 +1,35 @@
+W17 receipt self-check 2026-12-17T19:42:09Z
+== arm1-default
+index_sha_line: 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7  /mnt/nvme1n1/erikg/w17/10g-default/work/range-fragment/index
+cmp: size_bytes=7780454408 cmp_reference=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2 cmp_rc=0 
+contexts_ok_64: 64
+spool_nonempty_lines: 0
+route_build_lines: 1
+payload_lines: 1
+group_records: 64
+phase_lines_present: 6
+RANGE_FRAG_ASSEMBLE_HASH bytes=7780454408 assemble_wall_s=82.332639 hash_wall_s=7.424868
+journal_contract: xsa-range-fragment-v4 complete chi-only xsa-range-tail-v2 64 64
+== arm2-gated-route-lookahead
+index_sha_line: 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7  /mnt/nvme1n1/erikg/w17/10g-gated/work/range-fragment/index
+cmp: size_bytes=7780454408 cmp_reference=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2 cmp_rc=0 
+contexts_ok_64: 64
+spool_nonempty_lines: 0
+route_build_lines: 1
+payload_lines: 1
+group_records: 64
+phase_lines_present: 6
+RANGE_FRAG_ASSEMBLE_HASH bytes=7780454408 assemble_wall_s=81.311710 hash_wall_s=5.243127
+journal_contract: xsa-range-fragment-v4 complete chi-only xsa-range-tail-v2 64 64
+== smoke-3flag
+size_bytes=91598584
+cmp_reference=/tmp/alt-run-1-2/index
+cmp_rc=0
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w17/smoke-3flag-rf100m/work/range-fragment/index
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w17/smoke-3flag-default-100m/index
+rf100m_route_build_lines: 1
+rf100m_runtime_gate_lines: 0
+== identities
+23c652d377e970595c1acf416df6b8e540f2069b22ff4e7034eba8626140a3c9: 23c652d377e970595c1acf416df6b8e540f2069b22ff4e7034eba8626140a3c9
+3296f8fd7a6a9be5327a6108a69357c6a6d36bd873a29fb71ec309571fd3ee78: 3296f8fd7a6a9be5327a6108a69357c6a6d36bd873a29fb71ec309571fd3ee78
+ea3ae43d216fea10713430db177b470e87d8eff8bd14363643ae7c560a1c6d4f: ea3ae43d216fea10713430db177b470e87d8eff8bd14363643ae7c560a1c6d4f

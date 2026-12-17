@@ -1,0 +1,14 @@
+host: lambda01
+kernel: 6.8.0-139-generic
+cpu_model: AMD EPYC 7713 64-Core Processor
+cpus_visible: 256
+memory_total_kib: MemTotal:       1056599340 kB
+swap_total_kib: SwapTotal:       8388604 kB
+affinity_pin: taskset -c 0-63 (64 distinct physical cores, one per SMT pair on node 0)
+disk_free_bytes_before_build_nvme1n1: 8398615982080
+disk_free_bytes_after_arm2_nvme1n1: 8321024020480
+disk_total_nvme1n1: 15360854417408
+raw: /mnt/nvme2n1/erikg/pf-10gb.txt size=10000000000 sha256=178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d
+map_seps: size=66494092 sha256=daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4
+cmp_reference: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2 size=7780454408 sha256=5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7
+columns_dir: /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns
