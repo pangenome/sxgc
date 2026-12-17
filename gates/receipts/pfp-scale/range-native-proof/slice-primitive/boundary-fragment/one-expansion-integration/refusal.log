@@ -1,0 +1,4 @@
+child_missing_chi_fragment_rc=2
+FATAL xsa_finish: one-expansion prototype requires --chi-fragment
+parent_child_without_capsule_rc=1
+BOUNDARY_LAB_FATAL: one-expansion capsule shorter than its header
