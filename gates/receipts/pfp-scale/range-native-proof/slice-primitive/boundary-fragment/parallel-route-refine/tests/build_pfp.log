@@ -1,0 +1,2 @@
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+rc=0

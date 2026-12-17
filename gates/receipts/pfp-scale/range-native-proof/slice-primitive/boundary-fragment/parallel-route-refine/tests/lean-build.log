@@ -1,0 +1,11 @@
+ℹ [3/5] Built RouteCapacity (350ms)
+info: RouteCapacity.lean:143:0: "RouteCapacity: effectiveTarget(100, 18) = 13; effectiveTarget(10, 18) = 10"
+info: RouteCapacity.lean:147:0: 'RouteCapacity.effectiveTarget_le_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:148:0: 'RouteCapacity.four_mul_effectiveTarget_le_three_mul_capacity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RouteCapacity.lean:149:0: 'RouteCapacity.four_mul_le_sq_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:150:0: 'RouteCapacity.fit_only_square_lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RouteCapacity.lean:151:0: 'RouteCapacity.credit_task_bound' depends on axioms: [propext]
+info: RouteCapacity.lean:152:0: 'RouteCapacity.credit_refuses_below_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (5 jobs).
