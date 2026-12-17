@@ -16,11 +16,19 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-const FORMAT: &str = "xsa-range-fragment-v3";
-const LEGACY_FORMATS: [&str; 2] = ["xsa-range-fragment-v1", "xsa-range-fragment-v2"];
+const FORMAT: &str = "xsa-range-fragment-v4";
+const LEGACY_FORMATS: [&str; 3] = [
+    "xsa-range-fragment-v1",
+    "xsa-range-fragment-v2",
+    "xsa-range-fragment-v3",
+];
 const GROUP_LOG_FORMAT: &str = "xsa-range-fragment-group-log-v1";
 const GROUP_HASH_MAX_WORKERS: usize = 8;
 const GROUP_RECORD_BATCH: usize = 32;
+// The private range-tail contract (journal v4): each range tail carries its m20
+// partial and the shared document-map identity; the fold encodes m15 once.
+const TAIL_CONTRACT: &str = "xsa-range-tail-v2";
+const TAIL_V2_MAGIC: &[u8; 8] = b"XSAFRGT2";
 // The range-native helper child runs the private exact chi-only writer: no
 // local m1/m11/m12/m13 group container exists, so the group log records and
 // resume verifies only the real outputs.  A journal or group record whose
@@ -522,6 +530,21 @@ fn validate_group_record(g: u64, rec: &Value) -> io::Result<()> {
     Ok(())
 }
 
+fn verify_tail_contract(g: u64, path: &Path) -> io::Result<()> {
+    let mut f = File::open(path).map_err(|e| io_err(format!(
+        "range-fragment resume refused: group {g} tail {}: {e}", path.display())))?;
+    let mut head = [0u8; 8];
+    f.read_exact(&mut head).map_err(|e| io_err(format!(
+        "range-fragment resume refused: group {g} tail {} shorter than its contract header: {e}",
+        path.display())))?;
+    if &head != TAIL_V2_MAGIC {
+        return Err(io_err(format!(
+            "range-fragment resume refused: group {g} tail {} has an incompatible contract (expected {TAIL_CONTRACT} magic XSAFRGT2)",
+            path.display())));
+    }
+    Ok(())
+}
+
 fn verify_groups(journal: &Value, layout: &Layout, groups: u64) -> io::Result<Vec<Option<Value>>> {
     let (out, log_present) = read_group_log(layout, groups)?;
     if let Some(summary) = journal.get("groups") {
@@ -562,7 +585,9 @@ fn verify_groups(journal: &Value, layout: &Layout, groups: u64) -> io::Result<Ve
         let name = GROUP_FILE_KINDS[kind];
         let value = rec.get(name)
             .ok_or_else(|| io_err(format!("range-fragment journal group: missing {name}")))?;
-        verify_record(value, &group_file_path(layout, g, kind), &format!("group {g} {name}"))
+        let path = group_file_path(layout, g, kind);
+        if name == "tail" { verify_tail_contract(g, &path)?; }
+        verify_record(value, &path, &format!("group {g} {name}"))
     });
     for check in checks { check?; }
     Ok(out)
@@ -744,6 +769,13 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
                 "range-fragment resume refused: journal groups log contract {} expected {GROUP_LOG_FORMAT}",
                 layout.group_log.display())));
         }
+        match journal.get("tail_contract").and_then(Value::as_str) {
+            Some(contract) if contract == TAIL_CONTRACT => {}
+            Some(contract) => return Err(io_err(format!(
+                "range-fragment resume refused: journal tail_contract {contract} != {TAIL_CONTRACT}"))),
+            None => return Err(io_err(format!(
+                "range-fragment resume refused: journal tail_contract missing (expected {TAIL_CONTRACT})"))),
+        }
         if journal.get("identity") != Some(&identity) {
             return Err(io_err("range-fragment resume refused: raw/map/columns/geometry identity changed"));
         }
@@ -763,6 +795,7 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
     Ok(json!({
         "format": FORMAT,
         "writer_mode": WRITER_MODE,
+        "tail_contract": TAIL_CONTRACT,
         "identity": identity,
         "group_log": {"path": &layout.group_log, "format": GROUP_LOG_FORMAT},
         "state": "initialized",
@@ -999,7 +1032,10 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         }
     } else {
         let mut cmd = Command::new(&xsa);
-        cmd.arg("range-fold").arg(&layout.trailer);
+        cmd.arg("range-fold")
+            .arg("--map").arg(&cfg.map)
+            .arg("--text-len").arg(fs::metadata(&cfg.raw)?.len().to_string())
+            .arg(&layout.trailer);
         for g in 0..groups { cmd.arg(layout.tail(g)); }
         let (out, err) = layout.log("fold");
         let t_fold = Instant::now();

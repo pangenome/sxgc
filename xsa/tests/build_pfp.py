@@ -104,7 +104,10 @@ with tempfile.TemporaryDirectory() as directory:
         assert 'XSA_FINISH_CHI_BITMAP ' in writer and 'storage=fragment' in writer
         assert 'XSA_FINISH_WRITER_MODE mode=chi-only' in writer, writer[-2000:]
         assert not list(rf.rglob('group')), 'range-native writer produced a group container'
-        assert '"writer_mode": "chi-only"' in (rf / 'journal.json').read_text()
+        journal_text = (rf / 'journal.json').read_text()
+        assert '"writer_mode": "chi-only"' in journal_text
+        assert '"tail_contract": "xsa-range-tail-v2"' in journal_text
+        assert (rf / 'full' / 'range.0' / 'tail').read_bytes()[:8] == b'XSAFRGT2'
         assemble = (rf / 'logs' / 'assemble.stderr').read_text()
         for token in ('XSA_CHI_UNION_SORTED', 'BOUNDARY_FULL_M5', 'BOUNDARY_FULL_CONTAINER_WRITTEN'):
             assert token in assemble, (token, assemble[-2000:])
