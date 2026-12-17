@@ -3759,11 +3759,99 @@ static LocalWireSummary scan_local_lane(rn::LaneEngine& le, u64 n, rawview::View
     return std::move(scan.s);
 }
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+static void check_run_fields_equal(const rangesummary::RunFields& a,
+                                   const rangesummary::RunFields& b,
+                                   const char* what) {
+    if (a.code == b.code && a.len == b.len && a.h == b.h && a.t == b.t &&
+        a.top == b.top && a.interior == b.interior) return;
+    throw std::runtime_error(std::string("one-expansion grid Wires mismatch: ") + what +
+        " run fields grid{code=" + num(a.code) + ",len=" + num(a.len) + ",h=" + num(a.h) +
+        ",t=" + num(a.t) + ",top=" + num(a.top) + ",interior=" + num(a.interior) +
+        "} wires{code=" + num(b.code) + ",len=" + num(b.len) + ",h=" + num(b.h) +
+        ",t=" + num(b.t) + ",top=" + num(b.top) + ",interior=" + num(b.interior) + "}");
+}
+static void check_local_wire_equal(const LocalWireSummary& a, const LocalWireSummary& b,
+                                   const char* what) {
+    auto fail = [&](const char* f) {
+        throw std::runtime_error(std::string("one-expansion grid Wires mismatch: ") +
+                                 what + " " + f);
+    };
+    auto failv = [&](const char* f, u64 x, u64 y) {
+        throw std::runtime_error(std::string("one-expansion grid Wires mismatch: ") +
+                                 what + " " + f + " grid=" + num(x) + " wires=" + num(y));
+    };
+    if (a.rows != b.rows) failv("rows", a.rows, b.rows);
+    if (a.local_runs != b.local_runs) failv("local_runs", a.local_runs, b.local_runs);
+    if (a.first_p != b.first_p) failv("first_p", a.first_p, b.first_p);
+    if (a.first_h != b.first_h) failv("first_h", a.first_h, b.first_h);
+    if (a.first_b != b.first_b) failv("first_b", a.first_b, b.first_b);
+    if (a.last_p != b.last_p) failv("last_p", a.last_p, b.last_p);
+    if (a.last_h != b.last_h) failv("last_h", a.last_h, b.last_h);
+    if (a.last_b != b.last_b) failv("last_b", a.last_b, b.last_b);
+    check_run_fields_equal(a.first, b.first, "first");
+    check_run_fields_equal(a.last, b.last, "last");
+    if (a.count != b.count || a.bytes != b.bytes) fail("symbol count/bytes");
+    const auto& x = a.mid;
+    const auto& y = b.mid;
+    if (x.have_run != y.have_run) fail("mid have_run");
+    if (x.runs != y.runs) failv("mid runs", x.runs, y.runs);
+    if (x.first_p != y.first_p) failv("mid first_p", x.first_p, y.first_p);
+    if (x.first_h != y.first_h) failv("mid first_h", x.first_h, y.first_h);
+    if (x.first_b != y.first_b) failv("mid first_b", x.first_b, y.first_b);
+    if (x.last_p != y.last_p) failv("mid last_p", x.last_p, y.last_p);
+    if (x.last_h != y.last_h) failv("mid last_h", x.last_h, y.last_h);
+    if (x.last_b != y.last_b) failv("mid last_b", x.last_b, y.last_b);
+    check_run_fields_equal(x.first_run, y.first_run, "mid first_run");
+    check_run_fields_equal(x.last_run, y.last_run, "mid last_run");
+    if (x.min_clamp != y.min_clamp)
+        failv("mid min_clamp", u64(x.min_clamp), u64(y.min_clamp));
+    if (x.max_raise != y.max_raise) fail("mid max_raise");
+    if (x.cold.rr_len != y.cold.rr_len || x.cold.rr_pos != y.cold.rr_pos ||
+        x.cold.rr_act != y.cold.rr_act || x.cold.m != y.cold.m || x.cold.p != y.cold.p ||
+        x.cold.p_sa_last != y.cold.p_sa_last ||
+        x.cold.previous_interior != y.cold.previous_interior ||
+        x.cold.first != y.cold.first)
+        fail("mid cold sweep state");
+    if (x.count != y.count || x.bytes != y.bytes) fail("mid count/bytes");
+    for (unsigned c = 0; c < 256; ++c) {
+        if (x.head[c] != y.head[c]) fail("mid head runs");
+        if (x.tail[c] != y.tail[c]) fail("mid tail runs");
+    }
+}
+static LocalWireSummary local_wire_from_grid(one_expansion::DerivedWires& d,
+                                             const one_expansion::GridRange& g) {
+    LocalWireSummary ws;
+    ws.rows = d.rows; ws.local_runs = d.local_runs;
+    ws.first_p = d.first_p; ws.first_h = d.first_h; ws.first_b = d.first_b;
+    ws.last_p = d.last_p; ws.last_h = d.last_h; ws.last_b = d.last_b;
+    ws.first = d.first; ws.last = d.last;
+    ws.count = g.count; ws.bytes = g.bytes;
+    auto& m = ws.mid;
+    m.have_run = d.have_run;
+    m.first_p = ws.first_p; m.first_h = ws.first_h; m.first_b = ws.first_b;
+    m.last_p = ws.last_p; m.last_h = ws.last_h; m.last_b = ws.last_b;
+    m.first_run = d.mid_first; m.last_run = d.mid_last;
+    m.runs = d.mid_runs; m.min_clamp = d.min_clamp; m.max_raise = d.max_raise;
+    std::memset(&m.cold, 0, sizeof(m.cold));
+    m.cold.rr_len = d.cold.rr_len; m.cold.rr_pos = d.cold.rr_pos;
+    m.cold.rr_act = d.cold.rr_act; m.cold.m = d.cold.m; m.cold.p = d.cold.p;
+    m.cold.p_sa_last = d.cold.p_sa_last;
+    m.cold.previous_interior = d.cold.previous_interior;
+    m.cold.first = d.cold.first;
+    m.count = d.mid_count; m.bytes = d.mid_bytes;
+    m.head = std::move(d.mid_head);
+    m.tail = std::move(d.mid_tail);
+    return ws;
+}
+#endif
+
 // Pass 1 of the retained two-pass schedule: one order() per job, with the
-// ordered slot array kept in the lane arena at a recorded offset.  The row
-// expansion feeds the local Wires summary exactly as scan_local_lane does;
-// the retained slots are what lets the replay pass expand the same job without
-// sorting its descriptors again.
+// ordered slot array kept in the lane arena at a recorded offset.  Under the
+// one-expansion prototype the order-integrated exact descriptor grid is the
+// primary source of the local Wires summary for supported ranges, so the
+// retained Wires row expansion is skipped (row_expansions stays 1: replay only).
+// Unsupported/exact ranges keep the existing Wires expansion as the fallback.
 static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
         rawview::View& view, const rangesummary::CodeMap& codes,
         const RangePlan& rp, std::vector<u64>& offsets, SliceWork& work,
@@ -3779,6 +3867,13 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
 #ifdef ONE_EXPANSION_PROTOTYPE
     const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") && oe_cert != nullptr;
     const bool oe_cache_available = le.emit->pair && le.emit->payload <= 56;
+    const char* oe_verify_env = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
+    const bool oe_verify_wires = oe_enabled && oe_verify_env && std::string(oe_verify_env) == "1";
+    bool oe_primary_supported = oe_enabled;
+    if (oe_primary_supported)
+        for (u64 j = rp.j0; j < rp.j1; ++j)
+            if (le.emit->plan.jobs[j].exact) oe_primary_supported = false;
+    const bool wires_expand = !oe_enabled || !oe_primary_supported || oe_verify_wires;
     one_expansion::GridRange oe_grid;
     one_expansion::OrderCacheStats oe_order;
     std::unique_ptr<one_expansion::GridAccum> oe_acc;
@@ -3786,15 +3881,20 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
         oe_acc = std::make_unique<one_expansion::GridAccum>(view, codes, *le.emit, oe_cert,
                                                             oe_cache_available, oe_cache_available,
                                                             oe_grid);
-        if (rp.row_base == 0)
-            oe_acc->init_sentinel(uint16_t(codes.code(uint16_t(view.end_predecessor()))));
+        if (rp.row_base == 0) {
+            const uint16_t end_pred = view.end_predecessor();
+            oe_acc->init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
+        }
     }
     const double oe_t0 = oe_enabled ? now_s() : 0.0;
+#else
+    const bool wires_expand = true;
 #endif
     u64 rows = 0, used_slots = base_slots;
     if (rp.row_base == 0) {
         finiteemit::Row sentinel = finiteemit::row(n, 0, view.end_predecessor());
-        collector.put(sentinel); ++rows;
+        if (wires_expand) collector.put(sentinel);
+        ++rows;
     }
     finiteemit::Span prev = rp.prev_in;
     const u64 arena_slots = le.arena.size();
@@ -3815,16 +3915,18 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
             c.sort = now_s() - oe_ord0;
             const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
             const double oe_g0 = now_s();
-            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known);
+            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known, prev);
             oe_grid.grid_cpu += now_s() - oe_g0;
         } else
 #endif
         le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c);
         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
-        ForwardRows<LocalCollector> sink{collector};
-        le.emit->template expand<1>(j, job, le.arena.data() + used_slots, prev,
-                                    le.marks.at(0), sink, c, job.d);
-        work.expand_rows += c.rows; work.expand_s += c.produce;
+        if (wires_expand) {
+            ForwardRows<LocalCollector> sink{collector};
+            le.emit->template expand<1>(j, job, le.arena.data() + used_slots, prev,
+                                        le.marks.at(0), sink, c, job.d);
+            work.expand_rows += c.rows; work.expand_s += c.produce;
+        }
         offsets[size_t(j - rp.j0)] = used_slots;
         // Keep the slot-array offset aligned to the job's own slice for replay.
         check(used_slots <= UINT64_MAX - job.d, "retained slot offset overflow");
@@ -3837,31 +3939,49 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
             prev = le.emit->span(le.arena[last_slot - 1]);
         }
     }
-    scan.finish();
-    check(collector.rows == rp.rows && scan.s.rows == rp.rows, "retained local Wires row count");
     check(rows == rp.rows, "retained local Wires range coverage");
-    scan.s.mid.first_p = scan.s.first_p; scan.s.mid.first_h = scan.s.first_h;
-    scan.s.mid.first_b = scan.s.first_b;
-    scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
-    scan.s.mid.last_b = scan.s.last_b;
+    if (wires_expand) {
+        scan.finish();
+        check(collector.rows == rp.rows && scan.s.rows == rp.rows, "retained local Wires row count");
+        scan.s.mid.first_p = scan.s.first_p; scan.s.mid.first_h = scan.s.first_h;
+        scan.s.mid.first_b = scan.s.first_b;
+        scan.s.mid.last_p = scan.s.last_p; scan.s.mid.last_h = scan.s.last_h;
+        scan.s.mid.last_b = scan.s.last_b;
+    }
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (oe_enabled) {
         oe_acc->finish();
         oe_grid.order = oe_order;
         oe_grid.c.sampled_tail_position_reads = 0;
-        // Keep the existing Wires summary as the authoritative/fallback path.
-        // A supported grid must agree with it; exact/unsupported jobs record an
-        // explicit fallback instead of silently claiming equality.
         if (oe_grid.supported) {
-            check(oe_grid.rows == scan.s.rows && oe_grid.runs == scan.s.local_runs,
-                  "one-expansion grid rows/runs differ from Wires summary");
-            check(oe_grid.count == scan.s.count && oe_grid.bytes == scan.s.bytes,
-                  "one-expansion grid m12/m13 seeds differ from Wires summary");
-            check(oe_grid.first_code == scan.s.first.code &&
-                  oe_grid.first_len == scan.s.first.len &&
-                  oe_grid.last_code == scan.s.last.code &&
-                  oe_grid.last_len == scan.s.last.len,
-                  "one-expansion grid first/last run differs from Wires summary");
+            check(oe_grid.rows == rp.rows, "one-expansion grid range row count");
+            LocalWireSummary derived = local_wire_from_grid(oe_acc->derived(), oe_grid);
+            check(oe_grid.rows == derived.rows && oe_grid.runs == derived.local_runs,
+                  "one-expansion grid rows/runs differ from derived Wires summary");
+            check(oe_grid.count == derived.count && oe_grid.bytes == derived.bytes,
+                  "one-expansion grid m12/m13 seeds differ from derived Wires summary");
+            check(oe_grid.first_code == derived.first.code &&
+                  oe_grid.first_len == derived.first.len &&
+                  oe_grid.last_code == derived.last.code &&
+                  oe_grid.last_len == derived.last.len,
+                  "one-expansion grid first/last run differs from derived Wires summary");
+            if (oe_primary_supported) {
+                if (oe_verify_wires)
+                    check_local_wire_equal(derived, scan.s, "grid vs Wires expansion");
+                oe_grid.primary_wires = true;
+                scan.s = std::move(derived);
+            } else if (wires_expand) {
+                // Fallback range: Wires expansion remains authoritative.
+                check_local_wire_equal(derived, scan.s, "fallback grid vs Wires expansion");
+            }
+            // Otherwise keep the existing Wires summary; a supported grid
+            // agrees with it on the fields above.
+            if (!oe_primary_supported) {
+                check(oe_grid.rows == scan.s.rows && oe_grid.runs == scan.s.local_runs,
+                      "one-expansion grid rows/runs differ from Wires summary");
+                check(oe_grid.count == scan.s.count && oe_grid.bytes == scan.s.bytes,
+                      "one-expansion grid m12/m13 seeds differ from Wires summary");
+            }
         }
         scan.s.oe_grid = std::move(oe_grid);
         scan.s.oe_grid.enabled = true;
@@ -6308,7 +6428,7 @@ static std::vector<bool> wires_and_replay_with_engine(
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (oe_enabled) {
         u64 checked = 0, unsupported = 0, grid_rows = 0, grid_local_runs = 0;
-        u64 grid_closed_runs = 0;
+        u64 primary_wires = 0, grid_closed_runs = 0;
         bool ownership_ok = false;
         u64 m11_expected = 0;
         one_expansion::Counters tot;
@@ -6319,6 +6439,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             const auto& gr = scans[size_t(g)].oe_grid;
             if (!gr.enabled || !gr.supported) { ++unsupported; continue; }
             ++checked;
+            if (gr.primary_wires) ++primary_wires;
             grid_rows += gr.rows; grid_local_runs += gr.runs;
             tot.add(gr.c); ord.add(gr.order); grid_cpu += gr.grid_cpu;
             gs[size_t(g)] = gr.grid;
@@ -6350,14 +6471,18 @@ static std::vector<bool> wires_and_replay_with_engine(
         }
         std::fprintf(stderr,
             "ONE_EXPANSION_GRID enabled=1 ranges=%llu checked=%llu fallback=%llu "
-            "exact_jobs=%llu rows=%llu local_runs=%llu closed_runs=%llu ownership=%d "
-            "m11_samples_seed=%llu "
+            "primary_wires=%llu exact_jobs=%llu rows=%llu local_runs=%llu closed_runs=%llu "
+            "ownership=%d m11_samples_seed=%llu "
             "view_ops=%llu position_reads=%llu pos_singletons=%llu zero_singletons=%llu "
             "ties=%llu homog_ties=%llu mixed_ties=%llu successor_reads=%llu "
             "slot_cache_reads=%llu after_head=%llu span=%llu heap_ops=%llu "
             "cache_verify=%llu cache_verify_mismatches=%llu order_cached=%llu "
-            "order_monotonic_checks=%llu grid_cpu_s=%.6f cert_ops=%llu cert_bytes=%llu cert_cpu_s=%.6f\n",
+            "order_monotonic_checks=%llu run_seam_calls=%llu run_position_reads=%llu "
+            "run_lce_calls=%llu run_prev_lcp_calls=%llu "
+            "homog_tie_endpoint_successor_probes=%llu homog_tie_second_tail_probes=%llu "
+            "grid_cpu_s=%.6f cert_ops=%llu cert_bytes=%llu cert_cpu_s=%.6f\n",
             (unsigned long long)K, (unsigned long long)checked, (unsigned long long)unsupported,
+            (unsigned long long)primary_wires,
             (unsigned long long)tot.exact_jobs, (unsigned long long)grid_rows,
             (unsigned long long)grid_local_runs, (unsigned long long)grid_closed_runs,
             int(ownership_ok), (unsigned long long)m11_expected,
@@ -6371,7 +6496,12 @@ static std::vector<bool> wires_and_replay_with_engine(
             (unsigned long long)tot.heap_ops, (unsigned long long)tot.cache_verify_probes,
             (unsigned long long)tot.cache_verify_mismatches,
             (unsigned long long)ord.cached_descriptors,
-            (unsigned long long)ord.monotonic_checks, grid_cpu,
+            (unsigned long long)ord.monotonic_checks,
+            (unsigned long long)tot.run_seam_calls, (unsigned long long)tot.run_position_reads,
+            (unsigned long long)tot.run_lce_calls, (unsigned long long)tot.run_prev_lcp_calls,
+            (unsigned long long)tot.homog_tie_endpoint_successor_probes,
+            (unsigned long long)tot.homog_tie_second_tail_probes,
+            grid_cpu,
             (unsigned long long)(oe_cert ? oe_cert->ops : 0),
             (unsigned long long)(oe_cert ? oe_cert->bytes : 0),
             oe_cert ? oe_cert->cpu : 0.0);

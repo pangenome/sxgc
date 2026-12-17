@@ -1,0 +1,43 @@
+RANGE_FRAG_PLAN path=/tmp/w11/default/rf/range-fragment/range-plan.txt sha256=918c3ea90ad3b64271e60b81843aaa3d804f0d791a757f605a175c2e343c6c61
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=14.058734 helper_exit_s=14.384492 helper_exit_wait_s=0.055437
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=1.470644 hash_wall_s=0.080485
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=14.058734 helper_exit_s=14.384492 helper_exit_wait_s=0.055437 group_hash_wall_s=0.039485 group_commit_wall_s=0.000664 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=1 group_hash_files=64 group_hash_bytes=338853229 journal_writes=6 journal_bytes=65999 journal_json_writes=5 journal_json_bytes=50673 group_log_writes=1 group_log_bytes=15326 fold_wall_s=0.761289 assemble_wall_s=1.470644 hash_wall_s=0.080485 post_helper_tail_s=2.366435 total_wall_s=16.750928
+	Command being timed: "/tmp/w11-target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/range-summary-100m/columns --range-native-fragments --range-native-groups 16 --range-native-workers 16 --range-native-expand-lanes 16 --range-native-target 1000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584 --range-native-work /tmp/w11/default/rf"
+	User time (seconds): 192.36
+	System time (seconds): 6.93
+	Percent of CPU this job got: 1189%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2974224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 14077
+	Minor (reclaiming a frame) page faults: 1022043
+	Voluntary context switches: 155477
+	Involuntary context switches: 498
+	Swaps: 0
+	File system inputs: 56
+	File system outputs: 1096752
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

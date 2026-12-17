@@ -13,12 +13,18 @@
 //   * exact/rank-window jobs are an explicit unsupported/fallback case for the
 //     prototype (never silently skipped as if they were empty);
 //   * the grid tracks first/last run fields, per-symbol run/byte seeds for
-//     m12/m13, and performs ZERO sampled-tail position reads.
+//     m12/m13, exact run boundary TailRefs (head/tail position, top/interior
+//     LCP) and the middle-run DirectGroupScan seed fields, and performs ZERO
+//     sampled-tail position reads;
+//   * homogeneous tie endpoint successor probes and second-tail probes are
+//     charged explicitly.
 //
-// The existing Wires summary remains the authoritative/fallback path in this
-// pass; the caller checks the grid against it and refuses a mismatch.
+// Under the W11 gate a supported range uses this derived summary as the
+// primary Wires source; unsupported/exact ranges fall back to the existing
+// Wires expansion, and ONE_EXPANSION_VERIFY_WIRES checks field equality.
 #pragma once
 #include "descriptor_grid.hpp"
+#include "range_summary.hpp"
 
 #include <algorithm>
 #include <array>
@@ -47,6 +53,7 @@ struct OrderCacheStats {
 struct Cert {
     std::vector<uint8_t> code;
     std::vector<uint8_t> mixed;
+    std::array<uint16_t, 256> raw{};
     U ops = 0, build_after_head = 0, bytes = 0;
     double cpu = 0;
 };
@@ -69,6 +76,12 @@ struct Counters {
     U slot_symbol_cache_reads = 0;
     U cache_verify_probes = 0, cache_verify_mismatches = 0;
     U sampled_tail_position_reads = 0;
+    U run_seam_calls = 0;
+    U run_position_reads = 0;
+    U run_lce_calls = 0;
+    U run_prev_lcp_calls = 0;
+    U homog_tie_endpoint_successor_probes = 0;
+    U homog_tie_second_tail_probes = 0;
 
     U view_ops() const {
         return pos_desc_symbol_probes + tie_desc_symbol_probes + zero_occ_probes +
@@ -96,12 +109,19 @@ struct Counters {
         cache_verify_probes += o.cache_verify_probes;
         cache_verify_mismatches += o.cache_verify_mismatches;
         sampled_tail_position_reads += o.sampled_tail_position_reads;
+        run_seam_calls += o.run_seam_calls;
+        run_position_reads += o.run_position_reads;
+        run_lce_calls += o.run_lce_calls;
+        run_prev_lcp_calls += o.run_prev_lcp_calls;
+        homog_tie_endpoint_successor_probes += o.homog_tie_endpoint_successor_probes;
+        homog_tie_second_tail_probes += o.homog_tie_second_tail_probes;
     }
 };
 
 struct GridRange {
     bool enabled = false;
     bool supported = true;
+    bool primary_wires = false;
     U rows = 0, runs = 0;
     descriptor_grid::Grid grid{};
     uint16_t first_code = 0, last_code = 0;
@@ -112,10 +132,46 @@ struct GridRange {
     double grid_cpu = 0;
 };
 
+// A row position reference used by the grid-derived Wires summary.  It is
+// resolved only when a run closes (or not at all in counts-only use):
+//   1 = position(rank a) + b          (singleton descriptor endpoint)
+//   3 = position(successor rank a) - b (tie occurrence endpoint)
+//   4 = literal position a            (END sentinel row)
+struct TailRef {
+    uint8_t kind = 0;
+    U a = 0, b = 0;
+};
+
+inline bool same_tail_ref(const TailRef& x, const TailRef& y) {
+    return x.kind == y.kind && x.a == y.a && x.b == y.b;
+}
+
+// Exact run-boundary metadata derived from the descriptor grid and used to
+// reconstruct the retained pass's local Wires summary without the Wires row
+// expansion.  Every field mirrors LocalWireSummary / DirectGroupScan.
+struct DerivedWires {
+    bool have_run = false;
+    U rows = 0, local_runs = 0;
+    U first_p = 0, first_h = 0, first_b = 512;
+    U last_p = 0, last_h = 0, last_b = 512;
+    rangesummary::RunFields first{}, last{};
+    U mid_runs = 0;
+    rangesummary::RunFields mid_first{}, mid_last{};
+    int64_t min_clamp = INT64_MAX;
+    std::array<int64_t, 256> max_raise{};
+    rangesummary::SweepState cold{};
+    std::array<U, 256> mid_count{}, mid_bytes{};
+    std::array<std::vector<U>, 256> mid_head, mid_tail;
+    DerivedWires() { max_raise.fill(-1); }
+};
+
 inline Cert build_cert(const rawview::View& view, const rangesummary::CodeMap& codes, U m) {
     Cert cert;
     cert.code.assign(size_t(m + 2), 0);
     cert.mixed.assign(size_t(m + 2), 0);
+    cert.raw[0] = 256;
+    for (unsigned b = 0; b < 256; ++b)
+        if (codes.hist[b]) cert.raw[codes.map[b]] = uint16_t(b);
     const double start = [] {
         timespec t{};
         return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) ? 0.0
@@ -197,13 +253,25 @@ public:
               bool cache_available, bool cache_symbols, GridRange& out)
         : view_(view), codes_(codes), emit_(emit), cert_(cert),
           cache_available_(cache_available), cache_symbols_(cache_symbols), out_(out),
-          m_rank_(emit.m) {
+          m_rank_(emit.m), sweep_(codes.n) {
+        max_raise_.fill(-1);
         out_.enabled = true;
     }
 
-    void init_sentinel(uint16_t sym) { emit_interval(sym, 1); }
+    DerivedWires& derived() { return d_; }
+    const DerivedWires& derived() const { return d_; }
 
-    void process_job(const finiteemit::Job& job, const finiteemit::Slot* a, U d, U known) {
+    void init_sentinel(uint16_t sym, U known_pos, uint16_t known_raw) {
+        rawview::need(cert_ != nullptr && cert_->raw[sym] == known_raw,
+                      "grid sentinel predecessor mapping");
+        BlockMeta b;
+        b.head = b.tail = TailRef{4, known_pos, 0};
+        b.top = 0; b.internal_min = rangesummary::INF64; b.last_h = 0;
+        append_block(sym, 1, b);
+    }
+
+    void process_job(const finiteemit::Job& job, const finiteemit::Slot* a, U d,
+                     U known, finiteemit::Span job_prev) {
         if (job.exact) {
             out_.supported = false;
             ++c_.exact_jobs;
@@ -211,6 +279,7 @@ public:
             c_.exact_mass += job.rows;
             return;
         }
+        finiteemit::Span prev_key = job_prev;
         U i = 0;
         while (i < d) {
             auto key = emit_.span(a[i]);
@@ -223,6 +292,8 @@ public:
                 if (!emit_.suffix_less(key, sj, known)) ++j2;
                 else break;
             }
+            const U h0 = emit_.seam(prev_key, key);
+            ++c_.run_seam_calls;
             if (j2 == i + 1) {
                 auto [r, off] = emit_.unpack(a[i]);
                 const U hi = view_.after_head(r);
@@ -241,24 +312,30 @@ public:
                         sym = uint16_t(codes_.code(view_.at_offset(r, off, 0)));
                         ++c_.pos_desc_symbol_probes;
                     }
-                    emit_interval(sym, mass);
+                    append_block(sym, mass, const_block(r, off, hi, mass, h0));
                 } else {
                     ++c_.zero_singletons;
                     c_.zero_singleton_mass += mass;
                     if (cert_ && cert_->mixed[r] == 0) {
                         ++c_.zero_homog_singletons;
                         c_.zero_homog_mass += mass;
-                        emit_interval(uint16_t(cert_->code[r]), mass);
+                        append_block(uint16_t(cert_->code[r]), mass,
+                                     const_block(r, 0, hi, mass, h0));
                     } else {
                         uint16_t first = 0;
                         bool same = true, any = false;
                         for (U z = r; z < hi; ++z) {
-                            const uint16_t sym =
-                                uint16_t(codes_.code(view_.at_offset(z, 0, 0)));
+                            const uint16_t raw = view_.at_offset(z, 0, 0);
                             ++c_.zero_occ_probes;
+                            const uint16_t sym = uint16_t(codes_.code(raw));
                             if (!any) { first = sym; any = true; }
                             else if (sym != first) same = false;
-                            emit_row(sym);
+                            U h = h0;
+                            if (z > r) {
+                                ++c_.run_prev_lcp_calls;
+                                h = view_.previous_lcp(z);
+                            }
+                            append_block(sym, 1, row_block(TailRef{1, z, 0}, h));
                         }
                         if (same) {
                             ++c_.zero_homog_singletons;
@@ -292,7 +369,6 @@ public:
                     streams[k].end = hi;
                 }
                 c_.tie_mass += mass;
-                bool homogeneous = false;
                 uint16_t group_sym = 0;
                 bool all_const = true, any = false;
                 for (U k = 0; k < cnt; ++k) {
@@ -322,12 +398,13 @@ public:
                         all_const = false;
                     }
                 }
-                homogeneous = all_const && any;
+                const bool homogeneous = all_const && any;
                 if (homogeneous) {
                     ++c_.homog_ties;
                     c_.homog_tie_desc += cnt;
                     c_.homog_tie_mass += mass;
-                    emit_interval(group_sym, mass);
+                    append_block(group_sym, mass,
+                                 homog_tie_block(streams, left, mass, h0));
                 } else {
                     struct Entry { U succ, idx, z; };
                     struct Later {
@@ -355,6 +432,19 @@ public:
                         const U s = e.succ;
                         rawview::need(s > previous && s <= m_rank_,
                                       "tie successor rank order");
+                        U h = h0;
+                        if (occ > 0) {
+                            U aligned;
+                            if (s == previous + 1) {
+                                ++c_.run_prev_lcp_calls;
+                                aligned = view_.previous_lcp(s);
+                            } else {
+                                ++c_.run_lce_calls;
+                                aligned = view_.lce(previous, s);
+                            }
+                            rawview::need(aligned >= 8, "tie continuations miss trigger");
+                            h = left + aligned;
+                        }
                         previous = s;
                         uint16_t sym;
                         if (streams[e.idx].constant) {
@@ -365,7 +455,7 @@ public:
                         }
                         if (!any_sym) { first_sym = sym; any_sym = true; }
                         else if (sym != first_sym) same_sym = false;
-                        emit_row(sym);
+                        append_block(sym, 1, row_block(TailRef{3, s, left}, h));
                         ++occ;
                         auto& st = streams[e.idx];
                         ++st.at;
@@ -388,6 +478,7 @@ public:
                     }
                 }
             }
+            prev_key = key;
             i = j2;
         }
     }
@@ -395,56 +486,238 @@ public:
     void finish() {
         close_run();
         out_.grid = grid_.finish();
-        rawview::need(out_.grid.r == out_.runs, "grid run count differs from accumulator");
+        rawview::need(out_.grid.r == out_.runs,
+                      "grid run count differs from accumulator");
         c_.sampled_tail_position_reads = 0;
         out_.c = c_;
+        d_.rows = out_.rows;
+        d_.local_runs = out_.runs;
+        d_.mid_runs = mid_runs_;
+        d_.mid_first = mid_first_;
+        d_.mid_last = mid_last_;
+        d_.min_clamp = min_clamp_;
+        d_.max_raise = max_raise_;
+        // Canonicalize SweepState padding (same rule as rangesummary::Wire).
+        std::memset(&d_.cold, 0, sizeof(d_.cold));
+        d_.cold.rr_len = sweep_.s.rr_len;
+        d_.cold.rr_pos = sweep_.s.rr_pos;
+        d_.cold.rr_act = sweep_.s.rr_act;
+        d_.cold.m = sweep_.s.m;
+        d_.cold.p = sweep_.s.p;
+        d_.cold.p_sa_last = sweep_.s.p_sa_last;
+        d_.cold.previous_interior = sweep_.s.previous_interior;
+        d_.cold.first = sweep_.s.first;
+        d_.mid_count = mid_count_;
+        d_.mid_bytes = mid_bytes_;
+        d_.mid_head = std::move(mid_head_);
+        d_.mid_tail = std::move(mid_tail_);
+        d_.have_run = mid_runs_ > 0;
+        out_.c.sampled_tail_position_reads = 0;
     }
 
 private:
+    struct BlockMeta {
+        TailRef head{}, tail{};
+        U top = 0, internal_min = rangesummary::INF64, last_h = 0;
+    };
+
+    BlockMeta row_block(const TailRef& ref, U h) const {
+        BlockMeta b;
+        b.head = b.tail = ref;
+        b.top = h; b.internal_min = rangesummary::INF64; b.last_h = h;
+        return b;
+    }
+
+    BlockMeta const_block(U r, U off, U hi, U mass, U h0) {
+        BlockMeta b;
+        b.head = TailRef{1, r, off};
+        b.tail = TailRef{1, hi - 1, off};
+        b.top = h0; b.last_h = h0;
+        if (mass > 1) {
+            ++c_.run_lce_calls;
+            const U l = view_.lce(r, hi - 1);
+            rawview::need(l >= off, "singleton run interior lce");
+            b.internal_min = l - off;
+            ++c_.run_prev_lcp_calls;
+            const U pl = view_.previous_lcp(hi - 1);
+            rawview::need(pl >= off, "singleton last-row lcp");
+            b.last_h = pl - off;
+        }
+        return b;
+    }
+
+    template <class Stream>
+    BlockMeta homog_tie_block(const std::vector<Stream>& streams, U left, U mass, U h0) {
+        const U cnt = streams.size();
+        std::vector<U> head_s(cnt), tail_s(cnt);
+        U s_min = UINT64_MAX, s_max = 0;
+        for (U k = 0; k < cnt; ++k) {
+            const U r = streams[k].at, hi = streams[k].end;
+            rawview::need(hi > r, "homogeneous tie stream extent");
+            const U sh = view_.successor(r);
+            ++c_.successor_reads;
+            ++c_.homog_tie_endpoint_successor_probes;
+            rawview::need(sh > 0 && sh <= m_rank_, "homogeneous tie head successor");
+            U st = sh;
+            if (hi - r > 1) {
+                st = view_.successor(hi - 1);
+                ++c_.successor_reads;
+                ++c_.homog_tie_endpoint_successor_probes;
+            }
+            rawview::need(st >= sh && st <= m_rank_, "homogeneous tie tail successor");
+            head_s[k] = sh; tail_s[k] = st;
+            s_min = std::min(s_min, sh);
+            s_max = std::max(s_max, st);
+        }
+        rawview::need(s_min > 0 && s_min <= s_max && s_max <= m_rank_,
+                      "homogeneous tie successor extent");
+        BlockMeta b;
+        b.head = TailRef{3, s_min, left};
+        b.tail = TailRef{3, s_max, left};
+        b.top = h0; b.last_h = h0;
+        if (mass > 1) {
+            ++c_.run_lce_calls;
+            const U aligned = view_.lce(s_min, s_max);
+            rawview::need(aligned >= 8, "homogeneous tie interior lce");
+            b.internal_min = left + aligned;
+            U second = 0;
+            for (U k = 0; k < cnt; ++k) {
+                if (tail_s[k] == s_max) {
+                    if (streams[k].end - streams[k].at >= 2) {
+                        const U s2 = view_.successor(streams[k].end - 2);
+                        ++c_.successor_reads;
+                        ++c_.homog_tie_second_tail_probes;
+                        rawview::need(s2 >= head_s[k] && s2 < s_max,
+                                      "homogeneous tie second tail");
+                        second = std::max(second, s2);
+                    }
+                } else {
+                    second = std::max(second, tail_s[k]);
+                }
+            }
+            rawview::need(second > 0 && second < s_max,
+                          "homogeneous tie second max successor");
+            U aligned2;
+            if (s_max == second + 1) {
+                ++c_.run_prev_lcp_calls;
+                aligned2 = view_.previous_lcp(s_max);
+            } else {
+                ++c_.run_lce_calls;
+                aligned2 = view_.lce(second, s_max);
+            }
+            rawview::need(aligned2 >= 8, "homogeneous tie last-row lce");
+            b.last_h = left + aligned2;
+        }
+        return b;
+    }
+
+    uint16_t raw_of(uint16_t sym) const {
+        rawview::need(cert_ != nullptr, "grid raw predecessor mapping");
+        return cert_->raw[sym];
+    }
+
+    U resolve_ref(const TailRef& r) {
+        switch (r.kind) {
+            case 1: {
+                ++c_.run_position_reads;
+                const U p = view_.position(r.a) + r.b;
+                rawview::need(p <= emit_.n, "grid row position extent");
+                return p;
+            }
+            case 3: {
+                ++c_.run_position_reads;
+                const U pos = view_.position(r.a);
+                rawview::need(pos >= r.b, "grid tie row position extent");
+                const U p = pos - r.b;
+                rawview::need(p <= emit_.n, "grid row position extent");
+                return p;
+            }
+            case 4:
+                return r.a;
+            default:
+                rawview::need(false, "grid run row reference");
+                return 0;
+        }
+    }
+
+    void process_mid(U idx, const rangesummary::RunFields& f) {
+        if (mid_runs_ == 0) {
+            mid_first_ = f;
+        } else {
+            rawview::need(sweep_.s.p >= 0 && sweep_.s.p < 256, "grid sweep code");
+            min_clamp_ = std::min(min_clamp_,
+                int64_t(std::min<U>(sweep_.s.previous_interior, f.top)));
+            max_raise_[size_t(sweep_.s.p)] =
+                std::max(max_raise_[size_t(sweep_.s.p)], int64_t(f.top));
+            max_raise_[size_t(f.code)] =
+                std::max(max_raise_[size_t(f.code)], int64_t(f.top));
+        }
+        sweep_.advance(uint8_t(f.code), f.h, f.t, f.top, f.interior);
+        auto& t = mid_tail_[size_t(f.code)];
+        auto& h = mid_head_[size_t(f.code)];
+        if (h.size() < rangesummary::RUN_DIR_OCC) h.push_back(idx);
+        if (t.size() < rangesummary::RUN_DIR_OCC) t.push_back(idx);
+        else t[mid_count_[size_t(f.code)] % rangesummary::RUN_DIR_OCC] = idx;
+        ++mid_count_[size_t(f.code)];
+        mid_bytes_[size_t(f.code)] += f.len;
+        ++mid_runs_;
+        mid_last_ = f;
+    }
+
     void check_cached_symbol(U r, U off, uint16_t sym) {
         if ((c_.slot_symbol_cache_reads & 8191) != 0) return;
         const uint16_t ref = uint16_t(codes_.code(view_.at_offset(r, off, 0)));
         ++c_.cache_verify_probes;
         if (ref != sym) ++c_.cache_verify_mismatches;
     }
+
+    void append_block(uint16_t sym, U mass, const BlockMeta& b) {
+        if (!mass) return;
+        if (!have_) {
+            have_ = true;
+            cur_sym_ = sym; cur_len_ = mass;
+            run_head_ = b.head; run_tail_ = b.tail;
+            run_top_ = b.top; run_interior_ = b.internal_min; run_last_h_ = b.last_h;
+        } else if (sym == cur_sym_) {
+            cur_len_ += mass;
+            run_tail_ = b.tail;
+            run_interior_ = std::min(run_interior_, std::min(b.top, b.internal_min));
+            run_last_h_ = b.last_h;
+        } else {
+            close_run();
+            have_ = true;
+            cur_sym_ = sym; cur_len_ = mass;
+            run_head_ = b.head; run_tail_ = b.tail;
+            run_top_ = b.top; run_interior_ = b.internal_min; run_last_h_ = b.last_h;
+        }
+        out_.rows += mass;
+    }
+
     void close_run() {
         if (!have_) return;
-        if (!have_first_) {
-            have_first_ = true;
-            out_.first_code = cur_sym_;
-            out_.first_len = cur_len_;
+        const U head_p = resolve_ref(run_head_);
+        const U tail_p = same_tail_ref(run_head_, run_tail_) ? head_p : resolve_ref(run_tail_);
+        const rangesummary::RunFields f{cur_sym_, cur_len_, head_p, tail_p,
+                                        run_top_, run_interior_};
+        const U run_idx = out_.runs;
+        if (run_idx == 0) {
+            d_.first = f;
+            d_.first_p = head_p; d_.first_h = run_top_;
+            d_.first_b = raw_of(cur_sym_);
+            out_.first_code = cur_sym_; out_.first_len = cur_len_;
         }
-        out_.last_code = cur_sym_;
-        out_.last_len = cur_len_;
+        if (pending_valid_ && pending_idx_ >= 1) process_mid(pending_idx_, pending_f_);
+        pending_valid_ = true; pending_idx_ = run_idx; pending_f_ = f;
+        d_.last = f;
+        d_.last_p = tail_p; d_.last_h = run_last_h_;
+        d_.last_b = raw_of(cur_sym_);
+        out_.last_code = cur_sym_; out_.last_len = cur_len_;
         ++out_.runs;
         ++out_.count[cur_sym_];
         out_.bytes[cur_sym_] += cur_len_;
         grid_.push_run(cur_sym_, cur_len_);
         have_ = false;
         cur_len_ = 0;
-    }
-    void emit_row(uint16_t sym) {
-        if (!have_) {
-            have_ = true; cur_sym_ = sym; cur_len_ = 1;
-        } else if (sym == cur_sym_) {
-            ++cur_len_;
-        } else {
-            close_run();
-            have_ = true; cur_sym_ = sym; cur_len_ = 1;
-        }
-        ++out_.rows;
-    }
-    void emit_interval(uint16_t sym, U mass) {
-        if (!mass) return;
-        if (!have_) {
-            have_ = true; cur_sym_ = sym; cur_len_ = mass;
-        } else if (sym == cur_sym_) {
-            cur_len_ += mass;
-        } else {
-            close_run();
-            have_ = true; cur_sym_ = sym; cur_len_ = mass;
-        }
-        out_.rows += mass;
     }
 
     const rawview::View& view_;
@@ -455,11 +728,24 @@ private:
     bool cache_symbols_;
     GridRange& out_;
     U m_rank_;
+    rangesummary::SweepTracker sweep_;
     descriptor_grid::Builder grid_;
     Counters c_;
-    bool have_ = false, have_first_ = false;
+    DerivedWires d_;
+    bool have_ = false;
     uint16_t cur_sym_ = 0;
     U cur_len_ = 0;
+    TailRef run_head_{}, run_tail_{};
+    U run_top_ = 0, run_interior_ = rangesummary::INF64, run_last_h_ = 0;
+    bool pending_valid_ = false;
+    U pending_idx_ = 0;
+    rangesummary::RunFields pending_f_{};
+    U mid_runs_ = 0;
+    rangesummary::RunFields mid_first_{}, mid_last_{};
+    int64_t min_clamp_ = INT64_MAX;
+    std::array<int64_t, 256> max_raise_{};
+    std::array<U, 256> mid_count_{}, mid_bytes_{};
+    std::array<std::vector<U>, 256> mid_head_, mid_tail_;
 };
 
 }  // namespace one_expansion

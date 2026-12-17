@@ -1,0 +1,27 @@
+✔ [4/8] Built PfpRunConcat (349ms)
+ℹ [6/8] Built PfpGridAlgebra (645ms)
+info: PfpGridAlgebra.lean:292:0: 'PfpGridAlgebra.join_runs' does not depend on any axioms
+info: PfpGridAlgebra.lean:293:0: 'PfpGridAlgebra.join_edges' does not depend on any axioms
+info: PfpGridAlgebra.lean:294:0: 'PfpGridAlgebra.project_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:295:0: 'PfpGridAlgebra.grid_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:296:0: 'PfpGridAlgebra.empty_concat' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:297:0: 'PfpGridAlgebra.concat_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:298:0: 'PfpGridAlgebra.concat_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:299:0: 'PfpGridAlgebra.closed_next' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:300:0: 'PfpGridAlgebra.closed_last' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:301:0: 'PfpGridAlgebra.ends_length' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:302:0: 'PfpGridAlgebra.ends_append' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:303:0: 'PfpGridAlgebra.ends_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:304:0: 'PfpGridAlgebra.closed_le' does not depend on any axioms
+info: PfpGridAlgebra.lean:305:0: 'PfpGridAlgebra.sum_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:306:0: 'PfpGridAlgebra.base_cons' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:307:0: 'PfpGridAlgebra.local_closed_end' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:308:0: 'PfpGridAlgebra.numbers_eq' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:309:0: 'PfpGridAlgebra.ownership_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:310:0: 'PfpGridAlgebra.localSamples_mod' depends on axioms: [propext, Quot.sound]
+info: PfpGridAlgebra.lean:311:0: 'PfpGridAlgebra.sample_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:312:0: 'PfpGridAlgebra.sampled_end' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:313:0: 'PfpGridAlgebra.samples_eq' depends on axioms: [propext]
+info: PfpGridAlgebra.lean:314:0: 'PfpGridAlgebra.stride_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PfpGridAlgebra.lean:315:0: 'PfpGridAlgebra.continued_demo' does not depend on any axioms
+Build completed successfully (8 jobs).

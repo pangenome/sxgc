@@ -244,6 +244,12 @@ theorem sample_iff (S j : Nat) (pre : List (List Nat)) (xs : List Nat) (rest : L
       j < closed xs rest ∧ (base pre (xs :: rest) + j) % S = 0 := by
   simp [localSamples]
 
+/-- The per-range sampler depends on the incoming global run base only through
+its residue modulo S: the observed grid need not know the full base phase. -/
+theorem localSamples_mod (S b c : Nat) :
+    localSamples S b c = localSamples S (b % S) c := by
+  simp [localSamples, Nat.add_mod]
+
 /-- Every selected local tail exists at the selected global index. -/
 theorem sampled_end (S j : Nat) (pre : List (List Nat)) (xs : List Nat) (rest : List (List Nat))
     (hj : j ∈ localSamples S (base pre (xs :: rest)) (closed xs rest)) :
@@ -301,6 +307,7 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.local_closed_end
 #print axioms PfpGridAlgebra.numbers_eq
 #print axioms PfpGridAlgebra.ownership_partition
+#print axioms PfpGridAlgebra.localSamples_mod
 #print axioms PfpGridAlgebra.sample_iff
 #print axioms PfpGridAlgebra.sampled_end
 #print axioms PfpGridAlgebra.samples_eq
