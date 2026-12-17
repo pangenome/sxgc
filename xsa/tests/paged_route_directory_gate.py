@@ -112,21 +112,56 @@ def plan_fields(run):
         "plan": line(run["stages"], "RANGE_FRAG_PLAN"),
         "plan_capacity": line(run["stages"], "RANGE_NATIVE_PLAN_CAPACITY"),
         "plan_refine": {k: v for k, v in line(run["stages"], "RANGE_NATIVE_PLAN_REFINE").items()
-                        if k != "seconds"},
-        "capacity": {k: cap[k] for k in ("slots", "slot_bytes", "arena_bytes",
-                                         "marks_window_bytes", "margin_bytes",
-                                         "budget_bytes", "posting_ram", "grant",
+                        if k not in ("seconds", "slots")},
+        "capacity": {k: cap[k] for k in ("slot_bytes", "marks_window_bytes",
+                                         "margin_bytes", "posting_ram", "grant",
                                          "workers") if k in cap},
     }
 
 
-def compare_plan_parity(base, other, label):
+def bounded_emit(run):
+    floor = maybe_line(run["stages"], "PFP_ROWS_FLOOR phase=emit")
+    return floor.get("bounded_capacity") == "1", floor
+
+
+def assert_bounded_active(run, label, pages=None, plan_cache=None):
+    bounded, floor = bounded_emit(run)
+    assert bounded, (label, "bounded capacity arm not active", floor)
+    pub, fin, shp = assert_paged_active(run, label, pages=pages)
+    assert int(floor["bands"]) == 0 and int(floor["layouts"]) == 0, (label, floor)
+    page_bytes = int(pub["page_bytes"])
+    page_count = int(pub["pages"])
+    cache_pages = int(pub["cache_pages"])
+    window_pages = min(page_count, cache_pages)
+    assert int(floor["directory_window_bytes"]) == window_pages * page_bytes, (label, floor, pub)
+    job_bytes = int(shp["plan_tail_credit"])
+    plan_jobs = int(shp["plan_cache_jobs"])
+    if plan_cache is not None:
+        assert plan_jobs == plan_cache, (label, plan_jobs, plan_cache)
+    assert int(shp["plan_tail_bytes"]) == 0, (label, "fit-only plan must not spill a tail", shp)
+    assert int(floor["shared_plan_cache_bytes"]) == plan_jobs * job_bytes, (label, floor, shp)
+    assert int(floor["shared_plan_tail_bytes"]) == job_bytes, (label, floor, shp)
+    assert int(floor["directory_window_bytes"]) + int(floor["shared_plan_cache_bytes"]) + \
+        int(floor["shared_plan_tail_bytes"]) <= int(pub["credit_bytes"]) + plan_jobs * job_bytes + job_bytes, (label, floor, pub)
+    return floor
+
+
+def compare_plan_parity(base, other, label, capacity_arm=False):
     assert other["rc"] == 0, (label, other["rc"], other["stderr"][-4000:])
     assert other["plan"] is not None, (label, "plan missing")
     assert other["plan"] == base["plan"], f"{label}: plan bytes differ"
     assert logical_radix(other) == logical_radix(base), (label, "radix fields differ")
     assert logical_phases(other) == logical_phases(base), (label, "route phase counters differ")
     assert plan_fields(other) == plan_fields(base), (label, "plan fields differ")
+    if capacity_arm:
+        bounded, floor = bounded_emit(other)
+        assert bounded, (label, "bounded capacity arm not active", floor)
+        cap = line(other["stages"], "RANGE_NATIVE_CAPACITY")
+        budget = line(other["stages"], "RANGE_NATIVE_LANE_BUDGET phase=prepare")
+        assert int(budget["total_bytes"]) == int(cap["budget_bytes"]), (label, budget, cap)
+        assert int(cap["budget_bytes"]) <= int(cap["grant"]), (label, cap)
+    else:
+        assert not bounded_emit(other)[0], (label, "bounded capacity arm active with gate off")
 
 
 def directory_lines(run):
@@ -196,43 +231,50 @@ def main():
     assert off["rc"] == 0, off["stderr"][-4000:]
     assert not maybe_line(off["stages"], "PFP_ROUTE_DIRECTORY"), "gate-off emitted directory line"
     assert "RANGE_NATIVE_SHARED_PLAN" not in off["stages"], "gate-off published a shared plan"
+    assert not bounded_emit(off)[0], "gate-off activated the bounded capacity arm"
     if a.raw == Path(DEFAULT_INPUTS) / "raw" and a.target == 1_048_576:
         assert off["plan_sha"] == PLAN_SHA_100M, (off["plan_sha"], PLAN_SHA_100M)
     results["arms"]["gate-off"] = {"plan_sha": off["plan_sha"], "radix": logical_radix(off)}
     results["checks"].append({"check": "gate-off", "ok": True})
 
-    # Runtime gate on: exact plan parity, shared plan, bounded page window.
+    # Runtime gate on: exact plan/logical parity, bounded capacity arm, shared
+    # plan, bounded page window.
     on = plan_arm(xsa, a, root / "gate-on", {GATE_ENV: "1"})
-    compare_plan_parity(off, on, "gate-on")
+    compare_plan_parity(off, on, "gate-on", capacity_arm=True)
     pub, fin, shp = assert_paged_active(on, "gate-on")
+    assert_bounded_active(on, "gate-on")
     results["arms"]["gate-on"] = {
         "plan_sha": on["plan_sha"], "publish": pub, "final": fin, "shared_plan": shp,
-        "radix": logical_radix(on),
+        "radix": logical_radix(on), "bounded_floor": bounded_emit(on)[1],
     }
     results["checks"].append({"check": "gate-on-parity", "ok": True})
 
     # Determinism across page-window and plan-cache sizes: plan bytes and
-    # directory digest must stay identical; only cache accounting may vary.
+    # directory digest must stay identical; only bounded capacity accounting
+    # changes.
     base_digest = pub["digest"]
-    for label, env_extra, pages in (
-        ("pages-1", {GATE_ENV: "1", PAGES_ENV: "1"}, 1),
-        ("pages-2", {GATE_ENV: "1", PAGES_ENV: "2"}, 2),
-        ("pages-16", {GATE_ENV: "1", PAGES_ENV: "16"}, 16),
-        ("plan-cache-16", {GATE_ENV: "1", PLAN_CACHE_ENV: "16"}, 8),
-        ("plan-cache-16384", {GATE_ENV: "1", PLAN_CACHE_ENV: "16384"}, 8),
+    for label, env_extra, pages, plan_cache in (
+        ("pages-1", {GATE_ENV: "1", PAGES_ENV: "1"}, 1, None),
+        ("pages-2", {GATE_ENV: "1", PAGES_ENV: "2"}, 2, None),
+        ("pages-16", {GATE_ENV: "1", PAGES_ENV: "16"}, 16, None),
+        ("plan-cache-16", {GATE_ENV: "1", PLAN_CACHE_ENV: "16"}, 8, 16),
+        ("plan-cache-16384", {GATE_ENV: "1", PLAN_CACHE_ENV: "16384"}, 8, 16384),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
-        compare_plan_parity(off, run, label)
+        compare_plan_parity(off, run, label, capacity_arm=True)
         p2, f2, s2 = assert_paged_active(run, label, pages=pages)
+        assert_bounded_active(run, label, pages=pages, plan_cache=plan_cache)
         assert p2["digest"] == base_digest, (label, "directory digest changed", p2["digest"], base_digest)
         if label.startswith("plan-cache"):
             assert int(s2["plan_cache_jobs"]) == int(env_extra[PLAN_CACHE_ENV]), (label, s2)
         results["arms"][label] = {"plan_sha": run["plan_sha"], "digest": p2["digest"],
-                                  "final": f2, "shared_plan": s2}
+                                  "final": f2, "shared_plan": s2,
+                                  "bounded_floor": bounded_emit(run)[1]}
         results["checks"].append({"check": label, "ok": True})
 
-    # Refusal arms: invalid controls and over-budget credits.
+    # Refusal arms: invalid controls, under-credit and over-credit.
     page_bytes = int(pub["page_bytes"])
+    required_credit = page_bytes * int(pub["cache_pages"])
     for label, env_extra, token in (
         ("refuse-gate", {GATE_ENV: "maybe"}, "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
         ("refuse-pages-0", {GATE_ENV: "1", PAGES_ENV: "0"}, "kind=invalid_control"),
@@ -245,6 +287,9 @@ def main():
          "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit"),
         ("refuse-credit-tiny", {GATE_ENV: "1", CREDIT_ENV: "1024"},
          "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit"),
+        ("refuse-capacity-over-credit", {GATE_ENV: "1", PAGES_ENV: "8",
+                                         CREDIT_ENV: str(required_credit + 1)},
+         "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
         assert run["rc"] != 0, (label, "did not refuse", run["stderr"][-2000:])
@@ -260,7 +305,7 @@ def main():
         base_d = plan_arm(default_xsa, a, root / "default-off", {})
         assert base_d["rc"] == 0, base_d["stderr"][-4000:]
         gated_d = plan_arm(default_xsa, a, root / "default-env-on", {GATE_ENV: "1"})
-        compare_plan_parity(base_d, gated_d, "default-compile-gate")
+        compare_plan_parity(base_d, gated_d, "default-compile-gate", capacity_arm=False)
         assert not maybe_line(gated_d["stages"], "PFP_ROUTE_DIRECTORY"), "default build emitted directory line"
         assert "RANGE_NATIVE_SHARED_PLAN" not in gated_d["stages"], "default build published shared plan"
         results["arms"]["default-compile-gate"] = {"plan_sha": gated_d["plan_sha"]}

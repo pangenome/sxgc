@@ -1,0 +1,8 @@
+'PagedRouteDirectory.pageOf_lt_pageCount' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.pageBandsIn_le' depends on axioms: [propext]
+'PagedRouteDirectory.band_inside_its_page' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.pageBandsIn_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.cache_within_credit' does not depend on any axioms
+'PagedRouteDirectory.window_le_credit' depends on axioms: [propext]
+'PagedRouteDirectory.bounded_credit_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.credit_refuses_shortfall' depends on axioms: [propext, Classical.choice, Quot.sound]

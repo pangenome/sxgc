@@ -1,0 +1,208 @@
+{
+  "result": "pass",
+  "expected_sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+  "expected_bytes": 7780454408,
+  "groups": 64,
+  "checks": [
+    {
+      "check": "plan-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-trailing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-32-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-32-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-32-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-63-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-63-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-63-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "carry-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "fullcarry-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "carry-63-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "fullcarry-63-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "ranges-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-fragment-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-fragment-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-chi-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-tail-contract",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-writer-mode-changed",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-writer-mode-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-tail-contract-changed",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-tail-contract-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "writer-mode-changed",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "index-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "index-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-v1",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-v2",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-v3",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-unrecorded",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-missing",
+      "refused": true,
+      "path_named": true
+    }
+  ]
+}

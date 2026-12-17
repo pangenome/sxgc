@@ -503,15 +503,55 @@ struct Emit {
  // mappings. Only reserve the wave, controls and retained route metadata.
  struct RowsFloor {
   U view,stripes,bands,layouts,planner,pipes,radix,ranks;
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  // W22 bounded-window capacity arm: when the immutable paged directory and
+  // its shared plan are active the flat vectors are already released, so the
+  // floor charges the bounded page window and explicit shared-plan credits.
+  U directory_window=0,shared_plan_cache=0,shared_plan_tail=0;
+  bool bounded_capacity=false;
+  RowsFloor(const rawview::View& v,const Route& ix,U team,U ranks_=0)
+   :view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(0),layouts(0),
+    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){
+   if(ix.directory && route64::paged::paged_route_directory_enabled()){
+    const route64::paged::CapacityCredits c=
+     route64::paged::bounded_capacity_credits(*ix.directory,U(sizeof(Job)),U(sizeof(Job)));
+    directory_window=c.directory_window;shared_plan_cache=c.shared_plan_cache;
+    shared_plan_tail=c.shared_plan_tail;bounded_capacity=true;
+   }else{
+    bands=narrow(Big(ix.band_capacity())*sizeof(Band));
+    layouts=narrow(Big(ix.layout_capacity())*sizeof(Layout));
+   }
+  }
+#endif
   RowsFloor(const rawview::View& v,U team,U nb,U ns,U ranks_=0):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
     planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){}
-  U fixed()const{return view+stripes+bands+layouts+planner+pipes+radix;}
+  U fixed()const{
+   Big f=Big(view)+stripes+bands+layouts+planner+pipes+radix;
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   f+=directory_window;f+=shared_plan_cache;f+=shared_plan_tail;
+#endif
+   return narrow(f);
+  }
+  bool bounded()const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   return bounded_capacity;
+#else
+   return false;
+#endif
+  }
   static U tile_controls(U s,U t){return (divup(s,GRAIN)+t)*(sizeof(Tile)+sizeof(unsigned));}
   // Marks is a bounded rank window per lane; exact_windows uses at most one
   // slot-capacity window, so min(ranks,slots) is the per-lane worst case.
   Big marks(U s,U t)const{return Big(t)*Marks::bytes(std::min<U>(ranks,s));}
   Big bytes(U s,U t)const{return fixed()+marks(s,t)+Big(LANE_MARGIN)+2*sizeof(Slot)*Big(s)+tile_controls(s,t);}
   void report(const char* phase,U t,U grant)const{
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   if(bounded_capacity){
+    std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 " bounded_capacity=1 directory_window_bytes=%" PRIu64 " shared_plan_cache_bytes=%" PRIu64 " shared_plan_tail_bytes=%" PRIu64 "\n",
+     phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls(1,t),grant,directory_window,shared_plan_cache,shared_plan_tail);
+    return;
+   }
+#endif
    std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "\n",
     phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls(1,t),grant);
   }
@@ -683,7 +723,11 @@ struct Emit {
   // REAL range count and slot count, which the caller's pre-plan cannot know.
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  const RowsFloor rows(v,ix,team,m);
+#else
   const RowsFloor rows(v,team,ix.band_capacity(),ix.layout_capacity(),m);
+#endif
   auto need_bytes=[&](U s){if(v.scratch_dir)return rows.bytes(s,team)+extra;
    return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.band_count(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.band_capacity()-ix.band_count())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
   // The arena is TWO slot arrays plus the fixed arrays, so one linear drop can
@@ -696,7 +740,15 @@ struct Emit {
    if(need_bytes(std::max<U>(1,slots/2))>grant){extra-=*witness_reserve;*witness_reserve=0;}}
   Big want=need_bytes(slots);
   if(v.scratch_dir){rows.report("emit",team,grant);slots=fit_rows_slots(rows,team,slots,grant,extra);want=need_bytes(slots);
-   if(!slots){std::fprintf(stderr,"PFP_ROWS_REFUSED fixed_plus_one_slot=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64 "\n",narrow(rows.bytes(1,team)),narrow(extra),grant);rawview::refuse("rows anonymous arena");}}
+   if(!slots){
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+    if(rows.bounded()){
+     char msg[224];std::snprintf(msg,sizeof msg,"term=bounded_rows_floor required=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64,
+      narrow(rows.bytes(1,team)),narrow(extra),grant);
+     route64::paged::refuse_directory("capacity_credit",msg);
+    }
+#endif
+    std::fprintf(stderr,"PFP_ROWS_REFUSED fixed_plus_one_slot=%" PRIu64 " optional=%" PRIu64 " grant=%" PRIu64 "\n",narrow(rows.bytes(1,team)),narrow(extra),grant);rawview::refuse("rows anonymous arena");}}
   while (slots && want>grant) { U drop=U((want-grant)/(2*sizeof(Slot)))+1; slots=slots>drop?slots-drop:0; want=need_bytes(slots); }
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);
   if(v.scratch_dir){

@@ -85,4 +85,30 @@ theorem cache_within_credit {cachedPages windowPages pageBytes credit : Nat}
     cachedPages * pageBytes ≤ credit :=
   Nat.le_trans (Nat.mul_le_mul_right pageBytes hcache) hcredit
 
+/-- The bounded capacity window (live pages capped by the cache window) never
+    exceeds a declared credit that covers the cache window.  Mirrors the W22
+    RowsFloor directory-window credit. -/
+theorem window_le_credit {livePages cachePages pageBytes credit : Nat}
+    (hcredit : cachePages * pageBytes ≤ credit) :
+    min livePages cachePages * pageBytes ≤ credit := by
+  have hmin : min livePages cachePages ≤ cachePages := Nat.min_le_right _ _
+  have hmul : min livePages cachePages * pageBytes ≤ cachePages * pageBytes :=
+    Nat.mul_le_mul_right pageBytes hmin
+  exact Nat.le_trans hmul hcredit
+
+/-- The bounded RowsFloor credits split into the declared directory window plus
+explicit shared-plan cache and tail record credits without changing the sum.
+Mirrors the checked `directory_window + shared_plan_cache + shared_plan_tail`
+credit total. -/
+theorem bounded_credit_sum (window cache tail : Nat) :
+    window + (cache + tail) = (window + cache) + tail := by
+  omega
+
+/-- A declared credit shorter than the bounded window cannot admit the window:
+the explicit shortfall refusal. -/
+theorem credit_refuses_shortfall {cachePages pageBytes credit : Nat}
+    (h : credit < cachePages * pageBytes) :
+    ¬ (cachePages * pageBytes ≤ credit) := by
+  omega
+
 end PagedRouteDirectory

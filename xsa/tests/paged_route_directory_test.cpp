@@ -88,6 +88,20 @@ static void refuse_env_gate(const std::string&) { (void)paged_route_directory_en
 static void refuse_env_pages(const std::string&) { (void)directory_config(); }
 static void refuse_env_credit(const std::string&) { (void)directory_config(); }
 static void refuse_env_plan_cache(const std::string&) { (void)directory_config(); }
+static void refuse_credit_over(const std::string& p) {
+ auto clean = PagedRouteDirectory::open_existing(p.c_str(), 8, 0, 16);
+ const U required = narrow(Big(clean->page_bytes()) * 8);
+ auto d = PagedRouteDirectory::open_existing(p.c_str(), 8, required + 1, 16);
+ (void)bounded_capacity_credits(*d, 96, 96);
+}
+static void refuse_credit_overflow(const std::string& p) {
+ auto d = PagedRouteDirectory::open_existing(p.c_str(), 8, 0, 16);
+ (void)bounded_capacity_credits(*d, UINT64_MAX, 96);
+}
+static void refuse_credit_zero_record(const std::string& p) {
+ auto d = PagedRouteDirectory::open_existing(p.c_str(), 8, 0, 16);
+ (void)bounded_capacity_credits(*d, 0, 96);
+}
 
 static void sizing(U bands, U team) {
  std::vector<Band> bs; std::vector<Layout> ls; fill_data(bands, team, bs, ls);
@@ -191,6 +205,18 @@ int main(int argc, char** argv) {
 
  expect_refusal("credit", "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit", refuse_credit, path);
  expect_refusal("page-credit-pinned", "PFP_ROUTE_DIRECTORY_REFUSED kind=page_credit", refuse_page_credit_pinned, path);
+ expect_refusal("capacity-over-credit", "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit", refuse_credit_over, path);
+ expect_refusal("capacity-overflow", "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit", refuse_credit_overflow, path);
+ expect_refusal("capacity-zero-record", "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit", refuse_credit_zero_record, path);
+ {
+  auto clean = PagedRouteDirectory::open_existing(path.c_str(), 8, 0, 16);
+  const auto c = bounded_capacity_credits(*clean, 96, 96);
+  const U pages = clean->page_count() < 8 ? clean->page_count() : 8;
+  check(c.directory_window == narrow(Big(pages) * clean->page_bytes()), "bounded window credit");
+  check(c.shared_plan_cache == 16 * 96, "bounded plan cache credit");
+  check(c.shared_plan_tail == 96, "bounded plan tail credit");
+  check(c.total == c.directory_window + c.shared_plan_cache + c.shared_plan_tail, "bounded credit total");
+ }
 
  // Magic corrupt.
  { std::string d = valid; d[0] = 'Z'; write_file(path, d); }
