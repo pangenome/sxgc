@@ -1,0 +1,5 @@
+'ChiWitnessAppend.count_le_one_of_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChiWitnessAppend.count_eq_indicator_of_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChiWitnessAppend.merge_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChiWitnessAppend.merge_raw_length' depends on axioms: [propext]
+'ChiWitnessAppend.merge_mem_iff' depends on axioms: [propext]

@@ -4825,13 +4825,6 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
                                          u64 corpus_n, const GroupCarry& incoming) {
     const one_expansion::Capsule cap = one_expansion::parse_capsule(capsule_bytes);
     one_expansion::check_capsule_identity(cap, range_id, range_from, range_to, corpus_n);
-#ifdef PFP_COMPRESSED_CHI_CHUNKS
-    check(!chi_chunks::runtime_enabled(),
-          "one-expansion deferred witness append is incompatible with PFP_COMPRESSED_CHI_CHUNKS=1");
-#endif
-    const u64 before = std::filesystem::file_size(chi_path);
-    check(before == cap.header.ordinary * 8,
-          "one-expansion ordinary chi fragment length differs from capsule count");
     chi_transducer::Transducer tr(corpus_n, true);
     const chi_transducer::State incoming_state = state_from_group_carry(incoming);
     chi_transducer::Result res = tr.resolve(cap.summary, incoming_state);
@@ -4847,10 +4840,45 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
         finish_extra = extra.size();
         tail.insert(tail.end(), extra.begin(), extra.end());
     }
-    const u64 appended = one_expansion::append_u64s(chi_path, tail);
-    const u64 after = std::filesystem::file_size(chi_path);
-    check(after == before + appended && after == (cap.header.ordinary + tail.size()) * 8,
-          "one-expansion deferred append length mismatch");
+    u64 after = 0;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    const bool chunk_path = chi_chunks::runtime_enabled();
+    bool chunk_adopted = false;
+    u64 chunk_raw = 0, chunk_unique = 0, chunk_chunks = 0;
+#else
+    const bool chunk_path = false;
+#endif
+    if (chunk_path) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        ::unlink((chi_path + ".merge-tmp").c_str());
+        {
+            chi_chunks::Reader phase1(chi_path);
+            const auto& pm = phase1.meta();
+            check(pm.corpus_n == corpus_n,
+                  "one-expansion chunk phase-1 corpus extent differs");
+            check(pm.raw_count == cap.header.ordinary,
+                  "one-expansion chunk phase-1 raw count differs from capsule ordinary count");
+        }
+        const chi_chunks::WriterConfig wcfg = chi_chunks::writer_config_from_env();
+        const chi_chunks::MergeResult mr =
+            chi_chunks::merge_sealed_chunk_atomic(chi_path, corpus_n, tail, wcfg);
+        after = mr.bytes;
+        chunk_raw = mr.raw_count; chunk_unique = mr.unique_count;
+        chunk_chunks = mr.chunk_count; chunk_adopted = mr.adopted_existing;
+        check(mr.raw_count == cap.header.ordinary + tail.size(),
+              "one-expansion chunk merged raw count mismatch");
+        check(after == std::filesystem::file_size(chi_path),
+              "one-expansion chunk merged file size mismatch");
+#endif
+    } else {
+        const u64 before = std::filesystem::file_size(chi_path);
+        check(before == cap.header.ordinary * 8,
+              "one-expansion ordinary chi fragment length differs from capsule count");
+        const u64 appended = one_expansion::append_u64s(chi_path, tail);
+        after = std::filesystem::file_size(chi_path);
+        check(after == before + appended && after == (cap.header.ordinary + tail.size()) * 8,
+              "one-expansion deferred append length mismatch");
+    }
     GroupCarry wc = GroupCarry::load(writer_carry_path);
     check(wc.n == corpus_n,
           "one-expansion writer carry corpus extent differs");
@@ -4867,6 +4895,18 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
         (unsigned long long)finish_extra, (unsigned long long)cap.header.ref_chi,
         (unsigned long long)(cap.header.ordinary + res.deferred.size() + finish_extra),
         (unsigned long long)after);
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    if (chunk_path) {
+        std::fprintf(stderr,
+            "ONE_EXPANSION_CHUNK_MERGE range_id=%llu ordinary=%llu deferred=%zu finish=%llu "
+            "raw=%llu unique=%llu chunks=%llu adopted=%d chi_bytes=%llu\n",
+            (unsigned long long)range_id, (unsigned long long)cap.header.ordinary,
+            res.deferred.size(), (unsigned long long)finish_extra,
+            (unsigned long long)chunk_raw, (unsigned long long)chunk_unique,
+            (unsigned long long)chunk_chunks, int(chunk_adopted),
+            (unsigned long long)after);
+    }
+#endif
 }
 #endif
 
@@ -5032,6 +5072,11 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         a.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(a.dir + "/scratch");
         a.chi = a.dir + "/chi";
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        // A previous interrupted one-expansion chunk merge may have left its
+        // sibling temporary; remove it before producing a fresh phase-1 file.
+        ::unlink((a.chi + ".merge-tmp").c_str());
+#endif
         a.tail = a.dir + "/tail";
         a.writer_stdout = a.dir + "/writer.stdout";
         a.writer_stderr = a.dir + "/writer.stderr";

@@ -4,7 +4,9 @@
 // range helper (W7 Phase B).  The child streams ordinary first-touch witnesses
 // directly to its sparse chi fragment and returns this capsule; the helper
 // resolves the deferred witnesses against the exact incoming sweep carry and
-// appends them to the same fragment without reopening with O_TRUNC.
+// appends them to the same fragment without reopening with O_TRUNC (the raw
+// path; under the compressed chunk gate the sealed phase-1 file is atomically
+// replaced through chi_chunks::merge_sealed_chunk_atomic).
 #pragma once
 #include "chi_transducer.hpp"
 

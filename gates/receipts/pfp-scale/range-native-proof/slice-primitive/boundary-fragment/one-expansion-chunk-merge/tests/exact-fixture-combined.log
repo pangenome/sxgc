@@ -1,0 +1,4 @@
+ONE_EXPANSION_WRITER range_id=0 from=0 to=320001 events=16 ordinary=3 deferred=4 finish=0 ref_chi=7 total=7 state_ok=1 carry_ok=1 chi_bytes=260
+ONE_EXPANSION_CHUNK_MERGE range_id=0 ordinary=3 deferred=4 finish=0 raw=7 unique=7 chunks=1 adopted=0 chi_bytes=260
+ONE_EXPANSION_WRITER range_id=1 from=320001 to=600001 events=52988 ordinary=52451 deferred=127 finish=7 ref_chi=52578 total=52585 state_ok=1 carry_ok=1 chi_bytes=35924
+ONE_EXPANSION_CHUNK_MERGE range_id=1 ordinary=52451 deferred=127 finish=7 raw=52585 unique=52585 chunks=1 adopted=0 chi_bytes=35924

@@ -1,0 +1,193 @@
+{
+  "lane": "W18 compressed chi chunk append/merge API and gated one-expansion + compressed-chunk compatibility",
+  "base_commit": "50d6da8c",
+  "compile_gate": "XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 XSA_BUILD_PARALLEL_ROUTE_REFINE=1 XSA_BUILD_COMPRESSED_CHI_CHUNKS=1",
+  "runtime_gates": ["ONE_EXPANSION_PROTOTYPE=1", "PFP_COMPRESSED_CHI_CHUNKS=1"],
+  "private_controls": [
+    "PFP_CHI_CHUNK_VALUES",
+    "PFP_CHI_BUFFER_VALUES",
+    "PFP_CHI_MERGE_FANIN"
+  ],
+  "exact_pins": {
+    "100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "groups": 16,
+      "raw_multiset": 29716347,
+      "distinct": 29716347,
+      "duplicates": 0
+    },
+    "1g": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "groups": 142,
+      "raw_multiset": 283296927,
+      "distinct": 283296927,
+      "duplicates": 0
+    }
+  },
+  "disk": {
+    "100m": {
+      "raw_chi_bytes": 237730776,
+      "phase1_chi_bytes": 28094265,
+      "chunk_chi_bytes": 28095643,
+      "saved_bytes": 209635133,
+      "ratio": 8.461,
+      "chunks": 463,
+      "phase1_chunks": 463,
+      "work_tree_default": 446635920,
+      "work_tree_oe_raw": 446639521,
+      "work_tree_oe_chunk": 237009427,
+      "work_tree_chunk_only": 237003750
+    },
+    "1g": {
+      "raw_chi_bytes": 2266375416,
+      "phase1_chi_bytes": 368776197,
+      "chunk_chi_bytes": 368794637,
+      "saved_bytes": 1897580779,
+      "ratio": 6.145,
+      "chunks": 4401,
+      "phase1_chunks": 4400,
+      "work_tree_default": 4277988175,
+      "work_tree_oe_chunk": 2380474406
+    }
+  },
+  "artifacts_identical": [
+    "fragment",
+    "tail",
+    "chi_carry",
+    "writer_carry",
+    "wires",
+    "trailer",
+    "index",
+    "m5"
+  ],
+  "chunk_byte_identity": {
+    "100m_oe_chunk_vs_default_canonical_convert": "16/16",
+    "1g_oe_chunk_vs_default_canonical_convert": "142/142",
+    "100m_chunk_only_runtime_vs_oe_chunk": "16/16"
+  },
+  "writer_split": {
+    "100m": {
+      "events": 38647521,
+      "ordinary": 29714597,
+      "deferred": 1745,
+      "finish": 5,
+      "total": 29716347,
+      "ranges": 16,
+      "chunk_merge_lines": 16,
+      "adopted_existing_ranges": 0
+    },
+    "1g": {
+      "events": 368036627,
+      "ordinary": 283282522,
+      "deferred": 14405,
+      "finish": 0,
+      "total": 283296927,
+      "ranges": 142,
+      "chunk_merge_lines": 142,
+      "adopted_existing_ranges": 0
+    }
+  },
+  "chunk_merge": {
+    "100m": {
+      "phase1_raw_equal_unique_all_ranges": true,
+      "windows": 1024,
+      "max_active": 16,
+      "max_block_bytes": 8192,
+      "cursor_buffer_credit_bytes": 16777216,
+      "budget_bytes": 1006632960,
+      "reader_fds": 16
+    },
+    "1g": {
+      "phase1_raw_equal_unique_all_ranges": true,
+      "windows": 9088,
+      "max_active": 142,
+      "max_block_bytes": 8192,
+      "cursor_buffer_credit_bytes": 148897792,
+      "budget_bytes": 1006632960,
+      "reader_fds": 142
+    }
+  },
+  "group_hash_bytes": {
+    "100m_default": 338853229,
+    "100m_oe_chunk": 129218096,
+    "1g_default": 3226866476,
+    "1g_oe_chunk": 1329285697
+  },
+  "contracts": {
+    "journal": "xsa-range-fragment-v4",
+    "writer_mode": "chi-only",
+    "tail_contract": "xsa-range-tail-v2",
+    "group_artifact": false,
+    "spool_files": false,
+    "temp_files": false
+  },
+  "gate_isolation": {
+    "default_binary_no_compile_gates_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "all_flags_binary_runtime_gates_off_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "all_flags_binary_one_expansion_only_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "all_flags_binary_chunk_only_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "default_runtime_silence": "no ONE_EXPANSION_*, XSA_FINISH_CHI_CHUNKS, XSA_CHI_CHUNK_MERGE, XSA_CHI_CHUNKS_LAYOUT lines",
+    "one_expansion_only_silence": "no ONE_EXPANSION_CHUNK_MERGE, XSA_FINISH_CHI_CHUNKS, XSA_CHI_CHUNK_MERGE, XSA_CHI_CHUNKS_LAYOUT lines",
+    "chunk_only_silence": "no ONE_EXPANSION_* lines; XSA_CHI_CHUNK_MERGE present"
+  },
+  "unit_selftest": {
+    "roundtrips": 108,
+    "determinism": 136,
+    "queries": 2400,
+    "refusals": 22,
+    "pool_fd_bound": 3,
+    "zero_witness": true,
+    "union": true,
+    "cursor_windows": 38025,
+    "cursor_merges": 7060,
+    "append_merges": 6,
+    "append_determinism": 4
+  },
+  "refusals": {
+    "merge_duplicate_sealed": "chi chunk sealed fragment carries duplicate multiplicities and cannot be merged exactly (<path>)",
+    "merge_corrupt_sealed": "chi chunk checksum mismatch (chunk 0; <path>)",
+    "merge_extra_range": "chi chunk witness position out of corpus extent",
+    "merge_same_path": "chi chunk merge output must differ from sealed input",
+    "assembly_corrupt_chunk": "BOUNDARY_LAB_FATAL: chi chunk checksum mismatch (chunk 0; <path>)",
+    "resume_corrupt_size": "range-fragment resume refused: group 0 chi <path> truncated/size changed (journal 1975976, disk 1975977)",
+    "resume_corrupt_sha": "range-fragment resume refused: group 0 chi <path> SHA-256 changed",
+    "resume_after_restore": "RANGE_FRAG_ADOPT groups count=16 (validated)"
+  },
+  "lean": {
+    "module": "ChiWitnessAppend",
+    "theorems": [
+      "count_le_one_of_nodup",
+      "count_eq_indicator_of_nodup",
+      "merge_count",
+      "merge_raw_length",
+      "merge_mem_iff"
+    ],
+    "axioms": ["propext", "Classical.choice", "Quot.sound"],
+    "mathlib": false,
+    "sorry": false
+  },
+  "remaining_gaps": [
+    "A duplicate-bearing sealed phase-1 chunk fragment cannot be merged exactly: the immutable chunk index stores only aggregate per-chunk raw counts and a sorted-raw checksum, not per-value multiplicities. The merge API refuses by name; measured 100 MB and 1 GB phase-1 ordinary fragments are duplicate-free (raw_count == unique_count every range), so the combined path is exact at both scales.",
+    "Legacy xsa_finish --assemble remains chunk-native for the union, but its existing replay contract still writes per-range raw u64 replay parts for write_chi/for_each_sorted (W16 gap unchanged).",
+    "Assembly validates header/index geometry, every chunk payload checksum and the body checksum plus decoded cursor structure; the merged output unique checksum is verified by Reader::verify_full in the merge API and canonical convert in the gate, not re-decoded a third time in assembly.",
+    "Non-sorted bucket path remains chunk-aware through place_witnesses and was not benchmarked at 1 GB/100 GB.",
+    "Journal v4 keeps no chi-format field; resume verifies chunk artifact SHA-256 and mixed raw/chunk directories are refused by the chunk reader magic/version at assembly, not by a journal field (W16 gap unchanged).",
+    "Per-value multiplicities are not stored (per-chunk raw count + sorted-raw checksum only); exact per-position multiplicity queries need run-length chunks.",
+    "Writer spill files remain unlinked raw u64 runs at Pile scale.",
+    "No 100 GB/Pile run; the 45-55 GB chi budget remains a projection from 100 MB/1 GB measurements.",
+    "Per-chunk/header/index checksums remain 64-bit FNV; journal SHA-256 covers the published artifact.",
+    "build_pfp.py passes with the default/all-flags default-runtime binary; the combined one-expansion+chunk runtime is exercised through the range-native fragments route. The legacy opt-out branch inside build_pfp refuses under ONE_EXPANSION_PROTOTYPE=1 because one-expansion requires a private chi-only group writer (pre-existing gate scope)."
+  ],
+  "changed_files": [
+    "xsa/runtime/bit6/chi_witness_chunks.hpp",
+    "xsa/runtime/bit6/one_expansion_capsule.hpp",
+    "xsa/runtime/pfp/range_fragment.cpp",
+    "xsa/tests/chi_witness_chunks_test.cpp",
+    "xsa/tests/one_expansion_chunk_gate.py",
+    "lean/ChiWitnessAppend.lean",
+    "lean/lakefile.lean",
+    "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/one-expansion-chunk-merge/"
+  ]
+}

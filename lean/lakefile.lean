@@ -58,3 +58,6 @@ lean_lib ChiWitnessChunks
 
 -- Compressed chi chunk window-projection and merge-disjointness invariants.
 lean_lib ChiWitnessMerge
+
+-- Compressed chi sealed-fragment append raw-multiplicity invariants.
+lean_lib ChiWitnessAppend

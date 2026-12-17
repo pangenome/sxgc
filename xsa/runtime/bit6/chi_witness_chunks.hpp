@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
@@ -1321,6 +1322,128 @@ inline uint64_t merge_windows(std::vector<WindowCursor>& cursors, Emit&& emit) {
         }
     }
     return emitted;
+}
+
+// Result of appending/merging extra raw witnesses into a sealed chunk file.
+struct MergeResult {
+    uint64_t raw_count = 0;
+    uint64_t unique_count = 0;
+    uint64_t chunk_count = 0;
+    uint64_t extra_count = 0;
+    uint64_t body_bytes = 0;
+    uint64_t bytes = 0;
+    bool adopted_existing = false;
+};
+
+// Flow the unique values of a sealed chunk fragment and a caller-supplied
+// witness stream into a new canonical chunk file at `out_path` (which must
+// differ from `sealed_path`).  The sealed fragment must be duplicate-free
+// (`raw_count == unique_count`): the immutable chunk index stores only the
+// aggregate per-chunk raw count and the sorted-raw checksum, not per-value
+// multiplicities, so a duplicate-bearing sealed fragment cannot be merged
+// exactly when new values interleave.  Extra values may repeat each other or
+// repeat sealed values; each occurrence is added, so raw_count and the sorted
+// raw checksum remain exact.  Canonical chunk boundaries depend only on the
+// sorted unique sequence and config, so the output bytes equal a single
+// Writer over the combined raw multiset, independent of the phase split.
+// `feed_extras` is invoked once with a callable `emit(uint64_t)` and may feed
+// several bounded batches without materialising a corpus-sized vector.
+template <class FeedExtras>
+inline MergeResult merge_sealed_with_extras(const std::string& sealed_path,
+                                            const std::string& out_path,
+                                            uint64_t corpus_n,
+                                            FeedExtras&& feed_extras,
+                                            WriterConfig cfg = WriterConfig()) {
+    if (sealed_path == out_path)
+        fail("merge output must differ from sealed input");
+    Reader rd(sealed_path);
+    const auto& m = rd.meta();
+    if (m.corpus_n != corpus_n) fail("merge corpus extent mismatch (" + sealed_path + ")");
+    if (m.raw_count != m.unique_count)
+        fail("sealed fragment carries duplicate multiplicities and cannot be merged exactly (" +
+             sealed_path + ")");
+    uint64_t extra_count = 0;
+    {
+        Writer w(out_path, corpus_n, cfg);
+        rd.for_each([&](uint64_t v) { w.add(v); });
+        feed_extras([&](uint64_t v) { w.add(v); ++extra_count; });
+        w.finish();
+    }
+    Reader out(out_path);
+    const auto& om = out.meta();
+    if (om.corpus_n != corpus_n) fail("merged chunk corpus extent mismatch (" + out_path + ")");
+    if (om.raw_count != m.raw_count + extra_count)
+        fail("merged chunk raw count mismatch (" + out_path + ")");
+    out.verify_full();
+    MergeResult r;
+    r.raw_count = om.raw_count;
+    r.unique_count = om.unique_count;
+    r.chunk_count = om.chunk_count;
+    r.extra_count = extra_count;
+    r.body_bytes = om.body_bytes;
+    r.bytes = file_bytes(out_path);
+    return r;
+}
+
+// Convenience wrapper over a bounded extra witness vector.
+inline MergeResult merge_sealed_with_values(const std::string& sealed_path,
+                                            const std::string& out_path,
+                                            uint64_t corpus_n,
+                                            const std::vector<uint64_t>& extras,
+                                            WriterConfig cfg = WriterConfig()) {
+    return merge_sealed_with_extras(
+        sealed_path, out_path, corpus_n,
+        [&](auto&& emit) { for (uint64_t v : extras) emit(v); }, cfg);
+}
+
+// Atomically adopt the merged/verified canonical chunk file at `sealed_path`:
+// an empty extra set verifies the sealed fragment in place (preserving any
+// duplicate-bearing raw multiset and the zero-witness representation) without
+// rewriting it; a non-empty extra set writes a canonical file to a sibling
+// temporary, verifies it, and renames it over `sealed_path` (the sealed input
+// is never reopened with O_TRUNC).  On any refusal the temporary is removed.
+inline MergeResult merge_sealed_chunk_atomic(const std::string& sealed_path,
+                                             uint64_t corpus_n,
+                                             const std::vector<uint64_t>& extras,
+                                             WriterConfig cfg = WriterConfig()) {
+    if (extras.empty()) {
+        Reader rd(sealed_path);
+        const auto& m = rd.meta();
+        if (m.corpus_n != corpus_n)
+            fail("merge corpus extent mismatch (" + sealed_path + ")");
+        rd.verify_full();
+        MergeResult r;
+        r.raw_count = m.raw_count;
+        r.unique_count = m.unique_count;
+        r.chunk_count = m.chunk_count;
+        r.body_bytes = m.body_bytes;
+        r.bytes = file_bytes(sealed_path);
+        r.adopted_existing = true;
+        return r;
+    }
+    {
+        Reader rd(sealed_path);
+        const auto& m = rd.meta();
+        if (m.corpus_n != corpus_n)
+            fail("merge corpus extent mismatch (" + sealed_path + ")");
+        if (m.raw_count != m.unique_count)
+            fail("sealed fragment carries duplicate multiplicities and cannot be merged exactly (" +
+                 sealed_path + ")");
+    }
+    const std::string tmp = sealed_path + ".merge-tmp";
+    ::unlink(tmp.c_str());
+    struct TempGuard {
+        std::string path;
+        bool armed = true;
+        ~TempGuard() { if (armed) ::unlink(path.c_str()); }
+    } guard{tmp};
+    MergeResult r = merge_sealed_with_values(sealed_path, tmp, corpus_n, extras, cfg);
+    if (::rename(tmp.c_str(), sealed_path.c_str()) != 0)
+        fail("adopt merged chunk fragment (" + sealed_path +
+             "): " + std::strerror(errno));
+    guard.armed = false;
+    r.bytes = file_bytes(sealed_path);
+    return r;
 }
 
 // Bounded multi-reader FD cache: at most `max_open` chi chunk files stay open.

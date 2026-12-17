@@ -387,6 +387,230 @@ static void selftest(const std::string& dir) {
             }
         }
     }
+    // sealed chunk append/merge: duplicates, overlap, zero-witness, multiple
+    // deferred batches, phase-split determinism, refusals, cursor/merge reuse
+    size_t append_merges = 0, append_determinism = 0;
+    {
+        const u64 n = 20000;
+        rng_state = 0xfeedbeef1234ULL;
+        std::vector<u64> sealed_vals;
+        std::vector<u8> seen(n, 0);
+        for (size_t i = 0; i < 4000; ++i) {
+            const u64 r = rng() % 100;
+            const u64 v = r < 10 ? 0 : r < 20 ? n - 1 : r < 60 ? rng() % 128 : rng() % n;
+            if (!seen[size_t(v)]) { seen[size_t(v)] = 1; sealed_vals.push_back(v); }
+        }
+        std::vector<u64> batch1, batch2;
+        for (size_t i = 0; i < 700; ++i) {
+            const u64 v = (i % 5 == 0 && !sealed_vals.empty())
+                ? sealed_vals[i % sealed_vals.size()] : rng() % n;
+            batch1.push_back(v);
+            if (i % 3 == 0) batch1.push_back(v);  // duplicates within one batch
+        }
+        for (size_t i = 0; i < 500; ++i) {
+            const u64 v = (i % 4 == 0 && !sealed_vals.empty())
+                ? sealed_vals[(i * 7) % sealed_vals.size()] : rng() % n;
+            batch2.push_back(v);
+            if (i % 5 == 0) batch2.push_back(v);
+        }
+        std::vector<u64> all = sealed_vals;
+        all.insert(all.end(), batch1.begin(), batch1.end());
+        all.insert(all.end(), batch2.begin(), batch2.end());
+        const std::string raw_all = dir + "/merge-all.raw";
+        write_raw(raw_all, all);
+        const auto expect = unique_sorted(all);
+        for (u64 cv : {u64(1), u64(7), u64(37), u64(100000)}) {
+            WriterConfig cfg;
+            cfg.chunk_values = cv;
+            cfg.buffer_values = 19;
+            cfg.max_open_runs = 3;
+            const std::string canonical = dir + "/merge-canonical.chi";
+            {
+                Writer w(canonical, n, cfg);
+                for (size_t i = all.size(); i-- > 0;) w.add(all[i]);  // order independent
+                w.finish();
+            }
+            const std::string sealed = dir + "/merge-sealed.chi";
+            {
+                Writer w(sealed, n, cfg);
+                for (size_t i = sealed_vals.size(); i-- > 0;) w.add(sealed_vals[i]);
+                w.finish();
+            }
+            const std::string streamed = dir + "/merge-streamed.chi";
+            const auto sr = chi_chunks::merge_sealed_with_extras(sealed, streamed, n,
+                [&](auto&& emit) {
+                    for (u64 v : batch1) emit(v);
+                    for (u64 v : batch2) emit(v);
+                }, cfg);
+            require(read_bytes(streamed) == read_bytes(canonical),
+                    "stream merge differs from single-phase canonical bytes");
+            require(sr.raw_count == all.size() &&
+                    sr.extra_count == batch1.size() + batch2.size(),
+                    "stream merge counts");
+            Reader srd(streamed);
+            srd.verify_against_raw(raw_all, all.size() * 8);
+            std::vector<u64> extras = batch1;
+            extras.insert(extras.end(), batch2.begin(), batch2.end());
+            const std::string atomic = dir + "/merge-atomic.chi";
+            {
+                Writer w(atomic, n, cfg);
+                for (u64 v : sealed_vals) w.add(v);
+                w.finish();
+            }
+            const auto ar = chi_chunks::merge_sealed_chunk_atomic(atomic, n, extras, cfg);
+            require(read_bytes(atomic) == read_bytes(canonical),
+                    "atomic merge differs from single-phase canonical bytes");
+            require(!ar.adopted_existing && ar.raw_count == all.size() &&
+                    ar.extra_count == extras.size(), "atomic merge result");
+            require(!fs::exists(atomic + ".merge-tmp"), "merge temp left behind");
+            Reader ard(atomic);
+            ard.verify_full();
+            ard.verify_against_raw(raw_all, all.size() * 8);
+            const auto loc = chi_chunks::locate_chunks(ard, 0, n);
+            chi_chunks::CursorConfig ccfg;
+            ccfg.block_bytes = 13;
+            chi_chunks::WindowCursor cur(ard, 0, n, loc.first, loc.second, ccfg);
+            std::vector<u64> got;
+            u64 v = 0;
+            while (cur.next(v)) got.push_back(v);
+            require(got == expect, "merged cursor sequence");
+            ++append_determinism;
+            ++append_merges;
+        }
+        // zero-witness sealed + empty extras adopts; + non-empty becomes canonical
+        {
+            WriterConfig cfg;
+            cfg.chunk_values = 11;
+            cfg.buffer_values = 5;
+            cfg.max_open_runs = 2;
+            const std::string zero = dir + "/merge-zero.chi";
+            {
+                Writer w(zero, n, cfg);
+                w.finish();
+            }
+            const auto adopt = chi_chunks::merge_sealed_chunk_atomic(zero, n, {}, cfg);
+            require(adopt.adopted_existing && adopt.raw_count == 0 &&
+                    adopt.unique_count == 0 && adopt.chunk_count == 0 &&
+                    adopt.bytes == chi_chunks::HEADER_BYTES,
+                    "zero-witness empty merge adoption");
+            Reader zrd(zero);
+            require(zrd.meta().zero_witness, "zero-witness preserved");
+            const std::vector<u64> extras{7, 3, 7, 0, n - 1};
+            const auto zm = chi_chunks::merge_sealed_chunk_atomic(zero, n, extras, cfg);
+            require(!zm.adopted_existing && zm.raw_count == extras.size() &&
+                    zm.unique_count == 4, "zero-witness merge result");
+            Reader mrd(zero);
+            mrd.verify_full();
+            const std::string raw = dir + "/merge-zero.raw";
+            write_raw(raw, extras);
+            mrd.verify_against_raw(raw, extras.size() * 8);
+            const std::string canon = dir + "/merge-zero-canon.chi";
+            {
+                Writer w(canon, n, cfg);
+                for (u64 x : extras) w.add(x);
+                w.finish();
+            }
+            require(read_bytes(zero) == read_bytes(canon),
+                    "zero-witness merge canonical bytes");
+            ++append_merges;
+        }
+        // sequential duplicate-free batch merges + merge refusals
+        {
+            WriterConfig cfg;
+            cfg.chunk_values = 23;
+            cfg.buffer_values = 17;
+            cfg.max_open_runs = 2;
+            const std::string p = dir + "/merge-seq.chi";
+            const std::vector<u64> o{5, 100, 1000, 5000, 19999};
+            const std::vector<u64> b1{1, 2, 3, 4};
+            const std::vector<u64> b2{4, 100, 7, 7, 9};
+            {
+                Writer w(p, n, cfg);
+                for (u64 x : o) w.add(x);
+                w.finish();
+            }
+            const auto r1 = chi_chunks::merge_sealed_chunk_atomic(p, n, b1, cfg);
+            require(r1.raw_count == o.size() + b1.size() && !r1.adopted_existing,
+                    "sequential batch 1");
+            require(!fs::exists(p + ".merge-tmp"), "sequential temp");
+            const auto r2 = chi_chunks::merge_sealed_chunk_atomic(p, n, b2, cfg);
+            require(r2.raw_count == o.size() + b1.size() + b2.size(), "sequential batch 2");
+            std::vector<u64> all = o;
+            all.insert(all.end(), b1.begin(), b1.end());
+            all.insert(all.end(), b2.begin(), b2.end());
+            const std::string canon = dir + "/merge-seq-canon.chi";
+            {
+                Writer w(canon, n, cfg);
+                for (u64 x : all) w.add(x);
+                w.finish();
+            }
+            require(read_bytes(p) == read_bytes(canon), "sequential merge canonical bytes");
+            Reader rd(p);
+            rd.verify_full();
+            const std::string raw = dir + "/merge-seq.raw";
+            write_raw(raw, all);
+            rd.verify_against_raw(raw, all.size() * 8);
+            ++append_merges;
+            // refusal: a duplicate-bearing sealed fragment cannot merge another batch
+            const std::string dup = dir + "/merge-dup.chi";
+            {
+                Writer w(dup, n, cfg);
+                w.add(5); w.add(5); w.add(9);
+                w.finish();
+            }
+            const auto dup_bytes = read_bytes(dup);
+            const std::string dmsg = refusal([&] {
+                chi_chunks::merge_sealed_chunk_atomic(dup, n, {7}, cfg);
+            }, "duplicate multiplicities");
+            std::printf("REFUSAL_PASS case=merge-duplicate-sealed message=%s\n", dmsg.c_str());
+            ++refusals;
+            require(read_bytes(dup) == dup_bytes, "duplicate sealed changed on refusal");
+            require(!fs::exists(dup + ".merge-tmp"), "duplicate refusal left temp");
+            const auto da = chi_chunks::merge_sealed_chunk_atomic(dup, n, {}, cfg);
+            require(da.adopted_existing && da.raw_count == 3 && da.unique_count == 2,
+                    "duplicate sealed adoption");
+            require(read_bytes(dup) == dup_bytes, "duplicate sealed adoption changed bytes");
+            // refusal: corrupted sealed payload, original bytes intact, no temp
+            const std::string good = dir + "/merge-corrupt.chi";
+            {
+                Writer w(good, n, cfg);
+                for (u64 x : o) w.add(x);
+                for (u64 x : b1) w.add(x);
+                w.finish();
+            }
+            auto bad = read_bytes(good);
+            bad[chi_chunks::HEADER_BYTES] ^= 1;
+            write_bytes(good, bad);
+            const std::string cmsg = refusal([&] {
+                chi_chunks::merge_sealed_chunk_atomic(good, n, {7}, cfg);
+            }, "checksum mismatch");
+            std::printf("REFUSAL_PASS case=merge-corrupt-sealed message=%s\n", cmsg.c_str());
+            ++refusals;
+            require(read_bytes(good) == bad, "corrupt sealed rewritten on refusal");
+            require(!fs::exists(good + ".merge-tmp"), "corrupt refusal left temp");
+            // refusal: extra value out of corpus extent, no temp
+            const std::string range = dir + "/merge-range.chi";
+            {
+                Writer w(range, n, cfg);
+                w.add(5); w.finish();
+            }
+            const auto rbytes = read_bytes(range);
+            const std::string omsg = refusal([&] {
+                chi_chunks::merge_sealed_chunk_atomic(range, n, {n}, cfg);
+            }, "out of corpus extent");
+            std::printf("REFUSAL_PASS case=merge-extra-range message=%s\n", omsg.c_str());
+            ++refusals;
+            require(read_bytes(range) == rbytes, "range refusal changed sealed");
+            require(!fs::exists(range + ".merge-tmp"), "range refusal left temp");
+            // refusal: core output path must differ from sealed input
+            const std::string smsg = refusal([&] {
+                chi_chunks::merge_sealed_with_values(range, range, n, {1}, cfg);
+            }, "must differ from sealed input");
+            std::printf("REFUSAL_PASS case=merge-same-path message=%s\n", smsg.c_str());
+            ++refusals;
+            require(read_bytes(range) == rbytes, "same-path refusal changed sealed");
+        }
+    }
     // bounded reader FD cache
     {
         ReaderPool pool(3);
@@ -572,9 +796,10 @@ static void selftest(const std::string& dir) {
     }
     std::printf("CHI_CHUNKS_SELFTEST_PASS roundtrips=%zu determinism=%zu queries=%zu "
                 "refusals=%zu pool_fd_bound=3 zero_witness=1 union=1 "
-                "cursor_windows=%zu cursor_merges=%zu\n",
+                "cursor_windows=%zu cursor_merges=%zu append_merges=%zu "
+                "append_determinism=%zu\n",
                 roundtrips, determinism, query_checks, refusals, cursor_windows,
-                cursor_merges);
+                cursor_merges, append_merges, append_determinism);
 }
 
 static int convert_main(const std::string& raw_path, const std::string& out_path, u64 n) {
