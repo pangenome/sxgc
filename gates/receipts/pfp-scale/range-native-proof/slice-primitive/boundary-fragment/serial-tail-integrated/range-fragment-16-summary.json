@@ -1,0 +1,188 @@
+{
+  "result": "pass",
+  "expected_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+  "expected_bytes": 91598584,
+  "groups": 16,
+  "checks": [
+    {
+      "check": "plan-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-trailing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "plan-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-0-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-8-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-8-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-8-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-15-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-15-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "wires-15-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "carry-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "fullcarry-0-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "carry-15-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "fullcarry-15-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "ranges-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-fragment-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-fragment-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "group-chi-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-writer-mode-changed",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-writer-mode-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "writer-mode-changed",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "trailer-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "index-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "index-missing",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-v1",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "journal-v2",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-corrupt",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-truncated",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-unrecorded",
+      "refused": true,
+      "path_named": true
+    },
+    {
+      "check": "groups-log-missing",
+      "refused": true,
+      "path_named": true
+    }
+  ]
+}

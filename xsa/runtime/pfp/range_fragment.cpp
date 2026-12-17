@@ -5758,6 +5758,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         });
         std::atomic<size_t> next_os{0};
         std::vector<std::exception_ptr> errors(nlanes);
+        std::vector<u64> lane_oversize(nlanes, 0);
         std::vector<SliceWork> lane_work(nlanes);
         std::vector<std::thread> pool;
         for (u64 t = 0; t < nlanes; ++t) {
@@ -5775,13 +5776,15 @@ static std::vector<bool> wires_and_replay_with_engine(
                             (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
                             now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
                         scanned[size_t(g)] = 1;
-                        ++oversize_count;
+                        ++lane_oversize[t];
                     }
                 } catch (...) { errors[t] = std::current_exception(); }
             });
         }
         for (auto& th : pool) th.join();
         for (const auto& ex : errors) if (ex) std::rethrow_exception(ex);
+        for (u64 c : lane_oversize) oversize_count += c;
+        check(oversize_count == oversize_ids.size(), "oversize scan accounting");
         for (const auto& w : lane_work) pass1_work.add(w);
         ++batches; ++oversize_batches;
     }

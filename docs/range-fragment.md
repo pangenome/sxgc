@@ -131,22 +131,34 @@ Work lives in `WORK/range-fragment/` (under the ordinary build's
   unchanged and still writes the full group container; range-native journals
   record and verify only the chi-only outputs.
 - `trailer` — balanced `range-fold` of the context tails.
-- `journal.json` — format `xsa-range-fragment-v2` identity and SHA-256/size
-  records for every stage/artifact, with `writer_mode: chi-only` recorded at the
-  journal and each group record.  Resume refuses a missing or changed
-  `writer_mode` by name; a chi-only journal never references a `group` artifact,
-  and a journal that claims one is refused rather than ignoring a missing file.
+- `journal.json` — format `xsa-range-fragment-v3` identity and SHA-256/size
+  records for the plan, Wires, trailer and index stages, with
+  `writer_mode: chi-only` and a `groups` committed count/digest summary.
+  Legacy `xsa-range-fragment-v1` and `xsa-range-fragment-v2` journals (the
+  first full-writer schema and the incompatible W3/W2 v2 schemas) are refused
+  as incompatible by name rather than silently adopted.  Resume also refuses a
+  missing or changed journal `writer_mode` by name.
+- `groups.ndjson` — append-only per-range group record log
+  (`xsa-range-fragment-group-log-v1`): each line is `{"g","digest","record"}`
+  where the record has `writer_mode: chi-only`, the real outputs (`fragment`,
+  `chi`, `tail`, `chi_carry`) and the plan/Wires basis digests.  No `group`
+  entry is written; a record that claims one is refused.  Records are appended
+  in batches of 32 ranges with one append and `fsync` per batch, and the
+  journal's committed count/digest binds the full set; there is no
+  per-group JSON array in the journal.
 - `index` — published container, verified against the expected pin before
   rename (the outer build journals its own emit receipt around it).
 
-Resume re-hashes every journaled artifact before adoption.  A corrupt,
-truncated, or missing plan, Wires file, compact/full carry, ranges file,
-fragment, group, trailer or index is refused by name and no producer is run.
-An unjournaled stage may execute; an unjournaled file is never adopted.
-Fresh mode refuses a non-empty `WORK/range-fragment/`.  On a completed outer
-build the ordinary build's emit receipt is the durability unit for the
-published container; the range-fragment journal remains the refusal/adoption
-contract when the outer emit receipt is absent or a column-mode gate is rerun.
+Resume re-hashes every journaled artifact before adoption using a bounded
+worker pool (at most 8 threads) for the group files.  A corrupt, truncated,
+duplicated, unrecorded or missing group log, and a corrupt, truncated or
+missing plan, Wires file, compact/full carry, ranges file, fragment, chi, tail,
+chi-carry, trailer or index is refused by name and no producer is run.  An
+unjournaled stage may execute; an unjournaled file is never adopted.  Fresh
+mode refuses a non-empty `WORK/range-fragment/`.  On a completed outer build
+the ordinary build's emit receipt is the durability unit for the published
+container; the range-fragment journal remains the refusal/adoption contract
+when the outer emit receipt is absent or a column-mode gate is rerun.
 
 ## One Route build
 
@@ -163,6 +175,16 @@ avoids serializing Route state across processes (which would require persisting
 the View's scratch mappings and posting payload) while keeping one public
 `xsa build` surface, compiled helpers only, bounded RAM, and the existing
 journal/adoption semantics.
+
+After the helper exits, the coordinator hashes the per-range group files with
+at most 8 worker threads and appends one group-log batch per 32 ranges; it
+never rewrites the full JSON journal per group.  `RANGE_FRAG_HELPER_EXIT`
+records helper session/exit timing and `RANGE_FRAG_COORDINATOR` records
+`helper_exit_s`, `group_hash_wall_s`, `group_hash_workers`,
+`group_commit_wall_s`, `group_verify_wall_s`, `journal_writes`/`journal_bytes`
+(plus the JSON/group-log split), `fold_wall_s`, `assemble_wall_s`,
+`hash_wall_s`, `post_helper_tail_s` and `total_wall_s` (suppressed by
+`--range-native-quiet`, which ordinary default builds pass).
 
 The boundary-protocol ranges may cut inside a run and off the m1 1024-run grid;
 the fragment assembler rebuilds canonical m1/m11/m12/m13, and the private
@@ -185,7 +207,8 @@ Every range's `context.stderr` records `SIDEBAND_TIME` and `text_at_calls=0`.
 
 - `python3 xsa/tests/range_fragment.py xsa/target/release/xsa` — exact 100 MB
   column-mode build plus corruption/missing/adoption checks for plan, Wires,
-  carries, ranges, fragments, groups and journal.
+  carries, ranges, fragments, chi/writer-mode, group log and journal version;
+  validated resume rewrites neither `journal.json` nor `groups.ndjson`.
 - `python3 xsa/tests/range_fragment_cancel.py xsa/target/release/xsa` — killing
   the range helper terminates xsa and reaps every context/writer descendant.
 - `python3 xsa/tests/build_pfp.py xsa/target/release/xsa` — ordinary
