@@ -1,10 +1,12 @@
 # SXGC build parallelism workstream
 
-**Status:** M1 and M2 accepted. One workstream: make the one `xsa build`
-range-native path Pile-ready in parallelism and memory. Non-SXGC DMs route to
-the Emender liaison worker and do not become implementation work. Architecture B
-(tokenizer sidecar/token-space view) is the current operator focus; M2 is
-merged and its full 10 GB pipeline rerun is optional confirmation.
+**Status:** M1 and M2 accepted; default-route promotion merged. One workstream:
+make the one `xsa build` range-native path Pile-ready in parallelism and memory.
+Ordinary `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX` now defaults to PFP
+and the compiled boundary-fragment range-native executor, with no `--pfp` or
+env gate; legacy controls remain explicit/fallback only. Architecture B
+(tokenizer sidecar/token-space view) is merged separately. M3 (duplicate row
+work/occupancy) is next. Non-SXGC DMs route to the Emender liaison worker.
 
 ## Baseline (main 53716152)
 
@@ -50,9 +52,11 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
    vectors. Full 10 GB three-stage pipeline not rerun in M2; stage exact and
    full 100 MB/1 GB gates pass. Receipt in
    `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.
-3. **M3 - collapse duplicate row work.** Reduce the two full ordering/row
-   expansion passes (Wires + replay) to the mathematically necessary state;
-   exact chi/context and no row spool; measure CPU/wall reduction.
+3. **M3 - collapse duplicate row work and raise occupancy.** Default route is
+   now PFP range-native (commit `60af1709`, default-route receipt): 100 MB
+   no-flag exact `ee8d83b1...` in 29.41 s (vs 107.06 s legacy opt-out); 1 GB
+   no-flag exact `5aa10bac...` in 355.59 s. M3 now attacks duplicate full
+   Wires+replay order/expand, range tail, and measured CPU/wall/occupancy.
 4. **M4 - bounded capacity and lane memory.** No corpus-proportional anonymous
    RAM or uncounted scratch; replace global planner-refinement cliff with
    slice/job capacity or parallel refinement; fixed per-lane margins.
