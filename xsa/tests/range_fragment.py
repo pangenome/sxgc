@@ -127,6 +127,15 @@ def main():
         for token in ("PFP_VIEW_PHASES ", "PFP_RADIX_PHASES ",
                       "RANGE_FRAG_PLAN_PHASES ", "RANGE_FRAG_SESSION_PHASES "):
             assert token in stages_text, token
+        plan_ph, = [line for line in stages_text.splitlines()
+                    if line.startswith("RANGE_FRAG_PLAN_PHASES ")]
+        plan_fields = dict(tok.split("=", 1) for tok in plan_ph.split()[1:])
+        for key in ("parallel_workers", "parallel_probes", "max_in_flight"):
+            assert key in plan_fields, (key, plan_ph)
+        if int(plan_fields["edge_peeks"]) > 0:
+            assert int(plan_fields["parallel_workers"]) == min(a.workers, int(plan_fields["edge_peeks"])), plan_ph
+            assert int(plan_fields["parallel_probes"]) == int(plan_fields["edge_peeks"]), plan_ph
+            assert 1 <= int(plan_fields["max_in_flight"]) <= int(plan_fields["parallel_workers"]), plan_ph
         assemble_log = (base / "logs" / "assemble.stderr").read_text()
         for token in ("BOUNDARY_CONCAT_PROFILE", "BOUNDARY_ASSEMBLE_PROFILE",
                       "CONTAINER_PROFILE", "XSA_CHI_UNION_SORTED",

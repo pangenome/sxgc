@@ -3019,6 +3019,8 @@ struct EdgeCache {
     std::vector<EdgeInfo> v;
     u64 scans = 0, rows = 0;
     u64 last_peeks = 0;
+    // Additive instrumentation for the parallel fast-edge last-span probes.
+    u64 last_span_workers = 0, last_span_probes = 0, last_span_max_in_flight = 0;
     u64 run_index_builds = 0, run_index_rows = 0, run_index_marks = 0, run_index_bytes = 0;
     explicit EdgeCache(rn::Engine& e_) : e(e_), v(e_.emit->plan.jobs.size()) {}
     EdgeInfo& get(u64 j) {
@@ -3093,6 +3095,69 @@ struct BoundaryPick {
     bool internal = false;
     std::shared_ptr<const finiteemit::SliceRunIndex> slice_index;
 };
+
+struct LastSpanPoolStats {
+    u64 workers = 0, probes = 0, max_in_flight = 0;
+};
+
+// Exact parallel boundary/seam last-span probes.  Each candidate cut is an
+// independent read-only Route/Planner posting visit; the result is stored in
+// its own candidate slot so the ordered reduction is just the caller's
+// index-order copy.  The pool is bounded by the engine worker width and the
+// number of cuts, and a failure cancels further claims before all workers join
+// and the first exception is rethrown.
+static LastSpanPoolStats probe_job_last_spans(
+        rn::Engine& e, const std::vector<BoundaryPick>& picks,
+        std::vector<finiteemit::Span>& last) {
+    LastSpanPoolStats stats;
+    const u64 n = picks.size();
+    if (!n) return stats;
+    const u64 want = std::max<u64>(1, u64(e.ix->team));
+    stats.workers = std::min<u64>(want, n);
+    std::atomic<u64> next{0}, in_flight{0}, probes{0}, max_in_flight{0};
+    std::atomic<bool> failed{false};
+    std::mutex err_mu;
+    std::exception_ptr first_error;
+    auto work = [&]() {
+        try {
+            for (;;) {
+                if (failed.load(std::memory_order_relaxed)) break;
+                const u64 i = next.fetch_add(1, std::memory_order_relaxed);
+                if (i >= n) break;
+                const u64 cur = in_flight.fetch_add(1, std::memory_order_relaxed) + 1;
+                u64 seen = max_in_flight.load(std::memory_order_relaxed);
+                while (seen < cur && !max_in_flight.compare_exchange_weak(
+                        seen, cur, std::memory_order_relaxed)) {}
+                try {
+                    last[size_t(i)] = scan_job_last_span(e, picks[size_t(i)].j - 1);
+                } catch (...) {
+                    in_flight.fetch_sub(1, std::memory_order_relaxed);
+                    throw;
+                }
+                in_flight.fetch_sub(1, std::memory_order_relaxed);
+                probes.fetch_add(1, std::memory_order_relaxed);
+            }
+        } catch (...) {
+            failed.store(true, std::memory_order_relaxed);
+            std::lock_guard<std::mutex> lock(err_mu);
+            if (!first_error) first_error = std::current_exception();
+        }
+    };
+    std::vector<std::thread> pool;
+    pool.reserve(size_t(stats.workers));
+    try {
+        for (u64 t = 0; t < stats.workers; ++t) pool.emplace_back(work);
+    } catch (...) {
+        failed.store(true, std::memory_order_relaxed);
+        for (auto& th : pool) th.join();
+        throw;
+    }
+    for (auto& th : pool) th.join();
+    if (first_error) std::rethrow_exception(first_error);
+    stats.probes = probes.load(std::memory_order_relaxed);
+    stats.max_in_flight = max_in_flight.load(std::memory_order_relaxed);
+    return stats;
+}
 
 static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
                                                    EdgeCache& cache, u64& search_jobs,
@@ -3221,12 +3286,12 @@ static std::vector<BoundaryPick> choose_boundaries(rn::Engine& e, u64 ranges,
     }
     if (fast_edges) {
         std::vector<finiteemit::Span> last(out.size());
-        const int threads = int(std::min<u64>(32, out.size()));
-#pragma omp parallel for num_threads(threads) schedule(static)
-        for (size_t i = 0; i < out.size(); ++i)
-            last[i] = scan_job_last_span(e, out[i].j - 1);
+        const LastSpanPoolStats ps = probe_job_last_spans(e, out, last);
         for (size_t i = 0; i < out.size(); ++i) out[i].prev_in = last[i];
         cache.last_peeks += out.size();
+        cache.last_span_workers = ps.workers;
+        cache.last_span_probes = ps.probes;
+        cache.last_span_max_in_flight = ps.max_in_flight;
     }
     search_jobs = cache.scans;
     return out;
@@ -5016,11 +5081,15 @@ static int integrate(const std::string& raw, const std::string& cols,
     st.boundary_s = now_s() - t_boundary;
     check(edges.scans == search_jobs, "edge accounting");
     std::fprintf(stderr,
-        "BOUNDARY_PLAN ranges=%llu jobs=%llu edge_jobs=%llu edge_rows=%llu target=%llu fast_edges=%d edge_peeks=%llu\n",
+        "BOUNDARY_PLAN ranges=%llu jobs=%llu edge_jobs=%llu edge_rows=%llu target=%llu fast_edges=%d edge_peeks=%llu "
+        "parallel_workers=%llu parallel_probes=%llu max_in_flight=%llu\n",
         (unsigned long long)range_count, (unsigned long long)st.jobs,
         (unsigned long long)st.edge_jobs, (unsigned long long)st.edge_rows,
         (unsigned long long)plan_target, int(fast_edges),
-        (unsigned long long)edges.last_peeks);
+        (unsigned long long)edges.last_peeks,
+        (unsigned long long)edges.last_span_workers,
+        (unsigned long long)edges.last_span_probes,
+        (unsigned long long)edges.last_span_max_in_flight);
     for (u64 g = 0; g < range_count; ++g)
         std::fprintf(stderr,
             "BOUNDARY_RANGE g=%llu jobs=[%llu,%llu) rows=[%llu,%llu) count=%llu prev_in=%d\n",
@@ -5706,13 +5775,17 @@ static void plan_with_engine(rn::Engine& e, u64 requested_ranges, u64 workers, u
     std::fprintf(stderr,
         "RANGE_FRAG_PLAN_PHASES plan_s=%.6f edge_jobs=%llu edge_rows=%llu edge_peeks=%llu "
         "slice_index_builds=%llu slice_index_rows=%llu slice_index_marks=%llu "
-        "slice_index_bytes=%llu jobs=%llu ranges=%llu requested=%llu target=%llu\n",
+        "slice_index_bytes=%llu jobs=%llu ranges=%llu requested=%llu target=%llu "
+        "parallel_workers=%llu parallel_probes=%llu max_in_flight=%llu\n",
         plan_s, (unsigned long long)edges.scans, (unsigned long long)edges.rows,
         (unsigned long long)edges.last_peeks, (unsigned long long)edges.run_index_builds,
         (unsigned long long)edges.run_index_rows, (unsigned long long)edges.run_index_marks,
         (unsigned long long)edges.run_index_bytes, (unsigned long long)jobs,
         (unsigned long long)ranges, (unsigned long long)requested_ranges,
-        (unsigned long long)target);
+        (unsigned long long)target,
+        (unsigned long long)edges.last_span_workers,
+        (unsigned long long)edges.last_span_probes,
+        (unsigned long long)edges.last_span_max_in_flight);
     std::fprintf(stderr, "RANGE_FRAG_PLAN n=%llu m=%llu jobs=%llu ranges=%llu requested=%llu target=%llu\n",
                  (unsigned long long)p.n, (unsigned long long)p.m,
                  (unsigned long long)p.jobs, (unsigned long long)p.ranges,

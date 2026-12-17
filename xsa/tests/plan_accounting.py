@@ -6,6 +6,7 @@ View/Route/planner/boundary phase counters.
 Usage: plan_accounting.py XSA [--raw RAW --map MAP --columns DIR]
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess as sp
@@ -13,6 +14,11 @@ import tempfile
 
 DEFAULT_INPUTS = "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs"
 DEFAULT_COLUMNS = "/tmp/range-summary-100m/columns"
+DEFAULT_RAW = Path(DEFAULT_INPUTS) / "raw"
+DEFAULT_MAP = Path(DEFAULT_INPUTS) / "map"
+DEFAULT_COLUMNS_PATH = Path(DEFAULT_COLUMNS)
+# Exact plan bytes for the default 100 MB fixture at the fixed test geometry.
+PLAN_SHA_100M = "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2"
 
 
 def fields(line):
@@ -27,9 +33,9 @@ def one(log, prefix):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("xsa", type=Path)
-    ap.add_argument("--raw", type=Path, default=Path(DEFAULT_INPUTS) / "raw")
-    ap.add_argument("--map", dest="docs_map", type=Path, default=Path(DEFAULT_INPUTS) / "map")
-    ap.add_argument("--columns", type=Path, default=Path(DEFAULT_COLUMNS))
+    ap.add_argument("--raw", type=Path, default=DEFAULT_RAW)
+    ap.add_argument("--map", dest="docs_map", type=Path, default=DEFAULT_MAP)
+    ap.add_argument("--columns", type=Path, default=DEFAULT_COLUMNS_PATH)
     ap.add_argument("--timeout", type=int, default=300)
     a = ap.parse_args()
     xsa = a.xsa.resolve()
@@ -83,11 +89,22 @@ def main():
         phases = one(stages, "RANGE_FRAG_PLAN_PHASES")
         assert plan_fields["jobs"] == phases["jobs"] and plan_fields["ranges"] == phases["ranges"]
         assert int(phases["ranges"]) == 16 and float(phases["plan_s"]) >= 0
+        assert int(phases["edge_peeks"]) == 15, phases
+        assert int(phases["parallel_workers"]) == 15, phases
+        assert int(phases["parallel_probes"]) == 15, phases
+        assert 1 <= int(phases["max_in_flight"]) <= int(phases["parallel_workers"]), phases
+        plan_sha = hashlib.sha256(plan.read_bytes()).hexdigest()
+        if a.raw == DEFAULT_RAW and a.docs_map == DEFAULT_MAP and a.columns == DEFAULT_COLUMNS_PATH:
+            assert plan_sha == PLAN_SHA_100M, (plan_sha, PLAN_SHA_100M)
         assert "RANGE_FRAG_SESSION_PHASES" in stages
         print(json.dumps({"plan_only": "pass", "jobs": int(plan_fields["jobs"]),
                           "ranges": int(plan_fields["ranges"]),
                           "final_bands": int(route["final_bands"]),
-                          "max_depth": int(route["max_depth"])}))
+                          "max_depth": int(route["max_depth"]),
+                          "plan_sha256": plan_sha,
+                          "parallel_workers": int(phases["parallel_workers"]),
+                          "parallel_probes": int(phases["parallel_probes"]),
+                          "max_in_flight": int(phases["max_in_flight"])}))
 
 
 if __name__ == "__main__":
