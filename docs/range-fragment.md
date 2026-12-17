@@ -18,8 +18,12 @@ bundle stage.
 For an ordinary default build the coordinator computes the range geometry from
 the corpus size and the requested workers/memory:
 
-- `groups = clamp(n / 6_250_000, 1, 64)`: the validated 100 MB shape is 16
-  ranges and corpora of 400 MB or more select 64.  The requested count is an
+- `groups = clamp(n / 6_250_000, 1, 512)`: the validated 100 MB shape is 16
+  ranges and corpora of 3.2 GB or more select 512; the helper still clamps the
+  count to the Route job count.  Finer ranges keep the range work-item tail
+  small under the lane batch schedule and let one range's ordered descriptor
+  slots fit a lane arena for the retained single-sort schedule.  The requested
+  count is an
   upper bound: the helper clamps it to the Route job count and records the
   actual count in the journal (`ranges`); the coordinator adopts that count.
   A tiny corpus therefore gets a one-range plan rather than an invalid request.
@@ -189,3 +193,43 @@ Assembly instrumentation is emitted in `logs/assemble.stderr`:
 the coordinator logs `RANGE_FRAG_ASSEMBLE_HASH bytes=… assemble_wall_s=…
 hash_wall_s=…` after hashing.  See
 `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m2-stream-assembly/`.
+
+## Retained single-sort schedule and exact-chi boundary (M3)
+
+The default range executor no longer sorts every job's descriptor slots twice.
+The `wires` command runs one retained schedule: a prefix batch of ranges is
+ordered once per job into each lane's existing slot arena (bounded by the
+lane's plan slots), the same row expansion feeds the local Wires summary, an
+incremental O(K) composer derives the exact carry for each range, and the range
+is replayed from those retained ordered slots (no second descriptor gather or
+radix sort).  Batch prefixes respect the aggregate lane-arena capacity; a range
+whose descriptors exceed one lane arena is left to the ordinary two-pass replay
+in the `run` command.  Cost-aware packing dispatches the largest expected
+ranges first within a batch.  The `run` command adopts ranges this session
+already produced and replays only missing ranges (for example after a resumed
+partial group set).
+
+Exact chi remains the fusion blocker: `SweepImpl` emits a witness when a
+per-symbol threshold raised at an earlier run boundary is later clamped below
+it, so the witness set depends on both the incoming 256-column carry state and
+the ordered per-run `(code, head, tail, top-LCP, interior-LCP)` sequence.  The
+fragment m1 payload carries only `(code, length)` and the compact range summary
+carries only the state transition, so neither can reconstruct chi; replaying
+chi from compact run records at 10 GB would be a 3.47B-record run spool, which
+the no-row-spool law forbids.  The range worker therefore still expands rows a
+second time for chi/fragment/context, but never re-sorts the descriptor slots
+and never writes a row/sideband/transport/runs file.  The proof probe is in
+`range_fragment selftest` (`BOUNDARY_CHI_CARRY_PROBE`) and the M3 receipt under
+`gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m3-single-pass/`.
+
+The finer 297-range 10 GB geometry also exposed a pre-existing boundary
+interior omission in `merge_local_runs`: the continued run's first local row
+LCP (`b.top`) must join `interior` (as the writer's `RunScanner` does).
+Fixing it restores exact chi parity (`duplicates=0`, raw=distinct
+2,676,925,006 on the 10 GB pin).
+
+Work counters are emitted in `RANGE_FRAG_WIRES` (`order_calls`, `order_desc`,
+`expand_rows`, `order_s`, `expand_s`) and `RANGE_FRAG_RETAIN`
+(`retained_ranges`, `nonretained_ranges`, `replayed`, `replay_order_calls`,
+`replay_order_desc`, `replay_expand_s`); `RANGE_FRAG_SCAN`/`RANGE_FRAG_RANGE`
+record each range's end time and wall for occupancy/tail accounting.
