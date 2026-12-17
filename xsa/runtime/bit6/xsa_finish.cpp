@@ -26,6 +26,9 @@
 #include "sxi_format.hpp"
 #include "finish_spool.h"
 #include "chi_witness_layout.hpp"
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+#include "chi_witness_chunks.hpp"
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2958,6 +2961,9 @@ struct WitnessBitmap {
     uint8_t* bits = nullptr;
     std::vector<uint64_t> delta;
     std::vector<uint64_t> pending;   // SPARSE_FILE's write buffer, flushed at 4096 positions
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    std::unique_ptr<chi_chunks::Writer> chunk_writer; // private compressed fragment writer
+#endif
     // Assembly-only sorted-run union: the readiness/encoding path is one
     // ordered merge, not a corpus-wide random bitmap or global bucket sort.
     bool single_pass = false;
@@ -2992,12 +2998,19 @@ struct WitnessBitmap {
     // global bucket index, and no second copy of the position set unless the
     // caller's external-memory fallback is selected.
     void build_sorted_union(const std::vector<std::string>& fragments, uint64_t placed) {
-        if (const auto chunk = chi_union_chunk_override()) {
-            ExternalChunkPlan plan = external_chunk_plan(placed, grant_hint);
-            plan.chunk_values = *chunk;
-            plan.source = "environment";
-            build_sorted_union_chunked(fragments, placed, plan, "XSA_CHI_UNION_CHUNK_VALUES");
-            return;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        const bool chunk_mode = chi_chunks::runtime_enabled();
+#else
+        const bool chunk_mode = false;
+#endif
+        if (!chunk_mode) {
+            if (const auto chunk = chi_union_chunk_override()) {
+                ExternalChunkPlan plan = external_chunk_plan(placed, grant_hint);
+                plan.chunk_values = *chunk;
+                plan.source = "environment";
+                build_sorted_union_chunked(fragments, placed, plan, "XSA_CHI_UNION_CHUNK_VALUES");
+                return;
+            }
         }
         struct Run { std::vector<uint64_t> values; };
         std::vector<Run> runs(fragments.size());
@@ -3007,6 +3020,14 @@ struct WitnessBitmap {
         for (size_t i = 0; i < fragments.size(); ++i) {
             workers.emplace_back([&, i] {
                 try {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+                    if (chunk_mode) {
+                        chi_chunks::Reader rd(fragments[i]);
+                        runs[i].values.reserve(size_t(rd.meta().unique_count));
+                        rd.for_each([&](uint64_t v) { runs[i].values.push_back(v); });
+                        return;
+                    }
+#endif
                     int fd = ::open(fragments[i].c_str(), O_RDONLY | O_CLOEXEC);
                     pf_check(fd >= 0, "open chi fragment " + fragments[i] + ": " + std::strerror(errno));
                     struct stat st {};
@@ -3516,6 +3537,13 @@ struct WitnessBitmap {
         : n(size), bytes(size / 8 + (size % 8 != 0)), path(file) {
         pf_check(shape == SPARSE_FILE, "a witness fragment is a sparse position array");
         sparse = true; bytes = 0; owns = false;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chi_chunks::runtime_enabled()) {
+            chunk_writer = std::make_unique<chi_chunks::Writer>(path, size);
+            journal();
+            return;
+        }
+#endif
         fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
         pf_check(fd >= 0, "create chi fragment " + path);
         pending.reserve(4096);
@@ -3538,6 +3566,9 @@ struct WitnessBitmap {
     ~WitnessBitmap() { cleanup(); }
     bool add(uint64_t v) {
         pf_check(v < n, "witness out of range");
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chunk_writer) { chunk_writer->add(v); ++totalValues; return true; }
+#endif
         if (buckets) { buckets->add(v); ++totalValues; return true; }
         if (sparse) {
             pending.push_back(v); ++totalValues;
@@ -3616,6 +3647,20 @@ struct WitnessBitmap {
     // The fragment is written by the group's own writer and read by --assemble;
     // nothing in this process reads it back (a band has no m5 of its own).
     void flushFragment() {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chunk_writer) {
+            if (chunk_writer->finished()) return;
+            chunk_writer->finish();
+            pf_check(chunk_writer->raw_count() == totalValues, "chi chunk writer raw count mismatch");
+            std::fprintf(stderr,
+                "XSA_FINISH_CHI_CHUNKS path=%s raw=%llu unique=%llu chunks=%llu bytes=%llu\n",
+                path.c_str(), (unsigned long long)chunk_writer->raw_count(),
+                (unsigned long long)chunk_writer->unique_count(),
+                (unsigned long long)chunk_writer->chunk_count(),
+                (unsigned long long)chi_chunks::file_bytes(path));
+            return;
+        }
+#endif
         if (!sparse || pending.empty()) return;
         pf_write_full(fd, pending.data(), pending.size() * 8, "chi fragment");
         pending.clear();
@@ -3629,6 +3674,9 @@ struct WitnessBitmap {
                 buckets || replay >= 0 ? "range-buckets" : sparse ? "fragment" : fd < 0 ? "anonymous" : "file");
     }
     void cleanup() {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        chunk_writer.reset();
+#endif
         buckets.reset();
         if (replay >= 0) { ::close(replay); replay = -1; }
         for (auto& part : replay_parts) if (part.fd >= 0) { ::close(part.fd); part.fd = -1; }
@@ -3640,6 +3688,17 @@ struct WitnessBitmap {
 
 // Append one band's positions. Deduplication happens after all fragments land.
 static uint64_t place_witnesses(WitnessBitmap& unionBits, const std::string& fragment) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    if (chi_chunks::runtime_enabled()) {
+        chi_chunks::Reader rd(fragment);
+        const auto& m = rd.meta();
+        uint64_t extra = m.raw_count - m.unique_count;
+        rd.for_each([&](uint64_t v) { unionBits.add(v); });
+        if (unionBits.buckets) unionBits.totalValues += extra;
+        else unionBits.duplicates += extra;
+        return m.raw_count;
+    }
+#endif
     int fd = ::open(fragment.c_str(), O_RDONLY | O_CLOEXEC);
     pf_check(fd >= 0, "open chi fragment " + fragment + ": " + std::strerror(errno));
     struct stat st {};
@@ -6546,6 +6605,14 @@ static void selftest_bucket_m5(const std::string& prefix) {
     const std::vector<std::string> frag_paths{prefix+".sorted-a", prefix+".sorted-b"};
     for (size_t f = 0; f < frag_paths.size(); ++f) {
         const auto& values = f ? fb : fa;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chi_chunks::runtime_enabled()) {
+            chi_chunks::Writer w(frag_paths[f], n);
+            for (uint64_t v : values) w.add(v);
+            w.finish();
+            continue;
+        }
+#endif
         int fd=::open(frag_paths[f].c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
         pf_check(fd >= 0, "sorted-union selftest fragment");
         pf_write_full(fd, values.data(), values.size()*8, "sorted-union selftest fragment");
@@ -7087,6 +7154,13 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
         const bool buckets = chi_witness::select(n, grant, 0);
         uint64_t raw = 0;
         for (const auto& path : chiPaths) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+            if (chi_chunks::runtime_enabled()) {
+                chi_chunks::Reader rd(path);
+                raw += rd.meta().raw_count;
+                continue;
+            }
+#endif
             int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
             pf_check(fd >= 0, "open chi fragment " + path + ": " + std::strerror(errno));
             struct stat st {};

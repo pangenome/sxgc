@@ -1485,12 +1485,41 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
                                const std::vector<std::string>& chi_paths,
                                const std::string& chi_union, u64 grant, int lanes,
                                AssemblyProfile& prof) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    const bool chunk_mode = chi_chunks::runtime_enabled();
+#else
+    const bool chunk_mode = false;
+#endif
     u64 raw = 0;
+    u64 chi_chunk_bytes = 0, chi_chunk_count = 0, chi_fragment_unique = 0;
     for (const auto& p : chi_paths) {
+        if (chunk_mode) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+            chi_chunks::Reader rd(p);
+            const auto& m = rd.meta();
+            check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
+            raw += m.raw_count;
+            chi_fragment_unique += m.unique_count;
+            chi_chunk_count += m.chunk_count;
+            chi_chunk_bytes += chi_chunks::file_bytes(p);
+            continue;
+#endif
+        }
         struct stat st {};
         check(::stat(p.c_str(), &st) == 0 && st.st_size >= 0 && st.st_size % 8 == 0,
               "chi fragment " + p);
         raw += u64(st.st_size) / 8;
+    }
+    if (chunk_mode) {
+        const u64 raw_bytes = raw * 8;
+        const u64 saved = raw_bytes > chi_chunk_bytes ? raw_bytes - chi_chunk_bytes : 0;
+        std::fprintf(stderr,
+            "XSA_CHI_CHUNKS_LAYOUT fragments=%zu raw=%llu fragment_unique_sum=%llu "
+            "chunks=%llu chunk_bytes=%llu raw_bytes=%llu saved_bytes=%llu\n",
+            chi_paths.size(), (unsigned long long)raw,
+            (unsigned long long)chi_fragment_unique,
+            (unsigned long long)chi_chunk_count, (unsigned long long)chi_chunk_bytes,
+            (unsigned long long)raw_bytes, (unsigned long long)saved);
     }
     const auto forced_sorted = shape_residency::forced("XSA_FINISH_CHI_SORTED_UNION");
     const bool bucket_forced = std::getenv("XSA_FINISH_CHI_BUCKETS") != nullptr;
@@ -1530,6 +1559,44 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
     if (external) {
         plan = WitnessBitmap::external_chunk_plan(raw, grant);
         if (chunk_override) plan.chunk_values = *chunk_override;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (chunk_mode) {
+            // Chunk fragments are already sorted unique sets.  Decode each into
+            // an unlinked raw run for the existing exact merge encoder; the
+            // reader stays sequential and opens one fragment at a time.
+            runs.resize(nfrag);
+            WitnessBitmap::external_fd_budget(nfrag + 64);
+            for (size_t i = 0; i < nfrag; ++i) {
+                chi_chunks::Reader rd(chi_paths[i]);
+                const auto& m = rd.meta();
+                check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
+                SortedRun r;
+                if (!m.unique_count) { runs[i] = std::move(r); continue; }
+                const int fd = chi_temp(chi_union);
+                std::vector<u64> buf;
+                buf.reserve(1u << 16);
+                u64 count = 0, first = 0, last = 0;
+                rd.for_each([&](u64 v) {
+                    if (!count) first = v;
+                    last = v; ++count; buf.push_back(v);
+                    if (buf.size() == buf.capacity()) {
+                        pf_write_full(fd, buf.data(), buf.size() * 8, "chunk chi run");
+                        buf.clear();
+                    }
+                });
+                if (!buf.empty())
+                    pf_write_full(fd, buf.data(), buf.size() * 8, "chunk chi run");
+                r.fd = fd; r.count = count; r.first = first; r.last = last;
+                r.in_mem = false;
+                runs[i] = std::move(r);
+            }
+            gen_workers = 1;
+            plan.generation_workers = 1;
+            prof.chi_generate_s = now_s() - t_load0;
+            prof.chi_runs = nfrag;
+        } else
+#endif
+        {
         size_t hardware = std::thread::hardware_concurrency();
         if (!hardware) hardware = 1;
         size_t want = std::max<size_t>(1, std::min<size_t>(32, hardware));
@@ -1617,6 +1684,25 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
         if (first_error) std::rethrow_exception(first_error);
         prof.chi_generate_s = now_s() - t_load0;
         prof.chi_runs = run_count;
+        }
+    } else if (chunk_mode) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        runs.resize(nfrag);
+        for (size_t i = 0; i < nfrag; ++i) {
+            chi_chunks::Reader rd(chi_paths[i]);
+            const auto& m = rd.meta();
+            check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
+            SortedRun r;
+            r.in_mem = true;
+            r.vals.reserve(size_t(m.unique_count));
+            rd.for_each([&](u64 v) { r.vals.push_back(v); });
+            r.count = r.vals.size();
+            if (r.count) { r.first = r.vals.front(); r.last = r.vals.back(); }
+            runs[i] = std::move(r);
+        }
+        prof.chi_generate_s = now_s() - t_load0;
+        prof.chi_runs = nfrag;
+#endif
     } else {
         runs.resize(nfrag);
         std::vector<std::exception_ptr> errors(nfrag);
@@ -4703,6 +4789,10 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
                                          u64 corpus_n, const GroupCarry& incoming) {
     const one_expansion::Capsule cap = one_expansion::parse_capsule(capsule_bytes);
     one_expansion::check_capsule_identity(cap, range_id, range_from, range_to, corpus_n);
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    check(!chi_chunks::runtime_enabled(),
+          "one-expansion deferred witness append is incompatible with PFP_COMPRESSED_CHI_CHUNKS=1");
+#endif
     const u64 before = std::filesystem::file_size(chi_path);
     check(before == cap.header.ordinary * 8,
           "one-expansion ordinary chi fragment length differs from capsule count");

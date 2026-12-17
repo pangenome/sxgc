@@ -1,0 +1,3 @@
+'ChiWitnessChunks.mark_lt_highBitsLen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChiWitnessChunks.mark_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChiWitnessChunks.highPart_lt_highBitsLen' depends on axioms: [propext, Classical.choice, Quot.sound]
