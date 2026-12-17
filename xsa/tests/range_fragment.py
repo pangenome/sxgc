@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess as sp
 import tempfile
 
@@ -156,16 +157,35 @@ def main():
     ranges = base / "ranges.txt"
     frags = [base / "fragments" / f"frag.{g}" for g in range(a.groups)]
     chis = [base / "full" / f"range.{g}" / "chi" for g in range(a.groups)]
+    tails = [base / "full" / f"range.{g}" / "tail" for g in range(a.groups)]
     assert not list(base.glob("full/range.*/group")), "chi-only writer produced a group container"
     journal_data = json.loads(journal.read_text())
-    assert journal_data.get("format") == "xsa-range-fragment-v3", journal_data.get("format")
+    assert journal_data.get("format") == "xsa-range-fragment-v4", journal_data.get("format")
     assert journal_data.get("writer_mode") == "chi-only", journal_data.get("writer_mode")
+    assert journal_data.get("tail_contract") == "xsa-range-tail-v2", journal_data.get("tail_contract")
     assert journal_data.get("groups", {}).get("count") == a.groups, journal_data.get("groups")
     log_entries = [json.loads(line) for line in groups_log.read_text().splitlines()]
     assert len(log_entries) == a.groups, len(log_entries)
     assert sorted(e["g"] for e in log_entries) == list(range(a.groups))
     assert all(e["record"].get("writer_mode") == "chi-only" and "group" not in e["record"]
                for e in log_entries), log_entries[:2]
+    # Every private range tail is the compact v2 contract: magic, m20 partial and
+    # the shared document-map identity. The full m15 member is encoded once in
+    # the fold/trailer, never repeated per range.
+    n_text = a.raw.stat().st_size
+    identities = set()
+    tail_m20 = []
+    for t in tails:
+        b = t.read_bytes()
+        assert b[:8] == b"XSAFRGT2", (t, b[:8])
+        m20, = struct.unpack_from("<Q", b, 8)
+        assert len(b) == 16 + m20 + 48, (t, len(b), m20)
+        docs, text_len = struct.unpack_from("<QQ", b, 16 + m20)
+        assert docs > 0 and text_len == n_text, (t, docs, text_len, n_text)
+        identities.add((docs, text_len, b[16 + m20 + 16:16 + m20 + 48]))
+        tail_m20.append(b[16:16 + m20])
+    assert len(identities) == 1, "range tails disagree on the shared document-map identity"
+    assert len(set(tail_m20)) == a.groups, "range m20 partials are not distinct"
 
     def refused_named(p, needle):
         err = p.stderr
@@ -261,6 +281,13 @@ def main():
     assert victim.read_bytes() != saved_chi, "corrupt chi was silently rebuilt"
     victim.write_bytes(saved_chi)
 
+    victim = tails[-1]
+    saved_tail = victim.read_bytes()
+    mutate_restore(victim, b"XSAFRGT1" + saved_tail[8:],
+                   lambda p, path: (record("group-tail-contract", p),
+                                    refused_named(p, [f"group {a.groups - 1} tail", "contract",
+                                                      "xsa-range-tail-v2"]))[1])
+
     journal_saved = journal.read_bytes()
     changed = json.loads(journal_saved)
     changed["writer_mode"] = "full"
@@ -274,6 +301,18 @@ def main():
     p = resume()
     record("journal-writer-mode-missing", p)
     refused_named(p, ["writer_mode", "missing"])
+    changed = json.loads(journal_saved)
+    changed["tail_contract"] = "xsa-range-tail-v1"
+    journal.write_text(json.dumps(changed, indent=2))
+    p = resume()
+    record("journal-tail-contract-changed", p)
+    refused_named(p, ["tail_contract", "xsa-range-tail-v1"])
+    changed = json.loads(journal_saved)
+    del changed["tail_contract"]
+    journal.write_text(json.dumps(changed, indent=2))
+    p = resume()
+    record("journal-tail-contract-missing", p)
+    refused_named(p, ["tail_contract", "missing"])
     journal.write_bytes(journal_saved)
 
     log_saved = groups_log.read_bytes()
@@ -332,6 +371,11 @@ def main():
     mutate_restore(journal, json.dumps(j_value).encode(),
                    lambda p, path: (record("journal-v2", p),
                                     refused_named(p, ["journal format", "v2", "incompatible"]))[1])
+    j_value = json.loads(j_saved)
+    j_value["format"] = "xsa-range-fragment-v3"
+    mutate_restore(journal, json.dumps(j_value).encode(),
+                   lambda p, path: (record("journal-v3", p),
+                                    refused_named(p, ["journal format", "v3", "incompatible"]))[1])
 
     saved_log = groups_log.read_bytes()
     mutate_restore(groups_log, bytes([saved_log[0] ^ 1]) + saved_log[1:],
@@ -352,7 +396,7 @@ def main():
     check_no_rows()
 
     before = {p: (p.stat().st_mtime_ns, sha(p))
-              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis,
+              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, *tails,
                         base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         before[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
@@ -362,12 +406,47 @@ def main():
         (evidence / "validated-resume.stderr").write_text(p.stderr)
     assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p))
-             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis,
+             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, *tails,
                        base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         after[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     assert before == after, "resume rewrote validated artifacts"
     assert sha(index) == a.expected_sha
+    check_no_rows()
+
+    # The range-tail contract is versioned at the fold boundary: a legacy v1
+    # tail built from the same m20 partials plus the single m15 block still
+    # folds to the identical trailer without --map; with --map it is refused by
+    # name, and a v2 tail without --map is refused by name.
+    trailer_bytes = (base / "trailer").read_bytes()
+    merged_len, = struct.unpack_from("<Q", trailer_bytes, 0)
+    map_block = trailer_bytes[8 + merged_len:]
+    m15_docs, m15_len = struct.unpack_from("<QQ", map_block, 0)
+    assert m15_docs > 0 and len(map_block) == 16 + m15_len
+    fold_dir = Path(tempfile.mkdtemp(prefix="xsa-range-fold-contract-"))
+    try:
+        legacy_tails = []
+        for g, m20 in enumerate(tail_m20):
+            legacy = fold_dir / f"legacy.{g}"
+            legacy.write_bytes(struct.pack("<Q", len(m20)) + m20 + map_block)
+            legacy_tails.append(legacy)
+        legacy_trailer = fold_dir / "legacy.trailer"
+        p = sp.run([str(xsa), "range-fold", str(legacy_trailer), *map(str, legacy_tails)],
+                   capture_output=True, text=True, timeout=120)
+        assert p.returncode == 0, p.stderr[-4000:]
+        assert sha(legacy_trailer) == sha(base / "trailer"), "legacy fold differs from v2 fold"
+        p = sp.run([str(xsa), "range-fold", "--map", str(a.docs_map), "--text-len", str(n_text),
+                    str(fold_dir / "refused.trailer"), str(legacy_tails[0])],
+                   capture_output=True, text=True, timeout=120)
+        assert p.returncode != 0, "legacy tail accepted under the v2 contract"
+        assert "RANGE_FOLD_REFUSED" in p.stderr and "tail_contract_not_v2" in p.stderr, p.stderr
+        assert "xsa-range-tail-v2" in p.stderr, p.stderr
+        p = sp.run([str(xsa), "range-fold", str(fold_dir / "refused2.trailer"), str(tails[0])],
+                   capture_output=True, text=True, timeout=120)
+        assert p.returncode != 0, "v2 tail folded without the shared map"
+        assert "tail_contract_v2_requires_map" in p.stderr, p.stderr
+    finally:
+        shutil.rmtree(fold_dir, ignore_errors=True)
     check_no_rows()
     if evidence:
         (evidence / "summary.json").write_text(json.dumps({

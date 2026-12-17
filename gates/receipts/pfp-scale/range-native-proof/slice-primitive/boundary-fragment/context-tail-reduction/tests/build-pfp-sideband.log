@@ -1,0 +1,7 @@
+PASS sideband K=4 exact + direct feed: sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c bytes=91598584
+DIRECT SIDEBAND_DIRECT_OK shards=4 rows=100000504 payload_bytes=80608129 end_rows=1 shard_first=4 doc_boundary=132437 doc_start=16556 feed_a=92440566ceb92c3e feed_b=faf8c8369aca9b29
+EMIT PFP_CONTEXT_SIDEBAND_EMIT bytes=80608129 rows=28971399 slot_bytes=80608129 common_bytes=0 key_bytes=0 bytes_per_row=0.8061 input_rows=100000504 text_at_calls=0
+DIRECT_EMIT PFP_CONTEXT_SIDEBAND_DIRECT shards=4 rows=100000504 payload_bytes=80608129 header_bytes=128 source=forward_stream
+TRANSPORT PFP_SIDEBAND_TRANSPORT frames=62438 frame_bytes=81107633 row_pass_bytes=0 source=forward_stream
+CONTEXT_TIMES 2.692502 2.763071 2.436068 2.447359 SHARD_PEAKS 0:88984/88984/177968 1:88984/88984/177968 2:88984/88984/177968 3:95388/95388/190776
+SIDEBAND_JOURNAL /tmp/xsa-sideband-bqtid0xz/scratch/.xsa-pfp-09e4e778c8b3b753/checkpoint.journal

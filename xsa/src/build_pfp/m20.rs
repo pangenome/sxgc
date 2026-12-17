@@ -480,6 +480,7 @@ pub(super) fn sideband(
     n: usize,
     rows: usize,
     path: &Path,
+    echo: bool,
 ) -> io::Result<SidebandStats> {
     let side_file = match std::env::var_os("XSA_CTX_SIDEBAND_FD") {
         Some(v) => {
@@ -560,9 +561,11 @@ pub(super) fn sideband(
             done += 1;
         }
         feed_s += t.elapsed().as_secs_f64();
-        let t = Instant::now();
-        output.write_all(bytes)?;
-        write_s += t.elapsed().as_secs_f64();
+        if echo {
+            let t = Instant::now();
+            output.write_all(bytes)?;
+            write_s += t.elapsed().as_secs_f64();
+        }
         left -= take;
     }
     let mut extra = [0u8; 1];

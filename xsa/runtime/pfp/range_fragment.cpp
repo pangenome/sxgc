@@ -4373,21 +4373,15 @@ static void wait_child(ChildProc& c) {
     c.pid = -1;
 }
 
-static void pump_context_tail(int fd, u64 echo_bytes, const std::string& tail_path,
+// The private range-tail contract (`xsa-range-tail-v2`) suppresses the context
+// worker's 12-bytes/row echo: the range helper discards it, so the child writes
+// only its magic-tagged m20 partial and document-map identity.
+static void pump_context_tail(int fd, const std::string& tail_path,
                               std::exception_ptr& error) {
     try {
         int out = ::open(tail_path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
         check(out >= 0, "create context tail " + tail_path);
         std::vector<u8> buf(1 << 20);
-        u64 left = echo_bytes;
-        while (left) {
-            const size_t want = size_t(std::min<u64>(left, buf.size()));
-            ssize_t z = ::read(fd, buf.data(), want);
-            if (z > 0) { left -= u64(z); continue; }
-            if (z < 0 && errno == EINTR) continue;
-            check(z != 0, "context echo ended early");
-            check(z > 0, "read context echo: " + std::string(std::strerror(errno)));
-        }
         for (;;) {
             ssize_t z = ::read(fd, buf.data(), buf.size());
             if (z > 0) { write_all_fd(out, buf.data(), size_t(z), "context tail"); continue; }
@@ -4562,14 +4556,16 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         const bool side = row_sideband_enabled();
         int sb[2] = {-1, -1};
         if (side) check(::pipe2(sb, O_CLOEXEC) == 0, "sideband pipe");
-        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
-            side ? std::vector<std::pair<std::string,std::string>>{
+        auto ctx_env = side ? std::vector<std::pair<std::string,std::string>>{
                        {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_CTX_TAIL", "xsa-range-tail-v2"},
                        {"XSA_M20_LOOKUPS", "sideband"},
                        {"XSA_CTX_SIDEBAND_FD", "3"}}
                  : std::vector<std::pair<std::string,std::string>>{
                        {"XSA_CTX_ROWS", rows_arg},
-                       {"XSA_M20_LOOKUPS", "direct"}},
+                       {"XSA_CTX_TAIL", "xsa-range-tail-v2"},
+                       {"XSA_M20_LOOKUPS", "direct"}};
+        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map}, ctx_env,
             {"XSA_PFP_ROW_FUNNEL"}, "", a.context_stderr, true,
             side ? sb[0] : -1);
         if (side) {
@@ -4587,8 +4583,8 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     std::exception_ptr tail_error;
     std::thread tail_thread;
     if (full_mode)
-        tail_thread = std::thread(pump_context_tail, ctx.out, rp.rows * 12,
-                                  a.tail, std::ref(tail_error));
+        tail_thread = std::thread(pump_context_tail, ctx.out, a.tail,
+                                  std::ref(tail_error));
     u64 jobs = 0, rows = 0;
     const bool side = full_mode && row_sideband_enabled();
     if constexpr (std::is_same_v<E, rn::Engine>) {
@@ -4674,14 +4670,16 @@ struct RangeEmitSession {
         const bool side = row_sideband_enabled();
         int sb[2] = {-1, -1};
         if (side) check(::pipe2(sb, O_CLOEXEC) == 0, "sideband pipe");
-        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map},
-            side ? std::vector<std::pair<std::string,std::string>>{
+        auto ctx_env = side ? std::vector<std::pair<std::string,std::string>>{
                        {"XSA_CTX_ROWS", rows_arg},
+                       {"XSA_CTX_TAIL", "xsa-range-tail-v2"},
                        {"XSA_M20_LOOKUPS", "sideband"},
                        {"XSA_CTX_SIDEBAND_FD", "3"}}
                  : std::vector<std::pair<std::string,std::string>>{
                        {"XSA_CTX_ROWS", rows_arg},
-                       {"XSA_M20_LOOKUPS", "direct"}},
+                       {"XSA_CTX_TAIL", "xsa-range-tail-v2"},
+                       {"XSA_M20_LOOKUPS", "direct"}};
+        ctx = spawn_piped({full.xsa, "stream-context", raw, full.map}, ctx_env,
             {"XSA_PFP_ROW_FUNNEL"}, "", art.context_stderr, true,
             side ? sb[0] : -1);
         if (side) {
@@ -4695,8 +4693,8 @@ struct RangeEmitSession {
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
         chi_writer.in = -1; ctx.in = -1;
-        tail_thread = std::thread(pump_context_tail, ctx.out, rp.rows * 12,
-                                  art.tail, std::ref(tail_error));
+        tail_thread = std::thread(pump_context_tail, ctx.out, art.tail,
+                                  std::ref(tail_error));
     }
     ~RangeEmitSession() {
         if (tail_thread.joinable()) tail_thread.join();
@@ -5214,7 +5212,8 @@ static int integrate(const std::string& raw, const std::string& cols,
     st.section_compare_s = now_s() - t_section_compare;
     if (full.enabled) {
         const double t_fold = now_s();
-        std::vector<std::string> fold = {full.xsa, "range-fold", outdir + "/full/trailer"};
+        std::vector<std::string> fold = {full.xsa, "range-fold", "--map", full.map,
+            "--text-len", num(codes.n - 1), outdir + "/full/trailer"};
         std::vector<std::string> chi_paths;
         for (const auto& a : full_ranges) {
             fold.push_back(a.tail);

@@ -129,15 +129,24 @@ Work lives in `WORK/range-fragment/` (under the ordinary build's
   witness sink, but it constructs no m1/m11/m12/m13 member and writes no local
   m1/m5 group container.  The public/legacy `xsa_finish --from-rows` writer is
   unchanged and still writes the full group container; range-native journals
-  record and verify only the chi-only outputs.
-- `trailer` — balanced `range-fold` of the context tails.
-- `journal.json` — format `xsa-range-fragment-v3` identity and SHA-256/size
+  record and verify only the chi-only outputs.  The private range tail
+  (`xsa-range-tail-v2`): magic `XSAFRGT2`, the range's m20 partial, then the
+  shared document-map identity (document count, text length and SHA-256 of the
+  document-starts sequence).  The full m15 member is encoded once by the fold
+  from the shared map instead of being repeated in every range's tail.
+- `trailer` — balanced `range-fold --map MAP --text-len N` of the v2 context
+  tails: it verifies every tail's document-map identity against the map,
+  folds the m20 partials, encodes m15 once and writes the final m20/m15
+  trailer the assembler streams.
+- `journal.json` — format `xsa-range-fragment-v4` identity and SHA-256/size
   records for the plan, Wires, trailer and index stages, with
-  `writer_mode: chi-only` and a `groups` committed count/digest summary.
-  Legacy `xsa-range-fragment-v1` and `xsa-range-fragment-v2` journals (the
-  first full-writer schema and the incompatible W3/W2 v2 schemas) are refused
-  as incompatible by name rather than silently adopted.  Resume also refuses a
-  missing or changed journal `writer_mode` by name.
+  `writer_mode: chi-only`, `tail_contract: xsa-range-tail-v2` and a `groups`
+  committed count/digest summary.  Legacy `xsa-range-fragment-v1`,
+  `xsa-range-fragment-v2` and `xsa-range-fragment-v3` journals (the first
+  full-writer schema, the incompatible W3/W2 v2 schemas and the repeated-m15
+  v3 schema) are refused as incompatible by name rather than silently adopted.
+  Resume also refuses a missing or changed journal `writer_mode` or
+  `tail_contract`, and an incompatible tail magic, by name.
 - `groups.ndjson` — append-only per-range group record log
   (`xsa-range-fragment-group-log-v1`): each line is `{"g","digest","record"}`
   where the record has `writer_mode: chi-only`, the real outputs (`fragment`,
@@ -199,9 +208,14 @@ The range path uses the exact LCP-delta sideband produced by the production
 row emitter.  The per-range sideband travels through a bounded pipe (fd 3;
 `XSA_CTX_SIDEBAND_FD`) from a bounded writer queue to `xsa stream-context` in
 `XSA_M20_LOOKUPS=sideband` mode; no `sideband.*` regular file is created and
-`stream-context` performs zero `text.at` calls.  The old `direct` lookup mode
-remains available only as a lab comparison (`BOUNDARY_M20_SIDEBAND` unset).
-Every range's `context.stderr` records `SIDEBAND_TIME` and `text_at_calls=0`.
+`stream-context` performs zero `text.at` calls.  The range helper sets
+`XSA_CTX_TAIL=xsa-range-tail-v2` on its private context children, which
+suppresses the legacy 12-bytes/row stdout echo the range pump discards and
+emits only the compact tail.  The legacy unset/default mode keeps the row echo
+and per-tail m15 bytes unchanged (band and `range-native` routes).  The old
+`direct` lookup mode remains available only as a lab comparison
+(`BOUNDARY_M20_SIDEBAND` unset).  Every range's `context.stderr` records
+`SIDEBAND_TIME` and `text_at_calls=0`.
 
 ## Tests
 

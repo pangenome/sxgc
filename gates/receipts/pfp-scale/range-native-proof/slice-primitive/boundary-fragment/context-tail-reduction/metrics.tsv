@@ -1,0 +1,30 @@
+scale	geometry	metric	base	new	delta	note
+100m	g16 w16 L16 target 1M	coordinator_total_wall_s	20.932983	20.854157	-0.078826	paired fresh test run on shared host
+100m	g16 w16 L16 target 1M	helper_session_wall_s	17.955367	17.859970	-0.095397	coordinator RANGE_FRAG_COORDINATOR
+100m	g16 w16 L16 target 1M	fold_wall_s	0.892418	0.916860	0.024442	range-fold with m15 encoded once
+100m	g16 w16 L16 target 1M	assemble_wall_s	1.589909	1.573649	-0.016260	unchanged assembly
+100m	g16 w16 L16 target 1M	tail_bytes	13202704	12608272	-594432	16 range tails
+100m	g16 w16 L16 target 1M	tail_repeated_m15_bytes	595072	0	-595072	37192 B x 16 -> encoded once
+100m	g16 w16 L16 target 1M	tail_m20_bytes	12607248	12607248	0	byte-identical payloads
+100m	g16 w16 L16 target 1M	work_files_bytes	447226245	446631743	-594502	du -sb of range-fragment work
+100m	g16 w16 L16 target 1M	context_echo_bytes_discarded	1200006048	0	-1200006048	100000504 rows x 12 B
+100m	g16 w16 L16 target 1M	context_echo_write_s_sum	0.923	0.0	-0.923	SIDEBAND_TIME write= sum over 16 contexts
+100m	g16 w16 L16 target 1M	timed_wall_s	20.94	18.55	-2.39	GNU time; different load, indicative
+100m	g16 w16 L16 target 1M	timed_user_sys_s	247.65	213.52	-34.13	GNU time user+sys
+100m	g16 w16 L16 target 1M	max_rss_kib	2967856	2980532	12676	GNU time max RSS
+100m	g16 w16 L16 target 1M	index_sha256	ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c	ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c	0	exact pin
+1g	g160 w64 L64 target 10000006	coordinator_total_wall_s	106.010390	101.432695	-4.577695	paired runs on shared host
+1g	g160 w64 L64 target 10000006	helper_session_wall_s	85.411834	81.025681	-4.386153	coordinator RANGE_FRAG_COORDINATOR
+1g	g160 w64 L64 target 10000006	fold_wall_s	7.265937	6.801588	-0.464349	range-fold with m15 encoded once
+1g	g160 w64 L64 target 10000006	assemble_wall_s	9.689434	9.813577	0.124143	unchanged assembly
+1g	g160 w64 L64 target 10000006	tail_bytes	153965696	101226896	-52738800	142 range tails
+1g	g160 w64 L64 target 10000006	tail_repeated_m15_bytes	52744480	0	-52744480	371440 B x 142 -> encoded once
+1g	g160 w64 L64 target 10000006	tail_m20_bytes	101217808	101217808	0	byte-identical payloads (142/142)
+1g	g160 w64 L64 target 10000006	work_files_bytes	4330712901	4277972823	-52740078	du -sb of range-fragment work
+1g	g160 w64 L64 target 10000006	group_hash_bytes	3279605276	3226866476	-52738800	tracked diff is the tail term
+1g	g160 w64 L64 target 10000006	context_echo_bytes_discarded	12000007992	0	-12000007992	1000000666 rows x 12 B
+1g	g160 w64 L64 target 10000006	context_echo_write_s_sum	7.549	0.0	-7.549	SIDEBAND_TIME write= sum over 142 contexts
+1g	g160 w64 L64 target 10000006	timed_wall_s	106.01	101.43	-4.58	GNU time
+1g	g160 w64 L64 target 10000006	timed_user_sys_s	3707.30	3354.23	-353.07	GNU time user+sys
+1g	g160 w64 L64 target 10000006	max_rss_kib	39964208	40001348	37140	GNU time max RSS
+1g	g160 w64 L64 target 10000006	index_sha256	5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b	5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b	0	exact pin

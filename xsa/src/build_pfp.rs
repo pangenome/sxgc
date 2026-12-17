@@ -1731,6 +1731,91 @@ const BALANCED_FOLD_ACC_PREFIX: &str = "fold.balanced.";
 /// length, the map.
 const FOLD_DOCS: &str = "fold.docs";
 
+/// The private range-tail contract. A v2 tail carries only the range's m20
+/// partial and the shared document-map identity (document count, text length
+/// and a digest of the document starts): the full m15 member is encoded once by
+/// the fold from the one corpus map, never repeated in every range's tail.
+const TAIL_CONTRACT_V2: &str = "xsa-range-tail-v2";
+const RANGE_TAIL_V2_MAGIC: &[u8; 8] = b"XSAFRGT2";
+
+fn starts_identity(starts: impl Iterator<Item = u64>) -> (u64, [u8; 32]) {
+    let mut digest = Sha256::new();
+    let mut docs = 0u64;
+    for s in starts {
+        digest.update(s.to_le_bytes());
+        docs += 1;
+    }
+    (docs, digest.finalize().into())
+}
+
+/// Split a private range-tail v2: magic, m20 partial and the document-map
+/// identity. The caller checks the identity against the map the fold encoded.
+fn tail_parts_v2<'a>(
+    bytes: &'a [u8],
+    band: usize,
+    path: &Path,
+) -> io::Result<(&'a [u8], u64, u64, [u8; 32])> {
+    let bad = |what: String| {
+        io::Error::other(format!(
+            "RANGE_FOLD_REFUSED tail={} shard={band} reason={what} (expected contract {TAIL_CONTRACT_V2})",
+            path.display()
+        ))
+    };
+    if bytes.len() < 16 || &bytes[..8] != RANGE_TAIL_V2_MAGIC {
+        return Err(bad("tail_contract_not_v2".into()));
+    }
+    let len = u64::from_le_bytes(bytes[8..16].try_into().unwrap());
+    let payload_at = 16usize;
+    let end = usize::try_from(len)
+        .ok()
+        .and_then(|l| payload_at.checked_add(l))
+        .ok_or_else(|| bad(format!("payload_length_overflow m20_len={len}")))?;
+    let need = end
+        .checked_add(48)
+        .ok_or_else(|| bad(format!("tail_length_overflow m20_len={len}")))?;
+    if need > bytes.len() {
+        return Err(bad(format!(
+            "truncated m20_len={len} bytes={} expected={need}",
+            bytes.len()
+        )));
+    }
+    if bytes.len() != need {
+        return Err(bad(format!(
+            "trailing_bytes total={} expected={need}",
+            bytes.len()
+        )));
+    }
+    let payload = &bytes[payload_at..end];
+    if payload.len() < 32 {
+        return Err(bad(format!("m20_payload_too_short bytes={}", payload.len())));
+    }
+    let docs = u64::from_le_bytes(bytes[end..end + 8].try_into().unwrap());
+    let text_len = u64::from_le_bytes(bytes[end + 8..end + 16].try_into().unwrap());
+    let mut starts_sha = [0u8; 32];
+    starts_sha.copy_from_slice(&bytes[end + 16..end + 48]);
+    Ok((payload, docs, text_len, starts_sha))
+}
+
+/// Encode the shared document map's m15 member exactly once for the final
+/// trailer, and bind it to the document-starts identity every range tail names.
+fn encode_m15_once(map: &str, text_len: u64) -> io::Result<(u64, [u8; 32], docstarts::Encoded)> {
+    let source = docstarts::Source::DocsMap(map.to_owned());
+    let (docs, starts_sha) = starts_identity(docstarts::StartsIter::open(&source, Some(text_len)));
+    let m15 = docstarts::encode(
+        &mut docstarts::StartsIter::open(&source, Some(text_len)),
+        text_len,
+        docstarts::SAMPLE_STRIDE,
+        Some(docs),
+    );
+    if m15.docs != docs {
+        return Err(io::Error::other(format!(
+            "RANGE_FOLD_REFUSED reason=document_starts_count map={map} starts={docs} m15_docs={}",
+            m15.docs
+        )));
+    }
+    Ok((docs, starts_sha, m15))
+}
+
 fn fold_acc_name(band: usize) -> String {
     format!("fold.acc.{band}")
 }
@@ -1779,6 +1864,12 @@ fn balanced_fold(
     for band in 0..bands {
         let at = tail_of(band);
         let bytes = fs::read(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        if bytes.len() >= 8 && &bytes[..8] == RANGE_TAIL_V2_MAGIC {
+            return Err(Fail::Run(format!(
+                "BALANCED_FOLD_REFUSED shard={band} reason=tail_contract_v2_requires_map path={}",
+                at.display()
+            )));
+        }
         let (payload, tail_docs) = tail_parts(&bytes, band)?;
         if let Some(keep) = &docs {
             if keep.as_slice() != tail_docs {
@@ -1793,6 +1884,22 @@ fn balanced_fold(
         let payload_sha = format!("{:x}", Sha256::digest(payload));
         meta.push((payload_rows(payload), tail_sha, payload_sha));
         payloads.push(payload.to_vec());
+    }
+    let docs = docs.expect("a balanced fold has a document map");
+    finish_balanced_fold(tmp, payloads, meta, &docs)
+}
+
+/// Fold validated partials as a balanced tree, then write the accumulator, the
+/// one document-map block and the ledger.
+fn finish_balanced_fold(
+    tmp: &Path,
+    payloads: Vec<Vec<u8>>,
+    meta: Vec<(u64, String, String)>,
+    docs: &[u8],
+) -> Result<(), Fail> {
+    let bands = payloads.len();
+    if bands == 0 {
+        return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
     }
     let mut level: Vec<ctx::FoldAcc> = payloads.iter().map(|p| ctx::FoldAcc::start(p)).collect();
     drop(payloads);
@@ -1844,8 +1951,7 @@ fn balanced_fold(
     let acc_name = format!("{BALANCED_FOLD_ACC_PREFIX}{acc_sha}.acc");
     let acc_path = tmp.join(&acc_name);
     write_durable(&acc_path, &acc_bytes)?;
-    let docs = docs.expect("a balanced fold has a document map");
-    write_durable(&tmp.join(FOLD_DOCS), &docs)?;
+    write_durable(&tmp.join(FOLD_DOCS), docs)?;
 
     let mut cumulative = 0u64;
     let mut ledger = String::new();
@@ -4115,32 +4221,126 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
 /// trailer the range assembler consumes.  This is the same balanced_fold and
 /// assemble_trailer production code, exposed only to make the range-native
 /// prototype's no-row-spool experiment independently checkable.
+///
+/// With `--map MAP --text-len N` the tails are the private range-tail contract
+/// (`xsa-range-tail-v2`): each carries only its m20 partial and the shared
+/// document-map identity; the m15 member is encoded once here from MAP. Without
+/// the pair, the legacy per-tail m20+m15 trailer contract is folded unchanged.
 pub fn fold_command(args: &[String]) -> io::Result<()> {
-    if args.len() < 2 {
-        return Err(io::Error::other("range-fold OUT_TRAILER TAIL0 [TAIL...]"));
+    let mut map: Option<String> = None;
+    let mut text_len: Option<u64> = None;
+    let mut positional: Vec<PathBuf> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--map" => {
+                i += 1;
+                map = Some(args
+                    .get(i)
+                    .ok_or_else(|| io::Error::other("range-fold: --map needs a directory"))?
+                    .clone());
+            }
+            "--text-len" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .ok_or_else(|| io::Error::other("range-fold: --text-len needs a value"))?;
+                text_len = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| io::Error::other(format!("range-fold: bad --text-len {v}")))?,
+                );
+            }
+            a if a.starts_with("--") => {
+                return Err(io::Error::other(format!("range-fold: unsupported option {a}")));
+            }
+            a => positional.push(PathBuf::from(a)),
+        }
+        i += 1;
     }
-    let out = PathBuf::from(&args[0]);
-    let tails: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
-    let fail_text = |f: Fail| match f {
+    if positional.len() < 2 {
+        return Err(io::Error::other(
+            "range-fold [--map MAP --text-len N] OUT_TRAILER TAIL0 [TAIL...]",
+        ));
+    }
+    let out = positional[0].clone();
+    let tails = &positional[1..];
+    match (map, text_len) {
+        (None, None) => fold_legacy(&out, tails),
+        (Some(map), Some(text_len)) => fold_range_tail_v2(&out, tails, &map, text_len),
+        _ => Err(io::Error::other(
+            "range-fold: --map and --text-len must be given together",
+        )),
+    }
+}
+
+fn fold_fail_text(f: Fail) -> String {
+    match f {
         Fail::Help => "help".to_string(),
         Fail::Usage(m) | Fail::Run(m) => m,
         Fail::Signal(sig) => format!("signal {sig}"),
-    };
+    }
+}
+
+fn fold_legacy(out: &Path, tails: &[PathBuf]) -> io::Result<()> {
     let tmp = tempfile::tempdir().map_err(io::Error::other)?;
     for (i, tail) in tails.iter().enumerate() {
         let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
         fs::write(tmp.path().join(format!("tail.{i}")), bytes).map_err(io::Error::other)?;
     }
     balanced_fold(tmp.path(), tails.len(), &|band| tmp.path().join(format!("tail.{band}")))
-        .map_err(|e| io::Error::other(fail_text(e)))?;
+        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
     let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
         .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
     let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
-    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), &out)
-        .map_err(|e| io::Error::other(fail_text(e)))?;
+    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
+        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     eprintln!("RANGE_FOLD tails={} out={} bytes={}", tails.len(), out.display(),
-              fs::metadata(&out).map(|m| m.len()).unwrap_or(0));
+              fs::metadata(out).map(|m| m.len()).unwrap_or(0));
+    Ok(())
+}
+
+fn fold_range_tail_v2(
+    out: &Path,
+    tails: &[PathBuf],
+    map: &str,
+    text_len: u64,
+) -> io::Result<()> {
+    let (docs, starts_sha, m15) = encode_m15_once(map, text_len)?;
+    let mut payloads: Vec<Vec<u8>> = Vec::with_capacity(tails.len());
+    let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(tails.len());
+    for (band, tail) in tails.iter().enumerate() {
+        let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
+        let (payload, tail_docs, tail_text_len, tail_sha) = tail_parts_v2(&bytes, band, tail)?;
+        if tail_docs != docs || tail_text_len != text_len || tail_sha != starts_sha {
+            return Err(io::Error::other(format!(
+                "RANGE_FOLD_REFUSED tail={} shard={band} reason=document_map_identity_differs \
+                 tail_docs={tail_docs} tail_text_len={tail_text_len} map_docs={docs} map_text_len={text_len}",
+                tail.display()
+            )));
+        }
+        meta.push((
+            payload_rows(payload),
+            format!("{:x}", Sha256::digest(&bytes)),
+            format!("{:x}", Sha256::digest(payload)),
+        ));
+        payloads.push(payload.to_vec());
+    }
+    let mut docs_block = Vec::with_capacity(16 + m15.bytes.len());
+    docs_block.extend_from_slice(&m15.docs.to_le_bytes());
+    docs_block.extend_from_slice(&(m15.bytes.len() as u64).to_le_bytes());
+    docs_block.extend_from_slice(&m15.bytes);
+    let tmp = tempfile::tempdir().map_err(io::Error::other)?;
+    finish_balanced_fold(tmp.path(), payloads, meta, &docs_block)
+        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
+    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
+        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
+    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
+    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
+        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+    eprintln!("RANGE_FOLD tails={} out={} bytes={} contract={TAIL_CONTRACT_V2}", tails.len(),
+              out.display(), fs::metadata(out).map(|m| m.len()).unwrap_or(0));
     Ok(())
 }
 
@@ -4193,6 +4393,28 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
         return Err(io::Error::other("m20 carry requires a shard row range"));
     }
     let dir = nav.and_then(|p| Path::new(p).parent());
+    let tail_contract = std::env::var("XSA_CTX_TAIL").ok();
+    let tail_v2 = match tail_contract.as_deref() {
+        None | Some("") => false,
+        Some(TAIL_CONTRACT_V2) => true,
+        Some(other) => {
+            return Err(io::Error::other(format!(
+                "stream-context: unsupported XSA_CTX_TAIL {other} (expected {TAIL_CONTRACT_V2})"
+            )))
+        }
+    };
+    if tail_v2 {
+        if range.is_none() {
+            return Err(io::Error::other(format!(
+                "stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} requires XSA_CTX_ROWS"
+            )));
+        }
+        if !matches!(mode, m20::Mode::Direct | m20::Mode::Sideband) {
+            return Err(io::Error::other(format!(
+                "stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} supports only direct/sideband lookups"
+            )));
+        }
+    }
     let mut buckets = if mode == m20::Mode::Bucket {
         Some(m20::Buckets::new(dir.ok_or_else(|| io::Error::other("m20 buckets require product navigation"))?, n + 1)?)
     } else { None };
@@ -4234,6 +4456,7 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
             n,
             left_hint as usize,
             Path::new(&path),
+            !tail_v2,
         )?;
         eprintln!(
             "SIDEBAND_TIME rows={} bytes={} read={:.6} feed={:.6} write={:.6} text_at_calls=0",
@@ -4267,9 +4490,11 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
                 m20::Mode::Carry | m20::Mode::Sideband => unreachable!(),
             }
             feed_s += t.elapsed().as_secs_f64();
-            let t = std::time::Instant::now();
-            output.write_all(bytes)?;
-            write_s += t.elapsed().as_secs_f64();
+            if !tail_v2 {
+                let t = std::time::Instant::now();
+                output.write_all(bytes)?;
+                write_s += t.elapsed().as_secs_f64();
+            }
             left -= take;
         }
         if input.read(&mut [0])? != 0 {
@@ -4298,19 +4523,34 @@ pub fn context(raw: &str, map: &str, nav: Option<&String>) -> io::Result<()> {
     } else {
         trie.finish(left_hint, n as u64).0
     };
-    output.write_all(&(payload.len() as u64).to_le_bytes())?;
-    output.write_all(&payload)?;
-    drop(payload);
-    let count = docs.starts.len() - 1;
-    let m15 = docstarts::encode(
-        &mut docs.starts[..count].iter().copied(),
-        n as u64,
-        docstarts::SAMPLE_STRIDE,
-        Some(count as u64),
-    );
-    output.write_all(&m15.docs.to_le_bytes())?;
-    output.write_all(&(m15.bytes.len() as u64).to_le_bytes())?;
-    output.write_all(&m15.bytes)?;
+    if tail_v2 {
+        let count = docs.starts.len() - 1;
+        let (id_docs, starts_sha) = starts_identity(docs.starts[..count].iter().copied());
+        if id_docs != count as u64 {
+            return Err(io::Error::other("stream-context: document starts identity count"));
+        }
+        output.write_all(RANGE_TAIL_V2_MAGIC)?;
+        output.write_all(&(payload.len() as u64).to_le_bytes())?;
+        output.write_all(&payload)?;
+        drop(payload);
+        output.write_all(&id_docs.to_le_bytes())?;
+        output.write_all(&(n as u64).to_le_bytes())?;
+        output.write_all(&starts_sha)?;
+    } else {
+        output.write_all(&(payload.len() as u64).to_le_bytes())?;
+        output.write_all(&payload)?;
+        drop(payload);
+        let count = docs.starts.len() - 1;
+        let m15 = docstarts::encode(
+            &mut docs.starts[..count].iter().copied(),
+            n as u64,
+            docstarts::SAMPLE_STRIDE,
+            Some(count as u64),
+        );
+        output.write_all(&m15.docs.to_le_bytes())?;
+        output.write_all(&(m15.bytes.len() as u64).to_le_bytes())?;
+        output.write_all(&m15.bytes)?;
+    }
     eprintln!(
         "STREAM_CONTEXT_TIME total={:.6} read={:.6} feed={:.6} write={:.6} tail={:.6} rows={} first={}",
         entry.elapsed().as_secs_f64(), read_s, feed_s, write_s,
