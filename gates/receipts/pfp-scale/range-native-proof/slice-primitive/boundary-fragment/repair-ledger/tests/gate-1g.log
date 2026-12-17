@@ -1,0 +1,9 @@
+REPAIR_LEDGER_GATE_PASS groups=142 pin=5aa10baceb00b657 size=846903896 prefix_digests=284 carry_bytes_default=144014896 carry_bytes_compact=9059872 saved_carry_bytes=134955024 carry_ratio=15.896 repairs=20895 max_prefix=20895 max_local=171 ledger_bytes=672048 naive_prefix_bytes=46099296 digest=34f004090835629a memory_byte_parity=1 journal_v4_chi_only_tail_v2=1 refusals=8
+REFUSAL bad-version: FATAL xsa_finish: row-range repair-ledger carry is version 2, this writer reads version 1
+REFUSAL bad-magic: FATAL xsa_finish: row-range carry has unknown magic 3735928559 (expected ROWGRP01 v2 magic 3544421221055024978 or ROWLEDG1 v1 magic 3550881895629147986)
+REFUSAL bad-overcap: FATAL xsa_finish: row-range repair-ledger carry prefix claims 1048577 m13 repairs; required cap is 1048576
+REFUSAL bad-local-overcap: FATAL xsa_finish: row-range repair-ledger carry local slice claims 1048577 m13 repairs; required cap is 1048576
+REFUSAL bad-slice: FATAL xsa_finish: row-range repair-ledger carry prefix slice [3,4) does not match 0 local repairs
+REFUSAL bad-trailing: FATAL xsa_finish: row-range repair-ledger carry /tmp/w19-refuse-mmk2iacw/bad-trailing.carry has trailing bytes
+REFUSAL legacy-compact: FATAL xsa_finish: PFP_REPAIR_LEDGER=compact requires a compact repair-ledger carry-in, got ROWGRP01 v2
+REFUSAL default-refuses-compact: FATAL xsa_finish: row-range repair-ledger carry ROWLEDG1 v1 is incompatible with this default writer (ROWGRP01 v2 requires XSA_BUILD_REPAIR_LEDGER=1)

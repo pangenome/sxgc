@@ -7115,6 +7115,9 @@ static int assemble(const std::string& outPath, const std::vector<std::string>& 
     for (size_t k = 0; k < carryPaths.size(); ++k) {
         carries.push_back(rowfinish::GroupCarry::load(carryPaths[k]));
         const auto& c = carries.back();
+        pf_check(!c.ledger_compact,
+                 "compact repair-ledger carry ROWLEDG1 omits historical m13 repairs and cannot be used by legacy --assemble (" +
+                 carryPaths[k] + ")");
         const std::string who = "carry " + std::to_string(k) + " (" + carryPaths[k] + ")";
         pf_check(c.n == n, who + " is for corpus n=" + num(c.n) + ", the groups are n=" + num(n));
         pf_check(c.row_base == rowEnd[k], who + " starts at row " + num(c.row_base) + ", group " +

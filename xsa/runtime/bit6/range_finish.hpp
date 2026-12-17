@@ -191,8 +191,15 @@ static int finish_ranges(const char* hist, const std::string& dir, const char* o
     std::vector<std::array<uint64_t,4>> fixes;
     for (unsigned i=0; i<k; ++i) {
         auto carry=GroupCarry::load(carries[i]);
-        if (i+1<k) pf_check(same_live_seed(carry,GroupCarry::load(seeds[i+1])),
-                            "range seed differs from predecessor at seam " + std::to_string(i+1));
+        pf_check(!carry.ledger_compact,
+                 "compact repair-ledger carry ROWLEDG1 omits historical m13 repairs and cannot be used by --scanners range finish");
+        if (i+1<k) {
+            const auto seed = GroupCarry::load(seeds[i+1]);
+            pf_check(!seed.ledger_compact,
+                     "compact repair-ledger carry ROWLEDG1 cannot be used as a --scanners range seed");
+            pf_check(same_live_seed(carry,seed),
+                     "range seed differs from predecessor at seam " + std::to_string(i+1));
+        }
         fixes.insert(fixes.end(),carry.fixes.begin(),carry.fixes.end());
         if (i+1==k) { carry.fixes=std::move(fixes); carry.save(carries[i]); }
         ctx.join(ctx.state,bands[i].first_row,bands[i].rows,context[i]);

@@ -1,0 +1,153 @@
+{
+  "lane": "W19 bounded repair-history/carry ledger prototype (K/Pile scaling)",
+  "base_commit": "447803d8",
+  "compile_gate": "XSA_BUILD_REPAIR_LEDGER=1",
+  "runtime_gate": "PFP_REPAIR_LEDGER=memory|compact (0/unset default)",
+  "default_contract": "unchanged: ROWGRP01 v2 carries; journal v4; chi-only; tail-v2; chi-only group log; pins",
+  "compact_format": {
+    "magic": "ROWLEDG1",
+    "magic_u64": "0x314744454c574f52",
+    "version": 1,
+    "header_words": 24,
+    "array_words": 2048,
+    "local_fix_words": 4,
+    "state_fields": "identical GroupCarry state header/arrays; local repair slice; prefix offset/count/digest"
+  },
+  "layers": {
+    "memory": "one append-only RepairLedger + prefix endpoints/digests; default carry bytes materialized on demand; all artifacts and carries byte-identical to default",
+    "compact": "same ledger; carries serialize bounded local slice + prefix cursor/digest, omitting historical repairs in the private chi-only path; state fields and final artifacts exact"
+  },
+  "exact_pins": {
+    "100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "groups": 16
+    },
+    "1g": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "groups": 142
+    }
+  },
+  "measured": {
+    "100m": {
+      "repairs": 2378,
+      "max_local": 164,
+      "max_prefix": 2378,
+      "prefix_sum": 19102,
+      "ledger_bytes": 76480,
+      "naive_prefix_bytes": 611264,
+      "carry_total_default": 2476192,
+      "carry_total_compact": 1013600,
+      "carry_saved": 1462592,
+      "carry_ratio": 2.443,
+      "tree_default": 446631083,
+      "tree_compact": 445167867,
+      "group_hash_bytes_default": 338851356,
+      "group_hash_bytes_compact": 338387452,
+      "prefix_digests_verified": 32
+    },
+    "100m_g64": {
+      "repairs": 9065,
+      "max_local": 176,
+      "max_prefix": 9065,
+      "prefix_sum": 295423,
+      "ledger_bytes": 291616,
+      "naive_prefix_bytes": 9453536,
+      "carry_total_compact": 4041696,
+      "tree_compact": 461941731,
+      "pin_exact": true
+    },
+    "1g": {
+      "repairs": 20895,
+      "max_local": 171,
+      "max_prefix": 20895,
+      "prefix_sum": 1440603,
+      "ledger_bytes": 672048,
+      "naive_prefix_bytes": 46099296,
+      "carry_total_default": 144014896,
+      "carry_total_compact": 9059872,
+      "carry_saved": 134955024,
+      "carry_ratio": 15.896,
+      "tree_default": 4277988559,
+      "tree_compact": 4143033262,
+      "group_hash_bytes_default": 3226866476,
+      "group_hash_bytes_compact": 3182102588,
+      "prefix_digests_verified": 284
+    }
+  },
+  "parity": {
+    "memory_vs_default": "all 1138 1g artifacts/carries and 130 100m artifacts/carries byte-identical; pins identical",
+    "compact_vs_default": "index/trailer/fragments/chi/tail/wires byte-identical; compact carry state scalar/array fields exact; local repair slice and FNV-1a prefix digest exact against default; writer state exact",
+    "default_binary_vs_gated_off": "130/130 100m artifacts and carries byte-identical; pins exact",
+    "journal_v4_chi_only_tail_v2_group_log": "intact on default/memory/compact at both scales"
+  },
+  "refusals": {
+    "unit_over_cap": "repair ledger prefix count 1048577 exceeds required cap 1048576",
+    "compact_load_version": "row-range repair-ledger carry is version 2, this writer reads version 1",
+    "compact_load_magic": "row-range carry has unknown magic ... expected ROWGRP01 v2 magic ... or ROWLEDG1 v1 magic ...",
+    "compact_load_over_cap": "row-range repair-ledger carry prefix claims 1048577 m13 repairs; required cap is 1048576",
+    "compact_load_local_over_cap": "row-range repair-ledger carry local slice claims 1048577 m13 repairs; required cap is 1048576",
+    "compact_load_slice_mismatch": "row-range repair-ledger carry prefix slice [3,4) does not match 0 local repairs",
+    "compact_load_trailing": "has trailing bytes",
+    "legacy_v2_in_compact_chi_only": "PFP_REPAIR_LEDGER=compact requires a compact repair-ledger carry-in, got ROWGRP01 v2",
+    "compact_in_default_binary": "row-range repair-ledger carry ROWLEDG1 v1 is incompatible with this default writer (ROWGRP01 v2 requires XSA_BUILD_REPAIR_LEDGER=1)",
+    "default_binary_env_gate": "PFP_REPAIR_LEDGER=compact requires a binary built with XSA_BUILD_REPAIR_LEDGER=1",
+    "resume_corruption": "40/40 refusals (plan/Wires/full carry/group/chi/tail/journal v1-v3/group log) on compact work tree; validated resume rewrote nothing"
+  },
+  "synthetic_>1M_ledger": {
+    "ranges": 8192,
+    "local_per_range": 128,
+    "repairs": 1048576,
+    "ledger_bytes": 33751040,
+    "local_slice_bytes": 33554432,
+    "naive_prefix_bytes": 137455730688,
+    "bounded_ratio": 4072.6,
+    "over_cap_refusal": "1048577 / required cap 1048576"
+  },
+  "pile_projection_extrapolation": {
+    "basis": "1g measured 20895 repairs / 142 ranges = 147.15 local repairs/range; max local 171/range; carry 16552 B legacy, 16576 B compact header+arrays; 32 B/fix; 3 carry variants; not a run",
+    "table": [
+      {
+        "ranges": 512,
+        "projected_repairs": 75340,
+        "carry_bytes_default_all3": 1873000000,
+        "carry_bytes_compact_all3": 33000000,
+        "ledger_bytes": 2420000
+      },
+      {
+        "ranges": 6656,
+        "projected_repairs": 979416,
+        "carry_bytes_default_all3": 313195000000,
+        "carry_bytes_compact_all3": 425000000,
+        "ledger_bytes": 31500000
+      },
+      {
+        "ranges": 65000,
+        "projected_repairs": 9564613,
+        "carry_bytes_default_all3": 29844360000000,
+        "carry_bytes_compact_all3": 4151000000,
+        "ledger_bytes": 307630000
+      }
+    ],
+    "guard_threshold": {
+      "avg_local_K": 7127,
+      "max_local_K": 6133,
+      "cap": 1048576,
+      "note": "compact storage is bounded by local slice, but cumulative prefix cap 1,048,576 is preserved; Pile projected cumulative repairs exceed it and will refuse by name until an explicit cap policy is approved"
+    }
+  },
+  "lean": {
+    "file": "lean/RepairLedger.lean",
+    "theorems": 8,
+    "axioms": "[propext, Quot.sound, Classical.choice] only",
+    "sorry": 0
+  },
+  "commands": {
+    "unit": "g++ -O2 -std=c++20 -DXSA_BUILD_REPAIR_LEDGER -Ixsa/runtime/bit6 xsa/tests/repair_ledger_test.cpp -o /tmp/w19-repair-ledger-test && /tmp/w19-repair-ledger-test",
+    "lean": "cd lean && lake build RepairLedger && lake env lean /tmp/RepairLedgerAxioms.lean",
+    "gate_100m": "python3 xsa/tests/repair_ledger_gate.py --default /tmp/w19-final-100m-default-gated --memory /tmp/w19-final-100m-memory --compact /tmp/w19-final-100m-compact --groups 16 --corpus-n 100000504 --pin ee8d83b1... --size 91598584 --xsa-finish-gated ... --xsa-finish-default ...",
+    "gate_1g": "python3 xsa/tests/repair_ledger_gate.py --default /tmp/w19-final-1g-default --memory /tmp/w19-final-1g-memory --compact /tmp/w19-final-1g-compact --groups 142 --corpus-n 1000000665 --pin 5aa10bac... --size 846903896 --xsa-finish-gated ... --xsa-finish-default ...",
+    "resume": "PFP_REPAIR_LEDGER=compact python3 xsa/tests/range_fragment.py /tmp/w19-xsa-gated --groups 16 --workers 16 --lanes 16 --target 1048576 --work /tmp/w19-final-100m-compact --reuse --resume-timeout 120"
+  }
+}

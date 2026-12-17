@@ -100,8 +100,10 @@ parallel_route_flags = (['-DPFP_PARALLEL_ROUTE_REFINE']
 # Private W15 prototype gate: default build has no compressed chi witness chunks.
 compressed_chi_flags = (['-DPFP_COMPRESSED_CHI_CHUNKS']
                         if os.environ.get('XSA_BUILD_COMPRESSED_CHI_CHUNKS') == '1' else [])
-if oe_flags or compressed_chi_flags:
-    env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags)
+repair_ledger_flags = (['-DXSA_BUILD_REPAIR_LEDGER']
+                       if os.environ.get('XSA_BUILD_REPAIR_LEDGER') == '1' else [])
+if oe_flags or compressed_chi_flags or repair_ledger_flags:
+    env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags + repair_ledger_flags)
 # Nested Cargo must not inherit the outer jobserver or target settings.
 for name in ('CARGO_MAKEFLAGS', 'MAKEFLAGS', 'MFLAGS', 'CARGO_ENCODED_RUSTFLAGS'):
     env.pop(name, None)
@@ -123,7 +125,7 @@ includes = [repo/'bit6/pfp_ds_vendor', deps/'pfp_ds/include', deps/'spdlog/inclu
             deps/'gsacak', deps/'teratools/src/include', deps/'sdsl/include',
             work/'rpfbwt-build/_deps/divsufsort-build/include']
 run('g++', '-DM64=1', '-DXSA_ROW_LIBRARY', '-O2', '-std=c++17', '-fPIC',
-    *oe_flags, *compressed_chi_flags, *['-I'+str(p) for p in includes],
+    *oe_flags, *compressed_chi_flags, *repair_ledger_flags, *['-I'+str(p) for p in includes],
     '-c', repo/'bit6/xsa_finish.cpp', '-o', work/'row_finish.o', env=env)
 run('ar', 'rcs', OUT/'librow_finish.a', work/'row_finish.o')
 shutil.copyfile(work/'rpfbwt-build/_deps/sdsl-build/lib/libsdsl.a', OUT/'libsdsl.a')
@@ -147,6 +149,7 @@ run('g++', '-O3', '-std=c++20', '-fopenmp', '-pthread',
     *oe_flags,
     *parallel_route_flags,
     *compressed_chi_flags,
+    *repair_ledger_flags,
     '-I', repo/'bit6/pfp_ds_vendor', '-I', deps/'pfp_ds/include',
     '-I', deps/'spdlog/include', '-I', deps/'gsacak',
     '-I', deps/'teratools/src/include', '-I', deps/'sdsl/include',

@@ -1,0 +1,8 @@
+'RepairLedger.extendDigest_append' depends on axioms: [propext, Quot.sound]
+'RepairLedger.append_prefix_slice' depends on axioms: [propext]
+'RepairLedger.append_prefix_offset_le_count' depends on axioms: [propext]
+'RepairLedger.append_prefix_within_entries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RepairLedger.append_prefix_count_monotone' depends on axioms: [propext]
+'RepairLedger.append_entries' depends on axioms: [propext]
+'RepairLedger.append_prefixes_length' depends on axioms: [propext]
+'RepairLedger.append_last_prefix' depends on axioms: [propext, Classical.choice]
