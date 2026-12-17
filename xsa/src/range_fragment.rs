@@ -15,7 +15,12 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-const FORMAT: &str = "xsa-range-fragment-v1";
+const FORMAT: &str = "xsa-range-fragment-v2";
+// The range-native helper child runs the private exact chi-only writer: no
+// local m1/m11/m12/m13 group container exists, so it is not journaled or
+// adopted.  A journal whose writer_mode differs (or an older journal without
+// this field) refuses by name instead of ignoring missing group files.
+const WRITER_MODE: &str = "chi-only";
 
 #[derive(Clone)]
 struct Config {
@@ -80,7 +85,6 @@ impl Layout {
     fn full_range(&self, g: u64) -> PathBuf { self.full.join(format!("range.{g}")) }
     fn chi(&self, g: u64) -> PathBuf { self.full_range(g).join("chi") }
     fn tail(&self, g: u64) -> PathBuf { self.full_range(g).join("tail") }
-    fn group(&self, g: u64) -> PathBuf { self.full_range(g).join("group") }
     fn chi_carry(&self, g: u64) -> PathBuf { self.full_range(g).join("chi-carry") }
     fn log(&self, name: &str) -> (PathBuf, PathBuf) {
         (self.logs.join(format!("{name}.stdout")), self.logs.join(format!("{name}.stderr")))
@@ -452,14 +456,22 @@ fn verify_groups(journal: &Value, layout: &Layout, groups: u64) -> io::Result<Ve
     }
     for (g, rec) in arr.iter().enumerate() {
         if rec.is_null() { continue; }
+        let mode = rec.get("writer_mode").and_then(Value::as_str).ok_or_else(||
+            io_err(format!("range-fragment resume refused: group {g} missing writer_mode (expected {WRITER_MODE})")))?;
+        if mode != WRITER_MODE {
+            return Err(io_err(format!(
+                "range-fragment resume refused: group {g} writer_mode {mode} != {WRITER_MODE}")));
+        }
+        if rec.get("group").is_some() {
+            return Err(io_err(format!(
+                "range-fragment resume refused: group {g} writer_mode {WRITER_MODE} has no group artifact")));
+        }
         verify_record(rec.get("fragment").ok_or_else(|| io_err("range-fragment journal group: missing fragment"))?,
                       &layout.fragment(g as u64), &format!("group {g} fragment"))?;
         verify_record(rec.get("chi").ok_or_else(|| io_err("range-fragment journal group: missing chi"))?,
                       &layout.chi(g as u64), &format!("group {g} chi"))?;
         verify_record(rec.get("tail").ok_or_else(|| io_err("range-fragment journal group: missing tail"))?,
                       &layout.tail(g as u64), &format!("group {g} tail"))?;
-        verify_record(rec.get("group").ok_or_else(|| io_err("range-fragment journal group: missing group"))?,
-                      &layout.group(g as u64), &format!("group {g} group"))?;
         verify_record(rec.get("chi_carry").ok_or_else(|| io_err("range-fragment journal group: missing chi_carry"))?,
                       &layout.chi_carry(g as u64), &format!("group {g} chi_carry"))?;
         out[g] = Some(rec.clone());
@@ -469,10 +481,10 @@ fn verify_groups(journal: &Value, layout: &Layout, groups: u64) -> io::Result<Ve
 
 fn group_record(layout: &Layout, g: u64, plan_sha: &str, wires_sha: &str) -> io::Result<Value> {
     Ok(json!({
+        "writer_mode": WRITER_MODE,
         "fragment": file_info(&layout.fragment(g))?,
         "chi": file_info(&layout.chi(g))?,
         "tail": file_info(&layout.tail(g))?,
-        "group": file_info(&layout.group(g))?,
         "chi_carry": file_info(&layout.chi_carry(g))?,
         "basis_plan_sha256": plan_sha,
         "basis_wires_sha256": wires_sha,
@@ -487,7 +499,15 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
         let journal: Value = serde_json::from_slice(&bytes)
             .map_err(|e| io_err(format!("range-fragment resume refused: {}: corrupt journal: {e}", layout.journal.display())))?;
         if journal.get("format").and_then(Value::as_str) != Some(FORMAT) {
-            return Err(io_err("range-fragment resume refused: journal format"));
+            return Err(io_err(format!(
+                "range-fragment resume refused: journal format (expected {FORMAT}, writer_mode {WRITER_MODE})")));
+        }
+        match journal.get("writer_mode").and_then(Value::as_str) {
+            Some(mode) if mode == WRITER_MODE => {}
+            Some(mode) => return Err(io_err(format!(
+                "range-fragment resume refused: journal writer_mode {mode} != {WRITER_MODE}"))),
+            None => return Err(io_err(format!(
+                "range-fragment resume refused: journal writer_mode missing (expected {WRITER_MODE})"))),
         }
         if journal.get("identity") != Some(&identity) {
             return Err(io_err("range-fragment resume refused: raw/map/columns/geometry identity changed"));
@@ -505,7 +525,7 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
     for p in [&layout.state, &layout.logs, &layout.wire, &layout.carries, &layout.fragments, &layout.full] {
         fs::create_dir_all(p)?;
     }
-    Ok(json!({"format": FORMAT, "identity": identity, "state": "initialized"}))
+    Ok(json!({"format": FORMAT, "writer_mode": WRITER_MODE, "identity": identity, "state": "initialized"}))
 }
 
 fn internal_command(args: &[String]) -> io::Result<()> {

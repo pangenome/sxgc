@@ -19,6 +19,17 @@ struct StreamRunIndex {
         cum[c] += len;
         ++occ[c];
     }
+    // The carry/histogram subset of observe(): the same global sample stamps
+    // and row/cum/occ arithmetic, without materializing the m12/m13 directories.
+    void observe_carry_only(uint64_t k, unsigned c, uint64_t len) {
+        if (occ[c] % PF_RUNDIR_OCC == 0 || k - lastSample[c] >= PF_RUNDIR_GAP) {
+            lastSample[c] = k;
+            lastSampleOcc[c] = occ[c];
+        }
+        row += len;
+        cum[c] += len;
+        ++occ[c];
+    }
 
     void write(ContainerOut& out, uint64_t runs) {
         const uint64_t cnt = runStart.size(), l2 = (runs + PF_RUNSTART_L2 - 1) / PF_RUNSTART_L2;

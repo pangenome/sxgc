@@ -175,9 +175,12 @@ struct GroupCarry {
 };
 
 struct Blocks {
-    ContainerOut& out;
+    ContainerOut* out = nullptr;
     const unsigned sa_stride;
-    const M1Code code;
+    M1Code code{};
+    bool encode_m1 = true;          // false: the private chi-only writer
+    bool collect_sparse = true;     // m11 samples
+    bool sample_dirs = true;        // m12/m13 directory accumulators
     BitsOut heads, lengths;
     // The m1 block grid, the m12 run-start rows and the m13 run indices are all
     // global: `run_base` is the index of the first run this writer closes.
@@ -190,9 +193,10 @@ struct Blocks {
     std::array<uint64_t,256> sample_group{};
     std::vector<std::array<uint64_t,4>> fixes;
 
-    Blocks(ContainerOut& o, const std::array<uint64_t,256>& freq, unsigned stride) : out(o), sa_stride(stride), code(canonical_huffman_m1(freq)) {
+    Blocks(ContainerOut& o, const std::array<uint64_t,256>& freq, unsigned stride)
+        : out(&o), sa_stride(stride), code(canonical_huffman_m1(freq)) {
         sample_group.fill(NO_GROUP);
-        out.beginStream(1, PF_M1_CODEC_STREAM, 0);
+        out->beginStream(1, PF_M1_CODEC_STREAM, 0);
         std::array<uint8_t,2336> header{};
         uint64_t sum = 0;
         for (unsigned c=0; c<256; ++c) {
@@ -201,9 +205,16 @@ struct Blocks {
         }
         put(header.data()+2312,M1_BLOCK_RUNS,8);
         put(header.data()+2328,header.size(),8);
-        out.append(header.data(),header.size());
+        out->append(header.data(),header.size());
     }
-    void flush() { out.append(buffer.data(),buffer.size()); buffer.clear(); }
+    // Private chi-only writer: keep only the carry/histogram state; no m1
+    // codebook, m1 blocks, m11 samples or m12/m13 directories are constructed.
+    Blocks(const std::array<uint64_t,256>&, unsigned stride)
+        : out(nullptr), sa_stride(stride), encode_m1(false),
+          collect_sparse(false), sample_dirs(false) {
+        sample_group.fill(NO_GROUP);
+    }
+    void flush() { if (out) out->append(buffer.data(),buffer.size()); buffer.clear(); }
     static void encode_run(const M1Code& code,BitsOut& heads,BitsOut& lengths,uint8_t c,uint64_t len) {
         heads.msb(code.codes[c],unsigned(code.lens[c])); lengths.gamma(len);
     }
@@ -238,7 +249,8 @@ struct Blocks {
         const uint64_t gk = run_base + runs++;                 // this run's global index
         const uint64_t previous_occ = samples.lastSampleOcc[r.c], previous_group = sample_group[r.c];
         const uint64_t previous_run = samples.lastSample[r.c];
-        samples.observe(gk,r.c,r.len);
+        if (sample_dirs) samples.observe(gk,r.c,r.len);
+        else samples.observe_carry_only(gk,r.c,r.len);
         // A new sample closes the previous one. Inside this group observe() has
         // already stamped it; when the previous sample belongs to an EARLIER
         // group, that group's member is written and only the merge can re-stamp
@@ -248,10 +260,12 @@ struct Blocks {
                 fixes.push_back({previous_group, previous_run, r.c, samples.lastSampleOcc[r.c] - previous_occ});
             sample_group[r.c] = group;
         }
-        if (!(gk%(1ULL<<sa_stride))) sparse.push_back(r.t);
+        if (collect_sparse && !(gk%(1ULL<<sa_stride))) sparse.push_back(r.t);
     }
     void add(const NRun& r) {
-        observe(r); encode_run(code,heads,lengths,r.c,r.len);
+        observe(r);
+        if (!encode_m1) return;
+        encode_run(code,heads,lengths,r.c,r.len);
         if (!(runs%M1_BLOCK_RUNS)) block();
     }
     void finish(bool last,bool encoded=false) {
@@ -260,9 +274,10 @@ struct Blocks {
         if (last) for (unsigned c=0; c<256; ++c)
             if (sample_group[c] != NO_GROUP && sample_group[c] != group)
                 fixes.push_back({sample_group[c], samples.lastSample[c], c, samples.occ[c] - samples.lastSampleOcc[c]});
+        if (!encode_m1) return;
         if (!encoded && runs%M1_BLOCK_RUNS) block();
         if (!buffer.empty()) flush();
-        out.append(directory.data(),16*directory.size()); out.ms[0].count = runs;
+        out->append(directory.data(),16*directory.size()); out->ms[0].count = runs;
         std::vector<std::array<uint64_t,2>>().swap(directory);
     }
 };
@@ -475,6 +490,10 @@ struct RowRange {
     // or continues this group's last run across the boundary. A producer cuts on
     // the m1 block grid, not on run openings, so most boundaries continue a run.
     bool end_fresh = true;
+    // Private range-native helper mode: keep the exact sweep/carry/row and
+    // histogram checks and write the chi fragment, but construct no m1, m11,
+    // m12 or m13 member and no local group container.
+    bool chi_only = false;
     std::string carry_in, carry_out, chi_fragment, witness_budget_file;
     const Frame* mapped_rows = nullptr; // validated private range file, exactly [from,to)
 };
@@ -937,6 +956,14 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     CorpusCodes codes(histogram);
     const auto& freq = codes.freq;
     const uint64_t n = codes.n;
+    const bool chi_only = range.chi_only;
+    if (chi_only) {
+        const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
+        pf_check(fw && *fw == '1', "--chi-only is private to the range-native helper writer child");
+        pf_check(output && !*output, "--chi-only writes no container: pass an empty output path");
+    } else {
+        pf_check(output && *output, "row writer container output path is required");
+    }
     // ---- the row range and the carried state a continued group starts from
     const uint64_t from=range.from, to=range.to?range.to:n;
     // A fragment-mode child always carries its own chi fragment and carry-out,
@@ -956,7 +983,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
                                        std::to_string(from));
 #ifndef XSA_LAB_SKIP_GROUP_GRID_CHECKS
         { const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
-          if (!(fw && *fw == '1'))
+          if (!chi_only && !(fw && *fw == '1'))
             pf_check(carry.run_base%M1_BLOCK_RUNS==0,
                  "row-range carry continues at global run " + std::to_string(carry.run_base) +
                  ", which is " + std::to_string(carry.run_base%M1_BLOCK_RUNS) + " past the m1 block grid of " +
@@ -982,11 +1009,20 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_check(!range.chi_fragment.empty(), "a group writes its own witness fragment: pass --chi-fragment PATH");
         pf_check(!range.carry_out.empty(), "a group run reports its continuation state: pass --carry-out PATH");
     }
-    ContainerOut out(output,10,true); out.hashDiagnostics=false;
-    Blocks blocks(out,freq,sa_stride);
+    if (chi_only) {
+        pf_check(group, "--chi-only writes a fragment/carry group");
+        pf_check(consumers == 1, "--chi-only writer has one consumer");
+        pf_check(!ctx, "--chi-only writer has no fused context");
+        std::fprintf(stderr, "XSA_FINISH_WRITER_MODE mode=chi-only container=0 m1=0 m11=0 m12=0 m13=0 chi=1\n");
+    }
+    std::unique_ptr<ContainerOut> out;
+    if (!chi_only) { out = std::make_unique<ContainerOut>(output,10,true); out->hashDiagnostics=false; }
+    std::unique_ptr<Blocks> blocks;
+    if (chi_only) blocks = std::make_unique<Blocks>(freq,sa_stride);
+    else blocks = std::make_unique<Blocks>(*out,freq,sa_stride);
     std::unique_ptr<RunEncoders> enc;
-    if (consumers>1) enc=std::make_unique<RunEncoders>(consumers,blocks,*ctx);
-    blocks.restore(carry,from);   // the default carry is a cold writer
+    if (consumers>1) enc=std::make_unique<RunEncoders>(consumers,*blocks,*ctx);
+    blocks->restore(carry,from);   // the default carry is a cold writer
     std::optional<WitnessBitmap> bitmap;
     // A group owns its fragment: an append-only array of the text positions IT
     // selected. Nothing is placed, scanned or encoded here -- the union is
@@ -1035,13 +1071,13 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     double spend_add=0,spend_sweep=0;
     auto close_run=[&]{if(run.len){
         if (enc) {
-            blocks.observe(run); sweep.advance(run,top,interior); enc->closed(run,top,interior);
-            if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
+            blocks->observe(run); sweep.advance(run,top,interior); enc->closed(run,top,interior);
+            if (pending_probe) pending_probe->observe(sweep,run,blocks->samples.row-run.len);
             return;
         }
-        if (range.mapped_rows) { blocks.add(run); sweep.advance(run,top,interior); return; }
-        double s=now_s();blocks.add(run);double m=now_s();sweep.advance(run,top,interior);
-        if (pending_probe) pending_probe->observe(sweep,run,blocks.samples.row-run.len);
+        if (range.mapped_rows) { blocks->add(run); sweep.advance(run,top,interior); return; }
+        double s=now_s();blocks->add(run);double m=now_s();sweep.advance(run,top,interior);
+        if (pending_probe) pending_probe->observe(sweep,run,blocks->samples.row-run.len);
         spend_add+=m-s;spend_sweep+=now_s()-m;
     }};
     double t_begin=now_s(),spend_read=0,spend_row=0;
@@ -1130,51 +1166,53 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     if (to==n) {
         close_run();double sweep_s=now_s();sweep.finish();
         if (enc) enc->finish();
-        blocks.finish(true,enc!=nullptr);
+        blocks->finish(true,enc!=nullptr);
         if (pending_probe) pending_probe->report(n);
         sweep_finish_s=now_s()-sweep_s;
     } else if (boundary_fresh) {
         close_run();boundary_code=run.c;run={};
-        blocks.finish(false);
+        blocks->finish(false);
     } else {
         pf_check(run.len!=0,"a continued row-range boundary needs an open run at row " +
                             std::to_string(to-1) + ", this group has none");
 #ifndef XSA_LAB_SKIP_GROUP_GRID_CHECKS
         { const char* fw = std::getenv("XSA_PFP_FRAGMENT_WRITER");
-          if (!(fw && *fw == '1'))
-            pf_check((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS==0,
+          if (!chi_only && !(fw && *fw == '1'))
+            pf_check((blocks->run_base+blocks->runs)%M1_BLOCK_RUNS==0,
                  "a continued row-range boundary at row " + std::to_string(to) + " hands the next group global run " +
-                 std::to_string(blocks.run_base+blocks.runs) + ", which is " +
-                 std::to_string((blocks.run_base+blocks.runs)%M1_BLOCK_RUNS) + " past the m1 block grid of " +
+                 std::to_string(blocks->run_base+blocks->runs) + ", which is " +
+                 std::to_string((blocks->run_base+blocks->runs)%M1_BLOCK_RUNS) + " past the m1 block grid of " +
                  std::to_string(M1_BLOCK_RUNS) + " runs: its m1 blocks cannot concatenate");
         }
 #endif
-        blocks.finish(false);   // the open run is the next group's to close
+        blocks->finish(false);   // the open run is the next group's to close
     }
-    if (to==n) pf_check(std::equal(freq.begin(),freq.end(),blocks.samples.cum),"BWT histogram differs from corpus");
+    if (to==n) pf_check(std::equal(freq.begin(),freq.end(),blocks->samples.cum),"BWT histogram differs from corpus");
     else for(unsigned c=0;c<256;++c)
-        pf_check(blocks.samples.cum[c]<=freq[c],"group run histogram overruns the corpus histogram");
+        pf_check(blocks->samples.cum[c]<=freq[c],"group run histogram overruns the corpus histogram");
     // The run directories count the rows of the runs they CLOSED, so a group that
     // leaves its last run open to the next group counts one run short of its range.
     // m12/m13 record the range's END row (`to`), which is the row the next group
     // starts at; the carry reports what the directories counted.
-    const uint64_t dir_row=blocks.samples.row;
-    blocks.samples.row=to;
+    const uint64_t dir_row=blocks->samples.row;
+    blocks->samples.row=to;
     double s=now_s();
     // A group's m5 is not its own: --assemble sorts the fragment union
     // and encodes it there. EVERY group closes its fragment here, not
     // only the one that ends the stream -- a group's positions are its own bytes
     // and the last of them are still in the writer's buffer.
     if (group) bitmap->flushFragment();
-    if (to==n && !group) write_chi(out,*bitmap,n,sweep.chi);
+    if (!chi_only && to==n && !group) write_chi(*out,*bitmap,n,sweep.chi);
     const double chi_s=now_s()-s;s=now_s();
-    out.begin(4,4,0);out.num(0x434e4158,4);out.num(0);
-    out.begin(7,7,256);out.write(codes.map,sizeof(codes.map));out.begin(10,110,blocks.runs);
-    out.begin(11,111,blocks.sparse.size());out.num(sa_stride);out.num(blocks.sparse.size());out.write(blocks.sparse.data(),8*blocks.sparse.size());
-    fprintf(stderr,"XSA_FINISH_M11 stride=%u every=%llu samples=%zu runs=%llu source=configured\n",
-            sa_stride,1ULL<<sa_stride,blocks.sparse.size(),(unsigned long long)blocks.runs);
-    blocks.samples.write(out,blocks.runs);
-    const uint64_t global_runs=blocks.run_base+blocks.runs;
+    const uint64_t global_runs=blocks->run_base+blocks->runs;
+    if (!chi_only) {
+        out->begin(4,4,0);out->num(0x434e4158,4);out->num(0);
+        out->begin(7,7,256);out->write(codes.map,sizeof(codes.map));out->begin(10,110,blocks->runs);
+        out->begin(11,111,blocks->sparse.size());out->num(sa_stride);out->num(blocks->sparse.size());out->write(blocks->sparse.data(),8*blocks->sparse.size());
+        fprintf(stderr,"XSA_FINISH_M11 stride=%u every=%llu samples=%zu runs=%llu source=configured\n",
+                sa_stride,1ULL<<sa_stride,blocks->sparse.size(),(unsigned long long)blocks->runs);
+        blocks->samples.write(*out,blocks->runs);
+    }
     if (group) {
         // A group consumes rows only: the m20/m15 trailer is the context
         // worker's and a group has no trailer of its own yet.
@@ -1184,15 +1222,21 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         ContextTrailer t{};
         ctx->finish(ctx->state,&t);
         pf_check(t.docs && t.docs<n && t.m20 && t.m15,"invalid fused context trailer");
-        out.begin(20,20,n-1); out.write(t.m20,t.m20_size);
-        out.begin(15,15,t.docs); out.write(t.m15,t.m15_size);
+        if (!chi_only) {
+            out->begin(20,20,n-1); out->write(t.m20,t.m20_size);
+            out->begin(15,15,t.docs); out->write(t.m15,t.m15_size);
+        }
     } else {
         // The context worker sends these only after EXACT EOF on the sorter's pipe.
-        member(out,20,n-1,word());uint64_t docs=word();pf_check(docs && docs<n,"document count");member(out,15,docs,word());
+        if (!chi_only) {
+            member(*out,20,n-1,word());uint64_t docs=word();pf_check(docs && docs<n,"document count");member(*out,15,docs,word());
+        }
         char extra;pf_check(::read(0,&extra,1)==0,"extra bytes after document metadata");
     }
-    out.writeVersion=10;
-    out.finish(n,1,global_runs,(to==n?1ull:0ull)|8|16|PF_FLAG_M1_BLOCKED|256|512);
+    if (!chi_only) {
+        out->writeVersion=10;
+        out->finish(n,1,global_runs,(to==n?1ull:0ull)|8|16|PF_FLAG_M1_BLOCKED|256|512);
+    }
     if (!range.carry_out.empty()) {
         GroupCarry next;
         next.n=n;next.row_base=to;next.run_base=global_runs;next.prev=prev;
@@ -1206,37 +1250,37 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         }
         next.idx_row=dir_row;
         for(unsigned cc=0;cc<256;++cc) {
-            next.occ[cc]=blocks.samples.occ[cc];next.cum[cc]=blocks.samples.cum[cc];
-            next.lastSample[cc]=blocks.samples.lastSample[cc];next.lastSampleOcc[cc]=blocks.samples.lastSampleOcc[cc];
-            next.sample_group[cc]=blocks.sample_group[cc];
+            next.occ[cc]=blocks->samples.occ[cc];next.cum[cc]=blocks->samples.cum[cc];
+            next.lastSample[cc]=blocks->samples.lastSample[cc];next.lastSampleOcc[cc]=blocks->samples.lastSampleOcc[cc];
+            next.sample_group[cc]=blocks->sample_group[cc];
         }
-        next.fixes=blocks.fixes;
+        next.fixes=blocks->fixes;
         next.save(range.carry_out);
         fprintf(stderr,"XSA_FINISH_ROW_CARRY out=%s next_row=%llu row_base=%llu run_base=%llu open_run=%llu "
                        "open_code=%u boundary_fresh=%u runs=%llu m13_fixes=%zu\n",
                 range.carry_out.c_str(),(unsigned long long)to,(unsigned long long)from,
                 (unsigned long long)global_runs,(unsigned long long)run.len,
-                unsigned(next.c),unsigned(boundary_fresh),(unsigned long long)blocks.runs,
-                blocks.fixes.size());
+                unsigned(next.c),unsigned(boundary_fresh),(unsigned long long)blocks->runs,
+                blocks->fixes.size());
     }
     if (group)
         fprintf(stderr,"XSA_FINISH_ROWS from=%llu to=%llu carried=%d run_base=%llu runs=%llu open_run=%llu\n",
                 (unsigned long long)from,(unsigned long long)to,int(carried),
-                (unsigned long long)blocks.run_base,(unsigned long long)blocks.runs,(unsigned long long)run.len);
+                (unsigned long long)blocks->run_base,(unsigned long long)blocks->runs,(unsigned long long)run.len);
     // The parallel arm times packets, not individual runs; add/sweep=0 would
     // incorrectly report that the scanner had done neither operation.
     if (enc) {
         fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f scan_dispatch=%.6f"
                 " drain_finish=%.6f chi=%.6f tail=%.6f runs=%" PRIu64 " rows_n=%" PRIu64 "\n",
-                now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,sweep_finish_s,chi_s,now_s()-s,blocks.runs,n);
+                now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,sweep_finish_s,chi_s,now_s()-s,blocks->runs,n);
     } else if (range.mapped_rows) {
         fprintf(stderr,"XSA_RANGE_WRITER from=%" PRIu64 " to=%" PRIu64 " runs=%" PRIu64
-                " scan=%.6f total=%.6f\n",from,to,blocks.runs,spend_row,now_s()-t_entry);
+                " scan=%.6f total=%.6f\n",from,to,blocks->runs,spend_row,now_s()-t_entry);
     } else {
         fprintf(stderr,"XSA_FINISH_TIME total=%.6f pre=%.6f read=%.6f rows=%.6f add=%.6f sweep=%.6f"
             " sweep_finish=%.6f chi=%.6f tail=%.6f runs=%llu rows_n=%llu\n",
             now_s()-t_entry,t_begin-t_entry,spend_read,spend_row,spend_add,spend_sweep,sweep_finish_s,chi_s,
-            now_s()-s,(unsigned long long)blocks.runs,(unsigned long long)n);
+            now_s()-s,(unsigned long long)blocks->runs,(unsigned long long)n);
     }
     return 0;
 }
