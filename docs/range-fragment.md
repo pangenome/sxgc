@@ -120,10 +120,22 @@ Work lives in `WORK/range-fragment/` (under the ordinary build's
   local Wires summaries, compact carries and production GroupCarry state.
 - `ranges.txt` — final range plan with fresh/continued boundaries.
 - `fragments/frag.G` — canonical m1/m11/m12/m13 boundary fragments.
-- `full/range.G/{chi,tail,group,chi-carry}` — chi witness fragment, context
-  tail, m1/m5 writer group and carry for each range.
+- `full/range.G/{chi,tail,chi-carry}` — chi witness fragment, context tail
+  and incoming chi carry for each range (plus the private writer's
+  `writer-carry`; no `group` container).  The range-native helper writer child
+  runs the private exact chi-only path (`--from-rows ... --chi-only` under
+  `XSA_PFP_FRAGMENT_WRITER=1`): the same `RunScanner`/`SweepImpl`, carry-in/out,
+  continued/fresh closure, final finish, row/histogram checks and `chi`
+  witness sink, but it constructs no m1/m11/m12/m13 member and writes no local
+  m1/m5 group container.  The public/legacy `xsa_finish --from-rows` writer is
+  unchanged and still writes the full group container; range-native journals
+  record and verify only the chi-only outputs.
 - `trailer` — balanced `range-fold` of the context tails.
-- `journal.json` — identity and SHA-256/size records for every stage/artifact.
+- `journal.json` — format `xsa-range-fragment-v2` identity and SHA-256/size
+  records for every stage/artifact, with `writer_mode: chi-only` recorded at the
+  journal and each group record.  Resume refuses a missing or changed
+  `writer_mode` by name; a chi-only journal never references a `group` artifact,
+  and a journal that claims one is refused rather than ignoring a missing file.
 - `index` — published container, verified against the expected pin before
   rename (the outer build journals its own emit receipt around it).
 
@@ -154,9 +166,10 @@ journal/adoption semantics.
 
 The boundary-protocol ranges may cut inside a run and off the m1 1024-run grid;
 the fragment assembler rebuilds canonical m1/m11/m12/m13, and the private
-`XSA_PFP_FRAGMENT_WRITER` environment only relaxes the standalone finisher's
-m1-grid refusal for the per-range chi/writer child.  Public `xsa_finish` and
-`xsa build` defaults do not set it.
+chi-only writer child (`--chi-only` with `XSA_PFP_FRAGMENT_WRITER=1`) neither
+constructs m1 members nor applies the m1-grid concatenation refusal.  The
+legacy full writer keeps the environment opt-out for its own standalone
+finisher path.  Public `xsa_finish` and `xsa build` defaults do not set either.
 
 ## Context law
 

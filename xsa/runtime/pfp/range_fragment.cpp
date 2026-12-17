@@ -4424,8 +4424,11 @@ struct FullConfig {
     std::string map, xsa_finish, xsa;
 };
 struct FullRangeArtifacts {
-    std::string dir, chi, tail, group, carry, writer_stdout, writer_stderr, context_stderr;
-    u64 chi_bytes = 0, tail_bytes = 0, group_bytes = 0;
+    std::string dir, chi, tail, carry, writer_stdout, writer_stderr, context_stderr;
+    u64 chi_bytes = 0, tail_bytes = 0;
+    // Retained as an explicit zero: the range-native writer child is chi-only
+    // and produces no local m1/m11/m12/m13 group container.
+    u64 group_bytes = 0;
 };
 
 struct IntegrationStats {
@@ -4533,7 +4536,6 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     if (full_mode) {
         a.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(a.dir + "/scratch");
-        a.group = a.dir + "/group";
         a.chi = a.dir + "/chi";
         a.tail = a.dir + "/tail";
         a.writer_stdout = a.dir + "/writer.stdout";
@@ -4541,16 +4543,16 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         a.context_stderr = a.dir + "/context.stderr";
         a.carry = a.dir + "/chi-carry";
         GroupCarry cc = full_carry;
-        // The writer's local m1 stream is unused; its grid checks are an
-        // m1-concatenation rule.  Sweep/open/sample state remains exact.
+        // The private chi-only child constructs no m1/m11/m12/m13 member or
+        // local group container; its grid checks are an m1 rule and are off.
         cc.run_base = 0;
         cc.save(a.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
         std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
-            hist, a.dir + "/scratch", a.group,
+            hist, a.dir + "/scratch", "",
             "--rows", rows_arg,
             "--carry-out", a.dir + "/writer-carry",
-            "--chi-fragment", a.chi};
+            "--chi-fragment", a.chi, "--chi-only"};
         if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
         if (rp.row_end != corpus_n) {
             wa.push_back("--end-boundary");
@@ -4617,7 +4619,6 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         ctx.out = -1;
         a.chi_bytes = std::filesystem::file_size(a.chi);
         a.tail_bytes = std::filesystem::file_size(a.tail);
-        a.group_bytes = std::filesystem::file_size(a.group);
         res.chi_bytes = a.chi_bytes; res.tail_bytes = a.tail_bytes;
         res.group_bytes = a.group_bytes;
         check(a.chi_bytes > 0 && a.tail_bytes > 0, "empty chi/context artifact");
@@ -4649,7 +4650,6 @@ struct RangeEmitSession {
         if (!full_mode) return;
         art.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(art.dir + "/scratch");
-        art.group = art.dir + "/group";
         art.chi = art.dir + "/chi";
         art.tail = art.dir + "/tail";
         art.writer_stdout = art.dir + "/writer.stdout";
@@ -4657,14 +4657,14 @@ struct RangeEmitSession {
         art.context_stderr = art.dir + "/context.stderr";
         art.carry = art.dir + "/chi-carry";
         GroupCarry cc = full_carry;
-        cc.run_base = 0; // unused local m1 grid; sweep/open state is exact
+        cc.run_base = 0; // unused local m1 grid; chi-only writer constructs no m1
         cc.save(art.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
         std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
-            hist, art.dir + "/scratch", art.group,
+            hist, art.dir + "/scratch", "",
             "--rows", rows_arg,
             "--carry-out", art.dir + "/writer-carry",
-            "--chi-fragment", art.chi};
+            "--chi-fragment", art.chi, "--chi-only"};
         if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(art.carry); }
         if (rp.row_end != corpus_n) {
             wa.push_back("--end-boundary");
@@ -4721,7 +4721,6 @@ struct RangeEmitSession {
             ctx.out = -1;
             art.chi_bytes = std::filesystem::file_size(art.chi);
             art.tail_bytes = std::filesystem::file_size(art.tail);
-            art.group_bytes = std::filesystem::file_size(art.group);
             check(art.chi_bytes > 0 && art.tail_bytes > 0, "empty chi/context artifact");
         }
         return f;
@@ -6100,9 +6099,9 @@ static void frag_session(const std::string& raw, const std::string& cols,
             for (u64 g : ids) {
                 const bool have = g < produced.size() && produced[size_t(g)] &&
                     std::filesystem::is_regular_file(workdir + "/fragments/frag." + num(g)) &&
-                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/group") &&
                     std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi") &&
-                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail");
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail") &&
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi-carry");
                 if (!have) todo.push_back(g);
             }
             if (!todo.empty())

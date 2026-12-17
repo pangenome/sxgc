@@ -1,0 +1,4 @@
+work_item	scale	base_wall_s	base_cpu_s	base_rss_kib	new_wall_s	new_cpu_s	new_rss_kib	group_bytes_base	group_bytes_new	writer_add_sum_base_s	writer_add_sum_new_s	writer_tail_sum_base_s	writer_tail_sum_new_s	notes
+paired_100m_internal	100 MB	21.26	247.23	2952568	20.97	248.20	2952476	71342720	0	2.698	1.892	0.162	0.005	g16 w16 L16 target1000000; exact ee8d83b1; 16/16 artifacts byte-identical except group absent
+paired_1g_internal	1 GB	111.71	3546.58	40022272	104.21	3525.68	39985124	661593544	0	27.123	17.042	1.647	0.145	g160 w64 L64 target10000006; exact 5aa10bac; 142/142 writer-carry/chi/tail/fragment byte-identical
+full_100m_default	100 MB	18.21	195.60	2998272	22.48	247.56	2981144	71342776	0	-	-	-	-	no-flag default; exact ee8d83b1; 16/16 contexts text_at_calls=0; 1 Route build; no group file; M5 reference wall 18.21 s

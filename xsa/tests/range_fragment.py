@@ -133,7 +133,12 @@ def main():
     fulls = [base / "carries" / f"full.{g}" for g in range(a.groups)]
     ranges = base / "ranges.txt"
     frags = [base / "fragments" / f"frag.{g}" for g in range(a.groups)]
-    groups = [base / "full" / f"range.{g}" / "group" for g in range(a.groups)]
+    chis = [base / "full" / f"range.{g}" / "chi" for g in range(a.groups)]
+    assert not list(base.glob("full/range.*/group")), "chi-only writer produced a group container"
+    journal_data = json.loads(journal.read_text())
+    assert journal_data.get("writer_mode") == "chi-only", journal_data.get("writer_mode")
+    assert all(rec and rec.get("writer_mode") == "chi-only" and "group" not in rec
+               for rec in journal_data["groups"]), journal_data["groups"]
 
     def refused_named(p, needle):
         err = p.stderr
@@ -220,19 +225,23 @@ def main():
     refused_named(p, [f"group {a.groups - 1} fragment", victim.name])
     victim.write_bytes(saved_frag)
 
-    victim = groups[-1]
-    saved_group = victim.read_bytes()
-    victim.write_bytes(bytes([saved_group[0] ^ 1]) + saved_group[1:])
+    victim = chis[-1]
+    saved_chi = victim.read_bytes()
+    victim.write_bytes(bytes([saved_chi[0] ^ 1]) + saved_chi[1:])
     p = resume()
-    record("group-corrupt", p)
-    refused_named(p, [f"group {a.groups - 1} group", "group"])
-    assert victim.read_bytes() != saved_group, "corrupt group was silently rebuilt"
-    victim.write_bytes(saved_group)
-    victim.unlink()
+    record("group-chi-corrupt", p)
+    refused_named(p, [f"group {a.groups - 1} chi", victim.name])
+    assert victim.read_bytes() != saved_chi, "corrupt chi was silently rebuilt"
+    victim.write_bytes(saved_chi)
+
+    journal_saved = journal.read_bytes()
+    changed = json.loads(journal_saved)
+    changed["groups"][a.groups - 1]["writer_mode"] = "full"
+    journal.write_text(json.dumps(changed, indent=2))
     p = resume()
-    record("group-missing", p)
-    refused_named(p, [f"group {a.groups - 1} group", "group"])
-    victim.write_bytes(saved_group)
+    record("writer-mode-changed", p)
+    refused_named(p, ["writer_mode", f"group {a.groups - 1}"])
+    journal.write_bytes(journal_saved)
 
     trailer = base / "trailer"
     trailer_saved = trailer.read_bytes()
@@ -271,7 +280,7 @@ def main():
     check_no_rows()
 
     before = {p: (p.stat().st_mtime_ns, sha(p))
-              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, base / "trailer"]}
     if stages_log.is_file():
         before[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     p = resume(ok=True)
@@ -280,7 +289,7 @@ def main():
         (evidence / "validated-resume.stderr").write_text(p.stderr)
     assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p))
-             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *groups, base / "trailer"]}
+             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, base / "trailer"]}
     if stages_log.is_file():
         after[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
     assert before == after, "resume rewrote validated artifacts"
@@ -291,7 +300,7 @@ def main():
             "result": "pass", "expected_sha256": a.expected_sha,
             "expected_bytes": a.expected_size, "groups": a.groups,
             "checks": checks}, indent=2) + "\n")
-    print(f"PASS range-fragment journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/journal")
+    print(f"PASS range-fragment journal: exact={a.expected_sha} groups={a.groups} refusals=plan/Wires/groups/chi/writer-mode/journal")
     if tmp:
         shutil.rmtree(tmp)
 

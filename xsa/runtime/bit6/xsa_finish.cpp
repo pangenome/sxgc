@@ -7347,6 +7347,7 @@ int main(int argc, char** argv) {
                 else if (a == "--carry-in") range.carry_in = need();
                 else if (a == "--carry-out") range.carry_out = need();
                 else if (a == "--chi-fragment") range.chi_fragment = need();
+                else if (a == "--chi-only") range.chi_only = true;
                 else if (a == "--witness-budget-file") range.witness_budget_file = need();
                 else if (a == "--end-boundary") {
                     // `fresh`: the run containing row B starts there; `continue`: it
