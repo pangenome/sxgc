@@ -1,0 +1,37 @@
+M5 reference plan: /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8  /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+size=50390
+514 /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+W23 4G plan: /mnt/nvme1n1/erikg/w23/plan100g/plan100g-paged-g4G/work/range-fragment/range-plan.txt
+d998af3ef946a210a24f712f7e4186eedc5891574c666821a93099caa102d16b  /mnt/nvme1n1/erikg/w23/plan100g/plan100g-paged-g4G/work/range-fragment/range-plan.txt
+size=49947
+514 /mnt/nvme1n1/erikg/w23/plan100g/plan100g-paged-g4G/work/range-fragment/range-plan.txt
+Expected M5 plan SHA: dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8
+M5 run command used grant/cap=1073741824 (1 GiB/lane); see /mnt/nvme1n1/erikg/m5/100g-w64-L64/command.txt and journal basis_plan_sha256
+W23 arm used grant/cap=4294967296 (4 GiB/lane) as requested for the paged/lookahead plan arm.
+
+Header diff:
+  M5 : H 100000000001 3181334488 12372 512 100000000 64 1073741824 1073741824
+  W23: H 100000000001 3181334488 2944 512 100000000 64 4294967296 4294967296
+
+Mechanism: grant/cap 1G -> 4G changes RANGE_NATIVE_PLAN_CAPACITY capacity target:
+  M5 : RANGE_NATIVE_PLAN_CAPACITY workers=64 descriptors=84966237833 grant=1073741824 slots=18243776 requested_target=100000000 capacity_target=13682832 target=13682832 action=clamp
+  W23: RANGE_NATIVE_PLAN_CAPACITY workers=64 descriptors=84966237833 grant=4294967296 slots=75595615 requested_target=100000000 capacity_target=56696711 target=56696711 action=clamp
+With target clamp 13,682,832 (1G) vs 56,696,711 (4G), plan job count changes 12,372 -> 2,944 and all 512 range R lines differ.
+Same-field plan totals: n=100000000001 m=3181334488 ranges=512 requested=512 target=100000000 workers=64; file line count 514 both.
+
+diff summary (changed lines):
+  old-only (M5): 513
+  new-only (W23): 513
+  common byte-identical lines: 1
+
+First 6 differing lines (old -> new):
+XSAFRAGPLAN1	XSAFRAGPLAN1
+H 100000000001 3181334488 12372 512 100000000 64 1073741824 1073741824	H 100000000001 3181334488 2944 512 100000000 64 4294967296 4294967296
+R 0 0 18 0 206087647 206087647 0 18446744073709551615 0 0 0 0 0 0 0	R 0 0 3 0 200191189 200191189 0 18446744073709551615 0 0 0 0 0 0 0
+R 1 18 40 206087647 390983265 184895618 0 18446744073709551615 80281552260 40 0 0 0 0 0	R 1 3 7 200191189 429342293 229151104 0 18446744073709551615 80909794022 31 0 0 0 0 0
+R 2 40 80 390983265 589388700 198405435 0 18446744073709551615 96680214728 39 0 0 0 0 0	R 2 7 19 429342293 589388700 160046407 0 18446744073709551615 104431915779 30 0 0 0 0 0
+R 3 80 97 589388700 781987081 192598381 0 18446744073709551615 117319218884 50 0 0 0 0 0	R 3 19 24 589388700 830637339 241248639 0 18446744073709551615 117319218884 50 0 0 0 0 0
+R 4 97 120 781987081 989084141 207097060 0 18446744073709551615 17537846940 36 0 0 0 0 0	R 4 24 27 830637339 1011941162 181303823 0 18446744073709551615 105567387276 22 0 0 0 0 0
+
+All remaining lines differ; no M5 artifact was overwritten or deleted.

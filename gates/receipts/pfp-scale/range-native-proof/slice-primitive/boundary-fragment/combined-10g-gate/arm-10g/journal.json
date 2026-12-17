@@ -1,0 +1,1052 @@
+{
+  "format": "xsa-range-fragment-v4",
+  "group_log": {
+    "format": "xsa-range-fragment-group-log-v1",
+    "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/groups.ndjson"
+  },
+  "groups": {
+    "count": 64,
+    "sha256": "1286696da3afb3b9362fa718fc0f887d4da635c178c62c836fc5ea2b669b5c88"
+  },
+  "identity": {
+    "cap": 4294967296,
+    "columns": {
+      "histogram": {
+        "bytes": 2048,
+        "path": "/mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns/histogram",
+        "sha256": "49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387"
+      },
+      "inverse": {
+        "bytes": 2545315904,
+        "path": "/mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns/inverse",
+        "sha256": "b2adba88d6bd0bfee923928ba84cb4c9d7bc53eef17a84472fd6965bec8ec89f"
+      },
+      "parse.u64": {
+        "bytes": 2545315904,
+        "path": "/mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns/parse.u64",
+        "sha256": "70907665c969b330e1deca9aa220cb0684d1db5b6f83cab0376f02c8f4a2a279"
+      },
+      "phrases.ref": {
+        "bytes": 5627345352,
+        "path": "/mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns/phrases.ref",
+        "sha256": "e6ed16e9db54d8c191c7a60c13869a073bc6ffbbde13bfc1693d2423a6983e55"
+      },
+      "vocab": {
+        "bytes": 12880853680,
+        "path": "/mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns/vocab",
+        "sha256": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+      }
+    },
+    "grant": 4294967296,
+    "groups": 64,
+    "lanes": 32,
+    "map_seps": {
+      "bytes": 66494092,
+      "path": "/mnt/nvme2n1/erikg/pilemap100/seps.bin",
+      "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+    },
+    "raw": {
+      "bytes": 10000000000,
+      "path": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+      "sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d"
+    },
+    "target": 50000000,
+    "workers": 32
+  },
+  "index": {
+    "basis_groups_sha256": "1286696da3afb3b9362fa718fc0f887d4da635c178c62c836fc5ea2b669b5c88",
+    "basis_trailer_sha256": "7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7",
+    "bytes": 7780454408,
+    "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/index",
+    "sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7"
+  },
+  "plan": {
+    "bytes": 5926,
+    "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/range-plan.txt",
+    "sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e"
+  },
+  "ranges": 64,
+  "state": "complete",
+  "tail_contract": "xsa-range-tail-v2",
+  "trailer": {
+    "basis_groups_sha256": "1286696da3afb3b9362fa718fc0f887d4da635c178c62c836fc5ea2b669b5c88",
+    "bytes": 368694320,
+    "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/trailer",
+    "sha256": "7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7"
+  },
+  "wires": {
+    "basis_plan_sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e",
+    "carries": [
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.0",
+        "sha256": "686a2bcd0c587c08d5c2290235d88874a8748ba0ce3fbcbd35ad563935c7d35f"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.1",
+        "sha256": "f2b30669fbdc4e56e98cdf1b44d2c0f502de2fd44f27fb300ff9e8fb4285adae"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.2",
+        "sha256": "8d4e96b704c1192922b01da331828abb5b999b1c967fb6010838315967c1428a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.3",
+        "sha256": "444034da3e8c274f039e94e576ecf9d96d972b32ff6caa067edff0d398162a77"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.4",
+        "sha256": "c33ebea9265028ae40537a71d9d89e9b9e8f2a8fa3cd6a6f924cd4ab15c1af42"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.5",
+        "sha256": "88a2553777b5e47e96a6732f56ac2fb7562baa20a6338ac559bde76f747ff077"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.6",
+        "sha256": "4ce19b371d1aac31894f255ad43633a122ed5849edd375b899b98e94f8ba4b49"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.7",
+        "sha256": "cc03346674fa0379fe6ecc828330e3c36d7d6c9b48c9c3a5755584292b02973e"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.8",
+        "sha256": "d990a9604f5671d232afaff7e92b717e2973a0558e92e4f545ceb110ea09552a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.9",
+        "sha256": "4b015b8e416c533d539ef13f4bfc99021a6a177be6a94a88c023276e6c391ee1"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.10",
+        "sha256": "ccf33870dfb2a94effed170fcf983d2db28896b91ba953b3a41391e17899a190"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.11",
+        "sha256": "fb802ff61796bf5d19fc4f0e7bd9fbe8038196403749675c5acb6b19d41eca63"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.12",
+        "sha256": "fc001e48d80f2875201acb04553ab3d37a73aef4bcd3bcbbf4f211d6c2808824"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.13",
+        "sha256": "d2a6f5702550ab9b324cdce06b3f42c8e8a0922791fbacd586bd26fae645e30f"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.14",
+        "sha256": "e46b1108dfac8ff9b76fc7df401c826c00406e05b24f2572d984f1130635824b"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.15",
+        "sha256": "99d3fe1965bddbbabb87ad36f677562dfe7850bb7914523445d4ca2b91abfb4e"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.16",
+        "sha256": "b5679122b3ad675f6acde66416ce565ff3d33f757f99900b3e034d80bd0b6f29"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.17",
+        "sha256": "d1a166ed50ba4ea4bf5506e97ad0c211b82a4652195edb0f6f6b092293f0f899"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.18",
+        "sha256": "594e1486f6fb77d76aeb8a2d6d1191e1d45bc8dab42608da9802dd508225891b"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.19",
+        "sha256": "0212e9bc85c14d57da777f33343ae1d50810f4416e3e2d98d8fc002ef4f9f556"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.20",
+        "sha256": "68be681c55c390c8baadb7527cf8270412493fca9d7f3cde7b8656462fa92c76"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.21",
+        "sha256": "d8aa029b95da2fd770666fdccaca4e3563bed1b15bc633f7fc919a47c0e5d678"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.22",
+        "sha256": "596c648a41fd13773bcf2e98afe7f9eba5f52dd2fd7c0a12013531eb22d2d43a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.23",
+        "sha256": "8395bda93dd37bb97ebc312acd4061c0b3aa697624fe75afdfaaa7a999c21b87"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.24",
+        "sha256": "55dbd46b7108135e97ca0f967e8cf6c6cd674e8d9a8c0cbd16176ce29938cf24"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.25",
+        "sha256": "75a188dc66581ab957651a5f4793164d77929015155c3e2480bdccb971703624"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.26",
+        "sha256": "cc3efa1e0cdb4b994a90164b3b7d24519cf0d72ecc05bc52c4cc8a8d3e7afbf0"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.27",
+        "sha256": "ccf5e3683623a1c5526b7f09fa1d74594385a6a013bee0bd9745b7b9e5bd8df1"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.28",
+        "sha256": "10d46959d4a2312e2eda4e69692c6876b4d012727c8f4f10e6f26eec3a7b61a1"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.29",
+        "sha256": "62b6732da235654c43b0588b3223544e50ff1f62c33e9aa75734061089db11e6"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.30",
+        "sha256": "eb4061c47b58b9c6923df068c76b201c1e6b7394afacb7bb2a01e847c86e5227"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.31",
+        "sha256": "2f2ee03eddb691e4736405bec99f84f2dc6697b1fccb782db8fdebf85748f3fb"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.32",
+        "sha256": "253151b23f67c998dc901ff920ab24294b853081a75fe31cf871349aaa6adfe7"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.33",
+        "sha256": "63ffd36bb28b0a5f97e0e09ddd092e8ad6d0891c1403fd91a5cdadb2503e63ad"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.34",
+        "sha256": "2d24fca597800962af25fe9b28b6e85dee8cfc1e3276b992f2c91faae739d13c"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.35",
+        "sha256": "508214c12b92255f22a671f679cca1ee73b8e9fcb70faf84debfd1e2ff13944c"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.36",
+        "sha256": "6457b7257b3c6e7a9eea075d74dc1bf78d8b6df90299271f0d78da06eec96f30"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.37",
+        "sha256": "27c0bf179351e26dfc2cab1b80c54ca508ee80f0e5837c3aef87f1cf39ce908d"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.38",
+        "sha256": "33a595fa58d4f5f14c84dbee33864cfdb38380be675301f64a83807e36cc63ef"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.39",
+        "sha256": "069deff48076f48f675113ef064c0eb08786d170e93b37803598becf3574f92a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.40",
+        "sha256": "d0281ae3e878de82ccf4b42ab5206cb53b9c5a5b08c7d9a9b69e50a35fef3f60"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.41",
+        "sha256": "9428c6ea8a49eb95e54ca2290145f174e5aa75e8002c5a49c9882decc9aba167"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.42",
+        "sha256": "fb46f98af2eac14a3e5d343a8b81c7e0e9f4065e6b28dc49025d37db587bcc94"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.43",
+        "sha256": "9cb94c9270e556cd63a7d9571cb0f247ec82b6d9aae3efc45675b322566ff5a9"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.44",
+        "sha256": "586a3a15c696da9f029b89b526fd133426c041feab018100a41492b04387edd5"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.45",
+        "sha256": "abc7957ac652722b25ff5b47a6d60e9ffcee40ce634c440e384939e712230286"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.46",
+        "sha256": "2422d39cbe448663875afea14b453123d33b59d3539b64143f3ca03c33d9d3f4"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.47",
+        "sha256": "25662e4aa7b00193dae09ae1d2a506fe03f23ed5b63ab174a721bfd6db88d77f"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.48",
+        "sha256": "d7f0c1fc3c37e5b9be05f9a8788eddb9a39fcfba3f98cead4e6c7c398be3edc8"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.49",
+        "sha256": "3a5c84ccb632cbf7e0316648c60e1ee53fe6689e29d6b0ed8087b7785e64f0ef"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.50",
+        "sha256": "531719b42d21783aac1bf6c58ef43efa674fb1b7ea7522d2c1b6a2dbea54263b"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.51",
+        "sha256": "9d5c506b2bfaccbd39b1799b1bf23a6ff688e6a1fd3298eeb5d81040d4cbe5b4"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.52",
+        "sha256": "b9870bce9f549624e28b40f790caaa4bfd39ca49c22c96d4e3df8f2f4dae9959"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.53",
+        "sha256": "31a0b465ec7b01c5881778cbcc6cfd96322e9e4b90990ea774fa7ef1801f6e3e"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.54",
+        "sha256": "1e11803b997cbab3212f8419177a85598de6de8ddfe9a5bf9d03c6f341479d63"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.55",
+        "sha256": "226814373dc2e793528415b50a14c3a758d81779d965ad29d668024c21002e1a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.56",
+        "sha256": "c1d3a41ac620abf4bf0dc23ade5e403a3c69c3651ee46183cc23400b350d64b8"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.57",
+        "sha256": "7a2b2a6466a55ccbbf52c700c0203d7b2012e8e3d0671806626b53fd84aea739"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.58",
+        "sha256": "a71d329841710d4e1977615cc31d7d86b7801b3c3e0e78927e0b4be7c0680c89"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.59",
+        "sha256": "723a9689dc8785cd26e2d18bf21802373366807db6498e7048de0e555366666a"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.60",
+        "sha256": "a051dcc6210d649b6ab292fe858ecd04c33f2a73e491f6bfe75e1fa0817469c5"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.61",
+        "sha256": "9849df6cddbd8c0a60d845d04dd4fcc3f6d04cc95e4cb7ceb48b9add5461f384"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.62",
+        "sha256": "742481964601497d7b14d1f67898a7bae74c1b78af730904f6f39eed0c58f774"
+      },
+      {
+        "bytes": 8336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/carry.63",
+        "sha256": "cf5859faeba6d5964603d2dab350cf02cf89fa39a5e3b4ab101f938d46131db8"
+      }
+    ],
+    "full_carries": [
+      {
+        "bytes": 16552,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.0",
+        "sha256": "87d055c42ed8f1c50abca41a2d35df0cec3bdcdbfd4de55ebe439f5b94e7f4fe"
+      },
+      {
+        "bytes": 16552,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.1",
+        "sha256": "e55a42d36b24cb34f3eefb6e4562990125f3c3ef8c8077cb7ebede399ff73e42"
+      },
+      {
+        "bytes": 22344,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.2",
+        "sha256": "0ceb9e1db4f28599ac6352874edf7fb43b85a79274375805c983edb3e98246c3"
+      },
+      {
+        "bytes": 28360,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.3",
+        "sha256": "d9b26278d033d586c36050c63fa570447603d07510f63a7b7d6786a2c0f4d7c0"
+      },
+      {
+        "bytes": 34344,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.4",
+        "sha256": "7e1bbdf254ba1e341d9592ad923ffa9d0f3ab5e2c6ed83210b024d7542d43630"
+      },
+      {
+        "bytes": 39848,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.5",
+        "sha256": "10dc5eb11508bc8f27c9da10dabf10153e7d9891e01a4e63925b517c857f0a15"
+      },
+      {
+        "bytes": 45320,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.6",
+        "sha256": "bac6d2eff7ee02a9a996eadad3d636ec18e777674114573ce53c51960cc51298"
+      },
+      {
+        "bytes": 50728,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.7",
+        "sha256": "196f70b2b89f45395a0a7e5cd0a8231ea0f2afe07ae4e192d54c6005a487d7a7"
+      },
+      {
+        "bytes": 56360,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.8",
+        "sha256": "147d34243c1716968f94c3061e459d659709dcf1c5d45c7adc8bafa7a147f21c"
+      },
+      {
+        "bytes": 62024,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.9",
+        "sha256": "322ba0e258d1a54a1bad2d13658dda3b629940b01924cb48eeec6f0cbfc0205c"
+      },
+      {
+        "bytes": 67464,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.10",
+        "sha256": "5d616d53dd7c5a37fb2bb96a4fe567a87dbc02b294fdfd8d95937c7583f1bba5"
+      },
+      {
+        "bytes": 72904,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.11",
+        "sha256": "fd215c9fa5e57d8173e781a51262a568787a8be4f7f239757e712133af0c2e79"
+      },
+      {
+        "bytes": 78984,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.12",
+        "sha256": "245fa658742ca8367f148091d67e9157f202a1389737da8e4aba55931079b109"
+      },
+      {
+        "bytes": 84744,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.13",
+        "sha256": "6f395b93a100d569a574f9a00be871e51d381049dd33ab35bfc4e0f8e929cc81"
+      },
+      {
+        "bytes": 90504,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.14",
+        "sha256": "cf5c46d1ec375d634e386dd0e49d304fc3e3146eaf67c964c2444f1a378e4484"
+      },
+      {
+        "bytes": 96264,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.15",
+        "sha256": "9c67daa3f5a8693c061955969366f96db241800cd03b17dbf12890d9fa669130"
+      },
+      {
+        "bytes": 102152,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.16",
+        "sha256": "b9a7855d76480766b6dcee2f82eecb120ac2c5cfb1a36fbe72d00427863d50b4"
+      },
+      {
+        "bytes": 108168,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.17",
+        "sha256": "a386b93ecdc191d527c5d676904e7d93750fb1871287df93d33c13cf0005c5c1"
+      },
+      {
+        "bytes": 114056,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.18",
+        "sha256": "c51b0ecf898d876349b9c022f0b09c1dc7f37795ec8f4c03add5c146f3ab490f"
+      },
+      {
+        "bytes": 120072,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.19",
+        "sha256": "140e702b223fcb50aa2fcaa8905594942c854bb4bb0d1e0667d34075f6ca3def"
+      },
+      {
+        "bytes": 125544,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.20",
+        "sha256": "fdf3c90fba299b2d875857f77e3a8d2d4c0102d6a3c424b48a2fd7734a252456"
+      },
+      {
+        "bytes": 130920,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.21",
+        "sha256": "6dd40dffa9baf60e0312c57d0881b451bfc31c0d40123a9f749a179da9422b87"
+      },
+      {
+        "bytes": 136360,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.22",
+        "sha256": "a3a94ebf511552cb4bd253a454d6ea5654dc5afa713b4ebf6bd52dbbae5aa2e2"
+      },
+      {
+        "bytes": 141736,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.23",
+        "sha256": "1c76944c7c40ff02cb58312635a27494713b9be45ef33076d471b9e6f6828b9d"
+      },
+      {
+        "bytes": 147208,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.24",
+        "sha256": "bb95d31f4d5bdb4d6ad7e56aea61124169068512f2608dc58426b0ed5480373e"
+      },
+      {
+        "bytes": 152552,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.25",
+        "sha256": "7bfc9b36c5794f3c447e8d7a2f4e249c7de357da17e9c8469bc691c4082aa535"
+      },
+      {
+        "bytes": 157928,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.26",
+        "sha256": "9d5915683ce30d7ce38d664b76a72777387f1f6bef0d882e41a5768199aaae48"
+      },
+      {
+        "bytes": 163336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.27",
+        "sha256": "b71e4080afe9257495a263a40544e4e3877a3d96f1f5a2d1308b483ed80bd9af"
+      },
+      {
+        "bytes": 168488,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.28",
+        "sha256": "e4676858ca98e221503fadbaf7d6a67b502714db91a129a0adf37706bc6b5eb7"
+      },
+      {
+        "bytes": 173928,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.29",
+        "sha256": "b96b815491df8de289755bb26665750fb66614e5b8f1cbeb45762e0a3eef63f8"
+      },
+      {
+        "bytes": 179272,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.30",
+        "sha256": "94b68e1b9ba19b4c143099ee070dbf5e1172ffa774d4aa90fa56211e5800c05f"
+      },
+      {
+        "bytes": 184552,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.31",
+        "sha256": "d2d066f30d6247ba316ea70cc305ff7d91aee3134e4cf916db95ef109171fdc4"
+      },
+      {
+        "bytes": 189992,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.32",
+        "sha256": "d29737f9938bae78a2f2b5d5bb060a968ac260883f312a39bd823e4c82514579"
+      },
+      {
+        "bytes": 195368,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.33",
+        "sha256": "0adf1358266cc26c93ceec419b83f761b8895cbaea69f83e7c282f94675ae23e"
+      },
+      {
+        "bytes": 200680,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.34",
+        "sha256": "d8159f7bd91efdb8ae034296f2e50b1aa1a17d3c8536e3e28ee4f218beaee844"
+      },
+      {
+        "bytes": 205960,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.35",
+        "sha256": "dfc88bca8bfa6d97640f62d2dac1fb14966304c583a8f1a89515f26b8ed71a99"
+      },
+      {
+        "bytes": 211336,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.36",
+        "sha256": "280a09e4a4578f75ca40324cabdb395ac2e8a90447f0c1789d0778dbe7eed290"
+      },
+      {
+        "bytes": 216680,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.37",
+        "sha256": "3ef82e98d834d3b5573d5ca3b26fe46511b5dd8f33c1ec803cf78c32d579926b"
+      },
+      {
+        "bytes": 222024,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.38",
+        "sha256": "a1b3f19c51cd7c5a1f10f92d05444b664d6ccd4535cf9fa4728db431075d1010"
+      },
+      {
+        "bytes": 227592,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.39",
+        "sha256": "17c82ce2d189dcee07646d09bc813ecfee029118f4df2b1623402482495224dc"
+      },
+      {
+        "bytes": 233096,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.40",
+        "sha256": "d006f55d38029afa88c0660c745a672ad8a8bf08a7d36d0018811901befeb4f5"
+      },
+      {
+        "bytes": 238408,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.41",
+        "sha256": "e68053ca0daad69d7b8977ac3c91b524492a5c56ac2bac9a574029a23b516da7"
+      },
+      {
+        "bytes": 243848,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.42",
+        "sha256": "6b67d084ee4284b9ec33e250293ec544b93ab4356aadae0d1e2a29028097d465"
+      },
+      {
+        "bytes": 249192,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.43",
+        "sha256": "6707c86f2f73990b0f097abd5b682791e83e772c26ef67a90aa5c3d1cd22b4d1"
+      },
+      {
+        "bytes": 254824,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.44",
+        "sha256": "c47086326e57d502a3132856899cb964f02e3b10151d0dd3b320b3d50de5165a"
+      },
+      {
+        "bytes": 260296,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.45",
+        "sha256": "2be2a32d7531d33b3deee27c92aecbb1bf745454e73ade963806a2ffcddd78e8"
+      },
+      {
+        "bytes": 265832,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.46",
+        "sha256": "9d32ca4ba39a0950ff2663aefa0b448a9248358972709c47249ea0f47579ea84"
+      },
+      {
+        "bytes": 271080,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.47",
+        "sha256": "c8e0145054335bc4be4d05359cb5e703124e3f1d57ce003c5c3fbb97bf403d81"
+      },
+      {
+        "bytes": 276424,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.48",
+        "sha256": "3f6c6c83e3bd4255edcae3cf60cf0df621226654982e8e55fbb6d137f4d8c3bf"
+      },
+      {
+        "bytes": 281832,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.49",
+        "sha256": "99b30a6fac60c77a3c6b3db8dd428e6a5f1bd3bd45025333b2a755271a32b4fd"
+      },
+      {
+        "bytes": 287112,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.50",
+        "sha256": "f99fdca6b2d5c4d45459d7c66d92764b7463bf69cb59d69b95313c31de9991bb"
+      },
+      {
+        "bytes": 292424,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.51",
+        "sha256": "acccd7a6fb1924031664bb81c715cf5dba2e0440c6985b14a8b949a1fa2312b3"
+      },
+      {
+        "bytes": 297768,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.52",
+        "sha256": "23e3fe77621b80eb35aad55b8715ca02bbb5bd5f92233a7317db349180ec64c8"
+      },
+      {
+        "bytes": 303240,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.53",
+        "sha256": "f8b120375291d43c097d8db01683b6fcb70ceb6b2b8f0d084c5c053c4d103872"
+      },
+      {
+        "bytes": 308680,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.54",
+        "sha256": "155d837be4528ee203a258795c592211799b0da22832f9f8ed1f0c57015b78e0"
+      },
+      {
+        "bytes": 314120,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.55",
+        "sha256": "031439e3ab264c2e0a3208065df1d872a8b408f4fc295a0d6cee81643a21d6f9"
+      },
+      {
+        "bytes": 319528,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.56",
+        "sha256": "fa7bc6854221a5273b753984ce5b9dfb7cf531eb4bf6974109bb26d87f42d1c1"
+      },
+      {
+        "bytes": 324904,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.57",
+        "sha256": "4a045a600e9cd0196e6902307e31f1376b64c0c32eb203dd0a2017348b645606"
+      },
+      {
+        "bytes": 330312,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.58",
+        "sha256": "88abe080bb5fdd3ad8ba80c442895d49f6021eaa891050477cb06a5b9974ee69"
+      },
+      {
+        "bytes": 335624,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.59",
+        "sha256": "b3a260dc571bac9b3728ab090bf5e398f0f389af3898ebb3c58747c4d0443c52"
+      },
+      {
+        "bytes": 340968,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.60",
+        "sha256": "631c55872167362f93f6e7d3b642649ad65c36271021343a14c5d0c603da1855"
+      },
+      {
+        "bytes": 346600,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.61",
+        "sha256": "54b6900b25fb86b842991b8b5da9e6074a85903aae9594df9632e6b51ae8337b"
+      },
+      {
+        "bytes": 352072,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.62",
+        "sha256": "7d794d92a2f0c4cb0ad8b6be17f9b6b9474d05a3a73633c66e0a7331f0104f65"
+      },
+      {
+        "bytes": 357576,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries/full.63",
+        "sha256": "1839baefb472a4f4777b68eb0b3d4831b379f0c748eef3d01f9e08d66d7807df"
+      }
+    ],
+    "local": [
+      {
+        "bytes": 759968,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.0",
+        "sha256": "9f6be9b557a30f80df04528175ec058528ecf8992aa899698ba234603e483f46"
+      },
+      {
+        "bytes": 607888,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.1",
+        "sha256": "480d970631abb808af5e99693a4a3db11c722da4a6d43bc83f26846284a6aaeb"
+      },
+      {
+        "bytes": 703904,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.2",
+        "sha256": "de111f84e98d22fd982b0cc2fa194de75428ec2362c574d8ccd74d051ad70306"
+      },
+      {
+        "bytes": 692528,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.3",
+        "sha256": "d9b4d28078971753ed75ebc122e417b7a24282acfeabd3818b3a6809ce4f0da9"
+      },
+      {
+        "bytes": 666736,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.4",
+        "sha256": "157232bb68928171d87eca8855af50213c79a830396b21f4ad843fd3dd0bfa35"
+      },
+      {
+        "bytes": 679136,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.5",
+        "sha256": "ba2a975a61aae4a820c398fe3b3e9a7a2de8657596003d9f166bbddcb44a5531"
+      },
+      {
+        "bytes": 679696,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.6",
+        "sha256": "ac2aeb53402b8709cf53383a776a50d6bb947e5a7272892f15c35bd395d276da"
+      },
+      {
+        "bytes": 684016,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.7",
+        "sha256": "4e4b62c0d520920d56983ac0be95ffcb8bc4a9734c119898f348e50f8b16bd18"
+      },
+      {
+        "bytes": 675712,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.8",
+        "sha256": "8c42c86c48f544d366a35120d501507e05b65dc6f049329907e312a1b3d7ef8c"
+      },
+      {
+        "bytes": 669632,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.9",
+        "sha256": "363381dce82a72ee2980399bb8b3c37068b5798261234721adea7e4c2dbbecae"
+      },
+      {
+        "bytes": 675808,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.10",
+        "sha256": "a15312b89e77014ee729ec3d763371a641fad62807875d9965fc90599cf05136"
+      },
+      {
+        "bytes": 699872,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.11",
+        "sha256": "e2bbf71eb8deb03baf84f5c09a6dc9519c07dc9c9b720dda7d7a0bc520081b13"
+      },
+      {
+        "bytes": 690784,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.12",
+        "sha256": "e4a323ae1b032474329131439de68cbbc7bcab7f215237f1e388aacc65fbe077"
+      },
+      {
+        "bytes": 690816,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.13",
+        "sha256": "6656d1c3ee94b5e12652b58c1867dc61f003fc9b05de7650946b12bea0ec8004"
+      },
+      {
+        "bytes": 696656,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.14",
+        "sha256": "efaf39eb311cdfbddaa6f0ba432d1cc94f698e4ae1ebd83d1a1fef2760c19e05"
+      },
+      {
+        "bytes": 702368,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.15",
+        "sha256": "06d018bdc140111e8b92d6b168257c1d8f572a7778d4ddd41473aa4ebdb3c335"
+      },
+      {
+        "bytes": 702960,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.16",
+        "sha256": "ae8b84443393be9309973efa7f98186d281b416524377dca6fc65177135eccd1"
+      },
+      {
+        "bytes": 692224,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.17",
+        "sha256": "6fa3a6cf3bba277ce20036acc1c3a91ab00b69eb0341c3bdacf8af66f0aeb3fa"
+      },
+      {
+        "bytes": 700096,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.18",
+        "sha256": "c21944069b1ecbc024b13e991cb49c1284f5edbe6d91e812e30bb6a98fc1acfc"
+      },
+      {
+        "bytes": 620480,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.19",
+        "sha256": "df2f622b0e755f4e2c3aecd0f0ba447c826f7ec73a21147a4464f9d109cc2d77"
+      },
+      {
+        "bytes": 597632,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.20",
+        "sha256": "31d1ee29e43cb8eaf6c63fc931449baa2ba18aff95f1e947cf2cb4fcae292ae0"
+      },
+      {
+        "bytes": 599456,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.21",
+        "sha256": "709d3ad24234744229b7cba55e5b4995bed4d6d6c89e452a419f5b7906643ef0"
+      },
+      {
+        "bytes": 635680,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.22",
+        "sha256": "9205b52e6758a9a216028bd241ca6531f10629faff01cd4271ab70a8cec54e8c"
+      },
+      {
+        "bytes": 652512,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.23",
+        "sha256": "5b568faea7f6b105f3bd467e757c5458e065465d5ee031d83e81ab3150f714e1"
+      },
+      {
+        "bytes": 615792,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.24",
+        "sha256": "097d181157aaaab38a69779bd06f09d455a6a44216c0672eba168494b11292c3"
+      },
+      {
+        "bytes": 609280,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.25",
+        "sha256": "8f5bad00a27b587bb28c4798b3903654f9fc708a65ac2ce978c2502f1f6141d3"
+      },
+      {
+        "bytes": 626512,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.26",
+        "sha256": "8ddd4c09cc855f6c4269f0e8b21cde7838999bff747bd4ce01eea39d7d039c9d"
+      },
+      {
+        "bytes": 369648,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.27",
+        "sha256": "042caabdc897961ad9b8a603e9808dffd5b2ddd00359dedd22c61ea2ff81bc14"
+      },
+      {
+        "bytes": 543920,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.28",
+        "sha256": "5e0d63bb441444a2b99259c6f8f8184e762407a8a713773ef904a42afac039ab"
+      },
+      {
+        "bytes": 596784,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.29",
+        "sha256": "3621abbadaf492dda9411cc7ed21b3522cb409ceb22918ee8ed858fabc1bb7e5"
+      },
+      {
+        "bytes": 528016,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.30",
+        "sha256": "a1255bba0f36204ecf0ad5119083b580c8d58b470e3a726feb910cbe5e3517c7"
+      },
+      {
+        "bytes": 601504,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.31",
+        "sha256": "0500d8cbd4d4c7d8896d281962c3363342b38cd75096bb7d6b7b167852e51d42"
+      },
+      {
+        "bytes": 611680,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.32",
+        "sha256": "0196e338f420f067f9df77f62bdd31f871c70a066b50c353bec2abae0037aa35"
+      },
+      {
+        "bytes": 630256,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.33",
+        "sha256": "8fd178b4178876aad203ec39a61ac4048a98a69ed3f252f8f3efced00d4928f2"
+      },
+      {
+        "bytes": 524832,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.34",
+        "sha256": "5f3e30bdbb3434102eb0f19699ab30bc00e1ec1e27c9f2f4ed0004595ef1b03d"
+      },
+      {
+        "bytes": 663184,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.35",
+        "sha256": "dc1d609b3c7b2b35b7884277e48659ea0db64327780893bbf46b10992695aa2e"
+      },
+      {
+        "bytes": 599536,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.36",
+        "sha256": "50a5db7a28faed623b22e8860a0dd83275be4161c9bdc1d6d459ffdedcebceaa"
+      },
+      {
+        "bytes": 562064,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.37",
+        "sha256": "b289f163d89b6c4171422dabde2a299ee1e25c2fc1f255ecd051818c0d534177"
+      },
+      {
+        "bytes": 652576,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.38",
+        "sha256": "c1f63737aea6796386997bdc42b9bec6f2658a94aa949d19804416dd541ca93e"
+      },
+      {
+        "bytes": 651280,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.39",
+        "sha256": "e8d63a8e49292503c0ec9291ae7766b7e0b20dbbc99419fd73a9a4cc8af7801e"
+      },
+      {
+        "bytes": 617120,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.40",
+        "sha256": "303c54cf43fa01bd4386eeaae0a07907a5c85990472766e5649d1457b8e2f055"
+      },
+      {
+        "bytes": 678080,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.41",
+        "sha256": "0c73d2061b340d60fb8c95d940f1d5d9636fb7612a669c7530c531f0ec934913"
+      },
+      {
+        "bytes": 632512,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.42",
+        "sha256": "ca40c8db0336721e6122787b9dd200cf5af0627d82ddca72ec9f9ea034b16bb5"
+      },
+      {
+        "bytes": 632256,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.43",
+        "sha256": "f3e867a93030f7733c81bb42b52c3a62e5d7691438343f9f0e754f8ef4a67fc0"
+      },
+      {
+        "bytes": 661552,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.44",
+        "sha256": "b30852280e1eef1924796676090351d9ab7b89ca78d830488e93d44d87130927"
+      },
+      {
+        "bytes": 617360,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.45",
+        "sha256": "67c0408f839802e19d81a2a310f20b4852f39bf62b78eed75ac2f881ff03a3a7"
+      },
+      {
+        "bytes": 541088,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.46",
+        "sha256": "c6c7439c01e8ae1e750a8da45b779426a077b868c0c2ae8d854e686ca8c4eb59"
+      },
+      {
+        "bytes": 531040,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.47",
+        "sha256": "80a082054e20d7563bb8f9df965eeb2ddfcc556efd48c98833269c15b2b7b6b7"
+      },
+      {
+        "bytes": 640688,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.48",
+        "sha256": "c06923b4d667049c3f0e74d5c53d7999d57a7dce10884b75b1ed3456ba9c8856"
+      },
+      {
+        "bytes": 636128,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.49",
+        "sha256": "d6b946a7f86d50b83e309b82404824901b496ea0351f82b6600b61225ce494e6"
+      },
+      {
+        "bytes": 603296,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.50",
+        "sha256": "7e4b4eb858190935b740943d9971cea51eb3f86095fca5047ce4043bb08aa80f"
+      },
+      {
+        "bytes": 610000,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.51",
+        "sha256": "cda1c2a34d9a635f31e927e974e0402d179e8823087302880250070da5b353fd"
+      },
+      {
+        "bytes": 627536,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.52",
+        "sha256": "7d2a39aa10dd286ede7bc6e9ca17c7259a3e00e77a9a03b1d5d21fdf9c2bb269"
+      },
+      {
+        "bytes": 632464,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.53",
+        "sha256": "fcd6e961d93f006ea0cbf5829e33ce505a596719a227f351deed8d33affe1b84"
+      },
+      {
+        "bytes": 633952,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.54",
+        "sha256": "6169e0d8752ffdb61c01345dc138e61dccac986e03b54d1abce7776eb5fb5616"
+      },
+      {
+        "bytes": 628064,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.55",
+        "sha256": "ac1d2e6e29db6535f0f043c7974282a7f7943f84536373d7b3c330fedf77c935"
+      },
+      {
+        "bytes": 628752,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.56",
+        "sha256": "14fd02ddd6e0ce648db66726fe4d1a401cc698f4ffc7ff1055b7608d2ce31a73"
+      },
+      {
+        "bytes": 557232,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.57",
+        "sha256": "4b5a209fe5cee359f363887b3d076c9ba5f38e284a36369dc67828284c9882ea"
+      },
+      {
+        "bytes": 610832,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.58",
+        "sha256": "c9c4d9d13f32ee640db4600e3e2cf8a42f774dd3b988854f8e375025187e8a85"
+      },
+      {
+        "bytes": 655984,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.59",
+        "sha256": "64330deca4bdc61d7914000859480ba7818bb32f1b926a388f44decb12f22829"
+      },
+      {
+        "bytes": 624688,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.60",
+        "sha256": "7c1d61de6b9a53d390ebb07e2aed54f015fcabb90bff1009904e54e43c4831b4"
+      },
+      {
+        "bytes": 661088,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.61",
+        "sha256": "13c1e172ef845ccd1e77d14df8bdaaf2f3d6e70fabaa9feae366fd59787a40cc"
+      },
+      {
+        "bytes": 731472,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.62",
+        "sha256": "a95af234f75c3abc24af8c3747f9750d3204cdd9dcee451a82bd94985bbfda2f"
+      },
+      {
+        "bytes": 877248,
+        "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires/local.63",
+        "sha256": "3c95337b6b9819abfd39545618e130a59279b6ae7f0168f4905f4551d28a317a"
+      }
+    ],
+    "ranges": {
+      "bytes": 6934,
+      "path": "/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/ranges.txt",
+      "sha256": "4ce41dccf9dacad3db4d62ab3c12b68060ab1942b0e59c3fbe520979d7d79b04"
+    }
+  },
+  "writer_mode": "chi-only"
+}

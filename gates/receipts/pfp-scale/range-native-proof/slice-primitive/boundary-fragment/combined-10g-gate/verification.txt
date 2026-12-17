@@ -1,0 +1,100 @@
+Combined W8-W21 full 10 GB gate verification (main b6e35949)
+UTC 2026-12-17; work /mnt/nvme1n1/erikg/w23/10g-combined/work
+
+== exact product result
+RANGE_FRAG_DONE index=/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/index bytes=7780454408 sha256=5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7 ranges=64 plan_sha256=d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e
+RANGE_FRAG_ASSEMBLE_HASH bytes=7780454408 assemble_wall_s=90.505341 hash_wall_s=6.027557
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=2433.181712 helper_exit_s=2460.889910 helper_exit_wait_s=4.245421 group_hash_wall_s=1.182112 group_commit_wall_s=0.002587 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=2 group_hash_files=256 group_hash_bytes=11434852699 journal_writes=7 journal_bytes=248007 journal_json_writes=5 journal_json_bytes=180932 group_log_writes=2 group_log_bytes=67075 fold_wall_s=51.361629 assemble_wall_s=90.505341 hash_wall_s=6.027557 post_helper_tail_s=149.377186 total_wall_s=2610.267096
+
+== rc / GNU time
+	User time (seconds): 55111.47
+	System time (seconds): 1297.80
+	Percent of CPU this job got: 2161%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 43:30.27
+	Maximum resident set size (kbytes): 101340980
+	Exit status: 0
+
+== external cmp
+cmp_wall_s=2.72
+cmp_rc=0
+
+== one Route build
+RANGE_FRAG_ROUTE_BUILD lines: 1
+RANGE_FRAG_ROUTE_BUILD builds=1 wall_s=200.909473 cpu_s=3152.330164 maxrss_kib=22382200
+PFP_PAYLOAD lines: 1
+PFP_PAYLOAD path=/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/state/postings.route fresh_name=0 extent=11400558520
+
+== contexts (64/64 SIDEBAND_TIME text_at_calls=0)
+lines=64 sidetime=64 text0=64
+
+== spool / leftover check
+forbidden files matching rows.* sideband.* *.transport *.runs *.chi-* *.merge-tmp *.tmp *.temp *.tmp-range-fragment .route-dir-* under work: 0
+state files: 0
+group artifacts under full/range.*: 0
+
+== journal / group log
+format xsa-range-fragment-v4 state complete ranges 64 writer_mode chi-only tail_contract xsa-range-tail-v2
+groups {'count': 64, 'sha256': '1286696da3afb3b9362fa718fc0f887d4da635c178c62c836fc5ea2b669b5c88'}
+groups.ndjson count 64 g_set 0 .. 63 all_chi_only True
+
+== one-expansion grid and single expansion
+ONE_EXPANSION_GRID_CERT ops=275219929 after_head=234472723 bytes=636328980 cpu_s=187.807411
+ONE_EXPANSION_GRID enabled=1 ranges=64 checked=64 fallback=0 primary_wires=64 exact_jobs=0 exact_desc=0 exact_mass=0 rows=10000000001 local_runs=3474883893 closed_runs=3474883891 ownership=1 m11_samples_seed=54295061 view_ops=2499945124 position_reads=0 pos_singletons=6843814446 zero_singletons=234472723 ties=307328928 homog_ties=202449263 mixed_ties=104879665 successor_reads=2445947282 slot_cache_reads=8894817389 after_head=9129290112 span=11590826413 heap_ops=3210600904 cache_verify=1085756 cache_verify_mismatches=0 order_cached=8894817389 order_monotonic_checks=9129289815 run_seam_calls=7385616097 run_position_reads=3552785473 run_lce_calls=1195460934 run_prev_lcp_calls=733488169 homog_tie_endpoint_successor_probes=825553394 homog_tie_second_tail_probes=15093436 run_seam_slot_cached=7385615800 sweep_witness_raises=3552785232 grid_cpu_s=9200.178015 cert_ops=275219929 cert_bytes=636328980 cert_cpu_s=187.807411
+RANGE_FRAG_WIRES_PHASES lane_prepare_s=0.007575 oversize_scan_s=851.121884 retained_scan_s=0.000000 compose_s=0.032530 replay_s=0.000000 save_s=0.065293 wires_s=1044.070968 lanes=32 ranges=64
+RANGE_FRAG_WIRES ranges=64 runs=3474883891 fresh=61 open=2 wires_s=1044.070968 lane_prepare_s=0.007575 order_calls=297 order_desc=9129290112 expand_rows=0 order_s=11852.483295 expand_s=0.000000
+RANGE_FRAG_RETAIN ranges=64 lanes=32 batches=1 oversize_batches=1 slot_cap=81844151 total_slot_capacity=2619012832 retained_ranges=0 nonretained_ranges=64 replayed=0 replay_rows=0 replay_order_calls=0 replay_order_desc=0 replay_expand_s=0.000000
+RANGE_FRAG_RUN ranges=64 lanes=32 rows=10000000000 order_calls=297 order_desc=9129290112 expand_rows=10000000000 order_s=13191.835326 expand_s=16080.526417 wall_s=1140.418363
+RANGE_FRAG_SCAN lines=64 all_retained0=64 load range=110194573..186158460 slot_cap=81844151
+m11 stride check: (3474883891-1)//64+1 = 54295061
+
+== paged Route directory + shared plan
+PFP_ROUTE_DIRECTORY phase=publish version=1 magic=XRPAGED1 bands=297 team=32 page_bands=64 pages=5 page_bytes=167936 file_bytes=843776 flat_band_bytes=14256 flat_layout_bytes=760320 flat_metadata_bytes=774576 cache_pages=8 credit_bytes=1343488 plan_cache_jobs=4096 fd_used=1 fd_peak=2 digest=c4a407c9cf2621bc lexical_order=1 publish_s=0.002677 released_bytes=774576
+PFP_ROUTE_DIRECTORY phase=final version=1 bands=297 pages=5 page_bytes=167936 file_bytes=843776 flat_metadata_bytes=774576 cache_pages=8 credit_bytes=1343488 lookups=4644 page_hits=4639 page_loads=5 evictions=0 page_read_bytes=839680 max_cached_pages=5 pinned_peak_bytes=839680 verify_pages=0 fd_used=1 fd_peak=2 plan_builds=1 plan_adopts=64 plan_jobs=297 plan_resident_bytes=0 plan_from_bands=1 digest=c4a407c9cf2621bc
+RANGE_NATIVE_SHARED_PLAN mode=immutable source=fit_only_bands jobs=297 resident_bytes=0 plan_cache_jobs=4096 slots=81844151 scans=0 exact=0 decodes=9129290112 publishes=1 publish_s=0.000002
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=39 passes=39 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=35 extra_decodes=4 max_children=44 look_bytes=460288
+PFP_ROUTE_PARALLEL mode=lookahead team=32 pool=32 credit_budget_min=4293563024 credit_configured=4293675192 credit_peak=11913216 waves=2 max_wave=38 window=8 windows=6 max_window=8 extent_reserve_peak=1022310792 extent_credit=0 splits=39 jobs=1248 log_events=0 fallback=0
+fallback/refused lines: 0
+
+== compressed chi chunk layout/merge
+XSA_CHI_CHUNKS_LAYOUT fragments=64 raw=2676925006 fragment_unique_sum=2676925006 chunks=40877 chunk_bytes=3230872590 raw_bytes=21415400048 saved_bytes=18184527458
+XSA_CHI_CHUNK_MERGE fragments=64 chunks=40877 ranges=64 windows=4096 max_active=64 max_block_bytes=8192 cursor_buffer_credit_bytes=67108864 budget_bytes=4026531840 reader_fds=64
+XSA_CHI_UNION_SORTED fragments=64 ranges=64 raw=2676925006 distinct=2676925006 duplicates=0 min_range=40768292 max_range=42348401 external=1
+BOUNDARY_FULL_M5 fragments=64 raw=2676925006 chi=2676925006 overlaps=0 bytes=1294231276 union=external_sorted
+ONE_EXPANSION_WRITER lines=64 ONE_EXPANSION_CHUNK_MERGE lines=64
+XSA_FINISH_CHI_CHUNKS writer lines=64
+
+== verifier summary (CHI_CHUNKS_VERIFY exact=1 raw multiset vs W17 default raw chi, 64/64)
+COMBINED_10G_GATE_PASS pin=5f133df37dd24cea size=7780454408 groups=64 contexts_text_at_zero=64/64 spool_count=0 state_files=0 route_builds=1 paged_bands=297 pages=5 plan_builds=1 plan_adopts=64 grid_checked=64 primary_wires=64 fallback=0 ownership=1 closed_runs=3474883891 m11_samples_seed=54295061 scan_expand_rows=0 run_rows=10000000000 run_expand_rows=10000000000 row_expansions=1 retained=0 nonretained=64 load_min=110194573 load_max=186158460 slot_cap=81844151 chi_raw=2676925006 chunk_bytes=3230872590 chunks=40877 phase1_chunks=40877 phase1_bytes=3230865035 ordinary=2676917462 deferred=7542 finish=2 total=2676925006 plan_sha=d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e trailer_sha=7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7
+verify lines=64 exact1=64
+== canonical convert byte identity 64/64
+COMBINED_10G_GATE_PASS pin=5f133df37dd24cea size=7780454408 groups=64 contexts_text_at_zero=64/64 spool_count=0 state_files=0 route_builds=1 paged_bands=297 pages=5 plan_builds=1 plan_adopts=64 grid_checked=64 primary_wires=64 fallback=0 ownership=1 closed_runs=3474883891 m11_samples_seed=54295061 scan_expand_rows=0 run_rows=10000000000 run_expand_rows=10000000000 row_expansions=1 retained=0 nonretained=64 load_min=110194573 load_max=186158460 slot_cap=81844151 chi_raw=2676925006 chunk_bytes=3230872590 chunks=40877 phase1_chunks=40877 phase1_bytes=3230865035 ordinary=2676917462 deferred=7542 finish=2 total=2676925006 plan_sha=d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e trailer_sha=7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7
+convert lines=64 identical64=64
+
+== chi_witness_chunks_test selftest (current main)
+CHI_CHUNKS_SELFTEST_PASS roundtrips=108 determinism=136 queries=2400 refusals=22 pool_fd_bound=3 zero_witness=1 union=1 cursor_windows=38025 cursor_merges=7060 append_merges=6 append_determinism=4
+REFUSAL_PASS count=22
+
+== 100MB combined smokes + default compile-gate ignore
+-- rf100m-combined pin ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c size 91598584
+ONE_EXPANSION_GRID enabled=1 ranges=16 checked=16 fallback=0 primary_wires=16 exact_jobs=0 exact_desc=0 exact_mass=0 rows=100000504 local_runs=38647523 closed_runs=38647521 ownership=1 m11_samples_seed=603868 view_ops=15093089 position_reads=0 pos_singletons=79315486 zero_singletons=2689467 ties=3102452 homog_ties=2110
+RANGE_FRAG_RETAIN ranges=16 lanes=16 batches=1 oversize_batches=0 slot_cap=19399952 total_slot_capacity=310399232 retained_ranges=16 nonretained_ranges=0 replayed=16 replay_rows=100000503 replay_order_calls=0 replay_order_desc=0 replay_expand_s=101.028086
+RANGE_FRAG_RUN ranges=0 adopted_retained=16
+PFP_ROUTE_DIRECTORY phase=final version=1 bands=146 pages=3 page_bytes=86016 file_bytes=262144 flat_metadata_bytes=193888 cache_pages=8 credit_bytes=688128 lookups=1797 page_hits=1794 page_loads=3 evictions=0 page_read_bytes=258048 max_cached_pages=3 pinned_peak_bytes=258048 verify_pages=0 fd_used=1 fd_peak=2 plan_buil
+-- rf100m-combined-g4 pin ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c size 91598584
+ONE_EXPANSION_GRID enabled=1 ranges=4 checked=4 fallback=0 primary_wires=4 exact_jobs=0 exact_desc=0 exact_mass=0 rows=100000504 local_runs=38647522 closed_runs=38647521 ownership=1 m11_samples_seed=603868 view_ops=15093089 position_reads=0 pos_singletons=79315486 zero_singletons=2689467 ties=3102452 homog_ties=2110181
+RANGE_FRAG_RETAIN ranges=4 lanes=4 batches=1 oversize_batches=1 slot_cap=19399952 total_slot_capacity=77599808 retained_ranges=0 nonretained_ranges=4 replayed=0 replay_rows=0 replay_order_calls=0 replay_order_desc=0 replay_expand_s=0.000000
+RANGE_FRAG_RUN ranges=4 lanes=4 rows=100000503 order_calls=146 order_desc=95434516 expand_rows=100000503 order_s=49.478611 expand_s=97.908869 wall_s=43.090102
+PFP_ROUTE_DIRECTORY phase=final version=1 bands=146 pages=3 page_bytes=86016 file_bytes=262144 flat_metadata_bytes=193888 cache_pages=8 credit_bytes=688128 lookups=2199 page_hits=2196 page_loads=3 evictions=0 page_read_bytes=258048 max_cached_pages=3 pinned_peak_bytes=258048 verify_pages=0 fd_used=1 fd_peak=2 plan_buil
+-- default100m pin ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c size 91598584 XSA_IDENTITY=XSA_IDENTITY version=0.1.0 git=b6e3594962b5bd892e44b3fb1e280
+
+== work disk components (du -sb)
+19649841077	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment
+3948497425	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/full
+7498698125	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/fragments
+40833856	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires
+12458464	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries
+368694320	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/trailer
+7780454408	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/index
+79402	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/logs
+0	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/state
+19649841077	/mnt/nvme1n1/erikg/w23/10g-combined/work

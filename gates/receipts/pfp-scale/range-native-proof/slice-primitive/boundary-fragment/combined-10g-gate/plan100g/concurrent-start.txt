@@ -1,0 +1,20 @@
+    PID USER     %CPU %MEM COMMAND         COMMAND
+3028971 erikg     106  0.0 cc1plus         /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -imultiarch x86_64-linux-gnu -D_GNU_SOURCE -D_REENTRANT /home/erikg/worktrees/sxgc/pi-worktree-efae0a3f-8a73-406f-b6b7-40709ee9f766-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-1z0q7gek/repo/pfp/parse.cpp -D_FORTIFY_SOURCE=3 -quiet -dumpdir /home/erikg/worktrees/sxgc/pi-worktree-efae0a3f-8a73-406f-b6b7-40709ee9f766-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-1z0q7gek/bundle/pfp_parse- -dumpbase parse.cpp -dumpbase-ext .cpp -mtune=generic -march=x86-64 -O3 -std=c++20 -fopenmp -fasynchronous-unwind-tables -fstack-protector-strong -Wformat -Wformat-security -fstack-clash-protection -fcf-protection -o /tmp/cc3Hu2tJ.s
+3028978 erikg    50.0  0.0 bash            /bin/bash -c set -euo pipefail cd /home/erikg/worktrees/sxgc/pi-worktree-63972c73-435b-4329-a6aa-6e5b18f0b445-s0-0 P=/mnt/nvme1n1/erikg/w23/plan100g rm -rf "$P" mkdir -p "$P/logs" cat > "$P/logs/command.sh" <<'EOF' #!/bin/bash set -euo pipefail cd /home/erikg/worktrees/sxgc/pi-worktree-63972c73-435b-4329-a6aa-6e5b18f0b445-s0-0 export PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1 exec python3 -B gates/pfp_plan_ladder.py \   --xsa /tmp/w23-target-gated/release/xsa \   --raw /mnt/nvme2n1/erikg/pile-head100.txt \   --docs-map /mnt/nvme2n1/erikg/pilemap100 \   --columns /mnt/nvme2n1/erikg/m5-100g/columns \   --outdir /mnt/nvme1n1/erikg/w23/plan100g \   --label plan100g-paged --groups 512 --workers 64 --lanes 64 \   --target 100000000 --grants 4G --cpus 0-63 --sample 15 EOF chmod +x "$P/logs/command.sh" cat /proc/loadavg | tee "$P/logs/load-start.txt" date -u +%Y-%m-%dT%H:%M:%SZ | tee "$P/logs/start-utc.txt" ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu | head -20 > "$P/logs/concurrent-start.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee "$P/logs/free-before.txt" setsid nohup bash "$P/logs/command.sh" > "$P/logs/plan100g-4g.log" 2>&1 < /dev/null & echo $! | tee "$P/logs/runner.pid" sleep 5 ps -p "$(cat $P/logs/runner.pid)" -o pid,etime,pcpu,rss,comm,args | head -5 || true tail -5 "$P/logs/plan100g-4g.log" || true
+ 993400 erikg    17.3  0.0 pi              pi
+ 437443 root     10.2  0.6 mfsmount        mfsmount (mounted on: /moosefs)
+1085614 erikg     9.3  0.2 pi              pi
+2772198 erikg     7.8  0.0 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-efae0a3f-8a73-406f-b6b7-40709ee9f766.json
+   1581 root      6.3  0.0 kcompactd1      [kcompactd1]
+2279804 erikg     6.1  0.1 pi              pi
+   1580 root      5.4  0.0 kcompactd0      [kcompactd0]
+2444656 erikg     5.4  0.0 pi              pi
+3681639 erikg     4.7  0.0 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+1426349 erikg     4.7  0.0 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-63972c73-435b-4329-a6aa-6e5b18f0b445.json
+2887450 erikg     4.7  0.1 pi              pi
+3858371 erikg     3.7  0.1 pi              pi
+3027512 erikg     3.1  0.0 python3         python3 -I build_tools.py /home/erikg/worktrees/sxgc/pi-worktree-efae0a3f-8a73-406f-b6b7-40709ee9f766-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out 0.1.0
+3160772 erikg     2.9  0.0 pi              pi
+3896864 erikg     2.8  0.0 pi              pi
+3048668 erikg     2.8  0.0 pi              pi
+2844983 root      1.4  0.0 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641

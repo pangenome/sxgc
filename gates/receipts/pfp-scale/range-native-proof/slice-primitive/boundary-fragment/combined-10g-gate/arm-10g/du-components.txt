@@ -1,0 +1,10 @@
+19649841077	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment
+3948497425	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/full
+7498698125	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/fragments
+40833856	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/wires
+12458464	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/carries
+368694320	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/trailer
+7780454408	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/index
+79402	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/logs
+0	/mnt/nvme1n1/erikg/w23/10g-combined/work/range-fragment/state
+19649841077	/mnt/nvme1n1/erikg/w23/10g-combined/work
