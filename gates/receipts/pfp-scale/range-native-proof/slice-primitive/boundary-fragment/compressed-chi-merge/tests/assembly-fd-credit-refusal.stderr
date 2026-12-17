@@ -1,0 +1,4 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_CHI_CHUNKS_LAYOUT fragments=16 raw=29716347 fragment_unique_sum=29716347 chunks=463 chunk_bytes=28095643 raw_bytes=237730776 saved_bytes=209635133
+BOUNDARY_LAB_FATAL: XSA_CHI_UNION_CHUNK_VALUES needs 336 file descriptors for 80 external runs; raise RLIMIT_NOFILE or use fewer/larger chunks
+RANGE_NATIVE_SELF wall_s=0.646548 user_s=0.742733 sys_s=1.126437 maxrss_kib=34276 read_bytes=0 write_bytes=36581376

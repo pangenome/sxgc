@@ -1,0 +1,138 @@
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=4096 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=1 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=1
+XSA_FINISH_CHI_BITMAP bytes=2 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=2
+XSA_FINISH_CHI_BITMAP bytes=2 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=2
+XSA_FINISH_CHI_BITMAP bytes=3 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=3
+XSA_FINISH_CHI_BITMAP bytes=3 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=3
+XSA_FINISH_CHI_BITMAP bytes=8192 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=8192
+XSA_FINISH_CHI_BITMAP bytes=8192 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=8192
+XSA_FINISH_CHI_BITMAP bytes=12501 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=12501
+XSA_FINISH_CHI_BITMAP bytes=12501 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=12501
+XSA_FINISH_CHI_BITMAP bytes=12501 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=file
+XSA_FINISH_WITNESS shape=bitmap backing=file buckets=0 buffer_bytes=12501
+XSA_FINISH_WITNESS shape=bucket backing=file buckets=1 buffer_bytes=72
+XSA_FINISH_CHI_BUCKETS buckets=1 entries=0 duplicates=0 bitmap_rmw=0
+XSA_FINISH_CHI_BITMAP bytes=131073 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=131073
+XSA_FINISH_WITNESS shape=bucket backing=file buckets=2 buffer_bytes=131072
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=6144 entries=0 duplicates=0 storage=fragment
+XSA_FINISH_CHI_CHUNKS path=/tmp/xsa-chi-bitmap-Rh3kty/test.fragment0 raw=16387 unique=8194 chunks=8194 bytes=532802
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=6144 entries=0 duplicates=0 storage=fragment
+XSA_FINISH_CHI_CHUNKS path=/tmp/xsa-chi-bitmap-Rh3kty/test.fragment1 raw=16387 unique=8193 chunks=8193 bytes=532737
+XSA_FINISH_CHI_BUCKETS buckets=2 entries=16386 duplicates=16388 bitmap_rmw=0
+PILE_CONTAINER_BEGIN id=5 codec=105 count=16386 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=16386
+PILE_CONTAINER_BEGIN id=5 codec=105 count=16386 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=16386
+XSA_FINISH_CHI_BITMAP bytes=131073 mmap=1 peak_rss_kb=6144 entries=0 duplicates=0 storage=anonymous
+XSA_FINISH_WITNESS shape=bitmap backing=ram buckets=0 buffer_bytes=131073
+XSA_CHI_CHUNK_MERGE kind=assemble reason=forced chunk_source=system fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000021 merge_s=0.021919 peak_rss_kb=22528
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=1 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000023 merge_s=0.000281 peak_rss_kb=22528
+XSA_CHI_UNION_SORTED fragments=2 ranges=1 raw=11 distinct=6 duplicates=5 min_range=6 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=2 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.000376 peak_rss_kb=22528
+XSA_CHI_UNION_SORTED fragments=2 ranges=2 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.017884 peak_rss_kb=24068
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=256 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000024 merge_s=0.073089 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=256 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=1 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000029 merge_s=0.000214 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=1 raw=11 distinct=6 duplicates=5 min_range=6 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=2 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.000268 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=2 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.015899 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=256 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000021 merge_s=0.071477 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=256 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=1 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000024 merge_s=0.000221 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=1 raw=11 distinct=6 duplicates=5 min_range=6 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=2 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.000217 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=2 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000019 merge_s=0.017954 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=256 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000024 merge_s=0.067813 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=256 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=1 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000024 merge_s=0.000216 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=1 raw=11 distinct=6 duplicates=5 min_range=6 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=2 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000024 merge_s=0.000420 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=2 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.016281 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=256 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000021 merge_s=0.067993 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=256 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=1 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000023 merge_s=0.000228 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=1 raw=11 distinct=6 duplicates=5 min_range=6 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=2 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.000252 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=2 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=64 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000020 merge_s=0.017183 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=64 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+XSA_CHI_CHUNK_MERGE kind=assemble reason=environment chunk_source=environment fragments=2 chunks=7 ranges=256 windows=2 max_active=2 max_block_bytes=8192 cursor_buffer_credit_bytes=32768 budget_bytes=270489431040 reader_fds=2 raw=11 distinct=6 duplicates=5 open_s=0.000021 merge_s=0.067116 peak_rss_kb=72816
+XSA_CHI_UNION_SORTED fragments=2 ranges=256 raw=11 distinct=6 duplicates=5 min_range=0 max_range=6 external=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=6 offset=64
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=64 count=6
+CHI_BUCKET_M5_SELFTEST_PASS placed=32774 distinct=16386 overlaps=16388 m5_identical=1 skew=1 sorted_union=1 external_cases=20
+WITNESS_BATCH_SELFTEST_PASS bitmap=1 duplicates=1 order=1 boundaries=1 cleanup=1 disabled=1

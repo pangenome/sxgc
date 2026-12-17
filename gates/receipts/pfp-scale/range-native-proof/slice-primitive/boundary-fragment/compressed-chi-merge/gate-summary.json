@@ -1,0 +1,175 @@
+{
+  "lane": "W16 chunk-native bounded external chi union/assembly merge (W15 follow-up)",
+  "base_commit": "89cb0d7c",
+  "compile_gate": "XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 (-DPFP_COMPRESSED_CHI_CHUNKS)",
+  "runtime_gate": "PFP_COMPRESSED_CHI_CHUNKS=1",
+  "private_controls": [
+    "PFP_CHI_CHUNK_VALUES",
+    "PFP_CHI_BUFFER_VALUES",
+    "PFP_CHI_MERGE_FANIN"
+  ],
+  "exact_pins": {
+    "100m": {
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "groups": 16,
+      "raw_multiset": 29716347,
+      "distinct": 29716347,
+      "duplicates": 0
+    },
+    "1g": {
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "groups": 142,
+      "raw_multiset": 283296927,
+      "distinct": 283296927,
+      "duplicates": 0
+    }
+  },
+  "disk": {
+    "100m": {
+      "raw_chi_bytes": 237730776,
+      "chunk_chi_bytes": 28095643,
+      "saved_bytes": 209635133,
+      "ratio": 8.461,
+      "chunks": 463,
+      "work_total_default": 446635503,
+      "work_total_chunk": 237002527
+    },
+    "1g": {
+      "raw_chi_bytes": 2266375416,
+      "chunk_chi_bytes": 368794637,
+      "saved_bytes": 1897580779,
+      "ratio": 6.145,
+      "chunks": 4401,
+      "work_total_default": 4278000762,
+      "work_total_chunk": 2380420111
+    }
+  },
+  "artifacts_identical": [
+    "fragment",
+    "tail",
+    "chi_carry",
+    "writer_carry",
+    "wires",
+    "trailer",
+    "index"
+  ],
+  "contracts": {
+    "journal": "xsa-range-fragment-v4",
+    "writer_mode": "chi-only",
+    "tail_contract": "xsa-range-tail-v2",
+    "group_artifact": false,
+    "spool_files": false
+  },
+  "cursor_merge": {
+    "100m": {
+      "windows": 1024,
+      "max_active": 16,
+      "max_block_bytes": 8192,
+      "cursor_buffer_credit_bytes": 16777216,
+      "budget_bytes": 1006632960,
+      "reader_fds": 16
+    },
+    "1g": {
+      "windows": 9088,
+      "max_active": 142,
+      "max_block_bytes": 8192,
+      "cursor_buffer_credit_bytes": 148897792,
+      "budget_bytes": 1006632960,
+      "reader_fds": 142
+    }
+  },
+  "measurements_vs_w15": {
+    "100m": {
+      "w15_chunk_assemble_wall_s": 2.195362,
+      "w16_chunk_assemble_wall_s": 1.524832,
+      "w15_chunk_peak_rss_kib": 259452,
+      "w16_chunk_peak_rss_kib": 34280,
+      "w15_chunk_write_bytes": 92209152,
+      "w16_chunk_write_bytes": 92209152,
+      "note": "W15 100m fit the grant and decoded chunk fragments into in-memory vectors; W16 uses bounded chunk windows."
+    },
+    "1g": {
+      "w15_chunk_assemble_wall_s": 16.584621,
+      "w16_chunk_assemble_wall_s": 10.547414,
+      "w15_chunk_peak_rss_kib": 260092,
+      "w16_chunk_peak_rss_kib": 174112,
+      "w15_chunk_write_bytes": 3119325184,
+      "w16_chunk_write_bytes": 852664320,
+      "eliminated_raw_run_write_bytes": 2266375416,
+      "note": "W16 writes only the assembly output plus its existing m1 directory spill; no raw u64 chi runs are materialized."
+    }
+  },
+  "unit_selftest": {
+    "roundtrips": 108,
+    "determinism": 136,
+    "queries": 2400,
+    "refusals": 18,
+    "pool_fd_bound": 3,
+    "zero_witness": true,
+    "union": true,
+    "cursor_windows": 38025,
+    "cursor_merges": 7060
+  },
+  "adversarial_selftest": {
+    "gated_runtime_on": "CHI_BUCKET_M5_SELFTEST_PASS ... m5_identical=1 sorted_union=1 external_cases=20",
+    "gated_runtime_off": "CHI_BUCKET_M5_SELFTEST_PASS ... m5_identical=1 sorted_union=1 external_cases=20",
+    "default": "CHI_BUCKET_M5_SELFTEST_PASS ... m5_identical=1 sorted_union=1 external_cases=20",
+    "chunk_value_variations": [
+      1,
+      2,
+      3,
+      5
+    ]
+  },
+  "gate_isolation": {
+    "default_binary_runtime_env_on_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "gated_binary_runtime_env_off_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "default_binary_1g_sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+    "chunk_merge_log_lines_on_gate_off": 0
+  },
+  "refusals": {
+    "assembly_corrupt_chunk": "chi chunk checksum mismatch (chunk 0; <path>)",
+    "assembly_fd_credit": "XSA_CHI_UNION_CHUNK_VALUES needs 336 file descriptors for 80 external runs; raise RLIMIT_NOFILE or use fewer/larger chunks",
+    "unit_named_refusals": 18
+  },
+  "lean": {
+    "module": "ChiWitnessMerge",
+    "theorems": [
+      "mem_window_iff",
+      "window_pairwise_lt",
+      "window_length_le",
+      "window_mem_bounds",
+      "window_disjoint"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "mathlib": false,
+    "sorry": false
+  },
+  "remaining_gaps": [
+    "Legacy xsa_finish --assemble union is now chunk-native (build_sorted_union_chunk_external), but the legacy replay contract still writes per-range raw u64 replay parts for the subsequent write_chi/for_each_sorted encoder; those replay parts remain distinct*8 bytes at Pile scale. Fully streaming the legacy m5 encoder from the chunk merge would remove that residual.",
+    "Assembly validates header/index geometry, every chunk payload checksum and the body checksum (Reader::validate_payload) and validates decoded chunk structure in the cursor; the whole-sequence unique_checksum is still verified by Reader::verify_full/convert/verify, not re-decoded a third time during assembly.",
+    "Non-sorted bucket path (XSA_FINISH_CHI_BUCKETS / !sorted_union) remains chunk-aware through place_witnesses and was not benchmarked at 1 GB/100 GB.",
+    "One-expansion deferred witness append still explicitly refuses PFP_COMPRESSED_CHI_CHUNKS=1; no chunk append/merge API was added.",
+    "Journal v4 still has no chi-format field; resume verifies chunk artifact SHA-256 and mixed raw/chunk directories are refused by the reader magic/version during assembly, not by a journal field.",
+    "Per-value multiplicities are still represented by per-chunk raw_count and the exact sorted-raw checksum, not per-value runs; exact per-position multiplicity queries need a run-length encoding.",
+    "Writer spill files remain unlinked raw u64 runs at Pile scale; measure and optionally spill compressed runs.",
+    "No 100 GB/Pile run; the 45-55 GB chi budget remains a projection from the 100 MB/1 GB measurements.",
+    "Per-chunk/header/index checksums remain 64-bit FNV; journal SHA-256 covers the published artifact."
+  ],
+  "changed_files": [
+    "xsa/runtime/bit6/chi_witness_chunks.hpp",
+    "xsa/runtime/bit6/xsa_finish.cpp",
+    "xsa/runtime/pfp/range_fragment.cpp",
+    "xsa/tests/chi_witness_chunks_test.cpp",
+    "xsa/tests/compressed_chi_chunks.py",
+    "lean/ChiWitnessMerge.lean",
+    "lean/lakefile.lean",
+    "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/compressed-chi-merge/"
+  ]
+}

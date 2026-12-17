@@ -1,0 +1,5 @@
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+
+real	0m2.337s
+user	0m0.894s
+sys	0m1.775s

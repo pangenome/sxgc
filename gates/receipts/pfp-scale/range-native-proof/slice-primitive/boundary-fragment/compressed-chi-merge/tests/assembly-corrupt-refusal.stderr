@@ -1,0 +1,4 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_CHI_CHUNKS_LAYOUT fragments=16 raw=29716347 fragment_unique_sum=29716347 chunks=463 chunk_bytes=28095643 raw_bytes=237730776 saved_bytes=209635133
+BOUNDARY_LAB_FATAL: chi chunk checksum mismatch (chunk 0; /tmp/w16/corrupt-rf/full/range.0/chi)
+RANGE_NATIVE_SELF wall_s=0.654994 user_s=0.723409 sys_s=1.167754 maxrss_kib=34272 read_bytes=0 write_bytes=36581376

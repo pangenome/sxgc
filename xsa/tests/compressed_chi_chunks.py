@@ -161,6 +161,15 @@ def check_work(a):
     dm5 = parse_log_line(dlog, "BOUNDARY_FULL_M5")
     for key in ("raw", "chi", "overlaps", "bytes"):
         assert dm5[key] == m5[key], (key, dm5, m5)
+    assert "XSA_CHI_CHUNK_MERGE " not in dlog, "default path emitted chunk merge log"
+    merge = parse_log_line(clog, "XSA_CHI_CHUNK_MERGE")
+    assert int(merge["fragments"]) == groups, merge
+    assert int(merge["chunks"]) == int(layout["chunks"]), merge
+    assert int(merge["ranges"]) == int(cs["ranges"]), merge
+    assert int(merge["reader_fds"]) == groups, merge
+    assert int(merge["max_block_bytes"]) <= 8192, merge
+    assert int(merge["cursor_buffer_credit_bytes"]) <= int(merge["budget_bytes"]), merge
+    assert int(merge["windows"]) > 0, merge
 
     if a.pin and a.size:
         for label, base in (("default", default_base), ("chunk", chunk_base)):
@@ -172,7 +181,10 @@ def check_work(a):
           f"raw_chi_bytes={raw_bytes} chunk_chi_bytes={chunk_bytes} "
           f"saved_bytes={raw_bytes - chunk_bytes} "
           f"ratio={raw_bytes / chunk_bytes:.3f} "
-          f"chunks={layout['chunks']} fragment_tail_carry_wires_trailer_index=identical "
+          f"chunks={layout['chunks']} chunk_windows={merge['windows']} "
+          f"max_block_bytes={merge['max_block_bytes']} "
+          f"cursor_buffer_credit_bytes={merge['cursor_buffer_credit_bytes']} "
+          f"fragment_tail_carry_wires_trailer_index=identical "
           f"journal_v4_chi_only_tail_v2=1 no_group=1 no_spool=1")
     return
 

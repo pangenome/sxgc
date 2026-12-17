@@ -251,6 +251,142 @@ static void selftest(const std::string& dir) {
         require(std::vector<u64>(join.begin(), join.end()) == expect, "fragment union exactness");
         require(raw_total == all.size(), "fragment union raw sum");
     }
+    // chunk window cursor and k-way union merge exactness (overlapping
+    // fragments, duplicates, multi-chunk windows, tiny read blocks)
+    size_t cursor_windows = 0, cursor_merges = 0;
+    {
+        const u64 n = 6000;
+        const size_t frag_count = 6;
+        std::vector<std::vector<u64>> frag_vals(frag_count);
+        std::vector<std::string> frag_paths;
+        for (size_t i = 0; i < frag_count; ++i) {
+            rng_state = 0x1234567ULL + i * 977ULL;
+            const size_t raw_n = i == 0 ? 0 : size_t(500 + i * 777);
+            std::vector<u64> vals;
+            vals.reserve(raw_n + 5);
+            for (size_t j = 0; j < raw_n; ++j) {
+                const u64 r = rng() % 10;
+                u64 v;
+                if (r < 2) v = 0;
+                else if (r < 4) v = n - 1;
+                else if (r < 6) v = rng() % 64;
+                else v = rng() % n;
+                vals.push_back(v);
+            }
+            if (i > 0 && i % 2 == 0)
+                for (u64 v : {u64(0), u64(17), u64(1023), u64(4096), u64(n - 1)})
+                    vals.push_back(v);
+            frag_vals[i] = unique_sorted(vals);
+            const std::string p = dir + "/win-" + std::to_string(i) + ".chi";
+            WriterConfig cfg;
+            cfg.chunk_values = std::vector<u64>{u64(1), u64(2), u64(5), u64(13),
+                                                u64(37), u64(100000)}[i];
+            cfg.buffer_values = 7 + i * 11;
+            cfg.max_open_runs = 2 + (i % 4);
+            Writer w(p, n, cfg);
+            for (u64 v : vals) w.add(v);
+            w.finish();
+            Reader rd(p);
+            rd.validate_payload();
+            frag_paths.push_back(p);
+            ++roundtrips;
+        }
+        std::vector<std::pair<u64, u64>> windows;
+        for (int q = 0; q < 80; ++q) {
+            u64 a = rng() % (n + 1), b = rng() % (n + 1);
+            if (a > b) std::swap(a, b);
+            windows.push_back({a, b});
+        }
+        for (u64 b : {u64(0), u64(1), u64(63), u64(64), u64(1024), u64(n - 1), u64(n)}) {
+            windows.push_back({b, n});
+            windows.push_back({0, b});
+            windows.push_back({b, b});
+        }
+        windows.push_back({0, n});
+        for (size_t i = 0; i < frag_count; ++i) {
+            Reader rd(frag_paths[i]);
+            const auto& entries = rd.entries();
+            for (const auto& e : entries) {
+                windows.push_back({e.first, e.first + 1});
+                windows.push_back({e.first, e.last + 1});
+                if (e.first > 0) windows.push_back({e.first - 1, e.last});
+            }
+            for (const auto& win : windows) {
+                const u64 lo = win.first, hi = win.second;
+                std::vector<u64> want;
+                for (u64 v : frag_vals[i]) if (v >= lo && v < hi) want.push_back(v);
+                const auto loc = chi_chunks::locate_chunks(rd, lo, hi);
+                if (loc.first < loc.second) {
+                    require(lo < hi && entries[loc.first].last >= lo &&
+                            entries[loc.second - 1].first < hi, "locate window chunk bounds");
+                    if (loc.first > 0)
+                        require(entries[loc.first - 1].last < lo, "locate left bound");
+                    if (loc.second < entries.size())
+                        require(entries[loc.second].first >= hi, "locate right bound");
+                } else {
+                    require(want.empty(), "locate empty window with values");
+                }
+                for (size_t block : {size_t(1), size_t(3), size_t(7), size_t(64), size_t(4096)}) {
+                    chi_chunks::CursorConfig cfg;
+                    cfg.block_bytes = block;
+                    chi_chunks::WindowCursor c(rd, lo, hi, loc.first, loc.second, cfg);
+                    std::vector<u64> got;
+                    u64 v = 0;
+                    while (c.next(v)) {
+                        require(got.empty() || v > got.back(), "window cursor order");
+                        require(v >= lo && v < hi, "window cursor bounds");
+                        got.push_back(v);
+                    }
+                    require(got == want, "window cursor values");
+                    ++cursor_windows;
+                }
+            }
+        }
+        for (const auto& win : windows) {
+            const u64 lo = win.first, hi = win.second;
+            std::set<u64> expect_set;
+            for (size_t i = 0; i < frag_count; ++i)
+                for (u64 v : frag_vals[i]) if (v >= lo && v < hi) expect_set.insert(v);
+            const std::vector<u64> expect(expect_set.begin(), expect_set.end());
+            for (size_t block : {size_t(1), size_t(5), size_t(32), size_t(4096)}) {
+                chi_chunks::CursorConfig cfg;
+                cfg.block_bytes = block;
+                std::vector<std::unique_ptr<Reader>> rd(frag_count);
+                std::vector<chi_chunks::WindowCursor> cursors;
+                cursors.reserve(frag_count + 1);
+                for (size_t i = 0; i < frag_count; ++i) {
+                    rd[i] = std::make_unique<Reader>(frag_paths[i]);
+                    rd[i]->validate_payload();
+                    const auto loc = chi_chunks::locate_chunks(*rd[i], lo, hi);
+                    cursors.emplace_back(*rd[i], lo, hi, loc.first, loc.second, cfg);
+                }
+                // duplicate a fragment cursor to force overlap dedupe
+                const auto dup = chi_chunks::locate_chunks(*rd[1], lo, hi);
+                cursors.emplace_back(*rd[1], lo, hi, dup.first, dup.second, cfg);
+                std::vector<u64> got;
+                const u64 count = chi_chunks::merge_windows(cursors,
+                    [&](u64 v) { got.push_back(v); });
+                require(got == expect && count == expect.size(), "window merge exact union");
+                ++cursor_merges;
+            }
+        }
+        for (uint64_t budget : {uint64_t(0), uint64_t(1) << 20, uint64_t(1) << 30,
+                                uint64_t(1) << 40}) {
+            for (uint64_t jobs : {uint64_t(1), uint64_t(64), uint64_t(256)}) {
+                for (size_t active : {size_t(1), size_t(16), size_t(256)}) {
+                    const size_t b = chi_chunks::cursor_block_bytes(budget, jobs, active);
+                    require(b >= 1 && b <= 8192, "cursor block credit bounds");
+                    if (budget) {
+                        const uint64_t per_job = budget / jobs / 4;
+                        const uint64_t floor = uint64_t(active) * 2;
+                        require(uint64_t(active) * 2 * uint64_t(b) <=
+                                (per_job >= floor ? per_job : floor),
+                                "cursor block credit budget");
+                    }
+                }
+            }
+        }
+    }
     // bounded reader FD cache
     {
         ReaderPool pool(3);
@@ -371,10 +507,74 @@ static void selftest(const std::string& dir) {
             fix_header_checksum(b);
             expect_refusal_file("reserved", b, "reserved header fields nonzero");
         }
+        {
+            Reader rd(good);
+            const auto loc = chi_chunks::locate_chunks(rd, 0, n);
+            chi_chunks::CursorConfig cfg;
+            cfg.block_bytes = 0;
+            const std::string msg = refusal([&] {
+                chi_chunks::WindowCursor c(rd, 0, n, loc.first, loc.second, cfg);
+                (void)c.done();
+            }, "cursor block bytes out of range");
+            std::printf("REFUSAL_PASS case=cursor-block-credit-zero message=%s\n", msg.c_str());
+            ++refusals;
+            cfg.block_bytes = (1u << 20) + 1;
+            const std::string msg2 = refusal([&] {
+                chi_chunks::WindowCursor c(rd, 0, n, loc.first, loc.second, cfg);
+                (void)c.done();
+            }, "cursor block bytes out of range");
+            std::printf("REFUSAL_PASS case=cursor-block-credit-high message=%s\n", msg2.c_str());
+            ++refusals;
+        }
+        {
+            auto b = bytes;
+            b[chi_chunks::HEADER_BYTES] ^= 1;
+            const std::string p = dir + "/corrupt-validate-chunk.chi";
+            write_bytes(p, b);
+            const std::string msg = refusal([&] {
+                Reader rd(p);
+                rd.validate_payload();
+            }, "checksum mismatch");
+            std::printf("REFUSAL_PASS case=validate-chunk message=%s\n", msg.c_str());
+            ++refusals;
+        }
+        {
+            ReaderConfig cfg;
+            cfg.max_chunk_values = 1;
+            const std::string msg = refusal([&] {
+                Reader rd(good, cfg);
+            }, "chunk value count exceeds reader bound");
+            std::printf("REFUSAL_PASS case=reader-credit-values message=%s\n", msg.c_str());
+            ++refusals;
+            cfg = ReaderConfig();
+            cfg.max_chunk_bytes = 1;
+            const std::string msg2 = refusal([&] {
+                Reader rd(good, cfg);
+            }, "index exceeds reader bound");
+            std::printf("REFUSAL_PASS case=reader-credit-index message=%s\n", msg2.c_str());
+            ++refusals;
+            const std::string large = dir + "/credit-large-chunks.chi";
+            WriterConfig lcfg;
+            lcfg.chunk_values = 1000;
+            lcfg.buffer_values = 64;
+            lcfg.max_open_runs = 2;
+            Writer lw(large, n, lcfg);
+            for (u64 i = 0; i < 1500; ++i) lw.add((i * 5) % n);
+            lw.finish();
+            ReaderConfig bcfg;
+            bcfg.max_chunk_bytes = 8;
+            const std::string msg3 = refusal([&] {
+                Reader rd(large, bcfg);
+            }, "chunk data bytes exceed reader bound");
+            std::printf("REFUSAL_PASS case=reader-credit-bytes message=%s\n", msg3.c_str());
+            ++refusals;
+        }
     }
     std::printf("CHI_CHUNKS_SELFTEST_PASS roundtrips=%zu determinism=%zu queries=%zu "
-                "refusals=%zu pool_fd_bound=3 zero_witness=1 union=1\n",
-                roundtrips, determinism, query_checks, refusals);
+                "refusals=%zu pool_fd_bound=3 zero_witness=1 union=1 "
+                "cursor_windows=%zu cursor_merges=%zu\n",
+                roundtrips, determinism, query_checks, refusals, cursor_windows,
+                cursor_merges);
 }
 
 static int convert_main(const std::string& raw_path, const std::string& out_path, u64 n) {

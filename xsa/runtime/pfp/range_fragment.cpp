@@ -1274,6 +1274,10 @@ struct SortedRun {
     std::vector<u64> vals;
     int fd = -1;
     u64 count = 0, first = 0, last = 0;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    bool chunk = false;
+    const chi_chunks::Reader* reader = nullptr;
+#endif
     SortedRun() = default;
     SortedRun(const SortedRun&) = delete;
     SortedRun& operator=(const SortedRun&) = delete;
@@ -1283,6 +1287,9 @@ struct SortedRun {
             if (fd >= 0) ::close(fd);
             in_mem = o.in_mem; vals = std::move(o.vals); fd = o.fd;
             count = o.count; first = o.first; last = o.last; o.fd = -1;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+            chunk = o.chunk; reader = o.reader; o.reader = nullptr;
+#endif
         }
         return *this;
     }
@@ -1294,8 +1301,25 @@ template <class Emit>
 static u64 merge_range_distinct(const std::vector<SortedRun>& runs,
                                 const std::vector<RunSlice>& slices,
                                 u64 budget_bytes, u64 range_count,
+                                u64 lo, u64 hi,
                                 Emit&& emit) {
     if (slices.empty()) return 0;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    if (runs[slices[0].run].chunk) {
+        const size_t block = chi_chunks::cursor_block_bytes(
+            budget_bytes, range_count, slices.size());
+        chi_chunks::CursorConfig cfg;
+        cfg.block_bytes = block;
+        std::vector<chi_chunks::WindowCursor> cursors;
+        cursors.reserve(slices.size());
+        for (const auto& s : slices)
+            cursors.emplace_back(*runs[s.run].reader, lo, hi, s.a, s.b, cfg);
+        return chi_chunks::merge_windows(cursors, emit);
+    }
+#else
+    (void)lo;
+    (void)hi;
+#endif
     struct Item { u64 value; uint32_t s; };
     auto sift_down = [](std::vector<Item>& h, size_t i) {
         const size_t n = h.size();
@@ -1408,6 +1432,14 @@ static std::vector<RunSlice> find_range_slices(const std::vector<SortedRun>& run
         const SortedRun& r = runs[i];
         if (!r.count) continue;
         if (r.last < lo || r.first >= hi) continue;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        if (r.chunk) {
+            const auto loc = chi_chunks::locate_chunks(*r.reader, lo, hi);
+            if (loc.first < loc.second)
+                out.push_back({i, loc.first, loc.second});
+            continue;
+        }
+#endif
         u64 a = 0, b = r.count;
         if (r.in_mem) {
             const auto& v = r.vals;
@@ -1556,46 +1588,41 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
     WitnessBitmap::ExternalChunkPlan plan{};
     u64 gen_workers = 0;
     const double t_load0 = now_s();
-    if (external) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    std::vector<std::unique_ptr<chi_chunks::Reader>> chunk_readers;
+#endif
+    if (chunk_mode) {
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+        // Chunk fragments are already sorted unique sets with a position
+        // partition index.  Keep one validated reader per fragment and let
+        // the two exact merge passes walk bounded "chunk windows rather than
+        // decoding fragments into unlinked raw runs or in-memory vectors.
         plan = WitnessBitmap::external_chunk_plan(raw, grant);
         if (chunk_override) plan.chunk_values = *chunk_override;
-#ifdef PFP_COMPRESSED_CHI_CHUNKS
-        if (chunk_mode) {
-            // Chunk fragments are already sorted unique sets.  Decode each into
-            // an unlinked raw run for the existing exact merge encoder; the
-            // reader stays sequential and opens one fragment at a time.
-            runs.resize(nfrag);
-            WitnessBitmap::external_fd_budget(nfrag + 64);
-            for (size_t i = 0; i < nfrag; ++i) {
-                chi_chunks::Reader rd(chi_paths[i]);
-                const auto& m = rd.meta();
-                check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
-                SortedRun r;
-                if (!m.unique_count) { runs[i] = std::move(r); continue; }
-                const int fd = chi_temp(chi_union);
-                std::vector<u64> buf;
-                buf.reserve(1u << 16);
-                u64 count = 0, first = 0, last = 0;
-                rd.for_each([&](u64 v) {
-                    if (!count) first = v;
-                    last = v; ++count; buf.push_back(v);
-                    if (buf.size() == buf.capacity()) {
-                        pf_write_full(fd, buf.data(), buf.size() * 8, "chunk chi run");
-                        buf.clear();
-                    }
-                });
-                if (!buf.empty())
-                    pf_write_full(fd, buf.data(), buf.size() * 8, "chunk chi run");
-                r.fd = fd; r.count = count; r.first = first; r.last = last;
-                r.in_mem = false;
-                runs[i] = std::move(r);
-            }
-            gen_workers = 1;
-            plan.generation_workers = 1;
-            prof.chi_generate_s = now_s() - t_load0;
-            prof.chi_runs = nfrag;
-        } else
+        WitnessBitmap::external_fd_budget(u64(nfrag) + 64);
+        chunk_readers.resize(nfrag);
+        runs.resize(nfrag);
+        for (size_t i = 0; i < nfrag; ++i) {
+            std::unique_ptr<chi_chunks::Reader> rd(new chi_chunks::Reader(chi_paths[i]));
+            const auto& m = rd->meta();
+            check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
+            rd->validate_payload();
+            SortedRun r;
+            r.chunk = true;
+            r.reader = rd.get();
+            r.count = m.unique_count;
+            if (r.count) { r.first = m.first; r.last = m.last; }
+            chunk_readers[i] = std::move(rd);
+            runs[i] = std::move(r);
+        }
+        gen_workers = 1;
+        plan.generation_workers = 1;
+        prof.chi_generate_s = now_s() - t_load0;
+        prof.chi_runs = nfrag;
 #endif
+    } else if (external) {
+        plan = WitnessBitmap::external_chunk_plan(raw, grant);
+        if (chunk_override) plan.chunk_values = *chunk_override;
         {
         size_t hardware = std::thread::hardware_concurrency();
         if (!hardware) hardware = 1;
@@ -1685,24 +1712,6 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
         prof.chi_generate_s = now_s() - t_load0;
         prof.chi_runs = run_count;
         }
-    } else if (chunk_mode) {
-#ifdef PFP_COMPRESSED_CHI_CHUNKS
-        runs.resize(nfrag);
-        for (size_t i = 0; i < nfrag; ++i) {
-            chi_chunks::Reader rd(chi_paths[i]);
-            const auto& m = rd.meta();
-            check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
-            SortedRun r;
-            r.in_mem = true;
-            r.vals.reserve(size_t(m.unique_count));
-            rd.for_each([&](u64 v) { r.vals.push_back(v); });
-            r.count = r.vals.size();
-            if (r.count) { r.first = r.vals.front(); r.last = r.vals.back(); }
-            runs[i] = std::move(r);
-        }
-        prof.chi_generate_s = now_s() - t_load0;
-        prof.chi_runs = nfrag;
-#endif
     } else {
         runs.resize(nfrag);
         std::vector<std::exception_ptr> errors(nfrag);
@@ -1737,6 +1746,8 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
         prof.chi_runs = nfrag;
     }
 
+    const u64 merge_budget = chunk_mode ? plan.budget_bytes
+                                       : (external ? plan.budget_bytes : 0);
     const size_t range_count = WitnessBitmap::chi_union_ranges(n);
     std::vector<u64> part_counts(range_count, 0), part_first(range_count, 0),
                      part_last(range_count, 0);
@@ -1756,8 +1767,8 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
                     const u64 hi = u64((__uint128_t(n) * (r + 1)) / range_count);
                     std::vector<RunSlice> sl = find_range_slices(runs, lo, hi);
                     u64 first = 0, last = 0, cnt = 0;
-                    merge_range_distinct(runs, sl, external ? plan.budget_bytes : 0,
-                        range_count, [&](u64 value) {
+                    merge_range_distinct(runs, sl, merge_budget,
+                        range_count, lo, hi, [&](u64 value) {
                             check(value >= lo && value < hi && value < n,
                                   "chi position outside range");
                             if (!cnt) first = value;
@@ -1791,6 +1802,29 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
     const u64 duplicates = raw - distinct;
     prof.chi_distinct = chi; prof.chi_overlaps = duplicates;
     prof.chi_count_s = now_s() - t_count0;
+#ifdef PFP_COMPRESSED_CHI_CHUNKS
+    if (chunk_mode) {
+        u64 windows = 0, credit_bytes = 0, max_block = 0, max_active = 0;
+        for (size_t r = 0; r < range_count; ++r) {
+            const auto& sl = slices[r];
+            if (sl.empty()) continue;
+            const size_t block = chi_chunks::cursor_block_bytes(
+                merge_budget, range_count, sl.size());
+            windows += sl.size();
+            credit_bytes += u64(sl.size()) * 2 * u64(block);
+            max_block = std::max<u64>(max_block, block);
+            max_active = std::max<u64>(max_active, sl.size());
+        }
+        std::fprintf(stderr,
+            "XSA_CHI_CHUNK_MERGE fragments=%zu chunks=%llu ranges=%zu windows=%llu "
+            "max_active=%llu max_block_bytes=%llu cursor_buffer_credit_bytes=%llu "
+            "budget_bytes=%llu reader_fds=%zu\n",
+            nfrag, (unsigned long long)chi_chunk_count, range_count,
+            (unsigned long long)windows, (unsigned long long)max_active,
+            (unsigned long long)max_block, (unsigned long long)credit_bytes,
+            (unsigned long long)merge_budget, nfrag);
+    }
+#endif
 
     unsigned l = chi ? unsigned(std::log2(double(n + 1) / double(chi))) : 0;
     check(l < 64, "chi Elias-Fano low width");
@@ -1855,6 +1889,8 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
                     const size_t r = next.fetch_add(1, std::memory_order_relaxed);
                     if (r >= range_count) break;
                     if (!part_counts[r]) continue;
+                    const u64 lo = u64((__uint128_t(n) * r) / range_count);
+                    const u64 hi = u64((__uint128_t(n) * (r + 1)) / range_count);
                     RangeBitWriter lw(out.fd, low_field_abs, low_bytes,
                                       prefix_count[r] * u64(l), low_bits[r]);
                     RangeBitWriter hw(out.fd, high_field_abs, high_bytes,
@@ -1863,7 +1899,7 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
                     u64 cursor = cursor_in[r];
                     u64 emitted = 0;
                     merge_range_distinct(runs, slices[r],
-                        external ? plan.budget_bytes : 0, range_count, [&](u64 p) {
+                        merge_budget, range_count, lo, hi, [&](u64 p) {
                             check(p < n, "chi position outside corpus");
                             if (l) lw.emit_lsb(p, l);
                             const u64 mark = (p >> l) + i;
