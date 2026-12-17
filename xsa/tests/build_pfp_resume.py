@@ -37,7 +37,8 @@ with tempfile.TemporaryDirectory(prefix='pfp;"resume%-') as tmp:
     assert 'PFP_VOCAB k=' not in again, 'second vocab invocation: '+again
     assert [line.split()[1] for line in again.splitlines() if line.startswith('RESUME_ADOPT ')] == [
         'stage=parse', 'stage=rank', 'stage=vocab', 'stage=emit'], again
-    assert 'RESUME_UNIT stage=emit unit=rows+emit' in again and 'BUILD_DONE' in again
+    unit = 'rows+emit' if typed else 'range-fragment'
+    assert f'RESUME_UNIT stage=emit unit={unit}' in again and 'BUILD_DONE' in again
     assert hashlib.sha256(out.read_bytes()).digest() == sha
     journal, = root.glob('.xsa-pfp-*/checkpoint.journal')
     original = journal.read_text()

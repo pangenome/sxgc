@@ -1,14 +1,22 @@
-//! `xsa build` dispatch: the ONE core (`--pfp`) and the one construction chain
+//! `xsa build` dispatch: the ONE core (PFP) and the legacy construction chain
 //! (`--input` / `--tape` / `--bin`). Both run natively; this binary spawns no
 //! interpreter and no shell.
+//!
+//! THE DEFAULT ROUTE is PFP: `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX`
+//! and `xsa build --input FILE|DIR -o INDEX` enter `build_pfp` without any
+//! route selector.  `--pfp` remains accepted for compatibility.  The legacy
+//! construction chain runs only when explicitly selected (`--tape`, `--bin`,
+//! `--selftest`, or the older `--input PATH --scratch DIR` spelling with no
+//! `-o`).
 //!
 //! THE DATASET LANE lives in the same core: `--input FILE` (one document),
 //! `--input DIR` (one document per regular file, ascending file-name byte
 //! order) and `--dataset DIR` (a validated canonical dataset) all materialize
-//! or validate the four-piece dataset and then run the UNCHANGED `--pfp` path.
+//! or validate the four-piece dataset and then run the UNCHANGED PFP path.
 //! `--input` still reaches the tape/bin chain when it names that route's
-//! arguments (`--tape`, `--bin`, `--selftest` or `--scratch`, which the chain
-//! requires and the dataset lane does not), so no existing spelling moves.
+//! arguments (`--tape`, `--bin`, `--selftest` or `--scratch` without `-o`, which
+//! the chain requires and the dataset lane does not), so no existing spelling
+//! moves.
 use std::ffi::OsString;
 
 /// The genomic source formats this build does NOT read. Their adapters are
@@ -16,8 +24,8 @@ use std::ffi::OsString;
 const ADAPTER_REFUSAL: &str = "\
 The --fasta and --fastq source adapters are not yet ported to Rust.\n\
 NOTHING WAS WRITTEN: no output file, no scratch tree, no log. Use:\n   \
-   xsa build --input <raw-file> --scratch <dir> [--docs-map <dir>]\n   \
-   xsa build --pfp <raw-file> --docs-map <dir> -T <scratch> -o <index>";
+   xsa build <raw-file> --docs-map <dir> -T <scratch> -o <index>\n   \
+   xsa build --input <raw-file> --scratch <dir> [--docs-map <dir>]";
 
 pub fn command(raw: &[OsString]) {
     // The selector is an option (in any position before `--`), not a new verb.
@@ -36,6 +44,8 @@ pub fn command(raw: &[OsString]) {
                 || short.is_some_and(|s| a == s || (a.starts_with(s) && !a.starts_with("--") && a.len() > s.len()))
         })
     };
+    let out_given = spelled("--output", Some("-o"));
+    let chain_flag = flags.clone().any(|a| matches!(a, "--tape" | "--bin" | "--selftest"));
     if flags.clone().any(|a| a == "--pfp") {
         if let Some(other) = flags.find(|a| matches!(*a, "--tape" | "--bin" | "--agc" | "--fasta" | "--fastq" | "--selftest")) {
             super::die(&format!("build: --pfp and {other} are mutually exclusive"));
@@ -48,29 +58,38 @@ pub fn command(raw: &[OsString]) {
         }
         super::build_pfp::command(raw);
     }
+    if has("--dataset") && chain_flag {
+        let other = flags.find(|a| matches!(*a, "--tape" | "--bin" | "--selftest")).unwrap_or("--tape");
+        super::die(&format!("build: --dataset and {other} are mutually exclusive"));
+    }
     let args: Vec<_> = raw.iter().map(|a| a.to_str().unwrap_or_else(|| super::die("arguments must be UTF-8")).to_owned()).collect();
     if args.iter().any(|a| a == "--text") {
         super::die("build: LEGACY_TEXT_REFUSED: --text is retired; use xsa build --tape --input <file> --scratch <dir> (virtual END)");
     }
-    // THE DATASET LANE: --dataset always, and --input when it names the
-    // document-bearing route (-o present, and none of the chain's own
-    // selectors). A bare `--input FILE` without -o keeps going to the chain,
-    // which requires --scratch - the spelling every existing script uses.
-    let out_given = spelled("--output", Some("-o"));
-    let chain_route = args.iter().any(|a| matches!(a.as_str(), "--tape" | "--bin" | "--selftest"));
-    if has("--dataset") || (has("--input") && out_given && !chain_route) {
+    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
+        println!("usage: {}\n       See `xsa build --pfp --help` for PFP options (PFP is the default; --pfp is accepted for compatibility).\n\n{}", super::build_pfp::USAGE, super::chain::USAGE);
+        return;
+    }
+    // THE DATASET LANE: --dataset always enters PFP (and refuses conflicting
+    // sources there).
+    if has("--dataset") {
         super::build_pfp::command(raw);
     }
-    if args.iter().any(|a| matches!(a.as_str(), "--input" | "--selftest")) {
-        super::chain::command(&args); // the consolidated construction chain route
+    // THE LEGACY CHAIN is reachable only by explicit selection: its own
+    // selectors, or the old `--input PATH --scratch DIR` spelling without -o.
+    if chain_flag || (has("--input") && !out_given) {
+        super::chain::command(&args);
         return;
     }
-    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
-        println!("usage: {}\n       See `xsa build --pfp --help` for PFP options.\n\n{}", super::build_pfp::USAGE, super::chain::USAGE);
-        return;
+    // The document-bearing `--input FILE|DIR -o INDEX` lane enters PFP.
+    if has("--input") {
+        super::build_pfp::command(raw);
     }
     if args.iter().any(|a| matches!(a.as_str(), "--fasta" | "--fastq")) {
         super::die(&format!("build: INPUT_ADAPTER_REFUSED\n{ADAPTER_REFUSAL}"));
     }
-    super::die(&format!("build: unknown option {} (try --help)", args.first().map(String::as_str).unwrap_or("")));
+    // EVERYTHING ELSE is an ordinary product build: PFP is the default route.
+    // The PFP parser supplies the precise missing-argument or unknown-option
+    // refusal for malformed invocations.
+    super::build_pfp::command(raw);
 }

@@ -24,7 +24,7 @@ see `xsa/INSTALL.md` for the vendoring and packaging details).
 ```sh
 xsa version --json                    # or: xsa --version (human-readable)
 xsa install --versioned ~/.cargo/bin   # never replaces xsa or an existing version
-xsa build --pfp raw.bin --docs-map map/ -o index.sxi2 -v
+xsa build raw.bin --docs-map map/ -o index.sxi2 -v   # PFP is the default route; --pfp is accepted for compatibility
 ```
 
 The installed name `xsa-<sha12>` uses the **build commit** (first 12 digits,
@@ -44,7 +44,7 @@ source digests. For an intentionally historical build only, pass
 | single file | `xsa build --input novel.txt -o i.sxi2` | the whole file is one document |
 | directory | `xsa build --input dir/ -o i.sxi2` | one document per file, concatenated in ascending file-name byte order; names are the filenames |
 | dataset dir | `xsa build --dataset d/ -o i.sxi2` | the canonical form: `corpus.bin` + `seps.bin` (XSEP v1 starts) + `names.tsv` + `MANIFEST.json`; a manifest that disagrees with its files is refused quoting both shas |
-| raw + map | `xsa build --pfp raw.bin --docs-map map/ -o i.sxi2` | the explicit raw contract — unchanged, and the reference for every other route |
+| raw + map | `xsa build raw.bin --docs-map map/ -o i.sxi2` | the explicit raw contract (PFP default; `--pfp` accepted) — unchanged, and the reference for every other route |
 | AGC archive | `xsa build --agc pangenome.agc -o i.sxi2` | the adapter decodes to corpus + map + contig names in scratch, then enters the same path; verified end-to-end byte-identical |
 
 Every route produces the same container; byte-identity gates hold each one to the
@@ -57,7 +57,11 @@ inputs. Plain bytes are always the default interpretation.
 `-m` and `-T` are optional and discovered from the machine. `--consumers N`
 parallelises emission (2.55× at 10 GB, measured). `--shards N` is for
 resumability, not throughput. A killed build resumes: the journal adopts banked
-columns on reissue.
+columns on reissue. The ordinary single-stream build uses the compiled
+range-native boundary-fragment executor by default; explicit `--tape`/`--bin`
+reach the legacy construction chain, and explicit `--shards`/`--scanners`/
+`--consumers`/`--naming=typed`/non-raw adapters use the legacy row pipe.
+`XSA_BUILD_RANGE_FRAGMENTS=0` is the non-default legacy opt-out.
 
 ## The output — one container
 

@@ -1,17 +1,50 @@
-# `xsa build --pfp`: build a v10 index from a raw corpus
+# `xsa build`: build a v10 index from a raw corpus (PFP default)
 
-Select PFP with `--pfp` instead of `--tape` or `--bin`. This replaces the standalone `xsa build-pfp` (formerly `build-stream`); the existing PFP arguments, defaults and v10 format are unchanged. The `--agc`, `--dataset` and plain `--input FILE|DIR -o INDEX` adapters also select this path.
+Prefix-free parsing (PFP) is the default construction route for an ordinary
+`xsa build` invocation.  `xsa build RAW --docs-map MAP -T SCRATCH -o INDEX`
+needs no route selector; `--pfp` remains accepted for compatibility and selects
+the same path.  This replaces the standalone `xsa build-pfp` (formerly
+`build-stream`); the existing PFP arguments, defaults and v10 format are
+unchanged.  `--agc`, `--dataset` and plain `--input FILE|DIR -o INDEX` adapters
+also enter this path.
 
-The whole build is orchestrated by `xsa` itself (`xsa/src/build_pfp.rs`): it parses the arguments, plans scratch, drives the rank/lift census recursion, runs the stages through bounded pipes, and publishes the finished container with an atomic no-replace link. The stages are the bundled binaries (`pfp_parse`, `stream_rank`, `pfp_lift`, `pfp_rows`, `xsa_finish`) plus the `xsa stream-context` stage of the same executable. No interpreter is started during a build and the bundle carries no build script, so the only entry point on this path is `xsa build --pfp`.
+The ordinary single-stream builder is the compiled boundary-fragment
+range-native executor ([range-fragment.md](range-fragment.md)): one long-lived
+helper session, journaled plan/Wires/ranges, no row/sideband/transport/runs
+spool, and canonical fragments assembled directly into the container.  Its
+default geometry follows corpus size (one requested range per 6.25 MB, capped
+at 64 and clamped to the Route job count; lanes `min(groups,16)`; workers `-j`;
+grant `min(-m or box grant, 1 GiB)`; Route target `clamp((n+1)/100, 1 MiB,
+10 MiB)`).
+Small corpora use a one-range plan through the same route.
+
+Compatibility boundaries are explicit: `--vocab=buckets`, `--naming=hash-split`
+and `--pfp` work on the default route; explicit `--shards N` (including `1`),
+`--scanners`, `--consumers`, `--range-summaries`, `--naming=typed`,
+`--typed-scratch`, explicit `XSA_M20_LOOKUPS`, non-raw adapters (`--agc`,
+`--dataset`, `--input FILE|DIR`), and `XSA_BUILD_RANGE_FRAGMENTS=0` select the
+legacy row pipe.  The old construction chain is reachable only when explicitly
+selected (`--tape`, `--bin`, `--selftest`, or the old `--input PATH --scratch
+DIR` spelling without `-o`).
+
+The whole build is orchestrated by `xsa` itself (`xsa/src/build_pfp.rs`): it
+parses the arguments, plans scratch, drives the rank/lift census recursion,
+runs the stages through bounded pipes, and publishes the finished container
+with an atomic no-replace link. The stages are the bundled binaries
+(`pfp_parse`, `stream_rank`, `pfp_lift`, `pfp_rows`, `xsa_finish`, and
+`range_fragment`) plus the `xsa stream-context` stage of the same executable.
+No interpreter is started during a build and the bundle carries no build
+script, so the only entry point on this path is `xsa build`.
 
 ## Input adapters
 
 `--input FILE` uses the file basename as its single document name. `--input DIR`
 uses the filenames in the dataset’s document order. `--agc` and `--dataset`
-use the names in their `names.tsv`. The explicit `--pfp RAW --docs-map DIR`
-route reads that same file **if present**; maps with only `seps.bin` still
-produce the original bytes. Names must cover precisely the documents in the
-indexed stream, including on prefix builds. No name is inferred from the text.
+use the names in their `names.tsv`. The explicit `RAW --docs-map DIR` route
+(also written `--pfp RAW --docs-map DIR`) reads that same file **if present**;
+maps with only `seps.bin` still produce the original bytes. Names must cover
+precisely the documents in the indexed stream, including on prefix builds. No
+name is inferred from the text.
 
 Names are optional member **m16** (codec 16), not a header flag or a new format
 version. Its bytes are a little-endian `u64` count, `count + 1` little-endian
@@ -32,7 +65,7 @@ answers do not acquire coordinates in another reference system.
 
 ```sh
 cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
-xsa/target/release/xsa build --pfp corpus.bin --docs-map documents -T /scratch -o corpus.sxi2
+xsa/target/release/xsa build corpus.bin --docs-map documents -T /scratch -o corpus.sxi2
 xsa/target/release/xsa query corpus.sxi2 --count 'search term'
 ```
 
@@ -54,8 +87,9 @@ Pass the corpus as `corpus.bin` or `--input corpus.bin`, not both. It must be a 
 3. The context worker uses those positions and the document map to build m20. It forwards the packets to the container writer. After sorter EOF it sends the encoded m20 and m15 down the same pipe. Pipe backpressure bounds how far stages can run ahead of each other.
 4. The writer carries **one open BWT run** across packets. Its first LCP and minimum interior LCP feed the χ sweep; its head, tail and length feed the run samples and m1 encoder. It writes codec blocks into the output as they close. The χ bitmap is one bit per row; its low and high Elias–Fano streams are written directly into m5. Append the directories, m20 and m15 and close the v10 container. There are no piece/slice handoff files, PFCK fingerprint file, checkpoints or verifier processes. Member CRCs belong to the file format. There is **no output read-back** or reference-index input.
 
-`-K/--bands K` (default 1, the single chain above) selects the band-parallel
-route: the row producer cuts the ordered stream into K contiguous rank groups on
+`-K/--bands K` (default 1; explicit `--shards N`, including `N=1`, selects the
+legacy row/shard pipe) selects the legacy band-parallel route: the row producer
+cuts the ordered stream into K contiguous rank groups on
 the m1 block grid and writes each group's rows to its own file, ONE state-only
 `--carry-prepass` replay of those files emits the state each band receives, each
 band's group writer (`xsa_finish --from-rows --rows A:B`) then runs beside its own
@@ -68,7 +102,7 @@ workers all run from the start; the row groups must also be cut on the 1024-run
 grid, which a stream too small to split refuses with numbers before any writer
 starts.
 
-The output is staged in its own parent directory and published with an atomic no-replace link only after all workers succeed. Ordinary exit, error, Ctrl-C and SIGTERM clean up private temporary directories. SIGKILL or power loss may leave `.xsa-pfp-*` / `.xsa-publish-*` directories; this is a fresh-build tool, not a resumable job manager.
+The output is staged in its own parent directory and published with an atomic no-replace link only after all workers succeed. Ordinary exit, error, Ctrl-C and SIGTERM clean up private temporary directories. SIGKILL or power loss may leave `.xsa-pfp-*` / `.xsa-publish-*` directories; a reissued command adopts the stages its scratch journal proves, and `--no-resume` discards this build's journal and recorded stage outputs.
 
 Scratch planning covers live phrase-naming runs, ancestor tapes/refs, child ranks, lift postings, the lower inverse, the histogram and the concurrent χ bitmap. The row producer closes and unlinks its consumed columns **before** allocating postings. There is a 64 KiB logical budget floor for small files. Filesystem metadata, allocation rounding and speculative allocation are filesystem-dependent. There is no mount, image, quota or promise that a logical byte count is a physical one. Disk-full is fatal.
 

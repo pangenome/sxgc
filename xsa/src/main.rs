@@ -301,7 +301,7 @@ fn usage() -> ! {
     eprintln!("              in ascending file-name BYTE order ('10' < '2' < 'a'), depth 1 only");
     eprintln!("              (subdirectories, symlinks and empty files are refused by name);");
     eprintln!("              both lanes materialize corpus.bin + seps.bin + names.tsv +");
-    eprintln!("              MANIFEST.json in the scratch, then run the unchanged --pfp path");
+    eprintln!("              MANIFEST.json in the scratch, then run the unchanged PFP path");
     eprintln!("  xsa build --dataset DIR -o OUT.sxi2      build from a canonical dataset dir:");
     eprintln!("              corpus.bin (pure bytes, no in-band framing), seps.bin (XSEP v1),");
     eprintln!("              names.tsv, MANIFEST.json - all four validated against the manifest,");
@@ -455,7 +455,7 @@ fn main() {
         }
         Some("build") => return build::command(&raw[1..]),
         Some(old @ ("build-pfp" | "build-stream")) => {
-            die(&format!("{old} was removed; use `xsa build --pfp` with the same arguments"));
+            die(&format!("{old} was removed; use `xsa build --pfp` (PFP is now the default `xsa build` route) with the same arguments"));
         }
         _ => {}
     }
@@ -540,7 +540,7 @@ fn main() {
             .unwrap_or_else(|e| die(&format!("stream-finish: {e}"))),
         Some("stream-context") if (3..=4).contains(&args.len()) => build_pfp::context(&args[1], &args[2], args.get(3))
             .unwrap_or_else(|e| die(&format!("stream-context: {e}"))),
-        Some("range-fold") if args.len() >= 4 => build_pfp::fold_command(&args[1..])
+        Some("range-fold") if args.len() >= 3 => build_pfp::fold_command(&args[1..])
             .unwrap_or_else(|e| die(&format!("range-fold: {e}"))),
         // Private measurement: exact depth-8/9 context-byte census of rows.
         Some("ctx-census") => build_pfp::census::run(&args[1..])

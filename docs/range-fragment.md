@@ -1,28 +1,66 @@
-# Private boundary-fragment range-native executor
+# Boundary-fragment range-native executor (default `xsa build` route)
 
-This is the compiled integration of the boundary-fragment range-native proof
-into the single `xsa build` surface.  The front door remains `xsa build --pfp`;
-the mode is private/opt-in and is not a second public command.
+The compiled boundary-fragment range-native executor is the **default
+production construction route** for the ordinary single-stream build:
 
 ```
-xsa build --pfp RAW --docs-map MAP \
-  --range-native-internal PFP_COLUMNS \
-  --range-native-work WORK --range-native-fragments \
-  [--range-native-resume | --range-native-plan] \
-  [--range-native-groups N] [--range-native-workers N] \
-  [--range-native-grant BYTES] [--range-native-cap BYTES] \
-  [--range-native-expand-lanes N] [--range-native-target ROWS] \
-  [--output INDEX] \
-  [--expected-sha HEX --expected-size N | --allow-unpinned]
+xsa build RAW --docs-map MAP -T SCRATCH -o INDEX
+xsa build --pfp RAW --docs-map MAP -T SCRATCH -o INDEX   # compatibility alias
 ```
 
-The compiled helper `range_fragment` is built in the same bundle and build path
-as `range_native`; no interpreter is used at runtime.  It reuses the production
-Route/Planner/Emit and finisher code via the same translation units as the lab.
+No environment gate or hidden flag is required; `--pfp` is accepted for
+compatibility and both spellings run the same route.  It is not a second public
+command: the front door is `xsa build`, and the compiled helper is an internal
+bundle stage.
+
+## Default geometry and compatibility boundaries
+
+For an ordinary default build the coordinator computes the range geometry from
+the corpus size and the requested workers/memory:
+
+- `groups = clamp(n / 6_250_000, 1, 64)`: the validated 100 MB shape is 16
+  ranges and corpora of 400 MB or more select 64.  The requested count is an
+  upper bound: the helper clamps it to the Route job count and records the
+  actual count in the journal (`ranges`); the coordinator adopts that count.
+  A tiny corpus therefore gets a one-range plan rather than an invalid request.
+- `lanes = min(groups, 16)`; `workers = -j` (the normal default, up to 4);
+  `grant = min(-m or three quarters of the box grant, 1 GiB)`.
+- `target = clamp((n + 1) / 100, 1 MiB, 10 MiB)`: about a hundred ordered Route
+  jobs per corpus at small/mid sizes, with a floor that keeps small or
+  repetitive corpora out of unary route refinement and a ceiling that keeps a
+  band's descriptor mass inside the slot capacity of a 1 GiB lane grant.
+
+One-range plans are supported: the per-range fragment child always runs as a
+group writer (its own chi fragment and carry-out), and final assembly folds the
+single context tail and fragment into the same canonical container.  Small
+builds take the same default route, with no data-shape change.
+
+Explicit non-default options select the legacy row pipe instead; no explicit
+control is silently ignored:
+
+| control | route |
+|---|---|
+| `--pfp` (ordinary `RAW --docs-map MAP` command) | default range-native |
+| `--vocab=buckets`, `--naming=hash-split` | default range-native (front stages only) |
+| any explicit `--shards N` (including `1`; `-K`/`--bands`), `--range-summaries` | legacy row/shard pipe |
+| `--scanners K`, `--consumers C` | legacy row pipe |
+| `--naming=typed`, `--typed-scratch` | legacy row pipe |
+| explicit `XSA_M20_LOOKUPS` (`direct`/`profile`/`bucket`/`carry`/`sideband`) | legacy row pipe (its existing refusals apply) |
+| `--agc`, `--dataset`, `--input FILE|DIR` | legacy adapter route, unchanged |
+| `XSA_BUILD_RANGE_FRAGMENTS=0` | explicit legacy opt-out (non-default) |
+
+The legacy construction chain is reachable only when explicitly selected
+(`--tape`, `--bin`, `--selftest`, or the old `--input PATH --scratch DIR`
+spelling without `-o`).  The internal column-mode entry
+`xsa build --pfp ... --range-native-internal COLUMNS --range-native-work WORK
+--range-native-fragments ...` remains available only for isolated column gates
+and journal tests; it is not in the public help and is not needed by an
+ordinary build.
 
 ## Journal and artifacts
 
-Work lives in `WORK/range-fragment/`:
+Work lives in `WORK/range-fragment/` (under the ordinary build's
+`SCRATCH/.xsa-pfp-*/range-fragment-work/`):
 
 - `range-plan.txt` — range cuts chosen from coarse Route job edges (no row scan
   for boundary planning; descriptor-only seam spans are scanned in parallel).
@@ -35,13 +73,16 @@ Work lives in `WORK/range-fragment/`:
 - `trailer` — balanced `range-fold` of the context tails.
 - `journal.json` — identity and SHA-256/size records for every stage/artifact.
 - `index` — published container, verified against the expected pin before
-  rename.
+  rename (the outer build journals its own emit receipt around it).
 
 Resume re-hashes every journaled artifact before adoption.  A corrupt,
 truncated, or missing plan, Wires file, compact/full carry, ranges file,
 fragment, group, trailer or index is refused by name and no producer is run.
 An unjournaled stage may execute; an unjournaled file is never adopted.
-Fresh mode refuses a non-empty `WORK/range-fragment/`.
+Fresh mode refuses a non-empty `WORK/range-fragment/`.  On a completed outer
+build the ordinary build's emit receipt is the durability unit for the
+published container; the range-fragment journal remains the refusal/adoption
+contract when the outer emit receipt is absent or a column-mode gate is rerun.
 
 ## One Route build
 
@@ -73,37 +114,40 @@ row emitter.  The per-range sideband travels through a bounded pipe (fd 3;
 `XSA_M20_LOOKUPS=sideband` mode; no `sideband.*` regular file is created and
 `stream-context` performs zero `text.at` calls.  The old `direct` lookup mode
 remains available only as a lab comparison (`BOUNDARY_M20_SIDEBAND` unset).
+Every range's `context.stderr` records `SIDEBAND_TIME` and `text_at_calls=0`.
 
 ## Tests
 
 - `python3 xsa/tests/range_fragment.py xsa/target/release/xsa` — exact 100 MB
-  build plus corruption/missing/adoption checks for plan, Wires, carries,
-  ranges, fragments, groups and journal.
+  column-mode build plus corruption/missing/adoption checks for plan, Wires,
+  carries, ranges, fragments, groups and journal.
 - `python3 xsa/tests/range_fragment_cancel.py xsa/target/release/xsa` — killing
   the range helper terminates xsa and reaps every context/writer descendant.
+- `python3 xsa/tests/build_pfp.py xsa/target/release/xsa` — ordinary
+  `xsa build --pfp` and no-flag default builds, byte determinism, resume,
+  refusal and diagnostic checks.
 
-## One-command normal `xsa build --pfp` integration
+## One-command normal `xsa build` integration
 
-Setting the private environment gate `XSA_BUILD_RANGE_FRAGMENTS=1` on a normal
-one-command build runs the same compiled helper after parse/rank/vocab:
+An ordinary command needs no environment gate:
 
 ```
-XSA_BUILD_RANGE_FRAGMENTS=1 \
-XSA_RANGE_FRAGMENT_GROUPS=16 XSA_RANGE_FRAGMENT_LANES=16 \
-XSA_RANGE_FRAGMENT_TARGET=1000000 XSA_RANGE_FRAGMENT_GRANT=1073741824 \
-xsa build --pfp RAW --docs-map MAP -T SCRATCH -o INDEX
+xsa build RAW --docs-map MAP -T SCRATCH -o INDEX
 ```
 
 The workflow lives in `SCRATCH/.xsa-pfp-*/range-fragment-work/range-fragment/`
 and emits the canonical container directly; no `rows.*` stage is written.  The
 normal emit stage adopts an existing validated journal on resume.  Explicit
 column mode remains available for isolated gates, and all public defaults and
-existing row behavior are unchanged.
+existing row behavior are unchanged when legacy is explicitly selected.
 
-Validated one-command 100 MB exact build (fresh scratch): output SHA
-`ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c`,
-91,598,584 B, byte-identical (`cmp_rc=0`) to the canonical container; no rows
-files in scratch.  The sideband context path is used (`text_at_calls=0`).
+Validated one-command 100 MB exact build (fresh scratch, ordinary defaults):
+output SHA `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c`,
+91,598,584 B, byte-identical (`cmp_rc=0`) to the canonical container; 16/16
+range contexts `text_at_calls=0`; one Route build; no rows/sideband/transport/
+runs files in scratch.  The 1 GB canonical pin is
+`5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b`
+(846,903,896 B).
 
 ## Streaming final assembly (M2)
 

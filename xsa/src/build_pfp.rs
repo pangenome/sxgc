@@ -27,11 +27,15 @@ use sha2::{Digest, Sha256};
 const MAX_WORKERS: usize = 256;
 const MAX_SHARDS: usize = 256;
 
-pub const USAGE: &str = "xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C | --scanners K | --shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
+pub const USAGE: &str = "xsa build RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C | --scanners K | --shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [same PFP options]   (accepted compatibility alias; PFP is the default)\n       xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
 
 const HELP: &str = "\
-usage: xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
+usage: xsa build [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
                        [-m SIZE] [--consumers C | --scanners K | --shards N] [-v] [RAW]
+
+       xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
+                       [-m SIZE] [--consumers C | --scanners K | --shards N] [-v] [RAW]
+                       (PFP is the default; --pfp is accepted for compatibility)
 
        xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]
 
@@ -42,7 +46,12 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --pfp                 selects this route (already in the command)
+  --pfp                 selects this route (already the default; accepted for
+                        compatibility).  The default single-stream builder is the
+                        compiled boundary-fragment range-native executor; explicit
+                        --shards/--scanners/--consumers, --naming=typed, non-raw
+                        sources, or explicit XSA_M20_LOOKUPS select the legacy row
+                        pipe.  XSA_BUILD_RANGE_FRAGMENTS=0 forces legacy.
   --agc ARCHIVE         decode corpus.bin, seps.bin and names.tsv in scratch, then
                         build by PFP; supplies its own document map
   --input RAW           raw corpus instead of positional RAW
@@ -82,13 +91,13 @@ options:
   --typed-scratch SIZE   typed-only scratch grant (default: max(65536, 2*RAW));
                         does not increase rank, rows or finish grants
   --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
-  --consumers C         in-process run encoding on one unsharded product; omit for
+  --consumers C         legacy in-process run encoding on one unsharded product; omit for
                         the original piped single chain (1..=256, limited by CPU affinity)
-  --scanners K          experimental in-process finish over K run-aligned ranges
+  --scanners K          legacy in-process finish over K run-aligned ranges
                         (2..=256, limited by affinity). Spools 12 bytes per row
                         plus member fragments; no per-range resume. Cannot mix
                         with --consumers or --shards > 1
-  --shards N            split the ordered rows into N separately resumable groups
+  --shards N            selects the legacy split route: N separately resumable groups
                         (default: 1, the single chain). The context and writer
                         of each group overlap; the predecessor's carry orders
                         the groups (1..=256). Radix sort buckets are not shards
@@ -101,8 +110,8 @@ options:
                         replaying rows or the carry prepass. Any other route
                         (including --shards 1) is refused by name
   --shard-concurrency C requested shard slots for grant division
-                        (1..=256, C <= N, default: N); the carry chain allows
-                        one group in flight
+                        (1..=256, C <= N, default: N); requires --shards N > 1;
+                        the carry chain allows one group in flight
   --shard-memory SIZE   for --shards above 1: the memory share of ONE shard
                         child, overriding -m/C (which is the default). It can only
                         lower the concurrency: the driver refuses with numbers
@@ -292,6 +301,7 @@ struct Options {
     threads: usize,
     sort_memory: Option<u64>,
     bands: usize,
+    explicit_shards: bool,
     consumers: Option<usize>,
     scanners: Option<usize>,
     naming: Naming,
@@ -303,6 +313,66 @@ struct Options {
     verbose: bool,
     no_resume: bool,
     allow_stale_source: bool,
+}
+
+/// The ordinary single-stream build route.  The compiled boundary-fragment
+/// range-native executor is the default production builder for `xsa build
+/// --pfp RAW --docs-map MAP`; explicit legacy/research controls and the
+/// `XSA_BUILD_RANGE_FRAGMENTS=0` opt-out select the legacy row pipe.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BuildRoute {
+    RangeFragment,
+    Legacy,
+}
+
+/// Default range geometry.  The requested range count follows corpus size
+/// (one range per 6.25 MB, capped at 64), but it is an upper bound: the helper
+/// clamps it to the Route job count and the coordinator adopts that actual
+/// count from the plan.  Lanes are bounded by the planned ranges; the grant is
+/// the operator's `-m` upper bound (or the box grant) capped at 1 GiB per lane;
+/// the Route target stays near a hundred ordered jobs per corpus and is capped
+/// at 10 MiB so a band's descriptor mass stays below the slots a 1 GiB lane
+/// grant fits (avoiding the unary refinement cliff on larger corpora).
+const RANGE_FRAGMENT_BYTES_PER_GROUP: u64 = 6_250_000;
+const RANGE_FRAGMENT_MAX_GROUPS: u64 = 64;
+const RANGE_FRAGMENT_MAX_LANES: u64 = 16;
+const RANGE_FRAGMENT_TARGET_DIVISOR: u64 = 100;
+const RANGE_FRAGMENT_MIN_TARGET: u64 = 1 << 20;
+const RANGE_FRAGMENT_MAX_TARGET: u64 = 10 << 20;
+const RANGE_FRAGMENT_GRANT_CAP: u64 = 1 << 30;
+
+struct RangeFragmentGeometry {
+    groups: u64,
+    lanes: u64,
+    workers: u64,
+    grant: u64,
+    target: u64,
+}
+
+fn range_fragment_geometry(n: u64, threads: usize, grant: &Grant) -> RangeFragmentGeometry {
+    let groups = (n / RANGE_FRAGMENT_BYTES_PER_GROUP).clamp(1, RANGE_FRAGMENT_MAX_GROUPS);
+    RangeFragmentGeometry {
+        groups,
+        lanes: groups.min(RANGE_FRAGMENT_MAX_LANES),
+        workers: threads.max(1) as u64,
+        grant: grant.at("emit").min(RANGE_FRAGMENT_GRANT_CAP),
+        target: ((n + 1) / RANGE_FRAGMENT_TARGET_DIVISOR)
+            .clamp(RANGE_FRAGMENT_MIN_TARGET, RANGE_FRAGMENT_MAX_TARGET),
+    }
+}
+
+fn select_build_route(a: &Options, raw_source: bool, mode_requested: bool) -> (BuildRoute, &'static str) {
+    if matches!(std::env::var_os("XSA_BUILD_RANGE_FRAGMENTS").as_deref(), Some(v) if v == "0") {
+        return (BuildRoute::Legacy, "XSA_BUILD_RANGE_FRAGMENTS=0");
+    }
+    if !raw_source { return (BuildRoute::Legacy, "source_not_raw"); }
+    if a.explicit_shards || a.bands > 1 { return (BuildRoute::Legacy, "shards"); }
+    if a.range_summaries { return (BuildRoute::Legacy, "range_summaries"); }
+    if a.scanners.is_some() { return (BuildRoute::Legacy, "scanners"); }
+    if a.consumers.is_some() { return (BuildRoute::Legacy, "consumers"); }
+    if mode_requested { return (BuildRoute::Legacy, "m20_lookups_explicit"); }
+    if a.naming == Naming::Typed { return (BuildRoute::Legacy, "naming_typed"); }
+    (BuildRoute::RangeFragment, "default")
 }
 
 /// One stage's receipt in `scratch/checkpoint.journal`: the objects it read (by
@@ -530,7 +600,7 @@ impl Journal {
         let option_keys: &[&str] = match name {
             "parse" => &["naming"],
             "vocab" => &["writer"],
-            "emit" | "shards" => &["m20_lookups", "shards", "sa_stride", "scanners"],
+            "emit" | "shards" => &["m20_lookups", "shards", "sa_stride", "scanners", "range_native"],
             "rows" => &["scanners", "cut_inside_run"],
             n if n.starts_with("shard.") || n.starts_with("shard-") => &["shards", "sa_stride", "sideband"],
             _ => &[],
@@ -540,7 +610,7 @@ impl Journal {
                 |p: &[(String, String)]| p.iter().find(|(k, _)| k == key || (key == "shards" && k == "bands")).map(|(_, v)| v.clone());
             let old = value(&r.params);
             let now = value(params);
-            if old != now && (old.is_some() || matches!(key, "writer" | "naming" | "m20_lookups" | "scanners" | "cut_inside_run" | "sideband")) {
+            if old != now && (old.is_some() || matches!(key, "writer" | "naming" | "m20_lookups" | "scanners" | "cut_inside_run" | "sideband" | "range_native")) {
                 resume_note(&format!("RESUME_OPTION_CHANGED stage={name} field={key} stored={old:?} current={now:?}"));
                 return Ok(false);
             }
@@ -788,6 +858,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     let mut threads = None;
     let mut sort_memory = None;
     let mut bands = 1usize;
+    let mut explicit_shards = false;
     let mut consumers = None;
     let mut scanners = None;
     let mut naming = Naming::Shipped;
@@ -905,6 +976,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
                     return Err(usage(format!("argument --shards: {n} is not 1..={MAX_SHARDS} shards")));
                 }
                 bands = n as usize;
+                explicit_shards = true;
             }
             "--shard-concurrency" | "--band-concurrency" => {
                 if name != "--shard-concurrency" {
@@ -968,8 +1040,8 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if input.is_some() && docs_map.is_some() && !pfp {
         return Err(usage(format!(
             "--input {} and --docs-map {} are two sources of document truth: the explicit raw \
-             contract is --pfp --input RAW --docs-map DIR; without --pfp, --input FILE|DIR \
-             defines its own documents and --docs-map must not be passed",
+             contract is RAW --docs-map DIR (or --pfp --input RAW --docs-map DIR); without \
+             that, --input FILE|DIR defines its own documents and --docs-map must not be passed",
             input.as_ref().unwrap().display(),
             docs_map.as_ref().unwrap().display()
         )));
@@ -980,9 +1052,6 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     // there is refused, because it would name its own documents next to the
     // map's: two sources of document truth never take silent precedence.
     let degenerate = agc.is_none() && dataset.is_none() && docs_map.is_none() && input.is_some();
-    if !pfp && agc.is_none() && dataset.is_none() && !degenerate {
-        missing.push("--pfp");
-    }
     if docs_map.is_none() && agc.is_none() && dataset.is_none() && !degenerate {
         missing.push("--docs-map");
     }
@@ -1034,6 +1103,9 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
     if bands > 1 && consumers.is_some() {
         return Err(usage("--consumers selects the unsharded stream; omit it with --shards > 1".into()));
     }
+    if bands <= 1 && (band_concurrency.is_some() || band_memory.is_some()) {
+        return Err(usage("--shard-concurrency/--shard-memory require --shards N > 1".into()));
+    }
     if scanners.is_some() && (consumers.is_some() || bands > 1 || band_concurrency.is_some() || band_memory.is_some()) {
         return Err(usage("--scanners cannot be combined with consumer or shard scheduling".into()));
     }
@@ -1065,6 +1137,7 @@ fn parse(args: &[OsString]) -> Result<Options, Fail> {
         allow_stale_source,
         sort_memory,
         bands,
+        explicit_shards,
         band_concurrency,
         band_memory,
         range_summaries,
@@ -3187,10 +3260,17 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // than by a declaration the operator has to make correctly.
     let tmp_parent = a.tmpdir.clone().unwrap_or_else(|| publish_parent.clone());
     RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
+    let raw_source = matches!(a.source, Source::Raw { .. });
+    let (build_route, route_reason) = select_build_route(&a, raw_source, mode_requested);
+    let use_range_fragments = build_route == BuildRoute::RangeFragment;
+    resume_note(&format!(
+        "BUILD_ROUTE name={} reason={route_reason}",
+        if use_range_fragments { "range-fragment" } else { "legacy" }
+    ));
     // The dataset lane's proof, journaled into the build's own journal below.
     let mut dataset_note: Option<(PathBuf, crate::corpus::DatasetInfo)> = None;
     let mut corpus_sha_pre: Option<String> = None;
-    let names_required = !matches!(&a.source, Source::Raw { .. });
+    let names_required = !raw_source;
     let (corpus, docs_map, _source_lock) = match a.source {
         Source::Raw { corpus, docs_map } => (corpus, docs_map, None),
         Source::Agc(path) => {
@@ -3364,7 +3444,10 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         emit_params.push(("range_summaries".into(), "1".into()));
     }
 
-    if m20_mode != m20::Mode::Direct || journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k, _)| k == "m20_lookups")) {
+    if !use_range_fragments
+        && (m20_mode != m20::Mode::Direct
+            || journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k, _)| k == "m20_lookups")))
+    {
         emit_params.push(("m20_lookups".into(), m20_mode.name().into()));
     }
 
@@ -3563,8 +3646,14 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let fused = a.bands == 1 && a.scanners.is_none();
     // Old single-stream receipts already certify the joint output. Record
     // the durability unit explicitly on new ones without invalidating them.
-    if fused && journal.last(emit_name).is_none_or(|r| r.params.iter().any(|(k,_)| k == "unit")) {
-        emit_params.push(("unit".into(), "rows+emit".into()));
+    if fused {
+        if use_range_fragments {
+            emit_params.push(("range_native".into(), "fragments".into()));
+            emit_params.push(("m20_lookups".into(), "sideband".into()));
+            emit_params.push(("unit".into(), "range-fragment".into()));
+        } else if journal.last(emit_name).is_none_or(|r| r.params.iter().any(|(k,_)| k == "unit")) {
+            emit_params.push(("unit".into(), "rows+emit".into()));
+        }
     }
     let range_dir = tmp.join("scan-ranges");
     let mut range_files = Vec::new();
@@ -3595,51 +3684,37 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if a.bands > 1 && !route_changed && journal.last(emit_name).is_some_and(|r| r.params.iter().any(|(k,v)| (k=="shards" || k=="bands") && v==&a.bands.to_string())) {
         for p in &shard_files { emit_ins.push((p.clone(),sha256_file(p)?)); }
     }
-    let use_range_fragments = std::env::var_os("XSA_BUILD_RANGE_FRAGMENTS").is_some()
-        && a.bands == 1 && a.scanners.is_none();
-    if use_range_fragments {
-        emit_params.push(("range_native".into(), "fragments".into()));
-        emit_params.push(("m20_lookups".into(), "sideband".into()));
-    }
     let emit_ok = if route_changed || (journal.last(emit_name).is_none() && !index.exists()) { false }
         else { journal.adopt(emit_name, &emit_ins, &emit_out, &emit_params)? };
     if fused && emit_ok {
-        let unit = if emit_params.iter().any(|(k,_)| k=="unit") { "rows+emit" } else { "legacy-container" };
+        let unit = emit_params.iter().find(|(k,_)| k == "unit").map(|(_,v)| v.as_str()).unwrap_or("legacy-container");
         resume_note(&format!("RESUME_UNIT stage=emit unit={unit}"));
     }
     let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
     if !emit_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, vocab_bytes)?; }
         if use_range_fragments {
+            let mut keep: Vec<&str> = PFP_COLUMNS.to_vec();
+            keep.extend_from_slice(&["range-fragment-work", "index"]);
+            retire_working_set(&tmp, &keep)?;
+            let geometry = range_fragment_geometry(n, a.threads, &grant);
             let work = tmp.join("range-fragment-work");
-            let groups = std::env::var("XSA_RANGE_FRAGMENT_GROUPS").ok()
-                .and_then(|v| v.parse::<u64>().ok()).unwrap_or(64);
-            let lanes = std::env::var("XSA_RANGE_FRAGMENT_LANES").ok()
-                .and_then(|v| v.parse::<u64>().ok()).unwrap_or(16);
-            let grant_bytes = std::env::var("XSA_RANGE_FRAGMENT_GRANT").ok()
-                .and_then(|v| v.parse::<u64>().ok())
-                .unwrap_or_else(|| grant.at("emit").min(1u64 << 30));
-            let workers_n = workers.parse::<u64>().unwrap_or(8);
             let mut rf: Vec<String> = vec![
                 "--pfp".into(), raw.to_string_lossy().into_owned(),
                 "--docs-map".into(), docs_map.to_string_lossy().into_owned(),
                 "--range-native-internal".into(), cols.to_string_lossy().into_owned(),
                 "--range-native-work".into(), work.to_string_lossy().into_owned(),
                 "--range-native-fragments".into(),
-                "--range-native-groups".into(), groups.to_string(),
-                "--range-native-workers".into(), workers_n.to_string(),
-                "--range-native-expand-lanes".into(), lanes.to_string(),
-                "--range-native-grant".into(), grant_bytes.to_string(),
-                "--range-native-cap".into(), grant_bytes.to_string(),
+                "--range-native-groups".into(), geometry.groups.to_string(),
+                "--range-native-workers".into(), geometry.workers.to_string(),
+                "--range-native-expand-lanes".into(), geometry.lanes.to_string(),
+                "--range-native-target".into(), geometry.target.to_string(),
+                "--range-native-grant".into(), geometry.grant.to_string(),
+                "--range-native-cap".into(), geometry.grant.to_string(),
                 "-o".into(), index.to_string_lossy().into_owned(),
                 "--allow-unpinned".into(),
             ];
-            if let Ok(v) = std::env::var("XSA_RANGE_FRAGMENT_TARGET") {
-                if let Ok(n) = v.parse::<u64>() {
-                    rf.push("--range-native-target".into());
-                    rf.push(n.to_string());
-                }
-            }
+            if !a.verbose { rf.push("--range-native-quiet".into()); }
             if work.join("range-fragment/journal.json").exists() {
                 rf.push("--range-native-resume".into());
             }
@@ -4009,8 +4084,8 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
 /// assemble_trailer production code, exposed only to make the range-native
 /// prototype's no-row-spool experiment independently checkable.
 pub fn fold_command(args: &[String]) -> io::Result<()> {
-    if args.len() < 3 {
-        return Err(io::Error::other("range-fold OUT_TRAILER TAIL0 TAIL1 [TAIL...]"));
+    if args.len() < 2 {
+        return Err(io::Error::other("range-fold OUT_TRAILER TAIL0 [TAIL...]"));
     }
     let out = PathBuf::from(&args[0]);
     let tails: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
