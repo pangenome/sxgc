@@ -1,0 +1,4 @@
+arm	geometry	groups	lanes	index_size	wall_s	user_s	sys_s	maxrss_kib	wires_s	run_s	wires_order_calls	run_order_calls	wires_order_desc	run_order_desc	wires_expand_rows	run_expand_rows	order_s	expand_s	grid_cpu_s	boundary_probes	boundary_desc	boundary_s	notes
+100m-k2-fused	100MB K=2 forced oversize	2	16	91598584	209.136	232.21	5.01	412372	204.776	0	146	0	95434516	0	100000503	0	48.323	99.128	50.673	2	1838835	0.185	W42 carry-ordered fused multi-range (one order + one expansion)
+100m-k2-default	100MB K=2 forced oversize	2	16	91598584	140.231	292.30	4.93	442324	58.300	77.474	146	146	95434516	95434516	100000503	100000503	93.938	168.539		0	0	0	unchanged two-pass (runtime prototype env unset)
+100m-k2-gated-twopass	100MB K=2 forced oversize	2	16	91598584	137.716	284.52	5.12	452480	51.960	81.225	146	146	95434516	95434516	0	100000503	96.700	102.532	50.265	0	0	0	unchanged two-pass with ONE_EXPANSION_PROTOTYPE=1 (W37 production shape)

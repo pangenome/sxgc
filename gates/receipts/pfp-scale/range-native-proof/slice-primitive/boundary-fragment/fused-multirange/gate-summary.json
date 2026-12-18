@@ -1,0 +1,82 @@
+{
+  "lane": "W42",
+  "base": "e41c03cc",
+  "prototype": "carry-ordered fused multi-range scheduler with exact boundary-byte lookahead",
+  "default_activation": "NO-GO",
+  "gates": {
+    "100m_k2_fused": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "groups": 2,
+      "jobs": 146,
+      "plan_sha256": "e671401316e8ab79e8e87c9757d6a39aae99b4d8e52281c9c5aceebf218d450d",
+      "wall_s": 209.136216,
+      "user_s": 232.21,
+      "sys_s": 5.01,
+      "maxrss_kib": 412372,
+      "wires_order_calls": 146,
+      "run_order_calls": 0,
+      "order_desc": 95434516,
+      "expand_rows": 100000503,
+      "grid_primary": "2/2",
+      "boundary_probes": 2,
+      "boundary_descriptors": 1838835,
+      "boundary_occurrence_ops": 4,
+      "boundary_s": 0.184818,
+      "chi_byte_identical": true
+    },
+    "100m_k2_default_twopass": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 140.231495,
+      "user_s": 292.30,
+      "sys_s": 4.93,
+      "maxrss_kib": 442324,
+      "wires_order_calls": 146,
+      "run_order_calls": 146,
+      "order_desc_total": 190869032,
+      "expand_rows_total": 200001006,
+      "artifact_parity": "byte-identical fragments/chi/tail/carries/wires/index"
+    },
+    "100m_k2_gated_twopass": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 137.716479,
+      "user_s": 284.52,
+      "sys_s": 5.12,
+      "maxrss_kib": 452480,
+      "wires_order_calls": 146,
+      "run_order_calls": 146,
+      "order_desc_total": 190869032,
+      "wires_expand_rows": 0,
+      "run_expand_rows": 100000503,
+      "note": "ONE_EXPANSION_PROTOTYPE=1 two-pass (W37 production shape)"
+    },
+    "default_binary_100m_k16_ignore": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 19.610876,
+      "gated_lines": 0
+    },
+    "lean": {
+      "theorem": "PfpGridAlgebra.fused_multirange_order_once_work",
+      "axioms": ["propext"],
+      "build": "passed"
+    }
+  },
+  "w37_100g_projection": {
+    "work_sum_two_pass_s": 605621.954,
+    "work_sum_fused_s": 442514.023,
+    "boundary_lookahead_cpu_s": 1410,
+    "work_sum_fused_with_lookahead_s": 443923,
+    "work_ratio": 1.364,
+    "observed_core_occupancy": 52.9,
+    "projected_wires_run_wall_s": 8392,
+    "projected_total_wall_s": 12356,
+    "one_day_budget_s": 6606,
+    "projected_budget_ratio": 1.87,
+    "one_day_reached": false,
+    "localwires_note": "removing GridAccum+cert gives work_sum ~342890 (1.77x), projected total ~10446 s = 1.58x budget",
+    "wall_caveat": "prototype serializes ranges on one lane; wall projection requires intra-range job/tile parallelism (remaining wiring)"
+  }
+}
