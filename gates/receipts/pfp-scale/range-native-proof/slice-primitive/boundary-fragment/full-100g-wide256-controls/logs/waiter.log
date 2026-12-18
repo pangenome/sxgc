@@ -1,0 +1,4 @@
+waiter_done_utc 2026-12-18T20:44:56Z
+arm_rc 0
+output 69146841904 /mnt/nvme1n1/erikg/w45/100g-wide256/out/index
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=13012.643680 helper_exit_s=13242.816241 helper_exit_wait_s=49.622565 group_hash_wall_s=14.879015 group_commit_wall_s=0.059685 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=16 group_hash_files=2048 group_hash_bytes=110208250237 journal_writes=21 journal_bytes=1894148 journal_json_writes=5 journal_json_bytes=1354754 group_log_writes=16 group_log_bytes=539394 fold_wall_s=313.708349 assemble_wall_s=686.850748 hash_wall_s=51.193991 post_helper_tail_s=1068.158097 total_wall_s=14310.974339

@@ -1,0 +1,3 @@
+range=0 W45 rows=200191189 vs W37/M5 rows=206087647
+CHI_CHUNKS_TEST_FATAL: chi chunk raw count mismatch against raw multiset
+verify_rc=1
