@@ -1,0 +1,40 @@
+item	value	label	basis
+W23 10GB chi chunk bytes / 10GB input	32.3087 GB per 100GB	measured W23 10GB	3,230,872,590 B / 10,000,000,000 B
+W23 10GB chi compression ratio	6.628x	measured W23 10GB	21,415,400,048 B raw u64 / 3,230,872,590 B chunk
+W23 10GB chi bits/witness	9.655	measured W23 10GB	2,676,925,006 distinct, 40,877 chunks
+W23 10GB fragments ratio	74.9870 GB per 100GB	measured W23 10GB	7,498,698,125 B
+W23 10GB tails ratio	6.9336 GB per 100GB	measured W23 10GB	693,357,024 B
+W23 10GB carries ratio	0.3673 GB per 100GB	measured W23 10GB	36,726,275 B total
+W23 10GB output ratio	77.8045 GB per 100GB	measured W23 10GB	7,780,454,408 B
+100GB chi chunk projection W23 linear	32.309 GB	projected	W23 3.2309 GB/10GB x 10
+100GB chi chunk projection M5 raw / W23 ratio	29.190 GB	projected	M5 measured raw 193.483 GB / 6.628
+100GB fragments projection W23 linear	74.987 GB	projected	W23 7.4987 GB/10GB x 10
+100GB fragments measured M5	66.807 GB	measured M5	accepted M5 100GB
+100GB writer groups	0 measured W23 chi-only; M5 legacy 54.651 GB	measured	chi-only writer emits no group artifacts
+100GB tails M5 m20 partials measured	4.254 GB	measured M5	legacy M5 tails 22.770 GB including 18.517 GB repeated m15
+100GB carries compact W19 projection	0.033 GB	projected	W19 512-range projection; legacy M5 measured 2.541 GB
+100GB updated live total (low/high)	633.053 / 656.023 GB	projected	inputs+View+posting+directory+artifacts+output
+100GB updated helper excluding output (high)	578.219 GB	projected	vs M5 measured helper subtotal 799.754 GB
+Pile chi chunk projection	422.6 GB	projected	updated 100GB high x 13.0791
+Pile fixed inputs+View+postings	6.225 TB	projected stocktake sensitivity	2.861 + 1.183 + 2.181 TB, before locator/overhead
+Pile updated working disk total	8.506 / 8.806 TB	projected	target <= 8.5 TB helper, hard 9.0 TB
+Pile free space nvme1n1 / nvme2n1	8.210 / 5.256 TB	measured at W31 start	single volume cannot hold projected Pile total
+One-day 100GB equivalent budget	6606.0 s	derived	86400 s / 13.0791
+One-day Pile required rate	15.14 M positions/s	derived	1.30791 TB / 86400 s
+M5 100GB full wall x budget	20983 s = 3.18x	measured M5	linear Pile 3.18 days
+M5 100GB helper wall x budget	19183 s = 2.90x	measured M5	linear Pile 2.90 days
+M5 100GB Route wall x budget	8556 s = 1.30x	measured M5	linear Pile 1.30 days
+W23 10GB combined wall x budget (100GB linear)	26103 s = 3.95x	measured W23 10GB, linear projected	Pile linear 3.95 days
+W23 100GB 4G plan-only wall	4277 s = 0.65x budget	measured W23	plan/Route only, no full build
+W26 100GB 1G plan-only wall	8048.0 s = 1.22x budget	measured W26	plan/Route only; Pile linear 1.22 days
+W26 100GB 1G Route wall	7720.5 s = 1.17x budget	measured W26	shared-host observation
+W31 100GB 1G plan-only wall	3096.7 s = 0.47x budget	measured W31	plan/Route only; Pile linear 0.47 days
+W31 100GB 1G Route wall	2747.6 s = 0.42x budget	measured W31	avg cores 31.80; shared-host observation
+W31 vs W26 wall ratio	2.599x	measured W26/W31	W31 load start 7.84 8.36 9.12 4/6027 3310140 end 41.42 51.43 52.86 4/6050 3346498; W26 load start 43.06 38.81 41.55 end 21.97 29.64 31.21
+W31 vs W26 Route ratio	2.810x	measured W26/W31	Route delta -4973.0 s
+W31 vs W26 refine ratio	3.563x	measured W26/W31	decode 3.035x, encode 4.219x
+W31 paged construction route floor (max anon)	15236624 B	measured W31	W26 flat max anon 101371824 B; reduction 86135200 B
+W31 paged construction store extent	77971456 B (0.078 GB)	measured W31	directory file 0.064 GB -> Route metadata peak 0.142 GB
+100GB updated total + construction store (low/high)	633.131 / 656.101 GB	projected	adds measured 77,971,456 B transient construction store to the updated total
+W31 paged construction bounded floor/credits	15048144 / 12109056 / 2654208 B	measured W31	bands 1566->12372, pages in/frontier/out 25/16/194
+W31 construction lookups/loads/evictions	96207 / 1125 / 1326	measured W31	page_hits 94873, page_read 373248000 B, page_write 191434752 B

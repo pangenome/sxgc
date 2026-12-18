@@ -1,0 +1,56 @@
+# W31 commands (base main 213148842108320a137f0102f9ccb5607a642cda, isolated worktree only)
+
+# Fresh 4-gate build (target dir /tmp/w31-target-gated)
+CARGO_TARGET_DIR=/tmp/w31-target-gated \
+  XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 XSA_BUILD_PARALLEL_ROUTE_REFINE=1 \
+  XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 XSA_BUILD_PAGED_ROUTE_DIRECTORY=1 \
+  /usr/bin/time -v -o /tmp/w31/build-gated.time.txt \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+
+# Identity / installed bundle verification (49 manifest entries, 0 mismatches)
+/tmp/w31-target-gated/release/xsa version --json
+sha256sum /tmp/w31-target-gated/release/xsa
+python3 scripts/verify_bundle.py \
+  --root ~/.cache/xsa/dc4f17a382b39396a53923e983c536b008c76802ba9bb22c47b6f4508875bf25 \
+  --expected dc4f17a382b39396a53923e983c536b008c76802ba9bb22c47b6f4508875bf25
+
+# Fresh 100 GB plan-only 1 GiB arm (detached, taskset 0-63 via ladder --cpus)
+P=/mnt/nvme1n1/erikg/w31/plan100g-1g
+# logs/command.sh is the exact launched script:
+#   export PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1
+#   exec python3 -B gates/pfp_plan_ladder.py \
+#     --xsa /tmp/w31-target-gated/release/xsa \
+#     --raw /mnt/nvme2n1/erikg/pile-head100.txt \
+#     --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+#     --columns /mnt/nvme2n1/erikg/m5-100g/columns \
+#     --outdir "$P" --label plan100g-w27paged --groups 512 --workers 64 --lanes 64 \
+#     --target 100000000 --grants 1G --cpus 0-63 --sample 15
+setsid nohup "$P/logs/command.sh" > "$P/logs/ladder-stdout.log" 2>&1 < /dev/null &
+setsid nohup "$P/logs/sampler.sh" > /dev/null 2>&1 < /dev/null &
+# start/end UTC, load, free space, concurrent process snapshots, 60 s sampler
+
+# Plan parity and receipt metrics
+python3 scripts/check_plan.py \
+  --plan "$P/plan100g-w27paged-g1G/work/range-fragment/range-plan.txt" \
+  --outdir diffs
+cmp /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt \
+    "$P/plan100g-w27paged-g1G/work/range-fragment/range-plan.txt"  # cmp_rc=0
+python3 scripts/build_metrics.py \
+  --arm "$P/plan100g-w27paged-g1G" --logs logs --outdir metrics
+python3 scripts/compare_w26_w31.py --outdir metrics
+python3 scripts/capacity_estimate.py
+
+# Log assertions (also in scripts/verify_receipt.sh -> logs/verification.txt)
+grep -c "^RANGE_FRAG_ROUTE_BUILD" logs/stages.stderr                 # 1
+grep -cE "PFP_ROUTE_PARALLEL_FALLBACK|PFP_ROUTE_REFINE_REFUSED|PFP_ROUTE_DIRECTORY_REFUSED|PFP_ROUTE_CONSTRUCTION_REFUSED|PFP_ROUTE_LOOKAHEAD_REFUSED" logs/stages.stderr  # 0
+grep -c "^PFP_ROUTE_CONSTRUCTION " logs/stages.stderr                # 1 (phase=final)
+grep "^PFP_ROWS_FLOOR phase=route" logs/stages.stderr | grep -c "construction_window=2654208"  # 486 of 487
+grep -c "^PFP_ROWS_FLOOR phase=route" logs/stages.stderr              # 487
+grep -c "^PFP_ROWS_FLOOR phase=emit" logs/stages.stderr               # 1
+sha256sum logs/range-plan.txt                                         # dfdc4285... (M5 exact)
+
+# W25 paged-vs-flat directory digest diagnostic at 100 MB (not production code)
+# /tmp/w31/compare_digests.sh on the W31 4-gate binary (g16 w16 L16 target 1,000,000 grant 200 MiB):
+#   PFP_PAGED_ROUTE_DIRECTORY=1 PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 -> plan c2811632..., digest a2a209472ef249d1
+#   PFP_PAGED_ROUTE_DIRECTORY=1 (serial)                                         -> plan c2811632..., digest 08ba15f46d4899b1 (matches W21)
+#   PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 (no paged)               -> plan c2811632..., no PFP_ROUTE_DIRECTORY line

@@ -1,0 +1,3 @@
+Mounted on           Avail
+/mnt/nvme1n1 8210283483136
+/mnt/nvme2n1 5255920979968
