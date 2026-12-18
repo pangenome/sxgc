@@ -1,0 +1,174 @@
+arm	100g-wide256
+rc	1
+time_v.Command being timed	"/tmp/w44-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/m5-100g/columns --range-native-work /mnt/nvme1n1/erikg/w44/100g-wide256/work --range-native-fragments --range-native-groups 512 --range-native-workers 256 --range-native-expand-lanes 256 --range-native-target 100000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha 312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542 --expected-size 69146841904 -o /mnt/nvme1n1/erikg/w44/100g-wide256/out/index"
+time_v.User time (seconds)	55654.89
+time_v.System time (seconds)	16537.50
+time_v.Percent of CPU this job got	3619%
+time_v.Elapsed (wall clock) time (h:mm:ss or m:ss)	33:14.43
+time_v.Average shared text size (kbytes)	0
+time_v.Average unshared data size (kbytes)	0
+time_v.Average stack size (kbytes)	0
+time_v.Average total size (kbytes)	0
+time_v.Maximum resident set size (kbytes)	214061072
+time_v.Average resident set size (kbytes)	0
+time_v.Major (requiring I/O) page faults	14143790
+time_v.Minor (reclaiming a frame) page faults	123658731
+time_v.Voluntary context switches	67943701
+time_v.Involuntary context switches	2125597
+time_v.Swaps	0
+time_v.File system inputs	333660264
+time_v.File system outputs	752040112
+time_v.Socket messages sent	0
+time_v.Socket messages received	0
+time_v.Signals delivered	0
+time_v.Page size (bytes)	4096
+time_v.Exit status	1
+wall_s	1994.43
+user_s	55654.89
+sys_s	16537.5
+cpu_s	72192.39
+avg_cores	36.19700365517967
+maxrss_kib	214061072
+fs_input_blocks	333660264
+fs_output_blocks	752040112
+minor_faults	123658731
+major_faults	14143790
+journal.format	None
+journal.state	None
+journal.ranges	None
+journal.writer_mode	None
+journal.tail_contract	None
+journal.plan_sha256	None
+journal.basis_plan_sha256	None
+journal.identity	None
+journal_groups_count	None
+view_phases.vocab_open_s	0.000443
+view_phases.columns_open_s	0.000301
+view_phases.census_s	30.903413
+view_phases.scatter_s	60.573349
+view_phases.aligned_open_s	0.000627
+view_phases.plcp_s	103.891907
+view_phases.rmq_s	2.089552
+view_phases.total_s	197.966350
+view_phases.scratch_bytes	74363693677
+view_phases.scratch_peak_bytes	74363693677
+view_phases.rchar	100403138402
+view_phases.wchar	320
+view_phases.syscr	1532056
+view_phases.syscw	3
+view_phases.read_bytes	16384
+view_phases.write_bytes	89396146176
+view_phases.minflt	38136990
+view_phases.majflt	14141452
+view_phases.inblock	32
+view_phases.oublock	174601848
+view_phases.maxrss_kib	212482708
+view_phases.pss_anon_kib	101224
+view_phases.pss_file_kib	212668141
+view_phases.rss_kib	212773708
+view_phases.vm_hwm_kib	212773708
+view_scratch.scratch_bytes	74363693677
+view_scratch.peak_bytes	74363693677
+view_scratch.ordinal_bytes	12725337952
+view_scratch.starts_bytes	15906672445
+view_scratch.position_bytes	15906672440
+view_scratch.psi_bytes	12725337952
+view_scratch.heads_bytes	397666816
+view_scratch.stride_bytes	10312869625
+view_scratch.aligned_bytes	15906672440
+view_scratch.rmq_bytes	795333632
+view_scratch.input_parse_bytes	25450675904
+view_scratch.input_vocab_bytes	117967420633
+payload.path	/mnt/nvme1n1/erikg/w44/100g-wide256/work/range-fragment/state/postings.route
+payload.fresh_name	0
+payload.extent	120743852904
+plan_capacity.workers	256
+plan_capacity.descriptors	84966237833
+plan_capacity.grant	1073741824
+plan_capacity.slots	11294720
+plan_capacity.requested_target	100000000
+plan_capacity.capacity_target	8471040
+plan_capacity.target	8471040
+plan_capacity.action	clamp
+route_build_count	0
+refusal_or_fallback_lines	["PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=1025 budget=1024 live=1024"]
+construction_lines	[]
+construction_total_lines	0
+construction_window_lines	0
+rows_floor_route_lines	48
+rows_floor_route_with_construction	47
+rows_floor_emit_lines	0
+rows_floor_route_max_anonymous_bytes	59450128
+rows_floor_emit_max_anonymous_bytes	0
+scan_count	0
+range_count	0
+scan_retained_all_zero	None
+scan_load_min	None
+scan_load_max	None
+scan_slot_cap_values	[]
+range_rows_sum	0
+range_chi_bytes_sum	0
+range_tail_bytes_sum	0
+one_expansion_writer_count	0
+one_expansion_merge_count	0
+one_expansion_writer_state_ok	0
+one_expansion_writer_carry_ok	0
+one_expansion_totals.events	0
+one_expansion_totals.ordinary	0
+one_expansion_totals.deferred	0
+one_expansion_totals.finish	0
+one_expansion_totals.total	0
+chunk_header_raw_sum	0
+chunk_header_unique_sum	0
+chunk_count_sum	0
+chunk_bytes_sum	0
+chunk_header_mismatches	[]
+phase1_chunks_sum	0
+phase1_bytes_sum	0
+merge_raw_sum	0
+merge_unique_sum	0
+merge_chi_bytes_sum	0
+contexts_total_logs	0
+contexts_text_at_zero	0
+contexts_missing	[]
+forbidden_scratch_files	[]
+state_files	[]
+driver_range_recorded_count	0
+samples_count	34
+sample_load1_peak	232.71
+sample_load1_first	61.29
+sample_load1_last	26.37
+sample_rf_rss_peak_kib	214481704
+sample_xsa_rss_peak_kib	19376
+free_nvme1n1_min_sample	7877767454720
+free_nvme1n1_first_sample	8022336409600
+free_nvme1n1_last_sample	7991768289280
+free_before_arm	Filesystem     Mounted on        1B-blocks         Avail
+/dev/nvme1n1   /mnt/nvme1n1 15360854417408 8022336761856
+/dev/nvme2n1   /mnt/nvme2n1 15360854417408 5255878037504
+load_before_arm	66.19 36.47 20.13 3/5752 3304243
+concurrent_before_arm	PID %CPU %MEM   RSS COMMAND         COMMAND
+3304244  900  0.0  5912 ps              ps -eo pid,pcpu,pmem,rss,comm,args --sort=-pcpu
+3304232 40.0  0.0  3684 bash            /bin/bash -c set -e W=/mnt/nvme1n1/erikg/w44/100g-wide256 mkdir -p $W/logs $W/work $W/out # sanity inputs ls -la /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme2n1/erikg/pilemap100/seps.bin /mnt/nvme2n1/erikg/m5-100g/columns/parse.u64 stat -c '%n %s %y' /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme2n1/erikg/pilemap100/seps.bin /mnt/nvme2n1/erikg/m5-100g/columns/* | tee $W/logs/inputs-stat.txt df -B1 --output=source,target,size,avail /mnt/nvme1n1 /mnt/nvme2n1 | tee $W/logs/free-before-arm.txt free -m | tee $W/logs/mem-before-arm.txt cat /proc/loadavg | tee $W/logs/load-before-arm.txt ps -eo pid,pcpu,pmem,rss,comm,args --sort=-pcpu | head -25 | tee $W/logs/concurrent-before-arm.txt # reference container ls -la /mnt/nvme2n1/erikg/TAPEREADER/sandbox/pile100-mw-040622/index.sxi2 | tee $W/logs/reference-container.txt # M5 raw chi ref ls -d /mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/full/range.0/chi | tee $W/logs/reference-m5-chi.txt ls /mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/full/ | wc -l
+ 437443 10.1  0.6 6892928 mfsmount      mfsmount (mounted on: /moosefs)
+1085614  8.9  0.1 2060356 pi            pi
+3287963  7.8  0.0 661544 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-672fd1f5-ceda-4b02-b5a6-283bdb6fe3e0.json
+2279804  7.0  0.1 1551828 pi            pi
+   1581  6.3  0.0     0 kcompactd1      [kcompactd1]
+   1580  5.4  0.0     0 kcompactd0      [kcompactd0]
+2444656  5.2  0.0 790268 pi             pi
+3681639  4.7  0.0 586856 python         /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450  4.6  0.1 1644072 pi            pi
+3858371  4.0  0.1 1785296 pi            pi
+3160772  3.2  0.0 810780 pi             pi
+3048668  2.9  0.0 712820 pi             pi
+3274660  2.4  0.0 736980 pi             pi
+3279571  2.2  0.0 511992 pi             pi
+2844983  1.4  0.0 89140 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638  1.1  0.0     0 kswapd0         [kswapd0]
+ 502577  1.0  0.0 491904 claude         claude
+   1639  0.9  0.0     0 kswapd1         [kswapd1]
+1973402  0.7  0.0 496080 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1942672  0.5  0.0 39664 tmux: server    tmux
+4119894  0.5  0.0 465728 claude         claude
+   4582  0.4  0.0 190424 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock

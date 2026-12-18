@@ -1,0 +1,20 @@
+xsa: error: range-fragment internal: range-fragment plan failed: helper session ended before plan stage (exit status: 75): =0 layouts=0 histogram=526336 extent_map=22144 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29865360 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=22976 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29866192 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=23808 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29866640 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=24256 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29867152 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=24768 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29867600 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=25216 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29868048 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=25664 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29868816 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=26432 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29869264 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=26880 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29869712 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=27328 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29870160 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=27776 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29870544 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=28160 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29871056 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=28672 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29871568 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=29184 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29872016 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=29632 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29872528 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=30144 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROWS_FLOOR phase=route anonymous_bytes=29873040 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=30656 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=1025 budget=1024 live=1024
+raw_rank_view64 refused: paged route construction refused
+

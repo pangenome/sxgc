@@ -1,0 +1,3 @@
+Filesystem     Mounted on        1B-blocks         Avail
+/dev/nvme1n1   /mnt/nvme1n1 15360854417408 8022336720896
+/dev/nvme2n1   /mnt/nvme2n1 15360854417408 5255877345280

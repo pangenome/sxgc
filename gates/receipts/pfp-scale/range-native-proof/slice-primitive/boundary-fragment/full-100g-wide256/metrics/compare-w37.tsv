@@ -1,0 +1,29 @@
+field	w37_64wide	w44_256wide_refused	w44_128wide_fallback_refused
+workers	64	256	128
+lanes	64	256	128
+rc	0	1	1
+slot_cap (final)	18191360	11294720	15341838
+capacity_target	13682832	8471040	11506378
+target_effective	13682832	8471040	11506378
+root_floor_bands	1566	2058	1725
+plan_jobs	12372	refused_before_plan	refused_before_plan
+final_bands	12372	refused_before_plan	refused_before_plan
+plan_sha	dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8	none_captured	none_captured
+route_build_wall_s	2624.894590	refused_inside_route	refused_inside_route
+route_floor_lines	487	48	72
+route_floor_max_anon_bytes	15236624	59450128	29873040
+construction_window_bytes	2654208	10518528	5275648
+construction_working_bytes	12109056	47808768	24008960
+frontier_reserved	1024	1024	1024
+frontier_peak	902	refused at live=1024 required=1025	refused at live=1024 required=1025
+wall_s	15393.0	1994.43	2229.46
+cpu_s	679426.46	72192.39	75267.91
+avg_cores	44.14	36.2	33.76
+maxrss_kib	258916512	214061072	214024460
+pss_peak_kib	route scoreboard 213,410,256	214477242	214232287
+pss_anon_peak_kib	route scoreboard 166,636	1099120	1083024
+pss_file_peak_kib	route scoreboard 213,410,256	213410522	213410371
+load1_peak	148.05	232.71	118.45
+free_nvme1n1_min	7928314458112	7877767454720	7867445014528
+output_pin	312958d1.../69146841904	none (rc=1)	none (rc=1)
+refusal_line		PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=1025 budget=1024 live=1024	PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=1025 budget=1024 live=1024

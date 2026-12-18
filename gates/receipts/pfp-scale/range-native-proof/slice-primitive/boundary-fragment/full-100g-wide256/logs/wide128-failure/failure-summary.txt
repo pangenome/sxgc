@@ -1,0 +1,15 @@
+arm=100g-wide128
+rc=1
+start_utc=2026-12-18T15:55:19Z
+end_utc=2026-12-18T16:32:29Z
+arm_time_elapsed=['\tElapsed (wall clock) time (h:mm:ss or m:ss): 37:09.46']
+arm_time_maxrss=['\tMaximum resident set size (kbytes): 214024460']
+plan_capacity=RANGE_NATIVE_PLAN_CAPACITY workers=128 descriptors=84966237833 grant=1073741824 slots=15341838 requested_target=100000000 capacity_target=11506378 target=11506378 action=clamp
+view_phases=PFP_VIEW_PHASES vocab_open_s=0.000293 columns_open_s=0.000295 census_s=36.193900 scatter_s=53.240752 aligned_open_s=0.000967 plcp_s=95.360510 rmq_s=1.969246 total_s=187.301690 scratch_bytes=74363693677 scratch_peak_bytes=74363693677 rchar=100403136354 wchar=320 syscr=1532056 syscw=3 read_bytes=0 write_bytes=89187753984 minflt=33404593 majflt=14140810 inblock=0 oublock=174194832 maxrss_kib=212562856 pss_anon_kib=50960 pss_file_kib=212668067 rss_kib=212723384 vm_hwm_kib=212723384
+route_floor_lines=72
+route_floor_first=PFP_ROWS_FLOOR phase=route anonymous_bytes=17778240 view_controls=15856 stripes=7168 bands=82800 layouts=17664000 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+route_floor_last=PFP_ROWS_FLOOR phase=route anonymous_bytes=29873040 view_controls=15856 stripes=7168 bands=0 layouts=0 histogram=526336 extent_map=30656 encoder_decode=8416 grant=1073741824 construction_window=5275648 construction_working=24008960
+refusal_lines=['PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=1025 budget=1024 live=1024', 'raw_rank_view64 refused: paged route construction refused']
+output_index_exists=False
+journal_exists=False
+plan_file_exists=False
