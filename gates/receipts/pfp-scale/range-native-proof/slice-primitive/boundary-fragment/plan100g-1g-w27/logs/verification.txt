@@ -1,0 +1,50 @@
+== plan parity ==
+dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8  /home/erikg/worktrees/sxgc/pi-worktree-462ab37b-96a5-4ed1-9085-7f1e183062b5-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-w27/logs/range-plan.txt
+cmp_rc=0
+50390 /home/erikg/worktrees/sxgc/pi-worktree-462ab37b-96a5-4ed1-9085-7f1e183062b5-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-w27/logs/range-plan.txt
+50390 /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+== log assertions ==
+route_build_lines=1
+refusal_or_fallback_lines=0
+construction_lines=1
+construction_window_route_lines=486
+rows_floor_route_lines=487
+rows_floor_emit_lines=1
+stages_lines=576
+parallel_fallback=0
+== journal ==
+{'format': 'xsa-range-fragment-v4', 'state': 'plan', 'ranges': 512, 'tail_contract': 'xsa-range-tail-v2', 'writer_mode': 'chi-only', 'plan': {'bytes': 50390, 'path': '/mnt/nvme1n1/erikg/w31/plan100g-1g/plan100g-w27paged-g1G/work/range-fragment/range-plan.txt', 'sha256': 'dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8'}}
+== metrics ==
+{
+  "rc": 0,
+  "plan_sha256": "dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8",
+  "plan_bytes": 50390,
+  "slots_final": "18191360",
+  "target_effective": "13682832",
+  "final_bands": "12372",
+  "max_depth": "619",
+  "depth_passes": "618",
+  "refined_offsets": "192390850170",
+  "posting_peak": "166727913296",
+  "route_build_wall_s": "2747.583161",
+  "wall_s": 3096.712652183138,
+  "maxrss_kib": 213753456,
+  "construction_applicable": true,
+  "construction_lines": [
+    "PFP_ROUTE_CONSTRUCTION phase=final version=1 magic=XRCONS01 mode=wave bands_in=1566 bands_out=12372 team=64 page_bands=64 pages_in=25 pages_frontier=16 pages_out=194 page_bytes=331776 payload_bytes=330752 file_extent_bytes=77971456 touched_bytes=77639680 cache_pages=8 credit_bytes=2654208 window_credit_bytes=2654208 work_credit_bytes=12109056 work_required_bytes=12109056 frontier_reserved=1024 frontier_peak=902 wave_peak=902 lookups=96207 page_hits=94873 page_loads=1125 evictions=1326 page_read_bytes=373248000 page_write_bytes=191434752 pages_written=577 max_cached_pages=8 cached_peak_bytes=2654208 pinned_peak_bytes=0 fd_used=1 fd_peak=1 input_digest=e31822ef350fa806 output_digest=823f5c3f9525e837 order_digest=e1afc02c8ce21be7 bounded_floor_bytes=15048144 lexical_order=1"
+  ],
+  "construction_bounded_floor_bytes": "15048144",
+  "construction_work_credit_bytes": "12109056",
+  "construction_lookups": "96207",
+  "construction_page_loads": "1125",
+  "construction_evictions": "1326",
+  "rows_floor_route_max_anonymous_bytes": 15236624,
+  "paged_digest": "e5f76391bf55e84e",
+  "refusal_or_fallback_count": 0
+}
+== identity ==
+xsa version=0.1.0 git=213148842108320a137f0102f9ccb5607a642cda source_sha256=fcebb2a5a6466c4eca83ad4030b0a90255a7fe82ca7cbb1715cf5b263a572c34 bundle=dc4f17a382b39396a53923e983c536b008c76802ba9bb22c47b6f4508875bf25 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present stage_hash_count=12
+037b5e2afae3e82946e9ae2771470a50315877aead2157083f583a4b223a8b37  /tmp/w31-target-gated/release/xsa
+manifest_sha256 dc4f17a382b39396a53923e983c536b008c76802ba9bb22c47b6f4508875bf25
+files_checked 49
+mismatches []

@@ -1,0 +1,7 @@
+lambda01
+Linux lambda01 6.8.0-139-generic #139-Ubuntu SMP PREEMPT_DYNAMIC Sat Aug  1 03:52:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+256
+               total        used        free      shared  buff/cache   available
+Mem:     1081957724160 203477536768 244997656576 149525155840 791585005568 878480187392
+Swap:     8589930496  8589840384       90112
+ 05:15:24 up 88 days,  9:22, 31 users,  load average: 8.93, 8.59, 9.22

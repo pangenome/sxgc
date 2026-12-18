@@ -1,0 +1,21 @@
+W31 100 MB directory digest diagnostic on the 4-gate binary (037b5e2afae3e82946e9ae2771470a50315877aead2157083f583a4b223a8b37)
+geometry: groups 16 workers 16 lanes 16 target 1000000 grant/cap 209715200 (200 MiB)
+inputs: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs, columns /tmp/range-summary-100m/columns
+
+== paged_look ==
+plan_sha=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7
+construction: mode=wave bands_in=109 bands_out=146 output_digest=c45d8d1d5c8f4c95 order_digest=9a7e1679ac98d102
+directory: bands=146 pages=3 lookups=483 page_hits=480 page_loads=3 evictions=0 digest=a2a209472ef249d1
+parallel: mode=lookahead team=16 pool=16 ... fallback=0
+
+== serial_paged ==
+plan_sha=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7
+construction: mode=serial bands_in=109 bands_out=146 output_digest=83c5831f4e466f2f order_digest=0000000000000000
+directory: bands=146 pages=3 lookups=483 page_hits=480 page_loads=3 evictions=0 digest=08ba15f46d4899b1
+
+== flat_look ==
+plan_sha=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7
+parallel: mode=lookahead team=16 pool=16 ... fallback=0
+
+Note: flat_look publishes no paged directory (runtime PFP_PAGED_ROUTE_DIRECTORY unset); its plan SHA matches.
+W21 100 MB serial paged receipt digest was 08ba15f46d4899b1; W25 gate 100 MB paged-lookahead digest a2a209472ef249d1.
