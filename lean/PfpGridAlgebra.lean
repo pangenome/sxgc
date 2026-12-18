@@ -313,6 +313,15 @@ theorem fused_order_once_work (jobs : Nat) :
     orderWork 1 jobs = orderWork 2 jobs - jobs := by
   simp [orderWork, Nat.two_mul, Nat.add_sub_cancel]
 
+/-- W42 carry-ordered multi-range work accounting: each of `K` ranges orders
+its `jobs_per` jobs once.  The W42 boundary-byte lookahead supplies the next
+range's first symbol without ordering or expanding it, so the carry-ordered
+schedule keeps one order per job across all ranges while the two-pass schedule
+orders every descriptor twice. -/
+theorem fused_multirange_order_once_work (K jobs_per : Nat) :
+    orderWork 1 (K * jobs_per) = orderWork 2 (K * jobs_per) - K * jobs_per :=
+  fused_order_once_work (K * jobs_per)
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -347,4 +356,5 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.foldJobs_append
 #print axioms PfpGridAlgebra.grid_flatten_jobs
 #print axioms PfpGridAlgebra.fused_order_once_work
+#print axioms PfpGridAlgebra.fused_multirange_order_once_work
 #print axioms PfpGridAlgebra.continued_demo

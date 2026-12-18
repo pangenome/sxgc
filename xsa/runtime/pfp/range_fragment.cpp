@@ -4090,6 +4090,118 @@ static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
     rows = nrows;
 }
 
+// W42 carry-ordered multi-range fused scheduler.  A range's incoming carry
+// (global run base, open run, occ/cum/lastSample, sample phase and chi sweep)
+// is exact only after the previous range's local summary is composed, so ranges
+// run in carry order.  Each range still gets ONE descriptor order and ONE row
+// expansion because the previous range's closed/local summary (and therefore
+// this range's carry) is known before its scan starts.  The only lookahead is
+// the boundary byte on each side of a range seam: a bounded descriptor-key
+// scan of the single boundary job, using the same exact comparator as
+// `Emit::order`, with no radix sort and no row expansion.  The W40 `K=1` path
+// and the unchanged two-pass schedule remain the fallback for every unsupported
+// job (exact/rank-window or partial-job interval).
+struct BoundaryByteProbe {
+    unsigned first_byte = 512, last_byte = 512;
+    u64 descriptors = 0, key_cmps = 0, text_cmps = 0, occurrence_ops = 0, tie_classes = 0;
+};
+
+static BoundaryByteProbe scan_job_boundary_bytes(rn::Engine& e, u64 job_index) {
+    const auto job = e.emit->plan.jobs[job_index];
+    check(!job.exact, "fused multi-range boundary lookahead requires an ordinary job");
+    const finiteemit::Emit& em = *e.emit;
+    const rawview::View& v = *e.view;
+    const u64 known = std::max<u64>(em.skip(job.band), job.depth);
+    BoundaryByteProbe out;
+    finiteemit::Slot min_slot{}, max_slot{};
+    finiteemit::Span min_span{}, max_span{};
+    u64 min_count = 0, max_count = 0;
+    u64 min_r = 0, min_off = 0, max_r = 0, max_off = 0;
+    auto cmp_slot = [&](const finiteemit::Slot& x, const finiteemit::Span& sx,
+                        const finiteemit::Slot& y, const finiteemit::Span& sy) -> int {
+        if (x.k1 != y.k1) return x.k1 < y.k1 ? -1 : 1;
+        if (x.k2 != y.k2) return x.k2 < y.k2 ? -1 : 1;
+        ++out.key_cmps;
+        ++out.text_cmps;
+        const int z = em.cmp_from(sx, sy, known);
+        return z < 0 ? -1 : (z > 0 ? 1 : 0);
+    };
+    em.plan.visit(job, [&](u64 r, u64 off, u64 tok, finiteemit::Span s) {
+        ++out.descriptors;
+        const finiteemit::Slot sl = em.pack(r, off, tok, known, s);
+        if (!min_count) {
+            min_slot = sl; min_span = s; min_count = 1; min_r = r; min_off = off;
+        } else {
+            const int z = cmp_slot(sl, s, min_slot, min_span);
+            if (z < 0) { min_slot = sl; min_span = s; min_count = 1; min_r = r; min_off = off; }
+            else if (z == 0) ++min_count;
+        }
+        if (!max_count) {
+            max_slot = sl; max_span = s; max_count = 1; max_r = r; max_off = off;
+        } else {
+            const int z = cmp_slot(sl, s, max_slot, max_span);
+            if (z > 0) { max_slot = sl; max_span = s; max_count = 1; max_r = r; max_off = off; }
+            else if (z == 0) ++max_count;
+        }
+    });
+    check(out.descriptors == job.d && min_count && max_count,
+          "fused multi-range boundary lookahead descriptor coverage");
+    auto class_byte = [&](const finiteemit::Span& key, const finiteemit::Slot& key_slot,
+                          u64 count, u64 single_r, u64 single_off,
+                          bool want_first) -> unsigned {
+        if (count == 1) {
+            const u64 hi = v.after_head(single_r);
+            check(hi > single_r, "fused multi-range boundary singleton has no occurrence");
+            const u64 z = want_first ? single_r : hi - 1;
+            const u64 p = v.position(z) + single_off;
+            ++out.occurrence_ops;
+            return unsigned(v.at_offset(z, single_off, p));
+        }
+        ++out.tie_classes;
+        check(!key.terminal && key.len > 8, "fused multi-range boundary tie class has a short key");
+        const u64 left = key.len - 8;
+        bool have = false;
+        u64 best = 0;
+        em.plan.visit(job, [&](u64 r, u64 off, u64 tok, finiteemit::Span s) {
+            const finiteemit::Slot sl = em.pack(r, off, tok, known, s);
+            if (sl.k1 != key_slot.k1 || sl.k2 != key_slot.k2) return;
+            ++out.key_cmps;
+            if (em.cmp_from(key, s, known) != 0) return;
+            const u64 hi = v.after_head(r);
+            for (u64 z = r; z < hi; ++z) {
+                const u64 succ = v.successor(z);
+                ++out.occurrence_ops;
+                if (!have || (want_first ? succ < best : succ > best)) {
+                    best = succ; have = true;
+                }
+            }
+        });
+        check(have && best <= em.m, "fused multi-range boundary tie class has no occurrence");
+        const u64 pos = v.position(best);
+        check(pos >= left, "fused multi-range boundary tie row position underrun");
+        return unsigned(v.before_successor(best, left, pos - left));
+    };
+    out.first_byte = class_byte(min_span, min_slot, min_count, min_r, min_off, true);
+    out.last_byte = class_byte(max_span, max_slot, max_count, max_r, max_off, false);
+    return out;
+}
+
+static bool fused_multirange_supported(const rn::Engine& e,
+                                       const std::vector<RangePlan>& ranges) {
+    if (ranges.size() < 2) return false;
+    for (size_t g = 0; g < ranges.size(); ++g) {
+        const auto& rp = ranges[g];
+        if (rp.rows == 0 || rp.j0 >= rp.j1 || rp.first_lo != 0) return false;
+        for (u64 j = rp.j0; j < rp.j1; ++j) {
+            const auto& job = e.emit->plan.jobs[j];
+            const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+            if (job.exact || hi != job.rows || job.d == 0 || job.d > e.plan_slots)
+                return false;
+        }
+    }
+    return true;
+}
+
 // Oversized/two-pass ranges: order each whole job into the lane's bounded
 // per-job slot arena (offset 0, reused for the next job so no range slots are
 // retained across jobs) and accumulate the exact descriptor grid in ascending
@@ -6626,10 +6738,14 @@ static std::vector<bool> wires_and_replay_with_engine(
 #ifdef ONE_EXPANSION_PROTOTYPE
     const bool fused_single = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
         one_expansion::env_enabled("ONE_EXPANSION_FUSED_OVERSIZE") && K == 1;
+    const bool fused_multi = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
+        one_expansion::env_enabled("ONE_EXPANSION_FUSED_MULTIRANGE") &&
+        fused_multirange_supported(e, p.r);
 #else
     const bool fused_single = false;
+    const bool fused_multi = false;
 #endif
-    if (nlanes <= 1 && !fused_single) {
+    if (nlanes <= 1 && !fused_single && !fused_multi) {
         // Single-lane geometry is the sequential carry chain already covered by
         // the original path; keep it unchanged.
         wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir, ranges_path);
@@ -6729,6 +6845,119 @@ static std::vector<bool> wires_and_replay_with_engine(
     u64 replayed_count = 0;
     u64 scan_cursor = 0, next_comp = 0;
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (fused_multi) {
+        const double t_multi = now_s();
+        // Exact boundary-byte lookahead: the only cross-range fact needed before
+        // a range's scan is whether its outgoing run continues into the next
+        // range, which is decided by the two boundary symbols.
+        std::vector<unsigned> first_b(static_cast<size_t>(K), 512);
+        std::vector<unsigned> last_b(static_cast<size_t>(K), 512);
+        struct ProbeTask { bool first_side = false; u64 range = 0, job = 0; };
+        std::vector<ProbeTask> tasks;
+        for (u64 g = 0; g + 1 < K; ++g) {
+            tasks.push_back(ProbeTask{false, g, ranges[size_t(g)].j1 - 1});
+            tasks.push_back(ProbeTask{true, g + 1, ranges[size_t(g + 1)].j0});
+        }
+        std::vector<BoundaryByteProbe> probes(tasks.size());
+        std::atomic<size_t> next_probe{0};
+        std::vector<std::exception_ptr> perr(nlanes);
+        std::vector<std::thread> ppool;
+        for (u64 t = 0; t < nlanes; ++t) {
+            ppool.emplace_back([&, t] {
+                try {
+                    for (;;) {
+                        const size_t i = next_probe.fetch_add(1, std::memory_order_relaxed);
+                        if (i >= tasks.size()) break;
+                        probes[i] = scan_job_boundary_bytes(e, tasks[i].job);
+                    }
+                } catch (...) { perr[t] = std::current_exception(); }
+            });
+        }
+        for (auto& th : ppool) th.join();
+        for (const auto& ex : perr) if (ex) std::rethrow_exception(ex);
+        u64 probe_desc = 0, probe_key = 0, probe_text = 0, probe_occ = 0, probe_ties = 0;
+        for (size_t i = 0; i < tasks.size(); ++i) {
+            probe_desc += probes[i].descriptors;
+            probe_key += probes[i].key_cmps;
+            probe_text += probes[i].text_cmps;
+            probe_occ += probes[i].occurrence_ops;
+            probe_ties += probes[i].tie_classes;
+            if (tasks[i].first_side) first_b[size_t(tasks[i].range)] = probes[i].first_byte;
+            else last_b[size_t(tasks[i].range)] = probes[i].last_byte;
+        }
+        std::fprintf(stderr,
+            "RANGE_FRAG_FUSED_BOUNDARY ranges=%llu probes=%zu descriptors=%llu "
+            "key_cmps=%llu text_cmps=%llu occurrence_ops=%llu tie_classes=%llu "
+            "lookahead_s=%.6f\n",
+            (unsigned long long)K, tasks.size(), (unsigned long long)probe_desc,
+            (unsigned long long)probe_key, (unsigned long long)probe_text,
+            (unsigned long long)probe_occ, (unsigned long long)probe_ties,
+            now_s() - t_multi);
+        u64 fused_jobs = 0, fused_rows = 0;
+        for (u64 g = 0; g < K; ++g) {
+            const bool end_open = g + 1 < K && last_b[size_t(g)] == first_b[size_t(g + 1)];
+            if (g + 1 < K) {
+                // The composer checks the next seam against the next range's
+                // first symbol before that range is scanned; the bounded
+                // lookahead supplies exactly that symbol and is re-verified
+                // against the scanned grid summary below.
+                scans[size_t(g + 1)].first_b = first_b[size_t(g + 1)];
+                scans[size_t(g + 1)].first.code = codes.code(first_b[size_t(g + 1)]);
+            }
+            ranges[size_t(g)].end_open = end_open;
+            FusedOversizeEmit fo;
+            fo.cert = oe_cert.get();
+            const double ts = now_s();
+            EmitRangeResult res = emit_range_one(*lane[0], &e, codes, ccodes,
+                sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
+                carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
+                codes.n, nullptr, &composer.ledger, ledger_mode, &fo);
+            res.frag.write(workdir + "/fragments/frag." + num(g));
+            LocalWireSummary summary = std::move(fo.summary);
+            if (g + 1 < K)
+                check(summary.last_b == last_b[size_t(g)],
+                      "fused multi-range boundary last byte mismatch at range " + num(g));
+            if (g > 0) {
+                check(summary.first_b == first_b[size_t(g)],
+                      "fused multi-range boundary first byte mismatch at range " + num(g));
+                check(summary.first.code == codes.code(first_b[size_t(g)]),
+                      "fused multi-range boundary first code mismatch at range " + num(g));
+            }
+            scans[size_t(g)] = std::move(summary);
+            prod[size_t(g)] = 1;
+            scanned[size_t(g)] = 1;
+            composed[size_t(g)] = 1;
+            pass1_work.add(scans[size_t(g)].slice);
+            fused_jobs += res.jobs;
+            fused_rows += res.rows;
+            std::fprintf(stderr,
+                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f fused=1\n",
+                (unsigned long long)g, (unsigned long long)res.rows,
+                (unsigned long long)res.chi_bytes,
+                (unsigned long long)res.tail_bytes,
+                (unsigned long long)res.group_bytes, res.wall, now_s());
+            std::fprintf(stderr,
+                "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0 load=%llu fused=1\n",
+                (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
+                now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
+            composer.step(g, end_open);
+            next_comp = g + 1;
+        }
+        oversize_count = K;
+        batches = 1;
+        oversize_batches = 1;
+        std::fprintf(stderr,
+            "RANGE_FRAG_FUSED_MULTIRANGE ranges=%llu probes=%zu jobs=%llu rows=%llu "
+            "order_calls=%llu order_desc=%llu expand_rows=%llu wall_s=%.6f\n",
+            (unsigned long long)K, tasks.size(), (unsigned long long)fused_jobs,
+            (unsigned long long)fused_rows,
+            (unsigned long long)pass1_work.order_calls,
+            (unsigned long long)pass1_work.order_desc,
+            (unsigned long long)pass1_work.expand_rows, now_s() - t_multi);
+    } else
+#endif
+    {
     // Ranges whose ordered slots cannot fit one lane arena are scanned in the
     // same parallel lane pool as ordinary Wires work (never the control thread)
     // and are left for the parallel two-pass replay in the run stage.
@@ -6987,6 +7216,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         if (!scanned_this_round && progressed == 0) {
             check(next_comp == K, "composer stalled before range scan coverage");
         }
+    }
     }
     composer.finish();
     for (u8 done : scanned) check(done, "wires range scan coverage");
