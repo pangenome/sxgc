@@ -1,0 +1,194 @@
+{
+  "features": {
+    "consumers": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "PFP_CHILD_USAGE",
+      "value": "present"
+    },
+    "naming": {
+      "derived_from": "stage_bytes:pfp_parse",
+      "marker": "naming=msd_radix",
+      "value": "msd_radix"
+    },
+    "plans": {
+      "derived_from": "launcher_source:plan.rs",
+      "marker": "XSA_PLAN v=",
+      "value": "present"
+    },
+    "resume": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "RESUME_ADOPT stage=",
+      "value": "present"
+    },
+    "rows": {
+      "derived_from": "stage_bytes:pfp_rows",
+      "marker": "PFP_ROWS_FLOOR",
+      "value": "file_backed"
+    },
+    "session": {
+      "derived_from": "stage_bytes:libsession_phrase.a",
+      "marker": "SESSION_CLOSE",
+      "value": "present"
+    },
+    "shards": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "SHARD_PROCESSES shards=",
+      "value": "present"
+    },
+    "typed_naming": {
+      "derived_from": "stage_bytes:typed_tape",
+      "marker": "usage: typed_tape",
+      "value": "present"
+    },
+    "vocab": {
+      "derived_from": "stage_bytes:pfp_parse",
+      "marker": "PFP_VOCAB",
+      "value": "present"
+    }
+  },
+  "files": {
+    "check_pieces": "60337f79ac5c42c478e0ff34421da08655560b045d6e30563c5ef39500004068",
+    "chunk_frontend": "389c74c8741c3106cfa46acc11c29e7bc456233aa7037be69c21e1c45f99b31c",
+    "cross_lcp_merge": "98dcb8b37d527e1050602f8aa228af08811401bdf6c182b101ec74b604a36697",
+    "licenses/libsais/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "licenses/libsais/PROVENANCE.md": "358bcd825785c7dfcf697219f57960efd72b930ac7cf99c5a82bcaf72c3d9229",
+    "licenses/native/agc/3rd_party/isa-l/LICENSE": "bc8fd4a3d031e65e05e9c9e2add2c3f336ce527fa85c1e31031c808b58216217",
+    "licenses/native/agc/3rd_party/libdeflate/COPYING": "5d246dd2537307b80fed9ba5fdddf5d0fe7a8f023393a071182b9daed56b40fe",
+    "licenses/native/agc/3rd_party/mimalloc/LICENSE": "19c99805e7a44a34b297a75d1edea9985e300066dfc024d5c99d4236d4573b5d",
+    "licenses/native/agc/3rd_party/pybind11/LICENSE": "83965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb",
+    "licenses/native/agc/3rd_party/raduls-inplace/LICENSE.txt": "8116e572e44a918ea5f1b589024fbc673ccddde7a53b3bf95b4eafab0fdcd41e",
+    "licenses/native/agc/3rd_party/zlib-ng/LICENSE.md": "6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee",
+    "licenses/native/agc/3rd_party/zstd/COPYING": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505",
+    "licenses/native/agc/3rd_party/zstd/LICENSE": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+    "licenses/native/agc/3rd_party/zstd/build/LICENSE": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "licenses/native/agc/LICENSE": "de55c38968dd0a506e52432d334ccb631769ccbe33a4a99e28d1b70b13502927",
+    "licenses/native/cli11/LICENSE": "51c69badd1cd4ffb036fb2a2efc4d7db8dd8c89905526e7193d57912968efae1",
+    "licenses/native/divsufsort/COPYING": "a025003cb0d491d21288f797e07fe21ee1ddde50bb48d2a63a76b03307e94437",
+    "licenses/native/gsacak/LICENSE": "dcfd6a877afa37b145b70435c1232ff204df664bf21d828fd4c9e647705ee475",
+    "licenses/native/hayai/LICENSE.md": "46b0835cee7841d40bb31e9692ba8344120f22d9e91b5a8623a34af369ddbc39",
+    "licenses/native/hayai/vendor/gtest/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+    "licenses/native/htslib/LICENSE": "62a9257fa98697f92cf0fee949d59c8afa150b61be210b1f34f5a1bdc6aeb6dd",
+    "licenses/native/htslib/htscodecs/LICENSE.md": "d17f1bae81abcca5928c2ee0adbc7d4429cc5ad8649d195e011a69f1c3b6b2ad",
+    "licenses/native/kseq/LICENSE": "506c5701a91dbd753aaab8f34639ec98e038685dbb40d943f63465e291e739d8",
+    "licenses/native/mio/LICENSE": "1a0fe0714e5fc17741dd880bddf445c4b3c579868df1f198f652129a9fa7c3cc",
+    "licenses/native/mio/third_party/LICENSE.md": "c5084b225f2dfd735e9783a0be2807a8411bbede8092a4595db271e3dc795d60",
+    "licenses/native/pfp/LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "licenses/native/pfp_ds/LICENSE": "72511e7703593e5fb6fe0cbb2b79ce7c96abb9c2bec48804db71071e3c0cda50",
+    "licenses/native/rlestring/LICENSE": "84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf",
+    "licenses/native/rpfbwt/LICENSE": "84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf",
+    "licenses/native/sdsl/COPYING": "338cebcddab29871c42749d885cf3ab05259fb3c984bf0d621304ce4aba357c6",
+    "licenses/native/sdsl/external/d3/LICENSE": "cfbbc38bc63359f41eef41f92314754d6652fd1a17d016de344926d5de34b7d5",
+    "licenses/native/sdsl/external/googletest/googlemock/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+    "licenses/native/sdsl/external/googletest/googlemock/scripts/generator/LICENSE": "5e0df8c845c742e76f2f64d2d9ce1b7e74a2422fddbc577ae6a56319083de0bf",
+    "licenses/native/sdsl/external/googletest/googletest/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+    "licenses/native/sdsl/external/libdivsufsort/LICENSE": "29f948fde0da0929ee6ed6bf82a96114b992d54a5d906c77a42473df520da764",
+    "licenses/native/spdlog/LICENSE": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+    "licenses/native/teratools/LICENSE": "8d0edcc16e43e407009e7e000dec49778d8016b35b40e64cdfc6e3d4c2bb56e4",
+    "licenses/native/zstr/LICENSE": "f2b4ae40b0311262960b46f697497994fe35706110ac04f04b3768d9ea7df460",
+    "licenses/ropebwt3/LICENSE.txt": "5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785",
+    "licenses/ropebwt3/PROVENANCE.md": "f18d3ece6b797efd769ec86f41a258eb989f3600094d3383ca5eabd791707782",
+    "pfp_lift": "3890b5c89960965da71fd27bfb9b211233a18f10dc1f361dce9d3270cbb9ade7",
+    "pfp_parse": "9e9f27fbf3318c69bb4f645bd7f175b3d398b543b8a86aa1f018e99dfc6e7eef",
+    "pfp_rows": "7a5df2188e7b058aecbbe8b015c140e3e0d179dab2502015fc91346a8fc6d685",
+    "range_fragment": "e57d39a6964834b1fea07076062fc283aaba68165232c32775e8e71e77b4b2c9",
+    "range_native": "5b54f80491740471aa805faf9cf42adda29bb6fecd221bcc64cad12620b05ce3",
+    "scatter_sort": "d1f0c60102b7be07632bd91814fe70372efbf67f25e5196784191f05d535094d",
+    "stream_rank": "74f093a05791cd5d2cb43582cef4224cfc0fce1633fc80f498a14317377451be",
+    "typed_tape": "1a1f7d2017d55f0bc09e52add49ded28b989f965ea046712ddc55f9d766ed524",
+    "xsa_finish": "488b81bbf0aa8f465218a94d7b26302dad018347a3e84a7f4103d13804b44149"
+  },
+  "format": "xsa-install-v1",
+  "git": {
+    "dirty": false,
+    "sha": "950ecb5bc8f46dec30a3310fde5d3ab58e851932"
+  },
+  "package": {
+    "name": "xsa",
+    "version": "0.1.0"
+  },
+  "source_sha256": "7ff70739688e103b1b56198df114ba33b0eeaaadb9eb024e2d4ae623d5d59b06",
+  "upstreams": {
+    "agc": {
+      "commit": "e67e3fc865a459779118d3d4e9fbdf42c70ba75e",
+      "url": "https://github.com/refresh-bio/agc.git"
+    },
+    "agc/3rd_party/isa-l": "7e39a2bab2a4a6a72865b32ec3b41a8ef0cb5c14",
+    "agc/3rd_party/libdeflate": "c3330b46d4c1117903482cd66d85e30220f03dc6",
+    "agc/3rd_party/mimalloc": "4e50d6714d471b72b2285e25a3df6c92db944593",
+    "agc/3rd_party/pybind11": "0ed20f26acee626ac989568ecc6347e159ddbb47",
+    "agc/3rd_party/raduls-inplace": "e92985bfca41eb6a63d98d98f753ca5ccf3981da",
+    "agc/3rd_party/zlib-ng": "6a4471cd1d20bacdb725ea1ba7afda4c47d40f7d",
+    "agc/3rd_party/zstd": "3d1332fed8e86270906e958bf8888ea5c42861d6",
+    "cli11": {
+      "commit": "dd0d8e4fe729e5b1110232c7a5c9566dad884686",
+      "url": "https://github.com/CLIUtils/CLI11.git"
+    },
+    "divsufsort": {
+      "commit": "82b01f764e342f1858d4473c17b56844aac9c12d",
+      "url": "https://github.com/simongog/libdivsufsort.git"
+    },
+    "gsacak": {
+      "commit": "1e533019c29617a496b6d47e929d2639632a5ded",
+      "url": "https://github.com/felipelouza/gsa-is.git"
+    },
+    "hayai": {
+      "commit": "dbc97e901df71bcaf9a1d05f406eebe2de16dcdf",
+      "url": "https://github.com/nickbruun/hayai.git"
+    },
+    "htslib": {
+      "commit": "9431a6a0a49238b3ece0b1aa716b894e1479fff6",
+      "url": "https://github.com/samtools/htslib.git"
+    },
+    "htslib/htscodecs": "b9fc194f772e45bb0a1f44b08cbf8697a1384bae",
+    "kseq": {
+      "commit": "fe1cc9e8d926d40a88f6ff368c07466d33c3665d",
+      "url": "https://github.com/lh3/seqtk.git"
+    },
+    "malloc_count": {
+      "commit": "fafc43cc21372296b64f74efef71ad782d6a3a1a",
+      "url": "https://github.com/bingmann/malloc_count.git"
+    },
+    "mio": {
+      "commit": "8b6b7d878c89e81614d05edca7936de41ccdd2da",
+      "url": "https://github.com/mandreyel/mio.git"
+    },
+    "pfp": {
+      "commit": "1a5f114ae026c18e7c0049ceace1a5eabc8be44a",
+      "url": "https://github.com/marco-oliva/pfp.git"
+    },
+    "pfp_ds": {
+      "commit": "60ba1fa548740f0062a211dec12f96dfe406ea87",
+      "url": "https://github.com/marco-oliva/PFP-DS.git"
+    },
+    "rlestring": {
+      "commit": "56d4520e94069a924e303e0c6f09d68fac64936d",
+      "url": "https://github.com/marco-oliva/rle_string.git"
+    },
+    "rpfbwt": {
+      "commit": "1fea5c30ac32cef9574392388005184b23d98d22",
+      "url": "https://github.com/marco-oliva/r-pfbwt.git"
+    },
+    "sdsl": {
+      "commit": "c32874cb2d8524119f25f3b501526fe692df29f4",
+      "url": "https://github.com/simongog/sdsl-lite"
+    },
+    "sdsl/external/googletest": "c2d90bddc6a2a562ee7750c14351e9ca16a6a37a",
+    "sdsl/external/libdivsufsort": "0f24acd8de208464769c782119dacf158647f7ed",
+    "smhasher": {
+      "commit": "07bb4de10a63e8cc2e1724865454eba635742383",
+      "url": "https://github.com/aappleby/smhasher.git"
+    },
+    "spdlog": {
+      "commit": "76fb40d95455f249bd70824ecfcae7a8f0930fa3",
+      "url": "https://github.com/gabime/spdlog.git"
+    },
+    "teratools": {
+      "commit": "08e7fccc17eb2c1921d4ad38aa16ebda9fe6910a",
+      "url": "https://github.com/ucfcbb/TeraTools"
+    },
+    "zstr": {
+      "commit": "7a94c2a4cdf131147da7f08280af5025866ef2bd",
+      "url": "https://github.com/mateidavid/zstr.git"
+    }
+  }
+}

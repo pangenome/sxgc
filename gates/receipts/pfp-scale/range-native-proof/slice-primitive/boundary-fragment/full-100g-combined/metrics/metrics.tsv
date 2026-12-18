@@ -1,0 +1,754 @@
+arm	100g-combined
+rc	0
+time_v.Command being timed	"/tmp/w37-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/m5-100g/columns --range-native-work /mnt/nvme1n1/erikg/w37/100g-combined/work --range-native-fragments --range-native-groups 512 --range-native-workers 64 --range-native-expand-lanes 64 --range-native-target 100000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha 312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542 --expected-size 69146841904 -o /mnt/nvme1n1/erikg/w37/100g-combined/out/index"
+time_v.User time (seconds)	643083.70
+time_v.System time (seconds)	36342.76
+time_v.Percent of CPU this job got	4413%
+time_v.Elapsed (wall clock) time (h:mm:ss or m:ss)	4:16:33
+time_v.Average shared text size (kbytes)	0
+time_v.Average unshared data size (kbytes)	0
+time_v.Average stack size (kbytes)	0
+time_v.Average total size (kbytes)	0
+time_v.Maximum resident set size (kbytes)	258916512
+time_v.Average resident set size (kbytes)	0
+time_v.Major (requiring I/O) page faults	149300884
+time_v.Minor (reclaiming a frame) page faults	5893803932
+time_v.Voluntary context switches	387847644
+time_v.Involuntary context switches	45622244
+time_v.Swaps	0
+time_v.File system inputs	1460626352
+time_v.File system outputs	2559214080
+time_v.Socket messages sent	0
+time_v.Socket messages received	0
+time_v.Signals delivered	0
+time_v.Page size (bytes)	4096
+time_v.Exit status	0
+wall_s	15393.0
+user_s	643083.7
+sys_s	36342.76
+cpu_s	679426.46
+avg_cores	44.13866432794127
+maxrss_kib	258916512
+fs_input_blocks	1460626352
+fs_output_blocks	2559214080
+minor_faults	5893803932
+major_faults	149300884
+journal.format	xsa-range-fragment-v4
+journal.state	complete
+journal.ranges	512
+journal.writer_mode	chi-only
+journal.tail_contract	xsa-range-tail-v2
+journal.plan_sha256	None
+journal.basis_plan_sha256	None
+journal.identity.cap	1073741824
+journal.identity.columns.histogram.bytes	2048
+journal.identity.columns.histogram.path	/mnt/nvme2n1/erikg/m5-100g/columns/histogram
+journal.identity.columns.histogram.sha256	d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9
+journal.identity.columns.inverse.bytes	25450675904
+journal.identity.columns.inverse.path	/mnt/nvme2n1/erikg/m5-100g/columns/inverse
+journal.identity.columns.inverse.sha256	796e3cb24ce9586fb90995ace4b42f0b89d35298ebe09e1eef901022b47b03fe
+journal.identity.columns.parse.u64.bytes	25450675904
+journal.identity.columns.parse.u64.path	/mnt/nvme2n1/erikg/m5-100g/columns/parse.u64
+journal.identity.columns.parse.u64.sha256	d122a5dbc585b9aa8d70ef8a9b9dd429b9fe2e1c6e1e12fe110e3d1747b6d50e
+journal.identity.columns.phrases.ref.bytes	49501774200
+journal.identity.columns.phrases.ref.path	/mnt/nvme2n1/erikg/m5-100g/columns/phrases.ref
+journal.identity.columns.phrases.ref.sha256	eb302b3588e8e8dd59ddbec3a2eee0794561d57415ce6913a460abc576ba4576
+journal.identity.columns.vocab.bytes	117967420633
+journal.identity.columns.vocab.path	/mnt/nvme2n1/erikg/m5-100g/columns/vocab
+journal.identity.columns.vocab.sha256	64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b
+journal.identity.grant	1073741824
+journal.identity.groups	512
+journal.identity.lanes	64
+journal.identity.map_seps.bytes	66494092
+journal.identity.map_seps.path	/mnt/nvme2n1/erikg/pilemap100/seps.bin
+journal.identity.map_seps.sha256	daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4
+journal.identity.raw.bytes	100000000000
+journal.identity.raw.path	/mnt/nvme2n1/erikg/pile-head100.txt
+journal.identity.raw.sha256	de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd
+journal.identity.target	100000000
+journal.identity.workers	64
+journal_groups_count	512
+groups_records	512
+groups_indices_0_to_N	True
+groups_writer_mode_chi_only	True
+groups_no_group_artifact	True
+route_build.builds	1
+route_build.wall_s	2624.894590
+route_build.cpu_s	85333.790278
+route_build.maxrss_kib	213914400
+route_phases.view_s	188.396382
+route_phases.route_s	2436.348729
+route_phases.root_census_s	28.169374
+route_phases.root_plan_s	0.078679
+route_phases.root_encode_s	400.503455
+route_phases.refine_s	2003.001000
+route_phases.refine_decode_s	1060.181033
+route_phases.refine_encode_s	926.060053
+route_phases.refine_space_s	3.019679
+route_phases.planner_s	0.149303
+route_phases.prepare_s	0.149371
+route_phases.engine_s	2624.894483
+route_phases.route_wall_s	2624.894590
+route_phases.route_cpu_s	85333.790278
+route_phases.refine_parents	3053
+route_phases.refine_steps	14399
+route_phases.refine_splits	3053
+route_phases.refine_unary	0
+route_phases.refine_keep	0
+route_phases.refine_write_offsets	192390850170
+route_phases.root_buckets	36590
+route_phases.final_bands	12372
+route_phases.max_depth	619
+route_phases.refined_offsets	192390850170
+route_phases.root_offsets	84966237833
+route_phases.census_bytes	615677256261
+route_phases.posting_read_bytes	386468624272
+route_phases.posting_extent	166727913296
+route_phases.posting_peak	166727913296
+route_phases.posting_ram	0
+route_phases.workers	64
+route_phases.grant	1073741824
+route_phases.rchar	776390514680
+route_phases.wchar	454385949870
+route_phases.syscr	166836819
+route_phases.syscw	111915976
+route_phases.read_bytes	0
+route_phases.write_bytes	552064962560
+route_phases.minflt	828881185
+route_phases.majflt	14142535
+route_phases.inblock	0
+route_phases.oublock	1078251880
+route_phases.maxrss_kib	213914400
+route_phases.pss_anon_kib	166636
+route_phases.pss_file_kib	213410256
+route_phases.rss_kib	213581528
+route_phases.vm_hwm_kib	213914400
+view_phases.vocab_open_s	0.000350
+view_phases.columns_open_s	0.000285
+view_phases.census_s	30.881800
+view_phases.scatter_s	40.663631
+view_phases.aligned_open_s	0.000467
+view_phases.plcp_s	107.900982
+view_phases.rmq_s	2.576271
+view_phases.total_s	182.628001
+view_phases.scratch_bytes	74363693677
+view_phases.scratch_peak_bytes	74363693677
+view_phases.rchar	100403135330
+view_phases.wchar	320
+view_phases.syscr	1532056
+view_phases.syscw	3
+view_phases.read_bytes	0
+view_phases.write_bytes	92694466560
+view_phases.minflt	49425226
+view_phases.majflt	14140186
+view_phases.inblock	0
+view_phases.oublock	181043880
+view_phases.maxrss_kib	212624624
+view_phases.pss_anon_kib	25820
+view_phases.pss_file_kib	212667822
+view_phases.rss_kib	212698276
+view_phases.vm_hwm_kib	212698276
+view_scratch.scratch_bytes	74363693677
+view_scratch.peak_bytes	74363693677
+view_scratch.ordinal_bytes	12725337952
+view_scratch.starts_bytes	15906672445
+view_scratch.position_bytes	15906672440
+view_scratch.psi_bytes	12725337952
+view_scratch.heads_bytes	397666816
+view_scratch.stride_bytes	10312869625
+view_scratch.aligned_bytes	15906672440
+view_scratch.rmq_bytes	795333632
+view_scratch.input_parse_bytes	25450675904
+view_scratch.input_vocab_bytes	117967420633
+radix.w	619
+radix.buckets	319863
+radix.ranges	12372
+radix.max_bucket	13675619
+radix.depth_passes	618
+radix.grant	1073741824
+radix.dictionary	2062573925
+radix.census_bytes	615677256261
+radix.census_s	1088.350407
+radix.refined_offsets	192390850170
+radix.census_posting_bytes	386468624272
+radix.posting_extent	166727913296
+radix.posting_peak	166727913296
+radix.source	rank_view_heads
+radix.root_offsets	84966237833
+radix.root_census_s	28.169374
+radix.census_unit	logical_key_bytes
+radix.max_depth_used	619
+radix.multiword_buckets	0
+radix.target	13682832
+radix_phases.root_census_s	28.169374
+radix_phases.root_plan_s	0.078679
+radix_phases.root_encode_s	400.503455
+radix_phases.refine_s	2003.001000
+radix_phases.refine_decode_s	1060.181033
+radix_phases.refine_encode_s	926.060053
+radix_phases.refine_space_s	3.019679
+radix_phases.refine_parents	3053
+radix_phases.refine_steps	14399
+radix_phases.refine_splits	3053
+radix_phases.refine_unary	0
+radix_phases.refine_keep	0
+radix_phases.refine_write_offsets	192390850170
+radix_phases.root_buckets	36590
+radix_phases.final_bands	12372
+radix_phases.max_depth	619
+radix_phases.refined_offsets	192390850170
+radix_phases.root_offsets	84966237833
+radix_phases.census_bytes	615677256261
+radix_phases.posting_read_bytes	386468624272
+radix_phases.posting_extent	166727913296
+radix_phases.posting_peak	166727913296
+radix_phases.rchar	776107759768
+radix_phases.wchar	454321578023
+radix_phases.syscr	166835103
+radix_phases.syscw	111915752
+radix_phases.read_bytes	0
+radix_phases.write_bytes	552000589824
+radix_phases.minflt	828880845
+radix_phases.majflt	14142535
+radix_phases.inblock	0
+radix_phases.oublock	1078126152
+radix_phases.maxrss_kib	213914400
+radix_phases.pss_anon_kib	166628
+radix_phases.pss_file_kib	213410128
+radix_phases.rss_kib	213581392
+radix_phases.vm_hwm_kib	213914400
+plan.n	100000000001
+plan.m	3181334488
+plan.jobs	12372
+plan.ranges	512
+plan.requested	512
+plan.target	100000000
+plan_phases.plan_s	48.353204
+plan_phases.edge_jobs	0
+plan_phases.edge_rows	0
+plan_phases.edge_peeks	511
+plan_phases.slice_index_builds	0
+plan_phases.slice_index_rows	0
+plan_phases.slice_index_marks	0
+plan_phases.slice_index_bytes	0
+plan_phases.jobs	12372
+plan_phases.ranges	512
+plan_phases.requested	512
+plan_phases.target	100000000
+plan_phases.parallel_workers	64
+plan_phases.parallel_probes	511
+plan_phases.max_in_flight	64
+session_phases.plan_s	48.354215
+session_phases.wires_s	5642.851256
+session_phases.run_s	5792.240592
+session_phases.session_wall_s	14112.545019
+wires.ranges	512
+wires.runs	31381597694
+wires.fresh	430
+wires.open	81
+wires.wires_s	5637.515386
+wires.lane_prepare_s	0.016804
+wires.order_calls	12372
+wires.order_desc	84966237833
+wires.expand_rows	0
+wires.order_s	158182.847887
+wires.expand_s	0.000000
+wires_phases.lane_prepare_s	0.016804
+wires_phases.oversize_scan_s	4256.812943
+wires_phases.retained_scan_s	0.000000
+wires_phases.compose_s	0.544893
+wires_phases.replay_s	0.000000
+wires_phases.save_s	0.797672
+wires_phases.wires_s	5637.515386
+wires_phases.lanes	64
+wires_phases.ranges	512
+retain.ranges	512
+retain.lanes	64
+retain.batches	1
+retain.oversize_batches	1
+retain.slot_cap	18191360
+retain.total_slot_capacity	1164247040
+retain.retained_ranges	0
+retain.nonretained_ranges	512
+retain.replayed	0
+retain.replay_rows	0
+retain.replay_order_calls	0
+retain.replay_order_desc	0
+retain.replay_expand_s	0.000000
+run.ranges	512
+run.lanes	64
+run.rows	100000000000
+run.order_calls	12372
+run.order_desc	84966237833
+run.expand_rows	100000000000
+run.order_s	163107.931020
+run.expand_s	183298.631448
+run.wall_s	5792.144719
+lookahead.mode	first_divergence
+lookahead.L	128
+lookahead.generations	3
+lookahead.bin_cap	513
+lookahead.parents	2137
+lookahead.passes	2137
+lookahead.stops	554
+lookahead.open_windows	2
+lookahead.gen_fallbacks	399
+lookahead.digit_fallbacks	1581
+lookahead.extra_decodes	554
+lookahead.max_children	257
+lookahead.look_bytes	920576
+parallel.mode	lookahead
+parallel.team	64
+parallel.pool	64
+parallel.credit_budget_min	1058776400
+parallel.credit_configured	1058776400
+parallel.credit_peak	152494080
+parallel.waves	377
+parallel.max_wave	897
+parallel.window	8
+parallel.windows	708
+parallel.max_window	8
+parallel.extent_reserve_peak	5017807112
+parallel.extent_credit	0
+parallel.splits	3053
+parallel.jobs	195392
+parallel.log_events	64
+parallel.fallback	0
+shared_plan.mode	immutable
+shared_plan.source	fit_only_bands
+shared_plan.jobs	12372
+shared_plan.resident_bytes	0
+shared_plan.plan_cache_jobs	4096
+shared_plan.plan_cache_credit	294912
+shared_plan.plan_tail_credit	72
+shared_plan.plan_tail_bytes	0
+shared_plan.slots	18191360
+shared_plan.scans	0
+shared_plan.exact	0
+shared_plan.decodes	84966237833
+shared_plan.publishes	1
+shared_plan.publish_s	0.000001
+payload.path	/mnt/nvme1n1/erikg/w37/100g-combined/work/range-fragment/state/postings.route
+payload.fresh_name	0
+payload.extent	120859461576
+native_self_helper.wall_s	14156.995110
+native_self_helper.user_s	595981.672179
+native_self_helper.sys_s	31757.107008
+native_self_helper.maxrss_kib	258916512
+native_self_helper.read_bytes	655360008192
+native_self_helper.write_bytes	1234044944384
+one_expansion_grid.enabled	1
+one_expansion_grid.ranges	512
+one_expansion_grid.checked	512
+one_expansion_grid.fallback	0
+one_expansion_grid.primary_wires	512
+one_expansion_grid.exact_jobs	0
+one_expansion_grid.exact_desc	0
+one_expansion_grid.exact_mass	0
+one_expansion_grid.rows	100000000001
+one_expansion_grid.local_runs	31381597775
+one_expansion_grid.closed_runs	31381597694
+one_expansion_grid.ownership	1
+one_expansion_grid.m11_samples_seed	490337464
+one_expansion_grid.view_ops	30535786393
+one_expansion_grid.position_reads	0
+one_expansion_grid.pos_singletons	60032503077
+one_expansion_grid.zero_singletons	2062573925
+one_expansion_grid.ties	2906202632
+one_expansion_grid.homog_ties	1940527397
+one_expansion_grid.mixed_ties	965675235
+one_expansion_grid.successor_reads	29832126302
+one_expansion_grid.slot_cache_reads	82903663908
+one_expansion_grid.after_head	84966237833
+one_expansion_grid.span	108626921781
+one_expansion_grid.heap_ops	42117609758
+one_expansion_grid.cache_verify	10119826
+one_expansion_grid.cache_verify_mismatches	0
+one_expansion_grid.order_cached	82903663908
+one_expansion_grid.order_monotonic_checks	84966225461
+one_expansion_grid.run_seam_calls	65001279634
+one_expansion_grid.run_position_reads	32176717388
+one_expansion_grid.run_lce_calls	15218291341
+one_expansion_grid.run_prev_lcp_calls	11188955498
+one_expansion_grid.homog_tie_endpoint_successor_probes	8550489696
+one_expansion_grid.homog_tie_second_tail_probes	222831727
+one_expansion_grid.run_seam_slot_cached	65001267262
+one_expansion_grid.sweep_witness_raises	32176715348
+one_expansion_grid.grid_cpu_s	99666.551075
+one_expansion_grid.cert_ops	2589075429
+one_expansion_grid.cert_bytes	6362668980
+one_expansion_grid.cert_cpu_s	1365.992608
+one_expansion_grid_cert.ops	2589075429
+one_expansion_grid_cert.after_head	2062573925
+one_expansion_grid_cert.bytes	6362668980
+one_expansion_grid_cert.cpu_s	1365.992608
+plan_capacity.workers	64
+plan_capacity.descriptors	84966237833
+plan_capacity.grant	1073741824
+plan_capacity.slots	18243776
+plan_capacity.requested_target	100000000
+plan_capacity.capacity_target	13682832
+plan_capacity.target	13682832
+plan_capacity.action	clamp
+capacity.slots	18191360
+capacity.slot_bytes	24
+capacity.arena_bytes	873185280
+capacity.marks_window_bytes	2310040
+capacity.margin_bytes	8388608
+capacity.budget_bytes	1073741608
+capacity.posting_ram	0
+capacity.posting_extent	166727913296
+capacity.grant	1073741824
+capacity.workers	64
+plan_refine.jobs	12372
+plan_refine.scans	0
+plan_refine.exact	0
+plan_refine.decodes	84966237833
+plan_refine.seconds	0.149303
+plan_refine.local_passes	1
+plan_refine.target	13682832
+plan_refine.slots	18191360
+pool.lanes	64
+pool.slot_cap	18191360
+pool.total_slot_capacity	1164247040
+pool.arena_bytes_per_lane	873185280
+pool.total_arena_bytes	55883857920
+pool.marks_window_bytes_per_lane	2310040
+pool.total_marks_window_bytes	147842560
+pool.margin_bytes_per_lane	8388608
+pool.total_margin_bytes	536870912
+pool.posting_extent	166727913296
+pool.posting_ram	0
+pool.grant_per_lane	1073741824
+pool.workers	64
+route_build_count	1
+refusal_or_fallback_lines	[]
+route_directory_publish.phase	publish
+route_directory_publish.version	1
+route_directory_publish.magic	XRPAGED1
+route_directory_publish.bands	12372
+route_directory_publish.team	64
+route_directory_publish.page_bands	64
+route_directory_publish.pages	194
+route_directory_publish.page_bytes	331776
+route_directory_publish.file_bytes	64368640
+route_directory_publish.flat_band_bytes	593856
+route_directory_publish.flat_layout_bytes	63344640
+route_directory_publish.flat_metadata_bytes	63938496
+route_directory_publish.cache_pages	8
+route_directory_publish.credit_bytes	2654208
+route_directory_publish.plan_cache_jobs	4096
+route_directory_publish.fd_used	1
+route_directory_publish.fd_peak	2
+route_directory_publish.digest	e5f76391bf55e84e
+route_directory_publish.lexical_order	1
+route_directory_publish.publish_s	0.264994
+route_directory_publish.released_bytes	63938496
+route_directory_final.phase	final
+route_directory_final.version	1
+route_directory_final.bands	12372
+route_directory_final.pages	194
+route_directory_final.page_bytes	331776
+route_directory_final.file_bytes	64368640
+route_directory_final.flat_metadata_bytes	63938496
+route_directory_final.cache_pages	8
+route_directory_final.credit_bytes	2654208
+route_directory_final.lookups	187113
+route_directory_final.page_hits	149598
+route_directory_final.page_loads	37515
+route_directory_final.evictions	37507
+route_directory_final.page_read_bytes	12446576640
+route_directory_final.max_cached_pages	8
+route_directory_final.pinned_peak_bytes	2654208
+route_directory_final.verify_pages	0
+route_directory_final.fd_used	1
+route_directory_final.fd_peak	2
+route_directory_final.plan_builds	1
+route_directory_final.plan_adopts	128
+route_directory_final.plan_jobs	12372
+route_directory_final.plan_resident_bytes	0
+route_directory_final.plan_from_bands	1
+route_directory_final.digest	e5f76391bf55e84e
+construction_lines	["PFP_ROUTE_CONSTRUCTION phase=final version=1 magic=XRCONS01 mode=wave bands_in=1566 bands_out=12372 team=64 page_bands=64 pages_in=25 pages_frontier=16 pages_out=194 page_bytes=331776 payload_bytes=330752 file_extent_bytes=77971456 touched_bytes=77639680 cache_pages=8 credit_bytes=2654208 window_credit_bytes=2654208 work_credit_bytes=12109056 work_required_bytes=12109056 frontier_reserved=1024 frontier_peak=902 wave_peak=902 lookups=96207 page_hits=94873 page_loads=1125 evictions=1326 page_read_bytes=373248000 page_write_bytes=191434752 pages_written=577 max_cached_pages=8 cached_peak_bytes=2654208 pinned_peak_bytes=0 fd_used=1 fd_peak=1 input_digest=e31822ef350fa806 output_digest=823f5c3f9525e837 order_digest=e1afc02c8ce21be7 bounded_floor_bytes=15048144 lexical_order=1"]
+construction_total_lines	1
+construction_final.phase	final
+construction_final.version	1
+construction_final.magic	XRCONS01
+construction_final.mode	wave
+construction_final.bands_in	1566
+construction_final.bands_out	12372
+construction_final.team	64
+construction_final.page_bands	64
+construction_final.pages_in	25
+construction_final.pages_frontier	16
+construction_final.pages_out	194
+construction_final.page_bytes	331776
+construction_final.payload_bytes	330752
+construction_final.file_extent_bytes	77971456
+construction_final.touched_bytes	77639680
+construction_final.cache_pages	8
+construction_final.credit_bytes	2654208
+construction_final.window_credit_bytes	2654208
+construction_final.work_credit_bytes	12109056
+construction_final.work_required_bytes	12109056
+construction_final.frontier_reserved	1024
+construction_final.frontier_peak	902
+construction_final.wave_peak	902
+construction_final.lookups	96207
+construction_final.page_hits	94873
+construction_final.page_loads	1125
+construction_final.evictions	1326
+construction_final.page_read_bytes	373248000
+construction_final.page_write_bytes	191434752
+construction_final.pages_written	577
+construction_final.max_cached_pages	8
+construction_final.cached_peak_bytes	2654208
+construction_final.pinned_peak_bytes	0
+construction_final.fd_used	1
+construction_final.fd_peak	1
+construction_final.input_digest	e31822ef350fa806
+construction_final.output_digest	823f5c3f9525e837
+construction_final.order_digest	e1afc02c8ce21be7
+construction_final.bounded_floor_bytes	15048144
+construction_final.lexical_order	1
+construction_window_lines	1
+rows_floor_route_lines	487
+rows_floor_route_with_construction	486
+rows_floor_emit_lines	129
+rows_floor_route_max_anonymous_bytes	15236624
+rows_floor_emit_max_anonymous_bytes	52003748
+scan_count	512
+range_count	512
+scan_retained_all_zero	True
+scan_load_min	134979388
+scan_load_max	184281781
+scan_slot_cap_values	[]
+scan_wall_s.count	512
+scan_wall_s.min	277.27806
+scan_wall_s.median	487.55551449999996
+scan_wall_s.max	892.008618
+scan_wall_s.sum	257862.464395
+range_wall_s.count	512
+range_wall_s.min	413.121079
+range_wall_s.median	674.443747
+range_wall_s.max	1075.704204
+range_wall_s.sum	353188.406422
+range_rows_sum	100000000000
+range_chi_bytes_sum	38405519588
+range_tail_bytes_sum	4253783352
+one_expansion_writer_count	512
+one_expansion_merge_count	512
+one_expansion_writer_state_ok	512
+one_expansion_writer_carry_ok	512
+one_expansion_totals.events	31381597694
+one_expansion_totals.ordinary	24185279495
+one_expansion_totals.deferred	59706
+one_expansion_totals.finish	3
+one_expansion_totals.total	24185339204
+chunk_header_raw_sum	24185339204
+chunk_header_unique_sum	24185339204
+chunk_count_sum	369291
+chunk_bytes_sum	38405519588
+chunk_header_mismatches	[]
+phase1_chunks_sum	369291
+phase1_bytes_sum	38405435730
+merge_raw_sum	24185339204
+merge_unique_sum	24185339204
+merge_chi_bytes_sum	38405519588
+contexts_total_logs	512
+contexts_text_at_zero	512
+contexts_missing	[]
+forbidden_scratch_files	[]
+state_files	[]
+assemble_layout.fragments	512
+assemble_layout.raw	24185339204
+assemble_layout.fragment_unique_sum	24185339204
+assemble_layout.chunks	369291
+assemble_layout.chunk_bytes	38405519588
+assemble_layout.raw_bytes	193482713632
+assemble_layout.saved_bytes	155077194044
+assemble_chunk_merge.fragments	512
+assemble_chunk_merge.chunks	369291
+assemble_chunk_merge.ranges	64
+assemble_chunk_merge.windows	32768
+assemble_chunk_merge.max_active	512
+assemble_chunk_merge.max_block_bytes	3840
+assemble_chunk_merge.cursor_buffer_credit_bytes	251658240
+assemble_chunk_merge.budget_bytes	1006632960
+assemble_chunk_merge.reader_fds	512
+assemble_chunk_union.fragments	512
+assemble_chunk_union.ranges	64
+assemble_chunk_union.raw	24185339204
+assemble_chunk_union.distinct	24185339204
+assemble_chunk_union.duplicates	0
+assemble_chunk_union.min_range	372504954
+assemble_chunk_union.max_range	381246208
+assemble_chunk_union.external	1
+assemble_full_m5.fragments	512
+assemble_full_m5.raw	24185339204
+assemble_full_m5.chi	24185339204
+assemble_full_m5.overlaps	0
+assemble_full_m5.bytes	12194502226
+assemble_full_m5.union	external_sorted
+assemble_external.reason	auto_raw_exceeds_grant
+assemble_external.chunk_source	grant
+assemble_external.fragments	512
+assemble_external.runs	512
+assemble_external.ranges	64
+assemble_external.raw	24185339204
+assemble_external.distinct	24185339204
+assemble_external.duplicates	0
+assemble_external.chunk_values	7864320
+assemble_external.generation_workers	1
+assemble_external.generation_s	90.927105
+assemble_external.count_s	45.581247
+assemble_external.encode_s	92.564536
+assemble_external.peak_rss_kb	360588
+assemble_profile.total_s	674.296578
+assemble_profile.header_s	0.004806
+assemble_profile.ingest_s	402.283100
+assemble_profile.ingest_fill_s	7.710692
+assemble_profile.ingest_meta_s	7.283238
+assemble_profile.ingest_block_s	279.414885
+assemble_profile.ingest_m11_s	17.429343
+assemble_profile.ingest_m12_s	1.750919
+assemble_profile.ingest_m13_s	96.395650
+assemble_profile.encode_sum_s	393.872181
+assemble_profile.wait_sum_s	25191.341913
+assemble_profile.drain_s	0.029888
+assemble_profile.m1_dir_s	0.273724
+assemble_profile.chi_generate_s	90.927105
+assemble_profile.chi_count_s	45.581247
+assemble_profile.chi_encode_s	92.564536
+assemble_profile.m5_pwrite_s	3.317587
+assemble_profile.m5_crc_s	0.007065
+assemble_profile.m5_seal_s	0.008062
+assemble_profile.m11_s	8.315090
+assemble_profile.m12_s	0.567076
+assemble_profile.m13_header_s	0.039042
+assemble_profile.m13_entries_s	23.235990
+assemble_profile.m20_s	1.201614
+assemble_profile.m15_s	0.020798
+assemble_profile.finish_s	9.177303
+assemble_profile.payload_bytes	29247940928
+assemble_profile.directory_bytes	490337472
+assemble_profile.blocks	30646092
+assemble_profile.m11	490337464
+assemble_profile.m12	30646092
+assemble_profile.m13	862898581
+assemble_profile.chi_raw	24185339204
+assemble_profile.chi_distinct	24185339204
+assemble_profile.chi_overlaps	0
+assemble_profile.chi_runs	512
+assemble_profile.lanes	64
+assemble_phases.assemble_s	674.300942
+assemble_phases.ranges	512
+assemble_phases.bytes	69146841904
+assemble_native_self.wall_s	674.302327
+assemble_native_self.user_s	9086.459343
+assemble_native_self.sys_s	1894.157997
+assemble_native_self.maxrss_kib	360588
+assemble_native_self.read_bytes	10141048832
+assemble_native_self.write_bytes	69642358784
+fold.tails	512
+fold.out	/mnt/nvme1n1/erikg/w37/100g-combined/work/range-fragment/trailer
+fold.bytes	2305821176
+fold.contract	xsa-range-tail-v2
+coordinator.helper_ran	1
+coordinator.helper_session_wall_s	14157.283824
+coordinator.helper_exit_s	14363.497135
+coordinator.helper_exit_wait_s	44.734066
+coordinator.group_hash_wall_s	17.470393
+coordinator.group_commit_wall_s	1.077685
+coordinator.group_verify_wall_s	0.000000
+coordinator.group_hash_workers	8
+coordinator.group_hash_batches	16
+coordinator.group_hash_files	2048
+coordinator.group_hash_bytes	110210425816
+coordinator.journal_writes	21
+coordinator.journal_bytes	1902344
+coordinator.journal_json_writes	5
+coordinator.journal_json_bytes	1360905
+coordinator.group_log_writes	16
+coordinator.group_log_bytes	541439
+coordinator.fold_wall_s	289.068605
+coordinator.assemble_wall_s	674.347606
+coordinator.hash_wall_s	46.804208
+coordinator.post_helper_tail_s	1030.238631
+coordinator.total_wall_s	15393.735766
+assemble_hash.bytes	69146841904
+assemble_hash.assemble_wall_s	674.347606
+assemble_hash.hash_wall_s	46.804208
+driver_plan.path	/mnt/nvme1n1/erikg/w37/100g-combined/work/range-fragment/range-plan.txt
+driver_plan.sha256	dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8
+helper_exit.helper_session_wall_s	14157.283824
+helper_exit.helper_exit_s	14363.497135
+helper_exit.helper_exit_wait_s	44.734066
+driver_range_recorded_count	512
+samples_count	255
+sample_load1_peak	148.05
+sample_load1_first	7.44
+sample_load1_last	77.03
+sample_rf_rss_peak_kib	258882628
+sample_xsa_rss_peak_kib	71060
+free_nvme1n1_min_sample	7928314458112
+free_nvme1n1_first_sample	8210283380736
+free_nvme1n1_last_sample	8026680803328
+free_before_arm	8210283380736
+5255917453312
+free_after_arm	8026680778752
+5255895912448
+load_before_arm	7.44 8.28 11.60 2/6112 3385337
+load_after_arm	74.27 84.35 87.18 66/6437 3420131
+concurrent_before_arm	PID COMMAND         %CPU   RSS COMMAND
+3385338 ps               900  6000 ps -eo pid,comm,pcpu,rss,args --sort=-pcpu
+3385330 lexical_superba  111 357396 /tmp/w33-full-100m/lexical_superband_lab manifest /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 64 --key-lo 5c --selection /tmp/w33-full-100m/selection/selection-3.bin --prev-state /tmp/w33-full-100m/state-2.txt --carry-in /tmp/w33-full-100m/art-2/carry --out /tmp/w33-full-100m/manifest-3.json --state-out /tmp/w33-full-100m/state-3.txt
+3383856 python3         38.0 394388 python3 xsa/tests/lexical_superband_full_gate.py --profile 100m --target-rows 10000000 --w30-parity-bands sample --work /tmp/w33-full-100m --evidence /tmp/w33-ev-100m
+3385334 bash            33.3  3744 /bin/bash -c set -euo pipefail W=/mnt/nvme1n1/erikg/w37/100g-combined df -B1 --output=avail /mnt/nvme1n1 /mnt/nvme2n1 | tail -2 > $W/logs/free-before-arm.txt cat /proc/loadavg > $W/logs/load-before-arm.txt ps -eo pid,comm,pcpu,rss,args --sort=-pcpu | head -25 > $W/logs/concurrent-before-arm.txt date -u +%Y-%m-%dT%H:%M:%SZ > $W/logs/start-utc.txt setsid nohup bash $W/logs/command.sh > $W/logs/setsid-wrapper.log 2>&1 < /dev/null & sleep 3 setsid nohup bash $W/logs/sampler.sh > /dev/null 2>&1 < /dev/null & setsid nohup bash $W/logs/waiter.sh > /dev/null 2>&1 < /dev/null & sleep 6 echo "wrapper.pid=$(cat $W/logs/wrapper.pid 2>/dev/null)" echo "taskset.pid=$(cat $W/logs/time-taskset.pid 2>/dev/null)" cat $W/logs/start-utc-arm.txt 2>/dev/null ps -eo pid,ppid,pgid,sid,comm,etime,rss,args | grep -E '/tmp/w37-target-gated|range_fragment|/usr/bin/time|sampler.sh|waiter.sh' | grep -v grep | head -20 echo ---samples---; cat $W/logs/samples.tsv 2>/dev/null | tail -3 echo ---stderr---; tail -5 $W/logs/arm-stderr.log 2>/dev/null
+ 437443 mfsmount        10.1 6893140 mfsmount (mounted on: /moosefs)
+1085614 pi               9.1 2068048 pi
+3372104 node-MainThread  8.8 673812 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-9a84088c-5f2e-418e-859e-34500809605a.json
+2279804 pi               6.6 1501416 pi
+   1581 kcompactd1       6.3     0 [kcompactd1]
+   1580 kcompactd0       5.4     0 [kcompactd0]
+3372096 node-MainThread  5.4 624784 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-6f4811ec-8959-46e7-add0-95086515ac45.json
+2444656 pi               5.3 861204 pi
+3681639 python           4.7 579460 /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450 pi               4.6 1630812 pi
+3343137 node-MainThread  4.5 651932 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-5f8e7629-fdaa-47cc-9a9f-34caab735c00.json
+3858371 pi               3.9 1798780 pi
+3160772 pi               3.1 888272 pi
+3274660 pi               2.9 745140 pi
+3048668 pi               2.9 719012 pi
+3279571 pi               2.6 550488 pi
+2844983 tailscaled       1.4 88336 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638 kswapd0          1.1     0 [kswapd0]
+ 502577 claude           1.0 493952 claude
+3330830 kworker/8:0-eve  0.9     0 [kworker/8:0-events]
+concurrent_after_arm	PID COMMAND         %CPU   RSS COMMAND
+3420132 ps              1200  6292 ps -eo pid,comm,pcpu,rss,args --sort=-pcpu
+3419983 wfmash           890 170504 wfmash -s 5000 -l 25000 -p 90 -n 2 -x .5585524 -k 19 -H 0.001 -Y # -t 8 --tmp-base /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr5_1391959_1445440/tmp /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr5_1391959_1445440/chr5_1391959_1445440.fasta.gz --lower-triangular --hg-filter-ani-diff 30 -i /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr5_1391959_1445440/tmp/chr5_1391959_1445440.fasta.gz.4cbc8ec.mappings.wfmash.paf --invert-filtering
+3417738 wfmash           818 173208 wfmash -s 5000 -l 25000 -p 90 -n 2 -x .5585524 -k 19 -H 0.001 -Y # -t 8 --tmp-base /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr19_49157741_49211836/tmp /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr19_49157741_49211836/chr19_49157741_49211836.fasta.gz --lower-triangular --hg-filter-ani-diff 30 -i /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr19_49157741_49211836/tmp/chr19_49157741_49211836.fasta.gz.4cbc8ec.mappings.wfmash.paf --invert-filtering
+3323077 wfmash           803 571232 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impg-target/release/wfmash -t8 -p90 -n2 -l25000 -s5000 -Y# -x0.5585524136781528 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr17_1003102_1229887/.tmpySBu47.fa
+3411534 wfmash           791 207228 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impg-target/release/wfmash -t8 -p90 -n2 -l25000 -s5000 -Y# -x0.5585524136781528 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr12_63526441_63752943/.tmpV4n0Vb.fa
+3419422 bwa-mem2.avx2    555 1048568 /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 8 -p -h 10000 -c 500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr1_196652028_196954012/paths.fa /dev/stdin
+3418868 bwa-mem2.avx2    524 910016 /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 8 -p -h 10000 -c 500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr1_215005775_215237179/paths.fa /dev/stdin
+3420087 odgi             516 28428 odgi layout -i /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr16_2088386_2143661/pggb/chr16_2088386_2143661.fasta.gz.4cbc8ec.4733a33.2259b9d.smooth.final.og -o /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr16_2088386_2143661/pggb/chr16_2088386_2143661.fasta.gz.4cbc8ec.4733a33.2259b9d.smooth.final.og.lay -T /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr16_2088386_2143661/pggb/chr16_2088386_2143661.fasta.gz.4cbc8ec.4733a33.2259b9d.smooth.final.og.lay.tsv -t 8 --temp-dir /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr16_2088386_2143661/tmp -P
+3416389 bwa-mem2.avx2    389 1878600 /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 8 -p -h 10000 -c 500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr16_70701860_71230722/paths.fa /dev/stdin
+3412027 bwa-mem2.avx2    380 1714896 /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 8 -p -h 10000 -c 500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr7_152134644_152459872/paths.fa /dev/stdin
+3413312 bwa-mem2.avx2    222 942860 /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 8 -p -h 10000 -c 500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr6_168441151_168673445/paths.fa /dev/stdin
+3419281 smoothxg         186 174600 smoothxg -t 8 -T 8 -g /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr7_30424527_30478821/tmp/chr7_30424527_30478821.fasta.gz.4cbc8ec.4733a33.seqwish.gfa -r 78 --base /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr7_30424527_30478821/tmp --chop-to 100 -I .9000 -R 0 -j 0 -e 0 -l 700,1100 -p 1,4,6,2,26,1 -O 0.001 -Y 7800 -d 0 -D 0 -Q Consensus_ -V -o /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr7_30424527_30478821/tmp/chr7_30424527_30478821.fasta.gz.4cbc8ec.4733a33.46f7a00.smooth.gfa
+3300429 impg             164 971500 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impg-target/release/impg query -a /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/minimap2/chr2/chr2.paf.gz -i /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr2/chr2.impg -r grch38#1#chr2:950849-1367613 --wfmash --map-pct-identity 90 --num-mappings 2:2 --min-aln-length 25000 --sparsify wfmash:auto --no-filter --no-merge --exclude-bed /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/metadata/flagger/flagger_blacklist.bed --pair-merge 200000 --span-flanks 1000 --sequence-files /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/partitions/chr2.fa.gz /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/graph-ref/chr2.grch38.fa.gz -o gfa --force-large-region -O /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr2_950849_1367613/g.gfa -t 8 -v 1
+3419863 gafpack          103  6572 gafpack --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr3_195739705_195812134/view/chr3_195739705_195812134.gfa.gz --gaf /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr3_195739705_195812134/HG00673/chr3_195739705_195812134.gaf.gz --len-scale --weight-queries
+3419822 gfainject       92.2  3740 gfainject --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr1_115641970_115698224/view/chr1_115641970_115698224.gfa.gz --sam - --alt-hits 10000
+3419823 gzip            64.9  1368 gzip
+3413313 gfainject       64.4 12952 /opt/gfainject/target/release/gfainject --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr6_168441151_168673445/g.gfa --sam - --alt-hits 10000
+3420124 bash            50.0  3704 /bin/bash -c W=/mnt/nvme1n1/erikg/w37/100g-combined; date -u > $W/logs/end-utc.txt; df -B1 --output=avail /mnt/nvme1n1 /mnt/nvme2n1 | tail -2 > $W/logs/free-after-arm.txt; cat /proc/loadavg > $W/logs/load-after-arm.txt; ps -eo pid,comm,pcpu,rss,args --sort=-pcpu | head -25 > $W/logs/concurrent-after-arm.txt; cat $W/logs/arm-time.txt | grep -E 'Elapsed|User time|System time|Maximum resident|Minor|Major|File system|Exit status|Percent'; echo ---; cat $W/logs/arm-rc.txt; cat $W/logs/free-after-arm.txt; cat $W/logs/load-after-arm.txt; echo ---; cat $W/logs/arm-stderr.log | head -20 | cut -c1-200
+3412028 gfainject       44.1  6272 /opt/gfainject/target/release/gfainject --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr7_152134644_152459872/g.gfa --sam - --alt-hits 10000
+3416403 gfainject       37.4  7812 /opt/gfainject/target/release/gfainject --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/impgw/chr16_70701860_71230722/g.gfa --sam - --alt-hits 10000
+3419154 squashfuse_ll   19.2 20308 /usr/libexec/apptainer/bin/squashfuse_ll -f -o allow_other,ro,uid=1004,gid=1004,offset=40960 /proc/self/fd/3 /var/lib/apptainer/mnt/session/rootfs
+3419820 samtools        18.2 24068 samtools view /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/fair/cosigt/chr1_115641970_115698224/HG00733/chr1_115641970_115698224.realigned.cram
+3420039 squashfuse_ll   14.0 11888 /usr/libexec/apptainer/bin/squashfuse_ll -f -o allow_other,ro,uid=1004,gid=1004,offset=36864 /proc/self/fd/3 /var/lib/apptainer/mnt/session/rootfs
+3420005 starter         13.5 20212 Apptainer runtime parent
+start_utc	2026-12-18T06:48:59Z
+end_utc	Fri Dec 18 11:06:47 AM UTC 2026
