@@ -209,6 +209,7 @@ struct BasicRoute {
  // Legacy sampled pivots use dense two-symbol ordinals, not our aligned keys.
  static unsigned prefix_ordinal(const uint8_t* raw,U len,U off){return raw[off]*257u+(off+1<len?1u+raw[off+1]:0u);}
  template<class F>void heads(const Stripe& s,F visit)const{
+  if constexpr(requires{ v.for_heads(s.lo,s.hi,visit); }){ v.for_heads(s.lo,s.hi,visit); return; }
   for(U r=s.lo+1;r<=s.hi;++r){if(!(r%8192))stop.check();if(v.is_head(r)){auto w=v.word(r);U owned=w.len-(w.next?8:0);need(owned,"empty representative");visit(r,w,owned);}}}
  template<class F>void offsets(rawview::Word w,U owned,F visit)const{
   const auto* p=text+w.p;
@@ -1693,13 +1694,18 @@ struct BasicRoute {
  void build(const char* newfile,U target,U arrays,U other_files,const Disjoint* disjoint=nullptr){
   stop.check();need(target && (disjoint ? disjoint->posting_cap && disjoint->slots : other_files>=8*m && Big(other_files)<=2*Big(n)),"route target/other scratch");
   double t=omp_get_wtime();
+  constexpr bool sparse=requires{ ViewT::sparse_rank_pages; };
   std::vector<RootCounts> counts(team);stripe.resize(team);
+  std::vector<U> head_counts(sparse?size_t(team):size_t(0),0),head_base(sparse?size_t(team):size_t(0),0);
 #pragma omp parallel num_threads(team)
-  {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");auto& s=stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=s.hi-s.lo;
-   auto& c=counts[lane];
-   heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
-    offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});}
-  double tc=omp_get_wtime();U page_count=0;for(auto& s:stripe){s.base=page_count;page_count=narrow(Big(page_count)+s.pages);}
+  {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");auto& s=stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=sparse?0:s.hi-s.lo;
+   auto& c=counts[lane];U hc=0;
+   heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;if(sparse){++hc;s.pages+=1+(owned-1)/PAGE;}else s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
+    offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});
+   if(sparse)head_counts[size_t(lane)]=hc;}
+  double tc=omp_get_wtime();U page_count=0,total_heads=0;
+  for(int lane=0;lane<team;++lane){auto& s=stripe[lane];s.base=page_count;page_count=narrow(Big(page_count)+s.pages);
+   if(sparse){head_base[size_t(lane)]=total_heads;total_heads+=head_counts[size_t(lane)];}}
   need(Big(page_count)*PAGE<=UINT64_MAX,"route token extent");
   // Logical source bytes, not mmap faults: every root reads two bytes except
   // the final byte of the unique terminal phrase, whose second digit is END.
@@ -1712,6 +1718,10 @@ struct BasicRoute {
   census.root_buckets=census.buckets;
   bands.shrink_to_fit();
   U nb=bands.size(),ns=nb*team;slices.resize(ns);pages.allocate(page_count,v.scratch_dir);
+  if(sparse){pages.base_ranks.assign(size_t(total_heads),0);
+#pragma omp parallel num_threads(team)
+   for(int lane=0;lane<team;++lane){U j=0;heads(stripe[lane],[&](U r,auto,U){pages.base_ranks[size_t(head_base[size_t(lane)]+j++)]=r;});
+    need(j==head_counts[size_t(lane)],"local head page coverage");}}
   for(int lane=0;lane<team;++lane){U j=0;for(unsigned i=0;i<256*DIGITS;++i){auto c=counts[lane].get(i);if(!c.d)continue;
    while(root_key(i)>=bands[j].hi)++j;
    auto& b=slices[j*team+lane];b.count+=c.d;b.rows+=c.rows;}}
@@ -1779,8 +1789,8 @@ struct BasicRoute {
   const Big root_fixed=fixed;
 #endif
   double tenroot=omp_get_wtime();
-  encode_stripes(writer,nb,root_fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
-   heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
+  encode_stripes(writer,nb,root_fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0,jh=0;
+   heads(s,[&](U r,auto w,U owned){U page=sparse?s.base+jh+extra:s.base+(r-1-s.lo)+extra;if(sparse)++jh;U more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;
 #ifdef PFP_PARALLEL_ROUTE_REFINE
      const U k=root_key(key);const unsigned c=key/DIGITS;
@@ -1789,7 +1799,9 @@ struct BasicRoute {
      U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U q){return z.hi<=q;})-bands.begin();
 #endif
      enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
-   need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
+   if(sparse)need(jh==head_counts[size_t(lane)] && jh+extra==s.pages,"stripe local page total");
+   else need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");
+   for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
   census.root_encode_s=omp_get_wtime()-tenroot;
   pages.finish(m,stop);if(v.scratch_dir){pages.flags_mem.advise(MADV_RANDOM);pages.dir_mem.advise(MADV_RANDOM);}
   double tref=omp_get_wtime();
