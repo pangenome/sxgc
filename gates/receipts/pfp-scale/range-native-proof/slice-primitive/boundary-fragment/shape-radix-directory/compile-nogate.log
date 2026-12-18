@@ -1,0 +1,4 @@
+In file included from /home/erikg/worktrees/sxgc/pi-worktree-c2571929-f6c4-4868-9bc2-b0eb689d8825-s0-0/xsa/tests/shape_radix_directory_lab.cpp:3:
+/home/erikg/worktrees/sxgc/pi-worktree-c2571929-f6c4-4868-9bc2-b0eb689d8825-s0-0/xsa/runtime/rolling/shape_radix_directory.hpp:29:2: error: #error "shape_radix_directory.hpp is private to the gated PFP_SHAPE_RADIX_DIRECTORY prototype"
+   29 | #error "shape_radix_directory.hpp is private to the gated PFP_SHAPE_RADIX_DIRECTORY prototype"
+      |  ^~~~~

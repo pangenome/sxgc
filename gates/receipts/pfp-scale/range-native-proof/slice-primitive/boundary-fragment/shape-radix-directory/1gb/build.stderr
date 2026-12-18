@@ -1,0 +1,2 @@
+SRDIR_BUILD n=1000000665 m=31784026 k=25336659 descriptors=938179281 terminal_type=5951369 terminal_width=30 end_pred_byte=30 pair_entries=25870 short_key_desc=1 short_key_rows=1 block_count=1583542 block_pages=3112 child_pages=77 dispatch_bytes=176746670 dispatch_pages=21682 list_entries=396910724 broad_lists=0 list_cap=0 file_bytes=203776000 header_bytes=32768 temp_bytes=400804270 build_working_bytes=4194304 digest=275906909854530516 pass_s=12.380011 finalize_s=6.069224 total_s=18.457425
+SRDIR_TIME wall_s=18.46 maxrss_kb=4096
