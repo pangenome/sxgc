@@ -120,7 +120,9 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 31. **W25 paged construction metadata in parallel/lookahead Route refinement (merged `ec50eb21`).** Wave/lookahead paths now use bounded paged construction backend (ordered leaf linked list, streaming W21 publication, no flat final sort/merge), exact plan SHAs and 100 MB/1 GB pins with parallel+L128; 100 MB gate 28 arms/27 checks; 10 GB 1/4 GiB plan SHAs exact; W21/W22/W24 regressions. Conservative wave work credit yields 28.3 MB bounded floor at team64 > small flat lookahead floors at 10 GB; 1 GiB default 8-page window raises page I/O; root plan/encode still flat; no 100 GB run. Core Lean frontier/link invariants. Receipt `paged-parallel-construction/`.
 
-**Active next lanes:** W26 100 GB 1 GiB plan-only paged/lookahead parity arm + updated working-disk/one-day Pile math. Further: 100 GB full combined gate (detached), repair cap policy, tightened construction work credit/page locality, Pile capacity qualification before any default activation.
+32. **W26 100 GB 1 GiB plan parity + Pile capacity evidence (merged `f0954e27`).** Fresh 4-gate 100 GB plan-only 1GiB arm: plan SHA exact M5 `dfdc4285...`/50,390B/`cmp_rc=0`; wall 2:14:07 (8,047s), CPU 201,455s (25.03 avg cores), max RSS 204GiB, Route 7,720.5s (refine 7,155s decode3,202 encode3,948), w619, 12,372 bands, refined_offsets192.39B, posting peak166.73GB; paged directory 194 pages/2.65MB pinned; construction paging bypassed under parallel runtime (101.37MB flat route floor at time; W25 now wires it). Updated disk: 100GB 633-656GB incl output vs M5 helper799.8GB; Pile projection 8.51-8.81TB vs free 8.21+5.25TB; repair cap1,048,576 below Pile linear ~1.16M. One-day math: 100GB full20,983s=3.18x budget; 100GB plan-only8,048s=1.22x entire budget; blocked by wall/CPU not just disk. Receipt `plan100g-1g-parity/`.
+
+**Active next lanes:** W27 Route occupancy/work reduction at scale (one-day wall attack). Further: full gated 100 GB product gate (detached), repair cap policy, tightened construction work credit/page locality, Pile capacity qualification before any default activation.
 
 ## Acceptance invariant
 
