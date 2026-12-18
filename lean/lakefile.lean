@@ -70,3 +70,6 @@ lean_lib PagedRouteDirectory
 
 -- Private W28 lexical-superband prefix-boundary invariants.
 lean_lib LexicalSuperband
+
+-- Private W30 shape<->radix directory partition/admission invariants.
+lean_lib ShapeRadixDirectory
