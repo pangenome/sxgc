@@ -73,3 +73,6 @@ lean_lib LexicalSuperband
 
 -- Private W30 shape<->radix directory partition/admission invariants.
 lean_lib ShapeRadixDirectory
+
+-- Private W32 multi-band lexical-superband local page/band invariants.
+lean_lib LexicalSuperbandMultiband

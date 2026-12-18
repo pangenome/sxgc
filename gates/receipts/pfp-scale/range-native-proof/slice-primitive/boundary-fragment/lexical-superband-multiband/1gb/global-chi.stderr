@@ -1,0 +1,5 @@
+XSA_FINISH_WRITER_MODE mode=chi-only container=0 m1=0 m11=0 m12=0 m13=0 chi=1
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=1328860 entries=0 duplicates=0 storage=fragment
+XSA_FINISH_ROW_CARRY out=/tmp/w32-gate1g-final/global_art/carry-chi next_row=952166 row_base=0 run_base=197848 open_run=0 open_code=7 boundary_fresh=1 runs=197848 m13_fixes=0
+XSA_FINISH_ROWS from=0 to=952166 carried=0 run_base=0 runs=197848 open_run=0
+XSA_FINISH_TIME total=0.036507 pre=0.000205 read=0.002526 rows=0.032799 add=0.006776 sweep=0.013473 sweep_finish=0.000000 chi=0.000013 tail=0.000089 runs=197848 rows_n=1000000666

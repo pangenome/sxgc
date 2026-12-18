@@ -895,11 +895,19 @@ def main():
             "private compile gate did not refuse"
         summary["compile_gate_refusal"] = {"rc": pb.returncode, "named": True}
     lab = lab.resolve()
-    # default product must not include the private header
+    # default product must not include the private header.  W32's private
+    # lexical-superband selector integration is also compile/runtime gated.
+    allowed_private = {
+        "xsa/runtime/rolling/lexical_superband.hpp",
+        "xsa/tests/lexical_superband_multiband_gate.py",
+        "xsa/tests/lexical_superband_lab.cpp",
+    }
     outside = []
     for p in (root / "xsa").rglob("*"):
         if p.is_file() and p.suffix in (".hpp", ".h", ".cpp", ".rs", ".py"):
             if "shape_radix_directory" in p.name:
+                continue
+            if str(p.relative_to(root)) in allowed_private:
                 continue
             try:
                 txt = p.read_text(errors="ignore")

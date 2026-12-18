@@ -720,6 +720,12 @@ struct SelectStats {
     U blocks_read = 0, ref_bytes_read = 0, vox_bytes_read = 0, payload_bytes_read = 0;
     U last_included_key_len = 0;
     std::vector<uint8_t> last_included_key;
+    U last_included_type = ~U(0), last_included_off = 0;
+    // Minimum shape key at or above the upper bound among visited candidate
+    // shapes; empty when the upper boundary byte was outside the dispatch set.
+    U first_excluded_key_len = 0;
+    std::vector<uint8_t> first_excluded_key;
+    U first_excluded_type = ~U(0), first_excluded_off = 0;
     bool broad_fallback = false;
     U total_col_bytes() const { return ref_bytes_read + vox_bytes_read + payload_bytes_read; }
 };
@@ -939,12 +945,29 @@ private:
                     const std::vector<uint8_t>& key_lo, const std::vector<uint8_t>& key_hi,
                     Sink&& sink, SelectStats& st) {
         bool selected_type = false;
-        if (!st.last_included_key_len) { /* nothing */ }
+        auto consider_excluded = [&](const uint8_t* kp, U klen, U o) {
+            if (st.first_excluded_key_len == 0 ||
+                key_cmp(kp, klen, st.first_excluded_key.data(),
+                        U(st.first_excluded_key.size())) < 0) {
+                st.first_excluded_key.assign(kp, kp + klen);
+                st.first_excluded_key_len = klen;
+                st.first_excluded_type = t;
+                st.first_excluded_off = o;
+            }
+        };
         for (U o = 0; o < width; ++o) {
             const uint8_t* kp = payload + o;
             const U klen = payload_len - o;
-            if (!key_lo.empty() && key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) < 0) continue;
-            if (!key_hi.empty() && key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) >= 0) continue;
+            if (!key_lo.empty() && key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) < 0) {
+                if (!key_hi.empty() &&
+                    key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) >= 0)
+                    consider_excluded(kp, klen, o);
+                continue;
+            }
+            if (!key_hi.empty() && key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) >= 0) {
+                consider_excluded(kp, klen, o);
+                continue;
+            }
             if (!selected_type) {
                 selected_type = true;
                 ++st.types_selected;
@@ -962,6 +985,8 @@ private:
                         U(st.last_included_key.size())) > 0) {
                 st.last_included_key.assign(kp, kp + klen);
                 st.last_included_key_len = klen;
+                st.last_included_type = t;
+                st.last_included_off = o;
             }
             sink(t, o, freq, head, head + freq);
         }

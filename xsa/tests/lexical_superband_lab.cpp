@@ -86,6 +86,28 @@ static void emit_manifest_json(const superband::Manifest& m, const std::string& 
     }
 }
 
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+static void print_select_line(const char* tag, const superband::SuperbandView& v) {
+    if (!v.directory_used()) return;
+    const auto& s = v.select_stats();
+    std::fprintf(stderr,
+        "%s mode=%s candidate_first_bytes=%" PRIu64 " candidate_types=%" PRIu64
+        " types_scanned=%" PRIu64 " types_selected=%" PRIu64 " shapes_scanned=%" PRIu64
+        " shapes_selected=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64
+        " excluded_descriptors=%" PRIu64 " excluded_rows=%" PRIu64
+        " page_loads=%" PRIu64 " page_bytes=%" PRIu64 " dispatch_bytes_logical=%" PRIu64
+        " blocks_read=%" PRIu64 " ref_bytes_read=%" PRIu64 " vox_bytes_read=%" PRIu64
+        " payload_bytes_read=%" PRIu64 " total_col_bytes=%" PRIu64 " broad_fallback=%d"
+        " first_excluded_key_len=%" PRIu64 " first_excluded_key_hex=%s\n",
+        tag, s.mode.c_str(), s.candidate_first_bytes, s.candidate_types, s.types_scanned,
+        s.types_selected, s.shapes_scanned, s.shapes_selected, s.descriptors, s.rows,
+        s.excluded_descriptors, s.excluded_rows, s.page_loads, s.page_bytes,
+        s.dispatch_bytes_logical, s.blocks_read, s.ref_bytes_read, s.vox_bytes_read,
+        s.payload_bytes_read, s.total_col_bytes(), int(s.broad_fallback),
+        s.first_excluded_key_len, srdir::hex_prefix(s.first_excluded_key).c_str());
+}
+#endif
+
 struct GlobalBuilder {
     rawview::Mem types_mem;
     std::unique_ptr<rawview::View> view;
@@ -151,29 +173,40 @@ struct RowStreamSink {
 };
 
 static int cmd_manifest(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "manifest RAW COLS KEYHI_HEX [--out PATH]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "manifest RAW COLS KEYHI_HEX [--out PATH] [--dir SRDIR]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
+    const std::string dir = arg_after(argc, argv, "--dir", "");
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView v(raw, cols, hi, stop, nullptr);
+    const double t0 = now_s();
+    superband::SuperbandView v(raw, cols, hi, stop, nullptr, dir, true);
+    const double t1 = now_s();
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    print_select_line("PFP_SUPERBAND_SELECT", v);
+#endif
     const std::string out = arg_after(argc, argv, "--out", "");
     emit_manifest_json(v.manifest(), out);
     std::fprintf(stderr, "SUPERBAND_MANIFEST rows=%" PRIu64 " descriptors=%" PRIu64 " types=%" PRIu64
-        " ranks=%" PRIu64 " metadata_bytes=%" PRIu64 " closure_ok=%d\n",
+        " ranks=%" PRIu64 " metadata_bytes=%" PRIu64 " closure_ok=%d view_s=%.6f\n",
         v.manifest().rows, v.manifest().descriptor_count, v.manifest().type_count,
-        v.manifest().rank_count, v.manifest().metadata_bytes, int(v.manifest().closure_ok));
+        v.manifest().rank_count, v.manifest().metadata_bytes, int(v.manifest().closure_ok),
+        t1 - t0);
     return 0;
 }
 
 static int cmd_view_oracle(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "view-oracle RAW COLS KEYHI_HEX [--workers N] [--grant N]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "view-oracle RAW COLS KEYHI_HEX [--workers N] [--grant N] [--dir SRDIR]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
     int workers = std::max(1, std::atoi(arg_after(argc, argv, "--workers", "4").c_str()));
     U grant = std::strtoull(arg_after(argc, argv, "--grant", std::to_string(U(1) << 30)).c_str(), nullptr, 10);
+    const std::string dir = arg_after(argc, argv, "--dir", "");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView lv(raw, cols, hi, stop, nullptr);
+    superband::SuperbandView lv(raw, cols, hi, stop, nullptr, dir, false);
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    print_select_line("PFP_SUPERBAND_SELECT", lv);
+#endif
     const double t_local = now_s() - t0;
     GlobalBuilder gb(raw, cols, workers, grant, 1000000, cols + "/.oracle-postings", false);
     rawview::View& gv = *gb.view;
@@ -297,24 +330,31 @@ static void expand_emit_stream(EmitT& emit, finiteemit::SlotArena& arena,
 }
 
 static int cmd_emit_local(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "emit-local RAW COLS KEYHI_HEX [--workers N] [--grant N] [--work DIR]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "emit-local RAW COLS KEYHI_HEX [--workers N] [--grant N] [--work DIR] [--dir SRDIR] [--target N] [--emit-slots N]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
     int workers = std::max(1, std::atoi(arg_after(argc, argv, "--workers", "4").c_str()));
     U grant = std::strtoull(arg_after(argc, argv, "--grant", std::to_string(U(1) << 30)).c_str(), nullptr, 10);
     const std::string work = arg_after(argc, argv, "--work", "/tmp");
+    const std::string dir = arg_after(argc, argv, "--dir", "");
+    const std::string target_s = arg_after(argc, argv, "--target", "");
+    const std::string slots_s = arg_after(argc, argv, "--emit-slots", "");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView lv(raw, cols, hi, stop, work.c_str());
+    superband::SuperbandView lv(raw, cols, hi, stop, work.c_str(), dir, false);
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    print_select_line("PFP_SUPERBAND_SELECT", lv);
+#endif
     const double t_view_abs = now_s();
     using LocalRoute = route64::BasicRoute<superband::SuperbandView>;
     using LocalEmit = finiteemit::EmitT<LocalRoute, superband::SuperbandView>;
     const auto& mf = lv.manifest();
     LocalRoute ix(lv, lv.vocab, mf.n, mf.m, workers, stop);
     ix.row_total = mf.descriptor_rows;
-    const U slots = std::max<U>(1, mf.descriptor_count);
-    const U target = slots;
-    LocalRoute::Disjoint budget{grant, slots};
+    const U budget_slots = std::max<U>(1, mf.descriptor_count);
+    const U target = target_s.empty() ? budget_slots : std::max<U>(1, std::strtoull(target_s.c_str(), nullptr, 10));
+    const U max_slots = slots_s.empty() ? budget_slots : std::max<U>(1, std::strtoull(slots_s.c_str(), nullptr, 10));
+    LocalRoute::Disjoint budget{grant, budget_slots};
     const std::string postings = work + "/lexical-superband-postings";
     const char* post_env = std::getenv("RANGE_NATIVE_POSTINGS");
     const std::string ppath = post_env && *post_env ? std::string(post_env) : postings;
@@ -322,7 +362,7 @@ static int cmd_emit_local(int argc, char** argv) {
     const double t_route_abs = now_s();
     LocalEmit emit(ix);
     emit.plan.local_passes = true;
-    emit.prepare(slots, grant, true, false, 0, nullptr);
+    emit.prepare(max_slots, grant, true, false, 0, nullptr);
     finiteemit::SlotArena arena, sort_tmp;
     arena.resize(emit.slots); sort_tmp.resize(emit.slots);
     finiteemit::Marks marks(lv.m, work.c_str());
@@ -334,8 +374,11 @@ static int cmd_emit_local(int argc, char** argv) {
         std::fprintf(stderr, "SUPERBAND_EMIT_LOCAL_FAIL rows=%" PRIu64 " expected=%" PRIu64 "\n", rows, mf.rows);
         return 1;
     }
+    const U local_base_pages = U(lv.head_ranks.size());
     std::fprintf(stderr,
         "SUPERBAND_EMIT_LOCAL rows=%" PRIu64 " descriptors=%" PRIu64 " bands=%" PRIu64 " jobs=%zu slots=%" PRIu64
+        " target=%" PRIu64 " planned=%" PRIu64 " pages=%" PRIu64 " local_base_pages=%" PRIu64
+        " refine_parents=%" PRIu64 " refine_splits=%" PRIu64 " refine_unary=%" PRIu64 " refine_keep=%" PRIu64
         " view_s=%.6f route_s=%.6f prepare_s=%.6f expand_s=%.6f total_s=%.6f"
         " local_metadata_bytes=%" PRIu64 " local_scratch_bytes=%" PRIu64
         " pages_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " posting_wire=%" PRIu64
@@ -343,6 +386,8 @@ static int cmd_emit_local(int argc, char** argv) {
         " local_lce_calls=%" PRIu64 " outside_position_reads=%" PRIu64 " outside_prev_lcp_calls=%" PRIu64
         " sort_pairs=%" PRIu64 " sort_textcmp=%" PRIu64 " paged_gate=%d parallel_gate=%d lookahead_env=%d\n",
         rows, mf.descriptor_count, ix.band_count(), emit.plan.jobs.size(), emit.slots,
+        target, emit.plan.jobs.size(), ix.pages.count, local_base_pages,
+        ix.refine_parents, ix.refine_splits, ix.refine_unary, ix.refine_keep,
         t_view_abs - t0, t_route_abs - t_view_abs, t_prepare_abs - t_route_abs, t_end - t_prepare_abs, t_end - t0,
         lv.metadata_bytes(), lv.scratch_bytes(),
         U(ix.pages.flags_mem.size + ix.pages.dir_mem.size), ix.posting_extent, ix.posting_peak, ix.wire,
@@ -364,7 +409,7 @@ static int cmd_emit_local(int argc, char** argv) {
 }
 
 static int cmd_emit_global(int argc, char** argv) {
-    if (argc < 5) { std::fprintf(stderr, "emit-global RAW COLS KEYHI_HEX ROWS [--workers N] [--grant N] [--work DIR]\n"); return 2; }
+    if (argc < 5) { std::fprintf(stderr, "emit-global RAW COLS KEYHI_HEX ROWS [--workers N] [--grant N] [--work DIR] [--dir SRDIR]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
     const U limit = std::strtoull(argv[4], nullptr, 10);
@@ -397,19 +442,110 @@ static int cmd_emit_global(int argc, char** argv) {
     return 0;
 }
 
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+static int cmd_multi_select(int argc, char** argv) {
+    if (argc < 6 || ((argc - 3) % 2)) {
+        std::fprintf(stderr, "multi-select COLS DIR LO1 HI1 [LO2 HI2 ...]\n");
+        return 2;
+    }
+    const std::string cols = argv[1], dir_path = argv[2];
+    srdir::Config cfg;
+    if (const char* cp = std::getenv("PFP_SRDIR_CACHE_PAGES")) cfg.cache_pages = std::strtoull(cp, nullptr, 10);
+    if (const char* cr = std::getenv("PFP_SRDIR_CREDIT")) { cfg.credit_set = true; cfg.credit_bytes = std::strtoull(cr, nullptr, 10); }
+    srdir::Directory d(dir_path, cfg);
+    srdir::Selector sel(d, cols);
+    U slices = 0, total_desc = 0, total_rows = 0, total_pages = 0, total_page_bytes = 0, total_col = 0;
+    for (int i = 3; i + 1 < argc; i += 2) {
+        const std::string lo_s = argv[i] == std::string("-") ? "" : argv[i];
+        const std::string hi_s = argv[i + 1] == std::string("-") ? "" : argv[i + 1];
+        const auto lo = srdir::parse_hex(lo_s, "lo_hex");
+        const auto hi = srdir::parse_hex(hi_s, "hi_hex");
+        srdir::SelectStats st;
+        sel.run(lo, hi, [](U, U, U, U, U) {}, st);
+        ++slices; total_desc += st.descriptors; total_rows += st.rows;
+        total_pages += st.page_loads; total_page_bytes += st.page_bytes;
+        total_col += st.total_col_bytes();
+        std::fprintf(stderr, "SUPERBAND_MULTI_SELECT slice=%" PRIu64 " lo_len=%zu hi_len=%zu mode=%s descriptors=%" PRIu64
+            " rows=%" PRIu64 " types=%" PRIu64 " page_loads=%" PRIu64 " page_bytes=%" PRIu64
+            " total_col_bytes=%" PRIu64 "\n", slices, lo.size(), hi.size(), st.mode.c_str(),
+            st.descriptors, st.rows, st.types_selected, st.page_loads, st.page_bytes, st.total_col_bytes());
+    }
+    std::fprintf(stderr, "SUPERBAND_MULTI_SELECT_SUMMARY slices=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64
+        " page_loads=%" PRIu64 " page_bytes=%" PRIu64 " total_col_bytes=%" PRIu64 " cache_pages=%" PRIu64
+        " credit_set=%d credit_bytes=%" PRIu64 " file_bytes=%" PRIu64 "\n",
+        slices, total_desc, total_rows, total_pages, total_page_bytes, total_col,
+        cfg.cache_pages, int(cfg.credit_set), cfg.credit_bytes, d.file_bytes());
+    return 0;
+}
+
+static int cmd_select(int argc, char** argv) {
+    if (argc < 5) { std::fprintf(stderr, "select COLS DIR LO_HEX HI_HEX [--cache-pages N] [--credit N]\n"); return 2; }
+    const std::string cols = argv[1], dir_path = argv[2];
+    const std::string lo_hex = argv[3] == std::string("-") ? "" : argv[3];
+    const std::string hi_hex = argv[4] == std::string("-") ? "" : argv[4];
+    srdir::Config cfg;
+    if (const char* cp = std::getenv("PFP_SRDIR_CACHE_PAGES")) cfg.cache_pages = std::strtoull(cp, nullptr, 10);
+    if (const char* cr = std::getenv("PFP_SRDIR_CREDIT")) { cfg.credit_set = true; cfg.credit_bytes = std::strtoull(cr, nullptr, 10); }
+    const auto lo = srdir::parse_hex(lo_hex, "lo_hex");
+    const auto hi = srdir::parse_hex(hi_hex, "hi_hex");
+    srdir::Directory d(dir_path, cfg);
+    const auto& h = d.header();
+    srdir::Selector sel(d, cols);
+    srdir::SelectStats st;
+    U terminal_short = 0, first_type = ~U(0), last_type = 0;
+    auto sink = [&](U t, U off, U, U, U) {
+        first_type = std::min(first_type, t);
+        last_type = std::max(last_type, t);
+        if (t == h.terminal_type && off == h.terminal_width - 1) ++terminal_short;
+    };
+    const double t0 = now_s();
+    sel.run(lo, hi, sink, st);
+    const double t1 = now_s();
+    if (first_type == ~U(0)) { first_type = 0; last_type = 0; }
+    std::fprintf(stderr,
+        "SUPERBAND_SELECT mode=%s descriptors=%" PRIu64 " rows=%" PRIu64 " type_count=%" PRIu64
+        " type_lo=%" PRIu64 " type_hi=%" PRIu64 " rank_lo=%" PRIu64 " rank_hi=%" PRIu64
+        " rank_count=%" PRIu64 " excluded_descriptors=%" PRIu64 " excluded_rows=%" PRIu64
+        " terminal_short_selected=%" PRIu64 " page_loads=%" PRIu64 " page_bytes=%" PRIu64
+        " total_col_bytes=%" PRIu64 " broad_fallback=%d candidate_first_bytes=%" PRIu64
+        " first_excluded_key_len=%" PRIu64 " first_excluded_key_hex=%s"
+        " last_included_key_len=%" PRIu64 " last_included_key_hex=%s wall_s=%.6f\n",
+        st.mode.c_str(), st.descriptors, st.rows, st.types_selected, st.type_lo, st.type_hi,
+        st.rank_lo, st.rank_hi, st.rank_count, st.excluded_descriptors, st.excluded_rows,
+        terminal_short, st.page_loads, st.page_bytes, st.total_col_bytes(),
+        int(st.broad_fallback), st.candidate_first_bytes, st.first_excluded_key_len,
+        srdir::hex_prefix(st.first_excluded_key).c_str(), st.last_included_key_len,
+        srdir::hex_prefix(st.last_included_key).c_str(), t1 - t0);
+    return 0;
+}
+#endif
+
 int main(int argc, char** argv) {
     const char* gate = std::getenv("PFP_LEXICAL_SUPERBAND");
     if (!gate || std::strcmp(gate, "1") != 0) {
         std::fprintf(stderr, "lexical_superband_lab refused: runtime gate PFP_LEXICAL_SUPERBAND=1 required\n");
         return 75;
     }
-    if (argc < 2) { std::fprintf(stderr, "usage: lexical_superband_lab manifest|view-oracle|emit-local|emit-global ...\n"); return 2; }
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    {
+        const char* sg = std::getenv("PFP_SHAPE_RADIX_DIRECTORY");
+        if (!sg || std::strcmp(sg, "1") != 0) {
+            std::fprintf(stderr, "lexical_superband_lab refused: runtime gate PFP_SHAPE_RADIX_DIRECTORY=1 required\n");
+            return 75;
+        }
+    }
+#endif
+    if (argc < 2) { std::fprintf(stderr, "usage: lexical_superband_lab manifest|view-oracle|emit-local|emit-global|select ...\n"); return 2; }
     const std::string cmd = argv[1];
     try {
         if (cmd == "manifest") return cmd_manifest(argc - 1, argv + 1);
         if (cmd == "view-oracle") return cmd_view_oracle(argc - 1, argv + 1);
         if (cmd == "emit-local") return cmd_emit_local(argc - 1, argv + 1);
         if (cmd == "emit-global") return cmd_emit_global(argc - 1, argv + 1);
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+        if (cmd == "select") return cmd_select(argc - 1, argv + 1);
+        if (cmd == "multi-select") return cmd_multi_select(argc - 1, argv + 1);
+#endif
         std::fprintf(stderr, "unknown command %s\n", cmd.c_str());
         return 2;
     } catch (const std::exception& e) {

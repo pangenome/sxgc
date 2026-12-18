@@ -12,10 +12,15 @@
 #endif
 
 #include "raw_rank_view64.hpp"
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+#include "shape_radix_directory.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <cinttypes>
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <cstring>
 #include <map>
 #include <string>
@@ -144,9 +149,13 @@ struct SuperbandView {
     std::vector<U> sel_plcp;                 // previous_lcp for selected ranks (rank 1 -> 0)
     std::vector<U> rmq;                      // segment tree over sel_plcp (same-group queries)
     U rmq_base = 0;
-    std::vector<U> head_bits;                // selected head bitset over global ranks
-    std::vector<U> head_ranks, head_ends;    // selected heads, aligned
+    std::vector<U> head_ranks;               // selected heads, sorted, aligned with types
     const char* const scratch_dir;
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    std::unique_ptr<srdir::Directory> dir;
+    srdir::SelectStats sel_stats_;
+    bool used_directory = false;
+#endif
     rawview::Stats stats;
     rawview::Stop stop;
     U local_control_bytes = 0, local_scratch_bytes = 0;
@@ -155,7 +164,9 @@ struct SuperbandView {
 
     SuperbandView(const std::string& raw_path, const std::string& cols,
                   const std::vector<uint8_t>& key_hi_, rawview::Stop guard,
-                  const char* scratch = nullptr)
+                  const char* scratch = nullptr,
+                  const std::string& dir_path = std::string(),
+                  bool boundary_probe = true)
         : key_hi(key_hi_), scratch_dir(scratch), stop(guard) {
         need(!key_hi.empty(), "superband key_hi must be nonempty");
         raw_map.open(raw_path, "superband raw input");
@@ -176,7 +187,18 @@ struct SuperbandView {
         vox = reinterpret_cast<const U*>(vocab_map.ptr);
         need(vox[0] == 8 * (k + 1) && vox[k] == vocab_bytes, "superband vocab extents");
         need(k && k <= m && m <= n, "superband geometry");
-        scan_manifest();
+        if (!dir_path.empty()) {
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+            scan_manifest_dir(cols, dir_path, boundary_probe);
+            used_directory = true;
+#else
+            (void)boundary_probe;
+            need(false, "shape radix directory selector requires PFP_SHAPE_RADIX_DIRECTORY");
+#endif
+        } else {
+            (void)boundary_probe;
+            scan_manifest();
+        }
         build_rank_maps();
         fill_stats();
     }
@@ -282,6 +304,193 @@ struct SuperbandView {
         mf.row0_b = vocab_pred(m, 0);
         need(types.size() <= k && mf.rank_count <= m, "superband selection extent");
     }
+
+#ifdef PFP_SHAPE_RADIX_DIRECTORY
+    // Exact W30 directory selector path: selection and type head-rank groups
+    // come from the shared shape<->radix directory; only selected types and
+    // shapes are visited.  No global vocab/refs rescan for narrow partitions.
+    void scan_manifest_dir(const std::string& cols, const std::string& dir_path,
+                           bool boundary_probe) {
+        srdir::Config cfg;
+        if (const char* c = std::getenv("PFP_SRDIR_CACHE_PAGES")) {
+            cfg.cache_pages = std::strtoull(c, nullptr, 10);
+        }
+        if (const char* c = std::getenv("PFP_SRDIR_CREDIT")) {
+            cfg.credit_set = true;
+            cfg.credit_bytes = std::strtoull(c, nullptr, 10);
+        }
+        dir = std::make_unique<srdir::Directory>(dir_path, cfg);
+        const auto& h = dir->header();
+        need(h.n == n && h.m == m && h.k == k, "superband directory geometry");
+        need(h.terminal_type < k, "superband directory terminal type");
+        terminal_type = h.terminal_type;
+        mf = Manifest{};
+        mf.n = n; mf.m = m; mf.k = k; mf.terminal_type = terminal_type;
+        mf.key_hi_hex = hex_prefix(key_hi, 128);
+        mf.key_lo_hex = "";
+        srdir::Selector sel(*dir, cols);
+        std::vector<uint8_t> lo;
+        auto sink = [&](U t, U off, U freq, U head, U head_end) {
+            need(head && head_end == head + freq && head_end - 1 <= m,
+                 "superband directory head group extent");
+            if (types.empty() || types.back().id != t) {
+                need(types.empty() || t > types.back().id, "superband directory type order");
+                TypeSel ts;
+                ts.id = t; ts.head = head; ts.freq = freq;
+                const U plen = vox[t + 1] - vox[t];
+                ts.payload_off = vox[t];
+                ts.word_len = plen;
+                ts.width = plen - (t == terminal_type ? 0 : 8);
+                need(ts.width && refs[3 * t + 1] == ts.width && refs[3 * t + 2] == freq,
+                     "superband directory refs parity");
+                ts.selected_offsets = 0;
+                types.push_back(ts);
+            } else {
+                need(types.back().head == head && types.back().freq == freq,
+                     "superband directory repeated head group");
+            }
+            need(off < types.back().width, "superband directory descriptor offset");
+            ++types.back().selected_offsets;
+        };
+        sel.run(lo, key_hi, sink, sel_stats_);
+        need(!types.empty(), "superband directory selected no types");
+        need(sel_stats_.descriptors > 0 && sel_stats_.excluded_descriptors > 0,
+             "superband directory interval needs both sides");
+        mf.descriptor_count = sel_stats_.descriptors;
+        mf.descriptor_rows = sel_stats_.rows;
+        mf.type_count = U(types.size());
+        mf.head_group_count = U(types.size());
+        mf.type_lo = ~U(0); mf.type_hi = 0;
+        mf.rank_lo = ~U(0); mf.rank_hi = 0; mf.rank_count = 0;
+        U selected_offsets = 0;
+        for (const auto& t : types) {
+            mf.type_lo = std::min(mf.type_lo, t.id);
+            mf.type_hi = std::max(mf.type_hi, t.id);
+            mf.rank_lo = std::min(mf.rank_lo, t.head);
+            mf.rank_hi = std::max(mf.rank_hi, t.head + t.freq - 1);
+            mf.rank_count += t.freq;
+            selected_offsets += t.selected_offsets;
+        }
+        need(mf.type_lo == sel_stats_.type_lo && mf.type_hi == sel_stats_.type_hi &&
+             mf.rank_lo == sel_stats_.rank_lo && mf.rank_hi == sel_stats_.rank_hi &&
+             mf.rank_count == sel_stats_.rank_count &&
+             selected_offsets == mf.descriptor_count,
+             "superband directory manifest parity");
+        mf.total_descriptors = h.descriptors;
+        mf.total_rows = n;
+        mf.excluded_descriptors = h.descriptors - mf.descriptor_count;
+        mf.excluded_rows = n - mf.descriptor_rows;
+        need(mf.excluded_descriptors == sel_stats_.excluded_descriptors &&
+             mf.excluded_rows == sel_stats_.excluded_rows,
+             "superband directory excluded parity");
+        need(mf.descriptor_count + mf.excluded_descriptors == mf.total_descriptors,
+             "superband directory descriptor partition");
+        U cdesc = 0, crows = 0;
+        for (unsigned b = 0; b < 256; ++b) {
+            mf.radix_descriptors[b] = dir->first(b).desc;
+            mf.radix_rows[b] = dir->first(b).rows;
+            cdesc += mf.radix_descriptors[b];
+            crows += mf.radix_rows[b];
+        }
+        need(cdesc == mf.total_descriptors && crows == n, "superband directory census partition");
+        need(sel_stats_.last_included_key_len > 0, "superband directory last included key");
+        mf.last_included_key = sel_stats_.last_included_key;
+        mf.last_included_type = sel_stats_.last_included_type;
+        mf.last_included_off = sel_stats_.last_included_off;
+        if (boundary_probe) {
+            probe_first_excluded();
+            if (sel_stats_.first_excluded_key_len > 0) {
+                need(key_cmp(mf.first_excluded_key.data(), U(mf.first_excluded_key.size()),
+                             sel_stats_.first_excluded_key.data(),
+                             U(sel_stats_.first_excluded_key.size())) <= 0,
+                     "superband boundary probe exceeds observed first excluded key");
+            }
+        } else if (sel_stats_.first_excluded_key_len > 0) {
+            mf.first_excluded_key = sel_stats_.first_excluded_key;
+            mf.first_excluded_type = sel_stats_.first_excluded_type;
+            mf.first_excluded_off = sel_stats_.first_excluded_off;
+        }
+        if (!mf.first_excluded_key.empty()) {
+            need(key_cmp(mf.last_included_key.data(), U(mf.last_included_key.size()),
+                         mf.first_excluded_key.data(), U(mf.first_excluded_key.size())) < 0,
+                 "superband directory key boundary is not closed");
+        } else {
+            need(!boundary_probe, "superband directory missing boundary witness");
+        }
+        mf.closure_ok = true;
+        mf.equal_split = false;
+        mf.excluded_rows = mf.total_rows - mf.descriptor_rows;
+        mf.row_base = 0; mf.run_base = 0;
+        mf.rows = mf.descriptor_rows + 1;
+        mf.row0_p = n; mf.row0_h = 0;
+        mf.row0_b = vocab_pred(m, 0);
+        need(mf.radix_rows[h.end_pred_byte] >= 1, "superband directory terminal end byte");
+    }
+
+    // Minimum excluded complete finite key at or above key_hi, for the manifest
+    // boundary contract, using the directory census to pick the boundary
+    // first/second byte and one sequential vocab payload scan for its shape.
+    void probe_first_excluded() {
+        const auto& h = dir->header();
+        unsigned h0 = key_hi.empty() ? 0 : key_hi[0];
+        unsigned b0 = 256;
+        if (key_hi.size() <= 1) {
+            for (unsigned b = h0; b < 256; ++b)
+                if (dir->first(b).desc) { b0 = b; break; }
+        } else {
+            for (unsigned b = h0 + 1; b < 256; ++b)
+                if (dir->first(b).desc) { b0 = b; break; }
+        }
+        need(b0 < 256, "superband boundary probe first byte");
+        U best_type = ~U(0), best_off = 0, best_len = 0;
+        const uint8_t* best_p = nullptr;
+        auto consider = [&](U t, U off, const uint8_t* kp, U klen) {
+            if (!key_hi.empty() &&
+                key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) < 0) return;
+            if (best_type == ~U(0) ||
+                key_cmp(kp, klen, best_p, best_len) < 0) {
+                best_type = t; best_off = off; best_p = kp; best_len = klen;
+            }
+        };
+        const srdir::FirstNode& node = dir->first(b0);
+        if (b0 == h.end_pred_byte && h.short_key_desc > 0) {
+            const uint8_t* kp = vocab + vox[terminal_type + 1] - 1;
+            consider(terminal_type, h.terminal_width - 1, kp, 1);
+        } else {
+            need(node.pair_count > 0, "superband boundary probe child");
+            const srdir::ChildEntry ce = dir->child_entry(node.pair_first);
+            need((ce.key >> 8) == b0 && ce.desc > 0, "superband boundary probe child key");
+            const unsigned b2 = unsigned(ce.key & 255);
+            const uint8_t* base = vocab + vox[0];
+            const U total = vocab_bytes - vox[0];
+            U cur = 0;
+            const uint8_t* p = base;
+            const uint8_t* e = base + total;
+            while (p + 1 < e) {
+                const void* hit = std::memchr(p, int(b0), size_t(e - p - 1));
+                if (!hit) break;
+                const uint8_t* q = static_cast<const uint8_t*>(hit);
+                if (q[1] == uint8_t(b2)) {
+                    const U foff = U(q - vocab);
+                    while (cur + 1 < k && vox[cur + 1] <= foff) ++cur;
+                    need(vox[cur] <= foff && foff < vox[cur + 1], "superband boundary probe owner");
+                    const U plen = vox[cur + 1] - vox[cur];
+                    const U width = plen - (cur == terminal_type ? 0 : 8);
+                    const U off = foff - vox[cur];
+                    if (off < width) consider(cur, off, q, plen - off);
+                }
+                p = q + 1;
+            }
+        }
+        need(best_type != ~U(0), "superband boundary probe no excluded key");
+        mf.first_excluded_key.assign(best_p, best_p + best_len);
+        mf.first_excluded_type = best_type;
+        mf.first_excluded_off = best_off;
+    }
+
+    const srdir::SelectStats& select_stats() const { return sel_stats_; }
+    bool directory_used() const { return used_directory; }
+#endif
 
     U ordinal_of(U rank) const {
         const auto it = lookup(rank);
@@ -405,8 +614,7 @@ struct SuperbandView {
             ranks[i] = rec;
         }
         // Selected-rank flags, type/group coordinates, and local PLCP.
-        head_bits.assign(size_t(divup(m, 64)), 0);
-        head_ranks.clear(); head_ends.clear();
+        head_ranks.clear();
         size_t ti = 0;
         for (size_t i = 0; i < ranks.size(); ++i) {
             RankRec& rec = ranks[i];
@@ -421,9 +629,8 @@ struct SuperbandView {
         }
         for (size_t i = 0; i < types.size(); ++i) {
             const U h = types[i].head;
-            head_bits[size_t((h - 1) / 64)] |= U(1) << ((h - 1) % 64);
+            need(head_ranks.empty() || head_ranks.back() < h, "superband head order");
             head_ranks.push_back(h);
-            head_ends.push_back(h + types[i].freq);
         }
         // Select ranks are already sorted; assign their local indices.
         size_t si = 0;
@@ -453,7 +660,7 @@ struct SuperbandView {
     }
     U narrow_bytes() const { return sizeof(*this) + Big(types.capacity()) * sizeof(TypeSel)
         + Big(ranks.capacity()) * sizeof(RankRec) + Big(sel_ranks.capacity() + sel_plcp.capacity() + rmq.capacity()) * sizeof(U)
-        + Big(head_bits.capacity() + head_ranks.capacity() + head_ends.capacity()) * sizeof(U); }
+        + Big(head_ranks.capacity()) * sizeof(U); }
     void fill_stats() {
         stats.owned = mf.descriptor_count;
         stats.groups = mf.type_count;
@@ -536,9 +743,27 @@ struct SuperbandView {
         return vocab_pred(j, stride - left);
     }
     uint16_t end_predecessor() const { return vocab_pred(m, 0); }
+    // Sparse local page universe: the local Route allocates base pages only
+    // for selected heads, preserving their global rank values.
+    static constexpr bool sparse_rank_pages = true;
+    // Selected heads in (lo,hi] in ascending rank order; O(log types + heads)
+    // rather than a scan over the global rank universe.
+    template <class F>
+    void for_heads(U lo, U hi, F&& visit) const {
+        auto it = std::upper_bound(head_ranks.begin(), head_ranks.end(), lo);
+        size_t i = size_t(it - head_ranks.begin());
+        for (; i < head_ranks.size() && head_ranks[i] <= hi; ++i) {
+            const U r = head_ranks[i];
+            auto w = word(r);
+            const U owned = w.len - (w.next ? 8 : 0);
+            need(owned, "superband empty representative");
+            visit(r, w, owned);
+        }
+    }
     bool is_head(U r) const {
         if (!r || r > m) return false;
-        return (head_bits[size_t((r - 1) / 64)] >> ((r - 1) % 64)) & 1;
+        auto it = std::lower_bound(head_ranks.begin(), head_ranks.end(), r);
+        return it != head_ranks.end() && *it == r;
     }
     U after_head(U r) const {
         const RankRec* rec = lookup(r);
