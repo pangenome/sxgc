@@ -1,0 +1,47 @@
+# W26 commands (base main e1d3476595aaa79932940c2df393394300d94bab, worktree only)
+
+# Fresh 4-gate build (target dir /tmp/w26-target-gated)
+CARGO_TARGET_DIR=/tmp/w26-target-gated \
+  XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 XSA_BUILD_PARALLEL_ROUTE_REFINE=1 \
+  XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 XSA_BUILD_PAGED_ROUTE_DIRECTORY=1 \
+  /usr/bin/time -v -o /tmp/w26/build-gated.time.txt \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+
+# Identity / bundle verification (49 manifest entries, 0 mismatches)
+/tmp/w26-target-gated/release/xsa version --json
+sha256sum /tmp/w26-target-gated/release/xsa
+python3 (verify every entry in ~/.cache/xsa/7a4ae1af.../MANIFEST.sha256) -> identity/bundle-verify-gated.txt
+
+# Fresh 100 GB plan-only 1 GiB arm
+P=/mnt/nvme1n1/erikg/w26/plan100g-1g
+mkdir -p "$P/logs"
+cat > "$P/logs/command.sh" (logs/command.sh):
+  export PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1
+  exec python3 -B gates/pfp_plan_ladder.py \
+    --xsa /tmp/w26-target-gated/release/xsa \
+    --raw /mnt/nvme2n1/erikg/pile-head100.txt \
+    --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+    --columns /mnt/nvme2n1/erikg/m5-100g/columns \
+    --outdir "$P" --label plan100g-paged --groups 512 --workers 64 --lanes 64 \
+    --target 100000000 --grants 1G --cpus 0-63 --sample 15
+# recorded load/free/concurrent/start-utc, launched setsid nohup, 60 s host sampler
+# end captured: end-utc, load-end, concurrent-end, free-after, work du
+
+# Plan parity and receipt metrics
+python3 scripts/check_plan.py \
+  --plan "$P/plan100g-paged-g1G/work/range-fragment/range-plan.txt" \
+  --outdir diffs
+cmp /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt \
+    "$P/plan100g-paged-g1G/work/range-fragment/range-plan.txt"  # cmp_rc=0
+python3 scripts/build_metrics.py \
+  --arm "$P/plan100g-paged-g1G" --logs "$P/logs" --outdir metrics
+python3 scripts/capacity_estimate.py
+
+# Log assertions
+grep -c "^RANGE_FRAG_ROUTE_BUILD" logs/stages.stderr                 # 1
+grep -cE "PFP_ROUTE_PARALLEL_FALLBACK|PFP_ROUTE_REFINE_REFUSED|PFP_ROUTE_DIRECTORY_REFUSED" logs/stages.stderr  # 0
+grep -c "PFP_ROUTE_CONSTRUCTION" logs/stages.stderr                  # 0
+grep -c "construction_window" logs/stages.stderr                     # 0
+grep -c "^PFP_ROWS_FLOOR phase=route" logs/stages.stderr             # 44
+grep -c "^PFP_ROWS_FLOOR phase=emit" logs/stages.stderr              # 1
+sha256sum logs/range-plan.txt                                        # dfdc4285... (M5 exact)
