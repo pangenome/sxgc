@@ -1,0 +1,4 @@
++ g++ -O2 -std=c++20 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -I xsa/runtime xsa/tests/paged_construction_route_test.cpp -o /tmp/w46-cons-test-nomacro
++ /tmp/w46-cons-test-nomacro
+PAGED_CONSTRUCTION_TEST_PASS bands=347 pages=6 checks=ok failures=0
+rc=0

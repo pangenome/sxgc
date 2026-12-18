@@ -19,6 +19,7 @@ namespace finiteemit { struct SharedPlanData; }
 #include <unistd.h>
 #endif
 #include "finite_route_bits.hpp"
+#include "wide_lane_accounting.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
 // A tuple of seven-digit u64 words, most significant word first. All words
