@@ -136,7 +136,7 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 39. **W34 W29+W32 integration (private gated prototype).** Merged the W32 multi-band/directory/sparse-rank branch into main carrying W29: combined `SuperbandView` constructor supports prefix/middle `key_lo`/`key_hi`, incoming boundary/carry, `build_maps`, optional `dir_path`/`boundary_probe`; directory selection populates manifest v2 boundary/edge/carry fields exactly (left/right excluded split, observed or probed first/last excluded keys and groups) and scan fallback matches byte-for-byte; combined integration gate verifies W29 middle carry/stitch through the directory selector as well as W28/W29/W32 100 MB gates. Receipt `lexical-superband-w32-w29-integration/`.
 
-**Active overnight lanes:** W33 full-corpus multi-superband partition/carry/stitch assembly prototype. Next: exact multi-superband container assembly/carry, persistent bounded occurrence-rank metadata cache across slices, full gated 100 GB product gate (detached), repair cap policy, page locality, Pile qualification before any default activation.
+**Active overnight lanes:** W33 full-corpus multi-superband partition/carry/stitch assembly prototype; W35 bounded cached occurrence-rank metadata across superband slices; W37 full 100 GB combined product gate (detached, all gates) + updated one-day math. Next: exact multi-superband container assembly/carry, repair cap policy, page locality, Pile qualification before any default activation.
 
 ## Acceptance invariant
 
