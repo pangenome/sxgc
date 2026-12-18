@@ -1,0 +1,20 @@
+    PID USER     %CPU %MEM COMMAND         COMMAND
+3173688 erikg    1000  0.0 ps              ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu
+3173682 erikg    50.0  0.0 bash            /bin/bash -c set -euo pipefail P=/mnt/nvme1n1/erikg/w26/plan100g-1g kill $(cat "$P/logs/sampler.pid") 2>/dev/null || true A=$P/plan100g-paged-g1G date -u +%Y-%m-%dT%H:%M:%SZ | tee "$P/logs/end-utc.txt" cat /proc/loadavg | tee "$P/logs/load-end.txt" ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu | head -20 > "$P/logs/concurrent-end.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee "$P/logs/free-after.txt" du -sb "$A/work/range-fragment" > "$P/logs/work-du-bytes.txt" 2>/dev/null || true ls -la "$A/work/range-fragment" 2>/dev/null sha256sum "$A/work/range-fragment/range-plan.txt" | tee "$P/logs/plan-sha256.txt" cat "$A/time.txt" | grep -E "Elapsed|Maximum resident|User time|System time|File system inputs|File system outputs|Minor|Major" ls -la "$A/work/range-fragment/"
+ 993400 erikg    10.6  0.0 pi              pi
+ 437443 root     10.1  0.6 mfsmount        mfsmount (mounted on: /moosefs)
+1085614 erikg     9.2  0.2 pi              pi
+   1581 root      6.3  0.0 kcompactd1      [kcompactd1]
+2279804 erikg     6.2  0.1 pi              pi
+   1580 root      5.4  0.0 kcompactd0      [kcompactd0]
+2444656 erikg     5.3  0.0 pi              pi
+3681639 erikg     4.7  0.0 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450 erikg     4.6  0.1 pi              pi
+3858371 erikg     3.8  0.1 pi              pi
+3896864 erikg     3.0  0.0 pi              pi
+3160772 erikg     3.0  0.0 pi              pi
+3048668 erikg     2.8  0.0 pi              pi
+3093622 erikg     2.1  0.0 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-aca4fd93-fa8b-4483-9b44-b9c95d4590dd.json
+3102652 root      1.8  0.0 kworker/u528:2- [kworker/u528:2-flush-259:0]
+2844983 root      1.4  0.0 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638 root      1.1  0.0 kswapd0         [kswapd0]

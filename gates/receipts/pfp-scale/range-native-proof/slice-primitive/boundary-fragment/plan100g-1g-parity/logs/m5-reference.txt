@@ -1,0 +1,18 @@
+M5 100 GB full-run reference command (/mnt/nvme1n1/erikg/m5/100g-w64-L64/command.txt):
+taskset -c 0-63 /usr/bin/time -v -o /mnt/nvme1n1/erikg/m5/100g-w64-L64/time.txt xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/m5-100g/columns --range-native-work /mnt/nvme1n1/erikg/m5/100g-w64-L64/work --range-native-fragments --range-native-groups 512 --range-native-workers 64 --range-native-expand-lanes 64 --range-native-target 100000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha 312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542 --expected-size 69146841904 -o /mnt/nvme1n1/erikg/m5/100g-w64-L64/out/index
+
+M5 plan SHAs from accepted M5 full-run work journal:
+"basis_plan_sha256": "dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8"
+M5 evidence range-plan.txt sha256:
+dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8  /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+50390 /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+
+M5 full-run GNU time:
+	User time (seconds): 748531.54
+	System time (seconds): 34429.39
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:49:43
+	Maximum resident set size (kbytes): 255066504
+	File system inputs: 2812934848
+	File system outputs: 5187413368
+
+W26 accepted M5 artifacts were not overwritten or deleted; the W26 arm used fresh work under /mnt/nvme1n1/erikg/w26/plan100g-1g.

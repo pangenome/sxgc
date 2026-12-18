@@ -1,0 +1,25 @@
+== plan parity ==
+dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8  gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-parity/logs/range-plan.txt
+cmp_rc=0
+stat:
+50390 gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-parity/logs/range-plan.txt
+50390 /mnt/nvme1n1/erikg/m5/100g-w64-L64/evidence/range-plan.txt
+== log assertions ==
+route_build_lines=1
+refusal_or_fallback_lines=0
+construction_lines=0
+construction_window_fields=0
+rows_floor_route_lines=44
+rows_floor_emit_lines=1
+stages_lines=132
+== journal ==
+{'format': 'xsa-range-fragment-v4', 'state': 'plan', 'ranges': 512, 'tail_contract': 'xsa-range-tail-v2', 'writer_mode': 'chi-only', 'plan': {'bytes': 50390, 'path': '/mnt/nvme1n1/erikg/w26/plan100g-1g/plan100g-paged-g1G/work/range-fragment/range-plan.txt', 'sha256': 'dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8'}}
+== metrics ==
+{'rc': 0, 'plan_sha256': 'dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8', 'plan_bytes': 50390, 'slots_final': '18191360', 'target_effective': '13682832', 'final_bands': '12372', 'max_depth': '619', 'depth_passes': '618', 'refined_offsets': '192390850170', 'posting_peak': '166727927280', 'route_build_wall_s': '7720.537133', 'wall_s': 8047.9926014384255, 'maxrss_kib': 213919672, 'construction_applicable': False, 'construction_lines': [], 'paged_digest': '80d9053560aa03f1'}
+== capacity estimate ==
+{'100g_total_gb': [633.0534298378055, 656.0233555770001], 'pile_total_tb': [8.505674067386929, 8.806100023122426], 'one_day_budget_s': 6605.95912562791, 'w26_plan_x_budget': 1.2182928244614968}
+== identity ==
+xsa version=0.1.0 git=e1d3476595aaa79932940c2df393394300d94bab source_sha256=f36904b6b7b364db087193c09b743d7eab159c76d380749c5ac13c2b430e42da bundle=7a4ae1af759d3091b16a8135fbdcafe486ee2abf5483ff44abc7bd427745f252 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present stage_hash_count=12
+/tmp/w26-target-gated/release/xsa: OK
+files_checked 49
+mismatches []

@@ -1,0 +1,61 @@
+{
+  "format": "xsa-range-fragment-v4",
+  "group_log": {
+    "format": "xsa-range-fragment-group-log-v1",
+    "path": "/mnt/nvme1n1/erikg/w26/plan100g-1g/plan100g-paged-g1G/work/range-fragment/groups.ndjson"
+  },
+  "identity": {
+    "cap": 1073741824,
+    "columns": {
+      "histogram": {
+        "bytes": 2048,
+        "path": "/mnt/nvme2n1/erikg/m5-100g/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      },
+      "inverse": {
+        "bytes": 25450675904,
+        "path": "/mnt/nvme2n1/erikg/m5-100g/columns/inverse",
+        "sha256": "796e3cb24ce9586fb90995ace4b42f0b89d35298ebe09e1eef901022b47b03fe"
+      },
+      "parse.u64": {
+        "bytes": 25450675904,
+        "path": "/mnt/nvme2n1/erikg/m5-100g/columns/parse.u64",
+        "sha256": "d122a5dbc585b9aa8d70ef8a9b9dd429b9fe2e1c6e1e12fe110e3d1747b6d50e"
+      },
+      "phrases.ref": {
+        "bytes": 49501774200,
+        "path": "/mnt/nvme2n1/erikg/m5-100g/columns/phrases.ref",
+        "sha256": "eb302b3588e8e8dd59ddbec3a2eee0794561d57415ce6913a460abc576ba4576"
+      },
+      "vocab": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme2n1/erikg/m5-100g/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      }
+    },
+    "grant": 1073741824,
+    "groups": 512,
+    "lanes": 64,
+    "map_seps": {
+      "bytes": 66494092,
+      "path": "/mnt/nvme2n1/erikg/pilemap100/seps.bin",
+      "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+    },
+    "raw": {
+      "bytes": 100000000000,
+      "path": "/mnt/nvme2n1/erikg/pile-head100.txt",
+      "sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd"
+    },
+    "target": 100000000,
+    "workers": 64
+  },
+  "plan": {
+    "bytes": 50390,
+    "path": "/mnt/nvme1n1/erikg/w26/plan100g-1g/plan100g-paged-g1G/work/range-fragment/range-plan.txt",
+    "sha256": "dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8"
+  },
+  "ranges": 512,
+  "state": "plan",
+  "tail_contract": "xsa-range-tail-v2",
+  "writer_mode": "chi-only"
+}
