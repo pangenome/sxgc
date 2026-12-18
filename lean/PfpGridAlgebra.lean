@@ -304,6 +304,15 @@ theorem grid_flatten_jobs (jobs : List (List Nat)) :
     simp only [List.flatten_cons, List.map_cons, foldJobs]
     rw [grid_append, ih]
 
+/-- Fused W40 work accounting: one descriptor order per job instead of one per
+pass.  The fused pass expands the same ordered job rows once and derives both
+the exact grid and the replay stream, so its order count is one job-list pass. -/
+def orderWork (passes jobs : Nat) : Nat := passes * jobs
+
+theorem fused_order_once_work (jobs : Nat) :
+    orderWork 1 jobs = orderWork 2 jobs - jobs := by
+  simp [orderWork, Nat.two_mul, Nat.add_sub_cancel]
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -337,4 +346,5 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.stride_partition
 #print axioms PfpGridAlgebra.foldJobs_append
 #print axioms PfpGridAlgebra.grid_flatten_jobs
+#print axioms PfpGridAlgebra.fused_order_once_work
 #print axioms PfpGridAlgebra.continued_demo

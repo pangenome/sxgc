@@ -3976,6 +3976,120 @@ static LocalWireSummary local_wire_from_grid(one_expansion::DerivedWires& d,
     return ws;
 }
 
+// W40 fused oversized-range prototype (single whole range with a known cold
+// carry): order each job once into the bounded per-job lane arena, feed the
+// exact descriptor grid and expand the same ordered slots into the replay
+// writer.  The derived LocalWireSummary is still the Wires/carry source; the
+// two-pass schedule remains the default and the fallback for every geometry
+// whose carry/boundary state is not known before the pass.
+struct FusedOversizeEmit {
+    const one_expansion::Cert* cert = nullptr;
+    one_expansion::GridRange grid;
+    one_expansion::OrderCacheStats order;
+    LocalWireSummary summary;
+    SliceWork work;
+    u64 expected_runs = 0;
+    bool primary = false;
+};
+
+static bool fused_oversize_range_supported(const rn::LaneEngine& le,
+                                           const RangePlan& rp) {
+    if (rp.row_base != 0 || rp.start_open || rp.end_open) return false;
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto& job = le.emit->plan.jobs[j];
+        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+        if (job.exact || lo != 0 || hi != job.rows || job.d == 0 ||
+            job.d > le.arena.size() || job.d > le.sort_tmp.size())
+            return false;
+    }
+    return true;
+}
+
+template<class E, class Sink>
+static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
+        rawview::View& view, const rangesummary::CodeMap& codes, const RangePlan& rp,
+        const one_expansion::Cert* oe_cert, Sink& sink, bool sideband,
+        u64& jobs, u64& rows, FusedOversizeEmit& fused) {
+    check(base != nullptr, "fused oversized range requires a lane engine");
+    const bool cache_available = eng.emit->pair && eng.emit->payload <= 56;
+    one_expansion::GridAccum acc(view, codes, *eng.emit, oe_cert,
+                                 cache_available, cache_available, fused.grid);
+    if (rp.row_base == 0) {
+        const uint16_t end_pred = view.end_predecessor();
+        acc.init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
+        finiteemit::Row sentinel = finiteemit::row(n, 0, end_pred);
+        sink.put(sentinel);
+    }
+    finiteemit::Span prev = rp.prev_in;
+    u64 nrows = rp.row_base == 0 ? 1 : 0;
+    u64 njobs = 0;
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto job = eng.emit->plan.jobs[j];
+        finiteemit::Counts c_ord, c_exp;
+        const double ord0 = now_s();
+        one_expansion::order_cached(*eng.emit, j, job, eng.arena.data(),
+                                    eng.sort_tmp.data(), c_ord, cache_available,
+                                    fused.order);
+        const double ord1 = now_s();
+        const u64 known = std::max<u64>(eng.emit->skip(job.band), job.depth);
+        const double grid0 = now_s();
+        acc.process_job(job, eng.arena.data(), job.d, known, prev);
+        fused.grid.grid_cpu += now_s() - grid0;
+        const double exp0 = now_s();
+        ForwardRows<Sink> fsink{sink};
+        if (sideband)
+            eng.emit->template expand<0>(j, job, eng.arena.data(), prev,
+                                         eng.marks.at(0), fsink, c_exp, job.d);
+        else
+            eng.emit->template expand<1>(j, job, eng.arena.data(), prev,
+                                         eng.marks.at(0), fsink, c_exp, job.d);
+        const double exp1 = now_s();
+        fused.work.order_calls += 1;
+        fused.work.order_desc += c_ord.loaded;
+        fused.work.order_s += ord1 - ord0;
+        fused.work.expand_rows += c_exp.rows;
+        fused.work.expand_s += exp1 - exp0;
+        check(c_exp.rows == job.rows, "fused oversized replay row count");
+        nrows += job.rows;
+        ++njobs;
+        check(job.d > 0, "empty ordinary job");
+        prev = eng.emit->span(eng.arena[job.d - 1]);
+    }
+    check(nrows == rp.rows, "fused oversized range row coverage");
+    acc.finish();
+    fused.grid.order = fused.order;
+    fused.grid.c.sampled_tail_position_reads = 0;
+    check(fused.grid.supported, "fused oversized grid unsupported after prefilter");
+    LocalWireSummary derived = local_wire_from_grid(acc.derived(), fused.grid);
+    check(fused.grid.rows == derived.rows && fused.grid.runs == derived.local_runs,
+          "fused grid rows/runs differ from derived Wires summary");
+    check(fused.grid.count == derived.count && fused.grid.bytes == derived.bytes,
+          "fused grid m12/m13 seeds differ from derived Wires summary");
+    check(fused.grid.first_code == derived.first.code && fused.grid.first_len == derived.first.len &&
+          fused.grid.last_code == derived.last.code && fused.grid.last_len == derived.last.len,
+          "fused grid first/last run differs from derived Wires summary");
+    const char* ov = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
+    if (ov && std::string(ov) == "1") {
+        if constexpr (std::is_same_v<E, rn::LaneEngine>) {
+            LocalWireSummary reference = scan_local_lane(eng, n, view, codes, rp);
+            check_local_wire_equal(derived, reference, "fused grid vs Wires expansion");
+            fused.work.add(reference.slice);
+        } else {
+            check(false, "ONE_EXPANSION_VERIFY_WIRES requires a lane engine");
+        }
+    }
+    fused.primary = true;
+    fused.grid.primary_wires = true;
+    fused.expected_runs = derived.local_runs - (rp.end_open ? 1 : 0);
+    derived.oe_grid = std::move(fused.grid);
+    derived.oe_grid.enabled = true;
+    derived.slice = fused.work;
+    fused.summary = std::move(derived);
+    jobs = njobs;
+    rows = nrows;
+}
+
 // Oversized/two-pass ranges: order each whole job into the lane's bounded
 // per-job slot arena (offset 0, reused for the next job so no range slots are
 // retained across jobs) and accumulate the exact descriptor grid in ascending
@@ -5237,7 +5351,11 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                       u64 corpus_n,
                                       const std::vector<u64>* retained_offsets = nullptr,
                                       const RepairLedger* ledger = nullptr,
-                                      RepairLedgerMode ledger_mode = RepairLedgerMode::Off) {
+                                      RepairLedgerMode ledger_mode = RepairLedgerMode::Off
+#ifdef ONE_EXPANSION_PROTOTYPE
+                                      , FusedOversizeEmit* fused = nullptr
+#endif
+                                      ) {
     const double begin = now_s();
     EmitRangeResult res;
     FragEncoder enc(range_id, rp.row_base, rp.rows, in, ccodes, sa_stride);
@@ -5333,6 +5451,14 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                   std::ref(tail_error));
     u64 jobs = 0, rows = 0;
     const bool side = full_mode && row_sideband_enabled();
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (fused) {
+        check(base != nullptr, "fused oversized range requires a lane engine");
+        scan_fused_oversize_range(eng, base, base->n, *base->view, codes, rp,
+                                  fused->cert, sink, side, jobs, rows, *fused);
+        res.slice = fused->work;
+    } else
+#endif
     if constexpr (std::is_same_v<E, rn::Engine>) {
         check(retained_offsets == nullptr, "retained slots need a lane engine");
         scan_range_rows(eng, rp, rp.prev_in, sink, jobs, rows, &res.slice, side);
@@ -5344,11 +5470,16 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     }
     sink.close_tees();
     Frag f = enc.finish(!rp.end_open);
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const u64 want_runs = fused ? fused->expected_runs : rp.runs;
+#else
+    const u64 want_runs = rp.runs;
+#endif
     if (rp.end_open) {
         check(f.h.open_flag && f.h.open_start_row + f.h.open_len == rp.row_end &&
-              f.h.runs_closed == rp.runs, "continued range fragment open state");
+              f.h.runs_closed == want_runs, "continued range fragment open state");
     } else {
-        check(!f.h.open_flag && f.h.runs_closed == rp.runs,
+        check(!f.h.open_flag && f.h.runs_closed == want_runs,
               "fresh range fragment run/open state");
     }
     if (full_mode) {
@@ -6492,7 +6623,13 @@ static std::vector<bool> wires_and_replay_with_engine(
     const u64 K = p.ranges;
     std::vector<u8> prod(static_cast<size_t>(K), 0);
     const u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, K));
-    if (nlanes <= 1) {
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool fused_single = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
+        one_expansion::env_enabled("ONE_EXPANSION_FUSED_OVERSIZE") && K == 1;
+#else
+    const bool fused_single = false;
+#endif
+    if (nlanes <= 1 && !fused_single) {
         // Single-lane geometry is the sequential carry chain already covered by
         // the original path; keep it unchanged.
         wires_with_engine(e, cols, workers, grant, cap, lanes, p, workdir, ranges_path);
@@ -6618,16 +6755,36 @@ static std::vector<bool> wires_and_replay_with_engine(
                         const u64 g = oversize_ids[i];
                         const double ts = now_s();
 #ifdef ONE_EXPANSION_PROTOTYPE
-                        scans[size_t(g)] = scan_local_lane_oversize(*lane[t], e.n, *e.view, codes,
-                                                                    ranges[size_t(g)], oe_cert.get());
+                        if (fused_single && g == 0 && oe_cert &&
+                            fused_oversize_range_supported(*lane[t], ranges[size_t(g)])) {
+                            FusedOversizeEmit fo;
+                            fo.cert = oe_cert.get();
+                            EmitRangeResult res = emit_range_one(*lane[t], &e, codes, ccodes,
+                                sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
+                                carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
+                                codes.n, nullptr, &composer.ledger, ledger_mode, &fo);
+                            res.frag.write(workdir + "/fragments/frag." + num(g));
+                            scans[size_t(g)] = std::move(fo.summary);
+                            prod[size_t(g)] = 1;
+                            std::fprintf(stderr,
+                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f fused=1\n",
+                                (unsigned long long)g, (unsigned long long)res.rows,
+                                (unsigned long long)res.chi_bytes,
+                                (unsigned long long)res.tail_bytes,
+                                (unsigned long long)res.group_bytes, res.wall, now_s());
+                        } else {
+                            scans[size_t(g)] = scan_local_lane_oversize(*lane[t], e.n, *e.view, codes,
+                                                                        ranges[size_t(g)], oe_cert.get());
+                        }
 #else
                         scans[size_t(g)] = scan_local_lane(*lane[t], e.n, *e.view, codes, ranges[size_t(g)]);
 #endif
                         lane_work[t].add(scans[size_t(g)].slice);
                         std::fprintf(stderr,
-                            "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0 load=%llu\n",
+                            "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f retained=0 load=%llu fused=%d\n",
                             (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
-                            now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
+                            now_s() - ts, now_s(), (unsigned long long)load[size_t(g)],
+                            int(prod[size_t(g)]));
                         scanned[size_t(g)] = 1;
                         ++lane_oversize[t];
                     }

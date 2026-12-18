@@ -1,0 +1,5 @@
+RANGE_FRAG_PLAN path=/tmp/w40/1g-k1-fused/work/range-fragment/range-plan.txt sha256=782b2475448fa24994cebcd23baa065d8b5b349913f6304de9e776d3ffe4ce16
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=2828.159323 helper_exit_s=2831.090887 helper_exit_wait_s=0.537757
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/1
+RANGE_FRAG_ASSEMBLE_HASH bytes=846903896 assemble_wall_s=10.790826 hash_wall_s=0.678689
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=2828.159323 helper_exit_s=2831.090887 helper_exit_wait_s=0.537757 group_hash_wall_s=0.565080 group_commit_wall_s=0.001490 group_verify_wall_s=0.000000 group_hash_workers=4 group_hash_batches=1 group_hash_files=4 group_hash_bytes=1045450897 journal_writes=6 journal_bytes=17625 journal_json_writes=5 journal_json_bytes=16639 group_log_writes=1 group_log_bytes=986 fold_wall_s=4.762062 assemble_wall_s=10.790826 hash_wall_s=0.678689 post_helper_tail_s=16.867257 total_wall_s=2847.958145

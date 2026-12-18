@@ -1,0 +1,52 @@
+{
+  "lane": "W40",
+  "base": "fb71e3b5",
+  "prototype": "fused single cold-carry oversized range (order once: grid + replay writer)",
+  "default_activation": "NO-GO",
+  "gates": {
+    "100m_k1_fused": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 211.25,
+      "default_wall_s": 287.88,
+      "order_calls": 146,
+      "order_calls_two_pass": 292,
+      "order_desc": 95434516,
+      "expand_rows": 100000503,
+      "grid_primary": 1,
+      "chi_byte_identical": true,
+      "verify_wires_exact": true
+    },
+    "1g_k1_fused": {
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "size": 846903896,
+      "wall_s": 2847.96,
+      "order_calls": 142,
+      "order_desc": 938179281,
+      "expand_rows": 1000000665,
+      "grid_primary": 1
+    },
+    "10g_w17_plan": {
+      "plan_sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e",
+      "plan_bytes": 5926,
+      "jobs": 297,
+      "ranges": 64,
+      "exact_match": true
+    },
+    "default_binary_100m_g16": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "gated_lines": 0
+    }
+  },
+  "w37_100g_projection": {
+    "wires_run_wall_s": 11429.7,
+    "duplicate_order_desc_removed": 84966237833,
+    "fused_work_ratio": 1.36,
+    "projected_wires_run_wall_s": 8400,
+    "projected_total_wall_s": 12040,
+    "one_day_budget_s": 6606,
+    "projected_budget_ratio": 1.82,
+    "one_day_reached": false
+  }
+}
