@@ -321,6 +321,14 @@ orders every descriptor twice. -/
 theorem fused_multirange_order_once_work (K jobs_per : Nat) :
     orderWork 1 (K * jobs_per) = orderWork 2 (K * jobs_per) - K * jobs_per :=
   fused_order_once_work (K * jobs_per)
+/-- Fused W41 row-derived Wires: the six summary fields observed from the one
+row expansion are exactly the descriptor-grid fields folded per job, so
+reading Wires from the row stream drops the grid pass without changing any
+summary field. -/
+theorem fused_row_wires_matches_grid (jobs : List (List Nat)) :
+    project jobs.flatten = (foldJobs (jobs.map grid)).val := by
+  rw [← grid_flatten_jobs]
+  rfl
 
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
@@ -357,4 +365,5 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.grid_flatten_jobs
 #print axioms PfpGridAlgebra.fused_order_once_work
 #print axioms PfpGridAlgebra.fused_multirange_order_once_work
+#print axioms PfpGridAlgebra.fused_row_wires_matches_grid
 #print axioms PfpGridAlgebra.continued_demo

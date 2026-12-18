@@ -145,16 +145,21 @@ def main():
     assert int(multi["expand_rows"]) == corpus_n, (multi["expand_rows"], corpus_n)
     assert int(multi["order_desc"]) > 0, multi
 
-    grid = single(stages_o.splitlines(), "ONE_EXPANSION_GRID")
+    # W41 row-derived Wires: the fused path derives Wires from the single row
+    # expansion and skips GridAccum/certificate; assert the exact row-derived
+    # summary instead (older grid-only W42 receipt predates W41).
+    grid = single(stages_o.splitlines(), "ONE_EXPANSION_ROW_WIRES")
     assert grid["enabled"] == "1" and grid["checked"] == str(groups), grid
     assert grid["primary_wires"] == str(groups) and grid["fallback"] == "0", grid
     assert grid["exact_jobs"] == "0" and grid["exact_desc"] == "0" and grid["exact_mass"] == "0", grid
-    assert grid["position_reads"] == "0" and grid["ownership"] == "1", grid
+    assert grid["ownership"] == "1", grid
     assert grid["rows"] == plan["n"], (grid["rows"], plan["n"])
-    assert grid["cache_verify_mismatches"] == "0", grid
+    assert grid["grid_ranges"] == "0" and grid["cert_built"] == "0", grid
+    assert grid["grid_cpu_s"] == "0.000000" and grid["cert_cpu_s"] == "0.000000", grid
     assert "ONE_EXPANSION_GRID_FALLBACK" not in stages_o
     assert "ONE_EXPANSION_GRID_UNSUPPORTED" not in stages_o
-    assert len(prefixed(stages_o.splitlines(), "ONE_EXPANSION_GRID_CERT")) == 1
+    assert not prefixed(stages_o.splitlines(), "ONE_EXPANSION_GRID ")
+    assert not prefixed(stages_o.splitlines(), "ONE_EXPANSION_GRID_CERT")
 
     wires = single(stages_o.splitlines(), "RANGE_FRAG_WIRES")
     assert wires["order_calls"] == plan["jobs"], wires
