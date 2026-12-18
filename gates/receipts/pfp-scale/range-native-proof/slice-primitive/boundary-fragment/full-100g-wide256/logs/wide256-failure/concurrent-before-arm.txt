@@ -1,0 +1,25 @@
+    PID %CPU %MEM   RSS COMMAND         COMMAND
+3304244  900  0.0  5912 ps              ps -eo pid,pcpu,pmem,rss,comm,args --sort=-pcpu
+3304232 40.0  0.0  3684 bash            /bin/bash -c set -e W=/mnt/nvme1n1/erikg/w44/100g-wide256 mkdir -p $W/logs $W/work $W/out # sanity inputs ls -la /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme2n1/erikg/pilemap100/seps.bin /mnt/nvme2n1/erikg/m5-100g/columns/parse.u64 stat -c '%n %s %y' /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme2n1/erikg/pilemap100/seps.bin /mnt/nvme2n1/erikg/m5-100g/columns/* | tee $W/logs/inputs-stat.txt df -B1 --output=source,target,size,avail /mnt/nvme1n1 /mnt/nvme2n1 | tee $W/logs/free-before-arm.txt free -m | tee $W/logs/mem-before-arm.txt cat /proc/loadavg | tee $W/logs/load-before-arm.txt ps -eo pid,pcpu,pmem,rss,comm,args --sort=-pcpu | head -25 | tee $W/logs/concurrent-before-arm.txt # reference container ls -la /mnt/nvme2n1/erikg/TAPEREADER/sandbox/pile100-mw-040622/index.sxi2 | tee $W/logs/reference-container.txt # M5 raw chi ref ls -d /mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/full/range.0/chi | tee $W/logs/reference-m5-chi.txt ls /mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/full/ | wc -l
+ 437443 10.1  0.6 6892928 mfsmount      mfsmount (mounted on: /moosefs)
+1085614  8.9  0.1 2060356 pi            pi
+3287963  7.8  0.0 661544 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-672fd1f5-ceda-4b02-b5a6-283bdb6fe3e0.json
+2279804  7.0  0.1 1551828 pi            pi
+   1581  6.3  0.0     0 kcompactd1      [kcompactd1]
+   1580  5.4  0.0     0 kcompactd0      [kcompactd0]
+2444656  5.2  0.0 790268 pi             pi
+3681639  4.7  0.0 586856 python         /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450  4.6  0.1 1644072 pi            pi
+3858371  4.0  0.1 1785296 pi            pi
+3160772  3.2  0.0 810780 pi             pi
+3048668  2.9  0.0 712820 pi             pi
+3274660  2.4  0.0 736980 pi             pi
+3279571  2.2  0.0 511992 pi             pi
+2844983  1.4  0.0 89140 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638  1.1  0.0     0 kswapd0         [kswapd0]
+ 502577  1.0  0.0 491904 claude         claude
+   1639  0.9  0.0     0 kswapd1         [kswapd1]
+1973402  0.7  0.0 496080 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1942672  0.5  0.0 39664 tmux: server    tmux
+4119894  0.5  0.0 465728 claude         claude
+   4582  0.4  0.0 190424 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock

@@ -1,0 +1,1 @@
+W44_WIDE256_FAILURE_RECEIPT_PASS preflight_pins=ee8d83b1+5aa10bac exact workers=lanes=256 wide256_refusal=frontier_credit required=1025 budget=1024 rc=1 wall=1994.43s wide128_fallback_refusal=frontier_credit required=1025 budget=1024 rc=1 wall=2229.46s no_output_index=1 no_journal=1 no_oom=1

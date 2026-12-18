@@ -1,0 +1,15 @@
+    PID %CPU   RSS COMMAND         COMMAND
+3294379 66.6  3688 bash            /bin/bash -c mkdir -p /mnt/nvme1n1/erikg/w44/preflight/100m/logs /mnt/nvme1n1/erikg/w44/preflight/1g/logs df -B1 --output=source,target,avail /mnt/nvme1n1 /mnt/nvme2n1 /tmp | tee /mnt/nvme1n1/erikg/w44/preflight/free-before.txt free -g | tee /mnt/nvme1n1/erikg/w44/preflight/mem-before.txt cat /proc/loadavg | tee /mnt/nvme1n1/erikg/w44/preflight/load-before.txt ps -eo pid,pcpu,rss,comm,args --sort=-pcpu | head -15 | tee /mnt/nvme1n1/erikg/w44/preflight/ps-before.txt echo ===; sha256sum /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw
+ 437443 10.1 6892928 mfsmount      mfsmount (mounted on: /moosefs)
+3287963  9.6 672108 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-672fd1f5-ceda-4b02-b5a6-283bdb6fe3e0.json
+1085614  8.9 2050356 pi            pi
+2279804  7.0 1523728 pi            pi
+   1581  6.3     0 kcompactd1      [kcompactd1]
+   1580  5.4     0 kcompactd0      [kcompactd0]
+2444656  5.2 791476 pi             pi
+3681639  4.8 586856 python         /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450  4.6 1641708 pi            pi
+3858371  4.0 1784324 pi            pi
+3160772  3.2 812816 pi             pi
+3048668  2.9 709948 pi             pi
+3274660  2.4 734304 pi             pi
