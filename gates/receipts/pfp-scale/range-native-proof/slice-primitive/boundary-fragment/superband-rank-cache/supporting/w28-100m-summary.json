@@ -1,0 +1,1411 @@
+{
+  "key_hi": "0a",
+  "fixture": {
+    "raw_bytes": 100000503,
+    "columns": "/tmp/range-summary-100m/columns"
+  },
+  "runtime_gate_refusal": {
+    "rc": 75,
+    "named": true
+  },
+  "manifest": {
+    "magic": "XSBANDM2",
+    "version": 2,
+    "boundary_schema_version": 2,
+    "contract": "contiguous complete-finite-key interval [key_lo,key_hi), closed under equal complete finite keys",
+    "key_lo_hex": "",
+    "key_hi_hex": "0a",
+    "row0_included": true,
+    "row_base": 0,
+    "rows": 85781,
+    "row_end": 85781,
+    "run_base": 0,
+    "descriptor_count": 78718,
+    "descriptor_rows": 85780,
+    "type_count": 24920,
+    "type_lo": 0,
+    "type_hi": 2689306,
+    "rank_lo": 1,
+    "rank_hi": 3170353,
+    "rank_count": 27589,
+    "head_group_count": 24920,
+    "prev_defaults": {
+      "incoming_key_hex": "",
+      "incoming_rank": 0,
+      "row0_p": 100000503,
+      "row0_h": 0,
+      "row0_b": 30,
+      "end_boundary": "fresh"
+    },
+    "entry": {
+      "left_boundary": "empty",
+      "prev_present": false,
+      "prev_magic": "",
+      "prev_version": 0,
+      "prev_row_base": 0,
+      "prev_rows": 0,
+      "prev_run_base": 0,
+      "entry_continuation_ok": false,
+      "entry_first_key_ok": false,
+      "entry_last_key_ok": false,
+      "carry_in_present": false,
+      "carry_in_magic": 0,
+      "carry_in_version": 0,
+      "carry_in_n": 0,
+      "carry_in_row_base": 0,
+      "carry_in_run_base": 0,
+      "carry_in_prev": 0,
+      "carry_in_idx_row": 0,
+      "carry_in_open": false,
+      "carry_in_boundary_fresh": false,
+      "carry_in_code": 0,
+      "carry_in_len": 0,
+      "carry_in_h": 0,
+      "carry_in_t": 0,
+      "carry_in_top": 0,
+      "carry_in_interior": 0,
+      "carry_in_fixes": 0,
+      "carry_in_consumed": false
+    },
+    "boundary": {
+      "left": "empty",
+      "closure_ok": true,
+      "equal_split": false,
+      "left_strict": true,
+      "right_strict": true,
+      "first_included_key_len": 119,
+      "first_included_key_hex": "01205245464552454e434553204368757263686c616e642c20502e204d2e20313938392e2041206e6575726f636f6d7075746174696f6e616c2070657273706563746976653a20546865206e6174757265206f66206d696e6420616e642074686520737472756374757265206f6620736369656e63652e",
+      "first_included_key_fnv64": 6238433736704315025,
+      "first_included_type": 1236672,
+      "first_included_off": 52,
+      "last_included_key_len": 9,
+      "last_included_key_hex": "09e88d86e5b79ee7ab",
+      "last_included_key_fnv64": 17538903016809693487,
+      "last_included_type": 2665704,
+      "last_included_off": 123,
+      "last_excluded_left_key_len": 0,
+      "last_excluded_left_key_hex": "",
+      "last_excluded_left_key_fnv64": 1469598103934665603,
+      "last_excluded_left_type": 18446744073709551615,
+      "last_excluded_left_off": 0,
+      "first_excluded_key_len": 44,
+      "first_excluded_key_hex": "0a01264f6e20746f70206f6620746861742c2074686572652068617665206265656e2061206e756d62657220",
+      "first_excluded_key_fnv64": 2233504293713438726,
+      "first_excluded_type": 2230,
+      "first_excluded_off": 0,
+      "excluded_left_descriptors": 0,
+      "excluded_left_rows": 0,
+      "excluded_right_descriptors": 95355798,
+      "excluded_right_rows": 99914723,
+      "excluded_descriptors": 95355798,
+      "excluded_rows": 99914723,
+      "rows_before": 0,
+      "rows_after": 99914723
+    },
+    "exit": {
+      "first_descriptor_row_pred": 32,
+      "last_row_pred": 9,
+      "next_first_pred": 10,
+      "have_next_row": true,
+      "end_boundary": "fresh"
+    },
+    "shape_census": [
+      {
+        "radix": 1,
+        "descriptors": 9,
+        "rows": 9
+      },
+      {
+        "radix": 9,
+        "descriptors": 78709,
+        "rows": 85771
+      },
+      {
+        "radix": 10,
+        "descriptors": 1033209,
+        "rows": 1083434
+      },
+      {
+        "radix": 12,
+        "descriptors": 1023,
+        "rows": 1035
+      },
+      {
+        "radix": 13,
+        "descriptors": 14764,
+        "rows": 16680
+      },
+      {
+        "radix": 30,
+        "descriptors": 16485,
+        "rows": 16556
+      },
+      {
+        "radix": 32,
+        "descriptors": 16061380,
+        "rows": 16803424
+      },
+      {
+        "radix": 33,
+        "descriptors": 24974,
+        "rows": 26450
+      },
+      {
+        "radix": 34,
+        "descriptors": 308940,
+        "rows": 328779
+      },
+      {
+        "radix": 35,
+        "descriptors": 50567,
+        "rows": 55798
+      },
+      {
+        "radix": 36,
+        "descriptors": 167219,
+        "rows": 176461
+      },
+      {
+        "radix": 37,
+        "descriptors": 25394,
+        "rows": 26989
+      },
+      {
+        "radix": 38,
+        "descriptors": 24976,
+        "rows": 27125
+      },
+      {
+        "radix": 39,
+        "descriptors": 173222,
+        "rows": 181215
+      },
+      {
+        "radix": 40,
+        "descriptors": 316648,
+        "rows": 335595
+      },
+      {
+        "radix": 41,
+        "descriptors": 323376,
+        "rows": 340588
+      },
+      {
+        "radix": 42,
+        "descriptors": 218556,
+        "rows": 226679
+      },
+      {
+        "radix": 43,
+        "descriptors": 51389,
+        "rows": 53937
+      },
+      {
+        "radix": 44,
+        "descriptors": 861460,
+        "rows": 900164
+      },
+      {
+        "radix": 45,
+        "descriptors": 723947,
+        "rows": 748935
+      },
+      {
+        "radix": 46,
+        "descriptors": 1052930,
+        "rows": 1109860
+      },
+      {
+        "radix": 47,
+        "descriptors": 137196,
+        "rows": 156319
+      },
+      {
+        "radix": 48,
+        "descriptors": 406790,
+        "rows": 432558
+      },
+      {
+        "radix": 49,
+        "descriptors": 411657,
+        "rows": 431334
+      },
+      {
+        "radix": 50,
+        "descriptors": 312619,
+        "rows": 328482
+      },
+      {
+        "radix": 51,
+        "descriptors": 198694,
+        "rows": 206248
+      },
+      {
+        "radix": 52,
+        "descriptors": 165094,
+        "rows": 171444
+      },
+      {
+        "radix": 53,
+        "descriptors": 163798,
+        "rows": 170576
+      },
+      {
+        "radix": 54,
+        "descriptors": 130504,
+        "rows": 135478
+      },
+      {
+        "radix": 55,
+        "descriptors": 119459,
+        "rows": 123441
+      },
+      {
+        "radix": 56,
+        "descriptors": 124445,
+        "rows": 128557
+      },
+      {
+        "radix": 57,
+        "descriptors": 141620,
+        "rows": 145793
+      },
+      {
+        "radix": 58,
+        "descriptors": 146299,
+        "rows": 159191
+      },
+      {
+        "radix": 59,
+        "descriptors": 111874,
+        "rows": 121030
+      },
+      {
+        "radix": 60,
+        "descriptors": 46495,
+        "rows": 55610
+      },
+      {
+        "radix": 61,
+        "descriptors": 193067,
+        "rows": 208975
+      },
+      {
+        "radix": 62,
+        "descriptors": 55851,
+        "rows": 64773
+      },
+      {
+        "radix": 63,
+        "descriptors": 47000,
+        "rows": 48016
+      },
+      {
+        "radix": 64,
+        "descriptors": 41375,
+        "rows": 43672
+      },
+      {
+        "radix": 65,
+        "descriptors": 288492,
+        "rows": 307917
+      },
+      {
+        "radix": 66,
+        "descriptors": 149204,
+        "rows": 156753
+      },
+      {
+        "radix": 67,
+        "descriptors": 256061,
+        "rows": 271064
+      },
+      {
+        "radix": 68,
+        "descriptors": 155318,
+        "rows": 165954
+      },
+      {
+        "radix": 69,
+        "descriptors": 164590,
+        "rows": 180594
+      },
+      {
+        "radix": 70,
+        "descriptors": 131626,
+        "rows": 140464
+      },
+      {
+        "radix": 71,
+        "descriptors": 103117,
+        "rows": 109687
+      },
+      {
+        "radix": 72,
+        "descriptors": 126322,
+        "rows": 133518
+      },
+      {
+        "radix": 73,
+        "descriptors": 308712,
+        "rows": 327559
+      },
+      {
+        "radix": 74,
+        "descriptors": 49741,
+        "rows": 51911
+      },
+      {
+        "radix": 75,
+        "descriptors": 50655,
+        "rows": 53149
+      },
+      {
+        "radix": 76,
+        "descriptors": 138434,
+        "rows": 148800
+      },
+      {
+        "radix": 77,
+        "descriptors": 185871,
+        "rows": 196358
+      },
+      {
+        "radix": 78,
+        "descriptors": 140729,
+        "rows": 152980
+      },
+      {
+        "radix": 79,
+        "descriptors": 127706,
+        "rows": 139038
+      },
+      {
+        "radix": 80,
+        "descriptors": 177572,
+        "rows": 188518
+      },
+      {
+        "radix": 81,
+        "descriptors": 18361,
+        "rows": 19167
+      },
+      {
+        "radix": 82,
+        "descriptors": 165807,
+        "rows": 180019
+      },
+      {
+        "radix": 83,
+        "descriptors": 299788,
+        "rows": 320067
+      },
+      {
+        "radix": 84,
+        "descriptors": 323482,
+        "rows": 344777
+      },
+      {
+        "radix": 85,
+        "descriptors": 68028,
+        "rows": 74704
+      },
+      {
+        "radix": 86,
+        "descriptors": 53544,
+        "rows": 57039
+      },
+      {
+        "radix": 87,
+        "descriptors": 113237,
+        "rows": 118042
+      },
+      {
+        "radix": 88,
+        "descriptors": 21698,
+        "rows": 23615
+      },
+      {
+        "radix": 89,
+        "descriptors": 41438,
+        "rows": 44737
+      },
+      {
+        "radix": 90,
+        "descriptors": 11811,
+        "rows": 12594
+      },
+      {
+        "radix": 91,
+        "descriptors": 93909,
+        "rows": 99815
+      },
+      {
+        "radix": 92,
+        "descriptors": 231337,
+        "rows": 254015
+      },
+      {
+        "radix": 93,
+        "descriptors": 94632,
+        "rows": 99835
+      },
+      {
+        "radix": 94,
+        "descriptors": 50485,
+        "rows": 54169
+      },
+      {
+        "radix": 95,
+        "descriptors": 196831,
+        "rows": 214640
+      },
+      {
+        "radix": 96,
+        "descriptors": 6827,
+        "rows": 7403
+      },
+      {
+        "radix": 97,
+        "descriptors": 5328293,
+        "rows": 5567783
+      },
+      {
+        "radix": 98,
+        "descriptors": 941227,
+        "rows": 988761
+      },
+      {
+        "radix": 99,
+        "descriptors": 2187640,
+        "rows": 2299965
+      },
+      {
+        "radix": 100,
+        "descriptors": 2520455,
+        "rows": 2633682
+      },
+      {
+        "radix": 101,
+        "descriptors": 8100698,
+        "rows": 8467866
+      },
+      {
+        "radix": 102,
+        "descriptors": 1433616,
+        "rows": 1500618
+      },
+      {
+        "radix": 103,
+        "descriptors": 1322789,
+        "rows": 1383198
+      },
+      {
+        "radix": 104,
+        "descriptors": 2805138,
+        "rows": 2922040
+      },
+      {
+        "radix": 105,
+        "descriptors": 4870322,
+        "rows": 5099183
+      },
+      {
+        "radix": 106,
+        "descriptors": 99461,
+        "rows": 104560
+      },
+      {
+        "radix": 107,
+        "descriptors": 440565,
+        "rows": 459807
+      },
+      {
+        "radix": 108,
+        "descriptors": 2796188,
+        "rows": 2927696
+      },
+      {
+        "radix": 109,
+        "descriptors": 1694515,
+        "rows": 1779736
+      },
+      {
+        "radix": 110,
+        "descriptors": 4693097,
+        "rows": 4905428
+      },
+      {
+        "radix": 111,
+        "descriptors": 4918141,
+        "rows": 5139137
+      },
+      {
+        "radix": 112,
+        "descriptors": 1495107,
+        "rows": 1572695
+      },
+      {
+        "radix": 113,
+        "descriptors": 109341,
+        "rows": 114354
+      },
+      {
+        "radix": 114,
+        "descriptors": 4161411,
+        "rows": 4359269
+      },
+      {
+        "radix": 115,
+        "descriptors": 4233619,
+        "rows": 4418042
+      },
+      {
+        "radix": 116,
+        "descriptors": 5893065,
+        "rows": 6174028
+      },
+      {
+        "radix": 117,
+        "descriptors": 1897059,
+        "rows": 1983254
+      },
+      {
+        "radix": 118,
+        "descriptors": 716888,
+        "rows": 749673
+      },
+      {
+        "radix": 119,
+        "descriptors": 984175,
+        "rows": 1022745
+      },
+      {
+        "radix": 120,
+        "descriptors": 231085,
+        "rows": 245461
+      },
+      {
+        "radix": 121,
+        "descriptors": 1112075,
+        "rows": 1157152
+      },
+      {
+        "radix": 122,
+        "descriptors": 89873,
+        "rows": 93369
+      },
+      {
+        "radix": 123,
+        "descriptors": 162364,
+        "rows": 181955
+      },
+      {
+        "radix": 124,
+        "descriptors": 18249,
+        "rows": 19646
+      },
+      {
+        "radix": 125,
+        "descriptors": 164549,
+        "rows": 181761
+      },
+      {
+        "radix": 126,
+        "descriptors": 15516,
+        "rows": 16487
+      },
+      {
+        "radix": 128,
+        "descriptors": 156696,
+        "rows": 160198
+      },
+      {
+        "radix": 129,
+        "descriptors": 27526,
+        "rows": 28091
+      },
+      {
+        "radix": 130,
+        "descriptors": 16102,
+        "rows": 16557
+      },
+      {
+        "radix": 131,
+        "descriptors": 13680,
+        "rows": 14139
+      },
+      {
+        "radix": 132,
+        "descriptors": 9323,
+        "rows": 9899
+      },
+      {
+        "radix": 133,
+        "descriptors": 5219,
+        "rows": 5403
+      },
+      {
+        "radix": 134,
+        "descriptors": 3355,
+        "rows": 3458
+      },
+      {
+        "radix": 135,
+        "descriptors": 3127,
+        "rows": 3270
+      },
+      {
+        "radix": 136,
+        "descriptors": 8823,
+        "rows": 9089
+      },
+      {
+        "radix": 137,
+        "descriptors": 12309,
+        "rows": 12680
+      },
+      {
+        "radix": 138,
+        "descriptors": 3294,
+        "rows": 3388
+      },
+      {
+        "radix": 139,
+        "descriptors": 4057,
+        "rows": 4113
+      },
+      {
+        "radix": 140,
+        "descriptors": 6039,
+        "rows": 6124
+      },
+      {
+        "radix": 141,
+        "descriptors": 3451,
+        "rows": 3568
+      },
+      {
+        "radix": 142,
+        "descriptors": 1766,
+        "rows": 1832
+      },
+      {
+        "radix": 143,
+        "descriptors": 2941,
+        "rows": 2977
+      },
+      {
+        "radix": 144,
+        "descriptors": 3273,
+        "rows": 3410
+      },
+      {
+        "radix": 145,
+        "descriptors": 1933,
+        "rows": 1959
+      },
+      {
+        "radix": 146,
+        "descriptors": 6037,
+        "rows": 6237
+      },
+      {
+        "radix": 147,
+        "descriptors": 19750,
+        "rows": 20237
+      },
+      {
+        "radix": 148,
+        "descriptors": 15241,
+        "rows": 15582
+      },
+      {
+        "radix": 149,
+        "descriptors": 2598,
+        "rows": 2689
+      },
+      {
+        "radix": 150,
+        "descriptors": 1787,
+        "rows": 1854
+      },
+      {
+        "radix": 151,
+        "descriptors": 4514,
+        "rows": 4602
+      },
+      {
+        "radix": 152,
+        "descriptors": 4490,
+        "rows": 4603
+      },
+      {
+        "radix": 153,
+        "descriptors": 51668,
+        "rows": 52919
+      },
+      {
+        "radix": 154,
+        "descriptors": 2714,
+        "rows": 2781
+      },
+      {
+        "radix": 155,
+        "descriptors": 1878,
+        "rows": 1918
+      },
+      {
+        "radix": 156,
+        "descriptors": 25318,
+        "rows": 25741
+      },
+      {
+        "radix": 157,
+        "descriptors": 23549,
+        "rows": 23927
+      },
+      {
+        "radix": 158,
+        "descriptors": 1179,
+        "rows": 1206
+      },
+      {
+        "radix": 159,
+        "descriptors": 3544,
+        "rows": 3675
+      },
+      {
+        "radix": 160,
+        "descriptors": 28282,
+        "rows": 29025
+      },
+      {
+        "radix": 161,
+        "descriptors": 6910,
+        "rows": 7090
+      },
+      {
+        "radix": 162,
+        "descriptors": 3202,
+        "rows": 3328
+      },
+      {
+        "radix": 163,
+        "descriptors": 14602,
+        "rows": 14911
+      },
+      {
+        "radix": 164,
+        "descriptors": 5911,
+        "rows": 6029
+      },
+      {
+        "radix": 165,
+        "descriptors": 3663,
+        "rows": 3749
+      },
+      {
+        "radix": 166,
+        "descriptors": 6038,
+        "rows": 6122
+      },
+      {
+        "radix": 167,
+        "descriptors": 9927,
+        "rows": 10445
+      },
+      {
+        "radix": 168,
+        "descriptors": 3866,
+        "rows": 3947
+      },
+      {
+        "radix": 169,
+        "descriptors": 10850,
+        "rows": 11045
+      },
+      {
+        "radix": 170,
+        "descriptors": 3752,
+        "rows": 3884
+      },
+      {
+        "radix": 171,
+        "descriptors": 2908,
+        "rows": 2956
+      },
+      {
+        "radix": 172,
+        "descriptors": 2538,
+        "rows": 2617
+      },
+      {
+        "radix": 173,
+        "descriptors": 8217,
+        "rows": 8470
+      },
+      {
+        "radix": 174,
+        "descriptors": 4672,
+        "rows": 4813
+      },
+      {
+        "radix": 175,
+        "descriptors": 5239,
+        "rows": 5389
+      },
+      {
+        "radix": 176,
+        "descriptors": 8133,
+        "rows": 8715
+      },
+      {
+        "radix": 177,
+        "descriptors": 15885,
+        "rows": 17494
+      },
+      {
+        "radix": 178,
+        "descriptors": 4934,
+        "rows": 5082
+      },
+      {
+        "radix": 179,
+        "descriptors": 7462,
+        "rows": 7716
+      },
+      {
+        "radix": 180,
+        "descriptors": 3930,
+        "rows": 4060
+      },
+      {
+        "radix": 181,
+        "descriptors": 11274,
+        "rows": 11645
+      },
+      {
+        "radix": 182,
+        "descriptors": 6912,
+        "rows": 7175
+      },
+      {
+        "radix": 183,
+        "descriptors": 8322,
+        "rows": 8827
+      },
+      {
+        "radix": 184,
+        "descriptors": 8264,
+        "rows": 8475
+      },
+      {
+        "radix": 185,
+        "descriptors": 7562,
+        "rows": 7987
+      },
+      {
+        "radix": 186,
+        "descriptors": 8767,
+        "rows": 9133
+      },
+      {
+        "radix": 187,
+        "descriptors": 6961,
+        "rows": 7078
+      },
+      {
+        "radix": 188,
+        "descriptors": 11763,
+        "rows": 12101
+      },
+      {
+        "radix": 189,
+        "descriptors": 10130,
+        "rows": 10559
+      },
+      {
+        "radix": 190,
+        "descriptors": 6269,
+        "rows": 6398
+      },
+      {
+        "radix": 191,
+        "descriptors": 8228,
+        "rows": 8502
+      },
+      {
+        "radix": 194,
+        "descriptors": 46321,
+        "rows": 47499
+      },
+      {
+        "radix": 195,
+        "descriptors": 49913,
+        "rows": 51246
+      },
+      {
+        "radix": 196,
+        "descriptors": 4312,
+        "rows": 5631
+      },
+      {
+        "radix": 197,
+        "descriptors": 2263,
+        "rows": 2336
+      },
+      {
+        "radix": 198,
+        "descriptors": 72,
+        "rows": 74
+      },
+      {
+        "radix": 199,
+        "descriptors": 8,
+        "rows": 8
+      },
+      {
+        "radix": 200,
+        "descriptors": 129,
+        "rows": 129
+      },
+      {
+        "radix": 201,
+        "descriptors": 123,
+        "rows": 125
+      },
+      {
+        "radix": 202,
+        "descriptors": 56,
+        "rows": 57
+      },
+      {
+        "radix": 203,
+        "descriptors": 36,
+        "rows": 36
+      },
+      {
+        "radix": 204,
+        "descriptors": 26,
+        "rows": 27
+      },
+      {
+        "radix": 205,
+        "descriptors": 3,
+        "rows": 3
+      },
+      {
+        "radix": 206,
+        "descriptors": 56374,
+        "rows": 59547
+      },
+      {
+        "radix": 207,
+        "descriptors": 28051,
+        "rows": 29784
+      },
+      {
+        "radix": 208,
+        "descriptors": 28978,
+        "rows": 29900
+      },
+      {
+        "radix": 209,
+        "descriptors": 11833,
+        "rows": 12137
+      },
+      {
+        "radix": 211,
+        "descriptors": 1,
+        "rows": 1
+      },
+      {
+        "radix": 212,
+        "descriptors": 4,
+        "rows": 4
+      },
+      {
+        "radix": 214,
+        "descriptors": 1,
+        "rows": 1
+      },
+      {
+        "radix": 215,
+        "descriptors": 55,
+        "rows": 55
+      },
+      {
+        "radix": 216,
+        "descriptors": 1662,
+        "rows": 1775
+      },
+      {
+        "radix": 217,
+        "descriptors": 1385,
+        "rows": 1486
+      },
+      {
+        "radix": 218,
+        "descriptors": 86,
+        "rows": 86
+      },
+      {
+        "radix": 219,
+        "descriptors": 115,
+        "rows": 115
+      },
+      {
+        "radix": 220,
+        "descriptors": 5,
+        "rows": 5
+      },
+      {
+        "radix": 221,
+        "descriptors": 3,
+        "rows": 3
+      },
+      {
+        "radix": 224,
+        "descriptors": 9201,
+        "rows": 9789
+      },
+      {
+        "radix": 225,
+        "descriptors": 626,
+        "rows": 643
+      },
+      {
+        "radix": 226,
+        "descriptors": 153235,
+        "rows": 156654
+      },
+      {
+        "radix": 227,
+        "descriptors": 33481,
+        "rows": 34004
+      },
+      {
+        "radix": 228,
+        "descriptors": 4741,
+        "rows": 4799
+      },
+      {
+        "radix": 229,
+        "descriptors": 10600,
+        "rows": 10727
+      },
+      {
+        "radix": 230,
+        "descriptors": 7605,
+        "rows": 7718
+      },
+      {
+        "radix": 231,
+        "descriptors": 5204,
+        "rows": 5270
+      },
+      {
+        "radix": 232,
+        "descriptors": 4141,
+        "rows": 4196
+      },
+      {
+        "radix": 233,
+        "descriptors": 2857,
+        "rows": 2894
+      },
+      {
+        "radix": 234,
+        "descriptors": 105,
+        "rows": 105
+      },
+      {
+        "radix": 235,
+        "descriptors": 86,
+        "rows": 86
+      },
+      {
+        "radix": 236,
+        "descriptors": 103,
+        "rows": 103
+      },
+      {
+        "radix": 237,
+        "descriptors": 24,
+        "rows": 24
+      },
+      {
+        "radix": 238,
+        "descriptors": 1,
+        "rows": 1
+      },
+      {
+        "radix": 239,
+        "descriptors": 3042,
+        "rows": 3082
+      },
+      {
+        "radix": 240,
+        "descriptors": 195,
+        "rows": 211
+      }
+    ],
+    "total": {
+      "n": 100000503,
+      "m": 3170531,
+      "k": 2689467,
+      "terminal_type": 901698,
+      "total_descriptors": 95434516
+    },
+    "scratch": {
+      "local_metadata_bytes": 8345960,
+      "open_s": 8.5e-05,
+      "scan_s": 0.79465,
+      "boundary_s": 0.0,
+      "rank_map_s": 0.390044,
+      "edge_s": 0.003232,
+      "scanned_shapes": 95434516,
+      "scanned_types": 2689467,
+      "scanned_bytes": 203013196
+    }
+  },
+  "view_oracle": {
+    "selected": "27589",
+    "outside": "31187",
+    "lce": "55667",
+    "mismatches": "0",
+    "local_build_s": "1.223853",
+    "local_metadata_bytes": "8345960",
+    "local_scratch_bytes": "8345960",
+    "raw_lce_calls": "96250",
+    "raw_lce_bytes": "2058608",
+    "local_lce_calls": "2669",
+    "outside_position_reads": "1702427",
+    "outside_prev_lcp_calls": "15664",
+    "global_view_scratch_bytes": "58258522",
+    "global_view_scratch_peak": "0",
+    "global_slots": "22044259",
+    "pass": true
+  },
+  "emit_local": {
+    "rows": "85781",
+    "descriptors": "78718",
+    "bands": "1",
+    "jobs": "1",
+    "slots": "78718",
+    "target": "78718",
+    "planned": "1",
+    "pages": "51039",
+    "local_base_pages": "24920",
+    "refine_parents": "0",
+    "refine_splits": "0",
+    "refine_unary": "0",
+    "refine_keep": "0",
+    "row_base": "0",
+    "row_end": "85781",
+    "run_base": "0",
+    "row0_included": "1",
+    "view_s": "1.188876",
+    "route_s": "0.023356",
+    "prepare_s": "0.000036",
+    "expand_s": "0.108359",
+    "total_s": "1.320627",
+    "local_metadata_bytes": "8345960",
+    "local_scratch_bytes": "8345960",
+    "pages_bytes": "7984",
+    "posting_extent": "61984",
+    "posting_peak": "61984",
+    "posting_wire": "61984",
+    "arena_bytes": "3778464",
+    "marks_bytes": "402632",
+    "raw_lce_calls": "35996",
+    "raw_lce_bytes": "1141880",
+    "local_lce_calls": "46",
+    "outside_position_reads": "27561",
+    "outside_prev_lcp_calls": "5523",
+    "sort_pairs": "254706",
+    "sort_textcmp": "87533",
+    "first_desc_p": "30002813",
+    "first_desc_pred": "32",
+    "last_p": "29802908",
+    "last_pred": "9",
+    "scan_s": "0.774628",
+    "rank_map_s": "0.410926",
+    "edge_s": "0.003243",
+    "open_s": "0.000072",
+    "paged_gate": "0",
+    "parallel_gate": "0",
+    "lookahead_env": "0"
+  },
+  "emit_local_paged": {
+    "rows": "85781",
+    "descriptors": "78718",
+    "bands": "1",
+    "jobs": "1",
+    "slots": "78718",
+    "target": "78718",
+    "planned": "1",
+    "pages": "51039",
+    "local_base_pages": "24920",
+    "refine_parents": "0",
+    "refine_splits": "0",
+    "refine_unary": "0",
+    "refine_keep": "0",
+    "row_base": "0",
+    "row_end": "85781",
+    "run_base": "0",
+    "row0_included": "1",
+    "view_s": "1.165641",
+    "route_s": "0.023961",
+    "prepare_s": "0.000064",
+    "expand_s": "0.107309",
+    "total_s": "1.296975",
+    "local_metadata_bytes": "8345960",
+    "local_scratch_bytes": "8345960",
+    "pages_bytes": "7984",
+    "posting_extent": "61984",
+    "posting_peak": "61984",
+    "posting_wire": "61984",
+    "arena_bytes": "3778464",
+    "marks_bytes": "402632",
+    "raw_lce_calls": "35996",
+    "raw_lce_bytes": "1141880",
+    "local_lce_calls": "46",
+    "outside_position_reads": "27561",
+    "outside_prev_lcp_calls": "5523",
+    "sort_pairs": "254706",
+    "sort_textcmp": "87533",
+    "first_desc_p": "30002813",
+    "first_desc_pred": "32",
+    "last_p": "29802908",
+    "last_pred": "9",
+    "scan_s": "0.750734",
+    "rank_map_s": "0.410865",
+    "edge_s": "0.003939",
+    "open_s": "0.000096",
+    "paged_gate": "1",
+    "parallel_gate": "1",
+    "lookahead_env": "0",
+    "local_equals_default": true
+  },
+  "emit_global": {
+    "limit_rows": "85781",
+    "expanded_rows": "1051186",
+    "bands": "146",
+    "jobs": "146",
+    "slots": "2000000",
+    "engine_s": "4.917042",
+    "expand_s": "0.790673",
+    "total_s": "5.707715",
+    "view_scratch_bytes": "58258522",
+    "view_scratch_peak": "0",
+    "pages_bytes": "765144",
+    "posting_extent": "115542224",
+    "posting_peak": "115542224",
+    "posting_wire": "115542224",
+    "arena_bytes": "96000000",
+    "marks_bytes": "402632",
+    "sort_pairs": "5019228",
+    "sort_textcmp": "1409315"
+  },
+  "rows": {
+    "count": 85781,
+    "bytes": 1029372,
+    "sha256": "fe8f55f102f91e15d176307b18ff60ee3c473f6a80528f27f7ce6a3692fd2546",
+    "position_sha256": "39041a333b862c255a6fa3378e381137c69d3c9c83c41b3c1bcd1d7b95e310bc",
+    "lcp_sha256": "00b635ee1dd1b6b84752fe4859b071c85e903ae03a6ee03a80dc6ca9efce90b0",
+    "head_sha256": "a74967af5ca1a9d7d10bad2211104faff00085b6f525d9089ac825603c72c498",
+    "predecessor_sha256": "c8786451675d65384463b7f44b8c0fb6928df529ccab82602e893676dda4c3b6",
+    "run_count": 21202,
+    "run_sequence_sha256": "9fdcf801f9ba2b4dd7c8e8dc2ed112f16b0df10a31033a860e4fe9b66e015e3c",
+    "local_equals_global": true
+  },
+  "artifacts": {
+    "group_bytes": 55040,
+    "group_sha256": "e1365ca52918023b7436b71e10eed42efe87548d9d6443b6f267ec00b120a711",
+    "members": {
+      "m1": {
+        "bytes": 32176,
+        "count": 21202,
+        "sha256": "e7556923192fadacfbb59f0b0e42a632297af9c8bceafea2f694bd7056941966"
+      },
+      "m4": {
+        "bytes": 12,
+        "count": 0,
+        "sha256": "0da64314dec135e73e86cba36a52479f4664f4b2b93ae87c9ff1834e9456298e"
+      },
+      "m7": {
+        "bytes": 256,
+        "count": 256,
+        "sha256": "37b01d647470df1b5770e277427021b37465ea2c6d75e08d17ef4dda517b49d3"
+      },
+      "m10": {
+        "bytes": 0,
+        "count": 21202,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "m11": {
+        "bytes": 2672,
+        "count": 332,
+        "sha256": "26adc22b5c2a778edc3f2f2bb796fb4867677abf070ac968bd6f50a2dc0374cb"
+      },
+      "m12": {
+        "bytes": 240,
+        "count": 21,
+        "sha256": "f6e265798dfa438db64b89863a4761a722cbe459e4a384114ff03e603843b4e3"
+      },
+      "m13": {
+        "bytes": 19336,
+        "count": 567,
+        "sha256": "a8439b4d7fa27a949962b0bb161367a695d17703c71a112c7318fc8c3edc12e2"
+      }
+    },
+    "carry_bytes": 16552,
+    "carry_sha256": "a2036302f45069294317b8fd8af412a090e00b3290f328e9f2474b5ac9ca390f",
+    "chi_entries": 15729,
+    "chi_sorted_sha256": "377e0150a03b26cb7a0ee7456aac6faed1b24dad29a76607f8734708e04a8368",
+    "chi_fragment_bytes": 125832,
+    "chi_fragment_sha256": "a30dd29969eda40b4c1eea9e1deaa150ac43e477bd7e90682345ec064d417684",
+    "compressed_chunks_bytes": 28857,
+    "compressed_chunks_sha256": "eb9888859c32f4d5cf46346bd32d12c9fb686e280fad811a278ac4d4b6e998a3",
+    "tail_bytes": 12304,
+    "tail_sha256": "0831a4482d3979414caf2a48e4c3a7af64339102c4b8ce908c75186e9f1cafb1",
+    "local_equals_global": true
+  },
+  "forbidden_spools": [],
+  "working_disk": {
+    "local_metadata_bytes": 8345960,
+    "global_view_scratch_bytes": 58258522,
+    "metadata_ratio": 0.1432573246537219,
+    "local_posting_extent": 61984,
+    "global_posting_extent": 115542224,
+    "posting_ratio": 0.0005364618911957242,
+    "local_pages_bytes": 7984,
+    "global_pages_bytes": 765144,
+    "local_arena_bytes": 3778464,
+    "global_arena_bytes": 96000000,
+    "local_total_s": 1.320627,
+    "global_total_s": 5.707715,
+    "local_view_s": 1.188876,
+    "local_expand_s": 0.108359,
+    "global_expand_s": 0.790673,
+    "note": "global oracle expands its first full job to supply the prefix; times are not a matched full-build speed claim"
+  },
+  "commands": [
+    "/tmp/w35work/lab_nodir_final manifest /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 0a --out /tmp/w35work/w28b/manifest.json",
+    "/tmp/w35work/lab_nodir_final view-oracle /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 0a --workers 4 --grant 1073741824",
+    "/tmp/w35work/lab_nodir_final emit-local /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 0a --workers 4 --grant 1073741824 --work /tmp/w35work/w28b/local_scratch",
+    "g++ -O2 -std=c++20 -fopenmp -pthread -DPFP_LEXICAL_SUPERBAND -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY -I /home/erikg/worktrees/sxgc/pi-worktree-9a84088c-5f2e-418e-859e-34500809605a-s0-0/xsa/runtime /home/erikg/worktrees/sxgc/pi-worktree-9a84088c-5f2e-418e-859e-34500809605a-s0-0/xsa/tests/lexical_superband_lab.cpp -o /tmp/w35work/w28b/lexical_superband_lab_paged",
+    "/tmp/w35work/w28b/lexical_superband_lab_paged emit-local /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 0a --workers 4 --grant 1073741824 --work /tmp/w35work/w28b/local_paged_scratch",
+    "/tmp/w35work/lab_nodir_final emit-global /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /tmp/range-summary-100m/columns 0a 85781 --workers 4 --grant 1073741824 --work /tmp/w35work/w28b/global_scratch",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/local_art/scratch /tmp/w35work/w28b/local_art/group --rows 0:85781 --carry-out /tmp/w35work/w28b/local_art/carry --chi-fragment /tmp/w35work/w28b/local_art/group-chi --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/local_art/scratch  --rows 0:85781 --carry-out /tmp/w35work/w28b/local_art/carry-chi --chi-fragment /tmp/w35work/w28b/local_art/chi --chi-only --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/local_art/scratch  --rows 0:85781 --carry-out /tmp/w35work/w28b/local_art/carry-chunk --chi-fragment /tmp/w35work/w28b/local_art/chunks --chi-only --end-boundary fresh",
+    "/tmp/w27-target-opt/release/xsa stream-context /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/global_art/scratch /tmp/w35work/w28b/global_art/group --rows 0:85781 --carry-out /tmp/w35work/w28b/global_art/carry --chi-fragment /tmp/w35work/w28b/global_art/group-chi --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/global_art/scratch  --rows 0:85781 --carry-out /tmp/w35work/w28b/global_art/carry-chi --chi-fragment /tmp/w35work/w28b/global_art/chi --chi-only --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/range-summary-100m/columns/histogram /tmp/w35work/w28b/global_art/scratch  --rows 0:85781 --carry-out /tmp/w35work/w28b/global_art/carry-chunk --chi-fragment /tmp/w35work/w28b/global_art/chunks --chi-only --end-boundary fresh",
+    "/tmp/w27-target-opt/release/xsa stream-context /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map"
+  ]
+}

@@ -4,6 +4,9 @@
 // and ROWGRP01 v2 carry consumption, exact end_boundary detection, and
 // manifest/carry refusal by named version/magic.
 #include "rolling/lexical_superband.hpp"
+#ifdef PFP_RANK_METADATA_CACHE
+#include "rolling/occurrence_rank_cache.hpp"
+#endif
 #include "rolling/finite_emit64.hpp"
 #include <chrono>
 #include <cmath>
@@ -57,6 +60,48 @@ static bool has_arg(int argc, char** argv, const std::string& name) {
     for (int i = 1; i < argc; ++i) if (argv[i] == name) return true;
     return false;
 }
+
+#ifdef PFP_RANK_METADATA_CACHE
+static rankcache::Config rank_cache_config(int argc, char** argv) {
+    rankcache::Config cfg;
+    if (const char* c = std::getenv("PFP_RANK_CACHE_PAGES"))
+        cfg.cache_pages = std::strtoull(c, nullptr, 10);
+    if (const char* c = std::getenv("PFP_RANK_CACHE_CREDIT")) {
+        cfg.credit_set = true;
+        cfg.credit_bytes = std::strtoull(c, nullptr, 10);
+    }
+    if (const char* c = std::getenv("PFP_RANK_CACHE_VERIFY"))
+        cfg.verify_digest = std::strcmp(c, "1") == 0;
+    if (const char* c = std::getenv("PFP_RANK_CACHE_CAP"))
+        cfg.max_bytes = std::strtoull(c, nullptr, 10);
+    if (has_arg(argc, argv, "--cache-pages"))
+        cfg.cache_pages = std::strtoull(arg_ref(argc, argv, "--cache-pages").c_str(), nullptr, 10);
+    if (has_arg(argc, argv, "--credit")) {
+        cfg.credit_set = true;
+        cfg.credit_bytes = std::strtoull(arg_ref(argc, argv, "--credit").c_str(), nullptr, 10);
+    }
+    if (has_arg(argc, argv, "--max-cache-bytes"))
+        cfg.max_bytes = std::strtoull(arg_ref(argc, argv, "--max-cache-bytes").c_str(), nullptr, 10);
+    if (has_arg(argc, argv, "--verify-cache")) cfg.verify_digest = true;
+    return cfg;
+}
+static void print_rank_cache_line(const char* tag, const superband::SuperbandView& v,
+                                  const rankcache::Reader* rc) {
+    if (!rc) return;
+    const auto& cfg = rc->config();
+    std::fprintf(stderr,
+        "%s used=%d hits=%" PRIu64 " misses=%" PRIu64
+        " records_cached=%" PRIu64 " records_computed=%" PRIu64
+        " groups_cached=%" PRIu64 " page_loads=%" PRIu64 " page_bytes=%" PRIu64
+        " file_bytes=%" PRIu64 " records=%" PRIu64 " groups=%" PRIu64
+        " cache_pages=%" PRIu64 " credit_set=%d credit_bytes=%" PRIu64 "\n",
+        tag, int(v.rank_cache_used), v.rank_cache_hits, v.rank_cache_misses,
+        v.rank_cache_records_cached, v.rank_cache_records_computed,
+        v.rank_cache_groups_cached, v.rank_cache_page_loads, v.rank_cache_page_bytes,
+        rc->file_bytes(), rc->header().records, rc->header().groups,
+        cfg.cache_pages, int(cfg.credit_set), cfg.credit_bytes);
+}
+#endif
 
 static std::map<std::string, std::string> parse_kv_file(const std::string& path) {
     const std::string text = read_text_file(path);
@@ -508,13 +553,28 @@ static int cmd_manifest(int argc, char** argv) {
     superband::BoundaryInput in = boundary_input_from_args(argc, argv);
     const bool have_boundary = has_arg(argc, argv, "--prev-state") || has_arg(argc, argv, "--carry-in");
     rawview::Stop stop{nullptr, 0};
+#ifdef PFP_RANK_METADATA_CACHE
+    std::unique_ptr<rankcache::Reader> rc;
+    {
+        const std::string rc_path = arg_after(argc, argv, "--rank-cache", "");
+        if (!rc_path.empty() && !probe)
+            rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
+    }
+#endif
     const double t0 = now_s();
     superband::SuperbandView v(raw, cols, lo, hi, stop, nullptr,
                                have_boundary ? &in : nullptr,
-                               !probe && !lo.empty(), !probe, dir, true);
+                               !probe && !lo.empty(), !probe, dir, true
+#ifdef PFP_RANK_METADATA_CACHE
+                               , rc.get()
+#endif
+                               );
     const double t1 = now_s();
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", v);
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+    print_rank_cache_line("PFP_SUPERBAND_RANK_CACHE", v, rc.get());
 #endif
     const std::string out = arg_after(argc, argv, "--out", "");
     emit_manifest_json(v.manifest(), v, out);
@@ -631,10 +691,25 @@ static int cmd_view_oracle(int argc, char** argv) {
     const std::string dir = arg_after(argc, argv, "--dir", "");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
+#ifdef PFP_RANK_METADATA_CACHE
+    std::unique_ptr<rankcache::Reader> rc;
+    {
+        const std::string rc_path = arg_after(argc, argv, "--rank-cache", "");
+        if (!rc_path.empty())
+            rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
+    }
+#endif
     superband::SuperbandView lv(raw, cols, lo, hi, stop, nullptr,
-                                have_boundary ? &in : nullptr, false, true, dir, false);
+                                have_boundary ? &in : nullptr, false, true, dir, false
+#ifdef PFP_RANK_METADATA_CACHE
+                                , rc.get()
+#endif
+                                );
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", lv);
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+    print_rank_cache_line("PFP_SUPERBAND_RANK_CACHE", lv, rc.get());
 #endif
     const double t_local = now_s() - t0;
     GlobalBuilder gb(raw, cols, workers, grant, 1000000, cols + "/.oracle-postings", false);
@@ -774,10 +849,25 @@ static int cmd_emit_local(int argc, char** argv) {
     const std::string slots_s = arg_after(argc, argv, "--emit-slots", "");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
+#ifdef PFP_RANK_METADATA_CACHE
+    std::unique_ptr<rankcache::Reader> rc;
+    {
+        const std::string rc_path = arg_after(argc, argv, "--rank-cache", "");
+        if (!rc_path.empty())
+            rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
+    }
+#endif
     superband::SuperbandView lv(raw, cols, lo, hi, stop, work.c_str(),
-                                have_boundary ? &in : nullptr, !lo.empty(), true, dir, false);
+                                have_boundary ? &in : nullptr, !lo.empty(), true, dir, false
+#ifdef PFP_RANK_METADATA_CACHE
+                                , rc.get()
+#endif
+                                );
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", lv);
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+    print_rank_cache_line("PFP_SUPERBAND_RANK_CACHE", lv, rc.get());
 #endif
     const double t_view_abs = now_s();
     using LocalRoute = route64::BasicRoute<superband::SuperbandView>;
@@ -976,6 +1066,116 @@ static int cmd_select(int argc, char** argv) {
 }
 #endif
 
+#ifdef PFP_RANK_METADATA_CACHE
+static int cmd_build_rank_cache(int argc, char** argv) {
+    std::vector<std::string> pos;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--verify-cache") continue;
+        if (a == "--cache-pages" || a == "--credit" || a == "--max-cache-bytes") { ++i; continue; }
+        if (a.rfind("--", 0) == 0) {
+            std::fprintf(stderr, "build-rank-cache unknown flag %s\n", a.c_str());
+            return 2;
+        }
+        pos.push_back(a);
+    }
+    if (pos.size() < 6 || ((pos.size() - 4) % 2)) {
+        std::fprintf(stderr, "build-rank-cache RAW COLS DIR OUT LO1 HI1 [LO2 HI2 ...]\n");
+        return 2;
+    }
+    const std::string raw = pos[0], cols = pos[1], dir_hex = pos[2], out_path = pos[3];
+    const std::string dir = dir_hex == "-" ? std::string() : dir_hex;
+    rankcache::Config cfg = rank_cache_config(argc, argv);
+    rawview::Stop stop{nullptr, 0};
+    const double t0 = now_s();
+    std::vector<superband::TypeSel> union_types;
+    std::unique_ptr<superband::SuperbandView> base;
+    int intervals = 0;
+    for (size_t pi = 4; pi + 1 < pos.size(); pi += 2) {
+        ++intervals;
+        const std::string lo_s = pos[pi] == std::string("-") ? "" : pos[pi];
+        const std::string hi_s = pos[pi + 1] == std::string("-") ? "" : pos[pi + 1];
+        const auto lo = superband::parse_hex(lo_s);
+        const auto hi = superband::parse_hex(hi_s);
+        if (!base) {
+            base = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, nullptr,
+                                                              nullptr, false, false, dir, false);
+            for (const auto& t : base->types) union_types.push_back(t);
+        } else {
+            superband::SuperbandView tmp(raw, cols, lo, hi, stop, nullptr,
+                                         nullptr, false, false, dir, false);
+            for (const auto& t : tmp.types) union_types.push_back(t);
+        }
+    }
+    std::sort(union_types.begin(), union_types.end(),
+              [](const superband::TypeSel& a, const superband::TypeSel& b) { return a.id < b.id; });
+    std::vector<superband::TypeSel> merged;
+    for (const auto& t : union_types) {
+        if (!merged.empty() && merged.back().id == t.id) {
+            superband::require(merged.back().head == t.head && merged.back().freq == t.freq,
+                "rank cache build inconsistent type head/freq across intervals");
+            merged.back().selected_offsets |= t.selected_offsets;
+        } else {
+            if (!merged.empty())
+                superband::require(merged.back().head < t.head,
+                    "rank cache build type/head order");
+            merged.push_back(t);
+        }
+    }
+    std::vector<rankcache::Record> recs;
+    std::vector<rankcache::Group> groups;
+    U lce_calls = 0, lce_bytes = 0;
+    base->compute_rank_closure(merged, recs, groups, lce_calls, lce_bytes);
+    const double t_closure = now_s();
+    const rankcache::BuildStats bs = rankcache::build(out_path, base->n, base->m, base->k,
+                                                      base->terminal_type, recs, groups, cfg);
+    const double t_end = now_s();
+    std::fprintf(stderr,
+        "SUPERBAND_RANK_CACHE_BUILD records=%" PRIu64 " groups=%" PRIu64
+        " rmq_values=%" PRIu64 " file_bytes=%" PRIu64 " record_pages=%" PRIu64
+        " group_pages=%" PRIu64 " group_payload_bytes=%" PRIu64 " field_bytes=%" PRIu64
+        " digest=%" PRIu64 " n=%" PRIu64 " m=%" PRIu64 " k=%" PRIu64
+        " terminal_type=%" PRIu64 " intervals=%d union_types=%zu raw_lce_calls=%" PRIu64
+        " raw_lce_bytes=%" PRIu64 " closure_s=%.6f write_s=%.6f total_s=%.6f\n",
+        bs.records, bs.groups, bs.rmq_values, bs.file_bytes, bs.record_pages, bs.group_pages,
+        bs.group_payload_bytes, bs.field_bytes, bs.digest, bs.n, bs.m, bs.k, bs.terminal_type,
+        intervals, merged.size(), lce_calls, lce_bytes, t_closure - t0, t_end - t_closure,
+        t_end - t0);
+    if (cfg.verify_digest) {
+        rankcache::Config vcfg = cfg;
+        vcfg.verify_digest = false;
+        rankcache::Reader vr(out_path, vcfg);
+        vr.verify_all();
+        const auto& h = vr.header();
+        std::fprintf(stderr,
+            "SUPERBAND_RANK_CACHE_VERIFY_PASS records=%" PRIu64 " groups=%" PRIu64
+            " file_bytes=%" PRIu64 " field_bytes=%" PRIu64 " record_pages=%" PRIu64
+            " group_pages=%" PRIu64 " page_loads=%" PRIu64 " page_bytes=%" PRIu64
+            " digest=%" PRIu64 "\n",
+            h.records, h.groups, vr.file_bytes(), h.field_bytes, h.record_pages,
+            h.group_pages, vr.page_loads(), vr.page_bytes_read(), h.digest);
+    }
+    return 0;
+}
+
+static int cmd_verify_rank_cache(int argc, char** argv) {
+    if (argc < 2) { std::fprintf(stderr, "verify-rank-cache PATH [--cache-pages N] [--credit N]\n"); return 2; }
+    rankcache::Config cfg = rank_cache_config(argc, argv);
+    cfg.verify_digest = false;
+    rankcache::Reader r(argv[1], cfg);
+    r.verify_all();
+    const auto& h = r.header();
+    std::fprintf(stderr,
+        "SUPERBAND_RANK_CACHE_VERIFY_PASS records=%" PRIu64 " groups=%" PRIu64
+        " file_bytes=%" PRIu64 " field_bytes=%" PRIu64 " record_pages=%" PRIu64
+        " group_pages=%" PRIu64 " page_loads=%" PRIu64 " page_bytes=%" PRIu64
+        " digest=%" PRIu64 "\n",
+        h.records, h.groups, r.file_bytes(), h.field_bytes, h.record_pages,
+        h.group_pages, r.page_loads(), r.page_bytes_read(), h.digest);
+    return 0;
+}
+#endif
+
 int main(int argc, char** argv) {
     const char* gate = std::getenv("PFP_LEXICAL_SUPERBAND");
     if (!gate || std::strcmp(gate, "1") != 0) {
@@ -991,7 +1191,16 @@ int main(int argc, char** argv) {
         }
     }
 #endif
-    if (argc < 2) { std::fprintf(stderr, "usage: lexical_superband_lab manifest|view-oracle|emit-local|emit-global|select ...\n"); return 2; }
+#ifdef PFP_RANK_METADATA_CACHE
+    {
+        const char* rg = std::getenv("PFP_RANK_METADATA_CACHE");
+        if (!rg || std::strcmp(rg, "1") != 0) {
+            std::fprintf(stderr, "lexical_superband_lab refused: runtime gate PFP_RANK_METADATA_CACHE=1 required\n");
+            return 75;
+        }
+    }
+#endif
+    if (argc < 2) { std::fprintf(stderr, "usage: lexical_superband_lab manifest|view-oracle|emit-local|emit-global|select|build-rank-cache|verify-rank-cache ...\n"); return 2; }
     const std::string cmd = argv[1];
     try {
         if (cmd == "manifest") return cmd_manifest(argc - 1, argv + 1);
@@ -1003,6 +1212,10 @@ int main(int argc, char** argv) {
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
         if (cmd == "select") return cmd_select(argc - 1, argv + 1);
         if (cmd == "multi-select") return cmd_multi_select(argc - 1, argv + 1);
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+        if (cmd == "build-rank-cache") return cmd_build_rank_cache(argc - 1, argv + 1);
+        if (cmd == "verify-rank-cache") return cmd_verify_rank_cache(argc - 1, argv + 1);
 #endif
         std::fprintf(stderr, "unknown command %s\n", cmd.c_str());
         return 2;

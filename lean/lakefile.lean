@@ -76,3 +76,6 @@ lean_lib ShapeRadixDirectory
 
 -- Private W32 multi-band lexical-superband local page/band invariants.
 lean_lib LexicalSuperbandMultiband
+
+-- Private W35 occurrence-rank metadata cache page/credit invariants.
+lean_lib SuperbandRankCache

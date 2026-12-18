@@ -19,6 +19,9 @@
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
 #include "shape_radix_directory.hpp"
 #endif
+#ifdef PFP_RANK_METADATA_CACHE
+#include "occurrence_rank_cache.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -113,6 +116,7 @@ struct RankRec {
     U sel_index = ~U(0);
     U plcp = 0;
     bool selected = false;
+    bool plcp_known = false;
 };
 
 // Private W29 manifest v2 / boundary / carry schema.  Incompatible versions are
@@ -300,10 +304,23 @@ struct SuperbandView {
     std::vector<TypeSel> types;
     std::vector<RankRec> ranks;              // all local/needed global ranks, sorted by rank
     std::vector<U> sel_ranks;                // selected occurrence ranks, sorted
-    std::vector<U> sel_plcp;                 // previous_lcp for selected ranks (rank 1 -> 0)
-    std::vector<U> rmq;                      // segment tree over sel_plcp (same-group queries)
-    U rmq_base = 0;
+    // Per-selected-type-group RMQ segment trees over the group's PLCP values
+    // (same-group LCE queries never cross a head group).
+    struct GroupRmqRef { U base = 0, off = 0; };
+    std::vector<GroupRmqRef> group_rmq_refs; // aligned with types
+    std::vector<U> group_rmq_data;           // concatenated 2*base trees
     std::vector<U> head_ranks;               // selected heads, sorted, aligned with types
+#ifdef PFP_RANK_METADATA_CACHE
+    rankcache::Reader* rank_cache = nullptr;
+    bool rank_cache_used = false;
+    U rank_cache_hits = 0;               // selected ranks served from cache
+    U rank_cache_misses = 0;             // selected ranks computed via closure
+    U rank_cache_records_cached = 0;     // final needed ranks loaded from cache
+    U rank_cache_records_computed = 0;   // final needed ranks computed via closure
+    U rank_cache_groups_cached = 0;      // type RMQ groups loaded from cache
+    U rank_cache_page_loads = 0;
+    U rank_cache_page_bytes = 0;
+#endif
     const char* const scratch_dir;
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     std::unique_ptr<srdir::Directory> dir;
@@ -323,17 +340,33 @@ struct SuperbandView {
                   const std::vector<uint8_t>& key_hi_, rawview::Stop guard,
                   const char* scratch = nullptr,
                   const std::string& dir_path = std::string(),
-                  bool boundary_probe = true)
+                  bool boundary_probe = true
+#ifdef PFP_RANK_METADATA_CACHE
+                  , rankcache::Reader* rank_cache_ = nullptr
+#endif
+                  )
         : SuperbandView(raw_path, cols, {}, key_hi_, guard, scratch, nullptr, false, true,
-                        dir_path, boundary_probe) {}
+                        dir_path, boundary_probe
+#ifdef PFP_RANK_METADATA_CACHE
+                        , rank_cache_
+#endif
+                        ) {}
     SuperbandView(const std::string& raw_path, const std::string& cols,
                   const std::vector<uint8_t>& key_lo_, const std::vector<uint8_t>& key_hi_,
                   rawview::Stop guard, const char* scratch = nullptr,
                   const BoundaryInput* incoming = nullptr, bool require_incoming = false,
                   bool build_maps = true, const std::string& dir_path = std::string(),
-                  bool boundary_probe = true)
+                  bool boundary_probe = true
+#ifdef PFP_RANK_METADATA_CACHE
+                  , rankcache::Reader* rank_cache_ = nullptr
+#endif
+                  )
         : key_lo(key_lo_), key_hi(key_hi_), have_boundary_input(incoming != nullptr),
-          scratch_dir(scratch), stop(guard) {
+          scratch_dir(scratch), stop(guard)
+#ifdef PFP_RANK_METADATA_CACHE
+          , rank_cache(rank_cache_)
+#endif
+        {
         const double t0 = now_s();
         need(!key_hi.empty(), "superband key_hi must be nonempty");
         if (!key_lo.empty())
@@ -380,8 +413,16 @@ struct SuperbandView {
         else if (require_incoming && !key_lo.empty())
             refuse_band("a non-prefix lexical superband needs the previous superband boundary/carry state");
         boundary_s = now_s() - tb;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (rank_cache && build_maps)
+            rank_cache->require_geometry(n, m, k, terminal_type);
+#endif
         if (build_maps) {
             const double tr = now_s();
+#ifdef PFP_RANK_METADATA_CACHE
+            if (rank_cache) build_rank_maps_cached();
+            else
+#endif
             build_rank_maps();
             rank_s = now_s() - tr;
         }
@@ -1210,29 +1251,482 @@ struct SuperbandView {
         for (size_t i = 0; i < ranks.size(); ++i)
             if (ranks[i].selected) ranks[i].sel_index = si++;
         need(si == sel_ranks.size(), "superband selected rank count");
-        sel_plcp.assign(sel_ranks.size(), 0);
-        for (size_t si2 = 0; si2 < sel_ranks.size(); ++si2) {
-            const U r = sel_ranks[si2];
-            if (r <= 1) { sel_plcp[si2] = 0; continue; }
-            const RankRec* cur = lookup(r);
-            const RankRec* prev = lookup(r - 1);
-            need(cur && prev, "superband local PLCP predecessor missing");
-            sel_plcp[si2] = (cur->pos == prev->pos) ? n - cur->pos
-                          : raw_lce_pos(raw, n, cur->pos, prev->pos, raw_lce_calls, raw_lce_bytes);
-            lookup_mut(r)->plcp = sel_plcp[si2];
+        // Selected-rank PLCP (rank 1 -> 0); used by previous_lcp and the local
+        // per-group RMQ trees below.
+        for (U r : sel_ranks) {
+            RankRec* cur = lookup_mut(r);
+            need(cur != nullptr, "superband selected PLCP rank missing");
+            U val = 0;
+            if (r > 1) {
+                const RankRec* prev = lookup(r - 1);
+                need(prev != nullptr, "superband local PLCP predecessor missing");
+                val = (cur->pos == prev->pos) ? n - cur->pos
+                    : raw_lce_pos(raw, n, cur->pos, prev->pos, raw_lce_calls, raw_lce_bytes);
+            }
+            cur->plcp = val;
+            cur->plcp_known = true;
         }
-        // Local RMQ segment tree over selected-rank PLCP values.  Valid for
-        // selected ranks inside one contiguous global head group; cross-group
-        // LCE uses exact raw-text fallback because unselected rank gaps are not
-        // represented in sel_plcp.
-        rmq_base = 1; while (rmq_base < sel_plcp.size()) rmq_base <<= 1;
-        rmq.assign(rmq_base * 2, UINT64_MAX);
-        for (size_t i = 0; i < sel_plcp.size(); ++i) rmq[rmq_base + i] = sel_plcp[i];
-        for (U i = rmq_base; i-- > 1;) rmq[i] = std::min(rmq[i * 2], rmq[i * 2 + 1]);
+        // Per-group RMQ segment trees over the group's PLCP values.  Same-group
+        // LCE queries never cross a head group and use these trees; cross-group
+        // LCE uses exact raw-text fallback.
+        build_all_group_rmq();
         local_control_bytes = narrow_bytes();
     }
+    U append_group_rmq_tree(U base, const U* plcp, U freq) {
+        need(base && base >= freq, "superband group rmq base");
+        const U off = group_rmq_data.size();
+        group_rmq_data.resize(size_t(off + 2 * base), UINT64_MAX);
+        for (U i = 0; i < freq; ++i)
+            group_rmq_data[size_t(off + base + i)] = plcp[i];
+        for (U i = base; i-- > 1;)
+            group_rmq_data[size_t(off + i)] =
+                std::min(group_rmq_data[size_t(off + i * 2)],
+                         group_rmq_data[size_t(off + i * 2 + 1)]);
+        return off;
+    }
+    void append_group_rmq_for_type(size_t ti, U base) {
+        const TypeSel& t = types[ti];
+        std::vector<U> plcp(size_t(t.freq), 0);
+        auto it = std::lower_bound(ranks.begin(), ranks.end(), t.head,
+            [](const RankRec& rec, U x) { return rec.rank < x; });
+        need(it != ranks.end() && it->rank == t.head, "superband group rmq head missing");
+        for (U i = 0; i < t.freq; ++i) {
+            need(it + i < ranks.end() && (it + i)->rank == t.head + i,
+                 "superband group rmq rank order");
+            need((it + i)->plcp_known, "superband group rmq PLCP missing");
+            plcp[size_t(i)] = (it + i)->plcp;
+        }
+        group_rmq_refs[ti].base = base;
+        group_rmq_refs[ti].off = append_group_rmq_tree(base, plcp.data(), t.freq);
+    }
+    U total_group_rmq_values() const {
+        U total = 0;
+        for (const auto& t : types) {
+            U base = 1;
+            while (base < t.freq) base <<= 1;
+            total += 2 * base;
+        }
+        return total;
+    }
+    void build_all_group_rmq() {
+        group_rmq_refs.assign(types.size(), GroupRmqRef{});
+        group_rmq_data.clear();
+        group_rmq_data.reserve(size_t(total_group_rmq_values()));
+        for (size_t ti = 0; ti < types.size(); ++ti) {
+            U base = 1;
+            while (base < types[ti].freq) base <<= 1;
+            append_group_rmq_for_type(ti, base);
+        }
+    }
+#ifdef PFP_RANK_METADATA_CACHE
+    static void rank_bit_set(std::vector<uint64_t>& bits, U r) {
+        bits[size_t(r >> 6)] |= U(1) << (r & 63);
+    }
+    static bool rank_bit_test(const std::vector<uint64_t>& bits, U r) {
+        return (bits[size_t(r >> 6)] >> (r & 63)) & 1;
+    }
+    static U type_width_raw(const uint8_t* voc, const U* vx, U term, U id) {
+        const U len = vx[id + 1] - vx[id];
+        return len - (id == term ? 0 : 8);
+    }
+    // Exact closure of occurrence-rank metadata for a set of selected type
+    // groups (each group is its full global rank interval head..head+freq):
+    // selected ranks, their rank-1 predecessors, every selected rank's
+    // successor and successor-1, exact ordinal/position/type/successor fields,
+    // PLCP where rank-1 is also in the closure, and per-group RMQ trees.
+    void compute_rank_closure(const std::vector<TypeSel>& sel_types,
+                              std::vector<rankcache::Record>& out_records,
+                              std::vector<rankcache::Group>& out_groups,
+                              U& lce_calls, U& lce_bytes) const {
+        require(!sel_types.empty(), "rank closure needs selected types");
+        out_records.clear(); out_groups.clear();
+        lce_calls = 0; lce_bytes = 0;
+        U rank_total = 0;
+        for (size_t i = 0; i < sel_types.size(); ++i) {
+            const TypeSel& t = sel_types[i];
+            require(t.freq > 0 && t.head >= 1 && t.head + t.freq - 1 <= m,
+                    "rank closure type group extent");
+            require(i == 0 || t.id > sel_types[i - 1].id, "rank closure type order");
+            require(i == 0 || t.head > sel_types[i - 1].head, "rank closure head order");
+            rank_total += t.freq;
+        }
+        std::vector<U> base;
+        base.reserve(size_t(rank_total * 2));
+        for (const auto& t : sel_types)
+            for (U r = t.head; r < t.head + t.freq; ++r) {
+                base.push_back(r);
+                if (r > 1) base.push_back(r - 1);
+            }
+        std::sort(base.begin(), base.end());
+        base.erase(std::unique(base.begin(), base.end()), base.end());
+        auto scan_ranks = [&](const std::vector<U>& ranks,
+                              std::vector<rankcache::Record>& recs) {
+            recs.assign(ranks.size(), rankcache::Record{});
+            std::vector<uint64_t> bits(size_t(m >> 6) + 2, 0);
+            for (U r : ranks) rank_bit_set(bits, r);
+            std::vector<char> found(ranks.size(), 0);
+            U matched = 0;
+            for (U j = 0; j < m; ++j) {
+                const U r = inverse_ranks[j];
+                require(r >= 1 && r <= m, "rank closure inverse extent");
+                if (!rank_bit_test(bits, r)) continue;
+                const auto it = std::lower_bound(ranks.begin(), ranks.end(), r);
+                require(it != ranks.end() && *it == r, "rank closure bitmap rank missing");
+                const size_t idx = size_t(it - ranks.begin());
+                require(!found[idx], "rank closure duplicate inverse rank");
+                found[idx] = 1;
+                ++matched;
+                recs[idx].rank = r;
+                recs[idx].ordinal = j;
+                recs[idx].successor = (j + 1 < m) ? inverse_ranks[j + 1] : 0;
+            }
+            require(matched == ranks.size(), "rank closure rank missing from inverse");
+        };
+        std::vector<rankcache::Record> base_rec;
+        scan_ranks(base, base_rec);
+        std::vector<U> extras;
+        extras.reserve(size_t(rank_total * 2));
+        for (const auto& t : sel_types) {
+            for (U r = t.head; r < t.head + t.freq; ++r) {
+                const auto it = std::lower_bound(base.begin(), base.end(), r);
+                require(it != base.end() && *it == r, "rank closure selected rank missing");
+                const U succ = base_rec[size_t(it - base.begin())].successor;
+                require(succ <= m, "rank closure successor extent");
+                if (succ) extras.push_back(succ);
+                if (succ > 1) extras.push_back(succ - 1);
+            }
+        }
+        std::sort(extras.begin(), extras.end());
+        extras.erase(std::unique(extras.begin(), extras.end()), extras.end());
+        std::vector<U> extra_only;
+        extra_only.reserve(extras.size());
+        for (U r : extras)
+            if (!std::binary_search(base.begin(), base.end(), r)) extra_only.push_back(r);
+        std::vector<rankcache::Record> extra_rec;
+        if (!extra_only.empty()) scan_ranks(extra_only, extra_rec);
+        out_records.reserve(base_rec.size() + extra_rec.size());
+        size_t ai = 0, bi = 0;
+        while (ai < base_rec.size() || bi < extra_rec.size()) {
+            if (bi == extra_rec.size() ||
+                (ai < base_rec.size() && base_rec[ai].rank < extra_rec[bi].rank))
+                out_records.push_back(base_rec[ai++]);
+            else out_records.push_back(extra_rec[bi++]);
+        }
+        // Exact text position and type id from one sequential parse stride scan.
+        std::vector<std::pair<U, size_t>> by_ord;
+        by_ord.reserve(out_records.size());
+        for (size_t i = 0; i < out_records.size(); ++i)
+            by_ord.push_back({out_records[i].ordinal, i});
+        std::sort(by_ord.begin(), by_ord.end());
+        for (size_t i = 1; i < by_ord.size(); ++i)
+            require(by_ord[i].first != by_ord[i - 1].first, "rank closure duplicate ordinal");
+        size_t op = 0;
+        U pos = 0;
+        for (U j = 0; j < m; ++j) {
+            while (op < by_ord.size() && by_ord[op].first == j) {
+                out_records[by_ord[op].second].position = pos;
+                out_records[by_ord[op].second].type_id = parse_ids[j];
+                ++op;
+            }
+            const U id = parse_ids[j];
+            require(id < k, "rank closure parse type extent");
+            pos += type_width_raw(vocab, vox, terminal_type, id);
+        }
+        require(op == by_ord.size() && pos == n, "rank closure position coverage");
+        // Exact PLCP whenever rank-1 is also in the closure.
+        for (size_t i = 0; i < out_records.size(); ++i) {
+            rankcache::Record& r = out_records[i];
+            if (r.rank == 1) { r.plcp = 0; r.plcp_valid = true; continue; }
+            if (i == 0 || out_records[i - 1].rank != r.rank - 1) {
+                r.plcp = 0; r.plcp_valid = false;
+                continue;
+            }
+            const rankcache::Record& p = out_records[i - 1];
+            r.plcp = (r.position == p.position) ? (n - r.position)
+                   : raw_lce_pos(raw, n, r.position, p.position, lce_calls, lce_bytes);
+            r.plcp_valid = true;
+        }
+        out_groups.reserve(sel_types.size());
+        size_t ri = 0;
+        for (const auto& t : sel_types) {
+            while (ri < out_records.size() && out_records[ri].rank < t.head) ++ri;
+            require(ri + size_t(t.freq) <= out_records.size(), "rank closure group extent");
+            rankcache::Group g;
+            g.type_id = t.id; g.head = t.head; g.freq = t.freq; g.base = 1;
+            while (g.base < t.freq) g.base <<= 1;
+            const U field_bytes =
+                rankcache::field_bytes_for(n, m, k, terminal_type);
+            g.tree.assign(size_t(2 * g.base), rankcache::plcp_sentinel(field_bytes));
+            for (U i = 0; i < t.freq; ++i) {
+                const rankcache::Record& rec = out_records[ri + size_t(i)];
+                require(rec.rank == t.head + i, "rank closure group rank order");
+                require(rec.plcp_valid, "rank closure group PLCP missing");
+                g.tree[size_t(g.base + i)] = rec.plcp;
+            }
+            for (U i = g.base; i-- > 1;)
+                g.tree[size_t(i)] = std::min(g.tree[size_t(i * 2)],
+                                             g.tree[size_t(i * 2 + 1)]);
+            ri += size_t(t.freq);
+            out_groups.push_back(std::move(g));
+        }
+    }
+    // Cache-backed build_rank_maps: stream cached rank records for the exact
+    // needed closure, compute any uncovered type groups normally, and reuse
+    // cached per-group RMQ trees.  Every field is validated against the exact
+    // closure; misses never change the result.
+    void build_rank_maps_cached() {
+        rank_cache_used = true;
+        rank_cache_hits = rank_cache_misses = 0;
+        rank_cache_records_cached = rank_cache_records_computed = 0;
+        rank_cache_groups_cached = 0;
+        const U rc_pl0 = rank_cache->page_loads();
+        const U rc_pb0 = rank_cache->page_bytes_read();
+        need(!types.empty(), "superband has no selected types");
+        sel_ranks.clear();
+        sel_ranks.reserve(size_t(mf.rank_count));
+        for (const auto& t : types) {
+            need(t.head && t.head + t.freq - 1 <= m, "superband selected head group extent");
+            for (U r = t.head; r < t.head + t.freq; ++r) sel_ranks.push_back(r);
+        }
+        std::vector<U> base;
+        base.reserve(sel_ranks.size() * 2);
+        for (U r : sel_ranks) {
+            base.push_back(r);
+            if (r > 1) base.push_back(r - 1);
+        }
+        std::sort(base.begin(), base.end());
+        base.erase(std::unique(base.begin(), base.end()), base.end());
+        std::vector<rankcache::Record> base_rec(base.size());
+        std::vector<char> base_found(base.size(), 0);
+        {
+            size_t bp = 0;
+            rank_cache->for_each_record([&](const rankcache::Record& rec, U) {
+                while (bp < base.size() && base[bp] < rec.rank) ++bp;
+                if (bp < base.size() && base[bp] == rec.rank) {
+                    base_rec[bp] = rec;
+                    base_found[bp] = 1;
+                }
+            });
+        }
+        auto base_lookup = [&](U rank, size_t& idx) -> bool {
+            const auto it = std::lower_bound(base.begin(), base.end(), rank);
+            if (it == base.end() || *it != rank) return false;
+            idx = size_t(it - base.begin());
+            return true;
+        };
+        std::vector<char> type_cached(types.size(), 1);
+        std::vector<U> extras;
+        extras.reserve(sel_ranks.size() * 2);
+        for (size_t ti = 0; ti < types.size(); ++ti) {
+            const TypeSel& t = types[ti];
+            for (U r = t.head; r < t.head + t.freq; ++r) {
+                size_t idx = 0;
+                if (!base_lookup(r, idx) || !base_found[idx] || !base_rec[idx].plcp_valid) {
+                    type_cached[ti] = 0;
+                    continue;
+                }
+                if (r > 1) {
+                    size_t pidx = 0;
+                    if (!base_lookup(r - 1, pidx) || !base_found[pidx]) type_cached[ti] = 0;
+                }
+                const U succ = base_rec[idx].successor;
+                need(succ <= m, "rank cache successor extent");
+                if (succ) extras.push_back(succ);
+                if (succ > 1) extras.push_back(succ - 1);
+            }
+        }
+        std::sort(extras.begin(), extras.end());
+        extras.erase(std::unique(extras.begin(), extras.end()), extras.end());
+        std::vector<U> extra_only;
+        extra_only.reserve(extras.size());
+        for (U r : extras)
+            if (!std::binary_search(base.begin(), base.end(), r)) extra_only.push_back(r);
+        std::vector<rankcache::Record> extra_rec(extra_only.size());
+        std::vector<char> extra_found(extra_only.size(), 0);
+        if (!extra_only.empty()) {
+            size_t ep = 0;
+            rank_cache->for_each_record([&](const rankcache::Record& rec, U) {
+                while (ep < extra_only.size() && extra_only[ep] < rec.rank) ++ep;
+                if (ep < extra_only.size() && extra_only[ep] == rec.rank) {
+                    extra_rec[ep] = rec;
+                    extra_found[ep] = 1;
+                }
+            });
+        }
+        auto rank_found = [&](U rank) -> bool {
+            size_t idx = 0;
+            if (base_lookup(rank, idx)) return base_found[idx] != 0;
+            const auto it = std::lower_bound(extra_only.begin(), extra_only.end(), rank);
+            if (it == extra_only.end() || *it != rank) return false;
+            return extra_found[size_t(it - extra_only.begin())] != 0;
+        };
+        for (size_t ti = 0; ti < types.size(); ++ti) {
+            if (!type_cached[ti]) continue;
+            const TypeSel& t = types[ti];
+            for (U r = t.head; r < t.head + t.freq; ++r) {
+                size_t idx = 0;
+                base_lookup(r, idx);
+                const U succ = base_rec[idx].successor;
+                if (succ && !rank_found(succ)) { type_cached[ti] = 0; break; }
+                if (succ > 1 && !rank_found(succ - 1)) { type_cached[ti] = 0; break; }
+            }
+        }
+        std::vector<TypeSel> missing_types;
+        for (size_t ti = 0; ti < types.size(); ++ti) {
+            if (type_cached[ti]) rank_cache_hits += types[ti].freq;
+            else {
+                rank_cache_misses += types[ti].freq;
+                missing_types.push_back(types[ti]);
+            }
+        }
+        std::vector<rankcache::Record> pool;
+        pool.reserve(base.size() + extra_only.size());
+        for (size_t i = 0; i < base.size(); ++i) if (base_found[i]) pool.push_back(base_rec[i]);
+        for (size_t i = 0; i < extra_only.size(); ++i)
+            if (extra_found[i]) pool.push_back(extra_rec[i]);
+        std::vector<rankcache::Group> comp_groups;
+        if (!missing_types.empty()) {
+            std::vector<rankcache::Record> comp_rec;
+            U lc = 0, lb = 0;
+            compute_rank_closure(missing_types, comp_rec, comp_groups, lc, lb);
+            raw_lce_calls += lc;
+            raw_lce_bytes += lb;
+            for (const auto& r : comp_rec) pool.push_back(r);
+        }
+        std::sort(pool.begin(), pool.end(),
+            [](const rankcache::Record& a, const rankcache::Record& b) { return a.rank < b.rank; });
+        std::vector<rankcache::Record> merged;
+        merged.reserve(pool.size());
+        for (const auto& r : pool) {
+            if (!merged.empty() && merged.back().rank == r.rank) {
+                const rankcache::Record& b = merged.back();
+                need(b.ordinal == r.ordinal && b.position == r.position &&
+                     b.successor == r.successor && b.type_id == r.type_id &&
+                     (!b.plcp_valid || !r.plcp_valid || b.plcp == r.plcp),
+                     "rank cache duplicate record disagreement");
+                if (!b.plcp_valid && r.plcp_valid) merged.back() = r;
+            } else merged.push_back(r);
+        }
+        auto merged_lookup = [&](U rank) -> const rankcache::Record* {
+            const auto it = std::lower_bound(merged.begin(), merged.end(), rank,
+                [](const rankcache::Record& a, U x) { return a.rank < x; });
+            if (it == merged.end() || it->rank != rank) return nullptr;
+            return &*it;
+        };
+        std::vector<U> need_ranks = base;
+        for (U r : sel_ranks) {
+            const rankcache::Record* cur = merged_lookup(r);
+            need(cur != nullptr, "rank cache selected rank missing");
+            const U succ = cur->successor;
+            need(succ <= m, "rank cache successor extent");
+            if (succ) {
+                need_ranks.push_back(succ);
+                if (succ > 1) need_ranks.push_back(succ - 1);
+            }
+        }
+        std::sort(need_ranks.begin(), need_ranks.end());
+        need_ranks.erase(std::unique(need_ranks.begin(), need_ranks.end()), need_ranks.end());
+        std::vector<U> cached_ranks;
+        cached_ranks.reserve(base.size() + extra_only.size());
+        for (size_t i = 0; i < base.size(); ++i) if (base_found[i]) cached_ranks.push_back(base[i]);
+        for (size_t i = 0; i < extra_only.size(); ++i)
+            if (extra_found[i]) cached_ranks.push_back(extra_only[i]);
+        std::sort(cached_ranks.begin(), cached_ranks.end());
+        cached_ranks.erase(std::unique(cached_ranks.begin(), cached_ranks.end()), cached_ranks.end());
+        rank_cache_records_cached = 0;
+        for (U r : need_ranks)
+            if (std::binary_search(cached_ranks.begin(), cached_ranks.end(), r))
+                ++rank_cache_records_cached;
+        rank_cache_records_computed = need_ranks.size() - rank_cache_records_cached;
+        ranks.assign(need_ranks.size(), RankRec{});
+        for (size_t i = 0; i < need_ranks.size(); ++i) {
+            const rankcache::Record* r = merged_lookup(need_ranks[i]);
+            need(r != nullptr, "rank cache final rank missing");
+            RankRec rec;
+            rec.rank = r->rank; rec.ordinal = r->ordinal; rec.pos = r->position;
+            rec.type_id = r->type_id; rec.succ = r->successor;
+            rec.plcp = r->plcp; rec.plcp_known = r->plcp_valid;
+            ranks[i] = rec;
+        }
+        head_ranks.clear();
+        size_t ti = 0;
+        for (size_t i = 0; i < ranks.size(); ++i) {
+            RankRec& rec = ranks[i];
+            while (ti < types.size() && rec.rank >= types[ti].head + types[ti].freq) ++ti;
+            if (ti < types.size() && rec.rank >= types[ti].head) {
+                need(rec.rank < types[ti].head + types[ti].freq, "superband group split");
+                rec.selected = true;
+                rec.type_index = ti;
+                rec.group_head = types[ti].head;
+                rec.group_end = types[ti].head + types[ti].freq;
+            }
+        }
+        for (size_t i = 0; i < types.size(); ++i) {
+            const U h = types[i].head;
+            need(head_ranks.empty() || head_ranks.back() < h, "superband head order");
+            head_ranks.push_back(h);
+        }
+        size_t si = 0;
+        for (size_t i = 0; i < ranks.size(); ++i)
+            if (ranks[i].selected) ranks[i].sel_index = si++;
+        need(si == sel_ranks.size(), "superband selected rank count");
+        for (size_t i = 0; i < ranks.size(); ++i)
+            if (ranks[i].selected) need(ranks[i].plcp_known, "rank cache selected PLCP missing");
+        // Reuse cached per-group RMQ trees where present, else build locally.
+        group_rmq_refs.assign(types.size(), GroupRmqRef{});
+        group_rmq_data.clear();
+        group_rmq_data.reserve(size_t(total_group_rmq_values()));
+        std::vector<rankcache::Group> cached_groups(types.size());
+        std::vector<char> have_cached_group(types.size(), 0);
+        {
+            size_t tp = 0;
+            rank_cache->for_each_group([&](const rankcache::Group& g, U) {
+                while (tp < types.size() && types[tp].id < g.type_id) ++tp;
+                if (tp < types.size() && types[tp].id == g.type_id &&
+                    g.head == types[tp].head && g.freq == types[tp].freq) {
+                    cached_groups[tp] = g;
+                    have_cached_group[tp] = 1;
+                }
+            });
+        }
+        auto comp_group_lookup = [&](U type_id) -> const rankcache::Group* {
+            const auto it = std::lower_bound(comp_groups.begin(), comp_groups.end(), type_id,
+                [](const rankcache::Group& g, U x) { return g.type_id < x; });
+            if (it == comp_groups.end() || it->type_id != type_id) return nullptr;
+            return &*it;
+        };
+        for (size_t i = 0; i < types.size(); ++i) {
+            if (have_cached_group[i]) {
+                group_rmq_refs[i].base = cached_groups[i].base;
+                group_rmq_refs[i].off = group_rmq_data.size();
+                group_rmq_data.insert(group_rmq_data.end(),
+                                      cached_groups[i].tree.begin(), cached_groups[i].tree.end());
+                ++rank_cache_groups_cached;
+                continue;
+            }
+            const rankcache::Group* cg = comp_group_lookup(types[i].id);
+            if (cg) {
+                need(cg->head == types[i].head && cg->freq == types[i].freq,
+                     "rank cache computed group mismatch");
+                group_rmq_refs[i].base = cg->base;
+                group_rmq_refs[i].off = group_rmq_data.size();
+                group_rmq_data.insert(group_rmq_data.end(), cg->tree.begin(), cg->tree.end());
+                continue;
+            }
+            U base = 1;
+            while (base < types[i].freq) base <<= 1;
+            append_group_rmq_for_type(i, base);
+        }
+        local_control_bytes = narrow_bytes();
+        rank_cache_page_loads = rank_cache->page_loads() - rc_pl0;
+        rank_cache_page_bytes = rank_cache->page_bytes_read() - rc_pb0;
+    }
+#endif
     U narrow_bytes() const { return sizeof(*this) + Big(types.capacity()) * sizeof(TypeSel)
-        + Big(ranks.capacity()) * sizeof(RankRec) + Big(sel_ranks.capacity() + sel_plcp.capacity() + rmq.capacity()) * sizeof(U)
+        + Big(ranks.capacity()) * sizeof(RankRec)
+        + Big(sel_ranks.capacity()) * sizeof(U)
+        + Big(group_rmq_refs.capacity()) * sizeof(GroupRmqRef)
+        + Big(group_rmq_data.capacity()) * sizeof(U)
         + Big(head_ranks.capacity()) * sizeof(U); }
     void fill_stats() {
         stats.owned = mf.descriptor_count;
@@ -1270,11 +1764,13 @@ struct SuperbandView {
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband previous_lcp rank outside local map");
         if (r->selected) {
-            if (r->sel_index < sel_plcp.size()) return sel_plcp[size_t(r->sel_index)];
+            need(r->plcp_known, "superband selected previous_lcp missing");
+            return r->plcp;
         }
-        ++outside_prev_lcp_calls;
         const RankRec* p = lookup(rank - 1);
         need(p != nullptr, "superband previous_lcp predecessor outside local map");
+        if (r->plcp_known) return r->plcp;
+        ++outside_prev_lcp_calls;
         if (p->pos == r->pos) return n - r->pos;
         return raw_lce_pos(raw, n, p->pos, r->pos, raw_lce_calls, raw_lce_bytes);
     }
@@ -1357,13 +1853,20 @@ struct SuperbandView {
         const RankRec* rl = lookup(l); const RankRec* rr = lookup(r);
         need(rl && rr, "superband LCE endpoint rank outside local map");
         if (rl->selected && rr->selected && rl->group_head == rr->group_head &&
-            rl->sel_index != ~U(0) && rr->sel_index != ~U(0)) {
+            rl->type_index != ~U(0) && rr->type_index != ~U(0) &&
+            rl->type_index == rr->type_index) {
+            need(rl->type_index < group_rmq_refs.size(), "superband group rmq index");
+            const GroupRmqRef& ref = group_rmq_refs[rl->type_index];
+            need(ref.base && ref.off + 2 * ref.base <= group_rmq_data.size(),
+                 "superband group rmq extent");
             ++local_lce_calls;
-            U lo = rl->sel_index + 1, hi = rr->sel_index + 1; // min sel_plcp[lo..hi)
+            // Group-local PLCP range (a, b] inside one contiguous head group.
+            U lo = (l - rl->group_head) + 1;
+            U hi = (r - rl->group_head) + 1;
             U ans = UINT64_MAX;
-            for (lo += rmq_base, hi += rmq_base; lo < hi; lo >>= 1, hi >>= 1) {
-                if (lo & 1) ans = std::min(ans, rmq[lo++]);
-                if (hi & 1) ans = std::min(ans, rmq[--hi]);
+            for (lo += ref.base, hi += ref.base; lo < hi; lo >>= 1, hi >>= 1) {
+                if (lo & 1) ans = std::min(ans, group_rmq_data[size_t(ref.off + lo++)]);
+                if (hi & 1) ans = std::min(ans, group_rmq_data[size_t(ref.off + --hi)]);
             }
             return ans == UINT64_MAX ? 0 : ans;
         }
