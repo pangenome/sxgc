@@ -1,0 +1,5 @@
+SUPERBAND_MULTI_SELECT slice=1 lo_len=0 hi_len=1 mode=dispatch descriptors=78718 rows=85780 types=24920 page_loads=369 page_bytes=3022848 total_col_bytes=5661060
+SUPERBAND_MULTI_SELECT slice=2 lo_len=0 hi_len=1 mode=dispatch descriptors=78718 rows=85780 types=24920 page_loads=369 page_bytes=3022848 total_col_bytes=5661060
+SUPERBAND_MULTI_SELECT slice=3 lo_len=1 hi_len=1 mode=dispatch descriptors=16485 rows=16556 types=16454 page_loads=369 page_bytes=3022848 total_col_bytes=6578444
+SUPERBAND_MULTI_SELECT slice=4 lo_len=0 hi_len=1 mode=dispatch descriptors=9 rows=9 types=9 page_loads=10 page_bytes=81920 total_col_bytes=4426
+SUPERBAND_MULTI_SELECT_SUMMARY slices=4 descriptors=173930 rows=188125 page_loads=1117 page_bytes=9150464 total_col_bytes=17904990 cache_pages=8 credit_set=0 credit_bytes=0 file_bytes=21643264

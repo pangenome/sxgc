@@ -76,6 +76,10 @@ template<class Visit> void decode(int fd,const Layout& s,U universe,const rawvie
 // dictionary start vector or a cursor per owned byte. 1=extra, 0=rank's base page.
 struct Pages {
  struct Anchor {U extra,base;};rawview::Mem flags_mem,dir_mem;U* flags=nullptr;Anchor* dir=nullptr;U count=0;
+ // Sparse local rank universe (lexical superbands): base pages exist only for
+ // selected heads.  base_ranks maps the compact base-page ordinal to the
+ // unchanged global occurrence rank; empty for the dense global rank view.
+ std::vector<U> base_ranks;
  static Big bytes(U p){return Big(8)*divup(p,64)+Big(sizeof(Anchor))*divup(p,ANCHOR);}
  void allocate(U p,const char* scratch=nullptr){need(p && Big(p)*PAGE<=UINT64_MAX,"virtual page universe");count=p;flags_mem.work(Big(8)*divup(p,64),scratch,"page-flags",MADV_SEQUENTIAL);flags=flags_mem.words();
   dir_mem.work(Big(sizeof(Anchor))*divup(p,ANCHOR),scratch,"page-anchors",MADV_SEQUENTIAL);dir=static_cast<Anchor*>(dir_mem.ptr);}
@@ -86,12 +90,17 @@ struct Pages {
   for(U w=0;w<divup(count,64);++w){if(!(w%65536))stop.check();if(w%8==0)dir[w/8]={extras,base};
    U valid=mask(std::min<U>(64,count-64*w)),x=flags[w];need(!(x&~valid),"extra padding");extras+=std::popcount(x);
    if(U bases=(~x)&valid)base=64*w+std::bit_width(bases)-1;}
-  need(!(flags[0]&1) && count-extras==m,"rank base coverage");}
- static std::pair<U,U> in_anchor(U token,const U* flags,Anchor anchor){U page=token/PAGE,w=page/64,first=w-w%8;
+  const bool sparse=!base_ranks.empty();
+  need(!(flags[0]&1) && count-extras==(sparse?U(base_ranks.size()):m),"rank base coverage");
+  if(sparse){U prev=0;for(U r:base_ranks){need(r>prev && r<=m,"local base rank order");prev=r;}}
+}
+ static std::pair<U,U> in_anchor(U token,const U* flags,Anchor anchor,const U* base_ranks=nullptr,U base_count=0){U page=token/PAGE,w=page/64,first=w-w%8;
   U x=flags[w-first],part=mask(unsigned(page%64+1)),extra=anchor.extra,base=anchor.base;
   for(U j=first;j<w;++j){U f=flags[j-first];extra+=std::popcount(f);if(~f)base=64*j+std::bit_width(~f)-1;}
   extra+=std::popcount(x&part);if(U f=(~x)&part)base=64*w+std::bit_width(f)-1;
-  need(base<=page && extra<=page,"invalid page anchor");return {page+1-extra,PAGE*(page-base)+(token%PAGE)};}
- std::pair<U,U> locate(U token)const{U page=token/PAGE;need(page<count,"token outside page index");U z=page/ANCHOR;return in_anchor(token,&flags[8*z],dir[z]);}
+  need(base<=page && extra<=page,"invalid page anchor");
+  if(base_ranks){U idx=page-extra;need(idx<base_count,"local page rank extent");return {base_ranks[idx],PAGE*(page-base)+(token%PAGE)};}
+  return {page+1-extra,PAGE*(page-base)+(token%PAGE)};}
+ std::pair<U,U> locate(U token)const{U page=token/PAGE;need(page<count,"token outside page index");U z=page/ANCHOR;return in_anchor(token,&flags[8*z],dir[z],base_ranks.empty()?nullptr:base_ranks.data(),U(base_ranks.size()));}
 };
 }

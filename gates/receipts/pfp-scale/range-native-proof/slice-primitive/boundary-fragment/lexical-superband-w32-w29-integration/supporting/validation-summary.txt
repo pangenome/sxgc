@@ -1,0 +1,59 @@
+W34 W29+W32 integration validation summary (branch worktree bbd02757 + merge --no-ff 1bcf458a)
+
+Default/gated compile:
+  BUILD_JOBS=16 cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+    -> rc=0 (default product build, no private gates)
+  cargo test --release --locked --manifest-path xsa/Cargo.toml -p xsa receipt_tests
+    -> rc=0, 2 passed (build_pfp::receipt_tests::receipt_round_trip_and_legacy_percent,
+       range_fragment_geometry_scales_with_corpus_and_affinity)
+  cd lean && lake build LexicalSuperband LexicalSuperbandMultiband ShapeRadixDirectory
+    -> Build completed successfully (13 jobs)
+  g++ -O2 -std=c++20 -fopenmp -pthread -DPFP_LEXICAL_SUPERBAND ...
+  g++ -O2 -std=c++20 -fopenmp -pthread -DPFP_LEXICAL_SUPERBAND -DPFP_SHAPE_RADIX_DIRECTORY ...
+  g++ ... -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY ...
+    -> all rc=0 (see root compile-*.log)
+
+100 MB gates:
+  python3 xsa/tests/lexical_superband_gate.py --lab /tmp/w34work/combined/lexical_superband_lab_nodir --work /tmp/w34work/w28b \
+    --xsa-finish /home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish
+    -> LEXICAL_SUPERBAND_GATE_PASS rows=85781 descriptors=78718 selected_ranks=27589
+       view_mismatches=0 group_sha=e1365ca52918023b tail_sha=0831a4482d397941
+  python3 xsa/tests/lexical_superband_middle_gate.py --lab /tmp/w34work/combined/lexical_superband_lab_nodir --work /tmp/w34work/w29b \
+    --xsa-finish /home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish
+    -> LEXICAL_SUPERBAND_MIDDLE_GATE_PASS pairs=2 pair1_stitch_blocks=10
+       pair1_stitch_m13_fixes=7 pair2_stitch_blocks=246 pair2_stitch_m13_fixes=77
+       refusals=21 view_mismatches=0 forbidden_spools=0
+  python3 xsa/tests/lexical_superband_multiband_gate.py --profile 100m --lab-dir /tmp/w34work/combined/lexical_superband_lab_dir --lab-nodir /tmp/w34work/combined/lexical_superband_lab_nodir --lab-paged /tmp/w34work/combined/lexical_superband_lab_paged_dir --work /tmp/w34work/w32b
+    -> LEXICAL_SUPERBAND_MULTIBAND_GATE_PASS profile=100m rows=85781 descriptors=78718
+       bands=25 refine_splits=3 look_passes=1 pages=51039/3170531
+       metadata=8241280/58258522 postings=133696/115542224
+       group_sha=e1365ca52918023b rows_sha=fe8f55f102f91e15
+  python3 xsa/tests/shape_radix_directory_gate.py --profile synthetic ... 
+    -> SHAPE_RADIX_DIRECTORY_SYNTHETIC_PASS checks=44
+  python3 xsa/tests/shape_radix_directory_gate.py --profile 100m \
+    --w28-manifest .../lexical-superband/manifest.json
+    -> SHAPE_RADIX_DIRECTORY_GATE_PASS fixture=100m dir_bytes=21643264
+       ratio_vs_columns=0.107 bytes_per_shape=0.227 build_total_s=1.83
+       select_s=0.155 ref_s=0.642 pairs_sha=62924794a20c501f exact_pair_sets=True battery=10
+  python3 xsa/tests/lexical_superband_w32_w29_integration_gate.py --compile
+    -> LEXICAL_SUPERBAND_W32_W29_INTEGRATION_GATE_PASS pairs=2
+       pair1_bands=11 pair2_bands=2 pair1_m13_fixes=7 pair2_m13_fixes=77
+       refusals=2 forbidden_spools=0
+
+1 GB gates:
+  python3 xsa/tests/lexical_superband_middle_gate.py --lab /tmp/w34build/lab_nodir --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+    --columns /tmp/rowadm-parallel-16/columns --workers 16 --grant 4294967296 \
+    --pair1-split 09 --pair1-hi 0910 --pair2-split 0920 --pair2-hi 0940 \
+    --no-view-oracle --no-paged --xsa-finish /home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --work /tmp/sb-middle-1g
+    -> LEXICAL_SUPERBAND_MIDDLE_GATE_PASS pairs=2 pair1_stitch_blocks=92
+       pair1_stitch_m13_fixes=32 pair2_stitch_blocks=134 pair2_stitch_m13_fixes=92
+       refusals=21 view_mismatches=skipped forbidden_spools=0
+  python3 xsa/tests/lexical_superband_multiband_gate.py --profile 1g --lab-dir /tmp/w34work/combined/lexical_superband_lab_dir --lab-nodir /tmp/w34work/combined/lexical_superband_lab_nodir --lab-paged /tmp/w34work/combined/lexical_superband_lab_paged_dir
+    -> LEXICAL_SUPERBAND_MULTIBAND_GATE_PASS profile=1g rows=952166 descriptors=787010
+       bands=330 refine_splits=108 look_passes=73 pages=469609/31784026
+       metadata=79632168/647599548 postings=1483120/1519235248
+       group_sha=dc7cc81a010cd5b9 rows_sha=e4bd9c7257c1be54
+
+Stitch selftest:
+  python3 -c 'import lexical_superband_stitch as s; print(s.selftest())'
+    -> {'cases': 5, 'corrupt_refused': True, 'm13_ok': True}

@@ -716,10 +716,26 @@ struct SelectStats {
     U type_lo = ~U(0), type_hi = 0;
     U rank_lo = ~U(0), rank_hi = 0, rank_count = 0;
     U excluded_descriptors = 0, excluded_rows = 0;
+    // Exact left (below key_lo) / right (at or above key_hi) excluded split
+    // over the whole corpus: candidate first-byte buckets are counted per
+    // shape and unvisited buckets come from the directory census.
+    U excluded_left_descriptors = 0, excluded_left_rows = 0;
+    U excluded_right_descriptors = 0, excluded_right_rows = 0;
     U page_loads = 0, page_bytes = 0, dispatch_bytes_logical = 0;
     U blocks_read = 0, ref_bytes_read = 0, vox_bytes_read = 0, payload_bytes_read = 0;
     U last_included_key_len = 0;
     std::vector<uint8_t> last_included_key;
+    U last_included_type = ~U(0), last_included_off = 0;
+    U last_excluded_left_key_len = 0;
+    std::vector<uint8_t> last_excluded_left_key;
+    U last_excluded_left_type = ~U(0), last_excluded_left_off = 0;
+    // Minimum shape key at or above the upper bound among visited candidate
+    // shapes; empty when the upper boundary byte was outside the dispatch set.
+    U first_excluded_key_len = 0;
+    std::vector<uint8_t> first_excluded_key;
+    U first_excluded_type = ~U(0), first_excluded_off = 0;
+    struct ShapeRef { U type = 0, off = 0, head = 0, freq = 0; };
+    std::vector<ShapeRef> first_excluded_group;
     bool broad_fallback = false;
     U total_col_bytes() const { return ref_bytes_read + vox_bytes_read + payload_bytes_read; }
 };
@@ -874,6 +890,7 @@ public:
         dir_.reset_counters();
         st = SelectStats{};
         st.mode = "empty";
+        have_candidates_ = false;
         U lo_b = key_lo.empty() ? 0 : key_lo[0];
         U hi_b = 255;
         if (!key_hi.empty()) {
@@ -885,6 +902,7 @@ public:
             }
         }
         if (lo_b > hi_b) { finish_interval(st); return; }
+        lo_b_ = lo_b; hi_b_ = hi_b; have_candidates_ = true;
         bool broad = false;
         U entries_sum = 0;
         for (U b = lo_b; b <= hi_b; ++b) {
@@ -938,13 +956,66 @@ private:
     void emit_shape(U t, const uint8_t* payload, U payload_len, U width, U freq, U head,
                     const std::vector<uint8_t>& key_lo, const std::vector<uint8_t>& key_hi,
                     Sink&& sink, SelectStats& st) {
+        const DirHeader& h = dir_.header();
+        const bool term = (t == h.terminal_type);
+        auto cmp_full = [](const uint8_t* ap, U al, bool at,
+                           const uint8_t* bp, U bl, bool bt) {
+            const int c = key_cmp(ap, al, bp, bl);
+            if (c) return c;
+            if (at != bt) return at ? 1 : -1;
+            return 0;
+        };
+        auto stored_term = [&](U type) { return type != ~U(0) && type == h.terminal_type; };
         bool selected_type = false;
-        if (!st.last_included_key_len) { /* nothing */ }
         for (U o = 0; o < width; ++o) {
             const uint8_t* kp = payload + o;
             const U klen = payload_len - o;
-            if (!key_lo.empty() && key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) < 0) continue;
-            if (!key_hi.empty() && key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) >= 0) continue;
+            const bool cand = kp[0] >= lo_b_ && kp[0] <= hi_b_;
+            if (!key_lo.empty() && key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) < 0) {
+                if (cand) {
+                    ++st.excluded_left_descriptors;
+                    st.excluded_left_rows += freq;
+                    if (st.last_excluded_left_key_len == 0 ||
+                        cmp_full(kp, klen, term, st.last_excluded_left_key.data(),
+                                 U(st.last_excluded_left_key.size()),
+                                 stored_term(st.last_excluded_left_type)) > 0) {
+                        st.last_excluded_left_key.assign(kp, kp + klen);
+                        st.last_excluded_left_key_len = klen;
+                        st.last_excluded_left_type = t;
+                        st.last_excluded_left_off = o;
+                    }
+                }
+                continue;
+            }
+            if (!key_hi.empty() && key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) >= 0) {
+                if (cand) {
+                    ++st.excluded_right_descriptors;
+                    st.excluded_right_rows += freq;
+                    if (st.first_excluded_key_len == 0) {
+                        st.first_excluded_key.assign(kp, kp + klen);
+                        st.first_excluded_key_len = klen;
+                        st.first_excluded_type = t;
+                        st.first_excluded_off = o;
+                        st.first_excluded_group.clear();
+                        st.first_excluded_group.push_back({t, o, head, freq});
+                    } else {
+                        const int c = cmp_full(kp, klen, term, st.first_excluded_key.data(),
+                                               U(st.first_excluded_key.size()),
+                                               stored_term(st.first_excluded_type));
+                        if (c < 0) {
+                            st.first_excluded_key.assign(kp, kp + klen);
+                            st.first_excluded_key_len = klen;
+                            st.first_excluded_type = t;
+                            st.first_excluded_off = o;
+                            st.first_excluded_group.clear();
+                            st.first_excluded_group.push_back({t, o, head, freq});
+                        } else if (c == 0) {
+                            st.first_excluded_group.push_back({t, o, head, freq});
+                        }
+                    }
+                }
+                continue;
+            }
             if (!selected_type) {
                 selected_type = true;
                 ++st.types_selected;
@@ -958,10 +1029,13 @@ private:
             ++st.descriptors;
             st.rows += freq;
             if (st.last_included_key_len == 0 ||
-                key_cmp(kp, klen, st.last_included_key.data(),
-                        U(st.last_included_key.size())) > 0) {
+                cmp_full(kp, klen, term, st.last_included_key.data(),
+                         U(st.last_included_key.size()),
+                         stored_term(st.last_included_type)) > 0) {
                 st.last_included_key.assign(kp, kp + klen);
                 st.last_included_key_len = klen;
+                st.last_included_type = t;
+                st.last_included_off = o;
             }
             sink(t, o, freq, head, head + freq);
         }
@@ -1106,6 +1180,19 @@ private:
 
     void finish_interval(SelectStats& st) {
         const DirHeader& h = dir_.header();
+        if (have_candidates_) {
+            for (unsigned b = 0; b < lo_b_; ++b) {
+                st.excluded_left_descriptors += dir_.first(b).desc;
+                st.excluded_left_rows += dir_.first(b).rows;
+            }
+            for (unsigned b = unsigned(hi_b_) + 1; b < 256; ++b) {
+                st.excluded_right_descriptors += dir_.first(b).desc;
+                st.excluded_right_rows += dir_.first(b).rows;
+            }
+        } else {
+            st.excluded_right_descriptors = h.descriptors - st.descriptors;
+            st.excluded_right_rows = h.n - st.rows;
+        }
         st.excluded_descriptors = h.descriptors - st.descriptors;
         st.excluded_rows = h.n - st.rows;
         finish_stats(st);
@@ -1122,6 +1209,8 @@ private:
     std::string cols_path_;
     Columns cols_;
     std::vector<uint8_t> payload_;
+    U lo_b_ = 0, hi_b_ = 0;
+    bool have_candidates_ = false;
 };
 
 // ---- streaming builder ----------------------------------------------------
