@@ -1,0 +1,2 @@
+RANGE_FRAG_PLAN path=/tmp/w27-full/f1g-final/range-fragment/range-plan.txt sha256=f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+xsa: error: range-fragment internal: range-fragment resume refused: Wires full.0 /tmp/w27-full/f1g-final/range-fragment/carries/full.0 SHA-256 changed (journal cdbd7730b13c127f33a9ea9a0e9fed51a03ecd1d43d07eb23f79192a8daff14d, disk 14ccf68b2348601ff0052588aaa73b3bb04ba6e59efdd7e75389cfde5d80e903)

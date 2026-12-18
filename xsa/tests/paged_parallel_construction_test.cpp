@@ -158,6 +158,31 @@ static void refuse_order_digest(const std::string& p) {
  std::memcpy(d.data(), &h, sizeof h); write_file(p, d);
 }
 
+static void test_window_child_credit() {
+ // W27 tightening: the wave/lookahead work credit bounds the processed window
+ // plus at most one trailing parent at 3*max_children children instead of
+ // CONS_WAVE_WINDOW*max_children. Each extra `max_children` costs exactly
+ // 3*(Band + team*Layout) + CONS_WAVE_WINDOW*U (the kept per-split index
+ // vector allowance).
+ const U team = 4, stride = cons_page_stride(CONS_PAGE_BANDS, team), frontier = 64;
+ for (U ch : {U(CONS_DIGIT_BUCKETS), U(CONS_LOOKAHEAD_BINS)}) {
+  const U r0 = cons_work_required(team, stride, true, frontier, ch);
+  const U r1 = cons_work_required(team, stride, true, frontier, ch + 1);
+  const U per_child = 3 * (U(sizeof(Band)) + team * U(sizeof(Layout))) +
+                      CONS_WAVE_WINDOW * U(sizeof(U));
+  check(r1 - r0 == per_child, "window child credit coefficient");
+  std::vector<Band> bs; std::vector<Layout> ls; fill_data(4, team, bs, ls);
+  ConstructionConfig cfg; cfg.cache_pages = 2; cfg.frontier_frames = frontier;
+  cfg.wave_mode = true; cfg.max_children = ch;
+  std::string tmpl = "/tmp/xsa-cons-credit-XXXXXX";
+  int fd = ::mkstemp(tmpl.data()); ::close(fd);
+  auto d = PagedConstructionRoute::create_named(tmpl.c_str(), bs, ls, team, cfg);
+  check(d->work_required_bytes() == r0, "window child work credit matches formula");
+  check(d->work_credit_bytes() == r0, "window child work credit default");
+  ::unlink(tmpl.c_str());
+ }
+}
+
 static void test_wave_store() {
  const U bands = 347, team = 8;
  std::vector<Band> bs, empty_b; std::vector<Layout> ls, empty_l;
@@ -266,6 +291,7 @@ static void test_wave_store() {
 }
 
 int main() {
+ test_window_child_credit();
  test_wave_store();
  std::printf("PAGED_PARALLEL_TEST_%s checks=ok failures=%d\n", failures ? "FAIL" : "PASS", failures);
  return failures ? 1 : 0;

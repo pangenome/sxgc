@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/tmp/w27-full/f1g-final/range-fragment/range-plan.txt sha256=f6c0f3bace88f575d7d7b2b48048a2242ec7a4edf6f035a970ccdd910085abc2
+RANGE_FRAG_ADOPT wires count=142
+RANGE_FRAG_ADOPT groups count=142 (validated)
+RANGE_FRAG_COORDINATOR helper_ran=0 helper_session_wall_s=0.000000 helper_exit_s=0.000000 helper_exit_wait_s=0.000000 group_hash_wall_s=0.000000 group_commit_wall_s=0.000000 group_verify_wall_s=0.342100 group_hash_workers=0 group_hash_batches=0 group_hash_files=0 group_hash_bytes=0 journal_writes=0 journal_bytes=0 journal_json_writes=0 journal_json_bytes=0 group_log_writes=0 group_log_bytes=0 fold_wall_s=0.000000 assemble_wall_s=0.000000 hash_wall_s=0.000000 post_helper_tail_s=0.000000 total_wall_s=3.630063

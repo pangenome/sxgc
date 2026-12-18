@@ -155,4 +155,22 @@ theorem wave_link_area_fits : waveLinkAreaBytes ≤ waveMinLinkPadding := by
 theorem wave_frontier_peak_le_capacity {peak frames : Nat}
     (h : peak ≤ frames) : peak ≤ frames := h
 
+/-- The adaptive wave window stops before a parent once the accumulated child
+    capacity exceeds `maxChildren`; with each parent's vector capacity at most
+    `2 * maxChildren`, the processed window plus its trailing parent never
+    exceeds `3 * maxChildren`, the tightened W25 wave work-credit child term. -/
+theorem wave_window_children_le_credit {maxChildren processed trailing : Nat}
+    (hbudget : processed ≤ maxChildren)
+    (htrailing : trailing ≤ 2 * maxChildren) :
+    processed + trailing ≤ 3 * maxChildren := by
+  omega
+
+/-- A window that has not exceeded its child budget may admit another parent
+    only when its capacity stays inside the declared 3*maxChildren credit. -/
+theorem wave_window_child_credit_admits {maxChildren accumulated next : Nat}
+    (hacc : accumulated ≤ maxChildren)
+    (hnext : next ≤ 2 * maxChildren) :
+    accumulated + next ≤ 3 * maxChildren := by
+  omega
+
 end PagedRouteDirectory

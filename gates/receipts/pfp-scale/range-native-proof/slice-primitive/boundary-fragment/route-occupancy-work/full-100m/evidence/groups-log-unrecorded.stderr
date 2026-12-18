@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/tmp/w27-full/work100m2/range-fragment/range-plan.txt sha256=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7
+RANGE_FRAG_ADOPT wires count=16
+xsa: error: range-fragment internal: range-fragment resume refused: journal groups log /tmp/w27-full/work100m2/range-fragment/groups.ndjson records 15 of 16 committed groups

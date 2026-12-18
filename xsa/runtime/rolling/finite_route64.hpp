@@ -423,6 +423,26 @@ struct Route {
   Band b;b.lo=lo;b.hi=hi;b.load=z;b.width=width;b.prefix_at=prefix_at;
   unsigned local=local_width(width);b.depth=width-local+common_depth(b.lo,b.hi,local);return b;
  }
+ // Fixed per-lane posting batch for the gated parallel/lookahead refinement
+ // paths. Decoding a short run before resolving its spans lets each lane
+ // overlap the independent ordinal/phrase/offset/head loads of several
+ // postings instead of serialising one dependent lookup chain per posting.
+ // The batch size is a compile-time constant (independent of pool, credit and
+ // window), so exact outputs and work counters are unchanged.
+ static constexpr U REFINE_SPAN_BATCH=32;
+ template<class Run>
+ void decode_span_batch(int fd,const Layout& s,U universe,Run&& run)const{
+  std::array<U,REFINE_SPAN_BATCH> tokens;U used=0;
+  decode(fd,s,universe,stop,[&](U rel){tokens[size_t(used++)]=rel;
+   if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
+  if(used)run(tokens.data(),used);
+ }
+ void resolve_spans(U stripe_base,const U* tokens,U n,U* ranks,U* offs,
+                    rawview::WordSpan* spans,U* rows)const{
+  for(U i=0;i<n;++i){auto [rank,off]=pages.locate(stripe_base*PAGE+tokens[i]);ranks[i]=rank;offs[i]=off;}
+  v.spans(ranks,spans,n);
+  if(rows)v.after_heads(ranks,rows,n);
+ }
  static U first_posting_rel(int fd,const Layout& s,const rawview::Stop& stop){
   need(s.count,"lookahead witness on empty posting stream");
   InBuf high(fd,s.high_at,s.used_high,s.fmt.high,s.high_tail);
@@ -735,13 +755,14 @@ struct Route {
   std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
   while(ws.wave_size()){
    ++wave_no;max_wave=std::max<U>(max_wave,ws.wave_size());
-   for(U w0=0;w0<ws.wave_size();w0+=PARALLEL_ROUTE_WINDOW){
-    const U w1=std::min<U>(ws.wave_size(),w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
-    ++windows_total;max_window=std::max(max_window,win);
-    ws.load_window(w0,win,win_bands,win_layouts,win_gen);
+   for(U w0=0;w0<ws.wave_size();){
+    const U w1=std::min<U>(ws.wave_size(),w0+PARALLEL_ROUTE_WINDOW),win_load=w1-w0;
+    ws.load_window(w0,win_load,win_bands,win_layouts,win_gen);
     const U win_bytes=narrow(Big(win_bands.capacity())*sizeof(Band)+Big(win_layouts.capacity())*sizeof(Layout)+Big(win_gen.capacity())*sizeof(U));
-    std::vector<LPlan> plans(static_cast<size_t>(win));
+    std::vector<LPlan> plans(static_cast<size_t>(win_load));
     std::vector<LSplit> splits;
+    U win=win_load,window_children=0;
+    const U child_budget=bincap;
     auto classify_digit=[&](U wi,U digit_pos,const Band& parent,U& minpos_out,std::array<Load,DIGITS>& h,std::vector<std::array<Load,DIGITS>>& hist){
      hist.assign(static_cast<size_t>(team),std::array<Load,DIGITS>{});
      std::vector<U> lbytes(static_cast<size_t>(team),0),lmin(static_cast<size_t>(team),UINT64_MAX);
@@ -751,12 +772,14 @@ struct Route {
      for(int lane=0;lane<team;++lane){
       const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];
       auto& hh=hist[static_cast<size_t>(lane)];U bytes=0,mn=UINT64_MAX;
-      decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-       auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
-       U pos=w.p+off,xlen=w.len-off,freq=v.after_head(rank)-rank;
-       if(pos<mn)mn=pos;
-       unsigned d=digit_suffix(text,pos,xlen,digit_pos);
-       auto& z=hh[d];++z.d;z.rows+=freq;if(d)++bytes;
+      std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+      std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
+      std::array<unsigned,REFINE_SPAN_BATCH> db;
+      decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+       for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];db[i]=digit_suffix(text,posb[i],xlenb[i],digit_pos);}
+       for(U i=0;i<n;++i){const U pos=posb[i];if(pos<mn)mn=pos;
+        const unsigned d=db[i];auto& z=hh[d];++z.d;z.rows+=fb[i];if(d)++bytes;}
       });
       lbytes[static_cast<size_t>(lane)]=bytes;lmin[static_cast<size_t>(lane)]=mn;
      }
@@ -804,7 +827,11 @@ struct Route {
      }
      for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
     };
-    for(U li=0;li<win;++li){
+    for(U li=0;li<win_load;++li){
+     if(li && window_children>child_budget){win=li;break;}
+     struct WindowChildren{U& total;const std::vector<Band>& ch;
+      ~WindowChildren(){total+=ch.capacity();}};
+     WindowChildren window_children_guard{window_children,plans[size_t(li)].children};
      const U wi=w0+li;const U node_gen=win_gen[size_t(li)];const Band parent=win_bands[size_t(li)];const unsigned previous=parent.width;
      U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
      credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
@@ -880,13 +907,22 @@ struct Route {
      // of the first bounded signature (ties by lane order).
      std::vector<U> samppos,samplen,samphash;
      const U siglen=std::min<U>(L,64);
-     for(int lane=0;lane<team;++lane){
-      const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];if(!src.count)continue;
-      U rel=first_posting_rel(writer,src,stop);
-      auto [rank,off]=pages.locate(stripe[lane].base*PAGE+rel);auto w=v.word(rank);
-      U pos=w.p+off,len=w.len-off,hash=1469598103934665603ULL;
-      for(U k=0;k<siglen;++k){hash^=U(digit_suffix(text,pos,len,previous+k))+1;hash*=1099511628211ULL;}
-      samppos.push_back(pos);samplen.push_back(len);samphash.push_back(hash);
+     {
+      std::vector<U> sposp(static_cast<size_t>(team),0),slenp(static_cast<size_t>(team),0),shash(static_cast<size_t>(team),0);
+      std::vector<char> sused(static_cast<size_t>(team),0);
+      const int wthreads=int(std::min<U>(U(pool),U(team)));
+#pragma omp parallel for num_threads(wthreads) schedule(static)
+      for(int lane=0;lane<team;++lane){
+       const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];if(!src.count)continue;
+       U rel=first_posting_rel(writer,src,stop);
+       auto [rank,off]=pages.locate(stripe[lane].base*PAGE+rel);auto w=v.span(rank);
+       U pos=w.p+off,len=w.len-off,hash=1469598103934665603ULL;
+       for(U k=0;k<siglen;++k){hash^=U(digit_suffix(text,pos,len,previous+k))+1;hash*=1099511628211ULL;}
+       sposp[size_t(lane)]=pos;slenp[size_t(lane)]=len;shash[size_t(lane)]=hash;sused[size_t(lane)]=1;
+      }
+      for(int lane=0;lane<team;++lane)if(sused[size_t(lane)]){
+       samppos.push_back(sposp[size_t(lane)]);samplen.push_back(slenp[size_t(lane)]);samphash.push_back(shash[size_t(lane)]);
+      }
      }
      need(!samppos.empty(),"lookahead witness sample");
      size_t best=0,bestcount=0;
@@ -913,22 +949,39 @@ struct Route {
 #pragma omp parallel for num_threads(threads) schedule(static)
       for(int lane=0;lane<team;++lane){
        const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& h=ls[size_t(lane)];
-       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-        auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
-        U pos=w.p+off,xlen=w.len-off,freq=v.after_head(rank)-rank;
-        if(pos<h.minpos)h.minpos=pos;
-        unsigned d1=digit_suffix(text,pos,xlen,previous);
-        auto& z1=h.hist1[d1];++z1.d;z1.rows+=freq;
-        for(U k=0;k<leff;++k){
-         unsigned dx=digit_suffix(text,pos,xlen,previous+k);if(dx)++h.bytes;
-         unsigned dw=wdigits[size_t(k)];
-         if(dx!=dw){
+       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+       std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
+       std::array<unsigned,REFINE_SPAN_BATCH> d1b;
+       std::array<U,REFINE_SPAN_BATCH> divk;
+       std::array<unsigned,REFINE_SPAN_BATCH> divxb_u;
+       decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+        for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
+        for(U i=0;i<n;++i){
+         const U pos=posb[i],xlen=xlenb[i];
+         const U avail=xlen>previous?xlen-previous:0;
+         const uint8_t* tp=text+pos+previous;
+         U dk=leff;unsigned dxo=0;
+         for(U k=0;k<leff;++k){
+          const unsigned dx=k<avail?1u+tp[k]:0u;
+          if(k==0)d1b[i]=dx;
+          if(dx)++h.bytes;
+          if(dx!=wdigits[size_t(k)]){dk=k;dxo=dx;break;}
+         }
+         divk[i]=dk;divxb_u[i]=dxo;
+        }
+        for(U i=0;i<n;++i){
+         const U pos=posb[i],freq=fb[i];
+         if(pos<h.minpos)h.minpos=pos;
+         const unsigned d1=d1b[i];auto& z1=h.hist1[d1];++z1.d;z1.rows+=freq;
+         const U k=divk[i];
+         if(k==leff){auto& zm=h.match;++zm.d;zm.rows+=freq;}
+         else{
+          const unsigned dx=divxb_u[i],dw=wdigits[size_t(k)];
           if(dx<dw){auto& z=h.lower[size_t(k)];++z.d;z.rows+=freq;if(dx<h.lmin[size_t(k)])h.lmin[size_t(k)]=uint16_t(dx);if(dx>h.lmax[size_t(k)])h.lmax[size_t(k)]=uint16_t(dx);}
           else{auto& z=h.higher[size_t(k)];++z.d;z.rows+=freq;if(dx<h.hmin[size_t(k)])h.hmin[size_t(k)]=uint16_t(dx);if(dx>h.hmax[size_t(k)])h.hmax[size_t(k)]=uint16_t(dx);}
-          return;
          }
         }
-        auto& zm=h.match;++zm.d;zm.rows+=freq;
        });
       }
       c.seconds+=omp_get_wtime()-tcls;
@@ -987,15 +1040,25 @@ struct Route {
 #pragma omp parallel for num_threads(threads) schedule(static)
        for(int lane=0;lane<team;++lane){
         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];U bytes=0;
-        decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-         auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
-         U pos=w.p+off,xlen=w.len-off,freq=v.after_head(rank)-rank;
-         for(U k=0;k<kstop;++k){
-          unsigned dx=digit_suffix(text,pos,xlen,previous+k);if(dx)++bytes;
-          if(dx!=wdigits[size_t(k)])return;
+        std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+        std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
+        std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;
+        decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+         resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+         for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
+         for(U i=0;i<n;++i){
+          const U pos=posb[i],xlen=xlenb[i];
+          const U avail=xlen>previous?xlen-previous:0;
+          const uint8_t* tp=text+pos+previous;
+          unsigned m=1,d=0;
+          for(U k=0;k<kstop;++k){
+           const unsigned dx=k<avail?1u+tp[k]:0u;if(dx)++bytes;
+           if(dx!=wdigits[size_t(k)]){m=0;break;}
+          }
+          if(m){d=kstop<avail?1u+tp[kstop]:0u;if(d)++bytes;}
+          matchb[i]=m;dash[i]=d;
          }
-         unsigned d=digit_suffix(text,pos,xlen,split_pos);if(d)++bytes;
-         auto& z=hh[d];++z.d;z.rows+=freq;
+         for(U i=0;i<n;++i)if(matchb[i]){auto& z=hh[dash[i]];++z.d;z.rows+=fb[i];}
         });
         lbytes[size_t(lane)]=bytes;
        }
@@ -1085,6 +1148,7 @@ struct Route {
      }
      for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
     }
+    ++windows_total;max_window=std::max(max_window,win);
     U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
     const double tsp=omp_get_wtime();
@@ -1120,13 +1184,17 @@ struct Route {
      }
     }
     std::vector<ParallelJob> jobs;jobs.reserve(splits.size()*size_t(team));
-    for(int lane=0;lane<team;++lane)for(unsigned si=0;si<splits.size();++si)jobs.push_back({si,lane});
+    // Split-major job order lets one dynamic parallel region load-balance the
+    // whole window's splits and lanes; the credit cap (not the thread count)
+    // bounds the batch, so a single heavy stripe no longer serialises the
+    // other lanes' splits into successive 64-job batches.
+    for(unsigned si=0;si<splits.size();++si)for(int lane=0;lane<team;++lane)jobs.push_back({si,lane});
     jobs_total+=jobs.size();
     const double tenc=omp_get_wtime();
     U pos=0;
     while(pos<jobs.size()){
      U end=pos,batch=0;
-     while(end<jobs.size() && end-pos<U(pool)){
+     while(end<jobs.size()){
       const U per=splits[size_t(jobs[size_t(end)].split)].per;
       if(end>pos && per>cap-batch)break;
       batch+=per;++end;
@@ -1144,19 +1212,29 @@ struct Route {
       auto run=[&]<unsigned N>(){
        using E=PostingEncoder<N>;
        std::vector<E> enc(static_cast<size_t>(sp.nchild));
-       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-        auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
-        U dpos=w.p+off,xlen=w.len-off;unsigned j=0;
-        if(sp.mode==0)j=sp.child[digit_suffix(text,dpos,xlen,sp.digit_pos)];
-        else if(sp.mode==1){
-         U k=0;for(;k<sp.leff;++k){unsigned dx=digit_suffix(text,dpos,xlen,previous+k);if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
-         if(k==sp.leff)j=sp.child[0];
-        }else{
-         U k=0;for(;k<sp.kstop;++k){unsigned dx=digit_suffix(text,dpos,xlen,previous+k);if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
-         if(k==sp.kstop)j=sp.level_child[digit_suffix(text,dpos,xlen,sp.split_pos)];
+       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+       std::array<U,REFINE_SPAN_BATCH> rb,ob;
+       std::array<unsigned,REFINE_SPAN_BATCH> jb;
+       decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
+        for(U i=0;i<n;++i){
+         const U dpos=spb[i].p+ob[i],xlen=spb[i].len-ob[i];
+         const U avail=xlen>previous?xlen-previous:0;
+         const uint8_t* tp=text+dpos+previous;
+         unsigned j=0;
+         if(sp.mode==0)j=sp.child[digit_suffix(text,dpos,xlen,sp.digit_pos)];
+         else if(sp.mode==1){
+          U k=0;for(;k<sp.leff;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
+          if(k==sp.leff)j=sp.child[0];
+         }else{
+          U k=0;for(;k<sp.kstop;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
+          if(k==sp.kstop){const unsigned d=sp.kstop<avail?1u+tp[sp.kstop]:0u;j=sp.level_child[d];}
+         }
+         need(U(j)<sp.nchild,"lookahead child routing index");
+         jb[i]=j;
         }
-        need(U(j)<sp.nchild,"lookahead child routing index");
-        enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rel,stop);
+        for(U i=0;i<n;++i){const unsigned j=jb[i];
+         enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
        });
        for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
       };
@@ -1197,6 +1275,7 @@ struct Route {
      }
      ws.end_replace();
     }
+    w0+=win;
    }
    ws.swap_wave();
   }
@@ -1232,15 +1311,17 @@ struct Route {
   std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
   while(ws.wave_size()){
    ++wave_no;const U nw=ws.wave_size();max_wave=std::max(max_wave,nw);
-   for(U w0=0;w0<nw;w0+=PARALLEL_ROUTE_WINDOW){
-    const U w1=std::min(nw,w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
-    ++windows_total;max_window=std::max(max_window,win);
-    ws.load_window(w0,win,win_bands,win_layouts,win_gen);
+   for(U w0=0;w0<nw;){
+    const U w1=std::min(nw,w0+PARALLEL_ROUTE_WINDOW),win_load=w1-w0;
+    ws.load_window(w0,win_load,win_bands,win_layouts,win_gen);
     const U win_bytes=narrow(Big(win_bands.capacity())*sizeof(Band)+Big(win_layouts.capacity())*sizeof(Layout)+Big(win_gen.capacity())*sizeof(U));
-    std::vector<ParallelPlan> plans(static_cast<size_t>(win));
+    std::vector<ParallelPlan> plans(static_cast<size_t>(win_load));
     std::vector<ParallelSplit> splits;
-    std::vector<char> is_keep(static_cast<size_t>(win),0);
-    for(U li=0;li<win;++li){
+    std::vector<char> is_keep(static_cast<size_t>(win_load),0);
+    U win=win_load,window_children=0;
+    const U child_budget=U(DIGITS);
+    bool stop_window=false;
+    for(U li=0;li<win_load;++li){
      const U wi=w0+li;
      const Band parent=win_bands[size_t(li)];const unsigned previous=parent.width;
      need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
@@ -1290,19 +1371,25 @@ struct Route {
       auto& st=stripe[lane];
       auto& h=hist[size_t(ci)*team+size_t(lane)];
       U bytes=0,wit=UINT64_MAX;
-      decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-       auto [rank,off]=pages.locate(st.base*PAGE+rel);
-       auto w=v.word(rank);
-       unsigned d=digit(text+w.p,w.len,off,previous);
-       auto& z=h[d];++z.d;z.rows+=v.after_head(rank)-rank;
-       if(d)++bytes;
-       if(local==1){U pos=w.p+off;if(pos<wit)wit=pos;}
+      std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+      std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb;
+      std::array<unsigned,REFINE_SPAN_BATCH> db;
+      decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+       for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];db[i]=digit(text+spb[i].p,spb[i].len,ob[i],previous);}
+       for(U i=0;i<n;++i){
+        const unsigned d=db[i];auto& z=h[d];++z.d;z.rows+=fb[i];
+        if(d)++bytes;
+        if(local==1){const U pos=posb[i];if(pos<wit)wit=pos;}
+       }
       });
       lbytes[size_t(ci)*team+size_t(lane)]=bytes;lwit[size_t(ci)*team+size_t(lane)]=wit;
      }
      c.seconds+=omp_get_wtime()-tcls;
      for(U ci=0;ci<ncls;++ci){
-      const U li=cls[size_t(ci)],wi=w0+li;const Band parent=win_bands[size_t(li)];
+      const U li=cls[size_t(ci)];
+      if(window_children>child_budget){win=li;stop_window=true;break;}
+      const U wi=w0+li;const Band parent=win_bands[size_t(li)];
       const unsigned previous=parent.width,width=previous+1,local=local_width(width);
       U bytes_sum=0,wit=UINT64_MAX;
       for(int lane=0;lane<team;++lane){
@@ -1354,8 +1441,11 @@ struct Route {
        splits.push_back(std::move(sp));
       }
       for(const auto& ch:plans[size_t(li)].children)if(weight(ch.load)>target)++c.refine_parents;
+      window_children+=plans[size_t(li)].children.capacity();
      }
+     if(stop_window)break;
     }
+    ++windows_total;max_window=std::max(max_window,win);
     U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
     const double tsp=omp_get_wtime();
@@ -1392,13 +1482,17 @@ struct Route {
      }
     }
     std::vector<ParallelJob> jobs;jobs.reserve(splits.size()*size_t(team));
-    for(int lane=0;lane<team;++lane)for(unsigned si=0;si<splits.size();++si)jobs.push_back({si,lane});
+    // Split-major job order lets one dynamic parallel region load-balance the
+    // whole window's splits and lanes; the credit cap (not the thread count)
+    // bounds the batch, so a single heavy stripe no longer serialises the
+    // other lanes' splits into successive 64-job batches.
+    for(unsigned si=0;si<splits.size();++si)for(int lane=0;lane<team;++lane)jobs.push_back({si,lane});
     jobs_total+=jobs.size();
     const double tenc=omp_get_wtime();
     U pos=0;
     while(pos<jobs.size()){
      U end=pos,batch=0;
-     while(end<jobs.size() && end-pos<U(pool)){
+     while(end<jobs.size()){
       const U per=splits[size_t(jobs[size_t(end)].split)].per;
       if(end>pos && per>cap-batch)break;
       batch+=per;++end;
@@ -1418,12 +1512,14 @@ struct Route {
       auto run=[&]<unsigned N>(){
        using E=PostingEncoder<N>;
        std::vector<E> enc(static_cast<size_t>(sp.nchild));
-       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
-        auto [rank,off]=pages.locate(st.base*PAGE+rel);
-        auto w=v.word(rank);
-        unsigned d=digit(text+w.p,w.len,off,previous);
-        const U j=sp.child[d];
-        enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rel,stop);
+       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+       std::array<U,REFINE_SPAN_BATCH> rb,ob;
+       std::array<unsigned,REFINE_SPAN_BATCH> jb;
+       decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
+        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
+        for(U i=0;i<n;++i){const unsigned d=digit(text+spb[i].p,spb[i].len,ob[i],previous);jb[i]=unsigned(sp.child[d]);}
+        for(U i=0;i<n;++i){const U j=jb[i];
+         enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
        });
        for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
       };
@@ -1468,6 +1564,7 @@ struct Route {
      }
      ws.end_replace();
     }
+    w0+=win;
    }
    ws.swap_wave();
   }
@@ -1661,10 +1758,31 @@ struct Route {
   double tp=omp_get_wtime();Big fixed=route_base(page_count)+Big(nb)*sizeof(Band)+Big(ns)*sizeof(Layout);
   record_rows_floor(nb*sizeof(Band),ns*sizeof(Layout),0,0,arrays);
   census.root_plan_s=tp-tc;
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+  // Per-leading-byte band ranges narrow the root encode binary search: all
+  // root keys in a leading byte are contiguous and occupy a small band slice.
+  std::array<U,256> root_start{},root_stop{};
+  {U j=0;for(unsigned c=0;c<256;++c){
+    const U first=root_key(c*DIGITS),last=root_key(c*DIGITS+DIGITS-1);
+    while(j<nb && bands[j].hi<=first)++j;
+    root_start[c]=j;
+    U e=j;while(e<nb && bands[e].hi<=last)++e;
+    root_stop[c]=std::min<U>(nb,e+1);}}
+  const Big root_fixed=fixed+2*256*sizeof(U);
+#else
+  const Big root_fixed=fixed;
+#endif
   double tenroot=omp_get_wtime();
-  encode_stripes(writer,nb,fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
+  encode_stripes(writer,nb,root_fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0;
    heads(s,[&](U r,auto w,U owned){U page=s.base+(r-1-s.lo)+extra,more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
-    U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U k){return z.hi<=k;})-bands.begin();enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
+    U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+     const U k=root_key(key);const unsigned c=key/DIGITS;
+     U b=std::lower_bound(bands.begin()+root_start[c],bands.begin()+root_stop[c],k,[](const Band& z,U q){return z.hi<=q;})-bands.begin();
+#else
+     U b=std::lower_bound(bands.begin(),bands.end(),root_key(key),[](const Band& z,U q){return z.hi<=q;})-bands.begin();
+#endif
+     enc[b].put(writer,slices[b*team+lane],s.pages*PAGE,rel+off,stop);});});
    need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
   census.root_encode_s=omp_get_wtime()-tenroot;
   pages.finish(m,stop);if(v.scratch_dir){pages.flags_mem.advise(MADV_RANDOM);pages.dir_mem.advise(MADV_RANDOM);}

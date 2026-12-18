@@ -124,8 +124,13 @@ inline U cons_work_required(U team, U page_bytes, bool wave_mode, U frontier_fra
   // lookahead lane state, window parent source layouts, per-split index
   // vectors, bounded frontier link/gen/wave/free arrays and small scratch.
   const Big ch = Big(max_children);
-  w += Big(CONS_WAVE_WINDOW) * ch * Big(sizeof(Band));
-  w += Big(CONS_WAVE_WINDOW) * ch * Big(team) * Big(sizeof(Layout));
+  // The runtime window stops before its cumulative child capacity exceeds
+  // `max_children` (see PARALLEL_WINDOW_CHILD_BUDGET), so the processed
+  // window plus one trailing parent is at most 3*max_children children.
+  // Band/layout storage is bounded by that rather than window*max_children.
+  const Big wch = Big(3) * ch;
+  w += wch * Big(sizeof(Band));
+  w += wch * Big(team) * Big(sizeof(Layout));
   w += Big(3) * Big(team) * Big(CONS_DIGIT_BUCKETS) * Big(sizeof(Load));
   w += Big(team) * Big(CONS_LOOK_LANE_BYTES);
   w += Big(CONS_WAVE_WINDOW + 4) * Big(team) * Big(sizeof(Layout));
