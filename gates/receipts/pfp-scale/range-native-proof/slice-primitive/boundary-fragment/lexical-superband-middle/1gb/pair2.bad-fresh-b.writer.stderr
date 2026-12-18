@@ -1,0 +1,3 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=104388 entries=0 duplicates=0 storage=fragment
+FATAL xsa_finish: row 452612 does not open a fresh run: the group carry declares a run boundary after code 7 but this row's code is 7 (1 rows in the open run)

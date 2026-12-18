@@ -1,12 +1,16 @@
 #pragma once
-// W28 private lexical-superband vertical slice.
+// W28/W29 private lexical-superband vertical slice.
 //
 // A lexical superband is a contiguous complete-finite-key interval
-// [key_lo,key_hi) closed under equal complete finite keys.  This header builds
-// the prefix manifest and an exact local rawview::View surface over the sparse
-// global occurrence/head-rank groups needed by the selected descriptors.  It
-// uses the input columns only (no global View scratch and no global Route or
-// postings).  The public/default path never includes this file.
+// [key_lo,key_hi) closed under equal complete finite keys.  W29 adds
+// non-prefix (middle) intervals that consume the previous superband's exact
+// boundary state and ROWGRP01 v2 GroupCarry at row_base/run_base, produce an
+// exact exit state, and detect end_boundary (fresh vs continued open run) from
+// the boundary key groups.  This header builds the manifest v2 / boundary
+// schema and an exact local rawview::View surface over the sparse global
+// occurrence/head-rank groups needed by the selected descriptors.  It uses the
+// input columns only (no global View scratch and no global Route or postings).
+// The public/default path never includes this file.
 #ifndef PFP_LEXICAL_SUPERBAND
 #error "lexical_superband.hpp is private to the gated PFP_LEXICAL_SUPERBAND prototype"
 #endif
@@ -14,6 +18,7 @@
 #include "raw_rank_view64.hpp"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -105,24 +110,169 @@ struct RankRec {
     bool selected = false;
 };
 
+// Private W29 manifest v2 / boundary / carry schema.  Incompatible versions are
+// refused by name, never guessed at.
+static constexpr const char* MANIFEST_MAGIC = "XSBANDM2";
+static constexpr U MANIFEST_VERSION = 2;
+static constexpr U BOUNDARY_SCHEMA_VERSION = 2;
+static constexpr const char* STATE_MAGIC = "XSBANDB2";
+static constexpr U STATE_VERSION = 2;
+static constexpr uint64_t CARRY_ROWGRP_MAGIC = 0x3130505247574f52ull;  // "ROWGRP01"
+static constexpr uint64_t CARRY_ROWGRP_VERSION = 2;
+static constexpr uint64_t CARRY_ROWLEDG_MAGIC = 0x314744454c574f52ull; // "ROWLEDG1"
+
+[[noreturn]] inline void refuse_band(const std::string& msg) {
+    std::fprintf(stderr, "lexical_superband refused: %s\n", msg.c_str());
+    std::_Exit(75);
+}
+inline void require(bool ok, const std::string& msg) { if (!ok) refuse_band(msg); }
+
+// The production ROWGRP01 v2 GroupCarry header and its exact sampling/sweep
+// arrays.  A middle superband consumes this state at row_base/run_base and the
+// production writer produces its exit state.
+struct CarryHeader {
+    uint64_t magic = 0, version = 0, n = 0, row_base = 0, run_base = 0, prev = 0;
+    bool open = false, boundary_fresh = false, first = false;
+    uint64_t c = 0, len = 0, h = 0, t = 0, top = 0, interior = 0;
+    int64_t m = 0;
+    int32_t p = -1;
+    uint64_t p_sa_last = 0, previous_interior = 0, idx_row = 0, fixes_count = 0;
+    std::array<uint64_t, 256> occ{}, cum{}, lastSample{}, lastSampleOcc{}, sample_group{};
+    std::vector<std::array<uint64_t, 4>> fixes;
+};
+
+inline std::vector<uint64_t> read_u64_file(const std::string& path, const char* what) {
+    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    require(fd >= 0, std::string(what) + " open " + path + ": " + std::strerror(errno));
+    struct stat st {};
+    require(::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= 0,
+            std::string(what) + " stat " + path);
+    require(uint64_t(st.st_size) % 8 == 0, std::string(what) + " size is not u64-aligned: " + path);
+    std::vector<uint64_t> w(size_t(st.st_size) / 8);
+    size_t at = 0;
+    while (at < w.size() * 8) {
+        ssize_t z = ::read(fd, reinterpret_cast<uint8_t*>(w.data()) + at, w.size() * 8 - at);
+        if (z < 0 && errno == EINTR) continue;
+        require(z > 0, std::string(what) + " short read " + path);
+        at += size_t(z);
+    }
+    char extra = 0;
+    ssize_t more = ::read(fd, &extra, 1);
+    require(more == 0, std::string(what) + " trailing bytes " + path);
+    ::close(fd);
+    return w;
+}
+
+inline CarryHeader load_carry_header(const std::string& path) {
+    const std::vector<uint64_t> w = read_u64_file(path, "row-range carry");
+    require(w.size() >= 21, "row-range carry " + path + " is shorter than its header");
+    const uint64_t magic = w[0], version = w[1];
+    if (magic == CARRY_ROWLEDG_MAGIC)
+        refuse_band("row-range repair-ledger carry ROWLEDG1 v" + std::to_string(version) +
+                    " is incompatible with the lexical-superband boundary stitch; ROWGRP01 v2 is required (" + path + ")");
+    require(magic == CARRY_ROWGRP_MAGIC,
+            "row-range carry magic " + std::to_string(magic) + " is incompatible; expected ROWGRP01 v2 (" + path + ")");
+    require(version == CARRY_ROWGRP_VERSION,
+            "row-range carry version " + std::to_string(version) +
+            " is incompatible; this boundary stitch reads ROWGRP01 version " +
+            std::to_string(CARRY_ROWGRP_VERSION) + " (" + path + ")");
+    CarryHeader g;
+    g.magic = magic; g.version = version;
+    g.n = w[2]; g.row_base = w[3]; g.run_base = w[4]; g.prev = w[5];
+    g.open = w[6] != 0; g.c = w[7];
+    g.len = w[8]; g.h = w[9]; g.t = w[10]; g.top = w[11]; g.interior = w[12];
+    g.first = w[13] != 0; g.m = int64_t(w[14]); g.p = int32_t(int64_t(w[15]));
+    g.p_sa_last = w[16]; g.previous_interior = w[17]; g.idx_row = w[18];
+    g.fixes_count = w[19]; g.boundary_fresh = w[20] != 0;
+    require(w.size() >= 21 + 8 * 256, "row-range carry length " + std::to_string(w.size()) +
+            " is shorter than the header and eight arrays (" + path + ")");
+    require(g.fixes_count <= (w.size() - 21 - 8 * 256) / 4 + 1, "row-range carry fix count extent " + path);
+    const size_t expect = 21 + 8 * 256 + 4 * size_t(g.fixes_count);
+    require(w.size() == expect,
+            "row-range carry length " + std::to_string(w.size()) + " is not " +
+            std::to_string(expect) + " words for " + std::to_string(g.fixes_count) + " m13 repairs (" + path + ")");
+    size_t at = 21;
+    auto take = [&](std::array<uint64_t, 256>& a) { for (auto& v : a) v = w[at++]; };
+    at += 3 * 256; // rr_len/rr_pos/rr_act are sweep-local checks
+    take(g.occ); take(g.cum); take(g.lastSample); take(g.lastSampleOcc); take(g.sample_group);
+    for (uint64_t k = 0; k < g.fixes_count; ++k) {
+        g.fixes.push_back({w[at], w[at + 1], w[at + 2], w[at + 3]});
+        at += 4;
+    }
+    require(at == w.size(), "row-range carry parser extent " + path);
+    require(g.open == (g.len != 0), "row-range carry " + path + " declares open=" +
+            std::to_string(int(g.open)) + " with a run of " + std::to_string(g.len) + " rows");
+    require(!(g.boundary_fresh && g.open),
+            "row-range carry " + path + " claims a fresh run boundary AND an open run");
+    return g;
+}
+
+struct BoundaryInput {
+    bool have_prev = false;
+    std::string prev_magic;
+    U prev_version = 0;
+    std::vector<uint8_t> prev_key_lo, prev_key_hi;
+    std::vector<uint8_t> prev_first_included_key, prev_last_included_key;
+    std::vector<uint8_t> prev_first_excluded_key, prev_last_excluded_left_key;
+    U prev_row_base = 0, prev_rows = 0, prev_descriptor_rows = 0;
+    U prev_first_included_type = ~U(0), prev_first_included_off = 0;
+    U prev_last_included_type = ~U(0), prev_last_included_off = 0;
+    U prev_first_excluded_type = ~U(0), prev_first_excluded_off = 0;
+    U prev_last_excluded_left_type = ~U(0), prev_last_excluded_left_off = 0;
+    U prev_last_row_pred = 0;
+    bool have_prev_end = false;
+    bool prev_end_continue = false;
+    bool have_carry = false;
+    CarryHeader carry;
+};
+
+struct GroupDesc {
+    U type_id = 0, off = 0, head = 0, freq = 0;
+};
+
 struct Manifest {
     U n = 0, m = 0, k = 0, terminal_type = 0;
+    U schema_version = BOUNDARY_SCHEMA_VERSION;
     std::string key_lo_hex;
     std::string key_hi_hex;
-    U row_base = 0, rows = 0, run_base = 0;
+    U row_base = 0, rows = 0, run_base = 0, row_end = 0;
+    bool row0_included = false;
     U descriptor_count = 0, descriptor_rows = 0;
     U type_count = 0, type_lo = ~U(0), type_hi = 0;
     U rank_lo = ~U(0), rank_hi = 0, rank_count = 0;
     U head_group_count = 0;
     U excluded_descriptors = 0, excluded_rows = 0;
+    U excluded_left_descriptors = 0, excluded_left_rows = 0;
+    U excluded_right_descriptors = 0, excluded_right_rows = 0;
+    U rows_before = 0, rows_after = 0;
     U total_descriptors = 0, total_rows = 0;
     bool closure_ok = false, equal_split = false;
-    std::vector<uint8_t> last_included_key, first_excluded_key;
+    bool have_left_excluded = false, have_right_excluded = false;
+    bool left_strict = false, right_strict = false;
+    std::vector<uint8_t> left_included_key, last_included_key, first_excluded_key, last_excluded_left_key;
+    std::vector<uint8_t> first_included_key;
     std::array<U, 256> radix_descriptors{}, radix_rows{};
+    U first_included_type = ~U(0), first_included_off = 0;
     U last_included_type = ~U(0), last_included_off = 0;
     U first_excluded_type = ~U(0), first_excluded_off = 0;
+    U last_excluded_left_type = ~U(0), last_excluded_left_off = 0;
     U row0_p = 0, row0_h = 0, row0_b = 0;
     U metadata_bytes = 0;
+    // W29 boundary / entry / exit state.
+    bool have_first_row = false, have_last_row = false, have_next_row = false;
+    U first_descriptor_row_pred = 0, last_row_pred = 0, next_first_pred = 0;
+    bool end_continue = false;
+    std::string end_boundary = "pending";
+    bool prev_present = false, carry_in_present = false;
+    std::string prev_magic;
+    U prev_version = 0, prev_row_base = 0, prev_rows = 0, prev_run_base = 0;
+    bool entry_continuation_ok = false, entry_first_key_ok = false, entry_last_key_ok = false;
+    U carry_in_magic = 0, carry_in_version = 0, carry_in_n = 0;
+    U carry_in_row_base = 0, carry_in_run_base = 0, carry_in_prev = 0, carry_in_idx_row = 0;
+    bool carry_in_open = false, carry_in_boundary_fresh = false;
+    U carry_in_code = 0, carry_in_len = 0, carry_in_h = 0, carry_in_t = 0;
+    U carry_in_top = 0, carry_in_interior = 0, carry_in_fixes = 0;
+    bool carry_in_consumed = false;
 };
 
 struct SuperbandView {
@@ -136,8 +286,12 @@ struct SuperbandView {
     U n = 0, m = 0, k = 0;
     U vocab_bytes = 0, refs_bytes = 0, parse_bytes = 0, inv_bytes = 0;
     U terminal_type = 0;
-    std::vector<uint8_t> key_hi;
+    std::vector<uint8_t> key_lo, key_hi;
     Manifest mf;
+    std::vector<GroupDesc> min_group, max_group, first_exc_group;
+    double open_s = 0, scan_s = 0, boundary_s = 0, rank_s = 0, edge_s = 0;
+    U scanned_shapes = 0, scanned_types = 0, scanned_bytes = 0;
+    bool have_boundary_input = false;
     std::vector<TypeSel> types;
     std::vector<RankRec> ranks;              // all local/needed global ranks, sorted by rank
     std::vector<U> sel_ranks;                // selected occurrence ranks, sorted
@@ -153,11 +307,25 @@ struct SuperbandView {
     mutable U raw_lce_calls = 0, raw_lce_bytes = 0, local_lce_calls = 0;
     mutable U outside_position_reads = 0, outside_prev_lcp_calls = 0;
 
+    static double now_s() {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
     SuperbandView(const std::string& raw_path, const std::string& cols,
                   const std::vector<uint8_t>& key_hi_, rawview::Stop guard,
                   const char* scratch = nullptr)
-        : key_hi(key_hi_), scratch_dir(scratch), stop(guard) {
+        : SuperbandView(raw_path, cols, {}, key_hi_, guard, scratch, nullptr, false) {}
+    SuperbandView(const std::string& raw_path, const std::string& cols,
+                  const std::vector<uint8_t>& key_lo_, const std::vector<uint8_t>& key_hi_,
+                  rawview::Stop guard, const char* scratch = nullptr,
+                  const BoundaryInput* incoming = nullptr, bool require_incoming = false,
+                  bool build_maps = true)
+        : key_lo(key_lo_), key_hi(key_hi_), have_boundary_input(incoming != nullptr),
+          scratch_dir(scratch), stop(guard) {
+        const double t0 = now_s();
         need(!key_hi.empty(), "superband key_hi must be nonempty");
+        if (!key_lo.empty())
+            require(key_cmp(key_lo.data(), U(key_lo.size()), key_hi.data(), U(key_hi.size())) < 0,
+                    "superband key interval [key_lo,key_hi) is empty or reversed");
         raw_map.open(raw_path, "superband raw input");
         vocab_map.open(cols + "/vocab", "superband vocab input");
         refs_map.open(cols + "/phrases.ref", "superband refs input");
@@ -176,70 +344,138 @@ struct SuperbandView {
         vox = reinterpret_cast<const U*>(vocab_map.ptr);
         need(vox[0] == 8 * (k + 1) && vox[k] == vocab_bytes, "superband vocab extents");
         need(k && k <= m && m <= n, "superband geometry");
+        open_s = now_s() - t0;
+        const double ts = now_s();
         scan_manifest();
-        build_rank_maps();
+        scan_s = now_s() - ts;
+        const double te = now_s();
+        compute_edges();
+        edge_s = now_s() - te;
+        const double tb = now_s();
+        if (incoming) apply_boundary_input(*incoming);
+        else if (require_incoming && !key_lo.empty())
+            refuse_band("a non-prefix lexical superband needs the previous superband boundary/carry state");
+        boundary_s = now_s() - tb;
+        if (build_maps) {
+            const double tr = now_s();
+            build_rank_maps();
+            rank_s = now_s() - tr;
+        }
         fill_stats();
     }
 
     void scan_manifest() {
         mf.n = n; mf.m = m; mf.k = k;
+        mf.key_lo_hex = hex_prefix(key_lo, 128);
         mf.key_hi_hex = hex_prefix(key_hi, 128);
-        mf.key_lo_hex = "";
+        // Locate the unique EOF phrase first so every finite key comparison can
+        // include the terminal flag exactly as finiteemit::cmp does.
+        U eof = k;
+        for (U id = 0; id < k; ++id) {
+            const U p = refs[3 * id], width = refs[3 * id + 1], freq = refs[3 * id + 2];
+            if (width == n - p) {
+                need(eof == k && freq == 1, "nonunique terminal phrase");
+                eof = id;
+            }
+        }
+        require(eof < k, "terminal phrase missing");
+        terminal_type = eof;
+        mf.terminal_type = eof;
         U slot = 0;
         Big owned_bytes = 0;
-        U eof = k;
-        bool have_sel = false, have_exc = false;
-        U last_sel_type = 0, last_sel_off = 0, first_exc_type = 0, first_exc_off = 0;
-        const uint8_t* last_sel_p = nullptr; U last_sel_len = 0;
-        const uint8_t* first_exc_p = nullptr; U first_exc_len = 0;
-        auto consider_sel = [&](U id, U off, const uint8_t* p, U len) {
-            if (!have_sel || key_cmp(last_sel_p, last_sel_len, p, len) < 0) {
-                have_sel = true; last_sel_p = p; last_sel_len = len;
-                last_sel_type = id; last_sel_off = off;
+        U excl_left_descriptors = 0, excl_left_rows = 0;
+        U excl_right_descriptors = 0, excl_right_rows = 0;
+        bool have_sel = false, have_left = false, have_right = false;
+        const uint8_t *min_sel_p = nullptr, *max_sel_p = nullptr;
+        U min_sel_len = 0, max_sel_len = 0;
+        bool min_sel_term = false, max_sel_term = false;
+        const uint8_t *max_left_p = nullptr, *first_right_p = nullptr;
+        U max_left_len = 0, first_right_len = 0;
+        bool max_left_term = false, first_right_term = false;
+        U min_sel_type = 0, min_sel_off = 0, max_sel_type = 0, max_sel_off = 0;
+        U max_left_type = 0, max_left_off = 0, first_right_type = 0, first_right_off = 0;
+        auto cmp_full = [&](const uint8_t* ap, U al, bool at, const uint8_t* bp, U bl, bool bt) {
+            const int c = key_cmp(ap, al, bp, bl);
+            if (c) return c;
+            if (at != bt) return at ? 1 : -1;
+            return 0;
+        };
+        auto push_group = [](std::vector<GroupDesc>& g, U id, U off, U head, U freq) {
+            g.push_back(GroupDesc{id, off, head, freq});
+        };
+        auto consider_sel = [&](U id, U off, const uint8_t* p, U len, bool term, U head, U freq) {
+            if (!have_sel) {
+                have_sel = true; min_sel_p = max_sel_p = p; min_sel_len = max_sel_len = len;
+                min_sel_term = max_sel_term = term; min_sel_type = max_sel_type = id;
+                min_sel_off = max_sel_off = off;
+                min_group.clear(); max_group.clear();
+                push_group(min_group, id, off, head, freq); push_group(max_group, id, off, head, freq);
+                return;
+            }
+            const int lo = cmp_full(p, len, term, min_sel_p, min_sel_len, min_sel_term);
+            if (lo < 0) {
+                min_sel_p = p; min_sel_len = len; min_sel_term = term;
+                min_sel_type = id; min_sel_off = off; min_group.clear();
+                push_group(min_group, id, off, head, freq);
+            } else if (lo == 0) push_group(min_group, id, off, head, freq);
+            const int hi = cmp_full(p, len, term, max_sel_p, max_sel_len, max_sel_term);
+            if (hi > 0) {
+                max_sel_p = p; max_sel_len = len; max_sel_term = term;
+                max_sel_type = id; max_sel_off = off; max_group.clear();
+                push_group(max_group, id, off, head, freq);
+            } else if (hi == 0) push_group(max_group, id, off, head, freq);
+        };
+        auto consider_left = [&](U id, U off, const uint8_t* p, U len, bool term) {
+            ++excl_left_descriptors; excl_left_rows += refs[3 * id + 2];
+            if (!have_left || cmp_full(p, len, term, max_left_p, max_left_len, max_left_term) > 0) {
+                have_left = true; max_left_p = p; max_left_len = len; max_left_term = term;
+                max_left_type = id; max_left_off = off;
             }
         };
-        auto consider_exc = [&](U id, U off, const uint8_t* p, U len) {
-            if (!have_exc || key_cmp(p, len, first_exc_p, first_exc_len) < 0) {
-                have_exc = true; first_exc_p = p; first_exc_len = len;
-                first_exc_type = id; first_exc_off = off;
-            }
+        auto consider_right = [&](U id, U off, const uint8_t* p, U len, bool term, U head, U freq) {
+            ++excl_right_descriptors; excl_right_rows += freq;
+            if (!have_right || cmp_full(p, len, term, first_right_p, first_right_len, first_right_term) < 0) {
+                have_right = true; first_right_p = p; first_right_len = len; first_right_term = term;
+                first_right_type = id; first_right_off = off; first_exc_group.clear();
+                push_group(first_exc_group, id, off, head, freq);
+            } else if (cmp_full(p, len, term, first_right_p, first_right_len, first_right_term) == 0)
+                push_group(first_exc_group, id, off, head, freq);
+        };
+        auto select_one = [&](U id, U off, const uint8_t* payload, U payload_len,
+                              bool term, U head, U freq, bool fast) -> U
+        {
+            const uint8_t* kp = payload + off;
+            const U klen = payload_len - off;
+            const bool ge_lo = fast || key_lo.empty() ||
+                key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) >= 0;
+            const bool lt_hi = fast ? (kp[0] < key_hi[0])
+                : key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) < 0;
+            if (ge_lo && lt_hi) { consider_sel(id, off, kp, klen, term, head, freq); return 1; }
+            if (!ge_lo) consider_left(id, off, kp, klen, term);
+            else consider_right(id, off, kp, klen, term, head, freq);
+            return 0;
         };
         for (U id = 0; id < k; ++id) {
             const U p = refs[3 * id], width = refs[3 * id + 1], freq = refs[3 * id + 2];
-            need(p < n && width && width <= n - p && freq && freq <= m - slot,
-                  "superband reference extent");
+            require(p < n && width && width <= n - p && freq && freq <= m - slot,
+                    "superband reference extent");
             const bool last = width == n - p;
-            if (last) { need(eof == k && freq == 1, "nonunique terminal phrase"); eof = id; }
-            else need(n - p - width >= 8, "truncated overlap");
+            if (last) require(id == eof && freq == 1, "nonunique terminal phrase");
+            else require(n - p - width >= 8, "truncated overlap");
             const U payload_off = vox[id], payload_end = vox[id + 1];
-            need(payload_end >= payload_off && payload_end <= vocab_bytes, "superband vocab offsets");
+            require(payload_end >= payload_off && payload_end <= vocab_bytes, "superband vocab offsets");
             const U payload_len = payload_end - payload_off;
-            need(payload_len == width + (last ? 0 : 8), "superband vocab stride/overlap");
+            require(payload_len == width + (last ? 0 : 8), "superband vocab stride/overlap");
             owned_bytes += Big(width) * freq;
             const U head = slot + 1;
             U selected = 0;
             const uint8_t* payload = vocab + payload_off;
-            auto select_one = [&](U off) {
-                const uint8_t* kp = payload + off;
-                const U klen = payload_len - off;
-                const bool in = key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) < 0;
-                if (in) { ++selected; consider_sel(id, off, kp, klen); }
-                else { ++mf.excluded_descriptors; consider_exc(id, off, kp, klen); }
-            };
-            if (key_hi.size() == 1) {
-                const uint8_t th = key_hi[0];
-                for (U off = 0; off < width; ++off) {
-                    const uint8_t b = payload[off];
-                    ++mf.radix_descriptors[b]; mf.radix_rows[b] += freq;
-                    if (b < th) { ++selected; consider_sel(id, off, payload + off, payload_len - off); }
-                    else { ++mf.excluded_descriptors; consider_exc(id, off, payload + off, payload_len - off); }
-                }
-            } else {
-                for (U off = 0; off < width; ++off) {
-                    const uint8_t b = payload[off];
-                    ++mf.radix_descriptors[b]; mf.radix_rows[b] += freq;
-                    select_one(off);
-                }
+            const bool term = (id == eof);
+            const bool fast = key_lo.empty() && key_hi.size() == 1;
+            for (U off = 0; off < width; ++off) {
+                const uint8_t b = payload[off];
+                ++mf.radix_descriptors[b]; mf.radix_rows[b] += freq;
+                selected += select_one(id, off, payload, payload_len, term, head, freq, fast);
             }
             if (selected) {
                 TypeSel t;
@@ -258,29 +494,185 @@ struct SuperbandView {
             }
             slot += freq;
         }
-        need(eof < k && slot == m && owned_bytes == Big(n), "superband dictionary census");
-        terminal_type = eof;
-        mf.terminal_type = eof;
+        require(eof < k && slot == m && owned_bytes == Big(n), "superband dictionary census");
         mf.total_descriptors = U(0);
         for (U id = 0; id < k; ++id) mf.total_descriptors += refs[3 * id + 1];
         mf.total_rows = n;
-        mf.excluded_rows = mf.total_rows - mf.descriptor_rows;
-        need(mf.descriptor_count + mf.excluded_descriptors == mf.total_descriptors,
-              "superband descriptor partition");
-        need(have_sel && have_exc, "superband prefix partition needs both sides");
-        need(key_cmp(last_sel_p, last_sel_len, first_exc_p, first_exc_len) < 0,
-              "superband key boundary is not closed");
-        mf.closure_ok = true;
+        mf.excluded_left_descriptors = excl_left_descriptors;
+        mf.excluded_left_rows = excl_left_rows;
+        mf.excluded_right_descriptors = excl_right_descriptors;
+        mf.excluded_right_rows = excl_right_rows;
+        mf.excluded_descriptors = excl_left_descriptors + excl_right_descriptors;
+        mf.excluded_rows = excl_left_rows + excl_right_rows;
+        require(mf.descriptor_count + mf.excluded_descriptors == mf.total_descriptors,
+                "superband descriptor partition");
+        require(mf.excluded_rows == mf.total_rows - mf.descriptor_rows,
+                "superband row partition");
+        require(have_sel && min_sel_p && max_sel_p, "superband interval selects no descriptor");
+        mf.have_left_excluded = have_left;
+        mf.have_right_excluded = have_right;
+        bool left_ok = true, right_ok = true;
+        if (!key_lo.empty()) {
+            left_ok = key_cmp(key_lo.data(), U(key_lo.size()), min_sel_p, min_sel_len) <= 0;
+            if (have_left)
+                left_ok = left_ok && cmp_full(max_left_p, max_left_len, max_left_term,
+                                              min_sel_p, min_sel_len, min_sel_term) < 0;
+        } else require(!have_left, "prefix interval has left-excluded descriptors");
+        if (have_right) {
+            right_ok = cmp_full(max_sel_p, max_sel_len, max_sel_term,
+                                first_right_p, first_right_len, first_right_term) < 0;
+            right_ok = right_ok && key_cmp(key_hi.data(), U(key_hi.size()), first_right_p, first_right_len) <= 0;
+        }
+        require(left_ok, "superband left key boundary is not closed");
+        require(right_ok, "superband right key boundary is not closed");
+        mf.left_strict = left_ok; mf.right_strict = right_ok;
+        mf.closure_ok = left_ok && right_ok;
         mf.equal_split = false;
-        mf.last_included_key.assign(last_sel_p, last_sel_p + last_sel_len);
-        mf.first_excluded_key.assign(first_exc_p, first_exc_p + first_exc_len);
-        mf.last_included_type = last_sel_type; mf.last_included_off = last_sel_off;
-        mf.first_excluded_type = first_exc_type; mf.first_excluded_off = first_exc_off;
-        mf.row_base = 0; mf.run_base = 0;
-        mf.rows = mf.descriptor_rows + 1; // row 0 is the END-predecessor sentinel
+        mf.first_included_key.assign(min_sel_p, min_sel_p + min_sel_len);
+        mf.last_included_key.assign(max_sel_p, max_sel_p + max_sel_len);
+        mf.first_included_type = min_sel_type; mf.first_included_off = min_sel_off;
+        mf.last_included_type = max_sel_type; mf.last_included_off = max_sel_off;
+        if (have_left) {
+            mf.last_excluded_left_key.assign(max_left_p, max_left_p + max_left_len);
+            mf.last_excluded_left_type = max_left_type; mf.last_excluded_left_off = max_left_off;
+        }
+        if (have_right) {
+            mf.first_excluded_key.assign(first_right_p, first_right_p + first_right_len);
+            mf.first_excluded_type = first_right_type; mf.first_excluded_off = first_right_off;
+        }
+        mf.row0_included = key_lo.empty();
+        mf.row_base = mf.row0_included ? 0 : (excl_left_rows + 1);
+        mf.rows_before = excl_left_rows;
+        mf.rows_after = excl_right_rows;
+        mf.rows = mf.descriptor_rows + (mf.row0_included ? 1 : 0);
+        mf.row_end = mf.row_base + mf.rows;
+        mf.run_base = 0;
         mf.row0_p = n; mf.row0_h = 0;
         mf.row0_b = vocab_pred(m, 0);
-        need(types.size() <= k && mf.rank_count <= m, "superband selection extent");
+        scanned_types = k;
+        scanned_shapes = mf.total_descriptors;
+        scanned_bytes = refs_bytes + vocab_bytes;
+        require(types.size() <= k && mf.rank_count <= m, "superband selection extent");
+    }
+
+    U edge_pred(const std::vector<GroupDesc>& g, bool first) const {
+        require(!g.empty(), "superband key group edge requested on an empty group");
+        if (g.size() == 1) {
+            const GroupDesc& d = g[0];
+            require(d.head && d.freq && d.head + d.freq - 1 <= m, "superband group edge rank extent");
+            const U r = first ? d.head : d.head + d.freq - 1;
+            U j = ~U(0);
+            for (U q = 0; q < m; ++q) if (inverse_ranks[q] == r) { j = q; break; }
+            require(j != ~U(0), "superband group edge rank missing from inverse");
+            return vocab_pred(j, d.off);
+        }
+        std::vector<std::pair<U, unsigned>> targets;
+        size_t total = 0;
+        for (const auto& d : g) {
+            require(d.head && d.freq && d.head + d.freq - 1 <= m, "superband tie group extent");
+            total += size_t(d.freq);
+        }
+        targets.reserve(total);
+        for (unsigned di = 0; di < g.size(); ++di)
+            for (U r = g[di].head; r < g[di].head + g[di].freq; ++r)
+                targets.push_back({r, di});
+        std::sort(targets.begin(), targets.end(),
+                  [](const std::pair<U, unsigned>& a, const std::pair<U, unsigned>& b) {
+                      return a.first < b.first;
+                  });
+        for (size_t i = 1; i < targets.size(); ++i)
+            require(targets[i].first != targets[i - 1].first, "superband tie group rank overlap");
+        U best_succ = first ? UINT64_MAX : 0;
+        unsigned best_desc = 0; U best_ord = 0; bool found = false;
+        for (U j = 0; j < m; ++j) {
+            const U r = inverse_ranks[j];
+            auto it = std::lower_bound(targets.begin(), targets.end(), r,
+                [](const std::pair<U, unsigned>& a, U x) { return a.first < x; });
+            if (it == targets.end() || it->first != r) continue;
+            const U succ = (j + 1 < m) ? inverse_ranks[j + 1] : 0;
+            const bool better = first ? (succ < best_succ) : (succ > best_succ);
+            if (!found || better) { found = true; best_succ = succ; best_desc = it->second; best_ord = j; }
+        }
+        require(found, "superband tie group occurrence missing from inverse");
+        return vocab_pred(best_ord, g[best_desc].off);
+    }
+
+    void compute_edges() {
+        mf.have_first_row = !min_group.empty();
+        mf.have_last_row = !max_group.empty();
+        mf.have_next_row = !first_exc_group.empty();
+        if (mf.have_first_row) mf.first_descriptor_row_pred = edge_pred(min_group, true);
+        if (mf.have_last_row) mf.last_row_pred = edge_pred(max_group, false);
+        if (mf.have_next_row) {
+            mf.next_first_pred = edge_pred(first_exc_group, true);
+            mf.end_continue = (mf.next_first_pred == mf.last_row_pred);
+            mf.end_boundary = mf.end_continue ? "continue" : "fresh";
+        } else {
+            mf.end_continue = false;
+            mf.end_boundary = "terminal";
+        }
+    }
+
+    void apply_boundary_input(const BoundaryInput& in) {
+        if (!in.have_prev) {
+            require(key_lo.empty(), "a non-prefix lexical superband needs the previous superband boundary/carry state");
+            require(mf.row_base == 0, "prefix superband row_base must be zero");
+            require(!in.have_carry, "a prefix superband must not consume a carry-in");
+            mf.prev_present = false; mf.run_base = 0;
+            return;
+        }
+        require(in.prev_magic == STATE_MAGIC,
+                "previous boundary state magic '" + in.prev_magic + "' is incompatible; expected XSBANDB2 v2");
+        require(in.prev_version == STATE_VERSION,
+                "previous boundary state version " + std::to_string(in.prev_version) +
+                " is incompatible; expected XSBANDB2 version " + std::to_string(STATE_VERSION));
+        require(key_cmp(in.prev_key_hi.data(), U(in.prev_key_hi.size()),
+                        key_lo.data(), U(key_lo.size())) == 0,
+                "previous key_hi is not equal to this key_lo: superbands are not adjacent");
+        require(in.prev_row_base + in.prev_rows == mf.row_base,
+                "previous row range [" + std::to_string(in.prev_row_base) + "," +
+                std::to_string(in.prev_row_base + in.prev_rows) + ") does not end at this row_base " +
+                std::to_string(mf.row_base));
+        require(in.prev_first_excluded_key == mf.first_included_key,
+                "previous first-excluded key differs from this first-included key");
+        require(in.prev_first_excluded_type == mf.first_included_type &&
+                in.prev_first_excluded_off == mf.first_included_off,
+                "previous first-excluded descriptor differs from this first-included descriptor");
+        require(in.prev_last_included_key == mf.last_excluded_left_key,
+                "previous last-included key differs from this last-left-excluded key");
+        require(in.prev_last_included_type == mf.last_excluded_left_type &&
+                in.prev_last_included_off == mf.last_excluded_left_off,
+                "previous last-included descriptor differs from this last-left-excluded descriptor");
+        require(in.have_prev_end, "previous boundary state lacks end_boundary");
+        const bool actual_continue = (mf.first_descriptor_row_pred == in.prev_last_row_pred);
+        require(actual_continue == in.prev_end_continue,
+                "previous end_boundary " + std::string(in.prev_end_continue ? "continue" : "fresh") +
+                " disagrees with this slice's first row predecessor");
+        require(in.have_carry, "a non-prefix lexical superband needs the previous superband's GroupCarry");
+        const CarryHeader& c = in.carry;
+        require(c.magic == CARRY_ROWGRP_MAGIC && c.version == CARRY_ROWGRP_VERSION,
+                "carry header is not ROWGRP01 v2");
+        require(c.n == mf.n + 1, "carry corpus extent " + std::to_string(c.n) +
+                " is not n+1=" + std::to_string(mf.n + 1));
+        require(c.row_base == mf.row_base, "carry row_base " + std::to_string(c.row_base) +
+                " != superband row_base " + std::to_string(mf.row_base));
+        require(c.open == in.prev_end_continue, "carry open=" + std::to_string(int(c.open)) +
+                " disagrees with previous end_boundary");
+        require(c.boundary_fresh == !in.prev_end_continue,
+                "carry boundary_fresh=" + std::to_string(int(c.boundary_fresh)) +
+                " disagrees with previous end_boundary");
+        mf.prev_present = true; mf.prev_magic = in.prev_magic; mf.prev_version = in.prev_version;
+        mf.prev_row_base = in.prev_row_base; mf.prev_rows = in.prev_rows;
+        mf.prev_run_base = c.run_base;
+        mf.entry_continuation_ok = true; mf.entry_first_key_ok = true; mf.entry_last_key_ok = true;
+        mf.carry_in_present = true; mf.carry_in_consumed = true;
+        mf.carry_in_magic = c.magic; mf.carry_in_version = c.version; mf.carry_in_n = c.n;
+        mf.carry_in_row_base = c.row_base; mf.carry_in_run_base = c.run_base;
+        mf.carry_in_prev = c.prev; mf.carry_in_idx_row = c.idx_row;
+        mf.carry_in_open = c.open; mf.carry_in_boundary_fresh = c.boundary_fresh;
+        mf.carry_in_code = c.c; mf.carry_in_len = c.len; mf.carry_in_h = c.h; mf.carry_in_t = c.t;
+        mf.carry_in_top = c.top; mf.carry_in_interior = c.interior; mf.carry_in_fixes = c.fixes_count;
+        mf.run_base = c.run_base;
     }
 
     U ordinal_of(U rank) const {
@@ -579,9 +971,20 @@ struct SuperbandView {
         need(off < w.len, "superband descriptor offset extent");
         const uint8_t* p = vocab + w.p + off;
         const U len = w.len - off;
+        if (!key_lo.empty() &&
+            key_cmp(p, len, key_lo.data(), U(key_lo.size())) < 0) return false;
         return key_cmp(p, len, key_hi.data(), U(key_hi.size())) < 0;
     }
-    const rawview::Shard& shard(unsigned i) const { refuse("superband shard not implemented"); }
+    // Exact finite key span of a descriptor (type,offset) in the vocabulary
+    // buffer used as the Route/Emit text.  Used to seed the next superband's
+    // first seam from the previous superband's last included key.
+    void descriptor_span(U type_id, U off, U& p, U& len, bool& terminal) const {
+        require(type_id < k, "superband incoming key type id extent");
+        const U payload_off = vox[type_id], payload_len = vox[type_id + 1] - vox[type_id];
+        require(off < payload_len, "superband incoming key offset extent");
+        p = payload_off + off; len = payload_len - off; terminal = (type_id == terminal_type);
+    }
+    const rawview::Shard& shard(unsigned) const { refuse("superband shard not implemented"); }
     U stripe_count(unsigned) const { return 0; }
     double stripe_plcp_s(unsigned) const { return 0; }
     Big stripe_extended(unsigned) const { return 0; }

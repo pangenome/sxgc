@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=1 merges=0 rows=36473 acc_bytes=5608 acc_sha256=d09939589118e22f9ba93c641c0b038c69593c3c2265d8af13a8101f44a40be4
+RANGE_FOLD tails=1 out=/tmp/w29/final100/tail-pair1-fresh-small/folded-oracle.trailer bytes=40264 contract=xsa-range-tail-v2
