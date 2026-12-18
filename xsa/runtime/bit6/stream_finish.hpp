@@ -126,10 +126,30 @@ struct GroupCarry {
         previous_interior = INF;
     }
     size_t words() const { return HEADER_WORDS + ARRAY_WORDS + 4*fixes.size(); }
-    static void check_ledger_cap(uint64_t count, const char* what) {
-        pf_check(count <= REPAIR_CARRY_CAP, std::string("row-range repair-ledger carry ") + what +
-                 " claims " + std::to_string(count) + " m13 repairs; required cap is " +
-                 std::to_string(REPAIR_CARRY_CAP));
+    // A compact carry is emitted as ROWLEDG1 v1 while its cumulative cursor
+    // stays inside the legacy cap, and as ROWLEDG1 v2 once the explicit
+    // compact chi-only policy is needed; the body is the same bounded local
+    // slice plus the u64 cursor/digest.
+    static uint64_t ledger_carry_version(uint64_t prefix_count) {
+        return prefix_count <= REPAIR_CARRY_CAP ? REPAIR_LEDGER_LEGACY_VERSION
+                                                : REPAIR_LEDGER_COMPACT_VERSION;
+    }
+    static void check_ledger_local_cap(uint64_t count, uint64_t version) {
+        const uint64_t cap = repair_ledger_policy_local_cap(
+            repair_ledger_policy_for_carry_version(version));
+        pf_check(count <= cap, std::string("row-range repair-ledger carry local slice claims ") +
+                 std::to_string(count) + " m13 repairs; required cap is " + std::to_string(cap));
+    }
+    static void check_ledger_prefix_cap(uint64_t count, uint64_t version) {
+        const RepairLedgerPolicy policy = repair_ledger_policy_for_carry_version(version);
+        const uint64_t cap = repair_ledger_policy_prefix_cap(policy);
+        if (version == REPAIR_LEDGER_LEGACY_VERSION)
+            pf_check(count <= cap, std::string("row-range repair-ledger carry prefix claims ") +
+                     std::to_string(count) + " m13 repairs; required cap is " + std::to_string(cap));
+        else
+            pf_check(count <= cap, std::string("row-range repair-ledger carry prefix claims ") +
+                     std::to_string(count) + " m13 repairs; " +
+                     repair_ledger_policy_name(policy) + " policy maximum is " + std::to_string(cap));
     }
     std::vector<uint64_t> pack() const {
         pf_check(!repair_prefix_pending,
@@ -178,16 +198,18 @@ struct GroupCarry {
     // and version are explicit so default readers refuse it by name.
     std::vector<uint64_t> pack_ledger() const {
         const uint64_t local = fixes.size();
+        const uint64_t version = ledger_carry_version(repair_prefix_count);
         pf_check(repair_prefix_offset <= repair_prefix_count,
                  "row-range repair-ledger carry prefix offset " + std::to_string(repair_prefix_offset) +
                  " exceeds count " + std::to_string(repair_prefix_count));
         pf_check(repair_prefix_count - repair_prefix_offset == local,
                  "row-range repair-ledger carry local slice " + std::to_string(local) +
                  " does not cover prefix slice " + std::to_string(repair_prefix_count - repair_prefix_offset));
-        check_ledger_cap(repair_prefix_count, "prefix");
+        check_ledger_local_cap(local, version);
+        check_ledger_prefix_cap(repair_prefix_count, version);
         std::vector<uint64_t> w;
         w.reserve(REPAIR_LEDGER_HEADER_WORDS + ARRAY_WORDS + 4*fixes.size());
-        for (uint64_t v : {REPAIR_LEDGER_MAGIC, REPAIR_LEDGER_VERSION, n, row_base, run_base, prev,
+        for (uint64_t v : {REPAIR_LEDGER_MAGIC, version, n, row_base, run_base, prev,
                            uint64_t(open), uint64_t(c), len, h, t, top, interior,
                            uint64_t(first), uint64_t(m), uint64_t(int64_t(p)),
                            p_sa_last, previous_interior, idx_row, local,
@@ -205,9 +227,8 @@ struct GroupCarry {
         pf_check(w.size() >= REPAIR_LEDGER_HEADER_WORDS && w[0] == REPAIR_LEDGER_MAGIC,
                  "row-range repair-ledger carry magic " + std::to_string(w.empty() ? 0 : w[0]) +
                  " is not " + std::to_string(REPAIR_LEDGER_MAGIC));
-        pf_check(w[1] == REPAIR_LEDGER_VERSION,
-                 "row-range repair-ledger carry is version " + std::to_string(w[1]) +
-                 ", this writer reads version " + std::to_string(REPAIR_LEDGER_VERSION));
+        const uint64_t version = w[1];
+        (void)repair_ledger_policy_for_carry_version(version);
         g.n = w[2]; g.row_base = w[3]; g.run_base = w[4]; g.prev = w[5];
         g.open = w[6] != 0; g.c = uint8_t(w[7]);
         g.len = w[8]; g.h = w[9]; g.t = w[10]; g.top = w[11]; g.interior = w[12];
@@ -217,8 +238,8 @@ struct GroupCarry {
         g.boundary_fresh = w[20] != 0;
         g.repair_prefix_offset = w[21]; g.repair_prefix_count = w[22];
         g.repair_prefix_digest = w[23];
-        check_ledger_cap(g.repair_prefix_count, "prefix");
-        check_ledger_cap(local, "local slice");
+        check_ledger_prefix_cap(g.repair_prefix_count, version);
+        check_ledger_local_cap(local, version);
         pf_check(g.repair_prefix_offset <= g.repair_prefix_count &&
                  g.repair_prefix_count - g.repair_prefix_offset == local,
                  "row-range repair-ledger carry prefix slice [" + std::to_string(g.repair_prefix_offset) +
@@ -247,7 +268,7 @@ struct GroupCarry {
             pf_check(::close(fd) == 0, "close row-range repair-ledger carry " + path);
             return;
 #else
-            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1 requires a binary built with XSA_BUILD_REPAIR_LEDGER=1");
+            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1/v2 requires a binary built with XSA_BUILD_REPAIR_LEDGER=1");
 #endif
         }
         const std::vector<uint64_t> w = pack();
@@ -263,12 +284,14 @@ struct GroupCarry {
         pf_read_full(fd, head.data(), sizeof(head), "row-range carry head");
         if (head[0] == REPAIR_LEDGER_MAGIC) {
 #ifdef XSA_BUILD_REPAIR_LEDGER
+            const uint64_t version = head[1];
+            (void)repair_ledger_policy_for_carry_version(version);
             std::array<uint64_t,REPAIR_LEDGER_HEADER_WORDS - HEADER_WORDS> extra_head{};
             pf_read_full(fd, extra_head.data(), sizeof(extra_head), "row-range repair-ledger carry head");
             const uint64_t local = head[19];
             const uint64_t prefix_count = extra_head[1];
-            check_ledger_cap(prefix_count, "prefix");
-            check_ledger_cap(local, "local slice");
+            check_ledger_prefix_cap(prefix_count, version);
+            check_ledger_local_cap(local, version);
             std::vector<uint64_t> w;
             w.reserve(REPAIR_LEDGER_HEADER_WORDS + ARRAY_WORDS + 4*size_t(local));
             w.insert(w.end(), head.begin(), head.end());
@@ -282,7 +305,7 @@ struct GroupCarry {
             return unpack_ledger(w);
 #else
             pf_check(::close(fd) == 0, "close row-range carry " + path);
-            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1 is incompatible with this default writer "
+            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1/v2 is incompatible with this default writer "
                             "(ROWGRP01 v2 requires XSA_BUILD_REPAIR_LEDGER=1)");
             return GroupCarry{};
 #endif
@@ -290,7 +313,7 @@ struct GroupCarry {
         pf_check(head[0] == MAGIC,
                  "row-range carry has unknown magic " + std::to_string(head[0]) +
                  " (expected ROWGRP01 v2 magic " + std::to_string(MAGIC) +
-                 " or ROWLEDG1 v1 magic " + std::to_string(REPAIR_LEDGER_MAGIC) + ")");
+                 " or ROWLEDG1 v1/v2 magic " + std::to_string(REPAIR_LEDGER_MAGIC) + ")");
         const uint64_t fixes = head[19];
         pf_check(fixes <= REPAIR_CARRY_CAP, "row-range carry claims " + std::to_string(fixes) + " m13 repairs");
         std::vector<uint64_t> w(head.begin(), head.end());
@@ -1591,7 +1614,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             next.ledger_compact = true;
             next.repair_prefix_pending = false;
             next.repair_prefix_offset = base_count;
-            next.repair_prefix_count = base_count + next.fixes.size();
+            next.repair_prefix_count = repair_ledger_checked_prefix_count(
+                base_count, next.fixes.size(),
+                repair_ledger_policy_for_mode(RepairLedgerMode::Compact));
             next.repair_prefix_digest = RepairLedger::extend_digest(base_digest, next.fixes);
         } else
 #endif

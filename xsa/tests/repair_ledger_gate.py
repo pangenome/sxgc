@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Private W19 repair-ledger gate check.
+"""Private W19/W36 repair-ledger gate check.
 
 Validates a default work tree, an optional in-memory-ledger work tree whose
 carries must be byte-identical to default, and a compact-ledger work tree.
 Checks exact index pin, artifact byte identity, compact carry state/prefix/digest
 parity against the default carries, journal v4 / chi-only / tail-v2 / group log,
-and (with --xsa-finish-gated/--xsa-finish-default) named carry-loader refusals.
+ROWLEDG1 v1/v2 cap policy, named carry-loader refusals/corruption, legacy
+ROWGRP01 v2 cap unchanged, and a positive 9,564,613-repair ROWLEDG1 v2 cursor
+through the chi-only writer.
 """
 import argparse, hashlib, json, pathlib, shutil, struct, subprocess as sp, tempfile
 
 LEG_MAGIC = 0x3130505247574F52  # ROWGRP01 v2
-LED_MAGIC = 0x314744454C574F52  # ROWLEDG1 v1
+LED_MAGIC = 0x314744454C574F52  # ROWLEDG1 v1/v2
+LEGACY_CAP = 1 << 20
+COMPACT_PREFIX_CAP = 1 << 32
+LEDGER_VERSIONS = {1: (LEGACY_CAP, LEGACY_CAP), 2: (COMPACT_PREFIX_CAP, LEGACY_CAP)}
 FNV_OFFSET = 1469598103934665603
 FNV_PRIME = 1099511628211
 GROUP_FILE_KINDS = ("fragment", "chi", "tail", "chi_carry")
@@ -89,16 +94,19 @@ def parse_carry(path):
         return {"fmt": "legacy", "version": w[1], "scalars": scalars, "arrays": arrays,
                 "fixes": fixes, "meta": None}
     if magic == LED_MAGIC:
+        version = w[1]
+        assert version in LEDGER_VERSIONS, (path, "ledger version", version)
+        prefix_cap, local_cap = LEDGER_VERSIONS[version]
         local = w[19]
-        assert w[1] == 1, (path, "ledger version", w[1])
         assert len(w) == 24 + 2048 + 4 * local, (path, "ledger length", len(w), local)
         scalars = w[2:19] + (w[20],)
         arrays = w[24:24 + 2048]
         fixes = [list(w[24 + 2048 + 4 * i:24 + 2048 + 4 * i + 4]) for i in range(local)]
         off, cnt, dig = w[21], w[22], w[23]
         assert off <= cnt and cnt - off == local, (path, "slice", off, cnt, local)
-        assert cnt <= (1 << 20), (path, "prefix cap", cnt)
-        return {"fmt": "ledger", "version": w[1], "scalars": scalars, "arrays": arrays,
+        assert local <= local_cap, (path, "local cap", local, local_cap)
+        assert cnt <= prefix_cap, (path, "prefix cap", version, cnt, prefix_cap)
+        return {"fmt": "ledger", "version": version, "scalars": scalars, "arrays": arrays,
                 "fixes": fixes, "meta": (off, cnt, dig)}
     raise AssertionError((path, "unknown magic", hex(magic)))
 
@@ -124,6 +132,7 @@ def check_compact_against_default(default, compact, groups):
             da = parse_carry(default / rel)
             db = parse_carry(compact / rel)
             assert da["fmt"] == "legacy" and db["fmt"] == "ledger", (rel, da["fmt"], db["fmt"])
+            assert db["version"] == 1, (rel, "compact carry below policy uses v1", db["version"])
             assert da["scalars"] == db["scalars"], (rel, "state scalars differ")
             assert da["arrays"] == db["arrays"], (rel, "state arrays differ")
             off, cnt, dig = db["meta"]
@@ -136,6 +145,7 @@ def check_compact_against_default(default, compact, groups):
         da = parse_carry(default / rel)
         db = parse_carry(compact / rel)
         assert da["fmt"] == "legacy" and db["fmt"] == "ledger", (rel, da["fmt"], db["fmt"])
+        assert db["version"] == 1, (rel, "writer carry below policy uses v1", db["version"])
         assert da["scalars"] == db["scalars"], (rel, "writer state scalars differ")
         assert da["arrays"] == db["arrays"], (rel, "writer state arrays differ")
     return saved, prefix_checked
@@ -218,31 +228,41 @@ def main():
         return lines[0]
     lc = ledger_fields(compact)
     assert lc["where"] == "wires" and lc["mode"] == "compact", lc
+    assert lc["policy"] == "compact-chi-only", lc
+    assert int(lc["prefix_cap"]) == COMPACT_PREFIX_CAP, lc
     assert int(lc["repairs"]) > 0 and int(lc["max_local"]) > 0, lc
+    assert int(lc["max_prefix"]) <= LEGACY_CAP, lc
     assert int(lc["ledger_bytes"]) < int(lc["naive_prefix_bytes"]), lc
     assert int(lc["ledger_bytes"]) == int(lc["repairs"]) * 32 + int(lc["ranges"]) * 24, lc
     if memory is not None:
         lm = ledger_fields(memory)
         assert lm["mode"] == "memory", lm
+        assert lm["policy"] == "legacy-cap", lm
+        assert int(lm["prefix_cap"]) == LEGACY_CAP, lm
         for k in ("ranges", "repairs", "max_local", "max_prefix", "prefix_sum",
                   "ledger_bytes", "local_slice_bytes", "naive_prefix_bytes", "digest"):
             assert lm[k] == lc[k], (k, lm[k], lc[k])
 
     refusal_lines = []
+    pile_lines = []
     if a.xsa_finish_gated or a.xsa_finish_default:
-        tmp = pathlib.Path(tempfile.mkdtemp(prefix="w19-refuse-"))
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="w36-refuse-"))
         try:
             src = compact / "carries" / "full.0"
             if a.xsa_finish_gated:
                 fin = pathlib.Path(a.xsa_finish_gated)
                 cases = [
-                    ("bad-version", {1: 2}, ["version 2", "reads version 1"]),
+                    ("bad-version", {1: 3}, ["version 3", "reads versions 1 and 2"]),
                     ("bad-magic", {0: 0xDEADBEEF}, ["unknown magic", "ROWGRP01", "ROWLEDG1"]),
-                    ("bad-overcap", {19: 0, 21: 1 << 20, 22: (1 << 20) + 1},
-                     [str((1 << 20) + 1), "required cap is 1048576"]),
-                    ("bad-local-overcap", {19: (1 << 20) + 1, 21: 0, 22: 0},
-                     [str((1 << 20) + 1), "local slice", "required cap is 1048576"]),
-                    ("bad-slice", {19: 0, 21: 3, 22: 4},
+                    ("bad-overcap-v1", {1: 1, 19: 0, 21: 1 << 20, 22: (1 << 20) + 1},
+                     [str(LEGACY_CAP + 1), "required cap is 1048576"]),
+                    ("bad-overcap-v2", {1: 2, 19: 1, 21: COMPACT_PREFIX_CAP, 22: COMPACT_PREFIX_CAP + 1},
+                     [str(COMPACT_PREFIX_CAP + 1), "ROWLEDG1 v2 compact-chi-only policy maximum is 4294967296"]),
+                    ("bad-local-overcap-v1", {1: 1, 19: LEGACY_CAP + 1, 21: 0, 22: 0},
+                     [str(LEGACY_CAP + 1), "local slice", "required cap is 1048576"]),
+                    ("bad-local-overcap-v2", {1: 2, 19: LEGACY_CAP + 1, 21: 0, 22: 0},
+                     [str(LEGACY_CAP + 1), "local slice", "required cap is 1048576"]),
+                    ("bad-slice", {1: 1, 19: 0, 21: 3, 22: 4},
                      ["does not match", "local repairs"]),
                 ]
                 for label, changes, needles in cases:
@@ -258,6 +278,13 @@ def main():
                 line, _, _ = run_refusal(fin, bad, "bad-trailing", {"PFP_REPAIR_LEDGER": "compact"},
                                          ["has trailing bytes"], tmp)
                 refusal_lines.append(f"bad-trailing: {line}")
+                # legacy ROWGRP01 v2 carry cap is unchanged (1,048,576)
+                leg_over = tmp / "legacy-overcap.carry"
+                mutate_words(default / "carries" / "full.0", leg_over,
+                             {19: LEGACY_CAP + 1})
+                line, _, _ = run_refusal(fin, leg_over, "legacy-overcap", {},
+                                         [str(LEGACY_CAP + 1), "row-range carry claims"], tmp)
+                refusal_lines.append(f"legacy-overcap: {line}")
                 # legacy ROWGRP01 v2 carry under compact mode refuses before rows
                 leg = tmp / "legacy-for-compact.carry"
                 mutate_words(default / "carries" / "full.0", leg,
@@ -267,6 +294,69 @@ def main():
                                          {"PFP_REPAIR_LEDGER": "compact"},
                                          ["requires a compact repair-ledger carry-in", "ROWGRP01 v2"], tmp)
                 refusal_lines.append(f"legacy-compact: {line}")
+                # ROWLEDG1 v2 carry can carry a 9,564,613 Pile-scale cursor with
+                # bounded local repairs; the chi-only writer accepts it and
+                # emits an extended v2 writer-carry with exact state.
+                words = list(struct.unpack("<%dQ" % (len(src.read_bytes()) // 8), src.read_bytes()))
+                # normalize to a tiny n=9, row_base=1 carry with no open run
+                for i, v in {2: 9, 3: 1, 4: 0, 5: 0, 6: 0, 8: 0, 19: 0, 20: 0}.items():
+                    words[i] = v
+                words[1] = 2
+                words[21] = 9_564_613
+                words[22] = 9_564_613
+                words[23] = 0x123456789ABCDEF0
+                # local slice is 0, so the body is header + 2048 state words
+                words = words[:24 + 2048]
+                # force this one row to close an earlier group's sample: code 1
+                # (byte 'a') has occ 0, lastSample 0, and sample_group 0 (a
+                # different owner group), so the writer records one local repair.
+                words[24 + 3 * 256 + 1] = 0  # occ[1]
+                words[24 + 5 * 256 + 1] = 0  # lastSample[1]
+                words[24 + 7 * 256 + 1] = 0  # sample_group[1]
+                v2_pile = tmp / "pile-cursor-v2.carry"
+                v2_pile.write_bytes(struct.pack("<%dQ" % len(words), *words))
+                v2_v1 = tmp / "pile-cursor-v1-control.carry"
+                words_v1 = list(words)
+                words_v1[1] = 1
+                # legacy control sits one below the cap so its one local repair
+                # lands exactly on the legacy 1,048,576 boundary and stays v1
+                words_v1[21] = LEGACY_CAP - 1
+                words_v1[22] = LEGACY_CAP - 1
+                v2_v1.write_bytes(struct.pack("<%dQ" % len(words_v1), *words_v1))
+                # rank 1: final-frame tag bit 31, pos=1, lcp=0, byte 'a'
+                row = struct.pack("<III", 1, 0, (1 << 31) | 97)
+                def run_ok(carry):
+                    hist = tmp / "hist"
+                    hist.write_bytes(struct.pack("<256Q", *([8 if i == ord('a') else 0 for i in range(256)])))
+                    out = tmp / (carry.stem + ".writer-carry")
+                    chi = tmp / (carry.stem + ".chi")
+                    cmd = [str(fin), "--from-rows", str(hist), str(tmp), "",
+                           "--rows", "1:2", "--carry-out", str(out), "--chi-fragment", str(chi),
+                           "--chi-only", "--carry-in", str(carry)]
+                    env = dict(__import__("os").environ)
+                    env["XSA_PFP_FRAGMENT_WRITER"] = "1"
+                    env["PFP_REPAIR_LEDGER"] = "compact"
+                    p = sp.run(cmd, input=row, capture_output=True, env=env, timeout=30)
+                    assert p.returncode == 0, (carry, p.stdout[-2000:], p.stderr[-4000:])
+                    return parse_carry(out)
+                got_v2 = run_ok(v2_pile)
+                got_v1 = run_ok(v2_v1)
+                assert got_v2["fmt"] == "ledger" and got_v2["version"] == 2, got_v2
+                assert got_v1["fmt"] == "ledger" and got_v1["version"] == 1, got_v1
+                nfix = len(got_v2["fixes"])
+                assert nfix == 1, ("pile writer local repair count", nfix)
+                v1_off, v1_cnt, _ = got_v1["meta"]
+                assert v1_off == LEGACY_CAP - 1 and v1_cnt == LEGACY_CAP, (v1_off, v1_cnt)
+                off, cnt, dig = got_v2["meta"]
+                assert off == 9_564_613 and cnt == 9_564_613 + nfix, (off, cnt, nfix)
+                assert dig == fnv_fixes(0x123456789ABCDEF0, got_v2["fixes"]), (
+                    "pile writer digest", hex(dig))
+                assert got_v2["scalars"] == got_v1["scalars"], "pile/v1 writer state scalars differ"
+                assert got_v2["arrays"] == got_v1["arrays"], "pile/v1 writer state arrays differ"
+                pile_lines.append(
+                    f"pile-v2: version={got_v2['version']} offset={off} count={cnt} "
+                    f"local={nfix} digest={dig:016x} state_exact=1 local_cap=1048576 "
+                    f"control_v1_count={v1_cnt} control_v1_version={got_v1['version']}")
             if a.xsa_finish_default:
                 bad = tmp / "compact-for-default.carry"
                 shutil.copyfile(src, bad)
@@ -291,6 +381,8 @@ def main():
           f"journal_v4_chi_only_tail_v2=1 refusals={len(refusal_lines)}")
     for line in refusal_lines:
         print("REFUSAL " + line)
+    for line in pile_lines:
+        print("PILE_CURSOR " + line)
 
 
 if __name__ == "__main__":

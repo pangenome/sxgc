@@ -1,0 +1,13 @@
+REPAIR_LEDGER_GATE_PASS groups=16 pin=ee8d83b1d41a9cca size=91598584 prefix_digests=32 carry_bytes_default=2476192 carry_bytes_compact=1013600 saved_carry_bytes=1462592 carry_ratio=2.443 repairs=2378 max_prefix=2378 max_local=164 ledger_bytes=76480 naive_prefix_bytes=611264 digest=64140b8a6dd49c95 memory_byte_parity=1 journal_v4_chi_only_tail_v2=1 refusals=11
+REFUSAL bad-version: FATAL xsa_finish: row-range repair-ledger carry is version 3, this writer reads versions 1 and 2
+REFUSAL bad-magic: FATAL xsa_finish: row-range carry has unknown magic 3735928559 (expected ROWGRP01 v2 magic 3544421221055024978 or ROWLEDG1 v1/v2 magic 3550881895629147986)
+REFUSAL bad-overcap-v1: FATAL xsa_finish: row-range repair-ledger carry prefix claims 1048577 m13 repairs; required cap is 1048576
+REFUSAL bad-overcap-v2: FATAL xsa_finish: row-range repair-ledger carry prefix claims 4294967297 m13 repairs; ROWLEDG1 v2 compact-chi-only policy maximum is 4294967296
+REFUSAL bad-local-overcap-v1: FATAL xsa_finish: row-range repair-ledger carry local slice claims 1048577 m13 repairs; required cap is 1048576
+REFUSAL bad-local-overcap-v2: FATAL xsa_finish: row-range repair-ledger carry local slice claims 1048577 m13 repairs; required cap is 1048576
+REFUSAL bad-slice: FATAL xsa_finish: row-range repair-ledger carry prefix slice [3,4) does not match 0 local repairs
+REFUSAL bad-trailing: FATAL xsa_finish: row-range repair-ledger carry /tmp/w36-refuse-laoo31n8/bad-trailing.carry has trailing bytes
+REFUSAL legacy-overcap: FATAL xsa_finish: row-range carry claims 1048577 m13 repairs
+REFUSAL legacy-compact: FATAL xsa_finish: PFP_REPAIR_LEDGER=compact requires a compact repair-ledger carry-in, got ROWGRP01 v2
+REFUSAL default-refuses-compact: FATAL xsa_finish: row-range repair-ledger carry ROWLEDG1 v1/v2 is incompatible with this default writer (ROWGRP01 v2 requires XSA_BUILD_REPAIR_LEDGER=1)
+PILE_CURSOR pile-v2: version=2 offset=9564613 count=9564614 local=1 digest=a5ff316f5e9d6f31 state_exact=1 local_cap=1048576 control_v1_count=1048576 control_v1_version=1

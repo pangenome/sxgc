@@ -1,0 +1,8 @@
+default_binary_vs_gated_off artifacts_same 146 bad 0 []
+memory_vs_default_100m artifacts_same 146 bad 0 []
+memory_vs_default_1g artifacts_same 1280 bad 0 []
+compact_noncarry_vs_default_100m artifacts_same 34 bad 0 []
+compact_noncarry_vs_default_1g artifacts_same 286 bad 0 []
+compact_carries_vs_w19_100m files_same 112 bad 0 []
+compact_carries_vs_w19_1g files_same 994 bad 0 []
+default_bin_parity_rc 0
