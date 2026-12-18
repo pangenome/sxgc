@@ -1,0 +1,6 @@
+RANGE_FRAG_PLAN path=/tmp/w43/final3-100m-k2-open-fused/range-fragment/range-plan.txt sha256=9952744047b644d718397f65e658c33b7eb1d505976f712bc0bb0dbf31d42a8b
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=47.147376 helper_exit_s=47.538844 helper_exit_wait_s=0.067789
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/2
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/2
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=1.320301 hash_wall_s=0.081290
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=47.147376 helper_exit_s=47.538844 helper_exit_wait_s=0.067789 group_hash_wall_s=0.052167 group_commit_wall_s=0.000807 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=1 group_hash_files=8 group_hash_bytes=117487408 journal_writes=6 journal_bytes=20467 journal_json_writes=5 journal_json_bytes=18432 group_log_writes=1 group_log_bytes=2035 fold_wall_s=0.637783 assemble_wall_s=1.320301 hash_wall_s=0.081290 post_helper_tail_s=2.101478 total_wall_s=49.640323
