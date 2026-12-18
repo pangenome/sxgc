@@ -1,0 +1,6 @@
+W25 paged-parallel-lookahead construction store sizing (team=64 page_bytes=331776 window_credit=2654208 work_credit=25364976 bounded_floor=28304064)
+bands	flat_final_metadata_bytes	output_pages	output_region_bytes	frontier_reserved_bytes	header_bytes	bounded_floor_bytes	window/floor
+1247	6444496	20	6635520	5308416	4096	28304064	0.0938
+6210	32093280	98	32514048	5308416	4096	28304064	0.0938
+12420	64186560	195	64696320	5308416	4096	28304064	0.0938
+162696	840812928	2543	843706368	5308416	4096	28304064	0.0938

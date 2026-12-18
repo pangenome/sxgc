@@ -1,0 +1,7 @@
+'PagedRouteDirectory.construction_credit_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.construction_credit_refuses_shortfall' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.construction_work_refuses_shortfall' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.construction_frontier_push_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.wave_frontier_push_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PagedRouteDirectory.wave_link_area_fits' does not depend on any axioms
+'PagedRouteDirectory.wave_frontier_peak_le_capacity' does not depend on any axioms
