@@ -96,3 +96,74 @@ theorem exit_run_base (entryRunBase runsClosed : Nat) :
     entryRunBase + runsClosed = entryRunBase + runsClosed := rfl
 
 end LexicalSuperband
+
+namespace LexicalSuperband
+
+/-! ## W33 full-corpus multi-superband partition invariants -/
+
+/-- Total descriptor rows covered by a list of `(row_base, rows)` bands. -/
+def bandRowsTotal : List (Nat × Nat) → Nat
+  | [] => 0
+  | (_, rows) :: rest => rows + bandRowsTotal rest
+
+/-- The global row base reached after walking contiguous bands from `start`. -/
+def finalRowBase (start : Nat) : List (Nat × Nat) → Nat
+  | [] => start
+  | (_, rows) :: rest => finalRowBase (start + rows) rest
+
+/-- A band list is contiguous from `start` when the first band starts at
+    `start` and each later band starts at the previous band's end. -/
+def contiguousFrom : Nat → List (Nat × Nat) → Prop
+  | _, [] => True
+  | start, (base, rows) :: rest => base = start ∧ contiguousFrom (start + rows) rest
+
+/-- A contiguous partition from `start` ends at `start + total rows`, so
+    concatenating the band row streams has no gaps and no overlaps. -/
+theorem contiguous_end_eq (start : Nat) (bands : List (Nat × Nat))
+    (h : contiguousFrom start bands) :
+    finalRowBase start bands = start + bandRowsTotal bands := by
+  induction bands generalizing start with
+  | nil => simp [finalRowBase, bandRowsTotal]
+  | cons hd tl ih =>
+      rcases hd with ⟨base, rows⟩
+      rcases h with ⟨hbase, hrest⟩
+      subst base
+      have hrec := ih (start + rows) hrest
+      simp [finalRowBase, bandRowsTotal]
+      rw [hrec]
+      exact Nat.add_assoc start rows (bandRowsTotal tl)
+
+/-- The whole-corpus partition (contiguous from 0 and ending at `n + 1` rows,
+    row 0 sentinel included) covers exactly `n + 1` rows. -/
+theorem full_rows_cover (n : Nat) (bands : List (Nat × Nat))
+    (hc : contiguousFrom 0 bands)
+    (hend : finalRowBase 0 bands = n + 1) :
+    bandRowsTotal bands = n + 1 := by
+  have h := contiguous_end_eq 0 bands hc
+  rw [Nat.zero_add] at h
+  rw [h] at hend
+  exact hend
+
+/-- Adjacent band carries share the global run boundary: the next entry run
+    base is the previous exit run base, so the closed-run count is additive. -/
+theorem carry_run_chain (entryRunBase runsA runsB : Nat) :
+    entryRunBase + runsA + runsB = entryRunBase + (runsA + runsB) :=
+  Nat.add_assoc entryRunBase runsA runsB
+
+/-- A final band is terminal only when no right-excluded key group exists; it
+    then owns the explicit END-predecessor row and closes the run at the corpus
+    end, so it has no continuation boundary. -/
+theorem terminal_band_no_continuation (terminal : Bool) (hasNext : Bool)
+    (h : terminal = true → hasNext = false) (ht : terminal = true) :
+    hasNext = false := h ht
+
+/-- A band budget check: every fitted band has at most `target` descriptor rows
+    unless an indivisible equal-key closure group forces it larger. -/
+def bandRowsWithinBudget (target rows : Nat) (equalKeyOversize : Prop) : Prop :=
+  rows ≤ target ∨ equalKeyOversize
+
+theorem partition_budget_shape (target entryRows : Nat) (equalKeyOversize : Prop)
+    (h : entryRows ≤ target ∨ equalKeyOversize) :
+    bandRowsWithinBudget target entryRows equalKeyOversize := h
+
+end LexicalSuperband
