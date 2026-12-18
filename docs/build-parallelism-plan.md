@@ -154,7 +154,9 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 47. **W41 row-derived LocalWiresSink in fused path (merged `239d614d`).** Fused oversized range derives exact LocalWireSummary/carry from the single expanded row stream via FusedRowWiresSink/LocalWiresSink, skips GridAccum+certificate; 100MB forced K=1 exact pin/artifacts, wall268.8->161.65s (1.66x), CPU1.57x; 1GB exact pin, wall1512.4s, grid/cert=0; verify-wires oracle exact; 100GB projection work-sum605,622->347,461 (1.743x), projected total10,193s=1.54x one-day. Integrated with W42 K=2 (row-derived W42 gate exact pin; fo.cert path removed and W42 gate updated to ONE_EXPANSION_ROW_WIRES). Receipts `fused-row-wires/`.
 
-**Active overnight lanes:** W43 intra-range job/tile parallelism for carry-ordered fused multi-range path + open-boundary K=2 gate. Next: full 100GB fused gate after W43, W33+W35 1GB full pin/rank working-set compaction, Pile qualification before any default activation.
+48. **W43 bounded intra-range tile parallelism for fused multi-range (merged `da7df02a`).** FusedArenaPool/FusedRowPipe/FusedTileQueue, team=min(workers,expand_lanes), order each job once, plan_direct_tiles + expand each tile once, ordered tile drain into exact sink/LocalWiresSink; open-seam K=2 fixture exact and boundary mismatch refusals; 100MB K=2 wall209.1->49.66s (4.21x vs W42; 2.84x vs default), occupancy113%->434%, exact counter/order/expansion/artifacts; 1GB K=2 exact pin, wall602.6s, occupancy488%; 10GB plan exact; serial carry-ordered range floor measured 0.44-0.57us/row -> 100GB carry-ordered projection47,700-60,200s (7.2-9.1x budget), so intra-range parallelism alone cannot reach one-day; ordered row sink/children and carry range serialization are wall floor. Receipt `fused-multirange-parallel/`.
+
+**Active overnight lanes:** W44 full 100GB exact gate at maximum width 256 workers/256 lanes (1GiB/lane, W37 two-pass shape) to test one-day scale-out on host/allowed CPUs. Next: W33+W35 1GB full pin/rank working-set compaction, Pile qualification/default activation after wide-lane result.
 
 ## Acceptance invariant
 
