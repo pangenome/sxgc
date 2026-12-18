@@ -906,6 +906,7 @@ def main():
         "xsa/tests/lexical_superband_full_lab.cpp",
         "xsa/tests/lexical_superband_full_gate.py",
         "xsa/tests/superband_rank_cache_gate.py",
+        "xsa/tests/superband_selection_rank_cache_gate.py",
     }
     outside = []
     for p in (root / "xsa").rglob("*"):

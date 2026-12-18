@@ -1,0 +1,37 @@
+XSA_ASSEMBLE_M11 stride=6 every=64 samples=603868 runs=38647521
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=38647521
+XSA_ASSEMBLE_M1 groups=1 payload=35361496 blocks=37742 bytes=35967704 runs=38647521
+XSA_SHAPE site=chi choice=resident footprint=12500063 grant=4294967296 reason=footprint_fits_grant margin=268435456 sequential_footprint=241049792 buffer_bytes=1048576 spool_estimate=240001216 density_percent=30
+XSA_CHI_UNION_SORTED fragments=1 ranges=64 raw=29716347 distinct=29716347 duplicates=0 min_range=380795 max_range=533111
+PILE_CONTAINER_BEGIN id=5 codec=105 count=29716347 offset=35967768
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=35967768 count=29716347
+XSA_ASSEMBLE_M5 groups=1 fragments=1 placed=29716347 chi=29716347 bytes=13679143 overlaps=0 union=sorted_fragments
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=49646912
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=49646912 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=49646928
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=49646928 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=38647521 offset=49647184
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=49647184 count=38647521
+PILE_CONTAINER_BEGIN id=11 codec=111 count=603868 offset=49647184
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=49647184 count=603868
+PILE_CONTAINER_BEGIN id=12 codec=112 count=37742 offset=54478144
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=54478144 count=37742
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1252110 offset=54784864
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=54784864 count=1252110
+PILE_CONTAINER_BEGIN id=20 codec=20 count=100000503 offset=84880720
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=84880720 count=100000503
+PILE_CONTAINER_BEGIN id=15 codec=15 count=16556 offset=91560992
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=91560992 count=16556
+XSA_ASSEMBLE_TRAILER m20_bytes=6680272 m20_count=100000503 docs=16556 m15_bytes=37192 (attached verbatim; the per-band m20 slice merge is not reachable here)
+SXI2_MEMBER id=1 codec=116 count=38647521 bytes=35967704
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=38647521 bytes=0
+SXI2_MEMBER id=11 codec=111 count=603868 bytes=4830960
+SXI2_MEMBER id=12 codec=112 count=37742 bytes=306720
+SXI2_MEMBER id=13 codec=115 count=1252110 bytes=30095856
+SXI2_MEMBER id=15 codec=15 count=16556 bytes=37192
+SXI2_MEMBER id=20 codec=20 count=100000503 bytes=6680272
+SXI2_PASS bytes=91598584 lite=1 members=10
+XSA_ASSEMBLE groups=1 rows=100000504 runs=38647521 members=10 flags=825 m13_entries=1252110 m13_repairs=0 out=/tmp/w39probe/full12/final.index

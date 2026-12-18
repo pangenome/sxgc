@@ -186,6 +186,8 @@ def main():
     ap.add_argument("--skip-chi-only", action="store_true")
     ap.add_argument("--no-equal-key-probe", action="store_true")
     ap.add_argument("--no-refusals", action="store_true")
+    ap.add_argument("--compact-selection", action="store_true")
+    ap.add_argument("--shared-rank-cache", action="store_true")
     ap.add_argument("--timeout", type=int, default=14400)
     a = ap.parse_args()
     prof = PROFILES[a.profile]
@@ -228,10 +230,15 @@ def main():
     for k in ("PFP_COMPRESSED_CHI_CHUNKS", "XSA_CTX_TAIL", "XSA_CTX_ROWS", "XSA_M20_LOOKUPS",
               "XSA_CTX_SIDEBAND", "XSA_CTX_SIDEBAND_FD", "PFP_LEXICAL_SUPERBAND",
               "PFP_SHAPE_RADIX_DIRECTORY", "XSA_PFP_FRAGMENT_WRITER", "XSA_SA_STRIDE",
-              "PFP_PAGED_ROUTE_DIRECTORY", "PFP_PARALLEL_ROUTE_REFINE"):
+              "PFP_PAGED_ROUTE_DIRECTORY", "PFP_PARALLEL_ROUTE_REFINE",
+              "PFP_RANK_METADATA_CACHE", "PFP_RANK_CACHE_PAGES", "PFP_RANK_CACHE_CREDIT",
+              "PFP_RANK_CACHE_VERIFY", "PFP_RANK_CACHE_CAP"):
         env_base.pop(k, None)
     env_lab = dict(env_base, PFP_LEXICAL_SUPERBAND="1")
     env_full = dict(env_base, PFP_LEXICAL_SUPERBAND="1", PFP_SHAPE_RADIX_DIRECTORY="1")
+    if a.shared_rank_cache:
+        env_lab["PFP_RANK_METADATA_CACHE"] = "1"
+        env_full["PFP_RANK_METADATA_CACHE"] = "1"
     env_srdir = dict(env_base, PFP_SHAPE_RADIX_DIRECTORY="1")
     env_finish = dict(env_base, XSA_PFP_FRAGMENT_WRITER="1", XSA_SA_STRIDE="6")
     env_chi_writer = dict(env_finish, PFP_COMPRESSED_CHI_CHUNKS="1")
@@ -262,15 +269,18 @@ def main():
         p = sp.run([str(x) for x in cmd], capture_output=True, timeout=600)
         compile_log.append((str(out), p.returncode, p.stdout + p.stderr))
         assert p.returncode == 0, (out, p.stderr.decode(errors="replace")[-4000:])
+    cache_flags = ["-DPFP_RANK_METADATA_CACHE"] if a.shared_rank_cache else []
     compile_one(lab, ["g++", "-O2", "-std=c++20", "-fopenmp", "-pthread",
-                      "-DPFP_LEXICAL_SUPERBAND", "-I", ROOT / "xsa" / "runtime",
-                      ROOT / "xsa" / "tests" / "lexical_superband_lab.cpp", "-o", lab])
+                      "-DPFP_LEXICAL_SUPERBAND"] + cache_flags +
+                      ["-I", ROOT / "xsa" / "runtime",
+                       ROOT / "xsa" / "tests" / "lexical_superband_lab.cpp", "-o", lab])
     compile_one(lab_full, ["g++", "-O2", "-std=c++20", "-fopenmp", "-pthread",
                            "-DPFP_LEXICAL_SUPERBAND", "-DPFP_SHAPE_RADIX_DIRECTORY",
-                           "-DPFP_LEXICAL_SUPERBAND_FULL", "-I", ROOT / "xsa" / "runtime",
-                           "-I", ROOT / "xsa" / "runtime" / "bit6",
-                           ROOT / "xsa" / "tests" / "lexical_superband_full_lab.cpp",
-                           "-o", lab_full])
+                           "-DPFP_LEXICAL_SUPERBAND_FULL"] + cache_flags +
+                           ["-I", ROOT / "xsa" / "runtime",
+                            "-I", ROOT / "xsa" / "runtime" / "bit6",
+                            ROOT / "xsa" / "tests" / "lexical_superband_full_lab.cpp",
+                            "-o", lab_full])
     compile_one(srdir_lab, ["g++", "-O2", "-std=c++20", "-DPFP_SHAPE_RADIX_DIRECTORY",
                             "-I", ROOT / "xsa" / "runtime",
                             ROOT / "xsa" / "tests" / "shape_radix_directory_lab.cpp",
@@ -350,6 +360,8 @@ def main():
     sel_sum = work / "selection-summary.json"
     cmd = [lab_full, "select-all", raw, columns, "--plan-bin", plan_bin,
            "--outdir", sel_dir, "--directory", dir_path, "--summary", sel_sum]
+    if a.compact_selection:
+        cmd += ["--compact-selection"]
     rec(cmd)
     p = run(cmd, env_full, timeout=a.timeout)
     log_ev("select-all.stderr", p.stderr)
@@ -358,8 +370,26 @@ def main():
     summary["selection"] = {"line": sel_line, "summary": json.loads(sel_sum.read_text())}
     log_ev("selection-summary.json", sel_sum.read_bytes())
     assert summary["selection"]["summary"]["bands"] == len(bands)
-
     B = len(bands)
+    shared_cache_path = None
+    if a.shared_rank_cache:
+        shared_cache_path = work / "shared-rank-cache.bin"
+        cache_sels = [sel_dir / f"selection-{i}.bin" for i in range(B)]
+        cmd = [lab_full, "build-rank-cache-from-selection", raw, columns,
+               shared_cache_path] + cache_sels + ["--verify-cache"]
+        rec(cmd)
+        p = run(cmd, env_full, timeout=a.timeout)
+        log_ev("shared-rank-cache-build.stderr", p.stderr)
+        assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
+        ctxt = p.stderr.decode(errors="replace")
+        cbuild = find_line(ctxt, "SUPERBAND_RANK_CACHE_BUILD")
+        cverify = find_line(ctxt, "SUPERBAND_RANK_CACHE_VERIFY_PASS")
+        summary["shared_rank_cache"] = {
+            "path": str(shared_cache_path),
+            "bytes": shared_cache_path.stat().st_size,
+            "sha256": sha_file(shared_cache_path),
+            "build": cbuild, "verify": cverify,
+        }
     man_paths = [work / f"manifest-{i}.json" for i in range(B)]
     state_paths = [work / f"state-{i}.txt" for i in range(B)]
     art_dirs = [work / f"art-{i}" for i in range(B)]
@@ -393,6 +423,8 @@ def main():
             cmd += ["--state-out", out_state]
         if probe:
             cmd += ["--probe"]
+        if shared_cache_path is not None and not probe:
+            cmd += ["--rank-cache", shared_cache_path]
         rec(cmd)
         p = run(cmd, env_lab, timeout=a.timeout)
         if expect_ok:
@@ -433,16 +465,20 @@ def main():
         if carry_in:
             cmd += ["--carry-in", carry_in]
         cmd += ["--workers", str(workers), "--grant", str(grant), "--work", workdir]
+        if shared_cache_path is not None:
+            cmd += ["--rank-cache", shared_cache_path]
         rec(cmd)
         rss_path = work / f"rss-emit-{tag}.txt"
         p, rss = run_timed(cmd, env_lab, timeout=a.timeout, rss_path=rss_path)
         if expect_ok:
             log_ev(f"emit-{tag}.stderr", p.stderr)
             assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
-            el = find_line(p.stderr.decode(errors="replace"), "SUPERBAND_EMIT_LOCAL")
-            assert "PFP_VIEW_PHASES" not in p.stderr.decode(errors="replace")
-            return p.stdout, el, rss
-        return p, None, rss
+            txt = p.stderr.decode(errors="replace")
+            el = find_line(txt, "SUPERBAND_EMIT_LOCAL")
+            assert "PFP_VIEW_PHASES" not in txt
+            rc = find_line(txt, "PFP_SUPERBAND_RANK_CACHE") if shared_cache_path else None
+            return p.stdout, el, rss, rc
+        return p, None, rss, None
 
     def run_writer(tag, rows_bytes, row_base, row_end, outdir, end_boundary,
                    carry_in=None, chi_only=False, expect_ok=True):
@@ -485,8 +521,10 @@ def main():
         prev_state = state_paths[i - 1] if i > 0 else None
         prev_carry = art_dirs[i - 1] / "carry" if i > 0 else None
         # manifest
-        lab_manifest(f"{i}", i, lo_hex, hi_hex, sel_path, prev_state, prev_carry,
-                     man_paths[i], state_paths[i])
+        mp_run = lab_manifest(f"{i}", i, lo_hex, hi_hex, sel_path, prev_state, prev_carry,
+                              man_paths[i], state_paths[i])
+        man_cache = find_line(mp_run.stderr.decode(errors="replace"),
+                              "PFP_SUPERBAND_RANK_CACHE") if shared_cache_path else None
         check_manifest(f"{i}", man_paths[i], state_paths[i])
         man = json.loads(man_paths[i].read_text())
         log_ev(f"manifest-{i}.json", man_paths[i].read_bytes())
@@ -516,8 +554,8 @@ def main():
             assert man["entry"]["carry_in_run_base"] == man["run_base"]
             assert man["entry"]["carry_in_n"] == n_rows
         # emit local rows
-        rows, el, rss = emit_local(f"{i}", i, lo_hex, hi_hex, sel_path, emit_dirs[i],
-                                   prev_state, prev_carry)
+        rows, el, rss, rc_emit = emit_local(f"{i}", i, lo_hex, hi_hex, sel_path, emit_dirs[i],
+                                            prev_state, prev_carry)
         assert len(rows) == int(man["rows"]) * 12, (i, len(rows), man["rows"])
         row_sha = sha(rows)
         local_row_hashes.append(row_sha)
@@ -587,6 +625,7 @@ def main():
             "next_first_pred": man["exit"]["next_first_pred"],
             "row_sha256": row_sha, "first_row_pos": first_pos, "last_row_pos": last_pos,
             "emit": el, "emit_maxrss_kb": rss, "carry": rc,
+            "rank_cache_manifest": man_cache, "rank_cache_emit": rc_emit,
             "carry_file": carry_info,
             "carry_check": cc,
             "runs": runs_i, "runs_mod_1024": runs_i % 1024,
@@ -651,7 +690,7 @@ def main():
     assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
     mA = json.loads(manA.read_text())
     assert mA["exit"]["end_boundary"] == "continue", mA["exit"]
-    rowsA, elA, _ = emit_local("continue-a", 0, "", cont_split, None, cdir / "emit-a")
+    rowsA, elA, _, _ = emit_local("continue-a", 0, "", cont_split, None, cdir / "emit-a")
     assert len(rowsA) == int(mA["rows"]) * 12
     rcA = run_writer("continue-a", rowsA, 0, int(mA["row_end"]), cdir / "art-a",
                      "continue", carry_in=None)
@@ -1018,8 +1057,28 @@ def main():
     g_view = int(eg_line["view_scratch_bytes"])
     g_post = int(eg_line["posting_extent"])
     g_wall = float(eg_line["total_s"])
+    cache_agg = None
+    if shared_cache_path is not None:
+        cache_agg = {
+            "bands": B,
+            "cache_file_bytes": shared_cache_path.stat().st_size,
+            "manifest_page_loads_sum": sum(int(b["rank_cache_manifest"]["page_loads"]) for b in local_bands),
+            "manifest_page_bytes_sum": sum(int(b["rank_cache_manifest"]["page_bytes"]) for b in local_bands),
+            "emit_page_loads_sum": sum(int(b["rank_cache_emit"]["page_loads"]) for b in local_bands),
+            "emit_page_bytes_sum": sum(int(b["rank_cache_emit"]["page_bytes"]) for b in local_bands),
+            "emit_hits_sum": sum(int(b["rank_cache_emit"]["hits"]) for b in local_bands),
+            "emit_misses_sum": sum(int(b["rank_cache_emit"]["misses"]) for b in local_bands),
+            "emit_records_cached_sum": sum(int(b["rank_cache_emit"]["records_cached"]) for b in local_bands),
+            "emit_records_computed_sum": sum(int(b["rank_cache_emit"]["records_computed"]) for b in local_bands),
+            "emit_groups_cached_sum": sum(int(b["rank_cache_emit"]["groups_cached"]) for b in local_bands),
+            "emit_maxrss_kb_max": max((b["emit_maxrss_kb"] or 0) for b in local_bands),
+            "build": summary["shared_rank_cache"]["build"],
+            "verify": summary["shared_rank_cache"]["verify"],
+        }
     summary["working_set"] = {
         "selection_files_bytes": selection_bytes,
+        "selection_compact": bool(a.compact_selection),
+        "rank_cache": cache_agg,
         "selection_dir_bytes": du_bytes([sel_dir]),
         "local_groups_bytes": groups_bytes,
         "carry_bytes_total": carry_bytes,
@@ -1109,7 +1168,7 @@ def main():
         assert tm["descriptor_count"] > 0 and tm["rows"] == tm["descriptor_rows"] + 1
         tiny_dir = work / "tiny-emit"
         tiny_dir.mkdir(exist_ok=True)
-        tiny_rows, tiny_el, _ = emit_local("tiny", 0, "", "02", None, tiny_dir)
+        tiny_rows, tiny_el, _, _ = emit_local("tiny", 0, "", "02", None, tiny_dir)
         assert len(tiny_rows) == int(tm["rows"]) * 12
         summary["tiny_band"] = {"key_hi_hex": "02", "descriptor_count": tm["descriptor_count"],
                                 "descriptor_rows": tm["descriptor_rows"], "rows": tm["rows"],

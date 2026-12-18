@@ -334,6 +334,7 @@ struct SelectSummary {
     uint64_t bands = 0, selected_type_band_pairs = 0, selected_type_records = 0;
     uint64_t census_desc = 0, census_rows = 0;
     uint64_t selection_file_bytes = 0;
+    bool compact_selection = false;
     double scan_s = 0, finalize_s = 0;
     std::vector<std::string> messages;
 };
@@ -352,7 +353,8 @@ inline void acc_type_record(BandAcc& a, const superband::TypeSel& rec) {
 
 inline SelectSummary select_all(const std::string& raw_path, const std::string& cols,
                                 const Plan& plan, const std::string& outdir,
-                                srdir::Directory* parity_dir) {
+                                srdir::Directory* parity_dir,
+                                bool compact_selection = false) {
     const double t0 = superband::SuperbandView::now_s();
     const size_t B = plan.bands.size();
     require(B > 0, "select_all needs a nonempty plan");
@@ -626,17 +628,25 @@ inline SelectSummary select_all(const std::string& raw_path, const std::string& 
         char tag[64];
         std::snprintf(tag, sizeof tag, "types-%zu.tmp", i);
         const std::string tp = outdir + "/" + tag;
-        struct stat st {};
-        int tfd = ::open(tp.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-        require(tfd >= 0 && ::fstat(tfd, &st) == 0, "open selection type temp");
-        require(U(st.st_size) == a.type_records * sizeof(superband::TypeSel), "selection type temp extent");
-        in.types.resize(size_t(a.type_records));
-        if (st.st_size) superband::selection_read_all(tfd, in.types.data(), size_t(st.st_size), "type temp");
-        ::close(tfd);
-        ::unlink(tp.c_str());
         char fn[64];
         std::snprintf(fn, sizeof fn, "selection-%zu.bin", i);
-        superband::save_selection_file(outdir + "/" + fn, in);
+        if (compact_selection) {
+            superband::save_selection_file_compact_from_temp(outdir + "/" + fn, in, tp,
+                                                             a.type_records);
+            ::unlink(tp.c_str());
+        } else {
+            struct stat st {};
+            int tfd = ::open(tp.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+            require(tfd >= 0 && ::fstat(tfd, &st) == 0, "open selection type temp");
+            require(U(st.st_size) == a.type_records * sizeof(superband::TypeSel),
+                    "selection type temp extent");
+            in.types.resize(size_t(a.type_records));
+            if (st.st_size)
+                superband::selection_read_all(tfd, in.types.data(), size_t(st.st_size), "type temp");
+            ::close(tfd);
+            ::unlink(tp.c_str());
+            superband::save_selection_file(outdir + "/" + fn, in);
+        }
         struct stat ss {};
         const std::string sp = outdir + "/" + fn;
         require(::stat(sp.c_str(), &ss) == 0, "stat selection file");
@@ -648,6 +658,7 @@ inline SelectSummary select_all(const std::string& raw_path, const std::string& 
     require(cum_rows == n && cum_desc == total_descriptors, "selection cumulative partition");
     sum.selected_type_records = total_type_records;
     sum.selected_type_band_pairs = total_type_records;
+    sum.compact_selection = compact_selection;
     sum.scan_s = t_scan;
     sum.finalize_s = superband::SuperbandView::now_s() - t0 - t_scan;
     return sum;

@@ -1,0 +1,19 @@
+{
+  "lane":"W33 full-corpus multi-superband plan",
+  "n":100000503, "m":3170531, "k":2689467, "descriptors":95434516, "terminal_type":901698, "target_rows":10000000,
+  "bands":[
+    {"index":0, "lo_hex":"", "hi_hex":"2066", "planned_rows":9867573, "planned_descriptors":9368841},
+    {"index":1, "lo_hex":"2066", "hi_hex":"2c", "planned_rows":9918952, "planned_descriptors":9521999},
+    {"index":2, "lo_hex":"2c", "hi_hex":"5c", "planned_rows":9909296, "planned_descriptors":9357427},
+    {"index":3, "lo_hex":"5c", "hi_hex":"64", "planned_rows":9486571, "planned_descriptors":9037272},
+    {"index":4, "lo_hex":"64", "hi_hex":"65", "planned_rows":2633682, "planned_descriptors":2520455},
+    {"index":5, "lo_hex":"65", "hi_hex":"67", "planned_rows":9968484, "planned_descriptors":9534314},
+    {"index":6, "lo_hex":"67", "hi_hex":"6c", "planned_rows":9968788, "planned_descriptors":9538275},
+    {"index":7, "lo_hex":"6c", "hi_hex":"6f", "planned_rows":9612860, "planned_descriptors":9183800},
+    {"index":8, "lo_hex":"6f", "hi_hex":"72", "planned_rows":6826186, "planned_descriptors":6522589},
+    {"index":9, "lo_hex":"72", "hi_hex":"74", "planned_rows":8777311, "planned_descriptors":8395030},
+    {"index":10, "lo_hex":"74", "hi_hex":"78", "planned_rows":9929700, "planned_descriptors":9491187},
+    {"index":11, "lo_hex":"78", "hi_hex":"", "planned_rows":3101100, "planned_descriptors":2963327}
+  ],
+  "trace":[]
+}

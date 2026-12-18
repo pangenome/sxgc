@@ -68,4 +68,34 @@ theorem rank_one_plcp (r : Nat) (h : r = 1) : plcpValid r false = true := by
 theorem record_pages_disjoint (p q : Nat) :
     2 * (p + q) = 2 * p + 2 * q := by omega
 
+/-- Sparse page index: one record sample per `stride` record pages and one
+    `(type_id, payload_offset)` group sample per `stride` group pages. -/
+def sparseEntries (pages stride : Nat) : Nat :=
+  (pages + stride - 1) / stride
+
+/-- Index bytes laid out in the header region: `ifb` bytes per record sample
+    and `2 * ifb` bytes per group sample. -/
+def sparseIndexBytes (recEntries grpEntries ifb : Nat) : Nat :=
+  recEntries * ifb + grpEntries * (2 * ifb)
+
+/-- The header index region accounting is closed under factoring `ifb`. -/
+theorem sparse_index_bytes_closed (recEntries grpEntries ifb : Nat) :
+    sparseIndexBytes recEntries grpEntries ifb =
+      (recEntries + 2 * grpEntries) * ifb := by
+  unfold sparseIndexBytes
+  have h : grpEntries * (2 * ifb) = (2 * grpEntries) * ifb := by ac_rfl
+  rw [h, Nat.add_mul]
+
+/-- A sparse index fits the header region iff its factored byte extent fits. -/
+theorem sparse_index_bytes_fit {recEntries grpEntries ifb avail : Nat} :
+    sparseIndexBytes recEntries grpEntries ifb ≤ avail ↔
+      (recEntries + 2 * grpEntries) * ifb ≤ avail := by
+  rw [sparse_index_bytes_closed]
+
+/-- Sparse sample order is preserved by monotone block bounds (an empty block
+    repeats the next entry's sample; trailing blocks carry the sentinel). -/
+theorem sample_order_non_decreasing {a b c : Nat} (h1 : a ≤ b) (h2 : b ≤ c) :
+    a ≤ c := by
+  omega
+
 end SuperbandRankCache

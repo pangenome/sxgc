@@ -135,6 +135,7 @@ static constexpr uint64_t CARRY_ROWLEDG_MAGIC = 0x314744454c574f52ull; // "ROWLE
     std::_Exit(75);
 }
 inline void require(bool ok, const std::string& msg) { if (!ok) refuse_band(msg); }
+inline void require(bool ok, const char* msg) { if (!ok) refuse_band(msg); }
 
 // The production ROWGRP01 v2 GroupCarry header and its exact sampling/sweep
 // arrays.  A middle superband consumes this state at row_base/run_base and the
@@ -304,6 +305,13 @@ struct SelectionInput {
 // emit lab: exact manifest/type/group data for one band, no scan required.
 static constexpr const char* SELECTION_MAGIC = "XSBANDS1";
 static constexpr U SELECTION_VERSION = 1;
+// Private W39 delta/varint selection storage: same exact manifest header and
+// group records, with per-type records encoded as unsigned delta varints
+// (id, head, payload offset deltas; freq, word_len, selected_offsets raw) and
+// width derived exactly from word_len/terminal_type.  XSBANDS1 remains the
+// default; both formats decode to the identical SelectionInput.
+static constexpr const char* SELECTION_COMPACT_MAGIC = "XSBANDS2";
+static constexpr U SELECTION_COMPACT_VERSION = 1;
 
 inline void selection_write_all(int fd, const void* p, size_t n, const char* what) {
     const uint8_t* b = static_cast<const uint8_t*>(p);
@@ -347,6 +355,17 @@ struct SelectionWriter {
         off = 0;
     }
     void put(U v) { raw(&v, 8); }
+    void put_varint(U v) {
+        uint8_t b[10];
+        size_t n = 0;
+        do {
+            uint8_t c = uint8_t(v & 127u);
+            v >>= 7;
+            if (v) c |= 0x80u;
+            b[n++] = c;
+        } while (v);
+        raw(b, n);
+    }
     void put_vec(const std::vector<uint8_t>& v) {
         put(v.size());
         if (!v.empty()) raw(v.data(), v.size());
@@ -382,6 +401,24 @@ struct SelectionReader {
         }
     }
     U get() { U v = 0; raw(&v, 8); return v; }
+    U get_varint() {
+        U v = 0;
+        unsigned shift = 0;
+        for (unsigned i = 0; i < 10; ++i) {
+            if (bpos == blen) {
+                fill();
+                require(!eof, "selection short read " + what);
+            }
+            const uint8_t b = buf[bpos++];
+            const U part = U(b & 0x7fu);
+            if (shift == 63) require(part <= 1, "selection varint overflow");
+            v |= part << shift;
+            if (!(b & 0x80u)) return v;
+            shift += 7;
+        }
+        require(false, "selection varint overflow");
+        return 0;
+    }
     std::vector<uint8_t> get_vec() {
         const U n = get();
         require(n <= (U(1) << 20), "selection key bytes extent");
@@ -390,14 +427,9 @@ struct SelectionReader {
         return v;
     }
 };
-inline void save_selection_file(const std::string& path, const SelectionInput& in) {
+inline void selection_write_header_body(SelectionWriter& w, const SelectionInput& in,
+                                        U type_count) {
     const Manifest& m = in.mf;
-    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-    require(fd >= 0, "create selection " + path + ": " + std::strerror(errno));
-    SelectionWriter w(fd);
-    w.what = path;
-    w.raw(SELECTION_MAGIC, 8);
-    w.put(SELECTION_VERSION);
     w.put(m.n); w.put(m.m); w.put(m.k); w.put(m.terminal_type);
     w.put(m.row_base); w.put(m.rows); w.put(m.run_base); w.put(m.row_end);
     w.put(m.rows_before); w.put(m.rows_after);
@@ -428,31 +460,10 @@ inline void save_selection_file(const std::string& path, const SelectionInput& i
         for (const auto& d : g) { w.put(d.type_id); w.put(d.off); w.put(d.head); w.put(d.freq); }
     };
     put_group(in.min_group); put_group(in.max_group); put_group(in.first_exc_group);
-    w.put(in.types.size());
-    for (const auto& t : in.types) {
-        w.put(t.id); w.put(t.head); w.put(t.freq); w.put(t.payload_off);
-        w.put(t.word_len); w.put(t.width); w.put(t.selected_offsets);
-    }
-    w.flush();
-    ::fsync(fd);
-    ::close(fd);
+    w.put(type_count);
 }
 
-inline SelectionInput load_selection_file(const std::string& path) {
-    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    require(fd >= 0, "open selection " + path + ": " + std::strerror(errno));
-    SelectionReader r(fd);
-    r.what = path;
-    char magic[8] = {};
-    r.raw(magic, 8);
-    require(std::memcmp(magic, SELECTION_MAGIC, 8) == 0,
-            "selection magic '" + std::string(magic, 8) + "' is incompatible; expected " +
-            std::string(SELECTION_MAGIC) + " version " + std::to_string(SELECTION_VERSION) +
-            " (" + path + ")");
-    const U version = r.get();
-    require(version == SELECTION_VERSION, "selection version " + std::to_string(version) +
-            " is incompatible; expected " + std::to_string(SELECTION_VERSION));
-    SelectionInput in;
+inline void selection_read_header_body(SelectionReader& r, SelectionInput& in, U& type_count) {
     Manifest& m = in.mf;
     m.n = r.get(); m.m = r.get(); m.k = r.get(); m.terminal_type = r.get();
     m.row_base = r.get(); m.rows = r.get(); m.run_base = r.get(); m.row_end = r.get();
@@ -485,22 +496,192 @@ inline SelectionInput load_selection_file(const std::string& path) {
         return g;
     };
     in.min_group = get_group(); in.max_group = get_group(); in.first_exc_group = get_group();
-    const U nt = r.get();
-    require(nt <= (U(1) << 32), "selection type count extent");
-    in.types.resize(static_cast<size_t>(nt));
-    for (auto& t : in.types) {
-        t.id = r.get(); t.head = r.get(); t.freq = r.get(); t.payload_off = r.get();
-        t.word_len = r.get(); t.width = r.get(); t.selected_offsets = r.get();
+    type_count = r.get();
+}
+
+inline void selection_write_compact_types(SelectionWriter& w, const std::vector<TypeSel>& types) {
+    U prev_id = 0, prev_head = 0, prev_po = 0;
+    for (size_t i = 0; i < types.size(); ++i) {
+        const TypeSel& t = types[i];
+        require(t.id >= prev_id && t.head >= prev_head && t.payload_off >= prev_po &&
+                t.freq > 0 && t.word_len > 0,
+                "selection compact type fields");
+        w.put_varint(t.id - prev_id);
+        w.put_varint(t.head - prev_head);
+        w.put_varint(t.freq);
+        w.put_varint(t.payload_off - prev_po);
+        w.put_varint(t.word_len);
+        w.put_varint(t.selected_offsets);
+        prev_id = t.id; prev_head = t.head; prev_po = t.payload_off;
     }
-    if (r.bpos < r.blen) require(false, "selection file has trailing bytes: " + path);
-    char extra = 0;
-    const ssize_t more = ::read(fd, &extra, 1);
-    require(more == 0, "selection file has trailing bytes: " + path);
+}
+
+inline void save_selection_file(const std::string& path, const SelectionInput& in) {
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    require(fd >= 0, "create selection " + path + ": " + std::strerror(errno));
+    SelectionWriter w(fd);
+    w.what = path;
+    w.raw(SELECTION_MAGIC, 8);
+    w.put(SELECTION_VERSION);
+    selection_write_header_body(w, in, in.types.size());
+    for (const auto& t : in.types) {
+        w.put(t.id); w.put(t.head); w.put(t.freq); w.put(t.payload_off);
+        w.put(t.word_len); w.put(t.width); w.put(t.selected_offsets);
+    }
+    w.flush();
+    ::fsync(fd);
     ::close(fd);
-    m.key_lo_hex = hex_prefix(in.key_lo, 128);
-    m.key_hi_hex = hex_prefix(in.key_hi, 128);
-    m.selection_mode = "precomputed";
-    in.valid = true;
+}
+
+inline void save_selection_file_compact(const std::string& path, const SelectionInput& in) {
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    require(fd >= 0, "create selection " + path + ": " + std::strerror(errno));
+    SelectionWriter w(fd);
+    w.what = path;
+    w.raw(SELECTION_COMPACT_MAGIC, 8);
+    w.put(SELECTION_COMPACT_VERSION);
+    selection_write_header_body(w, in, in.types.size());
+    selection_write_compact_types(w, in.types);
+    w.flush();
+    ::fsync(fd);
+    ::close(fd);
+}
+
+// Streamed compact writer from select-all's per-band TypeSel temp file: writes
+// the exact manifest header and delta-varint types without materialising the
+// whole band type list.
+inline void save_selection_file_compact_from_temp(const std::string& path,
+                                                  const SelectionInput& in,
+                                                  const std::string& temp_path,
+                                                  U type_count) {
+    int tfd = ::open(temp_path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    require(tfd >= 0, "open selection type temp " + temp_path);
+    struct stat st {};
+    require(::fstat(tfd, &st) == 0 &&
+            U(st.st_size) == type_count * sizeof(TypeSel),
+            "selection type temp extent");
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    require(fd >= 0, "create selection " + path + ": " + std::strerror(errno));
+    SelectionWriter w(fd);
+    w.what = path;
+    w.raw(SELECTION_COMPACT_MAGIC, 8);
+    w.put(SELECTION_COMPACT_VERSION);
+    selection_write_header_body(w, in, type_count);
+    std::vector<TypeSel> chunk(4096);
+    U done = 0, prev_id = 0, prev_head = 0, prev_po = 0;
+    while (done < type_count) {
+        const U take = std::min<U>(type_count - done, chunk.size());
+        selection_read_all(tfd, chunk.data(), size_t(take) * sizeof(TypeSel),
+                           "selection type temp");
+        for (U i = 0; i < take; ++i) {
+            const TypeSel& t = chunk[size_t(i)];
+            require(t.id >= prev_id && t.head >= prev_head && t.payload_off >= prev_po &&
+                    t.freq > 0, "selection compact type fields");
+            w.put_varint(t.id - prev_id);
+            w.put_varint(t.head - prev_head);
+            w.put_varint(t.freq);
+            w.put_varint(t.payload_off - prev_po);
+            w.put_varint(t.word_len);
+            w.put_varint(t.selected_offsets);
+            prev_id = t.id; prev_head = t.head; prev_po = t.payload_off;
+        }
+        done += take;
+    }
+    ::close(tfd);
+    w.flush();
+    ::fsync(fd);
+    ::close(fd);
+}
+
+struct SelectionStream {
+    int fd = -1;
+    std::string path, what;
+    SelectionReader r;
+    bool compact = false;
+    SelectionInput header;
+    U count = 0, at = 0;
+    U prev_id = 0, prev_head = 0, prev_po = 0;
+    static int open_fd(const std::string& p) {
+        int f = ::open(p.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        require(f >= 0, "open selection " + p + ": " + std::strerror(errno));
+        return f;
+    }
+    explicit SelectionStream(const std::string& p)
+        : fd(open_fd(p)), path(p), what(p), r(fd) {
+        char magic[8] = {};
+        r.raw(magic, 8);
+        if (std::memcmp(magic, SELECTION_MAGIC, 8) == 0) compact = false;
+        else if (std::memcmp(magic, SELECTION_COMPACT_MAGIC, 8) == 0) compact = true;
+        else refuse_band("selection magic '" + std::string(magic, 8) +
+            "' is incompatible; expected " + std::string(SELECTION_MAGIC) +
+            " version " + std::to_string(SELECTION_VERSION) + " (" + path + ")");
+        const U expected = compact ? SELECTION_COMPACT_VERSION : SELECTION_VERSION;
+        const U version = r.get();
+        require(version == expected, "selection version " + std::to_string(version) +
+                " is incompatible; expected " + std::to_string(expected));
+        selection_read_header_body(r, header, count);
+        require(count <= (U(1) << 32), "selection type count extent");
+        header.mf.key_lo_hex = hex_prefix(header.key_lo, 128);
+        header.mf.key_hi_hex = hex_prefix(header.key_hi, 128);
+        header.mf.selection_mode = "precomputed";
+        header.valid = true;
+    }
+    ~SelectionStream() { if (fd >= 0) ::close(fd); }
+    SelectionStream(const SelectionStream&) = delete;
+    SelectionStream& operator=(const SelectionStream&) = delete;
+    U type_count() const { return count; }
+    bool next(TypeSel& t) {
+        if (at >= count) return false;
+        if (!compact) {
+            t.id = r.get(); t.head = r.get(); t.freq = r.get(); t.payload_off = r.get();
+            t.word_len = r.get(); t.width = r.get(); t.selected_offsets = r.get();
+        } else {
+            const U did = r.get_varint();
+            const U dh = r.get_varint();
+            const U freq = r.get_varint();
+            const U dpo = r.get_varint();
+            const U wl = r.get_varint();
+            const U sel = r.get_varint();
+            require(prev_id <= UINT64_MAX - did, "selection compact id overflow");
+            require(prev_head <= UINT64_MAX - dh, "selection compact head overflow");
+            require(prev_po <= UINT64_MAX - dpo, "selection compact payload overflow");
+            t.id = prev_id + did;
+            t.head = prev_head + dh;
+            t.freq = freq;
+            t.payload_off = prev_po + dpo;
+            t.word_len = wl;
+            t.selected_offsets = sel;
+            require(at == 0 || t.id > prev_id, "selection compact type order");
+            require(t.id < header.mf.k, "selection compact type id extent");
+            require(t.freq > 0 && t.head >= 1 && t.head + t.freq - 1 <= header.mf.m,
+                    "selection compact type rank extent");
+            const U hdr = (t.id == header.mf.terminal_type) ? 0 : 8;
+            require(t.word_len >= 1 + hdr, "selection compact word length");
+            t.width = t.word_len - hdr;
+            prev_id = t.id; prev_head = t.head; prev_po = t.payload_off;
+        }
+        ++at;
+        return true;
+    }
+    void finish() {
+        require(at == count, "selection short type count");
+        if (r.bpos < r.blen) require(false, "selection file has trailing bytes: " + path);
+        char extra = 0;
+        const ssize_t more = ::read(fd, &extra, 1);
+        require(more == 0, "selection file has trailing bytes: " + path);
+        ::close(fd);
+        fd = -1;
+    }
+};
+
+inline SelectionInput load_selection_file(const std::string& path) {
+    SelectionStream st(path);
+    SelectionInput in = st.header;
+    const U nt = st.type_count();
+    in.types.resize(static_cast<size_t>(nt));
+    for (U i = 0; i < nt; ++i)
+        require(st.next(in.types[size_t(i)]), "selection short type count");
+    st.finish();
     return in;
 }
 
@@ -555,6 +736,20 @@ struct SuperbandView {
 
     static double now_s() {
         return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+    struct ColumnsOnlyTag {};
+    SuperbandView(ColumnsOnlyTag, const std::string& raw_path, const std::string& cols,
+                  rawview::Stop guard)
+        : scratch_dir(nullptr), stop(guard) {
+        open_inputs(raw_path, cols);
+    }
+    // Column-only view used by the selection-driven cache builder to run the
+    // exact closure without scanning vocab/refs or building a band manifest.
+    static std::unique_ptr<SuperbandView> open_columns(const std::string& raw_path,
+                                                       const std::string& cols,
+                                                       rawview::Stop guard) {
+        return std::unique_ptr<SuperbandView>(
+            new SuperbandView(ColumnsOnlyTag{}, raw_path, cols, guard));
     }
     SuperbandView(const std::string& raw_path, const std::string& cols,
                   const std::vector<uint8_t>& key_hi_, rawview::Stop guard,
@@ -1783,9 +1978,13 @@ struct SuperbandView {
         }
         std::sort(base.begin(), base.end());
         base.erase(std::unique(base.begin(), base.end()), base.end());
-        std::vector<rankcache::Record> base_rec(base.size());
-        std::vector<char> base_found(base.size(), 0);
-        {
+        std::vector<rankcache::Record> base_rec;
+        std::vector<char> base_found;
+        if (rank_cache->has_sparse_index()) {
+            rank_cache->lookup_records(base, base_rec, base_found);
+        } else {
+            base_rec.assign(base.size(), rankcache::Record{});
+            base_found.assign(base.size(), 0);
             size_t bp = 0;
             rank_cache->for_each_record([&](const rankcache::Record& rec, U) {
                 while (bp < base.size() && base[bp] < rec.rank) ++bp;
@@ -1795,31 +1994,29 @@ struct SuperbandView {
                 }
             });
         }
-        auto base_lookup = [&](U rank, size_t& idx) -> bool {
-            const auto it = std::lower_bound(base.begin(), base.end(), rank);
-            if (it == base.end() || *it != rank) return false;
-            idx = size_t(it - base.begin());
-            return true;
-        };
         std::vector<char> type_cached(types.size(), 1);
         std::vector<U> extras;
         extras.reserve(sel_ranks.size() * 2);
+        size_t bp = 0;
         for (size_t ti = 0; ti < types.size(); ++ti) {
             const TypeSel& t = types[ti];
             for (U r = t.head; r < t.head + t.freq; ++r) {
-                size_t idx = 0;
-                if (!base_lookup(r, idx) || !base_found[idx] || !base_rec[idx].plcp_valid) {
+                while (bp < base.size() && base[bp] < r) ++bp;
+                if (bp >= base.size() || base[bp] != r) {
                     type_cached[ti] = 0;
                     continue;
                 }
-                if (r > 1) {
-                    size_t pidx = 0;
-                    if (!base_lookup(r - 1, pidx) || !base_found[pidx]) type_cached[ti] = 0;
+                const size_t idx = bp;
+                if (!base_found[idx] || !base_rec[idx].plcp_valid) {
+                    type_cached[ti] = 0;
+                } else if (r > 1 && !(idx > 0 && base[idx - 1] == r - 1 && base_found[idx - 1])) {
+                    type_cached[ti] = 0;
                 }
                 const U succ = base_rec[idx].successor;
                 need(succ <= m, "rank cache successor extent");
                 if (succ) extras.push_back(succ);
                 if (succ > 1) extras.push_back(succ - 1);
+                ++bp;
             }
         }
         std::sort(extras.begin(), extras.end());
@@ -1828,9 +2025,16 @@ struct SuperbandView {
         extra_only.reserve(extras.size());
         for (U r : extras)
             if (!std::binary_search(base.begin(), base.end(), r)) extra_only.push_back(r);
-        std::vector<rankcache::Record> extra_rec(extra_only.size());
-        std::vector<char> extra_found(extra_only.size(), 0);
-        if (!extra_only.empty()) {
+        std::vector<rankcache::Record> extra_rec;
+        std::vector<char> extra_found;
+        if (extra_only.empty()) {
+            extra_rec.clear();
+            extra_found.clear();
+        } else if (rank_cache->has_sparse_index()) {
+            rank_cache->lookup_records(extra_only, extra_rec, extra_found);
+        } else {
+            extra_rec.assign(extra_only.size(), rankcache::Record{});
+            extra_found.assign(extra_only.size(), 0);
             size_t ep = 0;
             rank_cache->for_each_record([&](const rankcache::Record& rec, U) {
                 while (ep < extra_only.size() && extra_only[ep] < rec.rank) ++ep;
@@ -1840,22 +2044,25 @@ struct SuperbandView {
                 }
             });
         }
+        std::vector<uint64_t> cached_bits(size_t(m >> 6) + 2, 0);
+        for (size_t i = 0; i < base.size(); ++i)
+            if (base_found[i]) rank_bit_set(cached_bits, base[i]);
+        for (size_t i = 0; i < extra_only.size(); ++i)
+            if (extra_found[i]) rank_bit_set(cached_bits, extra_only[i]);
         auto rank_found = [&](U rank) -> bool {
-            size_t idx = 0;
-            if (base_lookup(rank, idx)) return base_found[idx] != 0;
-            const auto it = std::lower_bound(extra_only.begin(), extra_only.end(), rank);
-            if (it == extra_only.end() || *it != rank) return false;
-            return extra_found[size_t(it - extra_only.begin())] != 0;
+            return rank_bit_test(cached_bits, rank);
         };
+        size_t bp2 = 0;
         for (size_t ti = 0; ti < types.size(); ++ti) {
             if (!type_cached[ti]) continue;
             const TypeSel& t = types[ti];
             for (U r = t.head; r < t.head + t.freq; ++r) {
-                size_t idx = 0;
-                base_lookup(r, idx);
-                const U succ = base_rec[idx].successor;
+                while (bp2 < base.size() && base[bp2] < r) ++bp2;
+                need(bp2 < base.size() && base[bp2] == r, "rank cache selected rank missing");
+                const U succ = base_rec[bp2].successor;
                 if (succ && !rank_found(succ)) { type_cached[ti] = 0; break; }
                 if (succ > 1 && !rank_found(succ - 1)) { type_cached[ti] = 0; break; }
+                ++bp2;
             }
         }
         std::vector<TypeSel> missing_types;
@@ -1894,17 +2101,12 @@ struct SuperbandView {
                 if (!b.plcp_valid && r.plcp_valid) merged.back() = r;
             } else merged.push_back(r);
         }
-        auto merged_lookup = [&](U rank) -> const rankcache::Record* {
-            const auto it = std::lower_bound(merged.begin(), merged.end(), rank,
-                [](const rankcache::Record& a, U x) { return a.rank < x; });
-            if (it == merged.end() || it->rank != rank) return nullptr;
-            return &*it;
-        };
         std::vector<U> need_ranks = base;
+        size_t mp = 0;
         for (U r : sel_ranks) {
-            const rankcache::Record* cur = merged_lookup(r);
-            need(cur != nullptr, "rank cache selected rank missing");
-            const U succ = cur->successor;
+            while (mp < merged.size() && merged[mp].rank < r) ++mp;
+            need(mp < merged.size() && merged[mp].rank == r, "rank cache selected rank missing");
+            const U succ = merged[mp].successor;
             need(succ <= m, "rank cache successor extent");
             if (succ) {
                 need_ranks.push_back(succ);
@@ -1913,26 +2115,21 @@ struct SuperbandView {
         }
         std::sort(need_ranks.begin(), need_ranks.end());
         need_ranks.erase(std::unique(need_ranks.begin(), need_ranks.end()), need_ranks.end());
-        std::vector<U> cached_ranks;
-        cached_ranks.reserve(base.size() + extra_only.size());
-        for (size_t i = 0; i < base.size(); ++i) if (base_found[i]) cached_ranks.push_back(base[i]);
-        for (size_t i = 0; i < extra_only.size(); ++i)
-            if (extra_found[i]) cached_ranks.push_back(extra_only[i]);
-        std::sort(cached_ranks.begin(), cached_ranks.end());
-        cached_ranks.erase(std::unique(cached_ranks.begin(), cached_ranks.end()), cached_ranks.end());
         rank_cache_records_cached = 0;
         for (U r : need_ranks)
-            if (std::binary_search(cached_ranks.begin(), cached_ranks.end(), r))
-                ++rank_cache_records_cached;
+            if (rank_bit_test(cached_bits, r)) ++rank_cache_records_cached;
         rank_cache_records_computed = need_ranks.size() - rank_cache_records_cached;
         ranks.assign(need_ranks.size(), RankRec{});
+        size_t mr = 0;
         for (size_t i = 0; i < need_ranks.size(); ++i) {
-            const rankcache::Record* r = merged_lookup(need_ranks[i]);
-            need(r != nullptr, "rank cache final rank missing");
+            while (mr < merged.size() && merged[mr].rank < need_ranks[i]) ++mr;
+            need(mr < merged.size() && merged[mr].rank == need_ranks[i],
+                 "rank cache final rank missing");
+            const rankcache::Record& r = merged[mr];
             RankRec rec;
-            rec.rank = r->rank; rec.ordinal = r->ordinal; rec.pos = r->position;
-            rec.type_id = r->type_id; rec.succ = r->successor;
-            rec.plcp = r->plcp; rec.plcp_known = r->plcp_valid;
+            rec.rank = r.rank; rec.ordinal = r.ordinal; rec.pos = r.position;
+            rec.type_id = r.type_id; rec.succ = r.successor;
+            rec.plcp = r.plcp; rec.plcp_known = r.plcp_valid;
             ranks[i] = rec;
         }
         head_ranks.clear();
@@ -1965,7 +2162,23 @@ struct SuperbandView {
         group_rmq_data.reserve(size_t(total_group_rmq_values()));
         std::vector<rankcache::Group> cached_groups(types.size());
         std::vector<char> have_cached_group(types.size(), 0);
-        {
+        for (size_t i = 1; i < types.size(); ++i)
+            need(types[i - 1].id < types[i].id, "rank cache selected type order");
+        if (rank_cache->has_sparse_index()) {
+            std::vector<U> type_ids(types.size());
+            for (size_t i = 0; i < types.size(); ++i) type_ids[i] = types[i].id;
+            size_t tp = 0;
+            rank_cache->for_each_group_for_types(type_ids,
+                [&](const rankcache::Group& g) {
+                    while (tp < types.size() && types[tp].id < g.type_id) ++tp;
+                    if (tp < types.size() && types[tp].id == g.type_id &&
+                        g.head == types[tp].head && g.freq == types[tp].freq) {
+                        cached_groups[tp] = g;
+                        have_cached_group[tp] = 1;
+                        ++tp;
+                    }
+                });
+        } else {
             size_t tp = 0;
             rank_cache->for_each_group([&](const rankcache::Group& g, U) {
                 while (tp < types.size() && types[tp].id < g.type_id) ++tp;
