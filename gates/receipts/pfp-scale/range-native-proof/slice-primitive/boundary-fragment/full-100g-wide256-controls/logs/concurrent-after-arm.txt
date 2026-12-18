@@ -1,0 +1,40 @@
+    PID    PPID PSR %CPU   RSS     ELAPSED COMMAND         COMMAND
+3749449 3748207 144  104 53176       03:17 python          .venv/bin/python /tmp/search_nbr.py
+ 437443       1  46 10.0 6892432 58-01:07:03 mfsmount      mfsmount (mounted on: /moosefs)
+1085614 1084907  67  8.8 2052944 7-16:17:18 pi             pi
+2279804 1989708   0  7.2 1503284 3-18:06:33 pi             pi
+3748207 3438789 192  6.9 494312      05:01 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-01fb3481-3699-4731-a65c-0ed3b1bb2c68.json
+3438789 3891681 228  6.5 790008   04:42:13 pi              pi
+   1581       2 193  6.3     0 89-00:56:18 kcompactd1      [kcompactd1]
+   1580       2   8  5.4     0 89-00:56:18 kcompactd0      [kcompactd0]
+3681639       1 242  4.8 586444 5-14:29:32 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450 2484520 178  4.6 1611572 3-20:42:28 pi             pi
+3858371 3857838  72  4.2 1783800 1-23:06:56 pi             pi
+3160772 3158939 172  3.3 812264 3-01:36:12 pi              pi
+3048668 3048066   2  3.0 712124 9-01:21:28 pi              pi
+3716407 3716405  87  2.9 35232       40:35 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG00741.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988826/HG00741.final.cram
+3714975 3714974 220  2.9 35176       41:21 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01175.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988851/HG01175.final.cram
+3714966 3714965  76  2.7 35236       41:21 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01071.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988832/HG01071.final.cram
+3274660 3992440 199  2.6 747388   16:15:44 pi              pi
+3714972 3714970  80  2.6 35192       41:21 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01109.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988842/HG01109.final.cram
+3716411 3716410 216  2.5 35360       40:35 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01106.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988841/HG01106.final.cram
+3279571  884358 103  2.3 511156   16:13:45 pi              pi
+3556932       2 226  2.2     0    03:29:36 kworker/u512:1- [kworker/u512:1-ext4-rsv-conversion]
+3642752 3642751  79  1.6 35260    01:41:36 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01891.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988943/HG01891.final.cram
+3463398 2279804 126  1.5 591348   04:11:38 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-a53fc94d-be3a-4680-8f53-1b27162f6cba.json
+3621765 3621759  66  1.5 35168    02:19:42 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01243.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988858/HG01243.final.cram
+3621780 3621776 192  1.4 35196    02:19:42 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01361.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988876/HG01361.final.cram
+3621783 3621779  88  1.4 35288    02:19:42 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01258.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988862/HG01258.final.cram
+2844983       1  92  1.4 88176  3-22:06:07 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638       2  49  1.1     0 89-00:56:09 kswapd0         [kswapd0]
+ 502577  501515 215  1.0 480320 18-05:11:27 claude         claude
+   1639       2 112  0.9     0 89-00:56:09 kswapd1         [kswapd1]
+1973402 1337397 202  0.7 456628 21-18:33:51 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1942672       1 133  0.5 47212 19-06:39:32 tmux: server    tmux
+4119894 4119707 201  0.5 440416 31-18:06:16 claude         claude
+   4582       1 176  0.4 183668 89-00:49:42 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+     17       2 125  0.3     0 89-00:56:18 rcu_preempt     [rcu_preempt]
+ 341680       1 209  0.2 1619388 87-21:22:02 python3       python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3301373       1  70  0.2 13588  7-03:37:32 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+3747124       2  52  0.1     0       06:19 kworker/52:1-xf [kworker/52:1-xfs-conv/nvme1n1]
+ 535230       1  71  0.1 11072  1-08:11:29 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8

@@ -1,0 +1,40 @@
+    PID    PPID PSR %CPU   RSS     ELAPSED COMMAND         COMMAND
+3469290 3438789  72  100 123344      02:21 oxDNA           /tmp/oxdna/oxDNA/build-cuda/bin/oxDNA input
+3458409 3438789  16  100 120376      12:31 oxDNA           /tmp/oxdna/oxDNA/build-cuda/bin/oxDNA input
+3472820 3463398 165 50.0  3740       00:00 bash            /bin/bash -c set -euo pipefail P=/mnt/nvme1n1/erikg/w45/preflight mkdir -p $P/common $P/100m/{logs,out,work} $P/1g/{logs,out,work} date -u +%Y-%m-%dT%H:%M:%SZ > $P/common/start-utc.txt uptime > $P/common/load-before.txt free -b > $P/common/mem-before.txt df -B1 /mnt/nvme1n1 /mnt/nvme2n1 > $P/common/free-before.txt ps -eo pid,ppid,psr,pcpu,rss,etime,comm,args --sort=-pcpu | head -40 > $P/common/ps-before.txt cat $P/common/load-before.txt; head -3 $P/common/mem-before.txt
+3463389 2279804  10 13.6 688400      05:54 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-b67133fe-83bb-4ac2-b04d-9b492c35c71c.json
+ 437443       1  46 10.0 6892896 57-21:01:19 mfsmount      mfsmount (mounted on: /moosefs)
+3438789 3891681  11  9.9 809220      36:29 pi              pi
+1085614 1084907 138  8.9 2057704 7-12:11:34 pi             pi
+3463398 2279804  64  8.3 628180      05:54 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-a53fc94d-be3a-4680-8f53-1b27162f6cba.json
+2279804 1989708  15  7.0 1590008 3-14:00:49 pi             pi
+   1581       2  88  6.3     0 88-20:50:34 kcompactd1      [kcompactd1]
+   1580       2  32  5.4     0 88-20:50:34 kcompactd0      [kcompactd0]
+3681639       1  26  4.7 586864 5-10:23:48 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450 2484520 136  4.6 1679572 3-16:36:44 pi             pi
+3294212       2 155  4.3     0    01:28:24 kworker/u516:1- [kworker/u516:1-events_unbound]
+3858371 3857838  14  4.0 1801092 1-19:01:12 pi             pi
+3160772 3158939   9  3.2 879208 2-21:30:29 pi              pi
+3048668 3048066  64  2.9 713396 8-21:15:44 pi              pi
+3274660 3992440  13  2.5 738292   12:10:00 pi              pi
+3279571  884358  12  2.2 513088   12:08:02 pi              pi
+3307608       2  88  2.0     0    01:18:38 kworker/u524:3- [kworker/u524:3-events_power_efficient]
+2844983       1 120  1.4 88724  3-18:00:23 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638       2  19  1.1     0 88-20:50:25 kswapd0         [kswapd0]
+3439657       2   3  1.0     0       35:29 kworker/u513:3- [kworker/u513:3-events_unbound]
+ 502577  501515 249  1.0 492124 18-01:05:44 claude         claude
+   1639       2  64  0.9     0 88-20:50:25 kswapd1         [kswapd1]
+3362738       2  80  0.9     0       40:48 kworker/80:1-mm [kworker/80:1-mm_percpu_wq]
+1973402 1337397  78  0.7 487624 21-14:28:08 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+3316190       2 212  0.5     0    01:06:04 kworker/u523:2- [kworker/u523:2-events_unbound]
+1942672       1 190  0.5 39236 19-02:33:48 tmux: server    tmux
+4119894 4119707  71  0.5 448120 31-14:00:32 claude         claude
+   4582       1 176  0.4 189912 88-20:43:58 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+3316189       2 244  0.4     0    01:06:04 kworker/u527:2- [kworker/u527:2-events_unbound]
+3320637       2 236  0.4     0       55:58 kworker/u526:1- [kworker/u526:1-rpciod]
+3264026       2 121  0.3     0    02:15:20 kworker/u528:0- [kworker/u528:0-events_unbound]
+     17       2   1  0.3     0 88-20:50:35 rcu_preempt     [rcu_preempt]
+3453083       2  99  0.3     0       17:24 kworker/u525:1- [kworker/u525:1-writeback]
+ 341680       1 230  0.2 1620664 87-17:16:18 python3       python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3301373       1  81  0.2 13584  6-23:31:48 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+1128469       2 168  0.1     0    04:33:39 kworker/u518:2- [kworker/u518:2-flush-259:0]

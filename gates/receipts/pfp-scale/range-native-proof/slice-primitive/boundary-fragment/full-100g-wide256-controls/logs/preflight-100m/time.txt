@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w45-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/range-summary-100m/columns --range-native-work /mnt/nvme1n1/erikg/w45/preflight/100m/work --range-native-fragments --range-native-groups 512 --range-native-workers 256 --range-native-expand-lanes 256 --range-native-target 400000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584 -o /mnt/nvme1n1/erikg/w45/preflight/100m/out/index"
+	User time (seconds): 1153.94
+	System time (seconds): 323.08
+	Percent of CPU this job got: 9928%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6430012
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 12758
+	Minor (reclaiming a frame) page faults: 3454094
+	Voluntary context switches: 373078
+	Involuntary context switches: 77820
+	Swaps: 0
+	File system inputs: 16
+	File system outputs: 2913392
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
