@@ -172,7 +172,7 @@ inline std::vector<uint64_t> read_u64_file(const std::string& path, const char* 
     return w;
 }
 
-inline CarryHeader load_carry_header(const std::string& path) {
+inline CarryHeader load_carry_header(const std::string& path, bool allow_terminal = false) {
     const std::vector<uint64_t> w = read_u64_file(path, "row-range carry");
     require(w.size() >= 21, "row-range carry " + path + " is shorter than its header");
     const uint64_t magic = w[0], version = w[1];
@@ -211,8 +211,9 @@ inline CarryHeader load_carry_header(const std::string& path) {
     require(at == w.size(), "row-range carry parser extent " + path);
     require(g.open == (g.len != 0), "row-range carry " + path + " declares open=" +
             std::to_string(int(g.open)) + " with a run of " + std::to_string(g.len) + " rows");
-    require(!(g.boundary_fresh && g.open),
-            "row-range carry " + path + " claims a fresh run boundary AND an open run");
+    if (!allow_terminal)
+        require(!(g.boundary_fresh && g.open),
+                "row-range carry " + path + " claims a fresh run boundary AND an open run");
     return g;
 }
 
@@ -282,7 +283,226 @@ struct Manifest {
     U carry_in_code = 0, carry_in_len = 0, carry_in_h = 0, carry_in_t = 0;
     U carry_in_top = 0, carry_in_interior = 0, carry_in_fixes = 0;
     bool carry_in_consumed = false;
+    std::string selection_mode = "scan";
 };
+
+// W33 precomputed selection produced by the shared multi-band selector pass.
+// It carries the exact manifest fields and selected type list for one band so
+// SuperbandView can skip the per-band vocab/phrases.ref scan.  The left/right
+// boundary keys and groups are derived from adjacent bands of the same
+// complete interval partition.
+struct SelectionInput {
+    bool valid = false;
+    std::vector<uint8_t> key_lo, key_hi;
+    Manifest mf;
+    std::vector<TypeSel> types;
+    std::vector<GroupDesc> min_group, max_group, first_exc_group;
+    U scanned_shapes = 0, scanned_types = 0, scanned_bytes = 0;
+};
+
+// Binary selection file shared by the multi-band selector and the per-band
+// emit lab: exact manifest/type/group data for one band, no scan required.
+static constexpr const char* SELECTION_MAGIC = "XSBANDS1";
+static constexpr U SELECTION_VERSION = 1;
+
+inline void selection_write_all(int fd, const void* p, size_t n, const char* what) {
+    const uint8_t* b = static_cast<const uint8_t*>(p);
+    size_t at = 0;
+    while (at < n) {
+        ssize_t z = ::write(fd, b + at, n - at);
+        if (z < 0 && errno == EINTR) continue;
+        require(z > 0, std::string("selection write ") + what);
+        at += size_t(z);
+    }
+}
+inline void selection_read_all(int fd, void* p, size_t n, const char* what) {
+    uint8_t* b = static_cast<uint8_t*>(p);
+    size_t at = 0;
+    while (at < n) {
+        ssize_t z = ::read(fd, b + at, n - at);
+        if (z < 0 && errno == EINTR) continue;
+        require(z > 0, std::string("selection read ") + what);
+        at += size_t(z);
+    }
+}
+struct SelectionWriter {
+    int fd = -1;
+    std::string what;
+    std::vector<uint8_t> buf;
+    U off = 0;
+    SelectionWriter(int f, size_t cap = (1u << 20)) : fd(f), buf(cap), off(0) {}
+    void raw(const void* p, size_t n) {
+        const uint8_t* b = static_cast<const uint8_t*>(p);
+        size_t at = 0;
+        while (at < n) {
+            if (off == buf.size()) flush();
+            const size_t take = std::min(n - at, buf.size() - size_t(off));
+            std::memcpy(buf.data() + off, b + at, take);
+            off += take; at += take;
+        }
+    }
+    void flush() {
+        if (!off) return;
+        selection_write_all(fd, buf.data(), size_t(off), what.c_str());
+        off = 0;
+    }
+    void put(U v) { raw(&v, 8); }
+    void put_vec(const std::vector<uint8_t>& v) {
+        put(v.size());
+        if (!v.empty()) raw(v.data(), v.size());
+    }
+};
+struct SelectionReader {
+    int fd = -1;
+    std::string what;
+    std::vector<uint8_t> buf;
+    size_t bpos = 0, blen = 0;
+    bool eof = false;
+    SelectionReader(int f, size_t cap = (1u << 20)) : fd(f), buf(cap) {}
+    void fill() {
+        for (;;) {
+            const ssize_t z = ::read(fd, buf.data(), buf.size());
+            if (z < 0 && errno == EINTR) continue;
+            require(z >= 0, "selection read " + what);
+            bpos = 0; blen = size_t(z); eof = (z == 0);
+            return;
+        }
+    }
+    void raw(void* p, size_t n) {
+        uint8_t* b = static_cast<uint8_t*>(p);
+        size_t at = 0;
+        while (at < n) {
+            if (bpos == blen) {
+                fill();
+                require(!eof, "selection short read " + what);
+            }
+            const size_t take = std::min(n - at, blen - bpos);
+            std::memcpy(b + at, buf.data() + bpos, take);
+            bpos += take; at += take;
+        }
+    }
+    U get() { U v = 0; raw(&v, 8); return v; }
+    std::vector<uint8_t> get_vec() {
+        const U n = get();
+        require(n <= (U(1) << 20), "selection key bytes extent");
+        std::vector<uint8_t> v(static_cast<size_t>(n));
+        if (n) raw(v.data(), v.size());
+        return v;
+    }
+};
+inline void save_selection_file(const std::string& path, const SelectionInput& in) {
+    const Manifest& m = in.mf;
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    require(fd >= 0, "create selection " + path + ": " + std::strerror(errno));
+    SelectionWriter w(fd);
+    w.what = path;
+    w.raw(SELECTION_MAGIC, 8);
+    w.put(SELECTION_VERSION);
+    w.put(m.n); w.put(m.m); w.put(m.k); w.put(m.terminal_type);
+    w.put(m.row_base); w.put(m.rows); w.put(m.run_base); w.put(m.row_end);
+    w.put(m.rows_before); w.put(m.rows_after);
+    w.put(m.descriptor_count); w.put(m.descriptor_rows);
+    w.put(m.type_count); w.put(m.type_lo); w.put(m.type_hi);
+    w.put(m.rank_lo); w.put(m.rank_hi); w.put(m.rank_count); w.put(m.head_group_count);
+    w.put(m.excluded_left_descriptors); w.put(m.excluded_left_rows);
+    w.put(m.excluded_right_descriptors); w.put(m.excluded_right_rows);
+    w.put(m.excluded_descriptors); w.put(m.excluded_rows);
+    w.put(m.total_descriptors); w.put(m.total_rows);
+    w.put(m.row0_included ? 1 : 0); w.put(m.row0_p); w.put(m.row0_h); w.put(m.row0_b);
+    w.put(m.closure_ok ? 1 : 0); w.put(m.equal_split ? 1 : 0);
+    w.put(m.left_strict ? 1 : 0); w.put(m.right_strict ? 1 : 0);
+    w.put(m.have_left_excluded ? 1 : 0); w.put(m.have_right_excluded ? 1 : 0);
+    w.put(m.first_included_type); w.put(m.first_included_off);
+    w.put(m.last_included_type); w.put(m.last_included_off);
+    w.put(m.last_excluded_left_type); w.put(m.last_excluded_left_off);
+    w.put(m.first_excluded_type); w.put(m.first_excluded_off);
+    w.put_vec(in.key_lo); w.put_vec(in.key_hi);
+    w.put_vec(m.first_included_key); w.put_vec(m.last_included_key);
+    w.put_vec(m.last_excluded_left_key); w.put_vec(m.first_excluded_key);
+    w.put(m.metadata_bytes);
+    w.put(in.scanned_shapes); w.put(in.scanned_types); w.put(in.scanned_bytes);
+    for (unsigned b = 0; b < 256; ++b) w.put(m.radix_descriptors[b]);
+    for (unsigned b = 0; b < 256; ++b) w.put(m.radix_rows[b]);
+    auto put_group = [&](const std::vector<GroupDesc>& g) {
+        w.put(g.size());
+        for (const auto& d : g) { w.put(d.type_id); w.put(d.off); w.put(d.head); w.put(d.freq); }
+    };
+    put_group(in.min_group); put_group(in.max_group); put_group(in.first_exc_group);
+    w.put(in.types.size());
+    for (const auto& t : in.types) {
+        w.put(t.id); w.put(t.head); w.put(t.freq); w.put(t.payload_off);
+        w.put(t.word_len); w.put(t.width); w.put(t.selected_offsets);
+    }
+    w.flush();
+    ::fsync(fd);
+    ::close(fd);
+}
+
+inline SelectionInput load_selection_file(const std::string& path) {
+    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    require(fd >= 0, "open selection " + path + ": " + std::strerror(errno));
+    SelectionReader r(fd);
+    r.what = path;
+    char magic[8] = {};
+    r.raw(magic, 8);
+    require(std::memcmp(magic, SELECTION_MAGIC, 8) == 0,
+            "selection magic '" + std::string(magic, 8) + "' is incompatible; expected " +
+            std::string(SELECTION_MAGIC) + " version " + std::to_string(SELECTION_VERSION) +
+            " (" + path + ")");
+    const U version = r.get();
+    require(version == SELECTION_VERSION, "selection version " + std::to_string(version) +
+            " is incompatible; expected " + std::to_string(SELECTION_VERSION));
+    SelectionInput in;
+    Manifest& m = in.mf;
+    m.n = r.get(); m.m = r.get(); m.k = r.get(); m.terminal_type = r.get();
+    m.row_base = r.get(); m.rows = r.get(); m.run_base = r.get(); m.row_end = r.get();
+    m.rows_before = r.get(); m.rows_after = r.get();
+    m.descriptor_count = r.get(); m.descriptor_rows = r.get();
+    m.type_count = r.get(); m.type_lo = r.get(); m.type_hi = r.get();
+    m.rank_lo = r.get(); m.rank_hi = r.get(); m.rank_count = r.get(); m.head_group_count = r.get();
+    m.excluded_left_descriptors = r.get(); m.excluded_left_rows = r.get();
+    m.excluded_right_descriptors = r.get(); m.excluded_right_rows = r.get();
+    m.excluded_descriptors = r.get(); m.excluded_rows = r.get();
+    m.total_descriptors = r.get(); m.total_rows = r.get();
+    m.row0_included = r.get() != 0; m.row0_p = r.get(); m.row0_h = r.get(); m.row0_b = r.get();
+    m.closure_ok = r.get() != 0; m.equal_split = r.get() != 0;
+    m.left_strict = r.get() != 0; m.right_strict = r.get() != 0;
+    m.have_left_excluded = r.get() != 0; m.have_right_excluded = r.get() != 0;
+    m.first_included_type = r.get(); m.first_included_off = r.get();
+    m.last_included_type = r.get(); m.last_included_off = r.get();
+    m.last_excluded_left_type = r.get(); m.last_excluded_left_off = r.get();
+    m.first_excluded_type = r.get(); m.first_excluded_off = r.get();
+    in.key_lo = r.get_vec(); in.key_hi = r.get_vec();
+    m.first_included_key = r.get_vec(); m.last_included_key = r.get_vec();
+    m.last_excluded_left_key = r.get_vec(); m.first_excluded_key = r.get_vec();
+    m.metadata_bytes = r.get();
+    in.scanned_shapes = r.get(); in.scanned_types = r.get(); in.scanned_bytes = r.get();
+    for (unsigned b = 0; b < 256; ++b) m.radix_descriptors[b] = r.get();
+    for (unsigned b = 0; b < 256; ++b) m.radix_rows[b] = r.get();
+    auto get_group = [&]() {
+        std::vector<GroupDesc> g(static_cast<size_t>(r.get()));
+        for (auto& d : g) { d.type_id = r.get(); d.off = r.get(); d.head = r.get(); d.freq = r.get(); }
+        return g;
+    };
+    in.min_group = get_group(); in.max_group = get_group(); in.first_exc_group = get_group();
+    const U nt = r.get();
+    require(nt <= (U(1) << 32), "selection type count extent");
+    in.types.resize(static_cast<size_t>(nt));
+    for (auto& t : in.types) {
+        t.id = r.get(); t.head = r.get(); t.freq = r.get(); t.payload_off = r.get();
+        t.word_len = r.get(); t.width = r.get(); t.selected_offsets = r.get();
+    }
+    if (r.bpos < r.blen) require(false, "selection file has trailing bytes: " + path);
+    char extra = 0;
+    const ssize_t more = ::read(fd, &extra, 1);
+    require(more == 0, "selection file has trailing bytes: " + path);
+    ::close(fd);
+    m.key_lo_hex = hex_prefix(in.key_lo, 128);
+    m.key_hi_hex = hex_prefix(in.key_hi, 128);
+    m.selection_mode = "precomputed";
+    in.valid = true;
+    return in;
+}
 
 struct SuperbandView {
     MapFile raw_map, vocab_map, refs_map, parse_map, inv_map;
@@ -351,27 +571,8 @@ struct SuperbandView {
                         , rank_cache_
 #endif
                         ) {}
-    SuperbandView(const std::string& raw_path, const std::string& cols,
-                  const std::vector<uint8_t>& key_lo_, const std::vector<uint8_t>& key_hi_,
-                  rawview::Stop guard, const char* scratch = nullptr,
-                  const BoundaryInput* incoming = nullptr, bool require_incoming = false,
-                  bool build_maps = true, const std::string& dir_path = std::string(),
-                  bool boundary_probe = true
-#ifdef PFP_RANK_METADATA_CACHE
-                  , rankcache::Reader* rank_cache_ = nullptr
-#endif
-                  )
-        : key_lo(key_lo_), key_hi(key_hi_), have_boundary_input(incoming != nullptr),
-          scratch_dir(scratch), stop(guard)
-#ifdef PFP_RANK_METADATA_CACHE
-          , rank_cache(rank_cache_)
-#endif
-        {
+    void open_inputs(const std::string& raw_path, const std::string& cols) {
         const double t0 = now_s();
-        need(!key_hi.empty(), "superband key_hi must be nonempty");
-        if (!key_lo.empty())
-            require(key_cmp(key_lo.data(), U(key_lo.size()), key_hi.data(), U(key_hi.size())) < 0,
-                    "superband key interval [key_lo,key_hi) is empty or reversed");
         raw_map.open(raw_path, "superband raw input");
         vocab_map.open(cols + "/vocab", "superband vocab input");
         refs_map.open(cols + "/phrases.ref", "superband refs input");
@@ -391,6 +592,27 @@ struct SuperbandView {
         need(vox[0] == 8 * (k + 1) && vox[k] == vocab_bytes, "superband vocab extents");
         need(k && k <= m && m <= n, "superband geometry");
         open_s = now_s() - t0;
+    }
+    SuperbandView(const std::string& raw_path, const std::string& cols,
+                  const std::vector<uint8_t>& key_lo_, const std::vector<uint8_t>& key_hi_,
+                  rawview::Stop guard, const char* scratch = nullptr,
+                  const BoundaryInput* incoming = nullptr, bool require_incoming = false,
+                  bool build_maps = true, const std::string& dir_path = std::string(),
+                  bool boundary_probe = true
+#ifdef PFP_RANK_METADATA_CACHE
+                  , rankcache::Reader* rank_cache_ = nullptr
+#endif
+                  )
+        : key_lo(key_lo_), key_hi(key_hi_), have_boundary_input(incoming != nullptr),
+          scratch_dir(scratch), stop(guard)
+#ifdef PFP_RANK_METADATA_CACHE
+          , rank_cache(rank_cache_)
+#endif
+        {
+        if (!key_hi.empty() && !key_lo.empty())
+            require(key_cmp(key_lo.data(), U(key_lo.size()), key_hi.data(), U(key_hi.size())) < 0,
+                    "superband key interval [key_lo,key_hi) is empty or reversed");
+        open_inputs(raw_path, cols);
         const double ts = now_s();
         if (!dir_path.empty()) {
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
@@ -426,6 +648,68 @@ struct SuperbandView {
             build_rank_maps();
             rank_s = now_s() - tr;
         }
+        fill_stats();
+    }
+    // W33 precomputed-selection constructor: skip scan_manifest() entirely.
+    // Its exact manifest/type/group data is self-contained; an optional W35
+    // rank cache supplies the rank metadata for those same selected types.
+    SuperbandView(const std::string& raw_path, const std::string& cols,
+                  const SelectionInput& sel, rawview::Stop guard, const char* scratch = nullptr,
+                  const BoundaryInput* incoming = nullptr, bool require_incoming = false,
+                  bool build_maps = true
+#ifdef PFP_RANK_METADATA_CACHE
+                  , rankcache::Reader* rank_cache_ = nullptr
+#endif
+                  )
+        : key_lo(sel.key_lo), key_hi(sel.key_hi), have_boundary_input(incoming != nullptr),
+          scratch_dir(scratch), stop(guard)
+#ifdef PFP_RANK_METADATA_CACHE
+          , rank_cache(rank_cache_)
+#endif
+        {
+        require(sel.valid, "precomputed superband selection is not valid");
+        open_inputs(raw_path, cols);
+        if (!key_hi.empty() && !key_lo.empty())
+            require(key_cmp(key_lo.data(), U(key_lo.size()), key_hi.data(), U(key_hi.size())) < 0,
+                    "superband key interval [key_lo,key_hi) is empty or reversed");
+        mf = sel.mf;
+        require(mf.n == n && mf.m == m && mf.k == k && mf.terminal_type < k,
+                "precomputed selection geometry disagrees with columns");
+        require(mf.key_lo_hex == hex_prefix(key_lo, 128) &&
+                mf.key_hi_hex == hex_prefix(key_hi, 128),
+                "precomputed selection key bounds disagree with manifest");
+        require(mf.closure_ok && !mf.equal_split, "precomputed selection boundary is not closed");
+        terminal_type = mf.terminal_type;
+        types = sel.types;
+        min_group = sel.min_group;
+        max_group = sel.max_group;
+        first_exc_group = sel.first_exc_group;
+        require(!types.empty(), "precomputed selection has no selected types");
+        const double te = now_s();
+        compute_edges();
+        edge_s = now_s() - te;
+        const double tb = now_s();
+        if (incoming) apply_boundary_input(*incoming);
+        else if (require_incoming && !key_lo.empty())
+            refuse_band("a non-prefix lexical superband needs the previous superband boundary/carry state");
+        boundary_s = now_s() - tb;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (rank_cache && build_maps)
+            rank_cache->require_geometry(n, m, k, terminal_type);
+#endif
+        if (build_maps) {
+            const double tr = now_s();
+#ifdef PFP_RANK_METADATA_CACHE
+            if (rank_cache) build_rank_maps_cached();
+            else
+#endif
+            build_rank_maps();
+            rank_s = now_s() - tr;
+        }
+        mf.selection_mode = "precomputed";
+        scanned_shapes = sel.scanned_shapes;
+        scanned_types = sel.scanned_types;
+        scanned_bytes = sel.scanned_bytes;
         fill_stats();
     }
 
@@ -513,7 +797,8 @@ struct SuperbandView {
             const U klen = payload_len - off;
             const bool ge_lo = fast || key_lo.empty() ||
                 key_cmp(kp, klen, key_lo.data(), U(key_lo.size())) >= 0;
-            const bool lt_hi = fast ? (kp[0] < key_hi[0])
+            const bool lt_hi = key_hi.empty() ? true
+                : fast ? (kp[0] < key_hi[0])
                 : key_cmp(kp, klen, key_hi.data(), U(key_hi.size())) < 0;
             if (ge_lo && lt_hi) { consider_sel(id, off, kp, klen, term, head, freq); return 1; }
             if (!ge_lo) consider_left(id, off, kp, klen, term);
@@ -583,7 +868,9 @@ struct SuperbandView {
                 left_ok = left_ok && cmp_full(max_left_p, max_left_len, max_left_term,
                                               min_sel_p, min_sel_len, min_sel_term) < 0;
         } else require(!have_left, "prefix interval has left-excluded descriptors");
-        if (have_right) {
+        if (key_hi.empty()) {
+            require(!have_right, "unbounded upper key bound has right-excluded descriptors");
+        } else if (have_right) {
             right_ok = cmp_full(max_sel_p, max_sel_len, max_sel_term,
                                 first_right_p, first_right_len, first_right_term) < 0;
             right_ok = right_ok && key_cmp(key_hi.data(), U(key_hi.size()), first_right_p, first_right_len) <= 0;
@@ -1882,6 +2169,7 @@ struct SuperbandView {
         const U len = w.len - off;
         if (!key_lo.empty() &&
             key_cmp(p, len, key_lo.data(), U(key_lo.size())) < 0) return false;
+        if (key_hi.empty()) return true;
         return key_cmp(p, len, key_hi.data(), U(key_hi.size())) < 0;
     }
     // Exact finite key span of a descriptor (type,offset) in the vocabulary

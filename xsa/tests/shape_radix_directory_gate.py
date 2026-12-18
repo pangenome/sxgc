@@ -899,12 +899,18 @@ def main():
     # lexical-superband selector integration is also compile/runtime gated.
     allowed_private = {
         "xsa/runtime/rolling/lexical_superband.hpp",
+        "xsa/runtime/rolling/lexical_superband_full.hpp",
         "xsa/tests/lexical_superband_multiband_gate.py",
         "xsa/tests/lexical_superband_w32_w29_integration_gate.py",
         "xsa/tests/lexical_superband_lab.cpp",
+        "xsa/tests/lexical_superband_full_lab.cpp",
+        "xsa/tests/lexical_superband_full_gate.py",
+        "xsa/tests/superband_rank_cache_gate.py",
     }
     outside = []
     for p in (root / "xsa").rglob("*"):
+        if "target" in p.relative_to(root).parts:
+            continue
         if p.is_file() and p.suffix in (".hpp", ".h", ".cpp", ".rs", ".py"):
             if "shape_radix_directory" in p.name:
                 continue

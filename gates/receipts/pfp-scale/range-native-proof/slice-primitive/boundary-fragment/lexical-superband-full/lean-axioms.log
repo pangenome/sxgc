@@ -1,0 +1,5 @@
+'LexicalSuperband.contiguous_end_eq' depends on axioms: [propext]
+'LexicalSuperband.full_rows_cover' depends on axioms: [propext]
+'LexicalSuperband.carry_run_chain' does not depend on any axioms
+'LexicalSuperband.terminal_band_no_continuation' does not depend on any axioms
+'LexicalSuperband.partition_budget_shape' does not depend on any axioms

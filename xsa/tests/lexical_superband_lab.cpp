@@ -10,6 +10,7 @@
 #include "rolling/finite_emit64.hpp"
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
@@ -154,7 +155,7 @@ struct ParsedState {
     std::string end_boundary;
 };
 
-static ParsedState load_state(const std::string& path) {
+static ParsedState load_state(const std::string& path, bool allow_terminal = false) {
     ParsedState ps;
     ps.kv = parse_kv_file(path);
     const std::string magic = kv_get(ps.kv, "magic");
@@ -205,7 +206,8 @@ static ParsedState load_state(const std::string& path) {
     ps.in.prev_last_excluded_left_type = kv_u64(ps.kv, "last_excluded_left_type");
     ps.in.prev_last_excluded_left_off = kv_u64(ps.kv, "last_excluded_left_off");
     ps.in.prev_last_row_pred = ps.last_row_pred;
-    if (ps.end_boundary != "fresh" && ps.end_boundary != "continue")
+    if (ps.end_boundary != "fresh" && ps.end_boundary != "continue" &&
+        !(allow_terminal && ps.end_boundary == "terminal"))
         superband::refuse_band("superband boundary state end_boundary '" + ps.end_boundary +
                                "' is not fresh or continue; terminal/pending states cannot seed a middle superband");
     ps.in.have_prev_end = true;
@@ -562,13 +564,24 @@ static int cmd_manifest(int argc, char** argv) {
     }
 #endif
     const double t0 = now_s();
-    superband::SuperbandView v(raw, cols, lo, hi, stop, nullptr,
-                               have_boundary ? &in : nullptr,
-                               !probe && !lo.empty(), !probe, dir, true
+    std::unique_ptr<superband::SuperbandView> vp;
+    if (has_arg(argc, argv, "--selection")) {
+        const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
+        vp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, nullptr,
+            have_boundary ? &in : nullptr, !probe && !sel.key_lo.empty(), !probe
 #ifdef PFP_RANK_METADATA_CACHE
-                               , rc.get()
+            , rc.get()
 #endif
-                               );
+            );
+    } else {
+        vp = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, nullptr,
+            have_boundary ? &in : nullptr, !probe && !lo.empty(), !probe, dir, true
+#ifdef PFP_RANK_METADATA_CACHE
+            , rc.get()
+#endif
+            );
+    }
+    superband::SuperbandView& v = *vp;
     const double t1 = now_s();
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", v);
@@ -620,7 +633,7 @@ static int cmd_check_manifest(int argc, char** argv) {
         superband::refuse_band("superband manifest splits an equal complete finite key");
     if (has_arg(argc, argv, "--state")) {
         const std::string st = arg_ref(argc, argv, "--state");
-        (void)load_state(st); // named version/consistency refusal
+        (void)load_state(st, true); // named version/consistency refusal; terminal is valid for a final band state
     }
     std::fprintf(stderr, "SUPERBAND_MANIFEST_CHECK_PASS magic=%s version=%" PRIu64
         " boundary_schema=%" PRIu64 " row_base=%" PRIu64 " rows=%" PRIu64 " row_end=%" PRIu64 "\n",
@@ -635,8 +648,9 @@ static int cmd_carry_check(int argc, char** argv) {
     const std::string role = arg_ref(argc, argv, "--role");
     if (state_path.empty() || carry_path.empty() || (role != "in" && role != "out"))
         superband::refuse_band("carry-check needs --state, --carry and --role in|out");
-    const ParsedState st = load_state(state_path);
-    const superband::CarryHeader c = superband::load_carry_header(carry_path);
+    const ParsedState st = load_state(state_path, true);
+    const bool terminal = (st.end_boundary == "terminal");
+    const superband::CarryHeader c = superband::load_carry_header(carry_path, terminal);
     if (c.n != st.n + 1)
         superband::refuse_band("carry corpus extent " + std::to_string(c.n) + " is not state n+1 " +
                                std::to_string(st.n + 1));
@@ -654,21 +668,32 @@ static int cmd_carry_check(int argc, char** argv) {
             superband::refuse_band("carry-out row_base " + std::to_string(c.row_base) +
                                    " != state row_end " + std::to_string(st.row_base + st.rows));
         const bool want_continue = (st.end_boundary == "continue");
-        if (c.open != want_continue)
-            superband::refuse_band("carry-out open=" + std::to_string(int(c.open)) +
-                                   " disagrees with state end_boundary " + st.end_boundary);
-        if (c.boundary_fresh != !want_continue)
-            superband::refuse_band("carry-out boundary_fresh=" + std::to_string(int(c.boundary_fresh)) +
-                                   " disagrees with state end_boundary " + st.end_boundary);
-        const std::string hist = arg_ref(argc, argv, "--histogram");
-        if (!hist.empty()) {
-            const auto map = load_code_map(hist);
-            const unsigned want_code = (st.last_row_pred <= 256) ? map[size_t(st.last_row_pred)] : 0;
-            if (c.c != want_code)
-                superband::refuse_band("carry-out open/boundary code " + std::to_string(c.c) +
-                                       " disagrees with last row predecessor " +
-                                       std::to_string(st.last_row_pred) + " code " +
-                                       std::to_string(want_code));
+        if (terminal) {
+            // The product writer's to==n branch closes the last run at the
+            // corpus end but leaves the carry's open/boundary_fresh artifact
+            // (open=1, boundary_fresh=1, code=0); terminal state has no
+            // continuation boundary to enforce.
+            if (!c.boundary_fresh)
+                superband::refuse_band("carry-out terminal boundary_fresh=" +
+                                       std::to_string(int(c.boundary_fresh)) +
+                                       " disagrees with state end_boundary terminal");
+        } else {
+            if (c.open != want_continue)
+                superband::refuse_band("carry-out open=" + std::to_string(int(c.open)) +
+                                       " disagrees with state end_boundary " + st.end_boundary);
+            if (c.boundary_fresh != !want_continue)
+                superband::refuse_band("carry-out boundary_fresh=" + std::to_string(int(c.boundary_fresh)) +
+                                       " disagrees with state end_boundary " + st.end_boundary);
+            const std::string hist = arg_ref(argc, argv, "--histogram");
+            if (!hist.empty()) {
+                const auto map = load_code_map(hist);
+                const unsigned want_code = (st.last_row_pred <= 256) ? map[size_t(st.last_row_pred)] : 0;
+                if (c.c != want_code)
+                    superband::refuse_band("carry-out open/boundary code " + std::to_string(c.c) +
+                                           " disagrees with last row predecessor " +
+                                           std::to_string(st.last_row_pred) + " code " +
+                                           std::to_string(want_code));
+            }
         }
     }
     std::fprintf(stderr, "SUPERBAND_CARRY_CHECK_PASS role=%s path=%s row_base=%" PRIu64
@@ -699,12 +724,24 @@ static int cmd_view_oracle(int argc, char** argv) {
             rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
     }
 #endif
-    superband::SuperbandView lv(raw, cols, lo, hi, stop, nullptr,
-                                have_boundary ? &in : nullptr, false, true, dir, false
+    std::unique_ptr<superband::SuperbandView> lvp;
+    if (has_arg(argc, argv, "--selection")) {
+        const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
+        lvp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, nullptr,
+            have_boundary ? &in : nullptr, false, false
 #ifdef PFP_RANK_METADATA_CACHE
-                                , rc.get()
+            , rc.get()
 #endif
-                                );
+            );
+    } else {
+        lvp = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, nullptr,
+            have_boundary ? &in : nullptr, false, true, dir, false
+#ifdef PFP_RANK_METADATA_CACHE
+            , rc.get()
+#endif
+            );
+    }
+    superband::SuperbandView& lv = *lvp;
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", lv);
 #endif
@@ -857,12 +894,25 @@ static int cmd_emit_local(int argc, char** argv) {
             rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
     }
 #endif
-    superband::SuperbandView lv(raw, cols, lo, hi, stop, work.c_str(),
-                                have_boundary ? &in : nullptr, !lo.empty(), true, dir, false
+    const bool has_selection = has_arg(argc, argv, "--selection");
+    std::unique_ptr<superband::SuperbandView> lvp;
+    if (has_selection) {
+        const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
+        lvp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, work.c_str(),
+            have_boundary ? &in : nullptr, !sel.key_lo.empty(), true
 #ifdef PFP_RANK_METADATA_CACHE
-                                , rc.get()
+            , rc.get()
 #endif
-                                );
+            );
+    } else {
+        lvp = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, work.c_str(),
+            have_boundary ? &in : nullptr, !lo.empty(), true, dir, false
+#ifdef PFP_RANK_METADATA_CACHE
+            , rc.get()
+#endif
+            );
+    }
+    superband::SuperbandView& lv = *lvp;
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
     print_select_line("PFP_SUPERBAND_SELECT", lv);
 #endif
@@ -874,7 +924,7 @@ static int cmd_emit_local(int argc, char** argv) {
     using LocalEmit = finiteemit::EmitT<LocalRoute, superband::SuperbandView>;
     const auto& mf = lv.manifest();
     finiteemit::Span init_prev{};
-    if (!lo.empty()) {
+    if (!lv.key_lo.empty()) {
         superband::require(in.have_prev, "emit-local middle slice needs --prev-state");
         U koff = 0, klen = 0; bool kterm = false;
         lv.descriptor_span(in.prev_last_included_type, in.prev_last_included_off, koff, klen, kterm);
