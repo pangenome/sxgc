@@ -1,0 +1,89 @@
+{
+  "lane": "W41",
+  "base": "e41c03cc",
+  "prototype": "fused single cold-carry oversized range with row-derived LocalWiresSink (order once, Wires from the same row expansion; grid/cert skipped)",
+  "default_activation": "NO-GO",
+  "gates": {
+    "100m_k1_fused_row": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 161.65,
+      "default_wall_s": 268.77,
+      "w40_fused_wall_s": 211.25,
+      "order_calls": 146,
+      "order_calls_two_pass": 292,
+      "order_desc": 95434516,
+      "expand_rows": 100000503,
+      "row_wires": 1,
+      "grid_cpu_s": 0.0,
+      "cert_cpu_s": 0.0,
+      "chi_byte_identical": true,
+      "verify_wires_exact": true,
+      "work_sum_ratio_vs_w40_default": 1.829,
+      "work_sum_ratio_vs_same_run_default": 1.703
+    },
+    "100m_k1_fused_verify": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 267.25,
+      "order_calls": 292,
+      "order_desc": 190869032,
+      "expand_rows": 200001006,
+      "row_wires": 1,
+      "ownership": 1,
+      "m11_samples_seed": 603868,
+      "grid_skipped": true,
+      "cert_skipped": true
+    },
+    "1g_k1_fused_row": {
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "size": 846903896,
+      "wall_s": 1512.41,
+      "w40_fused_wall_s": 2847.96,
+      "order_calls": 142,
+      "order_desc": 938179281,
+      "expand_rows": 1000000665,
+      "row_wires": 1,
+      "closed_runs": 368036627,
+      "m11_samples_seed": 5750573,
+      "grid_cpu_s": 0.0,
+      "cert_cpu_s": 0.0,
+      "artifact_parity_vs_w40_grid": true
+    },
+    "100m_g16_k_gt_1_fallback": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 20.54,
+      "row_wires_lines": 0,
+      "fused_lines": 0,
+      "grid_checked": 16,
+      "retained_ranges": 16
+    },
+    "default_binary_100m_g16": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 19.5,
+      "gated_lines": 0
+    },
+    "lean": {
+      "theorem": "PfpGridAlgebra.fused_row_wires_matches_grid",
+      "axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "build": "pass"
+    }
+  },
+  "w37_100g_projection": {
+    "w37_work_sum_s": 605621.954,
+    "w40_fused_grid_work_sum_s": 444976.565,
+    "w40_projected_total_wall_s": 12033.0,
+    "row_sink_overhead_ns_per_row": 35.167,
+    "row_sink_overhead_100g_work_sum_s": 3516.7,
+    "w41_row_work_sum_s": 347460.8,
+    "w41_work_ratio": 1.743,
+    "projected_wires_run_wall_s": 6557.5,
+    "projected_total_wall_s": 10192.6,
+    "projected_total_with_residual_controller_s": 10521.5,
+    "one_day_budget_s": 6606,
+    "projected_budget_ratio": 1.54,
+    "one_day_reached": false
+  }
+}

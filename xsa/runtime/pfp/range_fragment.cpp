@@ -3781,6 +3781,9 @@ struct LocalWireSummary {
     std::array<u64,256> count{}, bytes{};
 #ifdef ONE_EXPANSION_PROTOTYPE
     one_expansion::GridRange oe_grid;
+    // W41: true when the Wires summary came from the fused row expansion
+    // (LocalWiresSink), with no descriptor grid or certificate pass.
+    bool fused_row_wires = false;
 #endif
 };
 
@@ -3976,31 +3979,40 @@ static LocalWireSummary local_wire_from_grid(one_expansion::DerivedWires& d,
     return ws;
 }
 
-// W40 fused oversized-range prototype (single whole range with a known cold
-// carry): order each job once into the bounded per-job lane arena, feed the
-// exact descriptor grid and expand the same ordered slots into the replay
-// writer.  The derived LocalWireSummary is still the Wires/carry source; the
-// two-pass schedule remains the default and the fallback for every geometry
-// whose carry/boundary state is not known before the pass.
+// W41 fused oversized-range row-derived Wires path (single whole range with a
+// known cold carry): order each job once into the bounded per-job lane arena
+// and expand the same ordered slots into the replay writer while a
+// LocalWiresSink consumes those rows.  The row stream is the only source of
+// both the fragment/chi/tail/carry artifacts and the exact LocalWireSummary/
+// carry fields; no descriptor GridAccum and no homogeneity certificate are
+// built for this supported geometry.  The two-pass schedule with the grid
+// remains the default and the fallback for unsupported geometries.
 struct FusedOversizeEmit {
-    const one_expansion::Cert* cert = nullptr;
-    one_expansion::GridRange grid;
-    one_expansion::OrderCacheStats order;
     LocalWireSummary summary;
     SliceWork work;
     u64 expected_runs = 0;
-    bool primary = false;
+    bool row_wires = false;
 };
 
-static bool fused_oversize_range_supported(const rn::LaneEngine& le,
+template<class ReplaySink>
+struct FusedRowWiresSink {
+    ReplaySink& replay;
+    LocalWiresSink& wires;
+    void put(const finiteemit::Row& r, const u8* side, u64 len) {
+        replay.put(r, side, len);
+        wires.put(r);
+    }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+};
+
+static bool fused_oversize_range_supported(const finiteemit::Emit& emit, u64 slots,
                                            const RangePlan& rp) {
     if (rp.row_base != 0 || rp.start_open || rp.end_open) return false;
     for (u64 j = rp.j0; j < rp.j1; ++j) {
-        const auto& job = le.emit->plan.jobs[j];
+        const auto& job = emit.plan.jobs[j];
         const u64 lo = j == rp.j0 ? rp.first_lo : 0;
         const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
-        if (job.exact || lo != 0 || hi != job.rows || job.d == 0 ||
-            job.d > le.arena.size() || job.d > le.sort_tmp.size())
+        if (job.exact || lo != 0 || hi != job.rows || job.d == 0 || job.d > slots)
             return false;
     }
     return true;
@@ -4009,17 +4021,12 @@ static bool fused_oversize_range_supported(const rn::LaneEngine& le,
 template<class E, class Sink>
 static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
         rawview::View& view, const rangesummary::CodeMap& codes, const RangePlan& rp,
-        const one_expansion::Cert* oe_cert, Sink& sink, bool sideband,
-        u64& jobs, u64& rows, FusedOversizeEmit& fused) {
+        Sink& sink, bool sideband, u64& jobs, u64& rows, FusedOversizeEmit& fused) {
     check(base != nullptr, "fused oversized range requires a lane engine");
-    const bool cache_available = eng.emit->pair && eng.emit->payload <= 56;
-    one_expansion::GridAccum acc(view, codes, *eng.emit, oe_cert,
-                                 cache_available, cache_available, fused.grid);
+    LocalWiresSink wires(codes);
+    FusedRowWiresSink<Sink> out{sink, wires};
     if (rp.row_base == 0) {
-        const uint16_t end_pred = view.end_predecessor();
-        acc.init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
-        finiteemit::Row sentinel = finiteemit::row(n, 0, end_pred);
-        sink.put(sentinel);
+        out.put(finiteemit::row(n, 0, view.end_predecessor()));
     }
     finiteemit::Span prev = rp.prev_in;
     u64 nrows = rp.row_base == 0 ? 1 : 0;
@@ -4028,16 +4035,10 @@ static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
         const auto job = eng.emit->plan.jobs[j];
         finiteemit::Counts c_ord, c_exp;
         const double ord0 = now_s();
-        one_expansion::order_cached(*eng.emit, j, job, eng.arena.data(),
-                                    eng.sort_tmp.data(), c_ord, cache_available,
-                                    fused.order);
+        eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c_ord);
         const double ord1 = now_s();
-        const u64 known = std::max<u64>(eng.emit->skip(job.band), job.depth);
-        const double grid0 = now_s();
-        acc.process_job(job, eng.arena.data(), job.d, known, prev);
-        fused.grid.grid_cpu += now_s() - grid0;
         const double exp0 = now_s();
-        ForwardRows<Sink> fsink{sink};
+        ForwardRows<FusedRowWiresSink<Sink>> fsink{out};
         if (sideband)
             eng.emit->template expand<0>(j, job, eng.arena.data(), prev,
                                          eng.marks.at(0), fsink, c_exp, job.d);
@@ -4057,33 +4058,26 @@ static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
         prev = eng.emit->span(eng.arena[job.d - 1]);
     }
     check(nrows == rp.rows, "fused oversized range row coverage");
-    acc.finish();
-    fused.grid.order = fused.order;
-    fused.grid.c.sampled_tail_position_reads = 0;
-    check(fused.grid.supported, "fused oversized grid unsupported after prefilter");
-    LocalWireSummary derived = local_wire_from_grid(acc.derived(), fused.grid);
-    check(fused.grid.rows == derived.rows && fused.grid.runs == derived.local_runs,
-          "fused grid rows/runs differ from derived Wires summary");
-    check(fused.grid.count == derived.count && fused.grid.bytes == derived.bytes,
-          "fused grid m12/m13 seeds differ from derived Wires summary");
-    check(fused.grid.first_code == derived.first.code && fused.grid.first_len == derived.first.len &&
-          fused.grid.last_code == derived.last.code && fused.grid.last_len == derived.last.len,
-          "fused grid first/last run differs from derived Wires summary");
+    wires.finish();
+    check(wires.s.rows == rp.rows, "fused oversized Wires row count");
+    LocalWireSummary derived = std::move(wires.s);
+    derived.mid.first_p = derived.first_p; derived.mid.first_h = derived.first_h;
+    derived.mid.first_b = derived.first_b;
+    derived.mid.last_p = derived.last_p; derived.mid.last_h = derived.last_h;
+    derived.mid.last_b = derived.last_b;
     const char* ov = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
     if (ov && std::string(ov) == "1") {
         if constexpr (std::is_same_v<E, rn::LaneEngine>) {
             LocalWireSummary reference = scan_local_lane(eng, n, view, codes, rp);
-            check_local_wire_equal(derived, reference, "fused grid vs Wires expansion");
+            check_local_wire_equal(derived, reference, "fused row Wires vs Wires expansion");
             fused.work.add(reference.slice);
         } else {
             check(false, "ONE_EXPANSION_VERIFY_WIRES requires a lane engine");
         }
     }
-    fused.primary = true;
-    fused.grid.primary_wires = true;
+    fused.row_wires = true;
     fused.expected_runs = derived.local_runs - (rp.end_open ? 1 : 0);
-    derived.oe_grid = std::move(fused.grid);
-    derived.oe_grid.enabled = true;
+    derived.fused_row_wires = true;
     derived.slice = fused.work;
     fused.summary = std::move(derived);
     jobs = njobs;
@@ -5455,7 +5449,7 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     if (fused) {
         check(base != nullptr, "fused oversized range requires a lane engine");
         scan_fused_oversize_range(eng, base, base->n, *base->view, codes, rp,
-                                  fused->cert, sink, side, jobs, rows, *fused);
+                                  sink, side, jobs, rows, *fused);
         res.slice = fused->work;
     } else
 #endif
@@ -6649,27 +6643,7 @@ static std::vector<bool> wires_and_replay_with_engine(
     FullConfig full;
     full.enabled = true; full.map = map;
     full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
-#ifdef ONE_EXPANSION_PROTOTYPE
-    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
-    std::unique_ptr<one_expansion::Cert> oe_cert;
-    std::vector<u64> oe_m11_expected;
-    bool oe_expected_valid = false;
-    if (oe_enabled) {
-        oe_cert = std::make_unique<one_expansion::Cert>(
-            one_expansion::build_cert(*e.view, codes, e.m));
-        std::fprintf(stderr,
-            "ONE_EXPANSION_GRID_CERT ops=%llu after_head=%llu bytes=%llu cpu_s=%.6f\n",
-            (unsigned long long)oe_cert->ops, (unsigned long long)oe_cert->build_after_head,
-            (unsigned long long)oe_cert->bytes, oe_cert->cpu);
-    }
-#endif
-
     std::vector<RangePlan> ranges = p.r;
-    std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
-    std::vector<CarryIn> carry_in;
-    std::vector<GroupCarry> full_carries;
-    const RepairLedgerMode ledger_mode = repair_ledger_mode();
-    LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true, ledger_mode);
     std::vector<u64> load(static_cast<size_t>(K), 0);
     std::vector<double> cost(static_cast<size_t>(K), 0);
     for (u64 g = 0; g < K; ++g) {
@@ -6680,6 +6654,30 @@ static std::vector<bool> wires_and_replay_with_engine(
         cost[g] = double(ranges[g].rows) + double(d);
     }
     const u64 slot_cap = e.plan_slots;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    // The supported single cold-carry fused range derives Wires from its one
+    // row expansion, so the descriptor-grid certificate is not needed at all.
+    const bool fused_row_planned = fused_single && K == 1 && load[0] > slot_cap &&
+        fused_oversize_range_supported(*e.emit, slot_cap, ranges[0]);
+    std::unique_ptr<one_expansion::Cert> oe_cert;
+    std::vector<u64> oe_m11_expected;
+    bool oe_expected_valid = false;
+    if (oe_enabled && !fused_row_planned) {
+        oe_cert = std::make_unique<one_expansion::Cert>(
+            one_expansion::build_cert(*e.view, codes, e.m));
+        std::fprintf(stderr,
+            "ONE_EXPANSION_GRID_CERT ops=%llu after_head=%llu bytes=%llu cpu_s=%.6f\n",
+            (unsigned long long)oe_cert->ops, (unsigned long long)oe_cert->build_after_head,
+            (unsigned long long)oe_cert->bytes, oe_cert->cpu);
+    }
+#endif
+
+    std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
+    std::vector<CarryIn> carry_in;
+    std::vector<GroupCarry> full_carries;
+    const RepairLedgerMode ledger_mode = repair_ledger_mode();
+    LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true, ledger_mode);
     {
         const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<u64>(e.m, slot_cap)));
         const U per_lane_arena = slot_cap * 2 * sizeof(finiteemit::Slot);
@@ -6755,19 +6753,26 @@ static std::vector<bool> wires_and_replay_with_engine(
                         const u64 g = oversize_ids[i];
                         const double ts = now_s();
 #ifdef ONE_EXPANSION_PROTOTYPE
-                        if (fused_single && g == 0 && oe_cert &&
-                            fused_oversize_range_supported(*lane[t], ranges[size_t(g)])) {
+                        if (fused_single && g == 0 &&
+                            fused_oversize_range_supported(*lane[t]->emit,
+                                                           lane[t]->arena.size(),
+                                                           ranges[size_t(g)])) {
                             FusedOversizeEmit fo;
-                            fo.cert = oe_cert.get();
                             EmitRangeResult res = emit_range_one(*lane[t], &e, codes, ccodes,
                                 sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
                                 carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
                                 codes.n, nullptr, &composer.ledger, ledger_mode, &fo);
+                            const u64 closed_runs = fo.summary.local_runs -
+                                (ranges[size_t(g)].end_open ? 1 : 0);
+                            const u64 want_m11 =
+                                descriptor_grid::sample_count(closed_runs, sa_stride);
+                            check(res.frag.m11.size() == want_m11,
+                                  "fused row Wires m11 seed count differs from fragment");
                             res.frag.write(workdir + "/fragments/frag." + num(g));
                             scans[size_t(g)] = std::move(fo.summary);
                             prod[size_t(g)] = 1;
                             std::fprintf(stderr,
-                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f fused=1\n",
+                                "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f fused=1 row_wires=1\n",
                                 (unsigned long long)g, (unsigned long long)res.rows,
                                 (unsigned long long)res.chi_bytes,
                                 (unsigned long long)res.tail_bytes,
@@ -6992,8 +6997,10 @@ static std::vector<bool> wires_and_replay_with_engine(
     for (u8 done : scanned) check(done, "wires range scan coverage");
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (oe_enabled) {
-        u64 checked = 0, unsupported = 0, grid_rows = 0, grid_local_runs = 0;
-        u64 primary_wires = 0, grid_closed_runs = 0;
+        u64 checked = 0, row_checked = 0, unsupported = 0;
+        u64 grid_rows = 0, grid_local_runs = 0, grid_closed_runs = 0;
+        u64 primary_wires = 0;
+        u64 row_rows = 0, row_local_runs = 0, row_closed_runs = 0;
         bool ownership_ok = false;
         u64 m11_expected = 0;
         one_expansion::Counters tot;
@@ -7018,23 +7025,37 @@ static std::vector<bool> wires_and_replay_with_engine(
         std::vector<descriptor_grid::Grid> gs(static_cast<size_t>(K));
         for (u64 g = 0; g < K; ++g) {
             const auto& gr = scans[size_t(g)].oe_grid;
-            if (!gr.enabled || !gr.supported) {
-                ++unsupported;
-                std::fprintf(stderr,
-                    "ONE_EXPANSION_GRID_UNSUPPORTED g=%llu enabled=%d supported=%d "
-                    "exact_jobs=%llu source=Wires\n",
-                    (unsigned long long)g, int(gr.enabled), int(gr.supported),
-                    (unsigned long long)range_exact[size_t(g)]);
+            if (gr.enabled && gr.supported) {
+                ++checked;
+                if (gr.primary_wires) ++primary_wires;
+                grid_rows += gr.rows; grid_local_runs += gr.runs;
+                tot.add(gr.c); ord.add(gr.order); grid_cpu += gr.grid_cpu;
+                gs[size_t(g)] = gr.grid;
                 continue;
             }
-            ++checked;
-            if (gr.primary_wires) ++primary_wires;
-            grid_rows += gr.rows; grid_local_runs += gr.runs;
-            tot.add(gr.c); ord.add(gr.order); grid_cpu += gr.grid_cpu;
-            gs[size_t(g)] = gr.grid;
+            if (scans[size_t(g)].fused_row_wires) {
+                ++row_checked;
+                row_rows += scans[size_t(g)].rows;
+                row_local_runs += scans[size_t(g)].local_runs;
+                descriptor_grid::Grid rg;
+                rg.n = scans[size_t(g)].rows;
+                rg.r = scans[size_t(g)].local_runs;
+                rg.f = uint16_t(scans[size_t(g)].first.code);
+                rg.l = uint16_t(scans[size_t(g)].last.code);
+                rg.F = scans[size_t(g)].first.len;
+                rg.L = scans[size_t(g)].last.len;
+                gs[size_t(g)] = rg;
+                continue;
+            }
+            ++unsupported;
+            std::fprintf(stderr,
+                "ONE_EXPANSION_GRID_UNSUPPORTED g=%llu enabled=%d supported=%d "
+                "exact_jobs=%llu source=Wires\n",
+                (unsigned long long)g, int(gr.enabled), int(gr.supported),
+                (unsigned long long)range_exact[size_t(g)]);
         }
         oe_m11_expected.assign(static_cast<size_t>(K), 0);
-        if (checked == K && unsupported == 0) {
+        if (checked + row_checked == K && unsupported == 0) {
             const auto closed = descriptor_grid::closed_runs(gs);
             const auto bases = descriptor_grid::closed_bases(gs);
             u64 sum = 0;
@@ -7044,6 +7065,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                 if (closed[size_t(g)] != ranges[size_t(g)].runs ||
                     bases[size_t(g)] != ranges[size_t(g)].first_run) ok = false;
                 sum += closed[size_t(g)];
+                if (scans[size_t(g)].fused_row_wires) row_closed_runs += closed[size_t(g)];
                 u64 cnt = 0;
                 for (u64 k = bases[size_t(g)]; k < bases[size_t(g)] + closed[size_t(g)]; ++k)
                     if ((k & (stride - 1)) == 0) ++cnt;
@@ -7058,7 +7080,8 @@ static std::vector<bool> wires_and_replay_with_engine(
             check(ok, "one-expansion grid global ownership/m11 seed mismatch");
             oe_expected_valid = true;
         }
-        std::fprintf(stderr,
+        if (checked > 0 || row_checked == 0)
+            std::fprintf(stderr,
             "ONE_EXPANSION_GRID enabled=1 ranges=%llu checked=%llu fallback=%llu "
             "primary_wires=%llu exact_jobs=%llu exact_desc=%llu exact_mass=%llu "
             "rows=%llu local_runs=%llu closed_runs=%llu "
@@ -7101,6 +7124,25 @@ static std::vector<bool> wires_and_replay_with_engine(
             (unsigned long long)(oe_cert ? oe_cert->ops : 0),
             (unsigned long long)(oe_cert ? oe_cert->bytes : 0),
             oe_cert ? oe_cert->cpu : 0.0);
+        if (row_checked > 0)
+            std::fprintf(stderr,
+                "ONE_EXPANSION_ROW_WIRES enabled=1 ranges=%llu checked=%llu fallback=%llu "
+                "primary_wires=%llu exact_jobs=%llu exact_desc=%llu exact_mass=%llu "
+                "rows=%llu local_runs=%llu closed_runs=%llu "
+                "ownership=%d m11_samples_seed=%llu grid_ranges=%llu cert_built=%d "
+                "grid_cpu_s=0.000000 cert_ops=%llu cert_bytes=%llu cert_cpu_s=%.6f\n",
+                (unsigned long long)K, (unsigned long long)row_checked,
+                (unsigned long long)unsupported, (unsigned long long)row_checked,
+                (unsigned long long)plan_exact_jobs,
+                (unsigned long long)plan_exact_desc,
+                (unsigned long long)plan_exact_mass,
+                (unsigned long long)row_rows,
+                (unsigned long long)row_local_runs, (unsigned long long)row_closed_runs,
+                int(ownership_ok), (unsigned long long)m11_expected,
+                (unsigned long long)checked, int(oe_cert != nullptr),
+                (unsigned long long)(oe_cert ? oe_cert->ops : 0),
+                (unsigned long long)(oe_cert ? oe_cert->bytes : 0),
+                oe_cert ? oe_cert->cpu : 0.0);
         if (unsupported)
             std::fprintf(stderr,
                 "ONE_EXPANSION_GRID_FALLBACK ranges=%llu unsupported=%llu "

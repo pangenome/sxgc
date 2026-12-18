@@ -1,0 +1,7 @@
+arm	geometry	groups	index_size	wall_s	user_s	sys_s	maxrss_kib	wires_s	run_s	order_calls	order_desc	expand_rows	order_s	expand_s	grid_cpu_s	cert_cpu_s	row_wires	notes
+100m-default	100MB K=1 forced oversize	1	91598584	268.770	290.40	5.02	527920	117.369789	147.301558	292	190869032	200001006	94.810	164.719			0	unchanged two-pass (gated binary, fused env unset)
+100m-fused-row	100MB K=1 forced oversize	1	91598584	161.650	183.02	4.81	482944	157.494836	0	146	95434516	100000503	49.268	103.111	0.000000	0.000000	1	fused order-once + row-derived Wires; grid/cert skipped
+100m-fused-verify	100MB K=1 forced oversize	1	91598584	267.250	288.49	4.86	480644	263.044000	0	292	190869032	200001006	92.434	164.819	0.000000	0.000000	1	fused row-derived + VERIFY_WIRES reference scan
+1g-fused-row	1GB K=1 forced oversize	1	846903896	1512.410	1687.35	115.10	4571500	1483.801837	0	142	938179281	1000000665	494.932	912.456	0.000000	0.000000	1	fused order-once + row-derived Wires; exact 5aa10bac
+100m-defaultbin	100MB g16 default	16	91598584	19.500	231.70	7.53	3007868	14.303213	0	146	95434516	100000503	45.957	61.569			0	default compile-gate ignore smoke
+100m-g16-fallback	100MB g16 K>1 fallback	16	91598584	20.540	224.72	7.53	3191412	15.743259	0	146	95434516	0	45.424	0.000	46.994168	1.402395	0	gated binary fused env set; K>1 keeps grid retained path

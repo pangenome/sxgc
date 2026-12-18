@@ -313,6 +313,15 @@ theorem fused_order_once_work (jobs : Nat) :
     orderWork 1 jobs = orderWork 2 jobs - jobs := by
   simp [orderWork, Nat.two_mul, Nat.add_sub_cancel]
 
+/-- Fused W41 row-derived Wires: the six summary fields observed from the one
+row expansion are exactly the descriptor-grid fields folded per job, so
+reading Wires from the row stream drops the grid pass without changing any
+summary field. -/
+theorem fused_row_wires_matches_grid (jobs : List (List Nat)) :
+    project jobs.flatten = (foldJobs (jobs.map grid)).val := by
+  rw [← grid_flatten_jobs]
+  rfl
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -347,4 +356,5 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.foldJobs_append
 #print axioms PfpGridAlgebra.grid_flatten_jobs
 #print axioms PfpGridAlgebra.fused_order_once_work
+#print axioms PfpGridAlgebra.fused_row_wires_matches_grid
 #print axioms PfpGridAlgebra.continued_demo
