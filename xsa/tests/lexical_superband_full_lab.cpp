@@ -5,6 +5,10 @@
 // Commands:
 //   plan RAW COLS --directory DIR --target-rows N [--out PATH] [--plan-bin PATH]
 //   select-all RAW COLS --plan-bin PATH --outdir DIR [--directory DIR]
+//              [--compact-selection]
+//   convert-selection IN OUT [--compact]
+//   build-rank-cache-from-selection RAW COLS OUT SEL0 [SEL1 ...]
+//   shared-rank-probe RAW COLS CACHE [--shared-cache-pages N] SEL0 [SEL1 ...]
 //   stitch-groups OUT GROUP0 [GROUP1 ...] --carry-final PATH --rows N
 //                 [--carry-out PATH]
 #include "rolling/lexical_superband_full.hpp"
@@ -28,6 +32,10 @@ static double now_s() {
 static std::string arg_after(int argc, char** argv, const std::string& name, const std::string& def = "") {
     for (int i = 1; i + 1 < argc; ++i) if (argv[i] == name) return argv[i + 1];
     return def;
+}
+static std::string arg_ref(int argc, char** argv, const std::string& name) {
+    for (int i = 1; i + 1 < argc; ++i) if (argv[i] == name) return argv[i + 1];
+    return {};
 }
 static bool has_arg(int argc, char** argv, const std::string& name) {
     for (int i = 1; i < argc; ++i) if (argv[i] == name) return true;
@@ -198,8 +206,9 @@ static int cmd_select_all(int argc, char** argv) {
     const std::string dirp = arg_after(argc, argv, "--directory");
     std::unique_ptr<srdir::Directory> dirp_ptr;
     if (!dirp.empty()) dirp_ptr = std::make_unique<srdir::Directory>(dirp, srdir::Config{});
+    const bool compact = has_arg(argc, argv, "--compact-selection");
     const superbandfull::SelectSummary s =
-        superbandfull::select_all(raw, cols, plan, outdir, dirp_ptr.get());
+        superbandfull::select_all(raw, cols, plan, outdir, dirp_ptr.get(), compact);
     std::string j;
     j += "{\n  \"n\":" + std::to_string(s.n) + ", \"m\":" + std::to_string(s.m) +
          ", \"k\":" + std::to_string(s.k) + ", \"descriptors\":" + std::to_string(s.descriptors) +
@@ -207,6 +216,7 @@ static int cmd_select_all(int argc, char** argv) {
          ", \"bands\":" + std::to_string(s.bands) +
          ", \"selected_type_records\":" + std::to_string(s.selected_type_records) +
          ", \"selection_file_bytes\":" + std::to_string(s.selection_file_bytes) +
+         ", \"compact_selection\":" + std::string(s.compact_selection ? "true" : "false") +
          ", \"census_descriptors\":" + std::to_string(s.census_desc) +
          ", \"census_rows\":" + std::to_string(s.census_rows) +
          ", \"scan_s\":" + std::to_string(s.scan_s) +
@@ -218,11 +228,219 @@ static int cmd_select_all(int argc, char** argv) {
         write_all(fd, j.data(), j.size()); ::close(fd);
     }
     std::fprintf(stderr, "XSB_SELECT_ALL bands=%" PRIu64 " n=%" PRIu64 " descriptors=%" PRIu64
-        " type_records=%" PRIu64 " selection_bytes=%" PRIu64 " scan_s=%.6f finalize_s=%.6f\n",
+        " type_records=%" PRIu64 " selection_bytes=%" PRIu64 " compact=%d"
+        " scan_s=%.6f finalize_s=%.6f\n",
         s.bands, s.n, s.descriptors, s.selected_type_records, s.selection_file_bytes,
-        s.scan_s, s.finalize_s);
+        int(s.compact_selection), s.scan_s, s.finalize_s);
     return 0;
 }
+
+static int cmd_convert_selection(int argc, char** argv) {
+    std::vector<std::string> pos;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--compact" || a == "--raw") continue;
+        pos.push_back(a);
+    }
+    if (pos.size() != 2) {
+        std::fprintf(stderr, "convert-selection IN OUT [--compact]\n");
+        return 2;
+    }
+    const bool compact = has_arg(argc, argv, "--compact");
+    const superband::SelectionInput in = superband::load_selection_file(pos[0]);
+    if (compact) superband::save_selection_file_compact(pos[1], in);
+    else superband::save_selection_file(pos[1], in);
+    struct stat st {};
+    superband::require(::stat(pos[1].c_str(), &st) == 0, "stat converted selection");
+    std::fprintf(stderr, "XSB_CONVERT_SELECTION types=%zu compact=%d out_bytes=%" PRIu64 "\n",
+                 in.types.size(), int(compact), U(st.st_size));
+    return 0;
+}
+
+#ifdef PFP_RANK_METADATA_CACHE
+static rankcache::Config full_rank_cache_config(int argc, char** argv) {
+    rankcache::Config cfg;
+    if (const char* c = std::getenv("PFP_RANK_CACHE_PAGES"))
+        cfg.cache_pages = std::strtoull(c, nullptr, 10);
+    if (const char* c = std::getenv("PFP_RANK_CACHE_CREDIT")) {
+        cfg.credit_set = true;
+        cfg.credit_bytes = std::strtoull(c, nullptr, 10);
+    }
+    if (const char* c = std::getenv("PFP_RANK_CACHE_VERIFY"))
+        cfg.verify_digest = std::strcmp(c, "1") == 0;
+    if (const char* c = std::getenv("PFP_RANK_CACHE_CAP"))
+        cfg.max_bytes = std::strtoull(c, nullptr, 10);
+    if (has_arg(argc, argv, "--cache-pages"))
+        cfg.cache_pages = std::strtoull(arg_ref(argc, argv, "--cache-pages").c_str(), nullptr, 10);
+    if (has_arg(argc, argv, "--shared-cache-pages")) {
+        cfg.shared_mode = true;
+        cfg.cache_pages = std::strtoull(arg_ref(argc, argv, "--shared-cache-pages").c_str(),
+                                        nullptr, 10);
+    }
+    if (has_arg(argc, argv, "--credit")) {
+        cfg.credit_set = true;
+        cfg.credit_bytes = std::strtoull(arg_ref(argc, argv, "--credit").c_str(), nullptr, 10);
+    }
+    if (has_arg(argc, argv, "--max-cache-bytes"))
+        cfg.max_bytes = std::strtoull(arg_ref(argc, argv, "--max-cache-bytes").c_str(), nullptr, 10);
+    if (has_arg(argc, argv, "--verify-cache")) cfg.verify_digest = true;
+    return cfg;
+}
+
+static int cmd_build_rank_cache_from_selection(int argc, char** argv) {
+    std::vector<std::string> pos;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--verify-cache") continue;
+        if (a == "--cache-pages" || a == "--shared-cache-pages" || a == "--credit" ||
+            a == "--max-cache-bytes") { ++i; continue; }
+        if (a.rfind("--", 0) == 0) {
+            std::fprintf(stderr, "build-rank-cache-from-selection unknown flag %s\n", a.c_str());
+            return 2;
+        }
+        pos.push_back(a);
+    }
+    if (pos.size() < 4) {
+        std::fprintf(stderr, "build-rank-cache-from-selection RAW COLS OUT SEL0 [SEL1 ...]\n");
+        return 2;
+    }
+    const std::string raw = pos[0], cols = pos[1], out_path = pos[2];
+    const rankcache::Config cfg = full_rank_cache_config(argc, argv);
+    const double t0 = now_s();
+    superband::SelectionStream first(pos[3]);
+    const superband::Manifest& fm = first.header.mf;
+    const U n = fm.n, m = fm.m, k = fm.k, term = fm.terminal_type;
+    superband::require(n > 0 && m > 0 && k > 0 && term < k, "cache selection geometry");
+    auto view = superband::SuperbandView::open_columns(raw, cols, rawview::Stop{nullptr, 0});
+    superband::require(view->n == n && view->m == m && view->k == k,
+                       "cache selection geometry disagrees with columns");
+    view->terminal_type = term;
+    std::vector<U> head(size_t(k), 0), freq(size_t(k), 0);
+    auto ingest = [&](superband::SelectionStream& st) {
+        U tp = 0;
+        superband::TypeSel t;
+        while (st.next(t)) {
+            superband::require(t.id < k && t.freq > 0 && t.head >= 1 &&
+                               t.head + t.freq - 1 <= m, "cache selection type extent");
+            const size_t id = size_t(t.id);
+            if (!head[id]) { head[id] = t.head; freq[id] = t.freq; }
+            else superband::require(head[id] == t.head && freq[id] == t.freq,
+                                    "cache selection inconsistent type head/freq");
+            ++tp;
+        }
+        superband::require(tp == st.type_count(), "cache selection type count");
+        st.finish();
+    };
+    ingest(first);
+    for (size_t si = 4; si < pos.size(); ++si) {
+        superband::SelectionStream st(pos[si]);
+        const auto& mf = st.header.mf;
+        superband::require(mf.n == n && mf.m == m && mf.k == k &&
+                           mf.terminal_type == term,
+                           "cache selection geometry differs across selections");
+        ingest(st);
+    }
+    std::vector<superband::TypeSel> merged;
+    for (U id = 0; id < k; ++id) {
+        if (!head[size_t(id)]) continue;
+        superband::TypeSel t;
+        t.id = id; t.head = head[size_t(id)]; t.freq = freq[size_t(id)];
+        merged.push_back(t);
+    }
+    head.clear(); head.shrink_to_fit();
+    freq.clear(); freq.shrink_to_fit();
+    const double t_sel = now_s();
+    std::vector<rankcache::Record> recs;
+    std::vector<rankcache::Group> groups;
+    U lce_calls = 0, lce_bytes = 0;
+    view->compute_rank_closure(merged, recs, groups, lce_calls, lce_bytes);
+    const double t_closure = now_s();
+    const rankcache::BuildStats bs = rankcache::build(out_path, n, m, k, term,
+                                                      recs, groups, cfg);
+    const double t_end = now_s();
+    std::fprintf(stderr,
+        "SUPERBAND_RANK_CACHE_BUILD records=%" PRIu64 " groups=%" PRIu64
+        " rmq_values=%" PRIu64 " file_bytes=%" PRIu64 " record_pages=%" PRIu64
+        " group_pages=%" PRIu64 " group_payload_bytes=%" PRIu64
+        " field_bytes=%" PRIu64 " index_stride=%" PRIu64
+        " index_field_bytes=%" PRIu64 " record_index_entries=%" PRIu64
+        " group_index_entries=%" PRIu64 " index_bytes=%" PRIu64
+        " digest=%" PRIu64 " n=%" PRIu64 " m=%" PRIu64 " k=%" PRIu64
+        " terminal_type=%" PRIu64 " selections=%zu union_types=%zu"
+        " raw_lce_calls=%" PRIu64 " raw_lce_bytes=%" PRIu64
+        " selection_s=%.6f closure_s=%.6f write_s=%.6f total_s=%.6f\n",
+        bs.records, bs.groups, bs.rmq_values, bs.file_bytes, bs.record_pages,
+        bs.group_pages, bs.group_payload_bytes, bs.field_bytes, bs.index_stride,
+        bs.index_field_bytes, bs.record_index_entries, bs.group_index_entries,
+        bs.index_bytes, bs.digest, bs.n, bs.m, bs.k, bs.terminal_type,
+        pos.size() - 3, merged.size(), lce_calls, lce_bytes,
+        t_sel - t0, t_closure - t_sel, t_end - t_closure, t_end - t0);
+    if (cfg.verify_digest) {
+        rankcache::Config vcfg = cfg;
+        vcfg.verify_digest = false;
+        rankcache::Reader vr(out_path, vcfg);
+        vr.verify_all();
+        const auto& h = vr.header();
+        std::fprintf(stderr,
+            "SUPERBAND_RANK_CACHE_VERIFY_PASS records=%" PRIu64 " groups=%" PRIu64
+            " file_bytes=%" PRIu64 " field_bytes=%" PRIu64
+            " record_pages=%" PRIu64 " group_pages=%" PRIu64
+            " index_stride=%" PRIu64 " record_index_entries=%" PRIu64
+            " group_index_entries=%" PRIu64 " index_bytes=%" PRIu64
+            " page_loads=%" PRIu64 " page_bytes=%" PRIu64 " digest=%" PRIu64 "\n",
+            h.records, h.groups, vr.file_bytes(), h.field_bytes, h.record_pages,
+            h.group_pages, h.index_stride, h.record_index_entries,
+            h.group_index_entries, vr.index_bytes(), vr.page_loads(),
+            vr.page_bytes_read(), h.digest);
+    }
+    return 0;
+}
+
+static int cmd_shared_rank_probe(int argc, char** argv) {
+    std::vector<std::string> pos;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--shared-cache-pages" || a == "--cache-pages" || a == "--credit" ||
+            a == "--max-cache-bytes") { ++i; continue; }
+        pos.push_back(a);
+    }
+    if (pos.size() < 4) {
+        std::fprintf(stderr, "shared-rank-probe RAW COLS CACHE SEL0 [SEL1 ...]\n");
+        return 2;
+    }
+    const std::string raw = pos[0], cols = pos[1], cache_path = pos[2];
+    rankcache::Config cfg = full_rank_cache_config(argc, argv);
+    if (!cfg.shared_mode) cfg.shared_mode = true;
+    rankcache::Reader rc(cache_path, cfg);
+    const double t0 = now_s();
+    const U pl0 = rc.page_loads(), pb0 = rc.page_bytes_read();
+    U hits = 0, misses = 0, records_cached = 0, records_computed = 0, groups_cached = 0;
+    double view_s = 0, rank_s = 0;
+    for (size_t si = 3; si < pos.size(); ++si) {
+        const superband::SelectionInput sel = superband::load_selection_file(pos[si]);
+        const superband::SuperbandView v(raw, cols, sel, rawview::Stop{nullptr, 0},
+                                         nullptr, nullptr, false, true, &rc);
+        view_s += v.open_s + v.edge_s + v.boundary_s + v.rank_s;
+        rank_s += v.rank_s;
+        hits += v.rank_cache_hits; misses += v.rank_cache_misses;
+        records_cached += v.rank_cache_records_cached;
+        records_computed += v.rank_cache_records_computed;
+        groups_cached += v.rank_cache_groups_cached;
+    }
+    const double t_end = now_s();
+    std::fprintf(stderr,
+        "PFP_SUPERBAND_SHARED_PROBE bands=%zu entries=%" PRIu64 " records=%" PRIu64
+        " groups=%" PRIu64 " cache_pages=%" PRIu64 " page_loads=%" PRIu64
+        " page_bytes=%" PRIu64 " hits=%" PRIu64 " misses=%" PRIu64
+        " records_cached=%" PRIu64 " records_computed=%" PRIu64
+        " groups_cached=%" PRIu64 " view_s=%.6f rank_s=%.6f total_s=%.6f\n",
+        pos.size() - 3, rc.header().record_index_entries + rc.header().group_index_entries,
+        rc.header().records, rc.header().groups, cfg.cache_pages,
+        rc.page_loads() - pl0, rc.page_bytes_read() - pb0, hits, misses,
+        records_cached, records_computed, groups_cached, view_s, rank_s, t_end - t0);
+    return 0;
+}
+#endif
 
 // ---- N-way group stitch ---------------------------------------------------
 
@@ -913,6 +1131,15 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "lexical_superband_full_lab refused: runtime gate PFP_SHAPE_RADIX_DIRECTORY=1 required\n");
         return 75;
     }
+#ifdef PFP_RANK_METADATA_CACHE
+    {
+        const char* rg = std::getenv("PFP_RANK_METADATA_CACHE");
+        if (!rg || std::strcmp(rg, "1") != 0) {
+            std::fprintf(stderr, "lexical_superband_full_lab refused: runtime gate PFP_RANK_METADATA_CACHE=1 required\n");
+            return 75;
+        }
+    }
+#endif
     if (argc < 2) {
         std::fprintf(stderr, "usage: lexical_superband_full_lab plan|select-all|stitch-groups ...\n");
         return 2;
@@ -921,6 +1148,12 @@ int main(int argc, char** argv) {
     try {
         if (cmd == "plan") return cmd_plan(argc - 1, argv + 1);
         if (cmd == "select-all") return cmd_select_all(argc - 1, argv + 1);
+        if (cmd == "convert-selection") return cmd_convert_selection(argc - 1, argv + 1);
+#ifdef PFP_RANK_METADATA_CACHE
+        if (cmd == "build-rank-cache-from-selection")
+            return cmd_build_rank_cache_from_selection(argc - 1, argv + 1);
+        if (cmd == "shared-rank-probe") return cmd_shared_rank_probe(argc - 1, argv + 1);
+#endif
         if (cmd == "stitch-groups") return cmd_stitch_groups(argc - 1, argv + 1);
         std::fprintf(stderr, "unknown command %s\n", cmd.c_str());
         return 2;

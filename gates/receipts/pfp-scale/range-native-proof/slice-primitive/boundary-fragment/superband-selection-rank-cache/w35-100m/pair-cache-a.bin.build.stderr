@@ -1,0 +1,1 @@
+SUPERBAND_RANK_CACHE_BUILD records=885706 groups=292341 rmq_values=613310 file_bytes=28606464 record_pages=2613 group_pages=875 group_payload_bytes=7130696 field_bytes=4 digest=1305984822250614209 n=100000503 m=3170531 k=2689467 terminal_type=901698 intervals=1 union_types=292341 raw_lce_calls=609976 raw_lce_bytes=14989896 closure_s=2.267523 write_s=0.167293 total_s=2.434816

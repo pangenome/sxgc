@@ -31,12 +31,15 @@
 #include <algorithm>
 #include <cerrno>
 #include <cinttypes>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <list>
 #include <stdexcept>
+#include <unordered_map>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -59,7 +62,10 @@ constexpr U PAGE_KIND_RECORD = 1;
 constexpr U PAGE_KIND_GROUP = 2;
 constexpr U MAX_CACHE_PAGES = 64;
 constexpr U DEFAULT_CACHE_PAGES = 8;
+constexpr U MAX_SHARED_CACHE_PAGES = 32768;
 constexpr U RECORD_FIELDS = 6; // rank, ordinal, position, successor, type_id, plcp
+constexpr U INDEX_BASE = HEADER_STRUCT_BYTES;
+constexpr U INDEX_AVAIL = HEADER_BYTES - INDEX_BASE;
 
 struct CacheHeader {
     char magic[8];
@@ -68,9 +74,19 @@ struct CacheHeader {
     U groups, group_payload_bytes, group_pages;
     U n, m, k, terminal_type;
     U digest, checksum;
+    // Sparse page index laid out in the header region after INDEX_BASE:
+    // record samples store the first rank of every index_stride-th record page;
+    // group samples store (first type_id, payload offset) of the first group
+    // entry starting at or after every index_stride-th group page.  Zero
+    // index_stride marks a legacy cache with no index (streaming fallback).
+    U index_stride;
+    U record_index_entries, group_index_entries;
+    U record_index_offset, group_index_offset;
+    U index_field_bytes;
     U reserved[8];
 };
 static_assert(sizeof(CacheHeader) <= HEADER_STRUCT_BYTES, "rank cache header layout");
+static_assert(offsetof(CacheHeader, checksum) == 128, "rank cache header checksum offset");
 
 struct PageHeader {
     char magic[8];
@@ -114,10 +130,12 @@ struct Config {
     bool credit_set = false;
     bool verify_digest = false;
     U max_bytes = 0;
+    bool shared_mode = false; // opt-in in-process shared reader window
 };
 
 inline void validate_config(const Config& c) {
-    need(c.cache_pages >= 1 && c.cache_pages <= MAX_CACHE_PAGES,
+    const U max_pages = c.shared_mode ? MAX_SHARED_CACHE_PAGES : MAX_CACHE_PAGES;
+    need(c.cache_pages >= 1 && c.cache_pages <= max_pages,
          "invalid_control", "cache_pages");
     if (c.credit_set)
         need(U(c.cache_pages) * PAGE_BYTES <= c.credit_bytes,
@@ -131,6 +149,9 @@ struct BuildStats {
     U groups = 0, group_payload_bytes = 0, group_pages = 0;
     U rmq_values = 0, digest = 0;
     U n = 0, m = 0, k = 0, terminal_type = 0;
+    U index_stride = 0, index_field_bytes = 0;
+    U record_index_entries = 0, group_index_entries = 0;
+    U index_bytes = 0;
 };
 
 struct ReaderStats {
@@ -166,6 +187,9 @@ inline U decode_field(const uint8_t* src, U field_bytes) {
 }
 inline U plcp_sentinel(U field_bytes) {
     return field_bytes == 4 ? U(0xffffffffu) : UINT64_MAX;
+}
+inline U index_sentinel(U ifb) {
+    return ifb == 4 ? U(0xffffffffu) : UINT64_MAX;
 }
 
 inline void pread_exact(int fd, void* buf, size_t n, U off, const char* what) {
@@ -245,8 +269,13 @@ public:
         const U total_pages = hdr_.record_pages + hdr_.group_pages;
         need(Big(total_pages) * Big(PAGE_BYTES) + Big(HEADER_BYTES) == Big(file_bytes_),
              "cache_extent", "file size");
+        load_index();
         cache_slots_.assign(size_t(cfg_.cache_pages), CacheSlot{});
         cache_storage_.assign(size_t(cfg_.cache_pages) * PAGE_BYTES, 0);
+        if (cfg_.cache_pages > MAX_CACHE_PAGES) {
+            use_lru_map_ = true;
+            lru_it_.reserve(size_t(cfg_.cache_pages) * 2 + 1);
+        }
         if (cfg_.verify_digest) verify_all();
     }
     ~Reader() { if (fd_ >= 0) ::close(fd_); }
@@ -260,6 +289,10 @@ public:
     U page_bytes_read() const { return page_bytes_; }
     U field_bytes() const { return hdr_.field_bytes; }
     U record_bytes() const { return hdr_.record_bytes; }
+    bool has_sparse_index() const { return has_index_; }
+    const std::vector<U>& record_index() const { return record_index_; }
+    U index_stride() const { return hdr_.index_stride; }
+    U index_bytes() const { return index_bytes_; }
     void reset_counters() { page_loads_ = page_bytes_ = 0; }
 
     void require_geometry(U n, U m, U k, U terminal_type) const {
@@ -274,20 +307,72 @@ public:
         return ph;
     }
 
-    const uint8_t* page(U index, U expected_kind) {
-        need(index < hdr_.record_pages + hdr_.group_pages, "page_extent");
-        for (size_t i = 0; i < cache_slots_.size(); ++i) {
-            if (cache_slots_[i].valid && cache_slots_[i].index == index) {
-                cache_slots_[i].clock = ++clock_;
-                return cache_storage_.data() + i * PAGE_BYTES;
+    void load_index() {
+        const bool any = hdr_.index_stride || hdr_.record_index_entries ||
+                         hdr_.group_index_entries || hdr_.record_index_offset ||
+                         hdr_.group_index_offset || hdr_.index_field_bytes;
+        if (!any) { has_index_ = false; index_bytes_ = 0; return; }
+        need(hdr_.index_stride >= 1 &&
+             (hdr_.index_stride & (hdr_.index_stride - 1)) == 0,
+             "header_index", "index_stride");
+        need(hdr_.index_field_bytes == 4 || hdr_.index_field_bytes == 8,
+             "header_index", "index_field_bytes");
+        need(hdr_.record_index_entries == divup(hdr_.record_pages, hdr_.index_stride),
+             "header_index", "record_index_entries");
+        need(hdr_.group_index_entries == divup(hdr_.group_pages, hdr_.index_stride),
+             "header_index", "group_index_entries");
+        const U ifb = hdr_.index_field_bytes;
+        const U rec_bytes = hdr_.record_index_entries * ifb;
+        const U grp_bytes = hdr_.group_index_entries * 2 * ifb;
+        const U rec_off = hdr_.record_index_offset, grp_off = hdr_.group_index_offset;
+        need(rec_off >= INDEX_BASE && rec_off % 8 == 0 && rec_off + rec_bytes <= HEADER_BYTES,
+             "header_index", "record_index_extent");
+        need(grp_off >= INDEX_BASE && grp_off % 8 == 0 && grp_off + grp_bytes <= HEADER_BYTES,
+             "header_index", "group_index_extent");
+        need(rec_off + rec_bytes <= grp_off || grp_off + grp_bytes <= rec_off,
+             "header_index", "index_overlap");
+        index_bytes_ = std::max(rec_off + rec_bytes, grp_off + grp_bytes) - INDEX_BASE;
+        record_index_.assign(size_t(hdr_.record_index_entries), 0);
+        // Index bytes are covered by the header checksum; decode them from the
+        // already-checksummed header region copy.
+        U prev = 0;
+        for (U i = 0; i < hdr_.record_index_entries; ++i) {
+            const U v = decode_field(header_region_.data() + rec_off + i * ifb, ifb);
+            need(v >= 1 && v <= hdr_.m, "index_corrupt", "record_rank_extent");
+            need(i == 0 || v > prev, "index_corrupt", "record_rank_order");
+            record_index_[size_t(i)] = v;
+            prev = v;
+        }
+        group_index_type_.assign(size_t(hdr_.group_index_entries), 0);
+        group_index_off_.assign(size_t(hdr_.group_index_entries), 0);
+        const U sentinel = index_sentinel(ifb);
+        bool seen_sentinel = false;
+        U prev_type = 0, prev_off = 0;
+        for (U i = 0; i < hdr_.group_index_entries; ++i) {
+            const U base = grp_off + i * 2 * ifb;
+            const U t = decode_field(header_region_.data() + base, ifb);
+            const U o = decode_field(header_region_.data() + base + ifb, ifb);
+            if (t == sentinel) {
+                need(o == sentinel, "index_corrupt", "group_sentinel_offset");
+                seen_sentinel = true;
+                group_index_type_[size_t(i)] = sentinel;
+                group_index_off_[size_t(i)] = sentinel;
+                continue;
             }
+            need(!seen_sentinel, "index_corrupt", "group_sentinel_order");
+            need(t < hdr_.k, "index_corrupt", "group_type_extent");
+            need(o < hdr_.group_payload_bytes, "index_corrupt", "group_offset_extent");
+            need(i == 0 || t >= prev_type, "index_corrupt", "group_type_order");
+            need(i == 0 || o >= prev_off, "index_corrupt", "group_offset_order");
+            if (i == 0) need(o == 0, "index_corrupt", "group_first_offset");
+            group_index_type_[size_t(i)] = t;
+            group_index_off_[size_t(i)] = o;
+            prev_type = t; prev_off = o;
         }
-        size_t slot = 0;
-        U best = UINT64_MAX;
-        for (size_t i = 0; i < cache_slots_.size(); ++i) {
-            if (!cache_slots_[i].valid) { slot = i; best = 0; break; }
-            if (cache_slots_[i].clock < best) { best = cache_slots_[i].clock; slot = i; }
-        }
+        has_index_ = true;
+    }
+
+    void load_page_into(size_t slot, U index, U expected_kind) {
         uint8_t* dst = cache_storage_.data() + slot * PAGE_BYTES;
         pread_exact(fd_, dst, PAGE_BYTES, HEADER_BYTES + index * PAGE_BYTES, "page_read");
         PageHeader ph{};
@@ -303,12 +388,52 @@ public:
             const U y = fnv1a(dst + PAGE_HEADER_BYTES, PAGE_PAYLOAD, x);
             need(y == ph.checksum, "page_checksum");
         }
+        ++page_loads_;
+        page_bytes_ += PAGE_BYTES;
+    }
+
+    const uint8_t* page(U index, U expected_kind) {
+        need(index < hdr_.record_pages + hdr_.group_pages, "page_extent");
+        if (use_lru_map_) {
+            auto it = lru_it_.find(index);
+            if (it != lru_it_.end()) {
+                const size_t slot = *it->second;
+                lru_.splice(lru_.begin(), lru_, it->second);
+                return cache_storage_.data() + slot * PAGE_BYTES;
+            }
+            size_t slot = 0;
+            if (lru_.size() < cache_slots_.size()) {
+                slot = lru_.size();
+            } else {
+                slot = lru_.back();
+                lru_it_.erase(cache_slots_[slot].index);
+                lru_.pop_back();
+            }
+            load_page_into(slot, index, expected_kind);
+            cache_slots_[slot].valid = true;
+            cache_slots_[slot].index = index;
+            cache_slots_[slot].clock = ++clock_;
+            lru_.push_front(slot);
+            lru_it_[index] = lru_.begin();
+            return cache_storage_.data() + slot * PAGE_BYTES;
+        }
+        for (size_t i = 0; i < cache_slots_.size(); ++i) {
+            if (cache_slots_[i].valid && cache_slots_[i].index == index) {
+                cache_slots_[i].clock = ++clock_;
+                return cache_storage_.data() + i * PAGE_BYTES;
+            }
+        }
+        size_t slot = 0;
+        U best = UINT64_MAX;
+        for (size_t i = 0; i < cache_slots_.size(); ++i) {
+            if (!cache_slots_[i].valid) { slot = i; best = 0; break; }
+            if (cache_slots_[i].clock < best) { best = cache_slots_[i].clock; slot = i; }
+        }
+        load_page_into(slot, index, expected_kind);
         cache_slots_[slot].valid = true;
         cache_slots_[slot].index = index;
         cache_slots_[slot].clock = ++clock_;
-        ++page_loads_;
-        page_bytes_ += PAGE_BYTES;
-        return dst;
+        return cache_storage_.data() + slot * PAGE_BYTES;
     }
 
     Record decode_record(const uint8_t* p) const {
@@ -349,6 +474,67 @@ public:
             }
         }
         need(idx == hdr_.records, "record_count");
+    }
+
+    // Sparse record lookup: read only record pages whose sampled first ranks
+    // bracket the requested sorted ranks.  Falls back to the full streaming
+    // scan for legacy caches without an index.  Every decoded record is
+    // validated exactly as in for_each_record.
+    void lookup_records(const std::vector<U>& sorted_ranks,
+                        std::vector<Record>& out, std::vector<char>& found) {
+        const size_t n = sorted_ranks.size();
+        out.assign(n, Record{});
+        found.assign(n, 0);
+        if (!n) return;
+        if (!has_index_) {
+            size_t ri = 0;
+            for_each_record([&](const Record& r, U) {
+                while (ri < n && sorted_ranks[ri] < r.rank) ++ri;
+                if (ri < n && sorted_ranks[ri] == r.rank) {
+                    out[ri] = r; found[ri] = 1; ++ri;
+                }
+            });
+            return;
+        }
+        const U fb = hdr_.field_bytes, rb = hdr_.record_bytes;
+        size_t ri = 0;
+        while (ri < n && sorted_ranks[ri] < record_index_.front()) ++ri;
+        while (ri < n) {
+            const U r = sorted_ranks[ri];
+            if (r > hdr_.m) { ++ri; continue; }
+            const auto it = std::upper_bound(record_index_.begin(), record_index_.end(), r);
+            need(it != record_index_.begin(), "index_corrupt", "record_lookup_rank");
+            const size_t b = size_t(it - record_index_.begin() - 1);
+            const U page_begin = U(b) * hdr_.index_stride;
+            const U page_end = std::min<U>(hdr_.record_pages,
+                                           page_begin + hdr_.index_stride);
+            const U block_limit = (b + 1 < record_index_.size())
+                ? record_index_[b + 1] : (hdr_.m + 1);
+            for (U p = page_begin; p < page_end; ++p) {
+                if (ri >= n || sorted_ranks[ri] >= block_limit) break;
+                const uint8_t* pg = page(p, PAGE_KIND_RECORD);
+                const PageHeader ph = page_header(pg);
+                const U base = p * records_per_page_;
+                const U cnt = std::min<U>(records_per_page_, hdr_.records - base);
+                need(ph.payload_bytes == cnt * rb, "page_payload_bytes");
+                U prev_rank = 0;
+                for (U i = 0; i < cnt; ++i) {
+                    const Record rec = decode_record(pg + PAGE_HEADER_BYTES + i * rb);
+                    need(rec.rank >= 1 && rec.rank <= hdr_.m, "record_rank_extent");
+                    need(i == 0 || rec.rank > prev_rank, "record_order");
+                    need(rec.type_id < hdr_.k, "record_type_extent");
+                    need(rec.ordinal < hdr_.m, "record_ordinal_extent");
+                    need(rec.position < hdr_.n || (hdr_.n == 0), "record_position_extent");
+                    need(rec.successor <= hdr_.m, "record_successor_extent");
+                    prev_rank = rec.rank;
+                    while (ri < n && sorted_ranks[ri] < rec.rank) ++ri;
+                    if (ri < n && sorted_ranks[ri] == rec.rank) {
+                        out[ri] = rec; found[ri] = 1; ++ri;
+                    }
+                }
+            }
+            while (ri < n && sorted_ranks[ri] < block_limit) ++ri;
+        }
     }
 
     // Sequential byte cursor over group payload pages; used to decode
@@ -435,6 +621,102 @@ public:
         (void)rmq_values;
     }
 
+    // Sparse group lookup by ascending type id through the header page index.
+    // Only blocks whose sampled type range intersects the requested types are
+    // decoded; each decoded group is validated exactly like for_each_group.
+    struct PayloadCursor {
+        Reader* r = nullptr;
+        U off = 0;
+        void read(void* out, U n) {
+            uint8_t* o = static_cast<uint8_t*>(out);
+            U at = 0;
+            while (at < n) {
+                const U abs = off + at;
+                const U pg_i = abs / PAGE_PAYLOAD;
+                const U in = abs % PAGE_PAYLOAD;
+                need(pg_i < r->hdr_.group_pages, "group_stream_extent");
+                const uint8_t* pg = r->page(r->hdr_.record_pages + pg_i, PAGE_KIND_GROUP);
+                const PageHeader ph = Reader::page_header(pg);
+                const U base = pg_i * PAGE_PAYLOAD;
+                const U want = std::min<U>(PAGE_PAYLOAD, r->hdr_.group_payload_bytes - base);
+                need(ph.payload_bytes == want, "page_payload_bytes");
+                const U take = std::min<U>(n - at, want - in);
+                need(take > 0, "group_stream_extent");
+                std::memcpy(o + at, pg + PAGE_HEADER_BYTES + in, size_t(take));
+                at += take;
+            }
+            off += n;
+        }
+        U read_field() {
+            const U fb = r->hdr_.field_bytes;
+            uint8_t b[8] = {0};
+            read(b, fb);
+            return decode_field(b, fb);
+        }
+    };
+
+    template <class F>
+    void for_each_group_for_types(const std::vector<U>& sorted_types, F&& fn) {
+        if (sorted_types.empty()) return;
+        if (!has_index_) {
+            size_t ti = 0;
+            for_each_group([&](const Group& g, U) {
+                while (ti < sorted_types.size() && sorted_types[ti] < g.type_id) ++ti;
+                if (ti < sorted_types.size() && sorted_types[ti] == g.type_id) {
+                    fn(g); ++ti;
+                }
+            });
+            return;
+        }
+        const U ifb = hdr_.index_field_bytes, fb = hdr_.field_bytes;
+        const U sentinel = index_sentinel(ifb);
+        size_t ti = 0;
+        for (size_t b = 0; b < group_index_type_.size() && ti < sorted_types.size(); ++b) {
+            const U tb = group_index_type_[b];
+            if (tb == sentinel) break;
+            const bool have_next = (b + 1 < group_index_type_.size() &&
+                                    group_index_type_[b + 1] != sentinel);
+            const U tnext = have_next ? group_index_type_[b + 1] : hdr_.k;
+            while (ti < sorted_types.size() && sorted_types[ti] < tb) ++ti;
+            if (ti >= sorted_types.size()) break;
+            if (sorted_types[ti] >= tnext) continue;
+            const U ostart = group_index_off_[b];
+            const U onext = have_next ? group_index_off_[b + 1] : hdr_.group_payload_bytes;
+            if (!(ostart < onext)) continue;
+            PayloadCursor cur;
+            cur.r = this; cur.off = ostart;
+            U prev_type = 0, prev_head = 0;
+            bool first = true;
+            while (cur.off < onext) {
+                Group g;
+                g.type_id = cur.read_field();
+                g.head = cur.read_field();
+                g.freq = cur.read_field();
+                g.base = cur.read_field();
+                need(g.type_id < hdr_.k, "group_type_extent");
+                need(g.freq > 0 && g.head >= 1 && g.head + g.freq - 1 <= hdr_.m,
+                     "group_rank_extent");
+                need(g.base == next_pow2(g.freq), "group_base");
+                if (first) {
+                    need(g.type_id == tb, "index_corrupt", "group_first_type");
+                } else {
+                    need(g.type_id > prev_type, "group_order");
+                    need(g.head > prev_head, "group_head_order");
+                }
+                need(g.base <= hdr_.group_payload_bytes / (2 * fb), "group_tree_extent");
+                g.tree.assign(size_t(2 * g.base), 0);
+                for (U j = 0; j < 2 * g.base; ++j) g.tree[size_t(j)] = cur.read_field();
+                need(valid_tree(g, hdr_.n, fb), "group_rmq_corrupt");
+                prev_type = g.type_id; prev_head = g.head; first = false;
+                while (ti < sorted_types.size() && sorted_types[ti] < g.type_id) ++ti;
+                if (ti < sorted_types.size() && sorted_types[ti] == g.type_id) {
+                    fn(g); ++ti;
+                }
+                if (ti >= sorted_types.size() || sorted_types[ti] >= tnext) break;
+            }
+        }
+    }
+
     // Full verification: digest over all data pages plus structural checks.
     void verify_all() {
         U dg = 1469598103934665603ull;
@@ -461,6 +743,13 @@ private:
     U clock_ = 0;
     U records_per_page_ = 0;
     U page_loads_ = 0, page_bytes_ = 0;
+    bool has_index_ = false;
+    U index_bytes_ = 0;
+    std::vector<U> record_index_;
+    std::vector<U> group_index_type_, group_index_off_;
+    bool use_lru_map_ = false;
+    std::list<size_t> lru_;
+    std::unordered_map<U, std::list<size_t>::iterator> lru_it_;
 };
 
 // ---- deterministic builder -------------------------------------------------
@@ -508,6 +797,8 @@ public:
             prev_rank = r.rank;
         }
         U group_payload = 0, rmq_values = 0, prev_type = 0, prev_head = 0;
+        std::vector<U> group_starts;
+        group_starts.reserve(groups.size());
         for (size_t i = 0; i < groups.size(); ++i) {
             const Group& g = groups[i];
             need(g.type_id < k, "build_group_type");
@@ -516,6 +807,7 @@ public:
             need(i == 0 || g.type_id > prev_type, "build_group_order");
             need(i == 0 || g.head > prev_head, "build_group_head_order");
             need(valid_tree(g, n, fb), "build_group_rmq");
+            group_starts.push_back(group_payload);
             group_payload += (4 + 2 * g.base) * fb;
             rmq_values += 2 * g.base;
             prev_type = g.type_id;
@@ -572,6 +864,23 @@ public:
             write_page(page_index++, PAGE_KIND_GROUP, page, used);
         }
         need(page_index == total_pages, "build_page_total");
+        // ---- sparse page index (in the header region) ----
+        const U ifb = (m < 0xffffffffull && k < 0xffffffffull &&
+                       group_payload < 0xffffffffull) ? 4 : 8;
+        const U isent = index_sentinel(ifb);
+        U stride = 1, rec_entries = 0, grp_entries = 0;
+        U rec_bytes = 0, grp_off = 0, grp_bytes = 0, index_bytes = 0;
+        for (;;) {
+            rec_entries = divup(record_pages, stride);
+            grp_entries = divup(group_pages, stride);
+            rec_bytes = rec_entries * ifb;
+            grp_off = ((INDEX_BASE + rec_bytes) + 7) / 8 * 8;
+            grp_bytes = grp_entries * 2 * ifb;
+            index_bytes = (grp_off - INDEX_BASE) + grp_bytes;
+            if (index_bytes <= INDEX_AVAIL) break;
+            need(stride < (U(1) << 30), "index_extent");
+            stride <<= 1;
+        }
         // ---- header ----
         CacheHeader h{};
         std::memcpy(h.magic, CACHE_MAGIC, 8);
@@ -588,8 +897,34 @@ public:
         h.n = n; h.m = m; h.k = k; h.terminal_type = terminal_type;
         h.digest = digest_;
         h.checksum = 0;
+        h.index_stride = stride;
+        h.record_index_entries = rec_entries;
+        h.group_index_entries = grp_entries;
+        h.record_index_offset = INDEX_BASE;
+        h.group_index_offset = grp_off;
+        h.index_field_bytes = ifb;
         std::vector<uint8_t> hregion(HEADER_BYTES, 0);
         std::memcpy(hregion.data(), &h, sizeof(CacheHeader));
+        for (U b = 0; b < rec_entries; ++b) {
+            const U page0 = b * stride;
+            const U ri = page0 * rec_per_page;
+            need(ri < records.size(), "build_record_index");
+            encode_field(hregion.data() + INDEX_BASE + b * ifb, records[size_t(ri)].rank, ifb);
+        }
+        size_t gi = 0;
+        const U block_bytes = stride * PAGE_PAYLOAD;
+        for (U b = 0; b < grp_entries; ++b) {
+            const U block_start = b * block_bytes;
+            while (gi < groups.size() && group_starts[gi] < block_start) ++gi;
+            uint8_t* dst = hregion.data() + grp_off + b * 2 * ifb;
+            if (gi < groups.size()) {
+                encode_field(dst, groups[gi].type_id, ifb);
+                encode_field(dst + ifb, group_starts[gi], ifb);
+            } else {
+                encode_field(dst, isent, ifb);
+                encode_field(dst + ifb, isent, ifb);
+            }
+        }
         {
             CacheHeader c = h;
             c.checksum = 0;
@@ -617,6 +952,11 @@ public:
         s.rmq_values = rmq_values;
         s.digest = digest_;
         s.n = n; s.m = m; s.k = k; s.terminal_type = terminal_type;
+        s.index_stride = stride;
+        s.index_field_bytes = ifb;
+        s.record_index_entries = rec_entries;
+        s.group_index_entries = grp_entries;
+        s.index_bytes = index_bytes;
         return s;
     }
 
