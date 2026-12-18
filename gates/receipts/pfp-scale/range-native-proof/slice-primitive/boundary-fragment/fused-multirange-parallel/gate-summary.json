@@ -1,0 +1,208 @@
+{
+  "lane": "W43",
+  "base": "239d614d",
+  "prototype": "bounded intra-range job/tile parallelism for the carry-ordered fused multi-range scheduler",
+  "default_activation": "NO-GO",
+  "gates": {
+    "100m_k2_fresh_fused": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "plan_sha256": "e671401316e8ab79e8e87c9757d6a39aae99b4d8e52281c9c5aceebf218d450d",
+      "jobs": 146,
+      "order_calls": 146,
+      "order_desc": 95434516,
+      "expand_rows": 100000503,
+      "team": 16,
+      "lanes": 16,
+      "waves": 10,
+      "tiles": 62021,
+      "wall_s": 49.66,
+      "user_s": 208.9,
+      "sys_s": 6.76,
+      "cpu_s": 215.66,
+      "occupancy_pct": 434,
+      "maxrss_kib": 1068508,
+      "scan_s": 38.933,
+      "order_wall_s": 6.888,
+      "expand_wall_s": 32.042,
+      "sink_s": 31.812,
+      "boundary_probes": 2,
+      "boundary_descriptors": 1838835,
+      "boundary_s": 0.179579,
+      "open_seams": 0,
+      "fresh_seams": 1,
+      "artifact_parity": "byte-identical vs default and gated two-pass (17 files/arm); chi.0=chi.1=byte_identical",
+      "refusals": "boundary last/first mismatch both rc=1 named",
+      "w42_serialized_baseline": {
+        "wall_s": 209.132216,
+        "cpu_s": 237.22,
+        "occupancy_pct": 113,
+        "maxrss_kib": 412372
+      }
+    },
+    "100m_k2_open_fused": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "plan_sha256": "9952744047b644d718397f65e658c33b7eb1d505976f712bc0bb0dbf31d42a8b",
+      "target": 2000000,
+      "jobs": 59,
+      "order_calls": 59,
+      "order_desc": 95434516,
+      "expand_rows": 100000503,
+      "team": 16,
+      "lanes": 16,
+      "waves": 4,
+      "tiles": 61981,
+      "wall_s": 49.64,
+      "user_s": 195.02,
+      "sys_s": 7.71,
+      "cpu_s": 202.73,
+      "occupancy_pct": 408,
+      "maxrss_kib": 1740144,
+      "scan_s": 39.333,
+      "order_wall_s": 5.343,
+      "expand_wall_s": 33.986,
+      "sink_s": 33.793,
+      "boundary_probes": 2,
+      "boundary_descriptors": 3528779,
+      "boundary_s": 0.275753,
+      "open_seams": 1,
+      "fresh_seams": 0,
+      "local_runs": 38647522,
+      "closed_runs": 38647521,
+      "artifact_parity": "byte-identical fragments/chi/tail/carry/wires/index vs default open run",
+      "default_wall_s": 139.68
+    },
+    "100m_k2_default_twopass": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 141.09,
+      "cpu_s": 300.92,
+      "occupancy_pct": 213,
+      "maxrss_kib": 428636,
+      "order_calls": 292,
+      "order_desc": 190869032,
+      "expand_rows": 200001006
+    },
+    "100m_k2_gated_twopass": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 131.67,
+      "cpu_s": 282.2,
+      "occupancy_pct": 214,
+      "maxrss_kib": 450156,
+      "order_calls": 292,
+      "order_desc": 190869032,
+      "expand_rows": 100000503
+    },
+    "1g_k2_fused": {
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "size": 846903896,
+      "plan_sha256": "ef85f6e60e9f2d70dcb25b33c30228dd2f7a651a92bd7d753486a984cdd19d4e",
+      "jobs": 142,
+      "order_calls": 142,
+      "order_desc": 938179281,
+      "expand_rows": 1000000665,
+      "team": 16,
+      "lanes": 16,
+      "waves": 9,
+      "tiles": 602889,
+      "wall_s": 602.62,
+      "user_s": 2719.32,
+      "sys_s": 227.13,
+      "cpu_s": 2946.45,
+      "occupancy_pct": 488,
+      "maxrss_kib": 10722596,
+      "scan_s": 505.582,
+      "order_wall_s": 87.197,
+      "expand_wall_s": 418.302,
+      "sink_s": 412.602,
+      "boundary_descriptors": 18114529,
+      "boundary_s": 2.316204,
+      "open_seams": 0,
+      "fresh_seams": 1
+    },
+    "10g_plan_only": {
+      "plan_sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e",
+      "plan_bytes": 5926,
+      "jobs": 297,
+      "ranges": 64,
+      "target": 50000000,
+      "grant": 4294967296,
+      "wall_s": 167.37,
+      "cpu_s": 2979.65,
+      "occupancy_pct": 1780,
+      "maxrss_kib": 22323892,
+      "full_fused_run": "not feasible in this lane (>1h projected)"
+    },
+    "default_binary_100m_k16_ignore": {
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "size": 91598584,
+      "wall_s": 20.4,
+      "gated_lines": 0
+    },
+    "negative_boundary_refusals": {
+      "last": {
+        "rc": 1,
+        "message": "fused multi-range boundary last byte mismatch at range 0"
+      },
+      "first": {
+        "rc": 1,
+        "message": "fused multi-range boundary first byte mismatch at range 1"
+      }
+    },
+    "lean": {
+      "theorem": "PfpGridAlgebra.fused_tile_order",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "build": "passed"
+    }
+  },
+  "w43_measured_vs_w42": {
+    "wall_speedup_fresh_vs_w42_serialized": 4.21,
+    "cpu_ratio_fresh_vs_w42_serialized": 0.91,
+    "occupancy_pct_fresh": 434,
+    "occupancy_pct_w42_serialized": 113,
+    "wall_speedup_fresh_vs_default_twopass": 2.84,
+    "wall_speedup_fresh_vs_gated_twopass": 2.65,
+    "order_calls": "146 vs 292 (two-pass)",
+    "order_desc": "95,434,516 vs 190,869,032",
+    "expand_rows": "100,000,503 vs 200,001,006 (default) / 100,000,503 (gated two-pass)"
+  },
+  "w37_100g_projection": {
+    "work_sum_w41_row_derived_cpu_s": 347460.8,
+    "work_sum_parallel_optimistic_wires_run_s": 6557.5,
+    "work_sum_parallel_optimistic_total_s": 10192.6,
+    "work_sum_parallel_optimistic_budget_ratio": 1.54,
+    "measured_k2_per_row": {
+      "100m_range_wall_ns_per_row": 441.3,
+      "100m_sink_s_ns_per_row": 318.1,
+      "100m_scan_s_ns_per_row": 389.3,
+      "1g_range_wall_ns_per_row": 565.6,
+      "1g_sink_s_ns_per_row": 412.6,
+      "1g_scan_s_ns_per_row": 505.6
+    },
+    "projected_carry_ordered_wires_run_s": [
+      44134,
+      56560
+    ],
+    "projected_carry_ordered_sink_floor_s": [
+      31812,
+      41260
+    ],
+    "projected_carry_ordered_total_s": [
+      47770,
+      60195
+    ],
+    "projected_budget_ratio": [
+      7.2,
+      9.1
+    ],
+    "one_day_budget_s": 6606,
+    "one_day_reached": false,
+    "wall_caveat": "measured K2 is bounded by the per-range ordered row consumer (FragRowSink + LocalWiresSink) and the per-range chi-writer/context children; carry-ordered serial ranges serialize those single-writer services, so W43 wall scaling cannot reach the optimistic fully-parallel work-sum bound without overlapping or parallelizing the row sink/children."
+  }
+}

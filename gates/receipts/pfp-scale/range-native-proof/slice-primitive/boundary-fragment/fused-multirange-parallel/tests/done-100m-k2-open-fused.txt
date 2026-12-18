@@ -1,0 +1,1 @@
+RANGE_FRAG_DONE index=/tmp/w43/final3-100m-k2-open-fused/range-fragment/index bytes=91598584 sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c ranges=2 plan_sha256=9952744047b644d718397f65e658c33b7eb1d505976f712bc0bb0dbf31d42a8b

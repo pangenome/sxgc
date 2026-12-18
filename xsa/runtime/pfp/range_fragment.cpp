@@ -3992,6 +3992,13 @@ struct FusedOversizeEmit {
     SliceWork work;
     u64 expected_runs = 0;
     bool row_wires = false;
+    // W43 intra-range job/tile parallelism counters (zero for the W41 K=1
+    // serial path and for the serial fallback).
+    bool parallel = false;
+    u64 parallel_team = 0, parallel_waves = 0, parallel_tiles = 0;
+    double parallel_cat_wait_s = 0;
+    double parallel_scan_s = 0, parallel_order_wall_s = 0;
+    double parallel_expand_wall_s = 0, parallel_sink_s = 0;
 };
 
 template<class ReplaySink>
@@ -4003,6 +4010,15 @@ struct FusedRowWiresSink {
         wires.put(r);
     }
     void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+};
+
+// One bounded lane arena per intra-range worker.  Each wave places at most one
+// whole job in each lane arena (descriptor sum per lane <= that lane's
+// slot_cap), so the touched pages are bounded by the existing lane pool's
+// per-lane grant instead of a range's descriptor total.
+struct FusedArenaPool {
+    std::vector<finiteemit::Slot*> arena, sort_tmp;
+    u64 slots = 0;
 };
 
 static bool fused_oversize_range_supported(const finiteemit::Emit& emit, u64 slots,
@@ -4018,10 +4034,392 @@ static bool fused_oversize_range_supported(const finiteemit::Emit& emit, u64 slo
     return true;
 }
 
+// W43 bounded intra-range job/tile parallelism for the carry-ordered fused
+// multi-range scheduler.  Each wave places at most one whole job per lane arena
+// (each job's descriptors stay inside one lane's slot_cap grant), so a wave
+// costs at most one bounded arena slice per lane and never retains a range's
+// ordered slots.  The consecutive whole jobs of a wave are ordered once each
+// in parallel into their lane arenas, cut into equal-key-safe tiles by
+// Emit::plan_direct_tiles, and expanded once per tile on a bounded worker team
+// into per-worker bounded row packets.  The calling thread drains the packets
+// in lexical job/tile order into the replay sink and the row-derived
+// LocalWiresSink.  Completion order never reaches the sink, no rows/sideband
+// bytes are spooled, and range-to-range carry composition stays strictly
+// sequential in the caller.
+static constexpr u64 FUSED_TILE_PIPE_Q = 3, FUSED_TILE_PIPE_K = 2048, FUSED_TILE_MAX_SIDE = 9;
+
+struct FusedRowPipe {
+    struct Header { u64 tile = 0, size = 0; bool last = false; };
+    std::array<std::array<finiteemit::Row, FUSED_TILE_PIPE_K>, FUSED_TILE_PIPE_Q> data;
+    std::array<Header, FUSED_TILE_PIPE_Q> headers;
+    std::unique_ptr<std::array<std::array<u8, FUSED_TILE_PIPE_K * FUSED_TILE_MAX_SIDE>,
+                               FUSED_TILE_PIPE_Q>> side;
+    std::unique_ptr<std::array<std::array<u8, FUSED_TILE_PIPE_K>,
+                               FUSED_TILE_PIPE_Q>> side_len;
+    bool with_side = false;
+    std::mutex mu;
+    std::condition_variable cv;
+    u64 made = 0, used = 0, fill = 0, id = 0;
+    bool active = false, done = false;
+    rawview::Stop stop;
+    std::atomic<bool>* cancelled = nullptr;
+    double blocked = 0, sink_s = 0;
+    FusedRowPipe(rawview::Stop s, bool sideband_mode, std::atomic<bool>* cancel)
+        : with_side(sideband_mode), stop(s), cancelled(cancel) {
+        if (with_side) {
+            side = std::make_unique<std::array<std::array<u8, FUSED_TILE_PIPE_K * FUSED_TILE_MAX_SIDE>,
+                                               FUSED_TILE_PIPE_Q>>();
+            side_len = std::make_unique<std::array<std::array<u8, FUSED_TILE_PIPE_K>,
+                                                   FUSED_TILE_PIPE_Q>>();
+        }
+    }
+    bool is_cancelled() const {
+        return cancelled && cancelled->load(std::memory_order_relaxed);
+    }
+    void cancel_wait() const {
+        if (is_cancelled()) throw std::runtime_error("fused parallel cancelled");
+        stop.check();
+    }
+    void publish(bool last) {
+        check(fill && active, "empty fused tile packet");
+        std::lock_guard<std::mutex> lock(mu);
+        headers[made % FUSED_TILE_PIPE_Q] = Header{id, fill, last};
+        ++made;
+        fill = 0;
+        cv.notify_all();
+    }
+    void begin(u64 i) {
+        check(!active && !fill && !done, "overlapping fused tile writer");
+        active = true;
+        id = i;
+    }
+    void put(const finiteemit::Row& r, const u8* bytes, u64 len) {
+        check(active && len <= FUSED_TILE_MAX_SIDE, "fused row/side extent");
+        if (fill == FUSED_TILE_PIPE_K) publish(false);
+        if (!fill) {
+            std::unique_lock<std::mutex> lock(mu);
+            if (made - used == FUSED_TILE_PIPE_Q) {
+                const double t = now_s();
+                while (made - used == FUSED_TILE_PIPE_Q) {
+                    cancel_wait();
+                    cv.wait_for(lock, std::chrono::milliseconds(50));
+                }
+                blocked += now_s() - t;
+            }
+        }
+        if (with_side) {
+            (*side_len)[made % FUSED_TILE_PIPE_Q][fill] = u8(len);
+            if (len) std::memcpy(&(*side)[made % FUSED_TILE_PIPE_Q][fill * FUSED_TILE_MAX_SIDE],
+                                 bytes, len);
+        }
+        data[made % FUSED_TILE_PIPE_Q][fill++] = r;
+    }
+    void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+    void put_byte(unsigned) {}
+    void finish() { publish(true); active = false; }
+    void close() {
+        std::lock_guard<std::mutex> lock(mu);
+        check(!active && !fill, "incomplete fused tile");
+        done = true;
+        cv.notify_all();
+    }
+    void wake() {
+        std::lock_guard<std::mutex> lock(mu);
+        cv.notify_all();
+    }
+    template<class Out>
+    u64 drain(Out& out, u64 wanted, u64 remaining) {
+        u64 rows = 0;
+        for (;;) {
+            Header h{};
+            u64 q = 0;
+            {
+                std::unique_lock<std::mutex> lock(mu);
+                while (used == made && !done) {
+                    if (is_cancelled()) throw std::runtime_error("fused parallel cancelled");
+                    stop.check();
+                    cv.wait_for(lock, std::chrono::milliseconds(50));
+                }
+                check(used < made, "fused tile stream ended early");
+                q = used % FUSED_TILE_PIPE_Q;
+                h = headers[q];
+                check(h.tile == wanted && h.size && h.size <= FUSED_TILE_PIPE_K &&
+                      rows <= remaining && h.size <= remaining - rows,
+                      "fused wrong tile/row count");
+                const double put0 = now_s();
+                for (u64 i = 0; i < h.size; ++i) {
+                    if (with_side)
+                        out.put(data[q][i], &(*side)[q][i * FUSED_TILE_MAX_SIDE],
+                                (*side_len)[q][i]);
+                    else
+                        out.put(data[q][i], nullptr, 0);
+                }
+                sink_s += now_s() - put0;
+                ++used;
+                cv.notify_all();
+            }
+            rows += h.size;
+            if (h.last) return rows;
+        }
+    }
+    void drained() const {
+        check(done && !active && !fill && used == made, "undrained fused tiles");
+    }
+};
+
+struct FusedTileQueue {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::vector<unsigned> owner;
+    u64 next = 0;
+    std::atomic<bool>* cancelled = nullptr;
+    FusedTileQueue(size_t count, std::atomic<bool>* cancel)
+        : owner(count, ~0u), cancelled(cancel) {}
+    u64 claim(unsigned lane) {
+        std::lock_guard<std::mutex> lock(mu);
+        if (next >= u64(owner.size())) return next;
+        const u64 i = next++;
+        owner[size_t(i)] = lane;
+        cv.notify_all();
+        return i;
+    }
+    unsigned hold(u64 i, double& wait, rawview::Stop stop) {
+        std::unique_lock<std::mutex> lock(mu);
+        const double t = now_s();
+        while (owner[size_t(i)] == ~0u) {
+            if (cancelled && cancelled->load(std::memory_order_relaxed))
+                throw std::runtime_error("fused parallel cancelled");
+            stop.check();
+            cv.wait_for(lock, std::chrono::milliseconds(50));
+        }
+        wait += now_s() - t;
+        return owner[size_t(i)];
+    }
+};
+
+template<class E>
+static bool fused_parallel_eligible(const E& eng, const RangePlan& rp, u64 team,
+                                    const FusedArenaPool* pool) {
+    if (team <= 1 || rp.j0 >= rp.j1 || rp.rows == 0) return false;
+    if (!pool || pool->arena.empty() || pool->arena.size() != pool->sort_tmp.size() ||
+        !pool->slots)
+        return false;
+    for (u64 j = rp.j0; j < rp.j1; ++j) {
+        const auto& job = eng.emit->plan.jobs[j];
+        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull ? rp.last_hi : job.rows;
+        if (job.exact || lo != 0 || hi != job.rows || job.d == 0 || job.d > pool->slots)
+            return false;
+    }
+    return true;
+}
+
+template<class E, class Out>
+static void scan_fused_range_tiled(E& eng, const RangePlan& rp, Out& out,
+                                   bool sideband, u64 team, const FusedArenaPool* pool,
+                                   FusedOversizeEmit& fused,
+                                   u64& jobs_expanded, u64& rows_expanded) {
+    finiteemit::Emit& em = *eng.emit;
+    check(pool && pool->arena.size() == pool->sort_tmp.size() && pool->slots,
+          "fused parallel arena pool shape");
+    const u64 nlanes = std::min<u64>(team, pool->arena.size());
+    check(nlanes > 0, "fused parallel arena pool coverage");
+    finiteemit::Span wave_prev = rp.prev_in;
+    const double range_t0 = now_s();
+    u64 j = rp.j0;
+    u64 total_jobs = 0, total_rows = 0, waves = 0, tiles = 0;
+    double cat_wait = 0, order_wall_total = 0, expand_wall_total = 0, sink_total = 0;
+    while (j < rp.j1) {
+        const u64 w0 = j;
+        const u64 wjobs = std::min<u64>(nlanes, rp.j1 - j);
+        check(wjobs > 0 && wjobs <= pool->arena.size(), "fused parallel wave lane coverage");
+        for (u64 k = 0; k < wjobs; ++k) {
+            const u64 d = em.plan.jobs[w0 + k].d;
+            check(d > 0 && d <= pool->slots, "fused parallel job arena bounds");
+        }
+        std::vector<finiteemit::Slot*> job_arena(static_cast<size_t>(wjobs));
+        std::vector<finiteemit::Slot*> job_tmp(static_cast<size_t>(wjobs));
+        for (u64 k = 0; k < wjobs; ++k) {
+            job_arena[static_cast<size_t>(k)] = pool->arena[static_cast<size_t>(k)];
+            job_tmp[static_cast<size_t>(k)] = pool->sort_tmp[static_cast<size_t>(k)];
+        }
+        std::vector<finiteemit::Emit::DirectTilePlan> plans(static_cast<size_t>(wjobs));
+        std::vector<u64> loaded(static_cast<size_t>(wjobs), 0);
+        std::vector<double> order_wall(static_cast<size_t>(wjobs), 0);
+        std::atomic<bool> cancel{false};
+        const double ow0 = now_s();
+        {
+            std::vector<std::exception_ptr> errs(static_cast<size_t>(wjobs));
+            auto order_work = [&](u64 k) {
+                try {
+                    const u64 jj = w0 + k;
+                    const auto job = em.plan.jobs[jj];
+                    finiteemit::Counts c;
+                    const double t0 = now_s();
+                    em.order(jj, job, job_arena[static_cast<size_t>(k)],
+                             job_tmp[static_cast<size_t>(k)], c);
+                    const double t1 = now_s();
+                    plans[static_cast<size_t>(k)] = em.plan_direct_tiles(jj, job,
+                        0, job.d, job_arena[static_cast<size_t>(k)]);
+                    loaded[static_cast<size_t>(k)] = c.loaded;
+                    order_wall[static_cast<size_t>(k)] = t1 - t0;
+                } catch (...) {
+                    cancel.store(true, std::memory_order_relaxed);
+                    errs[static_cast<size_t>(k)] = std::current_exception();
+                }
+            };
+            std::vector<std::thread> pool_threads;
+            pool_threads.reserve(static_cast<size_t>(wjobs));
+            for (u64 k = 0; k < wjobs; ++k) pool_threads.emplace_back(order_work, k);
+            for (auto& th : pool_threads) th.join();
+            for (const auto& ex : errs) if (ex) std::rethrow_exception(ex);
+        }
+        j += wjobs;
+        order_wall_total += now_s() - ow0;
+        double ew0 = now_s();
+        std::vector<finiteemit::Emit::DirectTile> work;
+        std::vector<finiteemit::Slot*> work_arena;
+        u64 wave_tiles = 0, wave_want_rows = 0;
+        for (const auto& pl : plans) wave_tiles += pl.tiles.size();
+        work.reserve(static_cast<size_t>(wave_tiles));
+        work_arena.reserve(static_cast<size_t>(wave_tiles));
+        finiteemit::Span chain = wave_prev;
+        for (u64 k = 0; k < wjobs; ++k) {
+            const u64 jj = w0 + k;
+            auto& pl = plans[static_cast<size_t>(k)];
+            wave_want_rows += em.plan.jobs[jj].rows;
+            if (!pl.tiles.empty()) {
+                pl.tiles[0].prev = chain;
+                for (auto& tile : pl.tiles) {
+                    work.push_back(std::move(tile));
+                    work_arena.push_back(job_arena[static_cast<size_t>(k)]);
+                }
+            }
+            if (pl.out_valid) chain = pl.out_prev;
+            fused.work.order_calls += 1;
+            fused.work.order_desc += loaded[static_cast<size_t>(k)];
+            fused.work.order_s += order_wall[static_cast<size_t>(k)];
+            check(loaded[static_cast<size_t>(k)] == em.plan.jobs[jj].d,
+                  "fused parallel order descriptor count");
+        }
+        wave_prev = chain;
+        check(!work.empty() && work_arena.size() == work.size(),
+              "fused parallel wave produced no tiles");
+        const u64 we = std::min<u64>(team, work.size());
+        std::vector<std::unique_ptr<FusedRowPipe>> pipes;
+        pipes.reserve(static_cast<size_t>(we));
+        for (u64 t = 0; t < we; ++t)
+            pipes.push_back(std::make_unique<FusedRowPipe>(em.stop, sideband, &cancel));
+        FusedTileQueue queue(work.size(), &cancel);
+        std::vector<std::thread> pool_threads;
+        pool_threads.reserve(static_cast<size_t>(we));
+        std::vector<double> expand_wall(static_cast<size_t>(we), 0);
+        std::vector<u64> expand_rows(static_cast<size_t>(we), 0);
+        std::vector<std::exception_ptr> errs(static_cast<size_t>(we));
+        auto expand_work = [&](u64 t) {
+            try {
+                FusedRowPipe& pipe = *pipes[static_cast<size_t>(t)];
+                finiteemit::Marks marks(em.m, em.v.scratch_dir);
+                for (;;) {
+                    if (cancel.load(std::memory_order_relaxed)) break;
+                    const u64 i = queue.claim(unsigned(t));
+                    if (i >= work.size()) break;
+                    auto& z = work[static_cast<size_t>(i)];
+                    const auto job = em.plan.jobs[z.job];
+                    finiteemit::Counts c;
+                    pipe.begin(i);
+                    const double t0 = now_s();
+                    if (sideband)
+                        em.expand<0>(z.job, job, work_arena[static_cast<size_t>(i)] + z.start,
+                                     z.prev, marks, pipe, c, z.len);
+                    else
+                        em.expand<1>(z.job, job, work_arena[static_cast<size_t>(i)] + z.start,
+                                     z.prev, marks, pipe, c, z.len);
+                    const double t1 = now_s();
+                    expand_wall[static_cast<size_t>(t)] += t1 - t0;
+                    expand_rows[static_cast<size_t>(t)] += c.rows;
+                }
+                pipe.close();
+            } catch (...) {
+                cancel.store(true, std::memory_order_relaxed);
+                errs[static_cast<size_t>(t)] = std::current_exception();
+            }
+        };
+        for (u64 t = 0; t < we; ++t) pool_threads.emplace_back(expand_work, t);
+        std::exception_ptr main_err;
+        u64 wave_rows = 0, emitted_jobs = 0;
+        try {
+            u64 current_job = ~0ull;
+            u64 job_emitted = 0;
+            for (u64 i = 0; i < work.size(); ++i) {
+                const auto& z = work[static_cast<size_t>(i)];
+                if (z.job != current_job) {
+                    if (current_job != ~0ull)
+                        check(job_emitted == em.plan.jobs[current_job].rows,
+                              "fused parallel job row mass mismatch");
+                    current_job = z.job;
+                    job_emitted = 0;
+                }
+                const u64 remaining = em.plan.jobs[z.job].rows - job_emitted;
+                const unsigned lane = queue.hold(i, cat_wait, em.stop);
+                const u64 rows = pipes[static_cast<size_t>(lane)]->drain(out, i, remaining);
+                job_emitted += rows;
+                wave_rows += rows;
+                fused.work.expand_rows += rows;
+                if (z.last) {
+                    check(job_emitted == em.plan.jobs[z.job].rows,
+                          "fused parallel job row mass mismatch");
+                    ++emitted_jobs;
+                }
+            }
+            if (current_job != ~0ull)
+                check(job_emitted == em.plan.jobs[current_job].rows,
+                      "fused parallel job row mass mismatch");
+        } catch (...) {
+            main_err = std::current_exception();
+            cancel.store(true, std::memory_order_relaxed);
+        }
+        if (cancel.load(std::memory_order_relaxed))
+            for (auto& p : pipes) p->wake();
+        for (auto& th : pool_threads) th.join();
+        for (const auto& ex : errs) if (ex && !main_err) main_err = ex;
+        if (main_err) std::rethrow_exception(main_err);
+        check(emitted_jobs == wjobs && wave_rows == wave_want_rows,
+              "fused parallel wave row/job coverage");
+        for (const auto& p : pipes) {
+            p->drained();
+            sink_total += p->sink_s;
+        }
+        expand_wall_total += now_s() - ew0;
+        u64 expand_total = 0;
+        for (u64 r : expand_rows) expand_total += r;
+        check(expand_total == wave_rows, "fused parallel expand row coverage");
+        for (double w : expand_wall) fused.work.expand_s += w;
+        ++waves;
+        tiles += work.size();
+        total_jobs += wjobs;
+        total_rows += wave_rows;
+    }
+    check(total_rows == rp.rows - (rp.row_base == 0 ? 1 : 0),
+          "fused parallel range row coverage");
+    fused.parallel = true;
+    fused.parallel_team = team;
+    fused.parallel_waves += waves;
+    fused.parallel_tiles += tiles;
+    fused.parallel_cat_wait_s += cat_wait;
+    fused.parallel_scan_s += now_s() - range_t0;
+    fused.parallel_order_wall_s += order_wall_total;
+    fused.parallel_expand_wall_s += expand_wall_total;
+    fused.parallel_sink_s += sink_total;
+    jobs_expanded = total_jobs;
+    rows_expanded = total_rows;
+}
+
 template<class E, class Sink>
 static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
         rawview::View& view, const rangesummary::CodeMap& codes, const RangePlan& rp,
-        Sink& sink, bool sideband, u64& jobs, u64& rows, FusedOversizeEmit& fused) {
+        Sink& sink, bool sideband, u64& jobs, u64& rows, FusedOversizeEmit& fused,
+        u64 team = 1, const FusedArenaPool* pool = nullptr) {
     check(base != nullptr, "fused oversized range requires a lane engine");
     LocalWiresSink wires(codes);
     FusedRowWiresSink<Sink> out{sink, wires};
@@ -4031,6 +4429,12 @@ static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
     finiteemit::Span prev = rp.prev_in;
     u64 nrows = rp.row_base == 0 ? 1 : 0;
     u64 njobs = 0;
+    if (fused_parallel_eligible(eng, rp, team, pool)) {
+        u64 pjobs = 0, prows = 0;
+        scan_fused_range_tiled(eng, rp, out, sideband, team, pool, fused, pjobs, prows);
+        njobs += pjobs;
+        nrows += prows;
+    } else {
     for (u64 j = rp.j0; j < rp.j1; ++j) {
         const auto job = eng.emit->plan.jobs[j];
         finiteemit::Counts c_ord, c_exp;
@@ -4056,6 +4460,7 @@ static void scan_fused_oversize_range(E& eng, rn::Engine* base, u64 n,
         ++njobs;
         check(job.d > 0, "empty ordinary job");
         prev = eng.emit->span(eng.arena[job.d - 1]);
+    }
     }
     check(nrows == rp.rows, "fused oversized range row coverage");
     wires.finish();
@@ -5460,6 +5865,8 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                                       RepairLedgerMode ledger_mode = RepairLedgerMode::Off
 #ifdef ONE_EXPANSION_PROTOTYPE
                                       , FusedOversizeEmit* fused = nullptr
+                                      , u64 fused_team = 1
+                                      , const FusedArenaPool* fused_pool = nullptr
 #endif
                                       ) {
     const double begin = now_s();
@@ -5561,7 +5968,7 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     if (fused) {
         check(base != nullptr, "fused oversized range requires a lane engine");
         scan_fused_oversize_range(eng, base, base->n, *base->view, codes, rp,
-                                  sink, side, jobs, rows, *fused);
+                                  sink, side, jobs, rows, *fused, fused_team, fused_pool);
         res.slice = fused->work;
     } else
 #endif
@@ -6728,17 +7135,23 @@ static std::vector<bool> wires_and_replay_with_engine(
           "fragment wires view/plan mismatch");
     const u64 K = p.ranges;
     std::vector<u8> prod(static_cast<size_t>(K), 0);
-    const u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, K));
 #ifdef ONE_EXPANSION_PROTOTYPE
     const bool fused_single = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
         one_expansion::env_enabled("ONE_EXPANSION_FUSED_OVERSIZE") && K == 1;
     const bool fused_multi = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
         one_expansion::env_enabled("ONE_EXPANSION_FUSED_MULTIRANGE") &&
         fused_multirange_supported(e, p.r);
+    // Carry-ordered fused ranges run one at a time, so their intra-range wave
+    // uses the expansion lane budget (workers x expand-lanes) instead of
+    // clamping the pool to K.
+    const u64 fused_team = std::max<u64>(1, std::min<u64>(workers, lanes));
+    const u64 nlanes_req = fused_multi ? fused_team : K;
 #else
     const bool fused_single = false;
     const bool fused_multi = false;
+    const u64 nlanes_req = K;
 #endif
+    const u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, nlanes_req));
     if (nlanes <= 1 && !fused_single && !fused_multi) {
         // Single-lane geometry is the sequential carry chain already covered by
         // the original path; keep it unchanged.
@@ -6884,15 +7297,52 @@ static std::vector<bool> wires_and_replay_with_engine(
             if (tasks[i].first_side) first_b[size_t(tasks[i].range)] = probes[i].first_byte;
             else last_b[size_t(tasks[i].range)] = probes[i].last_byte;
         }
+        u64 open_seams = 0, fresh_seams = 0;
+        for (u64 g = 0; g + 1 < K; ++g) {
+            if (last_b[size_t(g)] == first_b[size_t(g + 1)]) ++open_seams;
+            else ++fresh_seams;
+        }
+        // Private fail-closed refusal fixture: perturb one resolved boundary
+        // byte so the independent lookahead and the scanned range summary must
+        // disagree; the default (env unset) is untouched.
+        const char* inject_env = std::getenv("ONE_EXPANSION_FUSED_BOUNDARY_INJECT");
+        if (inject_env && *inject_env && K > 1) {
+            const std::string mode(inject_env);
+            auto other_byte = [&](unsigned actual, unsigned avoid) -> unsigned {
+                for (unsigned b = 0; b < 256; ++b)
+                    if (b != actual && b != avoid && codes.code(b) != codes.code(avoid))
+                        return b;
+                throw std::runtime_error("fused boundary injection has no distinct byte");
+            };
+            if (mode == "last") last_b[0] = other_byte(last_b[0], first_b[1]);
+            else if (mode == "first") first_b[1] = other_byte(first_b[1], last_b[0]);
+            else throw std::runtime_error("unknown ONE_EXPANSION_FUSED_BOUNDARY_INJECT mode " + mode);
+        }
         std::fprintf(stderr,
             "RANGE_FRAG_FUSED_BOUNDARY ranges=%llu probes=%zu descriptors=%llu "
             "key_cmps=%llu text_cmps=%llu occurrence_ops=%llu tie_classes=%llu "
-            "lookahead_s=%.6f\n",
+            "lookahead_s=%.6f open_seams=%llu fresh_seams=%llu\n",
             (unsigned long long)K, tasks.size(), (unsigned long long)probe_desc,
             (unsigned long long)probe_key, (unsigned long long)probe_text,
             (unsigned long long)probe_occ, (unsigned long long)probe_ties,
-            now_s() - t_multi);
+            now_s() - t_multi, (unsigned long long)open_seams,
+            (unsigned long long)fresh_seams);
+        // Bounded one-job-per-lane arena pool for the intra-range wave; the
+        // per-lane slot capacity is the lane pool's existing grant geometry.
+        FusedArenaPool fused_pool;
+        for (u64 t = 0; t < nlanes; ++t) {
+            check(lane[size_t(t)]->arena.size() == lane[0]->arena.size() &&
+                  lane[size_t(t)]->sort_tmp.size() == lane[0]->arena.size(),
+                  "fused arena pool lane geometry");
+            fused_pool.arena.push_back(lane[size_t(t)]->arena.data());
+            fused_pool.sort_tmp.push_back(lane[size_t(t)]->sort_tmp.data());
+        }
+        fused_pool.slots = lane[0]->arena.size();
         u64 fused_jobs = 0, fused_rows = 0;
+        u64 parallel_ranges = 0, parallel_waves = 0, parallel_tiles = 0, parallel_team = 0;
+        double parallel_cat_wait_s = 0, parallel_scan_s = 0, parallel_order_wall_s = 0;
+        double parallel_expand_wall_s = 0, parallel_sink_s = 0;
+        bool prev_end_open = false;
         for (u64 g = 0; g < K; ++g) {
             const bool end_open = g + 1 < K && last_b[size_t(g)] == first_b[size_t(g + 1)];
             if (g + 1 < K) {
@@ -6903,14 +7353,27 @@ static std::vector<bool> wires_and_replay_with_engine(
                 scans[size_t(g + 1)].first_b = first_b[size_t(g + 1)];
                 scans[size_t(g + 1)].first.code = codes.code(first_b[size_t(g + 1)]);
             }
+            ranges[size_t(g)].start_open = (g > 0) && prev_end_open;
             ranges[size_t(g)].end_open = end_open;
             FusedOversizeEmit fo;
             const double ts = now_s();
             EmitRangeResult res = emit_range_one(*lane[0], &e, codes, ccodes,
                 sa_stride, g, raw, cols + "/histogram", ranges[size_t(g)],
                 carry_in[size_t(g)], full, workdir, full_carries[size_t(g)],
-                codes.n, nullptr, &composer.ledger, ledger_mode, &fo);
+                codes.n, nullptr, &composer.ledger, ledger_mode, &fo, fused_team,
+                &fused_pool);
             res.frag.write(workdir + "/fragments/frag." + num(g));
+            if (fo.parallel) {
+                ++parallel_ranges;
+                parallel_team = std::max(parallel_team, fo.parallel_team);
+                parallel_waves += fo.parallel_waves;
+                parallel_tiles += fo.parallel_tiles;
+                parallel_cat_wait_s += fo.parallel_cat_wait_s;
+                parallel_scan_s += fo.parallel_scan_s;
+                parallel_order_wall_s += fo.parallel_order_wall_s;
+                parallel_expand_wall_s += fo.parallel_expand_wall_s;
+                parallel_sink_s += fo.parallel_sink_s;
+            }
             LocalWireSummary summary = std::move(fo.summary);
             if (g + 1 < K)
                 check(summary.last_b == last_b[size_t(g)],
@@ -6939,6 +7402,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                 (unsigned long long)g, (unsigned long long)ranges[size_t(g)].rows,
                 now_s() - ts, now_s(), (unsigned long long)load[size_t(g)]);
             composer.step(g, end_open);
+            prev_end_open = end_open;
             next_comp = g + 1;
         }
         oversize_count = K;
@@ -6946,12 +7410,35 @@ static std::vector<bool> wires_and_replay_with_engine(
         oversize_batches = 1;
         std::fprintf(stderr,
             "RANGE_FRAG_FUSED_MULTIRANGE ranges=%llu probes=%zu jobs=%llu rows=%llu "
-            "order_calls=%llu order_desc=%llu expand_rows=%llu wall_s=%.6f\n",
+            "order_calls=%llu order_desc=%llu expand_rows=%llu wall_s=%.6f "
+            "team=%llu parallel_ranges=%llu parallel_waves=%llu parallel_tiles=%llu\n",
             (unsigned long long)K, tasks.size(), (unsigned long long)fused_jobs,
             (unsigned long long)fused_rows,
             (unsigned long long)pass1_work.order_calls,
             (unsigned long long)pass1_work.order_desc,
-            (unsigned long long)pass1_work.expand_rows, now_s() - t_multi);
+            (unsigned long long)pass1_work.expand_rows, now_s() - t_multi,
+            (unsigned long long)fused_team, (unsigned long long)parallel_ranges,
+            (unsigned long long)parallel_waves, (unsigned long long)parallel_tiles);
+        const u64 packet_rows = FUSED_TILE_PIPE_Q * FUSED_TILE_PIPE_K;
+        const u64 per_row_bytes = sizeof(finiteemit::Row) +
+            (row_sideband_enabled() ? FUSED_TILE_MAX_SIDE : 0);
+        std::fprintf(stderr,
+            "RANGE_FRAG_FUSED_PARALLEL ranges=%llu team=%llu lanes=%llu parallel_ranges=%llu "
+            "waves=%llu tiles=%llu cat_wait_s=%.6f scan_s=%.6f order_wall_s=%.6f "
+            "expand_wall_s=%.6f sink_s=%.6f packet_rows_per_worker=%llu "
+            "total_packet_rows=%llu packet_bytes_per_worker=%llu total_packet_bytes=%llu "
+            "sideband=%d grain=%llu\n",
+            (unsigned long long)K, (unsigned long long)fused_team,
+            (unsigned long long)nlanes,
+            (unsigned long long)parallel_ranges, (unsigned long long)parallel_waves,
+            (unsigned long long)parallel_tiles, parallel_cat_wait_s,
+            parallel_scan_s, parallel_order_wall_s, parallel_expand_wall_s,
+            parallel_sink_s,
+            (unsigned long long)packet_rows,
+            (unsigned long long)(packet_rows * fused_team),
+            (unsigned long long)(packet_rows * per_row_bytes),
+            (unsigned long long)(packet_rows * per_row_bytes * fused_team),
+            int(row_sideband_enabled()), (unsigned long long)finiteemit::Emit::GRAIN);
     } else
 #endif
     {

@@ -330,6 +330,15 @@ theorem fused_row_wires_matches_grid (jobs : List (List Nat)) :
   rw [← grid_flatten_jobs]
   rfl
 
+/-- W43 deterministic intra-range tiling: a job's tiles are an ordered partition
+of its ordered descriptor slots (`tiles.flatten = job`), so folding the tile
+grids in lexical tile order reproduces the whole-job grid and parallel tile
+workers cannot change the job's grid/row summary. -/
+theorem fused_tile_order (job : List Nat) (tiles : List (List Nat))
+    (h : tiles.flatten = job) :
+    foldJobs (tiles.map grid) = grid job := by
+  rw [← h, ← grid_flatten_jobs]
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -366,4 +375,5 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.fused_order_once_work
 #print axioms PfpGridAlgebra.fused_multirange_order_once_work
 #print axioms PfpGridAlgebra.fused_row_wires_matches_grid
+#print axioms PfpGridAlgebra.fused_tile_order
 #print axioms PfpGridAlgebra.continued_demo

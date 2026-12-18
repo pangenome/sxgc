@@ -1,0 +1,23 @@
+	Command being timed: "env ONE_EXPANSION_PROTOTYPE=1 ONE_EXPANSION_FUSED_MULTIRANGE=1 ONE_EXPANSION_FUSED_OVERSIZE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1 /tmp/w43-target-default/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/range-summary-100m/columns --range-native-work /tmp/w43/final3-defaultbin-g16 --range-native-fragments --range-native-groups 16 --range-native-workers 16 --range-native-expand-lanes 16 --range-native-target 1000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584"
+	User time (seconds): 239.58
+	System time (seconds): 7.52
+	Percent of CPU this job got: 1210%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.40
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2972172
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 11075
+	Minor (reclaiming a frame) page faults: 983352
+	Voluntary context switches: 153853
+	Involuntary context switches: 605
+	Swaps: 0
+	File system inputs: 16
+	File system outputs: 1096736
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
