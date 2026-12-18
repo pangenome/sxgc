@@ -178,6 +178,10 @@ struct Stats {
 struct ViewPhaseTimes {double vocab_open=0,columns_open=0,census=0,scatter=0,aligned_open=0,plcp=0,rmq=0;};
 struct Shard {U group_count=0,owned=0,bytes=0,last_width=0,begin_key=0,carry_key=0;};
 struct Word {U p,len,next;};
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+// The refinement paths need only the owned text span, never the successor rank.
+struct WordSpan {U p=0,len=0;};
+#endif
 // Byte-level rows navigation. Ordinals follow the parse (not suffix rank).
 // The starts column permits a carried PLCP to skip directly into a later
 // occurrence without walking a long shared prefix again. All variable-size
@@ -248,6 +252,23 @@ class View {
    return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],successor(r)};}
   U p=position(r),next=successor(r),q=next?position(next):n;
   need(p<q && q<=n && (!next || n-q>=W),"invalid owned span");return {p,q-p+(next?W:0),next};}
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+ // Span lookup without the successor column. Batched `spans` issues the
+ // independent ordinal, phrase-id and offset loads in stages so a caller that
+ // resolves a fixed run of postings can overlap their memory latency.
+ WordSpan span(U r)const{
+  if(vocab.offsets){U id=vocab.ids[vocab.ordinal.get(slot(r))];U p=vocab.offsets[id];return {p,vocab.offsets[id+1]-p};}
+  Word w=word(r);return {w.p,w.len};}
+ void spans(const U* ranks,WordSpan* out,U n)const{
+  need(n<=32,"span batch too large");
+  if(!vocab.offsets){for(U i=0;i<n;++i){Word w=word(ranks[i]);out[i]={w.p,w.len};}return;}
+  std::array<U,32> ids;
+  for(U i=0;i<n;++i)ids[i]=vocab.ordinal.get(slot(ranks[i]));
+  for(U i=0;i<n;++i)ids[i]=vocab.ids[ids[i]];
+  for(U i=0;i<n;++i){const U id=ids[i];const U p=vocab.offsets[id];out[i]={p,vocab.offsets[id+1]-p};}
+ }
+ void after_heads(const U* ranks,U* out,U n)const{for(U i=0;i<n;++i)out[i]=after_head(ranks[i])-ranks[i];}
+#endif
  uint16_t predecessor(U p)const{need(p<n,"not a text start");return p?text[p-1]:256;}
  uint16_t at_offset(U rank,U off,U p)const{return vocab.offsets?vocab.pred(vocab.ordinal.get(slot(rank)),off):predecessor(p);}
  uint16_t before_successor(U rank,U left,U p)const{

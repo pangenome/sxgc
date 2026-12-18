@@ -1,0 +1,12 @@
+g1G plan_bytes_equal= True
+  g1G logical_radix_diffs= [] sample= {'w': '109', 'ranges': '1247', 'refined_offsets': '8061534727', 'census_bytes': '40789138729', 'posting_extent': '14452883936', 'posting_peak': '14452883936'}
+  g1G logical_phases_diffs= []
+  g1G lookahead_equal= True
+  g1G parallel_changed_fields= {'credit_budget_min': ('1045699424', '1058955344'), 'credit_configured': ('1045699744', '1058955664'), 'credit_peak': ('19591168', '106435584')}
+  g1G construction_window_loads_equal= True evictions 108
+g4G plan_bytes_equal= True
+  g4G logical_radix_diffs= [] sample= {'w': '22', 'ranges': '260', 'refined_offsets': '2997193759', 'census_bytes': '28250979982', 'posting_extent': '12516492152', 'posting_peak': '12516492152'}
+  g4G logical_phases_diffs= []
+  g4G lookahead_equal= True
+  g4G parallel_changed_fields= {'credit_budget_min': ('4266933216', '4280189136'), 'credit_configured': ('4266933216', '4280189136')}
+  g4G construction_window_loads_equal= True evictions 1

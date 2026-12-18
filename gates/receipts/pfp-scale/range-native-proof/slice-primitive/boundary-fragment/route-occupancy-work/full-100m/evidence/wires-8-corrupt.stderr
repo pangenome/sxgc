@@ -1,0 +1,2 @@
+RANGE_FRAG_PLAN path=/tmp/w27-full/work100m2/range-fragment/range-plan.txt sha256=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7
+xsa: error: range-fragment internal: range-fragment resume refused: Wires local.8 /tmp/w27-full/work100m2/range-fragment/wires/local.8 SHA-256 changed (journal 1224e325a42e2b2c572f6c654debfd72cd75e7d362b1ccd388da043e9d76b46c, disk b0abc908d7fb8b6e993f27dbc1840b85eff82f7978e95978b36dcf7c922f214d)
