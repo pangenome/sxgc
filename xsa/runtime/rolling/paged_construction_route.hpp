@@ -145,9 +145,12 @@ inline U cons_work_required(U team, U page_bytes, bool wave_mode, U frontier_fra
 
 struct ConstructionConfig {
  U cache_pages = CONS_DEFAULT_CACHE_PAGES;
+ bool cache_set = false;
  U credit_bytes = 0; bool credit_set = false;
  U work_credit_bytes = 0; bool work_credit_set = false;
  U frontier_frames = CONS_DEFAULT_FRONTIER_FRAMES;
+ bool frontier_set = false;
+ bool wide_lane = false;
  bool wave_mode = false;
  U max_children = CONS_DIGIT_BUCKETS;
 };
@@ -174,16 +177,21 @@ inline void parse_construction_u(const char* kind, const char* s, U& out, U maxv
 }
 inline ConstructionConfig construction_config() {
  ConstructionConfig c;
- if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_PAGES"))
-  parse_construction_u("pages", s, c.cache_pages, CONS_MAX_CACHE_PAGES);
+ if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_PAGES")) {
+  parse_construction_u("pages", s, c.cache_pages, CONS_MAX_CACHE_PAGES); c.cache_set = true;
+ }
  if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_CREDIT")) {
   parse_construction_u("credit", s, c.credit_bytes, UINT64_MAX); c.credit_set = true;
  }
  if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_WORK_CREDIT")) {
   parse_construction_u("work_credit", s, c.work_credit_bytes, UINT64_MAX); c.work_credit_set = true;
  }
- if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_FRONTIER"))
-  parse_construction_u("frontier", s, c.frontier_frames, CONS_MAX_FRONTIER_FRAMES);
+ if (const char* s = std::getenv("PFP_ROUTE_CONSTRUCTION_FRONTIER")) {
+  parse_construction_u("frontier", s, c.frontier_frames, CONS_MAX_FRONTIER_FRAMES); c.frontier_set = true;
+ }
+#ifdef PFP_WIDE_LANE_ACCOUNTING
+ c.wide_lane = route64::wide_lane_accounting_enabled();
+#endif
  return c;
 }
 
@@ -542,21 +550,52 @@ class PagedConstructionRoute {
   const U stride = page_stride_size(page_bands, team);
   const U header_bytes = 4096;
   const U in_pages = expected_page_count(nb, page_bands);
-  const U fr_frames = cfg.frontier_frames;
+  U cache_pages = cfg.cache_pages;
+  U fr_frames = cfg.frontier_frames;
+  bool cache_auto = false, frontier_auto = false;
+  if (cfg.wave_mode && (!cfg.max_children || cfg.max_children > CONS_LOOKAHEAD_BINS))
+   refuse_construction("geometry", "wave max_children out of range");
+  if (cfg.wide_lane) {
+   const U wide_children = cfg.wave_mode ? cfg.max_children : U(CONS_DIGIT_BUCKETS);
+   if (!cfg.frontier_set) {
+    fr_frames = wide_construction_frontier_frames(nb, team, wide_children,
+     CONS_DEFAULT_FRONTIER_FRAMES, CONS_MAX_FRONTIER_FRAMES);
+    frontier_auto = true;
+   }
+   if (!cfg.cache_set) {
+    cache_pages = wide_construction_cache_pages(nb, page_bands, stride,
+     CONS_DEFAULT_CACHE_PAGES, CONS_MAX_CACHE_PAGES);
+    cache_auto = true;
+   }
+  }
   const U fr_pages = expected_page_count(fr_frames, page_bands);
   const U in_base = 0;
   const U fr_base = in_pages;
   const U out_base = cons_add(fr_base, fr_pages, "geometry");
-  if (!cfg.cache_pages || cfg.cache_pages > CONS_MAX_CACHE_PAGES)
+  if (!cache_pages || cache_pages > CONS_MAX_CACHE_PAGES)
    refuse_construction("invalid_control", "pages out of range");
   if (!fr_frames || fr_frames > CONS_MAX_FRONTIER_FRAMES)
    refuse_construction("invalid_control", "frontier out of range");
-  check_credit(stride, cfg.cache_pages, cfg.credit_bytes, cfg.credit_set);
-  if (cfg.wave_mode && (!cfg.max_children || cfg.max_children > CONS_LOOKAHEAD_BINS))
-   refuse_construction("geometry", "wave max_children out of range");
+  check_credit(stride, cache_pages, cfg.credit_bytes, cfg.credit_set);
   const U work_req = cons_work_required(team, stride, cfg.wave_mode, fr_frames, cfg.max_children);
   check_work(work_req, cfg.work_credit_bytes, cfg.work_credit_set);
-  cache_pages_ = cfg.cache_pages;
+  if (cfg.wide_lane) {
+   std::fprintf(stderr,
+    "PFP_ROUTE_CONSTRUCTION_POLICY version=%" PRIu64 " wide_lane=1 root_bands=%" PRIu64
+    " team=%" PRIu64 " wave_mode=%u max_children=%" PRIu64
+    " frontier_source=%s frontier_frames=%" PRIu64
+    " page_source=%s cache_pages=%" PRIu64 " page_bytes=%" PRIu64
+    " window_credit_bytes=%" PRIu64 " work_required_bytes=%" PRIu64
+    " frontier_root_mult=%" PRIu64 " frontier_child_mult=%" PRIu64
+    " frontier_team_mult=%" PRIu64 " page_credit_cap_bytes=%" PRIu64 "\n",
+    WIDE_LANE_POLICY_VERSION, nb, team, unsigned(cfg.wave_mode),
+    cfg.wave_mode ? cfg.max_children : U(CONS_DIGIT_BUCKETS),
+    frontier_auto ? "adaptive" : "explicit", fr_frames,
+    cache_auto ? "adaptive" : "explicit", cache_pages, stride,
+    window_credit_bytes_, work_req, WIDE_FRONTIER_ROOT_MULT,
+    WIDE_FRONTIER_CHILD_MULT, WIDE_FRONTIER_TEAM_MULT, WIDE_PAGE_CREDIT_CAP);
+  }
+  cache_pages_ = cache_pages;
   cache_.reserve(size_t(cache_pages_));
   write_buf_.assign(size_t(stride), 0);
   h_ = ConsHeader{};

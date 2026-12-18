@@ -21,6 +21,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=XSA_BUILD_COMPRESSED_CHI_CHUNKS");
     println!("cargo:rerun-if-env-changed=XSA_BUILD_REPAIR_LEDGER");
     println!("cargo:rerun-if-env-changed=XSA_BUILD_PAGED_ROUTE_DIRECTORY");
+    println!("cargo:rerun-if-env-changed=XSA_BUILD_WIDE_LANE_ACCOUNTING");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let status = Command::new("python3").arg("-I").arg("build_tools.py")
         .arg(&out).arg(env::var("CARGO_PKG_VERSION").unwrap())

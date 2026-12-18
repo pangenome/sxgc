@@ -1,0 +1,4 @@
+fixture	workers	old_slots	new_slots	slots_ratio	slots_gain_pct	old_target	new_target	target_ratio	target_gain_pct	old_frontier_reserved	new_frontier_reserved	old_frontier_peak	new_frontier_peak	old_plan_sha	new_plan_sha	old_output_pin_exact	new_output_pin_exact
+100m	256	13889911	19449922	1.4003	40.03	12594221	16616832	1.3194	31.94	1024	1690	50	50	d61977ca152c389a30a807ef5a6fee432b1facff0b3333f951665e9d3b996095	d61977ca152c389a30a807ef5a6fee432b1facff0b3333f951665e9d3b996095	True	True
+1g	256	11177067	22104955	1.9777	97.77	8471040	16579293	1.9572	95.72	1024	2182	55	55	d049b88a34e48a46e198ab530474937333fbf5f4d64c4cda1294b2e4cfc55a0d	d049b88a34e48a46e198ab530474937333fbf5f4d64c4cda1294b2e4cfc55a0d	True	True
+100g	256	11294720	22105725	1.9572	95.72	8471040	16579293	1.9572	95.72	1024	6898	refused_1025/1024	partial_29_floors_no_refusal	refused_before_plan	not_completed_stopped_partial	False	plan_only_partial

@@ -1,0 +1,120 @@
+/-!
+# WideLaneAccounting — private W46 wide-lane credit invariants
+
+Core Lean model of the declared policy in
+`xsa/runtime/rolling/wide_lane_accounting.hpp`:
+
+* `wideFrontierFrames` is the adaptive paged-construction frontier capacity,
+  computed from root bands, maximum child fan-out and team width and clamped to
+  the declared default floor and hard cap.  The theorems show the result stays
+  inside `[defaultFrames, maxFrames]`, and covers the root band count whenever
+  the hard cap itself admits it.
+* `wideShare` charges a process-wide structure once across the declared
+  team-width pool with round-up.  `wideShare_conserves` proves the pool total
+  never under-counts the shared bytes, and `wideShare_one`/`wideShare_zero`
+  are the singleton and empty limits.
+* `wideCachePages` bounds the adaptive construction page cache by both the
+  default/cache cap and the declared page-credit cap.
+
+Core Lean only: no Mathlib, no `sorry`, no new axioms.
+-/
+
+namespace WideLaneAccounting
+
+/-- Adaptive paged-construction frontier capacity (mirrors the C++ helper). -/
+def wideFrontierFrames
+    (rootBands team maxChildren defaultFrames maxFrames : Nat) : Nat :=
+  min maxFrames (max defaultFrames (4 * rootBands + 2 * maxChildren + team))
+
+theorem wideFrontierFrames_le_max
+    (rootBands team maxChildren defaultFrames maxFrames : Nat) :
+    wideFrontierFrames rootBands team maxChildren defaultFrames maxFrames
+      <= maxFrames := by
+  unfold wideFrontierFrames
+  exact Nat.min_le_left _ _
+
+theorem wideFrontierFrames_ge_default
+    (rootBands team maxChildren defaultFrames maxFrames : Nat)
+    (hdefault : defaultFrames <= maxFrames) :
+    defaultFrames
+      <= wideFrontierFrames rootBands team maxChildren defaultFrames maxFrames := by
+  unfold wideFrontierFrames
+  apply Nat.le_min.mpr
+  constructor
+  · exact hdefault
+  · exact Nat.le_max_left _ _
+
+theorem wideFrontierFrames_ge_root
+    (rootBands team maxChildren defaultFrames maxFrames : Nat)
+    (hroot : rootBands <= maxFrames) :
+    rootBands
+      <= wideFrontierFrames rootBands team maxChildren defaultFrames maxFrames := by
+  unfold wideFrontierFrames
+  apply Nat.le_min.mpr
+  constructor
+  · exact hroot
+  · exact Nat.le_trans
+      (by omega : rootBands <= 4 * rootBands + 2 * maxChildren + team)
+      (Nat.le_max_right defaultFrames (4 * rootBands + 2 * maxChildren + team))
+
+/-- Round-up per-lane share of a process-wide structure across a pool. -/
+def wideShare (total pool : Nat) : Nat :=
+  if pool = 0 then total else (total + pool - 1) / pool
+
+/-- Charging shared bytes once across the pool with round-up conserves the
+    declared total: the pool never pays less than the shared structure. -/
+theorem wideShare_conserves (total pool : Nat) (hpool : 0 < pool) :
+    total <= pool * wideShare total pool := by
+  unfold wideShare
+  have h : ¬ (pool = 0) := by omega
+  simp only [h, ite_false]
+  have hdm := Nat.div_add_mod (total + pool - 1) pool
+  have hrem := Nat.mod_lt (total + pool - 1) hpool
+  omega
+
+theorem wideShare_one (total : Nat) :
+    wideShare total 1 = total := by
+  unfold wideShare
+  simp
+
+theorem wideShare_zero_total (pool : Nat) :
+    wideShare 0 pool = 0 := by
+  unfold wideShare
+  cases pool with
+  | zero => simp
+  | succ k => simp
+
+/-- Adaptive construction page cache bounded by default/max pages and a
+    declared page-credit cap (mirrors the C++ helper before the final `>= 1`). -/
+def wideCachePages (rootPages defaultPages maxPages capPages : Nat) : Nat :=
+  min (min maxPages capPages) (min defaultPages (max 2 rootPages))
+
+theorem wideCachePages_le_max
+    (rootPages defaultPages maxPages capPages : Nat) :
+    wideCachePages rootPages defaultPages maxPages capPages <= maxPages := by
+  unfold wideCachePages
+  exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)
+
+theorem wideCachePages_le_cap
+    (rootPages defaultPages maxPages capPages : Nat) :
+    wideCachePages rootPages defaultPages maxPages capPages <= capPages := by
+  unfold wideCachePages
+  exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_right _ _)
+
+theorem wideCachePages_le_default
+    (rootPages defaultPages maxPages capPages : Nat) :
+    wideCachePages rootPages defaultPages maxPages capPages <= defaultPages := by
+  unfold wideCachePages
+  exact Nat.le_trans (Nat.min_le_right _ _) (Nat.min_le_left _ _)
+
+theorem wideCachePages_ge_two
+    (rootPages defaultPages maxPages capPages : Nat)
+    (hdefault : 2 <= defaultPages) (hmax : 2 <= maxPages) (hcap : 2 <= capPages) :
+    2 <= wideCachePages rootPages defaultPages maxPages capPages := by
+  unfold wideCachePages
+  apply Nat.le_min.mpr
+  constructor
+  · exact Nat.le_min.mpr ⟨hmax, hcap⟩
+  · exact Nat.le_min.mpr ⟨hdefault, Nat.le_max_left 2 rootPages⟩
+
+end WideLaneAccounting

@@ -508,7 +508,8 @@ struct Engine {
         refs.close(); parse.close(); inverse.close();
         using finiteemit::Emit; using route64::Route;
         U d = view->stats.owned;
-        Emit::RowsFloor preliminary(*view, workers, 1, workers, m);
+        const route64::WideLaneDecl wide_lane = route64::wide_lane_decl(workers);
+        Emit::RowsFloor preliminary(*view, workers, 1, workers, m, wide_lane);
         auto need_bytes = [&](U s) { return preliminary.bytes(s, workers); };
         U base = route64::narrow(need_bytes(0));
         U slots = Emit::fit_rows_slots(preliminary, workers, d, grant);
@@ -531,6 +532,14 @@ struct Engine {
             (unsigned long long)grant, (unsigned long long)slots,
             (unsigned long long)requested_target, (unsigned long long)capacity_target,
             (unsigned long long)target, target < requested_target ? "clamp" : "keep");
+        if (wide_lane.active)
+            std::fprintf(stderr,
+                "PFP_WIDE_LANE_POLICY version=1 mode=one_thread_per_lane "
+                "lane_threads=%llu pool_lanes=%llu shared_structures=charged_once_across_pool "
+                "construction_credit=adaptive_root_team parallel_route_pool=team_unless_explicit_cap "
+                "default_activation=NO-GO\n",
+                (unsigned long long)wide_lane.lane_threads,
+                (unsigned long long)wide_lane.pool_lanes);
         ix = std::make_unique<Route>(*view, types->bytes(), n, m, int(workers), stop);
         Route::Disjoint budget{cap, slots};
         const U half = std::max<U>(1, slots / 2);
@@ -543,12 +552,13 @@ struct Engine {
         route_build_s = t_route - t_view;
         emit = std::make_unique<Emit>(*ix);
         emit->plan.local_passes = true;
+        emit->wide_lane = wide_lane;
         posting_ram = ix->resident.charge(ix->wire);
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
-        const auto half_wave = Emit::RowsFloor(*view, *ix, workers, m).bytes(half, workers);
+        const auto half_wave = Emit::RowsFloor(*view, *ix, workers, m, wide_lane).bytes(half, workers);
 #else
         const auto half_wave = Emit::RowsFloor(*view, workers, ix->band_capacity(),
-                                               ix->layout_capacity(), m).bytes(half, workers);
+                                               ix->layout_capacity(), m, wide_lane).bytes(half, workers);
 #endif
         if (half_wave + posting_ram > grant) { ix->resident.spill(ix->fd); posting_ram = 0; }
         emit->prepare(slots, grant, true, false, posting_ram, nullptr);
@@ -637,6 +647,7 @@ struct LaneEngine {
                U plan_slots, U posting_ram) {
         emit = std::make_unique<finiteemit::Emit>(ix);
         emit->plan.local_passes = true;
+        emit->wide_lane = route64::wide_lane_decl(workers);
         emit->prepare(plan_slots, grant, true, false, posting_ram, nullptr);
         pfp::check(emit->slots == plan_slots, "lane slot geometry mismatch");
         arena.resize(emit->slots);

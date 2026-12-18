@@ -1,0 +1,304 @@
+{
+  "arms": {
+    "baseline": {
+      "plan_sha": "d7a7c4f02f503102c83644d90c18cc8cf7ded52d8c58e1b3fc78db6216ec75f0",
+      "capacity": {
+        "workers": "16",
+        "descriptors": "95434516",
+        "grant": "1073741824",
+        "slots": "21794165",
+        "requested_target": "400000",
+        "capacity_target": "16345623",
+        "target": "400000",
+        "action": "keep"
+      },
+      "final_capacity": {
+        "slots": "19050739",
+        "slot_bytes": "24",
+        "arena_bytes": "914435472",
+        "marks_window_bytes": "402632",
+        "margin_bytes": "8388608",
+        "budget_bytes": "1073741820",
+        "posting_ram": "130895872",
+        "posting_extent": "130894728",
+        "grant": "1073741824",
+        "workers": "16"
+      },
+      "floor": {
+        "phase": "emit",
+        "anonymous_bytes": "21224420",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "602112",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      }
+    },
+    "wide": {
+      "plan_sha": "d7a7c4f02f503102c83644d90c18cc8cf7ded52d8c58e1b3fc78db6216ec75f0",
+      "floor": {
+        "phase": "emit",
+        "anonymous_bytes": "9190948",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "73976",
+        "radix": "524288",
+        "marks_window": "8",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "120",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "602112",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72",
+        "wide_lane": "1",
+        "wide_lane_threads": "1",
+        "wide_lane_pool": "16",
+        "shared_once_bytes": "3262392",
+        "shared_lane_bytes": "203900"
+      },
+      "budget": {
+        "phase": "prepare",
+        "slots": "19426950",
+        "arena_bytes": "932493600",
+        "marks_window_bytes": "402632",
+        "fixed_bytes": "802164",
+        "margin_bytes": "8388608",
+        "tile_bytes": "758940",
+        "total_bytes": "1073741816",
+        "grant": "1073741824",
+        "team": "16",
+        "wide_lane": "1",
+        "wide_lane_threads": "1",
+        "wide_lane_pool": "16",
+        "shared_once_bytes": "3262392",
+        "shared_lane_bytes": "203900"
+      },
+      "capacity": {
+        "slots": "19426950",
+        "slot_bytes": "24",
+        "arena_bytes": "932493600",
+        "marks_window_bytes": "402632",
+        "margin_bytes": "8388608",
+        "budget_bytes": "1073741816",
+        "posting_ram": "130895872",
+        "posting_extent": "130894728",
+        "grant": "1073741824",
+        "workers": "16"
+      },
+      "construction_policy": {
+        "version": "1",
+        "wide_lane": "1",
+        "root_bands": "230",
+        "team": "16",
+        "wave_mode": "0",
+        "max_children": "257",
+        "frontier_source": "adaptive",
+        "frontier_frames": "1450",
+        "page_source": "adaptive",
+        "cache_pages": "4",
+        "page_bytes": "86016",
+        "window_credit_bytes": "344064",
+        "work_required_bytes": "581680",
+        "frontier_root_mult": "4",
+        "frontier_child_mult": "2",
+        "frontier_team_mult": "1",
+        "page_credit_cap_bytes": "8388608"
+      },
+      "construction_final": {
+        "phase": "final",
+        "version": "1",
+        "magic": "XRCONS01",
+        "mode": "serial",
+        "bands_in": "230",
+        "bands_out": "426",
+        "team": "16",
+        "page_bands": "64",
+        "pages_in": "4",
+        "pages_frontier": "23",
+        "pages_out": "7",
+        "page_bytes": "86016",
+        "payload_bytes": "84992",
+        "file_extent_bytes": "2928640",
+        "touched_bytes": "1036288",
+        "cache_pages": "4",
+        "credit_bytes": "344064",
+        "window_credit_bytes": "344064",
+        "work_credit_bytes": "581680",
+        "work_required_bytes": "581680",
+        "frontier_reserved": "1450",
+        "frontier_peak": "50",
+        "wave_peak": "0",
+        "lookups": "1814",
+        "page_hits": "1795",
+        "page_loads": "11",
+        "evictions": "15",
+        "page_read_bytes": "946176",
+        "page_write_bytes": "1032192",
+        "pages_written": "12",
+        "max_cached_pages": "4",
+        "cached_peak_bytes": "344064",
+        "pinned_peak_bytes": "0",
+        "fd_used": "1",
+        "fd_peak": "1",
+        "input_digest": "75ac61387c282867",
+        "output_digest": "0345a63caa3186b1",
+        "order_digest": "0000000000000000",
+        "bounded_floor_bytes": "1005952",
+        "lexical_order": "1"
+      }
+    },
+    "default-compile-gate": {
+      "plan_sha": "d7a7c4f02f503102c83644d90c18cc8cf7ded52d8c58e1b3fc78db6216ec75f0"
+    },
+    "explicit-frontier": {
+      "plan_sha": "d7a7c4f02f503102c83644d90c18cc8cf7ded52d8c58e1b3fc78db6216ec75f0"
+    },
+    "explicit-pages": {
+      "plan_sha": "d7a7c4f02f503102c83644d90c18cc8cf7ded52d8c58e1b3fc78db6216ec75f0"
+    },
+    "refuse-wide-invalid": {
+      "rc": 1,
+      "refusal": "PFP_WIDE_LANE_REFUSED kind=invalid_control gate=PFP_WIDE_LANE_ACCOUNTING value=2 expected=1"
+    },
+    "refuse-wide-fused": {
+      "rc": 1,
+      "refusal": "PFP_WIDE_LANE_REFUSED kind=policy_conflict term=fused_intra_range_team_supported=0"
+    },
+    "refuse-credit-under": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_credit term=window_credit required=344064 budget=344063 page_bytes=86016 pages=4"
+    },
+    "refuse-credit-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit term=window_credit over_credit=1 declared=344065 bounded=344064"
+    },
+    "refuse-work-under": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit term=working_credit required=581680 budget=581679"
+    },
+    "refuse-work-over": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit term=working_credit over_credit=1 declared=581681 bounded=581680"
+    },
+    "refuse-frontier-explicit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=2 budget=1"
+    },
+    "refuse-frontier-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=frontier value=65537 max=65536"
+    },
+    "refuse-pages-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=0 max=64"
+    },
+    "pool-default": {
+      "mode": "lookahead",
+      "team": "16",
+      "pool": "16",
+      "credit_budget_min": "197739440",
+      "credit_configured": "197739440",
+      "credit_peak": "4373760",
+      "waves": "39",
+      "max_wave": "55",
+      "window": "8",
+      "windows": "46",
+      "max_window": "8",
+      "extent_reserve_peak": "9898704",
+      "extent_credit": "0",
+      "splits": "102",
+      "jobs": "1632",
+      "log_events": "5",
+      "fallback": "0"
+    },
+    "pool-capped": {
+      "mode": "lookahead",
+      "team": "16",
+      "pool": "8",
+      "credit_budget_min": "197739440",
+      "credit_configured": "197739440",
+      "credit_peak": "4373760",
+      "waves": "39",
+      "max_wave": "55",
+      "window": "8",
+      "windows": "46",
+      "max_window": "8",
+      "extent_reserve_peak": "9898704",
+      "extent_credit": "0",
+      "splits": "102",
+      "jobs": "1632",
+      "log_events": "5",
+      "fallback": "0"
+    }
+  },
+  "checks": [
+    {
+      "check": "wide-parity-and-accounting",
+      "ok": true
+    },
+    {
+      "check": "compile-gate-off",
+      "ok": true
+    },
+    {
+      "check": "explicit-controls",
+      "ok": true
+    },
+    {
+      "check": "refuse-wide-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-wide-fused",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-under",
+      "ok": true
+    },
+    {
+      "check": "refuse-credit-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-work-under",
+      "ok": true
+    },
+    {
+      "check": "refuse-work-over",
+      "ok": true
+    },
+    {
+      "check": "refuse-frontier-explicit",
+      "ok": true
+    },
+    {
+      "check": "refuse-frontier-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-invalid",
+      "ok": true
+    },
+    {
+      "check": "parallel-pool-scaling",
+      "ok": true
+    }
+  ]
+}

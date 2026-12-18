@@ -94,7 +94,7 @@ struct SliceSeed {
 };
 template<class RouteT,class ViewT=rawview::View>
 struct EmitT {
- const RouteT& ix;const std::vector<U>* learned;PlannerT<RouteT> plan;const ViewT& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
+ const RouteT& ix;const std::vector<U>* learned;PlannerT<RouteT> plan;const ViewT& v;const uint8_t* text;U n,m;int team;WideLaneDecl wide_lane{};rawview::Stop stop;
  unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,sort_cpu=0,stream_cpu=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
  static double cpu_now(){timespec t{};if(clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t))return 0;return t.tv_sec+t.tv_nsec*1e-9;}
  // Opt-in exact LCP-delta sideband. side_fd receives the raw missing-byte
@@ -510,7 +510,7 @@ struct EmitT {
   // floor charges the bounded page window and explicit shared-plan credits.
   U directory_window=0,shared_plan_cache=0,shared_plan_tail=0;
   bool bounded_capacity=false;
-  RowsFloor(const ViewT& v,const RouteT& ix,U team,U ranks_=0)
+  RowsFloor(const ViewT& v,const RouteT& ix,U team,U ranks_=0,const WideLaneDecl& wl=WideLaneDecl{})
    :view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(0),layouts(0),
     planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){
    if(ix.directory && route64::paged::paged_route_directory_enabled()){
@@ -522,11 +522,33 @@ struct EmitT {
     bands=narrow(Big(ix.band_capacity())*sizeof(Band));
     layouts=narrow(Big(ix.layout_capacity())*sizeof(Layout));
    }
+   declare_wide(wl);
   }
 #endif
-  RowsFloor(const ViewT& v,U team,U nb,U ns,U ranks_=0):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
-    planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){}
+  // Private W46 declared wide-lane accounting. Inactive by default; set only
+  // by range-native lane engines when the compile+env gate is on.
+  bool wide_lane=false;U wide_lane_threads=1,wide_lane_pool=1,shared_once=0,shared_lane=0;
+  RowsFloor(const ViewT& v,U team,U nb,U ns,U ranks_=0,const WideLaneDecl& wl=WideLaneDecl{}):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
+    planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){declare_wide(wl);}
+  void declare_wide(const WideLaneDecl& wl){
+   if(!wl.active)return;
+   wide_lane=true;wide_lane_threads=wl.lane_threads?wl.lane_threads:1;
+   wide_lane_pool=wl.pool_lanes?wl.pool_lanes:1;
+   pipes=narrow(Big(wide_lane_threads)*sizeof(TilePipe));
+   radix=narrow(Big(wide_lane_threads)*65536*sizeof(U));
+   shared_once=wide_shared_total(view,stripes,bands,layouts,planner,
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+    directory_window,shared_plan_cache,shared_plan_tail
+#else
+    0,0,0
+#endif
+   );
+   shared_lane=wide_shared_lane(shared_once,wide_lane_pool);
+  }
+  U threads(U t)const{return wide_lane?wide_lane_threads:t;}
+  U tile_controls_charged(U s,U t)const{return tile_controls(s,threads(t));}
   U fixed()const{
+   if(wide_lane)return narrow(Big(shared_lane)+pipes+radix);
    Big f=Big(view)+stripes+bands+layouts+planner+pipes+radix;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
    f+=directory_window;f+=shared_plan_cache;f+=shared_plan_tail;
@@ -543,18 +565,21 @@ struct EmitT {
   static U tile_controls(U s,U t){return (divup(s,GRAIN)+t)*(sizeof(Tile)+sizeof(unsigned));}
   // Marks is a bounded rank window per lane; exact_windows uses at most one
   // slot-capacity window, so min(ranks,slots) is the per-lane worst case.
-  Big marks(U s,U t)const{return Big(t)*Marks::bytes(std::min<U>(ranks,s));}
-  Big bytes(U s,U t)const{return fixed()+marks(s,t)+Big(LANE_MARGIN)+2*sizeof(Slot)*Big(s)+tile_controls(s,t);}
+  Big marks(U s,U t)const{return Big(threads(t))*Marks::bytes(std::min<U>(ranks,s));}
+  Big bytes(U s,U t)const{return fixed()+marks(s,t)+Big(LANE_MARGIN)+2*sizeof(Slot)*Big(s)+tile_controls_charged(s,t);}
   void report(const char* phase,U t,U grant)const{
+   char wl[256];wl[0]=0;
+   if(wide_lane)std::snprintf(wl,sizeof wl," wide_lane=1 wide_lane_threads=%" PRIu64 " wide_lane_pool=%" PRIu64 " shared_once_bytes=%" PRIu64 " shared_lane_bytes=%" PRIu64,
+    wide_lane_threads,wide_lane_pool,shared_once,shared_lane);
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
    if(bounded_capacity){
-    std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 " bounded_capacity=1 directory_window_bytes=%" PRIu64 " shared_plan_cache_bytes=%" PRIu64 " shared_plan_tail_bytes=%" PRIu64 "\n",
-     phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls(1,t),grant,directory_window,shared_plan_cache,shared_plan_tail);
+    std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 " bounded_capacity=1 directory_window_bytes=%" PRIu64 " shared_plan_cache_bytes=%" PRIu64 " shared_plan_tail_bytes=%" PRIu64 "%s\n",
+     phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls_charged(1,t),grant,directory_window,shared_plan_cache,shared_plan_tail,wl);
     return;
    }
 #endif
-   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "\n",
-    phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls(1,t),grant);
+   std::fprintf(stderr,"PFP_ROWS_FLOOR phase=%s anonymous_bytes=%" PRIu64 " view_controls=%" PRIu64 " stripes=%" PRIu64 " bands=%" PRIu64 " layouts=%" PRIu64 " planner=%" PRIu64 " pipes=%" PRIu64 " radix=%" PRIu64 " marks_window=%" PRIu64 " margin=%" PRIu64 " minimum_slots=%zu tile_controls=%" PRIu64 " grant=%" PRIu64 "%s\n",
+    phase,narrow(bytes(1,t)),view,stripes,bands,layouts,planner,pipes,radix,narrow(marks(1,t)),LANE_MARGIN,2*sizeof(Slot),tile_controls_charged(1,t),grant,wl);
   }
  };
  static U fit_rows_slots(const RowsFloor& floor,U team,U max,U grant,Big extra=0){
@@ -725,9 +750,9 @@ struct EmitT {
   // Fit them exactly: if the caller's slot count overshoots, drop slots (the
   // planner then refines an oversized prefix instead of refusing the build).
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
-  const RowsFloor rows(v,ix,team,m);
+  const RowsFloor rows(v,ix,team,m,wide_lane);
 #else
-  const RowsFloor rows(v,team,ix.band_capacity(),ix.layout_capacity(),m);
+  const RowsFloor rows(v,team,ix.band_capacity(),ix.layout_capacity(),m,wide_lane);
 #endif
   auto need_bytes=[&](U s){if(v.scratch_dir)return rows.bytes(s,team)+extra;
    return std::max<Big>(ix.array_bound,emit_arrays(n,m,team,ix.band_count(),ix.pages.count,s)+(learned?8*Big(learned->capacity()):0)+Big(ix.band_capacity()-ix.band_count())*sizeof(Band)+(tiled?tile_bytes(s,team):0)+(cached?team*finitecache::PER_LANE:0)+extra);};
@@ -754,9 +779,12 @@ struct EmitT {
   need(slots && want<=grant,"ordered stream array grant");arrays=narrow(want);
   if(v.scratch_dir){
    const U marks_b=narrow(rows.marks(slots,team));
-   const U fixed_b=rows.fixed(),tile_b=rows.tile_controls(slots,team),arena_b=narrow(2*sizeof(Slot)*Big(slots));
-   std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " team=%llu\n",
-    slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,(unsigned long long)team);
+   const U fixed_b=rows.fixed(),tile_b=rows.tile_controls_charged(slots,team),arena_b=narrow(2*sizeof(Slot)*Big(slots));
+   char wl[256];wl[0]=0;
+   if(rows.wide_lane)std::snprintf(wl,sizeof wl," wide_lane=1 wide_lane_threads=%" PRIu64 " wide_lane_pool=%" PRIu64 " shared_once_bytes=%" PRIu64 " shared_lane_bytes=%" PRIu64,
+    rows.wide_lane_threads,rows.wide_lane_pool,rows.shared_once,rows.shared_lane);
+   std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " team=%llu%s\n",
+    slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,(unsigned long long)team,wl);
   }
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
   if(ix.shared_plan){

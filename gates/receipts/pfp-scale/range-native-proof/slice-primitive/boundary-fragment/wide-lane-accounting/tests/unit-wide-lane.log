@@ -1,0 +1,6 @@
++ g++ -O2 -std=c++20 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -DPFP_WIDE_LANE_ACCOUNTING -I xsa/runtime xsa/tests/wide_lane_accounting_test.cpp -o /tmp/w46-wide-test
++ /tmp/w46-wide-test
+PFP_ROUTE_CONSTRUCTION_POLICY version=1 wide_lane=1 root_bands=400 team=256 wave_mode=1 max_children=513 frontier_source=adaptive frontier_frames=2882 page_source=adaptive cache_pages=6 page_bytes=1314816 window_credit_bytes=7888896 work_required_bytes=47897952 frontier_root_mult=4 frontier_child_mult=2 frontier_team_mult=1 page_credit_cap_bytes=8388608
+PFP_ROUTE_CONSTRUCTION_POLICY version=1 wide_lane=1 root_bands=400 team=256 wave_mode=1 max_children=513 frontier_source=explicit frontier_frames=1024 page_source=explicit cache_pages=8 page_bytes=1314816 window_credit_bytes=10518528 work_required_bytes=47808768 frontier_root_mult=4 frontier_child_mult=2 frontier_team_mult=1 page_credit_cap_bytes=8388608
+WIDE_LANE_TEST_PASS comparisons=ok refusals=ok failures=0
+rc=0
