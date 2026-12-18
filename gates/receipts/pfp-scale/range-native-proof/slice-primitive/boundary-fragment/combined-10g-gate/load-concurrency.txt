@@ -1,0 +1,71 @@
+== host
+Linux lambda01 6.8.0-139-generic #139-Ubuntu SMP PREEMPT_DYNAMIC Sat Aug  1 03:52:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nproc=256
+CPU(s):                                  256
+On-line CPU(s) list:                     0-255
+Model name:                              AMD EPYC 7713 64-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      64
+Socket(s):                               2
+CPU(s) scaling MHz:                      52%
+NUMA node(s):                            2
+NUMA node0 CPU(s):                       0-63,128-191
+NUMA node1 CPU(s):                       64-127,192-255
+Filesystem          1B-blocks           Used     Available Use% Mounted on
+/dev/nvme1n1   15360854417408  7053049106432 8307805310976  46% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10104876191744 5255978225664  66% /mnt/nvme2n1
+b6e3594962b5bd892e44b3fb1e2809398d5eea9d
+
+== build load before/after gated
+89.09 112.01 82.49 72/10188 1715331
+107.88 107.92 87.86 87/8192 1785947
+== build load before/after default
+110.75 108.54 88.28 101/8011 1787557
+85.96 104.02 91.83 91/10333 1834038
+== 10g run load start/end
+60.33 83.93 86.33 11/9673 1840149
+32.83 53.52 73.20 17/8212 2763857
+== 10g start/end utc
+2026-12-17T21:38:04Z
+2026-12-17T22:23:12Z
+== free before
+Filesystem          1B-blocks           Used     Available Use% Mounted on
+/dev/nvme1n1   15360854417408  7066049929216 8294804488192  47% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10112390172672 5248464244736  66% /mnt/nvme2n1
+== free after
+Filesystem          1B-blocks           Used     Available Use% Mounted on
+/dev/nvme1n1   15360854417408  7111700021248 8249154396160  47% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10104883916800 5255970500608  66% /mnt/nvme2n1
+== concurrent-start top
+    PID USER     %CPU %MEM COMMAND         COMMAND
+1836686 erikg    2670  2.1 range_fragment  /home/erikg/.cache/xsa/4c686dab97a37d258417c8f1fc49b7d2ac2c318ea8610c274905c46754c74241/range_fragment run-native /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns /mnt/nvme2n1/erikg/pilemap100 64 4294967296 4294967296 64 /mnt/nvme1n1/erikg/w22/plan10g-capacity/plan10g-capacity-w64-L64-g4G/work/range-fragment/range-plan.txt /mnt/nvme1n1/erikg/w22/plan10g-capacity/plan10g-capacity-w64-L64-g4G/work/range-fragment/ranges.txt /mnt/nvme1n1/erikg/w22/plan10g-capacity/plan10g-capacity-w64-L64-g4G/work/range-fragment /home/erikg/.cache/xsa/4c686dab97a37d258417c8f1fc49b7d2ac2c318ea8610c274905c46754c74241/xsa_finish /tmp/w22/xsa-paged
+1840150 erikg     900  0.0 ps              ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu
+1840140 guarrac+  212  0.0 gafpack         /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/gafpack-src/target/release/gafpack --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/odgi/view/chr7/chr7_152134644_152459872/chr7_152134644_152459872.gfa.gz --gaf /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/gfainject/HG00735/chr7/chr7_152134644_152459872/chr7_152134644_152459872.gaf.gz -w
+1839909 guarrac+  101  0.0 gafpack         /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/gafpack-src/target/release/gafpack --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/odgi/view/chr7/chr7_100946817_101058923/chr7_100946817_101058923.gfa.gz --gaf /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/gfainject/HG00733/chr7/chr7_100946817_101058923/chr7_100946817_101058923.gaf.gz
+1839897 guarrac+  101  0.0 impg-0ad4cfb    /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/impg-0ad4cfb project --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-unchop/chr6_168441151_168673445/g.gfa --gaf /dev/shm/guarracino-cosigt-mode-ig/chr6_168441151_168673445/HG00735.gaf --graph-contribution-model length-normalized --weight-queries -o pack-tsv -O /dev/shm/guarracino-cosigt-mode-ig/chr6_168441151_168673445/HG00735.pack.tsv -t 1
+1838900 guarrac+ 98.1  0.1 bwa-mem2.avx2   /opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 1 -p -h 10000 -c 500 /moosefs/guarracino/impg-paper/genotype-human-full/graph/chr7_152134644_152459872/paths.fa /dev/stdin
+1787603 guarrac+ 86.1  0.0 odgi            /usr/local/bin/odgi sort -p Ygs -i u.og -o s.og
+1840073 guarrac+ 63.6  0.0 gfainject       /opt/gfainject/target/release/gfainject --gfa /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-unchop/chr6_32484347_32603538/g.gfa --sam - --alt-hits 10000
+1730099 erikg    61.4  0.0 python3         python3 -B gates/pfp_plan_ladder.py --xsa /tmp/w22/xsa-paged --raw /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --columns /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns --outdir /mnt/nvme1n1/erikg/w22/plan10g-capacity --label plan10g-capacity-w64-L64 --grants 1G,4G --workers 64 --lanes 64 --groups 512 --target 100000000 --cpus 0-63 --timeout 1200
+1839999 erikg    33.5  0.0 python3         python3 scripts/lit.py download --pmcid PMC8276595 --cache-dir cache/lit/230 --name saito_2021_cast_homing --url https://pmc.ncbi.nlm.nih.gov/articles/PMC8276595/pdf/nihms-1725144.pdf
+1839996 erikg    32.9  0.0 python3         python3 scripts/lit.py download --doi 10.1128/jb.00398-23 --cache-dir cache/lit/245 --name kogay_2024_coevolution --force
+1840141 erikg    25.0  0.0 bash            /bin/bash -c set -euo pipefail S=/mnt/nvme1n1/erikg/w23/10g-combined cat > "$S/command.sh" <<'EOF' #!/bin/bash set -euo pipefail cd /home/erikg/worktrees/sxgc/pi-worktree-63972c73-435b-4329-a6aa-6e5b18f0b445-s0-0 export ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1 exec taskset -c 0-63 /usr/bin/time -v -o /mnt/nvme1n1/erikg/w23/10g-combined/time.txt \   /tmp/w23-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/pf-10gb.txt \   --docs-map /mnt/nvme2n1/erikg/pilemap100 \   --range-native-internal /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns \   --range-native-work /mnt/nvme1n1/erikg/w23/10g-combined/work \   --range-native-fragments --range-native-groups 64 --range-native-workers 32 \   --range-native-expand-lanes 32 --range-native-target 50000000 \   --range-native-grant 4294967296 --range-native-cap 4294967296 \   --expected-sha 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7 \   --expected-size 7780454408 EOF chmod +x "$S/command.sh" rm -rf "$S/work" cat "$S/command.sh" > "$S/command-snapshot.txt" date -u +%Y-%m-%dT%H:%M:%SZ | tee "$S/start-utc.txt" cat /proc/loadavg | tee "$S/load-start.txt" ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu | head -30 > "$S/concurrent-start.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee "$S/free-before.txt" setsid nohup bash "$S/command.sh" > "$S/stdout.log" 2> "$S/stderr.log" < /dev/null & echo $! | tee "$S/runner.pid" sleep 3 cat "$S/runner.pid"; ps -p "$(cat "$S/runner.pid")" -o pid,etime,pcpu,pmem,comm,args | head -5 || true tail -5 "$S/stderr.log" || true
+1840005 erikg    24.0  0.0 python3         python3 scripts/lit.py search BRCA1 gene loss vertebrates essential mice dispensable naturally --limit 6
+1835618 erikg    18.4  0.0 xsa-paged       /tmp/w22/xsa-paged build --pfp /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns --range-native-work /mnt/nvme1n1/erikg/w22/plan10g-capacity/plan10g-capacity-w64-L64-g4G/work --range-native-fragments --range-native-groups 512 --range-native-workers 64 --range-native-expand-lanes 64 --range-native-target 100000000 --range-native-grant 4294967296 --range-native-cap 4294967296 --range-native-plan
+== concurrent-end top
+    PID USER     %CPU %MEM COMMAND         COMMAND
+2761063 guarrac+  142  2.7 povu-vcf        /scratch/guarracino/tmp/impg-paper/povu-lv0/target-driver-topo/release/povu-vcf /scratch/guarracino/tmp/impg-paper/y176-hubs/y176/fix-graphs/control/impg.gfa S288C#0#chrV
+2763738 guarrac+  102  0.0 ALNtoPAF        /home/guarracino/.cache/sweepga/0.2.0_f12ebbcb1_w6f570562/ALNtoPAF -x -T1 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr7_100946817_101058923/_tmp_2704639_0.1aln
+2763701 guarrac+  101  0.0 ALNtoPAF        /home/guarracino/.cache/sweepga/0.2.0_f12ebbcb1_w6f570562/ALNtoPAF -x -T1 /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr6_32484347_32603538/_tmp_2603995_0.1aln
+2718487 guarrac+ 97.8  0.4 FastGA          /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/FastGA -1:/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr8_1823504_1958641/_tmp_2718469_0.1aln -P/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr8_1823504_1958641/.fastga-run-J9n2BV -T1 -H -f2 .tmpjFwRI0.fa
+2740163 guarrac+ 97.7  0.4 FastGA          /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/FastGA -1:/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr9_110668779_110806558/_tmp_2740141_0.1aln -P/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr9_110668779_110806558/.fastga-run-dHzVjv -T1 -H -f2 .tmpwWHnFs.fa
+2716302 guarrac+ 96.7  1.1 FastGA          /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/FastGA -1:/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr7_152134644_152459872/_tmp_2716274_0.1aln -P/mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-mode/graph-7eb8885/chr7_152134644_152459872/.fastga-run-wq3UJM -T1 -H -f2 .tmpwZqUv9.fa
+2763846 erikg    66.6  0.0 bash            /bin/bash -c S=/mnt/nvme1n1/erikg/w23/10g-combined date -u +%Y-%m-%dT%H:%M:%SZ | tee "$S/end-utc.txt" cat /proc/loadavg | tee "$S/load-end.txt" ps -eo pid,user,pcpu,pmem,comm,args --sort=-pcpu | head -30 > "$S/concurrent-end.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee "$S/free-after.txt" cat "$S/time.txt" | head -35 echo ---; tail -25 "$S/stderr.log" | cut -c1-260 echo ---; tail -10 "$S/stdout.log" | cut -c1-260
+2726897 guarrac+ 45.5  0.0 impg            /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/impg query -a /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/minimap2/chr8/chr8.paf.gz -i /moosefs/guarracino/impg-paper/genotype-human-full/impg-index/chr8.impg -r grch38#1#chr8:139600838-139705478 -d 200000 --subset-sequence-list /moosefs/guarracino/impg-paper/genotype-human-full/graph/chr8_139600838_139705478/subset.txt --sequence-files /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/partitions/chr8.fa.gz /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/graph-ref/chr8.grch38.fa.gz -o gfa --force-large-region -O g.gfa -t 1 -v 1
+2763841 erikg    44.0  0.0 python3         python3 scripts/lit.py lookup --doi 10.3892/etm.2023.12334
+2763806 erikg    40.2  0.0 python3         python3 scripts/lit.py download --pmcid PMC7157519 --cache-dir cache/lit/320/ --name wetzel_2020
+2599785 guarrac+ 39.3  0.0 impg            /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/impg query -a /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/minimap2/chr6/chr6.paf.gz -i /moosefs/guarracino/impg-paper/genotype-human-full/impg-index/chr6.impg -r grch38#1#chr6:31384794-31514181 -d 200000 --subset-sequence-list /moosefs/guarracino/impg-paper/genotype-human-full/graph/chr6_31384794_31514181/subset.txt --sequence-files /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/partitions/chr6.fa.gz /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/graph-ref/chr6.grch38.fa.gz -o gfa --force-large-region -O g.gfa -t 1 -v 1
+2399182 guarrac+ 35.5  0.0 impg            /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/impg-target-unchop/release/impg query -a /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/cosigt-run/results/minimap2/chr2/chr2.paf.gz -i /moosefs/guarracino/impg-paper/genotype-human-full/impg-index/chr2.impg -r grch38#1#chr2:950849-1367613 -d 200000 --subset-sequence-list /moosefs/guarracino/impg-paper/genotype-human-full/graph/chr2_950849_1367613/subset.txt --sequence-files /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/partitions/chr2.fa.gz /mnt/nvme3n1/guarracino/impg-paper/yeast235/ci-tmp/genotype-human/graph-ref/chr2.grch38.fa.gz -o gfa --force-large-region -O g.gfa -t 1 -v 1
+2763766 erikg    19.1  0.0 python3         python3 scripts/lit.py download --pmcid PMC10910872 --cache-dir cache/lit/315 --name altae_tran_2023
+ 993400 erikg    18.0  0.0 pi              pi
+== note: W22 full 10g arm (separate worktree, taskset 64-127, pid 1842232) started ~21:39Z and overlapped this run on the shared host; see README caveat

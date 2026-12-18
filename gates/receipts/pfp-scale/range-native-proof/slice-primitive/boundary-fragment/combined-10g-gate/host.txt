@@ -1,0 +1,16 @@
+Linux lambda01 6.8.0-139-generic #139-Ubuntu SMP PREEMPT_DYNAMIC Sat Aug  1 03:52:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nproc=256
+CPU(s):                                  256
+On-line CPU(s) list:                     0-255
+Model name:                              AMD EPYC 7713 64-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      64
+Socket(s):                               2
+CPU(s) scaling MHz:                      52%
+NUMA node(s):                            2
+NUMA node0 CPU(s):                       0-63,128-191
+NUMA node1 CPU(s):                       64-127,192-255
+Filesystem          1B-blocks           Used     Available Use% Mounted on
+/dev/nvme1n1   15360854417408  7053049106432 8307805310976  46% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10104876191744 5255978225664  66% /mnt/nvme2n1
+b6e3594962b5bd892e44b3fb1e2809398d5eea9d

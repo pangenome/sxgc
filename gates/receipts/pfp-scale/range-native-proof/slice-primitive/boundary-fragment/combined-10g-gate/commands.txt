@@ -1,0 +1,78 @@
+All commands from worktree /home/erikg/worktrees/sxgc/pi-worktree-63972c73-435b-4329-a6aa-6e5b18f0b445-s0-0
+on main b6e3594962b5bd892e44b3fb1e2809398d5eea9d (2026-12-17 UTC). No production code edited.
+
+# Fresh builds (target dirs under /tmp, worktree clean)
+CARGO_TARGET_DIR=/tmp/w23-target-gated \
+  XSA_BUILD_ONE_EXPANSION_PROTOTYPE=1 XSA_BUILD_PARALLEL_ROUTE_REFINE=1 \
+  XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 XSA_BUILD_PAGED_ROUTE_DIRECTORY=1 \
+  /usr/bin/time -v -o .../build-gated.time.txt \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+CARGO_TARGET_DIR=/tmp/w23-target-default \
+  /usr/bin/time -v -o .../build-default.time.txt \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+
+# Identity / bundle checks
+/tmp/w23-target-gated/release/xsa version --json
+/tmp/w23-target-default/release/xsa version --json
+sha256sum /tmp/w23-target-gated/release/xsa /tmp/w23-target-default/release/xsa
+# verify every file in ~/.cache/xsa/<bundle>/MANIFEST.sha256 (50 entries incl manifest); see identity.txt
+
+# 100 MB combined smokes (4-flag gated binary, all runtime envs)
+env ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 \
+    PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1 \
+  taskset -c 0-15 /usr/bin/time -v -o .../smoke/rf100m-combined/time.txt \
+  /tmp/w23-target-gated/release/xsa build --pfp /tmp/raw100 \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  --range-native-internal /tmp/range-summary-100m/columns \
+  --range-native-work .../smoke/rf100m-combined/work --range-native-fragments \
+  --range-native-groups 16 --range-native-workers 16 --range-native-expand-lanes 16 \
+  --range-native-target 1000000 --range-native-grant 1073741824 --range-native-cap 1073741824 \
+  --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584
+# same with --range-native-groups 4 (forced oversize: 0 retained / 4 nonretained) -> smoke/rf100m-combined-g4
+
+# Default-compiled binary with the same runtime envs unset compile gates (ignored, exact pin, XSA_IDENTITY)
+env ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 \
+    PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1 \
+  /usr/bin/time -v -o .../smoke/default100m/time.txt \
+  /tmp/w23-target-default/release/xsa build /tmp/raw100 \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  -T .../smoke/default100m/work -o .../smoke/default100m/index
+
+# Full 10 GB combined gate (arm-10g/command.sh)
+export ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 \
+       PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1
+taskset -c 0-63 /usr/bin/time -v -o /mnt/nvme1n1/erikg/w23/10g-combined/time.txt \
+  /tmp/w23-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/pf-10gb.txt \
+  --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+  --range-native-internal /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns \
+  --range-native-work /mnt/nvme1n1/erikg/w23/10g-combined/work \
+  --range-native-fragments --range-native-groups 64 --range-native-workers 32 \
+  --range-native-expand-lanes 32 --range-native-target 50000000 \
+  --range-native-grant 4294967296 --range-native-cap 4294967296 \
+  --expected-sha 5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7 \
+  --expected-size 7780454408
+
+# Verification (receipt scripts/verify_10g.py; built chi_witness_chunks_test from current xsa/tests)
+sha256sum .../work/range-fragment/index .../range-plan.txt .../trailer
+cmp .../work/range-fragment/index /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2
+find .../work -type f \( -name 'rows.*' -o -name 'sideband.*' -o -name '*.transport' -o -name '*.runs' \
+  -o -name '*.chi-*' -o -name '*.merge-tmp' -o -name '*.tmp' -o -name '*.temp' \
+  -o -name '*.tmp-range-fragment' -o -name '.route-dir-*' \)
+for g in $(seq 0 63); do grep -c SIDEBAND_TIME .../full/range.$g/context.stderr; grep -c 'text_at_calls=0' ...; done
+g++ -std=c++17 -O2 -Wall -Wextra -DPFP_COMPRESSED_CHI_CHUNKS -I xsa/runtime/bit6 \
+  xsa/tests/chi_witness_chunks_test.cpp -o /mnt/nvme1n1/erikg/w23/chi-unit/build/chi_witness_chunks_test
+.../chi_witness_chunks_test selftest /mnt/nvme1n1/erikg/w23/chi-unit/selftest
+python3 verify_10g.py --work .../work --chunk-log .../chunk-verify.txt
+python3 verify_10g.py --work .../work --verify-chunks --chunk-log .../chunk-verify.txt
+python3 verify_10g.py --work .../work --convert-chunks --chunk-log .../chunk-convert.txt
+
+# 100 GB plan-only paged/lookahead arm (logs under /mnt/nvme1n1/erikg/w23/plan100g)
+export PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_ROUTE_POOL=64 PFP_PAGED_ROUTE_DIRECTORY=1
+python3 -B gates/pfp_plan_ladder.py \
+  --xsa /tmp/w23-target-gated/release/xsa \
+  --raw /mnt/nvme2n1/erikg/pile-head100.txt \
+  --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+  --columns /mnt/nvme2n1/erikg/m5-100g/columns \
+  --outdir /mnt/nvme1n1/erikg/w23/plan100g \
+  --label plan100g-paged --groups 512 --workers 64 --lanes 64 \
+  --target 100000000 --grants 4G --cpus 0-63 --sample 15

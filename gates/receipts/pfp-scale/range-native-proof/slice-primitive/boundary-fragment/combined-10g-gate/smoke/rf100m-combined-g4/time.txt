@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w23-target-gated/release/xsa build --pfp /tmp/raw100 --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/range-summary-100m/columns --range-native-work /mnt/nvme1n1/erikg/w23/smoke/rf100m-combined-g4/work --range-native-fragments --range-native-groups 4 --range-native-workers 16 --range-native-expand-lanes 16 --range-native-target 1000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584"
+	User time (seconds): 276.28
+	System time (seconds): 4.05
+	Percent of CPU this job got: 360%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:17.71
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 576508
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 11050
+	Minor (reclaiming a frame) page faults: 450590
+	Voluntary context switches: 139146
+	Involuntary context switches: 30570
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1567112
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

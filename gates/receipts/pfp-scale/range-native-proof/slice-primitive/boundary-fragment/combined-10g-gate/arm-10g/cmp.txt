@@ -1,0 +1,2 @@
+cmp_wall_s=2.72
+cmp_rc=0
