@@ -44,7 +44,8 @@ inline U SliceRunIndex::add(const rawview::View& v,const std::vector<U>& heads,M
  return count;
 }
 
-inline std::vector<SliceGroup> Emit::slice_groups(U job_index,const Job& job,const Slot* a)const{
+template<class RouteT,class ViewT>
+inline std::vector<SliceGroup> EmitT<RouteT,ViewT>::slice_groups(U job_index,const Job& job,const Slot* a)const{
  (void)job_index;
  std::vector<SliceGroup> out;
  if(job.exact || !job.d)return out;
@@ -67,7 +68,8 @@ inline std::vector<SliceGroup> Emit::slice_groups(U job_index,const Job& job,con
 // Build the compact state at every requested local row offset.  `cuts` must be
 // sorted.  For ordinary jobs the caller supplies the one order() result; for
 // exact jobs `a` is unused.  The function never calls order().
-inline std::vector<SliceCutState> Emit::slice_cuts(U job_index,const Job& job,const Slot* a,
+template<class RouteT,class ViewT>
+inline std::vector<SliceCutState> EmitT<RouteT,ViewT>::slice_cuts(U job_index,const Job& job,const Slot* a,
     Span job_prev,const std::vector<U>& cuts,Marks& marks)const{
  std::vector<SliceCutState> out(cuts.size());
  if(cuts.empty())return out;
@@ -261,7 +263,8 @@ inline std::vector<SliceCutState> Emit::slice_cuts(U job_index,const Job& job,co
  return out;
 }
 
-inline SliceSeed Emit::slice_seed(U job_index,const Job& job,const Slot* a,Span job_prev,
+template<class RouteT,class ViewT>
+inline SliceSeed EmitT<RouteT,ViewT>::slice_seed(U job_index,const Job& job,const Slot* a,Span job_prev,
     Marks& marks,U lo,U hi)const{
  need(lo<hi && hi<=job.rows,"slice seed interval");
  const std::vector<U> cuts{lo,hi};
@@ -273,7 +276,8 @@ inline SliceSeed Emit::slice_seed(U job_index,const Job& job,const Slot* a,Span 
 // cached prefix.  The key span contains the same bytes the production slot or
 // job_prefix paths materialize, so this is byte-identical and lets a run-index
 // slice execute without the ordered slot array.
-inline U Emit::side_for_key(Span key,U known,U p,U h,uint8_t* out,Counts& c)const{
+template<class RouteT,class ViewT>
+inline U EmitT<RouteT,ViewT>::side_for_key(Span key,U known,U p,U h,uint8_t* out,Counts& c)const{
  (void)known;
  need(p<=n,"sideband row position");const U m=std::min<U>(n-p,9);if(h>=m)return 0;
  c.side_rows+=1;c.side_bytes+=m-h;
@@ -284,8 +288,9 @@ inline U Emit::side_for_key(Span key,U known,U p,U h,uint8_t* out,Counts& c)cons
 // Emit exactly the union ranks in [rank_lo,rank_hi) from a prebuilt disjoint
 // run index.  No descriptor is visited and no Marks set is rebuilt; work is
 // proportional to the rows in the requested rank interval.
+template<class RouteT,class ViewT>
 template<class Out>
-inline void Emit::slice_run_emit(U job_index,Span key,U known,U h0,U rank_lo,U rank_hi,
+inline void EmitT<RouteT,ViewT>::slice_run_emit(U job_index,Span key,U known,U h0,U rank_lo,U rank_hi,
     U previous_rank,U take,const SliceRunIndex& index,U offset,U count,Out& out,Counts& c,U& emitted)const{
  need(!key.terminal && key.len>8,"shared EOF/short run key");
  const U left=key.len-8;U made=0;
@@ -307,8 +312,9 @@ inline void Emit::slice_run_emit(U job_index,Span key,U known,U h0,U rank_lo,U r
 // Emit a small union from a previously recorded merge cursor.  The caller's
 // marks/output state is not consulted, which is what makes a cut inside a
 // <=16-way tie a genuinely compact O(16) continuation.
+template<class RouteT,class ViewT>
 template<class Out>
-inline void Emit::slice_small_state(const SliceCutState& st,U job_index,const Slot* slot,
+inline void EmitT<RouteT,ViewT>::slice_small_state(const SliceCutState& st,U job_index,const Slot* slot,
     U take,U& previous_rank,Out& out,Counts& c,U& emitted)const{
  need(!st.key.terminal && st.key.len>8,"shared EOF/short small key");
  auto small=st.small;auto begin=st.begin;const auto end=st.end;const unsigned streams=st.streams;
@@ -333,8 +339,9 @@ inline void Emit::slice_small_state(const SliceCutState& st,U job_index,const Sl
 // Emit up to `take` rows of an ordinary/exact union group.  `feed` presents
 // descriptor heads in production order; rank_floor restricts a partial large
 // group to the not-yet-emitted successor ranks.
+template<class RouteT,class ViewT>
 template<class Out,class Feed>
-inline void Emit::slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,
+inline void EmitT<RouteT,ViewT>::slice_union(U job_index,Span key,U h0,U known,const Slot* slot,U take,
     U previous_rank,U rank_floor,U rank_hi,Marks& marks,Out& out,Counts& c,U& emitted,Feed feed)const{
  need(!key.terminal && key.len>8,"shared EOF/short union key");
  const U left=key.len-8;
@@ -375,8 +382,9 @@ inline void Emit::slice_union(U job_index,Span key,U h0,U known,const Slot* slot
  need(made==take,"slice union short rows");
 }
 
+template<class RouteT,class ViewT>
 template<class Out>
-inline void Emit::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,
+inline void EmitT<RouteT,ViewT>::slice_emit(const SliceSeed& seed,const Job& job,const Slot* a,Marks& marks,
     Out& out,Counts& c,const SliceRunIndex* run_index)const{
  need(seed.job<plan.jobs.size(),"slice job index");
  need(seed.row_lo<seed.row_hi && seed.row_hi<=job.rows,"slice interval");

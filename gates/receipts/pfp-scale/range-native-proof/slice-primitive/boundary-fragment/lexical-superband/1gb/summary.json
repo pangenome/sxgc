@@ -1,0 +1,1417 @@
+{
+  "key_hi": "0a",
+  "fixture": {
+    "raw_bytes": 1000000665,
+    "columns": "/tmp/rowadm-parallel-16/columns"
+  },
+  "runtime_gate_refusal": {
+    "rc": 75,
+    "named": true
+  },
+  "manifest": {
+    "magic": "XSBANDM1",
+    "version": 1,
+    "contract": "contiguous complete-finite-key interval [key_lo,key_hi), closed under equal complete finite keys",
+    "key_lo_hex": "",
+    "key_hi_hex": "0a",
+    "row_base": 0,
+    "rows": 952166,
+    "run_base": 0,
+    "descriptor_count": 787010,
+    "descriptor_rows": 952165,
+    "type_count": 227571,
+    "type_lo": 0,
+    "type_hi": 25336386,
+    "rank_lo": 1,
+    "rank_hi": 31783700,
+    "rank_count": 281716,
+    "head_group_count": 227571,
+    "prev_defaults": {
+      "incoming_key_hex": "",
+      "incoming_rank": 0,
+      "row0_p": 1000000665,
+      "row0_h": 0,
+      "row0_b": 30,
+      "end_boundary": "fresh"
+    },
+    "boundary": {
+      "left": "empty",
+      "closure_ok": true,
+      "equal_split": false,
+      "last_included_key_len": 60,
+      "last_included_key_hex": "09f09fa4930a09093c61207461726765743d225f626c616e6b2220687265663d22687474703a2f2f6175676d656e74696e67636f676e6974696f6e2e",
+      "last_included_key_fnv64": 5889002532872643327,
+      "last_included_type": 13954585,
+      "last_included_off": 4,
+      "first_excluded_key_len": 48,
+      "first_excluded_key_hex": "0a0107202743757272656e7427206576656e74730a010720546865206963656d616e207368756e6e6574682065666665",
+      "first_excluded_key_fnv64": 8389198609670956938,
+      "first_excluded_type": 17713411,
+      "first_excluded_off": 8,
+      "excluded_descriptors": 937392271,
+      "excluded_rows": 999048500,
+      "rows_after": 999048500
+    },
+    "shape_census": [
+      {
+        "radix": 1,
+        "descriptors": 125,
+        "rows": 125
+      },
+      {
+        "radix": 2,
+        "descriptors": 28,
+        "rows": 29
+      },
+      {
+        "radix": 3,
+        "descriptors": 3,
+        "rows": 3
+      },
+      {
+        "radix": 4,
+        "descriptors": 65,
+        "rows": 67
+      },
+      {
+        "radix": 7,
+        "descriptors": 20,
+        "rows": 21
+      },
+      {
+        "radix": 8,
+        "descriptors": 9,
+        "rows": 9
+      },
+      {
+        "radix": 9,
+        "descriptors": 786760,
+        "rows": 951911
+      },
+      {
+        "radix": 10,
+        "descriptors": 10098207,
+        "rows": 10794604
+      },
+      {
+        "radix": 12,
+        "descriptors": 10119,
+        "rows": 10314
+      },
+      {
+        "radix": 13,
+        "descriptors": 152868,
+        "rows": 174856
+      },
+      {
+        "radix": 16,
+        "descriptors": 1,
+        "rows": 1
+      },
+      {
+        "radix": 17,
+        "descriptors": 1,
+        "rows": 1
+      },
+      {
+        "radix": 18,
+        "descriptors": 13,
+        "rows": 13
+      },
+      {
+        "radix": 19,
+        "descriptors": 2,
+        "rows": 2
+      },
+      {
+        "radix": 20,
+        "descriptors": 10,
+        "rows": 10
+      },
+      {
+        "radix": 22,
+        "descriptors": 20,
+        "rows": 20
+      },
+      {
+        "radix": 23,
+        "descriptors": 16,
+        "rows": 16
+      },
+      {
+        "radix": 24,
+        "descriptors": 3,
+        "rows": 3
+      },
+      {
+        "radix": 25,
+        "descriptors": 16,
+        "rows": 18
+      },
+      {
+        "radix": 26,
+        "descriptors": 4,
+        "rows": 4
+      },
+      {
+        "radix": 27,
+        "descriptors": 190,
+        "rows": 232
+      },
+      {
+        "radix": 30,
+        "descriptors": 164240,
+        "rows": 165626
+      },
+      {
+        "radix": 31,
+        "descriptors": 4,
+        "rows": 4
+      },
+      {
+        "radix": 32,
+        "descriptors": 156799290,
+        "rows": 167155270
+      },
+      {
+        "radix": 33,
+        "descriptors": 270585,
+        "rows": 290679
+      },
+      {
+        "radix": 34,
+        "descriptors": 3144588,
+        "rows": 3426947
+      },
+      {
+        "radix": 35,
+        "descriptors": 469582,
+        "rows": 519346
+      },
+      {
+        "radix": 36,
+        "descriptors": 1887322,
+        "rows": 2013646
+      },
+      {
+        "radix": 37,
+        "descriptors": 220942,
+        "rows": 234839
+      },
+      {
+        "radix": 38,
+        "descriptors": 271386,
+        "rows": 298506
+      },
+      {
+        "radix": 39,
+        "descriptors": 1741553,
+        "rows": 1835793
+      },
+      {
+        "radix": 40,
+        "descriptors": 3068793,
+        "rows": 3316774
+      },
+      {
+        "radix": 41,
+        "descriptors": 3119177,
+        "rows": 3346462
+      },
+      {
+        "radix": 42,
+        "descriptors": 2062255,
+        "rows": 2183989
+      },
+      {
+        "radix": 43,
+        "descriptors": 541061,
+        "rows": 574051
+      },
+      {
+        "radix": 44,
+        "descriptors": 8651992,
+        "rows": 9134316
+      },
+      {
+        "radix": 45,
+        "descriptors": 7082732,
+        "rows": 7429899
+      },
+      {
+        "radix": 46,
+        "descriptors": 10200090,
+        "rows": 10761366
+      },
+      {
+        "radix": 47,
+        "descriptors": 1332303,
+        "rows": 1599113
+      },
+      {
+        "radix": 48,
+        "descriptors": 3944585,
+        "rows": 4225680
+      },
+      {
+        "radix": 49,
+        "descriptors": 3932308,
+        "rows": 4178513
+      },
+      {
+        "radix": 50,
+        "descriptors": 2969565,
+        "rows": 3142132
+      },
+      {
+        "radix": 51,
+        "descriptors": 1799380,
+        "rows": 1891337
+      },
+      {
+        "radix": 52,
+        "descriptors": 1513159,
+        "rows": 1591696
+      },
+      {
+        "radix": 53,
+        "descriptors": 1500888,
+        "rows": 1576886
+      },
+      {
+        "radix": 54,
+        "descriptors": 1194649,
+        "rows": 1252137
+      },
+      {
+        "radix": 55,
+        "descriptors": 1091673,
+        "rows": 1139157
+      },
+      {
+        "radix": 56,
+        "descriptors": 1142176,
+        "rows": 1193468
+      },
+      {
+        "radix": 57,
+        "descriptors": 1312458,
+        "rows": 1363139
+      },
+      {
+        "radix": 58,
+        "descriptors": 1427285,
+        "rows": 1588699
+      },
+      {
+        "radix": 59,
+        "descriptors": 941208,
+        "rows": 1034994
+      },
+      {
+        "radix": 60,
+        "descriptors": 519756,
+        "rows": 647049
+      },
+      {
+        "radix": 61,
+        "descriptors": 1900635,
+        "rows": 2124893
+      },
+      {
+        "radix": 62,
+        "descriptors": 620207,
+        "rows": 751055
+      },
+      {
+        "radix": 63,
+        "descriptors": 485195,
+        "rows": 500600
+      },
+      {
+        "radix": 64,
+        "descriptors": 397453,
+        "rows": 425937
+      },
+      {
+        "radix": 65,
+        "descriptors": 2722198,
+        "rows": 2933523
+      },
+      {
+        "radix": 66,
+        "descriptors": 1431483,
+        "rows": 1522053
+      },
+      {
+        "radix": 67,
+        "descriptors": 2476149,
+        "rows": 2673603
+      },
+      {
+        "radix": 68,
+        "descriptors": 1467171,
+        "rows": 1592776
+      },
+      {
+        "radix": 69,
+        "descriptors": 1578871,
+        "rows": 1779627
+      },
+      {
+        "radix": 70,
+        "descriptors": 1287951,
+        "rows": 1406625
+      },
+      {
+        "radix": 71,
+        "descriptors": 954113,
+        "rows": 1020872
+      },
+      {
+        "radix": 72,
+        "descriptors": 1234257,
+        "rows": 1314253
+      },
+      {
+        "radix": 73,
+        "descriptors": 2924369,
+        "rows": 3154485
+      },
+      {
+        "radix": 74,
+        "descriptors": 488955,
+        "rows": 510625
+      },
+      {
+        "radix": 75,
+        "descriptors": 461052,
+        "rows": 489174
+      },
+      {
+        "radix": 76,
+        "descriptors": 1359024,
+        "rows": 1489090
+      },
+      {
+        "radix": 77,
+        "descriptors": 1678747,
+        "rows": 1791876
+      },
+      {
+        "radix": 78,
+        "descriptors": 1354653,
+        "rows": 1504704
+      },
+      {
+        "radix": 79,
+        "descriptors": 1149239,
+        "rows": 1280198
+      },
+      {
+        "radix": 80,
+        "descriptors": 1670876,
+        "rows": 1808060
+      },
+      {
+        "radix": 81,
+        "descriptors": 173604,
+        "rows": 184647
+      },
+      {
+        "radix": 82,
+        "descriptors": 1555805,
+        "rows": 1722315
+      },
+      {
+        "radix": 83,
+        "descriptors": 2812629,
+        "rows": 3050245
+      },
+      {
+        "radix": 84,
+        "descriptors": 3098941,
+        "rows": 3358001
+      },
+      {
+        "radix": 85,
+        "descriptors": 656013,
+        "rows": 737483
+      },
+      {
+        "radix": 86,
+        "descriptors": 520816,
+        "rows": 564126
+      },
+      {
+        "radix": 87,
+        "descriptors": 1087994,
+        "rows": 1150003
+      },
+      {
+        "radix": 88,
+        "descriptors": 200746,
+        "rows": 222081
+      },
+      {
+        "radix": 89,
+        "descriptors": 404729,
+        "rows": 449041
+      },
+      {
+        "radix": 90,
+        "descriptors": 122548,
+        "rows": 130443
+      },
+      {
+        "radix": 91,
+        "descriptors": 983197,
+        "rows": 1058451
+      },
+      {
+        "radix": 92,
+        "descriptors": 2733299,
+        "rows": 3053028
+      },
+      {
+        "radix": 93,
+        "descriptors": 987979,
+        "rows": 1057728
+      },
+      {
+        "radix": 94,
+        "descriptors": 578403,
+        "rows": 624242
+      },
+      {
+        "radix": 95,
+        "descriptors": 2134587,
+        "rows": 2394551
+      },
+      {
+        "radix": 96,
+        "descriptors": 74551,
+        "rows": 82292
+      },
+      {
+        "radix": 97,
+        "descriptors": 52467060,
+        "rows": 55724885
+      },
+      {
+        "radix": 98,
+        "descriptors": 9330184,
+        "rows": 10003020
+      },
+      {
+        "radix": 99,
+        "descriptors": 21432721,
+        "rows": 22961854
+      },
+      {
+        "radix": 100,
+        "descriptors": 24750365,
+        "rows": 26263860
+      },
+      {
+        "radix": 101,
+        "descriptors": 79917880,
+        "rows": 84956265
+      },
+      {
+        "radix": 102,
+        "descriptors": 14179300,
+        "rows": 15128088
+      },
+      {
+        "radix": 103,
+        "descriptors": 13029501,
+        "rows": 13850652
+      },
+      {
+        "radix": 104,
+        "descriptors": 27897929,
+        "rows": 29487572
+      },
+      {
+        "radix": 105,
+        "descriptors": 48113247,
+        "rows": 51263307
+      },
+      {
+        "radix": 106,
+        "descriptors": 1003930,
+        "rows": 1073904
+      },
+      {
+        "radix": 107,
+        "descriptors": 4317795,
+        "rows": 4584156
+      },
+      {
+        "radix": 108,
+        "descriptors": 27554073,
+        "rows": 29335978
+      },
+      {
+        "radix": 109,
+        "descriptors": 16564912,
+        "rows": 17689732
+      },
+      {
+        "radix": 110,
+        "descriptors": 46146840,
+        "rows": 49048083
+      },
+      {
+        "radix": 111,
+        "descriptors": 48157680,
+        "rows": 51187679
+      },
+      {
+        "radix": 112,
+        "descriptors": 14747357,
+        "rows": 15809365
+      },
+      {
+        "radix": 113,
+        "descriptors": 1066756,
+        "rows": 1133514
+      },
+      {
+        "radix": 114,
+        "descriptors": 40952483,
+        "rows": 43647906
+      },
+      {
+        "radix": 115,
+        "descriptors": 41648042,
+        "rows": 44158914
+      },
+      {
+        "radix": 116,
+        "descriptors": 58172942,
+        "rows": 62035829
+      },
+      {
+        "radix": 117,
+        "descriptors": 18572207,
+        "rows": 19764685
+      },
+      {
+        "radix": 118,
+        "descriptors": 7106053,
+        "rows": 7556271
+      },
+      {
+        "radix": 119,
+        "descriptors": 9578632,
+        "rows": 10137768
+      },
+      {
+        "radix": 120,
+        "descriptors": 2204233,
+        "rows": 2380586
+      },
+      {
+        "radix": 121,
+        "descriptors": 10945247,
+        "rows": 11590908
+      },
+      {
+        "radix": 122,
+        "descriptors": 928749,
+        "rows": 980980
+      },
+      {
+        "radix": 123,
+        "descriptors": 1909997,
+        "rows": 2187796
+      },
+      {
+        "radix": 124,
+        "descriptors": 211955,
+        "rows": 232256
+      },
+      {
+        "radix": 125,
+        "descriptors": 1941289,
+        "rows": 2185394
+      },
+      {
+        "radix": 126,
+        "descriptors": 168509,
+        "rows": 182315
+      },
+      {
+        "radix": 127,
+        "descriptors": 19,
+        "rows": 19
+      },
+      {
+        "radix": 128,
+        "descriptors": 1516485,
+        "rows": 1568527
+      },
+      {
+        "radix": 129,
+        "descriptors": 255705,
+        "rows": 265155
+      },
+      {
+        "radix": 130,
+        "descriptors": 189697,
+        "rows": 198159
+      },
+      {
+        "radix": 131,
+        "descriptors": 126772,
+        "rows": 131752
+      },
+      {
+        "radix": 132,
+        "descriptors": 72079,
+        "rows": 75367
+      },
+      {
+        "radix": 133,
+        "descriptors": 48397,
+        "rows": 50497
+      },
+      {
+        "radix": 134,
+        "descriptors": 39697,
+        "rows": 41294
+      },
+      {
+        "radix": 135,
+        "descriptors": 41298,
+        "rows": 43089
+      },
+      {
+        "radix": 136,
+        "descriptors": 90151,
+        "rows": 93849
+      },
+      {
+        "radix": 137,
+        "descriptors": 113706,
+        "rows": 119413
+      },
+      {
+        "radix": 138,
+        "descriptors": 42090,
+        "rows": 44511
+      },
+      {
+        "radix": 139,
+        "descriptors": 54445,
+        "rows": 56463
+      },
+      {
+        "radix": 140,
+        "descriptors": 56948,
+        "rows": 58816
+      },
+      {
+        "radix": 141,
+        "descriptors": 36341,
+        "rows": 37812
+      },
+      {
+        "radix": 142,
+        "descriptors": 19503,
+        "rows": 20339
+      },
+      {
+        "radix": 143,
+        "descriptors": 42296,
+        "rows": 44101
+      },
+      {
+        "radix": 144,
+        "descriptors": 36921,
+        "rows": 38848
+      },
+      {
+        "radix": 145,
+        "descriptors": 22028,
+        "rows": 22701
+      },
+      {
+        "radix": 146,
+        "descriptors": 56788,
+        "rows": 59181
+      },
+      {
+        "radix": 147,
+        "descriptors": 171479,
+        "rows": 177470
+      },
+      {
+        "radix": 148,
+        "descriptors": 154062,
+        "rows": 159233
+      },
+      {
+        "radix": 149,
+        "descriptors": 29953,
+        "rows": 31411
+      },
+      {
+        "radix": 150,
+        "descriptors": 24192,
+        "rows": 25468
+      },
+      {
+        "radix": 151,
+        "descriptors": 44779,
+        "rows": 46621
+      },
+      {
+        "radix": 152,
+        "descriptors": 49114,
+        "rows": 50612
+      },
+      {
+        "radix": 153,
+        "descriptors": 519787,
+        "rows": 539268
+      },
+      {
+        "radix": 154,
+        "descriptors": 26304,
+        "rows": 27483
+      },
+      {
+        "radix": 155,
+        "descriptors": 25884,
+        "rows": 26902
+      },
+      {
+        "radix": 156,
+        "descriptors": 239683,
+        "rows": 245600
+      },
+      {
+        "radix": 157,
+        "descriptors": 227309,
+        "rows": 232259
+      },
+      {
+        "radix": 158,
+        "descriptors": 15492,
+        "rows": 15977
+      },
+      {
+        "radix": 159,
+        "descriptors": 37001,
+        "rows": 38170
+      },
+      {
+        "radix": 160,
+        "descriptors": 286979,
+        "rows": 297496
+      },
+      {
+        "radix": 161,
+        "descriptors": 72510,
+        "rows": 74890
+      },
+      {
+        "radix": 162,
+        "descriptors": 37695,
+        "rows": 39132
+      },
+      {
+        "radix": 163,
+        "descriptors": 62157,
+        "rows": 64233
+      },
+      {
+        "radix": 164,
+        "descriptors": 88587,
+        "rows": 92238
+      },
+      {
+        "radix": 165,
+        "descriptors": 49658,
+        "rows": 51572
+      },
+      {
+        "radix": 166,
+        "descriptors": 66838,
+        "rows": 68407
+      },
+      {
+        "radix": 167,
+        "descriptors": 86794,
+        "rows": 89608
+      },
+      {
+        "radix": 168,
+        "descriptors": 50421,
+        "rows": 52332
+      },
+      {
+        "radix": 169,
+        "descriptors": 130547,
+        "rows": 134031
+      },
+      {
+        "radix": 170,
+        "descriptors": 44038,
+        "rows": 45531
+      },
+      {
+        "radix": 171,
+        "descriptors": 34303,
+        "rows": 35257
+      },
+      {
+        "radix": 172,
+        "descriptors": 22882,
+        "rows": 23712
+      },
+      {
+        "radix": 173,
+        "descriptors": 67536,
+        "rows": 69450
+      },
+      {
+        "radix": 174,
+        "descriptors": 45262,
+        "rows": 47042
+      },
+      {
+        "radix": 175,
+        "descriptors": 44549,
+        "rows": 46448
+      },
+      {
+        "radix": 176,
+        "descriptors": 147330,
+        "rows": 155994
+      },
+      {
+        "radix": 177,
+        "descriptors": 114724,
+        "rows": 120355
+      },
+      {
+        "radix": 178,
+        "descriptors": 83929,
+        "rows": 87995
+      },
+      {
+        "radix": 179,
+        "descriptors": 86966,
+        "rows": 90404
+      },
+      {
+        "radix": 180,
+        "descriptors": 60916,
+        "rows": 64400
+      },
+      {
+        "radix": 181,
+        "descriptors": 128079,
+        "rows": 134826
+      },
+      {
+        "radix": 182,
+        "descriptors": 53552,
+        "rows": 55748
+      },
+      {
+        "radix": 183,
+        "descriptors": 53146,
+        "rows": 56040
+      },
+      {
+        "radix": 184,
+        "descriptors": 140771,
+        "rows": 148220
+      },
+      {
+        "radix": 185,
+        "descriptors": 52192,
+        "rows": 54926
+      },
+      {
+        "radix": 186,
+        "descriptors": 92606,
+        "rows": 97088
+      },
+      {
+        "radix": 187,
+        "descriptors": 88059,
+        "rows": 91633
+      },
+      {
+        "radix": 188,
+        "descriptors": 121888,
+        "rows": 126449
+      },
+      {
+        "radix": 189,
+        "descriptors": 119069,
+        "rows": 125893
+      },
+      {
+        "radix": 190,
+        "descriptors": 131536,
+        "rows": 138353
+      },
+      {
+        "radix": 191,
+        "descriptors": 68526,
+        "rows": 72218
+      },
+      {
+        "radix": 194,
+        "descriptors": 431191,
+        "rows": 446907
+      },
+      {
+        "radix": 195,
+        "descriptors": 541403,
+        "rows": 554306
+      },
+      {
+        "radix": 196,
+        "descriptors": 55013,
+        "rows": 57433
+      },
+      {
+        "radix": 197,
+        "descriptors": 40163,
+        "rows": 40971
+      },
+      {
+        "radix": 198,
+        "descriptors": 1753,
+        "rows": 1818
+      },
+      {
+        "radix": 199,
+        "descriptors": 159,
+        "rows": 162
+      },
+      {
+        "radix": 200,
+        "descriptors": 4881,
+        "rows": 4945
+      },
+      {
+        "radix": 201,
+        "descriptors": 517,
+        "rows": 555
+      },
+      {
+        "radix": 202,
+        "descriptors": 778,
+        "rows": 808
+      },
+      {
+        "radix": 203,
+        "descriptors": 680,
+        "rows": 744
+      },
+      {
+        "radix": 204,
+        "descriptors": 1070,
+        "rows": 1125
+      },
+      {
+        "radix": 205,
+        "descriptors": 82,
+        "rows": 82
+      },
+      {
+        "radix": 206,
+        "descriptors": 203987,
+        "rows": 214710
+      },
+      {
+        "radix": 207,
+        "descriptors": 81942,
+        "rows": 86738
+      },
+      {
+        "radix": 208,
+        "descriptors": 761175,
+        "rows": 804434
+      },
+      {
+        "radix": 209,
+        "descriptors": 301103,
+        "rows": 318497
+      },
+      {
+        "radix": 210,
+        "descriptors": 108,
+        "rows": 118
+      },
+      {
+        "radix": 211,
+        "descriptors": 115,
+        "rows": 116
+      },
+      {
+        "radix": 212,
+        "descriptors": 67,
+        "rows": 77
+      },
+      {
+        "radix": 213,
+        "descriptors": 316,
+        "rows": 317
+      },
+      {
+        "radix": 214,
+        "descriptors": 677,
+        "rows": 683
+      },
+      {
+        "radix": 215,
+        "descriptors": 23960,
+        "rows": 24389
+      },
+      {
+        "radix": 216,
+        "descriptors": 66492,
+        "rows": 68688
+      },
+      {
+        "radix": 217,
+        "descriptors": 56905,
+        "rows": 58773
+      },
+      {
+        "radix": 218,
+        "descriptors": 520,
+        "rows": 531
+      },
+      {
+        "radix": 219,
+        "descriptors": 1182,
+        "rows": 1207
+      },
+      {
+        "radix": 220,
+        "descriptors": 14,
+        "rows": 14
+      },
+      {
+        "radix": 221,
+        "descriptors": 6,
+        "rows": 6
+      },
+      {
+        "radix": 222,
+        "descriptors": 14,
+        "rows": 14
+      },
+      {
+        "radix": 223,
+        "descriptors": 11,
+        "rows": 11
+      },
+      {
+        "radix": 224,
+        "descriptors": 71426,
+        "rows": 77332
+      },
+      {
+        "radix": 225,
+        "descriptors": 12775,
+        "rows": 13256
+      },
+      {
+        "radix": 226,
+        "descriptors": 1468980,
+        "rows": 1517054
+      },
+      {
+        "radix": 227,
+        "descriptors": 287926,
+        "rows": 297058
+      },
+      {
+        "radix": 228,
+        "descriptors": 49713,
+        "rows": 51970
+      },
+      {
+        "radix": 229,
+        "descriptors": 110929,
+        "rows": 115435
+      },
+      {
+        "radix": 230,
+        "descriptors": 80143,
+        "rows": 84029
+      },
+      {
+        "radix": 231,
+        "descriptors": 56660,
+        "rows": 59178
+      },
+      {
+        "radix": 232,
+        "descriptors": 47793,
+        "rows": 49778
+      },
+      {
+        "radix": 233,
+        "descriptors": 32624,
+        "rows": 33857
+      },
+      {
+        "radix": 234,
+        "descriptors": 5502,
+        "rows": 5584
+      },
+      {
+        "radix": 235,
+        "descriptors": 13430,
+        "rows": 13693
+      },
+      {
+        "radix": 236,
+        "descriptors": 18070,
+        "rows": 18606
+      },
+      {
+        "radix": 237,
+        "descriptors": 4069,
+        "rows": 4189
+      },
+      {
+        "radix": 238,
+        "descriptors": 49,
+        "rows": 68
+      },
+      {
+        "radix": 239,
+        "descriptors": 28190,
+        "rows": 29417
+      },
+      {
+        "radix": 240,
+        "descriptors": 2496,
+        "rows": 2694
+      }
+    ],
+    "total": {
+      "n": 1000000665,
+      "m": 31784026,
+      "k": 25336659,
+      "terminal_type": 5951369,
+      "total_descriptors": 938179281
+    },
+    "scratch": {
+      "local_metadata_bytes": 85701320
+    }
+  },
+  "view_oracle": {
+    "selected": "281716",
+    "outside": "285929",
+    "lce": "538280",
+    "mismatches": "0",
+    "local_build_s": "11.425649",
+    "local_metadata_bytes": "85701320",
+    "local_scratch_bytes": "85701320",
+    "raw_lce_calls": "920011",
+    "raw_lce_bytes": "115661984",
+    "local_lce_calls": "54145",
+    "outside_position_reads": "15305517",
+    "outside_prev_lcp_calls": "154161",
+    "global_view_scratch_bytes": "647599548",
+    "global_view_scratch_peak": "0",
+    "global_slots": "87638292",
+    "pass": true
+  },
+  "emit_local": {
+    "rows": "952166",
+    "descriptors": "787010",
+    "bands": "1",
+    "jobs": "1",
+    "slots": "787010",
+    "view_s": "11.501101",
+    "route_s": "0.260704",
+    "prepare_s": "0.000044",
+    "expand_s": "1.983030",
+    "total_s": "13.744879",
+    "local_metadata_bytes": "85701320",
+    "local_scratch_bytes": "85701320",
+    "pages_bytes": "5004080",
+    "posting_extent": "1178080",
+    "posting_peak": "1178080",
+    "posting_wire": "1178080",
+    "arena_bytes": "37776480",
+    "marks_bytes": "4036088",
+    "raw_lce_calls": "411642",
+    "raw_lce_bytes": "96267128",
+    "local_lce_calls": "2059",
+    "outside_position_reads": "395904",
+    "outside_prev_lcp_calls": "85341",
+    "sort_pairs": "4042734",
+    "sort_textcmp": "1219576",
+    "paged_gate": "0",
+    "parallel_gate": "0",
+    "lookahead_env": "0"
+  },
+  "emit_local_paged": {
+    "rows": "952166",
+    "descriptors": "787010",
+    "bands": "1",
+    "jobs": "1",
+    "slots": "787010",
+    "view_s": "11.805342",
+    "route_s": "0.214699",
+    "prepare_s": "0.000150",
+    "expand_s": "2.099733",
+    "total_s": "14.119924",
+    "local_metadata_bytes": "85701320",
+    "local_scratch_bytes": "85701320",
+    "pages_bytes": "5004080",
+    "posting_extent": "1178080",
+    "posting_peak": "1178080",
+    "posting_wire": "1178080",
+    "arena_bytes": "37776480",
+    "marks_bytes": "4036088",
+    "raw_lce_calls": "411642",
+    "raw_lce_bytes": "96267128",
+    "local_lce_calls": "2059",
+    "outside_position_reads": "395904",
+    "outside_prev_lcp_calls": "85341",
+    "sort_pairs": "4042734",
+    "sort_textcmp": "1219576",
+    "paged_gate": "1",
+    "parallel_gate": "1",
+    "lookahead_env": "0",
+    "local_equals_default": true
+  },
+  "emit_global": {
+    "limit_rows": "952166",
+    "expanded_rows": "952189",
+    "bands": "1885",
+    "jobs": "1885",
+    "slots": "2000000",
+    "engine_s": "74.816200",
+    "expand_s": "1.261169",
+    "total_s": "76.077369",
+    "view_scratch_bytes": "647599548",
+    "view_scratch_peak": "0",
+    "pages_bytes": "7641408",
+    "posting_extent": "1519235248",
+    "posting_peak": "1519235248",
+    "posting_wire": "1519235248",
+    "arena_bytes": "96000000",
+    "marks_bytes": "4036088",
+    "sort_pairs": "4042740",
+    "sort_textcmp": "1219581"
+  },
+  "rows": {
+    "count": 952166,
+    "bytes": 11425992,
+    "sha256": "e4bd9c7257c1be54d3d9b366a8bb8f2d6a2f63cddff3174a2cb78c04bf3e8465",
+    "position_sha256": "0dc80f3913bfc16d506cae1f6df91f390d6c1d005c9ff993eada3d091d587779",
+    "lcp_sha256": "05d59b096d9ca082d4fdff208213169007bb270bd28ef27713001ea65b551c58",
+    "head_sha256": "75c88fff17df6cb8fa5e5d78acde608744894076d801b628c96ec11f45428d3e",
+    "predecessor_sha256": "253b1e695c5994e97e8e0b014d629554e37dc9c02cc4f4546af946f2fa6daa72",
+    "run_count": 197848,
+    "run_sequence_sha256": "6ac2a2e9934beb4d2edaaacc1292ae4ac46e080dbe4728b19d1c9a5a364a4455",
+    "local_equals_global": true
+  },
+  "artifacts": {
+    "group_bytes": 454136,
+    "group_sha256": "dc7cc81a010cd5b9ef222e13bca2b66d20ab2994a7235a7531e893d6ee9ddfc6",
+    "members": {
+      "m1": {
+        "bytes": 284992,
+        "count": 197848,
+        "sha256": "d9257371cb9cce1499b502823eb2e0dda50ba4d577065c71686ce96dcb743e68"
+      },
+      "m4": {
+        "bytes": 12,
+        "count": 0,
+        "sha256": "0da64314dec135e73e86cba36a52479f4664f4b2b93ae87c9ff1834e9456298e"
+      },
+      "m7": {
+        "bytes": 256,
+        "count": 256,
+        "sha256": "0f39e4094b8ab4b1fb99dbc8a951293d6f2cfb45a617db5fbfdcc263ae7718ef"
+      },
+      "m10": {
+        "bytes": 0,
+        "count": 197848,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "m11": {
+        "bytes": 24752,
+        "count": 3092,
+        "sha256": "99cab55e2ab58a8385d1ad67907e9e981389b2407367742c597ec55ee8d0fd95"
+      },
+      "m12": {
+        "bytes": 1648,
+        "count": 194,
+        "sha256": "c2c89fff161e24e8132be429c22baa29c51da69b95a3227f1a32dbd3c21c3468"
+      },
+      "m13": {
+        "bytes": 142128,
+        "count": 5650,
+        "sha256": "69092c41b6e2ecb8259c632c2d50522928cba1261522c1cebbbe4fc0feaa5ed8"
+      }
+    },
+    "carry_bytes": 16552,
+    "carry_sha256": "3d2cfb7e2365171f5279f9eb38459deb9bce716b4ad9604bba527ec0265e9189",
+    "chi_entries": 145033,
+    "chi_sorted_sha256": "64fe66399c70af04bd490e035b99012ff76f6bc190d4d4714bb0e4d68efb97d8",
+    "chi_fragment_bytes": 1160264,
+    "chi_fragment_sha256": "f0e285dc72a77b412ec9967fc7c35d1c1eacc87ebb0ae8850999ce96e6dacbc5",
+    "compressed_chunks_bytes": 266567,
+    "compressed_chunks_sha256": "830d4d5a44ba3fe3dd099ff320667def843399be70a545827c0e70d6fa295803",
+    "tail_bytes": 114536,
+    "tail_sha256": "631b3d2f94124c4408b75f3599350696371b7fb51002d7c2b44d3ae167b470cc",
+    "local_equals_global": true
+  },
+  "forbidden_spools": [],
+  "working_disk": {
+    "local_metadata_bytes": 85701320,
+    "global_view_scratch_bytes": 647599548,
+    "metadata_ratio": 0.13233690521352864,
+    "local_posting_extent": 1178080,
+    "global_posting_extent": 1519235248,
+    "posting_ratio": 0.000775442777246569,
+    "local_pages_bytes": 5004080,
+    "global_pages_bytes": 7641408,
+    "local_arena_bytes": 37776480,
+    "global_arena_bytes": 96000000,
+    "local_total_s": 13.744879,
+    "global_total_s": 76.077369,
+    "local_view_s": 11.501101,
+    "local_expand_s": 1.98303,
+    "global_expand_s": 1.261169,
+    "note": "global oracle expands its first full job to supply the prefix; times are not a matched full-build speed claim"
+  },
+  "commands": [
+    "g++ -O2 -std=c++20 -fopenmp -pthread -DPFP_LEXICAL_SUPERBAND -I /home/erikg/worktrees/sxgc/pi-worktree-f8061e47-1003-41e8-b109-3e8751207d66-s0-0/xsa/runtime /home/erikg/worktrees/sxgc/pi-worktree-f8061e47-1003-41e8-b109-3e8751207d66-s0-0/xsa/tests/lexical_superband_lab.cpp -o /tmp/sb-gate-1g/lexical_superband_lab",
+    "/tmp/sb-gate-1g/lexical_superband_lab manifest /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 0a --out /tmp/sb-gate-1g/manifest.json",
+    "/tmp/sb-gate-1g/lexical_superband_lab view-oracle /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 0a --workers 16 --grant 4294967296",
+    "/tmp/sb-gate-1g/lexical_superband_lab emit-local /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 0a --workers 16 --grant 4294967296 --work /tmp/sb-gate-1g/local_scratch",
+    "g++ -O2 -std=c++20 -fopenmp -pthread -DPFP_LEXICAL_SUPERBAND -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY -I /home/erikg/worktrees/sxgc/pi-worktree-f8061e47-1003-41e8-b109-3e8751207d66-s0-0/xsa/runtime /home/erikg/worktrees/sxgc/pi-worktree-f8061e47-1003-41e8-b109-3e8751207d66-s0-0/xsa/tests/lexical_superband_lab.cpp -o /tmp/sb-gate-1g/lexical_superband_lab_paged",
+    "/tmp/sb-gate-1g/lexical_superband_lab_paged emit-local /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 0a --workers 16 --grant 4294967296 --work /tmp/sb-gate-1g/local_paged_scratch",
+    "/tmp/sb-gate-1g/lexical_superband_lab emit-global /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 0a 952166 --workers 16 --grant 4294967296 --work /tmp/sb-gate-1g/global_scratch",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/local_art/scratch /tmp/sb-gate-1g/local_art/group --rows 0:952166 --carry-out /tmp/sb-gate-1g/local_art/carry --chi-fragment /tmp/sb-gate-1g/local_art/group-chi --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/local_art/scratch  --rows 0:952166 --carry-out /tmp/sb-gate-1g/local_art/carry-chi --chi-fragment /tmp/sb-gate-1g/local_art/chi --chi-only --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/local_art/scratch  --rows 0:952166 --carry-out /tmp/sb-gate-1g/local_art/carry-chunk --chi-fragment /tmp/sb-gate-1g/local_art/chunks --chi-only --end-boundary fresh",
+    "/tmp/w27-target-opt/release/xsa stream-context /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/global_art/scratch /tmp/sb-gate-1g/global_art/group --rows 0:952166 --carry-out /tmp/sb-gate-1g/global_art/carry --chi-fragment /tmp/sb-gate-1g/global_art/group-chi --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/global_art/scratch  --rows 0:952166 --carry-out /tmp/sb-gate-1g/global_art/carry-chi --chi-fragment /tmp/sb-gate-1g/global_art/chi --chi-only --end-boundary fresh",
+    "/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish --from-rows /tmp/rowadm-parallel-16/columns/histogram /tmp/sb-gate-1g/global_art/scratch  --rows 0:952166 --carry-out /tmp/sb-gate-1g/global_art/carry-chunk --chi-fragment /tmp/sb-gate-1g/global_art/chunks --chi-only --end-boundary fresh",
+    "/tmp/w27-target-opt/release/xsa stream-context /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map"
+  ]
+}

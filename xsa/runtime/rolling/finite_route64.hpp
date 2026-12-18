@@ -55,8 +55,10 @@ struct PostingRam {
   std::fprintf(stderr,"PFP_POSTING_SPILL bytes=%" PRIu64 " limit=%" PRIu64 "\n",bytes,limit);
  }
 };
-struct Route {
- const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
+template<class ViewT>
+struct BasicRoute {
+ const ViewT& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
+ U row_total; // total ordered rows of this route's descriptor set (default n)
  std::vector<Stripe> stripe;std::vector<Band> bands;std::vector<Layout> slices;Pages pages;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
  std::unique_ptr<paged::PagedRouteDirectory> directory;
@@ -179,9 +181,9 @@ struct Route {
  double root_census_s=0,root_plan_s=0,root_encode_s=0,refine_s=0,refine_decode_s=0,refine_encode_s=0,refine_space_s=0;
  U refine_parents=0,refine_steps=0,refine_splits=0,refine_unary=0,refine_keep=0,refine_write_offsets=0;
  U root_buckets=0,final_bands=0,max_depth_used=0,refined_offsets=0,root_offsets=0,census_bytes=0,posting_read=0,posting_extent=0,posting_peak=0;
- Route(const rawview::View& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard){}
+ BasicRoute(const ViewT& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard),row_total(len){}
  int scratch_fd()const{return resident.scratch>=0?resident.scratch:fd;}
- Route(const Route&)=delete;~Route(){
+ BasicRoute(const BasicRoute&)=delete;~BasicRoute(){
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
   report_paged_directory();
 #endif
@@ -211,7 +213,11 @@ struct Route {
  template<class F>void offsets(rawview::Word w,U owned,F visit)const{
   const auto* p=text+w.p;
   for(U base=0;base<owned;){U last=base+std::min<U>(owned-base,65536);if(base)stop.check();
-   for(U o=base;o<last;++o)visit(o,prefix_ordinal(p,w.len,o));
+   for(U o=base;o<last;++o){
+    if constexpr (requires(const ViewT& vv, rawview::Word ww, U oo) { vv.offset_selected(ww,oo); }) {
+     if(!v.offset_selected(w,o))continue;
+    }
+    visit(o,prefix_ordinal(p,w.len,o));}
    base=last;}}
  // Sparse two-digit root census. Allocate a second-digit page only for a
  // leading byte actually seen in this stripe; it is a histogram, never an
@@ -541,12 +547,12 @@ struct Route {
  // construction backend below.
  template<class WaveT>
  struct FlatPipelineBackend {
-  Route& r; int team; U teamu;
+  BasicRoute& r; int team; U teamu;
   std::vector<Band> leaves; std::vector<Layout> leaf_layouts;
   std::vector<WaveT> wave; std::vector<Layout> wave_layouts;
   std::vector<WaveT> next_w; std::vector<Layout> next_layouts;
   std::vector<ParallelEvent> events;
-  FlatPipelineBackend(Route& route,int t):r(route),team(t),teamu(U(t)){}
+  FlatPipelineBackend(BasicRoute& route,int t):r(route),team(t),teamu(U(t)){}
   static Band item_band(const WaveT& x){if constexpr(std::is_same_v<WaveT,Band>)return x;else return x.band;}
   static U item_gen(const WaveT& x){if constexpr(std::is_same_v<WaveT,Band>)return 0;else return x.gen;}
   static WaveT make_item(const Band& b,U gen){if constexpr(std::is_same_v<WaveT,Band>){return b;}else{return WaveT{b,gen};}}
@@ -608,7 +614,7 @@ struct Route {
      i,leaves[size_t(i-1)].lo,leaves[size_t(i-1)].width,leaves[size_t(i)].lo,leaves[size_t(i)].width,nl);
     rawview::refuse(order_msg);
    }
-   if(coverage_msg){U dsum=0,rsum=0;for(const auto& b:leaves){dsum+=b.load.d;rsum+=b.load.rows;}need(dsum==r.v.stats.owned && rsum==r.n,coverage_msg);}
+   if(coverage_msg){U dsum=0,rsum=0;for(const auto& b:leaves){dsum+=b.load.d;rsum+=b.load.rows;}need(dsum==r.v.stats.owned && rsum==r.row_total,coverage_msg);}
    r.bands.swap(leaves);r.slices.swap(leaf_layouts);
    return nl;
   }
@@ -618,12 +624,12 @@ struct Route {
  // Paged pipeline backend: bands/layouts live in the construction page store;
  // the current/next wave lists, frontier links and leaf order are bounded.
  struct PagedWaveBackend {
-  Route& r; paged::PagedConstructionRoute& store; int team; U teamu;
+  BasicRoute& r; paged::PagedConstructionRoute& store; int team; U teamu;
   std::vector<U> wave_cur,wave_next,free_slots,front_next,front_prev,front_gen;
   U head=paged::CONS_REF_NONE,tail=paged::CONS_REF_NONE,wave_peak=0;
   U rep_parent_slot=0,rep_prev=paged::CONS_REF_NONE,rep_next=paged::CONS_REF_NONE,rep_last=paged::CONS_REF_NONE,rep_first=paged::CONS_REF_NONE;
   U events_total=0;
-  PagedWaveBackend(Route& route,paged::PagedConstructionRoute& st,int t):r(route),store(st),team(t),teamu(U(t)){
+  PagedWaveBackend(BasicRoute& route,paged::PagedConstructionRoute& st,int t):r(route),store(st),team(t),teamu(U(t)){
    const U cap=store.frontier_capacity();
    wave_cur.reserve(size_t(cap));wave_next.reserve(size_t(cap));
    free_slots.resize(size_t(cap));for(U i=0;i<cap;++i)free_slots[size_t(i)]=cap-1-i;
@@ -711,7 +717,7 @@ struct Route {
     char b[160];std::snprintf(b,sizeof b,"listed=%" PRIu64 " bands=%" PRIu64,n,store.output_bands());
     paged::refuse_construction("geometry",b);
    }
-   if(coverage_msg)need(dsum==r.v.stats.owned && rsum==r.n,coverage_msg);
+   if(coverage_msg)need(dsum==r.v.stats.owned && rsum==r.row_total,coverage_msg);
    store.finalize_output();
    return n;
   }
@@ -1702,7 +1708,7 @@ struct Route {
    if(!z.d)continue;
    add_prefix(bands,root_key(i),ROOT_WIDTH,z,target,disjoint);++census.buckets;
    U weight=disjoint?z.d:z.rows;if(weight<=target)census.max_bucket=std::max(census.max_bucket,weight);all+=z.d;mass+=z.rows;}
-  need(all==v.stats.owned && mass==n && !bands.empty(),"route census coverage");
+  need(all==v.stats.owned && mass==row_total && !bands.empty(),"route census coverage");
   census.root_buckets=census.buckets;
   bands.shrink_to_fit();
   U nb=bands.size(),ns=nb*team;slices.resize(ns);pages.allocate(page_count,v.scratch_dir);
@@ -1888,4 +1894,5 @@ struct Route {
    decode(fd,s,span.pages*PAGE,stop,[&](U rel){U token=span.base*PAGE+rel;auto [rank,off]=pages.locate(token);
     need(rank>span.lo && rank<=span.hi && v.is_head(rank),"posting does not name a head");action(rank,off,token);});}}
 };
+using Route = BasicRoute<rawview::View>;
 }

@@ -26,8 +26,9 @@ struct SharedPlanData {
 // Fit-only plans are already indexed by the route. For a refined plan keep a
 // bounded resident prefix; excess leaves (or DFS stack entries) are metadata,
 // not keys or rows. Spill them beside the postings, never into a global /tmp.
-class PlanJobs {
- const Route& ix;std::vector<Job> prefix;U count=0;int fd=-1;bool from_bands=false;
+template<class RouteT>
+class PlanJobsT {
+ const RouteT& ix;std::vector<Job> prefix;U count=0;int fd=-1;bool from_bands=false;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
  std::shared_ptr<const SharedPlanData> shared;
 #endif
@@ -38,7 +39,7 @@ class PlanJobs {
   need(!unlink(name.c_str()),"unlink private planner metadata");}
  public:
  static constexpr U RESIDENT=16384;
- explicit PlanJobs(const Route& i):ix(i){} ~PlanJobs(){if(fd>=0)close(fd);} PlanJobs(const PlanJobs&)=delete;
+ explicit PlanJobsT(const RouteT& i):ix(i){} ~PlanJobsT(){if(fd>=0)close(fd);} PlanJobsT(const PlanJobsT&)=delete;
  void use_bands(){from_bands=true;count=ix.band_count();}
  U size()const{
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
@@ -103,15 +104,16 @@ class PlanJobs {
 };
 // Split ONLY the deficient coarse posting stream. A child is a full shared byte prefix
 // plus a closed next-code interval. Code 0 = finite exhaustion (not a raw NUL).
-struct Planner {
+template<class RouteT>
+struct PlannerT {
  // The legacy sampled epoch estimator charges this resident cache size.
- static constexpr U LIMIT=PlanJobs::RESIDENT,WORK=16;
+ static constexpr U LIMIT=PlanJobsT<RouteT>::RESIDENT,WORK=16;
  // Bounded fallback: a non-exact band over the lane slot capacity may split at
  // most this many times along one path; the default route clamps the Route
  // target below slot capacity so this path is only a deterministic guard.
  static constexpr unsigned REFINE_PASSES=2;
- const Route& ix;PlanJobs jobs;bool local_passes=false;U scans=0,exact=0,decodes=0,max_stack=0;double seconds=0;
- explicit Planner(const Route& i):ix(i),jobs(i){}
+ const RouteT& ix;PlanJobsT<RouteT> jobs;bool local_passes=false;U scans=0,exact=0,decodes=0,max_stack=0;double seconds=0;
+ explicit PlannerT(const RouteT& i):ix(i),jobs(i){}
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
  std::shared_ptr<const SharedPlanData> shared_plan;
  void publish_shared(U cache_jobs,U slots_used){need(!shared_plan,"shared plan already published");
@@ -133,7 +135,7 @@ struct Planner {
   if(!local_passes)need(sum<=Big(WORK)*ix.v.stats.owned,"local replay work bound");
   if(sum>UINT64_MAX && decodes!=UINT64_MAX)std::fprintf(stderr,"PFP_PLAN_NOTE decoded counter saturated\n");
   decodes=U(std::min<Big>(UINT64_MAX,sum));}
- void build(U slots){double t=omp_get_wtime();need(slots,"empty planner arena");PlanJobs pending(ix);
+ void build(U slots){double t=omp_get_wtime();need(slots,"empty planner arena");PlanJobsT<RouteT> pending(ix);
   bool fit=true;for(U b=0;b<ix.band_count();++b)if(ix.band(b).load.d>slots){fit=false;break;}
   if(fit){
    jobs.use_bands();charge(ix.v.stats.owned);
@@ -155,6 +157,8 @@ struct Planner {
      auto& z=children[count-1];z.hi=i;z.d+=c.d;z.rows+=c.rows;}
     need(count>=2,"nonprogressing local split");
     while(count){auto z=children[--count];need(z.d<j.d,"nonshrinking cell");z.passes=j.passes+1;pending.push_back(z);}max_stack=std::max<U>(max_stack,pending.size());
-   }}U d=0,rows=0;for(U i=0;i<jobs.size();++i){auto j=jobs[i];d+=j.d;rows+=j.rows;}need(d==ix.v.stats.owned && rows==ix.n,"refined coverage");seconds=omp_get_wtime()-t;}
+   }}U d=0,rows=0;for(U i=0;i<jobs.size();++i){auto j=jobs[i];d+=j.d;rows+=j.rows;}need(d==ix.v.stats.owned && rows==ix.row_total,"refined coverage");seconds=omp_get_wtime()-t;}
 };
+using PlanJobs = PlanJobsT<route64::Route>;
+using Planner = PlannerT<route64::Route>;
 }
