@@ -1,0 +1,2 @@
+SUPERBAND_RANK_CACHE_BUILD records=58776 groups=24920 rmq_values=56426 file_bytes=2088960 record_pages=174 group_pages=77 group_payload_bytes=624424 field_bytes=4 digest=6798991733478680715 n=100000503 m=3170531 k=2689467 terminal_type=901698 intervals=1 union_types=24920 raw_lce_calls=43252 raw_lce_bytes=1158184 closure_s=0.379335 write_s=0.007883 total_s=0.387218
+SUPERBAND_RANK_CACHE_VERIFY_PASS records=58776 groups=24920 file_bytes=2088960 field_bytes=4 record_pages=174 group_pages=77 page_loads=502 page_bytes=4112384 digest=6798991733478680715

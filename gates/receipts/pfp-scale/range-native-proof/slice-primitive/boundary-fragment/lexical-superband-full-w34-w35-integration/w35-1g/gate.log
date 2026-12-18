@@ -1,0 +1,1 @@
+SUPERBAND_RANK_CACHE_GATE_PASS profile=1g cache_bytes=19816448 records=567645 groups=227571 rank_map_speedup=12.53 view_speedup=6.61 rows_sha=e4bd9c7257c1be54 pair_hits_partial=52918 pair_hits_full=98357 refusals=2 forbidden_spools=0

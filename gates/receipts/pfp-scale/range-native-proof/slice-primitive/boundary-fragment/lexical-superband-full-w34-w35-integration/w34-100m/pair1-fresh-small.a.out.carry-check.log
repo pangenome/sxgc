@@ -1,0 +1,1 @@
+SUPERBAND_CARRY_CHECK_PASS role=out path=/tmp/w38-w34-100m/pair1-fresh-small/art-a/carry row_base=10 run_base=8 n=100000504 open=0 boundary_fresh=1 code=90 len=0 idx_row=10 fixes=0 end_boundary=fresh

@@ -1,0 +1,1 @@
+SHAPE_RADIX_DIRECTORY_GATE_PASS fixture=100m dir_bytes=21643264 ratio_vs_columns=0.107 bytes_per_shape=0.227 build_total_s=1.931130 select_s=0.151488 ref_s=0.637934 pairs_sha=62924794a20c501f exact_pair_sets=True battery=10

@@ -1,0 +1,8 @@
+SRDIR_LOOKUP prefix_hex=09 len=1 exact=1 descriptors=786760 rows=951911
+SRDIR_LOOKUP prefix_hex=01 len=1 exact=1 descriptors=125 rows=125
+SRDIR_LOOKUP prefix_hex=65 len=1 exact=1 descriptors=79917880 rows=84956265
+SRDIR_LOOKUP prefix_hex=6520 len=2 exact=1 descriptors=21884117 rows=23160824
+SRDIR_LOOKUP prefix_hex=ff len=1 exact=1 descriptors=0 rows=0
+SRDIR_LOOKUP prefix_hex=0a len=1 exact=1 descriptors=10098207 rows=10794604
+SRDIR_LOOKUP_BENCH iters=1000000 prefixes=6 total_s=0.006338 ns_per_op=6.338 page_loads=1
+SRDIR_TIME wall_s=0.00 maxrss_kb=2048

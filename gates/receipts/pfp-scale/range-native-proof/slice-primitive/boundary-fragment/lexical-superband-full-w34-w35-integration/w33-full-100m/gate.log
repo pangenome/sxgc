@@ -1,0 +1,1 @@
+LEXICAL_SUPERBAND_FULL_GATE_PASS profile=100m bands=12 rows=100000504 runs=38647521 row_oracle_equal=1 stitch_members=7/7 chi_union=1 tail_fold=1 container_pin=ee8d83b1d41a9cca bytes=91598584 refusals=25 forbidden_spools=0

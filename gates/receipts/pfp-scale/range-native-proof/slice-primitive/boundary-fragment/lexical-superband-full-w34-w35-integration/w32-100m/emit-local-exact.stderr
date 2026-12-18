@@ -1,0 +1,217 @@
+PFP_SUPERBAND_SELECT mode=dispatch candidate_first_bytes=10 candidate_types=24920 types_scanned=24920 types_selected=24920 shapes_scanned=1247556 shapes_selected=78718 descriptors=78718 rows=85780 excluded_descriptors=95355798 excluded_rows=99914723 excluded_left_descriptors=0 excluded_left_rows=0 excluded_right_descriptors=95355798 excluded_right_rows=99914723 page_loads=369 page_bytes=3022848 dispatch_bytes_logical=27075 blocks_read=9936 ref_bytes_read=3815424 vox_bytes_read=398720 payload_bytes_read=1446916 total_col_bytes=5661060 broad_fallback=0 first_excluded_key_len=0 first_excluded_key_hex= last_excluded_left_key_len=0 last_excluded_left_key_hex=
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=5 want=65536
+PFP_PAYLOAD path=/tmp/w38-w32-100m/scratch-exact/lexical-superband-postings fresh_name=0 extent=106000
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8388200 view_controls=8346440 stripes=224 bands=4320 layouts=28800 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8433288 view_controls=8346440 stripes=224 bands=10560 layouts=51200 histogram=16448 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8472536 view_controls=8346440 stripes=224 bands=13584 layouts=87360 histogram=16448 extent_map=64 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8509912 view_controls=8346440 stripes=224 bands=18192 layouts=120000 histogram=16448 extent_map=192 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=750 target=64 max_child=379 child_ranges=8
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=71 target=64 max_child=42 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8512200 view_controls=8346440 stripes=224 bands=18240 layouts=121920 histogram=16448 extent_map=512 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8524392 view_controls=8346440 stripes=224 bands=19872 layouts=132480 histogram=16448 extent_map=512 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=68 target=64 max_child=48 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8524520 view_controls=8346440 stripes=224 bands=19872 layouts=132480 histogram=16448 extent_map=640 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=98 target=64 max_child=91 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8524584 view_controls=8346440 stripes=224 bands=19872 layouts=132480 histogram=16448 extent_map=704 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=104 target=64 max_child=85 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8547848 view_controls=8346440 stripes=224 bands=22848 layouts=152640 histogram=16448 extent_map=832 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8547912 view_controls=8346440 stripes=224 bands=22848 layouts=152640 histogram=16448 extent_map=896 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=88 target=64 max_child=80 child_ranges=2
+PFP_RADIX_NOTE w=10 word=2 lo=180495828815708160 hi=180495897535184896 bucket=80 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8549096 view_controls=8346440 stripes=224 bands=23136 layouts=153600 histogram=16448 extent_map=832 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=116 target=64 max_child=91 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=217 target=64 max_child=42 child_ranges=4
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8549160 view_controls=8346440 stripes=224 bands=22944 layouts=153280 histogram=16448 extent_map=1408 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8596008 view_controls=8346440 stripes=224 bands=29088 layouts=193920 histogram=16448 extent_map=1472 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=215 target=64 max_child=109 child_ranges=4
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8596456 view_controls=8346440 stripes=224 bands=29088 layouts=194240 histogram=16448 extent_map=1600 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=148 target=64 max_child=138 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8596520 view_controls=8346440 stripes=224 bands=29088 layouts=194240 histogram=16448 extent_map=1664 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=171 target=64 max_child=171 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8597160 view_controls=8346440 stripes=224 bands=29280 layouts=194560 histogram=16448 extent_map=1792 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=213 target=64 max_child=106 child_ranges=3
+PFP_RADIX_NOTE w=10 word=2 lo=595636235091836928 hi=595636303811313664 bucket=70 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8599144 view_controls=8346440 stripes=224 bands=29664 layouts=196160 histogram=16448 extent_map=1792 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=84 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=72 target=64 max_child=72 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=87 target=64 max_child=83 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=97 target=64 max_child=97 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=97 target=64 max_child=97 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=77 target=64 max_child=77 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=77 target=64 max_child=77 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8690632 view_controls=8346440 stripes=224 bands=41280 layouts=275520 histogram=16448 extent_map=2304 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8691240 view_controls=8346440 stripes=224 bands=41376 layouts=276160 histogram=16448 extent_map=2176 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=128 target=64 max_child=128 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8692136 view_controls=8346440 stripes=224 bands=41568 layouts=276800 histogram=16448 extent_map=2240 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=107 target=64 max_child=105 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=87 target=64 max_child=40 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=91 target=64 max_child=52 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=72 target=64 max_child=72 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8692456 view_controls=8346440 stripes=224 bands=41568 layouts=277120 histogram=16448 extent_map=2240 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=240 target=64 max_child=45 child_ranges=4
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=379 target=64 max_child=379 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8692584 view_controls=8346440 stripes=224 bands=41568 layouts=277120 histogram=16448 extent_map=2368 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=104 target=64 max_child=14 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=114 target=64 max_child=114 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=440 target=64 max_child=306 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=96 target=64 max_child=96 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=77 target=64 max_child=77 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8692648 view_controls=8346440 stripes=224 bands=41568 layouts=276800 histogram=16448 extent_map=2752 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8693032 view_controls=8346440 stripes=224 bands=41568 layouts=277120 histogram=16448 extent_map=2816 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=129 target=64 max_child=88 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8693416 view_controls=8346440 stripes=224 bands=41568 layouts=277440 histogram=16448 extent_map=2880 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=82 target=64 max_child=81 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8693672 view_controls=8346440 stripes=224 bands=41568 layouts=277440 histogram=16448 extent_map=3136 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8697768 view_controls=8346440 stripes=224 bands=42720 layouts=280320 histogram=16448 extent_map=3200 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=76 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=65 target=64 max_child=33 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8880328 view_controls=8346440 stripes=224 bands=65856 layouts=439360 histogram=16448 extent_map=3584 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8880616 view_controls=8346440 stripes=224 bands=65952 layouts=439680 histogram=16448 extent_map=3456 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=68 target=64 max_child=18 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8882344 view_controls=8346440 stripes=224 bands=66144 layouts=441280 histogram=16448 extent_map=3392 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=87 target=64 max_child=12 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=126 target=64 max_child=126 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=126 target=64 max_child=126 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=80 target=64 max_child=80 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=80 target=64 max_child=13 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=197 target=64 max_child=190 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8883624 view_controls=8346440 stripes=224 bands=66528 layouts=441600 histogram=16448 extent_map=3968 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=213 target=64 max_child=94 child_ranges=4
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8884136 view_controls=8346440 stripes=224 bands=66528 layouts=441600 histogram=16448 extent_map=4480 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=76 target=64 max_child=74 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=69 target=64 max_child=58 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=133 target=64 max_child=133 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=28 word=4 next_word=5 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=35 word=5 next_word=6 bucket=90 target=64 max_child=90 child_ranges=1
+PFP_RADIX_NOTE w=39 word=6 lo=866382246058131456 hi=866382246192349184 bucket=90 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=86 target=64 max_child=37 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=140 target=64 max_child=67 child_ranges=3
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8885096 view_controls=8346440 stripes=224 bands=66528 layouts=442240 histogram=16448 extent_map=4800 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=75 target=64 max_child=18 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=965 target=64 max_child=965 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8886632 view_controls=8346440 stripes=224 bands=66528 layouts=443520 histogram=16448 extent_map=5056 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=69 target=64 max_child=36 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=154 target=64 max_child=26 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=203 target=64 max_child=102 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=313 target=64 max_child=97 child_ranges=5
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=118 target=64 max_child=93 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=187 target=64 max_child=74 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=206 target=64 max_child=90 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=102 target=64 max_child=58 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=121 target=64 max_child=121 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=78 target=64 max_child=43 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=86 target=64 max_child=39 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8889576 view_controls=8346440 stripes=224 bands=67296 layouts=444160 histogram=16448 extent_map=6592 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=188 target=64 max_child=94 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=82 target=64 max_child=80 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=79 target=64 max_child=79 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=81 target=64 max_child=36 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8891624 view_controls=8346440 stripes=224 bands=67296 layouts=445760 histogram=16448 extent_map=7040 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=129 target=64 max_child=129 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9261608 view_controls=8346440 stripes=224 bands=115104 layouts=767360 histogram=16448 extent_map=7616 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9261928 view_controls=8346440 stripes=224 bands=115104 layouts=767680 histogram=16448 extent_map=7616 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9264104 view_controls=8346440 stripes=224 bands=115680 layouts=769280 histogram=16448 extent_map=7616 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=71 target=64 max_child=13 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=70 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=69 target=64 max_child=14 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=67 target=64 max_child=9 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=69 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=70 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=66 target=64 max_child=13 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=196 target=64 max_child=196 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9269928 view_controls=8346440 stripes=224 bands=116448 layouts=774400 histogram=16448 extent_map=7552 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=94 target=64 max_child=94 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=94 target=64 max_child=94 child_ranges=1
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=94 target=64 max_child=94 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=128 target=64 max_child=126 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=126 target=64 max_child=14 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=80 target=64 max_child=80 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=108 target=64 max_child=108 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=604 target=64 max_child=604 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=604 target=64 max_child=604 child_ranges=1
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=604 target=64 max_child=77 child_ranges=9
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=87 target=64 max_child=87 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=66 target=64 max_child=66 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=205 target=64 max_child=183 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=130 target=64 max_child=53 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=100 target=64 max_child=16 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=104 target=64 max_child=104 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=109 target=64 max_child=87 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=604 target=64 max_child=604 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=70 target=64 max_child=10 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=74 target=64 max_child=12 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=72 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=68 target=64 max_child=10 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=65 target=64 max_child=10 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=77 target=64 max_child=11 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=170 target=64 max_child=93 child_ranges=3
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=28 word=4 next_word=5 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=35 word=5 next_word=6 bucket=90 target=64 max_child=90 child_ranges=1
+PFP_RADIX_NOTE w=38 word=6 lo=865852212734066688 hi=865852281453543424 bucket=90 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=80 target=64 max_child=32 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=108 target=64 max_child=99 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=67 target=64 max_child=67 child_ranges=1
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9271592 view_controls=8346440 stripes=224 bands=116448 layouts=772480 histogram=16448 extent_map=11136 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=93 target=64 max_child=93 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=93 target=64 max_child=93 child_ranges=1
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=92 target=64 max_child=92 child_ranges=1
+PFP_RADIX_EXTEND w=28 word=4 next_word=5 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=35 word=5 next_word=6 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=42 word=6 next_word=7 bucket=91 target=64 max_child=91 child_ranges=1
+PFP_RADIX_EXTEND w=49 word=7 next_word=8 bucket=90 target=64 max_child=90 child_ranges=1
+PFP_RADIX_NOTE w=53 word=8 lo=866382246058131456 hi=866382246192349184 bucket=90 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=157 target=64 max_child=156 child_ranges=2
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=113 target=64 max_child=113 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=158 target=64 max_child=158 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=149 target=64 max_child=148 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=73 target=64 max_child=73 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=227 target=64 max_child=225 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=97 target=64 max_child=97 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=97 target=64 max_child=97 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=71 target=64 max_child=30 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=1765 target=64 max_child=1432 child_ranges=4
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=172 target=64 max_child=172 child_ranges=1
+PFP_RADIX_NOTE w=15 word=3 lo=0 hi=18014398509481984 bucket=172 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_ROWS_FLOOR phase=route anonymous_bytes=9273320 view_controls=8346440 stripes=224 bands=116448 layouts=773120 histogram=16448 extent_map=12224 encoder_decode=8416 grant=1073741824
+PFP_RADIX_NOTE w=11 word=2 lo=598071859505790976 hi=598071859640008704 bucket=76 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=603 target=64 max_child=603 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=204 target=64 max_child=204 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=105 target=64 max_child=88 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=93 target=64 max_child=93 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=102 target=64 max_child=42 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=100 target=64 max_child=43 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=93 target=64 max_child=72 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=97 target=64 max_child=24 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=93 target=64 max_child=93 child_ranges=1
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=241 target=64 max_child=241 child_ranges=1
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=101 target=64 max_child=93 child_ranges=2
+PFP_RADIX_NOTE w=18 word=3 lo=866382246058131456 hi=866382246192349184 bucket=92 target=64 action=keep_whole reason=identical_complete_finite_keys resolution=successor_rank
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=74 target=64 max_child=23 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=66 target=64 max_child=62 child_ranges=2
+PFP_ROWS_FLOOR phase=route anonymous_bytes=10021192 view_controls=8346440 stripes=224 bands=213312 layouts=1422400 histogram=16448 extent_map=13952 encoder_decode=8416 grant=1073741824
+PFP_ROWS_FLOOR phase=route anonymous_bytes=10023464 view_controls=8346440 stripes=224 bands=213600 layouts=1424320 histogram=16448 extent_map=14016 encoder_decode=8416 grant=1073741824
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=95 target=64 max_child=23 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=236 target=64 max_child=229 child_ranges=3
+PFP_RADIX w=53 buckets=9279 ranges=2097 max_bucket=172 depth_passes=52 grant=1073741824 dictionary=24920 census_bytes=502493 census_s=0.036444 refined_offsets=345818 census_posting_bytes=590376 posting_extent=237576 posting_peak=237576 source=rank_view_heads root_offsets=78718 root_census_s=0.004895 census_unit=logical_key_bytes max_depth_used=53 multiword_buckets=103 target=64
+PFP_RADIX_PHASES root_census_s=0.004895 root_plan_s=0.003237 root_encode_s=0.005706 refine_s=0.087521 refine_decode_s=0.031548 refine_encode_s=0.037023 refine_space_s=0.007886 refine_parents=1223 refine_steps=3291 refine_splits=775 refine_unary=440 refine_keep=8 refine_write_offsets=258343 root_buckets=110 final_bands=2097 max_depth=53 refined_offsets=345818 root_offsets=78718 census_bytes=502493 posting_read_bytes=590376 posting_extent=237576 posting_peak=237576 rchar=9739166 wchar=681721 syscr=75693 syscw=21259 read_bytes=0 write_bytes=258048 minflt=9573 majflt=1 inblock=0 oublock=504 maxrss_kib=342016 pss_anon_kib=13044 pss_file_kib=285032 rss_kib=343624 vm_hwm_kib=343624
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=22259700 view_controls=8346440 stripes=224 bands=100656 layouts=671040 planner=2359296 pipes=295904 radix=2097152 marks_window=32 margin=8388608 minimum_slots=48 tile_controls=300 grant=1073741824
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=64 arena_bytes=3072 marks_window_bytes=32 fixed_bytes=13870712 margin_bytes=8388608 tile_bytes=300 total_bytes=22262724 grant=1073741824 team=4
+RANGE_NATIVE_MARKS_ALLOC window_ranks=64 bytes=8 backing=scratch
+PFP_EQUALITY_SPLIT band=76 descriptors=80 rows=115 slots=64 rank_passes=5 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=186 descriptors=70 rows=78 slots=64 rank_passes=3 max_pass_rows=46
+PFP_EQUALITY_SPLIT band=651 descriptors=90 rows=123 slots=64 rank_passes=4 max_pass_rows=55
+PFP_EQUALITY_SPLIT band=1586 descriptors=90 rows=123 slots=64 rank_passes=4 max_pass_rows=55
+PFP_EQUALITY_SPLIT band=1675 descriptors=90 rows=123 slots=64 rank_passes=4 max_pass_rows=55
+PFP_EQUALITY_SPLIT band=1822 descriptors=172 rows=269 slots=64 rank_passes=6 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=1843 descriptors=76 rows=97 slots=64 rank_passes=3 max_pass_rows=64
+PFP_EQUALITY_SPLIT band=2032 descriptors=92 rows=126 slots=64 rank_passes=4 max_pass_rows=53
+SUPERBAND_EMIT_LOCAL rows=85781 descriptors=78718 bands=2097 jobs=2097 slots=64 target=64 planned=2097 pages=51039 local_base_pages=24920 refine_parents=1223 refine_splits=775 refine_unary=440 refine_keep=8 row_base=0 row_end=85781 run_base=0 row0_included=1 view_s=0.610664 route_s=0.112308 prepare_s=0.000679 expand_s=0.152286 total_s=0.875937 local_metadata_bytes=8346440 local_scratch_bytes=8346440 pages_bytes=7984 posting_extent=237576 posting_peak=237576 posting_wire=237576 arena_bytes=3072 marks_bytes=402632 raw_lce_calls=35996 raw_lce_bytes=1141880 local_lce_calls=46 outside_position_reads=27561 outside_prev_lcp_calls=5523 sort_pairs=493135 sort_textcmp=36707 first_desc_p=30002813 first_desc_pred=32 last_p=29802908 last_pred=9 scan_s=0.085191 rank_map_s=0.523540 edge_s=0.001809 open_s=0.000073 paged_gate=0 parallel_gate=0 lookahead_env=0
