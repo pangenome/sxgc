@@ -1,5 +1,5 @@
-// Standalone unit checks for the private W19 repair ledger and compact carry
-// prefix accounting.  Build:
+// Standalone unit checks for the private W19/W36 repair ledger, compact carry
+// cap policy and prefix accounting.  Build:
 //   g++ -O2 -std=c++20 -DXSA_BUILD_REPAIR_LEDGER \
 //       -Ixsa/runtime/bit6 xsa/tests/repair_ledger_test.cpp -o /tmp/repair_ledger_test
 #include "../runtime/bit6/repair_ledger.hpp"
@@ -10,6 +10,7 @@
 #include <vector>
 
 using rowfinish::RepairLedger;
+using rowfinish::RepairLedgerPolicy;
 using rowfinish::RepairPrefix;
 using U = uint64_t;
 using Fix = std::array<U, 4>;
@@ -61,7 +62,8 @@ int main() {
     require(last.digest == ends.back().digest, "digest independent of range split");
     require(split.ledger_bytes() > a.ledger_bytes(), "one-prefix-per-repair ledger larger");
 
-    // Synthetic >1M repair-heavy history: 8192 ranges * 128 repairs = 1,048,576.
+    // Legacy policy (default ROWGRP01 v2 / ROWLEDG1 v1 / Memory): cumulative
+    // cap 1,048,576 is unchanged.  Synthetic 8192 ranges * 128 = 1,048,576.
     RepairLedger heavy;
     const U ranges = 8192;
     const U local = 128;
@@ -84,23 +86,132 @@ int main() {
                   m.find("required cap 1048576") != std::string::npos;
         if (!refused) throw std::runtime_error(std::string("over-cap message: ") + m);
     }
-    require(refused, "over-cap append refuses naming count and cap");
+    require(refused, "legacy over-cap append refuses naming count and cap");
 
-    // An individual oversized local slice refuses before mutating the ledger.
+    // An individual oversized local slice refuses before mutating the ledger,
+    // under both legacy and compact policies (local guard is unchanged).
+    std::vector<Fix> too_many(rowfinish::REPAIR_CARRY_CAP + 1, Fix{1, 2, 3, 4});
     RepairLedger over;
     bool oversized = false;
-    std::vector<Fix> too_many(rowfinish::REPAIR_CARRY_CAP + 1, Fix{1, 2, 3, 4});
     try {
         over.append(too_many);
     } catch (const std::exception& e) {
         oversized = std::string(e.what()).find("required cap 1048576") != std::string::npos;
     }
     require(oversized && over.entries.empty() && over.prefixes.empty(),
-            "oversized local slice refuses without mutation");
+            "legacy oversized local slice refuses without mutation");
+
+    // Explicit compact chi-only policy (ROWLEDG1 v2): local slices stay bounded
+    // at 1,048,576, cumulative cursor may pass the legacy cap.
+    require(rowfinish::repair_ledger_policy_for_carry_version(1) == RepairLedgerPolicy::LegacyCap,
+            "v1 policy is legacy cap");
+    require(rowfinish::repair_ledger_policy_for_carry_version(2) == RepairLedgerPolicy::CompactChiOnly,
+            "v2 policy is compact chi-only");
+    bool bad_version = false;
+    try {
+        (void)rowfinish::repair_ledger_policy_for_carry_version(3);
+    } catch (const std::exception& e) {
+        const std::string m = e.what();
+        bad_version = m.find("version 3") != std::string::npos &&
+                      m.find("reads versions 1 and 2") != std::string::npos;
+    }
+    require(bad_version, "unknown carry version refuses naming supported versions");
+    require(rowfinish::repair_ledger_policy_prefix_cap(RepairLedgerPolicy::LegacyCap) ==
+            rowfinish::REPAIR_CARRY_CAP, "legacy prefix cap");
+    require(rowfinish::repair_ledger_policy_prefix_cap(RepairLedgerPolicy::CompactChiOnly) ==
+            rowfinish::REPAIR_LEDGER_COMPACT_PREFIX_CAP, "compact prefix cap");
+    require(rowfinish::repair_ledger_policy_local_cap(RepairLedgerPolicy::CompactChiOnly) ==
+            rowfinish::REPAIR_CARRY_CAP, "compact local cap retained");
+
+    RepairLedger compact_over;
+    bool compact_oversized = false;
+    try {
+        compact_over.append(too_many);
+    } catch (const std::exception& e) {
+        compact_oversized = std::string(e.what()).find("required cap 1048576") != std::string::npos;
+    }
+    require(compact_oversized && compact_over.entries.empty() && compact_over.prefixes.empty(),
+            "compact oversized local slice refuses without mutation");
+
+    // Crossing the legacy cap by one: 1,048,576 + 1 accepted under compact.
+    RepairLedger compact(RepairLedgerPolicy::CompactChiOnly);
+    for (U g = 0; g < ranges; ++g) {
+        const RepairPrefix p = compact.append(sample);
+        require(p.count == (g + 1) * local, "compact heavy cursor");
+    }
+    const RepairPrefix previous = compact.prefixes.back();
+    const auto one = local_fixes(99, 1);
+    const RepairPrefix past = compact.append(one);
+    require(past.offset == rowfinish::REPAIR_CARRY_CAP &&
+            past.count == rowfinish::REPAIR_CARRY_CAP + 1, "compact count passes legacy cap");
+    require(past.digest == RepairLedger::extend_digest(previous.digest, one),
+            "compact digest extends past legacy cap");
+    require(past.count <= rowfinish::REPAIR_LEDGER_COMPACT_PREFIX_CAP,
+            "compact count inside policy maximum");
+
+    // Pile-scale synthetic history: exactly 9,564,613 repairs across 65,000
+    // ranges (55,387 ranges * 147 + 9,613 ranges * 148), the W19 K=65k
+    // projection.  One legacy append at this count refuses, compact accepts.
+    const auto slice147 = local_fixes(11, 147);
+    const auto slice148 = local_fixes(13, 148);
+    const U mix_ranges = 55387;
+    const U big_ranges = 9613;
+    const U pile_expected = mix_ranges * 147 + big_ranges * 148;
+    require(pile_expected == 9564613, "pile expected count");
+    RepairLedger pile(RepairLedgerPolicy::CompactChiOnly);
+    for (U g = 0; g < mix_ranges; ++g) pile.append(slice147);
+    for (U g = 0; g < big_ranges; ++g) pile.append(slice148);
+    require(pile.prefixes.size() == mix_ranges + big_ranges, "pile prefix endpoint count");
+    require(pile.entries.size() == pile_expected, "pile total repairs");
+    const RepairPrefix pile_last = pile.prefixes.back();
+    const RepairPrefix pile_prev = pile.prefixes[pile.prefixes.size() - 2];
+    require(pile_last.offset == pile_prev.count && pile_last.count == pile_expected,
+            "pile final cursor");
+    require(pile_last.digest == RepairLedger::extend_digest(pile_prev.digest, slice148),
+            "pile final digest chain");
+    require(pile.max_local == 148, "pile max local");
+    require(pile_last.count > rowfinish::REPAIR_CARRY_CAP, "pile count beyond legacy cap");
+    require(pile_last.count <= rowfinish::REPAIR_LEDGER_COMPACT_PREFIX_CAP, "pile count in policy");
+    const U pile_ledger_bytes = pile.ledger_bytes();
+    const U pile_naive_bytes = pile.naive_prefix_fix_bytes();
+    require(pile_naive_bytes > pile_ledger_bytes * 1000ull, "pile prefix copies dominated by ledger");
+    require(pile_ledger_bytes < 400ull * 1024ull * 1024ull, "pile ledger bounded (~0.31 GB)");
+
+    // Explicit maximum and u64-overflow refusals before any mutation.
+    bool compact_max = false;
+    try {
+        (void)rowfinish::repair_ledger_checked_prefix_count(
+            rowfinish::REPAIR_LEDGER_COMPACT_PREFIX_CAP, 1, RepairLedgerPolicy::CompactChiOnly);
+    } catch (const std::exception& e) {
+        const std::string m = e.what();
+        compact_max = m.find("4294967297") != std::string::npos &&
+                      m.find("ROWLEDG1 v2 compact-chi-only policy maximum 4294967296") != std::string::npos;
+    }
+    require(compact_max, "compact policy maximum refuses naming policy and cap");
+    bool overflow = false;
+    try {
+        (void)rowfinish::repair_ledger_checked_prefix_count(
+            ~U(0), 2, RepairLedgerPolicy::CompactChiOnly);
+    } catch (const std::exception& e) {
+        overflow = std::string(e.what()).find("overflows u64 cursor") != std::string::npos;
+    }
+    require(overflow, "u64 cumulative cursor overflow refuses by name");
+    bool legacy_max = false;
+    try {
+        (void)rowfinish::repair_ledger_checked_prefix_count(
+            rowfinish::REPAIR_CARRY_CAP, 1, RepairLedgerPolicy::LegacyCap);
+    } catch (const std::exception& e) {
+        legacy_max = std::string(e.what()).find("required cap 1048576") != std::string::npos;
+    }
+    require(legacy_max, "legacy prefix cap unchanged");
 
     std::printf("REPAIR_LEDGER_TEST_PASS ranges=%llu repairs=%llu local=%llu "
                 "ledger_bytes=%llu local_slice_bytes=%llu naive_prefix_bytes=%llu "
-                "digest=%016llx over_cap_refusal=1 bounded_ratio=%.1f\n",
+                "digest=%016llx over_cap_refusal=1 bounded_ratio=%.1f "
+                "compact_crossed=%llu compact_pile_repairs=%llu compact_pile_ranges=%llu "
+                "compact_pile_ledger_bytes=%llu compact_pile_naive_bytes=%llu "
+                "compact_pile_bounded_ratio=%.1f compact_policy_max=%llu "
+                "compact_max_refusal=1 overflow_refusal=1 compact_local_refusal=1 legacy_cap_unchanged=1\n",
                 (unsigned long long)ranges,
                 (unsigned long long)heavy.entries.size(),
                 (unsigned long long)local,
@@ -108,6 +219,13 @@ int main() {
                 (unsigned long long)heavy.local_slice_fix_bytes(),
                 (unsigned long long)naive_bytes,
                 (unsigned long long)heavy.digest,
-                double(naive_bytes) / double(ledger_bytes));
+                double(naive_bytes) / double(ledger_bytes),
+                (unsigned long long)past.count,
+                (unsigned long long)pile_expected,
+                (unsigned long long)pile.prefixes.size(),
+                (unsigned long long)pile_ledger_bytes,
+                (unsigned long long)pile_naive_bytes,
+                double(pile_naive_bytes) / double(pile_ledger_bytes),
+                (unsigned long long)rowfinish::REPAIR_LEDGER_COMPACT_PREFIX_CAP);
     return 0;
 }

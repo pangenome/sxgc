@@ -1,0 +1,14 @@
+term	value	label	basis
+100GB M5 max carry prefix repairs	88612	measured	M5/W23/W26/W31 receipts (capacity-inputs.json max_carry_prefix_repairs)
+100GB M5 linear Pile repairs	1158965	projected	88612 * 13.0791 Pile/100GB input ratio
+legacy cumulative cap	1048576	measured guard	REPAIR_CARRY_CAP; ROWGRP01 v2 and ROWLEDG1 v1 unchanged
+ROWLEDG1 v2 compact cumulative maximum	4294967296	declared policy	1<<32; 449.0x the 9564613 K65k projection; headroom 4285402683
+compact local slice guard	1048576	measured guard	REPAIR_CARRY_CAP retained under ROWLEDG1 v2
+K65k projected repairs	9564613	projected	W19 1GB density 147.15 repairs/range x 65000 ranges
+K65k compact carry bytes all 3 variants	4150522848	projected	3*(16576*65000 + 32*9564613) ~4.15 GB
+K65k default carry bytes all 3 variants	29845279301376	projected	3*16552*65000 + 3*32*sum(prefix counts) ~29.8 TB
+K65k in-memory ledger bytes	307627616	measured synthetic	entries*32 + prefixes*24; unit test 9564613 repairs/65000 ranges
+K65k naive prefix bytes	9938831590112	measured synthetic	sum(prefix count)*32; bounded ratio 32308x
+100GB compact carry projection	0.033-0.367	projected	W19 512-range compact low; W23 ratio high; unchanged from W26/W31
+Pile carries+logs projection	0.0004-0.0048 TB	projected	W31/W26 table; unchanged; compact cap blocker removed under v2
+Pile repair-cap blocker	removed under private compact v2	policy result	linear Pile 1158965 and K65k 9564613 <= 4294967296; no default activation

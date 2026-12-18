@@ -1,0 +1,67 @@
+{
+  "title": "W36 updated 100 GB / 1.31 TB Pile repair-history capacity estimate",
+  "basis": "Measured 100 MB/1 GB compact runs, synthetic 9,564,613-repair ledger, and W19/W23/W26/W31 measured inputs; 100 GB/Pile values are projections, not runs",
+  "policy": {
+    "legacy_cap": 1048576,
+    "compact_prefix_cap": 4294967296,
+    "local_slice_cap": 1048576,
+    "versions": {
+      "ROWGRP01": 2,
+      "ROWLEDG1_v1": {
+        "prefix_cap": 1048576,
+        "local_cap": 1048576
+      },
+      "ROWLEDG1_v2": {
+        "prefix_cap": 4294967296,
+        "local_cap": 1048576
+      }
+    },
+    "headroom_over_k65k": 4285402683,
+    "factor_over_k65k": 449.04768190830094
+  },
+  "measured": {
+    "100m": {
+      "repairs": 2378,
+      "max_local": 164,
+      "ledger_bytes": 76480,
+      "naive_prefix_bytes": 611264,
+      "carry_compact": 1013600,
+      "carry_default": 2476192
+    },
+    "1g": {
+      "repairs": 20895,
+      "max_local": 171,
+      "ledger_bytes": 672048,
+      "naive_prefix_bytes": 46099296,
+      "carry_compact": 9059872,
+      "carry_default": 144014896
+    },
+    "synthetic_k65k": {
+      "ranges": 65000,
+      "repairs": 9564613,
+      "max_local": 148,
+      "ledger_bytes": 307627616,
+      "naive_prefix_bytes": 9938831590112,
+      "bounded_ratio": 32308.0,
+      "test_wall_s": 1.05,
+      "test_user_s": 0.47,
+      "test_sys_s": 0.57,
+      "test_max_rss_kib": 658300
+    }
+  },
+  "projections": {
+    "100g_max_prefix_repairs": 88612,
+    "pile_linear_repairs_from_m5": 1158965,
+    "k65k_carry_compact_all3_bytes": 4150522848,
+    "k65k_carry_default_all3_bytes": 29845279301376,
+    "k65k_ledger_bytes": 307627616,
+    "ranges_at_avg_density_under_compact_max": 29187681,
+    "carry_cap_blocker": "removed for private compact chi-only ROWLEDG1 v2; default ROWGRP01 v2 cap 1,048,576 unchanged",
+    "remaining_pile_blockers": [
+      "fixed inputs+View+postings 6.225 TB",
+      "8.51-8.81 TB total projection and free-space",
+      "full-pipeline wall: M5 100 GB 3.18x one-day budget",
+      "no 100 GB/Pile run with gates"
+    ]
+  }
+}

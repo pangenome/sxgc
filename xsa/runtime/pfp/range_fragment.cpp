@@ -39,9 +39,13 @@ using rowfinish::CorpusCodes;
 using rowfinish::GroupCarry;
 using rowfinish::RepairLedger;
 using rowfinish::RepairLedgerMode;
+using rowfinish::RepairLedgerPolicy;
 using rowfinish::RepairPrefix;
 using rowfinish::repair_ledger_mode;
 using rowfinish::repair_ledger_mode_name;
+using rowfinish::repair_ledger_policy_for_mode;
+using rowfinish::repair_ledger_policy_prefix_cap;
+using rowfinish::repair_ledger_policy_tag;
 static constexpr u64 BLOCK_RUNS = XSA_FINISH_M1_BLOCK_RUNS;
 static constexpr u64 INF = rangesummary::INF64;
 
@@ -4406,7 +4410,8 @@ struct LocalWireComposer {
                       std::vector<GroupCarry>& fc, bool full,
                       RepairLedgerMode lm = RepairLedgerMode::Off)
         : scans(s), codes(c), ranges(r), carry_in(ci), full_carries(fc), full_enabled(full),
-          ledger_mode(lm), use_ledger(lm != RepairLedgerMode::Off) {
+          ledger_mode(lm), use_ledger(lm != RepairLedgerMode::Off),
+          ledger(repair_ledger_policy_for_mode(lm)) {
         const u64 K = scans.size();
         carry_in.assign(K, CarryIn{});
         carry_in[0].prev = codes.n - 1; carry_in[0].boundary_fresh = true;
@@ -4598,10 +4603,13 @@ static void log_repair_ledger(const char* where, const RepairLedger& ledger,
         prefix_sum += p.count;
     }
     std::fprintf(stderr,
-        "REPAIR_LEDGER where=%s mode=%s ranges=%zu repairs=%llu max_local=%llu "
+        "REPAIR_LEDGER where=%s mode=%s policy=%s prefix_cap=%llu ranges=%zu repairs=%llu max_local=%llu "
         "max_prefix=%llu prefix_sum=%llu ledger_bytes=%llu local_slice_bytes=%llu "
         "naive_prefix_bytes=%llu digest=%016llx\n",
-        where, repair_ledger_mode_name(mode), ledger.prefixes.size(),
+        where, repair_ledger_mode_name(mode),
+        repair_ledger_policy_tag(ledger.policy),
+        (unsigned long long)repair_ledger_policy_prefix_cap(ledger.policy),
+        ledger.prefixes.size(),
         (unsigned long long)ledger.entries.size(),
         (unsigned long long)ledger.max_local, (unsigned long long)max_prefix,
         (unsigned long long)prefix_sum, (unsigned long long)ledger.ledger_bytes(),
