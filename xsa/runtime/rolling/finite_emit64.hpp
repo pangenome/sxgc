@@ -92,8 +92,9 @@ struct SliceSeed {
  U row_lo=0,row_hi=0;            // local job row interval [lo,hi)
  SliceCutState start{},end{};    // compact continuation state at both cuts
 };
-struct Emit {
- const Route& ix;const std::vector<U>* learned;Planner plan;const rawview::View& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
+template<class RouteT,class ViewT=rawview::View>
+struct EmitT {
+ const RouteT& ix;const std::vector<U>* learned;PlannerT<RouteT> plan;const ViewT& v;const uint8_t* text;U n,m;int team;rawview::Stop stop;
  unsigned ob=0,payload=0;bool pair=false,cached=false;U value_mask=0,arrays=0,packets=0,waves=0;double sort_wall=0,stream_wall=0,sort_cpu=0,stream_cpu=0,queue_blocked=0,tile_plan_s=0;Counts totals;Sink sink_stats;
  static double cpu_now(){timespec t{};if(clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t))return 0;return t.tv_sec+t.tv_nsec*1e-9;}
  // Opt-in exact LCP-delta sideband. side_fd receives the raw missing-byte
@@ -263,7 +264,7 @@ struct Emit {
  std::function<void(U rows,U bytes,U ranges,Span seam)> checkpoint;
  U tiles=0,extended_cuts=0,max_piece=0,max_piece_rows=0,over_queue=0,slots=0,next_job=0;Span prev{};
  static Big tile_bytes(U slots,U team){return Big(divup(slots,GRAIN)+team)*sizeof(Tile)+team*(sizeof(TilePipe)>sizeof(Pipe)?sizeof(TilePipe)-sizeof(Pipe):0);}
- explicit Emit(const Route& index,const std::vector<U>* prefixes=nullptr):ix(index),learned(prefixes),plan(index),v(index.v),text(index.text),n(index.n),m(index.m),team(index.team),stop(index.stop){
+ explicit EmitT(const RouteT& index,const std::vector<U>* prefixes=nullptr):ix(index),learned(prefixes),plan(index),v(index.v),text(index.text),n(index.n),m(index.m),team(index.team),stop(index.stop){
   U longest=0;for(auto& s:ix.stripe)longest=std::max(longest,s.longest);need(longest,"no owned words");ob=std::bit_width(longest-1);unsigned rb=std::bit_width(m-1);
   pair=rb+ob<=64;payload=pair?rb+ob:std::bit_width(ix.pages.count*PAGE-1);value_mask=mask(payload);
  }
@@ -498,7 +499,7 @@ struct Emit {
  mutable U slice_work_successor_probes=0,slice_work_run_probes=0,slice_work_run_ranks=0;
  mutable U slice_seed_rows_scanned=0,slice_seed_desc=0;
  static Big emit_arrays(U n,U m,U team,U nb,U pg,U slots){Big live=Big(rawview::budget(n,m,team))+Pages::bytes(pg)+Big(team)*nb*sizeof(Layout)+Big(nb)*sizeof(Band)+team*sizeof(Stripe);
-  return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobs::RESIDENT)*sizeof(Job)+(2<<20);}
+  return live+2*sizeof(Slot)*Big(slots)+team*(Marks::bytes(m)+sizeof(Pipe)+(256<<10))+2*Big(PlanJobsT<RouteT>::RESIDENT)*sizeof(Job)+(2<<20);}
  // PFP rows: the rank view, page locator and tie bitmap are regular file
  // mappings. Only reserve the wave, controls and retained route metadata.
  struct RowsFloor {
@@ -509,9 +510,9 @@ struct Emit {
   // floor charges the bounded page window and explicit shared-plan credits.
   U directory_window=0,shared_plan_cache=0,shared_plan_tail=0;
   bool bounded_capacity=false;
-  RowsFloor(const rawview::View& v,const Route& ix,U team,U ranks_=0)
+  RowsFloor(const ViewT& v,const RouteT& ix,U team,U ranks_=0)
    :view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(0),layouts(0),
-    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){
+    planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){
    if(ix.directory && route64::paged::paged_route_directory_enabled()){
     const route64::paged::CapacityCredits c=
      route64::paged::bounded_capacity_credits(*ix.directory,U(sizeof(Job)),U(sizeof(Job)));
@@ -523,8 +524,8 @@ struct Emit {
    }
   }
 #endif
-  RowsFloor(const rawview::View& v,U team,U nb,U ns,U ranks_=0):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
-    planner(2*PlanJobs::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){}
+  RowsFloor(const ViewT& v,U team,U nb,U ns,U ranks_=0):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
+    planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){}
   U fixed()const{
    Big f=Big(view)+stripes+bands+layouts+planner+pipes+radix;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
@@ -864,5 +865,6 @@ struct Emit {
   else need(sink_stats.bytes==12*(totals.rows+(adopted?0:1)) && (through<jobs.size()?done<n:done==n),"incomplete byte rows");}
  void run(int sink,U max_slots,U grant,bool tiled=false,bool cache_order=false){prepare(max_slots,grant,tiled,cache_order);emit_to(sink,plan.jobs.size(),tiled);}
 };
+using Emit = EmitT<route64::Route,rawview::View>;
 }
 #include "finite_slice64.hpp"

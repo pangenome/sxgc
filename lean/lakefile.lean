@@ -67,3 +67,6 @@ lean_lib RepairLedger
 
 -- Private W21 paged Route directory page-index/window invariants.
 lean_lib PagedRouteDirectory
+
+-- Private W28 lexical-superband prefix-boundary invariants.
+lean_lib LexicalSuperband
