@@ -1,0 +1,40 @@
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=4 want=65536
+PFP_PAYLOAD path=/tmp/w29/final1g/global_work/lexical-superband-global-postings fresh_name=0 extent=1276620120
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=13276299 target=1000000 max_child=12322389 child_ranges=3
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=8639840 target=1000000 max_child=8248653 child_ranges=3
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=6475443 target=1000000 max_child=6263892 child_ranges=3
+PFP_RADIX_EXTEND w=28 word=4 next_word=5 bucket=5217114 target=1000000 max_child=5073675 child_ranges=3
+PFP_RADIX_EXTEND w=35 word=5 next_word=6 bucket=4357380 target=1000000 max_child=4255197 child_ranges=3
+PFP_RADIX_EXTEND w=42 word=6 next_word=7 bucket=3725317 target=1000000 max_child=3650414 child_ranges=3
+PFP_RADIX_EXTEND w=49 word=7 next_word=8 bucket=3272040 target=1000000 max_child=3219304 child_ranges=3
+PFP_RADIX_EXTEND w=56 word=8 next_word=9 bucket=2944692 target=1000000 max_child=2904394 child_ranges=3
+PFP_RADIX_EXTEND w=63 word=9 next_word=10 bucket=2688079 target=1000000 max_child=2655665 child_ranges=3
+PFP_RADIX_EXTEND w=70 word=10 next_word=11 bucket=2477373 target=1000000 max_child=2450012 child_ranges=3
+PFP_RADIX_EXTEND w=77 word=11 next_word=12 bucket=2298208 target=1000000 max_child=2274956 child_ranges=3
+PFP_RADIX_EXTEND w=84 word=12 next_word=13 bucket=2146989 target=1000000 max_child=2127323 child_ranges=3
+PFP_RADIX_EXTEND w=91 word=13 next_word=14 bucket=2016690 target=1000000 max_child=1999338 child_ranges=3
+PFP_RADIX_EXTEND w=98 word=14 next_word=15 bucket=1900985 target=1000000 max_child=1885451 child_ranges=3
+PFP_RADIX_EXTEND w=105 word=15 next_word=16 bucket=1796617 target=1000000 max_child=1782490 child_ranges=3
+PFP_RADIX_EXTEND w=112 word=16 next_word=17 bucket=1701559 target=1000000 max_child=1688746 child_ranges=3
+PFP_RADIX_EXTEND w=119 word=17 next_word=18 bucket=1615358 target=1000000 max_child=1603714 child_ranges=3
+PFP_RADIX_EXTEND w=126 word=18 next_word=19 bucket=1536618 target=1000000 max_child=1525950 child_ranges=3
+PFP_RADIX_EXTEND w=133 word=19 next_word=20 bucket=1464417 target=1000000 max_child=1454567 child_ranges=3
+PFP_RADIX_EXTEND w=140 word=20 next_word=21 bucket=1397771 target=1000000 max_child=1388623 child_ranges=3
+PFP_RADIX_EXTEND w=147 word=21 next_word=22 bucket=1335891 target=1000000 max_child=1327408 child_ranges=3
+PFP_RADIX_EXTEND w=154 word=22 next_word=23 bucket=1278601 target=1000000 max_child=1270803 child_ranges=3
+PFP_RADIX_EXTEND w=161 word=23 next_word=24 bucket=1225940 target=1000000 max_child=1218748 child_ranges=3
+PFP_RADIX_EXTEND w=168 word=24 next_word=25 bucket=1177383 target=1000000 max_child=1170713 child_ranges=3
+PFP_RADIX_EXTEND w=175 word=25 next_word=26 bucket=1131901 target=1000000 max_child=1125597 child_ranges=3
+PFP_RADIX_EXTEND w=182 word=26 next_word=27 bucket=1088917 target=1000000 max_child=1083018 child_ranges=3
+PFP_RADIX_EXTEND w=189 word=27 next_word=28 bucket=1048787 target=1000000 max_child=1043248 child_ranges=3
+PFP_RADIX_EXTEND w=196 word=28 next_word=29 bucket=1011095 target=1000000 max_child=1005915 child_ranges=3
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=1016000 target=1000000 max_child=926295 child_ranges=2
+PFP_RADIX_EXTEND w=7 word=1 next_word=2 bucket=2731546 target=1000000 max_child=2640774 child_ranges=3
+PFP_RADIX_EXTEND w=14 word=2 next_word=3 bucket=2159888 target=1000000 max_child=2090545 child_ranges=3
+PFP_RADIX_EXTEND w=21 word=3 next_word=4 bucket=1732144 target=1000000 max_child=1681948 child_ranges=3
+PFP_RADIX_EXTEND w=28 word=4 next_word=5 bucket=1422763 target=1000000 max_child=1385577 child_ranges=3
+PFP_RADIX_EXTEND w=35 word=5 next_word=6 bucket=1187440 target=1000000 max_child=1158206 child_ranges=3
+PFP_RADIX_EXTEND w=42 word=6 next_word=7 bucket=1001251 target=1000000 max_child=977888 child_ranges=2
+PFP_RADIX w=199 buckets=82911 ranges=1885 max_bucket=998293 depth_passes=198 grant=4294967296 dictionary=25336659 census_bytes=3520865151 census_s=37.311026 refined_offsets=1644506590 census_posting_bytes=2139009200 posting_extent=1519235248 posting_peak=1519235248 source=rank_view_heads root_offsets=938179281 root_census_s=1.054944 census_unit=logical_key_bytes max_depth_used=199 multiword_buckets=3 target=1000000
+PFP_RADIX_PHASES root_census_s=1.054944 root_plan_s=0.008549 root_encode_s=9.635203 refine_s=74.424609 refine_decode_s=36.256083 refine_encode_s=38.071573 refine_space_s=0.050357 refine_parents=579 refine_steps=2115 refine_splits=579 refine_unary=0 refine_keep=0 refine_write_offsets=1644506590 root_buckets=25871 final_bands=1885 max_depth=199 refined_offsets=1644506590 root_offsets=938179281 census_bytes=3520865151 posting_read_bytes=2139009200 posting_extent=1519235248 posting_peak=1519235248 rchar=5394650397 wchar=3650660675 syscr=1079684 syscw=935119 read_bytes=0 write_bytes=2417954816 minflt=423579 majflt=0 inblock=0 oublock=4722568 maxrss_kib=2229120 pss_anon_kib=652956 pss_file_kib=1561094 rss_kib=2217576 vm_hwm_kib=2229120
+SUPERBAND_EMIT_GLOBAL limit_rows=611907 expanded_rows=952189 bands=1885 jobs=1885 slots=2000000 engine_s=89.310060 expand_s=1.219022 total_s=90.529082 view_scratch_bytes=647599548 view_scratch_peak=0 pages_bytes=7641408 posting_extent=1519235248 posting_peak=1519235248 posting_wire=1519235248 arena_bytes=96000000 marks_bytes=4036088 sort_pairs=4042740 sort_textcmp=1219581

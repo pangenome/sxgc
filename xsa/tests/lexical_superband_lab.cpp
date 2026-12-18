@@ -1,5 +1,8 @@
-// Private W28 lexical-superband vertical-slice lab.
+// Private W28/W29 lexical-superband vertical-slice lab.
 // Compile with -DPFP_LEXICAL_SUPERBAND.  Not part of the product build.
+// W29 adds interval [key_lo,key_hi) manifests (v2), previous boundary/state
+// and ROWGRP01 v2 carry consumption, exact end_boundary detection, and
+// manifest/carry refusal by named version/magic.
 #include "rolling/lexical_superband.hpp"
 #include "rolling/finite_emit64.hpp"
 #include <chrono>
@@ -30,40 +33,324 @@ static void write_all(int fd, const void* p, size_t n) {
         at += size_t(z);
     }
 }
-static void emit_manifest_json(const superband::Manifest& m, const std::string& path) {
-    std::string j =
-        "{\n"
-        "  \"magic\":\"XSBANDM1\", \"version\":1,\n"
-        "  \"contract\":\"contiguous complete-finite-key interval [key_lo,key_hi), closed under equal complete finite keys\",\n"
-        "  \"key_lo_hex\":\"" + m.key_lo_hex + "\", \"key_hi_hex\":\"" + m.key_hi_hex + "\",\n"
-        "  \"row_base\":" + std::to_string(m.row_base) + ", \"rows\":" + std::to_string(m.rows) +
-        ", \"run_base\":" + std::to_string(m.run_base) + ",\n"
-        "  \"descriptor_count\":" + std::to_string(m.descriptor_count) +
-        ", \"descriptor_rows\":" + std::to_string(m.descriptor_rows) + ",\n"
-        "  \"type_count\":" + std::to_string(m.type_count) +
-        ", \"type_lo\":" + std::to_string(m.type_lo) + ", \"type_hi\":" + std::to_string(m.type_hi) + ",\n"
-        "  \"rank_lo\":" + std::to_string(m.rank_lo) + ", \"rank_hi\":" + std::to_string(m.rank_hi) +
-        ", \"rank_count\":" + std::to_string(m.rank_count) +
-        ", \"head_group_count\":" + std::to_string(m.head_group_count) + ",\n"
-        "  \"prev_defaults\":{\"incoming_key_hex\":\"\", \"incoming_rank\":0, \"row0_p\":" +
-        std::to_string(m.row0_p) + ", \"row0_h\":" + std::to_string(m.row0_h) +
-        ", \"row0_b\":" + std::to_string(m.row0_b) + ", \"end_boundary\":\"fresh\"},\n"
-        "  \"boundary\":{\"left\":\"empty\", \"closure_ok\":" + std::string(m.closure_ok ? "true" : "false") +
-        ", \"equal_split\":" + std::string(m.equal_split ? "true" : "false") +
-        ", \"last_included_key_len\":" + std::to_string(m.last_included_key.size()) +
-        ", \"last_included_key_hex\":\"" + superband::hex_prefix(m.last_included_key) + "\"" +
-        ", \"last_included_key_fnv64\":" + std::to_string(superband::fnv64(m.last_included_key.data(), U(m.last_included_key.size()))) +
-        ", \"last_included_type\":" + std::to_string(m.last_included_type) +
-        ", \"last_included_off\":" + std::to_string(m.last_included_off) +
-        ", \"first_excluded_key_len\":" + std::to_string(m.first_excluded_key.size()) +
-        ", \"first_excluded_key_hex\":\"" + superband::hex_prefix(m.first_excluded_key) + "\"" +
-        ", \"first_excluded_key_fnv64\":" + std::to_string(superband::fnv64(m.first_excluded_key.data(), U(m.first_excluded_key.size()))) +
-        ", \"first_excluded_type\":" + std::to_string(m.first_excluded_type) +
-        ", \"first_excluded_off\":" + std::to_string(m.first_excluded_off) +
-        ", \"excluded_descriptors\":" + std::to_string(m.excluded_descriptors) +
-        ", \"excluded_rows\":" + std::to_string(m.excluded_rows) +
-        ", \"rows_after\":" + std::to_string(m.total_rows - m.descriptor_rows) + "},\n"
-        "  \"shape_census\":[";
+static std::string read_text_file(const std::string& path) {
+    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) throw std::runtime_error("open " + path + ": " + std::strerror(errno));
+    std::string out;
+    char buf[65536];
+    for (;;) {
+        ssize_t z = ::read(fd, buf, sizeof buf);
+        if (z < 0 && errno == EINTR) continue;
+        if (z < 0) { ::close(fd); throw std::runtime_error("read " + path); }
+        if (!z) break;
+        out.append(buf, size_t(z));
+    }
+    ::close(fd);
+    return out;
+}
+
+static std::string arg_ref(int argc, char** argv, const std::string& name) {
+    for (int i = 1; i + 1 < argc; ++i) if (argv[i] == name) return argv[i + 1];
+    return {};
+}
+static bool has_arg(int argc, char** argv, const std::string& name) {
+    for (int i = 1; i < argc; ++i) if (argv[i] == name) return true;
+    return false;
+}
+
+static std::map<std::string, std::string> parse_kv_file(const std::string& path) {
+    const std::string text = read_text_file(path);
+    std::map<std::string, std::string> kv;
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t eol = text.find('\n', at);
+        if (eol == std::string::npos) eol = text.size();
+        std::string line = text.substr(at, eol - at);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty()) {
+            const size_t eq = line.find('=');
+            if (eq == std::string::npos) throw std::runtime_error("state line missing '=': " + line);
+            const std::string key = line.substr(0, eq);
+            if (kv.count(key)) throw std::runtime_error("duplicate state key: " + key);
+            kv[key] = line.substr(eq + 1);
+        }
+        at = eol + 1;
+    }
+    return kv;
+}
+static std::string kv_get(const std::map<std::string, std::string>& kv, const std::string& key) {
+    const auto it = kv.find(key);
+    if (it == kv.end()) throw std::runtime_error("state missing key " + key);
+    return it->second;
+}
+static superband::U kv_u64(const std::map<std::string, std::string>& kv, const std::string& key) {
+    const std::string v = kv_get(kv, key);
+    char* end = nullptr;
+    const unsigned long long x = std::strtoull(v.c_str(), &end, 10);
+    if (v.empty() || !end || *end != '\0') throw std::runtime_error("state key " + key + " is not decimal: " + v);
+    return superband::U(x);
+}
+static bool kv_bool(const std::map<std::string, std::string>& kv, const std::string& key) {
+    const std::string v = kv_get(kv, key);
+    if (v == "1" || v == "true") return true;
+    if (v == "0" || v == "false") return false;
+    throw std::runtime_error("state key " + key + " is not boolean: " + v);
+}
+
+struct ParsedState {
+    std::map<std::string, std::string> kv;
+    bool have_prev = false;
+    superband::BoundaryInput in;
+    std::string key_lo_hex, key_hi_hex;
+    std::string first_included_key_hex, last_included_key_hex;
+    std::string first_excluded_key_hex, last_excluded_left_key_hex;
+    superband::U n = 0, row_base = 0, rows = 0, descriptor_rows = 0, descriptor_count = 0;
+    superband::U run_base = 0, last_row_pred = 0, next_first_pred = 0;
+    std::string end_boundary;
+};
+
+static ParsedState load_state(const std::string& path) {
+    ParsedState ps;
+    ps.kv = parse_kv_file(path);
+    const std::string magic = kv_get(ps.kv, "magic");
+    const superband::U version = kv_u64(ps.kv, "version");
+    if (magic != superband::STATE_MAGIC)
+        superband::refuse_band("superband boundary state magic '" + magic + "' version " +
+                               std::to_string(version) + " is incompatible; expected " +
+                               superband::STATE_MAGIC + " version " +
+                               std::to_string(superband::STATE_VERSION));
+    if (version != superband::STATE_VERSION)
+        superband::refuse_band("superband boundary state version " + std::to_string(version) +
+                               " is incompatible; expected " + superband::STATE_MAGIC + " version " +
+                               std::to_string(superband::STATE_VERSION) + " (" + path + ")");
+    auto hex_of = [&](const std::string& k) { return superband::parse_hex(kv_get(ps.kv, k)); };
+    ps.key_lo_hex = kv_get(ps.kv, "key_lo_hex");
+    ps.key_hi_hex = kv_get(ps.kv, "key_hi_hex");
+    ps.first_included_key_hex = kv_get(ps.kv, "first_included_key_hex");
+    ps.last_included_key_hex = kv_get(ps.kv, "last_included_key_hex");
+    ps.first_excluded_key_hex = kv_get(ps.kv, "first_excluded_key_hex");
+    ps.last_excluded_left_key_hex = kv_get(ps.kv, "last_excluded_left_key_hex");
+    ps.n = kv_u64(ps.kv, "n");
+    ps.row_base = kv_u64(ps.kv, "row_base");
+    ps.rows = kv_u64(ps.kv, "rows");
+    ps.descriptor_rows = kv_u64(ps.kv, "descriptor_rows");
+    ps.descriptor_count = kv_u64(ps.kv, "descriptor_count");
+    ps.run_base = kv_u64(ps.kv, "run_base");
+    ps.last_row_pred = kv_u64(ps.kv, "last_row_pred");
+    ps.next_first_pred = kv_u64(ps.kv, "next_first_pred");
+    ps.end_boundary = kv_get(ps.kv, "end_boundary");
+    ps.in.have_prev = true;
+    ps.in.prev_magic = magic;
+    ps.in.prev_version = version;
+    ps.in.prev_key_lo = hex_of("key_lo_hex");
+    ps.in.prev_key_hi = hex_of("key_hi_hex");
+    ps.in.prev_first_included_key = hex_of("first_included_key_hex");
+    ps.in.prev_last_included_key = hex_of("last_included_key_hex");
+    ps.in.prev_first_excluded_key = hex_of("first_excluded_key_hex");
+    ps.in.prev_last_excluded_left_key = hex_of("last_excluded_left_key_hex");
+    ps.in.prev_row_base = ps.row_base;
+    ps.in.prev_rows = ps.rows;
+    ps.in.prev_descriptor_rows = ps.descriptor_rows;
+    ps.in.prev_first_included_type = kv_u64(ps.kv, "first_included_type");
+    ps.in.prev_first_included_off = kv_u64(ps.kv, "first_included_off");
+    ps.in.prev_last_included_type = kv_u64(ps.kv, "last_included_type");
+    ps.in.prev_last_included_off = kv_u64(ps.kv, "last_included_off");
+    ps.in.prev_first_excluded_type = kv_u64(ps.kv, "first_excluded_type");
+    ps.in.prev_first_excluded_off = kv_u64(ps.kv, "first_excluded_off");
+    ps.in.prev_last_excluded_left_type = kv_u64(ps.kv, "last_excluded_left_type");
+    ps.in.prev_last_excluded_left_off = kv_u64(ps.kv, "last_excluded_left_off");
+    ps.in.prev_last_row_pred = ps.last_row_pred;
+    if (ps.end_boundary != "fresh" && ps.end_boundary != "continue")
+        superband::refuse_band("superband boundary state end_boundary '" + ps.end_boundary +
+                               "' is not fresh or continue; terminal/pending states cannot seed a middle superband");
+    ps.in.have_prev_end = true;
+    ps.in.prev_end_continue = (ps.end_boundary == "continue");
+    return ps;
+}
+
+static superband::BoundaryInput boundary_input_from_args(int argc, char** argv) {
+    superband::BoundaryInput in;
+    if (has_arg(argc, argv, "--prev-state")) {
+        ParsedState ps = load_state(arg_ref(argc, argv, "--prev-state"));
+        in = ps.in;
+    }
+    if (has_arg(argc, argv, "--carry-in")) {
+        in.have_carry = true;
+        in.carry = superband::load_carry_header(arg_ref(argc, argv, "--carry-in"));
+    }
+    return in;
+}
+
+static std::array<uint8_t, 257> load_code_map(const std::string& histogram_path) {
+    std::vector<uint64_t> hist(256, 0);
+    int fd = ::open(histogram_path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) throw std::runtime_error("open histogram " + histogram_path);
+    const size_t bytes = 256 * 8;
+    size_t at = 0;
+    while (at < bytes) {
+        ssize_t z = ::read(fd, reinterpret_cast<uint8_t*>(hist.data()) + at, bytes - at);
+        if (z < 0 && errno == EINTR) continue;
+        if (z <= 0) { ::close(fd); throw std::runtime_error("short histogram"); }
+        at += size_t(z);
+    }
+    ::close(fd);
+    std::array<uint8_t, 257> map{};
+    unsigned code = 1;
+    for (unsigned b = 0; b < 256; ++b) if (hist[b]) map[b] = uint8_t(code++);
+    for (unsigned b = 0; b < 256; ++b) if (!hist[b]) map[b] = uint8_t(code++);
+    map[256] = 0;
+    return map;
+}
+
+static void write_state_file(const std::string& path, const superband::Manifest& m,
+                             const superband::SuperbandView& v) {
+    std::string s;
+    auto add = [&](const std::string& k, const std::string& val) { s += k + "=" + val + "\n"; };
+    auto num = [](superband::U x) { return std::to_string(x); };
+    add("magic", superband::STATE_MAGIC);
+    add("version", std::to_string(superband::STATE_VERSION));
+    add("boundary_schema_version", std::to_string(superband::BOUNDARY_SCHEMA_VERSION));
+    add("n", num(m.n));
+    add("key_lo_hex", superband::hex_prefix(v.key_lo, size_t(-1)));
+    add("key_hi_hex", superband::hex_prefix(v.key_hi, size_t(-1)));
+    add("first_included_key_hex", superband::hex_prefix(m.first_included_key, size_t(-1)));
+    add("last_included_key_hex", superband::hex_prefix(m.last_included_key, size_t(-1)));
+    add("first_excluded_key_hex", superband::hex_prefix(m.first_excluded_key, size_t(-1)));
+    add("last_excluded_left_key_hex", superband::hex_prefix(m.last_excluded_left_key, size_t(-1)));
+    add("first_included_type", num(m.first_included_type));
+    add("first_included_off", num(m.first_included_off));
+    add("last_included_type", num(m.last_included_type));
+    add("last_included_off", num(m.last_included_off));
+    add("first_excluded_type", num(m.first_excluded_type));
+    add("first_excluded_off", num(m.first_excluded_off));
+    add("last_excluded_left_type", num(m.last_excluded_left_type));
+    add("last_excluded_left_off", num(m.last_excluded_left_off));
+    add("row0_included", m.row0_included ? "1" : "0");
+    add("row_base", num(m.row_base));
+    add("rows", num(m.rows));
+    add("descriptor_rows", num(m.descriptor_rows));
+    add("descriptor_count", num(m.descriptor_count));
+    add("run_base", num(m.run_base));
+    add("first_descriptor_row_pred", num(m.first_descriptor_row_pred));
+    add("last_row_pred", num(m.last_row_pred));
+    add("next_first_pred", num(m.next_first_pred));
+    add("end_boundary", m.end_boundary);
+    if (!path.empty()) {
+        int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        if (fd < 0) throw std::runtime_error("create state " + path);
+        write_all(fd, s.data(), s.size());
+        ::close(fd);
+    }
+}
+
+static std::string json_scalar(const std::string& js, const std::string& key) {
+    const std::string pat = "\"" + key + "\"";
+    size_t at = js.find(pat);
+    if (at == std::string::npos) throw std::runtime_error("manifest missing " + pat);
+    at = js.find(':', at + pat.size());
+    if (at == std::string::npos) throw std::runtime_error("manifest lacks ':' after " + pat);
+    ++at;
+    while (at < js.size() && (js[at] == ' ' || js[at] == '\t' || js[at] == '\n')) ++at;
+    if (at < js.size() && js[at] == '"') {
+        const size_t end = js.find('"', at + 1);
+        if (end == std::string::npos) throw std::runtime_error("manifest unterminated string " + pat);
+        return js.substr(at + 1, end - at - 1);
+    }
+    size_t end = at;
+    while (end < js.size() && (std::isalnum(static_cast<unsigned char>(js[end])) || js[end] == '.' || js[end] == '-'))
+        ++end;
+    return js.substr(at, end - at);
+}
+
+static void emit_manifest_json(const superband::Manifest& m, const superband::SuperbandView& v,
+                               const std::string& path) {
+    auto hex_field = [](const char* name, const std::vector<uint8_t>& k) {
+        return std::string(name) + "_len\":" + std::to_string(k.size()) +
+               ", \"" + name + "_hex\":\"" + superband::hex_prefix(k, 128) + "\"" +
+               ", \"" + name + "_fnv64\":" +
+               std::to_string(superband::fnv64(k.empty() ? U(0) : k.data(), U(k.size())));
+    };
+    std::string j;
+    j += "{\n";
+    j += "  \"magic\":\"" + std::string(superband::MANIFEST_MAGIC) + "\", \"version\":" +
+         std::to_string(superband::MANIFEST_VERSION) + ", \"boundary_schema_version\":" +
+         std::to_string(superband::BOUNDARY_SCHEMA_VERSION) + ",\n";
+    j += "  \"contract\":\"contiguous complete-finite-key interval [key_lo,key_hi), closed under equal complete finite keys\",\n";
+    j += "  \"key_lo_hex\":\"" + m.key_lo_hex + "\", \"key_hi_hex\":\"" + m.key_hi_hex + "\",\n";
+    j += "  \"row0_included\":" + std::string(m.row0_included ? "true" : "false") +
+         ", \"row_base\":" + std::to_string(m.row_base) + ", \"rows\":" + std::to_string(m.rows) +
+         ", \"row_end\":" + std::to_string(m.row_end) +
+         ", \"run_base\":" + std::to_string(m.run_base) + ",\n";
+    j += "  \"descriptor_count\":" + std::to_string(m.descriptor_count) +
+         ", \"descriptor_rows\":" + std::to_string(m.descriptor_rows) + ",\n";
+    j += "  \"type_count\":" + std::to_string(m.type_count) +
+         ", \"type_lo\":" + std::to_string(m.type_lo) + ", \"type_hi\":" + std::to_string(m.type_hi) + ",\n";
+    j += "  \"rank_lo\":" + std::to_string(m.rank_lo) + ", \"rank_hi\":" + std::to_string(m.rank_hi) +
+         ", \"rank_count\":" + std::to_string(m.rank_count) +
+         ", \"head_group_count\":" + std::to_string(m.head_group_count) + ",\n";
+    j += "  \"prev_defaults\":{\"incoming_key_hex\":\"" +
+         superband::hex_prefix(m.prev_present ? m.last_excluded_left_key : std::vector<uint8_t>{}) +
+         "\", \"incoming_rank\":0, \"row0_p\":" + std::to_string(m.row0_p) +
+         ", \"row0_h\":" + std::to_string(m.row0_h) + ", \"row0_b\":" + std::to_string(m.row0_b) +
+         ", \"end_boundary\":\"" + m.end_boundary + "\"},\n";
+    j += "  \"entry\":{\"left_boundary\":\"" + std::string(m.row0_included ? "empty" : "state") +
+         "\", \"prev_present\":" + std::string(m.prev_present ? "true" : "false") +
+         ", \"prev_magic\":\"" + m.prev_magic + "\", \"prev_version\":" + std::to_string(m.prev_version) +
+         ", \"prev_row_base\":" + std::to_string(m.prev_row_base) +
+         ", \"prev_rows\":" + std::to_string(m.prev_rows) +
+         ", \"prev_run_base\":" + std::to_string(m.prev_run_base) +
+         ", \"entry_continuation_ok\":" + std::string(m.entry_continuation_ok ? "true" : "false") +
+         ", \"entry_first_key_ok\":" + std::string(m.entry_first_key_ok ? "true" : "false") +
+         ", \"entry_last_key_ok\":" + std::string(m.entry_last_key_ok ? "true" : "false") +
+         ", \"carry_in_present\":" + std::string(m.carry_in_present ? "true" : "false") +
+         ", \"carry_in_magic\":" + std::to_string(m.carry_in_magic) +
+         ", \"carry_in_version\":" + std::to_string(m.carry_in_version) +
+         ", \"carry_in_n\":" + std::to_string(m.carry_in_n) +
+         ", \"carry_in_row_base\":" + std::to_string(m.carry_in_row_base) +
+         ", \"carry_in_run_base\":" + std::to_string(m.carry_in_run_base) +
+         ", \"carry_in_prev\":" + std::to_string(m.carry_in_prev) +
+         ", \"carry_in_idx_row\":" + std::to_string(m.carry_in_idx_row) +
+         ", \"carry_in_open\":" + std::string(m.carry_in_open ? "true" : "false") +
+         ", \"carry_in_boundary_fresh\":" + std::string(m.carry_in_boundary_fresh ? "true" : "false") +
+         ", \"carry_in_code\":" + std::to_string(m.carry_in_code) +
+         ", \"carry_in_len\":" + std::to_string(m.carry_in_len) +
+         ", \"carry_in_h\":" + std::to_string(m.carry_in_h) +
+         ", \"carry_in_t\":" + std::to_string(m.carry_in_t) +
+         ", \"carry_in_top\":" + std::to_string(m.carry_in_top) +
+         ", \"carry_in_interior\":" + std::to_string(m.carry_in_interior) +
+         ", \"carry_in_fixes\":" + std::to_string(m.carry_in_fixes) +
+         ", \"carry_in_consumed\":" + std::string(m.carry_in_consumed ? "true" : "false") + "},\n";
+    j += "  \"boundary\":{\"left\":\"" + std::string(m.row0_included ? "empty" : "state") +
+         "\", \"closure_ok\":" + std::string(m.closure_ok ? "true" : "false") +
+         ", \"equal_split\":" + std::string(m.equal_split ? "true" : "false") +
+         ", \"left_strict\":" + std::string(m.left_strict ? "true" : "false") +
+         ", \"right_strict\":" + std::string(m.right_strict ? "true" : "false") +
+         ", \"" + hex_field("first_included_key", m.first_included_key) +
+         ", \"first_included_type\":" + std::to_string(m.first_included_type) +
+         ", \"first_included_off\":" + std::to_string(m.first_included_off) +
+         ", \"" + hex_field("last_included_key", m.last_included_key) +
+         ", \"last_included_type\":" + std::to_string(m.last_included_type) +
+         ", \"last_included_off\":" + std::to_string(m.last_included_off) +
+         ", \"" + hex_field("last_excluded_left_key", m.last_excluded_left_key) +
+         ", \"last_excluded_left_type\":" + std::to_string(m.last_excluded_left_type) +
+         ", \"last_excluded_left_off\":" + std::to_string(m.last_excluded_left_off) +
+         ", \"" + hex_field("first_excluded_key", m.first_excluded_key) +
+         ", \"first_excluded_type\":" + std::to_string(m.first_excluded_type) +
+         ", \"first_excluded_off\":" + std::to_string(m.first_excluded_off) +
+         ", \"excluded_left_descriptors\":" + std::to_string(m.excluded_left_descriptors) +
+         ", \"excluded_left_rows\":" + std::to_string(m.excluded_left_rows) +
+         ", \"excluded_right_descriptors\":" + std::to_string(m.excluded_right_descriptors) +
+         ", \"excluded_right_rows\":" + std::to_string(m.excluded_right_rows) +
+         ", \"excluded_descriptors\":" + std::to_string(m.excluded_descriptors) +
+         ", \"excluded_rows\":" + std::to_string(m.excluded_rows) +
+         ", \"rows_before\":" + std::to_string(m.rows_before) +
+         ", \"rows_after\":" + std::to_string(m.rows_after) + "},\n";
+    j += "  \"exit\":{\"first_descriptor_row_pred\":" + std::to_string(m.first_descriptor_row_pred) +
+         ", \"last_row_pred\":" + std::to_string(m.last_row_pred) +
+         ", \"next_first_pred\":" + std::to_string(m.next_first_pred) +
+         ", \"have_next_row\":" + std::string(m.have_next_row ? "true" : "false") +
+         ", \"end_boundary\":\"" + m.end_boundary + "\"},\n";
+    j += "  \"shape_census\":[";
     for (unsigned b = 0; b < 256; ++b) if (m.radix_descriptors[b] || m.radix_rows[b]) {
         j += (j.back() == '[' ? "\n    " : ",\n    ");
         j += "{\"radix\":" + std::to_string(b) + ",\"descriptors\":" +
@@ -71,12 +358,17 @@ static void emit_manifest_json(const superband::Manifest& m, const std::string& 
              std::to_string(m.radix_rows[b]) + "}";
     }
     j += "\n  ],\n";
-    j +=
-        "  \"total\":{\"n\":" + std::to_string(m.n) + ", \"m\":" + std::to_string(m.m) +
-        ", \"k\":" + std::to_string(m.k) + ", \"terminal_type\":" + std::to_string(m.terminal_type) +
-        ", \"total_descriptors\":" + std::to_string(m.total_descriptors) + "},\n"
-        "  \"scratch\":{\"local_metadata_bytes\":" + std::to_string(m.metadata_bytes) + "}\n"
-        "}\n";
+    j += "  \"total\":{\"n\":" + std::to_string(m.n) + ", \"m\":" + std::to_string(m.m) +
+         ", \"k\":" + std::to_string(m.k) + ", \"terminal_type\":" + std::to_string(m.terminal_type) +
+         ", \"total_descriptors\":" + std::to_string(m.total_descriptors) + "},\n";
+    j += "  \"scratch\":{\"local_metadata_bytes\":" + std::to_string(m.metadata_bytes) +
+         ", \"open_s\":" + std::to_string(v.open_s) + ", \"scan_s\":" + std::to_string(v.scan_s) +
+         ", \"boundary_s\":" + std::to_string(v.boundary_s) + ", \"rank_map_s\":" + std::to_string(v.rank_s) +
+         ", \"edge_s\":" + std::to_string(v.edge_s) +
+         ", \"scanned_shapes\":" + std::to_string(v.scanned_shapes) +
+         ", \"scanned_types\":" + std::to_string(v.scanned_types) +
+         ", \"scanned_bytes\":" + std::to_string(v.scanned_bytes) + "}\n";
+    j += "}\n";
     if (!path.empty()) {
         int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
         if (fd < 0) throw std::runtime_error("create manifest");
@@ -137,43 +429,172 @@ struct GlobalBuilder {
     }
 };
 
+struct RowEdges {
+    bool have_desc_first = false, have_last = false;
+    U first_desc_p = 0, first_desc_b = 0;
+    U last_p = 0, last_b = 0;
+};
+
 struct RowStreamSink {
     U& rows;
     U limit;
-    RowStreamSink(U& r, U lim) : rows(r), limit(lim) {}
+    RowEdges* edges = nullptr;
+    bool sentinel_done = false;
+    RowStreamSink(U& r, U lim, RowEdges* e = nullptr) : rows(r), limit(lim), edges(e) {}
+    static void unpack(const finiteemit::Row& r, U& p, U& h, unsigned& b) {
+        p = U(r.p) | (U((r.tag >> 9) & 2047) << 32);
+        h = U(r.h) | (U((r.tag >> 20) & 2047) << 32);
+        b = unsigned(r.tag & 511);
+        (void)h;
+    }
     void put(const finiteemit::Row& r, const uint8_t*, U) {
+        U p = 0, h = 0; unsigned b = 0;
+        unpack(r, p, h, b);
+        if (edges) {
+            if (!edges->have_desc_first) {
+                edges->have_desc_first = true; edges->first_desc_p = p; edges->first_desc_b = b;
+            }
+            edges->have_last = true; edges->last_p = p; edges->last_b = b;
+        }
         if (rows < limit) write_all(STDOUT_FILENO, &r, sizeof(r));
         ++rows;
     }
     void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
+    void put_sentinel(const finiteemit::Row& r) {
+        if (rows < limit) write_all(STDOUT_FILENO, &r, sizeof(r));
+        ++rows;
+        sentinel_done = true;
+    }
     void put_byte(unsigned) { ++rows; }
     void finish() {}
 };
 
 static int cmd_manifest(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "manifest RAW COLS KEYHI_HEX [--out PATH]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "manifest RAW COLS KEYHI_HEX [--key-lo HEX] [--prev-state P] [--carry-in C] [--out PATH] [--state-out P] [--probe]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
+    const std::vector<uint8_t> lo = superband::parse_hex(arg_ref(argc, argv, "--key-lo"));
+    const bool probe = has_arg(argc, argv, "--probe");
+    superband::BoundaryInput in = boundary_input_from_args(argc, argv);
+    const bool have_boundary = has_arg(argc, argv, "--prev-state") || has_arg(argc, argv, "--carry-in");
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView v(raw, cols, hi, stop, nullptr);
+    superband::SuperbandView v(raw, cols, lo, hi, stop, nullptr, have_boundary ? &in : nullptr,
+                               !probe && !lo.empty(), !probe);
     const std::string out = arg_after(argc, argv, "--out", "");
-    emit_manifest_json(v.manifest(), out);
-    std::fprintf(stderr, "SUPERBAND_MANIFEST rows=%" PRIu64 " descriptors=%" PRIu64 " types=%" PRIu64
-        " ranks=%" PRIu64 " metadata_bytes=%" PRIu64 " closure_ok=%d\n",
-        v.manifest().rows, v.manifest().descriptor_count, v.manifest().type_count,
-        v.manifest().rank_count, v.manifest().metadata_bytes, int(v.manifest().closure_ok));
+    emit_manifest_json(v.manifest(), v, out);
+    const std::string state_out = arg_after(argc, argv, "--state-out", "");
+    if (!state_out.empty()) write_state_file(state_out, v.manifest(), v);
+    const auto& m = v.manifest();
+    std::fprintf(stderr, "SUPERBAND_MANIFEST rows=%" PRIu64 " row_base=%" PRIu64 " row_end=%" PRIu64
+        " descriptors=%" PRIu64 " types=%" PRIu64 " ranks=%" PRIu64 " run_base=%" PRIu64
+        " end_boundary=%s first_pred=%" PRIu64 " last_pred=%" PRIu64 " next_pred=%" PRIu64
+        " closure_ok=%d metadata_bytes=%" PRIu64 " scan_s=%.6f rank_s=%.6f edge_s=%.6f open_s=%.6f\n",
+        m.rows, m.row_base, m.row_end, m.descriptor_count, m.type_count, m.rank_count, m.run_base,
+        m.end_boundary.c_str(), m.first_descriptor_row_pred, m.last_row_pred, m.next_first_pred,
+        int(m.closure_ok), m.metadata_bytes, v.scan_s, v.rank_s, v.edge_s, v.open_s);
+    return 0;
+}
+
+static int cmd_check_manifest(int argc, char** argv) {
+    if (argc < 2) { std::fprintf(stderr, "check-manifest PATH\n"); return 2; }
+    const std::string js = read_text_file(argv[1]);
+    const std::string magic = json_scalar(js, "magic");
+    const superband::U version = std::strtoull(json_scalar(js, "version").c_str(), nullptr, 10);
+    const superband::U schema = std::strtoull(json_scalar(js, "boundary_schema_version").c_str(), nullptr, 10);
+    if (magic != superband::MANIFEST_MAGIC)
+        superband::refuse_band("superband manifest magic " + magic +
+            " is incompatible; this reader requires " + superband::MANIFEST_MAGIC +
+            " version " + std::to_string(superband::MANIFEST_VERSION));
+    if (version != superband::MANIFEST_VERSION)
+        superband::refuse_band("superband manifest version " + std::to_string(version) +
+            " is incompatible; this reader requires " + superband::MANIFEST_MAGIC +
+            " version " + std::to_string(superband::MANIFEST_VERSION));
+    if (schema != superband::BOUNDARY_SCHEMA_VERSION)
+        superband::refuse_band("superband boundary schema version " + std::to_string(schema) +
+            " is incompatible; this reader requires boundary schema version " +
+            std::to_string(superband::BOUNDARY_SCHEMA_VERSION));
+    const superband::U row_base = std::strtoull(json_scalar(js, "row_base").c_str(), nullptr, 10);
+    const superband::U rows = std::strtoull(json_scalar(js, "rows").c_str(), nullptr, 10);
+    const superband::U row_end = std::strtoull(json_scalar(js, "row_end").c_str(), nullptr, 10);
+    if (row_base + rows != row_end)
+        superband::refuse_band("superband manifest row_base+rows != row_end");
+    if (json_scalar(js, "closure_ok") != "true")
+        superband::refuse_band("superband manifest boundary is not closed");
+    if (json_scalar(js, "equal_split") != "false")
+        superband::refuse_band("superband manifest splits an equal complete finite key");
+    if (has_arg(argc, argv, "--state")) {
+        const std::string st = arg_ref(argc, argv, "--state");
+        (void)load_state(st); // named version/consistency refusal
+    }
+    std::fprintf(stderr, "SUPERBAND_MANIFEST_CHECK_PASS magic=%s version=%" PRIu64
+        " boundary_schema=%" PRIu64 " row_base=%" PRIu64 " rows=%" PRIu64 " row_end=%" PRIu64 "\n",
+        magic.c_str(), version, schema, row_base, rows, row_end);
+    return 0;
+}
+
+static int cmd_carry_check(int argc, char** argv) {
+    if (argc < 3) { std::fprintf(stderr, "carry-check --state STATE --carry CARRY --role in|out [--histogram H]\n"); return 2; }
+    const std::string state_path = arg_ref(argc, argv, "--state");
+    const std::string carry_path = arg_ref(argc, argv, "--carry");
+    const std::string role = arg_ref(argc, argv, "--role");
+    if (state_path.empty() || carry_path.empty() || (role != "in" && role != "out"))
+        superband::refuse_band("carry-check needs --state, --carry and --role in|out");
+    const ParsedState st = load_state(state_path);
+    const superband::CarryHeader c = superband::load_carry_header(carry_path);
+    if (c.n != st.n + 1)
+        superband::refuse_band("carry corpus extent " + std::to_string(c.n) + " is not state n+1 " +
+                               std::to_string(st.n + 1));
+    if (role == "in") {
+        if (c.row_base != st.row_base)
+            superband::refuse_band("carry-in row_base " + std::to_string(c.row_base) +
+                                   " != state row_base " + std::to_string(st.row_base));
+        if (c.run_base != st.run_base)
+            superband::refuse_band("carry-in run_base " + std::to_string(c.run_base) +
+                                   " != state run_base " + std::to_string(st.run_base));
+        if (c.boundary_fresh && c.open)
+            superband::refuse_band("carry-in claims a fresh boundary and an open run");
+    } else {
+        if (c.row_base != st.row_base + st.rows)
+            superband::refuse_band("carry-out row_base " + std::to_string(c.row_base) +
+                                   " != state row_end " + std::to_string(st.row_base + st.rows));
+        const bool want_continue = (st.end_boundary == "continue");
+        if (c.open != want_continue)
+            superband::refuse_band("carry-out open=" + std::to_string(int(c.open)) +
+                                   " disagrees with state end_boundary " + st.end_boundary);
+        if (c.boundary_fresh != !want_continue)
+            superband::refuse_band("carry-out boundary_fresh=" + std::to_string(int(c.boundary_fresh)) +
+                                   " disagrees with state end_boundary " + st.end_boundary);
+        const std::string hist = arg_ref(argc, argv, "--histogram");
+        if (!hist.empty()) {
+            const auto map = load_code_map(hist);
+            const unsigned want_code = (st.last_row_pred <= 256) ? map[size_t(st.last_row_pred)] : 0;
+            if (c.c != want_code)
+                superband::refuse_band("carry-out open/boundary code " + std::to_string(c.c) +
+                                       " disagrees with last row predecessor " +
+                                       std::to_string(st.last_row_pred) + " code " +
+                                       std::to_string(want_code));
+        }
+    }
+    std::fprintf(stderr, "SUPERBAND_CARRY_CHECK_PASS role=%s path=%s row_base=%" PRIu64
+        " run_base=%" PRIu64 " n=%" PRIu64 " open=%d boundary_fresh=%d code=%u len=%" PRIu64
+        " idx_row=%" PRIu64 " fixes=%" PRIu64 " end_boundary=%s\n",
+        role.c_str(), carry_path.c_str(), c.row_base, c.run_base, c.n, int(c.open),
+        int(c.boundary_fresh), unsigned(c.c), c.len, c.idx_row, c.fixes_count, st.end_boundary.c_str());
     return 0;
 }
 
 static int cmd_view_oracle(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "view-oracle RAW COLS KEYHI_HEX [--workers N] [--grant N]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "view-oracle RAW COLS KEYHI_HEX [--key-lo HEX] [--prev-state P] [--carry-in C] [--workers N] [--grant N]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
+    const std::vector<uint8_t> lo = superband::parse_hex(arg_ref(argc, argv, "--key-lo"));
+    superband::BoundaryInput in = boundary_input_from_args(argc, argv);
+    const bool have_boundary = has_arg(argc, argv, "--prev-state") || has_arg(argc, argv, "--carry-in");
     int workers = std::max(1, std::atoi(arg_after(argc, argv, "--workers", "4").c_str()));
     U grant = std::strtoull(arg_after(argc, argv, "--grant", std::to_string(U(1) << 30)).c_str(), nullptr, 10);
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView lv(raw, cols, hi, stop, nullptr);
+    superband::SuperbandView lv(raw, cols, lo, hi, stop, nullptr, have_boundary ? &in : nullptr, false);
     const double t_local = now_s() - t0;
     GlobalBuilder gb(raw, cols, workers, grant, 1000000, cols + "/.oracle-postings", false);
     rawview::View& gv = *gb.view;
@@ -276,13 +697,14 @@ static int cmd_view_oracle(int argc, char** argv) {
 template<class EmitT>
 static void expand_emit_stream(EmitT& emit, finiteemit::SlotArena& arena,
                                finiteemit::SlotArena& sort_tmp,
-                               finiteemit::Marks& marks, U limit, U& rows_out) {
+                               finiteemit::Marks& marks, U limit, U& rows_out,
+                               bool emit_sentinel, finiteemit::Span init_prev = {},
+                               RowEdges* edges = nullptr) {
     using E = std::remove_reference_t<EmitT>;
     rows_out = 0;
-    finiteemit::Row sentinel = finiteemit::row(emit.n, 0, emit.v.end_predecessor());
-    RowStreamSink sink(rows_out, limit);
-    sink.put(sentinel);
-    finiteemit::Span chain{};
+    RowStreamSink sink(rows_out, limit, edges);
+    if (emit_sentinel) sink.put_sentinel(finiteemit::row(emit.n, 0, emit.v.end_predecessor()));
+    finiteemit::Span chain = init_prev;
     finiteemit::Counts total;
     for (U j = 0; j < emit.plan.jobs.size() && rows_out < limit; ++j) {
         auto job = emit.plan.jobs[j];
@@ -297,19 +719,33 @@ static void expand_emit_stream(EmitT& emit, finiteemit::SlotArena& arena,
 }
 
 static int cmd_emit_local(int argc, char** argv) {
-    if (argc < 4) { std::fprintf(stderr, "emit-local RAW COLS KEYHI_HEX [--workers N] [--grant N] [--work DIR]\n"); return 2; }
+    if (argc < 4) { std::fprintf(stderr, "emit-local RAW COLS KEYHI_HEX [--key-lo HEX] [--prev-state P] [--carry-in C] [--workers N] [--grant N] [--work DIR]\n"); return 2; }
     const std::string raw = argv[1], cols = argv[2];
     auto hi = superband::parse_hex(argv[3]);
+    const std::vector<uint8_t> lo = superband::parse_hex(arg_ref(argc, argv, "--key-lo"));
+    superband::BoundaryInput in = boundary_input_from_args(argc, argv);
+    const bool have_boundary = has_arg(argc, argv, "--prev-state") || has_arg(argc, argv, "--carry-in");
     int workers = std::max(1, std::atoi(arg_after(argc, argv, "--workers", "4").c_str()));
     U grant = std::strtoull(arg_after(argc, argv, "--grant", std::to_string(U(1) << 30)).c_str(), nullptr, 10);
     const std::string work = arg_after(argc, argv, "--work", "/tmp");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
-    superband::SuperbandView lv(raw, cols, hi, stop, work.c_str());
+    superband::SuperbandView lv(raw, cols, lo, hi, stop, work.c_str(),
+                                have_boundary ? &in : nullptr, !lo.empty());
     const double t_view_abs = now_s();
     using LocalRoute = route64::BasicRoute<superband::SuperbandView>;
     using LocalEmit = finiteemit::EmitT<LocalRoute, superband::SuperbandView>;
     const auto& mf = lv.manifest();
+    finiteemit::Span init_prev{};
+    if (!lo.empty()) {
+        superband::require(in.have_prev, "emit-local middle slice needs --prev-state");
+        U koff = 0, klen = 0; bool kterm = false;
+        lv.descriptor_span(in.prev_last_included_type, in.prev_last_included_off, koff, klen, kterm);
+        superband::require(superband::key_cmp(lv.vocab + koff, klen,
+            in.prev_last_included_key.data(), U(in.prev_last_included_key.size())) == 0,
+            "previous state's last included key differs from its descriptor span");
+        init_prev = finiteemit::Span{koff, klen, kterm};
+    }
     LocalRoute ix(lv, lv.vocab, mf.n, mf.m, workers, stop);
     ix.row_total = mf.descriptor_rows;
     const U slots = std::max<U>(1, mf.descriptor_count);
@@ -328,27 +764,39 @@ static int cmd_emit_local(int argc, char** argv) {
     finiteemit::Marks marks(lv.m, work.c_str());
     const double t_prepare_abs = now_s();
     U rows = 0;
-    expand_emit_stream(emit, arena, sort_tmp, marks, ~U(0), rows);
+    RowEdges edges;
+    expand_emit_stream(emit, arena, sort_tmp, marks, ~U(0), rows, mf.row0_included, init_prev, &edges);
     const double t_end = now_s();
     if (rows != mf.rows) {
         std::fprintf(stderr, "SUPERBAND_EMIT_LOCAL_FAIL rows=%" PRIu64 " expected=%" PRIu64 "\n", rows, mf.rows);
         return 1;
     }
+    superband::require(edges.have_desc_first && edges.first_desc_b == mf.first_descriptor_row_pred,
+        "emitted first descriptor row predecessor disagrees with manifest edge prediction");
+    superband::require(edges.have_last && edges.last_b == mf.last_row_pred,
+        "emitted last row predecessor disagrees with manifest edge prediction");
     std::fprintf(stderr,
         "SUPERBAND_EMIT_LOCAL rows=%" PRIu64 " descriptors=%" PRIu64 " bands=%" PRIu64 " jobs=%zu slots=%" PRIu64
+        " row_base=%" PRIu64 " row_end=%" PRIu64 " run_base=%" PRIu64 " row0_included=%d"
         " view_s=%.6f route_s=%.6f prepare_s=%.6f expand_s=%.6f total_s=%.6f"
         " local_metadata_bytes=%" PRIu64 " local_scratch_bytes=%" PRIu64
         " pages_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " posting_wire=%" PRIu64
         " arena_bytes=%" PRIu64 " marks_bytes=%" PRIu64 " raw_lce_calls=%" PRIu64 " raw_lce_bytes=%" PRIu64
         " local_lce_calls=%" PRIu64 " outside_position_reads=%" PRIu64 " outside_prev_lcp_calls=%" PRIu64
-        " sort_pairs=%" PRIu64 " sort_textcmp=%" PRIu64 " paged_gate=%d parallel_gate=%d lookahead_env=%d\n",
+        " sort_pairs=%" PRIu64 " sort_textcmp=%" PRIu64
+        " first_desc_p=%" PRIu64 " first_desc_pred=%" PRIu64 " last_p=%" PRIu64 " last_pred=%" PRIu64
+        " scan_s=%.6f rank_map_s=%.6f edge_s=%.6f open_s=%.6f"
+        " paged_gate=%d parallel_gate=%d lookahead_env=%d\n",
         rows, mf.descriptor_count, ix.band_count(), emit.plan.jobs.size(), emit.slots,
+        mf.row_base, mf.row_end, mf.run_base, int(mf.row0_included),
         t_view_abs - t0, t_route_abs - t_view_abs, t_prepare_abs - t_route_abs, t_end - t_prepare_abs, t_end - t0,
         lv.metadata_bytes(), lv.scratch_bytes(),
         U(ix.pages.flags_mem.size + ix.pages.dir_mem.size), ix.posting_extent, ix.posting_peak, ix.wire,
         U(2 * sizeof(finiteemit::Slot) * emit.slots), U(finiteemit::Marks::bytes(lv.m)),
         lv.raw_lce_calls, lv.raw_lce_bytes, lv.local_lce_calls, lv.outside_position_reads,
         lv.outside_prev_lcp_calls, emit.totals.keycmp, emit.totals.textcmp,
+        edges.first_desc_p, edges.first_desc_b, edges.last_p, edges.last_b,
+        lv.scan_s, lv.rank_s, lv.edge_s, lv.open_s,
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
         1,
 #else
@@ -375,7 +823,7 @@ static int cmd_emit_global(int argc, char** argv) {
     GlobalBuilder gb(raw, cols, workers, grant, 1000000, work + "/lexical-superband-global-postings", true);
     const double t_engine_abs = now_s();
     U rows = 0;
-    expand_emit_stream(*gb.emit, gb.arena, gb.sort_tmp, gb.marks[0], limit, rows);
+    expand_emit_stream(*gb.emit, gb.arena, gb.sort_tmp, gb.marks[0], limit, rows, true);
     const double t_end = now_s();
     if (rows < limit) {
         std::fprintf(stderr, "SUPERBAND_EMIT_GLOBAL_FAIL rows=%" PRIu64 " expected=%" PRIu64 "\n", rows, limit);
@@ -407,6 +855,8 @@ int main(int argc, char** argv) {
     const std::string cmd = argv[1];
     try {
         if (cmd == "manifest") return cmd_manifest(argc - 1, argv + 1);
+        if (cmd == "check-manifest") return cmd_check_manifest(argc - 1, argv + 1);
+        if (cmd == "carry-check") return cmd_carry_check(argc - 1, argv + 1);
         if (cmd == "view-oracle") return cmd_view_oracle(argc - 1, argv + 1);
         if (cmd == "emit-local") return cmd_emit_local(argc - 1, argv + 1);
         if (cmd == "emit-global") return cmd_emit_global(argc - 1, argv + 1);

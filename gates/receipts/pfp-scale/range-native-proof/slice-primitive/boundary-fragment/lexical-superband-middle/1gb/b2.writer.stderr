@@ -1,0 +1,26 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=62836 entries=0 duplicates=0 storage=fragment
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=60104
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=60104 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=60120
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=60120 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=42821 offset=60376
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=60376 count=42821
+PILE_CONTAINER_BEGIN id=11 codec=111 count=669 offset=60376
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=60376 count=669
+XSA_FINISH_M11 stride=6 every=64 samples=669 runs=42821 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=42 offset=65744
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=65744 count=42
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1498 offset=66152
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=66152 count=1498
+SXI2_MEMBER id=1 codec=116 count=42821 bytes=60040
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=42821 bytes=0
+SXI2_MEMBER id=11 codec=111 count=669 bytes=5368
+SXI2_MEMBER id=12 codec=112 count=42 bytes=408
+SXI2_MEMBER id=13 codec=115 count=1498 bytes=41712
+SXI2_PASS bytes=108144 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/w29/final1g/art-b2/carry next_row=611907 row_base=452612 run_base=136654 open_run=0 open_code=7 boundary_fresh=1 runs=42821 m13_fixes=92
+XSA_FINISH_ROWS from=452612 to=611907 carried=1 run_base=93833 runs=42821 open_run=0
+XSA_FINISH_TIME total=0.014724 pre=0.000357 read=0.000507 rows=0.009848 add=0.002655 sweep=0.004266 sweep_finish=0.000000 chi=0.000006 tail=0.002912 runs=42821 rows_n=1000000666
