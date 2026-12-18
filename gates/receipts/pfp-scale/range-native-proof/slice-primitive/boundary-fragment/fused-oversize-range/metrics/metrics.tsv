@@ -1,0 +1,6 @@
+arm	geometry	groups	index_size	wall_s	user_s	sys_s	maxrss_kib	wires_s	run_s	order_calls	order_desc	expand_rows	order_s	expand_s	grid_cpu_s	notes
+100m-default	100MB K=1 forced oversize	1	91598584	287.880	309.67	5.11	534732	127.447931	156.234900	292	190869032	200001006	101.866	176.786		two-pass default (gated binary, fused env unset)
+100m-fused	100MB K=1 forced oversize	1	91598584	211.250	232.82	5.09	484932	207.075557	0	146	95434516	100000503	49.267	99.594	51.488354	fused one-pass
+100m-fused-verify	100MB K=1 forced oversize	1	91598584	320.990	341.55	4.40	499348	317.053179	0	292	190869032	200001006	94.290	165.001	50.976477	fused + VERIFY_WIRES oracle
+1g-fused	1GB K=1 forced oversize	1	846903896	2847.960	3043.18	131.74	4549028	2821.998202	0	142	938179281	1000000665	764.647	1214.810	754.975677	fused one-pass exact 5aa10bac
+100m-defaultbin	100MB g16 default	16	91598584	19.830	239.08	7.37	3001384	14.690384	0	146	95434516	100000503	47.240	64.120		default compile-gate ignore smoke
