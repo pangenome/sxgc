@@ -160,7 +160,9 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 50. **W46 private wide-lane accounting fix (merged `8b7f68a9`).** Compile `XSA_BUILD_WIDE_LANE_ACCOUNTING=1` + runtime PFP_WIDE_LANE_ACCOUNTING=1: one emitter thread/lane Marks/radix/pipe, shared View/stripes/bands/layouts/directory/plan charged once across pool width, adaptive bounded frontier clamp(4*root+2*max_child+team,1024,65536), adaptive page cache capped under8MiB, pool defaults team; fused intra-range refused policy_conflict. Exact 100MB/1GB pins across16/64/128/256 lanes; 1GB256 slots11.18M->22.10M,target8.47M->16.58M,frontier1024->2182; 10GB plan work reduced (1247->993 bands, depth109->87, wall254.8->210.7s); 100GB partial256 plan slots22,105,725,target16,579,293,rootbands1404,frontier6898,29 floor lines no frontier refusal; full wide output gate unmeasured; default unchanged. Receipt `wide-lane-accounting/`.
 
-**Active overnight lanes:** W45 100GB wide256 retry with old frontier/pool controls. Next: after W45, run full100GB wide256 with W46 accounting; W33+W35 1GB full pin/rank working-set compaction; Pile qualification/default activation after wide-lane result.
+51. **W45 full100GB width256 exact gate with bounded controls (merged `b3f7d5a4`).** Explicit `PFP_ROUTE_POOL=256`,`PFP_ROUTE_CONSTRUCTION_FRONTIER=4096`; exact pin `312958d1…`/69,146,841,904 B, external cmp0,512/512 contexts0,no spool,tail exact; wall3:58:30(14,310s)=0.9296×W37,avg98.43 cores,maxRSS352.5GiB,PSS352.8GiB; Wires+Run8,366s=1.2665×one-day,wall2.1662×; plan5afee243(20,030 bands,slots11.16M,target8.47M),frontier4096/peak1487,pool256,Route4,530s. Prerequisite before default; controls combined not isolated. Receipt `full-100g-wide256-controls/`.
+
+**Active overnight lanes:** W47 full100GB wide256 gate with W46 adaptive wide-lane accounting (five gates; no explicit frontier/pool controls). Next: W33+W35 1GB full pin/rank working-set compaction; Pile qualification/default activation after wide-lane result.
 
 ## Acceptance invariant
 
