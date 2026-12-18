@@ -1,0 +1,239 @@
+{
+  "lane": "W25 paged parallel/lookahead construction",
+  "base_main": "362a14ebc956c20903156919567e4486ea1a3f5a",
+  "identity": {
+    "gated": {
+      "source_sha256": "0ccba1c0371189214827f9a9bb75c94e75a7318f1e506dd21f3de1c7dcd80247",
+      "bundle": "917e7e7cd9ef3d84f788199bf2787709771467acff85294337d96ac32547e234",
+      "git": {
+        "dirty": true,
+        "sha": "362a14ebc956c20903156919567e4486ea1a3f5a"
+      }
+    },
+    "default": {
+      "source_sha256": "0ccba1c0371189214827f9a9bb75c94e75a7318f1e506dd21f3de1c7dcd80247",
+      "bundle": "3a04eb6d830ca7fa82d9371d867c15fd998cf23bc4a4b3c233c17062ee3c36b5",
+      "git": {
+        "dirty": true,
+        "sha": "362a14ebc956c20903156919567e4486ea1a3f5a"
+      }
+    }
+  },
+  "paged_parallel_construction_gate_100m": {
+    "arms": 28,
+    "checks": 27,
+    "plan_sha": "c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7",
+    "paged_lookahead_construction": {
+      "phase": "final",
+      "version": "1",
+      "magic": "XRCONS01",
+      "mode": "wave",
+      "bands_in": "109",
+      "bands_out": "146",
+      "team": "16",
+      "page_bands": "64",
+      "pages_in": "2",
+      "pages_frontier": "16",
+      "pages_out": "3",
+      "page_bytes": "86016",
+      "payload_bytes": "84992",
+      "file_extent_bytes": "1810432",
+      "touched_bytes": "520192",
+      "cache_pages": "8",
+      "credit_bytes": "688128",
+      "window_credit_bytes": "688128",
+      "work_credit_bytes": "6590448",
+      "work_required_bytes": "6590448",
+      "frontier_reserved": "1024",
+      "frontier_peak": "12",
+      "wave_peak": "12",
+      "lookups": "1077",
+      "page_hits": "1071",
+      "page_loads": "2",
+      "evictions": "0",
+      "page_read_bytes": "172032",
+      "page_write_bytes": "516096",
+      "pages_written": "6",
+      "max_cached_pages": "6",
+      "cached_peak_bytes": "516096",
+      "pinned_peak_bytes": "0",
+      "fd_used": "1",
+      "fd_peak": "1",
+      "input_digest": "263e94a79b06834a",
+      "output_digest": "c45d8d1d5c8f4c95",
+      "order_digest": "9a7e1679ac98d102",
+      "bounded_floor_bytes": "7358784",
+      "lexical_order": "1"
+    },
+    "paged_lookahead_publish": {
+      "phase": "publish",
+      "version": "1",
+      "magic": "XRPAGED1",
+      "bands": "146",
+      "team": "16",
+      "page_bands": "64",
+      "pages": "3",
+      "page_bytes": "86016",
+      "file_bytes": "262144",
+      "flat_band_bytes": "7008",
+      "flat_layout_bytes": "186880",
+      "flat_metadata_bytes": "193888",
+      "cache_pages": "8",
+      "credit_bytes": "688128",
+      "plan_cache_jobs": "4096",
+      "fd_used": "1",
+      "fd_peak": "2",
+      "digest": "a2a209472ef249d1",
+      "lexical_order": "1",
+      "publish_s": "0.000969",
+      "released_bytes": "193888"
+    },
+    "paged_wave_construction": {
+      "phase": "final",
+      "version": "1",
+      "magic": "XRCONS01",
+      "mode": "wave",
+      "bands_in": "109",
+      "bands_out": "146",
+      "team": "16",
+      "page_bands": "64",
+      "pages_in": "2",
+      "pages_frontier": "16",
+      "pages_out": "3",
+      "page_bytes": "86016",
+      "payload_bytes": "84992",
+      "file_extent_bytes": "1810432",
+      "touched_bytes": "520192",
+      "cache_pages": "8",
+      "credit_bytes": "688128",
+      "window_credit_bytes": "688128",
+      "work_credit_bytes": "3854320",
+      "work_required_bytes": "3854320",
+      "frontier_reserved": "1024",
+      "frontier_peak": "12",
+      "wave_peak": "12",
+      "lookups": "1101",
+      "page_hits": "1095",
+      "page_loads": "2",
+      "evictions": "0",
+      "page_read_bytes": "172032",
+      "page_write_bytes": "516096",
+      "pages_written": "6",
+      "max_cached_pages": "6",
+      "cached_peak_bytes": "516096",
+      "pinned_peak_bytes": "0",
+      "fd_used": "1",
+      "fd_peak": "1",
+      "input_digest": "263e94a79b06834a",
+      "output_digest": "af63fb15926e0b51",
+      "order_digest": "662521928e6d63c2",
+      "bounded_floor_bytes": "4622656",
+      "lexical_order": "1"
+    },
+    "refusals": {
+      "refuse-pages-0": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=0 max=64",
+      "refuse-pages-65": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=65 max=64",
+      "refuse-pages-invalid": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=pages value=abc max=64",
+      "refuse-credit-0": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=credit value=0 max=18446744073709551615",
+      "refuse-work-0": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=work_credit value=0 max=18446744073709551615",
+      "refuse-frontier-0": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=frontier value=0 max=65536",
+      "refuse-frontier-over": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control control=frontier value=65537 max=65536",
+      "refuse-credit-under": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_credit term=window_credit required=688128 budget=688127 page_bytes=86016 pages=8",
+      "refuse-credit-over": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit term=window_credit over_credit=1 declared=688129 bounded=688128",
+      "refuse-work-under": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit term=working_credit required=6590448 budget=1",
+      "refuse-work-over": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit term=working_credit over_credit=1 declared=6590449 bounded=6590448",
+      "refuse-frontier-credit": "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit required=2 budget=1 live=1",
+      "refuse-pool": "PFP_ROUTE_REFINE_REFUSED kind=pool value=0 team=16",
+      "refuse-credit-invalid": "PFP_ROUTE_REFINE_REFUSED kind=credit value=abc",
+      "refuse-lookahead": "PFP_ROUTE_REFINE_REFUSED kind=lookahead value=257 max=256",
+      "refuse-extent-credit": "PFP_ROUTE_REFINE_REFUSED kind=extent_credit required=14149144 budget=1024 wave=1 window=8"
+    },
+    "check_names": [
+      "paged-lookahead-parity",
+      "paged-wave-parity",
+      "cpages-1",
+      "cpages-2",
+      "cpages-16",
+      "frontier-256",
+      "pool-1",
+      "pool-16",
+      "credit-256k",
+      "extent-1g",
+      "refuse-pages-0",
+      "refuse-pages-65",
+      "refuse-pages-invalid",
+      "refuse-credit-0",
+      "refuse-work-0",
+      "refuse-frontier-0",
+      "refuse-frontier-over",
+      "refuse-credit-under",
+      "refuse-credit-over",
+      "refuse-work-under",
+      "refuse-work-over",
+      "refuse-frontier-credit",
+      "refuse-pool",
+      "refuse-credit-invalid",
+      "refuse-lookahead",
+      "refuse-extent-credit",
+      "compile-gate-off"
+    ]
+  },
+  "compat_gates": {
+    "w24": {
+      "arms": 19,
+      "checks": 19,
+      "summary": "PASS paged construction route gate: arms=19 checks=19 plan_sha=84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2 digest=04c2982174a58478 cons_out=137 window=688128 work=581680 output_digest=fd0f1afe5f245233 page_loads=2"
+    },
+    "w21": {
+      "arms": 18,
+      "checks": 18,
+      "summary": "PASS paged route directory gate: arms=18 checks=18 plan_sha=84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2 digest=04c2982174a58478 flat=181936 pinned=258048 plan_builds=1 plan_adopts=0"
+    },
+    "w22": {
+      "arms": 8,
+      "checks": 8,
+      "summary": "PASS paged capacity arm gate: arms=8 checks=8 plan_sha=84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2 off_slots=19426718 on_slots=19418993 credits=553032 flat_metadata=181936 gain_slots=19428712 gain_credits=86160"
+    }
+  },
+  "full_pins": {
+    "100m": {
+      "off": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "on": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "default": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+    },
+    "1g": {
+      "off": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "on": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "default": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    }
+  },
+  "ladder_10g": {
+    "paged_lookahead": {
+      "g1G_plan_sha": "cf97a5b064fc14acf190ecc78f83a1e00a28e502b483488308e311becd12c22f",
+      "g4G_plan_sha": "ac0f172316b9b6d4f89a03c6bf2008152bb587fb1e21f1efc98340fec7c9d6ec",
+      "parity_log": "g1G PFP_RADIX exact=True\ng1G PFP_RADIX_PHASES exact=True\ng1G PFP_ROUTE_PARALLEL exact=True\ng1G PFP_ROUTE_LOOKAHEAD exact=True\ng1G RANGE_FRAG_PLAN exact=True\ng1G RANGE_NATIVE_PLAN_CAPACITY exact=True\ng1G plan_bytes exact=True sha=cf97a5b064fc14acf190ecc78f83a1e00a28e502b483488308e311becd12c22f\ng1G RESULT PASS\ng4G PFP_RADIX exact=True\ng4G PFP_RADIX_PHASES exact=True\ng4G PFP_ROUTE_PARALLEL exact=True\ng4G PFP_ROUTE_LOOKAHEAD exact=True\ng4G RANGE_FRAG_PLAN exact=True\ng4G RANGE_NATIVE_PLAN_CAPACITY exact=True\ng4G plan_bytes exact=True sha=ac0f172316b9b6d4f89a03c6bf2008152bb587fb1e21f1efc98340fec7c9d6ec\ng4G RESULT PASS\n"
+    },
+    "flat_lookahead": {
+      "g1G_plan_sha": "cf97a5b064fc14acf190ecc78f83a1e00a28e502b483488308e311becd12c22f",
+      "g4G_plan_sha": "ac0f172316b9b6d4f89a03c6bf2008152bb587fb1e21f1efc98340fec7c9d6ec"
+    }
+  },
+  "lean": {
+    "build": "passed",
+    "new_theorems": [
+      "wave_frontier_push_bound",
+      "wave_link_area_fits",
+      "wave_frontier_peak_le_capacity"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "unit": {
+    "w24": "PAGED_CONSTRUCTION_TEST_PASS bands=347 pages=6 checks=ok failures=0",
+    "w24_with_parallel_compile": "PAGED_CONSTRUCTION_TEST_PASS bands=347 pages=6 checks=ok failures=0",
+    "paged_parallel": "PAGED_PARALLEL_TEST_PASS checks=ok failures=0"
+  }
+}

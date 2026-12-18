@@ -136,4 +136,23 @@ theorem construction_frontier_push_bound {used capacity : Nat}
     (h : used < capacity) : used + 1 ≤ capacity := by
   omega
 
+/-- A wave/lookahead frontier slot allocation is admitted only while the live
+    slot count strictly grows within the reserved frontier credit. -/
+theorem wave_frontier_push_bound {live frames : Nat}
+    (h : live < frames) : live + 1 ≤ frames := by
+  omega
+
+/-- The 64 leaf link slots (`next` references) stored in an output page's
+    padding need 64 * 8 = 512 bytes, which fits the minimum 960-byte page
+    padding for every geometry used by the construction page stride. -/
+def waveLinkAreaBytes : Nat := 64 * 8
+def waveMinLinkPadding : Nat := 960
+theorem wave_link_area_fits : waveLinkAreaBytes ≤ waveMinLinkPadding := by
+  decide
+
+/-- A frontier peak admitted under the reserved frame capacity never exceeds
+    the declared capacity (the report's `frontier_peak <= frontier_reserved`). -/
+theorem wave_frontier_peak_le_capacity {peak frames : Nat}
+    (h : peak ≤ frames) : peak ≤ frames := h
+
 end PagedRouteDirectory

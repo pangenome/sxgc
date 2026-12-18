@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <map>
+#include <type_traits>
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
 namespace finiteemit { struct SharedPlanData; }
 #include <algorithm>
@@ -105,17 +106,18 @@ struct Route {
   const U unit=sizeof(PostingEncoder<1>)+2*sizeof(InBuf);
   const U bounded_floor=narrow(Big(route_base(0))+construction->window_credit_bytes()+
    construction->work_credit_bytes()+hist_b+unit);
-  std::fprintf(stderr,"PFP_ROUTE_CONSTRUCTION phase=final version=%" PRIu64 " magic=%.8s bands_in=%" PRIu64 " bands_out=%" PRIu64 " team=%" PRIu64 " page_bands=%" PRIu64 " pages_in=%" PRIu64 " pages_frontier=%" PRIu64 " pages_out=%" PRIu64 " page_bytes=%" PRIu64 " payload_bytes=%" PRIu64 " file_extent_bytes=%" PRIu64 " touched_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " window_credit_bytes=%" PRIu64 " work_credit_bytes=%" PRIu64 " work_required_bytes=%" PRIu64 " frontier_reserved=%" PRIu64 " frontier_peak=%" PRIu64 " lookups=%" PRIu64 " page_hits=%" PRIu64 " page_loads=%" PRIu64 " evictions=%" PRIu64 " page_read_bytes=%" PRIu64 " page_write_bytes=%" PRIu64 " pages_written=%" PRIu64 " max_cached_pages=%" PRIu64 " cached_peak_bytes=%" PRIu64 " pinned_peak_bytes=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " input_digest=%016" PRIx64 " output_digest=%016" PRIx64 " bounded_floor_bytes=%" PRIu64 " lexical_order=1\n",
-   construction->version(),paged::CONS_MAGIC,construction->input_bands(),construction->output_bands(),
+  std::fprintf(stderr,"PFP_ROUTE_CONSTRUCTION phase=final version=%" PRIu64 " magic=%.8s mode=%s bands_in=%" PRIu64 " bands_out=%" PRIu64 " team=%" PRIu64 " page_bands=%" PRIu64 " pages_in=%" PRIu64 " pages_frontier=%" PRIu64 " pages_out=%" PRIu64 " page_bytes=%" PRIu64 " payload_bytes=%" PRIu64 " file_extent_bytes=%" PRIu64 " touched_bytes=%" PRIu64 " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64 " window_credit_bytes=%" PRIu64 " work_credit_bytes=%" PRIu64 " work_required_bytes=%" PRIu64 " frontier_reserved=%" PRIu64 " frontier_peak=%" PRIu64 " wave_peak=%" PRIu64 " lookups=%" PRIu64 " page_hits=%" PRIu64 " page_loads=%" PRIu64 " evictions=%" PRIu64 " page_read_bytes=%" PRIu64 " page_write_bytes=%" PRIu64 " pages_written=%" PRIu64 " max_cached_pages=%" PRIu64 " cached_peak_bytes=%" PRIu64 " pinned_peak_bytes=%" PRIu64 " fd_used=%" PRIu64 " fd_peak=%" PRIu64 " input_digest=%016" PRIx64 " output_digest=%016" PRIx64 " order_digest=%016" PRIx64 " bounded_floor_bytes=%" PRIu64 " lexical_order=1\n",
+   construction->version(),paged::CONS_MAGIC,construction->wave_mode()?"wave":"serial",
+   construction->input_bands(),construction->output_bands(),
    construction->team(),construction->page_bands(),construction->input_pages(),
    construction->frontier_pages(),construction->output_pages(),construction->page_bytes(),
    construction->payload_bytes(),construction->file_extent_bytes(),construction->touched_bytes(),
    construction->cache_pages(),construction->credit_bytes(),construction->window_credit_bytes(),
    construction->work_credit_bytes(),construction->work_required_bytes(),construction->frontier_capacity(),
-   st.frontier_peak_frames,st.lookups,st.page_hits,st.page_loads,st.evictions,st.page_read_bytes,
+   st.frontier_peak_frames,construction->wave_peak(),st.lookups,st.page_hits,st.page_loads,st.evictions,st.page_read_bytes,
    st.page_write_bytes,st.pages_written,st.max_cached_pages,st.cached_peak_bytes,
    st.pinned_peak_bytes,paged::PagedConstructionRoute::FDS_USED,paged::PagedConstructionRoute::FDS_PEAK,
-   construction->input_digest(),construction->output_digest(),bounded_floor);
+   construction->input_digest(),construction->output_digest(),construction->order_digest(),bounded_floor);
  }
  void publish_paged_directory(const char* path){
   need(!directory,"duplicate paged route directory publication");
@@ -133,12 +135,23 @@ struct Route {
    flat_layout_bytes=narrow(Big(out_bands)*U(team)*sizeof(Layout));
    published_band_capacity=out_bands;published_layout_capacity=narrow(Big(out_bands)*U(team));
    report_paged_construction();
-   directory=paged::PagedRouteDirectory::create_scratch_stream(tmpl.c_str(),out_bands,U(team),
-    cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs,
-    [&](U pi,char* payloadp,U count){
-     (void)count;
-     construction->copy_output_page_payload(pi,payloadp);
-    });
+   if(construction->wave_mode()){
+    construction->begin_leaf_stream();
+    directory=paged::PagedRouteDirectory::create_scratch_stream(tmpl.c_str(),out_bands,U(team),
+     cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs,
+     [&](U pi,char* payloadp,U count){
+      (void)pi;
+      construction->gather_leaf_page(payloadp,count);
+     });
+    need(construction->leaf_stream_complete(),"paged route construction leaf stream coverage");
+   }else{
+    directory=paged::PagedRouteDirectory::create_scratch_stream(tmpl.c_str(),out_bands,U(team),
+     cfg.cache_pages,cfg.credit_bytes,cfg.plan_cache_jobs,
+     [&](U pi,char* payloadp,U count){
+      (void)count;
+      construction->copy_output_page_payload(pi,payloadp);
+     });
+   }
    construction.reset();
   }else{
    const U ns=U(slices.size());
@@ -459,42 +472,256 @@ struct Route {
   std::vector<uint16_t> wdigits;
  };
  struct WaveNode {Band band;U gen=0;};
+ struct ParallelControls { int pool=0; U credit=0,extent=0,lookL=0,lookG=0,lookBins=0; bool credit_set=false,extent_set=false,lookahead=false; };
+ bool parallel_route_precheck(int& pool,U& configured_credit,bool& credit_set){
+  if(!parallel_route_refine_enabled())return false;
+  pool=int(team);
+  if(const char* s=std::getenv("PFP_ROUTE_POOL")){
+   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=pool value=%s team=%d\n",s,team);rawview::refuse("parallel route refine: invalid PFP_ROUTE_POOL");}
+   pool=int(std::min<U>(v,U(team)));
+  }
+  if(const char* s=std::getenv("PFP_ROUTE_CREDIT")){
+   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=credit value=%s\n",s);rawview::refuse("parallel route refine: invalid PFP_ROUTE_CREDIT");}
+   configured_credit=v;credit_set=true;
+  }
+  if(resident.scratch>=0){
+   std::fprintf(stderr,"PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings wire=%" PRIu64 " limit=%" PRIu64 "\n",U(wire),U(resident.limit));
+   return false;
+  }
+  return true;
+ }
+ bool parallel_route_controls(ParallelControls& pc){
+  if(!parallel_route_precheck(pc.pool,pc.credit,pc.credit_set))return false;
+  pc.extent=0;pc.extent_set=false;
+  if(const char* s=std::getenv("PFP_ROUTE_EXTENT_CREDIT")){
+   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=extent_credit value=%s\n",s);rawview::refuse("parallel route refine: invalid PFP_ROUTE_EXTENT_CREDIT");}
+   pc.extent=v;pc.extent_set=true;
+  }
+  pc.lookahead=lookahead_env(pc.lookL,pc.lookG,pc.lookBins);
+  return true;
+ }
+ void emit_parallel_event(const ParallelEvent& e) const {
+  if(e.note)std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",e.w,e.word,e.lo,e.hi,e.bucket,e.target,e.equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
+  else std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",e.w,e.word,e.next_word,e.bucket,e.target,e.max_child,e.children);
+ }
+ int band_order_cmp(const Band& a,const Band& b) const {
+  auto complete_word=[&](const Band& x,U j){return key_word(text,n,x.prefix_at,j);};
+  const U sa=a.width-local_width(a.width),sb=b.width-local_width(b.width);
+  const U common=std::min(sa,sb);
+  for(U j=0;j<common;j+=WORD_DIGITS){const U x=complete_word(a,j),y=complete_word(b,j);if(x!=y)return x<y?-1:1;}
+  if(sa==sb){
+   if(a.hi<=b.lo)return -1;if(b.hi<=a.lo)return 1;
+   if(a.lo!=b.lo)return a.lo<b.lo?-1:1;return a.hi<b.hi?-1:(a.hi>b.hi?1:0);
+  }
+  if(sa<sb){const U wb=complete_word(b,sa);if(a.hi<=wb)return -1;if(wb<a.lo)return 1;return a.lo<=wb?-1:1;}
+  const U wa=complete_word(a,sb);if(wa<b.lo)return -1;if(b.hi<=wa)return 1;return wa<=b.lo?-1:1;
+ }
+ // Flat (W13/W14) pipeline backend: keeps the original vector storage and
+ // exact floor accounting; the same algorithm template drives the paged
+ // construction backend below.
+ template<class WaveT>
+ struct FlatPipelineBackend {
+  Route& r; int team; U teamu;
+  std::vector<Band> leaves; std::vector<Layout> leaf_layouts;
+  std::vector<WaveT> wave; std::vector<Layout> wave_layouts;
+  std::vector<WaveT> next_w; std::vector<Layout> next_layouts;
+  std::vector<ParallelEvent> events;
+  FlatPipelineBackend(Route& route,int t):r(route),team(t),teamu(U(t)){}
+  static Band item_band(const WaveT& x){if constexpr(std::is_same_v<WaveT,Band>)return x;else return x.band;}
+  static U item_gen(const WaveT& x){if constexpr(std::is_same_v<WaveT,Band>)return 0;else return x.gen;}
+  static WaveT make_item(const Band& b,U gen){if constexpr(std::is_same_v<WaveT,Band>){return b;}else{return WaveT{b,gen};}}
+  U root_count() const {return U(r.bands.size());}
+  void root_group(U i,Band& b,Layout* layouts) const {b=r.bands[size_t(i)];for(int lane=0;lane<team;++lane)layouts[lane]=r.slices[size_t(i)*size_t(team)+size_t(lane)];}
+  void init_leaf(const Band& b,const Layout* src){leaves.push_back(b);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
+  void init_heavy(const Band& b,const Layout* src,U gen){wave.push_back(make_item(b,gen));wave_layouts.insert(wave_layouts.end(),src,src+team);}
+  U wave_size() const {return U(wave.size());}
+  void load_window(U w0,U win,std::vector<Band>& wb,std::vector<Layout>& wl,std::vector<U>& wg) const {
+   wb.resize(size_t(win));wl.resize(size_t(win)*size_t(team));wg.resize(size_t(win));
+   for(U li=0;li<win;++li){const WaveT& it=wave[size_t(w0+li)];wb[size_t(li)]=item_band(it);wg[size_t(li)]=item_gen(it);
+    for(int lane=0;lane<team;++lane)wl[size_t(li)*size_t(team)+size_t(lane)]=wave_layouts[size_t(w0+li)*size_t(team)+size_t(lane)];}
+  }
+  void begin_replace(U){} void end_replace(){}
+  void collect_leaf(const Band& b,const Layout* src){leaves.push_back(b);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
+  void collect_heavy(const Band& b,const Layout* src,U gen){next_w.push_back(make_item(b,gen));next_layouts.insert(next_layouts.end(),src,src+team);}
+  void swap_wave(){wave.swap(next_w);wave_layouts.swap(next_layouts);std::vector<WaveT>().swap(next_w);std::vector<Layout>().swap(next_layouts);}
+  template<class PL,class SP> void measure(const std::vector<PL>& pl,const std::vector<SP>& spv,U map_bytes,U arrays,bool credit_set,U configured_credit,U win_bytes,U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out) const {
+   Big bb=Big(r.bands.capacity()+leaves.capacity())*sizeof(Band);
+   if constexpr(std::is_same_v<WaveT,Band>)bb+=Big(wave.capacity()+next_w.capacity())*sizeof(Band);
+   else bb+=Big(wave.capacity()+next_w.capacity())*sizeof(WaveT);
+   for(const auto& p:pl)bb+=Big(p.children.capacity())*sizeof(Band);
+   Big lb=Big(r.slices.capacity()+leaf_layouts.capacity()+wave_layouts.capacity()+next_layouts.capacity())*sizeof(Layout);
+   for(const auto& sp:spv)lb+=Big(sp.dest.capacity())*sizeof(Layout);
+   lb+=Big(win_bytes);
+   band_bytes_out=narrow(bb);layout_bytes_out=narrow(lb);
+   Big fixed=Big(r.route_base(r.pages.count))+bb+lb+map_bytes;
+   need(fixed<=Big(UINT64_MAX),"parallel route refine: fixed floor overflow");
+   fixed_out=U(fixed);
+   U cap=fixed_out<arrays?arrays-fixed_out:0;
+   if(credit_set)cap=std::min(cap,configured_credit);
+   credit_out=cap;
+  }
+  void record_floor(U bb,U lb,U hist_bytes,U map_bytes,U arrays){r.record_rows_floor(bb,lb,hist_bytes,map_bytes,arrays);}
+  void event_push(const ParallelEvent& e){events.push_back(e);}
+  U event_count() const {return U(events.size());}
+  void emit_events(){
+   std::sort(events.begin(),events.end(),[](const ParallelEvent&a,const ParallelEvent&b){if(a.lo!=b.lo)return a.lo<b.lo;if(a.hi!=b.hi)return a.hi>b.hi;return a.note<b.note;});
+   for(const auto& e:events)r.emit_parallel_event(e);
+  }
+  U finish(const char* order_msg,const char* coverage_msg){
+   const U nl=U(leaves.size());
+   std::vector<U> dest(static_cast<size_t>(nl));
+   for(U i=0;i<nl;++i)dest[size_t(i)]=i;
+   std::sort(dest.begin(),dest.end(),[&](U a,U b){const int c=r.band_order_cmp(leaves[size_t(a)],leaves[size_t(b)]);return c!=0?c<0:a<b;});
+   std::vector<U> pos(static_cast<size_t>(nl));
+   for(U k=0;k<nl;++k)pos[size_t(dest[size_t(k)])]=k;
+   std::vector<Layout> tmp(static_cast<size_t>(team));
+   for(U i=0;i<nl;++i)while(pos[size_t(i)]!=i){
+    const U j=pos[size_t(i)];
+    std::swap(leaves[size_t(i)],leaves[size_t(j)]);
+    std::copy(leaf_layouts.begin()+size_t(i)*team,leaf_layouts.begin()+size_t(i+1)*team,tmp.begin());
+    std::copy(leaf_layouts.begin()+size_t(j)*team,leaf_layouts.begin()+size_t(j+1)*team,leaf_layouts.begin()+size_t(i)*team);
+    std::copy(tmp.begin(),tmp.end(),leaf_layouts.begin()+size_t(j)*team);
+    std::swap(pos[size_t(i)],pos[size_t(j)]);
+   }
+   for(U i=1;i<nl;++i)if(r.band_order_cmp(leaves[size_t(i-1)],leaves[size_t(i)])>=0){
+    std::fprintf(stderr,"PFP_ROUTE_ORDER_BAD i=%" PRIu64 " prev_lo=%" PRIu64 " prev_w=%u lo=%" PRIu64 " w=%u leaves=%" PRIu64 "\n",
+     i,leaves[size_t(i-1)].lo,leaves[size_t(i-1)].width,leaves[size_t(i)].lo,leaves[size_t(i)].width,nl);
+    rawview::refuse(order_msg);
+   }
+   if(coverage_msg){U dsum=0,rsum=0;for(const auto& b:leaves){dsum+=b.load.d;rsum+=b.load.rows;}need(dsum==r.v.stats.owned && rsum==r.n,coverage_msg);}
+   r.bands.swap(leaves);r.slices.swap(leaf_layouts);
+   return nl;
+  }
+  void shrink(){r.bands.shrink_to_fit();r.slices.shrink_to_fit();}
+ };
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+ // Paged pipeline backend: bands/layouts live in the construction page store;
+ // the current/next wave lists, frontier links and leaf order are bounded.
+ struct PagedWaveBackend {
+  Route& r; paged::PagedConstructionRoute& store; int team; U teamu;
+  std::vector<U> wave_cur,wave_next,free_slots,front_next,front_prev,front_gen;
+  U head=paged::CONS_REF_NONE,tail=paged::CONS_REF_NONE,wave_peak=0;
+  U rep_parent_slot=0,rep_prev=paged::CONS_REF_NONE,rep_next=paged::CONS_REF_NONE,rep_last=paged::CONS_REF_NONE,rep_first=paged::CONS_REF_NONE;
+  U events_total=0;
+  PagedWaveBackend(Route& route,paged::PagedConstructionRoute& st,int t):r(route),store(st),team(t),teamu(U(t)){
+   const U cap=store.frontier_capacity();
+   wave_cur.reserve(size_t(cap));wave_next.reserve(size_t(cap));
+   free_slots.resize(size_t(cap));for(U i=0;i<cap;++i)free_slots[size_t(i)]=cap-1-i;
+   front_next.assign(size_t(cap),paged::CONS_REF_NONE);
+   front_prev.assign(size_t(cap),paged::CONS_REF_NONE);
+   front_gen.assign(size_t(cap),0);
+  }
+  static bool is_front(U ref){return paged::cons_is_front_ref(ref);}
+  U ref_slot(U ref) const {return ref & ~paged::CONS_FRONT_BIT;}
+  U ref_next(U ref) const {if(ref==paged::CONS_REF_NONE)return ref;if(is_front(ref))return front_next[size_t(ref_slot(ref))];return store.leaf_next(ref);}
+  void set_ref_next(U ref,U next){if(ref==paged::CONS_REF_NONE)return;if(is_front(ref))front_next[size_t(ref_slot(ref))]=next;else store.leaf_set_next(ref,next);}
+  U ref_prev(U ref) const {if(ref==paged::CONS_REF_NONE)return ref;if(is_front(ref))return front_prev[size_t(ref_slot(ref))];return paged::CONS_REF_NONE;}
+  void set_ref_prev(U ref,U prev){if(ref==paged::CONS_REF_NONE)return;if(is_front(ref))front_prev[size_t(ref_slot(ref))]=prev;}
+  U alloc_slot(){
+   if(free_slots.empty()){
+    const U cap=store.frontier_capacity();
+    char b[192];std::snprintf(b,sizeof b,"required=%" PRIu64 " budget=%" PRIu64 " live=%" PRIu64,cap+1,cap,cap);
+    paged::refuse_construction("frontier_credit",b);
+   }
+   const U slot=free_slots.back();free_slots.pop_back();
+   const U live=store.frontier_capacity()-U(free_slots.size());
+   wave_peak=std::max(wave_peak,live);store.note_frontier_peak(live);
+   front_next[size_t(slot)]=paged::CONS_REF_NONE;front_prev[size_t(slot)]=paged::CONS_REF_NONE;front_gen[size_t(slot)]=0;
+   return slot;
+  }
+  void free_slot(U slot){front_next[size_t(slot)]=paged::CONS_REF_NONE;front_prev[size_t(slot)]=paged::CONS_REF_NONE;free_slots.push_back(slot);}
+  void append_tail(U ref){if(head==paged::CONS_REF_NONE)head=ref;else set_ref_next(tail,ref);tail=ref;}
+  U root_count() const {return store.input_bands();}
+  void root_group(U i,Band& b,Layout* layouts) const {store.input_group(i,b,layouts);}
+  void init_leaf(const Band& b,const Layout* src){U id=store.append_leaf_group(b,src);append_tail(id);}
+  void init_heavy(const Band& b,const Layout* src,U gen){U slot=alloc_slot();store.frontier_slot_write(slot,b,src);front_gen[size_t(slot)]=gen;
+   set_ref_prev(paged::cons_front_ref(slot),tail);append_tail(paged::cons_front_ref(slot));wave_cur.push_back(slot);}
+  U wave_size() const {return U(wave_cur.size());}
+  void load_window(U w0,U win,std::vector<Band>& wb,std::vector<Layout>& wl,std::vector<U>& wg) const {
+   wb.resize(size_t(win));wl.resize(size_t(win)*size_t(team));wg.resize(size_t(win));
+   for(U li=0;li<win;++li){const U slot=wave_cur[size_t(w0+li)];store.frontier_slot_read(slot,wb[size_t(li)],wl.data()+size_t(li)*size_t(team));wg[size_t(li)]=front_gen[size_t(slot)];}
+  }
+  void add_child(U ref){
+   if(rep_first==paged::CONS_REF_NONE){rep_first=ref;if(rep_prev==paged::CONS_REF_NONE)head=ref;else set_ref_next(rep_prev,ref);}
+   else set_ref_next(rep_last,ref);
+   set_ref_prev(ref,rep_last==paged::CONS_REF_NONE?rep_prev:rep_last);
+   set_ref_next(ref,paged::CONS_REF_NONE);
+   rep_last=ref;
+  }
+  void begin_replace(U wi){rep_parent_slot=wave_cur[size_t(wi)];const U pref=paged::cons_front_ref(rep_parent_slot);
+   rep_prev=ref_prev(pref);rep_next=ref_next(pref);rep_first=rep_last=paged::CONS_REF_NONE;}
+  void collect_leaf(const Band& b,const Layout* src){U id=store.append_leaf_group(b,src);add_child(id);}
+  void collect_heavy(const Band& b,const Layout* src,U gen){U slot=alloc_slot();store.frontier_slot_write(slot,b,src);front_gen[size_t(slot)]=gen;wave_next.push_back(slot);add_child(paged::cons_front_ref(slot));}
+  void end_replace(){
+   if(rep_last==paged::CONS_REF_NONE)paged::refuse_construction("geometry","empty child replacement");
+   set_ref_next(rep_last,rep_next);
+   if(rep_next!=paged::CONS_REF_NONE)set_ref_prev(rep_next,rep_last);else tail=rep_last;
+   free_slot(rep_parent_slot);
+  }
+  void swap_wave(){wave_cur.swap(wave_next);wave_next.clear();}
+  template<class PL,class SP> void measure(const std::vector<PL>&,const std::vector<SP>&,U map_bytes,U arrays,bool credit_set,U configured_credit,U,U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out) const {
+   const U bounded=paged::cons_add(store.window_credit_bytes(),store.work_credit_bytes(),"wave_floor");
+   Big fixed=Big(r.route_base(r.pages.count))+Big(bounded)+Big(map_bytes);
+   need(fixed<=Big(UINT64_MAX),"paged wave route refine: fixed floor overflow");
+   fixed_out=U(fixed);
+   U cap=fixed_out<arrays?arrays-fixed_out:0;
+   if(credit_set)cap=std::min(cap,configured_credit);
+   credit_out=cap;band_bytes_out=0;layout_bytes_out=0;
+  }
+  void record_floor(U bb,U lb,U hist_bytes,U map_bytes,U arrays){r.record_rows_floor(bb,lb,hist_bytes,map_bytes,arrays,store.window_credit_bytes(),store.work_credit_bytes());}
+  void event_push(const ParallelEvent& e){r.emit_parallel_event(e);++events_total;}
+  U event_count() const {return events_total;}
+  void emit_events(){}
+  U finish(const char* order_msg,const char* coverage_msg){
+   store.set_order_head(head);
+   U cur=head,n=0,dsum=0,rsum=0;bool have_prev=false;Band prev;
+   while(cur!=paged::CONS_REF_NONE){
+    if(is_front(cur))paged::refuse_construction("geometry","frontier node remained in final leaf order");
+    const Band b=store.output_band(cur);
+    if(have_prev && r.band_order_cmp(prev,b)>=0){
+     std::fprintf(stderr,"PFP_ROUTE_ORDER_BAD i=%" PRIu64 " prev_lo=%" PRIu64 " prev_w=%u lo=%" PRIu64 " w=%u leaves=%" PRIu64 "\n",
+      n,prev.lo,prev.width,b.lo,b.width,store.output_bands());
+     rawview::refuse(order_msg);
+    }
+    dsum+=b.load.d;rsum+=b.load.rows;prev=b;have_prev=true;++n;
+    if(n>store.output_bands())paged::refuse_construction("corrupt","leaf order cycle or duplicate");
+    cur=store.leaf_next(cur);
+   }
+   if(n!=store.output_bands()){
+    char b[160];std::snprintf(b,sizeof b,"listed=%" PRIu64 " bands=%" PRIu64,n,store.output_bands());
+    paged::refuse_construction("geometry",b);
+   }
+   if(coverage_msg)need(dsum==r.v.stats.owned && rsum==r.n,coverage_msg);
+   store.finalize_output();
+   return n;
+  }
+  void shrink(){}
+ };
+#endif
  // Exact bounded first-divergence lookahead for heavy single-prefix parents.
  // Every emitted band is a lexically exact prefix/range of the same finite-key
  // order as the one-digit tree; side bins that exceed target fall back to a
  // same-width one-digit repartition and complete-key ties keep the established
  // successor-rank path. State is bounded by team*one lane histogram and the
  // fixed lexical window.
- bool refine_lookahead(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c,
-                       int pool,U configured_credit,bool credit_set,U configured_extent,bool extent_set,
-                       U L,U G,U bincap){
+ template<class WS>
+ void refine_lookahead_impl(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c,
+                            WS& ws,const ParallelControls& pc){
+  const int pool=pc.pool;
+  const U configured_credit=pc.credit;const bool credit_set=pc.credit_set;
+  const U configured_extent=pc.extent;const bool extent_set=pc.extent_set;
+  const U L=pc.lookL,G=pc.lookG,bincap=pc.lookBins;
   auto weight=[&](Load z){return by_slots?z.d:z.rows;};
   PostingSpace space;c.peak_wire=std::max(c.peak_wire,wire);
-  std::vector<Band> leaves;std::vector<Layout> leaf_layouts;
-  std::vector<WaveNode> wave;std::vector<Layout> wave_layouts;
-  std::vector<ParallelEvent> events;
-  for(U i=0;i<bands.size();++i){
-   const Band& b=bands[i];const Layout* src=slices.data()+i*team;
-   if(weight(b.load)<=target){leaves.push_back(b);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
-   else{wave.push_back({b,0});wave_layouts.insert(wave_layouts.end(),src,src+team);++c.refine_steps;++c.refine_parents;}
+  {
+   std::vector<Layout> rsrc(static_cast<size_t>(team));
+   for(U i=0;i<ws.root_count();++i){
+    Band b;ws.root_group(i,b,rsrc.data());
+    if(weight(b.load)<=target)ws.init_leaf(b,rsrc.data());
+    else{ws.init_heavy(b,rsrc.data(),0);++c.refine_steps;++c.refine_parents;}
+   }
   }
   const U hist_unit=U(team)*DIGITS*sizeof(Load),look_unit=U(team)*sizeof(LookLaneState);
-  auto measure=[&](const std::vector<LPlan>& pl,const std::vector<LSplit>& spv,
-                   const std::vector<WaveNode>& next_w,const std::vector<Layout>& next_layouts,
-                   U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out){
-   Big bb=Big(bands.capacity()+leaves.capacity())*sizeof(Band)+Big(wave.capacity())*sizeof(WaveNode)+Big(next_w.capacity())*sizeof(WaveNode);
-   for(const auto& p:pl)bb+=Big(p.children.capacity())*sizeof(Band);
-   Big lb=Big(slices.capacity()+leaf_layouts.capacity()+wave_layouts.capacity()+next_layouts.capacity())*sizeof(Layout);
-   for(const auto& sp:spv)lb+=Big(sp.dest.capacity())*sizeof(Layout);
-   band_bytes_out=narrow(bb);layout_bytes_out=narrow(lb);
-   const U map_bytes=U(space.free.size())*64;
-   Big fixed=Big(route_base(pages.count))+bb+lb+map_bytes;
-   need(fixed<=Big(UINT64_MAX),"lookahead route refine: fixed floor overflow");
-   fixed_out=U(fixed);
-   U cap=fixed_out<arrays?arrays-fixed_out:0;
-   if(credit_set)cap=std::min(cap,configured_credit);
-   credit_out=cap;
-  };
   U wave_no=0,max_wave=0,peak_credit=0,jobs_total=0,splits_total=0,credit_budget_min=UINT64_MAX,credit_seen=0;
   U windows_total=0,max_window=0,extent_reserve_peak=0;
   U look_parents=0,look_passes=0,look_stops=0,look_open=0,look_gen_fb=0,look_digit_fb=0,look_extra_dec=0,look_max_children=0;
@@ -505,12 +732,14 @@ struct Route {
     rawview::refuse("parallel route lookahead: per-parent bin/fan-out cap exceeded");
    }
   };
-  while(!wave.empty()){
-   ++wave_no;max_wave=std::max<U>(max_wave,wave.size());
-   std::vector<WaveNode> next_w;std::vector<Layout> next_layouts;
-   for(U w0=0;w0<wave.size();w0+=PARALLEL_ROUTE_WINDOW){
-    const U w1=std::min<U>(U(wave.size()),w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
+  std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
+  while(ws.wave_size()){
+   ++wave_no;max_wave=std::max<U>(max_wave,ws.wave_size());
+   for(U w0=0;w0<ws.wave_size();w0+=PARALLEL_ROUTE_WINDOW){
+    const U w1=std::min<U>(ws.wave_size(),w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
     ++windows_total;max_window=std::max(max_window,win);
+    ws.load_window(w0,win,win_bands,win_layouts,win_gen);
+    const U win_bytes=narrow(Big(win_bands.capacity())*sizeof(Band)+Big(win_layouts.capacity())*sizeof(Layout)+Big(win_gen.capacity())*sizeof(U));
     std::vector<LPlan> plans(static_cast<size_t>(win));
     std::vector<LSplit> splits;
     auto classify_digit=[&](U wi,U digit_pos,const Band& parent,U& minpos_out,std::array<Load,DIGITS>& h,std::vector<std::array<Load,DIGITS>>& hist){
@@ -520,7 +749,7 @@ struct Route {
      const double t=omp_get_wtime();
 #pragma omp parallel for num_threads(threads) schedule(static)
      for(int lane=0;lane<team;++lane){
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& st=stripe[lane];
+      const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];
       auto& hh=hist[static_cast<size_t>(lane)];U bytes=0,mn=UINT64_MAX;
       decode(writer,src,st.pages*PAGE,stop,[&](U rel){
        auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
@@ -536,7 +765,7 @@ struct Route {
      for(int lane=0;lane<team;++lane){
       for(unsigned d=0;d<DIGITS;++d){const auto& z=hist[static_cast<size_t>(lane)][d];if(!z.d)continue;h[d].d+=z.d;h[d].rows+=z.rows;}
       bytes_sum+=lbytes[static_cast<size_t>(lane)];minpos_out=std::min(minpos_out,lmin[static_cast<size_t>(lane)]);
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];
       c.posting_read+=8*(src.fmt.low+src.used_high);
      }
      c.bytes+=bytes_sum;c.visits+=parent.load.d;
@@ -556,7 +785,7 @@ struct Route {
      c.width=std::max(c.width,width);
      if(local==1){
       ParallelEvent e{};e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.next_word=word_number(width);e.bucket=weight(parent.load);e.target=target;e.max_child=max_child;e.children=children.size();
-      if(emit_event)events.push_back(e);
+      if(emit_event)ws.event_push(e);
      }
      c.refine_steps+=children.size();
      plans[li].next_gen=next_gen;
@@ -576,19 +805,19 @@ struct Route {
      for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
     };
     for(U li=0;li<win;++li){
-     const U wi=w0+li;WaveNode node=wave[size_t(wi)];const Band parent=node.band;const unsigned previous=parent.width;
-     U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_w,next_layouts,fixed,cap,bb,lb);
+     const U wi=w0+li;const U node_gen=win_gen[size_t(li)];const Band parent=win_bands[size_t(li)];const unsigned previous=parent.width;
+     U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
      credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
      const bool is_range=parent.hi-parent.lo>unit(local_width(previous));
      if(!is_range)need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
      if(!is_range && (parent.depth<previous || previous==UINT_MAX)){
       bool equal=parent.depth<previous;
       if(!equal)for(int lane=0;lane<team && equal;++lane){
-       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& s=stripe[lane];
+       const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];auto& s=stripe[lane];
        decode(writer,src,s.pages*PAGE,stop,[&](U rel){auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});
       }
       ParallelEvent e{};e.note=true;e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.bucket=weight(parent.load);e.target=target;e.equal=equal;
-      events.push_back(e);
+      ws.event_push(e);
       ++c.refine_keep;c.max_bucket=std::max(c.max_bucket,weight(parent.load));
       plans[li].kind=LPlan::Keep;plans[li].band=parent;
       continue;
@@ -612,7 +841,7 @@ struct Route {
       }
       need(total.d==parent.load.d && total.rows==parent.load.rows,"lookahead range repartition coverage");
       check_bins(children.size(),parent,0);
-      c.width=std::max<U>(c.width,width);plans[li].next_gen=node.gen;
+      c.width=std::max<U>(c.width,width);plans[li].next_gen=node_gen;
       c.refine_steps+=children.size();
       if(children.size()==1){++c.refine_unary;plans[li].kind=LPlan::Unary;plans[li].children=std::move(children);}
       else{
@@ -629,7 +858,7 @@ struct Route {
       for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
       continue;
      }
-     if(node.gen>=G){
+     if(node_gen>=G){
       ++look_gen_fb;
       if(cap<hist_unit){
        std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
@@ -637,7 +866,7 @@ struct Route {
       }
       U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};std::vector<std::array<Load,DIGITS>> hist;
       classify_digit(wi,previous,parent,minpos,h,hist);
-      build_digit_plan(li,parent,h,minpos,node.gen,true,&hist);
+      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist);
       continue;
      }
      ++look_parents;
@@ -652,7 +881,7 @@ struct Route {
      std::vector<U> samppos,samplen,samphash;
      const U siglen=std::min<U>(L,64);
      for(int lane=0;lane<team;++lane){
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];if(!src.count)continue;
+      const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];if(!src.count)continue;
       U rel=first_posting_rel(writer,src,stop);
       auto [rank,off]=pages.locate(stripe[lane].base*PAGE+rel);auto w=v.word(rank);
       U pos=w.p+off,len=w.len-off,hash=1469598103934665603ULL;
@@ -673,7 +902,7 @@ struct Route {
        rawview::refuse("parallel route lookahead: classify credit budget too small");
       }
       U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};std::vector<std::array<Load,DIGITS>> hist;classify_digit(wi,previous,parent,minpos,h,hist);
-      build_digit_plan(li,parent,h,minpos,node.gen,true,&hist);continue;
+      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist);continue;
      }
      std::vector<uint16_t> wdigits(static_cast<size_t>(leff));
      for(U k=0;k<leff;++k)wdigits[size_t(k)]=uint16_t(digit_suffix(text,wpos,wlen,previous+k));
@@ -683,7 +912,7 @@ struct Route {
       const double tcls=omp_get_wtime();
 #pragma omp parallel for num_threads(threads) schedule(static)
       for(int lane=0;lane<team;++lane){
-       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& st=stripe[lane];auto& h=ls[size_t(lane)];
+       const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& h=ls[size_t(lane)];
        decode(writer,src,st.pages*PAGE,stop,[&](U rel){
         auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
         U pos=w.p+off,xlen=w.len-off,freq=v.after_head(rank)-rank;
@@ -715,7 +944,7 @@ struct Route {
        const auto& zh=h.higher[size_t(k)];if(zh.d){higher[size_t(k)].d+=zh.d;higher[size_t(k)].rows+=zh.rows;hmin[size_t(k)]=std::min(hmin[size_t(k)],h.hmin[size_t(k)]);hmax[size_t(k)]=std::max(hmax[size_t(k)],h.hmax[size_t(k)]);}
       }
       match.d+=h.match.d;match.rows+=h.match.rows;minpos=std::min(minpos,h.minpos);bytes_sum+=h.bytes;
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];
       c.posting_read+=8*(src.fmt.low+src.used_high);
      }
      c.bytes+=bytes_sum;c.visits+=parent.load.d;++look_passes;
@@ -734,7 +963,7 @@ struct Route {
       need(ht.d==parent.load.d && ht.rows==parent.load.rows,"lookahead next-digit coverage");
       std::vector<std::array<Load,DIGITS>> perlan(static_cast<size_t>(team));
       for(int lane=0;lane<team;++lane)perlan[static_cast<size_t>(lane)]=ls[static_cast<size_t>(lane)].hist1;
-      build_digit_plan(li,parent,h1,minpos,node.gen,true,&perlan);
+      build_digit_plan(li,parent,h1,minpos,node_gen,true,&perlan);
       continue;
      }
      std::vector<Band> children;std::vector<unsigned> lower_idx(static_cast<size_t>(leff),UINT_MAX),higher_idx(static_cast<size_t>(leff),UINT_MAX);
@@ -757,7 +986,7 @@ struct Route {
        const double t2=omp_get_wtime();
 #pragma omp parallel for num_threads(threads) schedule(static)
        for(int lane=0;lane<team;++lane){
-        const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];U bytes=0;
+        const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];U bytes=0;
         decode(writer,src,st.pages*PAGE,stop,[&](U rel){
          auto [rank,off]=pages.locate(st.base*PAGE+rel);auto w=v.word(rank);
          U pos=w.p+off,xlen=w.len-off,freq=v.after_head(rank)-rank;
@@ -774,7 +1003,7 @@ struct Route {
        U b2=0;for(int lane=0;lane<team;++lane){
         for(unsigned d=0;d<DIGITS;++d){const auto& z=lh[size_t(lane)][d];if(!z.d)continue;level_hist[d].d+=z.d;level_hist[d].rows+=z.rows;}
         b2+=lbytes[size_t(lane)];
-        const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];c.posting_read+=8*(src.fmt.low+src.used_high);
+        const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];c.posting_read+=8*(src.fmt.low+src.used_high);
        }
        c.bytes+=b2;
       }
@@ -822,7 +1051,7 @@ struct Route {
      look_max_children=std::max<U>(look_max_children,children.size());
      --c.buckets;c.buckets+=children.size();
      c.refine_steps+=children.size();
-     plans[li].next_gen=node.gen+1;
+     plans[li].next_gen=node_gen+1;
      if(children.size()==1){
       ++c.refine_unary;plans[li].kind=LPlan::Unary;plans[li].children=std::move(children);
      }else{
@@ -856,7 +1085,7 @@ struct Route {
      }
      for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
     }
-    U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_w,next_layouts,fixed,cap,bb,lb);
+    U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
     const double tsp=omp_get_wtime();
     Big reserve_big=0;
@@ -876,7 +1105,7 @@ struct Route {
     }
     need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
     c.space_seconds+=omp_get_wtime()-tsp;
-    record_rows_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
+    ws.record_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
     for(auto& sp:splits){
      const U n=sp.nchild;
      const U pb=n*U(sizeof(PostingEncoder<BUF>))+U(2)*sizeof(InBuf);
@@ -909,9 +1138,9 @@ struct Route {
      for(U qi=0;qi<count;++qi){
       const ParallelJob job=jobs[size_t(pos+qi)];
       LSplit& sp=splits[size_t(job.split)];
-      const Band& parent=wave[size_t(sp.node)].band;
+      const Band& parent=win_bands[size_t(sp.node-w0)];
       const unsigned previous=parent.width;
-      const Layout& src=wave_layouts[size_t(sp.node)*team+size_t(job.lane)];auto& st=stripe[job.lane];
+      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
       auto run=[&]<unsigned N>(){
        using E=PostingEncoder<N>;
        std::vector<E> enc(static_cast<size_t>(sp.nchild));
@@ -943,7 +1172,7 @@ struct Route {
      if(plans[li].kind!=LPlan::Split)continue;
      const U wi=w0+li;
      for(int lane=0;lane<team;++lane){
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];
       space.release(src.low_at,src.end(),wire);
      }
     }
@@ -951,153 +1180,85 @@ struct Route {
     c.space_seconds+=omp_get_wtime()-tsr;
     for(U li=0;li<win;++li){
      const U wi=w0+li;const LPlan& plan=plans[li];
-     const Layout* src=wave_layouts.data()+size_t(wi)*team;
-     if(plan.kind==LPlan::Keep){leaves.push_back(plan.band);leaf_layouts.insert(leaf_layouts.end(),src,src+team);continue;}
+     const Layout* src=win_layouts.data()+size_t(li)*size_t(team);
+     ws.begin_replace(wi);
+     if(plan.kind==LPlan::Keep){ws.collect_leaf(plan.band,src);ws.end_replace();continue;}
      if(plan.kind==LPlan::Unary){
       const Band& ch=plan.children[0];
-      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
-      else{next_w.push_back({ch,plan.next_gen});next_layouts.insert(next_layouts.end(),src,src+team);}
-      continue;
+      if(weight(ch.load)<=target)ws.collect_leaf(ch,src);
+      else ws.collect_heavy(ch,src,plan.next_gen);
+      ws.end_replace();continue;
      }
      const LSplit& sp=splits[size_t(plan.split)];
      for(U j=0;j<sp.nchild;++j){
       const Band& ch=plan.children[size_t(j)];const Layout* dsp=sp.dest.data()+size_t(j)*team;
-      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),dsp,dsp+team);}
-      else{next_w.push_back({ch,plan.next_gen});next_layouts.insert(next_layouts.end(),dsp,dsp+team);}
+      if(weight(ch.load)<=target)ws.collect_leaf(ch,dsp);
+      else ws.collect_heavy(ch,dsp,plan.next_gen);
      }
+     ws.end_replace();
     }
    }
-   wave.swap(next_w);wave_layouts.swap(next_layouts);
+   ws.swap_wave();
   }
-  const U nl=leaves.size();
-  auto complete_word=[&](const Band& b,U j){return key_word(text,n,b.prefix_at,j);};
-  auto band_order=[&](const Band& a,const Band& b)->int{
-   const U sa=a.width-local_width(a.width),sb=b.width-local_width(b.width);
-   const U common=std::min(sa,sb);
-   for(U j=0;j<common;j+=WORD_DIGITS){const U x=complete_word(a,j),y=complete_word(b,j);if(x!=y)return x<y?-1:1;}
-   if(sa==sb){
-    if(a.hi<=b.lo)return -1;if(b.hi<=a.lo)return 1;
-    if(a.lo!=b.lo)return a.lo<b.lo?-1:1;return a.hi<b.hi?-1:(a.hi>b.hi?1:0);
-   }
-   if(sa<sb){const U wb=complete_word(b,sa);if(a.hi<=wb)return -1;if(wb<a.lo)return 1;return a.lo<=wb?-1:1;}
-   const U wa=complete_word(a,sb);if(wa<b.lo)return -1;if(b.hi<=wa)return 1;return wa<=b.lo?-1:1;
-  };
-  std::vector<U> dest(static_cast<size_t>(nl));
-  for(U i=0;i<nl;++i)dest[size_t(i)]=i;
-  std::sort(dest.begin(),dest.end(),[&](U a,U b){const int c=band_order(leaves[size_t(a)],leaves[size_t(b)]);return c!=0?c<0:a<b;});
-  std::vector<U> pos(static_cast<size_t>(nl));
-  for(U k=0;k<nl;++k)pos[size_t(dest[size_t(k)])]=k;
-  std::vector<Layout> tmp(static_cast<size_t>(team));
-  for(U i=0;i<nl;++i)while(pos[size_t(i)]!=i){
-   const U j=pos[size_t(i)];
-   std::swap(leaves[size_t(i)],leaves[size_t(j)]);
-   std::copy(leaf_layouts.begin()+size_t(i)*team,leaf_layouts.begin()+size_t(i+1)*team,tmp.begin());
-   std::copy(leaf_layouts.begin()+size_t(j)*team,leaf_layouts.begin()+size_t(j+1)*team,leaf_layouts.begin()+size_t(i)*team);
-   std::copy(tmp.begin(),tmp.end(),leaf_layouts.begin()+size_t(j)*team);
-   std::swap(pos[size_t(i)],pos[size_t(j)]);
-  }
-  for(U i=1;i<nl;++i)if(band_order(leaves[size_t(i-1)],leaves[size_t(i)])>=0){
-   std::fprintf(stderr,"PFP_ROUTE_ORDER_BAD i=%" PRIu64 " prev_lo=%" PRIu64 " prev_w=%u lo=%" PRIu64 " w=%u leaves=%" PRIu64 "\n",i,leaves[size_t(i-1)].lo,leaves[size_t(i-1)].width,leaves[size_t(i)].lo,leaves[size_t(i)].width,nl);
-   rawview::refuse("parallel route lookahead leaf ordering");
-  }
-  {U dsum=0,rsum=0;for(const auto& b:leaves){dsum+=b.load.d;rsum+=b.load.rows;}need(dsum==v.stats.owned && rsum==n,"lookahead final leaf coverage");}
-  bands.swap(leaves);slices.swap(leaf_layouts);
+  const U nl=ws.finish("parallel route lookahead leaf ordering","lookahead final leaf coverage");
   need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
-  bands.shrink_to_fit();slices.shrink_to_fit();
-  std::sort(events.begin(),events.end(),[](const ParallelEvent&a,const ParallelEvent&b){
-   if(a.lo!=b.lo)return a.lo<b.lo;if(a.hi!=b.hi)return a.hi>b.hi;return a.note<b.note;});
-  for(const auto& e:events){
-   if(e.note)std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",e.w,e.word,e.lo,e.hi,e.bucket,e.target,e.equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
-   else std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",e.w,e.word,e.next_word,e.bucket,e.target,e.max_child,e.children);
-  }
+  ws.shrink();
+  ws.emit_events();
   std::fprintf(stderr,"PFP_ROUTE_LOOKAHEAD mode=first_divergence L=%" PRIu64 " generations=%" PRIu64 " bin_cap=%" PRIu64 " parents=%" PRIu64 " passes=%" PRIu64 " stops=%" PRIu64 " open_windows=%" PRIu64 " gen_fallbacks=%" PRIu64 " digit_fallbacks=%" PRIu64 " extra_decodes=%" PRIu64 " max_children=%" PRIu64 " look_bytes=%" PRIu64 "\n",
    L,G,bincap,look_parents,look_passes,look_stops,look_open,look_gen_fb,look_digit_fb,look_extra_dec,look_max_children,look_unit);
   std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=lookahead team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu window=%llu windows=%llu max_window=%llu extent_reserve_peak=%llu extent_credit=%llu splits=%llu jobs=%llu log_events=%zu fallback=0\n",
-   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,events.size());
-  return true;
+   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,(size_t)ws.event_count());
  }
- bool refine_parallel(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c){
-  if(!parallel_route_refine_enabled())return false;
-  int pool=int(team);
-  if(const char* s=std::getenv("PFP_ROUTE_POOL")){
-   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=pool value=%s team=%d\n",s,team);rawview::refuse("parallel route refine: invalid PFP_ROUTE_POOL");}
-   pool=int(std::min<U>(v,U(team)));
-  }
-  U configured_credit=0;bool credit_set=false;
-  if(const char* s=std::getenv("PFP_ROUTE_CREDIT")){
-   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=credit value=%s\n",s);rawview::refuse("parallel route refine: invalid PFP_ROUTE_CREDIT");}
-   configured_credit=v;credit_set=true;
-  }
-  if(resident.scratch>=0){
-   std::fprintf(stderr,"PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings wire=%" PRIu64 " limit=%" PRIu64 "\n",U(wire),U(resident.limit));
-   return false;
-  }
-  U configured_extent=0;bool extent_set=false;
-  if(const char* s=std::getenv("PFP_ROUTE_EXTENT_CREDIT")){
-   U v=0;if(!parallel_route_u(s,v)||!v){std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=extent_credit value=%s\n",s);rawview::refuse("parallel route refine: invalid PFP_ROUTE_EXTENT_CREDIT");}
-   configured_extent=v;extent_set=true;
-  }
-  U lookL=0,lookG=0,lookBins=0;
-  if(lookahead_env(lookL,lookG,lookBins))
-   return refine_lookahead(writer,target,by_slots,arrays,other_files,c,pool,configured_credit,credit_set,configured_extent,extent_set,lookL,lookG,lookBins);
+ template<class WS>
+ void refine_parallel_impl(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c,
+                           WS& ws,const ParallelControls& pc){
+  const int pool=pc.pool;
+  const U configured_credit=pc.credit;const bool credit_set=pc.credit_set;
+  const U configured_extent=pc.extent;const bool extent_set=pc.extent_set;
   auto weight=[&](Load z){return by_slots?z.d:z.rows;};
   PostingSpace space;
   c.peak_wire=std::max(c.peak_wire,wire);
-  std::vector<Band> leaves;std::vector<Layout> leaf_layouts;
-  std::vector<Band> wave_bands;std::vector<Layout> wave_layouts;
-  std::vector<ParallelEvent> events;
-  for(U i=0;i<bands.size();++i){
-   const Band& b=bands[i];const Layout* src=slices.data()+i*team;
-   if(weight(b.load)<=target){leaves.push_back(b);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
-   else{wave_bands.push_back(b);wave_layouts.insert(wave_layouts.end(),src,src+team);++c.refine_steps;++c.refine_parents;}
+  {
+   std::vector<Layout> rsrc(static_cast<size_t>(team));
+   for(U i=0;i<ws.root_count();++i){
+    Band b;ws.root_group(i,b,rsrc.data());
+    if(weight(b.load)<=target)ws.init_leaf(b,rsrc.data());
+    else{ws.init_heavy(b,rsrc.data(),0);++c.refine_steps;++c.refine_parents;}
+   }
   }
   const U hist_unit=U(team)*DIGITS*sizeof(Load);
-  auto measure=[&](const std::vector<ParallelPlan>& pl,const std::vector<ParallelSplit>& spv,
-                   const std::vector<Band>& next_l,const std::vector<Layout>& next_layouts,
-                   U& fixed_out,U& credit_out,U& band_bytes_out,U& layout_bytes_out){
-   Big bb=Big(bands.capacity()+leaves.capacity()+wave_bands.capacity()+next_l.capacity())*sizeof(Band);
-   for(const auto& p:pl)bb+=Big(p.children.capacity())*sizeof(Band);
-   Big lb=Big(slices.capacity()+leaf_layouts.capacity()+wave_layouts.capacity()+next_layouts.capacity())*sizeof(Layout);
-   for(const auto& sp:spv)lb+=Big(sp.dest.capacity())*sizeof(Layout);
-   band_bytes_out=narrow(bb);layout_bytes_out=narrow(lb);
-   const U map_bytes=U(space.free.size())*64;
-   Big fixed=Big(route_base(pages.count))+bb+lb+map_bytes;
-   need(fixed<=Big(UINT64_MAX),"parallel route refine: fixed floor overflow");
-   fixed_out=U(fixed);
-   U cap=fixed_out<arrays?arrays-fixed_out:0;
-   if(credit_set)cap=std::min(cap,configured_credit);
-   credit_out=cap;
-  };
   U wave_no=0,max_wave=0,peak_credit=0,jobs_total=0,splits_total=0,credit_budget_min=UINT64_MAX,credit_seen=0;
   U windows_total=0,max_window=0,extent_reserve_peak=0;
-  while(!wave_bands.empty()){
-   ++wave_no;const U nw=wave_bands.size();max_wave=std::max(max_wave,nw);
-   std::vector<Band> next_bands;std::vector<Layout> next_layouts;
+  std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
+  while(ws.wave_size()){
+   ++wave_no;const U nw=ws.wave_size();max_wave=std::max(max_wave,nw);
    for(U w0=0;w0<nw;w0+=PARALLEL_ROUTE_WINDOW){
     const U w1=std::min(nw,w0+PARALLEL_ROUTE_WINDOW),win=w1-w0;
     ++windows_total;max_window=std::max(max_window,win);
+    ws.load_window(w0,win,win_bands,win_layouts,win_gen);
+    const U win_bytes=narrow(Big(win_bands.capacity())*sizeof(Band)+Big(win_layouts.capacity())*sizeof(Layout)+Big(win_gen.capacity())*sizeof(U));
     std::vector<ParallelPlan> plans(static_cast<size_t>(win));
     std::vector<ParallelSplit> splits;
     std::vector<char> is_keep(static_cast<size_t>(win),0);
     for(U li=0;li<win;++li){
      const U wi=w0+li;
-     const Band parent=wave_bands[size_t(wi)];const unsigned previous=parent.width;
+     const Band parent=win_bands[size_t(li)];const unsigned previous=parent.width;
      need(parent.hi-parent.lo==unit(local_width(previous)),"over-target range is not one radix prefix");
      if(parent.depth<previous || previous==UINT_MAX){
       bool equal=parent.depth<previous;
       if(!equal)for(int lane=0;lane<team && equal;++lane){
-       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];auto& s=stripe[lane];
+       const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];auto& s=stripe[lane];
        decode(writer,src,s.pages*PAGE,stop,[&](U rel){auto [r,off]=pages.locate(s.base*PAGE+rel);if(v.word(r).len-off>previous)equal=false;});
       }
       ParallelEvent e{};e.note=true;e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.bucket=weight(parent.load);e.target=target;e.equal=equal;
-      events.push_back(e);
+      ws.event_push(e);
       ++c.refine_keep;c.max_bucket=std::max(c.max_bucket,weight(parent.load));
       plans[size_t(li)].kind=ParallelPlan::Keep;plans[size_t(li)].band=parent;is_keep[size_t(li)]=1;
      }
     }
     U at=0;
     while(at<win){
-     U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_bands,next_layouts,fixed,cap,bb,lb);
+     U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
      credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
      bool pending=false;for(U li=at;li<win;++li)if(!is_keep[size_t(li)]){pending=true;break;}
      if(!pending)break;
@@ -1123,9 +1284,9 @@ struct Route {
      for(U t=0;t<pairs;++t){
       const U ci=t%ncls;const int lane=int(t/ncls);
       const U li=cls[size_t(ci)],wi=w0+li;
-      const Band& parent=wave_bands[size_t(wi)];
+      const Band& parent=win_bands[size_t(li)];
       const unsigned previous=parent.width,width=previous+1,local=local_width(width);
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];
       auto& st=stripe[lane];
       auto& h=hist[size_t(ci)*team+size_t(lane)];
       U bytes=0,wit=UINT64_MAX;
@@ -1141,14 +1302,14 @@ struct Route {
      }
      c.seconds+=omp_get_wtime()-tcls;
      for(U ci=0;ci<ncls;++ci){
-      const U li=cls[size_t(ci)],wi=w0+li;const Band parent=wave_bands[size_t(wi)];
+      const U li=cls[size_t(ci)],wi=w0+li;const Band parent=win_bands[size_t(li)];
       const unsigned previous=parent.width,width=previous+1,local=local_width(width);
       U bytes_sum=0,wit=UINT64_MAX;
       for(int lane=0;lane<team;++lane){
        const size_t idx=size_t(ci)*team+size_t(lane);
        bytes_sum+=lbytes[idx];
        if(local==1)wit=std::min(wit,lwit[idx]);
-       const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+       const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];
        c.posting_read+=8*(src.fmt.low+src.used_high);
       }
       c.bytes+=bytes_sum;c.visits+=parent.load.d;c.width=std::max(c.width,width);
@@ -1171,7 +1332,7 @@ struct Route {
       if(local==1){
        c.multiword_buckets+=previous==WORD_DIGITS;
        ParallelEvent e{};e.lo=parent.lo;e.hi=parent.hi;e.w=previous;e.word=word_number(previous);e.next_word=word_number(width);e.bucket=weight(parent.load);e.target=target;e.max_child=max_child;e.children=children.size();
-       events.push_back(e);
+       ws.event_push(e);
       }
       c.refine_steps+=children.size();
       if(children.size()==1){
@@ -1195,7 +1356,7 @@ struct Route {
       for(const auto& ch:plans[size_t(li)].children)if(weight(ch.load)>target)++c.refine_parents;
      }
     }
-    U fixed=0,cap=0,bb=0,lb=0;measure(plans,splits,next_bands,next_layouts,fixed,cap,bb,lb);
+    U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
     const double tsp=omp_get_wtime();
     Big reserve_big=0;
@@ -1216,7 +1377,7 @@ struct Route {
     }
     need(!ftruncate(writer,off_t(wire)),"extend refined posting payload");
     c.space_seconds+=omp_get_wtime()-tsp;
-    record_rows_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
+    ws.record_floor(bb,lb,hist_unit,U(space.free.size())*64,arrays);
     for(auto& sp:splits){
      const U n=sp.nchild;
      const U pb=n*U(sizeof(PostingEncoder<BUF>))+U(2)*sizeof(InBuf);
@@ -1250,9 +1411,9 @@ struct Route {
      for(U qi=0;qi<count;++qi){
       const ParallelJob job=jobs[size_t(pos+qi)];
       ParallelSplit& sp=splits[size_t(job.split)];
-      const Band& parent=wave_bands[size_t(sp.node)];
+      const Band& parent=win_bands[size_t(sp.node-w0)];
       const unsigned previous=parent.width;
-      const Layout& src=wave_layouts[size_t(sp.node)*team+size_t(job.lane)];
+      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];
       auto& st=stripe[job.lane];
       auto run=[&]<unsigned N>(){
        using E=PostingEncoder<N>;
@@ -1278,7 +1439,7 @@ struct Route {
      if(plans[size_t(li)].kind!=ParallelPlan::Split)continue;
      const U wi=w0+li;
      for(int lane=0;lane<team;++lane){
-      const Layout& src=wave_layouts[size_t(wi)*team+size_t(lane)];
+      const Layout& src=win_layouts[size_t(li)*size_t(team)+size_t(lane)];
       space.release(src.low_at,src.end(),wire);
      }
     }
@@ -1287,73 +1448,61 @@ struct Route {
     for(U li=0;li<win;++li){
      const U wi=w0+li;
      const ParallelPlan& plan=plans[size_t(li)];
-     const Layout* src=wave_layouts.data()+size_t(wi)*team;
+     const Layout* src=win_layouts.data()+size_t(li)*size_t(team);
+     ws.begin_replace(wi);
      if(plan.kind==ParallelPlan::Keep){
-      leaves.push_back(plan.band);leaf_layouts.insert(leaf_layouts.end(),src,src+team);continue;
+      ws.collect_leaf(plan.band,src);ws.end_replace();continue;
      }
      if(plan.kind==ParallelPlan::Unary){
       const Band& ch=plan.children[0];
-      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),src,src+team);}
-      else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),src,src+team);}
-      continue;
+      if(weight(ch.load)<=target)ws.collect_leaf(ch,src);
+      else ws.collect_heavy(ch,src,0);
+      ws.end_replace();continue;
      }
      const ParallelSplit& sp=splits[size_t(plan.split)];
      for(U j=0;j<sp.nchild;++j){
       const Band& ch=plan.children[size_t(j)];
       const Layout* dsp=sp.dest.data()+size_t(j)*team;
-      if(weight(ch.load)<=target){leaves.push_back(ch);leaf_layouts.insert(leaf_layouts.end(),dsp,dsp+team);}
-      else{next_bands.push_back(ch);next_layouts.insert(next_layouts.end(),dsp,dsp+team);}
+      if(weight(ch.load)<=target)ws.collect_leaf(ch,dsp);
+      else ws.collect_heavy(ch,dsp,0);
      }
+     ws.end_replace();
     }
    }
-   wave_bands.swap(next_bands);wave_layouts.swap(next_layouts);
+   ws.swap_wave();
   }
-  const U nl=leaves.size();
-  // Lexical band order comes from the full finite-key prefix tuple, not lo
-  // alone: a new word resets lo to that word's coordinate and the preceding
-  // complete words live at prefix_at.
-  auto complete_word=[&](const Band& b,U j){return key_word(text,n,b.prefix_at,j);};
-  auto band_order=[&](const Band& a,const Band& b)->int{
-   const U sa=a.width-local_width(a.width),sb=b.width-local_width(b.width);
-   const U common=std::min(sa,sb);
-   for(U j=0;j<common;j+=WORD_DIGITS){const U x=complete_word(a,j),y=complete_word(b,j);if(x!=y)return x<y?-1:1;}
-   if(sa==sb){
-    if(a.hi<=b.lo)return -1;if(b.hi<=a.lo)return 1;
-    if(a.lo!=b.lo)return a.lo<b.lo?-1:1;return a.hi<b.hi?-1:(a.hi>b.hi?1:0);
-   }
-   if(sa<sb){const U wb=complete_word(b,sa);if(a.hi<=wb)return -1;if(wb<a.lo)return 1;return a.lo<=wb?-1:1;}
-   const U wa=complete_word(a,sb);if(wa<b.lo)return -1;if(b.hi<=wa)return 1;return wa<=b.lo?-1:1;
-  };
-  std::vector<U> dest(static_cast<size_t>(nl));
-  for(U i=0;i<nl;++i)dest[size_t(i)]=i;
-  std::sort(dest.begin(),dest.end(),[&](U a,U b){const int c=band_order(leaves[size_t(a)],leaves[size_t(b)]);return c!=0?c<0:a<b;});
-  std::vector<U> pos(static_cast<size_t>(nl));
-  for(U k=0;k<nl;++k)pos[size_t(dest[size_t(k)])]=k;
-  std::vector<Layout> tmp(static_cast<size_t>(team));
-  for(U i=0;i<nl;++i)while(pos[size_t(i)]!=i){
-   const U j=pos[size_t(i)];
-   std::swap(leaves[size_t(i)],leaves[size_t(j)]);
-   std::copy(leaf_layouts.begin()+size_t(i)*team,leaf_layouts.begin()+size_t(i+1)*team,tmp.begin());
-   std::copy(leaf_layouts.begin()+size_t(j)*team,leaf_layouts.begin()+size_t(j+1)*team,leaf_layouts.begin()+size_t(i)*team);
-   std::copy(tmp.begin(),tmp.end(),leaf_layouts.begin()+size_t(j)*team);
-   std::swap(pos[size_t(i)],pos[size_t(j)]);
-  }
-  for(U i=1;i<nl;++i)if(band_order(leaves[size_t(i-1)],leaves[size_t(i)])>=0){
-   std::fprintf(stderr,"PFP_ROUTE_ORDER_BAD i=%" PRIu64 " prev_lo=%" PRIu64 " prev_w=%u lo=%" PRIu64 " w=%u leaves=%" PRIu64 "\n",
-    i,leaves[size_t(i-1)].lo,leaves[size_t(i-1)].width,leaves[size_t(i)].lo,leaves[size_t(i)].width,nl);
-   rawview::refuse("parallel route leaf ordering");
-  }
-  bands.swap(leaves);slices.swap(leaf_layouts);
+  const U nl=ws.finish("parallel route leaf ordering",nullptr);
   need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
-  bands.shrink_to_fit();slices.shrink_to_fit();
-  std::sort(events.begin(),events.end(),[](const ParallelEvent&a,const ParallelEvent&b){
-   if(a.lo!=b.lo)return a.lo<b.lo;if(a.hi!=b.hi)return a.hi>b.hi;return a.note<b.note;});
-  for(const auto& e:events){
-   if(e.note)std::fprintf(stderr,"PFP_RADIX_NOTE w=%u word=%u lo=%" PRIu64 " hi=%" PRIu64 " bucket=%" PRIu64 " target=%" PRIu64 " action=keep_whole reason=%s\n",e.w,e.word,e.lo,e.hi,e.bucket,e.target,e.equal?"identical_complete_finite_keys resolution=successor_rank":"representation_limit unexamined_digits=1 limit=journal_unsigned_depth");
-   else std::fprintf(stderr,"PFP_RADIX_EXTEND w=%u word=%u next_word=%u bucket=%" PRIu64 " target=%" PRIu64 " max_child=%" PRIu64 " child_ranges=%zu\n",e.w,e.word,e.next_word,e.bucket,e.target,e.max_child,e.children);
+  ws.shrink();
+  ws.emit_events();
+  std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=wave team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu window=%llu windows=%llu max_window=%llu extent_reserve_peak=%llu extent_credit=%llu splits=%llu jobs=%llu log_events=%llu fallback=0\n",
+   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,(unsigned long long)ws.event_count());
+  (void)nl;
+ }
+ bool refine_parallel(int& writer,U target,bool by_slots,U arrays,U other_files,Census& c){
+  ParallelControls pc{};
+  if(!parallel_route_controls(pc))return false;
+  if(pc.lookahead){
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+   if(construction && construction->wave_mode()){
+    PagedWaveBackend ws(*this,*construction,team);
+    refine_lookahead_impl(writer,target,by_slots,arrays,other_files,c,ws,pc);
+    return true;
+   }
+#endif
+   FlatPipelineBackend<WaveNode> ws(*this,team);
+   refine_lookahead_impl(writer,target,by_slots,arrays,other_files,c,ws,pc);
+   return true;
   }
-  std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=wave team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu window=%llu windows=%llu max_window=%llu extent_reserve_peak=%llu extent_credit=%llu splits=%llu jobs=%llu log_events=%zu fallback=0\n",
-   team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,events.size());
+#ifdef PFP_PAGED_ROUTE_DIRECTORY
+  if(construction && construction->wave_mode()){
+   PagedWaveBackend ws(*this,*construction,team);
+   refine_parallel_impl(writer,target,by_slots,arrays,other_files,c,ws,pc);
+   return true;
+  }
+#endif
+  FlatPipelineBackend<Band> ws(*this,team);
+  refine_parallel_impl(writer,target,by_slots,arrays,other_files,c,ws,pc);
   return true;
  }
 #endif
@@ -1522,12 +1671,18 @@ struct Route {
   double tref=omp_get_wtime();
   bool used_construction=false;
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
-  if(disjoint && paged::paged_route_directory_enabled()
+  if(disjoint && paged::paged_route_directory_enabled()){
 #ifdef PFP_PARALLEL_ROUTE_REFINE
-      && !parallel_route_refine_enabled()
+   ParallelControls pc{};
+   const bool parallel_wave=parallel_route_controls(pc);
+#else
+   const bool parallel_wave=false;
 #endif
-  ){
-   const paged::ConstructionConfig ccfg=paged::construction_config();
+   paged::ConstructionConfig ccfg=paged::construction_config();
+   ccfg.wave_mode=parallel_wave;
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+   ccfg.max_children=parallel_wave?(pc.lookahead?pc.lookBins:U(DIGITS)):U(DIGITS);
+#endif
    std::string cdir=payload;
    const auto cslash=cdir.rfind('/');
    const std::string cprefix=cslash==std::string::npos?std::string():(cslash?cdir.substr(0,cslash+1):std::string("/"));
@@ -1535,6 +1690,17 @@ struct Route {
    construction=paged::PagedConstructionRoute::create_scratch(ctmpl.c_str(),bands,slices,U(team),ccfg);
    const U cwin=construction->window_credit_bytes(),cwork=construction->work_credit_bytes();
    std::vector<Band>().swap(bands);std::vector<Layout>().swap(slices);
+#ifdef PFP_PARALLEL_ROUTE_REFINE
+   if(parallel_wave){
+    if(pc.lookahead){
+     PagedWaveBackend ws(*this,*construction,team);
+     refine_lookahead_impl(writer,target,disjoint,arrays,other_files,census,ws,pc);
+    }else{
+     PagedWaveBackend ws(*this,*construction,team);
+     refine_parallel_impl(writer,target,disjoint,arrays,other_files,census,ws,pc);
+    }
+   }else
+#endif
    refine_paged(writer,target,disjoint,arrays,other_files,census,*construction,cwin,cwork);
    used_construction=true;
   }

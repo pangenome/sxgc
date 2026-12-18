@@ -1,0 +1,196 @@
+{
+  "arms": {
+    "gate-off": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "capacity": {
+        "slots": "19426718",
+        "slot_bytes": "24",
+        "arena_bytes": "932482464",
+        "marks_window_bytes": "402632",
+        "margin_bytes": "8388608",
+        "budget_bytes": "1073741792",
+        "posting_ram": "113549312",
+        "posting_extent": "113548840",
+        "grant": "1073741824",
+        "workers": "16"
+      },
+      "floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20509260",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "6576",
+        "layouts": "175360",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824"
+      },
+      "budget": {
+        "phase": "prepare",
+        "slots": "19426718",
+        "arena_bytes": "932482464",
+        "marks_window_bytes": "6442112",
+        "fixed_bytes": "12119456",
+        "margin_bytes": "8388608",
+        "tile_bytes": "759840",
+        "total_bytes": "1073741792",
+        "grant": "1073741824",
+        "team": "16"
+      }
+    },
+    "gate-on": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "capacity": {
+        "slots": "19418993",
+        "slot_bytes": "24",
+        "arena_bytes": "932111664",
+        "marks_window_bytes": "402632",
+        "margin_bytes": "8388608",
+        "budget_bytes": "1073741788",
+        "posting_ram": "113549312",
+        "posting_extent": "113548840",
+        "grant": "1073741824",
+        "workers": "16"
+      },
+      "floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20880356",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "258048",
+        "shared_plan_cache_bytes": "294912",
+        "shared_plan_tail_bytes": "72"
+      },
+      "budget": {
+        "phase": "prepare",
+        "slots": "19418993",
+        "arena_bytes": "932111664",
+        "marks_window_bytes": "6442112",
+        "fixed_bytes": "12490552",
+        "margin_bytes": "8388608",
+        "tile_bytes": "759540",
+        "total_bytes": "1073741788",
+        "grant": "1073741824",
+        "team": "16"
+      },
+      "credits": 553032
+    },
+    "bounded-gain": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "capacity": {
+        "slots": "19428712",
+        "slot_bytes": "24",
+        "arena_bytes": "932578176",
+        "marks_window_bytes": "402632",
+        "margin_bytes": "8388608",
+        "budget_bytes": "1073741788",
+        "posting_ram": "113549312",
+        "posting_extent": "113548840",
+        "grant": "1073741824",
+        "workers": "16"
+      },
+      "floor": {
+        "phase": "emit",
+        "anonymous_bytes": "20413484",
+        "view_controls": "5104",
+        "stripes": "896",
+        "bands": "0",
+        "layouts": "0",
+        "planner": "2359296",
+        "pipes": "1183616",
+        "radix": "8388608",
+        "marks_window": "128",
+        "margin": "8388608",
+        "minimum_slots": "48",
+        "tile_controls": "1020",
+        "grant": "1073741824",
+        "bounded_capacity": "1",
+        "directory_window_bytes": "86016",
+        "shared_plan_cache_bytes": "72",
+        "shared_plan_tail_bytes": "72"
+      },
+      "budget": {
+        "phase": "prepare",
+        "slots": "19428712",
+        "arena_bytes": "932578176",
+        "marks_window_bytes": "6442112",
+        "fixed_bytes": "12023680",
+        "margin_bytes": "8388608",
+        "tile_bytes": "759900",
+        "total_bytes": "1073741788",
+        "grant": "1073741824",
+        "team": "16"
+      },
+      "credits": 86160
+    },
+    "refuse-over-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit term=directory_window over_credit=1 declared=688129 bounded=688128"
+    },
+    "refuse-under-credit": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit required=688128 budget=688127 page_bytes=86016 pages=8"
+    },
+    "refuse-pages-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=pages value=abc max=64"
+    },
+    "refuse-plan-cache-invalid": {
+      "rc": 1,
+      "refusal": "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control control=plan_cache value=16385 max=16384"
+    },
+    "default-compile-gate": {
+      "plan_sha": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2"
+    }
+  },
+  "checks": [
+    {
+      "check": "gate-off-flat",
+      "ok": true
+    },
+    {
+      "check": "gate-on-bounded",
+      "ok": true
+    },
+    {
+      "check": "bounded-gain-slots",
+      "ok": true
+    },
+    {
+      "check": "refuse-over-credit",
+      "ok": true
+    },
+    {
+      "check": "refuse-under-credit",
+      "ok": true
+    },
+    {
+      "check": "refuse-pages-invalid",
+      "ok": true
+    },
+    {
+      "check": "refuse-plan-cache-invalid",
+      "ok": true
+    },
+    {
+      "check": "compile-gate-off",
+      "ok": true
+    }
+  ]
+}
