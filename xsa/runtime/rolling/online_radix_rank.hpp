@@ -63,6 +63,9 @@ using Big = unsigned __int128;
 inline void need(bool ok, const char* kind, const char* detail = "") {
     if (!ok) refuse(kind, detail);
 }
+inline void need(bool ok, const char* kind, const std::string& detail) {
+    if (!ok) refuse(kind, detail.c_str());
+}
 inline double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -1810,5 +1813,1388 @@ inline rankcache::BuildStats write_rank_cache59(const std::string& path, U n, U 
     }
     return bs;
 }
+
+// ---- W61 streamed shared occurrence-rank store writer ----------------------
+//
+// The W59 rank closure materialises vector<Record>, vector<Group> and a 4-byte
+// rank->slot array before the W52 builder writes XSRKMC01 pages.  This writer
+// consumes the same sequential streams but routes needed ranks through bounded
+// rank-chunk temp buckets, then emits canonical XSRKMC01 record/group pages in
+// rank/group order while holding only one bounded leaf window, bounded raw
+// page cache and bounded page/group buffers.  It produces byte-identical files
+// to the W35/W52/W59 oracle at fixture, 100 MB and 1 GB.
+
+struct StreamWriteConfig61 {
+    U leaf_span_target = U(1) << 18;      // ranks per leaf window
+    U bucket_fanout = 256;                // max buckets per routing level
+    U bucket_buffer_bytes = 32 * 1024;    // buffered bytes per bucket writer
+    U bucket_credit_bytes = 16 * 1024 * 1024;
+    U leaf_credit_bytes = 32 * 1024 * 1024;
+    U group_tree_credit_bytes = 64 * 1024 * 1024;
+    U raw_page_bytes = 4096;
+    U raw_credit_bytes = 64 * 1024 * 1024;
+    U bitmap_credit_bytes = 512 * 1024 * 1024;
+    U temp_cap_bytes = 0;                 // 0 = uncapped lab temp
+    U max_bytes = 0;                      // 0 = uncapped output
+    std::string temp_dir;
+};
+
+struct StreamWriteStats61 {
+    U selected_ranks = 0, base_ranks = 0, extra_only_ranks = 0, need_ranks = 0;
+    U records = 0, groups = 0, rmq_values = 0;
+    U passes = 2, events = 0, stream_bytes = 0;
+    U raw_lce_calls = 0, raw_lce_bytes = 0;
+    U field_bytes = 0, record_bytes = 0;
+    U w52_record_bytes = 0, min_record_bytes = 0;
+    U w52_group_bytes = 0, min_group_bytes = 0, rmq_bytes = 0;
+    U record_pages = 0, group_pages = 0, total_pages = 0;
+    U group_payload_bytes = 0, file_bytes = 0, digest = 0;
+    U index_stride = 0, index_field_bytes = 0;
+    U record_index_entries = 0, group_index_entries = 0, index_bytes = 0;
+    U bitmap_bytes = 0, bitmap_credit_bytes = 0;
+    U root_buckets = 0, bucket_fanout = 0, bucket_buffer_bytes = 0;
+    U bucket_buffer_total_bytes = 0, bucket_peak_buffer_bytes = 0;
+    U bucket_credit_bytes = 0;
+    U leaf_span_target = 0, leaf_windows = 0, leaf_max_span = 0;
+    U leaf_peak_bytes = 0, leaf_credit_bytes = 0;
+    U group_tree_peak_bytes = 0, group_tree_credit_bytes = 0;
+    U raw_page_bytes = 0, raw_page_loads = 0, raw_page_load_bytes = 0;
+    U raw_page_hits = 0, raw_cache_credit_bytes = 0;
+    U temp_files_created = 0, temp_bytes_written = 0, temp_bytes_read = 0;
+    U temp_peak_bytes = 0, temp_cap_bytes = 0;
+    U finalize_read_bytes = 0, finalize_verified_pages = 0;
+    U record_pages_written = 0, group_pages_written = 0;
+    double geometry_s = 0, pass1_s = 0, pass2_s = 0, emit_s = 0, finalize_s = 0;
+};
+
+struct TypeMeta61 {
+    U id = 0, head = 0, freq = 0;
+};
+
+// Sequential type metadata cursor in lexical type-id / head order.  For the
+// shared full union it reads only vocab offsets and phrases.ref (no payload),
+// so the caller never materialises the union type list; for a single band it
+// streams the XSBANDS2 selection file directly.
+class TypeCursor61 {
+public:
+    TypeCursor61() = default;
+    TypeCursor61(const TypeCursor61&) = delete;
+    ~TypeCursor61() { close_columns(); }
+
+    void open_columns(const std::string& cols, U n, U m, U k, U terminal_type) {
+        close_columns();
+        columns_ = true;
+        n_ = n; m_ = m; k_ = k; terminal_type_ = terminal_type;
+        t_ = 0; slot_ = 0;
+        int vfd = ::open((cols + "/vocab").c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        need(vfd >= 0, "columns_vocab_hostile", "open failed");
+        int rfd = ::open((cols + "/phrases.ref").c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        need(rfd >= 0, "columns_refs_hostile", "open failed");
+        vfd_ = vfd;
+        rfd_ = rfd;
+        struct stat vs {}, rs {};
+        need(::fstat(vfd, &vs) == 0 && S_ISREG(vs.st_mode), "columns_vocab_stat");
+        need(::fstat(rfd, &rs) == 0 && S_ISREG(rs.st_mode), "columns_refs_stat");
+        vocab_bytes_ = U(vs.st_size);
+        const U refs_bytes = U(rs.st_size);
+        need(refs_bytes == 24 * k_, "columns_refs_geometry", "streamed type source");
+        need(vocab_bytes_ >= 8 * (k_ + 1), "columns_vocab_geometry");
+        U vox0 = 0, voxk = 0;
+        pread_exact(vfd, &vox0, 8, 0, "columns_vox0");
+        pread_exact(vfd, &voxk, 8, 8 * k_, "columns_voxk");
+        need(vox0 == 8 * (k_ + 1) && voxk == vocab_bytes_, "columns_vocab_extent");
+        vox0_ = vox0;
+        payload_pos_ = vox0;
+        refs_r_.begin(rfd, 0, refs_bytes);
+        vox_r_.begin(vfd, 0, 8 * (k_ + 1));
+        vfd_ = -1;
+        rfd_ = -1; // SeqReader owns both descriptors now
+        U cur = 0, nxt = 0;
+        vox_r_.read(&cur, 8, "columns_vox_stream");
+        vox_r_.read(&nxt, 8, "columns_vox_stream");
+        vox_cur_ = cur; vox_next_ = nxt;
+        open_ = true;
+    }
+
+    void open_selection(const std::string& path, U n, U m, U k, U terminal_type) {
+        close_columns();
+        columns_ = false;
+        sel_.open(path);
+        const SelectionHeader59& h = sel_.header();
+        need(h.n == n && h.m == m && h.k == k && h.terminal_type == terminal_type,
+             "rank_stream_selection_geometry");
+        open_ = true;
+    }
+
+    bool next(TypeMeta61& out) {
+        need(open_, "type_cursor_closed");
+        if (!columns_) {
+            TypeSel59 t;
+            if (!sel_.next(t)) return false;
+            out = TypeMeta61{t.id, t.head, t.freq};
+            ++t_;
+            return true;
+        }
+        if (t_ >= k_) return false;
+        U rec[3] = {0, 0, 0};
+        refs_r_.read(rec, 24, "columns_refs_stream");
+        need(vox_cur_ == payload_pos_, "columns_vocab_contiguity");
+        need(vox_next_ >= vox_cur_, "columns_vocab_order");
+        const U plen = vox_next_ - vox_cur_;
+        const U p = rec[0], width_ref = rec[1], freq = rec[2];
+        const bool terminal = (t_ == terminal_type_);
+        need(plen >= 1, "columns_payload_empty");
+        need(plen == width_ref + (terminal ? 0 : 8), "columns_payload_overlap");
+        need(width_ref > 0 && width_ref <= 0xffffffffull, "columns_width_extent");
+        need(p < n_ && width_ref <= n_ - p, "columns_ref_extent");
+        need(freq > 0 && freq <= m_ - slot_, "columns_freq_extent");
+        out = TypeMeta61{t_, slot_ + 1, freq};
+        slot_ += freq;
+        payload_pos_ += plen;
+        vox_cur_ = vox_next_;
+        ++t_;
+        if (t_ < k_) vox_r_.read(&vox_next_, 8, "columns_vox_stream");
+        return true;
+    }
+
+    void finish() {
+        need(open_, "type_cursor_closed");
+        if (columns_) {
+            need(t_ == k_ && slot_ == m_ && payload_pos_ == vocab_bytes_,
+                 "columns_type_stream_total");
+            need(refs_r_.remaining() == 0 && vox_r_.remaining() == 0,
+                 "columns_type_stream_extent");
+            need(payload_pos_ == vocab_bytes_, "columns_payload_total");
+        } else {
+            sel_.finish();
+        }
+        close_columns();
+        open_ = false;
+    }
+private:
+    void close_columns() {
+        if (vfd_ >= 0) { ::close(vfd_); vfd_ = -1; }
+        if (rfd_ >= 0) { ::close(rfd_); rfd_ = -1; }
+    }
+    bool columns_ = false, open_ = false;
+    int vfd_ = -1, rfd_ = -1;
+    U n_ = 0, m_ = 0, k_ = 0, terminal_type_ = 0;
+    U vocab_bytes_ = 0, vox0_ = 0, payload_pos_ = 0;
+    U vox_cur_ = 0, vox_next_ = 0;
+    U slot_ = 0, t_ = 0;
+    SeqReader refs_r_, vox_r_;
+    SelectionCursor59 sel_;
+};
+
+struct ColumnsGeometry61 {
+    U n = 0, m = 0, k = 0, terminal_type = 0, terminal_width = 0;
+};
+
+// Derive (n, m, k, terminal_type) from vocab headers and phrases.ref without
+// reading vocab payloads; one sequential metadata pass.
+inline ColumnsGeometry61 detect_columns_geometry61(const std::string& cols, U n) {
+    int vfd = ::open((cols + "/vocab").c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    need(vfd >= 0, "columns_vocab_hostile", "open failed");
+    int rfd = ::open((cols + "/phrases.ref").c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    need(rfd >= 0, "columns_refs_hostile", "open failed");
+    struct stat vs {}, rs {};
+    need(::fstat(vfd, &vs) == 0 && S_ISREG(vs.st_mode), "columns_vocab_stat");
+    need(::fstat(rfd, &rs) == 0 && S_ISREG(rs.st_mode), "columns_refs_stat");
+    const U vocab_bytes = U(vs.st_size), refs_bytes = U(rs.st_size);
+    need(refs_bytes > 0 && refs_bytes % 24 == 0, "columns_refs_geometry");
+    const U k = refs_bytes / 24;
+    need(vocab_bytes >= 8 * (k + 1), "columns_vocab_geometry");
+    U vox0 = 0, voxk = 0;
+    pread_exact(vfd, &vox0, 8, 0, "columns_vox0");
+    pread_exact(vfd, &voxk, 8, 8 * k, "columns_voxk");
+    need(vox0 == 8 * (k + 1) && voxk == vocab_bytes, "columns_vocab_extent");
+    SeqReader rec_r, vox_r;
+    rec_r.begin(rfd, 0, refs_bytes);
+    vox_r.begin(vfd, 0, 8 * (k + 1));
+    U cur = 0, nxt = 0;
+    vox_r.read(&cur, 8, "columns_vox_stream");
+    vox_r.read(&nxt, 8, "columns_vox_stream");
+    ColumnsGeometry61 g;
+    g.n = n; g.k = k;
+    U slot = 0, payload_pos = vox0;
+    bool have_terminal = false;
+    Big owned = 0;
+    for (U t = 0; t < k; ++t) {
+        U rec[3] = {0, 0, 0};
+        rec_r.read(rec, 24, "columns_refs_stream");
+        need(cur == payload_pos, "columns_vocab_contiguity");
+        need(nxt >= cur, "columns_vocab_order");
+        const U plen = nxt - cur;
+        const U p = rec[0], width = rec[1], freq = rec[2];
+        need(p < n && width > 0 && width <= n - p, "columns_ref_extent");
+        need(freq > 0 && freq <= n, "columns_freq_extent");
+        const bool last = (width == n - p);
+        if (last) {
+            need(!have_terminal && freq == 1, "columns_nonunique_terminal");
+            have_terminal = true;
+            g.terminal_type = t;
+            g.terminal_width = width;
+        }
+        need(plen >= 1, "columns_payload_empty");
+        need(plen == width + (last ? 0 : 8), "columns_payload_overlap");
+        owned += Big(width) * Big(freq);
+        payload_pos += plen;
+        slot += freq;
+        cur = nxt;
+        if (t + 1 < k) vox_r.read(&nxt, 8, "columns_vox_stream");
+    }
+    need(have_terminal, "columns_terminal_missing");
+    need(payload_pos == vocab_bytes && owned == Big(n), "columns_dictionary_totals");
+    need(rec_r.remaining() == 0 && vox_r.remaining() == 0, "columns_type_stream_extent");
+    g.m = slot;
+    return g;
+}
+
+// Bounded raw page cache used for exact PLCP LCE queries.  One 4 KiB page
+// cache with a configurable byte credit; clock eviction.  Records and page
+// state never hold an input-sized mapping.
+class RawPageCache61 {
+public:
+    RawPageCache61() = default;
+    RawPageCache61(const RawPageCache61&) = delete;
+    ~RawPageCache61() { if (fd_ >= 0) ::close(fd_); }
+
+    void open(const std::string& path, U n, U page_bytes, U credit_bytes,
+              StreamWriteStats61& st) {
+        need(page_bytes >= 8 && (page_bytes & (page_bytes - 1)) == 0,
+             "invalid_control", "raw_page_bytes");
+        need(credit_bytes >= page_bytes, "raw_cache_credit", "credit below one page");
+        fd_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        need(fd_ >= 0, "raw_hostile", path.c_str());
+        struct stat stt {};
+        need(::fstat(fd_, &stt) == 0 && S_ISREG(stt.st_mode) && U(stt.st_size) == n,
+             "rank_raw_extent");
+        n_ = n;
+        page_bytes_ = page_bytes;
+        max_pages_ = credit_bytes / page_bytes;
+        need(max_pages_ >= 1, "raw_cache_credit");
+        slots_.assign(size_t(max_pages_), Slot{});
+        data_.assign(size_t(max_pages_) * size_t(page_bytes_), 0);
+        size_t hcap = 1;
+        while (hcap < size_t(max_pages_) * 4) hcap <<= 1;
+        hkeys_.assign(hcap, HEMPTY);
+        hvals_.assign(hcap, 0);
+        hmask_ = hcap - 1;
+        hlive_ = htomb_ = 0;
+        clock_ = live_ = loads_ = hits_ = bytes_read_ = 0;
+        st.raw_page_bytes = page_bytes_;
+        st.raw_cache_credit_bytes = max_pages_ * page_bytes_;
+    }
+
+    U lce(U a, U b, U& calls, U& bytes) {
+        ++calls;
+        const U len = n_ - std::max(a, b);
+        StreamCursor ca{this, a}, cb{this, b};
+        ca.refill();
+        cb.refill();
+        U h = 0;
+        while (len - h >= 8) {
+            const U x = ca.read8();
+            const U y = cb.read8();
+            if (x != y) {
+                bytes += 8;
+                return h + U(__builtin_ctzll(x ^ y)) / 8;
+            }
+            h += 8;
+            bytes += 8;
+        }
+        while (h < len) {
+            const uint8_t x = ca.read1();
+            const uint8_t y = cb.read1();
+            if (x != y) break;
+            ++h;
+            ++bytes;
+        }
+        return h;
+    }
+
+    U page_loads() const { return loads_; }
+    U page_hits() const { return hits_; }
+    U page_bytes_read() const { return bytes_read_; }
+    U cache_bytes() const { return max_pages_ * page_bytes_; }
+
+private:
+    struct Slot { U page = 0; bool valid = false; bool ref = false; };
+    static constexpr U HEMPTY = ~U(0);
+    static constexpr U HTOMB = ~U(0) - 1;
+    static U hash_mix(U x) {
+        x ^= x >> 33;
+        x *= 0xff51afd7ed558ccdull;
+        x ^= x >> 33;
+        x *= 0xc4ceb9fe1a85ec53ull;
+        x ^= x >> 33;
+        return x;
+    }
+    void hash_insert_raw(U page, size_t slot) {
+        U i = hash_mix(page) & U(hmask_);
+        for (;;) {
+            if (hkeys_[size_t(i)] == HEMPTY || hkeys_[size_t(i)] == HTOMB) {
+                if (hkeys_[size_t(i)] == HTOMB) --htomb_;
+                hkeys_[size_t(i)] = page;
+                hvals_[size_t(i)] = slot;
+                ++hlive_;
+                return;
+            }
+            i = (i + 1) & U(hmask_);
+        }
+    }
+    void hash_rebuild() {
+        std::vector<U> oldk = std::move(hkeys_);
+        std::vector<size_t> oldv = std::move(hvals_);
+        hkeys_.assign(oldk.size(), HEMPTY);
+        hvals_.assign(oldv.size(), 0);
+        hlive_ = htomb_ = 0;
+        for (size_t i = 0; i < oldk.size(); ++i)
+            if (oldk[i] != HEMPTY && oldk[i] != HTOMB)
+                hash_insert_raw(oldk[i], oldv[i]);
+    }
+    bool hash_find(U page, size_t& slot) const {
+        U i = hash_mix(page) & U(hmask_);
+        for (;;) {
+            const U k = hkeys_[size_t(i)];
+            if (k == HEMPTY) return false;
+            if (k == page) { slot = hvals_[size_t(i)]; return true; }
+            i = (i + 1) & U(hmask_);
+        }
+    }
+    void hash_insert(U page, size_t slot) {
+        if ((hlive_ + htomb_ + 1) * 2 >= hkeys_.size()) hash_rebuild();
+        hash_insert_raw(page, slot);
+    }
+    void hash_erase(U page) {
+        U i = hash_mix(page) & U(hmask_);
+        for (;;) {
+            const U k = hkeys_[size_t(i)];
+            if (k == HEMPTY) return;
+            if (k == page) {
+                hkeys_[size_t(i)] = HTOMB;
+                --hlive_;
+                ++htomb_;
+                return;
+            }
+            i = (i + 1) & U(hmask_);
+        }
+    }
+    const uint8_t* page_ptr(U off, U& avail) {
+        need(off < n_, "raw_extent");
+        const U page = off / page_bytes_;
+        const U poff = off % page_bytes_;
+        size_t slot = 0;
+        if (hash_find(page, slot)) {
+            slots_[slot].ref = true;
+            ++hits_;
+        } else {
+            if (live_ < max_pages_) {
+                slot = size_t(live_++);
+            } else {
+                for (;;) {
+                    if (clock_ >= max_pages_) clock_ = 0;
+                    if (!slots_[clock_].ref) { slot = size_t(clock_); break; }
+                    slots_[clock_].ref = false;
+                    ++clock_;
+                }
+            }
+            if (slots_[slot].valid) hash_erase(slots_[slot].page);
+            const U base = page * page_bytes_;
+            const U plen = std::min<U>(page_bytes_, n_ - base);
+            uint8_t* dst = data_.data() + slot * size_t(page_bytes_);
+            rankcache::pread_exact(fd_, dst, size_t(plen), base, "raw_read");
+            if (plen < page_bytes_) std::memset(dst + plen, 0, size_t(page_bytes_ - plen));
+            slots_[slot] = Slot{page, true, true};
+            hash_insert(page, slot);
+            ++loads_;
+            bytes_read_ += plen;
+            clock_ = (slot + 1) % max_pages_;
+        }
+        const U plen = std::min<U>(page_bytes_, n_ - page * page_bytes_);
+        avail = plen - poff;
+        return data_.data() + slot * size_t(page_bytes_) + poff;
+    }
+    struct StreamCursor {
+        RawPageCache61* c = nullptr;
+        U off = 0;
+        const uint8_t* p = nullptr;
+        U av = 0;
+        void refill() { p = c->page_ptr(off, av); }
+        U read8() {
+            if (av >= 8) {
+                U x = 0;
+                std::memcpy(&x, p, 8);
+                p += 8; av -= 8; off += 8;
+                return x;
+            }
+            uint8_t b[8];
+            U got = 0;
+            while (got < 8) {
+                if (av == 0) refill();
+                const U take = std::min<U>(8 - got, av);
+                std::memcpy(b + got, p, size_t(take));
+                got += take; p += take; av -= take; off += take;
+            }
+            U x = 0;
+            std::memcpy(&x, b, 8);
+            return x;
+        }
+        uint8_t read1() {
+            if (av == 0) refill();
+            ++off; --av;
+            return *p++;
+        }
+    };
+    int fd_ = -1;
+    U n_ = 0, page_bytes_ = 0, max_pages_ = 0;
+    U clock_ = 0, live_ = 0;
+    U loads_ = 0, hits_ = 0, bytes_read_ = 0;
+    std::vector<Slot> slots_;
+    std::vector<uint8_t> data_;
+    std::vector<U> hkeys_;
+    std::vector<size_t> hvals_;
+    size_t hmask_ = 0, hlive_ = 0, htomb_ = 0;
+};
+
+class TempWorkspace61 {
+public:
+    explicit TempWorkspace61(const std::string& base) {
+        const std::string parent = base.empty() ? std::string("/tmp") : base;
+        std::string tmpl = parent + "/w61-rank-XXXXXX";
+        std::vector<char> buf(tmpl.begin(), tmpl.end());
+        buf.push_back('\0');
+        char* d = ::mkdtemp(buf.data());
+        need(d != nullptr, "temp_dir_create", tmpl.c_str());
+        dir_ = d;
+    }
+    TempWorkspace61(const TempWorkspace61&) = delete;
+    ~TempWorkspace61() {
+        for (const auto& p : files_) ::unlink(p.c_str());
+        if (!dir_.empty()) ::rmdir(dir_.c_str());
+    }
+    std::string new_file(const char* tag, U level, U idx) {
+        const std::string p = dir_ + "/" + tag + "_" + std::to_string(level) +
+                              "_" + std::to_string(idx) + ".bin";
+        files_.push_back(p);
+        return p;
+    }
+    U created() const { return U(files_.size()); }
+private:
+    std::string dir_;
+    std::vector<std::string> files_;
+};
+
+class BucketWriter61 {
+public:
+    BucketWriter61() = default;
+    BucketWriter61(const BucketWriter61&) = delete;
+    BucketWriter61& operator=(const BucketWriter61&) = delete;
+    BucketWriter61(BucketWriter61&& o) noexcept
+        : path_(std::move(o.path_)), fd_(o.fd_), buf_(std::move(o.buf_)),
+          used_(o.used_), total_(o.total_) { o.fd_ = -1; }
+    BucketWriter61& operator=(BucketWriter61&& o) noexcept {
+        if (this != &o) {
+            if (fd_ >= 0) ::close(fd_);
+            path_ = std::move(o.path_);
+            fd_ = o.fd_;
+            buf_ = std::move(o.buf_);
+            used_ = o.used_;
+            total_ = o.total_;
+            o.fd_ = -1;
+        }
+        return *this;
+    }
+    ~BucketWriter61() { if (fd_ >= 0) ::close(fd_); }
+    void open(const std::string& path, U buffer_bytes) {
+        path_ = path;
+        buf_.assign(size_t(buffer_bytes), 0);
+        used_ = 0;
+        total_ = 0;
+        fd_ = ::open(path_.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        need(fd_ >= 0, "temp_create", path_.c_str());
+    }
+    void append(const uint8_t* p, size_t n) {
+        size_t at = 0;
+        while (at < n) {
+            if (used_ == buf_.size()) flush();
+            const size_t take = std::min(n - at, buf_.size() - used_);
+            std::memcpy(buf_.data() + used_, p + at, take);
+            used_ += take;
+            at += take;
+        }
+        total_ += n;
+    }
+    void flush() {
+        if (used_) {
+            write_all_fd(fd_, buf_.data(), used_, "temp_write");
+            used_ = 0;
+        }
+    }
+    void finish() {
+        flush();
+        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
+    }
+    U total() const { return total_; }
+    U buffer_bytes() const { return U(buf_.size()); }
+private:
+    std::string path_;
+    int fd_ = -1;
+    std::vector<uint8_t> buf_;
+    size_t used_ = 0;
+    U total_ = 0;
+};
+
+// Minimal 4-field shared occurrence-rank store sizing helpers.  `fb` is the
+// uniform field width implied by the canonical XSRKMC01 geometry; the caller
+// can also compare against a mixed-width layout in accounting.
+inline U minimal_store_data_bytes61(U records, U groups, U rmq_values, U fb) {
+    return records * 4 * fb + (groups * 3 + rmq_values) * fb;
+}
+inline U minimal_store_file_bytes61(U records, U groups, U rmq_values, U fb) {
+    const U rb = 4 * fb;
+    const U rpp = rankcache::PAGE_PAYLOAD / rb;
+    need(rpp > 0, "record_page_extent");
+    const U rp = rankcache::divup(records, rpp);
+    const U gbytes = (groups * 3 + rmq_values) * fb;
+    const U gp = rankcache::divup(gbytes, rankcache::PAGE_PAYLOAD);
+    return rankcache::HEADER_BYTES + (rp + gp) * rankcache::PAGE_BYTES;
+}
+inline U mixed_minimal_record_bytes61(U m, U n) {
+    return (m < 0xffffffffull ? 4 : 8) * 2 + (n < 0xffffffffull ? 4 : 8) * 2;
+}
+
+struct RankChunkPlan61 {
+    U m = 0, chunk_ranks = 0, chunk_count = 0, entry_fields = 2;
+    U index_field_bytes = 0, index_bytes = 0, rank_bits = 64;
+};
+
+// Chunked 64-bit rank addressing: a directory of (first_record, count) entries
+// per rank chunk replaces a dense 4-byte rank->slot array (166 GB at Pile) by
+// a bounded directory plus one bounded leaf window.
+inline RankChunkPlan61 rank_chunk_plan61(U m, U chunk_ranks, U fb) {
+    need(m > 0 && chunk_ranks > 0, "invalid_control", "rank_chunk_plan");
+    need(m <= (U(1) << 62), "rank_address_overflow");
+    const U count = rankcache::divup(m, chunk_ranks);
+    need(count <= (U(1) << 48), "rank_chunk_overflow");
+    RankChunkPlan61 p;
+    p.m = m;
+    p.chunk_ranks = chunk_ranks;
+    p.chunk_count = count;
+    p.index_field_bytes = fb;
+    p.index_bytes = count * p.entry_fields * fb;
+    return p;
+}
+
+// ---- W61 streamed XSRKMC01 writer class ------------------------------------
+
+struct TypeSource61 {
+    bool columns_full = false;
+    std::string path; // columns directory for full union, selection file otherwise
+};
+
+struct LeafRec61 {
+    U rank = 0, ordinal = 0, position = 0, successor = 0, type_id = 0;
+};
+
+class StreamedRankWriter61 {
+public:
+    ~StreamedRankWriter61() {
+        if (out_fd_ >= 0) { ::close(out_fd_); out_fd_ = -1; }
+        if (!finished_ && !out_path_.empty()) ::unlink(out_path_.c_str());
+    }
+    StreamWriteStats61 run(const std::string& cols, const std::string& raw_path,
+                           U n, U m, U k, U terminal_type,
+                           const WidthIndex59& wi, const TypeSource61& src,
+                           const std::string& out_path,
+                           const StreamWriteConfig61& cfg, bool verify) {
+        st_ = StreamWriteStats61{};
+        cfg_ = cfg;
+        n_ = n; m_ = m; k_ = k; terminal_type_ = terminal_type;
+        out_path_ = out_path;
+        temp_live_ = temp_seq_ = 0;
+        rec_slot_ = rec_page_index_ = grp_used_ = grp_page_index_ = 0;
+        grp_payload_off_ = next_gidx_ = emitted_ = 0;
+        have_prev_record_ = false; prev_rank_ = prev_position_ = 0;
+        g_active_ = false; g_fill_ = 0; gt_valid_ = false; have_last_gt_ = false;
+        prev_gt_id_ = prev_gt_head_ = 0; rec_page_index_ = 0; grp_page_index_ = 0;
+
+        need(n_ > 0 && m_ > 0 && k_ > 0 && terminal_type_ < k_, "rank_closure_geometry");
+        need(m_ <= (U(1) << 62), "rank_address_overflow");
+        need(cfg_.leaf_span_target >= 1 && cfg_.leaf_span_target <= (U(1) << 40),
+             "invalid_control", "leaf_span_target");
+        need(cfg_.bucket_fanout >= 2 && cfg_.bucket_fanout <= 256,
+             "invalid_control", "bucket_fanout");
+        need(cfg_.raw_page_bytes >= 8 && cfg_.raw_credit_bytes >= cfg_.raw_page_bytes,
+             "raw_cache_credit", "invalid raw page config");
+
+        const U fb = rankcache::field_bytes_for(n_, m_, k_, terminal_type_);
+        stream_rec_bytes_ = 5 * fb;
+        need(stream_rec_bytes_ <= 40, "stream_record_extent");
+        need(cfg_.bucket_buffer_bytes >= stream_rec_bytes_, "bucket_buffer_extent",
+             "bucket_buffer_bytes below one stream record");
+        need(cfg_.leaf_credit_bytes >= sizeof(LeafRec61), "leaf_credit_shortfall",
+             "leaf credit below one record window entry");
+        st_.field_bytes = fb;
+
+        const U words = (m_ >> 6) + 2;
+        const U bit_bytes = words * sizeof(uint64_t);
+        st_.bitmap_bytes = bit_bytes * 3;
+        st_.bitmap_credit_bytes = cfg_.bitmap_credit_bytes;
+        if (cfg_.bitmap_credit_bytes)
+            need(Big(st_.bitmap_bytes) <= Big(cfg_.bitmap_credit_bytes),
+                 "bitmap_credit_exceeded", bitmap_detail(st_.bitmap_bytes, cfg_.bitmap_credit_bytes));
+        std::vector<uint64_t> sel(words, 0), base(words, 0), seen(words, 0);
+
+        // ---- type pass: selected/base bitsets + group geometry ----
+        const double tg = now_s();
+        U selected_ranks = 0, group_count = 0, rmq_values = 0;
+        U w52_group_bytes = 0, min_group_bytes = 0, group_payload = 0;
+        {
+            TypeCursor61 tc;
+            open_cursor(tc, src);
+            TypeMeta61 tm;
+            U prev_id = 0, prev_head = 0;
+            bool first = true;
+            while (tc.next(tm)) {
+                validate_type_meta(tm, first, prev_id, prev_head);
+                const U bp = next_pow2_59(tm.freq);
+                ++group_count;
+                rmq_values += 2 * bp;
+                const U gb = (4 + 2 * bp) * fb;
+                w52_group_bytes += gb;
+                group_payload += gb;
+                min_group_bytes += (3 + 2 * bp) * fb;
+                for (U r = tm.head; r < tm.head + tm.freq; ++r) {
+                    setbit(sel, r);
+                    setbit(base, r);
+                    if (r > 1) setbit(base, r - 1);
+                }
+                selected_ranks += tm.freq;
+                prev_id = tm.id;
+                prev_head = tm.head;
+                first = false;
+            }
+            tc.finish();
+            need(!first, "rank_closure_no_types");
+        }
+        need(selected_ranks > 0, "rank_closure_no_types");
+        U base_ranks = 0;
+        for (U w = 0; w < words; ++w) base_ranks += U(__builtin_popcountll(base[size_t(w)]));
+        st_.geometry_s = now_s() - tg;
+
+        // ---- pass 1: rank permutation + successor/predecessor closure ----
+        const double tp1 = now_s();
+        U extra_only = 0;
+        {
+            RankStream59 rs;
+            rs.open(cols, wi, n_, m_, k_);
+            U prev_rank = 0, ev = 0, uniq = 0, id = 0, r = 0, pos = 0;
+            bool have_prev = false;
+            while (rs.next(id, r, pos)) {
+                need(!getbit(seen, r), "rank_stream_duplicate_rank");
+                setbit(seen, r);
+                ++uniq;
+                if (have_prev && getbit(sel, prev_rank)) {
+                    if (!getbit(base, r)) { setbit(base, r); ++extra_only; }
+                    if (r > 1 && !getbit(base, r - 1)) { setbit(base, r - 1); ++extra_only; }
+                }
+                prev_rank = r;
+                have_prev = true;
+                ++ev;
+            }
+            rs.finish();
+            need(ev == m_ && uniq == m_, "rank_stream_rank_permutation");
+            st_.events += rs.events();
+            st_.stream_bytes += rs.bytes_read();
+            st_.passes = 1;
+        }
+        U need_count = 0;
+        for (U w = 0; w < words; ++w) need_count += U(__builtin_popcountll(base[size_t(w)]));
+        st_.selected_ranks = selected_ranks;
+        st_.base_ranks = base_ranks;
+        st_.extra_only_ranks = extra_only;
+        st_.need_ranks = need_count;
+        st_.records = need_count;
+        st_.groups = group_count;
+        st_.rmq_values = rmq_values;
+        st_.w52_record_bytes = need_count * 6 * fb;
+        st_.min_record_bytes = need_count * 4 * fb;
+        st_.w52_group_bytes = w52_group_bytes;
+        st_.min_group_bytes = min_group_bytes;
+        st_.rmq_bytes = rmq_values * fb;
+        need(w52_group_bytes == group_payload, "group_payload_geometry");
+        std::vector<uint64_t>().swap(sel);
+        std::vector<uint64_t>().swap(seen);
+        st_.pass1_s = now_s() - tp1;
+
+        // ---- geometry + header/index plan (known before writing pages) ----
+        need_count_ = need_count;
+        group_count_ = group_count;
+        group_payload_bytes_ = group_payload;
+        setup_geometry(fb, group_payload);
+        out_fd_ = ::open(out_path_.c_str(), O_CREAT | O_RDWR | O_TRUNC | O_CLOEXEC, 0600);
+        rankcache::need(out_fd_ >= 0, "cache_create", out_path_.c_str());
+        finished_ = false;
+
+        // ---- pass 2: route needed occurrence records into bounded rank chunks ----
+        const double tp2 = now_s();
+        TempWorkspace61 tw(cfg_.temp_dir);
+        std::vector<std::string> root_paths;
+        std::vector<U> root_totals, root_lo, root_hi;
+        {
+            const U f = choose_fanout(m_);
+            const U bspan = rankcache::divup(m_, f);
+            const U nb = rankcache::divup(m_, bspan);
+            st_.root_buckets = nb;
+            st_.bucket_fanout = cfg_.bucket_fanout;
+            st_.bucket_buffer_bytes = cfg_.bucket_buffer_bytes;
+            st_.bucket_buffer_total_bytes = nb * cfg_.bucket_buffer_bytes;
+            st_.bucket_peak_buffer_bytes = st_.bucket_buffer_total_bytes;
+            st_.bucket_credit_bytes = cfg_.bucket_credit_bytes;
+            if (cfg_.bucket_credit_bytes)
+                need(Big(st_.bucket_buffer_total_bytes) <= Big(cfg_.bucket_credit_bytes),
+                     "bucket_credit_shortfall",
+                     bitmap_detail(st_.bucket_buffer_total_bytes, cfg_.bucket_credit_bytes));
+            st_.leaf_span_target = cfg_.leaf_span_target;
+            st_.leaf_credit_bytes = cfg_.leaf_credit_bytes;
+            st_.group_tree_credit_bytes = cfg_.group_tree_credit_bytes;
+            st_.temp_cap_bytes = cfg_.temp_cap_bytes;
+            std::vector<BucketWriter61> writers;
+            writers.resize(size_t(nb));
+            root_paths.resize(size_t(nb));
+            root_totals.resize(size_t(nb));
+            root_lo.resize(size_t(nb));
+            root_hi.resize(size_t(nb));
+            for (U b = 0; b < nb; ++b) {
+                root_lo[size_t(b)] = b * bspan;
+                root_hi[size_t(b)] = std::min<U>(m_, root_lo[size_t(b)] + bspan);
+                root_paths[size_t(b)] = tw.new_file("l", 0, b);
+                writers[size_t(b)].open(root_paths[size_t(b)], cfg_.bucket_buffer_bytes);
+            }
+            temp_seq_ = nb;
+
+            RankStream59 rs;
+            rs.open(cols, wi, n_, m_, k_);
+            U ev = 0, filled = 0, id = 0, r = 0, pos = 0;
+            bool have_pending = false;
+            LeafRec61 pend;
+            uint8_t recbuf[40];
+            while (rs.next(id, r, pos)) {
+                if (have_pending) {
+                    pend.successor = r;
+                    route_root(pend, writers, bspan, nb, recbuf);
+                    ++filled;
+                    have_pending = false;
+                }
+                if (getbit(base, r)) {
+                    pend.rank = r;
+                    pend.ordinal = ev;
+                    pend.position = pos;
+                    pend.type_id = id;
+                    pend.successor = 0;
+                    have_pending = true;
+                }
+                ++ev;
+            }
+            if (have_pending) {
+                pend.successor = 0;
+                route_root(pend, writers, bspan, nb, recbuf);
+                ++filled;
+            }
+            rs.finish();
+            need(ev == m_ && filled == need_count_, "rank_pass2_fill");
+            st_.events += rs.events();
+            st_.stream_bytes += rs.bytes_read();
+            st_.passes = 2;
+            for (U b = 0; b < nb; ++b) {
+                writers[size_t(b)].finish();
+                root_totals[size_t(b)] = writers[size_t(b)].total();
+            }
+        }
+        st_.pass2_s = now_s() - tp2;
+        std::vector<uint64_t>().swap(base);
+
+        // ---- emit phase: rank-ordered records, PLCP, groups, canonical pages ----
+        const double te = now_s();
+        raw_.open(raw_path, n_, cfg_.raw_page_bytes, cfg_.raw_credit_bytes, st_);
+        open_cursor(gtc_, src);
+        advance_group();
+        for (U b = 0; b < st_.root_buckets; ++b) {
+            process_range(tw, root_lo[size_t(b)], root_hi[size_t(b)],
+                          root_paths[size_t(b)], root_totals[size_t(b)], 0);
+        }
+        need(emitted_ == need_count_, "rank_pass2_fill");
+        if (rec_slot_) flush_record_page();
+        while (gt_valid_) {
+            need(g_active_ && g_fill_ == gt_.freq, "rank_group_extent");
+            finalize_group();
+            advance_group();
+        }
+        gtc_.finish();
+        need(!g_active_, "rank_group_extent");
+        if (grp_used_) flush_group_page();
+        need(rec_page_index_ == record_pages_, "record_page_total");
+        need(grp_page_index_ == group_pages_, "group_page_total");
+        need(grp_payload_off_ == group_payload_bytes_, "group_payload_total");
+        need(temp_live_ == 0, "temp_extent");
+        st_.emit_s = now_s() - te;
+        st_.raw_page_loads = raw_.page_loads();
+        st_.raw_page_hits = raw_.page_hits();
+        st_.raw_page_load_bytes = raw_.page_bytes_read();
+        st_.raw_cache_credit_bytes = raw_.cache_bytes();
+        st_.temp_files_created = tw.created();
+
+        finalize_file(verify);
+        st_.record_pages = record_pages_;
+        st_.group_pages = group_pages_;
+        st_.total_pages = total_pages_;
+        st_.group_payload_bytes = group_payload_bytes_;
+        st_.file_bytes = file_bytes_;
+        st_.digest = digest_;
+        st_.record_bytes = rb_;
+        st_.index_stride = stride_;
+        st_.index_field_bytes = ifb_;
+        st_.record_index_entries = rec_entries_;
+        st_.group_index_entries = grp_entries_;
+        st_.index_bytes = index_bytes_;
+        st_.record_pages_written = rec_page_index_;
+        st_.group_pages_written = grp_page_index_;
+        return st_;
+    }
+
+private:
+    static std::string bitmap_detail(U bytes, U credit) {
+        char b[128];
+        std::snprintf(b, sizeof b, "bytes=%" PRIu64 " cap=%" PRIu64, bytes, credit);
+        return std::string(b);
+    }
+    void setbit(std::vector<uint64_t>& v, U r) {
+        v[size_t(r >> 6)] |= U(1) << (r & 63);
+    }
+    bool getbit(const std::vector<uint64_t>& v, U r) const {
+        return (v[size_t(r >> 6)] >> (r & 63)) & 1;
+    }
+    void open_cursor(TypeCursor61& tc, const TypeSource61& src) const {
+        if (src.columns_full) tc.open_columns(src.path, n_, m_, k_, terminal_type_);
+        else tc.open_selection(src.path, n_, m_, k_, terminal_type_);
+    }
+    void validate_type_meta(const TypeMeta61& tm, bool first, U prev_id, U prev_head) const {
+        need(tm.id < k_, "rank_closure_type_extent");
+        need(tm.freq > 0 && tm.head >= 1 && Big(tm.head) + Big(tm.freq) - 1 <= Big(m_),
+             "rank_closure_type_extent");
+        if (!first) need(tm.id > prev_id && tm.head > prev_head, "rank_closure_type_order");
+    }
+    U choose_fanout(U span) const {
+        need(span > 0 && cfg_.leaf_span_target > 0, "invalid_control", "span");
+        if (span <= cfg_.leaf_span_target) return 1;
+        U f = rankcache::divup(span, cfg_.leaf_span_target);
+        if (f > cfg_.bucket_fanout) f = cfg_.bucket_fanout;
+        need(f >= 2 && f <= cfg_.bucket_fanout, "bucket_fanout_extent");
+        return f;
+    }
+    void temp_cap_check(U add) {
+        if (!cfg_.temp_cap_bytes) return;
+        if (st_.temp_bytes_written > cfg_.temp_cap_bytes ||
+            add > cfg_.temp_cap_bytes - st_.temp_bytes_written) {
+            char b[128];
+            std::snprintf(b, sizeof b, "bytes=%" PRIu64 " cap=%" PRIu64,
+                          st_.temp_bytes_written + add, cfg_.temp_cap_bytes);
+            need(false, "temp_cap", b);
+        }
+    }
+    void temp_add_written(U bytes) {
+        st_.temp_bytes_written += bytes;
+        temp_live_ += bytes;
+        if (temp_live_ > st_.temp_peak_bytes) st_.temp_peak_bytes = temp_live_;
+    }
+    void temp_remove_live(U bytes) {
+        need(temp_live_ >= bytes, "temp_extent");
+        temp_live_ -= bytes;
+    }
+    void encode_stream_rec(uint8_t* b, const LeafRec61& r) const {
+        rankcache::encode_field(b + 0 * fb_, r.rank, fb_);
+        rankcache::encode_field(b + 1 * fb_, r.ordinal, fb_);
+        rankcache::encode_field(b + 2 * fb_, r.position, fb_);
+        rankcache::encode_field(b + 3 * fb_, r.successor, fb_);
+        rankcache::encode_field(b + 4 * fb_, r.type_id, fb_);
+    }
+    LeafRec61 decode_stream_rec(const uint8_t* b) const {
+        LeafRec61 r;
+        r.rank = rankcache::decode_field(b + 0 * fb_, fb_);
+        r.ordinal = rankcache::decode_field(b + 1 * fb_, fb_);
+        r.position = rankcache::decode_field(b + 2 * fb_, fb_);
+        r.successor = rankcache::decode_field(b + 3 * fb_, fb_);
+        r.type_id = rankcache::decode_field(b + 4 * fb_, fb_);
+        return r;
+    }
+    void route_root(const LeafRec61& rec, std::vector<BucketWriter61>& writers,
+                    U bspan, U nb, uint8_t* recbuf) {
+        const U ri = rec.rank - 1;
+        const U bi = ri / bspan;
+        need(bi < nb, "bucket_range_extent");
+        encode_stream_rec(recbuf, rec);
+        temp_cap_check(stream_rec_bytes_);
+        writers[size_t(bi)].append(recbuf, size_t(stream_rec_bytes_));
+        temp_add_written(stream_rec_bytes_);
+    }
+    void setup_geometry(U fb, U group_payload) {
+        fb_ = fb;
+        rb_ = rankcache::RECORD_FIELDS * fb_;
+        rec_per_page_ = rankcache::PAGE_PAYLOAD / rb_;
+        need(rec_per_page_ > 0, "build_record_page");
+        record_pages_ = rankcache::divup(need_count_, rec_per_page_);
+        group_pages_ = rankcache::divup(group_payload_bytes_, rankcache::PAGE_PAYLOAD);
+        total_pages_ = record_pages_ + group_pages_;
+        file_bytes_ = rankcache::HEADER_BYTES + total_pages_ * rankcache::PAGE_BYTES;
+        ifb_ = (m_ < 0xffffffffull && k_ < 0xffffffffull && group_payload < 0xffffffffull)
+            ? 4 : 8;
+        stride_ = 1;
+        rec_entries_ = grp_entries_ = 0;
+        grp_off_ = 0;
+        index_bytes_ = 0;
+        for (;;) {
+            rec_entries_ = rankcache::divup(record_pages_, stride_);
+            grp_entries_ = rankcache::divup(group_pages_, stride_);
+            const U rec_bytes = rec_entries_ * ifb_;
+            grp_off_ = ((rankcache::INDEX_BASE + rec_bytes) + 7) / 8 * 8;
+            const U grp_bytes = grp_entries_ * 2 * ifb_;
+            index_bytes_ = (grp_off_ - rankcache::INDEX_BASE) + grp_bytes;
+            if (index_bytes_ <= rankcache::INDEX_AVAIL) break;
+            need(stride_ < (U(1) << 30), "index_extent");
+            stride_ <<= 1;
+        }
+        block_bytes_ = stride_ * rankcache::PAGE_PAYLOAD;
+        if (cfg_.max_bytes) {
+            char db[128];
+            std::snprintf(db, sizeof db, "file_bytes=%" PRIu64 " cap=%" PRIu64,
+                          file_bytes_, cfg_.max_bytes);
+            rankcache::need(file_bytes_ <= cfg_.max_bytes, "cache_cap", db);
+        }
+        rec_idx_.assign(size_t(rec_entries_), 0);
+        grp_idx_type_.assign(size_t(grp_entries_), rankcache::index_sentinel(ifb_));
+        grp_idx_off_.assign(size_t(grp_entries_), rankcache::index_sentinel(ifb_));
+        rec_page_.assign(size_t(rankcache::PAGE_PAYLOAD), 0);
+        grp_page_.assign(size_t(rankcache::PAGE_PAYLOAD), 0);
+        rec_first_rank_ = 0;
+    }
+    void write_canonical_page(U kind, U index, const uint8_t* payload, U used) {
+        need(used <= rankcache::PAGE_PAYLOAD, "page_payload_overflow");
+        std::vector<uint8_t> out(size_t(rankcache::PAGE_BYTES), 0);
+        rankcache::PageHeader ph{};
+        std::memcpy(ph.magic, rankcache::PAGE_MAGIC, 8);
+        ph.kind = kind;
+        ph.index = index;
+        ph.payload_bytes = used;
+        ph.checksum = 0;
+        std::memcpy(out.data(), &ph, sizeof(ph));
+        std::memcpy(out.data() + rankcache::PAGE_HEADER_BYTES, payload, size_t(used));
+        rankcache::PageHeader c = ph;
+        c.checksum = 0;
+        const U x = rankcache::fnv1a(&c, sizeof(rankcache::PageHeader));
+        const U y = rankcache::fnv1a(out.data() + rankcache::PAGE_HEADER_BYTES,
+                                     rankcache::PAGE_PAYLOAD, x);
+        ph.checksum = y;
+        std::memcpy(out.data(), &ph, sizeof(ph));
+        rankcache::pwrite_exact(out_fd_, out.data(), rankcache::PAGE_BYTES,
+                                rankcache::HEADER_BYTES + index * rankcache::PAGE_BYTES,
+                                "page_write");
+    }
+    void flush_record_page() {
+        need(rec_slot_ > 0 && rec_slot_ <= rec_per_page_, "record_page_overflow");
+        const U used = rec_slot_ * rb_;
+        write_canonical_page(rankcache::PAGE_KIND_RECORD, rec_page_index_,
+                             rec_page_.data(), used);
+        if (rec_page_index_ % stride_ == 0) {
+            const U b = rec_page_index_ / stride_;
+            need(b < rec_entries_, "record_index_extent");
+            need(rec_first_rank_ >= 1, "record_index_unfilled");
+            rec_idx_[size_t(b)] = rec_first_rank_;
+        }
+        ++rec_page_index_;
+        rec_slot_ = 0;
+        rec_first_rank_ = 0;
+        std::fill(rec_page_.begin(), rec_page_.end(), 0);
+    }
+    void emit_record_page(U rank, U ordinal, U position, U successor, U type_id,
+                          U plcp, bool plcp_valid) {
+        const U sentinel = rankcache::plcp_sentinel(fb_);
+        if (rec_slot_ == 0) rec_first_rank_ = rank;
+        uint8_t* dst = rec_page_.data() + rec_slot_ * rb_;
+        rankcache::encode_field(dst + 0 * fb_, rank, fb_);
+        rankcache::encode_field(dst + 1 * fb_, ordinal, fb_);
+        rankcache::encode_field(dst + 2 * fb_, position, fb_);
+        rankcache::encode_field(dst + 3 * fb_, successor, fb_);
+        rankcache::encode_field(dst + 4 * fb_, type_id, fb_);
+        rankcache::encode_field(dst + 5 * fb_, plcp_valid ? plcp : sentinel, fb_);
+        ++rec_slot_;
+        if (rec_slot_ == rec_per_page_) flush_record_page();
+    }
+    void flush_group_page() {
+        need(grp_used_ > 0 && grp_used_ <= rankcache::PAGE_PAYLOAD, "group_page_overflow");
+        write_canonical_page(rankcache::PAGE_KIND_GROUP,
+                             record_pages_ + grp_page_index_,
+                             grp_page_.data(), grp_used_);
+        ++grp_page_index_;
+        grp_used_ = 0;
+        std::fill(grp_page_.begin(), grp_page_.end(), 0);
+    }
+    void grp_put_bytes(const uint8_t* p, U n) {
+        U at = 0;
+        while (at < n) {
+            if (grp_used_ == rankcache::PAGE_PAYLOAD) flush_group_page();
+            const U take = std::min<U>(n - at, rankcache::PAGE_PAYLOAD - grp_used_);
+            std::memcpy(grp_page_.data() + grp_used_, p + at, size_t(take));
+            grp_used_ += take;
+            at += take;
+        }
+    }
+    void grp_put_field(U v) {
+        uint8_t b[8] = {0};
+        rankcache::encode_field(b, v, fb_);
+        grp_put_bytes(b, fb_);
+    }
+    void advance_group() {
+        TypeMeta61 tm;
+        if (!gtc_.next(tm)) {
+            gt_valid_ = false;
+            return;
+        }
+        validate_type_meta(tm, !have_last_gt_, prev_gt_id_, prev_gt_head_);
+        gt_ = tm;
+        gt_base_ = next_pow2_59(tm.freq);
+        have_last_gt_ = true;
+        prev_gt_id_ = tm.id;
+        prev_gt_head_ = tm.head;
+        gt_valid_ = true;
+    }
+    void begin_group() {
+        need(gt_valid_ && !g_active_, "rank_group_extent");
+        need(Big(2) * Big(gt_base_) * sizeof(U) <= Big(cfg_.group_tree_credit_bytes),
+             "group_tree_credit",
+             bitmap_detail(2 * gt_base_ * sizeof(U), cfg_.group_tree_credit_bytes));
+        const U tree_bytes = 2 * gt_base_ * sizeof(U);
+        if (tree_bytes > st_.group_tree_peak_bytes) st_.group_tree_peak_bytes = tree_bytes;
+        const size_t need_n = size_t(2 * gt_base_);
+        if (tree_buf_.size() < need_n) tree_buf_.resize(need_n);
+        std::fill(tree_buf_.begin(), tree_buf_.begin() + need_n,
+                  rankcache::plcp_sentinel(fb_));
+        g_active_ = true;
+        g_fill_ = 0;
+    }
+    void finalize_group() {
+        need(gt_valid_ && g_active_ && g_fill_ == gt_.freq, "rank_group_extent");
+        const U base = gt_base_;
+        const U sentinel = rankcache::plcp_sentinel(fb_);
+        for (U i = 0; i < gt_.freq; ++i) {
+            const U v = tree_buf_[size_t(base + i)];
+            need(v != sentinel && v <= n_, "rank_group_plcp_missing");
+        }
+        for (U i = gt_.freq; i < base; ++i)
+            need(tree_buf_[size_t(base + i)] == sentinel, "rank_group_rmq_padding");
+        for (U x = base; x-- > 1;)
+            tree_buf_[size_t(x)] = std::min(tree_buf_[size_t(2 * x)],
+                                            tree_buf_[size_t(2 * x + 1)]);
+        const U off = grp_payload_off_;
+        while (next_gidx_ < grp_entries_ &&
+               Big(next_gidx_) * Big(block_bytes_) <= Big(off)) {
+            grp_idx_type_[size_t(next_gidx_)] = gt_.id;
+            grp_idx_off_[size_t(next_gidx_)] = off;
+            ++next_gidx_;
+        }
+        grp_put_field(gt_.id);
+        grp_put_field(gt_.head);
+        grp_put_field(gt_.freq);
+        grp_put_field(base);
+        for (U j = 0; j < 2 * base; ++j) grp_put_field(tree_buf_[size_t(j)]);
+        grp_payload_off_ += (4 + 2 * base) * fb_;
+        need(grp_payload_off_ <= group_payload_bytes_, "group_payload_overflow");
+        g_active_ = false;
+    }
+    void on_record_group(U r, U type_id, U plcp, bool plcp_valid) {
+        while (gt_valid_ && r >= gt_.head + gt_.freq) {
+            need(g_active_ && g_fill_ == gt_.freq, "rank_group_extent");
+            finalize_group();
+            advance_group();
+        }
+        if (gt_valid_ && r >= gt_.head) {
+            need(r < gt_.head + gt_.freq, "rank_group_extent");
+            if (!g_active_) begin_group();
+            need(r == gt_.head + g_fill_, "rank_group_rank_order");
+            need(type_id == gt_.id, "rank_group_type_mismatch");
+            need(plcp_valid, "rank_group_plcp_missing");
+            tree_buf_[size_t(gt_base_ + g_fill_)] = plcp;
+            ++g_fill_;
+            if (g_fill_ == gt_.freq) {
+                finalize_group();
+                advance_group();
+            }
+        }
+    }
+    void emit_one(const LeafRec61& rec) {
+        const U r = rec.rank;
+        need(r >= 1 && r <= m_, "rank_record_extent");
+        need(!have_prev_record_ || r > prev_rank_, "record_order");
+        need(rec.ordinal < m_ && rec.position < n_ && rec.successor <= m_ &&
+             rec.type_id < k_, "rank_record_extent");
+        U plcp = 0;
+        bool plcp_valid = false;
+        if (r == 1) {
+            plcp = 0;
+            plcp_valid = true;
+        } else if (have_prev_record_ && prev_rank_ + 1 == r) {
+            if (rec.position == prev_position_)
+                plcp = n_ - rec.position;
+            else
+                plcp = raw_.lce(rec.position, prev_position_, st_.raw_lce_calls,
+                                st_.raw_lce_bytes);
+            plcp_valid = true;
+        } else {
+            plcp = 0;
+            plcp_valid = false;
+        }
+        need(plcp <= n_, "rank_plcp_extent");
+        on_record_group(r, rec.type_id, plcp, plcp_valid);
+        emit_record_page(r, rec.ordinal, rec.position, rec.successor, rec.type_id,
+                         plcp, plcp_valid);
+        prev_rank_ = r;
+        prev_position_ = rec.position;
+        have_prev_record_ = true;
+        ++emitted_;
+    }
+    void process_range(TempWorkspace61& tw, U lo, U hi, const std::string& path,
+                       U file_bytes, U depth) {
+        const U span = hi - lo;
+        need(span > 0, "bucket_range_extent");
+        if (file_bytes == 0) {
+            ::unlink(path.c_str());
+            return;
+        }
+        need(file_bytes % stream_rec_bytes_ == 0, "temp_extent");
+        if (span > cfg_.leaf_span_target) {
+            need(depth < 8, "bucket_depth_extent");
+            const U f = choose_fanout(span);
+            const U bspan = rankcache::divup(span, f);
+            const U nb = rankcache::divup(span, bspan);
+            need(Big(nb) * Big(cfg_.bucket_buffer_bytes) <= Big(cfg_.bucket_credit_bytes),
+                 "bucket_credit_shortfall",
+                 bitmap_detail(nb * cfg_.bucket_buffer_bytes, cfg_.bucket_credit_bytes));
+            if (nb * cfg_.bucket_buffer_bytes > st_.bucket_peak_buffer_bytes)
+                st_.bucket_peak_buffer_bytes = nb * cfg_.bucket_buffer_bytes;
+            std::vector<BucketWriter61> sw;
+            sw.resize(size_t(nb));
+            std::vector<std::string> spaths;
+            spaths.resize(size_t(nb));
+            std::vector<U> stot(size_t(nb), 0);
+            for (U b = 0; b < nb; ++b) {
+                spaths[size_t(b)] = tw.new_file("l", depth + 1, temp_seq_++);
+                sw[size_t(b)].open(spaths[size_t(b)], cfg_.bucket_buffer_bytes);
+            }
+            {
+                int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+                need(fd >= 0, "temp_open", path.c_str());
+                struct stat stt {};
+                need(::fstat(fd, &stt) == 0 && S_ISREG(stt.st_mode) &&
+                     U(stt.st_size) == file_bytes, "temp_extent");
+                SeqReader r;
+                r.begin(fd, 0, file_bytes);
+                const U cnt = file_bytes / stream_rec_bytes_;
+                uint8_t raw_buf[40];
+                for (U i = 0; i < cnt; ++i) {
+                    r.read(raw_buf, size_t(stream_rec_bytes_), "temp_read");
+                    const LeafRec61 rec = decode_stream_rec(raw_buf);
+                    const U ri = rec.rank - 1;
+                    need(ri >= lo && ri < hi, "temp_record_range");
+                    const U sub = (ri - lo) / bspan;
+                    need(sub < nb, "bucket_range_extent");
+                    encode_stream_rec(raw_buf, rec);
+                    temp_cap_check(stream_rec_bytes_);
+                    sw[size_t(sub)].append(raw_buf, size_t(stream_rec_bytes_));
+                    temp_add_written(stream_rec_bytes_);
+                }
+                need(r.remaining() == 0, "temp_extent");
+            }
+            U sum = 0;
+            for (U b = 0; b < nb; ++b) {
+                sw[size_t(b)].finish();
+                stot[size_t(b)] = sw[size_t(b)].total();
+                sum += stot[size_t(b)];
+            }
+            need(sum == file_bytes, "temp_extent");
+            ::unlink(path.c_str());
+            temp_remove_live(file_bytes);
+            st_.temp_bytes_read += file_bytes;
+            for (U b = 0; b < nb; ++b) {
+                const U slo = lo + b * bspan;
+                const U shi = std::min<U>(hi, slo + bspan);
+                process_range(tw, slo, shi, spaths[size_t(b)], stot[size_t(b)], depth + 1);
+            }
+            return;
+        }
+        const U leaf_bytes = span * sizeof(LeafRec61);
+        if (Big(leaf_bytes) > Big(cfg_.leaf_credit_bytes)) {
+            char b[128];
+            std::snprintf(b, sizeof b, "bytes=%" PRIu64 " cap=%" PRIu64,
+                          leaf_bytes, cfg_.leaf_credit_bytes);
+            need(false, "leaf_credit_exceeded", b);
+        }
+        if (leaf_bytes > st_.leaf_peak_bytes) st_.leaf_peak_bytes = leaf_bytes;
+        ++st_.leaf_windows;
+        if (span > st_.leaf_max_span) st_.leaf_max_span = span;
+        std::vector<LeafRec61> leaf;
+        leaf.resize(size_t(span));
+        {
+            int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+            need(fd >= 0, "temp_open", path.c_str());
+            struct stat stt {};
+            need(::fstat(fd, &stt) == 0 && S_ISREG(stt.st_mode) &&
+                 U(stt.st_size) == file_bytes, "temp_extent");
+            SeqReader r;
+            r.begin(fd, 0, file_bytes);
+            const U cnt = file_bytes / stream_rec_bytes_;
+            uint8_t raw_buf[40];
+            for (U i = 0; i < cnt; ++i) {
+                r.read(raw_buf, size_t(stream_rec_bytes_), "temp_read");
+                const LeafRec61 rec = decode_stream_rec(raw_buf);
+                const U ri = rec.rank - 1;
+                need(ri >= lo && ri < hi, "temp_record_range");
+                const U off = ri - lo;
+                need(leaf[size_t(off)].rank == 0, "leaf_duplicate_rank");
+                need(rec.ordinal < m_ && rec.position < n_ && rec.successor <= m_ &&
+                     rec.type_id < k_, "stream_record_extent");
+                leaf[size_t(off)] = rec;
+            }
+            need(r.remaining() == 0, "temp_extent");
+        }
+        ::unlink(path.c_str());
+        temp_remove_live(file_bytes);
+        st_.temp_bytes_read += file_bytes;
+        for (U off = 0; off < span; ++off)
+            if (leaf[size_t(off)].rank) emit_one(leaf[size_t(off)]);
+    }
+    void finalize_file(bool verify) {
+        const double tf = now_s();
+        U dg = 1469598103934665603ull;
+        std::vector<uint8_t> pg(size_t(rankcache::PAGE_BYTES), 0);
+        for (U i = 0; i < total_pages_; ++i) {
+            rankcache::pread_exact(out_fd_, pg.data(), rankcache::PAGE_BYTES,
+                                   rankcache::HEADER_BYTES + i * rankcache::PAGE_BYTES,
+                                   "page_finalize_read");
+            rankcache::PageHeader ph{};
+            std::memcpy(&ph, pg.data(), sizeof(ph));
+            need(std::memcmp(ph.magic, rankcache::PAGE_MAGIC, 8) == 0, "page_magic");
+            need(ph.index == i, "page_index");
+            need(ph.kind == (i < record_pages_ ? rankcache::PAGE_KIND_RECORD
+                                               : rankcache::PAGE_KIND_GROUP),
+                 "page_kind");
+            U want = 0;
+            if (i < record_pages_) {
+                const U base = i * rec_per_page_;
+                const U cnt = std::min<U>(rec_per_page_, need_count_ - base);
+                want = cnt * rb_;
+            } else {
+                const U gp = i - record_pages_;
+                const U base = gp * rankcache::PAGE_PAYLOAD;
+                want = std::min<U>(rankcache::PAGE_PAYLOAD, group_payload_bytes_ - base);
+            }
+            need(ph.payload_bytes == want, "page_payload_bytes");
+            rankcache::PageHeader c2 = ph;
+            c2.checksum = 0;
+            const U x = rankcache::fnv1a(&c2, sizeof(rankcache::PageHeader));
+            const U y = rankcache::fnv1a(pg.data() + rankcache::PAGE_HEADER_BYTES,
+                                         rankcache::PAGE_PAYLOAD, x);
+            need(y == ph.checksum, "page_checksum");
+            dg = rankcache::fnv1a(pg.data(), rankcache::PAGE_BYTES, dg);
+            st_.finalize_read_bytes += rankcache::PAGE_BYTES;
+            ++st_.finalize_verified_pages;
+        }
+        digest_ = dg;
+        build_header(dg);
+        struct stat stt {};
+        need(::fstat(out_fd_, &stt) == 0 && U(stt.st_size) == file_bytes_,
+             "cache_final_extent");
+        ::close(out_fd_);
+        out_fd_ = -1;
+        st_.finalize_s = now_s() - tf;
+        if (verify) {
+            rankcache::Config vc;
+            vc.verify_digest = true;
+            vc.cache_pages = 8;
+            vc.shared_mode = true;
+            rankcache::Reader rd(out_path_, vc);
+            rd.verify_all();
+        }
+        finished_ = true;
+    }
+    void build_header(U digest) {
+        rankcache::CacheHeader h{};
+        std::memcpy(h.magic, rankcache::CACHE_MAGIC, 8);
+        h.version = rankcache::CACHE_VERSION;
+        h.page_bytes = rankcache::PAGE_BYTES;
+        h.header_bytes = rankcache::HEADER_BYTES;
+        h.field_bytes = fb_;
+        h.record_bytes = rb_;
+        h.records = need_count_;
+        h.record_pages = record_pages_;
+        h.groups = group_count_;
+        h.group_payload_bytes = group_payload_bytes_;
+        h.group_pages = group_pages_;
+        h.n = n_; h.m = m_; h.k = k_; h.terminal_type = terminal_type_;
+        h.digest = digest;
+        h.checksum = 0;
+        h.index_stride = stride_;
+        h.record_index_entries = rec_entries_;
+        h.group_index_entries = grp_entries_;
+        h.record_index_offset = rankcache::INDEX_BASE;
+        h.group_index_offset = grp_off_;
+        h.index_field_bytes = ifb_;
+        std::vector<uint8_t> hregion(size_t(rankcache::HEADER_BYTES), 0);
+        std::memcpy(hregion.data(), &h, sizeof(rankcache::CacheHeader));
+        for (U b = 0; b < rec_entries_; ++b) {
+            need(rec_idx_[size_t(b)] >= 1, "record_index_unfilled");
+            rankcache::encode_field(hregion.data() + rankcache::INDEX_BASE + b * ifb_,
+                                    rec_idx_[size_t(b)], ifb_);
+        }
+        for (U b = 0; b < grp_entries_; ++b) {
+            uint8_t* dst = hregion.data() + grp_off_ + b * 2 * ifb_;
+            rankcache::encode_field(dst, grp_idx_type_[size_t(b)], ifb_);
+            rankcache::encode_field(dst + ifb_, grp_idx_off_[size_t(b)], ifb_);
+        }
+        rankcache::CacheHeader c = h;
+        c.checksum = 0;
+        std::memcpy(hregion.data(), &c, sizeof(rankcache::CacheHeader));
+        const U checksum = rankcache::fnv1a(hregion.data(), rankcache::HEADER_BYTES);
+        c.checksum = checksum;
+        std::memcpy(hregion.data(), &c, sizeof(rankcache::CacheHeader));
+        rankcache::pwrite_exact(out_fd_, hregion.data(), rankcache::HEADER_BYTES, 0,
+                                "cache_header_write");
+        st_.digest = digest;
+    }
+
+    StreamWriteConfig61 cfg_{};
+    StreamWriteStats61 st_{};
+    U n_ = 0, m_ = 0, k_ = 0, terminal_type_ = 0;
+    U need_count_ = 0, group_count_ = 0, group_payload_bytes_ = 0;
+    U fb_ = 0, rb_ = 0, stream_rec_bytes_ = 0, rec_per_page_ = 0;
+    U record_pages_ = 0, group_pages_ = 0, total_pages_ = 0, file_bytes_ = 0;
+    U ifb_ = 0, stride_ = 0, rec_entries_ = 0, grp_entries_ = 0;
+    U grp_off_ = 0, index_bytes_ = 0, block_bytes_ = 0, digest_ = 0;
+    std::string out_path_;
+    int out_fd_ = -1;
+    bool finished_ = false;
+    std::vector<uint8_t> rec_page_, grp_page_;
+    std::vector<U> rec_idx_, grp_idx_type_, grp_idx_off_;
+    U rec_slot_ = 0, rec_first_rank_ = 0, rec_page_index_ = 0;
+    U grp_used_ = 0, grp_page_index_ = 0, grp_payload_off_ = 0, next_gidx_ = 0;
+    U emitted_ = 0, temp_live_ = 0, temp_seq_ = 0;
+    bool have_prev_record_ = false;
+    U prev_rank_ = 0, prev_position_ = 0;
+    TypeCursor61 gtc_;
+    TypeMeta61 gt_;
+    bool gt_valid_ = false, g_active_ = false, have_last_gt_ = false;
+    U gt_base_ = 0, g_fill_ = 0, prev_gt_id_ = 0, prev_gt_head_ = 0;
+    std::vector<U> tree_buf_;
+    RawPageCache61 raw_;
+};
 
 } // namespace online59

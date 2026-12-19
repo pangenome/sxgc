@@ -1,0 +1,6 @@
+ONLINE_UNION selection_files=5 type_band_records=15 union_types=3 multi_band_types=3 selected_rank_total=3
+ONLINE_WIDTH_INDEX bytes=12 k=3
+ONLINE_RANK selected_ranks=3 base_ranks=3 extra_only_ranks=0 need_ranks=3 records=3 groups=3 rmq_values=6 passes=2 events=6 stream_bytes=96 raw_lce_calls=2 raw_lce_bytes=40 field_bytes=4 w52_record_bytes=72 min_record_bytes=48 w52_group_bytes=72 min_group_bytes=60 rmq_bytes=24 peak_bitset_bytes=64 peak_need_bytes=24 peak_record_bytes=168 rank_slot_bytes=16 pass1_s=0.000019 pass2_s=0.000010 plcp_s=0.000014 group_s=0.000003
+ONLINE_CACHE_BUILD records=3 groups=3 rmq_values=6 file_bytes=49152 record_pages=1 group_pages=1 group_payload_bytes=72 field_bytes=4 index_stride=1 index_field_bytes=4 record_index_entries=1 group_index_entries=1 index_bytes=16 digest=17948068952355626538
+ONLINE_RANK_PHASE closure_s=0.000056 write_s=0.000325 total_s=0.000663
+ONLINE_RSS maxrss_kib=22528 vmhwm_kib=4056 vmrss_kib=4056 minflt=215 majflt=0 user_s=0.000972 sys_s=0.000972

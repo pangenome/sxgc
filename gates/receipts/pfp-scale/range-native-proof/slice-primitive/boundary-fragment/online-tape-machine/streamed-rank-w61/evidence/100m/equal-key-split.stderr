@@ -1,0 +1,3 @@
+ONLINE_CENSUS n=100000503 m=3170531 k=2689467 descriptors=95434516 terminal_type=901698 terminal_width=25 end_pred_byte=30 short_key_desc=1 short_key_rows=1 nonempty_pairs=18888 types=2689467 shapes=95434516 bytes_read=203013188 bucket_bytes=1052672 mapping_checked_types=0 mapping_checked_bytes=0 mapping_mismatches=0 scan_s=0.319900
+ONLINE_SELECT n=100000503 m=3170531 k=2689467 descriptors=95434516 terminal_type=901698 bands=2 selected_type_records=2690690 census_desc=95434516 census_rows=100000503 selection_file_bytes=16363908 temp_bytes_peak=16339582 temp_bytes_total=16349251 band_buffer_bytes=131072 scan_bytes=203013188 scan_s=1.740400 finalize_s=0.026984
+ONLINE_RSS maxrss_kib=47104 vmhwm_kib=6364 vmrss_kib=6364 minflt=1015 majflt=0 user_s=1.967529 sys_s=0.121908

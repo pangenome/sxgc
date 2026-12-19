@@ -492,6 +492,94 @@ def synthetic_phase(work, evidence, log_evidence, commands, lab, srdir_lab, lab_
             [str(x) for x in sel_files] + ["--verify-cache"], env_full, timeout=120)
     assert p.returncode == 0, p.stderr.decode(errors="replace")[-3000:]
     assert sha_file(online_cache) == sha_file(oracle_cache), "fixture rank cache differs"
+    # ---- W61 streamed canonical XSRKMC01 writer on the fixture ----
+    stream_tmp = syn_root / "stream-tmp"
+    stream_tmp.mkdir(parents=True, exist_ok=True)
+    stream_cache = syn_root / "stream-cache.bin"
+    cmd = [lab, "rank-cache-stream", raw, cols, "--n", str(syn["n"]), "--full",
+           "--out", stream_cache, "--temp", stream_tmp, "--verify"]
+    commands.append(" ".join(map(str, cmd)))
+    p = run(cmd, env_lab, timeout=120)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-3000:]
+    log_evidence("fixture/rank-cache-stream.stderr", p.stderr)
+    swtext = p.stderr.decode(errors="replace")
+    swf = find_line(swtext, "ONLINE_STREAM_WRITE")
+    swrss = find_line(swtext, "ONLINE_RSS")
+    assert sha_file(stream_cache) == sha_file(oracle_cache), "fixture streamed cache differs"
+    assert int(swf["records"]) == 3 and int(swf["groups"]) == 3
+    assert int(swf["field_bytes"]) == 4
+    # exact band-0 partial streamed cache vs the W59 builder
+    old_band0 = syn_root / "online-band0-cache.bin"
+    p = run([lab, "rank-cache-single", raw, cols, "--selection-file", sel_files[0],
+             "--out", old_band0, "--verify"], env_lab, timeout=120)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-3000:]
+    stream_band0 = syn_root / "stream-band0-cache.bin"
+    cmd = [lab, "rank-cache-stream", raw, cols, "--selection-file", sel_files[0],
+           "--out", stream_band0, "--temp", stream_tmp, "--verify"]
+    commands.append(" ".join(map(str, cmd)))
+    p = run(cmd, env_lab, timeout=120)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-3000:]
+    log_evidence("fixture/rank-cache-stream-band0.stderr", p.stderr)
+    sb0 = find_line(p.stderr.decode(errors="replace"), "ONLINE_STREAM_WRITE")
+    assert sha_file(stream_band0) == sha_file(old_band0), "fixture streamed band0 differs"
+    # named streamed-writer refusals (all unlink partial output)
+    refusal_probes = [
+        (["--leaf-credit", "64"], "leaf_credit_exceeded"),
+        (["--bucket-credit", "1024"], "bucket_credit_shortfall"),
+        (["--temp-cap", "10"], "temp_cap"),
+        (["--raw-credit", "1024"], "raw_cache_credit"),
+        (["--group-tree-credit", "8"], "group_tree_credit"),
+        (["--max-bytes", "1000"], "cache_cap"),
+        (["--bitmap-credit", "8"], "bitmap_credit_exceeded"),
+        (["--bucket-buffer", "8"], "bucket_buffer_extent"),
+        (["--bucket-fanout", "1"], "invalid_control"),
+    ]
+    refusal_results = {}
+    for flags, kind in refusal_probes:
+        rout = syn_root / f"refuse-{kind}.bin"
+        rout.unlink(missing_ok=True)
+        cmd = [lab, "rank-cache-stream", raw, cols, "--n", str(syn["n"]), "--full",
+               "--out", rout, "--temp", stream_tmp] + flags
+        commands.append(" ".join(map(str, cmd)))
+        p = run(cmd, env_lab, timeout=120)
+        err = p.stderr.decode(errors="replace")
+        assert p.returncode != 0 and f"kind={kind}" in err, (kind, err[-2000:])
+        assert not rout.exists(), f"refusal left partial output for {kind}"
+        refusal_results[kind] = True
+    # sizing + chunked rank addressing helpers exercised on fixture
+    p = run([lab, "sizing", "--records", "3", "--groups", "3", "--rmq-values", "6",
+             "--field-bytes", "4", "--m", "3", "--n", "32", "--chunk-ranks", "2"],
+            env_lab, timeout=60)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-2000:]
+    log_evidence("fixture/sizing.stderr", p.stderr)
+    siz = find_line(p.stderr.decode(errors="replace"), "ONLINE_SIZING")
+    chunk = find_line(p.stderr.decode(errors="replace"), "ONLINE_RANK_CHUNK")
+    assert int(siz["min_data_bytes"]) == 108 and int(siz["min_file_bytes"]) == 49152
+    assert int(chunk["chunk_count"]) == 2 and int(chunk["index_bytes"]) == 16
+    stream_fixture = {
+        "rank_cache_sha256": sha_file(stream_cache),
+        "rank_cache_bytes": stream_cache.stat().st_size,
+        "equal_w35_w52_w59_oracle": True,
+        "digest": int(swf["digest"]),
+        "records": int(swf["records"]), "groups": int(swf["groups"]),
+        "leaf_peak_bytes": int(swf["leaf_peak_bytes"]),
+        "leaf_credit_bytes": int(swf["leaf_credit_bytes"]),
+        "bucket_buffer_total_bytes": int(swf["bucket_buffer_total_bytes"]),
+        "bucket_credit_bytes": int(swf["bucket_credit_bytes"]),
+        "raw_cache_credit_bytes": int(swf["raw_cache_credit_bytes"]),
+        "raw_page_loads": int(swf["raw_page_loads"]),
+        "temp_peak_bytes": int(swf["temp_peak_bytes"]),
+        "finalize_read_bytes": int(swf["finalize_read_bytes"]),
+        "band0_sha256": sha_file(stream_band0),
+        "band0_bytes": stream_band0.stat().st_size,
+        "band0_equal_w59_builder": True,
+        "refusals": refusal_results,
+        "sizing_fixture": {"min_data_bytes": int(siz["min_data_bytes"]),
+                           "min_file_bytes": int(siz["min_file_bytes"]),
+                           "chunk_count": int(chunk["chunk_count"]),
+                           "chunk_index_bytes": int(chunk["index_bytes"])},
+        "rss": swrss,
+    }
     summary["fixture"] = {
         "n": syn["n"], "k": syn["k"], "m": syn["m"], "descriptors": syn["descriptors"],
         "terminal_type": syn["terminal_type"], "terminal_width": syn["terminal_width"],
@@ -517,6 +605,7 @@ def synthetic_phase(work, evidence, log_evidence, commands, lab, srdir_lab, lab_
         "rank_cache_bytes": online_cache.stat().st_size,
         "rank_cache_equal_w35_w52_oracle": True,
         "bucket_bytes": int(cf["bucket_bytes"]),
+        "streamed_rank_cache": stream_fixture,
     }
 
 
@@ -767,6 +856,77 @@ def profile_phase(profile, args, work, evidence, log_evidence, commands, lab, sr
     min_data = int(rk["min_record_bytes"]) + int(rk["min_group_bytes"])
     overhead = online_cache.stat().st_size - w52_data
     min_file_bytes = min_data + overhead
+    # ---- W61 streamed XSRKMC01 writer full shared union (no records/groups) ----
+    stream_tmp = wdir / "stream-tmp"
+    if stream_tmp.exists():
+        shutil.rmtree(stream_tmp)
+    stream_tmp.mkdir(parents=True)
+    stream_cache = online_dir / "stream-rank-cache.bin"
+    cmd = [lab, "rank-cache-stream", raw, cols, "--n", str(n), "--full",
+           "--out", stream_cache, "--temp", stream_tmp, "--verify"]
+    commands.append(" ".join(map(str, cmd)))
+    p = run(cmd, env_lab, timeout=3600)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
+    log_evidence(f"{profile}/rank-cache-stream.stderr", p.stderr)
+    swtext = p.stderr.decode(errors="replace")
+    swf = find_line(swtext, "ONLINE_STREAM_WRITE")
+    swph = find_line(swtext, "ONLINE_STREAM_PHASE")
+    swrss = find_line(swtext, "ONLINE_RSS")
+    rss_lines.append(swrss)
+    assert stream_cache.stat().st_size == prof["cache_bytes"]
+    assert sha_file(stream_cache) == prof["cache_sha256"], f"{profile}: streamed cache sha differs"
+    for k in ("records", "groups", "rmq_values", "record_pages", "group_pages",
+              "group_payload_bytes", "field_bytes", "index_stride",
+              "index_field_bytes", "record_index_entries", "group_index_entries",
+              "index_bytes", "digest", "file_bytes"):
+        assert int(swf[k]) == int(cb[k]), (profile, k, swf[k], cb[k])
+    for k in ("raw_lce_calls", "raw_lce_bytes"):
+        assert int(swf[k]) == int(rk[k]), (profile, k, swf[k], rk[k])
+    for k in ("selected_ranks", "base_ranks", "extra_only_ranks", "need_ranks"):
+        assert int(swf[k]) == int(rk[k]), (profile, k, swf[k], rk[k])
+    assert int(swf["passes"]) == 2
+    assert int(swf["events"]) == 2 * int(w30d["m"])
+    assert int(swf["stream_bytes"]) == 2 * 16 * int(w30d["m"])
+    assert int(swf["leaf_peak_bytes"]) <= int(swf["leaf_credit_bytes"])
+    assert int(swf["bucket_peak_buffer_bytes"]) <= int(swf["bucket_credit_bytes"])
+    assert int(swf["raw_cache_credit_bytes"]) <= 64 * 1024 * 1024
+    sw_vmhwm = int(swrss["vmhwm_kib"])
+    assert sw_vmhwm < 512 * 1024, (profile, sw_vmhwm)
+    # ---- bounded paged window over the shared store ----
+    cmd = [lab, "rank-window", stream_cache, "--cache-pages", "8",
+           "--credit", "65536", "--count", "4096", "--stride", "1"]
+    commands.append(" ".join(map(str, cmd)))
+    p = run(cmd, env_lab, timeout=600)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-3000:]
+    log_evidence(f"{profile}/rank-window.stderr", p.stderr)
+    rw = find_line(p.stderr.decode(errors="replace"), "ONLINE_RANK_WINDOW")
+    assert int(rw["found"]) == int(rw["requested"]) == 4096
+    assert int(rw["cache_pages"]) * 8192 <= int(rw["credit_bytes"])
+    # ---- minimal-store sizing and 64-bit rank-chunk plan ----
+    def sizing_call(records, groups, rmq_values, fb, mm, nn, chunk_ranks):
+        cmd = [lab, "sizing", "--records", str(records), "--groups", str(groups),
+               "--rmq-values", str(rmq_values), "--field-bytes", str(fb),
+               "--m", str(mm), "--n", str(nn), "--chunk-ranks", str(chunk_ranks)]
+        commands.append(" ".join(map(str, cmd)))
+        q = run(cmd, env_lab, timeout=120)
+        assert q.returncode == 0, q.stderr.decode(errors="replace")[-2000:]
+        t = q.stderr.decode(errors="replace")
+        return find_line(t, "ONLINE_SIZING"), find_line(t, "ONLINE_RANK_CHUNK")
+    recs = int(swf["records"]); grps = int(swf["groups"]); rmqv = int(swf["rmq_values"])
+    mm0 = int(w30d["m"]); nn0 = int(w30d["n"]); kk0 = int(w30d["k"])
+    sizes = {}
+    for tag, fb in (("measured_fb4", 4), ("measured_fb8", 8)):
+        a, b = sizing_call(recs, grps, rmqv, fb, mm0, nn0, 262144)
+        sizes[tag] = {"sizing": a, "rank_chunk": b}
+    for tag, target_bytes in (("100g", 100_000_000_000), ("pile", 1_307_910_000_000)):
+        sc = target_bytes / raw.stat().st_size
+        pr = int(round(recs * sc)); pg = int(round(grps * sc)); pq = int(round(rmqv * sc))
+        pm = int(round(mm0 * sc)); pn = int(round(nn0 * sc)); pk = int(round(kk0 * sc))
+        pf8 = 8 if (pn >= 2 ** 32 or pm >= 2 ** 32 or pk >= 2 ** 32) else 4
+        a, b = sizing_call(pr, pg, pq, pf8, pm, pn, 262144)
+        sizes[tag] = {"scale": sc, "projected": {"records": pr, "groups": pg,
+                     "rmq_values": pq, "m": pm, "n": pn, "k": pk},
+                     "field_bytes_geometry": pf8, "sizing": a, "rank_chunk": b}
     # ---- partial-band exact closure vs W33/W35 oracle builder ----
     band0_online = online_dir / "band0-cache.bin"
     cmd = [lab, "rank-cache-single", raw, cols, "--selection-file", sel_files[0],
@@ -787,12 +947,32 @@ def profile_phase(profile, args, work, evidence, log_evidence, commands, lab, sr
     assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
     log_evidence(f"{profile}/band0-oracle.stderr", p.stderr)
     b0_of = find_line(p.stderr.decode(errors="replace"), "SUPERBAND_RANK_CACHE_BUILD")
-    assert sha_file(band0_online) == sha_file(band0_oracle), f"{profile}: band0 cache differs"
+    band0_online_sha = sha_file(band0_online)
+    band0_oracle_sha = sha_file(band0_oracle)
+    assert band0_online_sha == band0_oracle_sha, f"{profile}: band0 cache differs"
     assert int(b0rk["records"]) == int(b0_of["records"])
     assert int(b0rk["groups"]) == int(b0_of["groups"])
     assert int(b0rk["raw_lce_calls"]) == int(b0_of["raw_lce_calls"])
     assert int(b0rk["raw_lce_bytes"]) == int(b0_of["raw_lce_bytes"])
     band0_oracle.unlink(missing_ok=True)
+    # W61 streamed partial band-0 closure, exact vs W35/W52/W59 builder
+    stream_band0 = online_dir / "stream-band0-cache.bin"
+    cmd = [lab, "rank-cache-stream", raw, cols, "--selection-file", sel_files[0],
+           "--out", stream_band0, "--temp", stream_tmp, "--verify"]
+    commands.append(" ".join(map(str, cmd)))
+    p = run(cmd, env_lab, timeout=3600)
+    assert p.returncode == 0, p.stderr.decode(errors="replace")[-4000:]
+    log_evidence(f"{profile}/rank-cache-stream-band0.stderr", p.stderr)
+    sb0text = p.stderr.decode(errors="replace")
+    sb0f = find_line(sb0text, "ONLINE_STREAM_WRITE")
+    sb0rss = find_line(sb0text, "ONLINE_RSS")
+    rss_lines.append(sb0rss)
+    assert sha_file(stream_band0) == band0_oracle_sha, f"{profile}: streamed band0 differs"
+    assert stream_band0.stat().st_size == band0_online.stat().st_size
+    for k in ("records", "groups", "base_ranks", "extra_only_ranks", "need_ranks",
+              "rmq_values", "raw_lce_calls", "raw_lce_bytes", "field_bytes"):
+        assert int(sb0f[k]) == int(b0rk[k]), (profile, "band0", k, sb0f[k], b0rk[k])
+    assert int(sb0f["leaf_peak_bytes"]) <= int(sb0f["leaf_credit_bytes"])
     # ---- per-band closure counts vs W52 oracle aggregate ----
     cmd = [lab, "rank-band-counts", cols, "--selection-dir", sel_dir]
     commands.append(" ".join(map(str, cmd)))
@@ -951,15 +1131,97 @@ def profile_phase(profile, args, work, evidence, log_evidence, commands, lab, sr
             "matches_w52_oracle": True,
             "per_band_matches_reference": True,
         },
+        "streamed_rank_cache": {
+            "source": "columns full-union type stream (no materialised type list)",
+            "file_bytes": stream_cache.stat().st_size,
+            "sha256": prof["cache_sha256"],
+            "digest": int(swf["digest"]),
+            "equal_w35_w52_w59_oracle": True,
+            "records": int(swf["records"]), "groups": int(swf["groups"]),
+            "rmq_values": int(swf["rmq_values"]),
+            "passes": int(swf["passes"]), "events": int(swf["events"]),
+            "stream_bytes": int(swf["stream_bytes"]),
+            "raw_lce_calls": int(swf["raw_lce_calls"]),
+            "raw_lce_bytes": int(swf["raw_lce_bytes"]),
+            "field_bytes": int(swf["field_bytes"]),
+            "record_bytes": int(swf["record_bytes"]),
+            "w52_record_bytes": int(swf["w52_record_bytes"]),
+            "min_record_bytes": int(swf["min_record_bytes"]),
+            "w52_group_bytes": int(swf["w52_group_bytes"]),
+            "min_group_bytes": int(swf["min_group_bytes"]),
+            "record_pages": int(swf["record_pages"]),
+            "group_pages": int(swf["group_pages"]),
+            "index_stride": int(swf["index_stride"]),
+            "index_field_bytes": int(swf["index_field_bytes"]),
+            "index_bytes": int(swf["index_bytes"]),
+            "bitmap_bytes": int(swf["bitmap_bytes"]),
+            "root_buckets": int(swf["root_buckets"]),
+            "bucket_buffer_total_bytes": int(swf["bucket_buffer_total_bytes"]),
+            "bucket_peak_buffer_bytes": int(swf["bucket_peak_buffer_bytes"]),
+            "bucket_credit_bytes": int(swf["bucket_credit_bytes"]),
+            "leaf_span_target": int(swf["leaf_span_target"]),
+            "leaf_windows": int(swf["leaf_windows"]),
+            "leaf_max_span": int(swf["leaf_max_span"]),
+            "leaf_peak_bytes": int(swf["leaf_peak_bytes"]),
+            "leaf_credit_bytes": int(swf["leaf_credit_bytes"]),
+            "group_tree_peak_bytes": int(swf["group_tree_peak_bytes"]),
+            "group_tree_credit_bytes": int(swf["group_tree_credit_bytes"]),
+            "raw_page_bytes": int(swf["raw_page_bytes"]),
+            "raw_page_loads": int(swf["raw_page_loads"]),
+            "raw_page_hits": int(swf["raw_page_hits"]),
+            "raw_page_load_bytes": int(swf["raw_page_load_bytes"]),
+            "raw_cache_credit_bytes": int(swf["raw_cache_credit_bytes"]),
+            "temp_files_created": int(swf["temp_files_created"]),
+            "temp_bytes_written": int(swf["temp_bytes_written"]),
+            "temp_bytes_read": int(swf["temp_bytes_read"]),
+            "temp_peak_bytes": int(swf["temp_peak_bytes"]),
+            "finalize_read_bytes": int(swf["finalize_read_bytes"]),
+            "finalize_verified_pages": int(swf["finalize_verified_pages"]),
+            "geometry_s": float(swph["geometry_s"]),
+            "pass1_s": float(swph["pass1_s"]),
+            "pass2_s": float(swph["pass2_s"]),
+            "emit_s": float(swph["emit_s"]),
+            "finalize_s": float(swph["finalize_s"]),
+            "total_s": float(swph["total_s"]),
+            "rss": swrss,
+            "vmhwm_kib": sw_vmhwm,
+            "band0_partial": {
+                "file_bytes": stream_band0.stat().st_size,
+                "sha256": band0_oracle_sha,
+                "equal_w35_w52_w59_builder": True,
+                "records": int(sb0f["records"]), "groups": int(sb0f["groups"]),
+                "base_ranks": int(sb0f["base_ranks"]),
+                "extra_only_ranks": int(sb0f["extra_only_ranks"]),
+                "need_ranks": int(sb0f["need_ranks"]),
+                "rmq_values": int(sb0f["rmq_values"]),
+                "raw_lce_calls": int(sb0f["raw_lce_calls"]),
+                "raw_lce_bytes": int(sb0f["raw_lce_bytes"]),
+                "leaf_peak_bytes": int(sb0f["leaf_peak_bytes"]),
+                "bucket_buffer_total_bytes": int(sb0f["bucket_buffer_total_bytes"]),
+                "temp_peak_bytes": int(sb0f["temp_peak_bytes"]),
+                "rss": sb0rss,
+            },
+            "window": {
+                "cache_pages": int(rw["cache_pages"]),
+                "credit_bytes": int(rw["credit_bytes"]),
+                "requested": int(rw["requested"]), "found": int(rw["found"]),
+                "page_loads": int(rw["page_loads"]),
+                "page_bytes": int(rw["page_bytes"]),
+                "index_stride": int(rw["index_stride"]),
+            },
+            "sizing": sizes,
+        },
         "rss": {"online_run": rss, "rank_cache": rrss, "band0_rank": b0rss,
-                "rank_band_counts": brss},
+                "rank_band_counts": brss, "streamed_rank_cache": swrss,
+                "streamed_band0": sb0rss},
         "phase": {
             "census_s": float(phf["census_s"]), "plan_s": float(phf["plan_s"]),
             "select_s": float(phf["select_s"]), "total_s": float(phf["total_s"]),
         },
     }
     # remove huge scratch outputs after hashing/summarizing (evidence keeps stats)
-    for big in (online_cache, band0_online, sel_dir, srdir_bin):
+    for big in (online_cache, band0_online, stream_cache, stream_band0, stream_tmp,
+                sel_dir, srdir_bin):
         if big.is_dir():
             shutil.rmtree(big)
         else:
