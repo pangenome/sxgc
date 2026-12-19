@@ -1,0 +1,13 @@
+test_baseline_reconciliation (__main__.PileLedgerTest.test_baseline_reconciliation) ... ok
+test_placement (__main__.PileLedgerTest.test_placement) ... ok
+test_savings_sum_reconciles (__main__.PileLedgerTest.test_savings_sum_reconciles) ... ok
+test_target_bounds (__main__.PileLedgerTest.test_target_bounds) ... ok
+test_target_peak_is_band_emit_or_assembly (__main__.PileLedgerTest.test_target_peak_is_band_emit_or_assembly) ... ok
+test_variants (__main__.PileLedgerTest.test_variants) ... ok
+test_w47_container_members (__main__.PileLedgerTest.test_w47_container_members) ... ok
+test_w47_fragment_reconciles (__main__.PileLedgerTest.test_w47_fragment_reconciles) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK

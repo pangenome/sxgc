@@ -1,0 +1,9 @@
+W53 base commit: ca43524f9df368b52fb3021a5d639053cb242c99
+branch: pi-subagents/worker-Lane-W53-Track-B-Pile-disk-ledger-and-superband-local-direct-assembly-plan-based-ac033782-a4251e8-4160-s0-t0
+base subject: docs: plan remaining one-day, disk, and superband lanes after W47
+worktree: /home/erikg/worktrees/sxgc/pi-worktree-a4251e87-4d58-428a-bdb4-7df247758a85-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/disk/pile-ledger-w53
+host: Linux lambda01 6.8.0-139-generic #139-Ubuntu SMP PREEMPT_DYNAMIC Sat Aug  1 03:52:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nvme1n1 free: 7646282342400
+nvme2n1 free: 5255815426048
+loadavg: 29.00 70.93 41.26 7/7059 4054437
+w47 arm component measurement: inputs/w47-components.json

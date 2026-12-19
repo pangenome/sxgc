@@ -1,0 +1,841 @@
+{
+ "baseline_100g": [
+  {
+   "basis": "W47 raw",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W47 docs-map dir (seps 66,494,092 + meta/names/titles)",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W47 m5-100g columns; Pile stocktake 2.861 TB",
+   "bytes_100g": 218370548689,
+   "bytes_pile": 2861000000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W47 PFP_VIEW_SCRATCH; Pile stocktake 1.183 TB",
+   "bytes_100g": 74363693677,
+   "bytes_pile": 1183000000000,
+   "category": "route",
+   "lifetime": "route",
+   "name": "view_scratch",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W47 peak posting extent; Pile stocktake 2.181 TB",
+   "bytes_100g": 162447153728,
+   "bytes_pile": 2181000000000,
+   "category": "route",
+   "lifetime": "route",
+   "name": "posting_extent",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 paged directory file_bytes 209,059,840",
+   "bytes_100g": 209059840,
+   "bytes_pile": 2734314553,
+   "category": "route",
+   "lifetime": "route",
+   "name": "route_directory_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 construction file_extent 379,985,920",
+   "bytes_100g": 379985920,
+   "bytes_pile": 4969873846,
+   "category": "route",
+   "lifetime": "route",
+   "name": "route_construction_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 56 B/block segment",
+   "bytes_100g": 1716209712,
+   "bytes_pile": 22446478444,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_records",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 fragment head bitstreams",
+   "bytes_100g": 21258325730,
+   "bytes_pile": 278039768055,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_heads",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 fragment length bitstreams",
+   "bytes_100g": 7882374115,
+   "bytes_pile": 103094359287,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_lengths",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 2304 B/range",
+   "bytes_100g": 1179648,
+   "bytes_pile": 15428734,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_headers",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 16 B/sample (run,tail)",
+   "bytes_100g": 7845399424,
+   "bytes_pile": 102610763606,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m11",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 16 B/sample (run,row)",
+   "bytes_100g": 490337472,
+   "bytes_pile": 6413172830,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m12",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 32 B/entry (run,cum,occ,code)",
+   "bytes_100g": 27612754592,
+   "bytes_pile": 361149978584,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m13",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 369,287 EF chunks; 5.038x smaller than raw chi 193.483 GB",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 512 tail-v2 partials",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 fold output (m20 2,269,656,072 + m15 36,165,080 once)",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 carries/carry.g 8,336 B/range",
+   "bytes_100g": 4268032,
+   "bytes_pile": 55822017,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_compact",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 carries/full.g cumulative repair copy",
+   "bytes_100g": 744596256,
+   "bytes_pile": 9738648892,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_full",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 full/range.g/chi-carry duplicate cumulative copy",
+   "bytes_100g": 744596256,
+   "bytes_pile": 9738648892,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "chi_carry",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 full/range.g/writer-carry duplicate cumulative copy",
+   "bytes_100g": 747437440,
+   "bytes_pile": 9775809022,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "writer_carry",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 local wires",
+   "bytes_100g": 299545120,
+   "bytes_pile": 3917780579,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "wires",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 per-range stderr/stdout",
+   "bytes_100g": 562283,
+   "bytes_pile": 7354156,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "full_range_logs",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 logs/ + journal/groups/range-plan/ranges",
+   "bytes_100g": 1754667,
+   "bytes_pile": 22949465,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "work_logs_root",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W47 canonical container pin 312958d1",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "checks": [
+  {
+   "detail": "parts=114312836871 total=114312836871",
+   "name": "work_parts_sum",
+   "ok": true
+  },
+  {
+   "detail": "sum=66806580693 fragments=66806580693",
+   "name": "fragment_subcomponents_sum",
+   "ok": true
+  },
+  {
+   "detail": "members+trailing=69146841904 file=69146841904",
+   "name": "member_sum_plus_trailing",
+   "ok": true
+  },
+  {
+   "detail": "work_total=114312836871",
+   "name": "work_total_matches_w47_receipt",
+   "ok": true
+  },
+  {
+   "detail": "m1=29738280736 count=31381597694",
+   "name": "m1_payload_dir_reconciles",
+   "ok": true
+  },
+  {
+   "detail": "m5=12194502226 count=24185339204",
+   "name": "m5_matches_union",
+   "ok": true
+  },
+  {
+   "detail": "fragment rows sum",
+   "name": "baseline100_work_matches",
+   "ok": true
+  },
+  {
+   "detail": "W47 M5-def=638641074869 (638.641 GB, 6.386x)",
+   "name": "w47_m5_definition_100g",
+   "ok": true
+  },
+  {
+   "detail": "W37 posting 166,727,913,296 + W37 work 114,314,409,468 -> 642.923 GB",
+   "name": "w37_m5_definition_100g_reconciles",
+   "ok": true
+  },
+  {
+   "detail": "target peak 429.997/5596.899 <= union 471.711/6056.639",
+   "name": "target_peak_le_union",
+   "ok": true
+  },
+  {
+   "detail": "baseline peak 557.241/7559.848 <= union 740.701/9959.336",
+   "name": "baseline_peak_le_union",
+   "ok": true
+  },
+  {
+   "detail": "baseline full union 7.407x/7.615x <= 8x",
+   "name": "baseline_within_hard_bound",
+   "ok": true
+  },
+  {
+   "detail": "target full union 4.717x/4.631x in 4.6..5.4x",
+   "name": "target_within_target_band",
+   "ok": true
+  },
+  {
+   "detail": "target union 471.711 GB/6.057 TB < baseline 740.701 GB/9.959 TB",
+   "name": "target_below_baseline",
+   "ok": true
+  },
+  {
+   "detail": "variant ratios 5.317x/5.231x",
+   "name": "full_dir_variant_within_hard_bound",
+   "ok": true
+  },
+  {
+   "detail": "target placement reserves: target_single_path/100g nvme1=98.6% nvme2=93.9%, target_single_path/pile nvme1=81.6% nvme2=20.3%",
+   "name": "target_fits_placement",
+   "ok": true
+  },
+  {
+   "detail": "resplit baseline placement reserves: baseline_w47_resplit/100g nvme1=96.9% nvme2=93.9%, baseline_w47_resplit/pile nvme1=55.9% nvme2=20.3%",
+   "name": "baseline_resplit_fits_placement",
+   "ok": true
+  },
+  {
+   "detail": "W47 as-run placement on nvme2 at Pile = 102.2% of free",
+   "name": "baseline_as_run_pile_does_not_fit",
+   "ok": true
+  },
+  {
+   "detail": "reconciliation 100g=-268989800974 pile=-3902697096679 vs leftover 100g=-268989800974 pile=-3902697096677",
+   "name": "reconciliation_identity",
+   "ok": true
+  }
+ ],
+ "host": {
+  "loadavg": "56.43 83.04 43.10 9/7077 4050509",
+  "note": "host snapshot taken during W53 (read-only); decimal bytes; /dev/nvme1n1 and /dev/nvme2n1",
+  "nvme1n1": {
+   "available_bytes": 7646282342400,
+   "free_bytes": 7646282342400,
+   "frsize": 4096,
+   "path": "/mnt/nvme1n1",
+   "size_bytes": 15360854417408,
+   "used_bytes": 7714572075008
+  },
+  "nvme2n1": {
+   "available_bytes": 5255815462912,
+   "free_bytes": 5255815462912,
+   "frsize": 4096,
+   "path": "/mnt/nvme2n1",
+   "size_bytes": 15360854417408,
+   "used_bytes": 10105038954496
+  }
+ },
+ "lifetimes": {
+  "baseline_100g": {
+   "assembly_final": 503300828295,
+   "emit": 431848165215,
+   "fold": 434153986391,
+   "route": 557241042685
+  },
+  "baseline_pile": {
+   "assembly_final": 6587631619994,
+   "emit": 5653095094304,
+   "fold": 5683253160047,
+   "route": 7559848323728
+  },
+  "target_100g": {
+   "assembly_m5": 427551560613,
+   "band_emit": 429996538142,
+   "census": 323304489988,
+   "final": 388987991424,
+   "fold": 419610842659
+  },
+  "target_pile": {
+   "assembly_m5": 5596898553962.076,
+   "band_emit": 5511052133600,
+   "census": 4227085048711,
+   "final": 5092522595275.606,
+   "fold": 5493041109770
+  }
+ },
+ "local_windows_added": {
+  "basis": "new bounded in-flight band scratch; already included in target union",
+  "bytes_100g_added": 9759869523,
+  "bytes_pile_added": 9759869523,
+  "name": "band_local_windows_added"
+ },
+ "model": {
+  "active_bands": 64,
+  "band_rows": 40000000,
+  "bands_100g": 2501,
+  "bands_pile": 32698,
+  "local_metadata_bytes_active_100g": 135685407539.02228,
+  "local_metadata_bytes_per_band_100g": 2120084492.797223,
+  "pile_ratio_vs_100g": 13.0791,
+  "ratios": {
+   "w30_census_only_dir_per_cols": 0.01342510312813493,
+   "w30_dir_temp_per_input": 0.4008040034653377,
+   "w30_full_dir_per_cols": 0.10441239727084246,
+   "w39_cache_per_input": 1.4667702221457826,
+   "w39_compact_selection_per_input": 1.4503161749096403,
+   "w39_local_metadata_per_row": 53.002112319930575,
+   "w39_local_postings_per_input": 0.6846744760873853,
+   "w39_v1_selection_per_input": 13.292333309563453
+  },
+  "sources": {
+   "astra": "gates/receipts/.../boundary-fragment/astra-stocktake/04_pile_disk_occupancy.md",
+   "machine_law": "MACHINE_LAW.md",
+   "tape_vision": "TAPE_VISION.md",
+   "w19": "gates/receipts/.../boundary-fragment/repair-ledger/",
+   "w26": "gates/receipts/.../boundary-fragment/plan100g-1g-parity/",
+   "w30": "gates/receipts/.../boundary-fragment/shape-radix-directory/",
+   "w31": "gates/receipts/.../boundary-fragment/plan100g-1g-w27/",
+   "w33_w39": "gates/receipts/.../boundary-fragment/superband-selection-rank-cache/",
+   "w37": "gates/receipts/.../boundary-fragment/full-100g-combined/",
+   "w45": "gates/receipts/.../boundary-fragment/full-100g-wide256-controls/",
+   "w47": "gates/receipts/.../boundary-fragment/full-100g-wide256-accounting/"
+  }
+ },
+ "per_band_geometry": {
+  "bytes": 40000000,
+  "compact_selection_bytes": 58012647,
+  "local_metadata_ram_bytes": 2120084493,
+  "local_postings_bytes": 27386979,
+  "local_wires_bytes": 119818,
+  "output_m1_bytes": 29738280736,
+  "rank_cache_bytes": 58670809,
+  "rows": 40000000,
+  "uncompact_selection_temp_bytes": 531693332
+ },
+ "placement": [
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "W47 placement: inputs+View on nvme2, posting/work/output on nvme1",
+   "nvme1_end_bytes": 183459678775,
+   "nvme1_free_after_bytes": 7462822663625,
+   "nvme1_peak_bytes": 183459678775,
+   "nvme1_peak_ratio": 0.023993317348181525,
+   "nvme1_reserve_ratio": 0.9760066826518184,
+   "nvme1_route_bytes": 163036199488,
+   "nvme2_free_after_bytes": 4861610619715,
+   "nvme2_peak_bytes": 394204843197,
+   "nvme2_peak_ratio": 0.07500355482012865,
+   "nvme2_reserve_ratio": 0.9249964451798713,
+   "scale": "100g",
+   "scenario": "baseline_w47_as_run",
+   "total_peak_bytes": 557241042685
+  },
+  {
+   "fits_with_15pct_reserve": false,
+   "note": "W47 placement extrapolated: nvme2 inputs+View exceeds measured free space",
+   "nvme1_end_bytes": 2399487484665,
+   "nvme1_free_after_bytes": 5246794857735,
+   "nvme1_peak_bytes": 2399487484665,
+   "nvme1_peak_ratio": 0.3138109969284918,
+   "nvme1_reserve_ratio": 0.6861890030715082,
+   "nvme1_route_bytes": 2188704188400,
+   "nvme2_free_after_bytes": -115328672417,
+   "nvme2_peak_bytes": 5371144135329,
+   "nvme2_peak_ratio": 1.02194305968894,
+   "nvme2_reserve_ratio": -0.02194305968894011,
+   "scale": "pile",
+   "scenario": "baseline_w47_as_run",
+   "total_peak_bytes": 7559848323728
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "move View scratch to nvme1 with postings; route and end phases do not overlap",
+   "nvme1_end_bytes": 183459678775,
+   "nvme1_free_after_bytes": 7408882449235,
+   "nvme1_peak_bytes": 237399893165,
+   "nvme1_peak_ratio": 0.03104775399785792,
+   "nvme1_reserve_ratio": 0.9689522460021421,
+   "nvme1_route_bytes": 237399893165,
+   "nvme2_free_after_bytes": 4935974313392,
+   "nvme2_peak_bytes": 319841149520,
+   "nvme2_peak_ratio": 0.060854714511378805,
+   "nvme2_reserve_ratio": 0.9391452854886212,
+   "scale": "100g",
+   "scenario": "baseline_w47_resplit",
+   "total_peak_bytes": 557241042685
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "inputs on nvme2; View+posting+route metadata and work/output on nvme1",
+   "nvme1_end_bytes": 2399487484665,
+   "nvme1_free_after_bytes": 4274578154000,
+   "nvme1_peak_bytes": 3371704188400,
+   "nvme1_peak_ratio": 0.4409599380999724,
+   "nvme1_reserve_ratio": 0.5590400619000275,
+   "nvme1_route_bytes": 3371704188400,
+   "nvme2_free_after_bytes": 1067671327583,
+   "nvme2_peak_bytes": 4188144135329,
+   "nvme2_peak_ratio": 0.7968590535346305,
+   "nvme2_reserve_ratio": 0.20314094646536945,
+   "scale": "pile",
+   "scenario": "baseline_w47_resplit",
+   "total_peak_bytes": 7559848323728
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "no global View/postings; all band/assembly scratch and output on nvme1",
+   "nvme1_end_bytes": 110155388622,
+   "nvme1_free_after_bytes": 7536126953778,
+   "nvme1_peak_bytes": 110155388622,
+   "nvme1_peak_ratio": 0.014406398258558765,
+   "nvme1_reserve_ratio": 0.9855936017414413,
+   "nvme1_route_bytes": 0,
+   "nvme2_free_after_bytes": 4935974313392,
+   "nvme2_peak_bytes": 319841149520,
+   "nvme2_peak_ratio": 0.060854714511378805,
+   "nvme2_reserve_ratio": 0.9391452854886212,
+   "scale": "100g",
+   "scenario": "target_single_path",
+   "total_peak_bytes": 429996538142
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "inputs on nvme2; bounded band windows/staging/output on nvme1",
+   "nvme1_end_bytes": 1408754418633,
+   "nvme1_free_after_bytes": 6237527923767,
+   "nvme1_peak_bytes": 1408754418633,
+   "nvme1_peak_ratio": 0.18424043941217672,
+   "nvme1_reserve_ratio": 0.8157595605878233,
+   "nvme1_route_bytes": 0,
+   "nvme2_free_after_bytes": 1067671327583,
+   "nvme2_peak_bytes": 4188144135329,
+   "nvme2_peak_ratio": 0.7968590535346305,
+   "nvme2_reserve_ratio": 0.20314094646536945,
+   "scale": "pile",
+   "scenario": "target_single_path",
+   "total_peak_bytes": 5596898553962
+  }
+ ],
+ "reconciliation": [
+  {
+   "basis": "unchanged read-only inputs",
+   "bytes_100g_delta": 0,
+   "bytes_pile_delta": 0,
+   "name": "inputs_raw_map_columns"
+  },
+  {
+   "basis": "global View scratch removed; band View is RAM",
+   "bytes_100g_delta": -74363693677,
+   "bytes_pile_delta": -1183000000000,
+   "name": "view_scratch_to_local_ram"
+  },
+  {
+   "basis": "global posting extent removed; 64-band local postings window",
+   "bytes_100g_delta": -160694387069.2163,
+   "bytes_pile_delta": -2179247233341.2163,
+   "name": "posting_extent_to_local_postings"
+  },
+  {
+   "basis": "paged route directory replaced by census-only plan directory",
+   "bytes_100g_delta": 2342601376.297235,
+   "bytes_pile_delta": 30705031649.97804,
+   "name": "route_metadata_to_plan_directory"
+  },
+  {
+   "basis": "direct final member encoding/streaming; m1 direct; m11/m12/m13 final-format staging",
+   "bytes_100g_delta": -41898343645,
+   "bytes_pile_delta": -547992626367.3195,
+   "name": "fragments_to_final_format_staging"
+  },
+  {
+   "basis": "one compact carry/band + W19 ledger replaces three cumulative copies",
+   "bytes_100g_delta": -2081218753.2307692,
+   "bytes_pile_delta": -27221287284.53846,
+   "name": "carry_dedup"
+  },
+  {
+   "basis": "per-band ephemeral wires; global per-range logs removed",
+   "bytes_100g_delta": -294193714.928,
+   "bytes_pile_delta": -3940415844.928,
+   "name": "wires_logs_to_local_wires"
+  },
+  {
+   "basis": "bounded selection window + one selection temp + rank-cache window",
+   "bytes_100g_delta": 7999434508.844421,
+   "bytes_pile_delta": 7999434508.844421,
+   "name": "new_band_windows"
+  },
+  {
+   "basis": "chi chunks, tail-v2 partials/trailer and canonical output unchanged in target",
+   "bytes_100g_delta": 0,
+   "bytes_pile_delta": 0,
+   "name": "chi_tail_trailer_output_unchanged"
+  }
+ ],
+ "savings": [
+  {
+   "basis": "lexical-superband local View is RAM; global View scratch (W47) removed",
+   "bytes_100g_saved": 74363693677,
+   "bytes_pile_saved": 1183000000000,
+   "name": "remove_global_view_scratch"
+  },
+  {
+   "basis": "replace global posting extent with per-active-band local postings",
+   "bytes_100g_saved": 160694387069,
+   "bytes_pile_saved": 2179247233341,
+   "name": "remove_global_posting_extent"
+  },
+  {
+   "basis": "fragments 66.807 GB -> final-format staging m11+m12+m13 24.908 GB; m1 streams directly into output; removes assembly re-encode",
+   "bytes_100g_saved": 41898343645,
+   "bytes_pile_saved": 547992626367,
+   "name": "direct_final_member_encoding"
+  },
+  {
+   "basis": "one compact carry per band + one W19 ledger; remove 3 cumulative copies",
+   "bytes_100g_saved": 2081218753,
+   "bytes_pile_saved": 27221287285,
+   "name": "dedup_compact_carries"
+  },
+  {
+   "basis": "avoid full W30 dispatch directory + build temp; census-only plan metadata",
+   "bytes_100g_saved": 59949345692,
+   "bytes_pile_saved": 784530212715,
+   "name": "census_only_directory"
+  },
+  {
+   "basis": "already active in W47: 193.483 GB raw chi -> 38.404 GB EF chunks (5.038x), no raw assembly runs",
+   "bytes_100g_saved": 155078822956,
+   "bytes_pile_saved": 2028291433324,
+   "name": "compressed_chi_chunks_vs_raw"
+  },
+  {
+   "basis": "already active in W47: repeated m15 18.517 GB removed; m15 once (36.165 MB); m20 partials 4.254->2.306",
+   "bytes_100g_saved": 16210394552,
+   "bytes_pile_saved": 212017371385,
+   "name": "tail_v2_once_m15"
+  },
+  {
+   "basis": "XSBANDS2 9.165x smaller than XSBANDS1, applied inside the bounded 64-band window",
+   "bytes_100g_saved": 30315563865,
+   "bytes_pile_saved": 30315563865,
+   "name": "compact_selection_window"
+  }
+ ],
+ "target_100g": [
+  {
+   "basis": "unchanged",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "unchanged",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "unchanged; Pile stocktake",
+   "bytes_100g": 218370548689,
+   "bytes_pile": 2861000000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "projected W30 block+census floor (26,201,044 B at 1 GB; no EF dispatch lists)",
+   "bytes_100g": 2931647136,
+   "bytes_pile": 38409220050,
+   "category": "plan",
+   "lifetime": "census_to_selection",
+   "name": "shape_dir_census_only",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x compact XSBANDS2 per band (W39 ratio 1.4503 B/input B)",
+   "bytes_100g": 3712809408,
+   "bytes_pile": 3712809408,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "one band uncompact TypeSel temp during streamed compact finalize",
+   "bytes_100g": 531693332,
+   "bytes_pile": 531693332,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_temp",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x per-band XSRKMC01 (W39 ratio 1.4668 B/input B)",
+   "bytes_100g": 3754931769,
+   "bytes_pile": 3754931769,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "rank_cache_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x local postings (W39 ratio 0.6847 B/input B)",
+   "bytes_100g": 1752766659,
+   "bytes_pile": 1752766659,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_postings_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x W47 wires ratio",
+   "bytes_100g": 7668355,
+   "bytes_pile": 7668355,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_wires_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "counted inside output; direct canonical m1 payload+directory into container (not added to union)",
+   "bytes_100g": 29738280736,
+   "bytes_pile": 388949947574,
+   "category": "output_memo",
+   "lifetime": "emit_to_final",
+   "name": "m1_direct_stream",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 8 B/sample staging; replaces 16 B fragment m11",
+   "bytes_100g": 3922699728,
+   "bytes_pile": 51305382012,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m11_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final m12 rows staging; replaces 16 B fragment m12",
+   "bytes_100g": 248999568,
+   "bytes_pile": 3256690250,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m12_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "m13 staging is final member bytes (24 B/entry + l2/header)",
+   "bytes_100g": 20736537752,
+   "bytes_pile": 271215250912,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m13_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "unchanged EF chunks; bounded fan-in merge",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "tail-v2 partials",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "m20+m15 once",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "one compact carry per band (W19 4.15 GB/65k projection); no cumulative copies",
+   "bytes_100g": 159679231,
+   "bytes_pile": 2087641538,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_ledger",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "canonical output pin",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "totals": {
+  "baseline_100g_full_union": 740700721460,
+  "baseline_100g_full_union_ratio": 7.4070072146,
+  "baseline_100g_lifetime_peak": 557241042685,
+  "baseline_100g_m5_definition": 638641074869,
+  "baseline_100g_work_plus_output": 183459678775,
+  "baseline_pile_full_union": 9959335808393,
+  "baseline_pile_full_union_ratio": 7.6146950542414995,
+  "baseline_pile_lifetime_peak": 7559848323728,
+  "baseline_pile_m5_definition": 8624487484666.103,
+  "target_100g_lifetime_peak": 429996538142,
+  "target_100g_lifetime_peak_ratio": 4.29996538142,
+  "target_100g_m5_definition": 370240319655,
+  "target_100g_m5_definition_ratio": 3.70240319655,
+  "target_100g_net_saved_vs_baseline": 268989800974,
+  "target_100g_union": 471710920486,
+  "target_100g_union_ratio": 4.71710920486,
+  "target_pile_lifetime_peak": 5596898553962.076,
+  "target_pile_lifetime_peak_ratio": 4.279268874740675,
+  "target_pile_m5_definition": 4729494576387,
+  "target_pile_m5_definition_ratio": 3.61607035376058,
+  "target_pile_net_saved_vs_baseline": 3902697096677,
+  "target_pile_union": 6056638711716,
+  "target_pile_union_ratio": 4.630776362070785
+ },
+ "units": "decimal bytes; GB=1e9; TB=1e12",
+ "variants": [
+  {
+   "bytes_100g": 531660266178,
+   "bytes_pile": 6841168924431,
+   "name": "full_w30_directory_plus_build_temp",
+   "note": "W30 measured full XSRDIR01 + 0.4008 B/input build temp; still inside 4.6..5.4x",
+   "ratio_100g": 5.316602661782042,
+   "ratio_pile": 5.230611375729703
+  },
+  {
+   "bytes_100g": 467955988717,
+   "bytes_pile": 6052883779947,
+   "name": "no_per_band_rank_cache",
+   "note": "delete the rank-cache window; recompute rank maps per band (W35 wall cost)",
+   "ratio_100g": 4.679559887173069,
+   "ratio_pile": 4.627905421586582
+  }
+ ]
+}

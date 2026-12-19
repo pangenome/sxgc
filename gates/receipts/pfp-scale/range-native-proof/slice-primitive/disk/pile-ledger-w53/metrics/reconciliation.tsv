@@ -1,0 +1,10 @@
+reconcile_step	bytes_100g_delta	GB_100g_delta	bytes_pile_delta	TB_pile_delta	basis
+inputs_raw_map_columns	0	0.000000	0	0.000000	unchanged read-only inputs
+view_scratch_to_local_ram	-74363693677	-74.363694	-1183000000000	-1.183000	global View scratch removed; band View is RAM
+posting_extent_to_local_postings	-160694387069	-160.694387	-2179247233341	-2.179247	global posting extent removed; 64-band local postings window
+route_metadata_to_plan_directory	2342601376	2.342601	30705031649	0.030705	paged route directory replaced by census-only plan directory
+fragments_to_final_format_staging	-41898343645	-41.898344	-547992626367	-0.547993	direct final member encoding/streaming; m1 direct; m11/m12/m13 final-format staging
+carry_dedup	-2081218753	-2.081219	-27221287284	-0.027221	one compact carry/band + W19 ledger replaces three cumulative copies
+wires_logs_to_local_wires	-294193714	-0.294194	-3940415844	-0.003940	per-band ephemeral wires; global per-range logs removed
+new_band_windows	7999434508	7.999435	7999434508	0.007999	bounded selection window + one selection temp + rank-cache window
+chi_tail_trailer_output_unchanged	0	0.000000	0	0.000000	chi chunks, tail-v2 partials/trailer and canonical output unchanged in target

@@ -1,0 +1,10 @@
+measure	bytes_100g_saved	GB_100g	bytes_pile_saved	TB_pile	basis
+remove_global_view_scratch	74363693677	74.363694	1183000000000	1.183000	lexical-superband local View is RAM; global View scratch (W47) removed
+remove_global_posting_extent	160694387069	160.694387	2179247233341	2.179247	replace global posting extent with per-active-band local postings
+direct_final_member_encoding	41898343645	41.898344	547992626367	0.547993	fragments 66.807 GB -> final-format staging m11+m12+m13 24.908 GB; m1 streams directly into output; removes assembly re-encode
+dedup_compact_carries	2081218753	2.081219	27221287285	0.027221	one compact carry per band + one W19 ledger; remove 3 cumulative copies
+census_only_directory	59949345692	59.949346	784530212715	0.784530	avoid full W30 dispatch directory + build temp; census-only plan metadata
+compressed_chi_chunks_vs_raw	155078822956	155.078823	2028291433324	2.028291	already active in W47: 193.483 GB raw chi -> 38.404 GB EF chunks (5.038x), no raw assembly runs
+tail_v2_once_m15	16210394552	16.210395	212017371385	0.212017	already active in W47: repeated m15 18.517 GB removed; m15 once (36.165 MB); m20 partials 4.254->2.306
+compact_selection_window	30315563865	30.315564	30315563865	0.030316	XSBANDS2 9.165x smaller than XSBANDS1, applied inside the bounded 64-band window
+band_local_windows_added	9759869523	9.759870	9759869523	0.009760	new bounded in-flight band scratch; already included in target union
