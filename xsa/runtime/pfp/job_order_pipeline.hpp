@@ -203,8 +203,8 @@ struct RangeWiresAccumulator {
         mid.cold = initial.s;
     }
 
-    void append(const one_expansion::DerivedWires& d,
-                const one_expansion::GridRange& g) {
+    U append(const one_expansion::DerivedWires& d,
+             const one_expansion::GridRange& g) {
         check(d.local_runs >= 1 && d.rows >= 1, "empty job grid summary");
         const rangesummary::RunFields jf = d.first;
         bool merged0 = false;
@@ -289,6 +289,7 @@ struct RangeWiresAccumulator {
         cnt.add(g.c);
         order.add(g.order);
         grid_cpu += g.grid_cpu;
+        return shift;
     }
 
     LocalWireSummary finalize() {
@@ -656,6 +657,7 @@ struct PipelineCounters {
     u64 ready_credit = 0, scan_window = 0;
     u64 pool_cap = 0, peak_retained_slots = 0;
     u64 boundary_probes = 0, boundary_desc = 0;
+    u64 phase_jobs = 0, phase_m11 = 0;
 };
 
 struct JobGridResult {
@@ -663,6 +665,8 @@ struct JobGridResult {
     one_expansion::GridRange gr;
     one_expansion::OrderCacheStats ord;
     u64 order_calls = 0, order_desc = 0;
+    u64 local_runs = 0, rows = 0;
+    uint16_t first_code = 0, last_code = 0;
     double order_s = 0, grid_s = 0, tile_s = 0;
     finiteemit::Span prev{};
     finiteemit::Emit::DirectTilePlan plan;
@@ -724,6 +728,9 @@ struct JobOrderPipeline {
     std::vector<U> job_slot_off, job_slot_len;
 
     std::vector<U> job_range;
+    std::vector<U> job_local_runs, job_rows, job_range_local_base;
+    std::vector<uint16_t> job_first_code, job_last_code;
+    U phase_jobs = 0, phase_m11 = 0;
     std::vector<std::unique_ptr<JobGridResult>> job_res;
     std::vector<finiteemit::Span> job_out_prev;
     std::vector<const finiteemit::Slot*> job_arena;
@@ -771,6 +778,7 @@ struct JobOrderPipeline {
         bool sentinel = false;
         finiteemit::Row sentinel_row{};
         U nrows = 0;
+        U expected_m11 = 0;
     };
     std::unique_ptr<ActiveSlot[]> slots;
     std::vector<u8> slot_done, slot_running;
@@ -799,6 +807,11 @@ struct JobOrderPipeline {
         J = e.emit->plan.jobs.size();
         cache_avail = e.emit->pair && e.emit->payload <= 56;
         job_range.assign(size_t(J), 0);
+        job_local_runs.assign(size_t(J), 0);
+        job_rows.assign(size_t(J), 0);
+        job_range_local_base.assign(size_t(J), 0);
+        job_first_code.assign(size_t(J), 0);
+        job_last_code.assign(size_t(J), 0);
         U max_range_load = 0, max_job_d = 0;
         for (U g = 0; g < K; ++g) {
             range_jobs.push_back(ranges[size_t(g)].j1 - ranges[size_t(g)].j0);
@@ -921,7 +934,12 @@ struct JobOrderPipeline {
             const U j = j0 + range_next_merge[size_t(g)];
             if (!job_grid_done[size_t(j)]) break;
             auto& jr = *job_res[size_t(j)];
-            acc.append(jr.d, jr.gr);
+            const U base_local = acc.append(jr.d, jr.gr);
+            job_local_runs[size_t(j)] = jr.local_runs;
+            job_rows[size_t(j)] = jr.rows;
+            job_range_local_base[size_t(j)] = base_local;
+            job_first_code[size_t(j)] = jr.first_code;
+            job_last_code[size_t(j)] = jr.last_code;
             acc.job_calls += jr.order_calls;
             acc.job_desc += jr.order_desc;
             acc.order_s += jr.order_s;
@@ -1077,6 +1095,10 @@ struct JobOrderPipeline {
                 res->ord = ord_job;
                 res->gr.order = ord_job;
                 res->gr.grid_cpu = g1 - g0;
+                res->local_runs = res->d.local_runs;
+                res->rows = res->d.rows;
+                res->first_code = res->gr.first_code;
+                res->last_code = res->gr.last_code;
                 res->order_calls = 1;
                 res->order_desc = c.loaded;
                 res->order_s = c.sort;
@@ -1171,7 +1193,7 @@ struct JobOrderPipeline {
                 GroupCarry fc;
                 bool sentinel = false;
                 finiteemit::Row sent_row{};
-                U nrows = 0, rid = 0;
+                U nrows = 0, rid = 0, expected_m11 = 0;
                 {
                     std::unique_lock<std::mutex> lk(slot.mu);
                     slot.cv.wait(lk, [&] {
@@ -1185,6 +1207,7 @@ struct JobOrderPipeline {
                     rp = slot.rp; in = slot.in; fc = slot.full_carry;
                     sentinel = slot.sentinel; sent_row = slot.sentinel_row;
                     nrows = slot.nrows; rid = slot.range_id;
+                    expected_m11 = slot.expected_m11;
                 }
                 {
                     std::lock_guard<std::mutex> lk(mu);
@@ -1239,6 +1262,9 @@ struct JobOrderPipeline {
                 check(total_rows == nrows - (sentinel ? 1 : 0),
                       "job pipeline range row coverage");
                 Frag f = em.finish();
+                check(f.m11.size() == expected_m11,
+                      "job pipeline per-job m11 phase grid mismatch at range " + num(rid) +
+                      ": fragment=" + num(f.m11.size()) + " expected=" + num(expected_m11));
                 f.write(workdir + "/fragments/frag." + num(rid));
                 const double wall = now_s() - em.begin;
                 {
@@ -1369,6 +1395,34 @@ struct JobOrderPipeline {
                     const U g = ready_ranges.front();
                     ready_ranges.pop_front();
                     range_ready[size_t(g)] = 0;
+                    U expected_m11 = 0;
+                    {
+                        const U stride = 1ULL << sa_stride;
+                        U closed_sum = 0;
+                        for (U j = ranges[size_t(g)].j0; j < ranges[size_t(g)].j1; ++j) {
+                            const U base = ranges[size_t(g)].first_run +
+                                           job_range_local_base[size_t(j)];
+                            bool cont = false;
+                            if (j + 1 < ranges[size_t(g)].j1)
+                                cont = job_last_code[size_t(j)] == job_first_code[size_t(j + 1)];
+                            else
+                                cont = ranges[size_t(g)].end_open != 0;
+                            const U lr = job_local_runs[size_t(j)];
+                            check(lr >= (cont ? 1u : 0u),
+                                  "job pipeline job closed-run accounting");
+                            const U closed = lr - (cont ? 1u : 0u);
+                            closed_sum += closed;
+                            if (closed) {
+                                const U first = (base + stride - 1) / stride * stride;
+                                if (first < base + closed)
+                                    expected_m11 += (base + closed - 1 - first) / stride + 1;
+                            }
+                            ++phase_jobs;
+                        }
+                        check(closed_sum == ranges[size_t(g)].runs,
+                              "job pipeline per-job closed run sum differs from range runs");
+                        phase_m11 += expected_m11;
+                    }
                     std::vector<PipeTile> tiles;
                     finiteemit::Span chain = ranges[size_t(g)].prev_in;
                     U ntiles = 0;
@@ -1404,6 +1458,7 @@ struct JobOrderPipeline {
                         if (sl.sentinel)
                             sl.sentinel_row = finiteemit::row(e.n, 0, e.view->end_predecessor());
                         sl.nrows = sl.rp.rows;
+                        sl.expected_m11 = expected_m11;
                         sl.gen += 1;
                         sl.active = true;
                         sl.done = false;
@@ -1520,6 +1575,8 @@ struct JobOrderPipeline {
         pc.peak_retained_slots = peak_retained_slots;
         pc.boundary_probes = boundary_probes;
         pc.boundary_desc = boundary_desc;
+        pc.phase_jobs = phase_jobs;
+        pc.phase_m11 = phase_m11;
         return pc;
     }
 };

@@ -106,6 +106,7 @@ def main():
     bd = single(lines, "RANGE_FRAG_JOB_BOUNDARY")
     assert ov.get("job_pipeline") == "1" and op.get("job_pipeline") == "1"
     assert jp["jobs"] == str(jobs) and jp["order_calls"] == str(jobs)
+    assert jp["phase_jobs"] == str(jobs)
     assert ov["order_calls"] == "0" and ov["order_desc"] == "0"
     assert ov["order_pass_calls"] == str(jobs)
     assert ov["order_pass_desc"] == jp["order_desc"]
@@ -126,6 +127,7 @@ def main():
     assert grid["position_reads"] == "0" and grid["cache_verify_mismatches"] == "0"
     assert grid["closed_runs"] == wr["runs"]
     assert int(grid["m11_samples_seed"]) > 0
+    assert jp["phase_m11"] == grid["m11_samples_seed"], (jp["phase_m11"], grid["m11_samples_seed"])
     assert "PFP_WIRES_RUN_FALLBACK" not in "\n".join(lines)
     if a.verify_log is not None:
         assert "VERIFY_WIRES_EXACT=1" in a.verify_log.read_text(), a.verify_log

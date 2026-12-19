@@ -515,4 +515,4 @@ warning: variant `NotStarted` is never constructed
     |     ^^^^^^^^^^
 
 warning: `xsa` (bin "xsa") generated 61 warnings (run `cargo fix --bin "xsa" -p xsa` to apply 7 suggestions)
-    Finished `release` profile [optimized] target(s) in 4m 41s
+    Finished `release` profile [optimized] target(s) in 4m 23s

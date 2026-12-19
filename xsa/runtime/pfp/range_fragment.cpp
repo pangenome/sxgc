@@ -8262,7 +8262,8 @@ static std::vector<bool> wires_and_replay_with_engine(
                 "order_desc=%llu expand_rows=%llu rows=%llu tiles=%llu order_s=%.6f "
                 "grid_s=%.6f tile_plan_s=%.6f expand_s=%.6f sink_s=%.6f "
                 "scan_wall_sum=%.6f emit_wall_sum=%.6f pool_cap=%llu "
-                "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu\n",
+                "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu "
+                "phase_jobs=%llu phase_m11=%llu\n",
                 (unsigned long long)pc.jobs, (unsigned long long)pc.ranges,
                 (unsigned long long)pc.order_calls, (unsigned long long)pc.order_desc,
                 (unsigned long long)pc.expand_rows, (unsigned long long)pc.rows,
@@ -8271,7 +8272,9 @@ static std::vector<bool> wires_and_replay_with_engine(
                 pc.emit_wall_sum, (unsigned long long)pc.pool_cap,
                 (unsigned long long)pc.peak_retained_slots,
                 (unsigned long long)pc.boundary_probes,
-                (unsigned long long)pc.boundary_desc);
+                (unsigned long long)pc.boundary_desc,
+                (unsigned long long)pc.phase_jobs,
+                (unsigned long long)pc.phase_m11);
             std::fprintf(stderr,
                 "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu "
                 "rows=%llu order_calls=0 order_desc=0 expand_rows=%llu "

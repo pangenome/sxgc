@@ -1,17 +1,21 @@
 {
   "base_main": "17d37a8301d8c5a145f92fda62c759a7bde440e4",
-  "source_sha256": "b9e3bbbc01cdc04199e455eacc443ffc78480c0d212f029083649761f3a13a12",
-  "xsa_sha256": "3159533d8c74a9a36f47dd36238cbdcd3f915ca2ca0e3467d0d55f774b56c05b",
+  "source_sha256": "0c1ceaed21467bc36c7215706def545728d50aec749e721cc7133ed895de0f97",
+  "bundle": "593c146c538199f0e7d1bd9f34b8f967fd75056d2ec43d991ed89aef913f2ed7",
+  "xsa_sha256": "1ac152bad8f70618b621f9390261c46b7dc2e1b433fc9834c2cd58ac626c7c0e",
+  "build_git": {
+    "dirty": true,
+    "sha": "3115895dfd0b2e02b7b20df275e6e52c5d9ad78b"
+  },
   "arms": {
     "default-100m": {
-      "work": "/mnt/nvme1n1/erikg/w62/default-100m",
       "rc": "0",
-      "wall_s": "0:20.79",
-      "cpu_user_s": "226.21",
-      "cpu_sys_s": "7.95",
-      "maxrss_kib": 3176020,
-      "load_before": "23.32 57.72 91.91 21/6617 1151705",
-      "load_after": "26.67 56.29 90.71 25/6561 1152606",
+      "wall": "0:21.55",
+      "cpu_user_s": "225.10",
+      "cpu_sys_s": "9.24",
+      "maxrss_kib": 3172720,
+      "load_before": "8.64 37.37 79.67 4/6046 1201123",
+      "load_after": "11.05 36.07 78.33 4/6062 1201778",
       "raw_total": 100000503,
       "plan": {
         "n": "100000504",
@@ -26,12 +30,12 @@
         "runs": "38647521",
         "fresh": "15",
         "open": "0",
-        "wires_s": "14.392576",
-        "lane_prepare_s": "0.003549",
+        "wires_s": "14.354632",
+        "lane_prepare_s": "0.003194",
         "order_calls": "137",
         "order_desc": "95434516",
         "expand_rows": "0",
-        "order_s": "47.220606",
+        "order_s": "43.896066",
         "expand_s": "0.000000"
       },
       "run": {
@@ -51,7 +55,7 @@
         "replay_rows": "100000503",
         "replay_order_calls": "0",
         "replay_order_desc": "0",
-        "replay_expand_s": "85.013478"
+        "replay_expand_s": "93.200038"
       },
       "grid": {
         "enabled": "1",
@@ -91,10 +95,10 @@
         "homog_tie_second_tail_probes": "128333",
         "run_seam_slot_cached": "85107268",
         "sweep_witness_raises": "39224778",
-        "grid_cpu_s": "52.299640",
+        "grid_cpu_s": "44.969803",
         "cert_ops": "3004306",
         "cert_bytes": "6341066",
-        "cert_cpu_s": "3.171872"
+        "cert_cpu_s": "3.444665"
       },
       "overlap_policy": {
         "version": "1",
@@ -111,22 +115,21 @@
       "cert": {
         "parallel": "1",
         "threads": "16",
-        "wall_s": "0.252966",
-        "cpu_s": "3.171872",
+        "wall_s": "0.266461",
+        "cpu_s": "3.444665",
         "ops": "3004306",
         "after_head": "2689467",
         "bytes": "6341066"
       }
     },
     "overlap-100m": {
-      "work": "/mnt/nvme1n1/erikg/w62/overlap-100m",
       "rc": "0",
-      "wall_s": "0:41.08",
-      "cpu_user_s": "252.85",
-      "cpu_sys_s": "12.38",
-      "maxrss_kib": 1189916,
-      "load_before": "26.54 55.77 90.36 21/6555 1152742",
-      "load_after": "32.18 53.55 88.15 24/6617 1154473",
+      "wall": "0:44.22",
+      "cpu_user_s": "260.25",
+      "cpu_sys_s": "15.60",
+      "maxrss_kib": 1198240,
+      "load_before": "11.05 36.07 78.33 3/6062 1201782",
+      "load_after": "11.35 32.69 75.19 4/6049 1202833",
       "raw_total": 100000503,
       "plan": {
         "n": "100000504",
@@ -144,23 +147,25 @@
         "expand_rows": "100000503",
         "rows": "100000503",
         "tiles": "62031",
-        "order_s": "50.410962",
-        "grid_s": "55.661254",
-        "tile_plan_s": "0.200826",
-        "expand_s": "90.305477",
-        "sink_s": "90.578240",
-        "scan_wall_sum": "37.329513",
-        "emit_wall_sum": "98.562887",
+        "order_s": "49.889868",
+        "grid_s": "51.049441",
+        "tile_plan_s": "0.188358",
+        "expand_s": "99.851463",
+        "sink_s": "100.147741",
+        "scan_wall_sum": "40.442925",
+        "emit_wall_sum": "107.818362",
         "pool_cap": "19246576",
         "peak_retained_slots": "18913393",
         "boundary_probes": "15",
-        "boundary_desc": "10145888"
+        "boundary_desc": "10145888",
+        "phase_jobs": "166",
+        "phase_m11": "603868"
       },
       "job_boundary": {
         "ranges": "16",
         "probes": "15",
         "descriptors": "10145888",
-        "wall_s": "0.235671"
+        "wall_s": "0.163551"
       },
       "overlap": {
         "ranges": "16",
@@ -172,26 +177,26 @@
         "order_desc": "0",
         "expand_rows": "100000503",
         "order_s": "0.000000",
-        "expand_s": "90.305477",
+        "expand_s": "99.851463",
         "order_pass_calls": "166",
         "order_pass_desc": "95434516",
-        "order_pass_s": "50.410962",
+        "order_pass_s": "49.889868",
         "job_pipeline": "1"
       },
       "overlap_phases": {
         "schedule": "lpt",
-        "stream_wall_s": "32.189547",
-        "scan_wall_sum": "37.329513",
-        "emit_wall_sum": "98.562887",
-        "lane_occupancy": "0.381682",
-        "proc_cpu_s": "193.290920",
-        "child_cpu_s": "25.529784",
-        "total_cpu_s": "218.820704",
-        "avg_cores": "6.797881",
-        "first_emit_start_s": "3.035644",
-        "last_scan_end_s": "26.906811",
-        "last_emit_end_s": "32.177766",
-        "overlap_s": "23.871167",
+        "stream_wall_s": "34.751924",
+        "scan_wall_sum": "40.442925",
+        "emit_wall_sum": "107.818362",
+        "lane_occupancy": "0.361453",
+        "proc_cpu_s": "194.787623",
+        "child_cpu_s": "32.540261",
+        "total_cpu_s": "227.327884",
+        "avg_cores": "6.541447",
+        "first_emit_start_s": "2.633099",
+        "last_scan_end_s": "28.521046",
+        "last_emit_end_s": "34.735058",
+        "overlap_s": "25.887947",
         "emit_before_all_scans": "15",
         "pending_peak": "5",
         "ready_queue_peak": "1",
@@ -211,12 +216,12 @@
         "runs": "38647521",
         "fresh": "13",
         "open": "2",
-        "wires_s": "32.780370",
-        "lane_prepare_s": "0.003687",
+        "wires_s": "35.303513",
+        "lane_prepare_s": "0.005081",
         "order_calls": "166",
         "order_desc": "95434516",
         "expand_rows": "0",
-        "order_s": "50.410962",
+        "order_s": "49.889868",
         "expand_s": "0.000000"
       },
       "run": {
@@ -227,8 +232,8 @@
         "order_desc": "0",
         "expand_rows": "100000503",
         "order_s": "0.000000",
-        "expand_s": "90.305477",
-        "wall_s": "32.189547"
+        "expand_s": "99.851463",
+        "wall_s": "34.751924"
       },
       "retain": {
         "ranges": "16",
@@ -283,10 +288,10 @@
         "homog_tie_second_tail_probes": "128333",
         "run_seam_slot_cached": "85107239",
         "sweep_witness_raises": "39224563",
-        "grid_cpu_s": "55.661254",
+        "grid_cpu_s": "51.049441",
         "cert_ops": "3004306",
         "cert_bytes": "6341066",
-        "cert_cpu_s": "3.495005"
+        "cert_cpu_s": "3.695960"
       },
       "overlap_policy": {
         "version": "1",
@@ -303,22 +308,21 @@
       "cert": {
         "parallel": "1",
         "threads": "16",
-        "wall_s": "0.262912",
-        "cpu_s": "3.495005",
+        "wall_s": "0.284949",
+        "cpu_s": "3.695960",
         "ops": "3004306",
         "after_head": "2689467",
         "bytes": "6341066"
       }
     },
     "default-1g": {
-      "work": "/mnt/nvme1n1/erikg/w62/default-1g",
       "rc": "0",
-      "wall_s": "1:41.72",
-      "cpu_user_s": "3991.93",
-      "cpu_sys_s": "604.57",
-      "maxrss_kib": 48070304,
-      "load_before": "31.07 52.60 87.47 35/6560 1154944",
-      "load_after": "51.41 56.21 85.34 5/6502 1160387",
+      "wall": "1:44.92",
+      "cpu_user_s": "4375.19",
+      "cpu_sys_s": "580.12",
+      "maxrss_kib": 48057320,
+      "load_before": "10.85 32.23 74.82 3/6051 1202899",
+      "load_after": "32.71 34.66 71.16 1/6056 1206851",
       "raw_total": 1000000665,
       "plan": {
         "n": "1000000666",
@@ -333,12 +337,12 @@
         "runs": "368036627",
         "fresh": "117",
         "open": "24",
-        "wires_s": "50.412440",
-        "lane_prepare_s": "0.030938",
+        "wires_s": "53.542476",
+        "lane_prepare_s": "0.033268",
         "order_calls": "142",
         "order_desc": "938179281",
         "expand_rows": "0",
-        "order_s": "1057.605249",
+        "order_s": "1262.915890",
         "expand_s": "0.000000"
       },
       "run": {
@@ -358,7 +362,7 @@
         "replay_rows": "1000000665",
         "replay_order_calls": "0",
         "replay_order_desc": "0",
-        "replay_expand_s": "1385.600014"
+        "replay_expand_s": "1460.584496"
       },
       "grid": {
         "enabled": "1",
@@ -398,10 +402,10 @@
         "homog_tie_second_tail_probes": "1372480",
         "run_seam_slot_cached": "798648610",
         "sweep_witness_raises": "375181549",
-        "grid_cpu_s": "876.913314",
+        "grid_cpu_s": "839.681230",
         "cert_ops": "28922510",
         "cert_bytes": "63568056",
-        "cert_cpu_s": "26.087725"
+        "cert_cpu_s": "32.546750"
       },
       "overlap_policy": {
         "version": "1",
@@ -418,22 +422,21 @@
       "cert": {
         "parallel": "1",
         "threads": "142",
-        "wall_s": "0.289996",
-        "cpu_s": "26.087725",
+        "wall_s": "0.367808",
+        "cpu_s": "32.546750",
         "ops": "28922510",
         "after_head": "25336659",
         "bytes": "63568056"
       }
     },
     "overlap-1g": {
-      "work": "/mnt/nvme1n1/erikg/w62/overlap-1g",
       "rc": "0",
-      "wall_s": "2:39.31",
-      "cpu_user_s": "6477.51",
-      "cpu_sys_s": "716.58",
-      "maxrss_kib": 11335420,
-      "load_before": "49.21 55.68 85.01 8/6495 1160531",
-      "load_after": "71.79 58.78 81.10 8/6493 1169714",
+      "wall": "2:44.92",
+      "cpu_user_s": "7621.06",
+      "cpu_sys_s": "748.59",
+      "maxrss_kib": 11340416,
+      "load_before": "32.71 34.66 71.16 3/6053 1206867",
+      "load_after": "56.19 40.95 67.21 1/6044 1215472",
       "raw_total": 1000000665,
       "plan": {
         "n": "1000000666",
@@ -451,23 +454,25 @@
         "expand_rows": "1000000665",
         "rows": "1000000665",
         "tiles": "603876",
-        "order_s": "1299.206908",
-        "grid_s": "1103.580699",
-        "tile_plan_s": "14.256718",
-        "expand_s": "2868.018576",
-        "sink_s": "378.201737",
-        "scan_wall_sum": "406.364030",
-        "emit_wall_sum": "464.404206",
+        "order_s": "1616.371108",
+        "grid_s": "1327.981459",
+        "tile_plan_s": "17.336337",
+        "expand_s": "3026.980869",
+        "sink_s": "396.468548",
+        "scan_wall_sum": "493.607926",
+        "emit_wall_sum": "481.801692",
         "pool_cap": "192879200",
-        "peak_retained_slots": "189221871",
+        "peak_retained_slots": "190157616",
         "boundary_probes": "159",
-        "boundary_desc": "91314622"
+        "boundary_desc": "91314622",
+        "phase_jobs": "2118",
+        "phase_m11": "5750573"
       },
       "job_boundary": {
         "ranges": "160",
         "probes": "159",
         "descriptors": "91314622",
-        "wall_s": "1.225147"
+        "wall_s": "1.646292"
       },
       "overlap": {
         "ranges": "160",
@@ -479,29 +484,29 @@
         "order_desc": "0",
         "expand_rows": "1000000665",
         "order_s": "0.000000",
-        "expand_s": "2868.018576",
+        "expand_s": "3026.980869",
         "order_pass_calls": "2118",
         "order_pass_desc": "938179281",
-        "order_pass_s": "1299.206908",
+        "order_pass_s": "1616.371108",
         "job_pipeline": "1"
       },
       "overlap_phases": {
         "schedule": "lpt",
-        "stream_wall_s": "34.364864",
-        "scan_wall_sum": "406.364030",
-        "emit_wall_sum": "464.404206",
-        "lane_occupancy": "0.961204",
-        "proc_cpu_s": "4029.757667",
-        "child_cpu_s": "282.267642",
-        "total_cpu_s": "4312.025309",
-        "avg_cores": "125.477735",
-        "first_emit_start_s": "1.823849",
-        "last_scan_end_s": "31.048013",
-        "last_emit_end_s": "34.328023",
-        "overlap_s": "29.224164",
+        "stream_wall_s": "36.274761",
+        "scan_wall_sum": "493.607926",
+        "emit_wall_sum": "481.801692",
+        "lane_occupancy": "1.000000",
+        "proc_cpu_s": "4835.923642",
+        "child_cpu_s": "274.744798",
+        "total_cpu_s": "5110.668440",
+        "avg_cores": "140.887723",
+        "first_emit_start_s": "1.896164",
+        "last_scan_end_s": "32.827811",
+        "last_emit_end_s": "36.243712",
+        "overlap_s": "30.931646",
         "emit_before_all_scans": "148",
-        "pending_peak": "34",
-        "ready_queue_peak": "18",
+        "pending_peak": "33",
+        "ready_queue_peak": "17",
         "credit_hits": "0",
         "scan_inflight_peak": "160",
         "ready_credit": "160",
@@ -511,19 +516,19 @@
         "expand_threads": "128",
         "active_range_cap": "16",
         "pool_cap": "192879200",
-        "peak_retained_slots": "189221871"
+        "peak_retained_slots": "190157616"
       },
       "wires": {
         "ranges": "160",
         "runs": "368036627",
         "fresh": "136",
         "open": "23",
-        "wires_s": "37.121220",
-        "lane_prepare_s": "0.037191",
+        "wires_s": "39.284746",
+        "lane_prepare_s": "0.035305",
         "order_calls": "2118",
         "order_desc": "938179281",
         "expand_rows": "0",
-        "order_s": "1299.206908",
+        "order_s": "1616.371108",
         "expand_s": "0.000000"
       },
       "run": {
@@ -534,8 +539,8 @@
         "order_desc": "0",
         "expand_rows": "1000000665",
         "order_s": "0.000000",
-        "expand_s": "2868.018576",
-        "wall_s": "34.364864"
+        "expand_s": "3026.980869",
+        "wall_s": "36.274761"
       },
       "retain": {
         "ranges": "160",
@@ -590,10 +595,10 @@
         "homog_tie_second_tail_probes": "1372480",
         "run_seam_slot_cached": "798646634",
         "sweep_witness_raises": "375178951",
-        "grid_cpu_s": "1103.580699",
+        "grid_cpu_s": "1327.981459",
         "cert_ops": "28922510",
         "cert_bytes": "63568056",
-        "cert_cpu_s": "29.052273"
+        "cert_cpu_s": "38.491919"
       },
       "overlap_policy": {
         "version": "1",
@@ -610,8 +615,8 @@
       "cert": {
         "parallel": "1",
         "threads": "160",
-        "wall_s": "0.321263",
-        "cpu_s": "29.052273",
+        "wall_s": "0.378429",
+        "cpu_s": "38.491919",
         "ops": "28922510",
         "after_head": "25336659",
         "bytes": "63568056"
@@ -620,10 +625,12 @@
   },
   "plan_10g": {
     "plan_sha256": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd",
-    "wall": "3:13.32",
-    "maxrss_kib": 22959412,
-    "load_before": "58.02 56.38 79.96 6/6489 1170174",
-    "load_after": "256.03 145.51 109.76 155/7364 1177887"
+    "wall": "2:53.18",
+    "cpu_user_s": "10994.57",
+    "cpu_sys_s": "11982.74",
+    "maxrss_kib": 22961152,
+    "load_before": "52.09 40.35 66.88 3/6047 1215550",
+    "load_after": "177.55 104.32 86.86 3/6181 1220314"
   },
   "verify_wires": {
     "result": "VERIFY_WIRES_EXACT=1",
@@ -640,13 +647,11 @@
     "w57_expand_rows": 100000000000,
     "w57_range_fragment_s": 11815.276,
     "w57_wires_run_s": 7616.153,
-    "new_order_calls_total_100m": 166,
-    "new_order_desc_total_100m": 95434516,
-    "new_expand_rows_100m": 100000503,
-    "new_order_calls_total_1g": 2118,
-    "new_order_desc_total_1g": 938179281,
-    "new_expand_rows_1g": 1000000665,
-    "order_passes": "2 -> 1; Run stage order_calls=0 order_desc=0",
+    "new_order_calls_100m": 166,
+    "new_order_desc_100m": 95434516,
+    "new_order_calls_1g": 2118,
+    "new_order_desc_1g": 938179281,
+    "order_passes": "2 -> 1; Run order_calls=0 order_desc=0; Wires order_calls=jobs order_desc=total",
     "expansion": "1 (unchanged)"
   },
   "projection_100g": {
@@ -660,9 +665,9 @@
     "order_desc_projected": 84966237833,
     "expand_rows_projected": 100000000000,
     "boundary_probes": 511,
-    "boundary_desc_est": "~5% of descriptors (first job of each range, no sort)",
-    "w57_order_s_removed_lane_s": "360628.2 (Run duplicate) / 385768.3 (Wires scan) order_calls once",
-    "wall_projection": "W57 Wires+Run 7616 s minus one duplicated descriptor order pass (~2.1-2.3k s at W57 166 avg cores) plus tile-plan/merge/boundary/coordinator overhead; directional ~5.4-6.2k s Wires+Run, ~9.6-10.4k s range-fragment portion, ~13.6-14.4k s full ordinary default pipeline (shared-host projection; not a gate claim)",
-    "memory_projection": "pool cap 5.66B slots x 24B = 135.8 GB virtual/peak-retained upper bound; measured 100MB overlap RSS 1.19 GiB, 1GB overlap RSS 11.34 GiB; at 100GB expected maxRSS ~W57 437 GiB + up to ~136 GB (below 1 TB host, but a Pile-scale memory caveat)"
+    "boundary_desc_est": "first job of each range (~5% descriptors), no sort",
+    "phase_m11": "per-job run_base mod S validated against fragment m11 (100m 603868, 1g 5750573)",
+    "wall_projection": "directional ~5.0-6.0k s Wires+Run (~0.66-0.79x W57), range-fragment ~9.2-10.2k s, full ordinary default ~13.2-14.2k s; tile/pipe CPU ~1.3-1.4x one-order retained components offset by order removal and higher occupancy; not a gate claim",
+    "memory_projection": "pool cap 5.66B slots x 24B = 135.8 GB peak-retention virtual/upper bound; measured 100MB overlap RSS 1,198,240 KiB, 1GB overlap RSS 11,340,416 KiB; 100GB projected ~W57 437 GiB + up to ~136 GB (below 1 TB host; Pile-scale caveat)"
   }
 }

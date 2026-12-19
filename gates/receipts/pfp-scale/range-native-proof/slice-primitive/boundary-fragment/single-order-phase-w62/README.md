@@ -163,10 +163,10 @@ env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
 
 | identity | value |
 |---|---|
-| `xsa version --json` | `version=0.1.0 git=17d37a83... dirty=true source_sha256=b9e3bbbc01cdc04199e455eacc443ffc78480c0d212f029083649761f3a13a12 bundle=b169b6480ae14d43733cec5f07811c05fbfb2030286f3b64794d9d85bc42b036` |
-| binary SHA-256 | `3159533d8c74a9a36f47dd36238cbdcd3f915ca2ca0e3467d0d55f774b56c05b` |
-| changed source hashes | see `source.sha256` (`range_fragment.cpp 70d43695...`, `job_order_pipeline.hpp 816e7456...`) |
-| build log | `identity/build.log` (4:41 wall, no `XSA_BUILD_*`/`PFP_*`/`ONE_EXPANSION_*` env) |
+| `xsa version --json` | `version=0.1.0 git=3115895dfd0b2e02b7b20df275e6e52c5d9ad78b dirty=true source_sha256=0c1ceaed21467bc36c7215706def545728d50aec749e721cc7133ed895de0f97 bundle=593c146c538199f0e7d1bd9f34b8f967fd75056d2ec43d991ed89aef913f2ed7` |
+| binary SHA-256 | `1ac152bad8f70618b621f9390261c46b7dc2e1b433fc9834c2cd58ac626c7c0e` |
+| changed source hashes | see `source.sha256` (`range_fragment.cpp 760ca656...`, `job_order_pipeline.hpp 80586e3d...`) |
+| build log | `identity/build.log` (4:23 wall, no `XSA_BUILD_*`/`PFP_*`/`ONE_EXPANSION_*` env) |
 
 All runs used `env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255`.
 
@@ -176,12 +176,12 @@ All runs used `env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255`.
 
 | arm | pin / size | rc | wall | CPU (user+sys) | max RSS KiB | geometry / plan |
 |---|---|---:|---:|---:|---:|---|
-| ordinary 100 MB (`xsa build RAW --docs-map MAP -T ... -o ...`) | `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` / 91,598,584 B **exact** | 0 | 20.79 s | 226.21+7.95 = 234.16 s | 3,176,020 | ranges 16, jobs 137, target 1,048,576; retained_ranges=16, nonretained=0, `RANGE_FRAG_RUN ranges=0 adopted_retained=16` |
-| ordinary 1 GB (`xsa build RAW --docs-map MAP -T ... -o ...`) | `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b` / 846,903,896 B **exact** | 0 | 1:41.72 | 3991.93+604.57 = 4596.50 s | 48,070,304 | ranges 142, jobs 142, target 10,000,006; retained_ranges=142, nonretained=0 |
+| ordinary 100 MB (`xsa build RAW --docs-map MAP -T ... -o ...`) | `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` / 91,598,584 B **exact** | 0 | 21.55 s | 225.10+9.24 = 234.34 s | 3,172,720 | ranges 16, jobs 137, target 1,048,576; retained_ranges=16, nonretained=0, `RANGE_FRAG_RUN ranges=0 adopted_retained=16` |
+| ordinary 1 GB (`xsa build RAW --docs-map MAP -T ... -o ...`) | `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b` / 846,903,896 B **exact** | 0 | 1:44.92 | 4375.19+580.12 = 4955.31 s | 48,057,320 | ranges 142, jobs 142, target 10,000,006; retained_ranges=142, nonretained=0 |
 
 These ordinary default geometries are non-oversize and have always used the
 retained one-order path (`replay_order_calls=0`); W62 leaves them unchanged.
-Shared-host load before/after: 100 MB `23.32 -> 26.67`, 1 GB `31.07 -> 51.41`.
+Shared-host load before/after: 100 MB `8.64 -> 11.05`, 1 GB `10.85 -> 32.71`.
 
 ### 3.2 100 MB all-oversize W62 pipeline (`-m 64M`, exact baseline parity)
 
@@ -193,13 +193,13 @@ Command: `xsa build RAW100 --docs-map MAP100 -m 64M -T SCRATCH -o out/index`
 | quantity | value |
 |---|---|
 | pin / size | `ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c` / 91,598,584 B **exact** |
-| rc / wall / CPU / max RSS | 0 / 41.08 s / 252.85+12.38 = 265.23 s / 1,189,916 KiB |
-| load before/after | 26.54 -> 32.18 (shared host) |
-| `RANGE_FRAG_JOB_PIPELINE` | jobs=166 order_calls=166 order_desc=95,434,516 expand_rows=100,000,503 rows=100,000,503 tiles=62,031 order_s=50.410962 grid_s=55.661254 tile_plan_s=0.200826 expand_s=90.305477 sink_s=90.578240 scan_wall_sum=37.329513 emit_wall_sum=98.562887 pool_cap=19,246,576 peak_retained_slots=18,913,393 boundary_probes=15 boundary_desc=10,145,888 |
+| rc / wall / CPU / max RSS | 0 / 44.22 s / 260.25+15.60 = 275.85 s / 1,198,240 KiB |
+| load before/after | 11.05 -> 11.35 (shared host) |
+| `RANGE_FRAG_JOB_PIPELINE` | jobs=166 order_calls=166 order_desc=95,434,516 expand_rows=100,000,503 rows=100,000,503 tiles=62,031 order_s=49.889868 grid_s=51.049441 tile_plan_s=0.188358 expand_s=99.851463 sink_s=100.147741 scan_wall_sum=40.442925 emit_wall_sum=107.818362 pool_cap=19,246,576 peak_retained_slots=18,913,393 boundary_probes=15 boundary_desc=10,145,888 phase_jobs=166 phase_m11=603,868 |
 | `RANGE_FRAG_OVERLAP` | ranges=16 lanes=16 scans=16 emits=16 rows=100,000,503 order_calls=0 order_desc=0 expand_rows=100,000,503 order_pass_calls=166 order_pass_desc=95,434,516 order_pass_s=50.410962 job_pipeline=1 |
-| `RANGE_FRAG_OVERLAP_PHASES` | stream_wall_s=32.189547 scan_wall_sum=37.329513 emit_wall_sum=98.562887 lane_occupancy=0.381682 proc_cpu_s=193.290920 child_cpu_s=25.529784 total_cpu_s=218.820704 avg_cores=6.797881 first_emit_start_s=3.035644 last_scan_end_s=26.906811 last_emit_end_s=32.177766 overlap_s=23.871167 emit_before_all_scans=15 pending_peak=5 ready_queue_peak=1 credit_hits=0 scan_inflight_peak=16 ready_credit=16 scan_window=16 job_pipeline=1 order_workers=16 expand_threads=16 active_range_cap=16 pool_cap=19,246,576 peak_retained_slots=18,913,393 |
-| `RANGE_FRAG_WIRES` | ranges=16 runs=38,647,521 fresh=13 open=2 wires_s=32.780370 order_calls=166 order_desc=95,434,516 expand_rows=0 order_s=50.410962 expand_s=0 |
-| `RANGE_FRAG_RUN` | ranges=16 lanes=16 rows=100,000,503 order_calls=0 order_desc=0 expand_rows=100,000,503 expand_s=90.305477 wall_s=32.189547 |
+| `RANGE_FRAG_OVERLAP_PHASES` | stream_wall_s=34.751924 scan_wall_sum=40.442925 emit_wall_sum=107.818362 lane_occupancy=0.361453 proc_cpu_s=194.787623 child_cpu_s=32.540261 total_cpu_s=227.327884 avg_cores=6.541447 first_emit_start_s=2.633099 last_scan_end_s=28.521046 last_emit_end_s=34.735058 overlap_s=25.887947 emit_before_all_scans=15 pending_peak=5 ready_queue_peak=1 credit_hits=0 scan_inflight_peak=16 ready_credit=16 scan_window=16 job_pipeline=1 order_workers=16 expand_threads=16 active_range_cap=16 pool_cap=19,246,576 peak_retained_slots=18,913,393 |
+| `RANGE_FRAG_WIRES` | ranges=16 runs=38,647,521 fresh=13 open=2 wires_s=35.303513 order_calls=166 order_desc=95,434,516 expand_rows=0 order_s=49.889868 expand_s=0 |
+| `RANGE_FRAG_RUN` | ranges=16 lanes=16 rows=100,000,503 order_calls=0 order_desc=0 expand_rows=100,000,503 expand_s=99.851463 wall_s=34.751924 |
 | `ONE_EXPANSION_GRID` | checked=16 fallback=0 primary_wires=16 rows=100,000,504 local_runs=38,647,523 closed_runs=38,647,521 ownership=1 m11_samples_seed=603,868 position_reads=0 cache_verify_mismatches=0 order_cached=92,745,049 |
 | `RANGE_FRAG_RETAIN` | retained_ranges=0 nonretained_ranges=16 replayed=0 replay_rows=0 replay_order_calls=0 |
 | artifact parity | **146/146 per-range files byte-identical to the W56 `100m-overlap-64m` baseline** (plan, ranges, 16×fragments, chi, tail, chi-carry, writer-carry, wires/local, carries/carry, carries/full); pin exact |
@@ -209,7 +209,7 @@ Gate outputs:
 (`logs/w62-gate-100m.log`).
 
 Note against W56's 100 MB `100m-overlap-64m` shared-host observation (wall
-24.55 s, CPU 242.59+10.87 s, stream_wall 16.57 s): W62 CPU is +4.2% and wall
+24.55 s, CPU 242.59+10.87 = 253.46 s, stream_wall 16.57 s): W62 CPU is +8.8% and wall
 is higher because under the 64 MiB per-lane grant the declared slot pool is
 only 19.2 M slots for 95.4 M descriptors (~20% prefix), so at most ~3 ranges
 can be retained/prefetched at once; this tiny-grant 16-lane arm is a
@@ -225,15 +225,15 @@ Geometry: ranges 160, jobs 2,118, lanes 160, grant/cap 64 MiB,
 | quantity | value |
 |---|---|
 | pin / size | `5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b` / 846,903,896 B **exact** |
-| rc / wall / CPU / max RSS | 0 / 2:39.31 / 6477.51+716.58 = 7194.09 s / 11,335,420 KiB |
-| load before/after | 49.21 -> 71.79 (shared host; the 64 MiB grant also makes Route 2,320.9 CPU-s vs 679.8 CPU-s in the 1 GiB retained arm) |
-| `RANGE_FRAG_JOB_PIPELINE` | jobs=2118 order_calls=2118 order_desc=938,179,281 expand_rows=1,000,000,665 rows=1,000,000,665 tiles=603,876 order_s=1299.206908 grid_s=1103.580699 tile_plan_s=14.256718 expand_s=2868.018576 sink_s=378.201737 scan_wall_sum=406.364030 emit_wall_sum=464.404206 pool_cap=192,879,200 peak_retained_slots=189,221,871 boundary_probes=159 boundary_desc=91,314,622 |
+| rc / wall / CPU / max RSS | 0 / 2:44.92 / 7621.06+748.59 = 8369.65 s / 11,340,416 KiB |
+| load before/after | 32.71 -> 56.19 (shared host; the 64 MiB grant also makes Route construction/refinement far more expensive than the 1 GiB retained arm) |
+| `RANGE_FRAG_JOB_PIPELINE` | jobs=2118 order_calls=2118 order_desc=938,179,281 expand_rows=1,000,000,665 rows=1,000,000,665 tiles=603,876 order_s=1616.371108 grid_s=1327.981459 tile_plan_s=17.336337 expand_s=3026.980869 sink_s=396.468548 scan_wall_sum=493.607926 emit_wall_sum=481.801692 pool_cap=192,879,200 peak_retained_slots=190,157,616 boundary_probes=159 boundary_desc=91,314,622 phase_jobs=2118 phase_m11=5,750,573 |
 | `RANGE_FRAG_OVERLAP` | ranges=160 lanes=160 scans=160 emits=160 rows=1,000,000,665 order_calls=0 order_desc=0 expand_rows=1,000,000,665 order_pass_calls=2118 order_pass_desc=938,179,281 order_pass_s=1299.206908 job_pipeline=1 |
-| `RANGE_FRAG_WIRES` | runs=368,036,627 fresh=136 open=23 wires_s=37.121220 order_calls=2118 order_desc=938,179,281 expand_rows=0 order_s=1299.206908 |
-| `RANGE_FRAG_RUN` | ranges=160 lanes=160 rows=1,000,000,665 order_calls=0 order_desc=0 expand_rows=1,000,000,665 expand_s=2868.018576 wall_s=34.364864 |
+| `RANGE_FRAG_WIRES` | runs=368,036,627 fresh=136 open=23 wires_s=39.284746 order_calls=2118 order_desc=938,179,281 expand_rows=0 order_s=1616.371108 |
+| `RANGE_FRAG_RUN` | ranges=160 lanes=160 rows=1,000,000,665 order_calls=0 order_desc=0 expand_rows=1,000,000,665 expand_s=3026.980869 wall_s=36.274761 |
 | `ONE_EXPANSION_GRID` | checked=160 fallback=0 primary_wires=160 rows=1,000,000,666 local_runs=368,036,650 closed_runs=368,036,627 ownership=1 m11_samples_seed=5,750,573 position_reads=0 cache_verify_mismatches=0 order_cached=912,842,622 |
 | `RANGE_FRAG_RETAIN` | retained_ranges=0 nonretained_ranges=160 replayed=0 replay_rows=0 replay_order_calls=0 |
-| `RANGE_FRAG_OVERLAP_PHASES` | stream_wall_s=34.364864 lane_occupancy=0.961204 total_cpu_s=4312.025309 avg_cores=125.477735 scan_inflight_peak=160 pending_peak=34 ready_queue_peak=18 pool_cap=192,879,200 peak_retained_slots=189,221,871 |
+| `RANGE_FRAG_OVERLAP_PHASES` | stream_wall_s=36.274761 lane_occupancy=1.000000 total_cpu_s=5110.668440 avg_cores=140.887723 scan_inflight_peak=160 pending_peak=33 ready_queue_peak=17 pool_cap=192,879,200 peak_retained_slots=190,157,616 |
 
 Gate:
 `SINGLE_ORDER_PHASE_W62_GATE_PASS pin=5aa10bac... size=846903896 groups=160 jobs=2118 order_calls=2118 order_desc=938179281 run_order_calls=0 expand_rows=1000000665 tiles=603876 pool_cap=192879200 peak_retained_slots=189221871 boundary_probes=159 baseline_artifacts=not_given`
@@ -254,8 +254,8 @@ Command (W49/W46 wide256 geometry, no product gate):
 * plan SHA-256 **`a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd`**
   (size see `plan-10g/`; identical to W46/W49), rc=0,
   `RANGE_FRAG_PLAN n=10,000,000,001 m=318,164,488 jobs=993 ranges=512 target=100,000,000`.
-* wall **3:13.32**, CPU 10,738.09+7,973.73 s (route build dominates), max RSS
-  22,959,412 KiB; shared-host load before/after **58.02 -> 256.03**.
+* wall **2:53.18**, CPU 10,994.57+11,982.74 s (route build dominates), max RSS
+  22,961,152 KiB; shared-host load before/after **52.09 -> 177.55**.
 * A full 10 GB run was **not** launched: the host was under load 49–256 from
   concurrent fleet lanes and the expected full run (columns/plan/Route plus
   this range-fragment pipeline at ~90× the 100 MB descriptor count) was not
@@ -326,13 +326,13 @@ one row expansion:
 **Projection (directional, not a gate claim).**  Removing the duplicated order
 pass eliminates ~360,628 s (Run order_s) / ~385,768 s (Wires order_s) of
 per-job order work on W57's 100 GB shape.  The new machinery is not free:
-at 1 GB all-oversize the pipeline CPU 4,312 s is ~1.30× the 3,318 s sum of the
+at 1 GB all-oversize the pipeline CPU 5,111 s is ~1.44× the 3,562 s sum of the
 one-order retained path's order/grid/expand components, and tile planning +
 boundary probes + per-row packet copies remain bounded overhead.  Assuming
-comparable occupancy to the measured 1 GB pipeline (78% of configured lanes;
-125.5 avg cores / 160 lanes) and W57's 166 avg cores, the honest range is
-~**5.4–6.2 k s Wires+Run** (0.72–0.82× W57), ~**9.6–10.4 k s range-fragment**
-and ~**13.6–14.4 k s full ordinary default pipeline** — still ~2.06–2.18× the
+comparable occupancy to the measured 1 GB pipeline (88% of configured lanes;
+140.9 avg cores / 160 lanes) and W57's 166 avg cores, the honest range is
+~**5.0–6.0 k s Wires+Run** (0.66–0.79× W57), ~**9.2–10.2 k s range-fragment**
+and ~**13.2–14.2 k s full ordinary default pipeline** — still ~2.00–2.15× the
 6,606 s one-day budget.  No one-day claim is made; the W57 deterministic work
 reduction (one order instead of two) and exactness are proven, while the
 remaining wall is bounded by Route/prep/assembly and the zero-overhead limits
@@ -346,7 +346,7 @@ of the unchanged Artifact/children contracts.
    cost at Pile scale must be included in the next full gate's memory budget.
 2. **Small-grant geometry regression**: on the 16-lane 64 MiB arm the bounded
    pool (20% of descriptors) serializes prefetch/emission depth (~3 ranges) and
-   the pipeline wall is ~41 s vs W56's 24.6 s (CPU +4.2%).  This arm is exact;
+   the pipeline wall is ~44 s vs W56's 24.6 s (CPU +8.8%).  This arm is exact;
    the path is designed for the declared 100 GB width where the same pool
    holds ~34 ranges / ~678 jobs, but the low-grant trade-off is reported, not
    hidden.

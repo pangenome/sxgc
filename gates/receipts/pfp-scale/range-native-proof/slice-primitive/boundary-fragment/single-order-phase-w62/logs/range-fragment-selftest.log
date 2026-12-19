@@ -842,5 +842,5 @@ SXI2_MEMBER id=12 codec=112 count=4 bytes=104
 SXI2_MEMBER id=13 codec=115 count=38 bytes=5232
 CONTAINER_FINAL bytes=13752 sha256=fb4acc22d07404a141abbd82385b3a9a2a331af769e6236b1b32608cf440457e members=7
 SXI2_PASS bytes=13752 lite=1 members=7
-BOUNDARY_SELFTEST_PASS cases=2 fragments=237 open_ranges=231 zero_run_ranges=174 split_blocks=7 max_ranges_per_block=18 dir=/tmp/w62-selftest
-RANGE_NATIVE_SELF wall_s=1.228819 user_s=0.216910 sys_s=0.490175 maxrss_kib=22600 read_bytes=24576 write_bytes=15859712
+BOUNDARY_SELFTEST_PASS cases=2 fragments=237 open_ranges=231 zero_run_ranges=174 split_blocks=7 max_ranges_per_block=18 dir=/tmp/w62-selftest-final
+RANGE_NATIVE_SELF wall_s=1.071755 user_s=0.210613 sys_s=0.436342 maxrss_kib=22600 read_bytes=20480 write_bytes=15859712
