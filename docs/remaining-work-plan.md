@@ -446,3 +446,11 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
 - **W73 — Pile-scale bounded tail-v2 fold:** accumulator spilling and bounded
   tail-list transport/argv for >64 bands, exact trailer; synthetic 128/512-band
   and 100MB/1GB; no100GB.
+
+- **W71 complete (`041ee8ba`, merged HEAD)** — parallel expand/scatter on
+  complete resident lift slab: per-range fixed mass-prefix ranks, direct
+  ordinal scatter on complete slab, deterministic post-join errors, bucket path
+  single-writer. Exact100MB/1GB pins + direct inverses c39cba9b/3fef67bd;
+  slab evictions/reloads0; 1GB lift expand 4.287->0.838s(w4)/3.958->0.322s(w32),
+  total8.764->5.498s/7.104->3.792s (0.54x/0.45x W68). 100GB projection expand
+  ~74-185s (central148s vs739s), lift internal ~0.54ks, prep ~1.96ks. No full100GB.
