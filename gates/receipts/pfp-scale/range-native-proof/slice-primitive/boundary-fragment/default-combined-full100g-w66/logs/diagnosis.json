@@ -1,0 +1,109 @@
+{
+  "abort": {
+    "arm_rc": 143,
+    "elapsed_s": 5111,
+    "gnu_time_written": false,
+    "output_present": false,
+    "range_fragment_work_present": false
+  },
+  "columns": {
+    "inverse": {
+      "m": 3181334488,
+      "magic": "XSCINV01",
+      "transient_extent": 25450675968,
+      "width": 4
+    },
+    "level1.census": {
+      "k": 98154385,
+      "m": 102360138,
+      "max_id": 2062573924,
+      "n": 3181334488,
+      "owned": 3074358816
+    },
+    "level1.parse.u64": {
+      "k": 98154385,
+      "m": 102360138,
+      "magic": "XSCIDS01",
+      "width": 4
+    },
+    "parse.u64": {
+      "bytes": 12725338016,
+      "k": 2062573925,
+      "m": 3181334488,
+      "magic": "XSCIDS01",
+      "width": 4
+    },
+    "typemeta": {
+      "bytes": 18563165389,
+      "magic": "XSCTYP01"
+    }
+  },
+  "command": "ordinary default xsa build, no private env/flags",
+  "errors_log_tail": "XSA_SHAPE site=lift choice=resident footprint=12725338016 grant=656648306688 reason=footprint_fits_grant margin=453091631104 sequential_footprint=12932587120 inverse_bytes=12725338016 sink_arrays=207249104",
+  "identity": {
+    "bundle": "4536153a41e7dc5e2ab6346282a336ad8f6774c7b84ff5573fdc62fd1976687e",
+    "git": {
+      "dirty": false,
+      "sha": "475fad8b28b510219e7bd019bf1e9fb0c58e2a45"
+    },
+    "source_sha256": "5865f991b2174ed0936c24317ec3ebb46f83d768b2f203617ca0cdc2f4643de3"
+  },
+  "lift_pages": {
+    "expected_eviction_fraction_uniform": 0.5,
+    "lower_tape_width_lw": 4,
+    "pages": 3106772,
+    "pages_formula": "ceil(c.n * lw / 4096)",
+    "scatter_complete": false,
+    "scatter_required": 6213544,
+    "scatter_required_idpages": "ceil(c.n / 512)",
+    "slab_fraction": 0.5,
+    "w57_scatter_complete": true,
+    "w57_u64_lw8_pages": 6213544
+  },
+  "observed_lift": {
+    "aborted_utc": "2026-12-19T21:06:14Z",
+    "elapsed_s": 3850,
+    "expand_wchar_gb": 450.030123868,
+    "expand_wchar_mb_per_s": 127.12715363502826,
+    "pids": {
+      "pfp_lift": 1265250,
+      "time": 1238678,
+      "wrapper": 1238673,
+      "xsa": 1238679
+    },
+    "started_utc": "2026-12-19T20:02:04Z",
+    "threads": 4,
+    "vmhwm_kib": 100838164,
+    "w57_lift_time_s": 1307.386,
+    "waves_completed": 0
+  },
+  "observed_lift_io_before_abort": {
+    "rchar": 495186052978,
+    "read_bytes": 12725338112,
+    "syscr": 229212495,
+    "syscw": 267778140,
+    "wchar": 499219864924,
+    "write_bytes": 845403656192
+  },
+  "predicted_eviction_io_bytes": {
+    "per_eviction_bytes": 2048,
+    "total_flush_tb": 6.296286855168,
+    "wave_flush_bytes": [
+      3131366250496,
+      3138449350656,
+      26471254016
+    ],
+    "wave_flush_tb": [
+      3.131366250496,
+      3.138449350656,
+      0.026471254016
+    ],
+    "wave_units_w57": [
+      1528987427,
+      1532445972,
+      12925417
+    ]
+  },
+  "verdict": "W66_BLOCKED_W60_COMPACT_LIFT_PAGE_SLAB",
+  "xsa_shape_lift": "XSA_SHAPE site=lift choice=resident footprint=12725338016 grant=656648306688 reason=footprint_fits_grant margin=453091631104 sequential_footprint=12932587120 inverse_bytes=12725338016 sink_arrays=207249104"
+}

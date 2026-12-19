@@ -1,0 +1,9 @@
+columns/histogram	2048	magic=�+
+columns/parse.u64	12725338016	magic=XSCIDS01 m=3181334488 k=2062573925 width=4
+columns/typemeta	18563165389	magic=XSCTYP01 k=2062573925 m=3181334488 n=100000000000 terminal_id=862800296 freq_width=4 stride_width=5
+columns/inverse	25450675968	magic=XSCINV01 m=3181334488 width=4
+columns/level-1/parse.u64	409440616	magic=XSCIDS01 m=102360138 k=98154385 width=4
+columns/level-1/typemeta	785235144	magic=XSCTYP01 k=98154385 m=102360138 n=3181334488 terminal_id=17412015 freq_width=4 stride_width=4
+columns/level-1/inverse	409440616	magic=XSCINV01 m=102360138 width=4
+columns/level-1/census	40	magic=�O�� fields(n,m,k,owned,max_id)=(3181334488, 102360138, 98154385, 3074358816, 2062573924)
+columns/level-1/lift.offsets	49189741056	magic=

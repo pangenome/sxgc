@@ -1,0 +1,53 @@
+utc 2026-12-19T21:06:06Z
+wrapper 1238673
+time 1238678
+xsa 1238678
+pfp_lift 1265250
+--- ps tree ---
+1238673       1    01:25:03  0.0  3708 bash            bash /mnt/nvme1n1/erikg/w66/100g-default/logs/command.sh
+1238678 1238673    01:25:03  0.0  1556 time            /usr/bin/time -v -o /mnt/nvme1n1/erikg/w66/100g-default/logs/arm-time.txt /tmp/w66-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w66/100g-default/scratch -o /mnt/nvme1n1/erikg/w66/100g-default/out/index
+1238679 1238678    01:25:03  2.6 56704 xsa             /tmp/w66-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w66/100g-default/scratch -o /mnt/nvme1n1/erikg/w66/100g-default/out/index
+1265250 1238679    01:04:02  115 100838164 pfp_lift    /home/erikg/.cache/xsa/4536153a41e7dc5e2ab6346282a336ad8f6774c7b84ff5573fdc62fd1976687e/pfp_lift /mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64 /mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/level-1 /mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse 4 656648306688 154607378131
+--- pfp_lift io before kill ---
+rchar: 495186052978
+wchar: 499219864924
+syscr: 229212495
+syscw: 267778140
+read_bytes: 12725338112
+write_bytes: 845403656192
+cancelled_write_bytes: 0
+--- pfp_lift status ---
+VmHWM:	100838164 kB
+VmRSS:	100838164 kB
+Threads:	4
+--- columns before kill ---
+/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/:
+total 43013268
+drwxrwxr-x 3 erikg erikg         110 Dec 19 20:06 .
+drwxrwxr-x 3 erikg erikg          97 Dec 19 20:00 ..
+-rw------- 1 erikg erikg        2048 Dec 19 19:44 histogram
+-rw------- 1 erikg erikg 25450675968 Dec 19 21:06 inverse
+drwxrwxr-x 2 erikg erikg         112 Dec 19 20:03 level-1
+-rw------- 1 erikg erikg 12725338016 Dec 19 19:59 parse.u64
+-rw------- 1 erikg erikg 18563165389 Dec 19 19:59 typemeta
+
+/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/level-1/:
+total 49603396
+drwxrwxr-x 2 erikg erikg         112 Dec 19 20:03 .
+drwxrwxr-x 3 erikg erikg         110 Dec 19 20:06 ..
+-rw------- 1 erikg erikg          40 Dec 19 20:01 census
+-rw------- 1 erikg erikg   409440616 Dec 19 20:02 inverse
+-rw------- 1 erikg erikg 49189741056 Dec 19 20:06 lift.offsets
+-rw------- 1 erikg erikg   409440616 Dec 19 20:01 parse.u64
+-rw------- 1 erikg erikg   785235144 Dec 19 20:01 typemeta
+--- scratch du before kill ---
+107533045881	/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31
+--- output dir ---
+total 0
+drwxrwxr-x 2 erikg erikg 10 Dec 19 19:40 .
+drwxrwxr-x 5 erikg erikg 60 Dec 19 19:40 ..
+--- free/load before kill ---
+Sat Dec 19 09:06:06 PM UTC 2026
+ 21:06:06 up 90 days,  1:12, 31 users,  load average: 8.33, 7.04, 7.10
+/dev/nvme1n1   15360854417408  8340861497344 7019992920064  55% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10154564419584 5206289997824  67% /mnt/nvme2n1

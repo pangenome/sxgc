@@ -1,0 +1,235 @@
+{
+  "abort": {
+    "arm_rc": 143,
+    "elapsed_s": 5111,
+    "gnu_time_written": false,
+    "output_present": false,
+    "range_fragment_work_present": false
+  },
+  "base": "475fad8b28b510219e7bd019bf1e9fb0c58e2a45",
+  "chi_selftest": "CHI_CHUNKS_SELFTEST_PASS roundtrips=258 determinism=136 queries=2400 refusals=24 pool_fd_bound=3 zero_witness=1 union=1 cursor_windows=38025 cursor_merges=7060 append_merges=6 append_determinism=4 fanin_merges=3 fd_cache_peak=64 merge_tree_depth=4",
+  "columns": {
+    "inverse": {
+      "m": 3181334488,
+      "magic": "XSCINV01",
+      "transient_extent": 25450675968,
+      "width": 4
+    },
+    "level1.census": {
+      "k": 98154385,
+      "m": 102360138,
+      "max_id": 2062573924,
+      "n": 3181334488,
+      "owned": 3074358816
+    },
+    "level1.parse.u64": {
+      "k": 98154385,
+      "m": 102360138,
+      "magic": "XSCIDS01",
+      "width": 4
+    },
+    "parse.u64": {
+      "bytes": 12725338016,
+      "k": 2062573925,
+      "m": 3181334488,
+      "magic": "XSCIDS01",
+      "width": 4
+    },
+    "typemeta": {
+      "bytes": 18563165389,
+      "magic": "XSCTYP01"
+    }
+  },
+  "columns_produced_partial": {
+    "compact_parse_ratio": 0.5,
+    "compact_typemeta_ratio": 0.375,
+    "histogram": 2048,
+    "inverse_expected_packed": 12725338016,
+    "inverse_transient_8b_extent": 25450675968,
+    "level1.inverse": 409440616,
+    "level1.parse.u64": 409440616,
+    "level1.typemeta": 785235144,
+    "parse.u64": 12725338016,
+    "typemeta": 18563165389,
+    "vocab": "not produced",
+    "w57_columns_total": 218370548689,
+    "w57_inverse": 25450675904,
+    "w57_parse_u64": 25450675904,
+    "w57_phrases_ref": 49501774200,
+    "w60_projected_columns_total_incl_vocab": 161981264102
+  },
+  "command": "env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255 xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w66/100g-default/scratch -o /mnt/nvme1n1/erikg/w66/100g-default/out/index",
+  "decision": "supervisor decision (B) 2026-12-19T21:05Z: abort arm, record blocker, no production edits",
+  "disk_retained": {
+    "level1_lift_offsets_bytes": 49189741056,
+    "note": "scratch/partial columns preserved on /mnt/nvme1n1 for the lift fix lane; out/ empty; no range-fragment-work",
+    "output_bytes": 0,
+    "output_present": false,
+    "partial_inverse_bytes": 25450675968,
+    "scratch_bytes": 107533045881,
+    "scratch_root": "/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31"
+  },
+  "gate_claims": {
+    "assembly_fold": "not reached",
+    "chunks": "not reached",
+    "cmp": "not run",
+    "contexts": "not reached",
+    "journal": "not reached",
+    "output_pin": "NOT CLAIMED (aborted)",
+    "route": "not reached",
+    "size": "NOT CLAIMED",
+    "wires_run": "not reached"
+  },
+  "guard": "DEFAULT_FAST_STACK_GUARD_PASS gates=5 default_unconditional=1 opt_in=0 raw_legacy_fallback=0 lookahead_default=128 max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 w48_read_staging=1 w49_wires_run_overlap=1",
+  "host": {
+    "contention": "W64 lane observed concurrently: pfp_parse /mnt/nvme2n1/erikg/w64/parse1g-w8/cols 8 workers taskset -c 0-23 (ps at 19:43Z); shared host load 6-48",
+    "free_nvme1n1": {
+      "first": 7114831286272,
+      "last": 7019993018368,
+      "min": 6935735304192
+    },
+    "free_nvme2n1": {
+      "first": 5228979638272,
+      "last": 5206290006016,
+      "min": 5206281224192
+    },
+    "load_first": 9.28,
+    "load_last": 7.98,
+    "load_peak": 47.7,
+    "pfp_lift_vmhwm_kib": 100838164,
+    "samples": 85,
+    "xsa_driver_rss_kib_max": 56704
+  },
+  "identity": {
+    "bundle": "4536153a41e7dc5e2ab6346282a336ad8f6774c7b84ff5573fdc62fd1976687e",
+    "git": {
+      "dirty": false,
+      "sha": "475fad8b28b510219e7bd019bf1e9fb0c58e2a45"
+    },
+    "source_sha256": "5865f991b2174ed0936c24317ec3ebb46f83d768b2f203617ca0cdc2f4643de3"
+  },
+  "lift_pages_bug": {
+    "expected_eviction_fraction_uniform": 0.5,
+    "lower_tape_width_lw": 4,
+    "pages": 3106772,
+    "pages_formula": "ceil(c.n * lw / 4096)",
+    "scatter_complete": false,
+    "scatter_required": 6213544,
+    "scatter_required_idpages": "ceil(c.n / 512)",
+    "slab_fraction": 0.5,
+    "w57_scatter_complete": true,
+    "w57_u64_lw8_pages": 6213544
+  },
+  "observed_lift": {
+    "aborted_utc": "2026-12-19T21:06:14Z",
+    "elapsed_s": 3850,
+    "expand_wchar_gb": 450.030123868,
+    "expand_wchar_mb_per_s": 127.12715363502826,
+    "pids": {
+      "pfp_lift": 1265250,
+      "time": 1238678,
+      "wrapper": 1238673,
+      "xsa": 1238679
+    },
+    "started_utc": "2026-12-19T20:02:04Z",
+    "threads": 4,
+    "vmhwm_kib": 100838164,
+    "w57_lift_time_s": 1307.386,
+    "waves_completed": 0
+  },
+  "observed_lift_io": {
+    "rchar": 495186052978,
+    "read_bytes": 12725338112,
+    "syscr": 229212495,
+    "syscw": 267778140,
+    "wchar": 499219864924,
+    "write_bytes": 845403656192
+  },
+  "partial_comparisons": {
+    "elapsed_s_is_x_one_day": 0.7737,
+    "lift_unfinished_s_is_x_w57_lift_time": 2.945,
+    "parse_columns_vs_w57": 1.0237
+  },
+  "pids": {
+    "pfp_lift": 1265250,
+    "pss_sampler": 1238739,
+    "sampler": 1238738,
+    "time": 1238678,
+    "waiter": 1238740,
+    "wrapper": 1238673,
+    "xsa": 1238679
+  },
+  "predicted_eviction_io": {
+    "per_eviction_bytes": 2048,
+    "total_flush_tb": 6.296286855168,
+    "wave_flush_bytes": [
+      3131366250496,
+      3138449350656,
+      26471254016
+    ],
+    "wave_flush_tb": [
+      3.131366250496,
+      3.138449350656,
+      0.026471254016
+    ],
+    "wave_units_w57": [
+      1528987427,
+      1532445972,
+      12925417
+    ]
+  },
+  "prep_partial": {
+    "PFP_ID_PARSE": "PFP_ID_PARSE symbols=102360138 count_passes=1 trigger_scans=1 occurrences=3302298 words=3267217 owned_offsets=101659745 naming=msd_radix record_bytes=132091920 target_records=103197 max_residual=352 external_merge_passes=0 scan_s=0.190569 root_s=0.052446 radix_s=0.075327 gather_s=0.029207 name_s=0.058796 scratch_peak=184928792 scratch_final=52556288 scratch_over=0",
+    "PFP_ID_PARSE_phase_sum_s": 0.406345,
+    "PFP_PARSE": "PFP_PARSE bytes=100000000000 count_passes=1 trigger_scans=1 occurrences=3181334488 words=2062573925 owned_offsets=84966237833 naming=msd_radix record_bytes=127253379520 target_records=99416703 max_residual=4239461 external_merge_passes=0 scan_s=142.594268 root_s=62.262630 radix_s=154.602525 gather_s=322.198960 name_s=354.915884 scratch_peak=178154733440 scratch_final=44013843405 scratch_over=0",
+    "PFP_PARSE_phase_sum_s": 1036.574267,
+    "id_parse_wall_s": 116.83,
+    "lift_wall_unfinished_s": 3850,
+    "parse_columns_wall_s": 1134.43,
+    "vocab_stage": "not reached (W57 vocab 986.23 s + finalize 364.77 s still ahead)",
+    "w57_PFP_PARSE_phase_sum_s": 1020.3538,
+    "w57_lift_time_s": 1307.386,
+    "w57_parse_columns_s": 1108.18,
+    "xsa_shape_lift": "XSA_SHAPE site=lift choice=resident footprint=12725338016 grant=656648306688 reason=footprint_fits_grant margin=453091631104 sequential_footprint=12932587120 inverse_bytes=12725338016 sink_arrays=207249104"
+  },
+  "run": "W66 combined default100GB gate on merged main 475fad8b -- ABORTED BLOCKER (W60 compact-lift page sizing)",
+  "stack": [
+    "W60 compact parse columns + dictionary census",
+    "W62 single-order job pipeline",
+    "W63 direct assembly + fan-in",
+    "W65 Route occupancy"
+  ],
+  "timeline": {
+    "abort_epoch": 1797714374,
+    "abort_utc": "2026-12-19T21:06:14Z",
+    "elapsed_s": 5111,
+    "histogram_done_s": 229.9,
+    "level1_done_s": 1251.27,
+    "lift_elapsed_s": 3850,
+    "lift_route_done_s": 1527.27,
+    "lift_start_s": 1259.0,
+    "lift_start_utc": "2026-12-19T20:02:04Z",
+    "lift_waves_completed": 0,
+    "parse_u64_done_s": 1134.43,
+    "start_epoch": 1797709263,
+    "start_utc": "2026-12-19T19:41:03Z",
+    "typemeta_done_s": 1123.88
+  },
+  "verdict": "W66_BLOCKED_W60_COMPACT_LIFT_PAGE_SLAB",
+  "w57_reference": {
+    "columns_total": 218370548689,
+    "finalize_s": 364.77,
+    "full_wall_s": 15773,
+    "id_lift_inverse_s": 1498.54,
+    "inverse": 25450675904,
+    "lift_time_s": 1307.386,
+    "one_day_s": 6606,
+    "parse_columns_s": 1108.18,
+    "parse_phase_sum_s": 1020.3538,
+    "parse_u64": 25450675904,
+    "phrases_ref": 49501774200,
+    "prep_wall_s": 3957.724,
+    "vocab": 117967420633,
+    "vocab_s": 986.23
+  }
+}
