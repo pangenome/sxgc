@@ -1,0 +1,4 @@
+In file included from /home/erikg/worktrees/sxgc/pi-worktree-54bfc8a0-7d07-4cca-8632-1324ad11ac02-s0-0/xsa/tests/online_radix_rank_lab.cpp:4:
+/home/erikg/worktrees/sxgc/pi-worktree-54bfc8a0-7d07-4cca-8632-1324ad11ac02-s0-0/xsa/runtime/rolling/online_radix_rank.hpp:24:2: error: #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+   24 | #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+      |  ^~~~~
