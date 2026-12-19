@@ -309,3 +309,11 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   8.915TB=6.82x Pile; still <8x hard bound, above4.6-5.4x target. 64MiB raw
   page cache at1GB costs23.4M loads/96GB/~49s; production needs bounded raw
   window/inline LCE. Fold into PFP naming/rank stage; no new builder/flags.
+
+- **W63 complete (`6da191b0`, merged HEAD)** — bounded direct-assembly first
+  slice: fragment v2 m11/m12 final-format staging (halves m11/m12 fragment
+  bytes; -4.168GB at100GB projection), bounded chi FdCache64 + nested
+  merge-tree fan-in64, bounded 16-worker tail-v2 fold/direct FoldAcc; exact
+  100MB16/128-band pins ee8d83b1 and 1GB142 pin5aa10bac, 28 refusals/resume,
+  no spool. Remaining S3: direct final m1 streaming/m13 24B staging, default
+  compact carry, Pile accumulator-spill/argv bound.
