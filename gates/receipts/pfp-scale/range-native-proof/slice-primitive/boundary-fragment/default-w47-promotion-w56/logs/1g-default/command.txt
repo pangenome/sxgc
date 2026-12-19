@@ -1,0 +1,1 @@
+env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255 /tmp/w56-target-final/release/xsa build /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme1n1/erikg/w56-final/1g-default/scratch -o /mnt/nvme1n1/erikg/w56-final/1g-default/out/index 
