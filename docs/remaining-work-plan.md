@@ -422,3 +422,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   budget refusals named; design_confirmation_w67.json file0528ce59/canonical
   5309dfd2, md1e7d2019; Emender STATUS_ACCEPTANCE e18781a0/52a5fdc0 read-only
   bound. Confirmation hash DM'd to Emender for final binding; no expanded scope.
+
+- **W68 complete (`3235c19f`, merged HEAD)** — fix W60 compact-lift page slab
+  regression: separate lower_pages vs id_pages (100GB width4 3,106,772 ->
+  6,213,544 IdPages/slab25.50GB), price whole slab 8n, forced incomplete slab
+  refuses explicitly, bucket packed writes charged, slab evictions/reloads
+  diagnostics. Exact 100MB/1GB pins; forced-descent100MB slab_complete1
+  evictions0; 1GB direct lift 95.83s->10.11s(w4)/8.51s(w32), rchar/wchar35x
+  lower, zero evictions/reloads, inverse exact3fef67bd. 100GB lift projection
+  ~1.13ks; fresh combined default100GB gate W69 next.
