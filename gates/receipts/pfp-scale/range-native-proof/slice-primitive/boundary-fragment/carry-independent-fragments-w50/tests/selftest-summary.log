@@ -1,0 +1,4 @@
+CARRY_FREE_SELFTEST_PASS styles=2 strides=4..10 cases=14 ranges=1729 open_seams=1519 fresh_seams=210 refusals=7 byte_identity=1 section_identity=1
+CARRY_FREE_BOUND local_bytes=451160 canonical_bytes=4082221 extra_abs_bytes=3631061 all_tail_candidate_bytes=342552 runs=41300 m11=740 m12=49 m13=518 local_header_bytes=216 canonical_header_bytes=2304
+CARRY_FREE_OBSTRUCTION m11_phase_missing_refused=1 stride_exp=6 runs=5900 m11_samples=93 all_tail_bytes=47200 m11_bytes=744 ratio=63
+BOUNDARY_SELFTEST_PASS cases=2 fragments=237 open_ranges=231 zero_run_ranges=174 split_blocks=7 max_ranges_per_block=18 dir=/tmp/w50/selftest_final

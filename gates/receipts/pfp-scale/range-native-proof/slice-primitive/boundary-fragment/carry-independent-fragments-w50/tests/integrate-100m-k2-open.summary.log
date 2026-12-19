@@ -1,0 +1,16 @@
+BOUNDARY_CONTINUATION g=1 job=3 seam_len=20
+BOUNDARY_PLAN ranges=2 jobs=59 edge_jobs=59 edge_rows=100000503 target=2000000 fast_edges=0 edge_peeks=0 parallel_workers=0 parallel_probes=0 max_in_flight=0
+BOUNDARY_RANGE g=0 jobs=[0,3) rows=[0,3375975) count=3375975 prev_in=0
+BOUNDARY_RANGE g=1 jobs=[3,59) rows=[3375975,100000504) count=96624529 prev_in=1
+BOUNDARY_LOCAL_WIRES ranges=2 lanes=2 scan_s=101.214602
+BOUNDARY_LOCAL_PREFIX ranges=2 runs=38647521 fresh=0 open=1 prefix_s=0.000637
+CARRY_FREE_LAB ranges=2 verified=1 local_bytes=46703426 canonical_bytes=87680901 extra_abs_bytes=40977475 all_tail_candidate_bytes=309180176 runs=38647521 m11=603868 m12=37742 m13=1252110
+BOUNDARY_BLOCK_SPANS split_blocks=1 max_ranges_per_block=2 non_grid_range_starts=1 block_segments=37743
+BOUNDARY_MEMBER_CMP m1 equal=1 canonical_bytes=35967704 fragment_bytes=35967704
+BOUNDARY_MEMBER_CMP m4 equal=1 canonical_bytes=12 fragment_bytes=12
+BOUNDARY_MEMBER_CMP m7 equal=1 canonical_bytes=256 fragment_bytes=256
+BOUNDARY_MEMBER_CMP m10 equal=1 canonical_bytes=0 fragment_bytes=0
+BOUNDARY_MEMBER_CMP m11 equal=1 canonical_bytes=4830960 fragment_bytes=4830960
+BOUNDARY_MEMBER_CMP m12 equal=1 canonical_bytes=306720 fragment_bytes=306720
+BOUNDARY_MEMBER_CMP m13 equal=1 canonical_bytes=30095856 fragment_bytes=30095856
+BOUNDARY_INTEGRATION_PASS ranges=2 jobs=59 rows=100000504 runs=38647521 route_builds=1 edge_jobs=59 edge_rows=100000503 wires_jobs=59 wires_rows=100000503 fragment_jobs=59 fragment_rows=100000503 fragment_bytes=87680901 wire_bytes=1259520 carry_bytes=16672 plan_bytes=261 job_dir_bytes=4248 route_s=1.591961 boundary_s=81.041894 wires_s=101.219627 wires_scan_s=101.214602 lane_prepare_s=0.000145 prefix_s=0.000637 fragment_s=96.351112 assemble_s=1.206912 fold_s=0.000000 full_s=0.000000 chi_bytes=0 tail_bytes=0 group_bytes=0 wall_s=288.887453 cpu_s=311.214698 maxrss_kib=876664 concat_blocks=37742 concat_lanes=2 concat_encode_s=0.180222 concat_wait_s=0.566740 concat_max_queue=4 slice_desc=0 slice_marks=0 slice_emit=0 slice_successor_probes=0 slice_run_probes=0 slice_run_ranks=0 slice_seed_rows=0 slice_seed_desc=0 slice_index_builds=0 slice_index_rows=0 slice_index_marks=0 slice_index_bytes=0 mode=local-wires-two-pass-parallel scaling_claim=0 lanes=2 row_expansions=2
