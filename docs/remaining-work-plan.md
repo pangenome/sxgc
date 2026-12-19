@@ -454,3 +454,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   slab evictions/reloads0; 1GB lift expand 4.287->0.838s(w4)/3.958->0.322s(w32),
   total8.764->5.498s/7.104->3.792s (0.54x/0.45x W68). 100GB projection expand
   ~74-185s (central148s vs739s), lift internal ~0.54ks, prep ~1.96ks. No full100GB.
+
+- **W73 complete (`217f48d4`, merged HEAD)** — bounded exact tail-v2 fold:
+  declared accumulator credit/spilling (1GiB default; build passes grant),
+  spill cleanup assertions, bounded tail-list transport (no argv at Pile
+  projection 32,698), <=16 workers, named credit/overflow/list/refusal checks.
+  Exact 100MB128/1GB142 pins and trailer20b8b5ec; synthetic128/512/2500/32698
+  folds exact with spills; 1GB no-spill/forced-spill exact; 1GB credit refusal
+  root need415,911,784. Top-level merge still needs both operands resident;
+  hidden internal list/credit options only, public build no flags; no100GB.
