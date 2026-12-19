@@ -291,3 +291,15 @@ hashes bound by Emender's `STATUS_ACCEPTANCE_V1` are re-verified in
 `design_confirmation_w67.json` (`pre_w67_bindings`). `README.md` is the only
 accepted file updated by W67 (status/schema confirmation), and both the
 pre-W67 and post-W67 hashes are recorded.
+
+## Emender final acceptance (V2, closed)
+
+Emender commit `6237c8bbb` (`STATUS_ACCEPTANCE_V2.md` `215c4911…`,
+`STATUS_ACCEPTANCE_RECEIPT_V2.json` `24886d42…`) binds W67 merge `be834b5e` /
+commit `eaf0232d`, tested main `0f7ce42a`, binary `7fd3595b…`, confirmation
+JSON file `0528ce59…` (canonical `5309dfd2…`) and MD `1e7d2019…`, and
+confirms stable schema `sxgc-arch-b-token-view-next-token-schema-v1`.
+Frozen ARCH-B-DESIGN-V1 and STATUS_ACCEPTANCE_V1 files unchanged. Machine
+binding: `emender_acceptance_v2.json`. Scope remains bounded: no host-field /
+adapter experiment, sampled arm, G4/100GB/Pile, serving/scale, or
+generation/task claim.

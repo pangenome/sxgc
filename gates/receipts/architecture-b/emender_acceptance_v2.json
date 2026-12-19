@@ -1,0 +1,22 @@
+{
+  "schema": "sxgc-arch-b-emender-acceptance-v2-binding-v1",
+  "status": "closed",
+  "emender_commit": "6237c8bbb",
+  "sxgc_merge": "be834b5e",
+  "sxgc_commit": "eaf0232d",
+  "tested_main": "0f7ce42a43b51778d3f0da30c30c8c9c394ca60e",
+  "tested_xsa_binary_sha256": "7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76",
+  "emender_acceptance": {
+    "status_acceptance_v2_md_sha256": "215c491130ce6f8e8cc88ae7915a0117468ff9cae184bc4541e70cbe21963c04",
+    "status_acceptance_receipt_v2_json_sha256": "24886d42942a38807bb2c7b5669211cdb69870df0abdf811a1e07db75bef1295"
+  },
+  "sxgc_confirmation": {
+    "design_confirmation_w67_json_file_sha256": "0528ce593beef1b751f54f50cc200845611afe7aea41f35345f77ed78afeb96f",
+    "confirmation_sha256": "5309dfd207a3303ecdb701f5a94bf50e4256d3c913c6472ef6bdfc50ddddc7fd",
+    "design_confirmation_w67_md_sha256": "1e7d2019e0dc9607b37d6113e646b74b6ad98120103ac605396d525420d85659"
+  },
+  "stable_schema": "sxgc-arch-b-token-view-next-token-schema-v1",
+  "frozen_design_packet_unchanged": true,
+  "status_acceptance_v1_unchanged": true,
+  "scope": "Architecture B design confirmed on both sides; no host-field/adapter experiment, sampled arm, G4/100GB/Pile, serving/scale, generation/task, or expanded claim."
+}
