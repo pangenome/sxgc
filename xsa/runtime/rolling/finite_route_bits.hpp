@@ -29,29 +29,42 @@ struct Layout {
  U end()const{return narrow(Big(high_at)+8*Big(fmt.high));}
  void place(U at,U universe){fmt=shape(universe,count);low_at=at;high_at=narrow(Big(at)+8*Big(fmt.low));}
 };
+struct FdSink {
+ int fd;
+ void write(U at,const U* p,U n){if(n)transfer(fd,true,at,const_cast<U*>(p),8*n);}
+};
+// Bounded memory sink for staging encoded streams before one contiguous write.
+struct MemSink {
+ U* base;
+ void write(U at,const U* p,U n){if(n)std::memcpy((char*)base+at,p,8*n);}
+};
 template<unsigned N> struct PostingBuffer {
  std::array<U,N> buf; U used=0,sent=0;
- void flush(int fd,U at){if(used){transfer(fd,true,at+8*sent,buf.data(),8*used);sent+=used;used=0;}}
+ template<class Sink> void flush_sink(Sink& sink,U at){if(used){sink.write(at+8*sent,buf.data(),used);sent+=used;used=0;}}
+ template<class Sink> void put_sink(Sink& sink,U at,U cap,U x){need(sent+used<cap,"EF slice overflow");buf[used++]=x;if(used==N)flush_sink(sink,at);}
+ void flush(int fd,U at){FdSink sink{fd};flush_sink(sink,at);}
  void put(int fd,U at,U cap,U x){need(sent+used<cap,"EF slice overflow");buf[used++]=x;if(used==N)flush(fd,at);}
 };
 using OutBuf=PostingBuffer<BUF>;
 template<unsigned N> struct PostingEncoder {
  PostingBuffer<N> low,high;U seen=0,prev=0,low_word=0,high_word=0,hi_index=0;unsigned filled=0;
- void put(int fd,const Layout& s,U universe,U x,const rawview::Stop& stop){
+ template<class Sink> void put_sink(Sink& sink,const Layout& s,U universe,U x,const rawview::Stop& stop){
   need(x<universe && (!seen || prev<x) && seen<s.count,"posting order/extent");prev=x;
   unsigned l=s.fmt.l;if(l){U v=x&mask(l);unsigned room=64-filled;low_word|=v<<filled;
-   if(l>=room){low.put(fd,s.low_at,s.fmt.low,low_word);low_word=l==room?0:v>>room;filled=l-room;}else filled+=l;}
+   if(l>=room){low.put_sink(sink,s.low_at,s.fmt.low,low_word);low_word=l==room?0:v>>room;filled=l-room;}else filled+=l;}
   U bit=narrow(Big(x>>l)+seen),w=bit/64;
-  while(hi_index<w){high.put(fd,s.high_at,s.fmt.high,high_word);high_word=0;++hi_index;if(!(hi_index%65536))stop.check();}
+  while(hi_index<w){high.put_sink(sink,s.high_at,s.fmt.high,high_word);high_word=0;++hi_index;if(!(hi_index%65536))stop.check();}
   high_word|=U(1)<<(bit%64);++seen;
  }
- void finish(int fd,Layout& s){need(seen==s.count,"missing postings");if(filled)low.put(fd,s.low_at,s.fmt.low,low_word);
-  if(seen)high.put(fd,s.high_at,s.fmt.high,high_word);
+ template<class Sink> void finish_sink(Sink& sink,Layout& s){need(seen==s.count,"missing postings");if(filled)low.put_sink(sink,s.low_at,s.fmt.low,low_word);
+  if(seen)high.put_sink(sink,s.high_at,s.fmt.high,high_word);
   // Whole-page interiors have exclusive file pages. Leave only the packed end fragments
   // for a single sequential writer; a short high stream can also end inside its own interior.
-  if(s.low_tail==UINT64_MAX || low.sent<s.fmt.low/BUF*BUF)low.flush(fd,s.low_at);
-  if(s.high_tail==UINT64_MAX || high.sent<s.fmt.high/BUF*BUF)high.flush(fd,s.high_at);
+  if(s.low_tail==UINT64_MAX || low.sent<s.fmt.low/BUF*BUF)low.flush_sink(sink,s.low_at);
+  if(s.high_tail==UINT64_MAX || high.sent<s.fmt.high/BUF*BUF)high.flush_sink(sink,s.high_at);
   s.used_high=high.sent+high.used;need(low.sent+low.used==s.fmt.low && s.used_high<=s.fmt.high,"EF extents");}
+ void put(int fd,const Layout& s,U universe,U x,const rawview::Stop& stop){FdSink sink{fd};put_sink(sink,s,universe,x,stop);}
+ void finish(int fd,Layout& s){FdSink sink{fd};finish_sink(sink,s);}
 };
 using Encoder=PostingEncoder<BUF>;
 struct InBuf {
@@ -99,6 +112,63 @@ template<class LowS,class HighS,class Visit> void decode_with(const Layout& s,U 
 template<class Visit> void decode(int fd,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
  InBuf low(fd,s.low_at,s.fmt.low,s.fmt.low,s.low_tail),high(fd,s.high_at,s.used_high,s.fmt.high,s.high_tail);
  decode_with(s,universe,stop,low,high,visit);
+}
+// Exact subrange decode of a contiguous layout: postings [k0,k1) starting at
+// high word `word` with bits below `bit` masked. `marks` are increasing posting
+// indices (marks[0]==0) whose high-word/bit positions are computed in one
+// sequential high-stream scan. Same token sequence as decode().
+struct ChunkBound {U word=0;unsigned bit=0;};
+inline void layout_chunk_bounds(int fd,const Layout& s,const U* marks,size_t n,ChunkBound* out,const rawview::Stop& stop){
+ need(s.low_tail==UINT64_MAX && s.high_tail==UINT64_MAX,"chunked decode requires contiguous layout");
+ need(n>=1 && marks && marks[0]==0 && marks[n-1]<s.count,"chunk boundary marks");
+ for(size_t i=1;i<n;++i)need(marks[i]>marks[i-1] && marks[i]<s.count,"chunk boundary order");
+ out[0]={0,0};if(n==1)return;
+ InBuf high(fd,s.high_at,s.used_high,s.fmt.high,UINT64_MAX);
+ U seen=0;size_t ti=1;
+ for(U w=0;w<s.used_high && ti<n;++w){
+  if(!(w%65536))stop.check();
+  U m=high.get();U c=U(std::popcount(m));
+  while(ti<n && seen+c>marks[ti]){
+   U mm=m;U k=marks[ti]-seen;for(U j=0;j<k;++j)mm&=mm-1;
+   out[ti]={w,unsigned(std::countr_zero(mm))};++ti;
+  }
+  seen+=c;
+ }
+ need(ti==n,"chunk boundaries present");
+}
+template<unsigned N,class Visit> inline void decode_chunk_batch(int fd,const Layout& s,ChunkBound b,U k0,U k1,U universe,const rawview::Stop& stop,Visit run){
+ need(s.low_tail==UINT64_MAX && s.high_tail==UINT64_MAX,"chunked decode requires contiguous layout");
+ need(k0<k1 && k1<=s.count && b.word<s.used_high && b.bit<64,"chunk decode range");
+ InBuf high(fd,s.high_at+8*b.word,s.used_high-b.word,s.fmt.high-b.word,UINT64_MAX);
+ const unsigned l=s.fmt.l;
+ U low_q=0;unsigned low_r=0;U bits=0;unsigned have=0;
+ if(l){
+  U low_bit=k0*U(l);low_q=low_bit/64;low_r=unsigned(low_bit%64);
+  need(low_q<s.fmt.low,"chunk low extent");
+  if(low_r){InBuf first(fd,s.low_at+8*low_q,1,1,UINT64_MAX);U word=first.get();bits=word>>low_r;have=64-low_r;}
+ }
+ U startw=l?(low_r?low_q+1:low_q):0;
+ U low_used=(l && startw<s.fmt.low)?s.fmt.low-startw:0;
+ InBuf low(fd,(l && startw<s.fmt.low)?s.low_at+8*startw:s.low_at,low_used,low_used,UINT64_MAX);
+ std::array<U,N> tokens;U used=0,seen=k0,prev=0,done=0;bool first=true;const U want=k1-k0;
+ for(U w=0;w<s.used_high-b.word && done<want;++w){
+  if(!(w%65536))stop.check();
+  U m=high.get();
+  if(w==0 && b.bit)m&=(~U(0)<<b.bit);
+  for(;m && done<want;m&=m-1){
+   if(!(done%65536))stop.check();
+   U select=narrow(Big((b.word+w))*64+Big(std::countr_zero(m)));
+   need(select>=seen,"excess high bits");
+   U v=0;
+   if(l){v=bits;if(have<l){unsigned wantb=l-have;U next=low.get();v|=next<<have;bits=next>>wantb;have=64-wantb;}else{bits>>=l;have-=l;}}
+   U x=narrow((Big(select-seen)<<l)|(v&mask(l)));
+   need(x<universe && (first || prev<x),"malformed EF position");
+   tokens[size_t(used++)]=x;prev=x;first=false;++seen;++done;
+   if(used==N){run(tokens.data(),used);used=0;}
+  }
+ }
+ if(used)run(tokens.data(),used);
+ need(done==want && seen==k1,"chunk posting count");
 }
 // Virtual layout: one 32-slot base page PER RANK (even non-heads); an owned stride s
 // at a head gets floor((s-1)/32) EXTRA pages. Thus pos -> (rank,offset) without a
