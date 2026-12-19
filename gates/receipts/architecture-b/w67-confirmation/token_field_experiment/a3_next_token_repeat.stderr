@@ -1,0 +1,2 @@
+TOKEN_VIEW_OPEN container=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 format=sxi2-v10 version=10 n=3956452 runs=1529303 members=m1,m4,m5,m7,m10,m11,m12,m13,m15,m20 tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=17.6 vocab_load_ms=104.3 index_build_ms=17.2 startup_ms=139.1
+TOKEN_VIEW_STATS patterns=12 repeat=1 query_total_ms=336.07 rss_start_kb=5156 max_rss_kb=56864 rss_end_kb=56864 open_fds=5

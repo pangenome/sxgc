@@ -1,0 +1,13 @@
+$ cargo test --release --offline --locked --manifest-path xsa/Cargo.toml token_view
+     Running unittests src/main.rs (xsa/target/release/deps/xsa-e67f8e01f826da3f)
+
+running 6 tests
+test token_view::tests::branch_entries_tie_order_and_other_accounting ... ok
+test token_view::tests::gpt2_byte_decoder_has_256_entries_and_known_pairs ... ok
+test token_view::tests::decode_spelling_maps_byte_level_unicode ... ok
+test token_view::tests::status_rule_matches_contract ... ok
+test token_view::tests::validate_pattern_rejects_invalid_tokens ... ok
+test token_view::tests::load_patterns_lines_and_jsonl ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.00s
+

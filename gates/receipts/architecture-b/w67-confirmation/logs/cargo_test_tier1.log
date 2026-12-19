@@ -1,0 +1,13 @@
+$ cargo test --release --offline --locked --manifest-path xsa/Cargo.toml tier1::tests
+
+running 7 tests
+test tier1::tests::boundary_stats_checkpoints_are_per_512_bytes ... ok
+test tier1::tests::canonical_json_sorts_keys_and_has_no_spaces ... ok
+test tier1::tests::status_codes_and_names_match_contract ... ok
+test tier1::tests::xsep_and_xpm1_parsers_validate_layout ... ok
+test tier1::tests::join_and_lookup_semantics_include_empty_last_tail_and_framing ... ok
+test tier1::tests::token_id_out_of_vocab_fails_closed ... ok
+test tier1::tests::a3_real_probes_if_manifest_present ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 131 filtered out; finished in 0.03s
+

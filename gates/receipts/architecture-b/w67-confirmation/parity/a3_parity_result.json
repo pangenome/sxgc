@@ -1,0 +1,877 @@
+{
+ "schema": "sxgc-arch-b-token-view-parity-v1",
+ "gate_id": "ARCH-B-TOKEN-VIEW-PARITY-A3",
+ "stage": "a3",
+ "created_unix": 1797714669,
+ "xsa_binary": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+ "assets": {
+  "tier1_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+  "tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+  "container": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+  "container_sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+  "frozen_sources_verified": [
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0"
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+   }
+  ]
+ },
+ "comparisons": [
+  {
+   "pattern_id": 0,
+   "pattern": [
+    1
+   ],
+   "depth": 1,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORK",
+   "raw_support": 107,
+   "content_support": 107,
+   "sep_count": 0,
+   "histogram_size": 72,
+   "byte_interval_width": 716,
+   "rows_located": 716,
+   "lf_steps": 117323,
+   "rejected_start": 397,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 212,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 426,
+   "sidecar_token_reads": 426,
+   "query_us_cold": 94307,
+   "query_us_warm": 94307
+  },
+  {
+   "pattern_id": 1,
+   "pattern": [
+    3
+   ],
+   "depth": 1,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORK",
+   "raw_support": 521,
+   "content_support": 521,
+   "sep_count": 0,
+   "histogram_size": 210,
+   "byte_interval_width": 1587,
+   "rows_located": 1587,
+   "lf_steps": 222274,
+   "rejected_start": 873,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 193,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 1235,
+   "sidecar_token_reads": 1235,
+   "query_us_cold": 154333,
+   "query_us_warm": 154333
+  },
+  {
+   "pattern_id": 2,
+   "pattern": [
+    218
+   ],
+   "depth": 1,
+   "expected_source": "a3_framing_probe_v1.json (frozen oracle)",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 2208,
+   "rows_located": 2208,
+   "lf_steps": 452299,
+   "rejected_start": 2208,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 318279,
+   "query_us_warm": 318279
+  },
+  {
+   "pattern_id": 3,
+   "pattern": [
+    100257
+   ],
+   "depth": 1,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  },
+  {
+   "pattern_id": 4,
+   "pattern": [
+    1,
+    2
+   ],
+   "depth": 2,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  },
+  {
+   "pattern_id": 5,
+   "pattern": [
+    1,
+    2,
+    3
+   ],
+   "depth": 3,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  },
+  {
+   "pattern_id": 6,
+   "pattern": [
+    2,
+    362,
+    26038
+   ],
+   "depth": 3,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 107,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 4,
+   "sidecar_token_reads": 4,
+   "query_us_cold": 118,
+   "query_us_warm": 118
+  },
+  {
+   "pattern_id": 7,
+   "pattern": [
+    2,
+    2672,
+    1413
+   ],
+   "depth": 3,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORK",
+   "raw_support": 6,
+   "content_support": 6,
+   "sep_count": 0,
+   "histogram_size": 4,
+   "byte_interval_width": 6,
+   "rows_located": 6,
+   "lf_steps": 1055,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 24,
+   "sidecar_token_reads": 24,
+   "query_us_cold": 694,
+   "query_us_warm": 694
+  },
+  {
+   "pattern_id": 8,
+   "pattern": [
+    2,
+    3277,
+    3021
+   ],
+   "depth": 3,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 93,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 4,
+   "sidecar_token_reads": 4,
+   "query_us_cold": 71,
+   "query_us_warm": 71
+  },
+  {
+   "pattern_id": 9,
+   "pattern": [
+    1884,
+    315,
+    279
+   ],
+   "depth": 3,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORK",
+   "raw_support": 7,
+   "content_support": 7,
+   "sep_count": 0,
+   "histogram_size": 7,
+   "byte_interval_width": 8,
+   "rows_located": 8,
+   "lf_steps": 667,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 1,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 29,
+   "sidecar_token_reads": 31,
+   "query_us_cold": 512,
+   "query_us_warm": 512
+  },
+  {
+   "pattern_id": 10,
+   "pattern": [
+    2,
+    362,
+    26038,
+    5603
+   ],
+   "depth": 4,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 107,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 5,
+   "sidecar_token_reads": 5,
+   "query_us_cold": 81,
+   "query_us_warm": 81
+  },
+  {
+   "pattern_id": 11,
+   "pattern": [
+    2,
+    3277,
+    3021,
+    9221
+   ],
+   "depth": 4,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 93,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 5,
+   "sidecar_token_reads": 5,
+   "query_us_cold": 93,
+   "query_us_warm": 93
+  },
+  {
+   "pattern_id": 12,
+   "pattern": [
+    99999,
+    99998,
+    99997,
+    99996
+   ],
+   "depth": 4,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 5,
+   "query_us_warm": 5
+  },
+  {
+   "pattern_id": 13,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274
+   ],
+   "depth": 4,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  },
+  {
+   "pattern_id": 14,
+   "pattern": [
+    2,
+    362,
+    26038,
+    5603,
+    311
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 107,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 6,
+   "sidecar_token_reads": 6,
+   "query_us_cold": 111,
+   "query_us_warm": 111
+  },
+  {
+   "pattern_id": 15,
+   "pattern": [
+    2,
+    2672,
+    1413,
+    15592,
+    304
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 93,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 6,
+   "sidecar_token_reads": 6,
+   "query_us_cold": 105,
+   "query_us_warm": 105
+  },
+  {
+   "pattern_id": 16,
+   "pattern": [
+    2,
+    3277,
+    3021,
+    9221,
+    264
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 93,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 6,
+   "sidecar_token_reads": 6,
+   "query_us_cold": 76,
+   "query_us_warm": 76
+  },
+  {
+   "pattern_id": 17,
+   "pattern": [
+    2,
+    3639,
+    12838,
+    264,
+    5008
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "FORCED",
+   "raw_support": 1,
+   "content_support": 1,
+   "sep_count": 0,
+   "histogram_size": 1,
+   "byte_interval_width": 1,
+   "rows_located": 1,
+   "lf_steps": 52,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 6,
+   "sidecar_token_reads": 6,
+   "query_us_cold": 66,
+   "query_us_warm": 66
+  },
+  {
+   "pattern_id": 18,
+   "pattern": [
+    99995,
+    99994,
+    99993,
+    99992,
+    99991
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  },
+  {
+   "pattern_id": 19,
+   "pattern": [
+    100273,
+    100272,
+    100271,
+    100270,
+    100269
+   ],
+   "depth": 5,
+   "expected_source": "tier2_query_eval_report.a3.sample_results",
+   "match": true,
+   "status": "OFF_CORPUS",
+   "raw_support": 0,
+   "content_support": 0,
+   "sep_count": 0,
+   "histogram_size": 0,
+   "byte_interval_width": 0,
+   "rows_located": 0,
+   "lf_steps": 0,
+   "rejected_start": 0,
+   "rejected_end": 0,
+   "rejected_token_mismatch": 0,
+   "rejected_cross_doc": 0,
+   "rejected_out_of_range": 0,
+   "sidecar_rank_calls": 0,
+   "sidecar_token_reads": 0,
+   "query_us_cold": 1,
+   "query_us_warm": 1
+  }
+ ],
+ "cost": {
+  "latency_cold_us": {
+   "n": 20,
+   "mean": 28442.85,
+   "median": 78.5,
+   "p95": 154333.0,
+   "max": 318279.0
+  },
+  "latency_warm_us": {
+   "n": 20,
+   "mean": 28442.85,
+   "median": 78.5,
+   "p95": 154333.0,
+   "max": 318279.0
+  },
+  "byte_interval_width_sum": 4533,
+  "byte_interval_width_max": 2208,
+  "lf_steps_sum": 794363,
+  "lf_steps_max": 452299,
+  "histogram_size_max": 210,
+  "histogram_size_mean": 15.05,
+  "by_depth": {
+   "1": {
+    "n": 4,
+    "status_counts": {
+     "FORK": 2,
+     "OFF_CORPUS": 2
+    },
+    "width_sum": 4511,
+    "lf_steps_sum": 791896,
+    "latency_cold_us": {
+     "n": 4,
+     "mean": 141730.0,
+     "median": 124320.0,
+     "p95": 318279.0,
+     "max": 318279.0
+    },
+    "histogram_size_max": 210
+   },
+   "2": {
+    "n": 1,
+    "status_counts": {
+     "OFF_CORPUS": 1
+    },
+    "width_sum": 0,
+    "lf_steps_sum": 0,
+    "latency_cold_us": {
+     "n": 1,
+     "mean": 1.0,
+     "median": 1.0,
+     "p95": 1.0,
+     "max": 1.0
+    },
+    "histogram_size_max": 0
+   },
+   "3": {
+    "n": 5,
+    "status_counts": {
+     "OFF_CORPUS": 1,
+     "FORCED": 2,
+     "FORK": 2
+    },
+    "width_sum": 16,
+    "lf_steps_sum": 1922,
+    "latency_cold_us": {
+     "n": 5,
+     "mean": 279.2,
+     "median": 118.0,
+     "p95": 694.0,
+     "max": 694.0
+    },
+    "histogram_size_max": 7
+   },
+   "4": {
+    "n": 4,
+    "status_counts": {
+     "FORCED": 2,
+     "OFF_CORPUS": 2
+    },
+    "width_sum": 2,
+    "lf_steps_sum": 200,
+    "latency_cold_us": {
+     "n": 4,
+     "mean": 45.0,
+     "median": 43.0,
+     "p95": 93.0,
+     "max": 93.0
+    },
+    "histogram_size_max": 1
+   },
+   "5": {
+    "n": 6,
+    "status_counts": {
+     "FORCED": 4,
+     "OFF_CORPUS": 2
+    },
+    "width_sum": 4,
+    "lf_steps_sum": 345,
+    "latency_cold_us": {
+     "n": 6,
+     "mean": 60.0,
+     "median": 71.0,
+     "p95": 111.0,
+     "max": 111.0
+    },
+    "histogram_size_max": 1
+   }
+  },
+  "wall_sec": 0.719980001449585,
+  "journal_open": {
+   "container": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+   "format": "sxi2-v10",
+   "version": "10",
+   "n": "3956452",
+   "runs": "1529303",
+   "members": "m1,m4,m5,m7,m10,m11,m12,m13,m15,m20",
+   "tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+   "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "vocab_size": "100278",
+   "sidecar_validation_ms": "18.8",
+   "vocab_load_ms": "102.2",
+   "index_build_ms": "16.9",
+   "startup_ms": "138.0"
+  },
+  "journal_stats": {
+   "patterns": "20",
+   "repeat": "1",
+   "query_total_ms": "568.86",
+   "rss_start_kb": "5184",
+   "max_rss_kb": "57768",
+   "rss_end_kb": "57768",
+   "open_fds": "5"
+  },
+  "threads": 1,
+  "fanout_max_histogram_size": 210,
+  "baseline_reference": {
+   "frozen_tier2_report_a3_latency": {
+    "iterations": 200,
+    "max_ms": 14.753174036741257,
+    "mean_ms": 1.2114480836316943,
+    "median_ms": 0.669325701892376,
+    "p95_ms": 9.120898088440299,
+    "rss_delta_mb": 0.0,
+    "rss_end_bytes": 218624000,
+    "rss_start_bytes": 218624000
+   },
+   "frozen_tier2_report_a3_lazy_load_sec": 0.0003
+  }
+ },
+ "refusals": [
+  {
+   "label": "a3_invalid_pattern_sep_token",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/bad_token.ids",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "must_contain": "INVALID_PATTERN",
+   "passed": true,
+   "stderr_tail": "xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 100278 is not a content token (content ids are 0..100277)\n",
+   "stdout_len": 0
+  },
+  {
+   "label": "a3_invalid_pattern_empty",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/empty_pattern.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "must_contain": "INVALID_PATTERN",
+   "passed": true,
+   "stderr_tail": "xsa: error: token-view: token-view: INVALID_PATTERN: /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/empty_pattern.jsonl:1 is an empty token pattern\n",
+   "stdout_len": 0
+  },
+  {
+   "label": "a3_invalid_pattern_out_of_vocab",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/oor_token.ids",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "must_contain": "INVALID_PATTERN",
+   "passed": true,
+   "stderr_tail": "xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 1000000 is not a content token (content ids are 0..100277)\n",
+   "stdout_len": 0
+  },
+  {
+   "label": "a3_stale_container_sha",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/a3_manifest_stale_container.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/ok.ids",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "must_contain": "sha256 mismatch",
+   "passed": true,
+   "stderr_tail": "xsa: error: token-view: tier1: container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 sha256 mismatch (got 253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b, manifest 0000000000000000000000000000000000000000000000000000000000000000)\n",
+   "stdout_len": 0
+  },
+  {
+   "label": "a3_manifest_wrong_container",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/ok2.ids",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "must_contain": "container canonical path",
+   "passed": true,
+   "stderr_tail": "xsa: error: token-view: tier1: container canonical path \"/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2\" != manifest container path \"/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2\"\n",
+   "stdout_len": 0
+  }
+ ],
+ "notes": [
+  "A3 expected patterns: 20",
+  "Frozen Tier-2 oracle outputs compared read-only; no Tier-2 write/rebuild.",
+  "Existing byte-space commands unchanged; token-view is additive."
+ ],
+ "all_match": true,
+ "errors": [],
+ "refusal_failures": []
+}
