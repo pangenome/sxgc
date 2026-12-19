@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Private W25 gated paged parallel/lookahead construction gate.
+"""W56 default paged parallel/lookahead construction gate.
 
-Exercises construction-time paged Route metadata on the parallel independent
-prefix wave and first-divergence lookahead paths (`PFP_PAGED_ROUTE_DIRECTORY`
-+ `PFP_PARALLEL_ROUTE_REFINE` + `PFP_ROUTE_LOOKAHEAD`).
+Exercises construction-time paged Route metadata on the unconditional default
+parallel lookahead path (`PFP_PAGED_ROUTE_DIRECTORY` +
+`PFP_PARALLEL_ROUTE_REFINE` + default lookahead L=128).
 
 Checks on the 100 MB fixture at grant 200 MiB (parallel active):
-* flat-lookahead vs paged-lookahead exact plan/logical/event parity and a
-  paged construction summary (mode=wave, bounded credits/frontier);
-* flat-wave vs paged-wave exact plan/logical parity;
+* no-env default paged lookahead vs legacy env=1 exact plan/logical/event
+  parity and a paged construction summary (mode=wave, bounded credits/frontier);
 * deterministic construction/directory/order digests and plan bytes across
   construction page-window sizes, frontier sizes, pools and byte credits;
-* named refusals for invalid controls, under/over window and working credits,
-  frontier capacity and parallel control preservation;
-* the default-compiled binary ignores every gate.
+* named refusals for invalid/disable controls, under/over window and working
+  credits, frontier capacity and parallel control preservation.
 
 Usage: paged_parallel_construction_gate.py XSA [--default-xsa DEFAULT_XSA]
        [--raw RAW] [--map MAP] [--columns DIR] [--work-root DIR]
@@ -259,45 +257,32 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"arms": {}, "checks": []}
 
-    # Flat lookahead (gate off) and paged lookahead (gate on) arms.
-    flat_look = plan_arm(xsa, a, root / "flat-lookahead",
-                         {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128"})
+    # Default no-env arm: paged lookahead construction/parallel active.
+    flat_look = plan_arm(xsa, a, root / "default-lookahead", {})
     assert flat_look["rc"] == 0, flat_look["stderr"][-4000:]
     if a.raw == Path(DEFAULT_INPUTS) / "raw" and a.target == 1_000_000 and a.grant == 200 << 20:
         assert flat_look["plan_sha"] == PLAN_SHA_100M, (flat_look["plan_sha"], PLAN_SHA_100M)
-    assert_parallel_active(flat_look, "flat-lookahead", True)
-    assert "PFP_ROUTE_CONSTRUCTION" not in flat_look["stages"], "gate-off emitted construction line"
-    assert not maybe_line(flat_look["stages"], "PFP_ROUTE_DIRECTORY"), "gate-off emitted directory line"
-    results["arms"]["flat-lookahead"] = {"plan_sha": flat_look["plan_sha"],
-                                         "parallel": parallel_fields(flat_look),
-                                         "lookahead": lookahead_fields(flat_look)}
+    assert_parallel_active(flat_look, "default-lookahead", True)
+    cons, pub, fin, shp, rfloor = assert_construction_active(flat_look, "default-lookahead")
+    results["arms"]["default-lookahead"] = {
+        "plan_sha": flat_look["plan_sha"], "construction": cons, "publish": pub,
+        "final": fin, "shared_plan": shp, "route_floor": rfloor,
+        "parallel": parallel_fields(flat_look), "lookahead": lookahead_fields(flat_look),
+    }
+    results["checks"].append({"check": "default-paged-lookahead", "ok": True})
 
-    paged_look = plan_arm(xsa, a, root / "paged-lookahead",
+    # Legacy env=1 spelling: exact plan/logical/event parity.
+    paged_look = plan_arm(xsa, a, root / "env-lookahead",
                           {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1"})
-    compare_parity(flat_look, paged_look, "paged-lookahead")
-    assert_parallel_active(paged_look, "paged-lookahead", True)
-    cons, pub, fin, shp, rfloor = assert_construction_active(paged_look, "paged-lookahead")
-    results["arms"]["paged-lookahead"] = {
+    compare_parity(flat_look, paged_look, "env-lookahead")
+    assert_parallel_active(paged_look, "env-lookahead", True)
+    cons, pub, fin, shp, rfloor = assert_construction_active(paged_look, "env-lookahead")
+    results["arms"]["env-lookahead"] = {
         "plan_sha": paged_look["plan_sha"], "construction": cons, "publish": pub,
         "final": fin, "shared_plan": shp, "route_floor": rfloor,
         "parallel": parallel_fields(paged_look), "lookahead": lookahead_fields(paged_look),
     }
-    results["checks"].append({"check": "paged-lookahead-parity", "ok": True})
-
-    # Flat wave (no lookahead) and paged wave arms.
-    flat_wave = plan_arm(xsa, a, root / "flat-wave", {PAR_ENV: "1", POOL_ENV: "8"})
-    assert flat_wave["rc"] == 0, flat_wave["stderr"][-4000:]
-    assert_parallel_active(flat_wave, "flat-wave", False)
-    paged_wave = plan_arm(xsa, a, root / "paged-wave",
-                          {PAR_ENV: "1", POOL_ENV: "8", GATE_ENV: "1"})
-    compare_parity(flat_wave, paged_wave, "paged-wave")
-    assert_parallel_active(paged_wave, "paged-wave", False)
-    cw, pw, fw, sw, rfw = assert_construction_active(paged_wave, "paged-wave")
-    results["arms"]["paged-wave"] = {
-        "plan_sha": paged_wave["plan_sha"], "construction": cw, "publish": pw,
-        "route_floor": rfw, "parallel": parallel_fields(paged_wave),
-    }
-    results["checks"].append({"check": "paged-wave-parity", "ok": True})
+    results["checks"].append({"check": "env-lookahead-parity", "ok": True})
 
     # Determinism across construction page-window sizes, frontier sizes, pools and credits.
     base_cons_digest = cons["output_digest"]
@@ -307,10 +292,10 @@ def main():
     window_credit = int(cons["window_credit_bytes"])
     work_required = int(cons["work_required_bytes"])
     for label, env_extra, pages, frontier in (
-        ("cpages-1", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "1"}, 1, None),
-        ("cpages-2", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "2"}, 2, None),
-        ("cpages-16", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "16"}, 16, None),
-        ("frontier-256", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1", CFRONTIER_ENV: "256"},
+        ("cpages-1", {POOL_ENV: "8", LOOK_ENV: "128", CPAGES_ENV: "1"}, 1, None),
+        ("cpages-2", {POOL_ENV: "8", LOOK_ENV: "128", CPAGES_ENV: "2"}, 2, None),
+        ("cpages-16", {POOL_ENV: "8", LOOK_ENV: "128", CPAGES_ENV: "16"}, 16, None),
+        ("frontier-256", {POOL_ENV: "8", LOOK_ENV: "128", CFRONTIER_ENV: "256"},
          None, 256),
         ("pool-1", {PAR_ENV: "1", POOL_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1"}, None, None),
         ("pool-16", {PAR_ENV: "1", POOL_ENV: "16", LOOK_ENV: "128", GATE_ENV: "1"}, None, None),
@@ -339,19 +324,21 @@ def main():
 
     # Refusal arms.
     for label, env_extra, token in (
-        ("refuse-pages-0", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "0"},
+        ("refuse-parallel-disable", {PAR_ENV: "0"}, "PFP_ROUTE_REFINE_REFUSED kind=gate"),
+        ("refuse-paged-disable", {GATE_ENV: "0"}, "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
+        ("refuse-pages-0", {LOOK_ENV: "128", CPAGES_ENV: "0"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-pages-65", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "65"},
+        ("refuse-pages-65", {LOOK_ENV: "128", CPAGES_ENV: "65"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-pages-invalid", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CPAGES_ENV: "abc"},
+        ("refuse-pages-invalid", {LOOK_ENV: "128", CPAGES_ENV: "abc"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-credit-0", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CCREDIT_ENV: "0"},
+        ("refuse-credit-0", {LOOK_ENV: "128", CCREDIT_ENV: "0"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-work-0", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CWORK_ENV: "0"},
+        ("refuse-work-0", {LOOK_ENV: "128", CWORK_ENV: "0"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-frontier-0", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CFRONTIER_ENV: "0"},
+        ("refuse-frontier-0", {LOOK_ENV: "128", CFRONTIER_ENV: "0"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-frontier-over", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CFRONTIER_ENV: "65537"},
+        ("refuse-frontier-over", {LOOK_ENV: "128", CFRONTIER_ENV: "65537"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
         ("refuse-credit-under", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1",
                                  CCREDIT_ENV: str(window_credit - 1)},
@@ -359,20 +346,20 @@ def main():
         ("refuse-credit-over", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1",
                                 CCREDIT_ENV: str(window_credit + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit"),
-        ("refuse-work-under", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CWORK_ENV: "1"},
+        ("refuse-work-under", {LOOK_ENV: "128", CWORK_ENV: "1"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit"),
         ("refuse-work-over", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1",
                               CWORK_ENV: str(work_required + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit"),
-        ("refuse-frontier-credit", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CFRONTIER_ENV: "1"},
+        ("refuse-frontier-credit", {LOOK_ENV: "128", CFRONTIER_ENV: "1"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit"),
-        ("refuse-pool", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", POOL_ENV: "0"},
+        ("refuse-pool", {LOOK_ENV: "128", POOL_ENV: "0"},
          "PFP_ROUTE_REFINE_REFUSED kind=pool"),
-        ("refuse-credit-invalid", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", CREDIT_ENV: "abc"},
+        ("refuse-credit-invalid", {LOOK_ENV: "128", CREDIT_ENV: "abc"},
          "PFP_ROUTE_REFINE_REFUSED kind=credit"),
-        ("refuse-lookahead", {PAR_ENV: "1", GATE_ENV: "1", LOOK_ENV: "257"},
+        ("refuse-lookahead", {LOOK_ENV: "257"},
          "PFP_ROUTE_REFINE_REFUSED kind=lookahead"),
-        ("refuse-extent-credit", {PAR_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1", EXTENT_ENV: "1024"},
+        ("refuse-extent-credit", {LOOK_ENV: "128", EXTENT_ENV: "1024"},
          "PFP_ROUTE_REFINE_REFUSED kind=extent_credit"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
@@ -382,20 +369,6 @@ def main():
         results["arms"][label] = {"rc": run["rc"], "refusal": [
             s for s in run["stages"].splitlines() if "REFUSED" in s][-1]}
         results["checks"].append({"check": label, "ok": True})
-
-    # Default-compiled binary ignores the parallel/lookahead/paged gates.
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {})
-        assert base_d["rc"] == 0, base_d["stderr"][-4000:]
-        env_d = plan_arm(default_xsa, a, root / "default-on",
-                         {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1"})
-        compare_parity(base_d, env_d, "default-compile-gate")
-        assert "PFP_ROUTE_CONSTRUCTION" not in env_d["stages"], "default build emitted construction line"
-        assert not maybe_line(env_d["stages"], "PFP_ROUTE_DIRECTORY"), "default build emitted directory line"
-        assert not maybe_line(env_d["stages"], "PFP_ROUTE_PARALLEL"), "default build ran parallel code"
-        assert not maybe_line(env_d["stages"], "PFP_ROUTE_LOOKAHEAD"), "default build ran lookahead code"
-        results["arms"]["default-compile-gate"] = {"plan_sha": env_d["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if a.evidence:
         (a.evidence / "summary.json").write_text(json.dumps(results, indent=2) + "\n")

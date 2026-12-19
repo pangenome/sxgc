@@ -1,6 +1,7 @@
-// PROTOTYPE ONLY: compiled only under -DPFP_COMPRESSED_CHI_CHUNKS.
+// Unconditional default production chi witness format since W56 (compiled
+// under -DPFP_COMPRESSED_CHI_CHUNKS in every ordinary build).
 //
-// Immutable sorted compressed witness chunks for the private exact chi path.
+// Immutable sorted compressed witness chunks for the exact chi path.
 // A chi fragment file is a fixed little-endian header, a sequence of canonical
 // Elias-Fano chunks (sorted unique text positions) and a fixed-size chunk
 // index.  The index is searchable by position partition: every chunk carries
@@ -252,7 +253,10 @@ inline WriterConfig writer_config_from_env() {
 inline bool runtime_enabled() {
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
     const char* e = std::getenv("PFP_COMPRESSED_CHI_CHUNKS");
-    return e && std::strcmp(e, "1") == 0;
+    if (e && *e && std::strcmp(e, "1") != 0)
+        throw std::runtime_error(std::string("PFP_COMPRESSED_CHI_CHUNKS=") + e +
+            " is retired: compressed chi chunks are the unconditional production format");
+    return true;
 #else
     return false;
 #endif

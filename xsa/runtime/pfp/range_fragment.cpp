@@ -5125,7 +5125,7 @@ static bool fused_multirange_supported(const rn::Engine& e,
 static LocalWireSummary scan_local_lane_oversize(rn::LaneEngine& le, u64 n,
         rawview::View& view, const rangesummary::CodeMap& codes,
         const RangePlan& rp, const one_expansion::Cert* oe_cert) {
-    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") && oe_cert != nullptr;
+    const bool oe_enabled = oe_cert != nullptr;
     const bool oe_cache_available = le.emit->pair && le.emit->payload <= 56;
     const char* oe_verify_env = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
     const bool oe_verify_wires = oe_enabled && oe_verify_env && std::string(oe_verify_env) == "1";
@@ -5224,7 +5224,7 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
     LocalWiresSink scan(codes);
     LocalCollector collector{scan};
 #ifdef ONE_EXPANSION_PROTOTYPE
-    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") && oe_cert != nullptr;
+    const bool oe_enabled = oe_cert != nullptr;
     const bool oe_cache_available = le.emit->pair && le.emit->payload <= 56;
     const char* oe_verify_env = std::getenv("ONE_EXPANSION_VERIFY_WIRES");
     const bool oe_verify_wires = oe_enabled && oe_verify_env && std::string(oe_verify_env) == "1";
@@ -6646,7 +6646,7 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     FullRangeArtifacts a;
     const bool full_mode = full.enabled;
 #ifdef ONE_EXPANSION_PROTOTYPE
-    const bool oe_proto = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    const bool oe_proto = true; // unconditional production chi path (W56)
     std::unique_ptr<CapsulePipeReader> oe_reader;
 #endif
     if (full_mode) {
@@ -6689,7 +6689,6 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
                 write_file(a.writer_stdout, "", 0);
                 ChildProc c = spawn_piped(wa,
                     {{"XSA_PFP_FRAGMENT_WRITER", "1"},
-                     {"ONE_EXPANSION_PROTOTYPE", "1"},
                      {"ONE_EXPANSION_RANGE_ID", num(range_id)}},
                     {}, a.writer_stdout, a.writer_stderr, true);
                 oe_reader = std::make_unique<CapsulePipeReader>(c.out);
@@ -6817,10 +6816,6 @@ struct RangeEmitSession {
                      RepairLedgerMode ledger_mode = RepairLedgerMode::Off)
         : enc(range_id, rp_.row_base, rp_.rows, in, ccodes, sa_stride),
           sink(enc, codes, 0), rp(rp_), full_mode(full.enabled) {
-#ifdef ONE_EXPANSION_PROTOTYPE
-        check(!one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE"),
-              "one-expansion prototype is not wired into the fused RangeEmitSession");
-#endif
         if (!full_mode) return;
         art.dir = outdir + "/full/range." + num(range_id);
         std::filesystem::create_directories(art.dir + "/scratch");
@@ -8018,10 +8013,10 @@ static std::vector<bool> wires_and_replay_with_engine(
     const u64 K = p.ranges;
     std::vector<u8> prod(static_cast<size_t>(K), 0);
 #ifdef ONE_EXPANSION_PROTOTYPE
-    const bool fused_single = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
-        one_expansion::env_enabled("ONE_EXPANSION_FUSED_OVERSIZE") && K == 1;
-    const bool fused_multi = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE") &&
-        one_expansion::env_enabled("ONE_EXPANSION_FUSED_MULTIRANGE") &&
+    // W40-W43 fused env prototypes remain OFF/refused under the default wide
+    // policy (wide_lane_decl refuses the fused env conflict by name).
+    const bool fused_single = one_expansion::env_enabled("ONE_EXPANSION_FUSED_OVERSIZE") && K == 1;
+    const bool fused_multi = one_expansion::env_enabled("ONE_EXPANSION_FUSED_MULTIRANGE") &&
         fused_multirange_supported(e, p.r);
     // Carry-ordered fused ranges run one at a time, so their intra-range wave
     // uses the expansion lane budget (workers x expand-lanes) instead of
@@ -8066,7 +8061,7 @@ static std::vector<bool> wires_and_replay_with_engine(
     }
     const u64 slot_cap = e.plan_slots;
 #ifdef ONE_EXPANSION_PROTOTYPE
-    const bool oe_enabled = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    const bool oe_enabled = true; // unconditional production grid path (W56)
     // The supported single cold-carry fused range derives Wires from its one
     // row expansion, so the descriptor-grid certificate is not needed at all.
     const bool fused_row_planned = (fused_single && K == 1 && load[0] > slot_cap &&
@@ -8145,7 +8140,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         std::fprintf(stderr,
             "PFP_WIRES_RUN_POLICY version=1 schedule=%s lanes=%llu ranges=%llu "
             "ready_credit=%llu scan_window=%llu cert_threads=%llu stream=%d "
-            "bounded_queue=1 default_activation=NO-GO\n",
+            "bounded_queue=1 default_activation=ACTIVE\n",
             wires_run_overlap::schedule_name(overlap_policy.schedule),
             (unsigned long long)nlanes, (unsigned long long)K,
             (unsigned long long)overlap_policy.ready_credit,

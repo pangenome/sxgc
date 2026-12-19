@@ -6,8 +6,9 @@ Subcommands:
   convert   convert existing raw u64 chi fragments and verify the exact multiset
   check     compare a default raw-chi range work tree with a gated chunk work tree
 
-Gate contract: the product only uses the format when built with
-XSA_BUILD_COMPRESSED_CHI_CHUNKS=1 and run with PFP_COMPRESSED_CHI_CHUNKS=1.
+Gate contract (W56): the compressed chi witness chunk format is the
+unconditional default product format; no XSA_BUILD_* or runtime env gate is
+needed and a stale PFP_COMPRESSED_CHI_CHUNKS disable value is refused.
 """
 import argparse
 import hashlib
@@ -106,23 +107,24 @@ def check_work(a):
             diffs.append(rel)
     assert not diffs, f"default/chunk artifact differs: {diffs[:10]}"
 
-    # chi artifacts: raw u64 default vs chunk format gated
+    # chi artifacts: both default arms now use the chunk format.
     raw_bytes = 0
     chunk_bytes = 0
     raw_count_meta = 0
-    chunk_count_meta = 0
     for g in range(groups):
         rp = default_base / "full" / f"range.{g}" / "chi"
         cp = chunk_base / "full" / f"range.{g}" / "chi"
-        rb = rp.stat().st_size
-        cb = cp.stat().st_size
-        assert rb % 8 == 0, rp
+        assert rp.stat().st_size == cp.stat().st_size, (g, rp.stat().st_size, cp.stat().st_size)
+        for path in (rp, cp):
+            with open(path, "rb") as f:
+                head = f.read(8)
+            assert head == MAGIC, (path, head)
         with open(cp, "rb") as f:
-            head = f.read(8)
-        assert head == MAGIC, (cp, head)
-        raw_bytes += rb
-        chunk_bytes += cb
-        raw_count_meta += rb // 8
+            head = f.read(192)
+        raw_count, unique_count = struct.unpack_from("<QQ", head, 40)
+        raw_count_meta += raw_count
+        raw_bytes += raw_count * 8
+        chunk_bytes += cp.stat().st_size
     assert chunk_bytes < raw_bytes, (chunk_bytes, raw_bytes)
 
     # journal/tail contracts and no group/spool artifacts
@@ -161,8 +163,11 @@ def check_work(a):
     dm5 = parse_log_line(dlog, "BOUNDARY_FULL_M5")
     for key in ("raw", "chi", "overlaps", "bytes"):
         assert dm5[key] == m5[key], (key, dm5, m5)
-    assert "XSA_CHI_CHUNK_MERGE " not in dlog, "default path emitted chunk merge log"
+    dmerge = parse_log_line(dlog, "XSA_CHI_CHUNK_MERGE")
     merge = parse_log_line(clog, "XSA_CHI_CHUNK_MERGE")
+    for key in ("fragments", "chunks", "ranges", "reader_fds", "max_block_bytes",
+                "cursor_buffer_credit_bytes", "budget_bytes", "windows"):
+        assert dmerge[key] == merge[key], (key, dmerge, merge)
     assert int(merge["fragments"]) == groups, merge
     assert int(merge["chunks"]) == int(layout["chunks"]), merge
     assert int(merge["ranges"]) == int(cs["ranges"]), merge

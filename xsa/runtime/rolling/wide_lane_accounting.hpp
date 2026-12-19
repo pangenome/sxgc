@@ -1,14 +1,15 @@
 #pragma once
-// Private W46 wide-lane accounting prototype.
+// W46 wide-lane accounting policy. Promoted in W56 to the unconditional default
+// production accounting for range-native lane pools.
 //
 // The W44 full-100GB width-256 receipt showed that the two-pass lane pool's
 // slot capacity collapsed as the configured team grew: RowsFloor charged a
 // per-lane budget as if every lane ran the whole OpenMP team of Marks windows,
 // TilePipes and radix counters, and as if every lane repeated the process-wide
-// View/Route/plan/paged-directory structures.  This header declares the private
-// wide-lane policy used by range-native lane pools when BOTH the compile gate
-// `PFP_WIDE_LANE_ACCOUNTING` and runtime env `PFP_WIDE_LANE_ACCOUNTING=1` are
-// set.  The default build and the default runtime path never activate it.
+// View/Route/plan/paged-directory structures.  This header declares the
+// wide-lane policy used by range-native lane pools in every ordinary build;
+// no compile or runtime opt-in is required.  PFP_WIDE_LANE_ACCOUNTING=1 remains
+// accepted for compatibility; any stale disable/non-1 value is refused.
 //
 // Declared policy (version 1):
 // * each two-pass lane engine runs one emitter thread at a time, so its private
@@ -24,8 +25,7 @@
 // * the parallel Route pool already defaults to `team` and only honours an
 //   explicit lower `PFP_ROUTE_POOL` cap; fused intra-range team parallelism is
 //   refused under this one-thread-per-lane policy rather than under-accounted.
-// * default activation remains NO-GO; the policy is a private declared
-//   prototype until a full wide gate is measured and accepted separately.
+// * the policy is the default production accounting (W56 operator ruling).
 namespace route64 {
 inline constexpr U WIDE_LANE_POLICY_VERSION=1;
 inline constexpr U WIDE_LANE_EMITTER_THREADS=1;
@@ -49,8 +49,7 @@ struct WideLaneDecl {
 #ifdef PFP_WIDE_LANE_ACCOUNTING
 inline bool wide_lane_accounting_enabled(){
  const char* s=std::getenv("PFP_WIDE_LANE_ACCOUNTING");
- if(!s||!*s||!std::strcmp(s,"0"))return false;
- if(std::strcmp(s,"1")){
+ if(s&&*s&&std::strcmp(s,"1")){
   char b[192];std::snprintf(b,sizeof b,"gate=PFP_WIDE_LANE_ACCOUNTING value=%s expected=1",s);
   refuse_wide_lane("invalid_control",b);
  }

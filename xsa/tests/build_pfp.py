@@ -63,8 +63,30 @@ with tempfile.TemporaryDirectory() as directory:
     assert b'--bands/-K is now --shards' in run([*cmd, '-K', '0'], False).stderr
     small = [xsa, 'build', '--pfp', raw, '--docs-map', d, '-T', scratch, '-o', d/'bands', '-j', '1', '-K', '2']
     quality = run(small, False).stderr
-    assert b'build --pfp: ' in quality and b'shard' in quality, quality
-    assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 1
+    assert b'build --pfp: ' in quality and b'retired legacy row pipe' in quality, quality
+    assert not (d/'bands').exists() and no_publish_residue(d) and scratch_shape(scratch) == 0
+    # The legacy/raw fallback is retired: explicit legacy selectors are refused
+    # by name for raw builds rather than silently switching routes.
+    for flags, text in (
+        (['--shards', '1'], b'--shards/--bands'),
+        (['--scanners', '2'], b'--scanners'),
+        (['--consumers', '1'], b'--consumers'),
+        (['--naming=typed'], b'--naming=typed'),
+    ):
+        bad = run([xsa, 'build', raw, '--docs-map', d, '-T', scratch,
+                   '-o', d/'refused', '-j', '1', *flags], False).stderr
+        assert b'retired legacy row pipe' in bad and text in bad, (flags, bad)
+        assert not (d/'refused').exists() and no_publish_residue(d)
+    bad = run([xsa, 'build', raw, '--docs-map', d, '-T', scratch,
+               '-o', d/'refused', '-j', '1', '--range-summaries'], False).stderr
+    assert b'--range-summaries' in bad, bad
+    assert not (d/'refused').exists() and no_publish_residue(d)
+    for mode in ('bucket', 'profile', 'direct'):
+        bad = run([xsa, 'build', raw, '--docs-map', d, '-T', scratch,
+                   '-o', d/'refused', '-j', '1'],
+                  False, env=dict(os.environ, XSA_M20_LOOKUPS=mode)).stderr
+        assert b'XSA_M20_LOOKUPS' in bad and b'retired legacy row pipe' in bad, (mode, bad)
+    assert not list(scratch.iterdir())
     build = run(cmd)
     assert not build.stdout and not build.stderr, (build.stdout,build.stderr)
     first = index.read_bytes()
@@ -77,13 +99,17 @@ with tempfile.TemporaryDirectory() as directory:
                  '-o', plain_index, '-j', '1'])
     assert not plain.stdout and not plain.stderr, (plain.stdout, plain.stderr)
     assert plain_index.read_bytes() == first
-    # The non-default legacy opt-out is explicit and produces the same bytes.
-    legacy_scratch = d/'legacy-scratch'
-    legacy_scratch.mkdir()
-    legacy_index = d/'legacy-index'
-    run([xsa, 'build', raw, '--docs-map', d, '-T', legacy_scratch,
-         '-o', legacy_index, '-j', '1'], env=dict(os.environ, XSA_BUILD_RANGE_FRAGMENTS='0'))
-    assert legacy_index.read_bytes() == first
+    # The old XSA_BUILD_RANGE_FRAGMENTS=0 opt-out is gone: setting a stale env
+    # cannot switch the raw build off the fast stack and produces the same bytes.
+    optout_scratch = d/'optout-scratch'
+    optout_scratch.mkdir()
+    optout_index = d/'optout-index'
+    run([xsa, 'build', raw, '--docs-map', d, '-T', optout_scratch,
+         '-o', optout_index, '-j', '1'],
+        env=dict(os.environ, XSA_BUILD_RANGE_FRAGMENTS='0'))
+    assert optout_index.read_bytes() == first
+    optout_journal = next(optout_scratch.glob('.xsa-pfp-*/checkpoint.journal')).read_text()
+    assert 'range_native=fragments' in optout_journal and 'unit=range-fragment' in optout_journal
     # The shape and actual backing are build diagnostics, not product bytes.
     journal = next(scratch.glob('.xsa-pfp-*/checkpoint.journal')).read_text()
     forced = os.getenv('XSA_FINISH_CHI_BUCKETS')
@@ -143,13 +169,7 @@ with tempfile.TemporaryDirectory() as directory:
     digest = hashlib.sha256(expected_vocab).hexdigest()
     k = (cols/'phrases.ref').stat().st_size//24
     assert f'PFP_VOCAB k={k} bytes={len(expected_vocab)} sha={digest}' in (entries[0]/'checkpoint.journal').read_text()
-    # Swapping m20 lookup order must exercise the requested arm, even on
-    # banked columns. The results (including the embedded map) do not vary.
-    for mode in ('bucket', 'profile', 'direct'):
-        log = run([*cmd, '-v'], env=dict(os.environ, XSA_M20_LOOKUPS=mode)).stderr
-        assert b'RESUME_ADOPT stage=emit ' not in log and index.read_bytes() == first, log
-        if mode != 'direct':
-            assert f'M20_LOOKUP_TIME mode={mode} '.encode() in log, log
+    # Explicit XSA_M20_LOOKUPS is a retired legacy raw selector (refused by name).
     # A switch of naming implementation must exercise it, not adopt the other
     # arm's receipt. Within an arm, normal resume semantics are unchanged.
     log = run([*cmd, '--naming=hash-split', '-v']).stderr

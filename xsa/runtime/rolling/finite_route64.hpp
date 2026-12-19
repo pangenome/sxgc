@@ -404,16 +404,21 @@ struct BasicRoute {
   bands.shrink_to_fit();slices.shrink_to_fit();
  }
 #ifdef PFP_PARALLEL_ROUTE_REFINE
- // Private prototype: exact parallel parent-local refinement across independent
- // heavy prefixes. Deterministic wave order, fixed task pool, byte credits,
- // lexical result assembly. Falls back to the serial DFS when the resident
- // posting memfd is active, because its charge sizes the Emit arena. Output
- // bands, posting token streams, plan and output bytes are exact; the unlinked
- // scratch extent placement is deterministic per wave order and may differ
- // from serial DFS placement.
+ // Exact parallel parent-local refinement across independent heavy prefixes.
+ // Deterministic wave order, fixed task pool, byte credits, lexical result
+ // assembly. Falls back to the serial DFS when the resident posting memfd is
+ // active, because its charge sizes the Emit arena. Output bands, posting token
+ // streams, plan and output bytes are exact; the unlinked scratch extent
+ // placement is deterministic per wave order and may differ from serial DFS
+ // placement. Unconditional default production path since W56; a stale
+ // disable/invalid env value is refused by name.
  static bool parallel_route_refine_enabled(){
   const char* s=std::getenv("PFP_PARALLEL_ROUTE_REFINE");
-  return s && *s && std::strcmp(s,"0")!=0;
+  if(s && *s && std::strcmp(s,"1")!=0){
+   std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=gate name=PFP_PARALLEL_ROUTE_REFINE value=%s expected=1\n",s);
+   rawview::refuse("parallel route refine: PFP_PARALLEL_ROUTE_REFINE is no longer an opt-in/disable gate");
+  }
+  return true;
  }
  static bool parallel_route_u(const char* s,U& v){
   if(!s||!*s)return false;U x=0;
@@ -496,11 +501,15 @@ struct BasicRoute {
   }
   v=x;
  }
+ // First-divergence lookahead is the production default at L=128 with
+ // generations=3 and bin_cap=513.  Explicit bounded tuning controls may still
+ // override L/G/bin_cap; zero or over-cap values refuse rather than disable.
+ static constexpr unsigned PARALLEL_LOOKAHEAD_DEFAULT=128;
  static bool lookahead_env(U& L,U& G,U& bins){
-  const char* s=std::getenv("PFP_ROUTE_LOOKAHEAD");if(!s||!*s)return false;
-  lookahead_control("lookahead",s,L,PARALLEL_LOOKAHEAD_MAX);
-  G=3;if(const char* g=std::getenv("PFP_ROUTE_LOOKAHEAD_GENERATIONS"))lookahead_control("lookahead_generations",g,G,PARALLEL_LOOKAHEAD_GENERATIONS);
-  bins=PARALLEL_LOOKAHEAD_BINS;if(const char* b=std::getenv("PFP_ROUTE_LOOKAHEAD_BINS"))lookahead_control("lookahead_bins",b,bins,PARALLEL_LOOKAHEAD_BINS);
+  L=PARALLEL_LOOKAHEAD_DEFAULT;G=3;bins=PARALLEL_LOOKAHEAD_BINS;
+  if(const char* s=std::getenv("PFP_ROUTE_LOOKAHEAD"))lookahead_control("lookahead",s,L,PARALLEL_LOOKAHEAD_MAX);
+  if(const char* g=std::getenv("PFP_ROUTE_LOOKAHEAD_GENERATIONS"))lookahead_control("lookahead_generations",g,G,PARALLEL_LOOKAHEAD_GENERATIONS);
+  if(const char* b=std::getenv("PFP_ROUTE_LOOKAHEAD_BINS"))lookahead_control("lookahead_bins",b,bins,PARALLEL_LOOKAHEAD_BINS);
   return true;
  }
  // Fixed lexical window size for allocation/encode/release; a constant, not

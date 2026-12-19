@@ -54,14 +54,20 @@ raw contract. Names, when present, ride into the container and queries answer
 **Not yet**: JSONL, FASTA/FASTQ (refused by name — never sniffed), compressed
 inputs. Plain bytes are always the default interpretation.
 
-`-m` and `-T` are optional and discovered from the machine. `--consumers N`
-parallelises emission (2.55× at 10 GB, measured). `--shards N` is for
-resumability, not throughput. A killed build resumes: the journal adopts banked
-columns on reissue. The ordinary single-stream build uses the compiled
-range-native boundary-fragment executor by default; explicit `--tape`/`--bin`
-reach the legacy construction chain, and explicit `--shards`/`--scanners`/
-`--consumers`/`--naming=typed`/non-raw adapters use the legacy row pipe.
-`XSA_BUILD_RANGE_FRAGMENTS=0` is the non-default legacy opt-out.
+`-m` and `-T` are optional and discovered from the machine. A killed build
+resumes: the journal adopts banked columns on reissue. The ordinary
+single-stream build is the compiled range-native boundary-fragment fast stack
+unconditionally (one-expansion grid/chi, compressed chi chunks, parallel Route
+refine with lookahead L=128 and W48 encode read staging, W49 bounded Wires|Run
+overlap and parallel grid certificate, paged Route directory/construction, and
+W46 wide-lane accounting) with no environment flag or `--pfp` needed; worker/lane
+width adapts with corpus size and CPU affinity up to 256, and the target
+request is capacity-clamped to the W47 geometry. The legacy row pipe is
+retired for raw builds (`--shards`/`--scanners`/`--consumers`,
+`--range-summaries`, `--naming=typed`, explicit `XSA_M20_LOOKUPS` refuse by
+name); only the `--agc`/`--dataset`/`--input FILE|DIR` compatibility adapters
+materialize a non-raw dataset and enter the remaining row path. There is no
+`XSA_BUILD_RANGE_FRAGMENTS=0` opt-out.
 
 ## The output — one container
 

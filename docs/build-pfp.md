@@ -9,31 +9,43 @@ unchanged.  `--agc`, `--dataset` and plain `--input FILE|DIR -o INDEX` adapters
 also enter this path.
 
 The ordinary single-stream builder is the compiled boundary-fragment
-range-native executor ([range-fragment.md](range-fragment.md)): one long-lived
-helper session, journaled plan/Wires/ranges, no row/sideband/transport/runs
-spool, and canonical fragments assembled directly into the container.  Its
-default geometry follows corpus size (one requested range per 6.25 MB, capped
-at 512 and clamped to the Route job count; without an explicit `-j` the
-range-native worker team scales with the range count and CPU affinity up to
-`min(affinity, 64)`; lanes `min(groups, workers, min(affinity, 64))`; an
-explicit `-j N` sets the worker team and lane width together; grant `min(-m or
-box grant, 1 GiB)` per lane, so the pool is bounded by `lanes * grant <= 64
-GiB`; Route target request `clamp((n+1)/100, 1 MiB, 256 MiB)` clamped to `3/4`
-of the lane slot capacity).  Lane slot
+range-native fast stack unconditionally ([range-fragment.md](range-fragment.md)):
+one long-lived helper session, journaled plan/Wires/ranges, no
+row/sideband/transport/runs spool, and canonical fragments assembled directly
+into the container.  The W47 five-gate stack is compiled and active by default
+with no environment gate: one-expansion grid/chi path, compressed chi chunks,
+parallel Route refine with lookahead L=128 (G=3, bins=513; bounded tuning
+controls only) with W48 encode read staging, W49 bounded Wires|Run overlap
+and parallel grid certificate (all-oversize regime), paged Route
+directory/construction, and W46 wide-lane accounting (adaptive
+frontier/page/work, pool=team).  Stale disable/invalid
+env values refuse by name; fused W40-W43 env prototypes remain OFF/refused as
+a wide-policy conflict.
+
+Its adaptive geometry follows corpus size: `groups = clamp(n / 6_250_000, 1,
+512)` clamped to the Route job count; without an explicit `-j`, `workers =
+clamp(max(4, groups), 1, min(affinity, 256))`; `lanes = min(groups, workers,
+min(affinity, 256))`; an explicit `-j N` sets team and lane width together
+(still bounded by ranges and min(affinity, 256)); grant `min(-m or box grant,
+1 GiB)` per lane; Route target request `clamp((n+1)/100, 1 MiB, 100,000,000)`
+then capacity-clamped to `3/4` of lane slots.  Small archives stay small; W47's
+100 GB on 256 vCPUs selects 512 groups, 256 workers and 256 lanes.  Lane slot
 storage, the bounded Marks window and an explicit 8 MiB margin are reported by
 `RANGE_NATIVE_LANE_BUDGET`/`RANGE_NATIVE_CAPACITY`/`RANGE_NATIVE_POOL`; ranges
 above one lane arena use the parallel bounded two-pass fallback rather than a
-serial control-thread tail.
-Small corpora use a one-range plan through the same route.
+serial control-thread tail.  Small corpora use a one-range plan through the
+same route.
 
 Compatibility boundaries are explicit: `--vocab=buckets`, `--naming=hash-split`
-and `--pfp` work on the default route; explicit `--shards N` (including `1`),
-`--scanners`, `--consumers`, `--range-summaries`, `--naming=typed`,
-`--typed-scratch`, explicit `XSA_M20_LOOKUPS`, non-raw adapters (`--agc`,
-`--dataset`, `--input FILE|DIR`), and `XSA_BUILD_RANGE_FRAGMENTS=0` select the
-legacy row pipe.  The old construction chain is reachable only when explicitly
-selected (`--tape`, `--bin`, `--selftest`, or the old `--input PATH --scratch
-DIR` spelling without `-o`).
+and `--pfp` work on the default route.  For raw builds, explicit `--shards N`
+(including `1`), `--scanners`, `--consumers`, `--range-summaries`,
+`--naming=typed`, `--typed-scratch` and explicit `XSA_M20_LOOKUPS` are refused
+by name (the legacy row pipe is not selectable as a raw build type), and the
+old `XSA_BUILD_RANGE_FRAGMENTS=0` opt-out is gone.  Non-raw adapters (`--agc`,
+`--dataset`, `--input FILE|DIR`) remain compatibility routes that materialize
+a dataset and keep the remaining row path.  The old construction chain is
+reachable only when explicitly selected (`--tape`, `--bin`, `--selftest`, or
+the old `--input PATH --scratch DIR` spelling without `-o`).
 
 The whole build is orchestrated by `xsa` itself (`xsa/src/build_pfp.rs`): it
 parses the arguments, plans scratch, drives the rank/lift census recursion,

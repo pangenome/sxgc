@@ -1,97 +1,162 @@
 #!/usr/bin/env python3
-"""Guard: the W47 fast stack must never become a default build/runtime path.
+"""Guard: the W47 fast stack is the unconditional default production build path.
 
-Checks the shipped build script statically:
-  * every private fast-stack XSA_BUILD_* gate is opt-in (`== '1'`) and has an
-    empty default flag list;
-  * the W47/W48+ gate flags are only appended through those opt-in lists;
-  * the default Rust route selector does not enable the fast runtime gates;
-  * default `xsa build` outputs/logs from the accepted W46/W47 receipts show no
-    fast-stack policy lines when the gates are off.
+W56 operator ruling: the W47 <4h 100 GB stack is the ONLY production `xsa build`
+route and every optimization must be active by default, not opt-in.  This
+source guard checks the shipped sources for that policy:
+
+  * build_tools.py compiles the five W47 flags unconditionally and has no
+    XSA_BUILD_* opt-in check for them;
+  * build.rs does not watch those five gate envs;
+  * shipped runtime defaults are on with no env, and stale disable/invalid env
+    values are refused rather than silently switching the stack off;
+  * parallel Route lookahead defaults to L=128, generations=3, bin_cap=513 with
+    bounded explicit tuning controls;
+  * the range geometry is the adaptive W47 formula with max lanes 256, groups
+    cap 512, 1 GiB/lane grant cap and the 100,000,000 target request ceiling;
+  * select_build_route has no XSA_BUILD_RANGE_FRAGMENTS opt-out and no raw
+    selector silently falls back to the legacy row pipe (only non-raw adapters
+    retain the compatibility route).
 
 This is a source guard, not a replacement for the full exact build gates.
 """
 from pathlib import Path
 import re
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-GATES = [
+UNCONDITIONAL_FLAGS = [
+    "ONE_EXPANSION_PROTOTYPE",
+    "PFP_PARALLEL_ROUTE_REFINE",
+    "PFP_COMPRESSED_CHI_CHUNKS",
+    "PFP_PAGED_ROUTE_DIRECTORY",
+    "PFP_WIDE_LANE_ACCOUNTING",
+]
+COMPILE_GATE_ENVS = [
     "XSA_BUILD_ONE_EXPANSION_PROTOTYPE",
     "XSA_BUILD_PARALLEL_ROUTE_REFINE",
     "XSA_BUILD_COMPRESSED_CHI_CHUNKS",
-    "XSA_BUILD_REPAIR_LEDGER",
     "XSA_BUILD_PAGED_ROUTE_DIRECTORY",
     "XSA_BUILD_WIDE_LANE_ACCOUNTING",
 ]
-FAST_MACROS = [
-    "ONE_EXPANSION_PROTOTYPE",
-    "PFP_PARALLEL_ROUTE_REFINE",
-    "PFP_COMPRESSED_CHI_CHUNKS",
-    "PFP_PAGED_ROUTE_DIRECTORY",
-    "PFP_WIDE_LANE_ACCOUNTING",
-]
-RUNTIME_ENVS = [
-    "ONE_EXPANSION_PROTOTYPE",
-    "PFP_PARALLEL_ROUTE_REFINE",
-    "PFP_COMPRESSED_CHI_CHUNKS",
-    "PFP_PAGED_ROUTE_DIRECTORY",
-    "PFP_WIDE_LANE_ACCOUNTING",
-    "PFP_REPAIR_LEDGER",
-    "PFP_SHAPE_RADIX_DIRECTORY",
-    "PFP_LEXICAL_SUPERBAND",
-    "PFP_RANK_METADATA_CACHE",
-]
+
 
 def fail(msg):
     raise SystemExit(f"DEFAULT_FAST_STACK_GUARD_FAIL: {msg}")
 
+
+def read(rel):
+    return (ROOT / rel).read_text()
+
+
 def main():
-    bt = (ROOT / "xsa/build_tools.py").read_text()
-    br = (ROOT / "xsa/build.rs").read_text()
-    bpfp = (ROOT / "xsa/src/build_pfp.rs").read_text()
+    bt = read("xsa/build_tools.py")
+    br = read("xsa/build.rs")
+    bpfp = read("xsa/src/build_pfp.rs")
+    wide_h = read("xsa/runtime/rolling/wide_lane_accounting.hpp")
+    paged_h = read("xsa/runtime/rolling/paged_route_directory.hpp")
+    route_h = read("xsa/runtime/rolling/finite_route64.hpp")
+    chi_h = read("xsa/runtime/bit6/chi_witness_chunks.hpp")
+    finish_h = read("xsa/runtime/bit6/stream_finish.hpp")
+    frag_cpp = read("xsa/runtime/pfp/range_fragment.cpp")
+    native_cpp = read("xsa/runtime/pfp/range_native.cpp")
+    bits_h = read("xsa/runtime/rolling/finite_route_bits.hpp")
+    overlap_h = read("xsa/runtime/rolling/wires_run_overlap.hpp")
 
-    for gate in GATES:
-        if gate not in bt:
-            fail(f"missing gate in build_tools.py: {gate}")
-        # Each gate assignment must be a conditional list comprehension with
-        # the exact opt-in equality and empty otherwise.
-        pat = re.compile(
-            rf"{gate}[^\n]*\n?.*?==\s*'1'.*?else\s*\[\s*\]",
-            re.S,
-        )
-        if not pat.search(bt):
-            fail(f"gate is not opt-in with empty default: {gate}")
-        if re.search(rf"^\s*{gate}\s*=\s*\[[^\]]*\]", bt, re.M):
-            fail(f"gate has an unconditional default flag list: {gate}")
-
-    for macro in FAST_MACROS:
-        # The macro must appear only in an opt-in conditional list.
-        occ = [m.start() for m in re.finditer(re.escape(f"-D{macro}"), bt)]
-        if not occ:
-            fail(f"fast macro missing from build_tools.py: {macro}")
-        for pos in occ:
-            window = bt[pos:pos + 220]
-            if not re.search(r"if\s+os\.environ\.get\([^)]*\)\s*==\s*'1'\s*else\s*\[\s*\]", window):
-                fail(f"unconditional fast macro in build_tools.py: {macro}")
-
-    # The shipped runtime selector must not set any fast runtime gate itself.
-    sel = bpfp.split("fn select_build_route", 1)
-    if len(sel) != 2:
-        fail("select_build_route missing")
-    body = sel[1].split("\n}", 1)[0]
-    for env in RUNTIME_ENVS:
-        if env in body:
-            fail(f"select_build_route references fast runtime gate {env}")
-
-    # build.rs may only print rerun-if-env-changed for private gates; it must not
-    # turn them on.
+    for macro in UNCONDITIONAL_FLAGS:
+        if not re.search(rf"^\s*\w+\s*=\s*\[['\"]-D{macro}['\"]\]\s*$", bt, re.M):
+            fail(f"fast macro is not an unconditional build flag: -D{macro}")
+    for env in COMPILE_GATE_ENVS:
+        if env in bt:
+            fail(f"build_tools.py still has a compile opt-in gate: {env}")
+        if env in br:
+            fail(f"build.rs still watches a retired compile opt-in gate: {env}")
     if "cargo:rustc-env" in br and "XSA_BUILD_" in br:
-        fail("build.rs exposes private gate env as rustc-env")
+        fail("build.rs exposes a private gate env as rustc-env")
+
+    # Runtime defaults are on with no env; stale disable values refuse.
+    if 'if(!s||!*s||!std::strcmp(s,"0"))return false;' in wide_h:
+        fail("wide-lane accounting is still an opt-in env gate")
+    if "PFP_WIDE_LANE_ACCOUNTING value=%s expected=1" not in wide_h:
+        fail("wide-lane accounting no longer refuses a stale invalid/disable env")
+    if 'if (!s || !*s || !std::strcmp(s, "0")) return false;' in paged_h:
+        fail("paged Route directory is still an opt-in env gate")
+    if "gate=PFP_PAGED_ROUTE_DIRECTORY value=%s expected=1" not in paged_h:
+        fail("paged Route directory no longer refuses a stale invalid/disable env")
+    if "static bool parallel_route_refine_enabled(){" in route_h:
+        body = route_h.split("static bool parallel_route_refine_enabled(){", 1)[1].split("\n }", 1)[0]
+        if "return true;" not in body or "PFP_ROUTE_REFINE_REFUSED kind=gate" not in body:
+            fail("parallel Route refine is not default-on with stale disable refusal")
+    else:
+        fail("parallel_route_refine_enabled missing")
+    if "PARALLEL_LOOKAHEAD_DEFAULT=128" not in route_h:
+        fail("parallel Route lookahead default L=128 missing")
+    if "static bool lookahead_env(U& L,U& G,U& bins){" not in route_h:
+        fail("lookahead_env missing")
+    lbody = route_h.split("static bool lookahead_env(U& L,U& G,U& bins){", 1)[1].split("\n }", 1)[0]
+    if "L=PARALLEL_LOOKAHEAD_DEFAULT" not in lbody or "G=3;bins=PARALLEL_LOOKAHEAD_BINS" not in lbody:
+        fail("lookahead defaults are not L=128/G=3/bins=513")
+    if "if(!s||!*s)return false;" in lbody:
+        fail("lookahead is still an opt-in gate")
+    if 'return e && std::strcmp(e, "1") == 0;' in chi_h:
+        fail("compressed chi chunks are still an opt-in env gate")
+    if "compressed chi chunks are the unconditional production format" not in chi_h:
+        fail("compressed chi chunks no longer refuse a stale disable env")
+
+    # One-expansion grid/chi path is unconditional and has no prototype env gate.
+    if 'env_enabled("ONE_EXPANSION_PROTOTYPE")' in frag_cpp or 'env_enabled("ONE_EXPANSION_PROTOTYPE")' in finish_h:
+        fail("one-expansion is still gated by ONE_EXPANSION_PROTOTYPE env")
+    if "const bool oe_proto = true;" not in frag_cpp or "const bool oe_enabled = true;" not in frag_cpp:
+        fail("one-expansion grid/chi writer path is not unconditional in range_fragment.cpp")
+    if "ONE_EXPANSION_PROTOTYPE" in native_cpp and "ONE_EXPANSION_REFUSED kind=gate" not in native_cpp:
+        fail("stale ONE_EXPANSION_PROTOTYPE env is not refused by name")
+    if "default_activation=ACTIVE" not in native_cpp or "default_activation=NO-GO" in native_cpp:
+        fail("wide-lane policy still reports default activation NO-GO")
+
+    # W48 encode read staging and W49 Wires|Run overlap are compiled and active
+    # under the promoted unconditional parallel/lookahead Route path.
+    if "decode_span_batch_mem" not in route_h or "layout_read_ranges" not in bits_h:
+        fail("W48 encode read staging missing from the default parallel Route path")
+    if "#include \"rolling/wires_run_overlap.hpp\"" not in frag_cpp:
+        fail("W49 Wires|Run overlap header not included in range_fragment.cpp")
+    if "wires_run_overlap::policy" not in frag_cpp or "RANGE_FRAG_OVERLAP" not in frag_cpp:
+        fail("W49 Wires|Run overlap policy/accounting missing")
+    if "bounded_queue=1 default_activation=ACTIVE" not in frag_cpp:
+        fail("W49 overlap policy is not marked ACTIVE")
+    if "getenv" in overlap_h:
+        fail("W49 overlap policy must not use an opt-in env gate")
+
+    # Adaptive W47 geometry promoted for the ordinary raw path.
+    for const, val in (
+        ("RANGE_FRAGMENT_BYTES_PER_GROUP", "6_250_000"),
+        ("RANGE_FRAGMENT_MAX_GROUPS", "512"),
+        ("RANGE_FRAGMENT_MAX_LANES", "256"),
+        ("RANGE_FRAGMENT_GRANT_CAP", "1 << 30"),
+        ("RANGE_FRAGMENT_MAX_TARGET", "100_000_000"),
+    ):
+        if not re.search(rf"const {const}: u64 = {re.escape(val)};", bpfp):
+            fail(f"geometry constant changed: {const} != {val}")
+    if "let groups = (n / RANGE_FRAGMENT_BYTES_PER_GROUP).clamp(1, RANGE_FRAGMENT_MAX_GROUPS);" not in bpfp:
+        fail("adaptive groups formula changed from clamp(n / 6.25MB, 1, 512)")
+    if "range_fragment_default_workers(groups, cpus)" not in bpfp:
+        fail("adaptive default worker formula missing")
+
+    # Raw builds have no legacy opt-out or silent legacy selector fallback.
+    if "XSA_BUILD_RANGE_FRAGMENTS" in bpfp:
+        fail("XSA_BUILD_RANGE_FRAGMENTS opt-out still present")
+    if "fn select_build_route" not in bpfp:
+        fail("select_build_route missing")
+    body = bpfp.split("fn select_build_route", 1)[1].split("\n}", 1)[0]
+    if body.count("BuildRoute::Legacy") != 1 or "source_not_raw" not in body:
+        fail("raw selector can still silently switch to the legacy row pipe")
+    if "raw builds run the unconditional range-native fast stack" not in body:
+        fail("raw legacy selectors are not refused by name")
 
     print("DEFAULT_FAST_STACK_GUARD_PASS "
-          f"gates={len(GATES)} macros={len(FAST_MACROS)} "
-          "opt_in_only=1 runtime_auto_enable=0")
+          f"gates={len(UNCONDITIONAL_FLAGS)} default_unconditional=1 opt_in=0 "
+          "raw_legacy_fallback=0 lookahead_default=128 "
+          f"max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 "
+          "w48_read_staging=1 w49_wires_run_overlap=1")
+
 
 if __name__ == "__main__":
     main()

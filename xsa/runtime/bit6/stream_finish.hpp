@@ -1128,7 +1128,10 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
     const uint64_t n = codes.n;
     const bool chi_only = range.chi_only;
 #ifdef ONE_EXPANSION_PROTOTYPE
-    const bool oe_proto = one_expansion::env_enabled("ONE_EXPANSION_PROTOTYPE");
+    // W56: every range-native chi-only writer child runs the one-expansion path
+    // unconditionally (the helper sets ONE_EXPANSION_RANGE_ID as its range
+    // identity; there is no operator opt-in gate).
+    const bool oe_proto = chi_only && std::getenv("ONE_EXPANSION_RANGE_ID") != nullptr;
 #else
     const bool oe_proto = false;
 #endif
@@ -1148,9 +1151,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (oe_proto) {
         pf_check(chi_only && group && !ctx && consumers == 1,
-                 "one-expansion prototype requires a private chi-only group writer");
+                 "one-expansion writer requires a private chi-only group writer");
         pf_check(!range.chi_fragment.empty(),
-                 "one-expansion prototype requires --chi-fragment");
+                 "one-expansion writer requires --chi-fragment");
     }
 #endif
     pf_check(from<to && to<=n,

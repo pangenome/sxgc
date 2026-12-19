@@ -61,6 +61,7 @@ static void fill_data(U bands, U team, std::vector<Band>& bs, std::vector<Layout
 }
 
 static void refuse_env_invalid() { (void)construction_config(); }
+static void refuse_env_disable() { (void)wide_lane_accounting_enabled(); }
 static void refuse_fused_conflict() {
  setenv("PFP_WIDE_LANE_ACCOUNTING", "1", 1);
  setenv("ONE_EXPANSION_FUSED_MULTIRANGE", "1", 1);
@@ -150,10 +151,8 @@ static void refuse_work_over(const std::string& path) {
 
 static void test_helpers() {
  unsetenv("PFP_WIDE_LANE_ACCOUNTING");
- check(!wide_lane_accounting_enabled(), "gate off when env unset");
- check(!wide_lane_decl(64).active, "decl inactive when gate off");
- setenv("PFP_WIDE_LANE_ACCOUNTING", "0", 1);
- check(!wide_lane_accounting_enabled(), "gate off when env 0");
+ check(wide_lane_accounting_enabled(), "gate default on when env unset");
+ check(wide_lane_decl(64).active, "decl active by default");
  setenv("PFP_WIDE_LANE_ACCOUNTING", "1", 1);
  unsetenv("ONE_EXPANSION_FUSED_MULTIRANGE");
  unsetenv("ONE_EXPANSION_FUSED_OVERSIZE");
@@ -221,6 +220,9 @@ int main() {
  test_helpers();
  test_adaptive_store();
 
+ setenv("PFP_WIDE_LANE_ACCOUNTING", "0", 1);
+ expect_refusal("env-disable", "PFP_WIDE_LANE_REFUSED kind=invalid_control", refuse_env_disable);
+ unsetenv("PFP_WIDE_LANE_ACCOUNTING");
  setenv("PFP_WIDE_LANE_ACCOUNTING", "2", 1);
  expect_refusal("env-invalid", "PFP_WIDE_LANE_REFUSED kind=invalid_control", refuse_env_invalid);
  unsetenv("PFP_WIDE_LANE_ACCOUNTING");

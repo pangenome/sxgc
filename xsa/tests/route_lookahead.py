@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Gated tests for bounded first-divergence Route lookahead (W14).
+"""W56 default tests for bounded first-divergence Route lookahead (W14).
 
-Exercises the private compile/runtime gate (`PFP_PARALLEL_ROUTE_REFINE` +
-`PFP_ROUTE_LOOKAHEAD`):
+Lookahead is the unconditional default parallel Route path at L=128, G=3,
+bin_cap=513 (bounded explicit tuning controls remain):
 
 * exact 100 MB plan parity and determinism across task-pool sizes, byte
   credits, generation caps and bin caps, plus explicit refusals over the
   declared hard caps and credits;
 * synthetic adversaries (long unary chains, near-unary tiny departures,
   repeated finite ties, END/terminal phrases, stripe/word/width crossings)
-  checked against the same binary's one-digit serial path by a standalone
-  exact band/offset digest for both row-weighted and descriptor-weighted
-  (`slots`) refinement.
+  checked against the default exact band/offset digest for both row-weighted
+  and descriptor-weighted (`slots`) refinement.
 
 Usage: route_lookahead.py XSA [--default-xsa DEFAULT_XSA] [--raw RAW] ...
 """
@@ -182,15 +181,17 @@ def build_columns(xsa, d, raw, arm):
                                              len(raw), 1, 0, 0, 0))
     work = d / arm
     out = d / (arm + ".sxi2")
-    p = sp.run([str(xsa), "build", "--pfp", str(d / "raw"), "--docs-map", str(d),
-                "-j", "8", "-m", "1G", "--consumers", "1", "--shards", "1",
-                "-T", str(work), "-o", str(out), "-v"],
+    p = sp.run([str(xsa), "build", str(d / "raw"), "--docs-map", str(d),
+                "-j", "8", "-m", "1G", "-T", str(work), "-o", str(out), "-v"],
                capture_output=True, text=True, timeout=180, env=clean_env())
     assert p.returncode == 0, (arm, p.returncode, p.stderr[-4000:])
     inv = next(work.rglob("columns/inverse"))
-    rad = line(p.stderr, "PFP_RADIX")
+    stage = next(work.rglob("range-fragment/logs/stages.stderr"))
+    log = stage.read_text(errors="replace")
+    rad = line(log, "PFP_RADIX")
+    plan = line(log, "RANGE_FRAG_PLAN")
     return {"out": out, "out_sha": sha(out), "inverse": inv,
-            "target": rad["target"], "radix": rad, "log": p.stderr}
+            "target": plan["target"] or rad["target"], "radix": rad, "log": log}
 
 
 def run_checker(checker, raw, inverse, payload, target, mode, env_extra, timeout):
@@ -243,28 +244,29 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"plan": {}, "synthetic": {}, "checks": []}
 
-    serial = plan_arm(xsa, a, root / "serial", {}, a.credit_grant)
+    # Default no-env arm: L=128/G=3/bin_cap=513 lookahead is active.
+    serial = plan_arm(xsa, a, root / "default", {}, a.credit_grant)
     assert serial["rc"] == 0, serial["stderr"][-4000:]
     assert serial["plan_sha"] == PLAN_SHA_100M, serial["plan_sha"]
-    assert not maybe_line(serial["stages"], "PFP_ROUTE_LOOKAHEAD")
-    assert not maybe_line(serial["stages"], "PFP_ROUTE_PARALLEL")
-    results["plan"]["serial"] = {"plan_sha": serial["plan_sha"], "work": work_report(serial)}
+    d0, p0 = assert_lookahead_active(serial, "default")
+    assert d0["L"] == "128" and d0["generations"] == "3" and d0["bin_cap"] == "513", d0
+    assert int(p0["pool"]) == a.workers, p0
+    results["plan"]["default"] = {"plan_sha": serial["plan_sha"], "lookahead": d0,
+                                  "parallel": p0, "work": work_report(serial)}
 
-    # Lookahead lengths and deterministic pool sizes.
+    # Bounded lookahead tuning lengths and deterministic pool sizes.
     for label, envx in (
-        ("L64", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "64"}),
-        ("L128", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128"}),
-        ("L256", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "256"}),
-        ("pool1", {PARALLEL_ENV: "1", POOL_ENV: "1", LOOK_ENV: "128"}),
-        ("pool4", {PARALLEL_ENV: "1", POOL_ENV: "4", LOOK_ENV: "128"}),
-        ("pool16", {PARALLEL_ENV: "1", POOL_ENV: "16", LOOK_ENV: "128"}),
-        ("credit", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128",
-                    CREDIT_ENV: "262144"}),
-        ("gen1", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "1"}),
-        ("gen2", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "2"}),
-        ("bins64", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", BIN_ENV: "64"}),
-        ("extent", {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128",
-                    EXTENT_ENV: str(1 << 30)}),
+        ("L64", {POOL_ENV: "8", LOOK_ENV: "64"}),
+        ("L128", {POOL_ENV: "8", LOOK_ENV: "128"}),
+        ("L256", {POOL_ENV: "8", LOOK_ENV: "256"}),
+        ("pool1", {POOL_ENV: "1", LOOK_ENV: "128"}),
+        ("pool4", {POOL_ENV: "4", LOOK_ENV: "128"}),
+        ("pool16", {POOL_ENV: "16", LOOK_ENV: "128"}),
+        ("credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "262144"}),
+        ("gen1", {POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "1"}),
+        ("gen2", {POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "2"}),
+        ("bins64", {POOL_ENV: "8", LOOK_ENV: "128", BIN_ENV: "64"}),
+        ("extent", {POOL_ENV: "8", LOOK_ENV: "128", EXTENT_ENV: str(1 << 30)}),
     ):
         run = plan_arm(xsa, a, root / label, envx, a.credit_grant)
         assert_same_plan(serial, run, label)
@@ -282,18 +284,19 @@ def main():
 
     # Explicit refusals over the declared hard caps and credits.
     for label, envx, token in (
-        ("refuse-lookahead-max", {PARALLEL_ENV: "1", LOOK_ENV: "257"}, "kind=lookahead"),
-        ("refuse-lookahead-invalid", {PARALLEL_ENV: "1", LOOK_ENV: "abc"}, "kind=lookahead"),
-        ("refuse-lookahead-zero", {PARALLEL_ENV: "1", LOOK_ENV: "0"}, "kind=lookahead"),
-        ("refuse-generations-max", {PARALLEL_ENV: "1", LOOK_ENV: "64", GEN_ENV: "17"},
+        ("refuse-parallel-disable", {PARALLEL_ENV: "0"}, "kind=gate"),
+        ("refuse-lookahead-max", {LOOK_ENV: "257"}, "kind=lookahead"),
+        ("refuse-lookahead-invalid", {LOOK_ENV: "abc"}, "kind=lookahead"),
+        ("refuse-lookahead-zero", {LOOK_ENV: "0"}, "kind=lookahead"),
+        ("refuse-generations-max", {LOOK_ENV: "64", GEN_ENV: "17"},
          "kind=lookahead_generations"),
-        ("refuse-bins-max", {PARALLEL_ENV: "1", LOOK_ENV: "64", BIN_ENV: "514"},
+        ("refuse-bins-max", {LOOK_ENV: "64", BIN_ENV: "514"},
          "kind=lookahead_bins"),
-        ("refuse-bins-measured", {PARALLEL_ENV: "1", LOOK_ENV: "64", BIN_ENV: "1"},
+        ("refuse-bins-measured", {LOOK_ENV: "64", BIN_ENV: "1"},
          "kind=lookahead_bins required="),
-        ("refuse-look-credit", {PARALLEL_ENV: "1", LOOK_ENV: "64", CREDIT_ENV: "1024"},
+        ("refuse-look-credit", {LOOK_ENV: "64", CREDIT_ENV: "1024"},
          "kind=lookahead_credit required="),
-        ("refuse-extent", {PARALLEL_ENV: "1", LOOK_ENV: "64", EXTENT_ENV: "1024"},
+        ("refuse-extent", {LOOK_ENV: "64", EXTENT_ENV: "1024"},
          "kind=extent_credit required="),
     ):
         run = plan_arm(xsa, a, root / label, envx, a.credit_grant)
@@ -306,25 +309,15 @@ def main():
 
     # Resident posting memfd active: private lookahead env still falls back to
     # the unchanged serial DFS with plan parity.
-    serial_fb = plan_arm(xsa, a, root / "serial-fallback", {}, a.default_grant)
+    serial_fb = plan_arm(xsa, a, root / "default-fallback", {}, a.default_grant)
     assert serial_fb["rc"] == 0, serial_fb["stderr"][-4000:]
     fb = plan_arm(xsa, a, root / "fallback",
-                  {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128"}, a.default_grant)
+                  {POOL_ENV: "8", LOOK_ENV: "128"}, a.default_grant)
     assert_same_plan(serial_fb, fb, "fallback")
+    assert "PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings" in serial_fb["stages"]
     assert "PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings" in fb["stages"]
     assert not maybe_line(fb["stages"], "PFP_ROUTE_LOOKAHEAD")
     results["checks"].append({"check": "fallback-resident", "ok": True})
-
-    # Default-compiled binary ignores the runtime lookahead gate.
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {}, a.credit_grant)
-        gated_d = plan_arm(default_xsa, a, root / "default-on",
-                           {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128"},
-                           a.credit_grant)
-        assert_same_plan(base_d, gated_d, "default-compile-gate")
-        assert not maybe_line(gated_d["stages"], "PFP_ROUTE_LOOKAHEAD")
-        assert not maybe_line(gated_d["stages"], "PFP_ROUTE_PARALLEL")
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if not a.skip_synthetic:
         checker = compile_checker(root)
@@ -338,13 +331,14 @@ def main():
                                           "xsa_out_sha": built["out_sha"]}
             for mode in ("slots",):
                 oracle = run_checker(checker, raw_path, built["inverse"],
-                                     case_dir / f"pay-{mode}-ser", target, mode, {},
+                                     case_dir / f"pay-{mode}-default", target, mode, {},
                                      a.timeout)
-                assert not maybe_line(oracle["log"], "PFP_ROUTE_LOOKAHEAD")
+                od = maybe_line(oracle["log"], "PFP_ROUTE_LOOKAHEAD")
+                assert od and od.get("L") == "128" and int(od["parents"]) > 0, (name, mode, od)
                 for L in (4, 64, 128):
                     la = run_checker(checker, raw_path, built["inverse"],
                                      case_dir / f"pay-{mode}-{L}", target, mode,
-                                     {PARALLEL_ENV: "1", POOL_ENV: "8", LOOK_ENV: str(L)},
+                                     {POOL_ENV: "8", LOOK_ENV: str(L)},
                                      a.timeout)
                     assert la["out"] == oracle["out"], (name, mode, L, oracle["out"], la["out"])
                     d = maybe_line(la["log"], "PFP_ROUTE_LOOKAHEAD")

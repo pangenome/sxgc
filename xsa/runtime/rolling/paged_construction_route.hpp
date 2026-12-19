@@ -1,10 +1,10 @@
 #pragma once
-// Private W24 prototype: bounded, exact construction-time Route metadata
-// pages.  During Route refinement the transient band/layout vectors and the
-// DFS parent/child frontier live in a private, immediately unlinked page file
-// instead of flat std::vector storage.  One fd serves all pread/pwrite access;
-// a fixed LRU page window and a fixed active working allowance are declared,
-// checked and refused by name.  Default builds do not compile this header.
+// W24 bounded, exact construction-time Route metadata pages.  During Route
+// refinement the transient band/layout vectors and the DFS parent/child
+// frontier live in a private, immediately unlinked page file instead of flat
+// std::vector storage.  One fd serves all pread/pwrite access; a fixed LRU page
+// window and a fixed active working allowance are declared, checked and refused
+// by name.  Unconditional default production path since W56.
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
 #include <algorithm>
 #include <array>

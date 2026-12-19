@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Private W22 gated bounded-window RowsFloor capacity-arm gate.
+"""W56 default bounded-window RowsFloor capacity-arm gate.
 
-Under `XSA_BUILD_PAGED_ROUTE_DIRECTORY=1` + `PFP_PAGED_ROUTE_DIRECTORY=1`,
-RowsFloor charges the declared bounded directory page window plus explicit
-shared-plan cache/tail credits instead of the flat band x team layout vectors.
-This gate verifies on the 100 MB fixture:
+The W47/W56 default stack unconditionally charges the declared bounded
+directory page window plus explicit shared-plan cache/tail credits instead of
+flat band x team layout vectors. This gate verifies on the 100 MB fixture:
 
-* gate-off and default-compiled binaries keep the flat accounting and the exact
-  plan SHA unchanged;
-* gate-on activates the bounded arm (`bounded_capacity=1`), its credits match
-  the published directory geometry and plan-cache control, and the reported
-  lane budget is the exact checked sum of fixed + marks + margin + slots +
-  tiles;
+* the no-env default activates the bounded arm (`bounded_capacity=1`), its
+  credits match the published directory geometry and plan-cache control, and
+  the reported lane budget is the exact checked sum of fixed + marks + margin +
+  slots + tiles (wide-lane one-thread-per-lane accounting);
 * a declared window smaller than the flat metadata credits slots (capacity
   gain), while the larger default window at this small rung is reported
   honestly as no gain;
@@ -125,7 +122,10 @@ def assert_budget_arithmetic(run, label):
     assert total == fixed + marks + margin + arena + tile + int(cap["posting_ram"]), (label, budget, cap)
     assert total == int(cap["budget_bytes"]) <= grant, (label, budget, cap)
     assert int(cap["arena_bytes"]) == arena, (label, budget, cap)
-    assert int(cap["marks_window_bytes"]) * int(cap["workers"]) == marks, (label, budget, cap)
+    if budget.get("wide_lane") == "1":
+        assert int(cap["marks_window_bytes"]) == marks, (label, budget, cap)
+    else:
+        assert int(cap["marks_window_bytes"]) * int(cap["workers"]) == marks, (label, budget, cap)
     return floor, budget, cap
 
 
@@ -154,9 +154,13 @@ def assert_bounded_arm(run, label, pages=None, plan_cache=None):
     assert int(fin["plan_builds"]) == 1, (label, fin)
     floor, budget, cap = assert_budget_arithmetic(run, label)
     # The reported fixed floor is the checked sum of its own logged terms.
-    terms = sum(int(floor[k]) for k in (
-        "view_controls", "stripes", "bands", "layouts", "planner", "pipes", "radix",
-        "directory_window_bytes", "shared_plan_cache_bytes", "shared_plan_tail_bytes"))
+    if budget.get("wide_lane") == "1":
+        terms = (int(floor["shared_lane_bytes"]) + int(floor["pipes"]) +
+                 int(floor["radix"]))
+    else:
+        terms = sum(int(floor[k]) for k in (
+            "view_controls", "stripes", "bands", "layouts", "planner", "pipes", "radix",
+            "directory_window_bytes", "shared_plan_cache_bytes", "shared_plan_tail_bytes"))
     assert int(budget["fixed_bytes"]) == terms, (label, floor, budget)
     credits = (int(floor["directory_window_bytes"]) + int(floor["shared_plan_cache_bytes"]) +
                int(floor["shared_plan_tail_bytes"]))
@@ -196,19 +200,19 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"arms": {}, "checks": []}
 
-    off = plan_arm(xsa, a, root / "gate-off", {})
+    off = plan_arm(xsa, a, root / "default", {})
     assert off["rc"] == 0, off["stderr"][-4000:]
-    assert not bounded_floor(off)[0], "gate-off activated the bounded arm"
     if a.raw == Path(DEFAULT_INPUTS) / "raw" and a.target == 1_048_576:
         assert off["plan_sha"] == PLAN_SHA_100M, (off["plan_sha"], PLAN_SHA_100M)
-    off_floor, off_budget, off_cap = assert_budget_arithmetic(off, "gate-off")
-    results["arms"]["gate-off"] = {"plan_sha": off["plan_sha"], "capacity": off_cap,
-                                   "floor": off_floor, "budget": off_budget}
-    results["checks"].append({"check": "gate-off-flat", "ok": True})
+    off_floor, off_budget, off_cap, off_credits = assert_bounded_arm(off, "default")
+    results["arms"]["default"] = {"plan_sha": off["plan_sha"], "capacity": off_cap,
+                                  "floor": off_floor, "budget": off_budget,
+                                  "credits": off_credits}
+    results["checks"].append({"check": "default-bounded", "ok": True})
 
-    on = plan_arm(xsa, a, root / "gate-on", {GATE_ENV: "1"})
+    on = plan_arm(xsa, a, root / "env-on", {GATE_ENV: "1"})
     assert on["rc"] == 0, on["stderr"][-4000:]
-    assert on["plan"] == off["plan"], "gate-on plan bytes changed under bounded credits"
+    assert on["plan"] == off["plan"], "env-on plan bytes changed under bounded credits"
     deterministic = {
         "PFP_RADIX": ("w", "buckets", "ranges", "max_bucket", "depth_passes",
                       "grant", "dictionary", "census_bytes", "refined_offsets",
@@ -225,21 +229,21 @@ def main():
         da, db = line(on["stages"], prefix), line(off["stages"], prefix)
         assert {k: da[k] for k in keys} == {k: db[k] for k in keys}, \
             f"gate-on {prefix} fields changed"
-    on_floor, on_budget, on_cap, on_credits = assert_bounded_arm(on, "gate-on")
-    results["arms"]["gate-on"] = {"plan_sha": on["plan_sha"], "capacity": on_cap,
-                                  "floor": on_floor, "budget": on_budget,
-                                  "credits": on_credits}
-    results["checks"].append({"check": "gate-on-bounded", "ok": True})
+    on_floor, on_budget, on_cap, on_credits = assert_bounded_arm(on, "env-on")
+    results["arms"]["env-on"] = {"plan_sha": on["plan_sha"], "capacity": on_cap,
+                                 "floor": on_floor, "budget": on_budget,
+                                 "credits": on_credits}
+    results["checks"].append({"check": "env-on-bounded", "ok": True})
 
     # A smaller declared window/plan-cache credits slots above the flat arm at
     # the same 100 MB geometry; the default larger window is reported as is.
     gain = plan_arm(xsa, a, root / "bounded-gain",
-                    {GATE_ENV: "1", PAGES_ENV: "1", PLAN_CACHE_ENV: "1"})
+                    {PAGES_ENV: "1", PLAN_CACHE_ENV: "1"})
     assert gain["rc"] == 0, gain["stderr"][-4000:]
     assert gain["plan"] == off["plan"], "bounded-gain plan bytes changed"
     g_floor, g_budget, g_cap, g_credits = assert_bounded_arm(
         gain, "bounded-gain", pages=1, plan_cache=1)
-    assert g_credits < int(off_floor["bands"]) + int(off_floor["layouts"]), (g_floor, off_floor)
+    assert g_credits < off_credits, (g_floor, off_floor)
     assert int(g_cap["slots"]) > int(off_cap["slots"]), (g_cap, off_cap)
     results["arms"]["bounded-gain"] = {"plan_sha": gain["plan_sha"], "capacity": g_cap,
                                        "floor": g_floor, "budget": g_budget,
@@ -250,15 +254,15 @@ def main():
     page_bytes = int(pub["page_bytes"])
     required = page_bytes * int(pub["cache_pages"])
     for label, env_extra, token in (
-        ("refuse-over-credit", {GATE_ENV: "1", PAGES_ENV: "8",
-                                CREDIT_ENV: str(required + 1)},
-         "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit"),
-        ("refuse-under-credit", {GATE_ENV: "1", PAGES_ENV: "8",
-                                 CREDIT_ENV: str(required - 1)},
-         "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit"),
-        ("refuse-pages-invalid", {GATE_ENV: "1", PAGES_ENV: "abc"},
+        ("refuse-gate-disable", {GATE_ENV: "0"},
          "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
-        ("refuse-plan-cache-invalid", {GATE_ENV: "1", PLAN_CACHE_ENV: "16385"},
+        ("refuse-over-credit", {PAGES_ENV: "8", CREDIT_ENV: str(required + 1)},
+         "PFP_ROUTE_DIRECTORY_REFUSED kind=capacity_credit"),
+        ("refuse-under-credit", {PAGES_ENV: "8", CREDIT_ENV: str(required - 1)},
+         "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit"),
+        ("refuse-pages-invalid", {PAGES_ENV: "abc"},
+         "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
+        ("refuse-plan-cache-invalid", {PLAN_CACHE_ENV: "16385"},
          "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
@@ -267,17 +271,6 @@ def main():
         results["arms"][label] = {"rc": run["rc"], "refusal": [
             s for s in run["stages"].splitlines() if "PFP_ROUTE_DIRECTORY_REFUSED" in s][-1]}
         results["checks"].append({"check": label, "ok": True})
-
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {})
-        assert base_d["rc"] == 0, base_d["stderr"][-4000:]
-        env_d = plan_arm(default_xsa, a, root / "default-env-on", {GATE_ENV: "1"})
-        assert env_d["rc"] == 0, env_d["stderr"][-4000:]
-        assert env_d["plan"] == base_d["plan"] == off["plan"], "default binary plan changed"
-        assert not bounded_floor(env_d)[0], "default binary activated bounded arm"
-        assert lane_budget(env_d) == lane_budget(off), "default binary budget changed"
-        results["arms"]["default-compile-gate"] = {"plan_sha": env_d["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if a.evidence:
         (a.evidence / "summary.json").write_text(json.dumps(results, indent=2) + "\n")

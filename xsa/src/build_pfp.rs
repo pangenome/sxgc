@@ -27,17 +27,18 @@ use sha2::{Digest, Sha256};
 const MAX_WORKERS: usize = 256;
 const MAX_SHARDS: usize = 256;
 
-pub const USAGE: &str = "xsa build RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--consumers C | --scanners K | --shards N] [--shard-concurrency C] [--shard-memory SIZE] [--no-resume]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [same PFP options]   (accepted compatibility alias; PFP is the default)\n       xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
+pub const USAGE: &str = "xsa build RAW --docs-map DIR -o INDEX [-T TMPDIR] [-j THREADS] [-m SORT_MEMORY] [--no-resume]\n       xsa build --pfp RAW --docs-map DIR -o INDEX [same PFP options]   (accepted compatibility alias; PFP is the default)\n       xsa build --agc ARCHIVE -o INDEX [PFP options]\n       xsa build --input FILE -o INDEX.sxi2 [PFP options]   (one document: the file's bytes verbatim)\n       xsa build --input DIR -o INDEX.sxi2 [PFP options]    (one document per regular file, ascending file-name byte order)\n       xsa build --dataset DIR -o INDEX.sxi2 [PFP options] (a validated canonical dataset dir)";
 
 const HELP: &str = "\
 usage: xsa build [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [--consumers C | --scanners K | --shards N] [-v] [RAW]
+                       [-m SIZE] [-v] [RAW]
 
        xsa build --pfp [-h] [--input RAW] --docs-map DIR -o INDEX [-T DIR] [-j N]
-                       [-m SIZE] [--consumers C | --scanners K | --shards N] [-v] [RAW]
+                       [-m SIZE] [-v] [RAW]
                        (PFP is the default; --pfp is accepted for compatibility)
 
        xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]
+                       (non-raw compatibility adapter only; not a raw build type)
 
 Build a document-aware v10 suffix index by prefix-free parsing.
 
@@ -47,11 +48,14 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --pfp                 selects this route (already the default; accepted for
-                        compatibility).  The default single-stream builder is the
-                        compiled boundary-fragment range-native executor; explicit
-                        --shards/--scanners/--consumers, --naming=typed, non-raw
-                        sources, or explicit XSA_M20_LOOKUPS select the legacy row
-                        pipe.  XSA_BUILD_RANGE_FRAGMENTS=0 forces legacy.
+                        compatibility).  Every RAW build runs the compiled
+                        boundary-fragment range-native fast stack with the W47
+                        one-expansion, compressed-chi, lookahead, paged-route and
+                        wide-lane defaults, with no environment gate or internal
+                        flag.  Explicit legacy controls (--shards/--scanners/
+                        --consumers, --naming=typed, XSA_M20_LOOKUPS) are refused
+                        by name for raw builds; only the --agc/--dataset/--input
+                        compatibility adapters retain the legacy row pipe.
   --agc ARCHIVE         decode corpus.bin, seps.bin and names.tsv in scratch, then
                         build by PFP; supplies its own document map
   --input RAW           raw corpus instead of positional RAW
@@ -80,7 +84,7 @@ options:
                         statvfs as PFP_SCRATCH free= used= projected=)
   -j, --threads N       worker/lane width (default: up to 4 for legacy stages;
                         the range-native default scales with corpus size up to
-                        min(CPU affinity, 64); 1..=256, limited by CPU affinity)
+                        min(CPU affinity, 256); 1..=256, limited by CPU affinity)
   -m, --sort-memory SIZE
                         sort array budget, not total RSS (default: what the box
                         can give at THAT STAGE'S start - 3/4 of MemAvailable, and
@@ -88,29 +92,19 @@ options:
                         is an upper bound the stages respect, never a required
                         declaration)
   --vocab=buckets       experimental source/destination range-bucket vocab writer
-  --naming=typed        single-scan byte naming for --pfp RAW only (not --input,
-                        --agc or --dataset); includes its own vocab projection
+  --naming=typed        retired legacy row-pipe naming for RAW builds (refused by
+                        name); kept only for non-raw compatibility adapters
   --typed-scratch SIZE   typed-only scratch grant (default: max(65536, 2*RAW));
                         does not increase rank, rows or finish grants
   --naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged
-  --consumers C         legacy in-process run encoding on one unsharded product; omit for
-                        the original piped single chain (1..=256, limited by CPU affinity)
-  --scanners K          legacy in-process finish over K run-aligned ranges
-                        (2..=256, limited by affinity). Spools 12 bytes per row
-                        plus member fragments; no per-range resume. Cannot mix
-                        with --consumers or --shards > 1
-  --shards N            selects the legacy split route: N separately resumable groups
-                        (default: 1, the single chain). The context and writer
-                        of each group overlap; the predecessor's carry orders
-                        the groups (1..=256). Radix sort buckets are not shards
-  --range-summaries     OPT-IN, --shards N > 1 only: the row split emits one
-                        bounded exact summary per range, one xsa_finish
-                        --summary-prepass materializes every range's carry from
-                        those summaries, and all range writers start from
-                        those carries concurrently. The summaries and carries
-                        are journaled, so a resume adopts them instead of
-                        replaying rows or the carry prepass. Any other route
-                        (including --shards 1) is refused by name
+  --consumers C         retired legacy row-pipe control for RAW builds (refused by
+                        name; non-raw compatibility adapters only)
+  --scanners K          retired legacy row-pipe control for RAW builds (refused by
+                        name; non-raw compatibility adapters only)
+  --shards N            retired legacy row/shard control for RAW builds (refused by
+                        name; non-raw compatibility adapters only)
+  --range-summaries     retired legacy row/shard control for RAW builds (refused by
+                        name; non-raw compatibility adapters only)
   --shard-concurrency C requested shard slots for grant division
                         (1..=256, C <= N, default: N); requires --shards N > 1;
                         the carry chain allows one group in flight
@@ -319,41 +313,49 @@ struct Options {
 }
 
 /// The ordinary single-stream build route.  The compiled boundary-fragment
-/// range-native executor is the default production builder for `xsa build
-/// --pfp RAW --docs-map MAP`; explicit legacy/research controls and the
-/// `XSA_BUILD_RANGE_FRAGMENTS=0` opt-out select the legacy row pipe.
+/// range-native executor is the unconditional production builder for `xsa build
+/// RAW --docs-map MAP`; the legacy row pipe remains only for the non-raw input
+/// adapters that cannot enter the column route directly.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BuildRoute {
     RangeFragment,
     Legacy,
 }
 
-/// Default range geometry.  The requested range count follows corpus size
+/// Default range geometry (W56 promotion of the W47 width-256 stack).
+///
+/// The adaptive formula is unchanged in shape but the lane cap is raised from
+/// 64 to min(affinity, 256).  The requested range count follows corpus size
 /// (one range per 6.25 MB, capped at 512 so large corpora have enough fine
 /// work items to balance the lane batch schedule and fit one range's ordered
 /// slots in a lane arena), but it is an upper bound: the helper clamps it to
 /// the Route job count and the coordinator adopts that actual count from the
-/// plan.  The grant is the operator's `-m` upper bound (or the box grant)
-/// capped at 1 GiB per lane.  The Route target request is ~a hundred ordered
-/// jobs per corpus, capped at 256 MiB; the helper clamps the effective target
-/// to 3/4 of the lane slot capacity (RANGE_NATIVE_PLAN_CAPACITY), so a band
+/// plan.  Small archives therefore stay small (`groups=1`, `workers<=4`,
+/// `lanes=1`); 100 GB on a 256-vCPU host selects 512 groups, 256 workers and
+/// 256 lanes.  The grant is the operator's `-m` upper bound (or the box grant)
+/// capped at 1 GiB per lane.
+///
+/// The Route target request is ~a hundred ordered jobs per corpus, capped at
+/// 100,000,000 (the W47 request); the helper clamps the effective target to
+/// 3/4 of the lane slot capacity (RANGE_NATIVE_PLAN_CAPACITY), so a band
 /// always fits a lane arena and Route refinement does not take the deep
 /// multiword path just above an artificial 10 MiB ceiling on large corpora.
 ///
 /// Without an explicit `-j`, the range-native worker team and lane pool scale
 /// with the planned range count and the CPU affinity, bounded by the fixed
-/// 64-lane pool cap: `workers = clamp(max(4, groups), 1, min(affinity, 64))`
-/// and `lanes = min(groups, workers, min(affinity, 64))`.  An explicit `-j N`
-/// sets the worker team and the lane width together (still bounded by the
-/// range count and the 64-lane cap).  The per-lane grant stays the fixed M4
-/// budget (`min(-m or box grant, 1 GiB)`), so the pool memory is bounded by
-/// `lanes * grant <= 64 GiB` and is never corpus-proportional anonymous RAM.
+/// min(affinity, 256) cap: `workers = clamp(max(4, groups), 1, min(affinity,
+/// 256))` and `lanes = min(groups, workers, min(affinity, 256))`.  An explicit
+/// `-j N` sets the worker team and the lane width together (still bounded by
+/// the range count and the min(affinity, 256) cap).  The per-lane grant stays
+/// the fixed budget (`min(-m or box grant, 1 GiB)`), so the pool memory is
+/// bounded by `lanes * grant <= 256 GiB` and is never corpus-proportional
+/// anonymous RAM.
 const RANGE_FRAGMENT_BYTES_PER_GROUP: u64 = 6_250_000;
 const RANGE_FRAGMENT_MAX_GROUPS: u64 = 512;
-const RANGE_FRAGMENT_MAX_LANES: u64 = 64;
+const RANGE_FRAGMENT_MAX_LANES: u64 = 256;
 const RANGE_FRAGMENT_TARGET_DIVISOR: u64 = 100;
 const RANGE_FRAGMENT_MIN_TARGET: u64 = 1 << 20;
-const RANGE_FRAGMENT_MAX_TARGET: u64 = 256 << 20;
+const RANGE_FRAGMENT_MAX_TARGET: u64 = 100_000_000;
 const RANGE_FRAGMENT_GRANT_CAP: u64 = 1 << 30;
 
 struct RangeFragmentGeometry {
@@ -391,18 +393,30 @@ fn range_fragment_geometry(n: u64, threads: usize, threads_explicit: bool, cpus:
     }
 }
 
-fn select_build_route(a: &Options, raw_source: bool, mode_requested: bool) -> (BuildRoute, &'static str) {
-    if matches!(std::env::var_os("XSA_BUILD_RANGE_FRAGMENTS").as_deref(), Some(v) if v == "0") {
-        return (BuildRoute::Legacy, "XSA_BUILD_RANGE_FRAGMENTS=0");
+fn select_build_route(a: &Options, raw_source: bool, mode_requested: bool) -> Result<(BuildRoute, &'static str), Fail> {
+    // Non-raw adapters (--agc/--dataset/--input FILE|DIR) materialize a dataset
+    // and retain the compatibility row pipe; they are not a selectable raw build
+    // type.  Every raw build is the range-native fast stack.
+    if !raw_source { return Ok((BuildRoute::Legacy, "source_not_raw")); }
+    if a.explicit_shards || a.bands > 1 {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; --shards/--bands selects the retired legacy row pipe".into()));
     }
-    if !raw_source { return (BuildRoute::Legacy, "source_not_raw"); }
-    if a.explicit_shards || a.bands > 1 { return (BuildRoute::Legacy, "shards"); }
-    if a.range_summaries { return (BuildRoute::Legacy, "range_summaries"); }
-    if a.scanners.is_some() { return (BuildRoute::Legacy, "scanners"); }
-    if a.consumers.is_some() { return (BuildRoute::Legacy, "consumers"); }
-    if mode_requested { return (BuildRoute::Legacy, "m20_lookups_explicit"); }
-    if a.naming == Naming::Typed { return (BuildRoute::Legacy, "naming_typed"); }
-    (BuildRoute::RangeFragment, "default")
+    if a.range_summaries {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; --range-summaries selects the retired legacy row pipe".into()));
+    }
+    if a.scanners.is_some() {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; --scanners selects the retired legacy row pipe".into()));
+    }
+    if a.consumers.is_some() {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; --consumers selects the retired legacy row pipe".into()));
+    }
+    if mode_requested {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe".into()));
+    }
+    if a.naming == Naming::Typed {
+        return Err(Fail::Run("raw builds run the unconditional range-native fast stack; --naming=typed selects the retired legacy row pipe".into()));
+    }
+    Ok((BuildRoute::RangeFragment, "default"))
 }
 
 /// One stage's receipt in `scratch/checkpoint.journal`: the objects it read (by
@@ -3399,7 +3413,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let tmp_parent = a.tmpdir.clone().unwrap_or_else(|| publish_parent.clone());
     RESUME_VERBOSE.store(a.verbose, Ordering::Relaxed);
     let raw_source = matches!(a.source, Source::Raw { .. });
-    let (build_route, route_reason) = select_build_route(&a, raw_source, mode_requested);
+    let (build_route, route_reason) = select_build_route(&a, raw_source, mode_requested)?;
     let use_range_fragments = build_route == BuildRoute::RangeFragment;
     resume_note(&format!(
         "BUILD_ROUTE name={} reason={route_reason}",
@@ -4585,27 +4599,35 @@ mod receipt_tests {
         assert_eq!(range_fragment_lanes(1, 4, 256), 1);
         assert_eq!(range_fragment_default_workers(16, 256), 16);
         assert_eq!(range_fragment_lanes(16, 16, 256), 16);
-        assert_eq!(range_fragment_default_workers(160, 256), 64);
-        assert_eq!(range_fragment_lanes(160, 64, 256), 64);
+        assert_eq!(range_fragment_default_workers(160, 256), 160);
+        assert_eq!(range_fragment_lanes(160, 160, 256), 160);
+        assert_eq!(range_fragment_default_workers(512, 256), 256);
+        assert_eq!(range_fragment_lanes(512, 256, 256), 256);
         assert_eq!(range_fragment_default_workers(512, 8), 8);
         assert_eq!(range_fragment_lanes(512, 8, 8), 8);
         assert_eq!(range_fragment_lanes(160, 4, 256), 4);
-        assert_eq!(range_fragment_lanes(512, 128, 256), 64);
+        assert_eq!(range_fragment_lanes(512, 128, 256), 128);
 
         let grant = Grant(Some(1 << 30));
         let g = |n| range_fragment_geometry(n, 4, false, 256, &grant);
+        // A tiny archive stays small: one range, at most four workers, one lane.
+        let tiny = g(1_000);
+        assert_eq!((tiny.groups, tiny.workers, tiny.lanes, tiny.grant, tiny.target),
+                   (1, 4, 1, 1 << 30, 1 << 20));
         let small = g(100_000_503);
         assert_eq!((small.groups, small.workers, small.lanes, small.grant, small.target),
                    (16, 16, 16, 1 << 30, 1 << 20));
         let oneg = g(1_000_000_665);
         assert_eq!((oneg.groups, oneg.workers, oneg.lanes, oneg.grant, oneg.target),
-                   (160, 64, 64, 1 << 30, 10_000_006));
+                   (160, 160, 160, 1 << 30, 10_000_006));
         let teng = g(10_000_000_000);
         assert_eq!((teng.groups, teng.workers, teng.lanes, teng.grant, teng.target),
-                   (512, 64, 64, 1 << 30, 100_000_000));
+                   (512, 256, 256, 1 << 30, 100_000_000));
+        // W47 full 100 GB on 256 visible CPUs: groups 512, workers/lanes 256,
+        // 100,000,000 target request (clamped by capacity in the helper).
         let hundredg = g(100_000_000_000);
         assert_eq!((hundredg.groups, hundredg.workers, hundredg.lanes, hundredg.grant, hundredg.target),
-                   (512, 64, 64, 1 << 30, 256 << 20));
+                   (512, 256, 256, 1 << 30, 100_000_000));
         // An explicit -j sets the worker team and the lane width together.
         let expl = range_fragment_geometry(10_000_000_000, 32, true, 256, &grant);
         assert_eq!((expl.workers, expl.lanes), (32, 32));

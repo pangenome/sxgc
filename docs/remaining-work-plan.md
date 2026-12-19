@@ -1,32 +1,50 @@
 # Remaining-work plan after W47
 
-Status: working plan, 2026-12-18. Main baseline: `b23d330e` (W47 merged).
+Status: working plan, 2026-12-19. Main baseline: `f972adf0` (W48 Route encode
+read staging, W50 carry-free prototype, W49 Wires|Run overlap merged on W47);
+W56 promotion lane promotes the W47/W48/W49 fast stack to the unconditional
+default.
 This plan is subordinate to `TAPE_VISION.md`, `MACHINE_LAW.md`,
 `ONE_DAY_PLAN.md`, and `docs/build-parallelism-plan.md`. Byte identity and the
 container pins in `gates/receipts/pfp-scale/PINS.md` are non-negotiable.
 
-## Default policy (hard rule)
+## Default policy (hard rule, W56 operator ruling)
 
-**The current W47 fast stack is NOT the default `xsa build` path and must not
-become default merely because it is faster.** Every W47/W48+ optimization is
-behind a private compile gate (`XSA_BUILD_ONE_EXPANSION_PROTOTYPE`,
-`XSA_BUILD_PARALLEL_ROUTE_REFINE`, `XSA_BUILD_COMPRESSED_CHI_CHUNKS`,
-`XSA_BUILD_PAGED_ROUTE_DIRECTORY`, `XSA_BUILD_WIDE_LANE_ACCOUNTING`, repair
-ledger, lexical-superband/shape-directory/rank-cache research gates). A normal
-build compiles all of them off; the default binary ignores their runtime env
-names and emits no `PFP_WIDE_LANE_POLICY` / `PFP_ROUTE_CONSTRUCTION_POLICY`
-lines. `xsa/tests/default_fast_stack_guard.py` enforces the opt-in source
-shape and the absence of runtime auto-enable in the shipped route selector;
-existing accepted receipts (W46 `default-ignored-100m`, `gated-off-100m`)
-record the exact behavior of default and gate-off builds.
+**The W47 (<4 h 100 GB) fast stack IS the unconditional default and ONLY
+production `xsa build` path.** The operator ruled: "we just ran 100gb in less
+than 4 hours. I WANT THAT VERSION TO BE THE ONLY BUILD TYPE WE DO AND UPDATES
+HERE TO IMPROVE IT BUT NOT BE GATED BY SOME FLAG." Future optimizations improve
+this default; they do not return to opt-in or gated shipping.
 
-**Operator ruling: no rollback.** The shipped ordinary `xsa build` default is
-and remains the fast PFP + boundary-fragment range-native production route
-(without the W47 experimental gates). The legacy row pipe is only explicit
-opt-out/control, not a rollback target. The W47/W48+ fast stack is faster but
-is still private-gated and must not be promoted to default merely on speed;
-promotion waits for the full exact one-day/Pile gates and explicit operator
-approval.
+- The five W47 compile gates (`ONE_EXPANSION_PROTOTYPE`,
+  `PFP_PARALLEL_ROUTE_REFINE`, `PFP_COMPRESSED_CHI_CHUNKS`,
+  `PFP_PAGED_ROUTE_DIRECTORY`, `PFP_WIDE_LANE_ACCOUNTING`) are unconditional in
+  the ordinary build; `build_tools.py`/`build.rs` carry no opt-in env check.
+- Their runtime behavior is on with no env: one-expansion grid/chi path,
+  compressed chi chunks, parallel Route refine with lookahead default L=128
+  (G=3, bins=513; bounded explicit tuning controls only) with W48 encode read
+  staging active inside that unchanged path, W49 bounded Wires|Run overlap and
+  parallel grid certificate active by default on the all-oversize regime,
+  paged Route directory/construction, and W46 wide-lane accounting (adaptive
+  frontier/page/work, pool=team). Stale disable/invalid env values refuse by
+  name rather than silently disabling the stack.
+- Fused W40-W43 env prototypes (`ONE_EXPANSION_FUSED_OVERSIZE`/
+  `ONE_EXPANSION_FUSED_MULTIRANGE`) remain OFF and refuse as a wide-policy
+  conflict; they are not the build type.
+- The ordinary raw path is the adaptive W47 geometry: `groups =
+  clamp(n / 6_250_000, 1, 512)`, `workers = clamp(max(4, groups), 1,
+  min(affinity, 256))` without `-j`, `lanes = min(groups, workers,
+  min(affinity, 256))`, `grant <= 1 GiB/lane`, target request `clamp((n+1)/100,
+  1 MiB, 100,000,000)` then capacity-clamped to 3/4 slots. Small archives stay
+  small; 100 GB on 256 vCPUs selects 512 groups / 256 workers / 256 lanes.
+- The legacy/raw fallback is retired as a product build type:
+  `XSA_BUILD_RANGE_FRAGMENTS=0` is gone, and raw `--shards/--scanners/
+  --consumers`, `--range-summaries`, `--naming=typed`, and explicit
+  `XSA_M20_LOOKUPS` are refused by name. Only the non-raw compatibility
+  adapters (`--agc`, `--dataset`, `--input FILE|DIR`) retain the row pipe.
+- `xsa/tests/default_fast_stack_guard.py` enforces the unconditional default
+  promotion, not opt-in; the W56 receipt is
+  `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/default-w47-promotion-w56/`.
 
 ## Baseline (W47 full 100 GB, width 256, five private gates)
 
@@ -70,15 +88,13 @@ without a recorded reason.
   100 MB/1 GB exact pins, 10 GB plan-only/full exact where applicable, no
   100 GB run unless an isolated decided gate. Receipt under
   `boundary-fragment/route-occupancy-w48/`.
-- **W49 — Wires+Run overlap and lane occupancy.** Wires (4,205 s) and Run
-  (3,461 s) currently run as serial phases although production ranges are
-  independent boundary fragments; each has low occupancy at points. Prototype
-  bounded streaming/scheduling overlap and load balance so a range's replay
-  can start as soon as its scan finishes, or split worker pools safely. Target
-  Wires+Run <=5,000 s at 100 GB with exact fragments/container and bounded
-  per-lane memory. Proof: 100 MB/1 GB exact pins, range/order/expand counters,
-  no spool, 10 GB where affordable; no 100 GB until a decided gate. Receipt
-  `boundary-fragment/wires-run-overlap-w49/`.
+- **W49 — Wires+Run overlap and lane occupancy.** Merged at `f972adf0` and
+  promoted as unconditional default by W56: bounded Wires|Run streaming
+  overlap and the parallel one-expansion grid certificate run with no env gate
+  on the all-oversize regime (`PFP_WIRES_RUN_POLICY ... default_activation=
+  ACTIVE`); non-oversize/unsupported arms retain the exact two-pass schedule.
+  Remaining work: lower the Wires+Run projection further and qualify Pile scale
+  in a later lane. Receipt `boundary-fragment/wires-run-overlap-w49/`.
 - **W50 — Single-order / carry-independent fragment schema.** W47 still
   performs duplicate order work in scan and replay (`order_s` ~320k + 311k
   CPU-s; retained 0/512). W40/W41/W42/W43 proved fused order-once exact but
@@ -129,14 +145,11 @@ without a recorded reason.
 
 ### Track C — product policy, gates and invariants
 
-- **W55 — staged default-activation policy and control isolation.** Catalogue
-  all private gates currently required for W47 (one-expansion, compressed
-  chunks, parallel Route/lookahead, paged directory/construction, wide
-  accounting), isolate W45 manual controls vs W46 adaptive accounting with
-  paired lanes, and define a staged promotion order with exact gate
-  prerequisites and named refusal/fallback behavior. Default activation stays
-  NO-GO until full exact gates and Pile qualification; no hidden env gate and
-  no second product surface. Receipt `activation/policy-w55/`.
+- **W55 — staged default-activation policy and control isolation.** Superseded
+  by the W56 operator ruling: the W47 five-gate stack is promoted to the
+  unconditional default and only production build type; W55 policy/control
+  work folds into the W56 promotion receipt (`default-w47-promotion-w56/`) and
+  the guard (`xsa/tests/default_fast_stack_guard.py`).
 - **Cross-cutting:** every code milestone runs `cargo test --release --locked`,
   relevant `xsa/tests/*.py`, sanitizers where applicable, Lean build +
   `#print axioms` for new mathematical invariants, fresh scratch, and records
@@ -154,9 +167,9 @@ without a recorded reason.
    wide gate and verify all pins/contracts/disk.
 4. W52/W53/W54 supply the Pile disk and distributed architecture; one-day on
    one 256-vCPU host is not a Pile launch by itself.
-5. W55 promotion decision after the selected stack passes the full gate ladder
-   and Pile qualification; ordinary `xsa build` default remains PFP range-native
-   as currently shipped until then.
+5. W56 promotes the W47 fast stack to the unconditional default production
+   build path; subsequent lanes improve that default without adding opt-in
+   gates. The parent launches the fresh default full-100 GB gate after merge.
 
 ## Stop conditions
 

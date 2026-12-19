@@ -1,4 +1,4 @@
-// RANGE-NATIVE PRIVATE EXECUTION CORE (prototype implementation).
+// RANGE-NATIVE EXECUTION CORE (unconditional production path since W56).
 //
 // This translation unit is compiled into the xsa private `range-native`
 // command (and by the gates/prototypes/range-native wrapper for lab tests).
@@ -489,6 +489,14 @@ struct Engine {
            bool make_marks) {
         using namespace pfp;
         const double t_engine0 = omp_get_wtime();
+        if (const char* oe_env = std::getenv("ONE_EXPANSION_PROTOTYPE")) {
+            if (*oe_env && std::strcmp(oe_env, "1") != 0) {
+                std::fprintf(stderr,
+                    "ONE_EXPANSION_REFUSED kind=gate name=ONE_EXPANSION_PROTOTYPE value=%s expected=1\n",
+                    oe_env);
+                pfp::check(false, "ONE_EXPANSION_PROTOTYPE is retired: one-expansion is the unconditional production path");
+            }
+        }
         File raw(raw_path.c_str());
         n = raw.size();
         File refs(cols + "/phrases.ref"), parse(cols + "/parse.u64"), inverse(cols + "/inverse");
@@ -537,7 +545,7 @@ struct Engine {
                 "PFP_WIDE_LANE_POLICY version=1 mode=one_thread_per_lane "
                 "lane_threads=%llu pool_lanes=%llu shared_structures=charged_once_across_pool "
                 "construction_credit=adaptive_root_team parallel_route_pool=team_unless_explicit_cap "
-                "default_activation=NO-GO\n",
+                "default_activation=ACTIVE\n",
                 (unsigned long long)wide_lane.lane_threads,
                 (unsigned long long)wide_lane.pool_lanes);
         ix = std::make_unique<Route>(*view, types->bytes(), n, m, int(workers), stop);
