@@ -314,7 +314,10 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   direct final m1 streaming/final-format m11/m12/m13 staging and compact carry
   ledger, bounded chi/tail fan-in for >64 bands; exact 100MB/1GB and synthetic
   fan-in; no flags.
-- **W64 — prep/vocab/lift optimization (step 5a, after W60 merge).** Reserved.
+- **W64 — prep/vocab/lift optimization (step 5a, after W60 merge).** Bounded
+  adaptive prep team on the raw default path (cap 32; explicit `-j` and legacy
+  keep their widths), parallel resident/bucket vocab gather and source sort,
+  and concurrent receipt/identity file hashing; no flags, exact 100MB/1GB.
 - **W65 — Route root/refine occupancy (step 5b).** Improve root-encode lane
   credit and refine decode/encode occupancy; exact pins/plan; no flags.
 
@@ -379,3 +382,17 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   reduce the 3,958 s prep (parse columns 1,108 s, lift/inverse 1,499 s, vocab
   986 s, finalize 365 s) without flags/new builder; exact 100MB/1GB, 10GB prep
   or plan only if affordable; no 100GB.
+- **W64 complete (worktree commit; merged pending)** — bounded adaptive prep
+  team (groups clamp(n/6.25MB,1,512), cap 32/affinity; explicit -j/legacy
+  unchanged), two-pass atomic-claim parallel resident vocab + bucket start scan
+  + grouped parallel bucket writer, and concurrent receipt/identity hashing;
+  compact headers/pins/journal/refusals unchanged. Exact 100MB pin `ee8d83b1`
+  and 1GB pin `5aa10bac`, contexts 16/16 & 142/142 zero, no spool, identity
+  shas equal W60. Clean 1GB prep stages 13.70->5.63 s (0.41x), 1GB full default
+  raw-to-prepared 17.56->8.18 s (0.466x, contended by W66), bucket writer 1GB
+  15.28->7.43 s (0.49x), 100MB prep 1.23->0.66 s (0.54x); all stage SHAs
+  exact. Lift remains expand-bound (1GB w4/w32 89.4/89.6 s), so 100GB prep
+  projection is conservative ~2.55 ks (2.3-2.8 ks, 0.58-0.71x W57) with
+  unchanged floors (expand 739 s, route+count 207 s, vocab Phase A/C, raw
+  hash). No 10GB/100GB run. Receipt
+  `gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/prep-w64/`.

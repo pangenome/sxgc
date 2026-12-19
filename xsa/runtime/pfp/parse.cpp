@@ -159,7 +159,8 @@ struct PositionGather {
 // ID, including its trigger overlap (except the terminal word). Walk the packed
 // tape in occurrence order; only the representative of each lexical ID requests
 // source pages. Destination writes scatter by type, never by occurrence.
-void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool forced_buckets=false) {
+void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool forced_buckets=false,U workers=1) {
+    check(workers && workers<=U(omp_get_num_procs()),"invalid vocab worker count");
     File raw(path),meta(dir/"typemeta"),ids(dir/"parse.u64"),out(dir/"vocab",true);
     U n=raw.size();
     uint8_t mh[xsacol::HEADER],ih[xsacol::HEADER];
@@ -198,32 +199,113 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
         check(!posix_fallocate(sfd,0,off_t(starts_size)),"reserve vocab start scratch");
         auto* smap=static_cast<uint8_t*>(::mmap(nullptr,starts_size,PROT_READ|PROT_WRITE,MAP_SHARED,sfd,0));
         check(smap!=MAP_FAILED,"map vocab start scratch");
-        for(U j=0;j<m;++j) {
-            U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
-            U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
-            check((id==terminal)==(j+1==m),"vocab terminal placement");
-            if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;xsacol::store(smap+id*sw,pos,sw);}
-            pos+=width;
+        if (workers>1) {
+            // Same bounded prefix as the resident gather: the packed widths
+            // give each chunk its exact start, then every type's chosen start
+            // (any occurrence has the identical finite word) is stored once.
+            U chunks=std::min<U>(m,workers*16),step=ceildiv(m,chunks);
+            chunks=ceildiv(m,step);
+            std::vector<U> prefix(chunks+1,0);
+            #pragma omp parallel for schedule(static) num_threads(workers)
+            for(U c=0;c<chunks;++c) {
+                U lo=c*step,hi=std::min(m,lo+step),sum=0;
+                for(U j=lo;j<hi;++j) {
+                    U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+                    U width=stride_of(id);check(width && width<=n,"vocab occurrence extent");
+                    check((id==terminal)==(j+1==m),"vocab terminal placement");
+                    sum+=width;
+                }
+                prefix[c+1]=sum;
+            }
+            for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
+            pos=prefix[chunks];
+            std::vector<U> seen_bits((k+63)/64,0);
+            std::atomic<U> seen_total{0};
+            #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
+            for(U c=0;c<chunks;++c) {
+                U p=prefix[c],lo=c*step,hi=std::min(m,lo+step);
+                for(U j=lo;j<hi;++j) {
+                    U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
+                    U width=stride_of(id);check(width && width<=n-p,"vocab occurrence extent");
+                    U bit=U(1)<<(id&63);
+                    U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
+                    if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);xsacol::store(smap+id*sw,p,sw);}
+                    p+=width;
+                }
+                check(p==prefix[c+1],"incomplete vocab occurrences");
+            }
+            seen_count=seen_total.load();
+        } else {
+            for(U j=0;j<m;++j) {
+                U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+                U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
+                check((id==terminal)==(j+1==m),"vocab terminal placement");
+                if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;xsacol::store(smap+id*sw,pos,sw);}
+                pos+=width;
+            }
         }
         check(pos==n && seen_count==k,"incomplete vocab occurrences");
         PositionGather gather{source,{}};
-        materialize_bucket_vocab(dir,smap,sw,md,k,fw,sw,terminal,out,n,m, grant,gather);
+        materialize_bucket_vocab(dir,smap,sw,md,k,fw,sw,terminal,out,n,m, grant,gather,workers);
         ::munmap(smap,starts_size);::close(sfd);
         return;
     }
     journal_vocab_shape(k,size-8*(k+1),grant,false,xsacol::type_size(k,fw,sw));
     PositionGather gather{source,{}};
-    for(U j=0;j<m;++j) {
-        U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
-        U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
-        check((id==terminal)==(j+1==m),"vocab terminal placement");
-        if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;gather.copy(pos,at[id+1]-at[id],dst+at[id]);}
-        pos+=width;
+    if (workers>1) {
+        // Widths only need a bounded prefix over the packed tape, then each
+        // chunk gathers its own source pages and claims each type's first
+        // occurrence atomically. Destination words are disjoint by ID, so
+        // any occurrence of an ID writes the identical finite word.
+        U chunks=std::min<U>(m,workers*16),step=ceildiv(m,chunks);
+        chunks=ceildiv(m,step);
+        std::vector<U> prefix(chunks+1,0);
+        #pragma omp parallel for schedule(static) num_threads(workers)
+        for(U c=0;c<chunks;++c) {
+            U lo=c*step,hi=std::min(m,lo+step),sum=0;
+            for(U j=lo;j<hi;++j) {
+                U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+                U width=stride_of(id);check(width && width<=n,"vocab occurrence extent");
+                check((id==terminal)==(j+1==m),"vocab terminal placement");
+                sum+=width;
+            }
+            prefix[c+1]=sum;
+        }
+        for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
+        pos=prefix[chunks];
+        std::vector<U> seen_bits((k+63)/64,0);
+        std::atomic<U> pages{0},bytes{0},occ{0},seen_total{0};
+        #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
+        for(U c=0;c<chunks;++c) {
+            PositionGather local{source,{}};U p=prefix[c];U lo=c*step,hi=std::min(m,lo+step);
+            for(U j=lo;j<hi;++j) {
+                U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
+                U width=stride_of(id);check(width && width<=n-p,"vocab occurrence extent");
+                U bit=U(1)<<(id&63);
+                U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
+                if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);local.copy(p,at[id+1]-at[id],dst+at[id]);}
+                p+=width;
+            }
+            check(p==prefix[c+1],"incomplete vocab gather");
+            pages.fetch_add(local.pages,std::memory_order_relaxed);
+            bytes.fetch_add(local.bytes,std::memory_order_relaxed);
+            occ.fetch_add(local.occurrences,std::memory_order_relaxed);
+        }
+        gather.pages=pages.load();gather.bytes=bytes.load();gather.occurrences=occ.load();
+        seen_count=seen_total.load();
+    } else {
+        for(U j=0;j<m;++j) {
+            U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+            U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
+            check((id==terminal)==(j+1==m),"vocab terminal placement");
+            if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;gather.copy(pos,at[id+1]-at[id],dst+at[id]);}
+            pos+=width;
+        }
     }
     check(pos==n && seen_count==k && gather.occurrences==k,"incomplete vocab gather");
     check(!fdatasync(out.fd),"sync vocab");
-    std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 "\n",
-        k,size,gather.pages,gather.bytes);
+    std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 " workers=%" PRIu64 "\n",
+        k,size,gather.pages,gather.bytes,workers);
 }
 // Reserve disk blocks before the first writable fault. A short filesystem must
 // fail here with the requested extent, not signal SIGBUS in a parallel sort.
@@ -460,6 +542,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     check(dict.size()==meta_size,"typemeta extent");
     unsigned iw=xsacol::col_width(k-1);
     uint8_t* idbytes=tape_map.data()+xsacol::HEADER;
+    // Ascending order is load-bearing in place: slot j's packed bytes lie at
+    // or below its eight-byte word, so only already-read words may be covered.
     for(U j=0;j<m;++j){U v=tape[j];xsacol::store(idbytes+j*U(iw),v,iw);}
     tape_map.close();ids.resize(xsacol::HEADER+m*U(iw));
     {
@@ -484,17 +568,20 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     std::fprintf(stderr,"%s=%" PRIu64 " count_passes=1 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
         " owned_offsets=%" PRIu64 " naming=msd_radix record_bytes=%" PRIu64 " target_records=%" PRIu64
         " max_residual=%" PRIu64 " external_merge_passes=0 scan_s=%.6f root_s=%.6f radix_s=%.6f gather_s=%.6f name_s=%.6f"
-        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 " scratch_over=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,m*sizeof(Occ),target,max_residual,scan_s,root_s,radix_s,gather_s,name_s,scratch.peak,scratch.live,scratch.over);
+        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 " scratch_over=%" PRIu64 " workers=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,m*sizeof(Occ),target,max_residual,scan_s,root_s,radix_s,gather_s,name_s,scratch.peak,scratch.live,scratch.over,workers);
 }
 } // namespace pfp
 int main(int argc,char** argv) try {
     using namespace pfp;
-    if((argc==4 || argc==5) && std::string_view(argv[1])=="vocab") {
-        materialize_vocab(argv[2],argv[3],argc==5?number(argv[4]):0); return 0;
+    if((argc>=4 && argc<=6) && std::string_view(argv[1])=="vocab") {
+        U grant=argc>=5?number(argv[4]):0;
+        U workers=argc==6?number(argv[5]):1;
+        materialize_vocab(argv[2],argv[3],grant,false,workers); return 0;
     }
-    if(argc==5 && std::string_view(argv[1])=="vocab-buckets") {
+    if((argc==5 || argc==6) && std::string_view(argv[1])=="vocab-buckets") {
         U memory=number(argv[4]); check(memory,"missing bucket vocab workspace");
-        materialize_vocab(argv[2],argv[3],memory,true); return 0;
+        U workers=argc==6?number(argv[5]):1;
+        materialize_vocab(argv[2],argv[3],memory,true,workers); return 0;
     }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
     bool split=argc==7 && std::string_view(argv[1])=="--naming=hash-split";
