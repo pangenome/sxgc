@@ -412,3 +412,13 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   half slab => ~50% evictions/~3.13TB flush+reload per wave; lift64m unfinished
   wave1. Explicit PIDs killed, out empty, no production edits, no output/pin
   claim; clean identity bin789290dd/bundle4536153a. Fix lane W68 launched.
+
+- **W67 complete (`eaf0232d`, merged `be834b5e`)** — Architecture B current-main
+  confirmation and xsa-native token-field experiment: fresh build binary
+  7fd3595b from main0f7ce42a (xsa/src unchanged from47dc4785); A3 20/20+5/5
+  refusals, A10 81/81+3/3 refusals fresh; no mutation22 paths; no code gaps;
+  versioned next-token schema `sxgc-arch-b-token-view-next-token-schema-v1`;
+  JSONL batch startup-once/fail-closed; 16-depth A10 experiment exact; exact
+  budget refusals named; design_confirmation_w67.json file0528ce59/canonical
+  5309dfd2, md1e7d2019; Emender STATUS_ACCEPTANCE e18781a0/52a5fdc0 read-only
+  bound. Confirmation hash DM'd to Emender for final binding; no expanded scope.
