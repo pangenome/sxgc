@@ -1,0 +1,36 @@
+# All commands from the worktree base 17d37a83 (compact-parse-w60).
+cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml
+
+# 100 MB full exact pin (fresh scratch; taskset -c 0-23; host load recorded)
+xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  -T <fresh>/scratch -o <fresh>/index -m 1G -j 8 -v
+
+# 1 GB full exact pin (fresh scratch; taskset -c 0-23)
+xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+  -T <fresh>/scratch -o <fresh>/index -m 8G -j 8 -v
+
+# 10 GB compact columns + exact plan-only parity (taskset 0-31)
+pfp_parse /mnt/nvme2n1/erikg/TAPEREADER/sandbox/packed-10g-l2-b1-t4-r1-GWrxev/in/corpus <cols> 8 51539607552 51539607552
+stream_rank inverse <cols>/parse.u64 <cols>/inverse 8 51539607552
+pfp_parse vocab <raw10g> <cols> 51539607552
+xsa build --pfp <raw10g> --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+  --range-native-internal <cols> --range-native-work <work> --range-native-fragments \
+  --range-native-groups 64 --range-native-workers 32 --range-native-expand-lanes 32 \
+  --range-native-target 50000000 --range-native-grant 4294967296 --range-native-cap 4294967296 \
+  --range-native-plan --range-native-quiet
+
+# Fixture/qualification tests (release bundle stages from /tmp/w60bin)
+python3 -B xsa/tests/pfp_parse.py /tmp/w60bin/pfp_parse /tmp/w60bin/stream_rank
+python3 -B xsa/tests/pfp_lift.py /tmp/w60bin
+python3 -B xsa/tests/pfp_hash_split.py /tmp/w60bin/pfp_parse
+python3 -B xsa/tests/pfp_vocab_buckets.py /tmp/w60bin/pfp_parse
+python3 -B xsa/tests/pfp_rows.py /tmp/w60bin
+python3 -B xsa/tests/pfp_row_funnel.py /tmp/w60bin
+python3 -B xsa/tests/raw_rank_view64_scatter.py
+python3 -B xsa/tests/pfp_direct_summary_seam.py /tmp/w60bin
+python3 -B xsa/tests/build_pfp.py xsa/target/release/xsa
+python3 -B xsa/tests/build_pfp_resume.py xsa/target/release/xsa
+python3 -B xsa/tests/default_fast_stack_guard.py
+python3 -B xsa/runtime/rolling/raw_rank_view64_test.py /tmp/w60bin/pfp_rows

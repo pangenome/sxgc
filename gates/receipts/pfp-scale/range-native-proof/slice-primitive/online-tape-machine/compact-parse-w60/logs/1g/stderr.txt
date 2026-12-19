@@ -1,0 +1,206 @@
+XSA_IDENTITY version=0.1.0 git=17d37a8301d8c5a145f92fda62c759a7bde440e4-dirty source_sha256=1c2b08916725a9bed4f34e64c2cf4f2634778e6f0facaa7ba7d7ad3773a61410 bundle=039390752aae90c35af07f43ae5fa8fc458b0687f94b1b3833b5ee3f621b892c features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+BUILD_ROUTE name=range-fragment reason=default
+PFP_SCRATCH free=5243189686272 used=0 projected=2000001330 path=/mnt/nvme2n1/erikg/w60-1g-final-1797705942/scratch/.xsa-pfp-88afe00515761d2a
+PFP_GRANT stage=parse bytes=8589934592 source=-m discovered=0
+PFP_GATHER pages_touched=243991 page_faults_maj=54325 text_accesses=243991 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=4294028896 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999386265 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=1982615552 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=496626 max_residual=32183 external_merge_passes=0 scan_s=4.227134 root_s=0.627444 radix_s=0.669459 gather_s=1.053530 name_s=1.058978 scratch_peak=1779907568 scratch_final=456967656 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=47.055329 pipeline_elapsed_s=8.065736 cores=5.834 peak_rss_kib=2785356
+build --pfp: parse 8.070s
+PFP_GRANT stage=rank bytes=8589934592 source=-m discovered=0
+PFP_GATHER pages_touched=16643 page_faults_maj=63 text_accesses=16643 corpus_sweeps=3 tied_keys=11804 tied_occurrences=35359 tail_bytes=10106096 tail_budget=4294028896 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=35359 gathered_bytes=68169728 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=65507328 corpus_bytes=254272208 amplification=0.000
+PFP_ID_PARSE symbols=31784026 count_passes=1 trigger_scans=1 occurrences=1023982 words=1018343 owned_offsets=31691760 naming=msd_radix record_bytes=40959280 target_records=16000 max_residual=422 external_merge_passes=0 scan_s=0.156380 root_s=0.011377 radix_s=0.022453 gather_s=0.004969 name_s=0.009158 scratch_peak=57343096 scratch_final=16338768 scratch_over=0
+build --pfp: parse P1 0.835s
+PFP_CENSUS level=1 lower=31784026 upper=1023982 words=1018343 owned=31691760 direct_bytes=1292332560 lift_scratch=650543160 free=1545169695 descend=0
+PFP_LEAF level=1 symbols=31784026 alphabet=25336659 array_bound=1292332560
+HEAD rows=31784026 tiles=256 distinct=25336659 max_group=32183 unresolved=7922266 radix_passes=4 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=2651104 max_group=31628
+REFINE depth=4 unresolved=1123043 max_group=30571
+REFINE depth=8 unresolved=683794 max_group=28506
+REFINE depth=16 unresolved=409304 max_group=24707
+REFINE depth=32 unresolved=244604 max_group=17448
+REFINE depth=64 unresolved=146441 max_group=4733
+REFINE depth=128 unresolved=88515 max_group=932
+REFINE depth=256 unresolved=52363 max_group=387
+REFINE depth=512 unresolved=27972 max_group=350
+REFINE depth=1024 unresolved=12271 max_group=277
+REFINE depth=2048 unresolved=3739 max_group=131
+REFINE depth=4096 unresolved=0 max_group=0
+build --pfp: rank P1 1.659s
+PFP_GRANT stage=vocab bytes=8589934592 source=-m discovered=0
+PFP_GRANT stage=vocab bytes=8589934592 source=-m discovered=0
+XSA_SHAPE site=vocab choice=resident footprint=1546259161 grant=8589934592 reason=footprint_fits_grant margin=536870912 sequential_footprint=2154338905 request_bytes=608079816 tagged_payload_min=1546259089
+PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=243730 source_bytes=998317209
+build --pfp: vocab 14.794s
+PFP_VOCAB k=25336659 bytes=1343565825 sha=12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815
+PFP_GRANT stage=emit bytes=8589934592 source=-m discovered=0
+RANGE_FRAG_PLAN path=/mnt/nvme2n1/erikg/w60-1g-final-1797705942/scratch/.xsa-pfp-88afe00515761d2a/range-fragment-work/range-fragment/range-plan.txt sha256=f29fb1ddcffd54ae37014db9c624e62e7fdf778a139a629a5b3534c81d19125a
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=410.630428 helper_exit_s=413.182162 helper_exit_wait_s=0.451489
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/142
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/142
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/142
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/142
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/142
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/142
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/142
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/142
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/142
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/142
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/142
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/142
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/142
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/142
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/142
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/142
+RANGE_FRAG_RANGE_RECORDED range=16 completed=17/142
+RANGE_FRAG_RANGE_RECORDED range=17 completed=18/142
+RANGE_FRAG_RANGE_RECORDED range=18 completed=19/142
+RANGE_FRAG_RANGE_RECORDED range=19 completed=20/142
+RANGE_FRAG_RANGE_RECORDED range=20 completed=21/142
+RANGE_FRAG_RANGE_RECORDED range=21 completed=22/142
+RANGE_FRAG_RANGE_RECORDED range=22 completed=23/142
+RANGE_FRAG_RANGE_RECORDED range=23 completed=24/142
+RANGE_FRAG_RANGE_RECORDED range=24 completed=25/142
+RANGE_FRAG_RANGE_RECORDED range=25 completed=26/142
+RANGE_FRAG_RANGE_RECORDED range=26 completed=27/142
+RANGE_FRAG_RANGE_RECORDED range=27 completed=28/142
+RANGE_FRAG_RANGE_RECORDED range=28 completed=29/142
+RANGE_FRAG_RANGE_RECORDED range=29 completed=30/142
+RANGE_FRAG_RANGE_RECORDED range=30 completed=31/142
+RANGE_FRAG_RANGE_RECORDED range=31 completed=32/142
+RANGE_FRAG_RANGE_RECORDED range=32 completed=33/142
+RANGE_FRAG_RANGE_RECORDED range=33 completed=34/142
+RANGE_FRAG_RANGE_RECORDED range=34 completed=35/142
+RANGE_FRAG_RANGE_RECORDED range=35 completed=36/142
+RANGE_FRAG_RANGE_RECORDED range=36 completed=37/142
+RANGE_FRAG_RANGE_RECORDED range=37 completed=38/142
+RANGE_FRAG_RANGE_RECORDED range=38 completed=39/142
+RANGE_FRAG_RANGE_RECORDED range=39 completed=40/142
+RANGE_FRAG_RANGE_RECORDED range=40 completed=41/142
+RANGE_FRAG_RANGE_RECORDED range=41 completed=42/142
+RANGE_FRAG_RANGE_RECORDED range=42 completed=43/142
+RANGE_FRAG_RANGE_RECORDED range=43 completed=44/142
+RANGE_FRAG_RANGE_RECORDED range=44 completed=45/142
+RANGE_FRAG_RANGE_RECORDED range=45 completed=46/142
+RANGE_FRAG_RANGE_RECORDED range=46 completed=47/142
+RANGE_FRAG_RANGE_RECORDED range=47 completed=48/142
+RANGE_FRAG_RANGE_RECORDED range=48 completed=49/142
+RANGE_FRAG_RANGE_RECORDED range=49 completed=50/142
+RANGE_FRAG_RANGE_RECORDED range=50 completed=51/142
+RANGE_FRAG_RANGE_RECORDED range=51 completed=52/142
+RANGE_FRAG_RANGE_RECORDED range=52 completed=53/142
+RANGE_FRAG_RANGE_RECORDED range=53 completed=54/142
+RANGE_FRAG_RANGE_RECORDED range=54 completed=55/142
+RANGE_FRAG_RANGE_RECORDED range=55 completed=56/142
+RANGE_FRAG_RANGE_RECORDED range=56 completed=57/142
+RANGE_FRAG_RANGE_RECORDED range=57 completed=58/142
+RANGE_FRAG_RANGE_RECORDED range=58 completed=59/142
+RANGE_FRAG_RANGE_RECORDED range=59 completed=60/142
+RANGE_FRAG_RANGE_RECORDED range=60 completed=61/142
+RANGE_FRAG_RANGE_RECORDED range=61 completed=62/142
+RANGE_FRAG_RANGE_RECORDED range=62 completed=63/142
+RANGE_FRAG_RANGE_RECORDED range=63 completed=64/142
+RANGE_FRAG_RANGE_RECORDED range=64 completed=65/142
+RANGE_FRAG_RANGE_RECORDED range=65 completed=66/142
+RANGE_FRAG_RANGE_RECORDED range=66 completed=67/142
+RANGE_FRAG_RANGE_RECORDED range=67 completed=68/142
+RANGE_FRAG_RANGE_RECORDED range=68 completed=69/142
+RANGE_FRAG_RANGE_RECORDED range=69 completed=70/142
+RANGE_FRAG_RANGE_RECORDED range=70 completed=71/142
+RANGE_FRAG_RANGE_RECORDED range=71 completed=72/142
+RANGE_FRAG_RANGE_RECORDED range=72 completed=73/142
+RANGE_FRAG_RANGE_RECORDED range=73 completed=74/142
+RANGE_FRAG_RANGE_RECORDED range=74 completed=75/142
+RANGE_FRAG_RANGE_RECORDED range=75 completed=76/142
+RANGE_FRAG_RANGE_RECORDED range=76 completed=77/142
+RANGE_FRAG_RANGE_RECORDED range=77 completed=78/142
+RANGE_FRAG_RANGE_RECORDED range=78 completed=79/142
+RANGE_FRAG_RANGE_RECORDED range=79 completed=80/142
+RANGE_FRAG_RANGE_RECORDED range=80 completed=81/142
+RANGE_FRAG_RANGE_RECORDED range=81 completed=82/142
+RANGE_FRAG_RANGE_RECORDED range=82 completed=83/142
+RANGE_FRAG_RANGE_RECORDED range=83 completed=84/142
+RANGE_FRAG_RANGE_RECORDED range=84 completed=85/142
+RANGE_FRAG_RANGE_RECORDED range=85 completed=86/142
+RANGE_FRAG_RANGE_RECORDED range=86 completed=87/142
+RANGE_FRAG_RANGE_RECORDED range=87 completed=88/142
+RANGE_FRAG_RANGE_RECORDED range=88 completed=89/142
+RANGE_FRAG_RANGE_RECORDED range=89 completed=90/142
+RANGE_FRAG_RANGE_RECORDED range=90 completed=91/142
+RANGE_FRAG_RANGE_RECORDED range=91 completed=92/142
+RANGE_FRAG_RANGE_RECORDED range=92 completed=93/142
+RANGE_FRAG_RANGE_RECORDED range=93 completed=94/142
+RANGE_FRAG_RANGE_RECORDED range=94 completed=95/142
+RANGE_FRAG_RANGE_RECORDED range=95 completed=96/142
+RANGE_FRAG_RANGE_RECORDED range=96 completed=97/142
+RANGE_FRAG_RANGE_RECORDED range=97 completed=98/142
+RANGE_FRAG_RANGE_RECORDED range=98 completed=99/142
+RANGE_FRAG_RANGE_RECORDED range=99 completed=100/142
+RANGE_FRAG_RANGE_RECORDED range=100 completed=101/142
+RANGE_FRAG_RANGE_RECORDED range=101 completed=102/142
+RANGE_FRAG_RANGE_RECORDED range=102 completed=103/142
+RANGE_FRAG_RANGE_RECORDED range=103 completed=104/142
+RANGE_FRAG_RANGE_RECORDED range=104 completed=105/142
+RANGE_FRAG_RANGE_RECORDED range=105 completed=106/142
+RANGE_FRAG_RANGE_RECORDED range=106 completed=107/142
+RANGE_FRAG_RANGE_RECORDED range=107 completed=108/142
+RANGE_FRAG_RANGE_RECORDED range=108 completed=109/142
+RANGE_FRAG_RANGE_RECORDED range=109 completed=110/142
+RANGE_FRAG_RANGE_RECORDED range=110 completed=111/142
+RANGE_FRAG_RANGE_RECORDED range=111 completed=112/142
+RANGE_FRAG_RANGE_RECORDED range=112 completed=113/142
+RANGE_FRAG_RANGE_RECORDED range=113 completed=114/142
+RANGE_FRAG_RANGE_RECORDED range=114 completed=115/142
+RANGE_FRAG_RANGE_RECORDED range=115 completed=116/142
+RANGE_FRAG_RANGE_RECORDED range=116 completed=117/142
+RANGE_FRAG_RANGE_RECORDED range=117 completed=118/142
+RANGE_FRAG_RANGE_RECORDED range=118 completed=119/142
+RANGE_FRAG_RANGE_RECORDED range=119 completed=120/142
+RANGE_FRAG_RANGE_RECORDED range=120 completed=121/142
+RANGE_FRAG_RANGE_RECORDED range=121 completed=122/142
+RANGE_FRAG_RANGE_RECORDED range=122 completed=123/142
+RANGE_FRAG_RANGE_RECORDED range=123 completed=124/142
+RANGE_FRAG_RANGE_RECORDED range=124 completed=125/142
+RANGE_FRAG_RANGE_RECORDED range=125 completed=126/142
+RANGE_FRAG_RANGE_RECORDED range=126 completed=127/142
+RANGE_FRAG_RANGE_RECORDED range=127 completed=128/142
+RANGE_FRAG_RANGE_RECORDED range=128 completed=129/142
+RANGE_FRAG_RANGE_RECORDED range=129 completed=130/142
+RANGE_FRAG_RANGE_RECORDED range=130 completed=131/142
+RANGE_FRAG_RANGE_RECORDED range=131 completed=132/142
+RANGE_FRAG_RANGE_RECORDED range=132 completed=133/142
+RANGE_FRAG_RANGE_RECORDED range=133 completed=134/142
+RANGE_FRAG_RANGE_RECORDED range=134 completed=135/142
+RANGE_FRAG_RANGE_RECORDED range=135 completed=136/142
+RANGE_FRAG_RANGE_RECORDED range=136 completed=137/142
+RANGE_FRAG_RANGE_RECORDED range=137 completed=138/142
+RANGE_FRAG_RANGE_RECORDED range=138 completed=139/142
+RANGE_FRAG_RANGE_RECORDED range=139 completed=140/142
+RANGE_FRAG_RANGE_RECORDED range=140 completed=141/142
+RANGE_FRAG_RANGE_RECORDED range=141 completed=142/142
+RANGE_FRAG_ASSEMBLE_HASH bytes=846903896 assemble_wall_s=16.102036 hash_wall_s=0.554495
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=410.630428 helper_exit_s=413.182162 helper_exit_wait_s=0.451489 group_hash_wall_s=0.142598 group_commit_wall_s=0.003152 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=5 group_hash_files=568 group_hash_bytes=1329285697 journal_writes=10 journal_bytes=662044 journal_json_writes=5 journal_json_bytes=481764 group_log_writes=5 group_log_bytes=180280 fold_wall_s=6.584933 assemble_wall_s=16.102036 hash_wall_s=0.554495 post_helper_tail_s=23.454357 total_wall_s=436.636519
+BUILD_DONE container=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b path=/mnt/nvme2n1/erikg/w60-1g-final-1797705942/index
+build --pfp: /mnt/nvme2n1/erikg/w60-1g-final-1797705942/index (846903896 bytes); raw-to-prepared 28.866s
+	Command being timed: "taskset -c 0-23 /home/erikg/worktrees/sxgc/pi-worktree-53b3a63b-ded2-4a20-b202-3a04e2ebe22a-s0-0/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme2n1/erikg/w60-1g-final-1797705942/scratch -o /mnt/nvme2n1/erikg/w60-1g-final-1797705942/index -m 8G -j 8 -v"
+	User time (seconds): 2757.49
+	System time (seconds): 75.32
+	Percent of CPU this job got: 606%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:46.88
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8894228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 185705
+	Minor (reclaiming a frame) page faults: 9092890
+	Voluntary context switches: 1436361
+	Involuntary context switches: 155018
+	Swaps: 0
+	File system inputs: 2202824
+	File system outputs: 22675008
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -118,6 +118,50 @@ Expected reference(const Fixture& fx, const std::vector<U>& off) {
     return e;
 }
 
+std::vector<uint8_t> pack_ids_for(const Fixture& fx) {
+    const U m = fx.parse.size(), k = fx.k;
+    const unsigned w = xsacol::col_width(k - 1);
+    std::vector<uint8_t> out(xsacol::HEADER + m * U(w), 0);
+    xsacol::ids_header(out.data(), m, k, w);
+    for (U i = 0; i < m; ++i) {
+        check(fx.parse[i] < (w == 8 ? UINT64_MAX : (U(1) << (8 * w))), "fixture id width");
+        xsacol::store(out.data() + xsacol::HEADER + i * U(w), fx.parse[i], w);
+    }
+    return out;
+}
+
+std::vector<uint8_t> pack_typemeta_for(const Fixture& fx) {
+    const U k = fx.k, m = fx.m(), n = fx.n();
+    const unsigned fw = xsacol::col_width(m), sw = xsacol::col_width(n);
+    U terminal = UINT64_MAX;
+    std::vector<U> stride(k), freq(k);
+    for (U id = 0; id < k; ++id) {
+        U p = fx.refs[3 * id], width = fx.refs[3 * id + 1];
+        stride[id] = width; freq[id] = fx.refs[3 * id + 2];
+        if (width == n - p) {
+            check(terminal == UINT64_MAX, "fixture duplicate terminal");
+            terminal = id;
+        }
+    }
+    if (terminal == UINT64_MAX) terminal = k - 1; // corrupt incomplete-tape fixture
+    std::vector<uint8_t> out(xsacol::type_size(k, fw, sw), 0);
+    xsacol::type_header(out.data(), k, m, n, terminal, fw, sw);
+    for (U id = 0; id < k; ++id) {
+        xsacol::store(out.data() + xsacol::HEADER + id * fw, freq[id], fw);
+        xsacol::store(out.data() + xsacol::type_stride_offset(k, fw) + id * sw, stride[id], sw);
+    }
+    return out;
+}
+
+std::vector<uint8_t> pack_inv_for(const Fixture& fx) {
+    const U m = fx.m();
+    const unsigned w = xsacol::col_width(m);
+    std::vector<uint8_t> out(xsacol::HEADER + m * U(w), 0);
+    xsacol::inv_header(out.data(), m, w);
+    for (U i = 0; i < m; ++i) xsacol::store(out.data() + xsacol::HEADER + i * U(w), fx.inverse[i], w);
+    return out;
+}
+
 int write_file(const std::string& path, const void* data, size_t bytes) {
     int fd = ::open(path.c_str(), O_CREAT | O_TRUNC | O_RDWR | O_CLOEXEC, 0600);
     check(fd >= 0, path.c_str());
@@ -140,9 +184,12 @@ void run_view(const Fixture& fx, const Expected& exp, int workers, const char* d
     std::string ids_path = base + "/scatter-" + tag + "-parse.u64";
     std::string refs_path = base + "/scatter-" + tag + "-phrases.ref";
     std::string inv_path = base + "/scatter-" + tag + "-inverse";
-    int ids = write_file(ids_path, fx.parse.data(), 8 * fx.parse.size());
-    int refs = write_file(refs_path, fx.refs.data(), 8 * fx.refs.size());
-    int inv = write_file(inv_path, fx.inverse.data(), 8 * fx.inverse.size());
+    auto ids_b = pack_ids_for(fx);
+    auto refs_b = pack_typemeta_for(fx);
+    auto inv_b = pack_inv_for(fx);
+    int ids = write_file(ids_path, ids_b.data(), ids_b.size());
+    int refs = write_file(refs_path, refs_b.data(), refs_b.size());
+    int inv = write_file(inv_path, inv_b.data(), inv_b.size());
     // The fds remain valid after unlink; no fixture name can survive a refusal.
     ::unlink(ids_path.c_str());
     ::unlink(refs_path.c_str());
@@ -375,9 +422,12 @@ int main(int ac, char** av) {
             std::string ids_path = "/tmp/scatter-" + tag + "-parse.u64";
             std::string refs_path = "/tmp/scatter-" + tag + "-phrases.ref";
             std::string inv_path = "/tmp/scatter-" + tag + "-inverse";
-            int ids_fd = write_file(ids_path, fx.parse.data(), 8 * fx.parse.size());
-            int refs_fd = write_file(refs_path, fx.refs.data(), 8 * fx.refs.size());
-            int inv_fd = write_file(inv_path, fx.inverse.data(), 8 * fx.inverse.size());
+            auto ids_b = pack_ids_for(fx);
+            auto refs_b = pack_typemeta_for(fx);
+            auto inv_b = pack_inv_for(fx);
+            int ids_fd = write_file(ids_path, ids_b.data(), ids_b.size());
+            int refs_fd = write_file(refs_path, refs_b.data(), refs_b.size());
+            int inv_fd = write_file(inv_path, inv_b.data(), inv_b.size());
             ::unlink(ids_path.c_str());
             ::unlink(refs_path.c_str());
             ::unlink(inv_path.c_str());

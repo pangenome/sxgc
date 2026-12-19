@@ -499,11 +499,25 @@ struct Engine {
         }
         File raw(raw_path.c_str());
         n = raw.size();
-        File refs(cols + "/phrases.ref"), parse(cols + "/parse.u64"), inverse(cols + "/inverse");
-        U rb = refs.size(), pb = parse.size(), k = rb / sizeof(Phrase), m_ = pb / 8;
+        File refs(cols + "/typemeta"), parse(cols + "/parse.u64"), inverse(cols + "/inverse");
+        uint8_t pth[xsacol::HEADER], mth[xsacol::HEADER], ith[xsacol::HEADER];
+        pfp::check(xsacol::pread_all(parse.fd, 0, pth, xsacol::HEADER), "read parse header");
+        U m_ = 0, k = 0; unsigned pw = 0;
+        pfp::check(xsacol::parse_ids_header(pth, m_, k, pw),
+                   "PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+        pfp::check(xsacol::pread_all(refs.fd, 0, mth, xsacol::HEADER), "read typemeta header");
+        U tk = 0, tm = 0, tn = 0, tterm = 0; unsigned fw = 0, sw = 0;
+        pfp::check(xsacol::parse_type_header(mth, tk, tm, tn, tterm, fw, sw),
+                   "PFP typemeta format: expected XSCTYP01 packed header (legacy phrases.ref refused)");
+        pfp::check(xsacol::pread_all(inverse.fd, 0, ith, xsacol::HEADER), "read inverse header");
+        U im = 0; unsigned iw = 0;
+        pfp::check(xsacol::parse_inv_header(ith, im, iw),
+                   "PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)");
         m = m_;
-        pfp::check(n && n < (U(1) << 43) && pb == 8 * m && rb == sizeof(Phrase) * k &&
-                   k && k <= m && m <= n && inverse.size() == pb, "PFP column extent");
+        pfp::check(n && n < (U(1) << 43) && tk == k && tm == m && tn == n && tterm < k && im == m &&
+                   k && k <= m && m <= n && parse.size() == xsacol::HEADER + m * U(pw) &&
+                   refs.size() == xsacol::type_size(k, fw, sw) &&
+                   inverse.size() == xsacol::HEADER + im * U(iw), "PFP column extent");
         raw.close();
         File vocab(cols + "/vocab");
         types = std::make_unique<rawview::Mem>();
@@ -1001,7 +1015,7 @@ static void cmd_plan(const std::string& raw, const std::string& cols, U workers,
     p.h.slots = e.emit->slots;
     p.h.raw_bytes = e.n;
     p.h.parse_bytes = file_size(cols + "/parse.u64");
-    p.h.refs_bytes = file_size(cols + "/phrases.ref");
+    p.h.refs_bytes = file_size(cols + "/typemeta");
     p.h.vocab_bytes = file_size(cols + "/vocab");
     p.h.inverse_bytes = file_size(cols + "/inverse");
     p.h.workers = workers; p.h.grant = grant; p.h.cap = cap;
@@ -1246,7 +1260,7 @@ static void cmd_wire(const std::string& raw, const std::string& cols, U workers,
     Plan p = load_plan(plan_path);
     pfp::check(g < p.groups.size(), "wire group index");
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -1318,7 +1332,7 @@ static void cmd_exec(const std::string& raw, const std::string& cols, U workers,
     Plan p = load_plan(plan_path);
     pfp::check(g < p.groups.size(), "exec group index");
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -1383,7 +1397,7 @@ static void cmd_wire_all(const std::string& raw, const std::string& cols, U work
     pfp::check(out_glob.find('%') != std::string::npos,
                "wire-all output needs a %d scan index");
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -1418,7 +1432,7 @@ static void cmd_exec_all(const std::string& raw, const std::string& cols, U work
                          U grant, U cap, const std::string& plan_path) {
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -1638,7 +1652,7 @@ static void cmd_exec_mux(const std::string& raw, const std::string& cols, U work
     const int control_fd = connect_unix_path(socket_dir + "/control");
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -2263,7 +2277,7 @@ static void cmd_slice_test(const std::string& raw, const std::string& cols, U wo
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -2755,7 +2769,7 @@ static void cmd_slice_census(const std::string& raw, const std::string& cols,
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -3113,7 +3127,7 @@ static void cmd_slice_span_census(const std::string& raw, const std::string& col
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -3242,7 +3256,7 @@ static void cmd_slice_run_census(const std::string& raw, const std::string& cols
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -3479,7 +3493,7 @@ static void cmd_slice_run_counterexample(const std::string& raw, const std::stri
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -3675,7 +3689,7 @@ static void cmd_slice_order_census(const std::string& raw, const std::string& co
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) &&
                p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,
@@ -3871,7 +3885,7 @@ static void cmd_plancheck(const std::string& plan_path, const std::string& raw,
                           bool with_engine) {
     Plan p = load_plan(plan_path);
     pfp::check(p.h.raw_bytes == file_size(raw) && p.h.parse_bytes == file_size(cols + "/parse.u64") &&
-               p.h.refs_bytes == file_size(cols + "/phrases.ref") &&
+               p.h.refs_bytes == file_size(cols + "/typemeta") &&
                p.h.vocab_bytes == file_size(cols + "/vocab") &&
                p.h.inverse_bytes == file_size(cols + "/inverse") &&
                p.h.workers == workers && p.h.grant == grant && p.h.cap == cap,

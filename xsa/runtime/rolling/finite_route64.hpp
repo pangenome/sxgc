@@ -1792,12 +1792,42 @@ struct BasicRoute {
   constexpr bool sparse=requires{ ViewT::sparse_rank_pages; };
   std::vector<RootCounts> counts(team);stripe.resize(team);
   std::vector<U> head_counts(sparse?size_t(team):size_t(0),0),head_base(sparse?size_t(team):size_t(0),0);
+  auto view_heads_census=[&](){
 #pragma omp parallel num_threads(team)
-  {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");auto& s=stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=sparse?0:s.hi-s.lo;
-   auto& c=counts[lane];U hc=0;
-   heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;if(sparse){++hc;s.pages+=1+(owned-1)/PAGE;}else s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
-    offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});
-   if(sparse)head_counts[size_t(lane)]=hc;}
+   {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");auto& s=stripe[lane];s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=sparse?0:s.hi-s.lo;
+    auto& c=counts[lane];U hc=0;
+    heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;if(sparse){++hc;s.pages+=1+(owned-1)/PAGE;}else s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
+     offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});
+    if(sparse)head_counts[size_t(lane)]=hc;}
+  };
+  bool dictionary_census_used=false;
+  if constexpr (requires(const ViewT& vv){ vv.dictionary_available(); }) {
+   if (!sparse && v.dictionary_available()) {
+    dictionary_census_used=true;
+    const U types=v.dictionary_types();
+    std::vector<U> type_begin(static_cast<size_t>(team)+1); std::vector<U> rank_begin(static_cast<size_t>(team),0);
+    U acc=0,id=0;
+    for(int lane=0;lane<team;++lane){
+     type_begin[U(lane)]=id;rank_begin[U(lane)]=acc+1;
+     U hi=rawview::cut(m,lane+1,team);
+     while(id<types && acc<hi){U p,len,owned,freq;v.dictionary_word(id,p,len,owned,freq);acc+=freq;++id;}
+    }
+    type_begin[U(team)]=id;
+    need(acc==m && id==types,"dictionary root census frequency coverage");
+#pragma omp parallel num_threads(team)
+    {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");
+     auto& s=stripe[lane];auto& c=counts[lane];
+     s.lo=rawview::cut(m,lane,team);s.hi=rawview::cut(m,lane+1,team);s.pages=s.hi-s.lo;
+     for(U t=type_begin[U(lane)];t<type_begin[U(lane)+1];++t){
+      U p,len,owned,freq;v.dictionary_word(t,p,len,owned,freq);
+      need(owned && freq,"empty dictionary word");
+      s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
+      const auto* ptr=text+p;
+      for(U o=0;o<owned;++o){++s.counted;auto key=prefix_ordinal(ptr,len,o);auto& z=c.add(key);++z.d;z.rows+=freq;}
+     }
+    }
+   } else view_heads_census();
+  } else view_heads_census();
   {U mn=UINT64_MAX,mx=0;for(int lane=0;lane<team;++lane){const U z=stripe[lane].counted;mn=std::min(mn,z);mx=std::max(mx,z);}root_counted_lane_min=mn;root_counted_lane_max=mx;}
   double tc=omp_get_wtime();U page_count=0,total_heads=0;
   for(int lane=0;lane<team;++lane){auto& s=stripe[lane];s.base=page_count;page_count=narrow(Big(page_count)+s.pages);
@@ -1949,8 +1979,8 @@ struct BasicRoute {
 #endif
    bands.size();
   if(disjoint && census.peak_wire>disjoint->posting_cap)std::fprintf(stderr,"PFP_POSTING_NOTE peak=%" PRIu64 " posting_cap=%" PRIu64 "\n",census.peak_wire,disjoint->posting_cap);
-  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=rank_view_heads root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes max_depth_used=%u multiword_buckets=%" PRIu64 " target=%" PRIu64 "\n",
-   census.width,census.buckets,range_count,census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);
+  std::fprintf(stderr,"PFP_RADIX w=%u buckets=%" PRIu64 " ranges=%zu max_bucket=%" PRIu64 " depth_passes=%u grant=%" PRIu64 " dictionary=%" PRIu64 " census_bytes=%" PRIu64 " census_s=%.6f refined_offsets=%" PRIu64 " census_posting_bytes=%" PRIu64 " posting_extent=%" PRIu64 " posting_peak=%" PRIu64 " source=%s root_offsets=%" PRIu64 " root_census_s=%.6f census_unit=logical_key_bytes max_depth_used=%u multiword_buckets=%" PRIu64 " target=%" PRIu64 "\n",
+   census.width,census.buckets,range_count,census.max_bucket,census.width-1,arrays,v.stats.groups,census.bytes,census.seconds,census.visits,census.posting_read,wire,census.peak_wire,dictionary_census_used?"dictionary_typemeta":"rank_view_heads",v.stats.owned,census.root_s,census.width,census.multiword_buckets,target);
   const double decode_s = census.seconds > census.root_s ? census.seconds - census.root_s : 0;
   root_census_s=census.root_s;root_plan_s=census.root_plan_s;root_encode_s=census.root_encode_s;
   refine_s=census.refine_s;refine_decode_s=decode_s;refine_encode_s=census.encode_seconds;refine_space_s=census.space_seconds;

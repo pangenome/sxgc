@@ -1,0 +1,61 @@
+{
+  "format": "xsa-range-fragment-v4",
+  "group_log": {
+    "format": "xsa-range-fragment-group-log-v1",
+    "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/planwork/range-fragment/groups.ndjson"
+  },
+  "identity": {
+    "cap": 4294967296,
+    "columns": {
+      "histogram": {
+        "bytes": 2048,
+        "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols/histogram",
+        "sha256": "49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387"
+      },
+      "inverse": {
+        "bytes": 1272658016,
+        "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols/inverse",
+        "sha256": "861d6002eb8e7040e2da5ee8912933b66e75c3e49fba6b75b8dffe3285fc6e00"
+      },
+      "parse.u64": {
+        "bytes": 1272658016,
+        "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols/parse.u64",
+        "sha256": "99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121"
+      },
+      "typemeta": {
+        "bytes": 2110254571,
+        "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols/typemeta",
+        "sha256": "17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac"
+      },
+      "vocab": {
+        "bytes": 12880853680,
+        "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols/vocab",
+        "sha256": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+      }
+    },
+    "grant": 4294967296,
+    "groups": 64,
+    "lanes": 32,
+    "map_seps": {
+      "bytes": 66494092,
+      "path": "/mnt/nvme2n1/erikg/pilemap100/seps.bin",
+      "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+    },
+    "raw": {
+      "bytes": 10000000000,
+      "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/packed-10g-l2-b1-t4-r1-GWrxev/in/corpus",
+      "sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d"
+    },
+    "target": 50000000,
+    "workers": 32
+  },
+  "plan": {
+    "bytes": 5926,
+    "path": "/mnt/nvme2n1/erikg/w60-10g-plan-1797706433/planwork/range-fragment/range-plan.txt",
+    "sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e"
+  },
+  "ranges": 64,
+  "state": "plan",
+  "tail_contract": "xsa-range-tail-v2",
+  "writer_mode": "chi-only"
+}

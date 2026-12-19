@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from pfp_parse import run, trigger
+from pfp_parse import run, trigger, unpack_ids, unpack_type
 
 
 def same(a, b, names):
@@ -32,7 +32,7 @@ def main(front):
             left.mkdir(); right.mkdir()
             run([front, raw, left, 1, 8 << 20, 64 << 20])
             run([front, '--naming=hash-split', raw, right, 1, 8 << 20, 64 << 20])
-            same(left, right, ['parse.u64', 'phrases.ref', 'histogram'])
+            same(left, right, ['parse.u64', 'typemeta', 'histogram'])
         shipped, split, forced = [d / name for name in ('shipped', 'split', 'forced')]
         for out in (shipped, split, forced):
             out.mkdir()
@@ -49,15 +49,15 @@ def main(front):
         assert b'naming=hash-split' in log and b'merge_comparisons=0 ' in log
         for out in (shipped, split):
             run([front, 'vocab', raw, out])
-        same(shipped, split, ['parse.u64', 'phrases.ref', 'histogram', 'vocab'])
+        same(shipped, split, ['parse.u64', 'typemeta', 'histogram', 'vocab'])
 
-        refs = list(struct.iter_unpack('<QQQ', (shipped/'phrases.ref').read_bytes()))
-        ids = array('Q'); ids.frombytes((shipped/'parse.u64').read_bytes())
+        _, _, _, _, strides, _ = unpack_type((shipped/'typemeta').read_bytes())
+        ids = unpack_ids((shipped/'parse.u64').read_bytes())
         ends = array('Q'); pos = 0
         for i in ids:
-            pos += refs[i][1]; ends.append(pos)
+            pos += strides[i]; ends.append(pos)
         assert pos == raw.stat().st_size and len(ends) > 65536
-        assert any(a[0] > b[0] for a, b in zip(refs, refs[1:]))
+        assert any(a != b for a, b in zip(strides, strides[1:]))
         cuts = d/'ends'; cuts.write_bytes(ends.tobytes())
         exe = d/'forced-naming'
         subprocess.run(['c++', '-O2', '-std=c++20', '-fopenmp', Path(__file__).with_name('pfp_hash_split_forced.cpp'), '-o', exe], check=True)
@@ -66,7 +66,7 @@ def main(front):
             assert int(re.search(key.encode() + rb'=(\d+)', log)[1]) > 0, log
         for key in ('dfs_read', 'dfs_written'):
             assert int(re.search(key.encode() + rb'=(\d+)', log)[1]) > 16 * len(ends), log
-        same(shipped, forced, ['parse.u64', 'phrases.ref'])
+        same(shipped, forced, ['parse.u64', 'typemeta'])
         for line in log.decode().splitlines():
             if line.startswith(('PFP_HASH_SORT ', 'PFP_HASH_SPLIT ')):
                 print('forced:', line)

@@ -3,6 +3,7 @@
 //! the two metadata members. The stages are the bundled binaries; nothing in
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
 pub mod census;
+mod columns;
 mod forward;
 mod m20;
 mod typed;
@@ -1463,7 +1464,9 @@ fn file_len(path: &Path) -> Result<u64, Fail> {
     Ok(fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?.len())
 }
 
-/// One seam: P (LE u64 IDs) -> one-based inverse(P), END rank zero.
+/// One seam: packed P (width(k) IDs) -> packed one-based inverse(P), END rank
+/// zero. Both columns are versioned (XSCIDS01/XSCINV01); legacy u64 columns
+/// refuse by name.
 ///
 /// `free` excludes *all* live ancestor columns. The child directory lives until
 /// the lift is over: references point into P, never into copied text.
@@ -1480,15 +1483,21 @@ fn rank_tape(
     free: u64,
     level: u32,
 ) -> Result<(), Fail> {
+    let tape_h = columns::read_ids(tape).map_err(|e| format!("{}: {e}", tape.display()))?;
     let size = file_len(tape)?;
-    let n = size / 8;
-    if alphabet == 0 || alphabet > n || size != 8 * n {
+    let n = tape_h.m;
+    if alphabet == 0 || alphabet != tape_h.k || alphabet > n || size != columns::ids_size(&tape_h) {
         return Err(Fail::Run("invalid lexical ID tape".into()));
     }
-    if size > free {
-        return Err(Fail::Run(format!("P{level} inverse needs {size} bytes, {free} free")));
+    let out_size = columns::inv_size(n);
+    if out_size > free {
+        return Err(Fail::Run(format!("P{level} inverse needs {out_size} bytes, {free} free")));
     }
-    let params = vec![("id_phrase_order".into(), "whole_u64".into())];
+    let params = vec![
+        ("id_phrase_order".into(), "whole_u64".into()),
+        ("tape_format".into(), "XSCIDS01".into()),
+        ("inverse_format".into(), "XSCINV01".into()),
+    ];
     let ins = [(tape.to_owned(), sha256_file(tape)?)];
     let out = [inverse.to_owned()];
     let leaf = format!("leaf.{level}");
@@ -1517,7 +1526,8 @@ fn rank_tape(
         let dir = inverse.parent().unwrap().join(format!("level-{level}"));
         let q = dir.join("parse.u64");
         let qi = dir.join("inverse");
-        let columns = [q.clone(), dir.join("phrases.ref"), dir.join("census")];
+        let qmeta = dir.join("typemeta");
+        let columns = [q.clone(), qmeta.clone(), dir.join("census")];
         if !journal.adopt(&parse_name, &ins, &columns, &params)? {
             fs::create_dir(&dir).map_err(|e| format!("{}: {e}",dir.display()))?;
             phases.run(&format!("parse P{level}"), &[vec![tool(tools,"pfp_parse"), "ids".into(), path_arg(tape),
@@ -1530,19 +1540,30 @@ fn rank_tape(
         }
         let word = |i: usize| u64::from_le_bytes(census[8 * i..8 * i + 8].try_into().unwrap());
         let (lower, m, k, owned) = (word(0), word(1), word(2), word(3));
-        let child_bytes = 8 * m + 24 * k + 40;
+        let qh = columns::read_ids(&q).map_err(|e| format!("{}: {e}", q.display()))?;
+        let mh = columns::read_type(&qmeta).map_err(|e| format!("{}: {e}", qmeta.display()))?;
+        let q_size = file_len(&q)?;
+        let meta_size = file_len(&qmeta)?;
+        let child_bytes = q_size + meta_size + 40;
+        let child_inv_size = columns::inv_size(m);
         if !(lower == n
             && 0 < k
             && k <= m
             && m <= n
             && k <= owned
             && owned <= n
-            && file_len(&q)? == 8 * m
-            && file_len(&dir.join("phrases.ref"))? == 24 * k)
+            && qh.m == m
+            && qh.k == k
+            && q_size == columns::ids_size(&qh)
+            && mh.k == k
+            && mh.m == m
+            && mh.n == lower
+            && mh.terminal < k
+            && meta_size == columns::type_size(&mh))
         {
             return Err(Fail::Run("bad recursive parse census".into()));
         }
-        let lift_bytes = child_bytes + 8 * m + size + 16 * owned;
+        let lift_bytes = child_bytes + child_inv_size + size + 16 * owned;
         let use_lift = m >= 2 && 2 * m <= n && (!kernel_fits || owned + m < n) && lift_bytes <= free;
         phases.note(&format!(
             "PFP_CENSUS level={level} lower={n} upper={m} words={k} owned={owned} \
@@ -1573,7 +1594,7 @@ fn rank_tape(
                     path_arg(inverse),
                     workers.into(),
                     memory.to_string().into(),
-                    (free - child_bytes - 8 * m).to_string().into(),
+                    (free - child_bytes - child_inv_size).to_string().into(),
                 ]],
             )?;
             journal.append(Receipt::build(&lift,&out,&lift_inputs,params.clone())?)?;
@@ -1697,7 +1718,7 @@ const M1_BLOCK: u64 = 1024;
 
 /// The column spools `parse`, `rank` and `vocab` own: the only files of the scratch that a
 /// re-run of the row producer keeps, because another stage's receipt proves them.
-const PFP_COLUMNS: &[&str] = &["parse.u64", "phrases.ref", "inverse", "histogram", "vocab"];
+const PFP_COLUMNS: &[&str] = &["parse.u64", "typemeta", "inverse", "histogram", "vocab"];
 
 /// The emit stage's mid-stage record: METADATA ONLY, one fsynced line per committed
 /// range boundary (range, rows, seam). The ordered row stream itself is transient -
@@ -3499,14 +3520,14 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     }
     let cols = tmp.join("columns");
     let tape = cols.join("parse.u64");
-    let refs = cols.join("phrases.ref");
+    let typemeta = cols.join("typemeta");
     let hist = cols.join("histogram");
     let inv = cols.join("inverse");
     // The product is built INSIDE the scratch and hard-linked to -o, so a re-run
     // rewrites the bytes the next attempt adopts, never the operator's file.
     let index = tmp.join("index");
     // The columns are this route's resume spools: with this set, the row producer
-    // keeps parse.u64/phrases.ref/inverse instead of unlinking them, so re-running
+    // keeps parse.u64/typemeta/inverse instead of unlinking them, so re-running
     // one stage never has to re-parse the corpus to get its own input back.
     std::env::set_var("XSA_PFP_KEEP_COLUMNS", "1");
 
@@ -3521,6 +3542,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // The finisher records its actual witness backing (including mmap fallback).
     std::env::set_var("XSA_CHECKPOINT_JOURNAL", &journal_at);
     fs::create_dir_all(&cols).map_err(|e| format!("{}: {e}", cols.display()))?;
+    columns::refuse_legacy_columns(&cols)?;
     // THE DATASET LANE'S JOURNAL RECORD: the run's own receipt of the manifest
     // it validated (A1) or materialized (A2) - the manifest's sha as the input,
     // and the values the four pieces agreed on as the parameters. Nothing is
@@ -3550,7 +3572,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
 
     let typed = a.naming == Naming::Typed;
     let vocab = cols.join("vocab");
-    let mut parse_out = vec![tape.clone(), refs.clone(), hist.clone()];
+    let mut parse_out = vec![tape.clone(), typemeta.clone(), hist.clone()];
     if typed { parse_out.push(vocab.clone()); }
     let rank_out = vec![inv.clone()];
     // What the emit stage's receipt names. On the band route that is the whole
@@ -3575,8 +3597,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // and report it as a measurement. Keep the default receipt unchanged.
     let typed_bin = tools.join("typed_tape");
     let parse_params = match a.naming {
-        Naming::Shipped => vec![],
-        Naming::HashSplit => vec![("naming".into(), "hash-split".into())],
+        Naming::Shipped => vec![
+            ("tape_format".into(), "XSCIDS01".into()),
+            ("typemeta_format".into(), "XSCTYP01".into()),
+        ],
+        Naming::HashSplit => vec![
+            ("naming".into(), "hash-split".into()),
+            ("tape_format".into(), "XSCIDS01".into()),
+            ("typemeta_format".into(), "XSCTYP01".into()),
+        ],
         Naming::Typed => vec![("naming".into(), "typed".into()), ("typed_sha256".into(), sha256_file(&typed_bin)?)],
     };
     // A typed parse owns FOUR files, including vocab. Never overwrite a
@@ -3587,7 +3616,11 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // A legacy recursive inverse may have been induced from phrases compared
     // at byte offset 2 instead of after two u64 IDs. Its SHA certifies those
     // bytes, not their order. The byte parse columns themselves are unaffected.
-    let rank_params = vec![("id_phrase_order".to_string(), "whole_u64".to_string())];
+    let rank_params = vec![
+        ("id_phrase_order".to_string(), "whole_u64".to_string()),
+        ("tape_format".to_string(), "XSCIDS01".to_string()),
+        ("inverse_format".to_string(), "XSCINV01".to_string()),
+    ];
     let mut emit_params = vec![
         ("shards".to_string(), a.bands.to_string()),
         ("sa_stride".to_string(), sa_stride.to_string()),
@@ -3706,21 +3739,32 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // The bitmap can open before the row producer retires its inputs.
     let bitmap = (n + 8) / 8;
     let tape_len = file_len(&tape)?;
-    let refs_len = file_len(&refs)?;
-    if 2 * tape_len + refs_len + 2048 + bitmap > budget - reserve {
+    let typemeta_len = file_len(&typemeta)?;
+    let ids_h = columns::read_ids(&tape).map_err(|e| format!("{}: {e}", tape.display()))?;
+    let meta_h = columns::read_type(&typemeta).map_err(|e| format!("{}: {e}", typemeta.display()))?;
+    if ids_h.k != meta_h.k || ids_h.m != meta_h.m || meta_h.n != n
+        || tape_len != columns::ids_size(&ids_h) || typemeta_len != columns::type_size(&meta_h)
+    {
+        return Err(Fail::Run(format!(
+            "PFP_COLUMN_REFUSED name=parse.u64+typemeta field=geometry n={} tape_m={} tape_k={} meta_m={} meta_k={} meta_n={}",
+            n, ids_h.m, ids_h.k, meta_h.m, meta_h.k, meta_h.n
+        )));
+    }
+    let projected_inv = columns::inv_size(ids_h.m);
+    if tape_len + typemeta_len + projected_inv + 2048 + bitmap > budget - reserve {
         return Err(Fail::Run("PFP columns, inverse and v10 bitmap exceed scratch budget".into()));
     }
     let tape_sha = sha256_file(&tape)?;
-    let refs_sha = sha256_file(&refs)?;
-    let rank_inputs = [(tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
+    let typemeta_sha = sha256_file(&typemeta)?;
+    let rank_inputs = [(tape.clone(), tape_sha.clone()), (typemeta.clone(), typemeta_sha.clone())];
     // A completed leaf/lift can predate the composite rank receipt by one
     // journal append. Validate that child rather than deleting its inverse.
     let rank_ok = if journal.last("rank").is_none() && (journal.last("leaf.1").is_some() || journal.last("lift.1").is_some()) { false }
         else { journal.adopt("rank", &rank_inputs, &rank_out, &rank_params)? };
     if !rank_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, file_len(&vocab)?)?; }
-        let free = budget - reserve - tape_len - refs_len - file_len(&hist)?;
-        rank_tape(&mut phases, &mut journal, &tools, &tape, refs_len / 24, &inv, &workers, grant.at("rank"), free, 1)?;
+        let free = budget - reserve - tape_len - typemeta_len - file_len(&hist)?;
+        rank_tape(&mut phases, &mut journal, &tools, &tape, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
         journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
     }
     // The composite receipt is now durable: it subsumes the recursive tree.
@@ -3728,7 +3772,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if levels.exists() { fs::remove_dir_all(levels).map_err(|e| e.to_string())?; }
     // The type table is not a rank input. Materialize after the recursive rank
     // workspaces retire, without changing their grant or census decision.
-    let k = refs_len / 24;
+    let k = meta_h.k;
     // The ordinary vocab writer scatters payload through a corpus-sized
     // destination. Below the measured non-resident regime that is the cheaper
     // shape; at scale the bucket writer is both faster (10 GB: 373.686 s ->
@@ -3747,9 +3791,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             grant.at("vocab")
         );
     }
-    let mut vocab_params = vec![("k".to_string(), k.to_string())];
+    let mut vocab_params = vec![
+        ("k".to_string(), k.to_string()),
+        ("typemeta_format".into(), "XSCTYP01".into()),
+    ];
     if bucket_vocab { vocab_params.push(("writer".into(), "buckets".into())); }
-    let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (refs.clone(), refs_sha.clone())];
+    let inputs = [(raw.clone(), raw_id.clone()), (tape.clone(), tape_sha.clone()), (typemeta.clone(), typemeta_sha.clone())];
     if typed { vocab_params.extend_from_slice(&parse_params); }
     // Only the typed parse receipt can vouch for vocab before the vocab
     // receipt exists (e.g. an interrupted recursive lift). Once banked,
@@ -3779,7 +3826,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let prepared = start.elapsed().as_secs_f64();
     // The posting cap is advisory. Price the live type table too; an
     // over-budget posting reports the overage, not a fictitious fit.
-    let nav_bytes = forward::nav_bytes(n, tape_len);
+    let nav_bytes = forward::nav_bytes(n, ids_h.m);
     let cap = (budget - reserve - 2048 - bitmap).saturating_sub(vocab_bytes + nav_bytes).max(1);
     // The bytes this stage reads, by sha. Both routes record them, and the band
     // route hands them to `band-rows`, because a row split is only as good as the
@@ -3789,7 +3836,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         (map_seps.clone(), map_id.clone()),
         (hist.clone(), sha256_file(&hist)?),
         (tape.clone(), tape_sha),
-        (refs.clone(), refs_sha),
+        (typemeta.clone(), typemeta_sha),
         (vocab, vocab_sha),
         (inv.clone(), sha256_file(&inv)?),
     ];
@@ -3890,7 +3937,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             retire_working_set(&tmp, &keep)?;
         }
         let context_nav = forward::prepare(&cols, n as usize)?;
-        phases.note(&format!("PFP_CONTEXT_NAV bytes={nav_bytes} occurrences={} raw_content_bytes=0", tape_len/8));
+        phases.note(&format!("PFP_CONTEXT_NAV bytes={nav_bytes} occurrences={} raw_content_bytes=0", ids_h.m));
         if a.bands > 1 {
             // NOTHING is retired wholesale here: the row split, the carries, each
             // finished band and the trailer are separate sub-stage receipts, and

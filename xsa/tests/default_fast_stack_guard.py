@@ -61,6 +61,9 @@ def main():
     native_cpp = read("xsa/runtime/pfp/range_native.cpp")
     bits_h = read("xsa/runtime/rolling/finite_route_bits.hpp")
     overlap_h = read("xsa/runtime/rolling/wires_run_overlap.hpp")
+    cols_h = read("xsa/runtime/pfp/columns.hpp")
+    cols_rs = read("xsa/src/build_pfp/columns.rs")
+    view_h = read("xsa/runtime/rolling/raw_rank_view64.hpp")
 
     for macro in UNCONDITIONAL_FLAGS:
         if not re.search(rf"^\s*\w+\s*=\s*\[['\"]-D{macro}['\"]\]\s*$", bt, re.M):
@@ -124,6 +127,20 @@ def main():
         fail("W49 overlap policy is not marked ACTIVE")
     if "getenv" in overlap_h:
         fail("W49 overlap policy must not use an opt-in env gate")
+
+    # W60 compact columns are the only column format on the default path:
+    # versioned headers, explicit legacy refusal, dictionary-only root census.
+    for magic in ("XSCIDS01", "XSCTYP01", "XSCINV01"):
+        if magic not in cols_h:
+            fail(f"compact column magic missing: {magic}")
+    if 'const PFP_COLUMNS: &[&str] = &["parse.u64", "typemeta", "inverse", "histogram", "vocab"];' not in bpfp:
+        fail("PFP_COLUMNS does not name the compact typemeta column")
+    if "columns::refuse_legacy_columns(&cols)" not in bpfp:
+        fail("build does not refuse legacy headerless columns by name")
+    if "PFP_COLUMN_REFUSED name=phrases.ref" not in cols_rs or "XSCIDS01" not in cols_rs:
+        fail("legacy phrases.ref or old parse column is not refused by name")
+    if "dictionary_available" not in view_h or "dictionary_typemeta" not in route_h:
+        fail("dictionary-only root radix census is not wired into Route")
 
     # Adaptive W47 geometry promoted for the ordinary raw path.
     for const, val in (

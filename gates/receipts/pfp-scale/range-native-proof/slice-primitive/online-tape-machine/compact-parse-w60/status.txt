@@ -1,0 +1,32 @@
+ M docs/remaining-work-plan.md
+ M xsa/runtime/pfp/hash_split.hpp
+ M xsa/runtime/pfp/lift.cpp
+ M xsa/runtime/pfp/lift_buckets.hpp
+ M xsa/runtime/pfp/pages.hpp
+ M xsa/runtime/pfp/parse.cpp
+ M xsa/runtime/pfp/range_native.cpp
+ M xsa/runtime/pfp/rows.cpp
+ M xsa/runtime/pfp/vocab_buckets.hpp
+ M xsa/runtime/rolling/finite_route64.hpp
+ M xsa/runtime/rolling/parse64.cpp
+ M xsa/runtime/rolling/raw_rank_view64.hpp
+ M xsa/runtime/rolling/raw_rank_view64_test.py
+ M xsa/src/build_pfp.rs
+ M xsa/src/build_pfp/forward.rs
+ M xsa/src/range_fragment.rs
+ M xsa/src/range_native.rs
+ M xsa/tests/build_pfp.py
+ M xsa/tests/default_fast_stack_guard.py
+ M xsa/tests/finite_route64_multiword.py
+ M xsa/tests/pfp_hash_split.py
+ M xsa/tests/pfp_hash_split_forced.cpp
+ M xsa/tests/pfp_lift.py
+ M xsa/tests/pfp_parse.py
+ M xsa/tests/pfp_row_funnel.py
+ M xsa/tests/pfp_rows.py
+ M xsa/tests/pfp_rows_predecessor.py
+ M xsa/tests/pfp_vocab_buckets.py
+ M xsa/tests/raw_rank_view64_scatter_test.cpp
+?? gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/compact-parse-w60/
+?? xsa/runtime/pfp/columns.hpp
+?? xsa/src/build_pfp/columns.rs

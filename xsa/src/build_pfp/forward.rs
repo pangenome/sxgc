@@ -1,6 +1,6 @@
 //! Position-only navigation for the finisher's nine-byte forward slice. One
 //! ephemeral file, shared by all finish workers (including separate shards).
-use super::{check_signal, Fail};
+use super::{check_signal, columns, Fail};
 use memmap2::Mmap;
 use std::{
     fs::{self, File},
@@ -23,8 +23,8 @@ fn put(bytes: &mut [u8], i: usize, value: usize) {
     bytes[i * 8..i * 8 + 8].copy_from_slice(&(value as u64).to_le_bytes());
 }
 
-pub(super) fn nav_bytes(n: u64, tape_bytes: u64) -> u64 {
-    tape_bytes + 8 + 8 * (n.div_ceil(PAGE as u64) + 1)
+pub(super) fn nav_bytes(n: u64, m: u64) -> u64 {
+    (m + 1) * 8 + 8 * (n.div_ceil(PAGE as u64) + 1)
 }
 
 // Each ordinal's text start, then the owner of each page base. Both have an
@@ -32,10 +32,12 @@ pub(super) fn nav_bytes(n: u64, tape_bytes: u64) -> u64 {
 // Rebuilt once per emit attempt, never once per range, shard or finish window.
 pub(super) fn prepare(cols: &Path, n: usize) -> Result<tempfile::NamedTempFile, Fail> {
     let open_err = |e: io::Error| format!("prepare forward context in {}: {e}", cols.display());
-    let tape = map(&cols.join("parse.u64")).map_err(open_err)?;
+    let tape_path = cols.join("parse.u64");
+    let ids = columns::read_ids(&tape_path).map_err(|e| format!("forward context: {e}"))?;
+    let tape = map(&tape_path).map_err(open_err)?;
     let vocab = map(&cols.join("vocab")).map_err(open_err)?;
-    let m = tape.len() / 8;
-    if m == 0 || tape.len() % 8 != 0 || vocab.len() < 16 {
+    let m = ids.m as usize;
+    if m == 0 || tape.len() as u64 != columns::ids_size(&ids) || vocab.len() < 16 {
         return Err(Fail::Run(
             "forward context: invalid parse or vocab extent".into(),
         ));
@@ -48,10 +50,14 @@ pub(super) fn prepare(cols: &Path, n: usize) -> Result<tempfile::NamedTempFile, 
         return Err(Fail::Run("forward context: invalid vocab offsets".into()));
     }
     let k = first / 8 - 1;
-    let terminal = word(&tape, m - 1);
+    let meta = columns::read_type(&cols.join("typemeta")).map_err(|e| format!("forward context: {e}"))?;
+    if meta.k as usize != k || meta.m as usize != m || meta.n != n as u64 {
+        return Err(Fail::Run("forward context: typemeta geometry differs from vocab/parse".into()));
+    }
+    let terminal = meta.terminal as usize;
     let file = tempfile::NamedTempFile::new_in(cols).map_err(open_err)?;
     file.as_file()
-        .set_len(nav_bytes(n as u64, tape.len() as u64))
+        .set_len(nav_bytes(n as u64, m as u64))
         .map_err(open_err)?;
     // No readers until prepare returns. Write entire 8-byte slots, not an
     // untyped flush count (and the vocab payload need not be word-aligned).
@@ -62,7 +68,7 @@ pub(super) fn prepare(cols: &Path, n: usize) -> Result<tempfile::NamedTempFile, 
         if j % 65536 == 0 {
             check_signal()?;
         }
-        let id = word(&tape, j);
+        let id = columns::load_packed(&tape, j as u64, ids.width) as usize;
         if id >= k {
             return Err(Fail::Run("forward context: invalid parse ID".into()));
         }
@@ -100,6 +106,8 @@ pub(super) enum Prefix {
         tape: Mmap,
         nav: Mmap,
         n: usize,
+        width: u8,
+        m: usize,
     },
 }
 impl Prefix {
@@ -111,11 +119,14 @@ impl Prefix {
             .parent()
             .ok_or_else(|| io::Error::other("missing context columns"))?;
         let n = fs::metadata(raw)?.len(); // extent only, no RAW mapping
-        let tape = map(&cols.join("parse.u64"))?;
+        let tape_path = cols.join("parse.u64");
+        let ids = columns::read_ids(&tape_path)?;
+        let tape = map(&tape_path)?;
+        if tape.len() as u64 != columns::ids_size(&ids) {
+            return Err(io::Error::other("forward context: invalid parse extent"));
+        }
         let nav = map(path)?;
-        if nav.len() as u64 != nav_bytes(n, tape.len() as u64)
-            || word(&nav, tape.len() / 8) != n as usize
-        {
+        if nav.len() as u64 != nav_bytes(n, ids.m) || word(&nav, ids.m as usize) != n as usize {
             return Err(io::Error::other(
                 "forward context: navigation extent differs from corpus",
             ));
@@ -125,6 +136,8 @@ impl Prefix {
             tape,
             nav,
             n: n as usize,
+            width: ids.width,
+            m: ids.m as usize,
         })
     }
     pub(super) fn len(&self) -> usize {
@@ -142,14 +155,14 @@ impl Prefix {
             Self::Raw(raw) => {
                 for p in first..end { visit(p, &raw[p..(p + 9).min(raw.len())]); }
             }
-            Self::Types { tape, nav, vocab, n } => {
-                let mut ord = word(nav, tape.len() / 8 + 1 + first / PAGE);
+            Self::Types { tape, nav, vocab, n, width, m } => {
+                let mut ord = word(nav, *m + 1 + first / PAGE);
                 while word(nav, ord + 1) <= first { ord += 1; }
                 let mut p = first;
                 while p < end {
                     let start = word(nav, ord);
                     let stop = end.min(word(nav, ord + 1));
-                    let base = word(vocab, word(tape, ord));
+                    let base = word(vocab, columns::load_packed(tape, ord as u64, *width) as usize);
                     for pos in p..stop {
                         let off = base + (pos - start);
                         visit(pos, &vocab[off..off + 9.min(n - pos)]);
@@ -168,9 +181,9 @@ impl Prefix {
         match self {
             Self::Raw(raw) => &raw[p..p + take],
             Self::Types {
-                vocab, tape, nav, ..
+                vocab, tape, nav, width, m, ..
             } => {
-                let page = tape.len() / 8 + 1 + p / PAGE;
+                let page = *m + 1 + p / PAGE;
                 let mut lo = word(nav, page);
                 let mut hi = word(nav, page + 1) + 1;
                 while lo + 1 < hi {
@@ -181,7 +194,7 @@ impl Prefix {
                         hi = mid;
                     }
                 }
-                let id = word(tape, lo);
+                let id = columns::load_packed(tape, lo as u64, *width) as usize;
                 let base = word(vocab, id) + (p - word(nav, lo));
                 // At least one owned byte remains; the next eight are already
                 // the overlap. In the terminal entry `take` stops at corpus END.
@@ -236,10 +249,19 @@ mod tests {
         words.sort_unstable();
         words.dedup();
         let cols = tempfile::tempdir().unwrap();
-        let ids = spans
-            .iter()
-            .flat_map(|w| (words.binary_search(w).unwrap() as u64).to_le_bytes())
-            .collect::<Vec<_>>();
+        let m = spans.len() as u64;
+        let k = words.len() as u64;
+        let w = columns::width_for(k - 1);
+        let mut ids = vec![0u8; columns::HEADER as usize + m as usize * w as usize];
+        ids[..8].copy_from_slice(columns::IDS_MAGIC);
+        ids[8..16].copy_from_slice(&m.to_le_bytes());
+        ids[16..24].copy_from_slice(&k.to_le_bytes());
+        ids[24..32].copy_from_slice(&(w as u64).to_le_bytes());
+        for (i, word) in spans.iter().enumerate() {
+            let id = words.binary_search(word).unwrap() as u64;
+            let at = columns::HEADER as usize + i * w as usize;
+            for j in 0..w as usize { ids[at + j] = (id >> (8 * j)) as u8; }
+        }
         fs::write(cols.path().join("parse.u64"), ids).unwrap();
         let mut at = 8 * (words.len() + 1);
         let mut file = Vec::new();

@@ -1,5 +1,6 @@
 #pragma once
 #include "hash_split_radix.hpp"
+#include "columns.hpp"
 #include "../rolling/pfp_trigger.hpp"
 
 namespace pfp::hash_split {
@@ -50,7 +51,7 @@ template<class F> void each_cell(const File& sorted,U m,std::vector<Cell>& block
 }
 struct Result { U k,owned; };
 // hash_mask is a test seam: production always instantiates the full 64 bits.
-template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,const File& dict,U* tape,
+template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,const File& dict,U n,U* tape,
                                          U workers,U arena,Scratch& scratch) {
     const U bytes=m*sizeof(Cell),io_bytes=std::min(m,chunk_rows)*sizeof(Cell);
     check(arena>=io_bytes+std::min<U>(m,256)*sizeof(Cell),"hash-split chunk workspace floor");
@@ -121,16 +122,26 @@ template<U hash_mask=~U(0)> Result name(Words words,U m,const fs::path& dir,cons
                 return words.compare(types[a.type].rep,types[b.type].rep,16,tails)<0;
             });
         }
-        scratch.take(k*sizeof(Phrase)); Writer<Phrase> refs{dict,{}};
+        const unsigned fw=xsacol::col_width(m),sw=xsacol::col_width(n);
+        const U meta_size=xsacol::type_size(k,fw,sw);
+        dict.resize(meta_size);
+        xsacol::ChunkPacker freq{dict.fd,xsacol::HEADER,fw,0,k};
+        xsacol::ChunkPacker stride_out{dict.fd,xsacol::type_stride_offset(k,fw),sw,0,k};
+        U terminal=UINT64_MAX;
         for(U id=0;id<k;++id) {
             Type& v=types[lex[id].type]; v.id=id;
             U p=words.start(v.rep),stride=words.ends[v.rep]-p;
-            refs.put({p,stride,v.count}); owned+=stride; coverage+=stride*v.count; placed+=v.count;
+            if(words.ends[v.rep]==words.n) terminal=id;
+            freq.put(v.count); stride_out.put(stride);
+            owned+=stride; coverage+=stride*v.count; placed+=v.count;
             terms+=(words.ends[v.rep]==words.n);
         }
-        refs.flush();
+        freq.finish(); stride_out.finish();
+        check(terminal<k,"hash-split missing terminal type");
+        uint8_t h[xsacol::HEADER]; xsacol::type_header(h,k,m,n,terminal,fw,sw);
+        check(xsacol::pwrite_all(dict.fd,0,h,xsacol::HEADER),"write hash-split typemeta header");
     }
-    check(coverage==words.n && placed==m && terms==1 && dict.size()==k*sizeof(Phrase),"hash-split naming coverage");
+    check(coverage==words.n && placed==m && terms==1 && dict.size()==xsacol::type_size(k,xsacol::col_width(m),xsacol::col_width(words.n)),"hash-split naming coverage");
     U read_after_lex=proc_io("read_bytes");
     double lex_sec=omp_get_wtime()-t; t=omp_get_wtime();
     U first=0,next=0,remaining=0,collision_groups=0;

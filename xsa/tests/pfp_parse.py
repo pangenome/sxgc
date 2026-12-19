@@ -10,6 +10,70 @@ import sys
 import tempfile
 
 W = 8
+HEADER = 64
+IDS_MAGIC = b'XSCIDS01'
+TYPE_MAGIC = b'XSCTYP01'
+INV_MAGIC = b'XSCINV01'
+
+
+def col_width(max_value):
+    if max_value <= 0xff: return 1
+    if max_value <= 0xffff: return 2
+    if max_value <= 0xffffffff: return 4
+    if max_value <= (1 << 40) - 1: return 5
+    return 8
+
+
+def _pack_header(magic, fields):
+    h = magic + b''.join(struct.pack('<Q', x) for x in fields)
+    return h + b'\0' * (HEADER - len(h))
+
+
+def pack_ids(ids, k=None):
+    ids = list(ids)
+    if k is None: k = max(ids) + 1
+    w = col_width(k - 1)
+    body = b''.join(int(v).to_bytes(w, 'little') for v in ids)
+    return _pack_header(IDS_MAGIC, (len(ids), k, w)) + body
+
+
+def unpack_ids(data):
+    assert data[:8] == IDS_MAGIC and len(data) >= HEADER, data[:8]
+    m, k, w = struct.unpack_from('<3Q', data, 8)
+    assert w == col_width(k - 1) and m and k and len(data) == HEADER + m * w
+    return [int.from_bytes(data[HEADER + i*w:HEADER + (i+1)*w], 'little') for i in range(m)]
+
+
+def pack_type(k, m, n, terminal, strides, freqs):
+    fw, sw = col_width(m), col_width(n)
+    assert len(strides) == k and len(freqs) == k
+    body = b''.join(int(v).to_bytes(fw, 'little') for v in freqs)
+    body += b''.join(int(v).to_bytes(sw, 'little') for v in strides)
+    return _pack_header(TYPE_MAGIC, (k, m, n, terminal, fw, sw)) + body
+
+
+def unpack_type(data):
+    assert data[:8] == TYPE_MAGIC and len(data) >= HEADER
+    k, m, n, terminal, fw, sw = struct.unpack_from('<6Q', data, 8)
+    assert (fw, sw) == (col_width(m), col_width(n)) and len(data) == HEADER + k * (fw + sw)
+    off = HEADER
+    freqs = [int.from_bytes(data[off+i*fw:off+(i+1)*fw], 'little') for i in range(k)]
+    off += k * fw
+    strides = [int.from_bytes(data[off+i*sw:off+(i+1)*sw], 'little') for i in range(k)]
+    return k, m, n, terminal, strides, freqs
+
+
+def pack_inv(ranks):
+    m = len(ranks); w = col_width(m)
+    body = b''.join(int(v).to_bytes(w, 'little') for v in ranks)
+    return _pack_header(INV_MAGIC, (m, w)) + body
+
+
+def unpack_inv(data):
+    assert data[:8] == INV_MAGIC and len(data) >= HEADER
+    m, w = struct.unpack_from('<2Q', data, 8)
+    assert w == col_width(m) and len(data) == HEADER + m * w
+    return [int.from_bytes(data[HEADER + i*w:HEADER + (i+1)*w], 'little') for i in range(m)]
 
 
 def trigger(word):
@@ -39,16 +103,18 @@ def check(front, rank, text, workers=1, mem=64<<20):
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp); raw = d/'raw'; out = d/'out'; out.mkdir(); raw.write_bytes(text)
         log = run([front, raw, out, workers, mem, 64<<20])
-        assert {p.name for p in out.iterdir()} == {'parse.u64', 'phrases.ref', 'histogram'}
-        tape, refs = model(text); m = len(tape)
-        assert (out/'parse.u64').read_bytes() == struct.pack(f'<{m}Q', *tape)
-        assert (out/'phrases.ref').read_bytes() == b''.join(struct.pack('<QQQ', *r) for r in refs)
+        assert {p.name for p in out.iterdir()} == {'parse.u64', 'typemeta', 'histogram'}
+        tape, refs = model(text); m = len(tape); k = len(refs)
+        assert unpack_ids((out/'parse.u64').read_bytes()) == tape
+        terminal = next(i for i, (p, s, _) in enumerate(refs) if p + s == len(text))
+        strides = [s for _, s, _ in refs]; freqs = [c for _, _, c in refs]
+        assert unpack_type((out/'typemeta').read_bytes()) == (k, m, len(text), terminal, strides, freqs)
         freq = Counter(text)
         assert (out/'histogram').read_bytes() == struct.pack('<256Q', *(freq[i] for i in range(256)))
         assert b'naming=msd_radix' in log and b'external_merge_passes=0 ' in log, log
         assert int(re.search(rb'record_bytes=(\d+)', log)[1]) == 40*m, log
         run([rank, 'inverse', out/'parse.u64', d/'inverse', workers, 64<<20])
-        inv = struct.unpack(f'<{m}Q', (d/'inverse').read_bytes()); order = sorted(range(m), key=inv.__getitem__)
+        inv = unpack_inv((d/'inverse').read_bytes()); order = sorted(range(m), key=inv.__getitem__)
         # Permutation + strictly increasing (first token, successor rank), END=0,
         # uniquely characterizes suffix order. No quadratic suffix slices on long runs.
         prev = (-1, 0)

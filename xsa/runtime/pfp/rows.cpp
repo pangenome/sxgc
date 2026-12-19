@@ -2192,9 +2192,21 @@ int main(int argc,char** argv) try {
     }
     signal(SIGPIPE,SIG_DFL); omp_set_dynamic(0);
     File raw(argv[1]); U n=raw.size();
-    File refs(dir/"phrases.ref"),parse(dir/"parse.u64"),inverse(dir/"inverse");
-    U rb=refs.size(),pb=parse.size(),k=rb/sizeof(pfp::Phrase),m=pb/8;
-    check(n && n<(U(1)<<43) && pb==8*m && rb==sizeof(pfp::Phrase)*k && k && k<=m && m<=n && inverse.size()==pb,"PFP column extent");
+    File refs(dir/"typemeta"),parse(dir/"parse.u64"),inverse(dir/"inverse");
+    uint8_t pth[xsacol::HEADER],mth[xsacol::HEADER],ith[xsacol::HEADER];
+    check(xsacol::pread_all(parse.fd,0,pth,xsacol::HEADER),"read parse header");
+    U m,k;unsigned pw;
+    check(xsacol::parse_ids_header(pth,m,k,pw),"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+    check(xsacol::pread_all(refs.fd,0,mth,xsacol::HEADER),"read typemeta header");
+    U tk,tm,tn,tterm;unsigned fw,sw;
+    check(xsacol::parse_type_header(mth,tk,tm,tn,tterm,fw,sw),"PFP typemeta format: expected XSCTYP01 packed header (legacy phrases.ref refused)");
+    check(xsacol::pread_all(inverse.fd,0,ith,xsacol::HEADER),"read inverse header");
+    U im;unsigned iw;
+    check(xsacol::parse_inv_header(ith,im,iw),"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)");
+    check(n && n<(U(1)<<43) && tk==k && tm==m && tn==n && tterm<k && im==m && k && k<=m && m<=n
+          && parse.size()==xsacol::HEADER+m*U(pw)
+          && refs.size()==xsacol::type_size(k,fw,sw)
+          && inverse.size()==xsacol::HEADER+im*U(iw),"PFP column extent");
     // Only the immutable input's extent is needed. Finite-key spans now
     // address complete words in the vocab; emitted row positions stay raw.
     raw.close();File vocab(dir/"vocab");rawview::Mem types;types.open(vocab.size(),vocab.fd);
@@ -2206,7 +2218,7 @@ int main(int argc,char** argv) try {
     // These columns are also this route's RESUME SPOOLS: the driver adopts them by
     // sha instead of re-parsing the corpus, so it may ask the stage to keep them.
     { const char* keep=std::getenv("XSA_PFP_KEEP_COLUMNS"); if (!keep || *keep!='1')
-        for (const char* name:{"phrases.ref","parse.u64","inverse","vocab"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
+        for (const char* name:{"typemeta","parse.u64","inverse","vocab"}) check(pfp::fs::remove(dir/name),"retire consumed PFP column"); }
 
     using finiteemit::Emit; using route64::Route;
     U d=view.stats.owned;

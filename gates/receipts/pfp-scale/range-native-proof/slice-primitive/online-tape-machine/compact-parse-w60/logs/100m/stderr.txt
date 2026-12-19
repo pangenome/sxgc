@@ -1,0 +1,79 @@
+XSA_IDENTITY version=0.1.0 git=17d37a8301d8c5a145f92fda62c759a7bde440e4-dirty source_sha256=1c2b08916725a9bed4f34e64c2cf4f2634778e6f0facaa7ba7d7ad3773a61410 bundle=039390752aae90c35af07f43ae5fa8fc458b0687f94b1b3833b5ee3f621b892c features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+BUILD_ROUTE name=range-fragment reason=default
+PFP_SCRATCH free=5243614748672 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/w60-100m-final-1797705906/scratch/.xsa-pfp-09e4e778c8b3b753
+PFP_GRANT stage=parse bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=24399 page_faults_maj=2050 text_accesses=24399 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99934967 bytes_read_at_start=0 bytes_read_at_end=77824 bytes_written=199094272 corpus_bytes=100000503 amplification=0.001
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=49540 max_residual=3367 external_merge_passes=0 scan_s=0.210001 root_s=0.044505 radix_s=0.041756 gather_s=0.033053 name_s=0.045843 scratch_peak=177551848 scratch_final=46882160 scratch_over=0
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=2.917100 pipeline_elapsed_s=0.420274 cores=6.941 peak_rss_kib=258064
+build --pfp: parse 0.421s
+PFP_GRANT stage=rank bytes=1073741824 source=-m discovered=0
+PFP_GATHER pages_touched=1000 page_faults_maj=26 text_accesses=1000 corpus_sweeps=3 tied_keys=965 tied_occurrences=2473 tail_bytes=700992 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=2473 gathered_bytes=4096000 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=6549504 corpus_bytes=25364248 amplification=0.000
+PFP_ID_PARSE symbols=3170531 count_passes=1 trigger_scans=1 occurrences=101950 words=101505 owned_offsets=3162140 naming=msd_radix record_bytes=4078000 target_records=1593 max_residual=29 external_merge_passes=0 scan_s=0.005576 root_s=0.001651 radix_s=0.002043 gather_s=0.002184 name_s=0.001810 scratch_peak=5709304 scratch_final=1627808 scratch_over=0
+build --pfp: parse P1 0.062s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=147792760 lift_scratch=64904300 free=153300908 descend=0
+PFP_LEAF level=1 symbols=3170531 alphabet=2689467 array_bound=147792760
+HEAD rows=3170531 tiles=256 distinct=2689467 max_group=3367 unresolved=627785 radix_passes=3 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=212120 max_group=3309
+REFINE depth=4 unresolved=95729 max_group=3209
+REFINE depth=8 unresolved=58393 max_group=3031
+REFINE depth=16 unresolved=35774 max_group=2745
+REFINE depth=32 unresolved=22810 max_group=2185
+REFINE depth=64 unresolved=15008 max_group=1112
+REFINE depth=128 unresolved=10046 max_group=345
+REFINE depth=256 unresolved=5448 max_group=86
+REFINE depth=512 unresolved=2136 max_group=2
+REFINE depth=1024 unresolved=272 max_group=2
+REFINE depth=2048 unresolved=0 max_group=0
+build --pfp: rank P1 0.240s
+PFP_GRANT stage=vocab bytes=1073741824 source=-m discovered=0
+PFP_GRANT stage=vocab bytes=1073741824 source=-m discovered=0
+XSA_SHAPE site=vocab choice=resident footprint=159981788 grant=1073741824 reason=footprint_fits_grant margin=67108864 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24374 source_bytes=99832567
+build --pfp: vocab 0.853s
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+PFP_GRANT stage=emit bytes=1073741824 source=-m discovered=0
+RANGE_FRAG_PLAN path=/mnt/nvme2n1/erikg/w60-100m-final-1797705906/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment/range-plan.txt sha256=9ca750f72208e3a80bdad5c110e470d8f33ffcfb0da80ee19fb0770d34ce82d9
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=26.632090 helper_exit_s=26.880397 helper_exit_wait_s=0.069599
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=2.099102 hash_wall_s=0.069773
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=26.632090 helper_exit_s=26.880397 helper_exit_wait_s=0.069599 group_hash_wall_s=0.023606 group_commit_wall_s=0.000636 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=1 group_hash_files=64 group_hash_bytes=129223914 journal_writes=6 journal_bytes=88852 journal_json_writes=5 journal_json_bytes=68484 group_log_writes=1 group_log_bytes=20368 fold_wall_s=0.934286 assemble_wall_s=2.099102 hash_wall_s=0.069773 post_helper_tail_s=3.134711 total_wall_s=30.015109
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/w60-100m-final-1797705906/index
+build --pfp: /mnt/nvme2n1/erikg/w60-100m-final-1797705906/index (91598584 bytes); raw-to-prepared 1.843s
+	Command being timed: "taskset -c 0-23 /home/erikg/worktrees/sxgc/pi-worktree-53b3a63b-ded2-4a20-b202-3a04e2ebe22a-s0-0/xsa/target/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme2n1/erikg/w60-100m-final-1797705906/scratch -o /mnt/nvme2n1/erikg/w60-100m-final-1797705906/index -m 1G -j 8 -v"
+	User time (seconds): 195.99
+	System time (seconds): 6.85
+	Percent of CPU this job got: 631%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:32.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2937816
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 13696
+	Minor (reclaiming a frame) page faults: 1271644
+	Voluntary context switches: 110950
+	Involuntary context switches: 18401
+	Swaps: 0
+	File system inputs: 220384
+	File system outputs: 1811552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

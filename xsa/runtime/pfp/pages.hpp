@@ -1,43 +1,68 @@
 #pragma once
 #include "io.hpp"
+#include "columns.hpp"
 
 namespace pfp {
 constexpr U PAGE = 4096;
 struct Page { U key = UINT64_MAX; std::array<uint8_t,PAGE> bytes; };
 // If the shared lower tape fits, no private pages are allocated. Otherwise
-// a page pointer lasts only until this lane's next cache access.
+// a page pointer lasts only until this lane's next cache access. The tape is
+// the versioned packed width(k) column (header included in the byte position).
 struct Cache {
-    const File& f; U n; std::vector<Page> pages; const U* tape;
-    const uint8_t* at(U p) {
-        U key = p / PAGE;
+    const File& f; U n; unsigned w; U header; std::vector<Page> pages; const uint8_t* packed;
+    const Page* load_page(U key) {
         Page& page = pages[key % pages.size()];
         if (key != page.key) {
-            f.read(key*PAGE,page.bytes.data(),std::min(PAGE,n-key*PAGE)); page.key = key;
+            U at = key * PAGE, total = n * U(w);
+            U take = at < total ? std::min<U>(PAGE, total - at) : 0;
+            page.bytes.fill(0);
+            if (take) f.read(header + at, page.bytes.data(), take);
+            page.key = key;
         }
-        return page.bytes.data() + p % PAGE;
+        return &page;
     }
     U token(U i) {
-        if (tape) return tape[i];
-        U x; std::memcpy(&x,at(i*sizeof(U)),sizeof(x)); return x;
+        if (packed) return xsacol::load(packed + i * U(w), w);
+        U pos = i * U(w), key = pos / PAGE, off = pos % PAGE;
+        const Page* page = load_page(key);
+        if (off + w <= PAGE) return xsacol::load(page->bytes.data() + off, w);
+        U lo = PAGE - off;
+        U v = xsacol::load(page->bytes.data() + off, lo);
+        const Page* next = load_page(key + 1);
+        U hi = xsacol::load(next->bytes.data(), w - lo);
+        return v | (hi << (8 * lo));
     }
 };
 
-// Scatter u64 values by original symbol/occurrence ordinal. Bounded
+// Scatter packed values by original symbol/occurrence ordinal. Bounded
 // write-back pages, including the short last page; no extra ordinal sort.
 struct IdPage { U key=UINT64_MAX; std::array<U,PAGE/8> ids; };
 struct Scatter {
-    const File& f; U m; bool complete; std::vector<IdPage> pages;
-    Scatter(const File& file,U count,std::vector<IdPage> slab)
-        :f(file),m(count),complete(slab.size()>=ceildiv(8*count,PAGE)),pages(std::move(slab)) {}
+    const File& f; U m; unsigned w; U header; bool complete; std::vector<IdPage> pages;
+    Scatter(const File& file,U count,unsigned width,U hdr,std::vector<IdPage> slab)
+        :f(file),m(count),w(width),header(hdr),
+         complete(slab.size()>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)) {}
     void flush(IdPage& b) const {
-        if (b.key!=UINT64_MAX) { U pos=b.key*PAGE; f.write(pos,b.ids.data(),std::min(PAGE,8*m-pos)); }
+        if (b.key!=UINT64_MAX) {
+            U base=b.key*(PAGE/8), count=std::min<U>(PAGE/8,m-base);
+            std::array<uint8_t,PAGE> out{};
+            for(U i=0;i<count;++i) xsacol::store(out.data()+i*U(w),b.ids[size_t(i)],w);
+            f.write(header+base*U(w),out.data(),count*U(w));
+        }
     }
     // Every ordinal is set exactly once. When the slab covers the whole tape
     // there is no reload at all (no eviction, no read of an unset page).
     void set(U i,U id) {
         U key=i/(PAGE/8); IdPage& b=pages[key%pages.size()];
-        if (b.key!=key) { flush(b); b.key=key; U p=PAGE*key;
-            if (complete) b.ids.fill(0); else f.read(p,b.ids.data(),std::min(PAGE,8*m-p)); }
+        if (b.key!=key) { flush(b); b.key=key; U base=key*(PAGE/8);
+            if (complete) b.ids.fill(0);
+            else {
+                U count=std::min<U>(PAGE/8,m-base);
+                std::array<uint8_t,PAGE> raw{};
+                f.read(header+base*U(w),raw.data(),count*U(w));
+                for(U j=0;j<count;++j)b.ids[size_t(j)]=xsacol::load(raw.data()+j*U(w),w);
+            }
+        }
         b.ids[i%(PAGE/8)] = id;
     }
     void finish() { for (auto& b:pages) flush(b); }

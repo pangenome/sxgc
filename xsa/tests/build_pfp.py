@@ -167,7 +167,8 @@ with tempfile.TemporaryDirectory() as directory:
     vocab = cols/'vocab'
     expected_vocab = vocab.read_bytes()
     digest = hashlib.sha256(expected_vocab).hexdigest()
-    k = (cols/'phrases.ref').stat().st_size//24
+    import struct as _struct
+    k = _struct.unpack_from('<Q', (cols/'typemeta').read_bytes(), 8)[0]
     assert f'PFP_VOCAB k={k} bytes={len(expected_vocab)} sha={digest}' in (entries[0]/'checkpoint.journal').read_text()
     # Explicit XSA_M20_LOOKUPS is a retired legacy raw selector (refused by name).
     # A switch of naming implementation must exercise it, not adopt the other
