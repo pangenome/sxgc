@@ -6902,6 +6902,10 @@ struct RangeEmitSession {
     }
 };
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+#include "job_order_pipeline.hpp"
+#endif
+
 struct FusedCollector {
     OpenScanSink& wires;
     FragRowSink& frag;
@@ -8199,6 +8203,118 @@ static std::vector<bool> wires_and_replay_with_engine(
 
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (overlap_stream) {
+        // W62: job-level single-order run-grid phase pipeline.  Each job is
+        // ordered once into a bounded slot pool, its descriptor grid supplies
+        // the exact local/range Wires summary and run-grid phase without row
+        // expansion, and the same ordered slots are expanded once into the
+        // existing replay sink/fragment/chi/context contract.  Unsupported
+        // shapes keep the explicit W49 overlap fallback below.
+        bool job_pipeline_done = false;
+        bool job_pipeline_ok = overlap_stream && ledger_mode == RepairLedgerMode::Off;
+        const char* job_pipeline_fallback = "job_pipeline_capacity";
+        if (overlap_stream && ledger_mode != RepairLedgerMode::Off)
+            job_pipeline_fallback = "repair_ledger";
+        if (job_pipeline_ok) {
+            const u64 total_cap = nlanes > UINT64_MAX / e.plan_slots
+                ? UINT64_MAX : nlanes * e.plan_slots;
+            for (u64 g = 0; g < K && job_pipeline_ok; ++g) {
+                u64 ld = 0;
+                for (u64 j = ranges[size_t(g)].j0; j < ranges[size_t(g)].j1; ++j) {
+                    const u64 d = e.emit->plan.jobs[j].d;
+                    if (ld <= UINT64_MAX - d) ld += d;
+                    else { ld = UINT64_MAX; break; }
+                }
+                if (ld > total_cap) job_pipeline_ok = false;
+            }
+        }
+        if (job_pipeline_ok) {
+            const std::string job_hist_path = cols + "/histogram";
+            job_pipeline::JobOrderPipeline pipe(
+                e, lane, nlanes, codes, ccodes, sa_stride, oe_cert.get(), raw,
+                job_hist_path, workdir, ranges, scans, carry_in, full_carries,
+                composer, full, codes.n, e.plan_slots,
+                overlap_policy.ready_credit, overlap_policy.scan_window, prod);
+            job_pipeline::PipelineCounters pc = pipe.run();
+            for (u64 g = 0; g < K; ++g) pass1_work.add(scans[size_t(g)].slice);
+            oversize_count = K; retained_count = 0; replayed_count = 0;
+            replay_rows = 0; batches = 1; oversize_batches = 1;
+            for (u64 g = 0; g < K; ++g) {
+                scanned[size_t(g)] = 1;
+                composed[size_t(g)] = 1;
+            }
+            next_comp = K;
+            oversize_scan_s = pc.wall_s;
+            compose_s = pc.compose_s;
+            replay_s = 0.0; retained_scan_s = 0.0;
+            if (overlap_out) {
+                overlap_out->active = true;
+                overlap_out->ranges = K;
+                overlap_out->rows = pc.rows;
+                overlap_out->order_calls = 0;
+                overlap_out->order_desc = 0;
+                overlap_out->expand_rows = pc.expand_rows;
+                overlap_out->order_s = 0.0;
+                overlap_out->expand_s = pc.expand_s;
+                overlap_out->wall_s = pc.wall_s;
+            }
+            std::fprintf(stderr,
+                "RANGE_FRAG_JOB_PIPELINE jobs=%llu ranges=%llu order_calls=%llu "
+                "order_desc=%llu expand_rows=%llu rows=%llu tiles=%llu order_s=%.6f "
+                "grid_s=%.6f tile_plan_s=%.6f expand_s=%.6f sink_s=%.6f "
+                "scan_wall_sum=%.6f emit_wall_sum=%.6f pool_cap=%llu "
+                "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu\n",
+                (unsigned long long)pc.jobs, (unsigned long long)pc.ranges,
+                (unsigned long long)pc.order_calls, (unsigned long long)pc.order_desc,
+                (unsigned long long)pc.expand_rows, (unsigned long long)pc.rows,
+                (unsigned long long)pc.tiles, pc.order_s, pc.grid_s,
+                pc.tile_plan_s, pc.expand_s, pc.sink_s, pc.scan_wall_sum,
+                pc.emit_wall_sum, (unsigned long long)pc.pool_cap,
+                (unsigned long long)pc.peak_retained_slots,
+                (unsigned long long)pc.boundary_probes,
+                (unsigned long long)pc.boundary_desc);
+            std::fprintf(stderr,
+                "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu "
+                "rows=%llu order_calls=0 order_desc=0 expand_rows=%llu "
+                "order_s=0.000000 expand_s=%.6f order_pass_calls=%llu "
+                "order_pass_desc=%llu order_pass_s=%.6f job_pipeline=1\n",
+                (unsigned long long)K, (unsigned long long)nlanes,
+                (unsigned long long)K, (unsigned long long)K,
+                (unsigned long long)pc.rows, (unsigned long long)pc.expand_rows,
+                pc.expand_s, (unsigned long long)pc.order_calls,
+                (unsigned long long)pc.order_desc, pc.order_s);
+            std::fprintf(stderr,
+                "RANGE_FRAG_OVERLAP_PHASES schedule=%s stream_wall_s=%.6f "
+                "scan_wall_sum=%.6f emit_wall_sum=%.6f lane_occupancy=%.6f "
+                "proc_cpu_s=%.6f child_cpu_s=%.6f total_cpu_s=%.6f avg_cores=%.6f "
+                "first_emit_start_s=%.6f last_scan_end_s=%.6f last_emit_end_s=%.6f "
+                "overlap_s=%.6f emit_before_all_scans=%llu pending_peak=%llu "
+                "ready_queue_peak=%llu credit_hits=%llu scan_inflight_peak=%llu "
+                "ready_credit=%llu scan_window=%llu job_pipeline=1 "
+                "order_workers=%llu expand_threads=%llu active_range_cap=%llu "
+                "pool_cap=%llu peak_retained_slots=%llu\n",
+                wires_run_overlap::schedule_name(overlap_policy.schedule),
+                pc.wall_s, pc.scan_wall_sum, pc.emit_wall_sum, pc.lane_occupancy,
+                pc.proc_cpu_s, pc.child_cpu_s, pc.total_cpu_s, pc.avg_cores,
+                pc.first_emit_start_s, pc.last_scan_end_s, pc.last_emit_end_s,
+                pc.overlap_s, (unsigned long long)pc.emit_before_all_scans,
+                (unsigned long long)pc.pending_peak,
+                (unsigned long long)pc.ready_queue_peak,
+                (unsigned long long)pc.credit_hits,
+                (unsigned long long)pc.scan_inflight_peak,
+                (unsigned long long)pc.ready_credit,
+                (unsigned long long)pc.scan_window,
+                (unsigned long long)pc.order_workers,
+                (unsigned long long)pc.expand_threads,
+                (unsigned long long)pc.active_range_cap,
+                (unsigned long long)pc.pool_cap,
+                (unsigned long long)pc.peak_retained_slots);
+            job_pipeline_done = true;
+        } else if (overlap_stream) {
+            std::fprintf(stderr,
+                "PFP_WIRES_RUN_FALLBACK reason=%s ranges=%llu lanes=%llu\n",
+                job_pipeline_fallback, (unsigned long long)K, (unsigned long long)nlanes);
+        }
+        if (!job_pipeline_done) {
         // W49: one bounded lane pool serves both the one-expansion scan and the
         // two-pass replay.  A range becomes emit-ready as soon as its scan and
         // the following boundary's first byte exist; composition is
@@ -8479,6 +8595,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             (unsigned long long)credit_hits, (unsigned long long)scan_inflight_peak,
             (unsigned long long)overlap_policy.ready_credit,
             (unsigned long long)overlap_policy.scan_window);
+        }
     } else
 #endif
 #ifdef ONE_EXPANSION_PROTOTYPE

@@ -1,0 +1,4 @@
+VERIFY_WIRES_EXACT=1 ranges=16 source=job_pipeline
+RANGE_FRAG_JOB_PIPELINE jobs=166 ranges=16 order_calls=166 order_desc=95434516 expand_rows=100000503 rows=100000503 tiles=62031 order_s=62.201173 grid_s=74.587679 tile_plan_s=0.254919 expand_s=123.395725 sink_s=126.899978 scan_wall_sum=50.946805 emit_wall_sum=136.248702 pool_cap=19246576 peak_retained_slots=18913393 boundary_probes=15 boundary_desc=10145888
+RANGE_FRAG_WIRES ranges=16 runs=38647521 fresh=13 open=2 wires_s=55.799952 lane_prepare_s=0.003827 order_calls=166 order_desc=95434516 expand_rows=0 order_s=62.201173 expand_s=0.000000
+RANGE_FRAG_RUN ranges=16 lanes=16 rows=100000503 order_calls=0 order_desc=0 expand_rows=100000503 order_s=0.000000 expand_s=123.395725 wall_s=55.139235
