@@ -998,4 +998,171 @@ inline BuildStats build(const std::string& path, U n, U m, U k, U terminal_type,
     return b.write(n, m, k, terminal_type, records, groups);
 }
 
+// W52 private prototype: compact bounded-workspace metadata over the existing
+// XSRKMC01 cache.  Every record and group page is decoded and validated once
+// through the open Reader (page checksums, record fields/order, group trees).
+// Superband views over a dense full-partition union cache then reference these
+// compact arrays instead of materialising per-band RankRec/GroupRmq vectors, so
+// the shared store is bounded by the cache file's field width (4 bytes per
+// field where geometry permits) and decoded once per process rather than per
+// band.  This is an internal reduction of the private W39 cache path, not a
+// new builder gate: sparse/partial caches keep the streaming Reader path.
+class SharedStore {
+public:
+    struct Stats {
+        U file_bytes = 0, records = 0, groups = 0, rmq_values = 0;
+        U record_bytes = 0, group_bytes = 0, group_tree_bytes = 0;
+        U store_bytes = 0, load_page_loads = 0, load_page_bytes = 0;
+    };
+    explicit SharedStore(Reader& r) {
+        file_bytes_ = r.file_bytes();
+        hdr_ = r.header();
+        const U fb = hdr_.field_bytes;
+        need(hdr_.records == hdr_.m, "shared_store_sparse_records",
+             "full-partition shared store requires dense ranks 1..m");
+        const U pl0 = r.page_loads(), pb0 = r.page_bytes_read();
+        records_.reserve(size_t(hdr_.records * hdr_.record_bytes));
+        group_meta_.reserve(size_t(hdr_.groups * 5 * fb));
+        need(hdr_.group_payload_bytes >= hdr_.groups * 4 * fb, "group_payload_extent");
+        group_trees_.reserve(size_t(hdr_.group_payload_bytes - hdr_.groups * 4 * fb));
+        U idx = 0;
+        r.for_each_record([&](const Record& rec, U) {
+            need(rec.rank == idx + 1, "shared_store_dense_order");
+            if (rec.plcp_valid) need(rec.plcp <= hdr_.n, "record_plcp_extent");
+            uint8_t b[RECORD_FIELDS * 8];
+            encode_field(b + 0 * fb, rec.rank, fb);
+            encode_field(b + 1 * fb, rec.ordinal, fb);
+            encode_field(b + 2 * fb, rec.position, fb);
+            encode_field(b + 3 * fb, rec.successor, fb);
+            encode_field(b + 4 * fb, rec.type_id, fb);
+            encode_field(b + 5 * fb, rec.plcp_valid ? rec.plcp : plcp_sentinel(fb), fb);
+            records_.insert(records_.end(), b, b + hdr_.record_bytes);
+            ++idx;
+        });
+        need(idx == hdr_.records, "record_count");
+        U tree_fields = 0;
+        r.for_each_group([&](const Group& g, U) {
+            U meta[5] = {g.type_id, g.head, g.freq, g.base, tree_fields};
+            for (unsigned j = 0; j < 5; ++j) {
+                uint8_t b[8] = {0};
+                encode_field(b, meta[j], fb);
+                group_meta_.insert(group_meta_.end(), b, b + fb);
+            }
+            for (U v : g.tree) {
+                uint8_t b[8] = {0};
+                encode_field(b, v, fb);
+                group_trees_.insert(group_trees_.end(), b, b + fb);
+            }
+            tree_fields += U(g.tree.size());
+        });
+        load_page_loads_ = r.page_loads() - pl0;
+        load_page_bytes_ = r.page_bytes_read() - pb0;
+        need(group_meta_.size() == size_t(hdr_.groups * 5 * fb), "shared_store_group_meta");
+        need(group_trees_.size() / fb == tree_fields, "shared_store_group_tree");
+    }
+
+    const CacheHeader& header() const { return hdr_; }
+    U file_bytes() const { return file_bytes_; }
+    U records() const { return hdr_.records; }
+    U groups() const { return hdr_.groups; }
+    U field_bytes() const { return hdr_.field_bytes; }
+    U bytes() const {
+        return static_cast<U>(records_.capacity()) + static_cast<U>(group_meta_.capacity()) +
+               static_cast<U>(group_trees_.capacity());
+    }
+    Stats stats() const {
+        Stats s;
+        s.file_bytes = file_bytes_;
+        s.records = hdr_.records;
+        s.groups = hdr_.groups;
+        s.record_bytes = hdr_.record_bytes;
+        s.group_bytes = group_meta_.size();
+        s.group_tree_bytes = group_trees_.size();
+        s.rmq_values = group_trees_.size() / hdr_.field_bytes;
+        s.store_bytes = bytes();
+        s.load_page_loads = load_page_loads_;
+        s.load_page_bytes = load_page_bytes_;
+        return s;
+    }
+
+    void require_geometry(U n, U m, U k, U terminal_type) const {
+        if (hdr_.n != n || hdr_.m != m || hdr_.k != k ||
+            hdr_.terminal_type != terminal_type)
+            refuse("geometry", "shared rank store geometry differs from superband geometry");
+    }
+
+    // Dense rank record decode: rank r is record index r-1 (validated at load).
+    Record record(U rank) const {
+        need(rank >= 1 && rank <= hdr_.m, "shared_store_rank_extent");
+        const U fb = hdr_.field_bytes;
+        const uint8_t* p = records_.data() + size_t(rank - 1) * hdr_.record_bytes;
+        Record r;
+        r.rank = decode_field(p + 0 * fb, fb);
+        r.ordinal = decode_field(p + 1 * fb, fb);
+        r.position = decode_field(p + 2 * fb, fb);
+        r.successor = decode_field(p + 3 * fb, fb);
+        r.type_id = decode_field(p + 4 * fb, fb);
+        r.plcp = decode_field(p + 5 * fb, fb);
+        r.plcp_valid = (r.plcp != plcp_sentinel(fb));
+        if (!r.plcp_valid) r.plcp = 0;
+        return r;
+    }
+
+    U group_count() const { return hdr_.groups; }
+    void group_at(size_t i, U& type_id, U& head, U& freq, U& base) const {
+        need(i < hdr_.groups, "shared_store_group_index");
+        const U fb = hdr_.field_bytes;
+        const uint8_t* p = group_meta_.data() + i * 5 * fb;
+        type_id = decode_field(p + 0 * fb, fb);
+        head = decode_field(p + 1 * fb, fb);
+        freq = decode_field(p + 2 * fb, fb);
+        base = decode_field(p + 3 * fb, fb);
+    }
+    U group_tree_field_offset(size_t i) const {
+        need(i < hdr_.groups, "shared_store_group_index");
+        const U fb = hdr_.field_bytes;
+        const uint8_t* p = group_meta_.data() + i * 5 * fb;
+        return decode_field(p + 4 * fb, fb);
+    }
+    // Segment-tree minimum over PLCP indices [lo, hi) of one selected group,
+    // located by its exact (head, freq).  Returns false if the group or range is
+    // absent; `out` is UINT64_MAX when the query range is empty.
+    bool group_rmq(U head, U freq, U lo, U hi, U& out) const {
+        size_t l = 0, r = size_t(hdr_.groups);
+        while (l < r) {
+            const size_t mid = l + (r - l) / 2;
+            U t, h, f, b;
+            group_at(mid, t, h, f, b);
+            if (h < head) l = mid + 1;
+            else r = mid;
+        }
+        if (l >= hdr_.groups) return false;
+        U t, h, f, base;
+        group_at(l, t, h, f, base);
+        if (h != head || f != freq) return false;
+        need(base == next_pow2(freq), "group_base");
+        if (lo < 1 || hi > freq || lo > hi) return false;
+        const U tree_off = group_tree_field_offset(l);
+        const U tree_fields = group_trees_.size() / hdr_.field_bytes;
+        if (tree_off + 2 * base > tree_fields) return false;
+        const U fb = hdr_.field_bytes;
+        const uint8_t* tp = group_trees_.data() + size_t(tree_off) * fb;
+        U ans = UINT64_MAX;
+        for (lo += base, hi += base; lo < hi; lo >>= 1, hi >>= 1) {
+            if (lo & 1) ans = std::min(ans, decode_field(tp + size_t(lo++) * fb, fb));
+            if (hi & 1) ans = std::min(ans, decode_field(tp + size_t(--hi) * fb, fb));
+        }
+        out = ans;
+        return true;
+    }
+
+private:
+    CacheHeader hdr_{};
+    U file_bytes_ = 0;
+    U load_page_loads_ = 0, load_page_bytes_ = 0;
+    std::vector<uint8_t> records_;
+    std::vector<uint8_t> group_meta_;
+    std::vector<uint8_t> group_trees_;
+};
+
 } // namespace rankcache

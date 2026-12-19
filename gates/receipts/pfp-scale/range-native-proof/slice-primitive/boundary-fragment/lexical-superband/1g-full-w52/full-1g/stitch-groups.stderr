@@ -1,0 +1,1 @@
+XSB_STITCH groups=23 rows=1000000666 runs=368036627 m1_bytes=343149688 m4_bytes=12 m7_bytes=256 m11_bytes=46004600/5750573 m12_bytes=2920280/359411 m13_bytes=268197544/11160101 fixes_applied=3640 flags=825 out_bytes=660272728 wall_s=28.027626

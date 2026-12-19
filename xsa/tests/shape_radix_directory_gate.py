@@ -907,6 +907,8 @@ def main():
         "xsa/tests/lexical_superband_full_gate.py",
         "xsa/tests/superband_rank_cache_gate.py",
         "xsa/tests/superband_selection_rank_cache_gate.py",
+        "xsa/tests/lexical_superband_1g_full_w52_gate.py",
+        "xsa/tests/lexical_superband_w52_monitor.py",
     }
     outside = []
     for p in (root / "xsa").rglob("*"):

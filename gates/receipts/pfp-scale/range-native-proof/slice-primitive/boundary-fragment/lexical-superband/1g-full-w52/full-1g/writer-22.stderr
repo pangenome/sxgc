@@ -1,0 +1,27 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=4392352 entries=0 duplicates=0 storage=fragment
+SWEEP_STATS advances=11304789 char_changes=11304789 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=8651226 chi=8651226
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=12353496
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=12353496 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=12353512
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=12353512 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=11304789 offset=12353768
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=12353768 count=11304789
+PILE_CONTAINER_BEGIN id=11 codec=111 count=176638 offset=12353768
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=12353768 count=176638
+XSA_FINISH_M11 stride=6 every=64 samples=176638 runs=11304789 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=11040 offset=13766888
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=13766888 count=11040
+PILE_CONTAINER_BEGIN id=13 codec=115 count=376152 offset=13856656
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=13856656 count=376152
+SXI2_MEMBER id=1 codec=116 count=11304789 bytes=12353432
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=11304789 bytes=0
+SXI2_MEMBER id=11 codec=111 count=176638 bytes=1413120
+SXI2_MEMBER id=12 codec=112 count=11040 bytes=89768
+SXI2_MEMBER id=13 codec=115 count=376152 bytes=9045728
+SXI2_PASS bytes=22902664 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/w52-1g-full2/art-22/carry next_row=1000000666 row_base=957621998 run_base=368036627 open_run=1 open_code=0 boundary_fresh=1 runs=11304789 m13_fixes=3640
+XSA_FINISH_ROWS from=957621998 to=1000000666 carried=1 run_base=356731838 runs=11304789 open_run=1
+XSA_FINISH_TIME total=2.412339 pre=0.000505 read=0.119846 rows=2.259146 add=0.571752 sweep=1.042415 sweep_finish=0.000892 chi=0.000006 tail=0.029713 runs=11304789 rows_n=1000000666

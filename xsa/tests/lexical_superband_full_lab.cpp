@@ -416,6 +416,59 @@ static int cmd_shared_rank_probe(int argc, char** argv) {
     const U pl0 = rc.page_loads(), pb0 = rc.page_bytes_read();
     U hits = 0, misses = 0, records_cached = 0, records_computed = 0, groups_cached = 0;
     double view_s = 0, rank_s = 0;
+    U store_bytes = 0, retained_sum = 0, head_bytes_sum = 0, closure_bytes_sum = 0;
+    // A dense full-partition union cache (records == m, ranks 1..m) decodes one
+    // compact in-process SharedStore reused across every band; each band keeps
+    // only bounded head_ranks/head_end + closure bitset metadata.  Sparse or
+    // partial caches keep the streaming Reader path unchanged.
+    if (rc.header().records == rc.header().m) {
+        const double ts0 = now_s();
+        rankcache::SharedStore store(rc);
+        store_bytes = store.bytes();
+        for (size_t si = 3; si < pos.size(); ++si) {
+            superband::SelectionStream st(pos[si]);
+            const superband::SuperbandView v(raw, cols, st, rawview::Stop{nullptr, 0},
+                                             nullptr, nullptr, false, true, &store);
+            view_s += v.open_s + v.edge_s + v.boundary_s + v.rank_s;
+            rank_s += v.rank_s;
+            hits += v.rank_cache_hits;
+            misses += v.rank_cache_misses;
+            records_cached += v.rank_cache_records_cached;
+            records_computed += v.rank_cache_records_computed;
+            groups_cached += v.rank_cache_groups_cached;
+            const U head_b = v.head_ranks.capacity() * sizeof(U) +
+                           v.head_ranks32.capacity() * sizeof(uint32_t) +
+                           v.head_end32.capacity() * sizeof(uint32_t);
+            const U closure_b = v.closure_bits.capacity() * sizeof(uint64_t);
+            retained_sum += v.metadata_bytes();
+            head_bytes_sum += head_b;
+            closure_bytes_sum += closure_b;
+            std::fprintf(stderr,
+                "PFP_SUPERBAND_SHARED_STORE_BAND index=%zu rows=%" PRIu64 " types=%zu"
+                " ranks=%" PRIu64 " metadata_bytes=%" PRIu64 " head_bytes=%" PRIu64
+                " closure_bytes=%" PRIu64 " rank_s=%.6f view_s=%.6f\n",
+                si - 3, v.manifest().rows, v.head_count(), v.manifest().rank_count,
+                v.metadata_bytes(), head_b, closure_b, v.rank_s,
+                v.open_s + v.edge_s + v.boundary_s + v.rank_s);
+        }
+        const double t_end = now_s();
+        std::fprintf(stderr,
+            "PFP_SUPERBAND_SHARED_PROBE bands=%zu entries=%" PRIu64 " records=%" PRIu64
+            " groups=%" PRIu64 " cache_pages=%" PRIu64 " page_loads=%" PRIu64
+            " page_bytes=%" PRIu64 " hits=%" PRIu64 " misses=%" PRIu64
+            " records_cached=%" PRIu64 " records_computed=%" PRIu64
+            " groups_cached=%" PRIu64 " view_s=%.6f rank_s=%.6f total_s=%.6f"
+            " store_bytes=%" PRIu64 " retained_metadata_bytes_sum=%" PRIu64
+            " head_bytes_sum=%" PRIu64 " closure_bytes_sum=%" PRIu64
+            " store_load_page_loads=%" PRIu64 " store_load_page_bytes=%" PRIu64 "\n",
+            pos.size() - 3, rc.header().record_index_entries + rc.header().group_index_entries,
+            rc.header().records, rc.header().groups, cfg.cache_pages,
+            rc.page_loads() - pl0, rc.page_bytes_read() - pb0, hits, misses,
+            records_cached, records_computed, groups_cached, view_s, rank_s, t_end - ts0,
+            store_bytes, retained_sum, head_bytes_sum, closure_bytes_sum,
+            store.stats().load_page_loads, store.stats().load_page_bytes);
+        return 0;
+    }
     for (size_t si = 3; si < pos.size(); ++si) {
         const superband::SelectionInput sel = superband::load_selection_file(pos[si]);
         const superband::SuperbandView v(raw, cols, sel, rawview::Stop{nullptr, 0},

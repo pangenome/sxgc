@@ -1,0 +1,6 @@
+XSA_FINISH_WRITER_MODE mode=chi-only container=0 m1=0 m11=0 m12=0 m13=0 chi=1
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=4390292 entries=0 duplicates=0 storage=fragment
+XSA_FINISH_CHI_CHUNKS path=/tmp/w52-1g-full2/chi-9/chi raw=17451017 unique=17451017 chunks=267 bytes=17009876
+XSA_FINISH_ROW_CARRY out=/tmp/w52-1g-full2/chi-9/carry next_row=466204471 row_base=416231321 run_base=218891281 open_run=0 open_code=100 boundary_fresh=1 runs=22597786 m13_fixes=1496
+XSA_FINISH_ROWS from=416231321 to=466204471 carried=1 run_base=196293495 runs=22597786 open_run=0
+XSA_FINISH_TIME total=6.327438 pre=0.000308 read=0.128551 rows=4.946391 add=0.765612 sweep=3.124088 sweep_finish=0.000000 chi=1.250178 tail=0.000130 runs=22597786 rows_n=1000000666

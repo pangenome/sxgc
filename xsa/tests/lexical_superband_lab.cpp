@@ -103,6 +103,25 @@ static void print_rank_cache_line(const char* tag, const superband::SuperbandVie
         cfg.cache_pages, int(cfg.credit_set), cfg.credit_bytes);
 }
 #endif
+#ifdef PFP_RANK_METADATA_CACHE
+static void print_shared_store_line(const char* tag, const superband::SuperbandView& v,
+                                    const rankcache::SharedStore& sh) {
+    const auto s = sh.stats();
+    std::fprintf(stderr,
+        "%s used=%d records=%" PRIu64 " groups=%" PRIu64 " file_bytes=%" PRIu64
+        " store_bytes=%" PRIu64 " records_bytes=%" PRIu64 " group_meta_bytes=%" PRIu64
+        " group_tree_bytes=%" PRIu64 " rmq_values=%" PRIu64
+        " retained_metadata_bytes=%" PRIu64 " head_types=%zu head_rank_bytes=%" PRIu64
+        " head_end_bytes=%" PRIu64 " closure_bits_bytes=%" PRIu64
+        " load_page_loads=%" PRIu64 " load_page_bytes=%" PRIu64 "\n",
+        tag, int(v.shared_store_used), s.records, s.groups, s.file_bytes, s.store_bytes,
+        s.record_bytes * s.records, s.group_bytes, s.group_tree_bytes, s.rmq_values,
+        v.metadata_bytes(), v.head_count(),
+        U(v.head_ranks.capacity()) * sizeof(U) + U(v.head_ranks32.capacity()) * sizeof(uint32_t),
+        U(v.head_end32.capacity()) * sizeof(uint32_t),
+        U(v.closure_bits.capacity()) * sizeof(uint64_t), s.load_page_loads, s.load_page_bytes);
+}
+#endif
 
 static std::map<std::string, std::string> parse_kv_file(const std::string& path) {
     const std::string text = read_text_file(path);
@@ -555,6 +574,7 @@ static int cmd_manifest(int argc, char** argv) {
     superband::BoundaryInput in = boundary_input_from_args(argc, argv);
     const bool have_boundary = has_arg(argc, argv, "--prev-state") || has_arg(argc, argv, "--carry-in");
     rawview::Stop stop{nullptr, 0};
+    const bool has_selection = has_arg(argc, argv, "--selection");
 #ifdef PFP_RANK_METADATA_CACHE
     std::unique_ptr<rankcache::Reader> rc;
     {
@@ -562,17 +582,33 @@ static int cmd_manifest(int argc, char** argv) {
         if (!rc_path.empty() && !probe)
             rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
     }
+    // A dense full-partition union cache (records == m, ranks 1..m) uses the
+    // bounded shared-store metadata path internally; sparse/partial caches
+    // keep the streaming Reader path unchanged.
+    std::unique_ptr<rankcache::SharedStore> shared_store;
+    if (has_selection && rc && rc->header().records == rc->header().m)
+        shared_store = std::make_unique<rankcache::SharedStore>(*rc);
 #endif
     const double t0 = now_s();
     std::unique_ptr<superband::SuperbandView> vp;
-    if (has_arg(argc, argv, "--selection")) {
-        const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
-        vp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, nullptr,
-            have_boundary ? &in : nullptr, !probe && !sel.key_lo.empty(), !probe
+    if (has_selection) {
 #ifdef PFP_RANK_METADATA_CACHE
-            , rc.get()
+        if (shared_store) {
+            superband::SelectionStream st(arg_ref(argc, argv, "--selection"));
+            vp = std::make_unique<superband::SuperbandView>(raw, cols, st, stop, nullptr,
+                have_boundary ? &in : nullptr, !probe && !st.header.key_lo.empty(), !probe,
+                shared_store.get());
+        } else
 #endif
-            );
+        {
+            const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
+            vp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, nullptr,
+                have_boundary ? &in : nullptr, !probe && !sel.key_lo.empty(), !probe
+#ifdef PFP_RANK_METADATA_CACHE
+                , rc.get()
+#endif
+                );
+        }
     } else {
         vp = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, nullptr,
             have_boundary ? &in : nullptr, !probe && !lo.empty(), !probe, dir, true
@@ -588,6 +624,9 @@ static int cmd_manifest(int argc, char** argv) {
 #endif
 #ifdef PFP_RANK_METADATA_CACHE
     print_rank_cache_line("PFP_SUPERBAND_RANK_CACHE", v, rc.get());
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+    if (shared_store) print_shared_store_line("PFP_SUPERBAND_SHARED_STORE", v, *shared_store);
 #endif
     const std::string out = arg_after(argc, argv, "--out", "");
     emit_manifest_json(v.manifest(), v, out);
@@ -886,6 +925,7 @@ static int cmd_emit_local(int argc, char** argv) {
     const std::string slots_s = arg_after(argc, argv, "--emit-slots", "");
     const double t0 = now_s();
     rawview::Stop stop{nullptr, 0};
+    const bool has_selection = has_arg(argc, argv, "--selection");
 #ifdef PFP_RANK_METADATA_CACHE
     std::unique_ptr<rankcache::Reader> rc;
     {
@@ -893,17 +933,29 @@ static int cmd_emit_local(int argc, char** argv) {
         if (!rc_path.empty())
             rc = std::make_unique<rankcache::Reader>(rc_path, rank_cache_config(argc, argv));
     }
+    std::unique_ptr<rankcache::SharedStore> shared_store;
+    if (has_selection && rc && rc->header().records == rc->header().m)
+        shared_store = std::make_unique<rankcache::SharedStore>(*rc);
 #endif
-    const bool has_selection = has_arg(argc, argv, "--selection");
     std::unique_ptr<superband::SuperbandView> lvp;
     if (has_selection) {
-        const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
-        lvp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, work.c_str(),
-            have_boundary ? &in : nullptr, !sel.key_lo.empty(), true
 #ifdef PFP_RANK_METADATA_CACHE
-            , rc.get()
+        if (shared_store) {
+            superband::SelectionStream st(arg_ref(argc, argv, "--selection"));
+            lvp = std::make_unique<superband::SuperbandView>(raw, cols, st, stop, work.c_str(),
+                have_boundary ? &in : nullptr, !st.header.key_lo.empty(), true,
+                shared_store.get());
+        } else
 #endif
-            );
+        {
+            const superband::SelectionInput sel = superband::load_selection_file(arg_ref(argc, argv, "--selection"));
+            lvp = std::make_unique<superband::SuperbandView>(raw, cols, sel, stop, work.c_str(),
+                have_boundary ? &in : nullptr, !sel.key_lo.empty(), true
+#ifdef PFP_RANK_METADATA_CACHE
+                , rc.get()
+#endif
+                );
+        }
     } else {
         lvp = std::make_unique<superband::SuperbandView>(raw, cols, lo, hi, stop, work.c_str(),
             have_boundary ? &in : nullptr, !lo.empty(), true, dir, false
@@ -918,6 +970,9 @@ static int cmd_emit_local(int argc, char** argv) {
 #endif
 #ifdef PFP_RANK_METADATA_CACHE
     print_rank_cache_line("PFP_SUPERBAND_RANK_CACHE", lv, rc.get());
+#endif
+#ifdef PFP_RANK_METADATA_CACHE
+    if (shared_store) print_shared_store_line("PFP_SUPERBAND_SHARED_STORE", lv, *shared_store);
 #endif
     const double t_view_abs = now_s();
     using LocalRoute = route64::BasicRoute<superband::SuperbandView>;
@@ -963,7 +1018,7 @@ static int cmd_emit_local(int argc, char** argv) {
         "emitted first descriptor row predecessor disagrees with manifest edge prediction");
     superband::require(edges.have_last && edges.last_b == mf.last_row_pred,
         "emitted last row predecessor disagrees with manifest edge prediction");
-    const U local_base_pages = U(lv.head_ranks.size());
+    const U local_base_pages = U(lv.head_count());
     std::fprintf(stderr,
         "SUPERBAND_EMIT_LOCAL rows=%" PRIu64 " descriptors=%" PRIu64 " bands=%" PRIu64 " jobs=%zu slots=%" PRIu64
         " target=%" PRIu64 " planned=%" PRIu64 " pages=%" PRIu64 " local_base_pages=%" PRIu64

@@ -1,0 +1,37 @@
+XSA_ASSEMBLE_M11 stride=6 every=64 samples=5750573 runs=368036627
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=368036627
+XSA_ASSEMBLE_M1 groups=1 payload=337396776 blocks=359411 bytes=343149688 runs=368036627
+XSA_SHAPE site=chi choice=resident footprint=125000084 grant=8589934592 reason=footprint_fits_grant margin=536870912 sequential_footprint=2401050176 buffer_bytes=1048576 spool_estimate=2400001600 density_percent=30
+XSA_CHI_UNION_SORTED fragments=1 ranges=64 raw=283296927 distinct=283296927 duplicates=0 min_range=4189834 max_range=4567170
+PILE_CONTAINER_BEGIN id=5 codec=105 count=283296927 offset=343149752
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=343149752 count=283296927
+XSA_ASSEMBLE_M5 groups=1 fragments=1 placed=283296927 chi=283296927 bytes=133324298 overlaps=0 union=sorted_fragments
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=476474056
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=476474056 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=476474072
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=476474072 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=368036627 offset=476474328
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=476474328 count=368036627
+PILE_CONTAINER_BEGIN id=11 codec=111 count=5750573 offset=476474328
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=476474328 count=5750573
+PILE_CONTAINER_BEGIN id=12 codec=112 count=359411 offset=522478928
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=522478928 count=359411
+PILE_CONTAINER_BEGIN id=13 codec=115 count=11160101 offset=525399208
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=525399208 count=11160101
+PILE_CONTAINER_BEGIN id=20 codec=20 count=1000000665 offset=793596752
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=793596752 count=1000000665
+PILE_CONTAINER_BEGIN id=15 codec=15 count=165626 offset=846532056
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=846532056 count=165626
+XSA_ASSEMBLE_TRAILER m20_bytes=52935304 m20_count=1000000665 docs=165626 m15_bytes=371440 (attached verbatim; the per-band m20 slice merge is not reachable here)
+SXI2_MEMBER id=1 codec=116 count=368036627 bytes=343149688
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=283296927 bytes=133324298
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=368036627 bytes=0
+SXI2_MEMBER id=11 codec=111 count=5750573 bytes=46004600
+SXI2_MEMBER id=12 codec=112 count=359411 bytes=2920280
+SXI2_MEMBER id=13 codec=115 count=11160101 bytes=268197544
+SXI2_MEMBER id=15 codec=15 count=165626 bytes=371440
+SXI2_MEMBER id=20 codec=20 count=1000000665 bytes=52935304
+SXI2_PASS bytes=846903896 lite=1 members=10
+XSA_ASSEMBLE groups=1 rows=1000000666 runs=368036627 members=10 flags=825 m13_entries=11160101 m13_repairs=0 out=/tmp/w52-1g-full2/final.index

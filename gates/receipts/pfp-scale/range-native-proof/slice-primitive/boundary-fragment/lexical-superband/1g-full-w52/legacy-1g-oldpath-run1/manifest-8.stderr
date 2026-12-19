@@ -1,0 +1,2 @@
+PFP_SUPERBAND_RANK_CACHE used=1 hits=19413186 misses=0 records_cached=29582079 records_computed=0 groups_cached=17432651 page_loads=264718 page_bytes=2168569856 file_bytes=1449984000 records=31784026 groups=25336659 cache_pages=8 credit_set=0 credit_bytes=0
+SUPERBAND_MANIFEST rows=49546937 row_base=366684384 row_end=416231321 descriptors=46483356 types=17432651 ranks=19413186 run_base=182199300 end_boundary=fresh first_pred=105 last_pred=114 next_pred=104 closure_ok=1 metadata_bytes=4602955168 view_s=38.153023 scan_s=0.000000 rank_s=35.902525 edge_s=0.043512 open_s=0.000233

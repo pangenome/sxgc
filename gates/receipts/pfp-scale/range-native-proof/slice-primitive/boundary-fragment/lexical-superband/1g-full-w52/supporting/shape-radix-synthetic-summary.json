@@ -1,0 +1,278 @@
+{
+  "profile": "synthetic",
+  "loadavg_at_start": [
+    267.8212890625,
+    265.85302734375,
+    261.89111328125
+  ],
+  "compile_gate_refusal": {
+    "rc": 1,
+    "named": true
+  },
+  "private_header_references": [],
+  "synthetic": {
+    "k": 12,
+    "n": 1000,
+    "m": 49,
+    "descriptors": 284,
+    "build": {
+      "n": "1000",
+      "m": "49",
+      "k": "12",
+      "descriptors": "284",
+      "terminal_type": "3",
+      "terminal_width": "12",
+      "end_pred_byte": "57",
+      "pair_entries": "46",
+      "short_key_desc": "1",
+      "short_key_rows": "1",
+      "block_count": "1",
+      "block_pages": "1",
+      "child_pages": "1",
+      "dispatch_bytes": "62",
+      "dispatch_pages": "1",
+      "list_entries": "59",
+      "broad_lists": "0",
+      "list_cap": "0",
+      "file_bytes": "57344",
+      "header_bytes": "32768",
+      "temp_bytes": "59",
+      "build_working_bytes": "4194304",
+      "digest": "13331714643595856537",
+      "pass_s": "0.000754",
+      "finalize_s": "0.006960",
+      "total_s": "0.019133"
+    },
+    "build_broad": {
+      "n": "1000",
+      "m": "49",
+      "k": "12",
+      "descriptors": "284",
+      "terminal_type": "3",
+      "terminal_width": "12",
+      "end_pred_byte": "57",
+      "pair_entries": "46",
+      "short_key_desc": "1",
+      "short_key_rows": "1",
+      "block_count": "1",
+      "block_pages": "1",
+      "child_pages": "1",
+      "dispatch_bytes": "52",
+      "dispatch_pages": "1",
+      "list_entries": "33",
+      "broad_lists": "4",
+      "list_cap": "3",
+      "file_bytes": "57344",
+      "header_bytes": "32768",
+      "temp_bytes": "45",
+      "build_working_bytes": "4194304",
+      "digest": "1083272365134613035",
+      "pass_s": "0.001495",
+      "finalize_s": "0.014194",
+      "total_s": "0.024006"
+    },
+    "verify": {
+      "n": "1000",
+      "m": "49",
+      "k": "12",
+      "descriptors": "284",
+      "pair_entries": "46",
+      "block_count": "1",
+      "dispatch_bytes": "62",
+      "list_entries": "59",
+      "broad_lists": "0",
+      "digest": "13331714643595856537",
+      "page_loads": "3",
+      "page_bytes": "24576",
+      "wall_s": "0.000320"
+    },
+    "interval_prefix_checks": [
+      "default:full",
+      "default:w28prefix",
+      "default:radix09",
+      "default:01..01Z",
+      "default:09..0c",
+      "default:e",
+      "default:lf",
+      "default:equal_key",
+      "default:below_equal_key",
+      "default:from_equal_key",
+      "default:ff..ffff",
+      "default:terminal_byte",
+      "default:09..0900",
+      "default:deep_6520",
+      "default:prefix:09",
+      "default:prefix:65",
+      "default:prefix:6520",
+      "default:prefix:652000",
+      "default:prefix:ff",
+      "default:prefix:01",
+      "default:prefix:39",
+      "default:prefix:0a",
+      "broad:full",
+      "broad:w28prefix",
+      "broad:radix09",
+      "broad:01..01Z",
+      "broad:09..0c",
+      "broad:e",
+      "broad:lf",
+      "broad:equal_key",
+      "broad:below_equal_key",
+      "broad:from_equal_key",
+      "broad:ff..ffff",
+      "broad:terminal_byte",
+      "broad:09..0900",
+      "broad:deep_6520",
+      "broad:prefix:09",
+      "broad:prefix:65",
+      "broad:prefix:6520",
+      "broad:prefix:652000",
+      "broad:prefix:ff",
+      "broad:prefix:01",
+      "broad:prefix:39",
+      "broad:prefix:0a"
+    ],
+    "equal_key_closure_shapes": 3,
+    "terminal_type": 3,
+    "end_pred_byte": 57,
+    "lookup": {
+      "09": {
+        "prefix_hex": "09",
+        "len": "1",
+        "exact": "1",
+        "descriptors": "5",
+        "rows": "11"
+      },
+      "65": {
+        "prefix_hex": "65",
+        "len": "1",
+        "exact": "1",
+        "descriptors": "5",
+        "rows": "15"
+      },
+      "6520": {
+        "prefix_hex": "6520",
+        "len": "2",
+        "exact": "1",
+        "descriptors": "5",
+        "rows": "15"
+      },
+      "ff": {
+        "prefix_hex": "ff",
+        "len": "1",
+        "exact": "1",
+        "descriptors": "1",
+        "rows": "2"
+      },
+      "0a": {
+        "prefix_hex": "0a",
+        "len": "1",
+        "exact": "1",
+        "descriptors": "1",
+        "rows": "7"
+      }
+    },
+    "refusals": {
+      "runtime_gate_refusal": {
+        "rc": 75,
+        "named": true
+      },
+      "runtime_gate_zero_refusal": {
+        "rc": 75,
+        "named": true
+      },
+      "cache_pages_zero": {
+        "rc": 1,
+        "kind": "invalid_control",
+        "named": true
+      },
+      "cache_pages_high": {
+        "rc": 1,
+        "kind": "invalid_control",
+        "named": true
+      },
+      "credit_shortfall": {
+        "rc": 1,
+        "kind": "credit_shortfall",
+        "named": true
+      },
+      "build_block_types_zero": {
+        "rc": 1,
+        "kind": "invalid_control",
+        "named": true
+      },
+      "build_block_types_high": {
+        "rc": 1,
+        "kind": "invalid_control",
+        "named": true
+      },
+      "build_credit_shortfall": {
+        "rc": 1,
+        "kind": "build_credit_shortfall",
+        "named": true
+      },
+      "expect_n_mismatch": {
+        "rc": 1,
+        "kind": "geometry_n",
+        "named": true
+      },
+      "wrong_columns_geometry": {
+        "rc": 1,
+        "kind": "columns_refs_geometry"
+      },
+      "directory_cap": {
+        "rc": 1,
+        "kind": "directory_cap"
+      },
+      "header_magic": {
+        "rc": 1,
+        "kind": "header_magic"
+      },
+      "header_version": {
+        "rc": 1,
+        "kind": "header_version"
+      },
+      "header_checksum": {
+        "rc": 1,
+        "kind": "header_checksum"
+      },
+      "page_magic": {
+        "rc": 1,
+        "kind": "page_magic"
+      },
+      "page_index": {
+        "rc": 1,
+        "kind": "page_index"
+      },
+      "page_checksum": {
+        "rc": 1,
+        "kind": "page_checksum"
+      },
+      "truncated": {
+        "rc": 1,
+        "kind": "directory_extent"
+      },
+      "extra_byte": {
+        "rc": 1,
+        "kind": "directory_extent"
+      },
+      "digest_only": {
+        "rc": 1,
+        "kind": "digest_mismatch"
+      },
+      "block_freq_sum": {
+        "rc": 1,
+        "kind": "block_freq_mismatch"
+      },
+      "dispatch_ef_corrupt": {
+        "rc": 1,
+        "kind": "dispatch_value_order"
+      }
+    },
+    "restricted_columns_build": true
+  },
+  "commands": [
+    "g++ -O2 -std=c++20 -DPFP_SHAPE_RADIX_DIRECTORY -I /home/erikg/worktrees/sxgc/pi-worktree-86108425-ee08-41c9-aff1-7f0b17fb45da-s0-0/xsa/runtime /home/erikg/worktrees/sxgc/pi-worktree-86108425-ee08-41c9-aff1-7f0b17fb45da-s0-0/xsa/tests/shape_radix_directory_lab.cpp -o /tmp/w52-srdir-work/shape_radix_directory_lab",
+    "g++ -O2 -std=c++20 -I /home/erikg/worktrees/sxgc/pi-worktree-86108425-ee08-41c9-aff1-7f0b17fb45da-s0-0/xsa/runtime /home/erikg/worktrees/sxgc/pi-worktree-86108425-ee08-41c9-aff1-7f0b17fb45da-s0-0/xsa/tests/shape_radix_directory_lab.cpp -o /tmp/w52-srdir-work/shape_radix_directory_lab_nogate"
+  ]
+}
