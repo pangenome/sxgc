@@ -39,29 +39,59 @@ struct View {
     const Census c;
     std::vector<Word> words;
     std::vector<Aligned> rows;
+    unsigned qw=0,iw=0,fw=0,sw=0;U terminal=0;
     View(Census census,const File& refs,const File& q,const File& inv):
         c(census),words(c.k+1),rows(c.m,{c.n,0}) {
-        Sequential<Phrase> dict{refs,c.k,{}}; U total=0,owned=0,ends=0;
+        struct stat st{};
+        check(!fstat(refs.fd,&st) && S_ISREG(st.st_mode) && st.st_size>0,"expected regular typemeta input");
+        uint8_t th[xsacol::HEADER];check(xsacol::pread_all(refs.fd,0,th,xsacol::HEADER),"read typemeta header");
+        U tk,tm,tn,term;unsigned mfw,msw;
+        check(xsacol::parse_type_header(th,tk,tm,tn,term,mfw,msw),
+              "ID typemeta format: expected XSCTYP01 packed header (legacy phrases.ref refused)");
+        check(tk==c.k && tm==c.m && tn==c.n && U(st.st_size)==xsacol::type_size(c.k,mfw,msw),"ID typemeta geometry");
+        struct stat qst{};check(!fstat(q.fd,&qst) && S_ISREG(qst.st_mode) && qst.st_size>0,"expected regular ID tape input");
+        uint8_t qh[xsacol::HEADER];check(xsacol::pread_all(q.fd,0,qh,xsacol::HEADER),"read ID tape header");
+        U qm,qk;unsigned mqw;check(xsacol::parse_ids_header(qh,qm,qk,mqw),
+              "ID parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+        check(qm==c.m && qk==c.k && U(qst.st_size)==xsacol::HEADER+c.m*U(mqw),"ID tape geometry");
+        struct stat ist{};check(!fstat(inv.fd,&ist) && S_ISREG(ist.st_mode) && ist.st_size>0,"expected regular inverse input");
+        uint8_t ih[xsacol::HEADER];check(xsacol::pread_all(inv.fd,0,ih,xsacol::HEADER),"read inverse header");
+        U im;unsigned miw;check(xsacol::parse_inv_header(ih,im,miw),
+              "ID inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)");
+        check(im==c.m && U(ist.st_size)==xsacol::HEADER+c.m*U(miw),"ID inverse geometry");
+        qw=mqw;iw=miw;fw=mfw;sw=msw;terminal=term;
+        xsacol::SeqPacked freq{refs.fd,xsacol::HEADER,c.k,fw};
+        xsacol::SeqPacked stride{refs.fd,xsacol::type_stride_offset(c.k,fw),c.k,sw};
+        U total=0,owned=0;
         for (U i=0;i<c.k;++i) {
-            auto [p,s,f]=dict.get(i);
-            check(p<c.n && s && s<=c.n-p && f && f<=c.m-total && s<=c.n-owned,"ID dictionary extent");
-            if (s==c.n-p) { ++ends; check(f==1,"repeated terminal word"); }
-            else check(W<=c.n-p-s,"short ID overlap");
-            words[i]={p,s,total}; total+=f; owned+=s;
+            U s=stride.get(i),f=freq.get(i);
+            check(s && s<=c.n && f && f<=c.m-total && s<=(c.n-owned)/f,"ID dictionary extent");
+            bool term_i=(i==terminal);
+            if (term_i) check(f==1,"repeated terminal word");
+            else check(c.n>=s+W,"short ID overlap");
+            words[i]={0,s,total};total+=f;owned+=s;
         }
-        check(ends==1 && total==c.m && owned==c.owned,"ID dictionary census");
+        check(terminal<c.k && total==c.m && owned==c.owned,"ID dictionary census");
         words.back()={c.n,0,total};
         // Lexical names + exact frequencies give contiguous intervals. Scatter
         // the occurrence starts into the supplied ranks; do NOT sort them.
-        Sequential<U> tape{q,c.m,{}}, rank{inv,c.m,{}}; U p=0,prev=0;
+        xsacol::SeqPacked tape{q.fd,xsacol::HEADER,c.m,qw},rank{inv.fd,xsacol::HEADER,c.m,iw};
+        U p=0,prev=0;
         for (U i=0;i<c.m;++i) {
-            U id=tape.get(i),r=rank.get(i); check(id<c.k,"upper ID outside dictionary");
+            U id=tape.get(i),r=rank.get(i);check(id<c.k,"upper ID outside dictionary");
             auto w=words[id];
             check(r>w.begin && r<=words[id+1].begin && rows[r-1].start==c.n,"upper rank outside phrase interval or repeated");
-            check(w.stride<=c.n-p && ((w.start+w.stride==c.n)==(i+1==c.m)),"upper tape coverage/END");
-            rows[r-1].start=p; if (prev) rows[prev-1].next=r; prev=r; p+=w.stride;
+            check(w.stride<=c.n-p && (id==terminal)==(i+1==c.m),"upper tape coverage/END");
+            rows[r-1].start=p;if(prev)rows[prev-1].next=r;prev=r;p+=w.stride;
         }
         check(p==c.n,"short upper tape");
+        for (U id=0;id<c.k;++id) {
+            check(words[id].begin<c.m,"empty ID word interval");
+            U start=rows[words[id].begin].start;
+            words[id].start=start;
+            if (id==terminal) check(start+words[id].stride==c.n,"terminal ID word extent");
+            else check(start+words[id].stride<=c.n && c.n-start-words[id].stride>=W,"short ID overlap");
+        }
     }
     template<class Visit> void offsets(Cache& ids,Visit visit) const {
         for (U id=0;id<c.k;++id) {
@@ -125,14 +155,20 @@ struct Ticker {
 };
 
 void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U workers,U memory,U cap) {
-    File lower(input),q(child/"parse.u64"),refs(child/"phrases.ref"),inv(child/"inverse"),meta(child/"census");
+    File lower(input),q(child/"parse.u64"),refs(child/"typemeta"),inv(child/"inverse"),meta(child/"census");
     Ticker clock; double t_view=0,t_count=0,t_plan=0,t_route=0,t_sort=0,t_expand=0,t_finish=0;
     Census c{}; check(meta.size()==sizeof(c),"bad ID census wire"); meta.read(0,&c,sizeof(c));
     check(c.n && c.n<(U(1)<<43) && c.m && c.m<=c.n && c.k && c.k<=c.m && c.k<=c.owned && c.owned<=c.n,"bad ID census");
-    check(lower.size()==8*c.n && q.size()==8*c.m && inv.size()==8*c.m && refs.size()==sizeof(Phrase)*c.k,"ID column lengths");
+    struct stat lst{};check(!fstat(lower.fd,&lst) && S_ISREG(lst.st_mode) && lst.st_size>0,"expected regular lower tape input");
+    uint8_t lh[xsacol::HEADER];check(xsacol::pread_all(lower.fd,0,lh,xsacol::HEADER),"read lower tape header");
+    U lm,lk;unsigned lw;check(xsacol::parse_ids_header(lh,lm,lk,lw),
+        "lower parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+    check(lm==c.n && U(lst.st_size)==xsacol::HEADER+c.n*U(lw),"ID lower tape geometry");
+    unsigned inv_w=xsacol::col_width(c.n);U inv_bytes=xsacol::HEADER+c.n*U(inv_w);
+    check(q.size()>=xsacol::HEADER && inv.size()>=xsacol::HEADER && refs.size()>=xsacol::HEADER,"ID column lengths");
     check(workers && workers<=U(omp_get_num_procs()) && workers<=xsa_limits::WORKERS,"invalid lift workers");
     // All live ancestors/child columns have ALREADY been deducted from cap.
-    U wire=c.owned*sizeof(Offset); fits(wire+8*c.n,cap,"postings + lower inverse bytes");
+    U wire=c.owned*sizeof(Offset); fits(wire+inv_bytes,cap,"postings + lower inverse bytes");
     unsigned bits=std::bit_width(c.max_id), cellbits=std::min(10u,bits);
     while (cellbits && (U(1)<<cellbits)*sizeof(Batch)>memory/32) --cellbits;
     U ncells=U(1)<<cellbits;
@@ -142,24 +178,25 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     // the array dial, not an OS cache or OpenMP stack limit.
     U base=(64<<10)+workers*(16<<10)+ncells*(sizeof(Cell)+sizeof(Range)+sizeof(Batch))
           +(c.k+1)*sizeof(Word)+c.m*sizeof(Aligned);
-    fits(base,memory,"upper navigation + controls"); U room=memory-base, pages=ceildiv(8*c.n,PAGE);
+    fits(base,memory,"upper navigation + controls"); U room=memory-base, pages=ceildiv(c.n*U(lw),PAGE);
     U cp=std::min(pages,std::max<U>(1,room/(3*workers*sizeof(Page))));
     U ip=std::min(pages,std::max<U>(1,room/(3*sizeof(IdPage))));
     // Spend the private read caches' combined grant on a single immutable P
     // when it fits. All lanes then read IDs directly, including during expand.
     U read_budget=workers*cp*sizeof(Page);
-    U resident_bytes=8*c.n<=read_budget?8*c.n:0;
+    U lower_bytes=xsacol::HEADER+c.n*U(lw);
+    U resident_bytes=lower_bytes<=read_budget?lower_bytes:0;
     U fixed=base+(resident_bytes?resident_bytes:read_budget)+ip*sizeof(IdPage);
     fits(fixed+sizeof(Item),memory,"page caches + one slot");
     U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
     View view(c,refs,q,inv); t_view=clock.lap();
-    std::unique_ptr<U[]> tape;
+    std::unique_ptr<uint8_t[]> tape;
     if (resident_bytes) {
-        tape=std::make_unique_for_overwrite<U[]>(c.n);
-        lower.read(0,tape.get(),resident_bytes);
+        tape=std::make_unique_for_overwrite<uint8_t[]>(c.n*U(lw));
+        lower.read(xsacol::HEADER,tape.get(),c.n*U(lw));
     }
     std::vector<Cache> caches; caches.reserve(workers);
-    for (U j=0;j<workers;++j) caches.push_back({lower,8*c.n,std::vector<Page>(resident_bytes?0:cp),tape.get()});
+    for (U j=0;j<workers;++j) caches.push_back({lower,c.n,lw,xsacol::HEADER,std::vector<Page>(resident_bytes?0:cp),tape.get()});
     std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
     view.offsets(caches[0],[&](Offset,U id,U f){auto& cell=cells[bin(id)];++cell.count;cell.mass+=f;++counted;});
     t_count=clock.lap();
@@ -183,21 +220,25 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     }
     t_route=clock.lap();
     check(routed==extent && post.size()==wire,"ID posting extent");
-    File inverse(dest,true); inverse.resize(8*c.n);
+    File inverse(dest,true); inverse.resize(xsacol::HEADER+8*c.n);
+    {
+        uint8_t ih[xsacol::HEADER];xsacol::inv_header(ih,c.n,inv_w);
+        check(xsacol::pwrite_all(inverse.fd,0,ih,xsacol::HEADER),"write inverse header");
+    }
     std::optional<Scatter> scatter;
     std::optional<LiftBuckets> buckets;
     // ip is capped at the inverse size. Apply headroom BEFORE that cap,
     // so a small, complete slab is not misclassified as out of core.
     U margin=memory-(shape_residency::usable(room/3)/sizeof(IdPage))*PAGE;
-    auto shape=shape_residency::choose(8*c.n,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
+    auto shape=shape_residency::choose(inv_bytes,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
     auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage));
-    shape_residency::journal("lift",shape,8*c.n,memory,margin,8*c.n+sink.bytes(),
-        "inverse_bytes="+std::to_string(8*c.n)+" sink_arrays="+std::to_string(sink.bytes()));
+    shape_residency::journal("lift",shape,inv_bytes,memory,margin,inv_bytes+sink.bytes(),
+        "inverse_bytes="+std::to_string(inv_bytes)+" sink_arrays="+std::to_string(sink.bytes()));
     if (shape.buckets) {
         check(sink.batch,"insufficient destination bucket budget");
-        buckets.emplace(inverse,c.n,sink);
+        buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
     }
-    else scatter.emplace(inverse,c.n,std::vector<IdPage>(ip));
+    else scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
     for (U lo=0,hi=lo;lo<ranges.size();lo=hi) {
@@ -277,6 +318,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         }
     }
     if (buckets) buckets->finish(); else scatter->finish();
+    inverse.resize(inv_bytes);
     t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
     std::fprintf(stderr,"PFP_LIFT_TIME view=%.3f count=%.3f plan=%.3f route=%.3f sort=%.3f expand=%.3f finish=%.3f"

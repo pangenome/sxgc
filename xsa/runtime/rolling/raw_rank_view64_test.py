@@ -7,6 +7,11 @@ import sys
 import tempfile
 
 
+def header(magic, fields):
+    h = magic + b''.join(struct.pack('<Q', x) for x in fields)
+    return h + b'\0' * (64 - len(h))
+
+
 def check(rows):
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -15,9 +20,10 @@ def check(rows):
         # Give them ranks in ascending POSITION instead of suffix order.
         raw = d / 'raw'
         raw.write_bytes(b',' * 10)
-        (d / 'phrases.ref').write_bytes(struct.pack('<6Q', 2, 8, 1, 0, 1, 2))
-        (d / 'parse.u64').write_bytes(struct.pack('<3Q', 1, 1, 0))
-        (d / 'inverse').write_bytes(struct.pack('<3Q', 1, 2, 3))
+        (d / 'typemeta').write_bytes(header(b'XSCTYP01', (2, 3, 10, 0, 1, 1)) + bytes([1, 2, 8, 1]))
+        (d / 'parse.u64').write_bytes(header(b'XSCIDS01', (3, 2, 1)) + bytes([1, 1, 0]))
+        (d / 'inverse').write_bytes(header(b'XSCINV01', (3, 1)) + bytes([1, 2, 3]))
+        (d / 'vocab').write_bytes(struct.pack('<3Q', 24, 32, 41) + b',' * 8 + b',' * 9)
         workers = min(2, len(os.sched_getaffinity(0)))
         p = subprocess.run([rows, raw, d, str(workers), '67108864', '67108864'], capture_output=True, timeout=10)
         assert p.returncode == 75 and not p.stdout, (p.returncode, p.stderr)

@@ -1,6 +1,7 @@
 // Exact parallel token-suffix ranks from arbitrary unsigned 64-bit lexical keys.
 // This is the parse only: never constructs byte suffixes, and never persists its SA.
 #include "../lane_limit.hpp"
+#include "../pfp/columns.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -50,20 +51,37 @@ static int team(U q){need(q>=1 && q<=xsa_limits::WORKERS && q<=U(omp_get_num_pro
 struct Out{std::string tmp,dest;int fd;Out(const char*path):tmp(std::string(path)+".partial"),dest(path){need(!fs::exists(dest),"output exists");fd=open(tmp.c_str(),O_CREAT|O_EXCL|O_NOFOLLOW|O_WRONLY|O_CLOEXEC,0600);need(fd>=0,"create exclusive partial output");}
  ~Out(){if(fd>=0)close(fd);}void put(const void*p,size_t n){auto b=(const char*)p;while(n){guard();ssize_t r=write(fd,b,std::min(n,size_t(4<<20)));if(r<0 && errno==EINTR)continue;need(r>0,"output write");b+=r;n-=r;}}
  void finish(){guard();need(!fsync(fd),"fsync output");need(!close(fd),"close output");fd=-1;guard();need(!link(tmp.c_str(),dest.c_str()),"exclusive final output");need(!unlink(tmp.c_str()),"retire partial name");}};
-static void ranks(const char*input,const char*output,U workers,U grant,bool certify=true){int nt=team(workers);Map src;src.file(input);need(!(src.bytes%8),"partial 64-bit key");U n=src.bytes/8,peak=bytes_for(n,workers);need(peak<=grant,"rank array grant exceeded");guard();auto keys=(const U*)src.p;
- double start=omp_get_wtime(),c0=cpu();Map a,b;a.alloc(16*Big(n));b.alloc(16*Big(n));auto v=(Entry*)a.p,w=(Entry*)b.p;U high=0,varied=0;U first=keys[0];
+static void put_packed_inverse_write(int fd,const U* r,U n,unsigned w){
+ uint8_t h[xsacol::HEADER];xsacol::inv_header(h,n,w);
+ for(U at=0;at<xsacol::HEADER;){ssize_t z=write(fd,h+at,xsacol::HEADER-at);if(z<0&&errno==EINTR)continue;need(z>0,"write inverse header");at+=U(z);}
+ std::vector<uint8_t> buf(1<<18);U cap=U(buf.size())/w;
+ for(U at=0;at<n;){guard();U take=std::min(cap,n-at);for(U i=0;i<take;++i)xsacol::store(buf.data()+i*U(w),r[at+i],w);
+  U left=take*U(w),done=0;while(left){ssize_t z=write(fd,buf.data()+done,left);if(z<0&&errno==EINTR)continue;need(z>0,"write inverse ranks");done+=U(z);left-=U(z);}at+=take;}
+}
+static void put_packed_inverse_out(Out& out,const U* r,U n,unsigned w){
+ uint8_t h[xsacol::HEADER];xsacol::inv_header(h,n,w);out.put(h,xsacol::HEADER);
+ std::vector<uint8_t> buf(1<<18);U cap=U(buf.size())/w;
+ for(U at=0;at<n;){U take=std::min(cap,n-at);for(U i=0;i<take;++i)xsacol::store(buf.data()+i*U(w),r[at+i],w);out.put(buf.data(),take*U(w));at+=take;}
+}
+static void ranks(const char*input,const char*output,U workers,U grant,bool certify=true){int nt=team(workers);Map src;src.file(input);
+ need(src.bytes>=xsacol::HEADER,"short packed parse input");U m,k;unsigned w;
+ need(xsacol::parse_ids_header((const uint8_t*)src.p,m,k,w) && src.bytes==xsacol::HEADER+m*U(w),
+      "parse64 input format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+ U n=m,peak=bytes_for(n,workers);need(peak<=grant,"rank array grant exceeded");guard();
+ const uint8_t* kd=(const uint8_t*)src.p+xsacol::HEADER;auto keys=[&](U i){return xsacol::load(kd+i*U(w),w);};
+ double start=omp_get_wtime(),c0=cpu();Map a,b;a.alloc(16*Big(n));b.alloc(16*Big(n));auto v=(Entry*)a.p,wv=(Entry*)b.p;U high=0,varied=0;U first=keys(0);
 #pragma omp parallel for schedule(static) reduction(+:high) reduction(|:varied)
- for(U i=0;i<n;++i){U key=keys[i];v[i]={key,i};high+=key>UINT32_MAX;varied|=key^first;}
+ for(U i=0;i<n;++i){U key=keys(i);v[i]={key,i};high+=key>UINT32_MAX;varied|=key^first;}
  std::vector<Histogram> hist(nt);unsigned digits=0;
  for(unsigned shift=0;shift<64;shift+=8){if(!(255&(varied>>shift)))continue;guard();++digits;
 #pragma omp parallel
   {int t=omp_get_thread_num();auto&h=hist[t].cursor;h.fill(0);for(U j=cut(n,t,nt),e=cut(n,t+1,nt);j<e;++j)++h[uint8_t(v[j].key>>shift)];}
   U s=0;for(unsigned i=0;i<256;++i)for(auto&h:hist){U k=h.cursor[i];h.cursor[i]=s;s+=k;}need(s==n,"histogram extent");
 #pragma omp parallel
-  {int t=omp_get_thread_num();auto&h=hist[t].cursor;for(U j=cut(n,t,nt),e=cut(n,t+1,nt);j<e;++j){auto x=v[j];w[h[uint8_t(x.key>>shift)]++]=x;}}
-  std::swap(v,w);
+  {int t=omp_get_thread_num();auto&h=hist[t].cursor;for(U j=cut(n,t,nt),e=cut(n,t+1,nt);j<e;++j){auto x=v[j];wv[h[uint8_t(x.key>>shift)]++]=x;}}
+  std::swap(v,wv);
  }
- if(v==a.p)b.release();else a.release();w=nullptr;double initial=omp_get_wtime()-start;
+ if(v==a.p)b.release();else a.release();wv=nullptr;double initial=omp_get_wtime()-start;
  Map rmem,links;rmem.alloc(8*Big(n));links.alloc(8*Big(n));auto r=(U*)rmem.p,link=(U*)links.p;
  // Cut only BETWEEN first symbols. All subsequent groups refine these disjoint intervals.
  std::vector<Tile> tiles;U prev=0,goal=workers*32;for(U t=1;t<=goal;++t){U e=cut(n,t,goal);if(e<=prev)continue;if(e<n && v[e-1].key==v[e].key)e=std::upper_bound(v+e,v+n,v[e].key,[](U x,Entry y){return x<y.key;})-v;if(e>prev){tiles.push_back({prev,e,e,0});prev=e;}}need(prev==n,"tile coverage");
@@ -88,12 +106,12 @@ static void ranks(const char*input,const char*output,U workers,U grant,bool cert
  double refine=omp_get_wtime()-t0;links.release();guard();double tc=omp_get_wtime();int bad=0;
  if(!certify){ // Temporary column: the next stage runs after successful close.
   a.release();b.release();src.release();int f=open(output,O_CREAT|O_EXCL|O_WRONLY|O_CLOEXEC,0600);need(f>=0,"create inverse ranks");
-  for(U at=0;at<8*n;){auto len=std::min<U>(8*n-at,4<<20);ssize_t z=write(f,(const char*)r+at,len);if(z<0 && errno==EINTR)continue;need(z>0,"write inverse ranks");at+=z;}
+  put_packed_inverse_write(f,r,n,xsacol::col_width(n));
   need(!close(f),"close inverse ranks");return;
  }
 #pragma omp parallel for schedule(static) reduction(|:bad)
- for(U j=0;j<n;++j){U p=v[j].pos;if(p>=n || r[p]!=j+1){bad=1;continue;}if(j){U q=v[j-1].pos;if(q>=n){bad=1;continue;}U x=keys[q],y=keys[p];if(x>y || (x==y && (q+1<n?r[q+1]:0)>=(p+1<n?r[p+1]:0)))bad=1;}}
- need(!bad,"rank permutation or suffix recurrence");double cert=omp_get_wtime()-tc;a.release();b.release();src.release();guard();double tw=omp_get_wtime();Out out(output);out.put(r,8*n);out.finish();std::printf("PARSE64 rows=%llu key_bits=64 rank_bits=64 array_bound=%llu rounds=%llu initial_s=%.6f refine_s=%.6f certify_s=%.6f write_fsync_s=%.6f prepared_s=%.6f cpu_s=%.6f permutation_recurrence=1\n",(unsigned long long)n,(unsigned long long)peak,(unsigned long long)rounds,initial,refine,cert,omp_get_wtime()-tw,omp_get_wtime()-start,cpu()-c0);}
+ for(U j=0;j<n;++j){U p=v[j].pos;if(p>=n || r[p]!=j+1){bad=1;continue;}if(j){U q=v[j-1].pos;if(q>=n){bad=1;continue;}U x=keys(q),y=keys(p);if(x>y || (x==y && (q+1<n?r[q+1]:0)>=(p+1<n?r[p+1]:0)))bad=1;}}
+ need(!bad,"rank permutation or suffix recurrence");double cert=omp_get_wtime()-tc;a.release();b.release();src.release();guard();double tw=omp_get_wtime();Out out(output);put_packed_inverse_out(out,r,n,xsacol::col_width(n));out.finish();std::printf("PARSE64 rows=%llu key_bits=64 rank_bits=64 array_bound=%llu rounds=%llu initial_s=%.6f refine_s=%.6f certify_s=%.6f write_fsync_s=%.6f prepared_s=%.6f cpu_s=%.6f permutation_recurrence=1\n",(unsigned long long)n,(unsigned long long)peak,(unsigned long long)rounds,initial,refine,cert,omp_get_wtime()-tw,omp_get_wtime()-start,cpu()-c0);}
 // Compatibility only: read the banked u32 ID wire and emit the REAL packed record address of each word.
 static void lift(const char*tape,const char*parse,const char*out,U k,U workers,U grant){team(workers);Map dict,ids,dir;dict.file(tape);ids.file(parse);need(!(ids.bytes%4) && k && k<=ids.bytes/4 && k<=UINT32_MAX,"legacy lexical ID extent");need(Big(dict.bytes)+ids.bytes+8*Big(k)+(16<<20)+workers*WORKER<=grant,"adapter grant");dir.alloc(8*Big(k));auto starts=(U*)dir.p;auto raw=(const char*)dict.p;U at=0,eof=k;std::string_view previous;bool prev_end=false;
  for(U i=0;i<k;++i){if(!(i%65536))guard();need(dict.bytes-at>=4,"short packed header");uint32_t h;std::memcpy(&h,raw+at,4);bool tagged=h>>31;U len=h&0x7fffffff;starts[i]=at;at+=4;need(len>(tagged?0u:8u) && len<=dict.bytes-at,"bad packed length");std::string_view word(raw+at,len);if(i)need(previous<word || (previous==word && !prev_end && tagged),"lexical record order");if(tagged){need(eof==k,"duplicate EOF");eof=i;}previous=word;prev_end=tagged;at+=len;}

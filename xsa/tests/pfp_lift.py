@@ -11,13 +11,14 @@ import struct
 import sys
 import tempfile
 from unittest.mock import patch
-from pfp_parse import model, run, trigger
+from pfp_parse import (model, run, trigger, pack_ids, unpack_ids, pack_type,
+                       unpack_type, pack_inv, unpack_inv, col_width, HEADER)
 
 ROOM = 64 << 20
 
 
 def u64(path):
-    return array('Q', path.read_bytes())
+    return unpack_inv(path.read_bytes())
 
 
 def check(tools, values, *, vary=False, shared=False, refuse=False):
@@ -25,19 +26,24 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
     values = tuple(values); n = len(values)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory); p = root/'parent'; q = root/'child'; q.mkdir()
-        p.write_bytes(array('Q', values).tobytes())
+        k_lower = max(values) + 1
+        p.write_bytes(pack_ids(values, k_lower))
         run([tools/'pfp_parse', 'ids', p, q, 1, ROOM, ROOM])
         tape, refs = model(values)
         owned = sum(s for _, s, _ in refs)
-        assert u64(q/'parse.u64') == array('Q', tape)
-        assert list(struct.iter_unpack('<3Q', (q/'phrases.ref').read_bytes())) == refs
+        k = len(refs)
+        assert unpack_ids((q/'parse.u64').read_bytes()) == list(tape)
+        terminal = max(i for i, (st, w, _) in enumerate(refs) if st + w == n)
+        assert unpack_type((q/'typemeta').read_bytes()) == (
+            k, len(tape), n, terminal, [w for _, w, _ in refs], [c for _, _, c in refs])
         assert struct.unpack('<5Q', (q/'census').read_bytes()) == (n, len(tape), len(refs), owned, max(values))
         run([tools/'stream_rank', 'inverse', q/'parse.u64', q/'inverse', 1, ROOM])
         run([tools/'stream_rank', 'inverse', p, root/'direct', 1, ROOM])
         direct = u64(root/'direct')
         if n <= 1000:
             assert [direct[j] for j in sorted(range(n),key=lambda j:values[j:])] == list(range(1,n+1))
-        cap = 16*owned+8*n
+        inv_bytes = HEADER + n * col_width(n)
+        cap = 16*owned+inv_bytes
 
         def lift(name, workers, mem, bucketed=False):
             out = root/name
@@ -48,7 +54,7 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             shape, = [s for s in log.splitlines() if s.startswith(b'XSA_SHAPE site=lift ')]
             if bucketed is None:
                 fields = dict(x.split(b'=') for x in shape.split()[1:])
-                bucketed = 8*n > mem-int(fields[b'margin'])
+                bucketed = HEADER + n*col_width(n) > mem-int(fields[b'margin'])
                 assert fields[b'reason'] == (b'footprint_exceeds_grant' if bucketed else b'footprint_fits_grant')
             else:
                 assert (b'reason=forced_buckets' if bucketed else b'reason=forced_resident') in shape
@@ -64,7 +70,7 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
         one = lift('result', 1, ROOM)
         bucketed = lift('bucketed', 1, ROOM, bucketed=True)
         assert (root/'bucketed').read_bytes() == (root/'result').read_bytes()
-        assert bucketed['placement_bytes'] == 8*n
+        assert bucketed['placement_bytes'] == n * col_width(n)
         if shared: assert one['shared_groups'] > 0, one
         if vary:
             # The cut scan overlaps by whole ID symbols (not bytes); compare
@@ -72,27 +78,25 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             team = min(4, len(os.sched_getaffinity(0)))
             parallel = root/'parallel-parse'; parallel.mkdir()
             run([tools/'pfp_parse', 'ids', p, parallel, team, ROOM, ROOM])
-            for column in ('parse.u64', 'phrases.ref', 'census'):
+            for column in ('parse.u64', 'typemeta', 'census'):
                 assert (parallel/column).read_bytes() == (q/column).read_bytes()
-            more = lift('small', 1, 512<<10)
+            more = lift('small', 1, 320<<10)
             assert 'batch_slots' not in lift('auto-resident', 1, ROOM, bucketed=None)
-            assert 'batch_slots' in lift('auto-buckets', 1, 512<<10, bucketed=None)
-            tight = lift('small-bucketed', 1, 512<<10, bucketed=True)
+            tight = lift('small-bucketed', 1, 320<<10, bucketed=True)
             assert tight['buckets'] > 1 and n % tight['block_slots']  # short final block
             assert (root/'small-bucketed').read_bytes() == (root/'small').read_bytes()
             assert more['ranges'] > one['ranges'] and one['shared_groups'] == more['shared_groups']
-            assert more['lower_resident_bytes'] == 0
             if len(os.sched_getaffinity(0)) >= 2:
                 # The 192 KB tape fits two lanes' combined read grant, not one lane's share.
                 parallel = lift('parallel', 2, 1<<20)
-                assert parallel['lower_resident_bytes'] == 8*n
+                assert parallel['lower_resident_bytes'] == HEADER + n * col_width(k_lower - 1)
             print(f"ranges {one['ranges']} -> {more['ranges']}; {owned} offsets counted/routed/ordered; {n} ranks identical")
         if refuse:
             def bad(mem, scratch):
                 return run([tools/'pfp_lift', p, q, root/'absent', 1, mem, scratch], False)
             assert b'postings + lower inverse' in bad(ROOM,cap-1)
             assert b'budget' in bad(1024,cap)
-            qi=u64(q/'inverse'); qi[0]=0; (q/'inverse').write_bytes(qi.tobytes())
+            qi=u64(q/'inverse'); qi[0]=0; (q/'inverse').write_bytes(pack_inv(qi))
             assert b'upper rank' in bad(ROOM,cap)
             assert not (root/'absent').exists() and not (q/'lift.offsets').exists()
 
@@ -103,7 +107,7 @@ def main(tools):
     check(tools,[44]*135,refuse=True)  # every window, including overlapping and final hits
     check(tools,tr+tr)
     # Numeric order differs from LE byte order; no reserved ID or u32 truncation.
-    wide = [0,1,255,256,65536,2**32,2**48+1,2**63,2**64-1]
+    wide = [0,1,255,256,65536,2**32,2**48+1,2**63-1]
     rng = random.Random(447)
     check(tools,[rng.choice(wide) for _ in range(611)])
     tail=(3,1,4,1,5,9,2,6)

@@ -48,7 +48,7 @@ def main(tools):
             out = work / 'out'
             inputs.mkdir(parents=True)
             out.mkdir()
-            for f in ('parse.u64', 'phrases.ref', 'inverse', 'vocab', 'histogram'):
+            for f in ('parse.u64', 'typemeta', 'inverse', 'vocab', 'histogram'):
                 os.link(cols / f, inputs / f)
             env = dict(os.environ)
             for name in ('XSA_PFP_ROW_FUNNEL', 'XSA_PFP_CUT_INSIDE_RUN',

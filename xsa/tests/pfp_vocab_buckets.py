@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from pfp_parse import pack_ids, pack_type
 
 
 def u64(xs):
@@ -31,8 +32,13 @@ def check(parse):
         for w in lexical:
             j = words.index(w)
             refs.extend((sum(width[:j]), width[j], words.count(w)))
-        (root/'phrases.ref').write_bytes(u64(refs))
-        (root/'parse.u64').write_bytes(u64(ids))
+        terminal = max(i for i, (st, w, _) in enumerate(
+            ((refs[3*i], refs[3*i+1], refs[3*i+2]) for i in range(len(lexical)))) if st + w == len(raw))
+        meta = pack_type(len(lexical), len(ids), len(raw), terminal,
+                         [refs[3*i+1] for i in range(len(lexical))],
+                         [refs[3*i+2] for i in range(len(lexical))])
+        (root/'typemeta').write_bytes(meta)
+        (root/'parse.u64').write_bytes(pack_ids(ids))
         offsets = [8*(len(lexical)+1)]
         for word, _ in lexical:
             offsets.append(offsets[-1]+len(word))
@@ -44,7 +50,7 @@ def check(parse):
             (root/'vocab').unlink()
             shape, = [line for line in result.stderr.splitlines() if line.startswith(b'XSA_SHAPE site=vocab ')]
             fields = dict(part.split(b'=') for part in shape.split()[1:])
-            assert int(fields[b'footprint']) == len(refs)*8 + len(expected)
+            assert int(fields[b'footprint']) == len(meta) + len(expected)
             assert int(fields[b'sequential_footprint']) > int(fields[b'footprint'])
             if mode == 'vocab':
                 assert fields[b'choice'] == b'resident' and fields[b'reason'] == b'sequential_footprint_exceeds_resident'
@@ -54,12 +60,15 @@ def check(parse):
                 fields = dict(part.split(b'=') for part in detail.split()[1:])
                 assert int(fields[b'source_ranges']) > 1 and int(fields[b'target_ranges']) == 3
                 assert int(fields[b'fragments']) > len(lexical)
-        assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'phrases.ref', 'raw']
-        # Refuse malformed overlapping representatives, even with valid totals.
-        refs[3*ids[2]] = 0
-        (root/'phrases.ref').write_bytes(u64(refs))
+        assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
+        # Refuse malformed representative geometry (zero stride), even with valid totals.
+        # Rebuild via pack_type with one zero stride.
+        terminal = max(i for i in range(len(lexical)) if refs[3*i] + refs[3*i+1] == len(raw))
+        (root/'typemeta').write_bytes(pack_type(len(lexical), len(ids), len(raw), terminal,
+                                               [0 if i == ids[2] else refs[3*i+1] for i in range(len(lexical))],
+                                               [refs[3*i+2] for i in range(len(lexical))]))
         failed = subprocess.run([parse,'vocab-buckets',root/'raw',root,str(4<<20)], capture_output=True)
-        assert failed.returncode and b'overlapping vocab representatives' in failed.stderr
+        assert failed.returncode and b'vocab reference' in failed.stderr
 
 
 if __name__ == '__main__':

@@ -276,6 +276,26 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   streamed rank-page writer + shared/paged rank store accounting, online
   census/selection folded into PFP naming/rank stage, no separate builder/gate.
 
+## W60 compact parse representation (complete, fleet step 1)
+
+- **W60 landed on the default path (base `17d37a83`)** — versioned compact
+  columns replace the headerless u64/24 B encoding with no flag or legacy
+  route. `typemeta` (`XSCTYP01`, 64 B header + packed `width(n)` stride +
+  `width(m)` frequency + terminal id) replaces 24 B `phrases.ref`;
+  `parse.u64` (`XSCIDS01`, 64 B header + packed `width(k)` IDs) and `inverse`
+  (`XSCINV01`, 64 B header + packed `width(m)` ranks) replace the u64 columns;
+  `vocab` and `histogram` remain. `parse`, `stream_rank`, `pfp_lift`,
+  `raw_rank_view64::View`, `rows`, `range_native`, `forward`, `range_fragment`
+  and the journal/identity checks consume and refuse only the compact
+  magics; old `phrases.ref`/headerless columns refuse by name. Measured
+  100 MB pin `ee8d83b1...` and 1 GB pin `5aa10bac...` exact; columns 100 MB
+  `253,742,277 -> 185,348,212 B` and 1 GB `2,460,192,105 -> 1,800,533,545 B`
+  (0.732x), contexts zero, no spool, journal v4/chi-only/tail-v2. Route root
+  census now iterates vocab+typemeta (`source=dictionary_typemeta`) without
+  View head/rank columns; View/rank columns and full refined postings remain
+  necessary for row emission. Receipt
+  `gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/compact-parse-w60/`.
+
 ## Fleet after W58/W59 (W60-W65)
 
 - **W60 — compact parse representation production seam (W58 step 1).** Compact

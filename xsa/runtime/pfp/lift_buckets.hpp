@@ -1,5 +1,6 @@
 #pragma once
 #include "io.hpp"
+#include "columns.hpp"
 
 namespace pfp {
 // Every target occurs once: a block of B targets needs exactly B records,
@@ -8,8 +9,10 @@ class LiftBuckets {
     static constexpr unsigned offset_bits = 20; // rank < 2^43, local ordinal < 2^20
     const File& inverse;
     const U n, block, buckets, batch;
-    const unsigned block_shift;
+    const unsigned block_shift, w;
+    const U header;
     std::vector<U> counts, buffers, dense;
+    std::vector<uint8_t> packed;
 
     static U batch_size(U budget, U block, U buckets) {
         // One cursor and one append buffer per bucket, plus one dense drain block.
@@ -19,7 +22,8 @@ class LiftBuckets {
     }
     U length(U b) const { return std::min(block, n - b * block); }
     void flush(U b, U used) {
-        inverse.write((b * block + counts[b] - used) * sizeof(U), &buffers[b * batch], used * sizeof(U));
+        U base = b * block + counts[b] - used;
+        inverse.write(header + base * sizeof(U), &buffers[b * batch], used * sizeof(U));
     }
 public:
     struct Layout {
@@ -31,9 +35,10 @@ public:
         U buckets=ceildiv(n,block);
         return {block,buckets,batch_size(budget,block,buckets)};
     }
-    LiftBuckets(const File& file,U count,Layout plan): inverse(file), n(count),
+    LiftBuckets(const File& file,U count,Layout plan,unsigned width,U hdr_): inverse(file), n(count),
         block(plan.block), buckets(plan.buckets), batch(plan.batch),
-        block_shift(std::countr_zero(block)), counts(buckets), buffers(buckets*batch), dense(block) {}
+        block_shift(std::countr_zero(block)), w(width), header(hdr_), counts(buckets),
+        buffers(buckets*batch), dense(block), packed(batch * U(width)) {}
 
     void set(U target, U rank) {
         U b = target >> block_shift, used = counts[b] & (batch - 1);
@@ -52,19 +57,27 @@ public:
             std::fill_n(dense.data(), len, 0);
             for (U i = 0; i < len;) {
                 U take = std::min(len - i, U(buffers.size()));
-                inverse.read((base + i) * sizeof(U), buffers.data(), take * sizeof(U));
+                inverse.read(header + (base + i) * sizeof(U), buffers.data(), take * sizeof(U));
                 for (U j = 0; j < take; ++j) {
-                    U off = buffers[j] & ((U(1) << offset_bits) - 1), rank = buffers[j] >> offset_bits;
+                    U v = buffers[j];
+                    U off = v & ((U(1) << offset_bits) - 1), rank = v >> offset_bits;
                     check(off < len && !dense[off] && rank && rank <= n, "invalid destination placement");
                     dense[off] = rank;
                 }
                 i += take;
             }
             // All records in this extent have been read; later buckets are disjoint.
-            inverse.write(base * sizeof(U), dense.data(), len * sizeof(U));
+            // Pack each block in place (w <= 8): its destination ends before the
+            // next block's encoded extent begins.
+            for (U i = 0; i < len;) {
+                U take = std::min(len - i, batch);
+                for (U j = 0; j < take; ++j) xsacol::store(packed.data() + j * w, dense[i + j], w);
+                inverse.write(header + (base + i) * U(w), packed.data(), take * U(w));
+                i += take;
+            }
         }
         std::fprintf(stderr, "PFP_LIFT_BUCKETS buckets=%" PRIu64 " block_slots=%" PRIu64 " batch_slots=%" PRIu64
-            " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 "\n", buckets, block, batch, n * sizeof(U),
+            " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 "\n", buckets, block, batch, n * U(w),
             (counts.size() + buffers.size() + dense.size()) * sizeof(U));
     }
 };

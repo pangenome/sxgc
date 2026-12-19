@@ -4,22 +4,26 @@
 #include "naming_radix.hpp"
 #include "hash_split.hpp"
 #include "vocab_buckets.hpp"
+#include "columns.hpp"
 #include <type_traits>
+#include <atomic>
 #include "../rolling/pfp_trigger.hpp"
 #include <omp.h>
 
 namespace pfp {
 constexpr U W=xsa_pfp::width, BLOCK=65536;
 struct Map {
-    void* ptr=MAP_FAILED; U size=0;
+    void* ptr=MAP_FAILED; U size=0; bool mmap_owned=true;
     Map()=default; Map(const Map&)=delete;
-    void close(){ if(ptr!=MAP_FAILED) {munmap(ptr,size); ptr=MAP_FAILED;} }
+    void adopt(void* p,U bytes){ptr=p;size=bytes;mmap_owned=false;}
+    void close(){ if(ptr!=MAP_FAILED && mmap_owned) munmap(ptr,size); ptr=MAP_FAILED;size=0; }
     ~Map(){close();}
     void open(const File& f,U bytes,bool write=false){ size=bytes; ptr=mmap(nullptr,size,write?PROT_READ|PROT_WRITE:PROT_READ,write?MAP_SHARED:MAP_PRIVATE,f.fd,0); check(ptr!=MAP_FAILED,"map input");
         // Only the corpus has a guaranteed forward access schedule.
         if (!write && ::madvise(ptr,size,MADV_SEQUENTIAL))
             std::fprintf(stderr,"pfp: PFP_ADVISE madvise(MADV_SEQUENTIAL) failed: %s (continuing)\n",std::strerror(errno)); }
     const uint8_t* bytes()const{return (const uint8_t*)ptr;}
+    uint8_t* data(){return (uint8_t*)ptr;}
 };
 
 constexpr U NEED=1, UNKEYED=2;
@@ -152,39 +156,71 @@ struct PositionGather {
     }
 };
 // File-relative u64 offsets [0..k], then one complete finite word per lexical
-// ID, including its trigger overlap (except the terminal word). Walk the tape
-// in occurrence order; only the representative named in phrases.ref requests
+// ID, including its trigger overlap (except the terminal word). Walk the packed
+// tape in occurrence order; only the representative of each lexical ID requests
 // source pages. Destination writes scatter by type, never by occurrence.
 void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool forced_buckets=false) {
-    File raw(path),refs(dir/"phrases.ref"),ids(dir/"parse.u64"),out(dir/"vocab",true);
-    U n=raw.size(),k=refs.size()/sizeof(Phrase),m=ids.size()/sizeof(U);
-    check(n && n<(U(1)<<43) && k && k<=m && m<=n && refs.size()==k*sizeof(Phrase) && ids.size()==8*m,"vocab geometry");
-    Map source,dict,tape;source.open(raw,n);dict.open(refs,refs.size());
-    const Phrase* ref=static_cast<const Phrase*>(dict.ptr);
-    if(forced_buckets) {
-        PositionGather gather{source,{}};
-        materialize_bucket_vocab(dir,ref,out,n,m,k,grant,gather); return;
+    File raw(path),meta(dir/"typemeta"),ids(dir/"parse.u64"),out(dir/"vocab",true);
+    U n=raw.size();
+    uint8_t mh[xsacol::HEADER],ih[xsacol::HEADER];
+    check(xsacol::pread_all(meta.fd,0,mh,xsacol::HEADER),"read typemeta header");
+    U k,m,mn,terminal;unsigned fw,sw;
+    check(xsacol::parse_type_header(mh,k,m,mn,terminal,fw,sw) && mn==n && k<=m && m<=n,"typemeta format/extent");
+    check(meta.size()==xsacol::type_size(k,fw,sw),"typemeta extent");
+    check(xsacol::pread_all(ids.fd,0,ih,xsacol::HEADER),"read parse header");
+    U im,ik;unsigned iw;
+    check(xsacol::parse_ids_header(ih,im,ik,iw) && im==m && ik==k,"parse.u64 format/extent");
+    check(ids.size()==xsacol::HEADER+im*U(iw),"parse.u64 extent");
+    Map source,meta_map,id_map;source.open(raw,n);meta_map.open(meta,meta.size());id_map.open(ids,ids.size());
+    const uint8_t* md=meta_map.bytes();const uint8_t* idp=id_map.bytes();
+    auto stride_of=[&](U id){return xsacol::load(md+xsacol::type_stride_offset(k,fw)+id*sw,sw);};
+    auto freq_of=[&](U id){return xsacol::load(md+xsacol::HEADER+id*fw,fw);};
+    U size=8*(k+1),occurrences=0,owned=0,terms=0;Writer<U> offsets{out,{}};
+    for(U id=0;id<k;++id) {
+        U width=stride_of(id),count=freq_of(id);
+        check(width && width<=n && count && count<=m-occurrences && width<=(n-owned)/count,"vocab reference");
+        U overlap=id==terminal?0:W;
+        check(overlap<=n-width && size<=INT64_MAX-width-overlap,"vocab word extent");
+        if(id==terminal){check(count==1,"terminal frequency");++terms;}
+        offsets.put(size);size+=width+overlap;occurrences+=count;owned+=width*count;
     }
-    tape.open(ids,ids.size());
-    const U* parse=static_cast<const U*>(tape.ptr);
-    U size=8*(k+1);Writer<U> offsets{out,{}};
-    for(U id=0;id<k;++id){auto [p,width,count]=ref[id];
-        check(p<n && width && width<=n-p && count,"vocab reference");
-        U overlap=width==n-p?0:W;check(overlap<=n-p-width && size<=INT64_MAX-width-overlap,"vocab word extent");
-        offsets.put(size);size+=width+overlap;
-    }
-    journal_vocab_shape(k,size-8*(k+1),grant,false);
+    check(occurrences==m && owned==n && terms==1,"incomplete vocab references");
     offsets.put(size);offsets.flush();
     check(!posix_fallocate(out.fd,0,off_t(size)),"reserve vocab extent");
     Map vocab;vocab.open(out,size,true);auto* dst=static_cast<uint8_t*>(vocab.ptr);
     const U* at=static_cast<const U*>(vocab.ptr);
-    PositionGather gather{source,{}};U pos=0;
-    for(U j=0;j<m;++j){U id=parse[j];check(id<k,"vocab parse ID");auto [p,width,count]=ref[id];
-        check(width<=n-pos,"vocab occurrence extent");
-        if(p==pos)gather.copy(p,at[id+1]-at[id],dst+at[id]);
+    std::vector<uint8_t> seen((k+7)/8,0);
+    U pos=0,seen_count=0;
+    if(forced_buckets) {
+        std::string name=(dir/".vocab-starts-XXXXXX").string();
+        int sfd=::mkstemp(name.data());check(sfd>=0 && !::unlink(name.c_str()),"open vocab start scratch");
+        U starts_size=k*U(sw);
+        check(!posix_fallocate(sfd,0,off_t(starts_size)),"reserve vocab start scratch");
+        auto* smap=static_cast<uint8_t*>(::mmap(nullptr,starts_size,PROT_READ|PROT_WRITE,MAP_SHARED,sfd,0));
+        check(smap!=MAP_FAILED,"map vocab start scratch");
+        for(U j=0;j<m;++j) {
+            U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+            U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
+            check((id==terminal)==(j+1==m),"vocab terminal placement");
+            if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;xsacol::store(smap+id*sw,pos,sw);}
+            pos+=width;
+        }
+        check(pos==n && seen_count==k,"incomplete vocab occurrences");
+        PositionGather gather{source,{}};
+        materialize_bucket_vocab(dir,smap,sw,md,k,fw,sw,terminal,out,n,m, grant,gather);
+        ::munmap(smap,starts_size);::close(sfd);
+        return;
+    }
+    journal_vocab_shape(k,size-8*(k+1),grant,false,xsacol::type_size(k,fw,sw));
+    PositionGather gather{source,{}};
+    for(U j=0;j<m;++j) {
+        U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+        U width=stride_of(id);check(width && width<=n-pos,"vocab occurrence extent");
+        check((id==terminal)==(j+1==m),"vocab terminal placement");
+        if(!(seen[id>>3]&(1u<<(id&7)))){seen[id>>3]|=uint8_t(1u<<(id&7));++seen_count;gather.copy(pos,at[id+1]-at[id],dst+at[id]);}
         pos+=width;
     }
-    check(pos==n && gather.occurrences==k,"incomplete vocab gather");
+    check(pos==n && seen_count==k && gather.occurrences==k,"incomplete vocab gather");
     check(!fdatasync(out.fd),"sync vocab");
     std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 "\n",
         k,size,gather.pages,gather.bytes);
@@ -200,45 +236,77 @@ void reserve(const File& f,const char* name,U bytes) {
 
 template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U workers,U memory,U cap,bool split=false) {
     constexpr bool ids_level=std::is_same_v<Symbol,U>;
-    File raw(path); U bytes=raw.size(),n=bytes/sizeof(Symbol);
-    check(bytes%sizeof(Symbol)==0,"partial input symbol");
-    check(n && n < (U(1)<<43),"input must be nonempty and fit row43");
+    File raw(path);
     check(fs::is_directory(dir) && fs::is_empty(dir),"expected fresh empty scratch directory");
     check(workers && workers<=U(omp_get_num_procs()),"invalid worker count");
+    U bytes=0,n=0;
     // Price bounded anonymous controls, including the two 256-entry cursor
     // arrays per active radix depth and outstanding task. All m-sized columns
     // are regular-file mappings: their page-cache residency is not this grant.
     U fixed=(32<<10)+workers*(sizeof(CutBlock)+KEY_BLOCK*8+2*sizeof(Page)+
         3*16*2*sizeof(DigitCounts)+2*sizeof(DigitCounts)+1024+workers*sizeof(U));
     check(memory>fixed+workers*sizeof(Occ),"insufficient PFP naming workspace");
-    Map mapped;mapped.open(raw,bytes);
+    Map mapped;std::unique_ptr<U[]> decoded;
+    if constexpr(ids_level) {
+        U file_size=raw.size();
+        uint8_t ih[xsacol::HEADER];
+        check(xsacol::pread_all(raw.fd,0,ih,xsacol::HEADER),"read lower parse header");
+        U im,ik;unsigned iw;
+        check(xsacol::parse_ids_header(ih,im,ik,iw),
+              "pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+        check(file_size==xsacol::HEADER+im*U(iw) && im && im<(U(1)<<43),"packed lower tape extent");
+        n=im;bytes=n*sizeof(U);
+        check(bytes<=memory-fixed,"packed lower decode exceeds naming workspace");
+        Map packed;packed.open(raw,file_size);
+        const uint8_t* pdata=packed.bytes();
+        decoded=std::make_unique_for_overwrite<U[]>(n);
+        for(U i=0;i<n;++i) {
+            U v=xsacol::load(pdata+xsacol::HEADER+i*U(iw),iw);
+            check(v<ik,"packed lower ID outside alphabet");
+            decoded[i]=v;
+        }
+        packed.close();raw.drop_cache(0,0,"packed lower");
+        mapped.adopt(decoded.get(),bytes);
+    } else {
+        bytes=raw.size();n=bytes/sizeof(Symbol);
+        check(bytes%sizeof(Symbol)==0,"partial input symbol");
+        check(n && n < (U(1)<<43),"input must be nonempty and fit row43");
+        mapped.open(raw,bytes);
+    }
+    check(n && n < (U(1)<<43),"input must be nonempty and fit row43");
     Scratch scratch{cap};
     U io_start=proc_io("read_bytes"), io_write_start=proc_io("write_bytes"), maj_start=major_faults();
     std::array<U,256> hist{}; U max_id=0;
     double t0=omp_get_wtime();
-    File ends(dir/"occ.ends",true), ids(dir/"parse.u64",true), dict(dir/"phrases.ref",true);
+    File ends(dir/"occ.ends",true), ids(dir/"parse.u64",true), dict(dir/"typemeta",true);
     const Symbol* text=static_cast<const Symbol*>(mapped.ptr);
     std::vector<DigitCounts> roots(workers);
     U m=scan_cuts(text,n,workers,ends,hist,max_id,roots);scratch.take(8*m);
-    U cols=m*8+(ids_level?sizeof(Census):sizeof(hist));
-    if(cols+sizeof(Occ)+sizeof(Phrase)>cap) {
-        std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes: granted=%" PRIu64 "\n",cols+sizeof(Occ)+sizeof(Phrase),cap);
+    U cols=m*8+xsacol::HEADER+(ids_level?sizeof(Census):sizeof(hist));
+    if(cols+sizeof(Occ)>cap) {
+        std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes: granted=%" PRIu64 "\n",cols+sizeof(Occ),cap);
         fail("insufficient PFP naming scratch");
     }
-    scratch.take(cols);reserve(ids,"parse.u64",m*8);
+    scratch.take(cols);reserve(ids,"parse.u64",xsacol::HEADER+m*8);
     if constexpr(!ids_level) {
         check(std::find(hist.begin(),hist.end(),0)!=hist.end(),"all 256 bytes are present: v10 needs an absent END code");
         File(dir/"histogram",true).write(0,hist.data(),sizeof(hist));
     }
     double scan_s=omp_get_wtime()-t0,t=omp_get_wtime();
     if constexpr(!ids_level) if(split) {
-        Map cuts,tape; cuts.open(ends,8*m); tape.open(ids,8*m,true);
+        Map cuts,tape; cuts.open(ends,8*m); tape.open(ids,xsacol::HEADER+8*m,true);
+        auto* tape_data=reinterpret_cast<U*>(tape.data()+xsacol::HEADER);
         // Discovery and lexical tail refinement no longer walk text or ends
         // in position order. Do not discard their pages behind that walk.
         for(Map* map:{&mapped,&cuts})if(::madvise(map->ptr,map->size,MADV_NORMAL))
             std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
         const hash_split::Words words{text,static_cast<const U*>(cuts.ptr),n};
-        auto result=hash_split::name(words,m,dir,dict,static_cast<U*>(tape.ptr),workers,memory-fixed,scratch);
+        auto result=hash_split::name(words,m,dir,dict,n,tape_data,workers,memory-fixed,scratch);
+        unsigned iw=xsacol::col_width(result.k-1);
+        for(U j=0;j<m;++j){U v=tape_data[j];xsacol::store(tape.data()+xsacol::HEADER+j*U(iw),v,iw);}
+        tape.close();ids.resize(xsacol::HEADER+m*U(iw));
+        uint8_t ih[xsacol::HEADER];xsacol::ids_header(ih,m,result.k,iw);
+        check(xsacol::pwrite_all(ids.fd,0,ih,xsacol::HEADER),"write parse header");
         cuts.close(); scratch.retire(dir/"occ.ends",ends);
         std::fprintf(stderr,"PFP_PARSE bytes=%lu count_passes=1 trigger_scans=1 occurrences=%lu words=%lu owned_offsets=%lu "
             "naming=hash-split scan_s=%.6f scratch_peak=%lu scratch_final=%lu scratch_over=%lu\n",
@@ -290,7 +358,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         U i=m*h/parts;
         cuts[h]=std::upper_bound(records+i,records+m,records[i-1],Prefix::before)-records;
     }
-    Map tape_map;tape_map.open(ids,8*m,true);auto* tape=static_cast<U*>(tape_map.ptr);
+    Map tape_map;tape_map.open(ids,xsacol::HEADER+8*m,true);auto* tape=reinterpret_cast<U*>(tape_map.data()+xsacol::HEADER);
     // The NEW, zero-filled output tape doubles as the pending-position list:
     // ordinal -> 1 + sorted slot only for records needing actual tail bytes.
     // A bounded lane-by-lane census gives the position gather disjoint, linear
@@ -363,21 +431,42 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
     for(U h=0;h<parts;++h)bases[h+1]+=bases[h];
     U k=bases.back(),owned=0,coverage=0,terms=0,placed=0;
-    scratch.take(k*sizeof(Phrase));
+    const unsigned fw=xsacol::col_width(m),sw=xsacol::col_width(n);
+    const U meta_size=xsacol::type_size(k,fw,sw);
+    scratch.take(meta_size);
+    dict.resize(meta_size);
+    std::atomic<U> terminal_id{UINT64_MAX};
     #pragma omp parallel for schedule(static) num_threads(workers) reduction(+:owned,coverage,terms,placed)
     for(U h=0;h<parts;++h) {
-        Writer<Phrase> refs{dict,{}};U id=bases[h];refs.pos=id*sizeof(Phrase);
+        U id=bases[h];
+        xsacol::ChunkPacker freq{dict.fd,xsacol::HEADER,fw,id,bases[h+1]};
+        xsacol::ChunkPacker stride_out{dict.fd,xsacol::type_stride_offset(k,fw),sw,id,bases[h+1]};
         for(U i=cuts[h];i<cuts[h+1];++id) {
             const Occ head=records[i];U count=head.k2;
-            refs.put({head.pos,head.stride,count});owned+=head.stride;coverage+=head.stride*count;
-            terms+=tails.terminal(head);placed+=count;
+            freq.put(count);stride_out.put(head.stride);
+            owned+=head.stride;coverage+=head.stride*count;
+            bool term=tails.terminal(head);terms+=term;if(term)terminal_id.store(id,std::memory_order_relaxed);
+            placed+=count;
             U end=i+count;for(;i<end;++i)tape[records[i].ordinal]=id;
         }
-        refs.flush();check(id==bases[h+1],"incomplete lexical shard");
+        freq.finish();stride_out.finish();check(id==bases[h+1],"incomplete lexical shard");
     }
     double name_s=omp_get_wtime()-t;
-    check(terms==1 && placed==m && coverage==n && dict.size()==k*sizeof(Phrase),"PFP naming coverage");
-    tape_map.close();records_map.close();scratch.live-=m*sizeof(Occ);
+    check(terms==1 && placed==m && coverage==n && terminal_id.load()<k,"PFP naming coverage");
+    {
+        uint8_t h[xsacol::HEADER];xsacol::type_header(h,k,m,n,terminal_id.load(),fw,sw);
+        check(xsacol::pwrite_all(dict.fd,0,h,xsacol::HEADER),"write typemeta header");
+    }
+    check(dict.size()==meta_size,"typemeta extent");
+    unsigned iw=xsacol::col_width(k-1);
+    uint8_t* idbytes=tape_map.data()+xsacol::HEADER;
+    for(U j=0;j<m;++j){U v=tape[j];xsacol::store(idbytes+j*U(iw),v,iw);}
+    tape_map.close();ids.resize(xsacol::HEADER+m*U(iw));
+    {
+        uint8_t h[xsacol::HEADER];xsacol::ids_header(h,m,k,iw);
+        check(xsacol::pwrite_all(ids.fd,0,h,xsacol::HEADER),"write parse header");
+    }
+    records_map.close();scratch.live-=m*sizeof(Occ);
     SpillOperands spill_total;
     for(const auto& r:spill_operands) {spill_total.accesses+=r.accesses;spill_total.bytes+=r.bytes;}
     U io_end=proc_io("read_bytes"), io_write_end=proc_io("write_bytes");

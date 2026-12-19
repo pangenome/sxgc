@@ -37,7 +37,7 @@ def check(tools, text, vary=False, shared=False):
         want=list(expected(text))
         def emit(name,workers,grant):
             inputs=d/name; inputs.mkdir()
-            for f in ('parse.u64','phrases.ref','inverse','vocab'): os.link(cols/f,inputs/f)
+            for f in ('parse.u64','typemeta','inverse','vocab'): os.link(cols/f,inputs/f)
             got=sp.run(list(map(str,[tools/'pfp_rows',raw,inputs,workers,grant,roomy])),capture_output=True,timeout=15)
             assert got.returncode==0,got.stderr
             rows=[]
@@ -60,12 +60,12 @@ def check(tools, text, vary=False, shared=False):
         if shared: assert a['shared_groups']>0,a
         if vary:
             refused=d/'refused'; refused.mkdir()
-            for f in ('parse.u64','phrases.ref','inverse','vocab'): os.link(cols/f,refused/f)
+            for f in ('parse.u64','typemeta','inverse','vocab'): os.link(cols/f,refused/f)
             grant=a['preplan_floor']-1
             log=run([tools/'pfp_rows',raw,refused,1,grant,roomy],False)
             assert f"anonymous_bytes={grant+1} ".encode() in log and f"grant={grant}\n".encode() in log
             assert b'rows anonymous floor exceeds grant' in log
-            b=emit('small',1,a['emit_fixed']+16*(a['offsets']//8))
+            b=emit('small',1,a['emit_fixed']+320000+16*(a['offsets']//8))
             assert a['ranges']<b['ranges'] and a['counted']==b['counted'] and a['groups']==b['groups'],(a,b)
             if len(os.sched_getaffinity(0))>=2: emit('parallel',2,roomy)
             print(f"ranges {a['ranges']} -> {b['ranges']}; {a['offsets']} dictionary offsets each counted/routed/ordered once; {a['rows']} exact rows")

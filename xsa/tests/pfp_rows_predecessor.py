@@ -9,20 +9,21 @@ within nine bytes of END. Unlike the predecessor this uses the overlap.
 from pathlib import Path
 import sys
 import numpy as np
+from pfp_parse import unpack_ids, unpack_type
 
 
 def check(raw, columns):
     text = np.memmap(raw, 'u1', 'r')
-    refs = np.memmap(columns / 'phrases.ref', '<u8', 'r').reshape(-1, 3)
-    ids = np.memmap(columns / 'parse.u64', '<u8', 'r')
+    ids = np.array(unpack_ids((columns / 'parse.u64').read_bytes()), dtype=np.int64)
+    k, m, n, terminal, stride_list, freqs = unpack_type((columns / 'typemeta').read_bytes())
     vocab = np.memmap(columns / 'vocab', 'u1', 'r')
-    at = vocab[:8*(len(refs)+1)].view('<u8')
-    stride = refs[:, 1]
+    at = vocab[:8*(k+1)].view('<u8')
+    stride = np.array(stride_list, dtype=np.int64)
     starts = np.empty(len(ids)+1, dtype=np.int64)
     starts[0] = 0
     np.cumsum(stride[ids], out=starts[1:])
     if (starts[-1] != len(text) or at[0] != at.nbytes or at[-1] != len(vocab)
-            or not np.array_equal(np.diff(at), stride + 8*(refs[:, 0]+stride != len(text)))):
+            or not np.array_equal(np.diff(at), stride + 8*(terminal != np.arange(k)))):
         sys.exit('invalid parse or vocab extent')
     sampled = crosses = edge = 0
     seen = 0

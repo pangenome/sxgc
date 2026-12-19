@@ -358,7 +358,7 @@ fn input_identity(cfg: &Config) -> io::Result<Value> {
     let raw = file_info(&cfg.raw)?;
     let seps = file_info(&cfg.map.join("seps.bin"))?;
     let mut columns = serde_json::Map::new();
-    for name in ["parse.u64", "phrases.ref", "vocab", "inverse", "histogram"] {
+    for name in ["parse.u64", "typemeta", "vocab", "inverse", "histogram"] {
         columns.insert(name.into(), file_info(&cfg.columns.join(name))?);
     }
     Ok(json!({
@@ -940,7 +940,7 @@ pub fn command(args: &[String]) -> io::Result<()> {
     if !cfg.raw.is_file() || !cfg.map.join("seps.bin").is_file() {
         return Err(io_err("range-native raw or map/seps.bin missing"));
     }
-    for name in ["parse.u64", "phrases.ref", "vocab", "inverse", "histogram"] {
+    for name in ["parse.u64", "typemeta", "vocab", "inverse", "histogram"] {
         if !cfg.columns.join(name).is_file() {
             return Err(io_err(format!("range-native column {}: missing", cfg.columns.join(name).display())));
         }

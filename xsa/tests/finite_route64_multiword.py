@@ -8,6 +8,7 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+from pfp_parse import unpack_ids, unpack_type
 
 
 # Pins from the pre-multiword release, not from the new router.
@@ -27,8 +28,18 @@ def oracle(raw, columns, target):
     # No packed keys, postings or C++ range metadata. Group finite byte strings
     # directly and measure every range, including underfull ends of siblings.
     keys = []
-    for p, stride, frequency in struct.iter_unpack('<QQQ', (columns/'phrases.ref').read_bytes()):
+    ids = unpack_ids((columns/'parse.u64').read_bytes())
+    k, m, n, terminal, strides, freqs = unpack_type((columns/'typemeta').read_bytes())
+    starts = [None] * k
+    pos = 0
+    for id in ids:
+        if starts[id] is None: starts[id] = pos
+        pos += strides[id]
+    assert pos == len(raw)
+    for id in range(k):
+        p, stride, frequency = starts[id], strides[id], freqs[id]
         assert frequency == 1  # here descriptor mass = occurrence mass
+        assert p is not None
         end = min(len(raw), p + stride + 8)
         keys.extend(raw[p+i:end] for i in range(stride))
     ranges, leaves, equal = [], [], []

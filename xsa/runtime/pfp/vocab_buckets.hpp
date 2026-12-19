@@ -2,6 +2,7 @@
 #include "io.hpp"
 #include "../shape_residency.hpp"
 #include "../rolling/pfp_trigger.hpp"
+#include "columns.hpp"
 
 namespace pfp {
 // Each spool is one forward writer followed by one forward reader. Unlink on
@@ -38,9 +39,9 @@ static_assert(sizeof(VocabRequest)==24 && sizeof(VocabFragment)==16);
 
 // Lower bound: at least one tag per word. Splits across windows add tags.
 // Requests alone equal the refs extent; the tags cost >= the offset header.
-inline void journal_vocab_shape(U k,U payload,U grant,bool forced_buckets) {
+inline void journal_vocab_shape(U k,U payload,U grant,bool forced_buckets,U meta_bytes=0) {
     const U requests=k*sizeof(VocabRequest), tagged=payload+k*sizeof(VocabFragment);
-    const U resident=k*sizeof(Phrase)+8*(k+1)+payload, sequential=requests+tagged;
+    const U resident=meta_bytes+8*(k+1)+payload, sequential=requests+tagged;
     const U margin=grant-shape_residency::usable(grant);
     auto shape=shape_residency::choose(resident,grant,margin,forced_buckets ? std::optional<bool>(true) : std::nullopt);
     if (!forced_buckets && shape.buckets && sequential>=resident)
@@ -49,8 +50,9 @@ inline void journal_vocab_shape(U k,U payload,U grant,bool forced_buckets) {
         "request_bytes="+std::to_string(requests)+" tagged_payload_min="+std::to_string(tagged));
 }
 
-template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const Phrase* ref,
-        const File& out,U n,U m,U k,U memory,Gather& gather) {
+template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const uint8_t* starts,unsigned start_w,
+        const uint8_t* meta,U k,unsigned fw,unsigned sw,U terminal,
+        const File& out,U n,U m,U memory,Gather& gather) {
     check(memory>=(2<<20),"bucket vocab needs at least 2 MiB workspace");
     const U window=(memory/8)*5, source_span=window/sizeof(VocabRequest);
     const U sources=ceildiv(n,source_span), max_targets=ceildiv(n+xsa_pfp::width*k,window);
@@ -64,20 +66,23 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const P
     std::vector<VocabBucket> requests(sources);
     const U header=8*(k+1);
     Writer<U,8192> offsets{out,{}};
-    U payload=0,occurrences=0,owned=0,terminal=0;
+    U payload=0,occurrences=0,owned=0,terminal_count=0;
+    const U stride_base=xsacol::type_stride_offset(k,fw);
     for(U id=0;id<k;++id) {
-        auto [p,width,count]=ref[id];
+        U p=xsacol::load(starts+id*U(start_w),start_w);
+        U width=xsacol::load(meta+stride_base+id*U(sw),sw);
+        U count=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
         check(p<n && width && width<=n-p && count && count<=m-occurrences && width<=(n-owned)/count,"vocab reference");
-        U overlap=width==n-p?0:xsa_pfp::width;
+        U overlap=id==terminal?0:xsa_pfp::width;
         check(overlap<=n-p-width,"vocab word extent");
-        occurrences+=count; owned+=width*count; if(!overlap) terminal+=count;
+        occurrences+=count; owned+=width*count; if(id==terminal) terminal_count+=count;
         offsets.put(header+payload);
         VocabRequest request{p,width,payload};
         auto& dst=requests[p/source_span]; if(!dst.stream) dst.open(dir,block);
         dst.put(&request,sizeof request); payload+=width+overlap;
     }
-    check(occurrences==m && owned==n && terminal==1,"incomplete vocab references");
-    journal_vocab_shape(k,payload,memory,true);
+    check(occurrences==m && owned==n && terminal_count==1,"incomplete vocab references");
+    journal_vocab_shape(k,payload,memory,true,xsacol::type_size(k,fw,sw));
     offsets.put(header+payload); offsets.flush();
     check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
 
