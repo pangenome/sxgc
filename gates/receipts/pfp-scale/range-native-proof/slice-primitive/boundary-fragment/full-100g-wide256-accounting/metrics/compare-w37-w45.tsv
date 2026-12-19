@@ -1,0 +1,334 @@
+field	w37	w45	w47	note
+plan_sha	dfdc4285e1a160d4c976919d17fbb304118ea9dd0d62ea2b6db35e676d50b1c8	5afee243274e7e995551170ba3208245acff41fa9b8dbc2947d7528ae76fa6b2	d2c1b61de2b5f0f665d4cde008ccc90f26e15d598e2de25b6b03d92b114d8ea8	
+trailer_sha	ad23d48baf23e5197fbb901dbc491ce9e53af2a1021ba0d857bda379edcf0d1b	ad23d48baf23e5197fbb901dbc491ce9e53af2a1021ba0d857bda379edcf0d1b	ad23d48baf23e5197fbb901dbc491ce9e53af2a1021ba0d857bda379edcf0d1b	
+plan_bytes	50390	50723	50180	
+trailer_bytes	2305821176	2305821176	2305821176	
+plan_head	{"n": "100000000001", "m": "3181334488", "jobs": "12372", "ranges": "512", "target": "100000000", "workers": "64", "grant": "1073741824", "cap": "1073741824"}	{"n": "100000000001", "m": "3181334488", "jobs": "20030", "ranges": "512", "target": "100000000", "workers": "256", "grant": "1073741824", "cap": "1073741824"}	{"n": "100000000001", "m": "3181334488", "jobs": "10171", "ranges": "512", "target": "100000000", "workers": "256", "grant": "1073741824", "cap": "1073741824"}	
+plan.range_rows_identical_vs_w47	111/512	49/512	512	
+plan.range_boundary_identical_vs_w47	111/512	49/512	512	
+plan.range_boundary_identical_w37_vs_w45	51/512	512		
+pool.lanes	64	256	256	
+pool.slot_cap	18191360	11160739	22104849	
+pool.total_slot_capacity	1164247040	2857149184	5658841344	
+pool.arena_bytes_per_lane	873185280	535715472	1061032752	
+pool.total_arena_bytes	55883857920	137143160832	271624384512	
+pool.marks_window_bytes_per_lane	2310040	1417248	2806992	
+pool.total_marks_window_bytes	147842560	362815488	718589952	
+pool.posting_extent	166727913296	172222639040	162447153728	
+pool.posting_ram	0	0	0	
+pool.workers	64	256	256	
+plan_capacity.slots	18243776	11294720	22105725	
+plan_capacity.requested_target	100000000	100000000	100000000	
+plan_capacity.capacity_target	13682832	8471040	16579293	
+plan_capacity.target	13682832	8471040	16579293	
+plan_capacity.action	clamp	clamp	clamp	
+jobs	12372	20030	10171	
+ranges	512	512	512	
+requested	512	512	512	
+plan.target	100000000	100000000	100000000	
+route_build.builds	1	1	1	
+route_build.wall_s	2624.894590	4530.322575	2969.347960	
+route_build.cpu_s	85333.790278	288160.928494	222428.563729	
+route_build.maxrss_kib	213914400	214261204	214271216	
+route_phases.view_s	188.396382	202.662392	200.249549	
+route_phases.route_s	2436.348729	4326.456025	2768.614251	
+route_phases.root_census_s	28.169374	22.355906	11.748870	
+route_phases.root_plan_s	0.078679	0.555160	0.582184	
+route_phases.root_encode_s	400.503455	422.008366	413.015453	
+route_phases.refine_s	2003.001000	3875.030521	2335.791695	
+route_phases.refine_decode_s	1060.181033	1600.800859	955.367507	
+route_phases.refine_encode_s	926.060053	2197.084875	1343.773806	
+route_phases.refine_parents	3053	4953	2315	
+route_phases.refine_steps	14399	23666	11566	
+route_phases.refine_splits	3053	4953	2315	
+route_phases.final_bands	12372	20030	10171	
+route_phases.max_depth	619	792	555	
+route_phases.refined_offsets	192390850170	213675337351	173378553358	
+route_phases.root_offsets	84966237833	84966237833	84966237833	
+route_phases.census_bytes	615677256261	713466120350	625597046982	
+route_phases.posting_read_bytes	386468624272	455719681864	348821989184	
+route_phases.posting_extent	166727913296	172222639040	162447153728	
+route_phases.posting_peak	166727913296	172223024360	162447153728	
+route_phases.route_cpu_s	85333.790278	288160.928494	222428.563729	
+route_phases.workers	64	256	256	
+radix.ranges	12372	20030	10171	
+radix.buckets	319863	444137	247681	
+radix.max_bucket	13675619	8470792	16571523	
+radix.depth_passes	618	791	554	
+lookahead.mode	first_divergence	first_divergence	first_divergence	
+lookahead.L	128	128	128	
+lookahead.generations	3	3	3	
+lookahead.bin_cap	513	513	513	
+lookahead.parents	2137	3378	1653	
+lookahead.passes	2137	3378	1653	
+lookahead.stops	554	1083	475	
+lookahead.open_windows	2	4	3	
+lookahead.gen_fallbacks	399	565	207	
+lookahead.digit_fallbacks	1581	2291	1175	
+lookahead.extra_decodes	554	1083	475	
+lookahead.max_children	257	257	257	
+lookahead.look_bytes	920576	3682304	3682304	
+parallel.mode	lookahead	lookahead	lookahead	
+parallel.team	64	256	256	
+parallel.pool	64	256	256	
+parallel.credit_budget_min	1058776400	1015039888	1017638000	
+parallel.credit_configured	1058776400	1015040784	1017638000	
+parallel.credit_peak	152494080	726446080	633221120	
+parallel.waves	377	447	210	
+parallel.max_wave	897	1483	730	
+parallel.window	8	8	8	
+parallel.windows	708	996	471	
+parallel.max_window	8	8	8	
+parallel.extent_reserve_peak	5017807112	4890799384	4992909080	
+parallel.extent_credit	0	0	0	
+parallel.splits	3053	4953	2315	
+parallel.jobs	195392	1267968	592640	
+parallel.fallback	0	0	0	
+directory_publish.bands	12372	20030	10171	
+directory_publish.version	1	1	1	
+directory_publish.magic	XRPAGED1	XRPAGED1	XRPAGED1	
+directory_publish.bands	12372	20030	10171	
+directory_publish.team	64	256	256	
+directory_publish.page_bands	64	64	64	
+directory_publish.pages	194	313	159	
+directory_publish.page_bytes	331776	1314816	1314816	
+directory_publish.file_bytes	64368640	411541504	209059840	
+directory_publish.flat_band_bytes	593856	961440	488208	
+directory_publish.flat_layout_bytes	63344640	410214400	208302080	
+directory_publish.flat_metadata_bytes	63938496	411175840	208790288	
+directory_publish.cache_pages	8	8	8	
+directory_publish.credit_bytes	2654208	10518528	10518528	
+directory_publish.plan_cache_jobs	4096	4096	4096	
+directory_publish.fd_used	1	1	1	
+directory_publish.fd_peak	2	2	2	
+directory_publish.digest	e5f76391bf55e84e	69f07e9432c78fa5	667bf1b005d9a256	
+directory_publish.publish_s	0.264994	2.108014	0.892523	
+directory_publish.released_bytes	63938496	411175840	208790288	
+directory_final.version	1	1	1	
+directory_final.magic				
+directory_final.bands	12372	20030	10171	
+directory_final.pages	194	313	159	
+directory_final.page_bytes	331776	1314816	1314816	
+directory_final.file_bytes	64368640	411541504	209059840	
+directory_final.flat_metadata_bytes	63938496	411175840	208790288	
+directory_final.cache_pages	8	8	8	
+directory_final.credit_bytes	2654208	10518528	10518528	
+directory_final.lookups	187113	301983	154098	
+directory_final.page_hits	149598	233262	120213	
+directory_final.page_loads	37515	68721	33885	
+directory_final.evictions	37507	68713	33877	
+directory_final.page_read_bytes	12446576640	90355470336	44552540160	
+directory_final.max_cached_pages	8	8	8	
+directory_final.pinned_peak_bytes	2654208	10518528	10518528	
+directory_final.verify_pages	0	0	0	
+directory_final.fd_used	1	1	1	
+directory_final.fd_peak	2	2	2	
+directory_final.plan_builds	1	1	1	
+directory_final.plan_adopts	128	512	512	
+directory_final.plan_jobs	12372	20030	10171	
+directory_final.plan_resident_bytes	0	0	0	
+directory_final.plan_from_bands	1	1	1	
+directory_final.digest	e5f76391bf55e84e	69f07e9432c78fa5	667bf1b005d9a256	
+construction_final.version	1	1	1	
+construction_final.magic	XRCONS01	XRCONS01	XRCONS01	
+construction_final.mode	wave	wave	wave	
+construction_final.bands_in	1566	2058	1404	
+construction_final.bands_out	12372	20030	10171	
+construction_final.team	64	256	256	
+construction_final.page_bands	64	64	64	
+construction_final.pages_in	25	33	22	
+construction_final.pages_frontier	16	64	108	
+construction_final.pages_out	194	313	159	
+construction_final.page_bytes	331776	1314816	1314816	
+construction_final.payload_bytes	330752	1313792	1313792	
+construction_final.file_extent_bytes	77971456	539078656	379985920	
+construction_final.touched_bytes	77639680	486486016	253763584	
+construction_final.cache_pages	8	8	6	
+construction_final.credit_bytes	2654208	10518528	7888896	
+construction_final.window_credit_bytes	2654208	10518528	7888896	
+construction_final.work_credit_bytes	12109056	47956224	48090720	
+construction_final.work_required_bytes	12109056	47956224	48090720	
+construction_final.frontier_reserved	1024	4096	6898	
+construction_final.frontier_peak	902	1487	737	
+construction_final.wave_peak	902	1487	737	
+construction_final.lookups	96207	155633	78548	
+construction_final.page_hits	94873	153355	77272	
+construction_final.page_loads	1125	1941	1105	
+construction_final.evictions	1326	2270	1270	
+construction_final.page_read_bytes	373248000	2552057856	1452871680	
+construction_final.page_write_bytes	191434752	1287204864	715259904	
+construction_final.pages_written	577	979	544	
+construction_final.max_cached_pages	8	8	6	
+construction_final.cached_peak_bytes	2654208	10518528	7888896	
+construction_final.pinned_peak_bytes	0	0	0	
+construction_final.fd_used	1	1	1	
+construction_final.fd_peak	1	1	1	
+construction_final.input_digest	e31822ef350fa806	55e6088ebcdb2a23	d9dca07f85c650b5	
+construction_final.output_digest	823f5c3f9525e837	5f76487f2708761b	0e3a032404dd88cb	
+construction_final.order_digest	e1afc02c8ce21be7	4a350ddeb9f33236	3cf0bac23a46196d	
+construction_final.bounded_floor_bytes	15048144	59578320	57083184	
+construction_final.lexical_order	1	1	1	
+wide_lane_policy.lines	0	0	1	
+wide_lane_policy.version			1	
+wide_lane_policy.mode			one_thread_per_lane	
+wide_lane_policy.lane_threads			1	
+wide_lane_policy.pool_lanes			256	
+wide_lane_policy.default_activation			NO-GO	
+construction_policy.lines	0	0	1	
+construction_policy.version			1	
+construction_policy.wide_lane			1	
+construction_policy.root_bands			1404	
+construction_policy.team			256	
+construction_policy.wave_mode			1	
+construction_policy.max_children			513	
+construction_policy.frontier_source			adaptive	
+construction_policy.frontier_frames			6898	
+construction_policy.page_source			adaptive	
+construction_policy.cache_pages			6	
+construction_policy.page_bytes			1314816	
+construction_policy.window_credit_bytes			7888896	
+construction_policy.work_required_bytes			48090720	
+construction_policy.frontier_root_mult			4	
+construction_policy.frontier_child_mult			2	
+construction_policy.frontier_team_mult			1	
+construction_policy.page_credit_cap_bytes			8388608	
+shared_plan.mode	immutable	immutable	immutable	
+shared_plan.source	fit_only_bands	fit_only_bands	fit_only_bands	
+shared_plan.jobs	12372	20030	10171	
+shared_plan.resident_bytes	0	0	0	
+shared_plan.plan_cache_jobs	4096	4096	4096	
+shared_plan.plan_cache_credit	294912	294912	294912	
+shared_plan.plan_tail_credit	72	72	72	
+shared_plan.plan_tail_bytes	0	0	0	
+shared_plan.slots	18191360	11160739	22104849	
+shared_plan.scans	0	0	0	
+shared_plan.exact	0	0	0	
+shared_plan.decodes	84966237833	84966237833	84966237833	
+shared_plan.publishes	1	1	1	
+rows_floor.route_lines	487	568	283	
+rows_floor.route_bounded	486	567	282	
+rows_floor.emit_lines	129	513	513	
+rows_floor.route_max_anonymous_bytes	15236624	59762640	57164656	
+rows_floor.emit_max_anonymous_bytes	52003748	174776996	9038671	
+grid.enabled	1	1	1	
+grid.ranges	512	512	512	
+grid.checked	512	512	512	
+grid.fallback	0	0	0	
+grid.primary_wires	512	512	512	
+grid.exact_jobs	0	0	0	
+grid.exact_desc	0	0	0	
+grid.exact_mass	0	0	0	
+grid.rows	100000000001	100000000001	100000000001	
+grid.local_runs	31381597775	31381597797	31381597779	
+grid.closed_runs	31381597694	31381597694	31381597694	
+grid.ownership	1	1	1	
+grid.m11_samples_seed	490337464	490337464	490337464	
+grid.position_reads	0	0	0	
+grid.cache_verify_mismatches	0	0	0	
+grid.grid_cpu_s	99666.551075	244821.927636	260656.304651	
+grid.cert_ops	2589075429	2589075429	2589075429	
+grid.cert_bytes	6362668980	6362668980	6362668980	
+grid.cert_cpu_s	1365.992608	2314.938422	1567.331822	
+grid.order_desc				
+wires.ranges	512	512	512	
+wires.runs	31381597694	31381597694	31381597694	
+wires.fresh	430	408	426	
+wires.open	81	103	85	
+wires.wires_s	5637.515386	4903.644880	4205.450186	
+wires.order_calls	12372	20030	10171	
+wires.order_desc	84966237833	84966237833	84966237833	
+wires.expand_rows	0	0	0	
+wires.order_s	158182.847887	310510.287423	320602.960045	
+wires.expand_s	0.000000	0.000000	0.000000	
+wires_phases.oversize_scan_s	4256.812943	2568.469087	2622.288114	
+wires_phases.lanes	64	256	256	
+retain.lanes	64	256	256	
+retain.slot_cap	18191360	11160739	22104849	
+retain.total_slot_capacity	1164247040	2857149184	5658841344	
+retain.retained_ranges	0	0	0	
+retain.nonretained_ranges	512	512	512	
+retain.replayed	0	0	0	
+retain.replay_rows	0	0	0	
+run.ranges	512	512	512	
+run.lanes	64	256	256	
+run.rows	100000000000	100000000000	100000000000	
+run.adopted_retained				
+run.order_calls	12372	20030	10171	
+run.order_desc	84966237833	84966237833	84966237833	
+run.expand_rows	100000000000	100000000000	100000000000	
+run.order_s	163107.931020	310912.970606	311453.962844	
+run.expand_s	183298.631448	471187.166200	465906.686209	
+run.wall_s	5792.144719	3462.540145	3461.098321	
+session_phases.plan_s	48.354215	36.155057	42.754736	
+session_phases.wires_s	5642.851256	4929.237335	4243.040821	
+session_phases.run_s	5792.240592	3463.168047	3461.405981	
+session_phases.session_wall_s	14112.545019	12963.014205	10720.938011	
+fold.tails	512	512	512	
+fold.bytes	2305821176	2305821176	2305821176	
+fold.contract	xsa-range-tail-v2	xsa-range-tail-v2	xsa-range-tail-v2	
+assemble_phases.assemble_s	674.300942	686.718829	717.756859	
+assemble_phases.ranges	512	512	512	
+assemble_phases.bytes	69146841904	69146841904	69146841904	
+assemble_hash.assemble_wall_s	674.347606	686.850748	717.906247	
+assemble_hash.hash_wall_s	46.804208	51.193991	48.215878	
+assemble_hash.bytes	69146841904	69146841904	69146841904	
+coordinator.helper_ran	1	1	1	
+coordinator.helper_session_wall_s	14157.283824	13012.643680	10775.461192	
+coordinator.helper_exit_s	14363.497135	13242.816241	11058.305038	
+coordinator.post_helper_tail_s	1030.238631	1068.158097	1087.215341	
+coordinator.total_wall_s	15393.735766	14310.974339	12145.520379	
+coordinator.group_hash_wall_s	17.470393	14.879015	14.241453	
+coordinator.group_commit_wall_s	1.077685	0.059685	0.059516	
+coordinator.group_hash_files	2048	2048	2048	
+coordinator.group_hash_bytes	110210425816	110208250237	110208851897	
+coordinator.fold_wall_s	289.068605	313.708349	305.314940	
+coordinator.assemble_wall_s	674.347606	686.850748	717.906247	
+coordinator.hash_wall_s	46.804208	51.193991	48.215878	
+assemble_profile.total_s	674.296578	686.706747	717.749920	
+assemble_profile.ingest_s	402.283100	419.112710	452.570576	
+assemble_profile.encode_sum_s	393.872181	431.901201	493.280899	
+assemble_profile.chi_generate_s	90.927105	90.103333	90.800554	
+assemble_profile.chi_count_s	45.581247	37.948428	38.183960	
+assemble_profile.chi_encode_s	92.564536	80.125959	80.129249	
+assemble_profile.payload_bytes	29247940928	29247940928	29247940928	
+assemble_profile.directory_bytes	490337472	490337472	490337472	
+assemble_profile.blocks	30646092	30646092	30646092	
+assemble_profile.m11	490337464	490337464	490337464	
+assemble_profile.m12	30646092	30646092	30646092	
+assemble_profile.m13	862898581	862898581	862898581	
+assemble_profile.chi_raw	24185339204	24185339204	24185339204	
+assemble_profile.chi_distinct	24185339204	24185339204	24185339204	
+assemble_profile.chi_overlaps	0	0	0	
+assemble_profile.chi_runs	512	512	512	
+assemble_profile.lanes	64	256	256	
+grid_cert.ops	2589075429	2589075429	2589075429	
+grid_cert.after_head	2062573925	2062573925	2062573925	
+grid_cert.bytes	6362668980	6362668980	6362668980	
+grid_cert.cpu_s	1365.992608	2314.938422	1567.331822	
+wall_s	15393.0	14310.0	12145.0	
+cpu_s	679426.46	1408577.37	1368192.7	
+avg_cores	44.13866432794127	98.43307966457024	112.65481268011527	
+user_s	643083.7	1337637.52	1294395.97	
+sys_s	36342.76	70939.85	73796.73	
+maxrss_kib	258916512	352541284	445751884	
+pss_peak_kib		352823415	445813416	
+pss_anon_peak_kib		155142576	248411240	
+pss_file_peak_kib		213410392	213410305	
+pss_threads_peak		1280	1280	
+pss_children_peak		512	512	
+sample_load1_peak	148.05	441.2	268.09	
+free_nvme1n1_min_sample	7928314458112	7713690988544	7534179610624	
+work_disk_bytes	114314409468	114312640967	114312836871	
+output_bytes	69146841904	69146841904	69146841904	
+retained_work_output_bytes	183461251372	183459482871	183459678775	
+chunk_count_sum	369291	369291	369287	
+chunk_bytes_sum	38405519588	38403295824	38403890676	
+chunk_header_raw_sum	24185339204	24185339204	24185339204	
+chunk_header_mismatches	[]	[]	[]	
+contexts_text_at_zero	512	512	512	
+one_expansion_totals.events	31381597694	31381597694	31381597694	
+budget.vs_6606s	2.3302	2.1662	1.8385	one-day 100 GB-equivalent budget
+budget.vs_w37_wall	1.0	0.9296	0.789	wall / W37 wall
+budget.vs_w45_wall	1.0757	1.0	0.8487	wall / W45 wall
+budget.wires_run_s	11429.660104999999	8366.185024999999	7666.5485069999995	
+budget.wires_run_vs_6606s	1.7302	1.2665	1.1605	wires+run vs budget

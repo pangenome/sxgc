@@ -1,0 +1,40 @@
+    PID    PPID PSR %CPU   RSS     ELAPSED COMMAND         COMMAND
+3771477 3761120 239 50.0  3768       00:00 bash            /bin/bash -c set -euo pipefail R=/tmp/w47-receipt-staging P=/mnt/nvme1n1/erikg/w47/preflight rm -rf "$P"; mkdir -p "$P/common" "$P/100m"/{logs,out,work} "$P/1g"/{logs,out,work} "$R/logs/preflight-100m" "$R/logs/preflight-1g" "$R/logs/preflight-common" date -u +%Y-%m-%dT%H:%M:%SZ > "$P/common/start-utc.txt" uptime > "$P/common/load-before.txt" free -b > "$P/common/mem-before.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 > "$P/common/free-before.txt" ps -eo pid,ppid,psr,pcpu,rss,etime,comm,args --sort=-pcpu | head -40 > "$P/common/ps-before.txt" cat > "$R/logs/preflight-100m/command.sh" <<'EOF' #!/bin/bash set -euo pipefail W=/mnt/nvme1n1/erikg/w47/preflight/100m export ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_PAGED_ROUTE_DIRECTORY=1 PFP_WIDE_LANE_ACCOUNTING=1 unset ONE_EXPANSION_FUSED_OVERSIZE ONE_EXPANSION_FUSED_MULTIRANGE PFP_ROUTE_POOL PFP_ROUTE_CONSTRUCTION_FRONTIER || true exec taskset -c 0-255 /usr/bin/time -v -o $W/logs/time.txt \   /tmp/w47-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw \   --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \   --range-native-internal /tmp/range-summary-100m/columns \   --range-native-work $W/work \   --range-native-fragments --range-native-groups 512 --range-native-workers 256 \   --range-native-expand-lanes 256 --range-native-target 400000 \   --range-native-grant 1073741824 --range-native-cap 1073741824 \   --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c \   --expected-size 91598584 \   -o $W/out/index EOF cat > "$R/logs/preflight-1g/command.sh" <<'EOF' #!/bin/bash set -euo pipefail W=/mnt/nvme1n1/erikg/w47/preflight/1g export ONE_EXPANSION_PROTOTYPE=1 PFP_COMPRESSED_CHI_CHUNKS=1 PFP_PARALLEL_ROUTE_REFINE=1 PFP_ROUTE_LOOKAHEAD=128 PFP_PAGED_ROUTE_DIRECTORY=1 PFP_WIDE_LANE_ACCOUNTING=1 unset ONE_EXPANSION_FUSED_OVERSIZE ONE_EXPANSION_FUSED_MULTIRANGE PFP_ROUTE_POOL PFP_ROUTE_CONSTRUCTION_FRONTIER || true exec taskset -c 0-255 /usr/bin/time -v -o $W/logs/time.txt \   /tmp/w47-target-gated/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \   --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \   --range-native-internal /mnt/nvme2n1/erikg/ladder/d1g-scratch/.xsa-pfp-88afe00515761d2a/columns \   --range-native-work $W/work \   --range-native-fragments --range-native-groups 512 --range-native-workers 256 \   --range-native-expand-lanes 256 --range-native-target 4000000 \   --range-native-grant 1073741824 --range-native-cap 1073741824 \   --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b \   --expected-size 846903896 \   -o $W/out/index EOF chmod +x "$R/logs/preflight-100m/command.sh" "$R/logs/preflight-1g/command.sh" echo setup_done
+ 437443       1  46 10.0 6892432 58-01:39:39 mfsmount      mfsmount (mounted on: /moosefs)
+1085614 1084907  41  8.8 2060280 7-16:49:55 pi             pi
+2279804 1989708   0  7.2 1507204 3-18:39:10 pi             pi
+   1581       2  72  6.3     0 89-01:28:55 kcompactd1      [kcompactd1]
+3438789 3891681   1  6.2 782720   05:14:50 pi              pi
+   1580       2 129  5.4     0 89-01:28:55 kcompactd0      [kcompactd0]
+3761120 2279804 201  5.2 613804      10:03 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-0b11fd91-20cd-49df-8a5d-b3bdec7a1291.json
+3681639       1 242  4.8 586436 5-15:02:09 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+2887450 2484520  86  4.6 1676568 3-21:15:05 pi             pi
+3858371 3857838 243  4.2 1790208 1-23:39:32 pi             pi
+3160772 3158939 213  3.4 815492 3-02:08:49 pi              pi
+3048668 3048066   2  3.0 716992 9-01:54:04 pi              pi
+3716407 3716405  72  2.9 35232    01:13:12 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG00741.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988826/HG00741.final.cram
+3714966 3714965  94  2.8 35236    01:13:58 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01071.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988832/HG01071.final.cram
+3714975 3714974  66  2.7 35176    01:13:58 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01175.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988851/HG01175.final.cram
+3274660 3992440  84  2.6 742680   16:48:21 pi              pi
+3716411 3716410  73  2.4 35360    01:13:12 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01106.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988841/HG01106.final.cram
+3714972 3714970  78  2.4 35192    01:13:58 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01109.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988842/HG01109.final.cram
+3279571  884358  80  2.3 516080   16:46:22 pi              pi
+3556932       2 157  1.9     0    04:02:13 kworker/u512:1- [kworker/u512:1-ext4-rsv-conversion]
+3642752 3642751 222  1.5 35260    02:14:13 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01891.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988943/HG01891.final.cram
+3621780 3621776  76  1.4 35196    02:52:19 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01361.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988876/HG01361.final.cram
+3621783 3621779 200  1.4 35288    02:52:19 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01258.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988862/HG01258.final.cram
+2844983       1  92  1.4 89900  3-22:38:43 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+3621765 3621759  71  1.4 35168    02:52:19 aria2c          aria2c -q -x 4 -s 4 --max-tries=30 --retry-wait=60 -c --file-allocation=none -d . -o HG01243.final.cram.part http://ftp.sra.ebi.ac.uk/vol1/run/ERR398/ERR3988858/HG01243.final.cram
+   1638       2  49  1.1     0 89-01:28:46 kswapd0         [kswapd0]
+ 502577  501515 103  1.0 483544 18-05:44:04 claude         claude
+   1639       2 232  0.9     0 89-01:28:46 kswapd1         [kswapd1]
+1973402 1337397 200  0.7 452636 21-19:06:28 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1942672       1   7  0.5 39724 19-07:12:09 tmux: server    tmux
+4119894 4119707 196  0.5 441544 31-18:38:53 claude         claude
+   4582       1 176  0.4 183668 89-01:22:18 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+     17       2  39  0.3     0 89-01:28:55 rcu_preempt     [rcu_preempt]
+ 341680       1  84  0.2 1619388 87-21:54:39 python3       python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3301373       1   4  0.1 13588  7-04:10:08 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+ 535230       1   4  0.1 11072  1-08:44:06 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+3504588       2 194  0.1     0    04:26:23 kworker/u521:1- [kworker/u521:1-events_power_efficient]
+3760883       2  69  0.1     0       10:14 kworker/u521:3- [kworker/u521:3-events_power_efficient]
