@@ -199,3 +199,23 @@ without a recorded reason.
 - **W48/W49/W52 active** — Route occupancy, Wires+Run overlap, 1 GB full
   superband+metadata compaction; all steered to improve the same single path
   with no new flags/alternate builder.
+
+## Promotion / completed lanes update
+
+- **W48 complete (`7cea9314`, merged `5345e958`)** — lookahead Route encode
+  read staging; 10 GB refine-encode occupancy 37.1->149.9 avg cores, encode
+  wall 47.3->30.6 s, exact pins/plan.
+- **W49 complete (`affc06a7`, merged `f972adf0`)** — bounded Wires|Run streaming
+  overlap + parallel grid certificate; 1 GB wide256 all-oversize Wires+Run
+  66.6->50.8 s (0.762x), occupancy 0.898, exact pins/artifacts.
+- **W56 complete (`609bc704`/`1e3170e9`, merged `0158eb7a`)** — W47/W48/W49
+  stack promoted to unconditional default raw `xsa build` path; no private
+  compile/runtime gates; adaptive geometry max lanes256; 100 MB/1 GB default
+  pins exact; raw legacy fallback retired. **W57 fresh ordinary default full
+  100 GB exact gate is the pending confirmation.**
+- **W52 complete (`98f82e5f`, merged `ea986f1e`)** — full 1 GB lexical-superband
+  pin exact (`5aa10bac...`, 23 bands, rows 1,000,000,666, runs 368,036,627,
+  7/7 stitched members chi/tail exact); compact shared metadata store cuts
+  1 GB retained metadata 2.971 GB vs 97.137 GB (32.7x; 21.5x with shared store)
+  and 100 MB 194.7 MB vs 5.827 GB (29.9x), rank_map 686.7->21.2 s at 1 GB;
+  superband remains a disk/scaling prototype, not a separate default builder.
