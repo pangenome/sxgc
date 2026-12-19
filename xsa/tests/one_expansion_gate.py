@@ -6,7 +6,7 @@ Usage: one_expansion_gate.py --default WORK --oe WORK [--pin SHA --size N]
 
 Compares the gated 100 MB run with the unchanged default replay run:
   * canonical index pin/size;
-  * fragment/tail/chi-carry exact bytes;
+  * fragment/tail exact bytes;
   * per-range raw chi multiset equality (raw chi order is not claimed);
   * v4 journal / chi-only writer / tail-v2 / groups.ndjson contract;
   * 16/16 context tails text_at_calls=0 and no spool files;
@@ -126,15 +126,13 @@ def main():
     assert sha(index_d) == sha(index_o) == a.pin
     exact = 0
     for g in range(GROUPS):
-        for name in ("fragments/frag.%d" % g, "full/range.%d/tail" % g,
-                     "full/range.%d/chi-carry" % g):
+        for name in ("fragments/frag.%d" % g, "full/range.%d/tail" % g):
             assert (base_d / name).read_bytes() == (base_o / name).read_bytes(), name
             exact += 1
-    writer_carry = 0
     for g in range(GROUPS):
-        name = "full/range.%d/writer-carry" % g
-        assert (base_d / name).read_bytes() == (base_o / name).read_bytes(), name
-        writer_carry += 1
+        for name in ("carries/full.%d" % g, "full/range.%d/chi-carry" % g,
+                     "full/range.%d/writer-carry" % g):
+            assert not (base_o / name).exists(), f"duplicate carry artifact: {name}"
     chi_raw = 0
     byte_equal = 0
     for g in range(GROUPS):
@@ -146,8 +144,8 @@ def main():
         byte_equal += int((base_d / "full" / f"range.{g}" / "chi").read_bytes() ==
                           (base_o / "full" / f"range.{g}" / "chi").read_bytes())
     assert chi_raw == RAW_TOTAL, chi_raw
-    print(f"ONE_EXPANSION_GATE_PASS pin={a.pin[:16]} exact_artifacts={exact}/{GROUPS*3} "
-          f"writer_carry_equal={writer_carry}/{GROUPS} "
+    print(f"ONE_EXPANSION_GATE_PASS pin={a.pin[:16]} exact_artifacts={exact}/{GROUPS*2} "
+          f"duplicate_carries=0 "
           f"chi_multiset_equal=1 chi_raw={chi_raw} chi_byte_identical_ranges={byte_equal}/{GROUPS} "
           f"contexts_text_at_zero={GROUPS}/{GROUPS} spool_count=0 "
           f"ordinary={totals['ordinary']} deferred={totals['deferred']} finish={totals['finish']} "

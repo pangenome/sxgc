@@ -1,0 +1,54 @@
+{
+  "scales": {
+    "100m-g16": {
+      "groups": 16,
+      "baseline_carry_bytes": 2610304,
+      "w72_carry_bytes": 133376,
+      "eliminated": 2476928,
+      "ratio": 19.571,
+      "ledger": {}
+    },
+    "100m-g128": {
+      "groups": 128,
+      "baseline_carry_bytes": 109559136,
+      "w72_carry_bytes": 1067008,
+      "eliminated": 108492128,
+      "ratio": 102.679,
+      "ledger": {}
+    },
+    "1g-g142": {
+      "groups": 142,
+      "baseline_carry_bytes": 158108848,
+      "w72_carry_bytes": 1183712,
+      "eliminated": 156925136,
+      "ratio": 133.57,
+      "ledger": {}
+    }
+  },
+  "projection": [
+    {
+      "item": "W47 100GB duplicate carries removed",
+      "bytes_100g": 2236629952,
+      "bytes_pile": 29253106805,
+      "note": "full.g + chi-carry + writer-carry at 512 bands; W53 measured basis"
+    },
+    {
+      "item": "W47 100GB compact carry.g retained",
+      "bytes_100g": 4268032,
+      "bytes_pile": 55822017,
+      "note": "8,336 B/band compact state; unchanged"
+    },
+    {
+      "item": "W72 per-band carry at W53 100GB 2501-band geometry",
+      "bytes_100g": 20848336,
+      "bytes_pile": 272570528,
+      "note": "one compact 8,336 B/band state; no three-copy compact ledger"
+    },
+    {
+      "item": "W53 section 4.3 projected carry ledger",
+      "bytes_100g": 159679231,
+      "bytes_pile": 2087641538,
+      "note": "W53 target accounting (compact three-carry variant); W72 is lower"
+    }
+  ]
+}

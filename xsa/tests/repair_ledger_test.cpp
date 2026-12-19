@@ -1,9 +1,10 @@
-// Standalone unit checks for the private W19/W36 repair ledger, compact carry
-// cap policy and prefix accounting.  Build:
-//   g++ -O2 -std=c++20 -DXSA_BUILD_REPAIR_LEDGER \
-//       -Ixsa/runtime/bit6 xsa/tests/repair_ledger_test.cpp -o /tmp/repair_ledger_test
+// Standalone unit checks for the repair ledger, compact carry cap policy and
+// prefix accounting.  Build:
+//   g++ -O2 -std=c++20 -Ixsa/runtime/bit6 xsa/tests/repair_ledger_test.cpp \
+//       -o /tmp/repair_ledger_test
 #include "../runtime/bit6/repair_ledger.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,29 @@ static std::vector<Fix> local_fixes(U seed, size_t n) {
 }
 
 int main() {
+    // W72: compact repair-ledger mode is the unconditional default; stale
+    // PFP_REPAIR_LEDGER opt-in/opt-out values are refused by name.
+    unsetenv("PFP_REPAIR_LEDGER");
+    require(rowfinish::repair_ledger_mode() == rowfinish::RepairLedgerMode::Compact,
+            "default repair ledger mode is compact");
+    setenv("PFP_REPAIR_LEDGER", "compact", 1);
+    require(rowfinish::repair_ledger_mode() == rowfinish::RepairLedgerMode::Compact,
+            "explicit compact mode remains accepted");
+    for (const char* stale : {"0", "off", "1", "memory", "bogus"}) {
+        setenv("PFP_REPAIR_LEDGER", stale, 1);
+        bool refused = false;
+        try {
+            (void)rowfinish::repair_ledger_mode();
+        } catch (const std::exception& e) {
+            const std::string m = e.what();
+            refused = m.find("PFP_REPAIR_LEDGER=") != std::string::npos &&
+                      m.find(stale) != std::string::npos &&
+                      m.find("retired") != std::string::npos;
+        }
+        require(refused, std::string("stale PFP_REPAIR_LEDGER refuses by name: ") + stale);
+    }
+    unsetenv("PFP_REPAIR_LEDGER");
+
     // Prefix offsets/counts/digests: each append is a contiguous slice of the
     // one ledger, and the chain digest equals FNV-1a over the flat prefix.
     RepairLedger a;

@@ -500,6 +500,7 @@ struct PipelineRangeEmitter {
     ChildProc chi_writer, ctx;
     std::unique_ptr<CapsulePipeReader> oe_reader;
     FullRangeArtifacts a;
+    ChildCarryFiles carry_tmp;
     std::exception_ptr tail_error;
     std::thread tail_thread;
     u64 jobs = 0, rows = 0;
@@ -534,17 +535,20 @@ struct PipelineRangeEmitter {
         a.writer_stdout = a.dir + "/writer.stdout";
         a.writer_stderr = a.dir + "/writer.stderr";
         a.context_stderr = a.dir + "/context.stderr";
-        a.carry = a.dir + "/chi-carry";
-        GroupCarry cc2 = full_carry;
-        cc2.run_base = 0;
-        cc2.save(a.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
         std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
             hist, a.dir + "/scratch", "",
             "--rows", rows_arg,
-            "--carry-out", a.dir + "/writer-carry",
+            "--carry-out", carry_tmp.out_path = child_writer_carry_path(a.dir),
             "--chi-fragment", a.chi, "--chi-only"};
-        if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
+        if (range_id > 0) {
+            GroupCarry cc2 = full_carry;
+            check(cc2.ledger_compact,
+                  "range writer requires a compact repair-ledger ROWLEDG1 carry");
+            cc2.run_base = 0;
+            cc2.save(carry_tmp.in_path = child_carry_in_path(a.dir));
+            wa.push_back("--carry-in"); wa.push_back(carry_tmp.in_path);
+        }
         if (rp.row_end != corpus_n) {
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
@@ -624,10 +628,11 @@ struct PipelineRangeEmitter {
         ctx.out = -1;
 #ifdef ONE_EXPANSION_PROTOTYPE
         if (oe_reader)
-            resolve_one_expansion_writer(a.chi, a.dir + "/writer-carry", oe_capsule,
+            resolve_one_expansion_writer(a.chi, carry_tmp.out_path, oe_capsule,
                                          range_id, rp.row_base, rp.row_end, corpus_n,
                                          full_carry);
 #endif
+        carry_tmp.cleanup();
         a.chi_bytes = std::filesystem::file_size(a.chi);
         a.tail_bytes = std::filesystem::file_size(a.tail);
         a.group_bytes = 0;

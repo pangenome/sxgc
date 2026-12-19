@@ -113,9 +113,9 @@ struct GroupCarry {
     // (owner: row_base of the group whose m13 holds the entry, global run index
     //  of that entry, symbol, stride write() would have written for it)
     std::vector<std::array<uint64_t,4>> fixes;
-    // Private W19 repair-ledger metadata (not serialized in default ROWGRP01 v2).
+    // Compact ROWLEDG1 repair-ledger metadata (not serialized in legacy ROWGRP01 v2).
     // Compact carries store only a bounded local repair slice in `fixes` plus
-    // the cumulative prefix cursor/digest; the default format ignores these.
+    // the cumulative prefix cursor/digest.
     bool ledger_compact = false;
     bool repair_prefix_pending = false;
     uint64_t repair_prefix_offset = 0, repair_prefix_count = 0, repair_prefix_digest = 0;
@@ -193,9 +193,9 @@ struct GroupCarry {
         for (uint64_t k = 0; k < fixes; ++k) g.fixes.push_back({w[at], w[at+1], w[at+2], w[at+3]}), at += 4;
         return g;
     }
-    // Private compact vector: identical state header/arrays, a bounded local
+    // Compact ROWLEDG1 vector: identical state header/arrays, a bounded local
     // repair slice, and the cumulative prefix offset/count/digest.  The magic
-    // and version are explicit so default readers refuse it by name.
+    // and version are explicit so legacy readers refuse it by name.
     std::vector<uint64_t> pack_ledger() const {
         const uint64_t local = fixes.size();
         const uint64_t version = ledger_carry_version(repair_prefix_count);
@@ -260,16 +260,12 @@ struct GroupCarry {
     }
     void save(const std::string& path) const {
         if (ledger_compact) {
-#ifdef XSA_BUILD_REPAIR_LEDGER
             const std::vector<uint64_t> w = pack_ledger();
             int fd = ::open(path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
             pf_check(fd >= 0, "create row-range repair-ledger carry " + path);
             pf_write_full(fd, w.data(), w.size()*8, "row-range repair-ledger carry");
             pf_check(::close(fd) == 0, "close row-range repair-ledger carry " + path);
             return;
-#else
-            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1/v2 requires a binary built with XSA_BUILD_REPAIR_LEDGER=1");
-#endif
         }
         const std::vector<uint64_t> w = pack();
         int fd = ::open(path.c_str(), O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600);
@@ -283,7 +279,6 @@ struct GroupCarry {
         std::array<uint64_t,HEADER_WORDS> head{};
         pf_read_full(fd, head.data(), sizeof(head), "row-range carry head");
         if (head[0] == REPAIR_LEDGER_MAGIC) {
-#ifdef XSA_BUILD_REPAIR_LEDGER
             const uint64_t version = head[1];
             (void)repair_ledger_policy_for_carry_version(version);
             std::array<uint64_t,REPAIR_LEDGER_HEADER_WORDS - HEADER_WORDS> extra_head{};
@@ -303,12 +298,6 @@ struct GroupCarry {
                                  "row-range repair-ledger carry " + path + " has trailing bytes");
             pf_check(::close(fd) == 0, "close row-range repair-ledger carry " + path);
             return unpack_ledger(w);
-#else
-            pf_check(::close(fd) == 0, "close row-range carry " + path);
-            pf_check(false, "row-range repair-ledger carry ROWLEDG1 v1/v2 is incompatible with this default writer "
-                            "(ROWGRP01 v2 requires XSA_BUILD_REPAIR_LEDGER=1)");
-            return GroupCarry{};
-#endif
         }
         pf_check(head[0] == MAGIC,
                  "row-range carry has unknown magic " + std::to_string(head[0]) +
@@ -324,21 +313,6 @@ struct GroupCarry {
         return unpack(w);
     }
 };
-
-// Materialize the full cumulative repair prefix for a Memory-mode carry that
-// was built with only its bounded local slice.  The prefix is a contiguous
-// prefix of the single append-only ledger, in the same order the default
-// implementation copied from all_fixes.
-inline void materialize_repair_prefix(GroupCarry& g, const RepairLedger& ledger) {
-    if (!g.repair_prefix_pending) return;
-    pf_check(g.repair_prefix_count <= ledger.entries.size(),
-             "row-range repair-ledger materialization needs prefix " +
-             std::to_string(g.repair_prefix_count) + " repairs, ledger has " +
-             std::to_string(ledger.entries.size()));
-    g.fixes.assign(ledger.entries.begin(),
-                   ledger.entries.begin() + static_cast<std::ptrdiff_t>(g.repair_prefix_count));
-    g.repair_prefix_pending = false;
-}
 
 struct Blocks {
     ContainerOut* out = nullptr;
@@ -1122,6 +1096,7 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
                              const rowfinish::RowRange& range = {},
                              const rowfinish::ContextHooks* ctx = nullptr, unsigned sa_stride = pf_sa_stride(), unsigned consumers=1) {
     using namespace rowfinish;
+    (void)repair_ledger_mode(); // refuse stale PFP_REPAIR_LEDGER values by name
     const double t_entry=now_s();
     CorpusCodes codes(histogram);
     const auto& freq = codes.freq;
@@ -1187,16 +1162,12 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
         pf_check(!carry.open || (carry.h < n && carry.t < n),
                  "row-range carry leaves an open run at positions " + std::to_string(carry.h) + ".." +
                  std::to_string(carry.t) + ", outside the corpus n=" + std::to_string(n));
-#ifdef XSA_BUILD_REPAIR_LEDGER
         if (carry.ledger_compact) {
             pf_check(chi_only,
                      "compact repair-ledger carry ROWLEDG1 omits historical m13 repairs and cannot be used by the full row writer");
-            pf_check(repair_ledger_mode() == RepairLedgerMode::Compact,
-                     "compact repair-ledger carry ROWLEDG1 requires PFP_REPAIR_LEDGER=compact in the chi-only writer");
         }
-        if (chi_only && repair_ledger_mode() == RepairLedgerMode::Compact && !carry.ledger_compact)
-            pf_check(false, "PFP_REPAIR_LEDGER=compact requires a compact repair-ledger carry-in, got ROWGRP01 v2");
-#endif
+        if (chi_only && !carry.ledger_compact)
+            pf_check(false, "chi-only writer requires a compact repair-ledger carry-in ROWLEDG1, got ROWGRP01 v2");
     }
     if (group) {
         pf_check(!range.carry_in.empty() || from==0, "a group that does not start at row 0 needs --carry-in");
@@ -1607,10 +1578,9 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             next.lastSample[cc]=blocks->samples.lastSample[cc];next.lastSampleOcc[cc]=blocks->samples.lastSampleOcc[cc];
             next.sample_group[cc]=blocks->sample_group[cc];
         }
-#ifdef XSA_BUILD_REPAIR_LEDGER
-        if (chi_only && repair_ledger_mode() == RepairLedgerMode::Compact) {
+        if (chi_only) {
             pf_check(!carried || carry.ledger_compact,
-                     "PFP_REPAIR_LEDGER=compact requires a compact repair-ledger carry-in, got ROWGRP01 v2");
+                     "chi-only writer requires a compact repair-ledger carry-in ROWLEDG1, got ROWGRP01 v2");
             const uint64_t base_count = carried ? carry.repair_prefix_count : 0;
             const uint64_t base_digest = carried ? carry.repair_prefix_digest : REPAIR_LEDGER_FNV_OFFSET;
             next.fixes = blocks->fixes;
@@ -1618,12 +1588,11 @@ static int finish_row_stream(const char* histogram,const char* scratch,const cha
             next.repair_prefix_pending = false;
             next.repair_prefix_offset = base_count;
             next.repair_prefix_count = repair_ledger_checked_prefix_count(
-                base_count, next.fixes.size(),
-                repair_ledger_policy_for_mode(RepairLedgerMode::Compact));
+                base_count, next.fixes.size(), RepairLedgerPolicy::CompactChiOnly);
             next.repair_prefix_digest = RepairLedger::extend_digest(base_digest, next.fixes);
-        } else
-#endif
-        next.fixes=blocks->fixes;
+        } else {
+            next.fixes=blocks->fixes;
+        }
         next.save(range.carry_out);
         fprintf(stderr,"XSA_FINISH_ROW_CARRY out=%s next_row=%llu row_base=%llu run_base=%llu open_run=%llu "
                        "open_code=%u boundary_fresh=%u runs=%llu m13_fixes=%zu\n",

@@ -9,7 +9,7 @@ Usage:
 WORK is the --range-native-work directory (containing range-fragment/).
 Compares the unchanged default run with the gated one-expansion run of the same
 geometry and checks:
-  * canonical index pin/size, fragment/tail/chi-carry/writer-carry/wires bytes;
+  * canonical index pin/size, fragment/tail/wires bytes;
   * per-range raw chi multiset equality and writer ordinary/deferred/finish
     reconciliation;
   * journal v4 / chi-only / tail-v2 / group log, contexts text_at_calls=0, no
@@ -116,15 +116,14 @@ def main():
     assert index_d.stat().st_size == a.size and index_o.stat().st_size == a.size
     assert sha(index_d) == sha(index_o) == a.pin, (sha(index_d), sha(index_o), a.pin)
 
-    exact = writer_carry = wires_eq = 0
+    exact = wires_eq = 0
     for g in range(groups):
-        for rel in (f"fragments/frag.{g}", f"full/range.{g}/tail",
-                    f"full/range.{g}/chi-carry"):
+        for rel in (f"fragments/frag.{g}", f"full/range.{g}/tail"):
             assert (base_d / rel).read_bytes() == (base_o / rel).read_bytes(), rel
             exact += 1
-        assert (base_d / f"full/range.{g}/writer-carry").read_bytes() == \
-            (base_o / f"full/range.{g}/writer-carry").read_bytes(), f"writer-carry {g}"
-        writer_carry += 1
+        for rel in (f"carries/full.{g}", f"full/range.{g}/chi-carry",
+                    f"full/range.{g}/writer-carry"):
+            assert not (base_o / rel).exists(), f"duplicate carry artifact: {rel}"
         assert (base_d / f"wires/local.{g}").read_bytes() == \
             (base_o / f"wires/local.{g}").read_bytes(), f"wires/local.{g}"
         wires_eq += 1
@@ -218,8 +217,8 @@ def main():
     assert totals["total"] == chi_raw, (totals, chi_raw)
 
     print(f"ONE_EXPANSION_OVERSIZE_GATE_PASS mode={a.mode} pin={a.pin[:16]} "
-          f"size={a.size} groups={groups} exact_artifacts={exact}/{groups * 3} "
-          f"writer_carry_equal={writer_carry}/{groups} wires_equal={wires_eq}/{groups} "
+          f"size={a.size} groups={groups} exact_artifacts={exact}/{groups * 2} "
+          f"duplicate_carries=0 wires_equal={wires_eq}/{groups} "
           f"chi_multiset_equal=1 chi_raw={chi_raw} chi_byte_identical_ranges={byte_equal}/{groups} "
           f"contexts_text_at_zero={groups}/{groups} spool_count=0 "
           f"primary_wires={groups} scan_expand_rows=0 row_expansions=1 "

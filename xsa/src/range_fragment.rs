@@ -35,7 +35,7 @@ const TAIL_V2_MAGIC: &[u8; 8] = b"XSAFRGT2";
 // writer_mode differs (or an older journal without this field) refuses by
 // name instead of ignoring missing group files.
 const WRITER_MODE: &str = "chi-only";
-const GROUP_FILE_KINDS: [&str; 4] = ["fragment", "chi", "tail", "chi_carry"];
+const GROUP_FILE_KINDS: [&str; 3] = ["fragment", "chi", "tail"];
 
 #[derive(Clone)]
 struct Config {
@@ -97,12 +97,10 @@ impl Layout {
     }
     fn local_wire(&self, g: u64) -> PathBuf { self.wire.join(format!("local.{g}")) }
     fn carry(&self, g: u64) -> PathBuf { self.carries.join(format!("carry.{g}")) }
-    fn full_carry(&self, g: u64) -> PathBuf { self.carries.join(format!("full.{g}")) }
     fn fragment(&self, g: u64) -> PathBuf { self.fragments.join(format!("frag.{g}")) }
     fn full_range(&self, g: u64) -> PathBuf { self.full.join(format!("range.{g}")) }
     fn chi(&self, g: u64) -> PathBuf { self.full_range(g).join("chi") }
     fn tail(&self, g: u64) -> PathBuf { self.full_range(g).join("tail") }
-    fn chi_carry(&self, g: u64) -> PathBuf { self.full_range(g).join("chi-carry") }
     fn log(&self, name: &str) -> (PathBuf, PathBuf) {
         (self.logs.join(format!("{name}.stdout")), self.logs.join(format!("{name}.stderr")))
     }
@@ -518,15 +516,12 @@ fn verify_wires(journal: &Value, layout: &Layout, groups: u64) -> io::Result<boo
         .ok_or_else(|| io_err("range-fragment journal wires: local not array"))?;
     let carries = w.get("carries").and_then(Value::as_array)
         .ok_or_else(|| io_err("range-fragment journal wires: carries not array"))?;
-    let fulls = w.get("full_carries").and_then(Value::as_array)
-        .ok_or_else(|| io_err("range-fragment journal wires: full_carries not array"))?;
-    if locals.len() != groups as usize || carries.len() != groups as usize || fulls.len() != groups as usize {
+    if locals.len() != groups as usize || carries.len() != groups as usize {
         return Err(io_err("range-fragment resume refused: Wires count mismatch"));
     }
     for g in 0..groups {
         verify_record(&locals[g as usize], &layout.local_wire(g), &format!("Wires local.{g}"))?;
         verify_record(&carries[g as usize], &layout.carry(g), &format!("Wires carry.{g}"))?;
-        verify_record(&fulls[g as usize], &layout.full_carry(g), &format!("Wires full.{g}"))?;
     }
     Ok(true)
 }
@@ -714,7 +709,6 @@ fn group_file_path(layout: &Layout, g: u64, kind: usize) -> PathBuf {
         0 => layout.fragment(g),
         1 => layout.chi(g),
         2 => layout.tail(g),
-        3 => layout.chi_carry(g),
         _ => unreachable!("group file kind"),
     }
 }
@@ -960,15 +954,13 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             sess.stage("wires", "range-fragment wires")?;
             let mut locals = Vec::new();
             let mut carries = Vec::new();
-            let mut fulls = Vec::new();
             for g in 0..groups {
                 locals.push(file_info(&layout.local_wire(g))?);
                 carries.push(file_info(&layout.carry(g))?);
-                fulls.push(file_info(&layout.full_carry(g))?);
             }
             let ranges = file_info(&layout.ranges)?;
             let w = json!({"ranges": ranges, "local": locals, "carries": carries,
-                           "full_carries": fulls, "basis_plan_sha256": plan_sha});
+                           "basis_plan_sha256": plan_sha});
             journal["wires"] = w;
             journal["state"] = json!("wires");
             write_journal(&layout, &journal, &mut stats.journal)?;

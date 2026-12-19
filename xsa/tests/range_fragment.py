@@ -98,7 +98,7 @@ def main():
             assert key in fields, (key, summary)
         assert fields["helper_ran"] == "1", summary
         assert int(fields["group_hash_workers"]) >= 1, summary
-        assert int(fields["group_hash_files"]) == a.groups * 4, summary
+        assert int(fields["group_hash_files"]) == a.groups * 3, summary
         assert int(fields["group_hash_bytes"]) > 0, summary
         assert int(fields["group_hash_batches"]) == (a.groups + 31) // 32, summary
         assert int(fields["journal_json_writes"]) == 5, summary
@@ -179,7 +179,6 @@ def main():
     plan = base / "range-plan.txt"
     wires = [base / "wires" / f"local.{g}" for g in range(a.groups)]
     carries = [base / "carries" / f"carry.{g}" for g in range(a.groups)]
-    fulls = [base / "carries" / f"full.{g}" for g in range(a.groups)]
     ranges = base / "ranges.txt"
     frags = [base / "fragments" / f"frag.{g}" for g in range(a.groups)]
     chis = [base / "full" / f"range.{g}" / "chi" for g in range(a.groups)]
@@ -190,6 +189,15 @@ def main():
     assert journal_data.get("writer_mode") == "chi-only", journal_data.get("writer_mode")
     assert journal_data.get("tail_contract") == "xsa-range-tail-v2", journal_data.get("tail_contract")
     assert journal_data.get("groups", {}).get("count") == a.groups, journal_data.get("groups")
+    assert "full_carries" not in journal_data.get("wires", {}), "Wires journal still records full carries"
+    for g in range(a.groups):
+        for rel in (base / "carries" / f"full.{g}",
+                    base / "full" / f"range.{g}" / "chi-carry",
+                    base / "full" / f"range.{g}" / "writer-carry"):
+            assert not rel.exists(), f"cumulative/duplicate carry artifact present: {rel}"
+        assert not list((base / "full" / f"range.{g}" / "scratch").glob("*")), \
+            f"range {g} scratch not clean"
+    assert all(p.stat().st_size == 8336 for p in carries), "compact per-band carry size changed"
     log_entries = [json.loads(line) for line in groups_log.read_text().splitlines()]
     assert len(log_entries) == a.groups, len(log_entries)
     assert sorted(e["g"] for e in log_entries) == list(range(a.groups))
@@ -273,11 +281,6 @@ def main():
         mutate_restore(carry, bytes([saved_c[0] ^ 1]) + saved_c[1:],
                        lambda p, path, g=g: (record(f"carry-{g}-corrupt", p),
                                              refused_named(p, ["Wires", f"carry.{g}"]))[1])
-        full = fulls[g]
-        saved_f = full.read_bytes()
-        mutate_restore(full, bytes([saved_f[0] ^ 1]) + saved_f[1:],
-                       lambda p, path, g=g: (record(f"fullcarry-{g}-corrupt", p),
-                                             refused_named(p, ["Wires", f"full.{g}"]))[1])
 
     ranges_saved = ranges.read_bytes()
     mutate_restore(ranges, bytes([ranges_saved[0] ^ 1]) + ranges_saved[1:],
@@ -422,7 +425,7 @@ def main():
     check_no_rows()
 
     before = {p: (p.stat().st_mtime_ns, sha(p))
-              for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, *tails,
+              for p in [plan, ranges, *wires, *carries, *frags, *chis, *tails,
                         base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         before[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))
@@ -432,7 +435,7 @@ def main():
         (evidence / "validated-resume.stderr").write_text(p.stderr)
     assert "RANGE_FRAG_ADOPT index" in p.stdout, p.stdout[-3000:]
     after = {p: (p.stat().st_mtime_ns, sha(p))
-             for p in [plan, ranges, *wires, *carries, *fulls, *frags, *chis, *tails,
+             for p in [plan, ranges, *wires, *carries, *frags, *chis, *tails,
                        base / "trailer", journal, groups_log]}
     if stages_log.is_file():
         after[stages_log] = (stages_log.stat().st_mtime_ns, sha(stages_log))

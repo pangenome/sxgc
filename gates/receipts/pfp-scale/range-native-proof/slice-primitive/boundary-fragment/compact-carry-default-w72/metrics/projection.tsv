@@ -1,0 +1,5 @@
+item	bytes_100g	bytes_pile	note
+W47 100GB duplicate carries removed	2236629952	29253106805	full.g + chi-carry + writer-carry at 512 bands; W53 measured basis
+W47 100GB compact carry.g retained	4268032	55822017	8,336 B/band compact state; unchanged
+W72 per-band carry at W53 100GB 2501-band geometry	20848336	272570528	one compact 8,336 B/band state; no three-copy compact ledger
+W53 section 4.3 projected carry ledger	159679231	2087641538	W53 target accounting (compact three-carry variant); W72 is lower

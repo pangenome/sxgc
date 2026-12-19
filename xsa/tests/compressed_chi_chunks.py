@@ -95,8 +95,6 @@ def check_work(a):
     def rels():
         out = [f"fragments/frag.{g}" for g in range(groups)]
         out += [f"full/range.{g}/tail" for g in range(groups)]
-        out += [f"full/range.{g}/chi-carry" for g in range(groups)]
-        out += [f"full/range.{g}/writer-carry" for g in range(groups)]
         out += [f"wires/local.{g}" for g in range(groups)]
         out += ["trailer", "index"]
         return out

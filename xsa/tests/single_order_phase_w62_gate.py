@@ -132,13 +132,19 @@ def main():
     if a.verify_log is not None:
         assert "VERIFY_WIRES_EXACT=1" in a.verify_log.read_text(), a.verify_log
 
+    for g in range(a.groups):
+        for rel in (f"carries/full.{g}", f"full/range.{g}/chi-carry",
+                    f"full/range.{g}/writer-carry"):
+            assert not (base / rel).exists(), f"duplicate carry artifact present: {rel}"
+        assert not list((base / "full" / f"range.{g}" / "scratch").glob("*")), \
+            f"range {g} scratch not clean"
+        assert (base / "carries" / f"carry.{g}").stat().st_size == 8336
     if a.baseline is not None:
         bbase = find_base(a.baseline)
         rels = ["range-plan.txt", "ranges.txt"]
         for g in range(a.groups):
             rels += [f"fragments/frag.{g}", f"full/range.{g}/chi", f"full/range.{g}/tail",
-                     f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry",
-                     f"wires/local.{g}", f"carries/carry.{g}", f"carries/full.{g}"]
+                     f"wires/local.{g}", f"carries/carry.{g}"]
         for rel in rels:
             assert (bbase / rel).read_bytes() == (base / rel).read_bytes(), rel
         blines = (bbase / "logs" / "stages.stderr").read_text().splitlines()

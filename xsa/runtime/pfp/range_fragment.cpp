@@ -360,6 +360,14 @@ static CarryIn read_compact_carry(const std::string& path, u64 range_id,
     std::copy(std::begin(d.last_sample_occ), std::end(d.last_sample_occ), in.lastSampleOcc.begin());
     return in;
 }
+static bool same_carry_in(const CarryIn& a, const CarryIn& b) {
+    return a.run_base == b.run_base && a.idx_row == b.idx_row && a.open == b.open &&
+           a.c == b.c && a.len == b.len && a.h == b.h && a.t == b.t &&
+           a.top == b.top && a.interior == b.interior && a.start_row == b.start_row &&
+           a.prev == b.prev && a.boundary_fresh == b.boundary_fresh &&
+           a.occ == b.occ && a.cum == b.cum && a.lastSample == b.lastSample &&
+           a.lastSampleOcc == b.lastSampleOcc;
+}
 
 struct FragEncoder {
     const CorpusCodes& codes;
@@ -5612,8 +5620,8 @@ struct LocalWireComposer {
             full_carries[0].run_base = 0; full_carries[0].prev = codes.n - 1;
             full_carries[0].boundary_fresh = true;
             if (use_ledger) {
-                full_carries[0].ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
-                full_carries[0].repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                full_carries[0].ledger_compact = true;
+                full_carries[0].repair_prefix_pending = false;
                 full_carries[0].repair_prefix_offset = 0;
                 full_carries[0].repair_prefix_count = 0;
                 full_carries[0].repair_prefix_digest = rowfinish::REPAIR_LEDGER_FNV_OFFSET;
@@ -5741,8 +5749,8 @@ struct LocalWireComposer {
                     full_carries[g + 1] = make_group_carry(carry, nx, codes.n,
                                                            ranges[g + 1].row_base, fixes_local);
                     auto& gc = full_carries[g + 1];
-                    gc.ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
-                    gc.repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                    gc.ledger_compact = true;
+                    gc.repair_prefix_pending = false;
                     gc.repair_prefix_offset = prefix.offset;
                     gc.repair_prefix_count = prefix.count;
                     gc.repair_prefix_digest = prefix.digest;
@@ -5807,17 +5815,6 @@ static void log_repair_ledger(const char* where, const RepairLedger& ledger,
         (unsigned long long)ledger.local_slice_fix_bytes(),
         (unsigned long long)ledger.naive_prefix_fix_bytes(),
         (unsigned long long)ledger.digest);
-}
-
-static void save_carry_with_ledger(const std::string& path, const GroupCarry& carry,
-                                   const RepairLedger& ledger, RepairLedgerMode mode) {
-    if (mode == RepairLedgerMode::Memory) {
-        GroupCarry out = carry;
-        materialize_repair_prefix(out, ledger);
-        out.save(path);
-    } else {
-        carry.save(path);
-    }
 }
 
 // W50 private fixture: carry-independent local fragment schema against the
@@ -6417,15 +6414,6 @@ static bool carry_matches_state(const GroupCarry& g, const chi_transducer::State
     return true;
 }
 
-static void write_carry_state(GroupCarry& g, const chi_transducer::State& s) {
-    g.first = s.first != 0; g.m = s.m; g.p = s.p; g.p_sa_last = s.p_sa_last;
-    g.previous_interior = s.previous_interior;
-    for (unsigned cc = 0; cc < 256; ++cc) {
-        g.rr_len[cc] = s.rr_len[cc]; g.rr_pos[cc] = s.rr_pos[cc];
-        g.rr_act[cc] = s.rr_act[cc] ? 1 : 0;
-    }
-}
-
 // Delayed chi resolution (W7 Phase B/C): the child streamed ordinary first-touch
 // witnesses into the sparse fragment and returned only the bounded summary.
 // Resolve against the exact incoming carry, append the deferred witnesses
@@ -6494,18 +6482,10 @@ static void resolve_one_expansion_writer(const std::string& chi_path,
     GroupCarry wc = GroupCarry::load(writer_carry_path);
     check(wc.n == corpus_n,
           "one-expansion writer carry corpus extent differs");
-#ifdef XSA_BUILD_REPAIR_LEDGER
-    {
-        const RepairLedgerMode rm = repair_ledger_mode();
-        check(wc.ledger_compact == (rm == RepairLedgerMode::Compact),
-              std::string("one-expansion writer carry format differs from PFP_REPAIR_LEDGER mode ") +
-              repair_ledger_mode_name(rm));
-    }
-#endif
+    check(wc.ledger_compact,
+          "one-expansion writer carry format is not compact repair-ledger ROWLEDG1");
     check(carry_matches_state(wc, post),
           "one-expansion writer carry state differs from resolved state");
-    write_carry_state(wc, post);
-    wc.save(writer_carry_path);
     std::fprintf(stderr,
         "ONE_EXPANSION_WRITER range_id=%llu from=%llu to=%llu events=%llu ordinary=%llu "
         "deferred=%zu finish=%llu ref_chi=%llu total=%llu state_ok=1 carry_ok=1 chi_bytes=%llu\n",
@@ -6575,12 +6555,34 @@ struct FullConfig {
     std::string map, xsa_finish, xsa;
 };
 struct FullRangeArtifacts {
-    std::string dir, chi, tail, carry, writer_stdout, writer_stderr, context_stderr;
+    std::string dir, chi, tail, writer_stdout, writer_stderr, context_stderr;
     u64 chi_bytes = 0, tail_bytes = 0;
     // Retained as an explicit zero: the range-native writer child is chi-only
     // and produces no local m1/m11/m12/m13 group container.
     u64 group_bytes = 0;
 };
+
+// Child carry-in/writer-carry are transient scratch only: the one persistent
+// per-band carry is carries/carry.<g> (the compact per-band state), and the
+// append-only repair ledger is the in-memory RepairLedger.  These paths are
+// unlinked as soon as the chi-only writer has consumed/produced them.
+struct ChildCarryFiles {
+    std::string in_path, out_path;
+    ChildCarryFiles() = default;
+    ChildCarryFiles(const ChildCarryFiles&) = delete;
+    ChildCarryFiles& operator=(const ChildCarryFiles&) = delete;
+    ~ChildCarryFiles() { cleanup(); }
+    void cleanup() {
+        if (!in_path.empty()) { ::unlink(in_path.c_str()); in_path.clear(); }
+        if (!out_path.empty()) { ::unlink(out_path.c_str()); out_path.clear(); }
+    }
+};
+static std::string child_carry_in_path(const std::string& dir) {
+    return dir + "/scratch/carry-in.tmp";
+}
+static std::string child_writer_carry_path(const std::string& dir) {
+    return dir + "/scratch/writer-carry.tmp";
+}
 
 struct IntegrationStats {
     u64 jobs = 0, ranges = 0, edge_jobs = 0, edge_rows = 0;
@@ -6697,6 +6699,7 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
     FragRowSink sink{enc, codes, 0};
     ChildProc chi_writer, ctx;
     FullRangeArtifacts a;
+    ChildCarryFiles carry_tmp;
     const bool full_mode = full.enabled;
 #ifdef ONE_EXPANSION_PROTOTYPE
     const bool oe_proto = true; // unconditional production chi path (W56)
@@ -6715,23 +6718,22 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         a.writer_stdout = a.dir + "/writer.stdout";
         a.writer_stderr = a.dir + "/writer.stderr";
         a.context_stderr = a.dir + "/context.stderr";
-        a.carry = a.dir + "/chi-carry";
-        GroupCarry cc = full_carry;
-        if (ledger_mode == RepairLedgerMode::Memory) {
-            check(ledger != nullptr, "repair-ledger memory mode needs the helper ledger");
-            materialize_repair_prefix(cc, *ledger);
-        }
         // The private chi-only child constructs no m1/m11/m12/m13 member or
         // local group container; its grid checks are an m1 rule and are off.
-        cc.run_base = 0;
-        cc.save(a.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
         std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
             hist, a.dir + "/scratch", "",
             "--rows", rows_arg,
-            "--carry-out", a.dir + "/writer-carry",
+            "--carry-out", carry_tmp.out_path = child_writer_carry_path(a.dir),
             "--chi-fragment", a.chi, "--chi-only"};
-        if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(a.carry); }
+        if (range_id > 0) {
+            GroupCarry cc = full_carry;
+            check(cc.ledger_compact,
+                  "range writer requires a compact repair-ledger ROWLEDG1 carry");
+            cc.run_base = 0;
+            cc.save(carry_tmp.in_path = child_carry_in_path(a.dir));
+            wa.push_back("--carry-in"); wa.push_back(carry_tmp.in_path);
+        }
         if (rp.row_end != corpus_n) {
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
@@ -6833,10 +6835,11 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         ctx.out = -1;
 #ifdef ONE_EXPANSION_PROTOTYPE
         if (oe_proto)
-            resolve_one_expansion_writer(a.chi, a.dir + "/writer-carry", oe_capsule,
+            resolve_one_expansion_writer(a.chi, carry_tmp.out_path, oe_capsule,
                                          range_id, rp.row_base, rp.row_end, corpus_n,
                                          full_carry);
 #endif
+        carry_tmp.cleanup();
         a.chi_bytes = std::filesystem::file_size(a.chi);
         a.tail_bytes = std::filesystem::file_size(a.tail);
         res.chi_bytes = a.chi_bytes; res.tail_bytes = a.tail_bytes;
@@ -6855,6 +6858,7 @@ struct RangeEmitSession {
     FragRowSink sink;
     ChildProc chi_writer, ctx;
     FullRangeArtifacts art;
+    ChildCarryFiles carry_tmp;
     std::exception_ptr tail_error;
     std::thread tail_thread;
     RangePlan rp;
@@ -6877,21 +6881,20 @@ struct RangeEmitSession {
         art.writer_stdout = art.dir + "/writer.stdout";
         art.writer_stderr = art.dir + "/writer.stderr";
         art.context_stderr = art.dir + "/context.stderr";
-        art.carry = art.dir + "/chi-carry";
-        GroupCarry cc = full_carry;
-        if (ledger_mode == RepairLedgerMode::Memory) {
-            check(ledger != nullptr, "repair-ledger memory mode needs the helper ledger");
-            materialize_repair_prefix(cc, *ledger);
-        }
-        cc.run_base = 0; // unused local m1 grid; chi-only writer constructs no m1
-        cc.save(art.carry);
         const std::string rows_arg = num(rp.row_base) + ":" + num(rp.row_end);
         std::vector<std::string> wa = {full.xsa_finish, "--from-rows",
             hist, art.dir + "/scratch", "",
             "--rows", rows_arg,
-            "--carry-out", art.dir + "/writer-carry",
+            "--carry-out", carry_tmp.out_path = child_writer_carry_path(art.dir),
             "--chi-fragment", art.chi, "--chi-only"};
-        if (range_id > 0) { wa.push_back("--carry-in"); wa.push_back(art.carry); }
+        if (range_id > 0) {
+            GroupCarry cc = full_carry;
+            check(cc.ledger_compact,
+                  "range writer requires a compact repair-ledger ROWLEDG1 carry");
+            cc.run_base = 0; // unused local m1 grid; chi-only writer constructs no m1
+            cc.save(carry_tmp.in_path = child_carry_in_path(art.dir));
+            wa.push_back("--carry-in"); wa.push_back(carry_tmp.in_path);
+        }
         if (rp.row_end != corpus_n) {
             wa.push_back("--end-boundary");
             wa.push_back(rp.end_open ? "continue" : "fresh");
@@ -6947,6 +6950,7 @@ struct RangeEmitSession {
             if (child_error) std::rethrow_exception(child_error);
             if (tail_error) std::rethrow_exception(tail_error);
             ctx.out = -1;
+            carry_tmp.cleanup();
             art.chi_bytes = std::filesystem::file_size(art.chi);
             art.tail_bytes = std::filesystem::file_size(art.tail);
             check(art.chi_bytes > 0 && art.tail_bytes > 0, "empty chi/context artifact");
@@ -7110,8 +7114,8 @@ static int integrate(const std::string& raw, const std::string& cols,
         full_carries[0].run_base = 0; full_carries[0].prev = e.n;
         full_carries[0].boundary_fresh = true;
         if (ledger_mode != RepairLedgerMode::Off) {
-            full_carries[0].ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
-            full_carries[0].repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+            full_carries[0].ledger_compact = true;
+            full_carries[0].repair_prefix_pending = false;
             full_carries[0].repair_prefix_offset = 0;
             full_carries[0].repair_prefix_count = 0;
             full_carries[0].repair_prefix_digest = rowfinish::REPAIR_LEDGER_FNV_OFFSET;
@@ -7312,8 +7316,8 @@ static int integrate(const std::string& raw, const std::string& cols,
                     ++carry_checks;
                 }
                 if (ledger_mode != RepairLedgerMode::Off) {
-                    gc.ledger_compact = (ledger_mode == RepairLedgerMode::Compact);
-                    gc.repair_prefix_pending = (ledger_mode == RepairLedgerMode::Memory);
+                    gc.ledger_compact = true;
+                    gc.repair_prefix_pending = false;
                     gc.repair_prefix_offset = prefix.offset;
                     gc.repair_prefix_count = prefix.count;
                     gc.repair_prefix_digest = prefix.digest;
@@ -7915,8 +7919,6 @@ static void wires_with_engine(rn::Engine& e, const std::string& cols,
         save_local_wires(workdir + "/wires/local." + num(g), scans[g]);
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
                             ranges[g].row_base, ranges[g].rows, carry_in[g]);
-        save_carry_with_ledger(workdir + "/carries/full." + num(g), full_carries[g],
-                               ledger, ledger_mode);
     }
     p.r = ranges;
     save_frag_plan(ranges_path, p);
@@ -7968,6 +7970,38 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
     full.enabled = true; full.map = map;
     full.xsa_finish = xsa_finish_path; full.xsa = xsa_path;
     if (ids.empty()) return;
+    // The run stage consumes only the compact per-band carry (carries/carry.<g>)
+    // and the append-only repair ledger.  Rebuild the exact GroupCarry state
+    // and ledger from the frozen plan + independent local Wires scans; the
+    // compact per-band carry read from disk is checked against the replay.
+    const RepairLedgerMode emit_ledger_mode = repair_ledger_mode();
+    std::vector<RangePlan> replay_ranges = ranges;
+    double replay_prep_s = 0, replay_cpu_s = 0;
+    const int replay_lanes = int(std::max<u64>(1, std::min<u64>(lanes, ranges.size())));
+    std::vector<LocalWireSummary> scans = scan_local_wires(
+        e, codes, replay_ranges, replay_lanes, workers, grant,
+        replay_prep_s, replay_cpu_s);
+    std::vector<CarryIn> replay_carry_in(ranges.size());
+    std::vector<GroupCarry> replay_full_carries(ranges.size());
+    std::vector<std::array<u64,4>> replay_all_fixes;
+    RepairLedger replay_ledger;
+    u64 replay_run_prefix = 0, carry_checks = 0, open_carry_checks = 0;
+    compose_local_wires(scans, codes, replay_ranges, replay_carry_in,
+                        replay_full_carries, true, replay_all_fixes, replay_run_prefix,
+                        carry_checks, open_carry_checks, &replay_ledger,
+                        emit_ledger_mode);
+    if (!ranges.empty())
+        check(replay_run_prefix == ranges.back().first_run + ranges.back().runs,
+              "run ledger replay total run count differs from frozen ranges");
+    for (u64 g = 0; g < ranges.size(); ++g) {
+        check(replay_ranges[g].first_run == ranges[g].first_run &&
+              replay_ranges[g].runs == ranges[g].runs &&
+              replay_ranges[g].start_open == ranges[g].start_open &&
+              replay_ranges[g].end_open == ranges[g].end_open,
+              "run ledger replay range state differs from frozen plan at range " + num(g));
+        check(replay_full_carries[g].ledger_compact,
+              "run ledger replay produced a non-compact carry at range " + num(g));
+    }
     // Cost-aware dispatch (longest expected range first): range work scales
     // with rows and with the descriptors that must be ordered/expanded.
     std::vector<u64> order = ids;
@@ -7982,8 +8016,6 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
         if (cost[a] != cost[b]) return cost[a] > cost[b];
         return a < b;
     });
-    const RepairLedgerMode emit_ledger_mode = repair_ledger_mode();
-    const bool want_compact = emit_ledger_mode == RepairLedgerMode::Compact;
     const double run_t0 = now_s();
     u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, order.size()));
     std::atomic<size_t> next{0};
@@ -8004,15 +8036,13 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
                 check(g < ranges.size(), "fragment range id");
                 const RangePlan& r = ranges[g];
                 std::string cp = workdir + "/carries/carry." + num(g);
-                std::string fp = workdir + "/carries/full." + num(g);
                 CarryIn in = read_compact_carry(cp, g, r.row_base, r.rows);
-                GroupCarry gc = GroupCarry::load(fp);
-                check(gc.ledger_compact == want_compact,
-                      "fragment full carry format differs from PFP_REPAIR_LEDGER mode (compact=" +
-                      num(gc.ledger_compact) + ", mode=" +
-                      std::string(repair_ledger_mode_name(emit_ledger_mode)) + ")");
+                check(same_carry_in(in, replay_carry_in[g]),
+                      "run compact carry " + cp + " differs from append-only ledger replay");
+                const GroupCarry& gc = replay_full_carries[g];
                 EmitRangeResult res = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
-                    raw, cols + "/histogram", r, in, full, workdir, gc, codes.n);
+                    raw, cols + "/histogram", r, in, full, workdir, gc, codes.n,
+                    nullptr, &replay_ledger, emit_ledger_mode);
                 res.frag.write(workdir + "/fragments/frag." + num(g));
                 lane_work.add(res.slice);
                 lane_rows += res.rows;
@@ -8157,41 +8187,35 @@ static std::vector<bool> wires_and_replay_with_engine(
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (oe_enabled && !fused_single && !fused_multi) {
         overlap_policy = wires_run_overlap::policy(K, nlanes);
-        if (ledger_mode != RepairLedgerMode::Off) {
+        bool all_oversize = true;
+        for (u64 g = 0; g < K; ++g)
+            if (load[g] <= slot_cap) { all_oversize = false; break; }
+        if (!all_oversize) {
             std::fprintf(stderr,
-                "PFP_WIRES_RUN_FALLBACK reason=repair_ledger ranges=%llu lanes=%llu\n",
+                "PFP_WIRES_RUN_FALLBACK reason=nonoversize ranges=%llu lanes=%llu\n",
                 (unsigned long long)K, (unsigned long long)nlanes);
         } else {
-            bool all_oversize = true;
-            for (u64 g = 0; g < K; ++g)
-                if (load[g] <= slot_cap) { all_oversize = false; break; }
-            if (!all_oversize) {
-                std::fprintf(stderr,
-                    "PFP_WIRES_RUN_FALLBACK reason=nonoversize ranges=%llu lanes=%llu\n",
-                    (unsigned long long)K, (unsigned long long)nlanes);
-            } else {
-                bool supported = true;
-                for (u64 g = 0; g < K && supported; ++g) {
-                    const auto& rp = ranges[g];
-                    for (u64 j = rp.j0; j < rp.j1; ++j) {
-                        const auto& job = e.emit->plan.jobs[j];
-                        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
-                        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull
-                            ? rp.last_hi : job.rows;
-                        if (lo != 0 || hi != job.rows || job.exact || job.d == 0 ||
-                            job.d > slot_cap) {
-                            supported = false;
-                            break;
-                        }
+            bool supported = true;
+            for (u64 g = 0; g < K && supported; ++g) {
+                const auto& rp = ranges[g];
+                for (u64 j = rp.j0; j < rp.j1; ++j) {
+                    const auto& job = e.emit->plan.jobs[j];
+                    const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+                    const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull
+                        ? rp.last_hi : job.rows;
+                    if (lo != 0 || hi != job.rows || job.exact || job.d == 0 ||
+                        job.d > slot_cap) {
+                        supported = false;
+                        break;
                     }
                 }
-                if (supported) {
-                    overlap_stream = true;
-                } else {
-                    std::fprintf(stderr,
-                        "PFP_WIRES_RUN_FALLBACK reason=unsupported_range ranges=%llu lanes=%llu\n",
-                        (unsigned long long)K, (unsigned long long)nlanes);
-                }
+            }
+            if (supported) {
+                overlap_stream = true;
+            } else {
+                std::fprintf(stderr,
+                    "PFP_WIRES_RUN_FALLBACK reason=unsupported_range ranges=%llu lanes=%llu\n",
+                    (unsigned long long)K, (unsigned long long)nlanes);
             }
         }
         std::fprintf(stderr,
@@ -8263,10 +8287,8 @@ static std::vector<bool> wires_and_replay_with_engine(
         // existing replay sink/fragment/chi/context contract.  Unsupported
         // shapes keep the explicit W49 overlap fallback below.
         bool job_pipeline_done = false;
-        bool job_pipeline_ok = overlap_stream && ledger_mode == RepairLedgerMode::Off;
+        bool job_pipeline_ok = overlap_stream;
         const char* job_pipeline_fallback = "job_pipeline_capacity";
-        if (overlap_stream && ledger_mode != RepairLedgerMode::Off)
-            job_pipeline_fallback = "repair_ledger";
         if (job_pipeline_ok) {
             const u64 total_cap = nlanes > UINT64_MAX / e.plan_slots
                 ? UINT64_MAX : nlanes * e.plan_slots;
@@ -9274,8 +9296,6 @@ static std::vector<bool> wires_and_replay_with_engine(
         write_compact_carry(workdir + "/carries/carry." + num(g), g,
                             ranges[size_t(g)].row_base, ranges[size_t(g)].rows,
                             carry_in[size_t(g)]);
-        save_carry_with_ledger(workdir + "/carries/full." + num(g),
-                               full_carries[size_t(g)], composer.ledger, ledger_mode);
     }
     log_repair_ledger("wires", composer.ledger, ledger_mode);
     p.r = ranges;
@@ -9462,8 +9482,7 @@ static void frag_session(const std::string& raw, const std::string& cols,
                 const bool have = g < produced.size() && produced[size_t(g)] &&
                     std::filesystem::is_regular_file(workdir + "/fragments/frag." + num(g)) &&
                     std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi") &&
-                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail") &&
-                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi-carry");
+                    std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail");
                 if (!have) todo.push_back(g);
             }
             const double tr0 = now_s();
