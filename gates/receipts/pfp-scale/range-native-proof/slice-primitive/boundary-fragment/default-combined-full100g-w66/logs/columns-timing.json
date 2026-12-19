@@ -1,0 +1,75 @@
+{
+  "elapsed_s": 5111,
+  "end_epoch": 1797714374,
+  "end_utc": "2026-12-19T21:06:14Z",
+  "files": {
+    "checkpoint.journal": {
+      "mtime_epoch": 1797710790.2663333,
+      "mtime_utc": "2026-12-19T20:06:30Z",
+      "since_start_s": 1527.266,
+      "size": 3610
+    },
+    "columns/histogram": {
+      "mtime_epoch": 1797709492.9007561,
+      "mtime_utc": "2026-12-19T19:44:52Z",
+      "since_start_s": 229.901,
+      "size": 2048
+    },
+    "columns/inverse": {
+      "mtime_epoch": 1797714370.130451,
+      "mtime_utc": "2026-12-19T21:06:10Z",
+      "since_start_s": 5107.13,
+      "size": 25450675968
+    },
+    "columns/level-1/census": {
+      "mtime_epoch": 1797710514.2672246,
+      "mtime_utc": "2026-12-19T20:01:54Z",
+      "since_start_s": 1251.267,
+      "size": 40
+    },
+    "columns/level-1/inverse": {
+      "mtime_epoch": 1797710522.5521965,
+      "mtime_utc": "2026-12-19T20:02:02Z",
+      "since_start_s": 1259.552,
+      "size": 409440616
+    },
+    "columns/level-1/lift.offsets": {
+      "mtime_epoch": 1797710790.2653332,
+      "mtime_utc": "2026-12-19T20:06:30Z",
+      "since_start_s": 1527.265,
+      "size": 49189741056
+    },
+    "columns/level-1/parse.u64": {
+      "mtime_epoch": 1797710513.6712267,
+      "mtime_utc": "2026-12-19T20:01:53Z",
+      "since_start_s": 1250.671,
+      "size": 409440616
+    },
+    "columns/level-1/typemeta": {
+      "mtime_epoch": 1797710513.3912275,
+      "mtime_utc": "2026-12-19T20:01:53Z",
+      "since_start_s": 1250.391,
+      "size": 785235144
+    },
+    "columns/parse.u64": {
+      "mtime_epoch": 1797710397.4326308,
+      "mtime_utc": "2026-12-19T19:59:57Z",
+      "since_start_s": 1134.433,
+      "size": 12725338016
+    },
+    "columns/typemeta": {
+      "mtime_epoch": 1797710386.8816686,
+      "mtime_utc": "2026-12-19T19:59:46Z",
+      "since_start_s": 1123.882,
+      "size": 18563165389
+    },
+    "errors.log": {
+      "mtime_epoch": 1797710790.2663333,
+      "mtime_utc": "2026-12-19T20:06:30Z",
+      "since_start_s": 1527.266,
+      "size": 3378
+    }
+  },
+  "start_epoch": 1797709263,
+  "start_utc": "2026-12-19T19:41:03Z"
+}

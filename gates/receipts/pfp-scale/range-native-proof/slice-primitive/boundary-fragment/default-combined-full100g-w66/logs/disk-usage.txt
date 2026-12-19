@@ -1,0 +1,4 @@
+107533045881	/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31
+0	/mnt/nvme1n1/erikg/w66/100g-default/scratch
+0	/mnt/nvme1n1/erikg/w66/100g-default/out
+89G	/mnt/nvme1n1/erikg/w66/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31

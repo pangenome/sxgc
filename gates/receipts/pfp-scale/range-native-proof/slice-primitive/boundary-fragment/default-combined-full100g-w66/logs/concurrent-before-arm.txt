@@ -1,0 +1,40 @@
+    PID    PPID PSR %CPU   RSS     ELAPSED COMMAND         COMMAND
+1238432 1230752 168  278 925324      00:10 rustc           /home/erikg/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name xsa --edition=2021 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C opt-level=3 -C embed-bitcode=no --check-cfg cfg(docsrs,test) --check-cfg cfg(feature, values()) -C metadata=9e7f743714241d90 -C extra-filename=-baa305378478ab67 --out-dir /home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps -C strip=debuginfo -L dependency=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps --extern agc2flat=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libagc2flat-745eb87058e61d66.rlib --extern anyhow=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libanyhow-d0fa843ae3e24e86.rlib --extern flate2=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libflate2-285fc358c6a53fe8.rlib --extern libc=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/liblibc-8282e81b60f616fe.rlib --extern memmap2=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libmemmap2-6c5a173d21bbf9a3.rlib --extern rayon=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/librayon-4ae82f69069ad858.rlib --extern serde_json=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libserde_json-db4d6aa3b92fe54d.rlib --extern sha2=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libsha2-3c93fbf2fec95625.rlib --extern tempfile=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libtempfile-2416d56bf3413a0c.rlib --extern tiny_http=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/deps/libtiny_http-06791086edb3381a.rlib -L native=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/build/xsa-2dfcfb6cbbc0de33/out -L native=/home/erikg/worktrees/sxgc/pi-worktree-78102a33-1361-4c43-b4bb-9e8c310b7872-s0-0/xsa/target/release/build/zstd-sys-9639ae3a5a21fccf/out -l static=session_phrase -l static=row_finish -l static=sdsl -l dylib=stdc++
+1238656 1225458 204 50.0  3780       00:00 bash            /bin/bash -c W=/mnt/nvme1n1/erikg/w66/100g-default date -u +%Y-%m-%dT%H:%M:%SZ > $W/logs/loadavg-before.txt uptime > $W/logs/load-before-arm.txt free -b > $W/logs/mem-before-arm.txt df -B1 /mnt/nvme1n1 /mnt/nvme2n1 > $W/logs/free-before-arm.txt ps -eo pid,ppid,psr,pcpu,rss,etime,comm,args --sort=-pcpu | head -40 > $W/logs/concurrent-before-arm.txt pgrep -a xsa > $W/logs/xsa-before-arm.txt 2>&1 || true pgrep -a range_fragment > $W/logs/rf-before-arm.txt 2>&1 || true cat $W/logs/load-before-arm.txt; head -3 $W/logs/mem-before-arm.txt; cat $W/logs/free-before-arm.txt cd $W/logs setsid nohup bash $W/logs/command.sh > $W/logs/wrapper.out 2>&1 < /dev/null & echo $! > $W/logs/setsid.pid sleep 3 setsid nohup bash $W/logs/sampler.sh > $W/logs/sampler.out 2>&1 < /dev/null & echo $! > $W/logs/sampler.pid setsid nohup bash $W/logs/pss_sampler.sh > $W/logs/pss_sampler.out 2>&1 < /dev/null & echo $! > $W/logs/pss-sampler.pid setsid nohup bash $W/logs/waiter.sh > $W/logs/waiter.out 2>&1 < /dev/null & echo $! > $W/logs/waiter.pid sleep 5 echo "--- pids ---"; cat $W/logs/setsid.pid $W/logs/sampler.pid $W/logs/pss-sampler.pid $W/logs/waiter.pid echo "--- wrapper ---"; cat $W/logs/wrapper.pid 2>/dev/null; echo "--- ps ---"; ps -eo pid,ppid,etime,rss,comm,args | grep -E "w66/100g-default|w66-target-default" | grep -v grep | head -20
+ 437443       1  46  9.9 6892392 58-23:58:21 mfsmount      mfsmount (mounted on: /moosefs)
+1225444 2279804 210  9.8 685780      05:59 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-78102a33-1361-4c43-b4bb-9e8c310b7872.json
+1225458 2279804 230  8.6 727088      05:59 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-b4661ba6-b4f9-47d8-b4ea-50e74e2250ac.json
+1085614 1084907  11  8.6 2052860 8-15:08:36 pi             pi
+2279804 1989708  83  7.4 2042792 4-16:57:51 pi             pi
+   1581       2 218  6.2     0 89-23:47:36 kcompactd1      [kcompactd1]
+   1580       2 168  5.4     0 89-23:47:36 kcompactd0      [kcompactd0]
+3681639       1 252  4.9 586308 6-13:20:50 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3858371 3857838  80  4.8 1767228 2-21:58:14 pi             pi
+2887450 2484520 215  4.6 1596204 4-19:33:47 pi             pi
+3160772 3158939   0  3.9 793704 4-00:27:31 pi              pi
+3438789 3891681 211  3.3 780088 1-03:33:31 pi              pi
+3048668 3048066 212  3.2 716040 10-00:12:46 pi             pi
+3788705 3777582 214  2.8 676552   22:15:46 pi              pi
+3274660 3992440  84  2.8 728032 1-15:07:03 pi              pi
+3800854 3800018  81  2.8 538684   22:00:38 pi              pi
+3279571  884358 209  2.5 503900 1-15:05:04 pi              pi
+1161428       2 217  1.7     0       38:48 kworker/u524:1- [kworker/u524:1-events_unbound]
+1153046       2 110  1.5     0       41:50 kworker/u526:3- [kworker/u526:3-writeback]
+2844983       1 247  1.4 90524  4-20:57:25 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638       2  62  1.1     0 89-23:47:27 kswapd0         [kswapd0]
+1075155       2 189  1.0     0    01:18:34 kworker/u520:2- [kworker/u520:2-writeback]
+1183221       2  99  1.0     0       30:32 kworker/u525:3- [kworker/u525:3-events_unbound]
+ 502577  501515 230  0.9 466652 19-04:02:46 claude         claude
+   1639       2 243  0.9     0 89-23:47:27 kswapd1         [kswapd1]
+ 870912       2  92  0.7     0    04:00:56 kworker/u517:3- [kworker/u517:3-events_unbound]
+1973402 1337397  68  0.6 422192 22-17:25:10 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1183249       2 206  0.5     0       30:30 kworker/u522:0- [kworker/u522:0-events_power_efficient]
+1942672       1  69  0.5 39420 20-05:30:50 tmux: server    tmux
+4119894 4119707  28  0.5 432364 32-16:57:35 claude         claude
+1224547       2 223  0.4     0       06:29 kworker/u524:3- [kworker/u524:3-events_unbound]
+   4582       1 176  0.4 177192 89-23:41:00 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+     17       2 251  0.3     0 89-23:47:37 rcu_preempt     [rcu_preempt]
+4064871       1  90  0.3  3696    15:50:12 sample.sh       /bin/bash /mnt/nvme1n1/erikg/w48/prof1g-full/sample.sh
+ 341680       1  91  0.2 1618704 88-20:13:20 python3       python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+1171424       2 203  0.2     0       36:04 kworker/u522:4- [kworker/u522:4-events_unbound]
+1230752 1230751 249  0.2 54904       04:37 cargo           /home/erikg/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml

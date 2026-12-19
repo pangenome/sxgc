@@ -1,0 +1,54 @@
+W66 aborted-run lift evidence (captured 2026-12-19 before explicit SIGTERM kill)
+
+Process PIDs (explicit, from logs/*.pid and logs/abort-pids.txt):
+  wrapper       1238673  (bash logs/command.sh)
+  /usr/bin/time 1238678
+  xsa (driver)  1238679
+  pfp_lift      1265250  (started 2026-12-19T20:02:04Z; aborted 2026-12-19T21:06:14Z -> 3850 s = 64.2 min)
+  sampler 1238738, pss_sampler 1238739, waiter 1238740 (stopped after the arm processes)
+
+pfp_lift command line (from ps before kill):
+  /home/erikg/.cache/xsa/4536153a41e7dc5e2ab6346282a336ad8f6774c7b84ff5573fdc62fd1976687e/pfp_lift \
+    .../columns/parse.u64 .../columns/level-1 .../columns/inverse 4 656648306688 154607378131
+
+/proc/1265250/io at 2026-12-19T21:06:06Z (64:02 elapsed):
+  rchar 495186052978
+  wchar 499219864924
+  syscr 229212495
+  syscw 267778140
+  read_bytes 12725338112
+  write_bytes 845403656192
+  cancelled_write_bytes 0
+/proc/1265250/status: Threads 4, VmRSS 100838164 KiB, VmHWM 100838164 KiB
+ps %CPU 115 (expand is serial, I/O-bound)
+
+Sustained rates measured from /proc/1265250/io:
+  20:48:45Z -> 21:03:50Z (905 s): rchar +126,737,199,392 B, wchar +126,737,199,552 B
+    (140.04 MB/s logical read, 140.04 MB/s logical write)
+  20:48:45Z -> 21:06:06Z (1041 s): write_bytes +252,677,791,744 B (242.7 MB/s physical write)
+  21:05:00Z -> 21:06:00Z (60 s): rchar +8,388,923,232 B, wchar +8,388,925,280 B,
+    write_bytes +14,198,177,792 B (logical ~139.8 MB/s write, physical ~236.6 MB/s write; XFS 4 KiB
+    block read-modify-write of 2 KiB page flushes)
+
+Lift stage progress:
+  errors.log (partial stage stderr) ends at
+    XSA_SHAPE site=lift choice=resident footprint=12725338016 grant=656648306688
+    reason=footprint_fits_grant margin=453091631104 sequential_footprint=12932587120
+    inverse_bytes=12725338016 sink_arrays=207249104
+  with NO PFP_LIFT_LANES line: wave 1 of 3 never completed in 64.2 min.
+  (W57 lift: PFP_LIFT_TIME total=1307.386 s, waves=3; wave_units 1,528,987,427 / 1,532,445,972 / 12,925,417
+  of 3,181,334,488 total; wave 1 was ~48% of all lift units.)
+
+Timeline (UTC):
+  19:41:03 arm start (start-epoch.txt)
+  19:44:52 histogram written
+  19:59:46 typemeta written; 19:59:57 parse.u64 written (compact parse columns ~1135 s)
+  20:01:53-20:02:02 level-1 parse.u64/typemeta/inverse/census written (id-parse ~120 s)
+  20:02:04 pfp_lift starts
+  20:06:30 lift.offsets (49,189,741,056 B) + errors.log/checkpoint.journal last write (lift view/count/plan/route ~266 s)
+  21:06:06 last /proc io snapshot (expand wave 1 still incomplete)
+  21:06:14 explicit SIGTERM abort (supervisor decision B): arm rc=143, elapsed 5111 s
+
+Transient destination inverse: 25,450,675,968 B = 64 + 8*3,181,334,488 (8 B slot extent; compaction to
+packed XSCINV01 64 + 4*3,181,334,488 = 12,725,338,016 B never reached).
+level-1/lift.offsets: 49,189,741,056 B = 3,074,358,816 (census owned) * 16 B Offset.
