@@ -405,3 +405,10 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   SHAs equal; full1GB contended raw-to-prepared17.56->8.18s exact pin. Prep
   projection~2.55ks (2.3-2.8ks,0.58-0.71x W57); lift expand ~739s remains.
   Parallel in-place packed rewrite rejected unsafe; serial retained.
+
+- **W66 blocker (`f291c14a`, merged HEAD)** — ordinary default full100GB gate
+  aborted at5,111s (decision B) before output: W60 compact lift page sizing
+  uses lower tape width lw=4 => pages3,106,772 vs Scatter need6,213,544;
+  half slab => ~50% evictions/~3.13TB flush+reload per wave; lift64m unfinished
+  wave1. Explicit PIDs killed, out empty, no production edits, no output/pin
+  claim; clean identity bin789290dd/bundle4536153a. Fix lane W68 launched.
