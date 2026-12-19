@@ -1,0 +1,1 @@
+DEFAULT_FAST_STACK_GUARD_PASS gates=6 macros=5 opt_in_only=1 runtime_auto_enable=0

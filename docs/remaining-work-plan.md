@@ -5,6 +5,28 @@ This plan is subordinate to `TAPE_VISION.md`, `MACHINE_LAW.md`,
 `ONE_DAY_PLAN.md`, and `docs/build-parallelism-plan.md`. Byte identity and the
 container pins in `gates/receipts/pfp-scale/PINS.md` are non-negotiable.
 
+## Default policy (hard rule)
+
+**The current W47 fast stack is NOT the default `xsa build` path and must not
+become default merely because it is faster.** Every W47/W48+ optimization is
+behind a private compile gate (`XSA_BUILD_ONE_EXPANSION_PROTOTYPE`,
+`XSA_BUILD_PARALLEL_ROUTE_REFINE`, `XSA_BUILD_COMPRESSED_CHI_CHUNKS`,
+`XSA_BUILD_PAGED_ROUTE_DIRECTORY`, `XSA_BUILD_WIDE_LANE_ACCOUNTING`, repair
+ledger, lexical-superband/shape-directory/rank-cache research gates). A normal
+build compiles all of them off; the default binary ignores their runtime env
+names and emits no `PFP_WIDE_LANE_POLICY` / `PFP_ROUTE_CONSTRUCTION_POLICY`
+lines. `xsa/tests/default_fast_stack_guard.py` enforces the opt-in source
+shape and the absence of runtime auto-enable in the shipped route selector;
+existing accepted receipts (W46 `default-ignored-100m`, `gated-off-100m`)
+record the exact behavior of default and gate-off builds.
+
+The shipped ordinary `xsa build` default is the previously operator-approved
+PFP + boundary-fragment range-native production route (without the W47 fast
+gates). Reverting that earlier default to the legacy row pipe would be a
+separate explicit operator rollback, not part of this plan. No staged
+promotion changes the default until the full exact one-day/Pile gates pass and
+the operator explicitly approves it.
+
 ## Baseline (W47 full 100 GB, width 256, five private gates)
 
 Exact pin `312958d1...` / 69,146,841,904 B, external `cmp_rc=0`, 512/512
