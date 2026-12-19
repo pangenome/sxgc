@@ -1,0 +1,9 @@
+component	current_100g_bytes	online_u64_meta_bytes	online_packed_meta_bytes	note
+vocab	117967420633	117967420633	117967420633	obligatory type table
+refs_or_typemeta	49501774200	16500591408	8250295708	terminal_id + freq array
+parse_tape	25450675904	12725337952	12725337952	packed width(k)=4 B at 100 GB
+inverse	25450675904	12725337952	12725337952	packed width(m)=4 B at 100 GB
+columns_total	218370548689	159918687945	151668392245	current includes histogram 2048
+w53_target_union	471710920000	413259059256	405008763556	all other W53 target terms unchanged
+w53_target_peak	429996538142	429996538142	363294381698	packed case
+pile_linear_target_union	6056639000000	5292141268144	5184234825654	linear x13.0791 projection only

@@ -1,0 +1,19 @@
+quantity	current_100m	online_lab_100m	unit	note
+raw_corpus	100000000	100000000	B	unchanged immutable input
+occurrences_m	3170513	3170513	count	exact; starts stream hash equal
+types_k	2689450	2689450	count	exact; vocab/refs/parse hashes equal
+owned_offsets_U	95434021	95434021	count	dictionary offsets
+columns_retained	253742277	159980829	B	current parse+inverse+refs+vocab+hist vs online vocab+u64 freq/terminal typemeta
+columns_compact_online	253742277	174587133	B	adding packed tape/inverse (width=4B) and packed typemeta
+view_scratch	58258198	0	B	global View; online root census needs none
+route_posting_extent	69615320	0	B	global posting extent; online root census needs none; refined partition remains for W59
+raw_page_sweeps	3 (scan+gather+vocab; PFP_GATHER pages 24399, vocab 24374)	3 (scan 24415 + naming logical 24415 + vocab 24374)	sweeps	no raw pass reduction measured
+temp_bytes_written_parse_stage	242110464	0	B	current parse bytes_written vs online no naming.records; online writes vocab+typemeta 159980829 and transient starts 25364104
+vocab_bytes	138465221	138465221	B	obligatory type table
+refs_metadata_bytes	64546800	21515608	B	online typemeta = terminal_id + u64 freq/type (packed width=4 would be 10757808)
+parse_tape_bytes	25364104	12682052	B	u64 parse.u64 vs packed width(k)=4 tape (lab kept u64 ids in memory)
+inverse_bytes	25364104	12682052	B	u64 inverse vs packed width(m)=4
+prep_wall_s_parse_rank_vocab	1.69	5.267255	s	current 0.57 parse+0.10 rank+1.02 vocab with 8 workers; lab single-thread in-memory sort + scan + root census (NOT a production speed comparison)
+view_route_root_s	3.301399	0.133372	s	current View 2.817 + Route root census 0.484 (1 worker) vs online root census 0.133
+peak_anon_kib	295260	196140	KiB	current vocab maxRSS (not anon); online types peak anon (in-memory naming not bounded at 100GB)
+peak_file_kib		98063	KiB	raw mmap page residency; online keys peak file 156164 KiB
