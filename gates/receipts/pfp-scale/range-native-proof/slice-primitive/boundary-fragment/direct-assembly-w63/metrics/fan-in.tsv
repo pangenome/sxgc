@@ -1,0 +1,6 @@
+label	fragments	chunks	ranges	windows	max_active	reader_files	reader_fds	fd_cache_max	fanin_limit	max_tree_fanin	max_tree_depth	max_block_bytes	cursor_buffer_credit_bytes	budget_bytes	fold_shards	fold_workers_cap
+100m-base	16	463	64	1024	16		16					8192	16777216	1006632960	16	
+100m-final	16	463	64	1024	16	16	16	64	64	16	1	8192	16777216	1006632960	16	16
+100m-g128-final	128	516	64	8192	128	128	64	64	64	64	2	8192	134217728	1006632960	128	16
+1g-base	142	4392	64	9088	142		142					8192	148897792	1006632960	142	
+1g-final	142	4392	64	9088	142	142	64	64	64	64	2	8192	148897792	1006632960	142	16

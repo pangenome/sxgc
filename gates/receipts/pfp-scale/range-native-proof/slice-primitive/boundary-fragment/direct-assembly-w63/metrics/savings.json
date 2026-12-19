@@ -1,0 +1,19 @@
+{
+  "fragment_bytes_100m_base": 87713957,
+  "fragment_bytes_100m_final": 82581205,
+  "saved_100m": 5132752,
+  "fragment_bytes_1g_base": 811483129,
+  "fragment_bytes_1g_final": 762604393,
+  "saved_1g": 48878736,
+  "projected_saved_100g_m11_8b_per_sample": 3922699712,
+  "projected_saved_100g_m12_8b_per_sample": 245168736,
+  "projected_saved_100g_total": 4167868448,
+  "pile_ratio_w53": 13.0791,
+  "projected_saved_pile": 54511968218,
+  "m1_saved": 0,
+  "m13_saved": 0,
+  "carry_saved": 0,
+  "chi_chunk_saved": 0,
+  "tail_saved": 0,
+  "note": "m11/m12 fragments now carry only final-member 8-byte values; m1/m13/carries/chunks/tails unchanged by this slice"
+}

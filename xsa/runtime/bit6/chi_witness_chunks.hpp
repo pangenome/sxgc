@@ -27,10 +27,15 @@
 #include <functional>
 #include <limits>
 #include <list>
+#include <atomic>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <queue>
+#include <unordered_map>
 #include <stdexcept>
 #include <string>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
@@ -632,6 +637,102 @@ inline void Writer::finish() {
     finished_ = true;
 }
 
+// Bounded shared file-descriptor cache for chunk readers.  A Reader built with
+// a cache keeps only its validated metadata/index in memory; the descriptor is
+// opened on demand and at most `max_open` files are open at once across all
+// readers and worker threads.  This is the bounded-FD credit the range-native
+// assembly uses for >64 bands instead of one descriptor per fragment.
+class FdCache {
+public:
+    explicit FdCache(size_t max_open = 64)
+        : max_open_(std::max<size_t>(1, max_open)) {
+        struct rlimit rl {};
+        if (::getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY &&
+            uint64_t(rl.rlim_cur) < uint64_t(max_open_) + 32) {
+            fail("fd cache requires " + std::to_string(max_open_ + 32) +
+                 " file descriptors but RLIMIT_NOFILE=" + std::to_string(rl.rlim_cur));
+        }
+    }
+    FdCache(const FdCache&) = delete;
+    FdCache& operator=(const FdCache&) = delete;
+    ~FdCache() {
+        std::lock_guard<std::mutex> lock(mu_);
+        for (auto& kv : entries_) if (kv.second.fd >= 0) ::close(kv.second.fd);
+        entries_.clear();
+    }
+    void pread(const std::string& path, void* data, size_t n, uint64_t off,
+               const char* what) {
+        int fd = -1;
+        {
+            std::unique_lock<std::mutex> lock(mu_);
+            for (;;) {
+                auto it = entries_.find(path);
+                if (it != entries_.end()) {
+                    it->second.stamp = ++stamp_;
+                    it->second.users += 1;
+                    fd = it->second.fd;
+                    break;
+                }
+                if (entries_.size() < max_open_) {
+                    Entry e;
+                    e.fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+                    if (e.fd < 0)
+                        fail("fd cache open " + path + ": " + std::strerror(errno));
+                    e.users = 1;
+                    e.stamp = ++stamp_;
+                    entries_.emplace(path, e);
+                    const size_t now = entries_.size();
+                    size_t old = peak_open_.load();
+                    while (now > old && !peak_open_.compare_exchange_weak(old, now)) {}
+                    fd = e.fd;
+                    break;
+                }
+                // Evict the least recently used descriptor that no worker is
+                // currently reading through.
+                auto victim = entries_.end();
+                for (auto it2 = entries_.begin(); it2 != entries_.end(); ++it2) {
+                    if (it2->second.users != 0) continue;
+                    if (victim == entries_.end() || it2->second.stamp < victim->second.stamp)
+                        victim = it2;
+                }
+                if (victim != entries_.end()) {
+                    if (victim->second.fd >= 0) ::close(victim->second.fd);
+                    entries_.erase(victim);
+                    continue;
+                }
+                cv_.wait(lock);
+            }
+        }
+        try {
+            pread_all(fd, data, n, off, what);
+        } catch (...) {
+            release(path);
+            throw;
+        }
+        release(path);
+    }
+    size_t max_open() const { return max_open_; }
+    size_t peak_open() const { return peak_open_.load(); }
+    size_t open_count() const {
+        std::lock_guard<std::mutex> lock(mu_);
+        return entries_.size();
+    }
+private:
+    struct Entry { int fd = -1; uint32_t users = 0; uint64_t stamp = 0; };
+    void release(const std::string& path) {
+        std::lock_guard<std::mutex> lock(mu_);
+        auto it = entries_.find(path);
+        if (it != entries_.end() && it->second.users) --it->second.users;
+        cv_.notify_all();
+    }
+    size_t max_open_;
+    mutable std::mutex mu_;
+    std::condition_variable cv_;
+    std::unordered_map<std::string, Entry> entries_;
+    uint64_t stamp_ = 0;
+    std::atomic<size_t> peak_open_{0};
+};
+
 struct ReaderConfig {
     size_t max_cached_chunks = 4;
     uint64_t max_chunk_values = 1ull << 24;
@@ -645,8 +746,9 @@ class ChunkBitStream;
 
 class Reader {
 public:
-    explicit Reader(const std::string& path, ReaderConfig cfg = ReaderConfig())
-        : path_(path), cfg_(cfg) {
+    explicit Reader(const std::string& path, ReaderConfig cfg = ReaderConfig(),
+                    FdCache* cache = nullptr)
+        : path_(path), cfg_(cfg), fd_cache_(cache) {
         fd_ = ::open(path_.c_str(), O_RDONLY | O_CLOEXEC);
         if (fd_ < 0) fail("open " + path_ + ": " + std::strerror(errno));
         struct stat st {};
@@ -655,7 +757,18 @@ public:
         file_size_ = uint64_t(st.st_size);
         read_header();
         read_index();
+        if (fd_cache_) {
+            if (::close(fd_) != 0) fail("close " + path_ + ": " + std::strerror(errno));
+            fd_ = -1;
+        }
         if (cfg_.verify_on_open) verify_full();
+    }
+    // Descriptor-free readers read through the shared bounded cache; a Reader
+    // without a cache keeps its own descriptor (the original API).
+    void read_at(void* data, size_t n, uint64_t off, const char* what) const {
+        if (fd_ >= 0) { pread_all(fd_, data, n, off, what); return; }
+        if (!fd_cache_) fail("reader has no descriptor or fd cache (" + path_ + ")");
+        fd_cache_->pread(path_, data, n, off, what);
     }
     Reader(const Reader&) = delete;
     Reader& operator=(const Reader&) = delete;
@@ -794,7 +907,7 @@ private:
     void read_header() {
         if (file_size_ < HEADER_BYTES) fail("truncated header (" + path_ + ")");
         uint8_t h[HEADER_BYTES];
-        pread_all(fd_, h, sizeof(h), 0, "header read");
+        read_at(h, sizeof(h), 0, "header read");
         if (std::memcmp(h + HDR_MAGIC, MAGIC, sizeof(MAGIC)) != 0)
             fail("magic mismatch (" + path_ + ")");
         const uint64_t version = get_u64(h + HDR_VERSION);
@@ -869,7 +982,7 @@ private:
         if (meta_.index_bytes > cfg_.max_chunk_bytes * 256)
             fail("index exceeds reader bound (" + path_ + ")");
         std::vector<uint8_t> idx(size_t(meta_.index_bytes));
-        pread_all(fd_, idx.data(), idx.size(), meta_.index_offset, "index read");
+        read_at(idx.data(), idx.size(), meta_.index_offset, "index read");
         if (fnv1a_bytes(FNV_OFFSET, idx.data(), idx.size()) != meta_.index_checksum)
             fail("index checksum mismatch (" + path_ + ")");
         entries_.resize(size_t(meta_.chunk_count));
@@ -931,7 +1044,7 @@ private:
             fail("chunk data bytes exceed reader bound (" + path_ + ")");
         data.resize(size_t(e.data_bytes));
         if (e.data_bytes)
-            pread_all(fd_, data.data(), data.size(), e.data_offset, "chunk data read");
+            read_at(data.data(), data.size(), e.data_offset, "chunk data read");
         if (fnv1a_bytes(FNV_OFFSET, data.data(), data.size()) != e.checksum)
             fail("checksum mismatch (chunk " + std::to_string(i) + "; " + path_ + ")");
     }
@@ -995,6 +1108,7 @@ private:
 
     std::string path_;
     ReaderConfig cfg_;
+    FdCache* fd_cache_ = nullptr;
     int fd_ = -1;
     uint64_t file_size_ = 0;
     Metadata meta_;
@@ -1140,8 +1254,8 @@ private:
     void refill(uint64_t index) {
         if (index >= bytes_) fail("payload truncated");
         const uint64_t take = std::min<uint64_t>(block_bytes_, bytes_ - index);
-        pread_all(reader_->fd_, block_.data(), size_t(take), off_ + index,
-                  "chunk cursor read");
+        reader_->read_at(block_.data(), size_t(take), off_ + index,
+                         "chunk cursor read");
         block_start_ = index;
         block_len_ = take;
     }
@@ -1326,6 +1440,122 @@ inline uint64_t merge_windows(std::vector<WindowCursor>& cursors, Emit&& emit) {
         }
     }
     return emitted;
+}
+
+// Bounded-fan-in exact merge tree over chunk-window cursors.  Each node merges
+// at most `fanin` children with the same distinct k-way heap used by
+// merge_windows; levels are grouped until one root remains.  The tree keeps
+// per-node heap work <= fanin while the leaves remain bounded readers/cursors,
+// so >64 fragments never require one descriptor or an unbounded heap per
+// position range.
+static constexpr size_t DEFAULT_MERGE_FANIN = 64;
+static constexpr size_t DEFAULT_READER_FDS = 64;
+
+struct MergeTreeShape {
+    size_t leaves = 0, max_fanin = 0, depth = 0;
+};
+
+inline MergeTreeShape merge_tree_shape(size_t leaves, size_t fanin) {
+    MergeTreeShape s;
+    if (fanin < 2) fail("merge tree fanin must be at least 2");
+    s.leaves = leaves;
+    size_t level = leaves;
+    while (level > 1) {
+        const size_t take = std::min(fanin, level);
+        if (take > s.max_fanin) s.max_fanin = take;
+        level = (level + fanin - 1) / fanin;
+        ++s.depth;
+    }
+    return s;
+}
+
+class MergeTreeCursor {
+public:
+    explicit MergeTreeCursor(std::unique_ptr<WindowCursor> leaf)
+        : leaf_(std::move(leaf)) {}
+    explicit MergeTreeCursor(std::vector<std::unique_ptr<MergeTreeCursor>> children)
+        : children_(std::move(children)) {
+        if (children_.empty()) { done_ = true; return; }
+        heap_.reserve(children_.size());
+    }
+    MergeTreeCursor(const MergeTreeCursor&) = delete;
+    MergeTreeCursor& operator=(const MergeTreeCursor&) = delete;
+    bool next(uint64_t& out) {
+        if (leaf_) return leaf_->next(out);
+        if (done_) return false;
+        if (!primed_) {
+            primed_ = true;
+            for (size_t i = 0; i < children_.size(); ++i) {
+                uint64_t v = 0;
+                if (children_[i]->next(v)) heap_.push_back({v, uint32_t(i)});
+            }
+            for (size_t i = heap_.size() / 2; i-- > 0;) sift_down(heap_, i);
+        }
+        while (!heap_.empty()) {
+            const Item top = heap_[0];
+            uint64_t next_value = 0;
+            if (children_[top.cursor]->next(next_value)) {
+                heap_[0].value = next_value;
+                sift_down(heap_, 0);
+            } else {
+                heap_[0] = heap_.back();
+                heap_.pop_back();
+                if (!heap_.empty()) sift_down(heap_, 0);
+            }
+            if (!have_last_ || top.value != last_) {
+                last_ = top.value;
+                have_last_ = true;
+                out = top.value;
+                return true;
+            }
+        }
+        done_ = true;
+        return false;
+    }
+private:
+    struct Item { uint64_t value; uint32_t cursor; };
+    static void sift_down(std::vector<Item>& h, size_t i) {
+        const size_t n = h.size();
+        for (;;) {
+            size_t b = i;
+            const size_t l = 2 * i + 1, r = l + 1;
+            if (l < n && h[l].value < h[b].value) b = l;
+            if (r < n && h[r].value < h[b].value) b = r;
+            if (b == i) break;
+            std::swap(h[i], h[b]);
+            i = b;
+        }
+    }
+    std::unique_ptr<WindowCursor> leaf_;
+    std::vector<std::unique_ptr<MergeTreeCursor>> children_;
+    std::vector<Item> heap_;
+    bool primed_ = false, have_last_ = false, done_ = false;
+    uint64_t last_ = 0;
+};
+
+inline std::unique_ptr<MergeTreeCursor> build_merge_tree(
+        std::vector<std::unique_ptr<WindowCursor>> leaves, size_t fanin,
+        MergeTreeShape* shape = nullptr) {
+    if (fanin < 2) fail("merge tree fanin must be at least 2");
+    if (leaves.empty()) return nullptr;
+    if (shape) *shape = merge_tree_shape(leaves.size(), fanin);
+    std::vector<std::unique_ptr<MergeTreeCursor>> level;
+    level.reserve(leaves.size());
+    for (auto& leaf : leaves) level.push_back(std::make_unique<MergeTreeCursor>(std::move(leaf)));
+    while (level.size() > 1) {
+        std::vector<std::unique_ptr<MergeTreeCursor>> next;
+        next.reserve((level.size() + fanin - 1) / fanin);
+        for (size_t i = 0; i < level.size(); i += fanin) {
+            const size_t take = std::min(fanin, level.size() - i);
+            if (take == 1) { next.push_back(std::move(level[i])); continue; }
+            std::vector<std::unique_ptr<MergeTreeCursor>> kids;
+            kids.reserve(take);
+            for (size_t j = 0; j < take; ++j) kids.push_back(std::move(level[i + j]));
+            next.push_back(std::make_unique<MergeTreeCursor>(std::move(kids)));
+        }
+        level.swap(next);
+    }
+    return std::move(level[0]);
 }
 
 // Result of appending/merging extra raw witnesses into a sealed chunk file.

@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=142 merges=141 rows=1000000666 acc_bytes=100925264 acc_sha256=1ed2f7644366a459e9eae1dcd9cb91708091df4e7871109246daf4de7968309a
+RANGE_FOLD tails=142 out=/mnt/nvme1n1/erikg/w63-test/1g-base/range-fragment/trailer bytes=53306768 contract=xsa-range-tail-v2

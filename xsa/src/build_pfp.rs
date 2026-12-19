@@ -1739,6 +1739,8 @@ const FOLD_LEDGER: &str = "fold.ledger";
 /// The range-summary route folds the same compact partials as a balanced tree;
 /// its ledger and accumulator are content-addressed and replaced atomically.
 const BALANCED_FOLD_LEDGER: &str = "fold.balanced.ledger";
+/// Bound on concurrent fold merges for >64 bands (W53 S5).
+const BALANCED_FOLD_WORKERS: usize = 16;
 const BALANCED_FOLD_ACC_PREFIX: &str = "fold.balanced.";
 /// The document map every band's tail carries, kept once for the trailer. It is
 /// the trailer's own trailing bytes verbatim: 8-byte document count, 8-byte map
@@ -1872,7 +1874,7 @@ fn balanced_fold(
     if bands == 0 {
         return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
     }
-    let mut payloads: Vec<Vec<u8>> = Vec::with_capacity(bands);
+    let mut level: Vec<ctx::FoldAcc> = Vec::with_capacity(bands);
     let mut docs: Option<Vec<u8>> = None;
     let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(bands);
     for band in 0..bands {
@@ -1897,34 +1899,32 @@ fn balanced_fold(
         let tail_sha = format!("{:x}", Sha256::digest(&bytes));
         let payload_sha = format!("{:x}", Sha256::digest(payload));
         meta.push((payload_rows(payload), tail_sha, payload_sha));
-        payloads.push(payload.to_vec());
+        level.push(ctx::FoldAcc::start(payload));
     }
     let docs = docs.expect("a balanced fold has a document map");
-    finish_balanced_fold(tmp, payloads, meta, &docs)
+    finish_balanced_fold(tmp, level, meta, &docs)
 }
 
 /// Fold validated partials as a balanced tree, then write the accumulator, the
 /// one document-map block and the ledger.
 fn finish_balanced_fold(
     tmp: &Path,
-    payloads: Vec<Vec<u8>>,
+    mut level: Vec<ctx::FoldAcc>,
     meta: Vec<(u64, String, String)>,
     docs: &[u8],
 ) -> Result<(), Fail> {
-    let bands = payloads.len();
+    let bands = level.len();
     if bands == 0 {
         return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
     }
-    let mut level: Vec<ctx::FoldAcc> = payloads.iter().map(|p| ctx::FoldAcc::start(p)).collect();
-    drop(payloads);
     let mut merges = 0usize;
     while level.len() > 1 {
-        let mut pairs = Vec::with_capacity(level.len() / 2);
+        let mut pairs: Vec<Option<(ctx::FoldAcc, ctx::FoldAcc)>> = Vec::with_capacity(level.len() / 2);
         let mut carried = None;
         let mut iter = level.into_iter();
         loop {
             match (iter.next(), iter.next()) {
-                (Some(lower), Some(upper)) => pairs.push((lower, upper)),
+                (Some(lower), Some(upper)) => pairs.push(Some((lower, upper))),
                 (Some(only), None) => {
                     carried = Some(only);
                     break;
@@ -1932,21 +1932,45 @@ fn finish_balanced_fold(
                 _ => break,
             }
         }
-        let mut handles = Vec::with_capacity(pairs.len());
-        for (mut lower, upper) in pairs {
-            handles.push(std::thread::spawn(move || {
-                lower.fold_window(upper);
-                lower
-            }));
+        let mut results: Vec<Option<ctx::FoldAcc>> = (0..pairs.len()).map(|_| None).collect();
+        let workers = BALANCED_FOLD_WORKERS.max(1);
+        for start in (0..pairs.len()).step_by(workers) {
+            let end = (start + workers).min(pairs.len());
+            let batch: Vec<(usize, ctx::FoldAcc, ctx::FoldAcc)> = (start..end)
+                .map(|i| {
+                    let (lower, upper) = pairs[i].take().expect("balanced fold pair");
+                    (i, lower, upper)
+                })
+                .collect();
+            let joined = std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(batch.len());
+                for (i, mut lower, upper) in batch {
+                    handles.push((
+                        i,
+                        scope.spawn(move || {
+                            lower.fold_window(upper);
+                            lower
+                        }),
+                    ));
+                }
+                let mut out = Vec::with_capacity(handles.len());
+                for (i, handle) in handles {
+                    let acc = handle.join().map_err(|_| {
+                        Fail::Run("BALANCED_FOLD_REFUSED reason=merge_thread_panicked".into())
+                    })?;
+                    out.push((i, acc));
+                }
+                Ok::<_, Fail>(out)
+            })?;
+            for (i, acc) in joined {
+                results[i] = Some(acc);
+                merges += 1;
+            }
         }
-        let mut next = Vec::with_capacity(handles.len() + usize::from(carried.is_some()));
-        for handle in handles {
-            let joined = handle
-                .join()
-                .map_err(|_| Fail::Run("BALANCED_FOLD_REFUSED reason=merge_thread_panicked".into()))?;
-            next.push(joined);
-            merges += 1;
-        }
+        let mut next: Vec<ctx::FoldAcc> = results
+            .into_iter()
+            .map(|acc| acc.expect("balanced fold result"))
+            .collect();
         if let Some(only) = carried {
             next.push(only);
         }
@@ -1990,7 +2014,7 @@ fn finish_balanced_fold(
         .map_err(|e| format!("{}: {e}", tmp.join(BALANCED_FOLD_LEDGER).display()))?;
     fsync_dir(tmp)?;
     eprintln!(
-        "build --pfp: BALANCED_FOLD shards={bands} merges={merges} rows={rows} acc_bytes={} acc_sha256={acc_sha}",
+        "build --pfp: BALANCED_FOLD shards={bands} merges={merges} rows={rows} acc_bytes={} acc_sha256={acc_sha} workers_cap={BALANCED_FOLD_WORKERS}",
         acc_bytes.len()
     );
     Ok(())
@@ -4321,7 +4345,7 @@ fn fold_range_tail_v2(
     text_len: u64,
 ) -> io::Result<()> {
     let (docs, starts_sha, m15) = encode_m15_once(map, text_len)?;
-    let mut payloads: Vec<Vec<u8>> = Vec::with_capacity(tails.len());
+    let mut level: Vec<ctx::FoldAcc> = Vec::with_capacity(tails.len());
     let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(tails.len());
     for (band, tail) in tails.iter().enumerate() {
         let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
@@ -4338,14 +4362,14 @@ fn fold_range_tail_v2(
             format!("{:x}", Sha256::digest(&bytes)),
             format!("{:x}", Sha256::digest(payload)),
         ));
-        payloads.push(payload.to_vec());
+        level.push(ctx::FoldAcc::start(payload));
     }
     let mut docs_block = Vec::with_capacity(16 + m15.bytes.len());
     docs_block.extend_from_slice(&m15.docs.to_le_bytes());
     docs_block.extend_from_slice(&(m15.bytes.len() as u64).to_le_bytes());
     docs_block.extend_from_slice(&m15.bytes);
     let tmp = tempfile::tempdir().map_err(io::Error::other)?;
-    finish_balanced_fold(tmp.path(), payloads, meta, &docs_block)
+    finish_balanced_fold(tmp.path(), level, meta, &docs_block)
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
     let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
