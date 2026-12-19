@@ -387,6 +387,87 @@ static void selftest(const std::string& dir) {
             }
         }
     }
+    // bounded-fan-in merge tree + shared bounded reader FD cache over >64
+    // synthetic fragments (the W63 >64-band shape).
+    size_t fanin_merges = 0, fd_cache_peak = 0, merge_tree_depth = 0;
+    {
+        const u64 n = 20000;
+        const size_t frag_count = 150;
+        std::vector<std::vector<u64>> frag_vals(frag_count);
+        std::vector<std::string> frag_paths;
+        rng_state = 0xabcdef987654ULL;
+        for (size_t i = 0; i < frag_count; ++i) {
+            std::vector<u64> vals;
+            const size_t raw_n = 40 + (i % 23) * 17;
+            for (size_t j = 0; j < raw_n; ++j) vals.push_back(rng() % n);
+            if (i % 5 == 0) for (u64 v : {u64(0), u64(63), u64(4096), u64(n - 1)}) vals.push_back(v);
+            frag_vals[i] = unique_sorted(vals);
+            const std::string p = dir + "/tree-" + std::to_string(i) + ".chi";
+            WriterConfig cfg;
+            cfg.chunk_values = 1 + (i % 4);
+            cfg.buffer_values = 5 + (i % 7);
+            cfg.max_open_runs = 2;
+            Writer w(p, n, cfg);
+            for (u64 v : vals) w.add(v);
+            w.finish();
+            frag_paths.push_back(p);
+            ++roundtrips;
+        }
+        std::set<u64> all_set;
+        for (const auto& vals : frag_vals) all_set.insert(vals.begin(), vals.end());
+        const std::vector<u64> expect(all_set.begin(), all_set.end());
+        for (size_t fanin : {size_t(4), size_t(16), size_t(64)}) {
+            chi_chunks::FdCache cache(64);
+            std::vector<std::unique_ptr<Reader>> readers(frag_count);
+            for (size_t i = 0; i < frag_count; ++i) {
+                readers[i] = std::make_unique<Reader>(frag_paths[i], ReaderConfig(), &cache);
+                readers[i]->validate_payload();
+            }
+            require(cache.open_count() <= 64, "fd cache open bound exceeded");
+            std::vector<std::unique_ptr<chi_chunks::WindowCursor>> leaves;
+            chi_chunks::CursorConfig ccfg;
+            ccfg.block_bytes = 7;
+            for (size_t i = 0; i < frag_count; ++i) {
+                const auto loc = chi_chunks::locate_chunks(*readers[i], 0, n);
+                auto c = std::make_unique<chi_chunks::WindowCursor>(
+                    *readers[i], 0, n, loc.first, loc.second, ccfg);
+                if (!c->done()) leaves.push_back(std::move(c));
+            }
+            chi_chunks::MergeTreeShape shape;
+            auto root = chi_chunks::build_merge_tree(std::move(leaves), fanin, &shape);
+            require(root != nullptr, "merge tree root");
+            require(shape.max_fanin <= fanin && shape.leaves > 64 && shape.depth >= 2,
+                    "merge tree shape bound");
+            std::vector<u64> got;
+            u64 v = 0;
+            while (root->next(v)) {
+                require(got.empty() || v > got.back(), "merge tree order");
+                got.push_back(v);
+            }
+            require(got == expect, "merge tree exact union");
+            require(cache.peak_open() <= 64 && cache.peak_open() > 0,
+                    "fd cache bounded peak");
+            fd_cache_peak = std::max(fd_cache_peak, cache.peak_open());
+            merge_tree_depth = std::max(merge_tree_depth, shape.depth);
+            ++fanin_merges;
+        }
+        {
+            chi_chunks::FdCache cache(2);
+            const std::string msg = refusal([&] {
+                char b[1];
+                cache.pread(dir + "/missing-fd-cache.chi", b, 1, 0, "missing cache read");
+            }, "fd cache open");
+            std::printf("REFUSAL_PASS case=fd-cache-open message=%s\n", msg.c_str());
+            ++refusals;
+        }
+        {
+            const std::string msg = refusal([&] {
+                (void)chi_chunks::build_merge_tree({}, 1);
+            }, "merge tree fanin must be at least 2");
+            std::printf("REFUSAL_PASS case=merge-tree-fanin message=%s\n", msg.c_str());
+            ++refusals;
+        }
+    }
     // sealed chunk append/merge: duplicates, overlap, zero-witness, multiple
     // deferred batches, phase-split determinism, refusals, cursor/merge reuse
     size_t append_merges = 0, append_determinism = 0;
@@ -797,9 +878,11 @@ static void selftest(const std::string& dir) {
     std::printf("CHI_CHUNKS_SELFTEST_PASS roundtrips=%zu determinism=%zu queries=%zu "
                 "refusals=%zu pool_fd_bound=3 zero_witness=1 union=1 "
                 "cursor_windows=%zu cursor_merges=%zu append_merges=%zu "
-                "append_determinism=%zu\n",
+                "append_determinism=%zu fanin_merges=%zu fd_cache_peak=%zu "
+                "merge_tree_depth=%zu\n",
                 roundtrips, determinism, query_checks, refusals, cursor_windows,
-                cursor_merges, append_merges, append_determinism);
+                cursor_merges, append_merges, append_determinism, fanin_merges,
+                fd_cache_peak, merge_tree_depth);
 }
 
 static int convert_main(const std::string& raw_path, const std::string& out_path, u64 n) {

@@ -1,0 +1,3 @@
+label	shards	merges	workers_cap	wall_s	user_s	sys_s	maxrss_kib	trailer_sha256
+fold142-base	142	141	unbounded-per-level	8.74	7.13	8.07	1469232	20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6
+fold142-final	142	141	16	8.45	7.12	7.83	1417192	20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6

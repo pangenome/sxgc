@@ -279,7 +279,9 @@ def main():
     assert len(merge) == 1, merge
     mf = merge[0]
     assert int(mf["fragments"]) == groups and int(mf["chunks"]) == c_chunks
-    assert int(mf["reader_fds"]) == groups and int(mf["max_block_bytes"]) <= 8192
+    assert int(mf["reader_fds"]) <= min(groups, 64) and int(mf["max_block_bytes"]) <= 8192
+    assert int(mf["fd_cache_max"]) == 64 and int(mf["fanin_limit"]) == 64
+    assert int(mf["max_tree_fanin"]) <= 64 and int(mf["max_tree_depth"]) >= 1
     assert int(mf["cursor_buffer_credit_bytes"]) <= int(mf["budget_bytes"])
     assert int(mf["windows"]) > 0
     dm5 = parse_prefix((default / "logs" / "assemble.stderr").read_text().splitlines(),

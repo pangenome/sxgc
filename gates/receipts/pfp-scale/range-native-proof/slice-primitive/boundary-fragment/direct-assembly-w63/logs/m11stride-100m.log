@@ -1,0 +1,2 @@
+STRIDE exp=6 stride=64 samples=603868 m11_samples_seed=603868 runs=38647521 fragments_equal=4/4 m11_tuples_equal=1 ownership=1 position_reads=0 expand_rows=0 replay_rows=0 events=38647521 raw_chi=29716347 index_sha=ee8d83b1d41a9cca
+ONE_EXPANSION_M11_STRIDE_PASS strides=6

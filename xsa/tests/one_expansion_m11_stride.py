@@ -38,19 +38,25 @@ def sha(path):
 def parse_fragment(path):
     b = path.read_bytes()
     assert b[:8] == b"XSBFRG01", path
-    v = struct.unpack_from("<31Q", b, 8)
-    hb = v[28]
-    assert hb == 8 + 31 * 8 + 256 * 8, (path, hb)
+    v = struct.unpack_from("<32Q", b, 8)
+    assert v[0] == 2, (path, v[0])
+    hb = v[29]
+    assert hb == 8 + 32 * 8 + 256 * 8, (path, hb)
     off = hb
-    blocks = [struct.unpack_from("<7Q", b, off + 56 * i) for i in range(v[24])]
-    off += 56 * v[24]
+    blocks = [struct.unpack_from("<7Q", b, off + 56 * i) for i in range(v[25])]
+    off += 56 * v[25]
     for d in blocks:
         off += d[5] + d[6]
+    run_base, runs_closed, stride = v[5], v[6], 1 << v[1]
+    first = ((run_base + stride - 1) // stride) * stride
     m11 = []
-    for _ in range(v[25]):
-        m11.append(struct.unpack_from("<QQ", b, off))
-        off += 16
-    return {"run_base": v[4], "runs_closed": v[5], "m11": m11}
+    for k in range(v[26]):
+        tail, = struct.unpack_from("<Q", b, off)
+        off += 8
+        run = first + k * stride
+        assert run_base <= run < run_base + runs_closed, (path, run, run_base, runs_closed)
+        m11.append((run, tail))
+    return {"run_base": run_base, "runs_closed": runs_closed, "m11": m11}
 
 
 def run_build(xsa, raw, docs_map, columns, work, a, env, stride):

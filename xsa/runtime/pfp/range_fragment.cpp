@@ -98,11 +98,15 @@ static u64 fnv(const void* data, size_t n, u64 h = 1469598103934665603ULL) {
 }
 
 static constexpr char FRAG_MAGIC[8] = {'X','S','B','F','R','G','0','1'};
-static constexpr u64 FRAG_VERSION = 1;
+// v2 stores the final-format m11 tail and m12 run-start row values only
+// (8 bytes/sample); the global run index is reconstructed from the header's
+// run_base/runs_closed and sa_stride on read.
+static constexpr u64 FRAG_VERSION = 2;
 #pragma pack(push,1)
 struct FragHeader {
     char magic[8];
     u64 version;
+    u64 sa_stride;
     u64 range_id, row_base, row_count, run_base, runs_closed;
     u64 first_run_row, row_at_start;
     u64 start_open_flag, start_open_code, start_open_len, start_open_tail, start_open_start_row;
@@ -140,7 +144,9 @@ struct Frag {
         h.header_bytes = sizeof(h);
         size_t payload = blocks.size() * sizeof(BlockFragDisk);
         for (const auto& b : blocks) payload += b.heads.size() + b.lengths.size();
-        payload += m11.size() * sizeof(M11Disk) + m12.size() * sizeof(M12Disk) + m13.size() * sizeof(M13Disk);
+        // m11/m12 are staged in final-member value form: 8-byte tails and 8-byte
+        // run-start rows; their run grid is reconstructed from run_base/runs_closed.
+        payload += m11.size() * 8 + m12.size() * 8 + m13.size() * sizeof(M13Disk);
         h.payload_bytes = payload;
         h.checksum = 0;
         std::vector<u8> out(sizeof(h) + payload);
@@ -153,10 +159,9 @@ struct Frag {
             std::memcpy(out.data() + at, b.heads.data(), b.heads.size()); at += b.heads.size();
             std::memcpy(out.data() + at, b.lengths.data(), b.lengths.size()); at += b.lengths.size();
         }
-        auto put = [&](const auto& v) {
-            std::memcpy(out.data() + at, v.data(), v.size() * sizeof(v[0])); at += v.size() * sizeof(v[0]);
-        };
-        put(m11); put(m12); put(m13);
+        for (const auto& v : m11) { std::memcpy(out.data() + at, &v.tail, 8); at += 8; }
+        for (const auto& v : m12) { std::memcpy(out.data() + at, &v.row, 8); at += 8; }
+        if (!m13.empty()) { std::memcpy(out.data() + at, m13.data(), m13.size() * sizeof(M13Disk)); at += m13.size() * sizeof(M13Disk); }
         check(at == out.size(), "fragment serializer length");
         h.checksum = fnv(out.data(), out.size());
         std::memcpy(out.data(), &h, sizeof(h));
@@ -202,22 +207,45 @@ struct Frag {
             f.blocks[i].lengths.assign(file.begin() + at, file.begin() + at + d.lengths_bytes);
             at += d.lengths_bytes;
         }
-        auto take = [&](auto& v, u64 count, const char* what) {
-            const size_t bytes = size_t(count) * sizeof(v[0]);
-            check(at + bytes <= file.size(), path + std::string(": ") + what + " overrun fragment");
-            if (count) std::memcpy(v.data(), file.data() + at, bytes);
-            at += bytes;
-        };
         size_t remaining = file.size() - at;
-        check(f.h.m11_count <= remaining / sizeof(M11Disk), path + ": m11 count exceeds payload");
-        remaining -= size_t(f.h.m11_count) * sizeof(M11Disk);
-        check(f.h.m12_count <= remaining / sizeof(M12Disk), path + ": m12 count exceeds payload");
-        remaining -= size_t(f.h.m12_count) * sizeof(M12Disk);
+        check(f.h.sa_stride >= 1 && f.h.sa_stride <= 40, path + ": fragment m11 stride");
+        check(f.h.m11_count <= remaining / 8, path + ": m11 count exceeds payload");
+        remaining -= size_t(f.h.m11_count) * 8;
+        check(f.h.m12_count <= remaining / 8, path + ": m12 count exceeds payload");
+        remaining -= size_t(f.h.m12_count) * 8;
         check(f.h.m13_count <= remaining / sizeof(M13Disk), path + ": m13 count exceeds payload");
         f.m11.resize(size_t(f.h.m11_count)); f.m12.resize(size_t(f.h.m12_count));
         f.m13.resize(size_t(f.h.m13_count));
-        take(f.m11, f.h.m11_count, "m11"); take(f.m12, f.h.m12_count, "m12");
-        take(f.m13, f.h.m13_count, "m13");
+        const u64 run_end = f.h.run_base + f.h.runs_closed;
+        check(run_end >= f.h.run_base, path + ": fragment run extent overflow");
+        auto grid_first = [&](u64 step) -> u64 {
+            const u64 rem = f.h.run_base % step;
+            const u64 add = rem ? step - rem : 0;
+            check(add <= ~f.h.run_base, path + ": fragment run grid overflow");
+            return f.h.run_base + add;
+        };
+        const u64 m11_step = 1ull << f.h.sa_stride;
+        u64 m11_run = grid_first(m11_step);
+        for (u64 i = 0; i < f.h.m11_count; ++i) {
+            check(m11_run >= f.h.run_base && m11_run < run_end,
+                  path + ": m11 sample outside the closed-run grid");
+            M11Disk d{}; d.run = m11_run;
+            std::memcpy(&d.tail, file.data() + at, 8); at += 8;
+            f.m11[size_t(i)] = d;
+            check(m11_step <= ~m11_run, path + ": m11 run grid overflow");
+            m11_run += m11_step;
+        }
+        u64 m12_run = grid_first(PF_RUNSTART_STRIDE);
+        for (u64 i = 0; i < f.h.m12_count; ++i) {
+            check(m12_run >= f.h.run_base && m12_run < run_end,
+                  path + ": m12 sample outside the closed-run grid");
+            M12Disk d{}; d.run = m12_run;
+            std::memcpy(&d.row, file.data() + at, 8); at += 8;
+            f.m12[size_t(i)] = d;
+            check(PF_RUNSTART_STRIDE <= ~m12_run, path + ": m12 run grid overflow");
+            m12_run += PF_RUNSTART_STRIDE;
+        }
+        if (!f.m13.empty()) { std::memcpy(f.m13.data(), file.data() + at, f.m13.size() * sizeof(M13Disk)); at += f.m13.size() * sizeof(M13Disk); }
         check(at == file.size(), path + ": trailing bytes inside fragment payload");
         return f;
     }
@@ -357,6 +385,7 @@ struct FragEncoder {
         check(rc > 0, "empty fragment ranges are not representable");
         std::memcpy(frag.h.magic, FRAG_MAGIC, 8);
         frag.h.version = FRAG_VERSION;
+        frag.h.sa_stride = sa_stride;
         frag.h.range_id = range_id; frag.h.row_base = rb; frag.h.row_count = rc;
         frag.h.run_base = in.run_base;
         frag.h.first_run_row = in.idx_row;
@@ -713,8 +742,7 @@ static u64 canonical_frag_bytes(const Frag& f) {
     u64 n = sizeof(FragHeader);
     for (const auto& b : f.blocks)
         n += sizeof(BlockFragDisk) + b.heads.size() + b.lengths.size();
-    n += f.m11.size() * sizeof(M11Disk) + f.m12.size() * sizeof(M12Disk) +
-         f.m13.size() * sizeof(M13Disk);
+    n += f.m11.size() * 8 + f.m12.size() * 8 + f.m13.size() * sizeof(M13Disk);
     return n;
 }
 
@@ -796,6 +824,7 @@ static std::vector<Frag> resolve(const std::vector<CFrag>& local,
         f.h = FragHeader{};
         std::memcpy(f.h.magic, FRAG_MAGIC, 8);
         f.h.version = FRAG_VERSION;
+        f.h.sa_stride = sa_stride;
         f.h.range_id = g;
         f.h.row_base = cf.h.row_base;
         f.h.row_count = cf.h.row_count;
@@ -1827,13 +1856,26 @@ static u64 merge_range_distinct(const std::vector<SortedRun>& runs,
     if (runs[slices[0].run].chunk) {
         const size_t block = chi_chunks::cursor_block_bytes(
             budget_bytes, range_count, slices.size());
+        const u64 credit = u64(slices.size()) * 2 * u64(block);
+        if (budget_bytes && credit > budget_bytes)
+            chi_chunks::fail("cursor buffer credit " + num(credit) + " exceeds budget " +
+                             num(budget_bytes) + " for " + num(slices.size()) +
+                             " active fragments (block " + num(block) + ")");
         chi_chunks::CursorConfig cfg;
         cfg.block_bytes = block;
-        std::vector<chi_chunks::WindowCursor> cursors;
-        cursors.reserve(slices.size());
-        for (const auto& s : slices)
-            cursors.emplace_back(*runs[s.run].reader, lo, hi, s.a, s.b, cfg);
-        return chi_chunks::merge_windows(cursors, emit);
+        std::vector<std::unique_ptr<chi_chunks::WindowCursor>> leaves;
+        leaves.reserve(slices.size());
+        for (const auto& s : slices) {
+            auto cursor = std::make_unique<chi_chunks::WindowCursor>(
+                *runs[s.run].reader, lo, hi, s.a, s.b, cfg);
+            if (!cursor->done()) leaves.push_back(std::move(cursor));
+        }
+        auto root = chi_chunks::build_merge_tree(std::move(leaves),
+                                                 chi_chunks::DEFAULT_MERGE_FANIN);
+        if (!root) return 0;
+        u64 count = 0, value = 0;
+        while (root->next(value)) { emit(value); ++count; }
+        return count;
     }
 #else
     (void)lo;
@@ -2108,21 +2150,24 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
     u64 gen_workers = 0;
     const double t_load0 = now_s();
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
+    std::unique_ptr<chi_chunks::FdCache> fd_cache;
     std::vector<std::unique_ptr<chi_chunks::Reader>> chunk_readers;
 #endif
     if (chunk_mode) {
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
         // Chunk fragments are already sorted unique sets with a position
-        // partition index.  Keep one validated reader per fragment and let
-        // the two exact merge passes walk bounded "chunk windows rather than
-        // decoding fragments into unlinked raw runs or in-memory vectors.
+        // partition index.  Keep the validated metadata/index per fragment,
+        // but route every descriptor through one bounded shared FD cache and
+        // merge each position range with a bounded-fan-in cursor tree so >64
+        // bands never open one descriptor (or one flat heap) per fragment.
         plan = WitnessBitmap::external_chunk_plan(raw, grant);
         if (chunk_override) plan.chunk_values = *chunk_override;
-        WitnessBitmap::external_fd_budget(u64(nfrag) + 64);
+        fd_cache = std::make_unique<chi_chunks::FdCache>(chi_chunks::DEFAULT_READER_FDS);
         chunk_readers.resize(nfrag);
         runs.resize(nfrag);
         for (size_t i = 0; i < nfrag; ++i) {
-            std::unique_ptr<chi_chunks::Reader> rd(new chi_chunks::Reader(chi_paths[i]));
+            std::unique_ptr<chi_chunks::Reader> rd(
+                new chi_chunks::Reader(chi_paths[i], chi_chunks::ReaderConfig(), fd_cache.get()));
             const auto& m = rd->meta();
             check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
             rd->validate_payload();
@@ -2324,6 +2369,7 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
 #ifdef PFP_COMPRESSED_CHI_CHUNKS
     if (chunk_mode) {
         u64 windows = 0, credit_bytes = 0, max_block = 0, max_active = 0;
+        u64 max_tree_fanin = 0, max_tree_depth = 0;
         for (size_t r = 0; r < range_count; ++r) {
             const auto& sl = slices[r];
             if (sl.empty()) continue;
@@ -2333,15 +2379,23 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
             credit_bytes += u64(sl.size()) * 2 * u64(block);
             max_block = std::max<u64>(max_block, block);
             max_active = std::max<u64>(max_active, sl.size());
+            const auto shape = chi_chunks::merge_tree_shape(
+                sl.size(), chi_chunks::DEFAULT_MERGE_FANIN);
+            max_tree_fanin = std::max<u64>(max_tree_fanin, shape.max_fanin);
+            max_tree_depth = std::max<u64>(max_tree_depth, shape.depth);
         }
+        const size_t fd_peak = fd_cache ? fd_cache->peak_open() : 0;
         std::fprintf(stderr,
             "XSA_CHI_CHUNK_MERGE fragments=%zu chunks=%llu ranges=%zu windows=%llu "
             "max_active=%llu max_block_bytes=%llu cursor_buffer_credit_bytes=%llu "
-            "budget_bytes=%llu reader_fds=%zu\n",
+            "budget_bytes=%llu reader_files=%zu reader_fds=%zu fd_cache_max=%zu "
+            "fanin_limit=%zu max_tree_fanin=%llu max_tree_depth=%llu\n",
             nfrag, (unsigned long long)chi_chunk_count, range_count,
             (unsigned long long)windows, (unsigned long long)max_active,
             (unsigned long long)max_block, (unsigned long long)credit_bytes,
-            (unsigned long long)merge_budget, nfrag);
+            (unsigned long long)merge_budget, nfrag, fd_peak,
+            chi_chunks::DEFAULT_READER_FDS, chi_chunks::DEFAULT_MERGE_FANIN,
+            (unsigned long long)max_tree_fanin, (unsigned long long)max_tree_depth);
     }
 #endif
 
@@ -2658,13 +2712,14 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
               p + ": block bitstreams overrun fragment");
         off += bits_bytes;
         meta[i].m11_off = off;
-        check(h.m11_count <= (meta[i].file_bytes - off) / sizeof(M11Disk),
+        check(h.sa_stride >= 1 && h.sa_stride <= 40, p + ": fragment m11 stride");
+        check(h.m11_count <= (meta[i].file_bytes - off) / 8,
               p + ": m11 count exceeds payload");
-        off += h.m11_count * sizeof(M11Disk);
+        off += h.m11_count * 8;
         meta[i].m12_off = off;
-        check(h.m12_count <= (meta[i].file_bytes - off) / sizeof(M12Disk),
+        check(h.m12_count <= (meta[i].file_bytes - off) / 8,
               p + ": m12 count exceeds payload");
-        off += h.m12_count * sizeof(M12Disk);
+        off += h.m12_count * 8;
         meta[i].m13_off = off;
         check(h.m13_count <= (meta[i].file_bytes - off) / sizeof(M13Disk),
               p + ": m13 count exceeds payload");
@@ -2700,8 +2755,8 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         const double t_m11_0 = now_s();
         for (u64 j = 0; j < h.m11_count; ++j) {
             M11Disk d{};
-            r.copy(&d, sizeof(d));
-            check(m11_seen < want11 && d.run == m11_seen * stride, "stream m11 grid");
+            r.copy(&d.tail, 8);
+            check(m11_seen < want11, "stream m11 grid");
             ++m11_seen;
         }
         prof.ingest_m11_s += now_s() - t_m11_0;
@@ -2709,9 +2764,8 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         const double t_m12_0 = now_s();
         for (u64 j = 0; j < h.m12_count; ++j) {
             M12Disk d{};
-            r.copy(&d, sizeof(d));
-            check(m12_seen < want12 && d.run == m12_seen * PF_RUNSTART_STRIDE,
-                  "stream m12 grid");
+            r.copy(&d.row, 8);
+            check(m12_seen < want12, "stream m12 grid");
             check(d.row < n, "stream m12 row range");
             if (m12_seen % (PF_RUNSTART_L2 / PF_RUNSTART_STRIDE) == 0)
                 m12_l2.push_back(d.row);
@@ -2815,15 +2869,15 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         for (size_t i = 0; i < nfrag; ++i) {
             int fd = ::open(fragment_paths[i].c_str(), O_RDONLY | O_CLOEXEC);
             check(fd >= 0, "open " + fragment_paths[i]);
-            const u64 bytes = meta[i].h.m11_count * sizeof(M11Disk);
+            const u64 bytes = meta[i].h.m11_count * 8;
             for (u64 at = 0; at < bytes;) {
                 const size_t chunk = size_t(std::min<u64>(rbuf.size(), bytes - at));
-                check(chunk % sizeof(M11Disk) == 0, "m11 stream alignment");
+                check(chunk % 8 == 0, "m11 stream alignment");
                 pf_pread_full(fd, rbuf.data(), chunk, meta[i].m11_off + at, "m11 stream");
-                for (size_t q = 0; q < chunk; q += sizeof(M11Disk)) {
+                for (size_t q = 0; q < chunk; q += 8) {
                     M11Disk d{};
-                    std::memcpy(&d, rbuf.data() + q, sizeof(d));
-                    check(seen < want11 && d.run == seen * stride, "m11 stream grid");
+                    std::memcpy(&d.tail, rbuf.data() + q, 8);
+                    check(seen < want11, "m11 stream grid");
                     stage.push_back(d.tail);
                     ++seen;
                     if (stage.size() == stage.capacity()) {
@@ -2854,16 +2908,15 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         for (size_t i = 0; i < nfrag; ++i) {
             int fd = ::open(fragment_paths[i].c_str(), O_RDONLY | O_CLOEXEC);
             check(fd >= 0, "open " + fragment_paths[i]);
-            const u64 bytes = meta[i].h.m12_count * sizeof(M12Disk);
+            const u64 bytes = meta[i].h.m12_count * 8;
             for (u64 at = 0; at < bytes;) {
                 const size_t chunk = size_t(std::min<u64>(rbuf.size(), bytes - at));
-                check(chunk % sizeof(M12Disk) == 0, "m12 stream alignment");
+                check(chunk % 8 == 0, "m12 stream alignment");
                 pf_pread_full(fd, rbuf.data(), chunk, meta[i].m12_off + at, "m12 stream");
-                for (size_t q = 0; q < chunk; q += sizeof(M12Disk)) {
+                for (size_t q = 0; q < chunk; q += 8) {
                     M12Disk d{};
-                    std::memcpy(&d, rbuf.data() + q, sizeof(d));
-                    check(seen < want12 && d.run == seen * PF_RUNSTART_STRIDE,
-                          "m12 stream grid");
+                    std::memcpy(&d.row, rbuf.data() + q, 8);
+                    check(seen < want12, "m12 stream grid");
                     b.put(out, d.row);
                     ++seen;
                 }

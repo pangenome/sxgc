@@ -165,13 +165,17 @@ def check_work(a):
         assert dm5[key] == m5[key], (key, dm5, m5)
     dmerge = parse_log_line(dlog, "XSA_CHI_CHUNK_MERGE")
     merge = parse_log_line(clog, "XSA_CHI_CHUNK_MERGE")
-    for key in ("fragments", "chunks", "ranges", "reader_fds", "max_block_bytes",
-                "cursor_buffer_credit_bytes", "budget_bytes", "windows"):
+    for key in ("fragments", "chunks", "ranges", "reader_fds", "fd_cache_max",
+                "fanin_limit", "max_block_bytes", "cursor_buffer_credit_bytes",
+                "budget_bytes", "windows"):
         assert dmerge[key] == merge[key], (key, dmerge, merge)
     assert int(merge["fragments"]) == groups, merge
     assert int(merge["chunks"]) == int(layout["chunks"]), merge
     assert int(merge["ranges"]) == int(cs["ranges"]), merge
-    assert int(merge["reader_fds"]) == groups, merge
+    assert int(merge["reader_fds"]) <= min(groups, 64), merge
+    assert int(merge["fd_cache_max"]) == 64, merge
+    assert int(merge["fanin_limit"]) == 64, merge
+    assert int(merge["max_tree_fanin"]) <= 64, merge
     assert int(merge["max_block_bytes"]) <= 8192, merge
     assert int(merge["cursor_buffer_credit_bytes"]) <= int(merge["budget_bytes"]), merge
     assert int(merge["windows"]) > 0, merge

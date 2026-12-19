@@ -1,0 +1,23 @@
+	Command being timed: "python3 xsa/tests/range_fragment.py /tmp/w63-xsa-final --work /mnt/nvme1n1/erikg/w63-test/100m-g128-final --groups 128 --workers 16 --lanes 16 --target 1000000 --grant 1073741824 --cap 1073741824 --evidence /mnt/nvme1n1/erikg/w63-test/ev-100m-g128-final"
+	User time (seconds): 274.56
+	System time (seconds): 20.80
+	Percent of CPU this job got: 689%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:42.84
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3045356
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 11088
+	Minor (reclaiming a frame) page faults: 1843811
+	Voluntary context switches: 217905
+	Involuntary context switches: 861
+	Swaps: 0
+	File system inputs: 112
+	File system outputs: 1777952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
