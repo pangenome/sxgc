@@ -357,3 +357,14 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   -75.6%, syscw -41.1%, CPU -12.6%, RSS +17MB. 100GB Route projection
   2763->~2045s (-26%; conservative 2050-2200s); root encode remains 89/256
   lanes; one-day still blocked by Wires+Run.
+
+- **W62 complete (`3115895d`/`e6dbbf6f`, merged HEAD)** — job-level single-order
+  run-grid phase pipeline in default all-oversize range path: order each job
+  once into bounded shared slot pool, derive GridAccum/LocalWireSummary/phase,
+  compose carry/run-base, expand same slots once via bounded TeamRowPipe into
+  existing FragRowSink/writer; exact 100MB/1GB default pins, 100MB all-oversize
+  146/146 artifacts byte-identical W56, 1GB all-oversize exact pin, 10GB plan
+  a25d7b66; VERIFY_WIRES_EXACT, W50 selftest/journal/refusals pass. 100MB/1GB
+  oversize arm shows ~1.30x CPU overhead of tile/pipe/merge vs retained path;
+  pool peak retention at100GB upper bound~135.8GB; 100GB Wires+Run directional
+  projection5.0-6.0k (0.66-0.79x W57) but full100GB gate pending; no full10GB.
