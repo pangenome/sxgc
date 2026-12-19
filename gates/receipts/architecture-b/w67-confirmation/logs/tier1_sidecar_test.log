@@ -1,0 +1,6 @@
+LOAD_BEFORE 7.34 7.87 7.49 5/6201 1371543
+BINARY_SHA256 7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76
+$ python3 xsa/tests/tier1_sidecar.py xsa/target/release/xsa
+tier1_sidecar: A3 serve/one-shot parity, no-flag identity, A3/A10 fail-closed refusals passed
+rc=0
+LOAD_AFTER 7.34 7.87 7.49 14/6197 1371648

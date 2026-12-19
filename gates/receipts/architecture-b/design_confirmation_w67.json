@@ -1,0 +1,4243 @@
+{
+ "schema": "sxgc-arch-b-design-confirmation-w67-v1",
+ "created_unix": 1797715013,
+ "created_utc": "2026-12-19T21:16:53.302442+00:00",
+ "workstream": "Lane W67: Architecture B / xsa token-space view status + xsa-native token-field experiment parity evidence",
+ "confirmation_scope": "Exact W67 confirmation of the implemented xsa token-view path on current main; no expanded authorization.",
+ "tested_source": {
+  "sxgc_main_commit": "0f7ce42a43b51778d3f0da30c30c8c9c394ca60e",
+  "sxgc_main_commit_subject": "docs: record W64 prep optimization",
+  "implementation_commits": [
+   "47dc4785542e0a2ebb63c1f24e49737b91b421ac",
+   "15eb645eb6b8562b1d9f67a2ea97a9c8055b0f2d"
+  ],
+  "implementation_commit_subjects": [
+   "feat(xsa): Architecture B token-space sidecar view + A3/A10 parity gate",
+   "merge: Architecture B token-space sidecar view"
+  ],
+  "xsa_src_unchanged_from_tested_commit": true,
+  "xsa_src_diff_files": [],
+  "xsa_binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+  "xsa_binary_sha256": "7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76",
+  "xsa_binary_build_command": "cargo build --release --offline --locked --manifest-path xsa/Cargo.toml -j 8",
+  "xsa_binary_built_from": "0f7ce42a43b51778d3f0da30c30c8c9c394ca60e",
+  "note": "W67 binds its own freshly built/tested binary 7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76; Emender STATUS_ACCEPTANCE_V1 inspected the main-tree binary 0acad183d9be767d25313a0acbc8e32e27eb43394169b871ff0cd4e234dde976."
+ },
+ "authorization_boundary": {
+  "emender_tree_edits": false,
+  "architecture_b_tree_edits_on_emender_side": false,
+  "tier1_tier2_manifest_shard_container_mutation": false,
+  "host_or_adapter_experiment": false,
+  "g4_100gb_pile_serving_scale_host_model_claim": false,
+  "generation_task_production_post_cutoff_final_u3_c3_claim": false,
+  "new_flags_or_hidden_gates": false,
+  "comment": "Additive test assertions + W67 evidence/confirmation artifacts only; no xsa/src change was required."
+ },
+ "commands": [
+  {
+   "name": "cargo_build_release",
+   "command": "cargo build --release --offline --locked --manifest-path xsa/Cargo.toml -j 8",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/logs/cargo_build_release.log"
+  },
+  {
+   "name": "cargo_test_token_view",
+   "command": "cargo test --release --offline --locked --manifest-path xsa/Cargo.toml token_view",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/logs/cargo_test_token_view.log (6 passed, 0 failed)"
+  },
+  {
+   "name": "cargo_test_tier1",
+   "command": "cargo test --release --offline --locked --manifest-path xsa/Cargo.toml tier1::tests",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/logs/cargo_test_tier1.log (7 passed, 0 failed)"
+  },
+  {
+   "name": "token_view_integration_test",
+   "command": "python3 xsa/tests/token_view.py xsa/target/release/xsa",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/logs/token_view_test.log"
+  },
+  {
+   "name": "tier1_sidecar_test",
+   "command": "python3 xsa/tests/tier1_sidecar.py xsa/target/release/xsa",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/logs/tier1_sidecar_test.log"
+  },
+  {
+   "name": "fresh_parity_gate",
+   "command": "python3 gates/token_view_parity.py xsa/target/release/xsa --out gates/receipts/architecture-b/w67-confirmation/parity --stage all",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/parity/{a3_parity_result,a10_parity_result,gate_summary}.json; w67-confirmation/fresh_parity.commands.txt"
+  },
+  {
+   "name": "xsa_native_token_field_experiment",
+   "command": "python3 gates/w67_token_field_experiment.py xsa/target/release/xsa",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed",
+   "evidence": "w67-confirmation/token_field_experiment/experiment_result.json + raw stdout/stderr per invocation"
+  },
+  {
+   "name": "experiment_invocation_a3_0",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a3.jsonl --patterns-format jsonl --op next-token --exact-budget 10000 -j 1",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a3_1",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a3.jsonl --patterns-format jsonl --op next-token --exact-budget 10000 -j 1",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a3_2",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_span_demo.jsonl --patterns-format jsonl --op query",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a3_3",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_framing_probe_jsonl.jsonl --patterns-format jsonl --op next-token --exact-budget 10",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a3_4",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_bad_batch.jsonl --patterns-format jsonl --op next-token",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a10_depth16_0",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a10_depth16.jsonl --patterns-format jsonl --op next-token --exact-budget 20000 -j 1 --repeat 2",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a10_depth16_1",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_span_demo.jsonl --patterns-format jsonl --op query",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  },
+  {
+   "name": "experiment_invocation_a10_depth16_2",
+   "command": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa token-view --container /mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_budget_demo.jsonl --patterns-format jsonl --op next-token --exact-budget 10",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "result": "passed_or_expected_refusal",
+   "evidence": "w67-confirmation/token_field_experiment/"
+  }
+ ],
+ "emender_packet": {
+  "path": "/home/erikg/emender/docs/paper/architecture_b",
+  "design_packet_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+  "status_addendum_commit": "70a3cc742362701bafa06107b35b8644579de406",
+  "files": [
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/README.md",
+    "sha256": "95c6e73d9425392bcc4d3869bde703f93685321b940ade0a1eddf3ea7c2b4dbe",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/Tier1_sidecar_contract_v1.md",
+    "sha256": "6f44f6948683af86b7a35629147e3c2cb28439c1fd14114318fca247dba5b9b4",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/Token_space_adapter_features_v1.md",
+    "sha256": "d9add8965897690a61103d967de313f68dcf6a5db8245624956e7ba34a24549d",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/A3_A10_sidecar_shape_boundary_policy_v1.md",
+    "sha256": "50810ea1988d6869cc17869a297b4a17be6cac93b6af75f97287d4f1d6a80e30",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/Parity_eval_design_v1.md",
+    "sha256": "987254116564ad53a93675e6f9e071437f049a32cbae6879d15b195399052d1e",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/EMENDER_DELIVERABLES_RECEIPT.json",
+    "sha256": "e20aded38892eedfb634cf063306f67196cbe9e8c1c7cfe8d7ed4e4140d7dcec",
+    "role": "design_packet",
+    "emender_commit": "868ced817b3850b2c9948e8a4b735dbe7605f7ed",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/STATUS_ACCEPTANCE_V1.md",
+    "sha256": "e18781a048294aa2efd7284afd028c9ce1be8b2b10950df00cd98fde8fcdd988",
+    "role": "status_addendum",
+    "emender_commit": "70a3cc742362701bafa06107b35b8644579de406",
+    "verified_read_only": true
+   },
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/STATUS_ACCEPTANCE_RECEIPT.json",
+    "sha256": "52a5fdc09d6d84ac2d348c8f89f988ae9568b2e54c870381aa0cfd8c32e67e3d",
+    "role": "status_addendum",
+    "emender_commit": "70a3cc742362701bafa06107b35b8644579de406",
+    "verified_read_only": true
+   }
+  ],
+  "frozen_design_packet_unchanged": true,
+  "worktree_clean_read_only": true,
+  "status_summary": "Emender STATUS_ACCEPTANCE_V1 accepts the xsa token-view interface as compatible with Token_space_adapter_features_v1, conditional on W67 current-main re-verification; no host/adapter/G4/serving claim authorized.",
+  "remaining_emender_handshake_items": [
+   "Bind design_confirmation_w67.json (confirmation_sha256) and its file sha256 in Emender's Architecture B receipt/status.",
+   "Update Emender architecture-b packet README/status to reference the W67 confirmation (frozen ARCH-B-DESIGN-V1 files themselves remain unchanged per Emender addendum).",
+   "Confirm the versioned schema id sxgc-arch-b-token-view-next-token-schema-v1 is acceptable as the stable adapter-facing contract (existing fields suffice; no new field).",
+   "Host-field/adapter experiment remains unauthorized: needs a fresh document-disjoint token-context/target manifest (token IDs only) and separate pre-registration; SXGC/W67 has confirmed batch throughput and exact-budget behavior on a representative 16-depth context file.",
+   "Operator decision remains on a cost envelope for shallow/wide contexts and whether an opt-in sampled arm or an exact summary-only mode is ever authorized (not required by current evidence).",
+   "Any future tokenizer sidecar spelling-table change (schema v2) is out of scope for this confirmation."
+  ]
+ },
+ "pre_w67_bindings": {
+  "description": "SXGC architecture-b receipt/design hashes bound by Emender STATUS_ACCEPTANCE_V1 (pre-W67), verified against the git blob at the tested main commit; current hashes show which files W67 changed.",
+  "files": [
+   {
+    "path": "gates/receipts/architecture-b/README.md",
+    "emender_bound_pre_w67_sha256": "f2476534ba517069f3c1f95beb98b46b2c9043ce90347087cfb38d9bbe4c670a",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "697cdeeae7d5b031ab0a1510ef17f3e5d0a8e8c4a96c37e98cd1239c45ea5726",
+    "changed_by_w67": true
+   },
+   {
+    "path": "gates/receipts/architecture-b/a3_parity_result.json",
+    "emender_bound_pre_w67_sha256": "a7728431ef82b41e66ee3a13fed6e4d705ee94e5b860316b517355a2be128366",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "a7728431ef82b41e66ee3a13fed6e4d705ee94e5b860316b517355a2be128366",
+    "changed_by_w67": false
+   },
+   {
+    "path": "gates/receipts/architecture-b/a10_parity_result.json",
+    "emender_bound_pre_w67_sha256": "5c6486d629c80d0e8379193f534f6b47cf31623524a8f2de5c86362c0d2a2fa3",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "5c6486d629c80d0e8379193f534f6b47cf31623524a8f2de5c86362c0d2a2fa3",
+    "changed_by_w67": false
+   },
+   {
+    "path": "gates/receipts/architecture-b/gate_summary.json",
+    "emender_bound_pre_w67_sha256": "991cbfb1631c1432590fbe8fbc1dfeb85ef84873ec4b12c16641ea564f997156",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "991cbfb1631c1432590fbe8fbc1dfeb85ef84873ec4b12c16641ea564f997156",
+    "changed_by_w67": false
+   },
+   {
+    "path": "gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "emender_bound_pre_w67_sha256": "4d2b24f046f0ea6c49636e79f74418ef7ad03b3030f6c05baf3db4462fdb62a6",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "4d2b24f046f0ea6c49636e79f74418ef7ad03b3030f6c05baf3db4462fdb62a6",
+    "changed_by_w67": false
+   },
+   {
+    "path": "gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "emender_bound_pre_w67_sha256": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3",
+    "changed_by_w67": false
+   },
+   {
+    "path": "docs/architecture-b-token-view-design.md",
+    "emender_bound_pre_w67_sha256": "8f3e585f56cb7995236437f57585b67f472acdcc6d7f4cb7288f214eabb99eb6",
+    "verified_against_git_blob_at_0f7ce42a": true,
+    "current_sha256": "8f3e585f56cb7995236437f57585b67f472acdcc6d7f4cb7288f214eabb99eb6",
+    "changed_by_w67": false
+   }
+  ]
+ },
+ "sxgc_architecture_b_evidence_files": [
+  {
+   "path": "gates/receipts/architecture-b/README.md",
+   "bytes": 17598,
+   "sha256": "697cdeeae7d5b031ab0a1510ef17f3e5d0a8e8c4a96c37e98cd1239c45ea5726"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a10_canonical_warm_patterns.ids",
+   "bytes": 261,
+   "sha256": "c369f20f69b2d73f0d6d2c4bd6e67038149a6b5a6880c2fa01541d6edc320d9f"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a10_depth_sample_v1.json",
+   "bytes": 20404,
+   "sha256": "4d2b24f046f0ea6c49636e79f74418ef7ad03b3030f6c05baf3db4462fdb62a6"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a10_parity_result.json",
+   "bytes": 77956,
+   "sha256": "5c6486d629c80d0e8379193f534f6b47cf31623524a8f2de5c86362c0d2a2fa3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a10_patterns.ids",
+   "bytes": 2560,
+   "sha256": "d621b7ca604c42301ec6027e3d81b423322ac22e85f2783bae6d5a1329312ce6"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a3_framing_probe_v1.json",
+   "bytes": 1028,
+   "sha256": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a3_parity_result.json",
+   "bytes": 22778,
+   "sha256": "a7728431ef82b41e66ee3a13fed6e4d705ee94e5b860316b517355a2be128366"
+  },
+  {
+   "path": "gates/receipts/architecture-b/a3_patterns.ids",
+   "bytes": 311,
+   "sha256": "b34da6282bc03cbe1ae1ded0d28f73cfc00c58ea06ba201f4fc3b0dac5c7e434"
+  },
+  {
+   "path": "gates/receipts/architecture-b/gate_summary.json",
+   "bytes": 2018,
+   "sha256": "991cbfb1631c1432590fbe8fbc1dfeb85ef84873ec4b12c16641ea564f997156"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a10/a10_manifest_no_meta.json",
+   "bytes": 10453,
+   "sha256": "b6073b7bc86cf4904b235f4e688ba5d0d33bfe947a531202c4996075fbbae801"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a10/a10_manifest_wrong_policy.json",
+   "bytes": 10828,
+   "sha256": "dea0ddd7eaa62c9db869bd739ce871a39b33085da33a86f474019e0fda887548"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a10/bad_a10.ids",
+   "bytes": 7,
+   "sha256": "a4ed665a8c89fbc37fb03674b243e3814b917b1d425d465fa974511e6b50a43a"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a10/ok_a10.ids",
+   "bytes": 15,
+   "sha256": "af3c982f2f3a0ccbd3a8ddf3e951862eb3c48e79f5d99244c9ab37090808e5c5"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a10/ok_a10b.ids",
+   "bytes": 15,
+   "sha256": "af3c982f2f3a0ccbd3a8ddf3e951862eb3c48e79f5d99244c9ab37090808e5c5"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/a3_manifest_stale_container.json",
+   "bytes": 5617,
+   "sha256": "b305c29e7748049de3bd1780e61cee312343df67cc81f414f763b0b0759b7d82"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/bad_token.ids",
+   "bytes": 7,
+   "sha256": "a4ed665a8c89fbc37fb03674b243e3814b917b1d425d465fa974511e6b50a43a"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/empty_pattern.jsonl",
+   "bytes": 15,
+   "sha256": "63e0f5da728ac06795427cb1d80b3ffa2eab7e6cc48f32a47a8dc1621c704baf"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/ok.ids",
+   "bytes": 12,
+   "sha256": "1fbd40a7540f30e1fede770cc64bae412f775d190591df554b93ac628e13bcc3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/ok2.ids",
+   "bytes": 12,
+   "sha256": "1fbd40a7540f30e1fede770cc64bae412f775d190591df554b93ac628e13bcc3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/refusal_inputs_a3/oor_token.ids",
+   "bytes": 8,
+   "sha256": "085c348f64a3b543e973a33749e90ba20847b99016a87e5228847597d61ce582"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/fresh_parity.commands.txt",
+   "bytes": 365,
+   "sha256": "dffae56191ef6cc537ff620c808e073ee80d49d5fb39f3e62c420230970d818b"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/cargo_build.summary.txt",
+   "bytes": 136,
+   "sha256": "37624bc693dfb693bc99e9bde574818bbdd8ce12bd6ec81ef2790bd823f92344"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/cargo_build_release.log",
+   "bytes": 18780,
+   "sha256": "a660ddd9820108b0dbba8f161598a8c74502aacb8f93c2fb7ce6408ea8973cf0"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/cargo_test_tier1.log",
+   "bytes": 680,
+   "sha256": "9da0d4e925fad9a8a819f93e74f43f3751755216edcbec9754b58db7c2ed030e"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/cargo_test_token_view.log",
+   "bytes": 702,
+   "sha256": "e9f56227b466ab90e8de2f2871cde9eeb78251683c044cb7d64454d7c5323d1f"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/tier1_sidecar_test.log",
+   "bytes": 322,
+   "sha256": "1b713f5df984f7f1d046a39e33877c54446ec20c7b98a7f16a257aa0b8a9f811"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/logs/token_view_test.log",
+   "bytes": 292,
+   "sha256": "6f340dd15157607e84b65ddad8fa90343d70cba2cb9c519f53acf28cdddddb52"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/a10_parity_result.json",
+   "bytes": 66259,
+   "sha256": "547d2bbbaa2bd389b82432d9cb961703fa9764dc93d357caef34d8dcc331dc1f"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/a10_patterns.ids",
+   "bytes": 2560,
+   "sha256": "d621b7ca604c42301ec6027e3d81b423322ac22e85f2783bae6d5a1329312ce6"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/a3_parity_result.json",
+   "bytes": 22933,
+   "sha256": "616e38e752231c43416753875cafc5541551d017484d4246c1af53cf71545420"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/a3_patterns.ids",
+   "bytes": 311,
+   "sha256": "b34da6282bc03cbe1ae1ded0d28f73cfc00c58ea06ba201f4fc3b0dac5c7e434"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/gate_summary.json",
+   "bytes": 2017,
+   "sha256": "decd60a5b40123a5a4926fc0b6ad4b05b04cbb9e9340bc29861b942b919c4eb9"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a10/a10_manifest_no_meta.json",
+   "bytes": 10453,
+   "sha256": "b6073b7bc86cf4904b235f4e688ba5d0d33bfe947a531202c4996075fbbae801"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a10/a10_manifest_wrong_policy.json",
+   "bytes": 10828,
+   "sha256": "dea0ddd7eaa62c9db869bd739ce871a39b33085da33a86f474019e0fda887548"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a10/bad_a10.ids",
+   "bytes": 7,
+   "sha256": "a4ed665a8c89fbc37fb03674b243e3814b917b1d425d465fa974511e6b50a43a"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a10/ok_a10.ids",
+   "bytes": 15,
+   "sha256": "af3c982f2f3a0ccbd3a8ddf3e951862eb3c48e79f5d99244c9ab37090808e5c5"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a10/ok_a10b.ids",
+   "bytes": 15,
+   "sha256": "af3c982f2f3a0ccbd3a8ddf3e951862eb3c48e79f5d99244c9ab37090808e5c5"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/a3_manifest_stale_container.json",
+   "bytes": 5617,
+   "sha256": "b305c29e7748049de3bd1780e61cee312343df67cc81f414f763b0b0759b7d82"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/bad_token.ids",
+   "bytes": 7,
+   "sha256": "a4ed665a8c89fbc37fb03674b243e3814b917b1d425d465fa974511e6b50a43a"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/empty_pattern.jsonl",
+   "bytes": 15,
+   "sha256": "63e0f5da728ac06795427cb1d80b3ffa2eab7e6cc48f32a47a8dc1621c704baf"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/ok.ids",
+   "bytes": 12,
+   "sha256": "1fbd40a7540f30e1fede770cc64bae412f775d190591df554b93ac628e13bcc3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/ok2.ids",
+   "bytes": 12,
+   "sha256": "1fbd40a7540f30e1fede770cc64bae412f775d190591df554b93ac628e13bcc3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/parity/refusal_inputs_a3/oor_token.ids",
+   "bytes": 8,
+   "sha256": "085c348f64a3b543e973a33749e90ba20847b99016a87e5228847597d61ce582"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_budget_demo.jsonl",
+   "bytes": 8,
+   "sha256": "02ec8e3d3db6629158d761043d6ce934000a7c9b98449702841796d81c86fa79"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_depth16_next_token.stderr",
+   "bytes": 581,
+   "sha256": "f2347f50e846d77e294b8f1e1e49e8b87da22f22b880852f2f18f9532af5ce32"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_depth16_next_token.stdout",
+   "bytes": 10593,
+   "sha256": "4a27238df68d44c9f1f9bfd947d8f11efbeda0840b25d6abac58e9614805dd8e"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_exact_budget_refusal.stderr",
+   "bytes": 637,
+   "sha256": "82e0a89f2674bd6b67ff6823f67aa61b43dfaccff8d18c74068b77b28aee8a66"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_exact_budget_refusal.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_query_spans.stderr",
+   "bytes": 578,
+   "sha256": "e54698d829a44e224771953305a45cf72886bd6d0d50ebf1685b6f3016985be8"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_query_spans.stdout",
+   "bytes": 647,
+   "sha256": "5fbade8b3babffa530ee644cf610a92916c93423b46d5e56e84dbf4408a86741"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_span_demo.jsonl",
+   "bytes": 11,
+   "sha256": "40ca3688490002c57fb08be66466c7d0861273372591421ca4d14ec72bd07bae"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_bad_batch.jsonl",
+   "bytes": 37,
+   "sha256": "9a6af73a3be0c9b198532b36b0cb9038f102e4acd7d9ecfe92488c4b591e0bf0"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_bad_batch.stderr",
+   "bytes": 146,
+   "sha256": "f93a29b896f3f645a416d3c67c989426368af69204132f82dbacbf1f8486b61d"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_bad_batch.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_exact_budget_refusal.stderr",
+   "bytes": 634,
+   "sha256": "e88e2547b5f15c7871f1508f6ed35f79bc2bb7c16a9145cc467e836e60405803"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_exact_budget_refusal.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_framing_probe_jsonl.jsonl",
+   "bytes": 6,
+   "sha256": "02535585da16169862ecb0a060eba0bd3751ad825454ca12b50750dd777e79bf"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_next_token.stderr",
+   "bytes": 574,
+   "sha256": "dcba6764864d6f13ba8704c4af06366c21d20a92c36849b858991ca1f5f7e6b4"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_next_token.stdout",
+   "bytes": 6124,
+   "sha256": "e0c1a09eb800069011eeaea1b131021af8bc571e4015e230268807a282c840db"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_next_token_repeat.stderr",
+   "bytes": 574,
+   "sha256": "e44ecdd528d11eade1c2cd767925ff032149f4984334d231e45c014ecb063dd1"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_next_token_repeat.stdout",
+   "bytes": 6124,
+   "sha256": "02209b6f24dbb46d4cd206647333e9ed362b551a5c3853b48171af989da2edf3"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_query_spans.stderr",
+   "bytes": 571,
+   "sha256": "ad2f18500e6bb9f1d4be1d3e82609d5ae1f517ce229d62f187651e41cfc90612"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_query_spans.stdout",
+   "bytes": 630,
+   "sha256": "90090e1def0897616a013c7b5d2dd81f2fb69a867effde13df178ac75693a83c"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_span_demo.jsonl",
+   "bytes": 14,
+   "sha256": "f6a67096b91e69df1b8aa33cb040975da545fd793d6edb4900514be063b32e30"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/experiment_result.json",
+   "bytes": 67448,
+   "sha256": "e2818b3275660c54bcb85eef0aa3d9ab955301c599c28c403f3337772fd29106"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a10_depth16.jsonl",
+   "bytes": 696,
+   "sha256": "e9ba47f42a0cf058d702eb4f32c6362afd0223822a9288d2a12eed1e183ef3b2"
+  },
+  {
+   "path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a3.jsonl",
+   "bytes": 225,
+   "sha256": "b930cfd6b4897ee06ebcc6596181fa0ae7603dede9eb281dc86bb5d354f1c13b"
+  }
+ ],
+ "source_files_tested": [
+  {
+   "path": "xsa/src/token_view.rs",
+   "sha256": "71eb2073c6aa9904a2d228624d25f4dd5a0d062bd434175e9a7da24d825f0633"
+  },
+  {
+   "path": "xsa/src/tier1.rs",
+   "sha256": "dd45a2927196f2e8b05ff0af5046667a3db789914b057c85898a6deff7ccd28c"
+  },
+  {
+   "path": "xsa/src/main.rs",
+   "sha256": "a171f8f040040af11279421405cf2f1270eb079fe9b45f64bfa86b0e9f221fb6"
+  },
+  {
+   "path": "xsa/tests/token_view.py",
+   "sha256": "67c812d1eb4f735320d386d5a86bd340706244d959d5b663c981c1915ce67e44"
+  },
+  {
+   "path": "xsa/tests/tier1_sidecar.py",
+   "sha256": "62c7f0c74714298e9b3574e10dd3082e795d6b78303968a4e81faf885d7d5ea1"
+  },
+  {
+   "path": "gates/token_view_parity.py",
+   "sha256": "ebcb74f88f782dcc360ad2f4c3e2c0bd3d9630fe8607c3f75801b5b74110dc4c"
+  },
+  {
+   "path": "gates/w67_token_field_experiment.py",
+   "sha256": "f241bf0c41ca074067cf40f70c10b2bf5f05fdf3fb9163c243341823ae965220"
+  },
+  {
+   "path": "gates/w67_architecture_b_confirm.py",
+   "sha256": "033f37411d2c13ec089b5f4c396ad25d439e8ee93832979eab682a3d0448fb0f"
+  },
+  {
+   "path": "docs/architecture-b-token-view-design.md",
+   "sha256": "8f3e585f56cb7995236437f57585b67f472acdcc6d7f4cb7288f214eabb99eb6"
+  }
+ ],
+ "frozen_assets": [
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+   "verified": true
+  },
+  {
+   "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0",
+   "verified": true
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "verified": true
+  },
+  {
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+   "sha256": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3",
+   "verified": true
+  },
+  {
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+   "sha256": "4d2b24f046f0ea6c49636e79f74418ef7ad03b3030f6c05baf3db4462fdb62a6",
+   "verified": true
+  }
+ ],
+ "container_bindings": [
+  {
+   "asset": "A3",
+   "container_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+   "container_sha256_from_addendum": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+   "tier1_manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+   "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "verification": "fail-closed re-validation by Tier1::open + TokenizerVocab::load at every xsa token-view startup in the fresh parity and experiment runs; TOKEN_VIEW_OPEN journal records manifest/tokenizer hashes"
+  },
+  {
+   "asset": "A10",
+   "container_path": "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+   "container_sha256_from_addendum": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+   "tier1_manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "verification": "fail-closed re-validation by Tier1::open + TokenizerVocab::load at every xsa token-view startup in the fresh parity and experiment runs; TOKEN_VIEW_OPEN journal records manifest/tokenizer hashes"
+  }
+ ],
+ "fresh_validation": {
+  "build": {
+   "command": "cargo build --release --offline --locked --manifest-path xsa/Cargo.toml -j 8",
+   "result": "passed",
+   "summary": "release build 4m48s, 62 pre-existing warnings, 0 errors",
+   "log": "w67-confirmation/logs/cargo_build_release.log"
+  },
+  "cargo_tests": {
+   "token_view": {
+    "command": "cargo test --release --offline --locked --manifest-path xsa/Cargo.toml token_view",
+    "passed": 6,
+    "failed": 0,
+    "log": "w67-confirmation/logs/cargo_test_token_view.log"
+   },
+   "tier1": {
+    "command": "cargo test --release --offline --locked --manifest-path xsa/Cargo.toml tier1::tests",
+    "passed": 7,
+    "failed": 0,
+    "log": "w67-confirmation/logs/cargo_test_tier1.log"
+   }
+  },
+  "integration_tests": {
+   "token_view": {
+    "command": "python3 xsa/tests/token_view.py xsa/target/release/xsa",
+    "result": "PASS",
+    "log": "w67-confirmation/logs/token_view_test.log",
+    "script_sha256": "67c812d1eb4f735320d386d5a86bd340706244d959d5b663c981c1915ce67e44"
+   },
+   "tier1_sidecar": {
+    "command": "python3 xsa/tests/tier1_sidecar.py xsa/target/release/xsa",
+    "result": "PASS",
+    "log": "w67-confirmation/logs/tier1_sidecar_test.log",
+    "script_sha256": "62c7f0c74714298e9b3574e10dd3082e795d6b78303968a4e81faf885d7d5ea1"
+   }
+  },
+  "parity_gate": {
+   "command": "python3 gates/token_view_parity.py xsa/target/release/xsa --out gates/receipts/architecture-b/w67-confirmation/parity --stage all",
+   "result": "PASS",
+   "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0",
+   "script_sha256": "ebcb74f88f782dcc360ad2f4c3e2c0bd3d9630fe8607c3f75801b5b74110dc4c",
+   "load_record": [
+    "LOAD_BEFORE  21:11:09 up 90 days,  1:17, 31 users,  load average: 9.75, 7.86, 7.35",
+    "BINARY_SHA256 7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76",
+    "HEAD 0f7ce42a43b51778d3f0da30c30c8c9c394ca60e",
+    "A3 parity: all_match=True patterns=20 refusals=5/5",
+    "A10 parity: all_match=True patterns=81 refusals=3/3",
+    "gate PASS",
+    "",
+    "real\t1m6.703s",
+    "user\t0m38.203s",
+    "sys\t0m27.598s"
+   ],
+   "a3": {
+    "all_match": true,
+    "patterns": 20,
+    "refusals_passed": 5,
+    "refusals_total": 5,
+    "refusal_labels": [
+     {
+      "label": "a3_invalid_pattern_sep_token",
+      "passed": true
+     },
+     {
+      "label": "a3_invalid_pattern_empty",
+      "passed": true
+     },
+     {
+      "label": "a3_invalid_pattern_out_of_vocab",
+      "passed": true
+     },
+     {
+      "label": "a3_stale_container_sha",
+      "passed": true
+     },
+     {
+      "label": "a3_manifest_wrong_container",
+      "passed": true
+     }
+    ],
+    "errors": [],
+    "cost": {
+     "wall_sec": 0.719980001449585,
+     "latency_cold_us": {
+      "n": 20,
+      "mean": 28442.85,
+      "median": 78.5,
+      "p95": 154333.0,
+      "max": 318279.0
+     },
+     "latency_warm_us": {
+      "n": 20,
+      "mean": 28442.85,
+      "median": 78.5,
+      "p95": 154333.0,
+      "max": 318279.0
+     },
+     "byte_interval_width_sum": 4533,
+     "byte_interval_width_max": 2208,
+     "lf_steps_sum": 794363,
+     "fanout_max_histogram_size": 210,
+     "journal_open": {
+      "container": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+      "format": "sxi2-v10",
+      "version": "10",
+      "n": "3956452",
+      "runs": "1529303",
+      "members": "m1,m4,m5,m7,m10,m11,m12,m13,m15,m20",
+      "tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+      "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+      "vocab_size": "100278",
+      "sidecar_validation_ms": "18.8",
+      "vocab_load_ms": "102.2",
+      "index_build_ms": "16.9",
+      "startup_ms": "138.0"
+     },
+     "journal_stats": {
+      "patterns": "20",
+      "repeat": "1",
+      "query_total_ms": "568.86",
+      "rss_start_kb": "5184",
+      "max_rss_kb": "57768",
+      "rss_end_kb": "57768",
+      "open_fds": "5"
+     },
+     "threads": 1,
+     "baseline_reference": {
+      "frozen_tier2_report_a3_latency": {
+       "iterations": 200,
+       "max_ms": 14.753174036741257,
+       "mean_ms": 1.2114480836316943,
+       "median_ms": 0.669325701892376,
+       "p95_ms": 9.120898088440299,
+       "rss_delta_mb": 0.0,
+       "rss_end_bytes": 218624000,
+       "rss_start_bytes": 218624000
+      },
+      "frozen_tier2_report_a3_lazy_load_sec": 0.0003
+     }
+    }
+   },
+   "a10": {
+    "all_match": true,
+    "patterns": 81,
+    "refusals_passed": 3,
+    "refusals_total": 3,
+    "refusal_labels": [
+     {
+      "label": "a10_wrong_policy_refused",
+      "passed": true
+     },
+     {
+      "label": "a10_missing_meta_refused",
+      "passed": true
+     },
+     {
+      "label": "a10_invalid_pattern_sep_token",
+      "passed": true
+     }
+    ],
+    "errors": [],
+    "cost": {
+     "wall_sec": 65.81961464881897,
+     "latency_cold_us": {
+      "n": 81,
+      "mean": 652475.7530864198,
+      "median": 2243.0,
+      "p95": 4329782.0,
+      "max": 10526410.0
+     },
+     "latency_warm_us": {
+      "n": 81,
+      "mean": 652475.7530864198,
+      "median": 2243.0,
+      "p95": 4329782.0,
+      "max": 10526410.0
+     },
+     "byte_interval_width_sum": 2081,
+     "byte_interval_width_max": 616,
+     "lf_steps_sum": 3215961,
+     "fanout_max_histogram_size": 49,
+     "journal_open": {
+      "container": "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+      "format": "sxi2-v10",
+      "version": "10",
+      "n": "10000000001",
+      "runs": "3474883891",
+      "members": "m1,m4,m5,m7,m10,m11,m12,m13,m15,m20",
+      "tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+      "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+      "vocab_size": "100278",
+      "sidecar_validation_ms": "12775.3",
+      "vocab_load_ms": "106.2",
+      "index_build_ms": "35.5",
+      "startup_ms": "12917.0"
+     },
+     "journal_stats": {
+      "patterns": "81",
+      "repeat": "1",
+      "query_total_ms": "52850.54",
+      "rss_start_kb": "5092",
+      "max_rss_kb": "471504",
+      "rss_end_kb": "450248",
+      "open_fds": "5"
+     },
+     "threads": 1,
+     "baseline_reference": {
+      "frozen_tier2_report_a10_latency": {
+       "cold_query_ms_by_pattern": {
+        "[100273, 100272, 100271, 100270, 100269]": 0.31,
+        "[100277, 100276, 100275, 100274]": 0.318,
+        "[1038, 19017, 2041, 555, 1708]": 3.063,
+        "[11424, 35683, 12488, 220]": 2.601,
+        "[1199, 8, 443]": 1.732,
+        "[12, 8201, 39, 13]": 2.941,
+        "[19249, 1924, 369]": 5.027,
+        "[198, 34, 3895, 13]": 1.975,
+        "[20, 705, 13673, 7061]": 2.212,
+        "[2181, 374, 2884, 11, 323]": 2.432,
+        "[2181, 374, 2884, 11]": 2.587,
+        "[2181, 374, 2884]": 4.115,
+        "[220, 3113, 22627, 280, 633]": 3.35,
+        "[220, 3113, 22627]": 3.794,
+        "[322, 24268, 9, 8729, 23]": 2.634,
+        "[322, 24268, 9, 8729]": 2.271,
+        "[322, 24268, 9]": 2.162,
+        "[369, 22923, 7106, 5820, 304]": 2.844,
+        "[369, 22923, 7106, 5820]": 2.501,
+        "[369, 22923, 7106]": 2.327,
+        "[38658, 2147, 11010, 14344, 1198]": 7.364,
+        "[387, 4245, 311, 420, 17383]": 2.925,
+        "[39, 8869, 71, 6491, 25545]": 2.675,
+        "[40, 2751, 264, 15508, 709]": 2.084,
+        "[40, 2751, 264, 15508]": 2.171,
+        "[4070, 3596, 1047, 0]": 2.629,
+        "[45035, 84474, 69911, 3695]": 2.345,
+        "[48, 1473, 12243, 37684, 8572]": 2.558,
+        "[48, 1473, 12243, 37684]": 5.366,
+        "[48, 1473, 16834, 264, 28905]": 2.63,
+        "[48, 1473, 4808, 688, 10500]": 2.607,
+        "[555, 51965, 1611]": 2.062,
+        "[5907, 1665, 39094, 534]": 2.531,
+        "[5910, 24801, 11]": 2.508,
+        "[791, 24717, 315, 279]": 3.31,
+        "[905, 11, 430, 374]": 2.689,
+        "[906, 527, 2736]": 3.004,
+        "[9135, 14963, 1408, 3247, 11424]": 2.314,
+        "[9135, 14963, 1408, 3247]": 1.993,
+        "[9135, 14963, 1408]": 1.905,
+        "[99995, 99994, 99993, 99992, 99991]": 0.903,
+        "[99999, 99998, 99997, 99996]": 0.943
+       },
+       "iterations": 200,
+       "max_ms": 7.557428441941738,
+       "mean_ms": 2.3303280118852854,
+       "median_ms": 2.2814632393419743,
+       "p95_ms": 4.378240974619981,
+       "rss_delta_mb": 0.0,
+       "rss_end_bytes": 221941760,
+       "rss_start_bytes": 221941760
+      },
+      "frozen_tier2_report_a10_lazy_load_sec": 0.0005
+     }
+    }
+   },
+   "no_mutation": {
+    "checked_paths": 22,
+    "changed_paths": [],
+    "passed": true
+   },
+   "result_schema": "sxgc-arch-b-token-view-parity-v1",
+   "result_files": {
+    "a3": {
+     "path": "gates/receipts/architecture-b/w67-confirmation/parity/a3_parity_result.json",
+     "sha256": "616e38e752231c43416753875cafc5541551d017484d4246c1af53cf71545420"
+    },
+    "a10": {
+     "path": "gates/receipts/architecture-b/w67-confirmation/parity/a10_parity_result.json",
+     "sha256": "547d2bbbaa2bd389b82432d9cb961703fa9764dc93d357caef34d8dcc331dc1f"
+    },
+    "summary": {
+     "path": "gates/receipts/architecture-b/w67-confirmation/parity/gate_summary.json",
+     "sha256": "decd60a5b40123a5a4926fc0b6ad4b05b04cbb9e9340bc29861b942b919c4eb9"
+    }
+   }
+  },
+  "token_field_experiment": {
+   "command": "python3 gates/w67_token_field_experiment.py xsa/target/release/xsa",
+   "result": "PASS",
+   "script": "gates/w67_token_field_experiment.py",
+   "script_sha256": "f241bf0c41ca074067cf40f70c10b2bf5f05fdf3fb9163c243341823ae965220",
+   "result_path": "gates/receipts/architecture-b/w67-confirmation/token_field_experiment/experiment_result.json",
+   "result_sha256": "e2818b3275660c54bcb85eef0aa3d9ab955301c599c28c403f3337772fd29106",
+   "xsa_binary_sha256": "7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76",
+   "loadavg_before": "8.08 8.09 7.54 2/6187 1370474",
+   "loadavg_after": "7.56 7.94 7.51 1/6181 1371093",
+   "a3": {
+    "stage": "a3",
+    "all_match": true,
+    "patterns": 12,
+    "errors": [],
+    "patterns_file": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a3.jsonl",
+    "patterns_file_sha256": "b930cfd6b4897ee06ebcc6596181fa0ae7603dede9eb281dc86bb5d354f1c13b",
+    "command": [
+     "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+     "token-view",
+     "--container",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+     "--tokenizer-sidecar",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+     "--patterns",
+     "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a3.jsonl",
+     "--patterns-format",
+     "jsonl",
+     "--op",
+     "next-token",
+     "--exact-budget",
+     "10000",
+     "-j",
+     "1"
+    ],
+    "cost": {
+     "patterns": 12,
+     "repeat": 1,
+     "wall_sec": 0.48154783248901367,
+     "startup_ms": 136.2,
+     "sidecar_validation_ms": 17.5,
+     "vocab_load_ms": 101.5,
+     "index_build_ms": 17.3,
+     "query_total_ms": 332.92,
+     "max_rss_kb": 56764,
+     "open_fds": 5,
+     "latency_cold_us": {
+      "n": 12,
+      "mean": 27743.25,
+      "median": 174.0,
+      "p95": 5086.0,
+      "max": 323485.0
+     },
+     "latency_warm_us": {
+      "n": 12,
+      "mean": 27743.25,
+      "median": 174.0,
+      "max": 323485.0
+     },
+     "byte_interval_width_sum": 2228,
+     "byte_interval_width_max": 2208,
+     "lf_steps_sum": 454580,
+     "histogram_size_max": 7,
+     "by_depth": {
+      "1": {
+       "n": 2,
+       "statuses": [
+        "OFF_CORPUS",
+        "OFF_CORPUS"
+       ],
+       "width_sum": 2208,
+       "width_max": 2208,
+       "lf_steps_sum": 452299,
+       "cold_us": [
+        38,
+        323485
+       ],
+       "warm_us": [
+        38,
+        323485
+       ],
+       "histogram_sizes": [
+        0,
+        0
+       ]
+      },
+      "3": {
+       "n": 4,
+       "statuses": [
+        "FORCED",
+        "FORK",
+        "FORCED",
+        "FORK"
+       ],
+       "width_sum": 16,
+       "width_max": 8,
+       "lf_steps_sum": 1922,
+       "cold_us": [
+        1027,
+        5086,
+        536,
+        2238
+       ],
+       "warm_us": [
+        1027,
+        5086,
+        536,
+        2238
+       ],
+       "histogram_sizes": [
+        1,
+        4,
+        1,
+        7
+       ]
+      },
+      "4": {
+       "n": 2,
+       "statuses": [
+        "FORCED",
+        "OFF_CORPUS"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 107,
+       "cold_us": [
+        97,
+        5
+       ],
+       "warm_us": [
+        97,
+        5
+       ],
+       "histogram_sizes": [
+        1,
+        0
+       ]
+      },
+      "5": {
+       "n": 4,
+       "statuses": [
+        "FORCED",
+        "FORCED",
+        "FORCED",
+        "OFF_CORPUS"
+       ],
+       "width_sum": 3,
+       "width_max": 1,
+       "lf_steps_sum": 252,
+       "cold_us": [
+        109,
+        123,
+        174,
+        1
+       ],
+       "warm_us": [
+        109,
+        123,
+        174,
+        1
+       ],
+       "histogram_sizes": [
+        1,
+        1,
+        1,
+        0
+       ]
+      }
+     }
+    },
+    "batch_semantics": {
+     "token_view_open_lines": 1,
+     "token_view_stats_lines": 1,
+     "startup_validation_once_per_batch": true,
+     "one_object_per_input": true,
+     "deterministic_answer_across_runs": true,
+     "pattern_id_is_input_index": true,
+     "pattern_preserved": true,
+     "term_absent_all": true,
+     "sep_accounted_all": true,
+     "full_histogram_schema_all": true
+    },
+    "byte_span_demo": {
+     "command": [
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+      "token-view",
+      "--container",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+      "--tokenizer-sidecar",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+      "--patterns",
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_span_demo.jsonl",
+      "--patterns-format",
+      "jsonl",
+      "--op",
+      "query"
+     ],
+     "returncode": 0,
+     "record": {
+      "type": "token_view",
+      "op": "query",
+      "pattern_id": 0,
+      "pattern": [
+       2,
+       362,
+       26038
+      ],
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "vocab_size": 100278,
+      "byte_interval_width": 1,
+      "byte_spelling_len": 10,
+      "rows_located": 1,
+      "lf_steps": 107,
+      "max_lf_steps": 107,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 4,
+      "sidecar_token_reads": 4,
+      "query_us_cold": 1164,
+      "query_us_warm": 1164,
+      "occurrences": [
+       {
+        "pos": 1853,
+        "end": 1863,
+        "doc_id": 1,
+        "token_global_index": 342,
+        "token_index_local": 0,
+        "next_symbol": 5603,
+        "end_is_doc_end": false
+       }
+      ],
+      "taken": 1,
+      "truncated": false
+     }
+    },
+    "exact_budget_refusal": {
+     "command": [
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+      "token-view",
+      "--container",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+      "--tokenizer-sidecar",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+      "--patterns",
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_framing_probe_jsonl.jsonl",
+      "--patterns-format",
+      "jsonl",
+      "--op",
+      "next-token",
+      "--exact-budget",
+      "10"
+     ],
+     "returncode": 1,
+     "passed": true,
+     "stdout_len": 0,
+     "stderr_tail": "2dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=20.5 vocab_load_ms=107.0 index_build_ms=17.3 startup_ms=144.7\nxsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED byte_interval_width=2208 exact_budget=10 (raise --exact-budget; exact path never silently samples)\n"
+    },
+    "comparisons": [
+     {
+      "pattern_id": 0,
+      "depth": 1,
+      "pattern": [
+       100257
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "OFF_CORPUS",
+      "raw_support": 0,
+      "content_support": 0,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 13,
+      "byte_interval_width": 0,
+      "rows_located": 0,
+      "lf_steps": 0,
+      "max_lf_steps": 0,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 0,
+      "sidecar_token_reads": 0,
+      "query_us_cold": 38,
+      "query_us_warm": 38,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 0,
+       "boundary_count": 0,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 1,
+      "depth": 3,
+      "pattern": [
+       2,
+       362,
+       26038
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 10,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 107,
+      "max_lf_steps": 107,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 4,
+      "sidecar_token_reads": 4,
+      "query_us_cold": 1027,
+      "query_us_warm": 1027,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        5603,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 2,
+      "depth": 3,
+      "pattern": [
+       2,
+       2672,
+       1413
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORK",
+      "raw_support": 6,
+      "content_support": 6,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 12,
+      "byte_interval_width": 6,
+      "rows_located": 6,
+      "lf_steps": 1055,
+      "max_lf_steps": 432,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 24,
+      "sidecar_token_reads": 24,
+      "query_us_cold": 5086,
+      "query_us_warm": 5086,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 6,
+       "raw_support": 6,
+       "boundary_count": 0,
+       "support": 4,
+       "total": 6,
+       "max_count": 3,
+       "top1_count": 3,
+       "top_tokens": [
+        15592,
+        3791,
+        17747,
+        77349
+       ],
+       "top_counts": [
+        3,
+        1,
+        1,
+        1
+       ],
+       "entropy_bits": 1.7924812503605778,
+       "singleton_count": 3,
+       "simpson": 0.33333333333333337,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 3,
+      "depth": 3,
+      "pattern": [
+       2,
+       3277,
+       3021
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 11,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 93,
+      "max_lf_steps": 93,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 4,
+      "sidecar_token_reads": 4,
+      "query_us_cold": 536,
+      "query_us_warm": 536,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        9221,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 4,
+      "depth": 3,
+      "pattern": [
+       1884,
+       315,
+       279
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORK",
+      "raw_support": 7,
+      "content_support": 7,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 13,
+      "byte_interval_width": 8,
+      "rows_located": 8,
+      "lf_steps": 667,
+      "max_lf_steps": 231,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 1,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 29,
+      "sidecar_token_reads": 31,
+      "query_us_cold": 2238,
+      "query_us_warm": 2238,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 7,
+       "raw_support": 7,
+       "boundary_count": 0,
+       "support": 7,
+       "total": 7,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        312,
+        3160,
+        4113,
+        12593
+       ],
+       "top_counts": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "entropy_bits": 2.807354922057604,
+       "singleton_count": 7,
+       "simpson": 0.14285714285714285,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 5,
+      "depth": 4,
+      "pattern": [
+       2,
+       362,
+       26038,
+       5603
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 19,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 107,
+      "max_lf_steps": 107,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 5,
+      "sidecar_token_reads": 5,
+      "query_us_cold": 97,
+      "query_us_warm": 97,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        311,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 6,
+      "depth": 4,
+      "pattern": [
+       99999,
+       99998,
+       99997,
+       99996
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "OFF_CORPUS",
+      "raw_support": 0,
+      "content_support": 0,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 25,
+      "byte_interval_width": 0,
+      "rows_located": 0,
+      "lf_steps": 0,
+      "max_lf_steps": 0,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 0,
+      "sidecar_token_reads": 0,
+      "query_us_cold": 5,
+      "query_us_warm": 5,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 0,
+       "boundary_count": 0,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 7,
+      "depth": 5,
+      "pattern": [
+       2,
+       362,
+       26038,
+       5603,
+       311
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 22,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 107,
+      "max_lf_steps": 107,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 6,
+      "sidecar_token_reads": 6,
+      "query_us_cold": 109,
+      "query_us_warm": 109,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        279,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 8,
+      "depth": 5,
+      "pattern": [
+       2,
+       2672,
+       1413,
+       15592,
+       304
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 18,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 93,
+      "max_lf_steps": 93,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 6,
+      "sidecar_token_reads": 6,
+      "query_us_cold": 123,
+      "query_us_warm": 123,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        7127,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 9,
+      "depth": 5,
+      "pattern": [
+       2,
+       3639,
+       12838,
+       264,
+       5008
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 1,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 19,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 52,
+      "max_lf_steps": 52,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 6,
+      "sidecar_token_reads": 6,
+      "query_us_cold": 174,
+      "query_us_warm": 174,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 1,
+       "raw_support": 1,
+       "boundary_count": 0,
+       "support": 1,
+       "total": 1,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        15281,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 1,
+       "simpson": 1.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 10,
+      "depth": 5,
+      "pattern": [
+       100273,
+       100272,
+       100271,
+       100270,
+       100269
+      ],
+      "expected_source": "tier2_query_eval_report.a3.sample_results",
+      "status": "OFF_CORPUS",
+      "raw_support": 0,
+      "content_support": 0,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 70,
+      "byte_interval_width": 0,
+      "rows_located": 0,
+      "lf_steps": 0,
+      "max_lf_steps": 0,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 0,
+      "sidecar_token_reads": 0,
+      "query_us_cold": 1,
+      "query_us_warm": 1,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 0,
+       "boundary_count": 0,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 11,
+      "depth": 1,
+      "pattern": [
+       218
+      ],
+      "expected_source": "a3_framing_probe_v1.json (frozen oracle)",
+      "status": "OFF_CORPUS",
+      "raw_support": 0,
+      "content_support": 0,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 1,
+      "byte_interval_width": 2208,
+      "rows_located": 2208,
+      "lf_steps": 452299,
+      "max_lf_steps": 5418,
+      "rejected_start": 2208,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 0,
+      "sidecar_token_reads": 0,
+      "query_us_cold": 323485,
+      "query_us_warm": 323485,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 0,
+       "boundary_count": 0,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 0.0
+      }
+     }
+    ]
+   },
+   "a10_depth16": {
+    "stage": "a10_depth16",
+    "all_match": true,
+    "patterns": 20,
+    "errors": [],
+    "patterns_file": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a10_depth16.jsonl",
+    "patterns_file_sha256": "e9ba47f42a0cf058d702eb4f32c6362afd0223822a9288d2a12eed1e183ef3b2",
+    "command": [
+     "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+     "token-view",
+     "--container",
+     "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+     "--tokenizer-sidecar",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+     "--patterns",
+     "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/patterns_a10_depth16.jsonl",
+     "--patterns-format",
+     "jsonl",
+     "--op",
+     "next-token",
+     "--exact-budget",
+     "20000",
+     "-j",
+     "1",
+     "--repeat",
+     "2"
+    ],
+    "cost": {
+     "patterns": 20,
+     "repeat": 2,
+     "wall_sec": 12.022767543792725,
+     "startup_ms": 10387.6,
+     "sidecar_validation_ms": 10244.3,
+     "vocab_load_ms": 112.2,
+     "index_build_ms": 31.0,
+     "query_total_ms": 798.74,
+     "max_rss_kb": 473844,
+     "open_fds": 5,
+     "latency_cold_us": {
+      "n": 20,
+      "mean": 39936.85,
+      "median": 85.0,
+      "p95": 243662.0,
+      "max": 445800.0
+     },
+     "latency_warm_us": {
+      "n": 20,
+      "mean": 39314.25,
+      "median": 80.0,
+      "max": 432534.0
+     },
+     "byte_interval_width_sum": 327,
+     "byte_interval_width_max": 208,
+     "lf_steps_sum": 165164,
+     "histogram_size_max": 8,
+     "by_depth": {
+      "1": {
+       "n": 1,
+       "statuses": [
+        "FORK"
+       ],
+       "width_sum": 17,
+       "width_max": 17,
+       "lf_steps_sum": 6932,
+       "cold_us": [
+        53879
+       ],
+       "warm_us": [
+        56718
+       ],
+       "histogram_sizes": [
+        3
+       ]
+      },
+      "2": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 39,
+       "cold_us": [
+        1012
+       ],
+       "warm_us": [
+        781
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "3": {
+       "n": 2,
+       "statuses": [
+        "FORCED",
+        "FORK"
+       ],
+       "width_sum": 209,
+       "width_max": 208,
+       "lf_steps_sum": 50838,
+       "cold_us": [
+        56,
+        445800
+       ],
+       "warm_us": [
+        33,
+        432534
+       ],
+       "histogram_sizes": [
+        1,
+        7
+       ]
+      },
+      "4": {
+       "n": 3,
+       "statuses": [
+        "FORCED",
+        "FORK",
+        "FORCED"
+       ],
+       "width_sum": 88,
+       "width_max": 74,
+       "lf_steps_sum": 107119,
+       "cold_us": [
+        496,
+        52221,
+        243662
+       ],
+       "warm_us": [
+        487,
+        49956,
+        244324
+       ],
+       "histogram_sizes": [
+        1,
+        8,
+        1
+       ]
+      },
+      "5": {
+       "n": 2,
+       "statuses": [
+        "FORCED",
+        "OFF_CORPUS"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 8,
+       "cold_us": [
+        44,
+        158
+       ],
+       "warm_us": [
+        19,
+        132
+       ],
+       "histogram_sizes": [
+        1,
+        0
+       ]
+      },
+      "6": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 3,
+       "cold_us": [
+        49
+       ],
+       "warm_us": [
+        18
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "7": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 1,
+       "cold_us": [
+        48
+       ],
+       "warm_us": [
+        18
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "8": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 37,
+       "cold_us": [
+        753
+       ],
+       "warm_us": [
+        741
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "9": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 34,
+       "cold_us": [
+        85
+       ],
+       "warm_us": [
+        66
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "10": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 33,
+       "cold_us": [
+        76
+       ],
+       "warm_us": [
+        64
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "11": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 31,
+       "cold_us": [
+        45
+       ],
+       "warm_us": [
+        72
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "12": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 29,
+       "cold_us": [
+        59
+       ],
+       "warm_us": [
+        42
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "13": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 22,
+       "cold_us": [
+        61
+       ],
+       "warm_us": [
+        44
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "14": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 16,
+       "cold_us": [
+        72
+       ],
+       "warm_us": [
+        91
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "15": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 13,
+       "cold_us": [
+        94
+       ],
+       "warm_us": [
+        65
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      },
+      "16": {
+       "n": 1,
+       "statuses": [
+        "FORCED"
+       ],
+       "width_sum": 1,
+       "width_max": 1,
+       "lf_steps_sum": 9,
+       "cold_us": [
+        67
+       ],
+       "warm_us": [
+        80
+       ],
+       "histogram_sizes": [
+        1
+       ]
+      }
+     }
+    },
+    "batch_semantics": {
+     "token_view_open_lines": 1,
+     "token_view_stats_lines": 1,
+     "startup_validation_once_per_batch": true,
+     "one_object_per_input": true,
+     "deterministic_answer_repeat2": true,
+     "pattern_id_is_input_index": true,
+     "pattern_preserved": true,
+     "term_absent_all": true,
+     "sep_accounted_all": true,
+     "full_histogram_schema_all": true
+    },
+    "byte_span_demo": {
+     "command": [
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+      "token-view",
+      "--container",
+      "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+      "--tokenizer-sidecar",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+      "--patterns",
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_span_demo.jsonl",
+      "--patterns-format",
+      "jsonl",
+      "--op",
+      "query"
+     ],
+     "returncode": 0,
+     "record": {
+      "type": "token_view",
+      "op": "query",
+      "pattern_id": 0,
+      "pattern": [
+       60,
+       30058
+      ],
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "vocab_size": 100278,
+      "byte_interval_width": 1,
+      "byte_spelling_len": 9,
+      "rows_located": 1,
+      "lf_steps": 39,
+      "max_lf_steps": 39,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 2,
+      "sidecar_token_reads": 2,
+      "query_us_cold": 1296,
+      "query_us_warm": 1296,
+      "occurrences": [
+       {
+        "pos": 605685108,
+        "end": 605685117,
+        "doc_id": 100411,
+        "token_global_index": 147498896,
+        "token_index_local": 85,
+        "next_symbol": 100278,
+        "end_is_doc_end": true
+       }
+      ],
+      "taken": 1,
+      "truncated": false
+     }
+    },
+    "exact_budget_refusal": {
+     "command": [
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+      "token-view",
+      "--container",
+      "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+      "--tokenizer-sidecar",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+      "--patterns",
+      "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_budget_demo.jsonl",
+      "--patterns-format",
+      "jsonl",
+      "--op",
+      "next-token",
+      "--exact-budget",
+      "10"
+     ],
+     "returncode": 1,
+     "passed": true,
+     "stdout_len": 0,
+     "stderr_tail": "c9fd7333366fc330c1fea3f726534 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=11080.9 vocab_load_ms=104.9 index_build_ms=30.6 startup_ms=11216.4\nxsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED byte_interval_width=17 exact_budget=10 (raise --exact-budget; exact path never silently samples)\n"
+    },
+    "comparisons": [
+     {
+      "pattern_id": 0,
+      "depth": 1,
+      "pattern": [
+       84057
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORK",
+      "raw_support": 17,
+      "content_support": 17,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 23,
+      "byte_interval_width": 17,
+      "rows_located": 17,
+      "lf_steps": 6932,
+      "max_lf_steps": 2445,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 34,
+      "sidecar_token_reads": 34,
+      "query_us_cold": 53879,
+      "query_us_warm": 56718,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 17,
+       "raw_support": 17,
+       "boundary_count": 0,
+       "support": 3,
+       "total": 17,
+       "max_count": 15,
+       "top1_count": 15,
+       "top_tokens": [
+        1021,
+        15044,
+        83546,
+        -1
+       ],
+       "top_counts": [
+        15,
+        1,
+        1,
+        0
+       ],
+       "entropy_bits": 0.6402064333604701,
+       "singleton_count": 2,
+       "simpson": 0.7854671280276817,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 1,
+      "depth": 2,
+      "pattern": [
+       60,
+       30058
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 9,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 39,
+      "max_lf_steps": 39,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 2,
+      "sidecar_token_reads": 2,
+      "query_us_cold": 1012,
+      "query_us_warm": 781,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 2,
+      "depth": 3,
+      "pattern": [
+       15,
+       60,
+       30058
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 10,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 38,
+      "max_lf_steps": 38,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 3,
+      "sidecar_token_reads": 3,
+      "query_us_cold": 56,
+      "query_us_warm": 33,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 3,
+      "depth": 4,
+      "pattern": [
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 11,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 9,
+      "max_lf_steps": 9,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 4,
+      "sidecar_token_reads": 4,
+      "query_us_cold": 496,
+      "query_us_warm": 487,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 4,
+      "depth": 5,
+      "pattern": [
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 12,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 8,
+      "max_lf_steps": 8,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 5,
+      "sidecar_token_reads": 5,
+      "query_us_cold": 44,
+      "query_us_warm": 19,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 5,
+      "depth": 6,
+      "pattern": [
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 17,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 3,
+      "max_lf_steps": 3,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 6,
+      "sidecar_token_reads": 6,
+      "query_us_cold": 49,
+      "query_us_warm": 18,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 6,
+      "depth": 7,
+      "pattern": [
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 19,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 1,
+      "max_lf_steps": 1,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 7,
+      "sidecar_token_reads": 7,
+      "query_us_cold": 48,
+      "query_us_warm": 18,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 7,
+      "depth": 8,
+      "pattern": [
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 21,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 37,
+      "max_lf_steps": 37,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 8,
+      "sidecar_token_reads": 8,
+      "query_us_cold": 753,
+      "query_us_warm": 741,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 8,
+      "depth": 9,
+      "pattern": [
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 24,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 34,
+      "max_lf_steps": 34,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 9,
+      "sidecar_token_reads": 9,
+      "query_us_cold": 85,
+      "query_us_warm": 66,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 9,
+      "depth": 10,
+      "pattern": [
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 25,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 33,
+      "max_lf_steps": 33,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 10,
+      "sidecar_token_reads": 10,
+      "query_us_cold": 76,
+      "query_us_warm": 64,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 10,
+      "depth": 11,
+      "pattern": [
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 27,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 31,
+      "max_lf_steps": 31,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 11,
+      "sidecar_token_reads": 11,
+      "query_us_cold": 45,
+      "query_us_warm": 72,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 11,
+      "depth": 12,
+      "pattern": [
+       482,
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 29,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 29,
+      "max_lf_steps": 29,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 12,
+      "sidecar_token_reads": 12,
+      "query_us_cold": 59,
+      "query_us_warm": 42,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 12,
+      "depth": 13,
+      "pattern": [
+       5044,
+       482,
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 36,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 22,
+      "max_lf_steps": 22,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 13,
+      "sidecar_token_reads": 13,
+      "query_us_cold": 61,
+      "query_us_warm": 44,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 13,
+      "depth": 14,
+      "pattern": [
+       2875,
+       5044,
+       482,
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 42,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 16,
+      "max_lf_steps": 16,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 14,
+      "sidecar_token_reads": 14,
+      "query_us_cold": 72,
+      "query_us_warm": 91,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 14,
+      "depth": 15,
+      "pattern": [
+       856,
+       2875,
+       5044,
+       482,
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 45,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 13,
+      "max_lf_steps": 13,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 15,
+      "sidecar_token_reads": 15,
+      "query_us_cold": 94,
+      "query_us_warm": 65,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 15,
+      "depth": 16,
+      "pattern": [
+       323,
+       856,
+       2875,
+       5044,
+       482,
+       40411,
+       0,
+       1384,
+       288,
+       372,
+       1847,
+       11,
+       3021,
+       1880,
+       366,
+       18
+      ],
+      "expected_source": "a10_depth_sample_v1.json (frozen oracle)",
+      "status": "FORCED",
+      "raw_support": 1,
+      "content_support": 0,
+      "sep_count": 1,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 49,
+      "byte_interval_width": 1,
+      "rows_located": 1,
+      "lf_steps": 9,
+      "max_lf_steps": 9,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 16,
+      "sidecar_token_reads": 16,
+      "query_us_cold": 67,
+      "query_us_warm": 80,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 1,
+       "boundary_count": 1,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 16,
+      "depth": 3,
+      "pattern": [
+       220,
+       3113,
+       22627
+      ],
+      "expected_source": "canonical_oracle_vectors_v1.json",
+      "status": "FORK",
+      "raw_support": 51,
+      "content_support": 51,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 14,
+      "byte_interval_width": 208,
+      "rows_located": 208,
+      "lf_steps": 50800,
+      "max_lf_steps": 2201,
+      "rejected_start": 157,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 204,
+      "sidecar_token_reads": 204,
+      "query_us_cold": 445800,
+      "query_us_warm": 432534,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 51,
+       "raw_support": 51,
+       "boundary_count": 0,
+       "support": 7,
+       "total": 51,
+       "max_count": 21,
+       "top1_count": 21,
+       "top_tokens": [
+        280,
+        464,
+        758,
+        11
+       ],
+       "top_counts": [
+        21,
+        20,
+        6,
+        1
+       ],
+       "entropy_bits": 1.864837052159179,
+       "singleton_count": 4,
+       "simpson": 0.338715878508266,
+       "boundary_fraction": 0.0
+      }
+     },
+     {
+      "pattern_id": 17,
+      "depth": 4,
+      "pattern": [
+       12,
+       8201,
+       39,
+       13
+      ],
+      "expected_source": "canonical_oracle_vectors_v1.json",
+      "status": "FORK",
+      "raw_support": 9,
+      "content_support": 7,
+      "sep_count": 2,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 5,
+      "byte_interval_width": 13,
+      "rows_located": 13,
+      "lf_steps": 2783,
+      "max_lf_steps": 705,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 4,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 47,
+      "sidecar_token_reads": 59,
+      "query_us_cold": 52221,
+      "query_us_warm": 49956,
+      "archive_token_field_summary": {
+       "present": 1,
+       "content_support": 7,
+       "raw_support": 9,
+       "boundary_count": 2,
+       "support": 7,
+       "total": 7,
+       "max_count": 1,
+       "top1_count": 1,
+       "top_tokens": [
+        578,
+        2684,
+        4314,
+        5659
+       ],
+       "top_counts": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "entropy_bits": 2.807354922057604,
+       "singleton_count": 7,
+       "simpson": 0.14285714285714285,
+       "boundary_fraction": 0.2222222222222222
+      }
+     },
+     {
+      "pattern_id": 18,
+      "depth": 4,
+      "pattern": [
+       5907,
+       1665,
+       39094,
+       534
+      ],
+      "expected_source": "canonical_oracle_vectors_v1.json",
+      "status": "FORCED",
+      "raw_support": 74,
+      "content_support": 0,
+      "sep_count": 74,
+      "sep_explicit": true,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 22,
+      "byte_interval_width": 74,
+      "rows_located": 74,
+      "lf_steps": 104327,
+      "max_lf_steps": 21249,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 296,
+      "sidecar_token_reads": 296,
+      "query_us_cold": 243662,
+      "query_us_warm": 244324,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 74,
+       "boundary_count": 74,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 1.0
+      }
+     },
+     {
+      "pattern_id": 19,
+      "depth": 5,
+      "pattern": [
+       100273,
+       100272,
+       100271,
+       100270,
+       100269
+      ],
+      "expected_source": "canonical_oracle_vectors_v1.json",
+      "status": "OFF_CORPUS",
+      "raw_support": 0,
+      "content_support": 0,
+      "sep_count": 0,
+      "sep_explicit": false,
+      "term_absent": true,
+      "accounting_ok": true,
+      "schema_ok": true,
+      "oracle_match": true,
+      "byte_spelling_len": 70,
+      "byte_interval_width": 0,
+      "rows_located": 0,
+      "lf_steps": 0,
+      "max_lf_steps": 0,
+      "rejected_start": 0,
+      "rejected_end": 0,
+      "rejected_token_mismatch": 0,
+      "rejected_cross_doc": 0,
+      "rejected_out_of_range": 0,
+      "sidecar_rank_calls": 0,
+      "sidecar_token_reads": 0,
+      "query_us_cold": 158,
+      "query_us_warm": 132,
+      "archive_token_field_summary": {
+       "present": 0,
+       "content_support": 0,
+       "raw_support": 0,
+       "boundary_count": 0,
+       "support": 0,
+       "total": 0,
+       "max_count": 0,
+       "top1_count": 0,
+       "top_tokens": [
+        -1,
+        -1,
+        -1,
+        -1
+       ],
+       "top_counts": [
+        0,
+        0,
+        0,
+        0
+       ],
+       "entropy_bits": 0.0,
+       "singleton_count": 0,
+       "simpson": 0.0,
+       "boundary_fraction": 0.0
+      }
+     }
+    ]
+   },
+   "pipeline": "tokenizer-sidecar-driven token context (token IDs only) -> bound tokenizer byte spelling -> canonical byte FM search -> boundary-filtered exact occurrences/span -> exact next-token histogram/support (SEP explicit, TERM absent, raw_support == content_support + sep_count == sum(hist))",
+   "how_researchers_run_today": {
+    "byte_space_baseline": "xsa query --container C --pattern <byte string> / xsa branches ... (unchanged byte semantics; includes non-token-aligned and cross-document byte matches).",
+    "tier2_baseline_frozen_oracle": "read-only frozen Tier-2 token-BWT/chi reader/report (manifests 9f36f27a.../1da7abfc...; report 9f0f1a0e...); baseline/oracle only, never rebuilt or mutated.",
+    "xsa_native_token_field": "write token-ID JSONL patterns (token IDs only, depths 1..16) -> xsa token-view --container C --tokenizer-sidecar MANIFEST --patterns FILE --patterns-format jsonl --op next-token [--exact-budget N] [-j N] -> exact histogram/support/SEP accounting per pattern, then compute answer-free archive features (and host features only under a separately authorized host-field pre-registration)."
+   }
+  }
+ },
+ "no_mutation": {
+  "description": "Accepted Tier-1/Tier-2 manifests/shards, frozen oracle files, containers, canonical vectors, tokenizer, and Emender packet files were read-only. Tier-2 shards are never re-hashed (stat snapshot only, per parity design).",
+  "fresh_parity_gate": {
+   "checked_paths": 22,
+   "changed_paths": [],
+   "passed": true
+  },
+  "fresh_experiment": {
+   "checked_paths": 22,
+   "changed_paths": [],
+   "passed": true
+  },
+  "confirmation_self_check": {
+   "checked_paths": 22,
+   "changed_paths": [],
+   "passed": true
+  },
+  "snapshot_paths": [
+   {
+    "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "size": 20908,
+    "mtime_ns": 1797458013913053722
+   },
+   {
+    "path": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "size": 20404,
+    "mtime_ns": 1797714290018795680
+   },
+   {
+    "path": "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "size": 1028,
+    "mtime_ns": 1797714290019795676
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "size": 24681,
+    "mtime_ns": 1797433863670967465
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "size": 8153,
+    "mtime_ns": 1797375054857839546
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "size": 1887311,
+    "mtime_ns": 1797375025468982639
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "size": 104519,
+    "mtime_ns": 1797375025469982635
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "size": 6731303,
+    "mtime_ns": 1797375032029950653
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "size": 2424145163,
+    "mtime_ns": 1797420036024840549
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "size": 134208759,
+    "mtime_ns": 1797419967246150764
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "size": 10266206663,
+    "mtime_ns": 1797424523965186633
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "size": 2424127194,
+    "mtime_ns": 1797424873135956648
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "size": 134207767,
+    "mtime_ns": 1797424802741206427
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "size": 10274123783,
+    "mtime_ns": 1797432794020737135
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "size": 696870227,
+    "mtime_ns": 1797432873833469481
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "size": 38581079,
+    "mtime_ns": 1797432850398548032
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "size": 2936977895,
+    "mtime_ns": 1797433427347800924
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "size": 5601,
+    "mtime_ns": 1797446013077335518
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "size": 48071,
+    "mtime_ns": 1797446013657331464
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "size": 11791,
+    "mtime_ns": 1797352956501752339
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "size": 6152,
+    "mtime_ns": 1797351369357766063
+   },
+   {
+    "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "size": 7137558,
+    "mtime_ns": 1796223072131470197
+   }
+  ],
+  "emender_tree_status_clean": true
+ },
+ "token_view_next_token_schema": {
+  "id": "sxgc-arch-b-token-view-next-token-schema-v1",
+  "status": "stable",
+  "applies_to": "xsa token-view --op next-token JSONL (also the common prefix fields of count/branch/query ops)",
+  "jsonl_fields_in_order": [
+   "type",
+   "op",
+   "pattern_id",
+   "pattern",
+   "status",
+   "raw_support",
+   "content_support",
+   "sep_count",
+   "vocab_size",
+   "byte_interval_width",
+   "byte_spelling_len",
+   "rows_located",
+   "lf_steps",
+   "max_lf_steps",
+   "rejected_start",
+   "rejected_end",
+   "rejected_token_mismatch",
+   "rejected_cross_doc",
+   "rejected_out_of_range",
+   "sidecar_rank_calls",
+   "sidecar_token_reads",
+   "query_us_cold",
+   "query_us_warm",
+   "next_symbol_histogram"
+  ],
+  "histogram_key_order": "ascending numeric token id (JSON string keys)",
+  "invariants": [
+   "one JSON object per input pattern, input order, pattern_id == input index",
+   "pattern array preserved verbatim",
+   "full exact next_symbol_histogram, including SEP=100278; no truncation/shortlist in next-token",
+   "TERM=100279 never appears",
+   "raw_support == content_support + sep_count == sum(next_symbol_histogram.values())",
+   "sep_count == histogram['100278'] when present",
+   "vocab_size == 100278",
+   "status in {OFF_CORPUS, FORCED, FORK} over the aggregate canonical corpus",
+   "only query_us_cold/query_us_warm vary between identical runs"
+  ],
+  "sufficient_for_emender_adapter": true,
+  "new_field_added_in_w67": false,
+  "stability_rule": "Additions/renames/reorderings are a schema version bump; under v1 existing field names, order, semantics and accounting are frozen.",
+  "documented_in": [
+   "gates/receipts/architecture-b/README.md",
+   "gates/receipts/architecture-b/design_confirmation_w67.json (this section)",
+   "gates/receipts/architecture-b/design_confirmation_w67.md"
+  ],
+  "tests": [
+   "xsa/tests/token_view.py: check_next_token_schema + jsonl batch/startup-once/determinism/exact-budget assertions",
+   "gates/w67_token_field_experiment.py: check_schema/check_batch on A3 and A10 batches"
+  ]
+ },
+ "batch_jsonl_behavior": {
+  "patterns_format": "jsonl",
+  "input_forms": [
+   "bare token-id array",
+   "{\"pattern\": [token ids]}"
+  ],
+  "startup_validation": "once per batch process (one TOKEN_VIEW_OPEN / TOKEN_VIEW_STATS journal pair; invalid pattern in any line refuses the whole batch before output)",
+  "a3_batch": {
+   "token_view_open_lines": 1,
+   "token_view_stats_lines": 1,
+   "startup_validation_once_per_batch": true,
+   "one_object_per_input": true,
+   "deterministic_answer_across_runs": true,
+   "pattern_id_is_input_index": true,
+   "pattern_preserved": true,
+   "term_absent_all": true,
+   "sep_accounted_all": true,
+   "full_histogram_schema_all": true
+  },
+  "a10_depth16_batch": {
+   "token_view_open_lines": 1,
+   "token_view_stats_lines": 1,
+   "startup_validation_once_per_batch": true,
+   "one_object_per_input": true,
+   "deterministic_answer_repeat2": true,
+   "pattern_id_is_input_index": true,
+   "pattern_preserved": true,
+   "term_absent_all": true,
+   "sep_accounted_all": true,
+   "full_histogram_schema_all": true
+  },
+  "fail_closed_invalid_batch": {
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_bad_batch.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--op",
+    "next-token"
+   ],
+   "returncode": 1,
+   "passed": true,
+   "stdout_len": 0,
+   "stderr_tail": "xsa: error: token-view: token-view: pattern_id 1: token-view: INVALID_PATTERN: token id 100278 is not a content token (content ids are 0..100277)\n"
+  },
+  "determinism": {
+   "a3_two_runs_answer_equal": true,
+   "a10_repeat2_answer_equal": true
+  }
+ },
+ "exact_budget_observations": [
+  {
+   "stage": "a3",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a3_framing_probe_jsonl.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "10"
+   ],
+   "pattern": [
+    218
+   ],
+   "byte_interval_width": 2208,
+   "exact_budget": 10,
+   "returncode": 1,
+   "named_error": "EXACT_BUDGET_EXCEEDED",
+   "stdout_len": 0,
+   "passed": true,
+   "stderr_tail": "2dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=20.5 vocab_load_ms=107.0 index_build_ms=17.3 startup_ms=144.7\nxsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED byte_interval_width=2208 exact_budget=10 (raise --exact-budget; exact path never silently samples)\n"
+  },
+  {
+   "stage": "a10_depth16",
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--container",
+    "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-5fc6d006-c5b6-4eb8-b297-6e1ccf261474-s0-0/gates/receipts/architecture-b/w67-confirmation/token_field_experiment/a10_budget_demo.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "10"
+   ],
+   "pattern": [
+    84057
+   ],
+   "byte_interval_width": 17,
+   "exact_budget": 10,
+   "returncode": 1,
+   "named_error": "EXACT_BUDGET_EXCEEDED",
+   "stdout_len": 0,
+   "passed": true,
+   "stderr_tail": "c9fd7333366fc330c1fea3f726534 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=11080.9 vocab_load_ms=104.9 index_build_ms=30.6 startup_ms=11216.4\nxsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED byte_interval_width=17 exact_budget=10 (raise --exact-budget; exact path never silently samples)\n"
+  }
+ ],
+ "requirement_matrix": [
+  {
+   "id": "T1",
+   "source": "Token_space_adapter_features_v1.md: next_token_stats status",
+   "requirement": "Exact next_token_stats status OFF_CORPUS/FORCED/FORK over aggregate canonical corpus (not per shard).",
+   "implementation": "xsa/src/token_view.rs status_for(raw_support, distinct): aggregate over the one canonical container; FORCED = exactly one distinct next symbol (SEP allowed), FORK >= 2.",
+   "evidence": "A3 parity 20/20; A10 parity 81/81; experiment A3 12/12 + A10 depth16 20/20; statuses matched frozen oracle every case (incl. SEP-only FORCED [5907,1665,39094,534]).",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T2",
+   "source": "Token_space_adapter_features_v1.md: raw_support + next_symbol_histogram",
+   "requirement": "Exact raw_support and exact raw next_symbol_histogram over all next symbols including SEP.",
+   "implementation": "xsa/src/token_view.rs exact boundary filter over every located byte row; BTreeMap<u32,u64> histogram emitted with ascending numeric token-ID keys.",
+   "evidence": "Full histogram equality vs frozen Tier-2 oracle on all parity/experiment patterns; max histogram size 210 (A3) / 49 (A10); no truncation/shortlist in next-token op.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T3",
+   "source": "Token_space_adapter_features_v1.md: SEP accounting and present rule",
+   "requirement": "Explicit content_support/sep_count; content_support = sum(count for 0..100277); sep_count = hist[100278]; raw_support == content_support + sep_count; if content_support == 0 depth absent (present=0).",
+   "implementation": "token_view.rs computes sep_count/content_support and fails closed on accounting mismatch; output emits all three fields. present is a consumer rule derivable from content_support.",
+   "evidence": "Gate checks accounting on every pattern; experiment archive_token_field_summary asserts present=0 and zero summary for SEP-only records (A10 [60,30058]..[323,...,18], [5907,1665,39094,534]).",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T4",
+   "source": "Token_space_adapter_features_v1.md: SEP/TERM policy",
+   "requirement": "SEP is an explicit excluded boundary branch never redistributed; TERM=100279 must never appear.",
+   "implementation": "SEP emitted only as histogram key 100278 at document content_end; next token read asserts nv != TERM && nv != SEP && < vocab_size; histogram loop asserts symbol != TERM.",
+   "evidence": "All fresh parity (101 patterns) and experiment (32 patterns) records assert 100279 absent; sep_count == histogram[100278]; SEP next demonstrated at doc end in A10 query span demo (next_symbol=100278, end_is_doc_end=true).",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T5",
+   "source": "Token_space_adapter_features_v1.md: no-cross-document metadata",
+   "requirement": "Document/boundary metadata needed to enforce no-cross-document matching.",
+   "implementation": "token_view.rs enforces m15 doc rank/start agreement, lookup_byte == BOUNDARY, end <= content_end, token range within doc, internal boundary/rank checks; --op query emits pos/end/doc_id/token indices/next_symbol/end_is_doc_end.",
+   "evidence": "Fresh parity exact match on multi-doc A3/A10 patterns; experiment query span demos (A3 [2,362,26038] pos 1853..1863 doc 1; A10 [60,30058] pos 605685108..605685117 doc 100411 SEP); rejected_cross_doc counter emitted.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T6",
+   "source": "Token_space_adapter_features_v1.md: refusal statuses",
+   "requirement": "Refusal statuses for invalid token pattern, mismatched tokenizer sidecar, out-of-range, cross-document, unsupported boundary policy.",
+   "implementation": "Named fail-closed refusals: INVALID_PATTERN (empty, SEP/TERM, >= vocab_size, >65536 B spelling), startup sha/policy/missing-meta/m15/seps/tokenizer mismatches refused by Tier1::open; cross-document candidates rejected and counted (rejected_cross_doc) so aggregate support parity is not broken; Tier1Status set incl. CROSS_DOC in tier1.rs.",
+   "evidence": "Fresh parity refusals A3 5/5 (invalid SEP token, empty JSONL pattern, out-of-vocab, stale container hash, wrong container pairing) and A10 3/3 (wrong policy name, missing map.meta, invalid SEP token); experiment adds JSONL fail-closed batch (invalid line -> INVALID_PATTERN, no output) and named EXACT_BUDGET_EXCEEDED.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T7",
+   "source": "Token_space_adapter_features_v1.md: no shortlist / exact summary / sampling",
+   "requirement": "No shortlist or hidden truncation; if a full histogram is too large to materialize, return an exact summary over the full interval or refuse into an explicitly authorized sampled mode.",
+   "implementation": "next-token always returns the full exact histogram (bounded by vocab_size <= 100,279 keys, so materialization is bounded); --exact-budget N refuses EXACT_BUDGET_EXCEEDED with width+budget; no sampled arm implemented/authorized; -k branch truncation is explicit with other accounting and only on the branch op.",
+   "evidence": "Fresh parity widths max 2208 (A3) / 616 (A10); experiment 16-depth widths max 17; named EXACT_BUDGET_EXCEEDED refusals A3 width=2208 budget=10 and A10 width=17 budget=10, rc!=0, stdout_len=0. All exact summary fields (support, total, max count, top-4 tie order, entropy, singleton, simpson, boundary count, top-1 count) are derivable and produced in experiment archive_token_field_summary.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T8",
+   "source": "Token_space_adapter_features_v1.md: answer-free 21 depth + 6 host features",
+   "requirement": "Exact histogram/support inputs for the accepted 21 depth features and 6 host features; host-dependent columns masked when present=0.",
+   "implementation": "All archive feature inputs (content histogram/support, raw_support, sep_count, depth, top-k with (-count,token_id) tie order) are supplied by next-token JSONL; host features require the frozen host model and are consumer-side.",
+   "evidence": "experiment_result.json archive_token_field_summary per record: support, total, max_count, top1_count, top_tokens/top_counts (tie order), entropy_bits, singleton_count, simpson, boundary_fraction, present; host columns 10..15 intentionally not computed (host model not authorized).",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T9",
+   "source": "Token_space_adapter_features_v1.md: target isolation",
+   "requirement": "Target token is never an input to the token-space query; target read only after answer-free features.",
+   "implementation": "Query inputs are token-ID contexts only; no target field in patterns or output; token-view has no host/target dependency.",
+   "evidence": "Predeclared patterns_a3.jsonl/patterns_a10_depth16.jsonl contain token-ID arrays only; experiment runs contain no host/target input; no host experiment launched.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T10",
+   "source": "Token_space_adapter_features_v1.md: sampling rules",
+   "requirement": "Exact mode default for parity/gates; any sampled estimator explicitly opt-in with frame/seed/bias/CI and never exact parity.",
+   "implementation": "Only exact path implemented; --repeat N asserts identical answers across repeats; --exact-budget refuses by name; sampled estimator is design-only (design doc section 4.3) and unauthorized.",
+   "evidence": "A10 experiment --repeat 2 deterministic (xsa asserts equality; record pass); A3 batch repeated twice, answers identical excluding timing fields; budget refusals fail closed.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T11",
+   "source": "Token_space_adapter_features_v1.md: minimal required xsa operations 1-3",
+   "requirement": "sidecar-validated token context -> exact byte pattern/span; boundary-filtered exact count/interval; exact next-token histogram/summary at depths 1..16 including SEP.",
+   "implementation": "token_view.rs maps content token IDs to hash-bound tokenizer byte spellings, searches the canonical byte FM-index, applies exact boundary/ID filter, aggregates exact histogram; ops next-token/count/query/branch.",
+   "evidence": "A10 experiment covers depths 1..16 with exact frozen-oracle parity and byte-span query demo; A3 canonical/probe covers depths 1,3,4,5; parity covers A3 19+probe and A10 81 patterns depths 1..16.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "T12",
+   "source": "Token_space_adapter_features_v1.md: minimal required xsa operations 4-6",
+   "requirement": "document boundary / no-cross-document checks and CROSS_DOC refusal; optional doc-set restriction if needed with accounting; deterministic output ordering and refusal statuses compatible with canonical vectors.",
+   "implementation": "Doc checks and CROSS_DOC rejection in token_view.rs; deterministic key order and BTreeMap histogram ordering; optional doc-set restriction not implemented (design says optional if needed; no contract test requires it).",
+   "evidence": "All canonical vectors (A3 11, A10 14) match in fresh parity; deterministic order verified in schema tests and batch repeat; snapshot no-mutation; doc-set restriction marked not applicable.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "C1",
+   "source": "Tier1_sidecar_contract_v1.md: stored representation and fail-closed validation",
+   "requirement": "Sidecar binds tokenizer/corpus/IDs/boundaries/docs/counts; refuse startup on hash/checksum/policy/ID/count/boundary errors; no silent fallback or --legacy reader.",
+   "implementation": "xsa/src/tier1.rs Tier1::open validates manifest schema/magic/canonical files checksum, every file sha256, container/m15/seps/meta/tokenizer bindings, bitvector/token stream/docs/count tables; no legacy/fallback path.",
+   "evidence": "Every xsa token-view startup in fresh parity/experiment re-ran full validation (journal tier1_manifest_sha256/tokenizer_sha256/vocab_size); refusal tests pass; cargo tier1::tests 7/7 incl. token_id_out_of_vocab_fails_closed and a3_real_probes.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "C2",
+   "source": "Tier1_sidecar_contract_v1.md: required reader operations and boundary status set",
+   "requirement": "lookup_byte, lookup_boundary, token_span/interval_tokens equivalents, token_ids/rank-select, sample_row_join; boundary status set {BOUNDARY, INTERIOR, FRAMING, DOC_END, EMPTY_DOC, OUT_OF_RANGE, CROSS_DOC}.",
+   "implementation": "xsa/src/tier1.rs exposes lookup_byte, lookup_boundary, sample_row_join, doc_info, bit_at, rank1, token_id_at, token_ids_at_global, Tier1Status with all 7 codes/names; token_view consumes these read-only.",
+   "evidence": "cargo test tier1::tests 7/7; xsa/tests/tier1_sidecar.py PASS (A3 serve/one-shot parity, no-flag identity, A3/A10 fail-closed refusals); fresh parity boundary/framing probe pass.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "C3",
+   "source": "Tier1_sidecar_contract_v1.md / A3_A10 policy: explicit policy, never inferred",
+   "requirement": "A3 policy xsep_v1_flags1_last_partial_tail vs A10 xpm1_pile_seps_meta_v1 are distinct and never substituted; no 0x1E inference; raw vs boundary APIs distinct; empty/last-tail/framing semantics.",
+   "implementation": "tier1.rs policy validation refuses cross-policy pairing and requires map.meta for A10; lookup_byte vs lookup_boundary keep FRAMING/DOC_END/EMPTY_DOC/OUT_OF_RANGE distinct; token_view uses sidecar policy only, never scans bytes for 0x1E.",
+   "evidence": "Fresh A3 framing probe [218]: width 2208 all rejected at start boundary (rejected_start=2208), OFF_CORPUS support 0; A10 refusal wrong policy / missing meta pass; A3/A10 parity exact incl. SEP-next and internal-0x1E behaviour.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "E1",
+   "source": "Parity_eval_design_v1.md: Stage 1 A3 parity",
+   "requirement": "Exact A3 token parity vs frozen Tier-2 oracle, boundary probes, refusals; fail-closed stop on mismatch.",
+   "implementation": "gates/token_view_parity.py stage a3.",
+   "evidence": "Fresh run: A3 20/20 exact patterns (status/support/SEP/content/full histogram/no TERM), 5/5 named refusals; result a3_parity_result.json in w67-confirmation/parity.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "E2",
+   "source": "Parity_eval_design_v1.md: Stage 2 A10 parity sample",
+   "requirement": "Exact A10 canonical + stratified depth 1..16 + SEP-next/multi-shard aggregate parity vs frozen oracle; A10 refusal checks; no Tier-2 mutation.",
+   "implementation": "gates/token_view_parity.py stage a10.",
+   "evidence": "Fresh run: A10 81/81 exact patterns, 3/3 named refusals; no-mutation checked_paths=22 changed_paths=[]; result a10_parity_result.json in w67-confirmation/parity.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "E3",
+   "source": "Parity_eval_design_v1.md: cost measurements / no host gate",
+   "requirement": "Record cold/warm latency, RSS, fds, work counters, depth/support grouping, baseline reference; cost envelope operator-frozen; no host-field gate here.",
+   "implementation": "gates/token_view_parity.py cost_summary + experiment cost_summary (by depth).",
+   "evidence": "Fresh parity costs: A3 wall 0.72 s, cold mean 28.4 ms / max 318 ms, RSS 57.8 MB, fds 5; A10 wall 65.8 s (startup validation 12.8 s), cold mean 652 ms / max 10.5 s, RSS 471 MB, fds 5. Experiment A10 depth16 repeat2 wall 12.0 s, startup 10.4 s, cold mean 39.9 ms / max 446 ms, RSS 474 MB. No host gate performed.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "E4",
+   "source": "Parity_eval_design_v1.md: prototype seam / authorization boundary",
+   "requirement": "SXGC confirms design, files/modules, invariants, tests, rollback, evidence before prototype; no new claims.",
+   "implementation": "This W67 confirmation artifact is the SXGC design-confirmation receipt for the implemented bounded token-view path; exact rollback remains additive subcommand removal with no format/container change.",
+   "evidence": "design_confirmation_w67.json + design_confirmation_w67.md; fresh build/tests/parity/experiment evidence under w67-confirmation/.",
+   "status": "satisfied",
+   "code_gap": null
+  },
+  {
+   "id": "S1",
+   "source": "Emender packet README/status",
+   "requirement": "Architecture B packet status reconciled with implemented/parity-gated xsa token-view.",
+   "implementation": "Emender addendum STATUS_ACCEPTANCE_V1.md/STATUS_ACCEPTANCE_RECEIPT.json at commit 70a3cc742 supersedes the earlier design-only status; W67 read them read-only and bound their hashes; sxgc README updated with W67 confirmation status.",
+   "evidence": "STATUS_ACCEPTANCE_V1.md e18781a0...; STATUS_ACCEPTANCE_RECEIPT.json 52a5fdc0...; frozen ARCH-B-DESIGN-V1 packet hashes unchanged; no Emender tree edit.",
+   "status": "stale_status_reconciled",
+   "code_gap": null
+  },
+  {
+   "id": "S2",
+   "source": "Emender/W67 steering: versioned stable next-token schema + JSONL batch",
+   "requirement": "Treat next-token JSONL fields as versioned stable schema; confirm existing fields suffice (no new field required); deterministic one object per input; full histogram no truncation; accounting; pattern/pattern_id preserved; --patterns-format jsonl batch with one-time startup validation and fail-closed refusals.",
+   "implementation": "Schema frozen as sxgc-arch-b-token-view-next-token-schema-v1 (documented in README + confirmation JSON); no output field added; batch startup validation once per process; fail-closed upfront pattern validation.",
+   "evidence": "xsa/tests/token_view.py schema/order/accounting/jsonl batch/determinism/budget assertions pass; experiment batch_semantics: token_view_open_lines=1, one_object_per_input=true, deterministic=true, term_absent_all=true, sep_accounted_all=true; bad JSONL batch rc!=0 INVALID_PATTERN stdout_len=0.",
+   "status": "satisfied",
+   "code_gap": null
+  }
+ ],
+ "code_gaps": {
+  "found": [],
+  "fixed": [],
+  "reported": "No Emender requirement gap required a token-view implementation change; existing default path satisfies the token-view/API/output-field/adapter-input contract. Additive test assertions (schema/ordering/accounting, JSONL batch, exact-budget refusal) and W67 evidence/confirmation artifacts were added.",
+  "additive_changes": [
+   "xsa/tests/token_view.py: schema/order/accounting/JSONL-batch/determinism/exact-budget/query-span assertions (test-only).",
+   "gates/w67_token_field_experiment.py: xsa-native token-field experiment evidence generator.",
+   "gates/w67_architecture_b_confirm.py: confirmation receipt assembler.",
+   "gates/receipts/architecture-b/README.md: W67 status/schema/confirmation sections.",
+   "gates/receipts/architecture-b/design_confirmation_w67.md + .json: design confirmation.",
+   "gates/receipts/architecture-b/w67-confirmation/: fresh parity, experiment, logs."
+  ]
+ },
+ "residual_risks": [
+  "Shallow-context exact cost is O(W x LF-walk); wide contexts refuse by name under --exact-budget. No cost envelope is frozen here; operator decision pending.",
+  "A10 startup validation hashes ~14 GB (~10-13 s observed); query latency is single-process; no serving/batch-scale claim.",
+  "Mmap RSS on wide batches can reach ~0.5-1.0 GB (file-backed pages; heap bounded; no corpus-proportional heap).",
+  "Tokenizer spellings are loaded from hash-bound tokenizer.json (7.1 MB), not stored in the sidecar (possible future v2, out of scope).",
+  "A10 fresh parity was run without --warm; accepted receipt retains the earlier --warm measurement; experiment A10 depth16 used --repeat 2 for warm/determinism.",
+  "No host-model/adapter experiment, G4/100 GB/Pile, serving/scale, generation/task, production, post-cutoff, or final U3/C3 claim is made."
+ ],
+ "confirmation_hash_definition": "sha256 over json.dumps(confirmation without confirmation_sha256, sort_keys=True, separators=(',', ':')).encode()",
+ "confirmation_sha256": "5309dfd207a3303ecdb701f5a94bf50e4256d3c913c6472ef6bdfc50ddddc7fd"
+}

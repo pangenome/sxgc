@@ -11,6 +11,40 @@
   No G4/100 GB/Pile, serving/scale, generation/task, host-model gate, or
   S3-PD reuse was performed.
 
+## W67 current-main re-verification and design confirmation (2026-12-19)
+
+- **Artifact:** `design_confirmation_w67.md` + `design_confirmation_w67.json`
+  (this directory); raw fresh evidence under `w67-confirmation/`.
+- **Tested source:** SXGC main commit
+  `0f7ce42a43b51778d3f0da30c30c8c9c394ca60e`, `xsa/src` unchanged from
+  `47dc4785`; freshly built release binary SHA-256
+  `7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76`
+  (an earlier `0acad183…` binary was inspected by Emender from the main tree;
+  W67 binds its own freshly built/tested binary).
+- **Fresh re-validation (all PASS):** `cargo build --release`; `cargo test`
+  `token_view` 6/6 and `tier1::tests` 7/7; `xsa/tests/token_view.py` (now also
+  asserting the stable `next-token` output schema/order/accounting, JSONL
+  batch startup-once/determinism, and named `EXACT_BUDGET_EXCEEDED` refusal);
+  `xsa/tests/tier1_sidecar.py`; `gates/token_view_parity.py --stage all`
+  (A3 20/20 + 5/5 refusals; A10 81/81 + 3/3 refusals; no mutation of 22
+  accepted paths; results in `w67-confirmation/parity/`).
+- **xsa-native token-field experiment:** `gates/w67_token_field_experiment.py`
+  (predeclared token-ID-only JSONL inputs; A3 12 patterns; A10 representative
+  depth 1..16 + 4 canonical vectors; exactness against frozen oracle, byte-span
+  query demo incl. `SEP` at document end, `--exact-budget` named refusal,
+  fail-closed invalid-pattern batch, exact archive summary fields, cost).
+  Evidence: `w67-confirmation/token_field_experiment/`.
+- **Versioned output schema:** `--op next-token` JSONL is frozen as
+  `sxgc-arch-b-token-view-next-token-schema-v1` (existing fields suffice for
+  Emender's adapter contract; no field added). Full definition in
+  `design_confirmation_w67.json` (`token_view_next_token_schema`).
+- **Emender handshake:** Emender `STATUS_ACCEPTANCE_V1.md` (`e18781a0…`) /
+  `STATUS_ACCEPTANCE_RECEIPT.json` (`52a5fdc0…`) at Emender commit `70a3cc742`
+  accept the interface conditionally on this W67 re-verification. No Emender
+  tree file was edited. Host-field/adapter experiment, G4/100 GB/Pile,
+  serving/scale, generation/task, production, post-cutoff, and final U3/C3
+  claims remain unauthorized.
+
 ## Bound design packet and frozen assets (read-only)
 
 Design packet `/home/erikg/emender/docs/paper/architecture_b/` (all hashes
@@ -99,6 +133,24 @@ Exact filtering per content-token pattern `[t1..td]`:
 Byte-space behavior is unchanged (`xsa query`, `xsa branches`, `xsa sample-rows`
 etc. untouched). No content-byte framing inference: framing/document ends come
 only from `m15` + the explicit A3/A10 sidecar policy.
+
+### Versioned `next-token` output schema
+
+`--op next-token` JSONL is the versioned stable adapter-facing contract
+`sxgc-arch-b-token-view-next-token-schema-v1`: one object per input pattern in
+input order, `pattern_id` = input index, `pattern` preserved, deterministic
+key order (`type`, `op`, `pattern_id`, `pattern`, `status`, `raw_support`,
+`content_support`, `sep_count`, `vocab_size`, `byte_interval_width`,
+`byte_spelling_len`, `rows_located`, `lf_steps`, `max_lf_steps`,
+`rejected_start`, `rejected_end`, `rejected_token_mismatch`,
+`rejected_cross_doc`, `rejected_out_of_range`, `sidecar_rank_calls`,
+`sidecar_token_reads`, `query_us_cold`, `query_us_warm`,
+`next_symbol_histogram`), full histogram with ascending numeric token-ID keys
+(no truncation/shortlist in exact mode), `SEP=100278` explicit,
+`TERM=100279` never present, `raw_support == content_support + sep_count ==
+sum(next_symbol_histogram)`. No new field is required for Emender adapter
+compatibility; additions are a version bump. Asserted in `xsa/tests/token_view.py`
+and `gates/w67_token_field_experiment.py`.
 
 ## Gate results
 
@@ -209,8 +261,33 @@ Evidence files in this directory:
 
 ## Recommended next step
 
-Operator review of this evidence. If accepted, freeze the exact path and cost
-envelope; keep Tier-2 frozen as oracle/baseline; do not add a sampled arm or a
-host-field/adapter gate without separate pre-registration and a fresh
-document-disjoint split. A later authorized step could add an exact summary-only
-mode for very wide histograms if needed, but it is not required for these gates.
+1. Emender binds `design_confirmation_w67.json` (and its
+   `confirmation_sha256`) and updates its architecture-b packet status to
+   point at the W67 confirmation; the frozen `ARCH-B-DESIGN-V1` design packet
+   files remain unchanged (the earlier design-only language is already
+   reconciled by `STATUS_ACCEPTANCE_V1`).
+2. Operator review of the W67 evidence. If accepted, freeze the exact path and
+   cost envelope; keep Tier-2 frozen as oracle/baseline; do not add a sampled
+   arm or a host-field/adapter gate without separate pre-registration and a
+   fresh document-disjoint split. A later authorized step could add an exact
+   summary-only mode for very wide histograms if needed, but it is not required
+   for these gates (full exact histograms are bounded by vocabulary and were
+   economic for every tested pattern; wide byte intervals refuse by name).
+
+## W67 fresh evidence index (`w67-confirmation/`)
+
+- `parity/` — fresh `token_view_parity.py --stage all` results on the W67
+  binary (A3 20/20 + 5/5 refusals; A10 81/81 + 3/3 refusals; no mutation).
+- `token_field_experiment/` — predeclared token-ID-only JSONL inputs, raw
+  stdout/stderr of each `xsa token-view` invocation, and
+  `experiment_result.json` (schema/order/accounting/determinism/oracle parity,
+  byte-span + SEP demo, exact-budget refusal, cost, archive summary fields).
+- `logs/` — build/test logs with binary SHA-256 and load records.
+- `fresh_parity.commands.txt` — parity invocation, binary SHA-256, load.
+
+Accepted files in this directory (`a3_parity_result.json`, `a10_parity_result.json`,
+`gate_summary.json`, probes/samples/inputs) were not modified by W67; their
+hashes bound by Emender's `STATUS_ACCEPTANCE_V1` are re-verified in
+`design_confirmation_w67.json` (`pre_w67_bindings`). `README.md` is the only
+accepted file updated by W67 (status/schema confirmation), and both the
+pre-W67 and post-W67 hashes are recorded.

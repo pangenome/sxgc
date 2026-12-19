@@ -34,10 +34,46 @@ REPORT = Path(
 FRAMING_PROBE = Path(__file__).resolve().parent.parent.parent / (
     "gates/receipts/architecture-b/a3_framing_probe_v1.json")
 
+# Stable versioned `--op next-token` JSONL schema
+# (sxgc-arch-b-token-view-next-token-schema-v1). One object per input pattern,
+# deterministic key order; only query_us_cold/query_us_warm vary between runs.
+NEXT_TOKEN_KEYS = [
+    "type", "op", "pattern_id", "pattern", "status", "raw_support",
+    "content_support", "sep_count", "vocab_size", "byte_interval_width",
+    "byte_spelling_len", "rows_located", "lf_steps", "max_lf_steps",
+    "rejected_start", "rejected_end", "rejected_token_mismatch",
+    "rejected_cross_doc", "rejected_out_of_range", "sidecar_rank_calls",
+    "sidecar_token_reads", "query_us_cold", "query_us_warm",
+    "next_symbol_histogram",
+]
+TIMING_KEYS = ("query_us_cold", "query_us_warm")
+
 
 def run(xsa_args, timeout=300):
     return sp.run([str(xsa)] + xsa_args, capture_output=True, text=True,
                   timeout=timeout)
+
+
+def check_next_token_schema(rec, pattern_id, pattern, label):
+    assert list(rec.keys()) == NEXT_TOKEN_KEYS, (label, list(rec.keys()))
+    assert rec["type"] == "token_view", (label, rec["type"])
+    assert rec["op"] == "next-token", (label, rec["op"])
+    assert rec["pattern_id"] == pattern_id, (label, rec["pattern_id"])
+    assert rec["pattern"] == pattern, (label, rec["pattern"])
+    hist = rec["next_symbol_histogram"]
+    keys = [int(k) for k in hist.keys()]
+    assert keys == sorted(keys), (label, "histogram keys not ascending", keys)
+    assert 100279 not in keys, (label, "TERM leaked")
+    assert all(k == 100278 or 0 <= k < 100278 for k in keys), (label, keys)
+    assert sum(hist.values()) == rec["raw_support"], (label, "hist sum")
+    assert (rec["content_support"] + rec["sep_count"]
+            == rec["raw_support"]), (label, "accounting")
+    assert rec["sep_count"] == hist.get("100278", 0), (label, "sep_count")
+    assert rec["vocab_size"] == 100278, label
+
+
+def answer_fields(rec):
+    return {k: v for k, v in rec.items() if k not in TIMING_KEYS}
 
 
 def check_record(rec, expected, pattern, label):
@@ -159,6 +195,84 @@ def main():
                  "--patterns", str(bad), "--op", "next-token"])
         assert r.returncode != 0 and "INVALID_PATTERN" in r.stderr, r.stderr[-500:]
         assert '"type":"token_view"' not in r.stdout
+
+        # JSONL batch: one-time startup validation per batch, deterministic
+        # one-object-per-input output in input order, stable schema/ordering.
+        batch_patterns = [(2, 362, 26038), (1884, 315, 279), (2, 3277, 3021)]
+        batch_jsonl = Path(td) / "batch.jsonl"
+        batch_jsonl.write_text(
+            "[2,362,26038]\n{\"pattern\":[1884,315,279]}\n"
+            "{\"pattern\":[2,3277,3021]}\n")
+        batch_runs = []
+        for attempt in range(2):
+            r = run(["token-view", "--container", a3_container,
+                     "--tokenizer-sidecar", str(A3_MANIFEST),
+                     "--patterns", str(batch_jsonl),
+                     "--patterns-format", "jsonl", "--op", "next-token"])
+            assert r.returncode == 0, r.stderr[-2000:]
+            assert r.stderr.count("TOKEN_VIEW_OPEN ") == 1, r.stderr[-500:]
+            assert r.stderr.count("TOKEN_VIEW_STATS ") == 1, r.stderr[-500:]
+            recs = [json.loads(line) for line in r.stdout.splitlines()
+                    if line.strip()]
+            assert len(recs) == len(batch_patterns), (attempt, len(recs))
+            for pid, (rec, pat) in enumerate(zip(recs, batch_patterns)):
+                check_next_token_schema(rec, pid, list(pat), f"batch {attempt} {pid}")
+                exp = expected[pat]
+                assert rec["status"] == exp["status"], (attempt, pid, rec)
+                assert rec["raw_support"] == exp["support"], (attempt, pid, rec)
+                assert rec["sep_count"] == exp["sep_count"], (attempt, pid, rec)
+                assert rec["content_support"] == exp["content_support"], (attempt, pid)
+                assert rec["next_symbol_histogram"] == exp["histogram"], (attempt, pid)
+            batch_runs.append([answer_fields(rec) for rec in recs])
+        assert batch_runs[0] == batch_runs[1], "jsonl batch answer not deterministic"
+
+        # A batch with one invalid line refuses fail-closed before any output.
+        batch_bad = Path(td) / "batch_bad.jsonl"
+        batch_bad.write_text("[2,362,26038]\n[100278]\n[2,3277,3021]\n")
+        r = run(["token-view", "--container", a3_container,
+                 "--tokenizer-sidecar", str(A3_MANIFEST),
+                 "--patterns", str(batch_bad),
+                 "--patterns-format", "jsonl", "--op", "next-token"])
+        assert r.returncode != 0 and "INVALID_PATTERN" in r.stderr, r.stderr[-500:]
+        assert '"type":"token_view"' not in r.stdout
+
+        # Exact mode guard: explicit --exact-budget refusal, never sampling.
+        probe_pf = Path(td) / "framing_probe.ids"
+        probe_pf.write_text("218\n")
+        r = run(["token-view", "--container", a3_container,
+                 "--tokenizer-sidecar", str(A3_MANIFEST),
+                 "--patterns", str(probe_pf), "--op", "next-token",
+                 "--exact-budget", "10"])
+        assert r.returncode != 0, r.stderr[-500:]
+        assert "EXACT_BUDGET_EXCEEDED" in r.stderr, r.stderr[-500:]
+        assert "byte_interval_width=2208" in r.stderr, r.stderr[-500:]
+        assert '"type":"token_view"' not in r.stdout
+        r = run(["token-view", "--container", a3_container,
+                 "--tokenizer-sidecar", str(A3_MANIFEST),
+                 "--patterns", str(probe_pf), "--op", "next-token",
+                 "--exact-budget", "2208"])
+        assert r.returncode == 0, r.stderr[-2000:]
+        rec = json.loads(r.stdout.splitlines()[0])
+        check_next_token_schema(rec, 0, [218], "framing probe exact-budget")
+        assert rec["status"] == "OFF_CORPUS" and rec["raw_support"] == 0, rec
+
+        # Occurrence records carry the exact sidecar-derived byte span and
+        # next symbol; document/boundary fields are preserved.
+        r = run(["token-view", "--container", a3_container,
+                 "--tokenizer-sidecar", str(A3_MANIFEST),
+                 "--patterns", str(pf1), "--op", "query"])
+        assert r.returncode == 0, r.stderr[-2000:]
+        rec = json.loads(r.stdout.splitlines()[0])
+        assert rec["op"] == "query" and rec["pattern"] == list(k_pattern)
+        assert rec["taken"] == rec["raw_support"] == e["support"]
+        assert all(o["end"] > o["pos"] for o in rec["occurrences"])
+        for o in rec["occurrences"]:
+            assert o["end"] - o["pos"] == rec["byte_spelling_len"], o
+            assert o["next_symbol"] == (100278 if o["end_is_doc_end"]
+                                         else o["next_symbol"]), o
+            assert (o["token_global_index"] - o["token_index_local"]) >= 0, o
+            assert o["next_symbol"] in (
+                {int(k) for k in e["histogram"]}), o
 
         if A10_MANIFEST.exists():
             # Temp copy with stale container hash must refuse by name.
