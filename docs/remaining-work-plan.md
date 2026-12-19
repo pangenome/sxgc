@@ -297,3 +297,15 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
 - **W64 — prep/vocab/lift optimization (step 5a, after W60 merge).** Reserved.
 - **W65 — Route root/refine occupancy (step 5b).** Improve root-encode lane
   credit and refine decode/encode occupancy; exact pins/plan; no flags.
+
+- **W61 complete (`ad595683`, merged `f4f6fe00`)** — streamed canonical
+  XSRKMC01 writer exact vs W35/W52/W59 at fixture/100MB/1GB; 1GB VmHWM
+  185,840 KiB vs W59 5,626,444 KiB (30.3x lower); 12/12 and 23/23 XSBANDS2
+  SHA-equal; 2 occurrence passes; rank-chunk/64-bit addressing (Pile chunk
+  directory2.54MB+leaf10.49MB vs dense166.28GB). **Field-width correction:**
+  canonical field_bytes_for uses8B when n/m/k>=2^32; 100GB minimal shared store
+  is218.52GB uniform8B or162.26GB mixed, Pile2.858TB (not W59 1.431TB). W53
+  target becomes690.23GB=6.90x uniform /633.97GB=6.34x mixed at100GB,
+  8.915TB=6.82x Pile; still <8x hard bound, above4.6-5.4x target. 64MiB raw
+  page cache at1GB costs23.4M loads/96GB/~49s; production needs bounded raw
+  window/inline LCE. Fold into PFP naming/rank stage; no new builder/flags.
