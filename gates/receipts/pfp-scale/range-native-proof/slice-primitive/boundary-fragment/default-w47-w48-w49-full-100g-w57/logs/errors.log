@@ -1,0 +1,28 @@
+PFP_GATHER pages_touched=24404946 page_faults_maj=6258993 text_accesses=24404946 corpus_sweeps=3 tied_keys=235766065 tied_occurrences=2484263714 tail_bytes=58060482934 tail_budget=330097673072 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=1830287147 gathered_bytes=99962656768 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=682143162368 corpus_bytes=100000000000 amplification=0.000
+PFP_PARSE bytes=100000000000 count_passes=1 trigger_scans=1 occurrences=3181334488 words=2062573925 owned_offsets=84966237833 naming=msd_radix record_bytes=127253379520 target_records=99416703 max_residual=4239461 external_merge_passes=0 scan_s=139.845975 root_s=60.777766 radix_s=163.923526 gather_s=299.212982 name_s=356.593551 scratch_peak=202205831672 scratch_final=74952452152 scratch_over=2205831672
+PFP_GATHER pages_touched=4026208 page_faults_maj=183684 text_accesses=4026208 corpus_sweeps=3 tied_keys=4924149 tied_occurrences=14340295 tail_bytes=4241086744 tail_budget=327386901872 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=14340295 gathered_bytes=16491347648 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=9829412864 corpus_bytes=25450675904 amplification=0.000
+PFP_ID_PARSE symbols=3181334488 count_passes=1 trigger_scans=1 occurrences=102360138 words=98154385 owned_offsets=3074358816 naming=msd_radix record_bytes=4094405520 target_records=3198755 max_residual=18349 external_merge_passes=0 scan_s=7.782254 root_s=1.866291 radix_s=3.408663 gather_s=11.671536 name_s=5.673784 scratch_peak=7268991904 scratch_final=3174586384 scratch_over=0
+PFP_GATHER pages_touched=59262 page_faults_maj=141 text_accesses=59262 corpus_sweeps=3 tied_keys=61153 tied_occurrences=131602 tail_bytes=38730840 tail_budget=327386901872 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=131602 gathered_bytes=242733648 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=263348224 corpus_bytes=818881104 amplification=0.000
+PFP_ID_PARSE symbols=102360138 count_passes=1 trigger_scans=1 occurrences=3302298 words=3267217 owned_offsets=101659745 naming=msd_radix record_bytes=132091920 target_records=103197 max_residual=352 external_merge_passes=0 scan_s=0.240453 root_s=0.051355 radix_s=0.073018 gather_s=0.461932 name_s=0.092342 scratch_peak=236923552 scratch_final=104831632 scratch_over=0
+HEAD rows=102360138 tiles=128 distinct=98154385 max_group=3790 unresolved=7479879 radix_passes=4 keys_above_u32=0 requested=4 team=4
+REFINE depth=2 unresolved=6241588 max_group=3692
+REFINE depth=4 unresolved=5022176 max_group=3690
+REFINE depth=8 unresolved=3909375 max_group=3686
+REFINE depth=16 unresolved=2885904 max_group=3678
+REFINE depth=32 unresolved=1882948 max_group=3662
+REFINE depth=64 unresolved=1137980 max_group=3646
+REFINE depth=128 unresolved=800111 max_group=3614
+REFINE depth=256 unresolved=555605 max_group=3550
+REFINE depth=512 unresolved=282742 max_group=3422
+REFINE depth=1024 unresolved=102955 max_group=3166
+REFINE depth=2048 unresolved=32130 max_group=2654
+REFINE depth=4096 unresolved=4968 max_group=1630
+REFINE depth=8192 unresolved=0 max_group=0
+XSA_SHAPE site=lift choice=resident footprint=25450675904 grant=654774758400 reason=footprint_fits_grant margin=451802426368 sequential_footprint=25657925008 inverse_bytes=25450675904 sink_arrays=207249104
+PFP_LIFT_LANES wave=1 requested=4 lanes=4 units=382234368,383167253,381386314,382199492 slots=3074358816 ranges=4 wave_units=1528987427 nonempty_lanes=4 lane_wall_max=141.548 lane_wall_mean=135.356 sort_wall=189.136 expand_wall=367.057
+PFP_LIFT_LANES wave=2 requested=4 lanes=4 units=384219713,381254517,382911427,384060315 slots=3074358816 ranges=4 wave_units=1532445972 nonempty_lanes=4 lane_wall_max=134.613 lane_wall_mean=133.681 sort_wall=134.613 expand_wall=368.193
+PFP_LIFT_LANES wave=3 requested=4 lanes=4 units=3231354,3231354,3231354,3231355 slots=3074358816 ranges=1 wave_units=12925417 nonempty_lanes=4 lane_wall_max=0.704 lane_wall_mean=0.596 sort_wall=0.704 expand_wall=3.606
+PFP_LIFT_TIME view=7.228 count=48.028 plan=0.000 route=158.970 sort=324.454 expand=738.855 finish=29.851 total=1307.386 waves=3 team_sum=12 ranges=9 slots=3074358816 extent=3074358816 workers=4
+PFP_LIFT lower=3181334488 upper=102360138 words=98154385 ranges=9 slots=3074358816 counted=3074358816 routed=3074358816 ordered=3074358816 shared_groups=16270772 ranks=3181334488 posting_bytes=49189741056 array_bound=128730384720 lower_resident_bytes=25450675904
+XSA_SHAPE site=vocab choice=buckets footprint=167469194833 grant=657083510784 reason=forced_buckets margin=41067719424 sequential_footprint=183969786225 request_bytes=49501774200 tagged_payload_min=134468012025
+PFP_VOCAB_BUCKETS k=2062573925 bytes=117967420633 source_ranges=6 target_ranges=1 source_pages=23775499 source_bytes=97384441856 fragments=2062573925 request_spool=49501774200 payload_spool=134468012025 block=1048576

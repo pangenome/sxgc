@@ -1,0 +1,60 @@
+bundle_name default
+manifest_path /tmp/w57-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-ma4x2cqu/bundle/MANIFEST.sha256
+manifest_sha256 9103741135f08fe56ede7fc77d8992c314e434678fc96a2bee3615dd44580098
+expected_bundle 9103741135f08fe56ede7fc77d8992c314e434678fc96a2bee3615dd44580098
+manifest_git {'dirty': False, 'sha': '0158eb7a1f3d1d547115ab2e1cb2a86f50bc2665'}
+manifest_source_sha256 c300cecf08fe31c29bea3314ad46424632d70209cba79411164458decdb7d3b0
+manifest_version {'name': 'xsa', 'version': '0.1.0'}
+features {"consumers": {"derived_from": "launcher_source:build_pfp.rs", "marker": "PFP_CHILD_USAGE", "value": "present"}, "naming": {"derived_from": "stage_bytes:pfp_parse", "marker": "naming=msd_radix", "value": "msd_radix"}, "plans": {"derived_from": "launcher_source:plan.rs", "marker": "XSA_PLAN v=", "value": "present"}, "resume": {"derived_from": "launcher_source:build_pfp.rs", "marker": "RESUME_ADOPT stage=", "value": "present"}, "rows": {"derived_from": "stage_bytes:pfp_rows", "marker": "PFP_ROWS_FLOOR", "value": "file_backed"}, "session": {"derived_from": "stage_bytes:libsession_phrase.a", "marker": "SESSION_CLOSE", "value": "present"}, "shards": {"derived_from": "launcher_source:build_pfp.rs", "marker": "SHARD_PROCESSES shards=", "value": "present"}, "typed_naming": {"derived_from": "stage_bytes:typed_tape", "marker": "usage: typed_tape", "value": "present"}, "vocab": {"derived_from": "stage_bytes:pfp_parse", "marker": "PFP_VOCAB", "value": "present"}}
+files_checked 49
+mismatches []
+manifest_matches_expected True
+stage check_pieces 60337f79ac5c42c478e0ff34421da08655560b045d6e30563c5ef39500004068
+stage chunk_frontend 389c74c8741c3106cfa46acc11c29e7bc456233aa7037be69c21e1c45f99b31c
+stage cross_lcp_merge 98dcb8b37d527e1050602f8aa228af08811401bdf6c182b101ec74b604a36697
+stage licenses/libsais/LICENSE cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+stage licenses/libsais/PROVENANCE.md 358bcd825785c7dfcf697219f57960efd72b930ac7cf99c5a82bcaf72c3d9229
+stage licenses/native/agc/3rd_party/isa-l/LICENSE bc8fd4a3d031e65e05e9c9e2add2c3f336ce527fa85c1e31031c808b58216217
+stage licenses/native/agc/3rd_party/libdeflate/COPYING 5d246dd2537307b80fed9ba5fdddf5d0fe7a8f023393a071182b9daed56b40fe
+stage licenses/native/agc/3rd_party/mimalloc/LICENSE 19c99805e7a44a34b297a75d1edea9985e300066dfc024d5c99d4236d4573b5d
+stage licenses/native/agc/3rd_party/pybind11/LICENSE 83965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb
+stage licenses/native/agc/3rd_party/raduls-inplace/LICENSE.txt 8116e572e44a918ea5f1b589024fbc673ccddde7a53b3bf95b4eafab0fdcd41e
+stage licenses/native/agc/3rd_party/zlib-ng/LICENSE.md 6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee
+stage licenses/native/agc/3rd_party/zstd/COPYING f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505
+stage licenses/native/agc/3rd_party/zstd/LICENSE 7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8
+stage licenses/native/agc/3rd_party/zstd/build/LICENSE e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+stage licenses/native/agc/LICENSE de55c38968dd0a506e52432d334ccb631769ccbe33a4a99e28d1b70b13502927
+stage licenses/native/cli11/LICENSE 51c69badd1cd4ffb036fb2a2efc4d7db8dd8c89905526e7193d57912968efae1
+stage licenses/native/divsufsort/COPYING a025003cb0d491d21288f797e07fe21ee1ddde50bb48d2a63a76b03307e94437
+stage licenses/native/gsacak/LICENSE dcfd6a877afa37b145b70435c1232ff204df664bf21d828fd4c9e647705ee475
+stage licenses/native/hayai/LICENSE.md 46b0835cee7841d40bb31e9692ba8344120f22d9e91b5a8623a34af369ddbc39
+stage licenses/native/hayai/vendor/gtest/LICENSE 9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138
+stage licenses/native/htslib/LICENSE 62a9257fa98697f92cf0fee949d59c8afa150b61be210b1f34f5a1bdc6aeb6dd
+stage licenses/native/htslib/htscodecs/LICENSE.md d17f1bae81abcca5928c2ee0adbc7d4429cc5ad8649d195e011a69f1c3b6b2ad
+stage licenses/native/kseq/LICENSE 506c5701a91dbd753aaab8f34639ec98e038685dbb40d943f63465e291e739d8
+stage licenses/native/mio/LICENSE 1a0fe0714e5fc17741dd880bddf445c4b3c579868df1f198f652129a9fa7c3cc
+stage licenses/native/mio/third_party/LICENSE.md c5084b225f2dfd735e9783a0be2807a8411bbede8092a4595db271e3dc795d60
+stage licenses/native/pfp/LICENSE 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+stage licenses/native/pfp_ds/LICENSE 72511e7703593e5fb6fe0cbb2b79ce7c96abb9c2bec48804db71071e3c0cda50
+stage licenses/native/rlestring/LICENSE 84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf
+stage licenses/native/rpfbwt/LICENSE 84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf
+stage licenses/native/sdsl/COPYING 338cebcddab29871c42749d885cf3ab05259fb3c984bf0d621304ce4aba357c6
+stage licenses/native/sdsl/external/d3/LICENSE cfbbc38bc63359f41eef41f92314754d6652fd1a17d016de344926d5de34b7d5
+stage licenses/native/sdsl/external/googletest/googlemock/LICENSE 9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138
+stage licenses/native/sdsl/external/googletest/googlemock/scripts/generator/LICENSE 5e0df8c845c742e76f2f64d2d9ce1b7e74a2422fddbc577ae6a56319083de0bf
+stage licenses/native/sdsl/external/googletest/googletest/LICENSE 9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138
+stage licenses/native/sdsl/external/libdivsufsort/LICENSE 29f948fde0da0929ee6ed6bf82a96114b992d54a5d906c77a42473df520da764
+stage licenses/native/spdlog/LICENSE a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f
+stage licenses/native/teratools/LICENSE 8d0edcc16e43e407009e7e000dec49778d8016b35b40e64cdfc6e3d4c2bb56e4
+stage licenses/native/zstr/LICENSE f2b4ae40b0311262960b46f697497994fe35706110ac04f04b3768d9ea7df460
+stage licenses/ropebwt3/LICENSE.txt 5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785
+stage licenses/ropebwt3/PROVENANCE.md f18d3ece6b797efd769ec86f41a258eb989f3600094d3383ca5eabd791707782
+stage pfp_lift 3890b5c89960965da71fd27bfb9b211233a18f10dc1f361dce9d3270cbb9ade7
+stage pfp_parse 9e9f27fbf3318c69bb4f645bd7f175b3d398b543b8a86aa1f018e99dfc6e7eef
+stage pfp_rows ec82d283f7193998cb4f8e07af97b81ab045ff7d89e79aaa0b3ff93cb9c5247b
+stage range_fragment 69949c1a4f331114492197e9395f99ec0a102fe84c53e7456c9482275369b1c3
+stage range_native 05007cfad523c8a4fe879c512b38603e874bb09a9be338e4a0cd34360de1c266
+stage scatter_sort d1f0c60102b7be07632bd91814fe70372efbf67f25e5196784191f05d535094d
+stage stream_rank 74f093a05791cd5d2cb43582cef4224cfc0fce1633fc80f498a14317377451be
+stage typed_tape 1a1f7d2017d55f0bc09e52add49ded28b989f965ea046712ddc55f9d766ed524
+stage xsa_finish 032ef03d2a6f3c3d88032126a1e7793606c5ee8adcf86c3700a8b0c92bdfa57b

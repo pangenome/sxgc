@@ -1,0 +1,40 @@
+    PID    PPID COMMAND         %CPU   RSS COMMAND
+ 437443       1 mfsmount        10.0 6892436 mfsmount (mounted on: /moosefs)
+ 125602  125601 lexical_superba  194 5254384 /tmp/w52-1g-full2/lexical_superband_lab emit-local /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /tmp/rowadm-parallel-16/columns 2043 --selection /tmp/w52-1g-full2/selection/selection-0.bin --workers 64 --grant 8589934592 --work /tmp/w52-1g-full2/emit-0 --rank-cache /tmp/w52-1g-full2/shared-rank-cache.bin
+1085614 1084907 pi               8.7 2132104 pi
+2279804 1989708 pi               7.3 2010412 pi
+3858371 3857838 pi               4.4 1786892 pi
+2887450 2484520 pi               4.6 1693788 pi
+ 341680       1 python3          0.2 1619484 python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3160772 3158939 pi               3.5 812012 pi
+3438789 3891681 pi               4.1 799080 pi
+3274660 3992440 pi               2.7 774188 pi
+3048668 3048066 pi               3.1 718340 pi
+3788705 3777582 pi               2.8 707788 pi
+4033629 2279804 node-MainThread  3.7 666316 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-86108425-ee08-41c9-aff1-7f0b17fb45da.json
+ 117096 2279804 node-MainThread 10.5 661152 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-4dcf3bf9-0702-4ed8-9c78-0636a9001655.json
+3800854 3800018 pi               3.3 595340 pi
+3681639       1 python           4.8 586340 /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3279571  884358 pi               2.4 516620 pi
+ 502577  501515 claude           0.9 466176 claude
+4119894 4119707 claude           0.5 458708 claude
+1973402 1337397 claude           0.6 418528 claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+   4582       1 dockerd          0.4 177280 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+3056892 3514711 codex            0.0 120904 /home/shuoc/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon
+2844983       1 tailscaled       1.4 88972 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+3059629 1000377 codex            0.0 87792 /home/erikg/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon
+2663335       1 systemd-journal  0.0 76052 /usr/lib/systemd/systemd-journald
+3514711       1 codex            0.0 65868 /home/shuoc/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop
+1000377       1 codex            0.0 47328 /home/erikg/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop
+ 119052       1 python3          3.5 41092 python3 xsa/tests/lexical_superband_full_gate.py --profile 1g --work /tmp/w52-1g-full2 --evidence /tmp/w52-ev/full-1g2 --compact-selection --shared-rank-cache --workers 64 --grant 8589934592 --timeout 14400
+1942672       1 tmux: server     0.5 39404 tmux
+2663267       1 multipathd       0.0 27284 /sbin/multipathd -d -s
+2663222       1 containerd       0.0 25100 /usr/bin/containerd
+2663360       1 systemd-resolve  0.0 15416 /usr/lib/systemd/systemd-resolved
+ 119133       1 python3         11.9 13628 python3 xsa/tests/lexical_superband_w52_monitor.py 119052 /tmp/w52-ev2/monitor-1g.jsonl 1.0
+3301373       1 mosh-server      0.1 13540 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+      1       0 systemd          0.0 12880 /usr/lib/systemd/systemd --system --deserialize=106
+1381769       1 mosh-server      0.0 12136 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+3777582 1942672 zsh              0.0 11712 -zsh
+3800018 1942672 zsh              0.0 11512 -zsh
+ 535230       1 mosh-server      0.1 11068 mosh-server new -c 256 -s -l LANG=en_US.UTF-8

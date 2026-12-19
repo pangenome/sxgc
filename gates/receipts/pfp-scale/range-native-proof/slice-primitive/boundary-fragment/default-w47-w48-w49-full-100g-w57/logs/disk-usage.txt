@@ -1,0 +1,4 @@
+114312879793	/mnt/nvme1n1/erikg/w57/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/range-fragment-work/range-fragment
+69146841904	/mnt/nvme1n1/erikg/w57/100g-default/out/index
+218370560725	/mnt/nvme1n1/erikg/w57/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31
+62620	/mnt/nvme1n1/erikg/w57/100g-default

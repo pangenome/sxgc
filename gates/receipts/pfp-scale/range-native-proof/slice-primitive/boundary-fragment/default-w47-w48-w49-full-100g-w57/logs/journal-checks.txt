@@ -1,0 +1,16 @@
+journal.format=xsa-range-fragment-v4
+journal.state=complete
+journal.ranges=512
+journal.writer_mode=chi-only
+journal.tail_contract=xsa-range-tail-v2
+journal.groups_count=512
+groups.ndjson.count=512
+groups.ndjson.group_key_any=False
+groups.ndjson.writer_mode_bad=[]
+groups.ndjson.basis_plan_bad=[]
+group_artifacts=0
+spool_bad=[]
+state_empty=True
+range_scratch_empty=True
+scratch_root_tmp=[]
+contexts_text_at_calls_zero=512/512
