@@ -347,3 +347,13 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   10GB plan d126dae1 exact; contexts zero/no spool. View/rank columns and full
   refined postings still required for emission; recursive ID parse/lift bucket
   transient details documented. No 10GB full/100GB run.
+
+- **W65 complete (`cf559101`, merged HEAD)** — Route occupancy/work reduction
+  on default path: deterministic chunked EF subrange decode, staged output
+  encode with bounded MemSink/balanced batches, serial witness sampling,
+  dynamic encode_stripes; no flags/gates. Exact 100MB/1GB pins and 10GB plan
+  a25d7b66. Paired 10GB plan: Route 120.95->103.15s (-14.7%), refine decode
+  23.69->17.19s (-27.5%), refine encode 33.07->20.68s (-37.5%), witness
+  -75.6%, syscw -41.1%, CPU -12.6%, RSS +17MB. 100GB Route projection
+  2763->~2045s (-26%; conservative 2050-2200s); root encode remains 89/256
+  lanes; one-day still blocked by Wires+Run.
