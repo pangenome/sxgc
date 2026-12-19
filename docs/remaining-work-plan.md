@@ -20,12 +20,13 @@ shape and the absence of runtime auto-enable in the shipped route selector;
 existing accepted receipts (W46 `default-ignored-100m`, `gated-off-100m`)
 record the exact behavior of default and gate-off builds.
 
-The shipped ordinary `xsa build` default is the previously operator-approved
-PFP + boundary-fragment range-native production route (without the W47 fast
-gates). Reverting that earlier default to the legacy row pipe would be a
-separate explicit operator rollback, not part of this plan. No staged
-promotion changes the default until the full exact one-day/Pile gates pass and
-the operator explicitly approves it.
+**Operator ruling: no rollback.** The shipped ordinary `xsa build` default is
+and remains the fast PFP + boundary-fragment range-native production route
+(without the W47 experimental gates). The legacy row pipe is only explicit
+opt-out/control, not a rollback target. The W47/W48+ fast stack is faster but
+is still private-gated and must not be promoted to default merely on speed;
+promotion waits for the full exact one-day/Pile gates and explicit operator
+approval.
 
 ## Baseline (W47 full 100 GB, width 256, five private gates)
 

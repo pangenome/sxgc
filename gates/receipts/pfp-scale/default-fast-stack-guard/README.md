@@ -16,8 +16,8 @@ Evidence:
 - `xsa/tests/default_fast_stack_guard.py`:
   `DEFAULT_FAST_STACK_GUARD_PASS gates=6 macros=5 opt_in_only=1 runtime_auto_enable=0`.
 
-No default activation is proposed. The previously operator-approved PFP +
-boundary-fragment range-native default is unchanged; reverting that earlier
-route would be a separate explicit rollback. Promotion of any W47+ gate
-requires full exact gates (100 MB/1 GB/10 GB/100 GB), Pile qualification, and
-explicit operator approval.
+Operator ruling: **no rollback**. The shipped fast PFP + boundary-fragment
+range-native production route remains the ordinary `xsa build` default. The
+W47+ experimental fast stack is not default and is not promoted merely on
+speed; promotion requires full exact gates (100 MB/1 GB/10 GB/100 GB), Pile
+qualification, and explicit operator approval.
