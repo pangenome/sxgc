@@ -1,0 +1,292 @@
+{
+  "avg_cores": 100.76002599378684,
+  "children_peak": 512,
+  "chunk_selfcheck": "CHUNK_SELFCHECK_PASS ranges=512 raw=24185339204 unique=24185339204 chunks=369287 bytes=38403890676",
+  "chunks": {
+    "chunk_bytes": 38403890676,
+    "chunks": 369287,
+    "raw": 24185339204,
+    "unique": 24185339204
+  },
+  "cmp_rc": 0,
+  "comparison": {
+    "full_pipeline_vs_one_day_6606": 2.387677868604299,
+    "full_pipeline_vs_w47_range_only": 1.2986681103653681,
+    "prep_vs_one_day_6606": 0.5991105308252647,
+    "range_fragment_portion_delta_s": -330.2445456316982,
+    "range_fragment_portion_vs_one_day_6606": 1.7885673377790343,
+    "range_fragment_portion_vs_w47": 0.9728093539571427
+  },
+  "construction": {
+    "bands_in": "1404",
+    "bands_out": "10171",
+    "bounded_floor_bytes": "57083184",
+    "cache_pages": "6",
+    "file_extent_bytes": "379985920",
+    "frontier_peak": "737",
+    "frontier_reserved": "6898",
+    "mode": "wave",
+    "wave_peak": "737",
+    "window_credit_bytes": "7888896",
+    "work_required_bytes": "48090720"
+  },
+  "cpu_sys_s": 163629.24,
+  "cpu_total_s": 1589287.89,
+  "cpu_user_s": 1425658.65,
+  "disk": {
+    "carries": 748864288,
+    "columns_total": 218370548689,
+    "fragments": 66806580693,
+    "full": 44150321253,
+    "logs": 584153,
+    "output": 69146841904,
+    "retained_work_plus_output": 183459721697,
+    "scratch_total": 401830282422,
+    "state": 0,
+    "trailer": 2305821176,
+    "wires": 299545120,
+    "work_total": 114312879793
+  },
+  "end_utc": "2026-12-19T09:17:28Z",
+  "exit_status": 0,
+  "expanded_rows": 100000000000,
+  "free_nvme1n1": {
+    "first": 7558080339968,
+    "last": 7156230766592,
+    "min": 6975581085696
+  },
+  "free_nvme2n1": {
+    "first": 5255808503808,
+    "last": 5255787597824,
+    "min": 5255787597824
+  },
+  "fs_input_blocks": 2311738904,
+  "fs_output_blocks": 4554189904,
+  "geometry": {
+    "capacity_target": 16579293,
+    "grant": 1073741824,
+    "pool_lanes": 256,
+    "posting_extent": 162447153728,
+    "requested_target": 100000000,
+    "slot_cap": 22104849,
+    "slots": 22105725,
+    "target": 16579293,
+    "workers": 256
+  },
+  "grid": {
+    "cache_verify_mismatches": "0",
+    "cert_bytes": "6362668980",
+    "cert_cpu_s": "2886.123273",
+    "cert_ops": "2589075429",
+    "checked": "512",
+    "closed_runs": "31381597694",
+    "enabled": "1",
+    "fallback": "0",
+    "grid_cpu_s": "339659.881181",
+    "local_runs": "31381597779",
+    "m11_samples_seed": "490337464",
+    "ownership": "1",
+    "position_reads": "0",
+    "primary_wires": "512",
+    "ranges": "512",
+    "rows": "100000000001"
+  },
+  "helper_run_native_wall_s": 10456.825555,
+  "helper_start_epoch": 1797660032.7241666,
+  "identity": {
+    "bundle": "9103741135f08fe56ede7fc77d8992c314e434678fc96a2bee3615dd44580098",
+    "features": {
+      "consumers": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "PFP_CHILD_USAGE",
+        "value": "present"
+      },
+      "naming": {
+        "derived_from": "stage_bytes:pfp_parse",
+        "marker": "naming=msd_radix",
+        "value": "msd_radix"
+      },
+      "plans": {
+        "derived_from": "launcher_source:plan.rs",
+        "marker": "XSA_PLAN v=",
+        "value": "present"
+      },
+      "resume": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "RESUME_ADOPT stage=",
+        "value": "present"
+      },
+      "rows": {
+        "derived_from": "stage_bytes:pfp_rows",
+        "marker": "PFP_ROWS_FLOOR",
+        "value": "file_backed"
+      },
+      "session": {
+        "derived_from": "stage_bytes:libsession_phrase.a",
+        "marker": "SESSION_CLOSE",
+        "value": "present"
+      },
+      "shards": {
+        "derived_from": "launcher_source:build_pfp.rs",
+        "marker": "SHARD_PROCESSES shards=",
+        "value": "present"
+      },
+      "typed_naming": {
+        "derived_from": "stage_bytes:typed_tape",
+        "marker": "usage: typed_tape",
+        "value": "present"
+      },
+      "vocab": {
+        "derived_from": "stage_bytes:pfp_parse",
+        "marker": "PFP_VOCAB",
+        "value": "present"
+      }
+    },
+    "git": {
+      "dirty": false,
+      "sha": "0158eb7a1f3d1d547115ab2e1cb2a86f50bc2665"
+    },
+    "source_sha256": "c300cecf08fe31c29bea3314ad46424632d70209cba79411164458decdb7d3b0",
+    "stage_hash_count": 12,
+    "version": "0.1.0"
+  },
+  "load": {
+    "first": 8.05,
+    "last": 12.84,
+    "peak": 379.14
+  },
+  "major_faults": 122702126,
+  "maxrss_kib": 458183784,
+  "minor_faults": 3431219428,
+  "overlap_phases": {
+    "credit_hits": "46",
+    "emit_before_all_scans": "475",
+    "first_emit_start_s": "1631.328733",
+    "lane_occupancy": "0.873853",
+    "last_emit_end_s": "7518.416914",
+    "last_scan_end_s": "5685.748698",
+    "overlap_s": "4054.419965",
+    "pending_peak": "256",
+    "ready_credit": "256",
+    "ready_queue_peak": "231",
+    "scan_inflight_peak": "256",
+    "scan_window": "256",
+    "stream_wall_s": "7536.243485"
+  },
+  "pin": "312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542",
+  "plan_phases_s": 40.785393,
+  "post_helper_tail_s": 1358.4502782821655,
+  "prep_breakdown_s": {
+    "id_lift_inverse": 1498.5421047210693,
+    "parse_columns": 1108.1806716918945,
+    "post_vocab_finalize": 364.7669243812561,
+    "vocab": 986.2344658374786
+  },
+  "prep_internal_s": {
+    "PFP_LIFT_TIME_total": 1307.386,
+    "PFP_PARSE_phase_sum": 1020.3538000000001
+  },
+  "prep_wall_s": 3957.7241666316986,
+  "pss_anon_peak_kib": 261094428,
+  "pss_file_peak_kib": 213410818,
+  "pss_peak_kib": 458146908,
+  "range_fragment_portion_wall_s": 11815.275833368301,
+  "rc": 0,
+  "route_build": {
+    "builds": 1,
+    "cpu_s": 300563.099751,
+    "maxrss_kib": 215298072,
+    "wall_s": 2762.964204
+  },
+  "route_phases": {
+    "final_bands": "10171",
+    "max_depth": "555",
+    "posting_extent": "162447153728",
+    "posting_peak": "162447153728",
+    "refine_decode_s": "1049.378342",
+    "refine_encode_s": "1102.233967",
+    "refine_parents": "2315",
+    "refine_s": "2187.763754",
+    "refine_splits": "2315",
+    "refine_steps": "11566",
+    "refined_offsets": "173378553358",
+    "root_census_s": "15.275564",
+    "root_encode_s": "343.404877",
+    "root_offsets": "84966237833",
+    "root_plan_s": "4.998309",
+    "route_s": "2558.187692",
+    "view_s": "203.594757"
+  },
+  "row_expansions": 1,
+  "run": {
+    "expand_rows": 100000000000,
+    "expand_s": 586967.89789,
+    "order_s": 360628.170509,
+    "rows": 100000000000,
+    "wall_s": 7536.243485
+  },
+  "session_phases": {
+    "plan_s": 40.786398,
+    "run_s": 3.5e-05,
+    "session_wall_s": 10423.538825,
+    "wires_s": 7616.153305
+  },
+  "size": 69146841904,
+  "start_utc": "2026-12-19T04:54:35Z",
+  "sum_children_rss_peak_kib": 55210896,
+  "tail_breakdown_s": {
+    "assemble": 853.316526889801,
+    "finish": 51.0991997718811,
+    "fold": 321.7207181453705,
+    "gap_fold_to_assemble": 7.046993970870972,
+    "group_journal": 52.4979293346405,
+    "hash": 51.569928884506226,
+    "helper_exit_wait": 21.198981285095215
+  },
+  "threads_peak": 1280,
+  "view": {
+    "census_s": 34.656194,
+    "plcp_s": 100.776302,
+    "rmq_s": 1.813501,
+    "scatter_s": 61.167106,
+    "total_s": 198.971338
+  },
+  "view_scratch_bytes": 74363693677,
+  "w47_reference": {
+    "assemble_wall_s": 717.906247,
+    "avg_cores": 112.65,
+    "cpu_s": 1368192.7,
+    "fold_wall_s": 305.31494,
+    "hash_wall_s": 48.215878,
+    "helper_session_wall_s": 10775.461192,
+    "maxrss_kib": 445751884,
+    "output_bytes": 69146841904,
+    "post_helper_tail_s": 1087.215341,
+    "pss_peak_kib": 445813416,
+    "range_only_wall_s": 12145.520379,
+    "route_build_wall_s": 2969.34796,
+    "run_wall_s": 3461.098321,
+    "wires_run_s": 7666.548507,
+    "wires_s": 4205.450186,
+    "work_total": 114312836871
+  },
+  "wall_epoch_s": 15773,
+  "wall_gnu_s": 15772,
+  "wires": {
+    "expand_rows": 0,
+    "fresh": 426,
+    "open": 85,
+    "order_s": 385768.297771,
+    "runs": 31381597694,
+    "wires_s": 7570.311038
+  },
+  "wires_run_cert": {
+    "after_head": "2062573925",
+    "bytes": "6362668980",
+    "cpu_s": "2886.123273",
+    "ops": "2589075429",
+    "parallel": "1",
+    "threads": "256",
+    "wall_s": "20.646987"
+  }
+}

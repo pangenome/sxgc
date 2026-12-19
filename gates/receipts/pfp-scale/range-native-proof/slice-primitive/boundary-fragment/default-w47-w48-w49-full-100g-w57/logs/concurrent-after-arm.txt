@@ -1,0 +1,40 @@
+    PID    PPID COMMAND         %CPU   RSS COMMAND
+ 437443       1 mfsmount        10.0 6892332 mfsmount (mounted on: /moosefs)
+1085614 1084907 pi               8.7 2119068 pi
+2279804 1989708 pi               7.4 1985732 pi
+3858371 3857838 pi               4.5 1830016 pi
+2887450 2484520 pi               4.6 1676076 pi
+ 341680       1 python3          0.2 1619048 python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3160772 3158939 pi               3.6 790244 pi
+3048668 3048066 pi               3.1 778696 pi
+3438789 3891681 pi               3.7 759864 pi
+3274660 3992440 pi               2.7 733592 pi
+3788705 3777582 pi               2.9 687336 pi
+ 117096 2279804 node-MainThread  2.0 632688 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-4dcf3bf9-0702-4ed8-9c78-0636a9001655.json
+3681639       1 python           4.9 586584 /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3800854 3800018 pi               3.0 553540 pi
+3279571  884358 pi               2.5 486664 pi
+ 502577  501515 claude           0.9 465024 claude
+4119894 4119707 claude           0.5 441176 claude
+1973402 1337397 claude           0.6 422188 claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+   4582       1 dockerd          0.4 177304 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+3056892 3514711 codex            0.0 105732 /home/shuoc/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon
+2844983       1 tailscaled       1.4 88488 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+3059629 1000377 codex            0.0 73916 /home/erikg/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon
+2663335       1 systemd-journal  0.0 59896 /usr/lib/systemd/systemd-journald
+3514711       1 codex            0.0 57828 /home/shuoc/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop
+1942672       1 tmux: server     0.5 38944 tmux
+1000377       1 codex            0.0 35912 /home/erikg/.codex/packages/app-server-daemon/releases/0.179.0-x86_64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop
+2663267       1 multipathd       0.0 27284 /sbin/multipathd -d -s
+2663222       1 containerd       0.0 24936 /usr/bin/containerd
+2663360       1 systemd-resolve  0.0 14248 /usr/lib/systemd/systemd-resolved
+3301373       1 mosh-server      0.1 13436 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+1381769       1 mosh-server      0.0 12076 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+      1       0 systemd          0.0 11956 /usr/lib/systemd/systemd --system --deserialize=106
+3777582 1942672 zsh              0.0 11236 -zsh
+ 535230       1 mosh-server      0.1 11068 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+3800018 1942672 zsh              0.0 11048 -zsh
+3287072       1 mosh-server      0.0 10128 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+ 884358 1942672 zsh              0.0  9892 -zsh
+2414814       1 mosh-server      0.0  9804 mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+3891681 1942672 zsh              0.0  9628 -zsh
