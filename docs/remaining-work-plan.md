@@ -463,3 +463,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   folds exact with spills; 1GB no-spill/forced-spill exact; 1GB credit refusal
   root need415,911,784. Top-level merge still needs both operands resident;
   hidden internal list/credit options only, public build no flags; no100GB.
+
+- **W72 complete (`21d66737`, merged HEAD)** — compact ROWLEDG1 carry/ledger
+  unconditional default; removes full.g/chi-carry/writer-carry duplicates,
+  transient child carries unlinked; resume replay exact; policy default
+  ROWLEDG1 v2 compact-chi-only (2^32 prefix/local1,048,576), legacy caps
+  unchanged. Exact100MB16/128 pins ee8d83b1 and1GB142 pin5aa10bac; 38/38
+  resume refusals; carry bytes eliminated100MBg16 2.48MB(19.6x)/g128
+  108.5MB(102.7x)/1GB142 156.9MB(133.6x); W47100GB projection2.237GB(29.25GB
+  Pile). In-memory ledger32B/entry; missing-group resume extra scan; no100GB.
