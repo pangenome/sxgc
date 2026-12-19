@@ -43,32 +43,37 @@ struct Scatter {
     Scatter(const File& file,U count,unsigned width,U hdr,std::vector<IdPage> slab)
         :f(file),m(count),w(width),header(hdr),
          complete(slab.size()>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)) {}
-    void flush(IdPage& b) const {
-        if (b.key!=UINT64_MAX) {
-            U base=b.key*(PAGE/8), count=std::min<U>(PAGE/8,m-base);
-            std::array<uint8_t,PAGE> out{};
-            for(U i=0;i<count;++i) xsacol::store(out.data()+i*U(w),b.ids[size_t(i)],w);
-            f.write(header+base*U(w),out.data(),count*U(w));
-        }
+    void flush_at(U key,const IdPage& b) const {
+        U base=key*(PAGE/8), count=std::min<U>(PAGE/8,m-base);
+        std::array<uint8_t,PAGE> out{};
+        for(U i=0;i<count;++i) xsacol::store(out.data()+i*U(w),b.ids[size_t(i)],w);
+        f.write(header+base*U(w),out.data(),count*U(w));
     }
+    void flush(IdPage& b) const { if (b.key!=UINT64_MAX) flush_at(b.key,b); }
     // Every ordinal is set exactly once. When the slab covers the whole tape
-    // there is no reload at all (no eviction, no read of an unset page).
+    // there is no reload at all (no eviction, no read of an unset page); the
+    // page index is the key, so disjoint ordinals can be stored concurrently.
     void set(U i,U id) {
+        if (complete) { pages[i/(PAGE/8)].ids[i%(PAGE/8)] = id; return; }
         U key=i/(PAGE/8); IdPage& b=pages[key%pages.size()];
         if (b.key!=key) {
             if (b.key!=UINT64_MAX) ++evictions;
             flush(b); b.key=key; U base=key*(PAGE/8);
-            if (complete) b.ids.fill(0);
-            else {
-                ++reloads;
-                U count=std::min<U>(PAGE/8,m-base);
-                std::array<uint8_t,PAGE> raw{};
-                f.read(header+base*U(w),raw.data(),count*U(w));
-                for(U j=0;j<count;++j)b.ids[size_t(j)]=xsacol::load(raw.data()+j*U(w),w);
-            }
+            ++reloads;
+            U count=std::min<U>(PAGE/8,m-base);
+            std::array<uint8_t,PAGE> raw{};
+            f.read(header+base*U(w),raw.data(),count*U(w));
+            for(U j=0;j<count;++j)b.ids[size_t(j)]=xsacol::load(raw.data()+j*U(w),w);
         }
         b.ids[i%(PAGE/8)] = id;
     }
-    void finish() { for (auto& b:pages) flush(b); }
+    void finish() {
+        if (complete) {
+            U count=std::min<U>(pages.size(),ceildiv(m,U(PAGE/8)));
+            for (U k=0;k<count;++k) flush_at(k,pages[k]);
+            return;
+        }
+        for (auto& b:pages) flush(b);
+    }
 };
 }

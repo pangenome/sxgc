@@ -1,0 +1,6 @@
+XSA_SHAPE site=lift choice=resident footprint=254272208 grant=8589934592 reason=footprint_fits_grant margin=5923934208 sequential_footprint=137589408 inverse_bytes=127136168 sink_arrays=10453240
+PFP_LIFT_LANES wave=1 requested=4 lanes=4 units=3957110,3923308,3925602,3952441 slots=31691760 ranges=4 wave_units=15758461 nonempty_lanes=4 lane_wall_max=1.077 lane_wall_mean=0.866 sort_wall=1.522 expand_wall=2.168
+PFP_LIFT_LANES wave=2 requested=4 lanes=4 units=3931638,3959232,3944868,3937245 slots=31691760 ranges=4 wave_units=15772983 nonempty_lanes=4 lane_wall_max=0.831 lane_wall_mean=0.802 sort_wall=0.832 expand_wall=2.103
+PFP_LIFT_LANES wave=3 requested=4 lanes=4 units=40079,40079,40079,40079 slots=31691760 ranges=1 wave_units=160316 nonempty_lanes=4 lane_wall_max=0.005 lane_wall_mean=0.005 sort_wall=0.005 expand_wall=0.016
+PFP_LIFT_TIME view=0.108 count=0.525 plan=0.000 route=1.257 sort=2.358 expand=4.287 finish=0.229 total=8.764 waves=3 team_sum=12 ranges=9 slots=31691760 extent=31691760 workers=4
+PFP_LIFT lower=31784026 upper=1023982 words=1018343 ranges=9 slots=31691760 counted=31691760 routed=31691760 ordered=31691760 shared_groups=40517 ranks=31784026 posting_bytes=507068160 array_bound=1184579776 lower_resident_bytes=127136168 slab_pages=62079 slab_pages_needed=62079 slab_complete=1 slab_evictions=0 slab_reloads=0

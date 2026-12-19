@@ -21,7 +21,7 @@ def u64(path):
     return unpack_inv(path.read_bytes())
 
 
-def check(tools, values, *, vary=False, shared=False, refuse=False):
+def check(tools, values, *, vary=False, shared=False, refuse=False, parallel=False):
     assert sys.byteorder == 'little' and array('Q').itemsize == 8
     values = tuple(values); n = len(values)
     with tempfile.TemporaryDirectory() as directory:
@@ -85,6 +85,22 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
         assert (root/'bucketed').read_bytes() == (root/'result').read_bytes()
         assert bucketed['placement_bytes'] == n * col_width(n)
         if shared: assert one['shared_groups'] > 0, one
+        if parallel and len(os.sched_getaffinity(0)) >= 2:
+            width = min(4, len(os.sched_getaffinity(0)))
+            # The complete resident slab scatters disjoint ranges in parallel;
+            # output bytes and tie/merge semantics must match the serial slab.
+            wide = lift('parallel-resident', width, ROOM)
+            assert (root/'parallel-resident').read_bytes() == (root/'result').read_bytes()
+            assert wide['shared_groups'] == one['shared_groups'] == bucketed['shared_groups']
+            assert wide['slab_complete'] == 1 and wide['slab_evictions'] == 0 and wide['slab_reloads'] == 0
+            assert wide['expand_lanes_max'] <= width
+            if wide['ranges'] >= width:
+                assert wide['expand_lanes_max'] == width and wide['expand_team_sum'] >= width
+            # Forced destination buckets keep the single-writer path and exact output.
+            wide_bucket = lift('parallel-bucketed', width, ROOM, bucketed=True)
+            assert (root/'parallel-bucketed').read_bytes() == (root/'result').read_bytes()
+            assert wide_bucket['expand_lanes_max'] == 1 and wide_bucket['expand_team_sum'] == wide_bucket['waves']
+            assert wide_bucket['shared_groups'] == one['shared_groups']
         if vary:
             # The cut scan overlaps by whole ID symbols (not bytes); compare
             # the actual alphabet, counts and text-order tape across the seam.
@@ -124,15 +140,15 @@ def main(tools):
     tr = next((0,)*7+(i,) for i in range(256) if trigger((0,)*7+(i,)))
     for n in [1,7,8,9]: check(tools,[256]*n)
     check(tools,[44]*135,refuse=True)  # every window, including overlapping and final hits
-    check(tools,tr+tr)
+    check(tools,tr+tr,parallel=True)
     # Numeric order differs from LE byte order; no reserved ID or u32 truncation.
     wide = [0,1,255,256,65536,2**32,2**48+1,2**63-1]
     rng = random.Random(447)
     check(tools,[rng.choice(wide) for _ in range(611)])
     tail=(3,1,4,1,5,9,2,6)
-    check(tools,sum((tr+(i,)+tail for i in range(1,18)),())*3+tr,shared=True)
+    check(tools,sum((tr+(i,)+tail for i in range(1,18)),())*3+tr,shared=True,parallel=True)
     for _ in range(16): check(tools,[rng.randrange(4) for _ in range(rng.randint(23,390))])
-    check(tools,[rng.randrange(1<<14) for _ in range(24000)],vary=True)  # crosses 8192-ID scan pages
+    check(tools,[rng.randrange(1<<14) for _ in range(24000)],vary=True,parallel=True)  # crosses 8192-ID scan pages
     # Compact lower tapes (width 4/5) have fewer lower-tape cache pages than
     # the Scatter IdPages their occurrences need: 2*needed for lw=4 and
     # needed*8/5 for lw=5. Width 8 has equal counts. The slab must still cover
@@ -144,8 +160,8 @@ def main(tools):
         lower_pages = (len(values)*width + 4095) // 4096
         needed = (len(values) + 511) // 512
         assert (needed > lower_pages) == (width < 8)
-        check(tools, values)
-    print('PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, compact slab and refusal')
+        check(tools, values, parallel=True)
+    print('PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, parallel expand, compact slab and refusal')
 
 
 if __name__=='__main__': main(Path(sys.argv[1]).resolve())

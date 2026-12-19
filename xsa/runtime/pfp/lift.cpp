@@ -114,7 +114,7 @@ struct View {
         return int(ue)-int(ve);
     }
     template<class Sink>
-    void expand(Item* a,Item* end,Cache& ids,Sink& out,U& rank,U& shared) const {
+    bool expand(Item* a,Item* end,Cache& ids,Sink& out,U& rank,U& shared) const {
         while (a!=end) {
             Item* b=a+1;
             while (b!=end && !compare(*a,*b,ids)) ++b;
@@ -131,7 +131,8 @@ struct View {
                 std::make_heap(a,b,later); U last=0;
                 for (auto hi=b;hi!=a;) {
                     std::pop_heap(a,hi,later); auto& t=hi[-1]; auto row=rows[t.first];
-                    check(row.next>last,"unordered or duplicate continuation rank"); last=row.next;
+                    if (row.next<=last) return false;
+                    last=row.next;
                     out.set(row.start+t.at.off,++rank);
                     if (++t.first==words[t.at.word+1].begin) --hi;
                     else std::push_heap(a,hi,later);
@@ -139,6 +140,7 @@ struct View {
             }
             a=b;
         }
+        return true;
     }
 };
 
@@ -249,7 +251,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     if (shape.buckets) buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
     else scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
-    std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
+    std::vector<double> lane_wall(workers); U waves=0,team_seen=0,expand_team_seen=0; int expand_lanes_max=0;
     for (U lo=0,hi=lo;lo<ranges.size();lo=hi) {
         // Per-wave lane prefix: one scan, dynamic size = actual ranges this wave.
         std::vector<U> at(workers+1,0);U used=0;int nr=0;hi=lo;
@@ -297,8 +299,6 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         // order restores exactly the single-lane sorted range. Equal representatives
         // are resolved by next rank inside expand(), never by their incoming order.
         auto cmp=[&](const Item& a,const Item& b){return view.compare(a,b,caches[0])<0;};
-        // Single owner of scatter pages. Adjacent ranges never split a first
-        // ID, hence never split an equality group. No cross-range merge.
         for (int i=0;i<nr;++i) {
             std::vector<U> edge(per[i]+1,0);for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
             // Bottom-up merge of the sorted slices: O(n log lanes) comparisons,
@@ -308,11 +308,50 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
                 if (edge[k]<mid && mid<end)
                     std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
             }
-            U before=rank;
-            auto expand=[&](auto& sink){view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],sink,rank,shared);};
-            if (buckets) expand(*buckets); else expand(*scatter);
-            check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
         }
+        // Single owner of destination ordering. Adjacent ranges never split a
+        // first ID, hence never split an equality group; no cross-range merge.
+        // Each range emits exactly ranges[i].mass ranks, so its starting rank is
+        // a fixed prefix of earlier ranges. The complete resident slab stores
+        // every ordinal once, so ranges in a wave may scatter concurrently with
+        // the same sorted order and the same tie/merge semantics.
+        int expand_lanes=1, expand_team=1;
+        auto expand_one=[&](int i,auto& sink,U& local_rank,U& local_shared)->bool {
+            return view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],sink,local_rank,local_shared);
+        };
+        if (buckets) {
+            // Destination buckets own per-bucket cursors and write buffers; keep
+            // their single writer rather than add unbounded per-lane credit.
+            for (int i=0;i<nr;++i) {
+                U before=rank;
+                check(expand_one(i,*buckets,rank,shared),"unordered or duplicate continuation rank");
+                check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
+            }
+        } else {
+            check(scatter && scatter->complete,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
+            std::vector<U> base(nr+1,0);
+            for (int i=0;i<nr;++i) base[i+1]=base[i]+ranges[lo+i].mass;
+            U wave_before=rank;
+            std::vector<U> shared_at(nr,0);
+            std::vector<uint8_t> bad(nr,0);
+            expand_lanes=expand_team=nr>1?nr:1;
+            #pragma omp parallel for num_threads(expand_lanes) schedule(static,1) if(expand_lanes>1)
+            for (int i=0;i<nr;++i) {
+                if (i==0) expand_team=omp_get_num_threads();
+                U local=wave_before+base[i], local_shared=0;
+                if (!expand_one(i,*scatter,local,local_shared)) bad[i]=1;
+                else if (local-(wave_before+base[i])!=ranges[lo+i].mass) bad[i]=2;
+                shared_at[i]=local_shared;
+            }
+            for (int i=0;i<nr;++i) {
+                check(bad[i]!=1,"unordered or duplicate continuation rank");
+                check(bad[i]!=2,"wrong induced ID range mass");
+                shared+=shared_at[i];
+            }
+            rank=wave_before+base[nr];
+        }
+        expand_team_seen+=U(expand_team);
+        expand_lanes_max=std::max(expand_lanes_max,expand_lanes);
         double t_exp=clock.lap(); t_expand+=t_exp;
         {   double worst=0,sum=0; U nonempty=0,units=0;
             std::fprintf(stderr,"PFP_LIFT_LANES wave=%" PRIu64 " requested=%" PRIu64 " lanes=%d units=",waves,workers,lanes);
@@ -322,8 +361,9 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
                 units+=plan[j][2]; worst=std::max(worst,lane_wall[j]); sum+=lane_wall[j];
             }
             std::fprintf(stderr," slots=%" PRIu64 " ranges=%d wave_units=%" PRIu64 " nonempty_lanes=%" PRIu64
-                " lane_wall_max=%.3f lane_wall_mean=%.3f sort_wall=%.3f expand_wall=%.3f\n",
-                slots,nr,units,nonempty,worst,lanes?sum/lanes:0.0,t_lane,t_exp);
+                " lane_wall_max=%.3f lane_wall_mean=%.3f sort_wall=%.3f expand_wall=%.3f"
+                " expand_lanes=%d expand_team=%d\n",
+                slots,nr,units,nonempty,worst,lanes?sum/lanes:0.0,t_lane,t_exp,expand_lanes,expand_team);
         }
     }
     if (buckets) buckets->finish(); else scatter->finish();
@@ -331,9 +371,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
     std::fprintf(stderr,"PFP_LIFT_TIME view=%.3f count=%.3f plan=%.3f route=%.3f sort=%.3f expand=%.3f finish=%.3f"
-        " total=%.3f waves=%" PRIu64 " team_sum=%" PRIu64 " ranges=%zu slots=%" PRIu64 " extent=%" PRIu64 " workers=%" PRIu64 "\n",
+        " total=%.3f waves=%" PRIu64 " team_sum=%" PRIu64 " expand_team_sum=%" PRIu64
+        " expand_lanes_max=%d ranges=%zu slots=%" PRIu64 " extent=%" PRIu64 " workers=%" PRIu64 "\n",
         t_view,t_count,t_plan,t_route,t_sort,t_expand,t_finish,
-        t_view+t_count+t_plan+t_route+t_sort+t_expand+t_finish,waves,team_seen,ranges.size(),slots,extent,workers);
+        t_view+t_count+t_plan+t_route+t_sort+t_expand+t_finish,waves,team_seen,expand_team_seen,expand_lanes_max,
+        ranges.size(),slots,extent,workers);
     std::fprintf(stderr,"PFP_LIFT lower=%" PRIu64 " upper=%" PRIu64 " words=%" PRIu64 " ranges=%zu slots=%" PRIu64
         " counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64 " shared_groups=%" PRIu64 " ranks=%" PRIu64
         " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " lower_resident_bytes=%" PRIu64
