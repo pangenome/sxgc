@@ -165,3 +165,24 @@ without a recorded reason.
   require a spool/row-equivalent artifact.
 - No lane claims a quiet-window performance headline from a contended run;
   record load and concurrent builds in every receipt.
+
+## Lane status (updated after W50/W53)
+
+- **W50 complete (`335a9f1b`, merged `0be59d76`)** — carry-independent
+  `XSCFRG01` fragment schema + exact prototype: all global carry outputs except
+  m11 sampled tails are derivable at assembly; m11 phase is O(1) per range;
+  all-tail retention refused (251 GB at 100 GB); fixture/selftest/open-seam
+  exact vs canonical 100 MB pin; production single-order phase pipeline is
+  the follow-up wiring.
+- **W53 complete (`447472f9`, merged `893791c1`)** — exact W47 disk ledger:
+  actual lifetime peak 557.2 GB at Route = 5.57x, end assembly 503.3 GB =
+  5.03x; Pile baseline union 9.959 TB = 7.615x; single-path target 4.72x/4.63x
+  union by band-local execution + direct m1 staging + compact carry + bounded
+  chi fan-in. Next seam S3 direct final m1/m11/m12/m13 staging folded into the
+  one W47 emitter/assembler.
+- **W56 active (`4e59e5ae...`)** — promote W47 stack unconditional default,
+  no private fast gates/flags, adaptive geometry max lanes256, ordinary
+  `xsa build` only production path.
+- **W48/W49/W52 active** — Route occupancy, Wires+Run overlap, 1 GB full
+  superband+metadata compaction; all steered to improve the same single path
+  with no new flags/alternate builder.
