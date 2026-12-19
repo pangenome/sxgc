@@ -1,0 +1,40 @@
+    PID    PPID PSR %CPU   RSS     ELAPSED COMMAND         COMMAND
+3956510 3761120 182 50.0  3776       00:00 bash            /bin/bash -c set -euo pipefail W=/mnt/nvme1n1/erikg/w47/100g-wide256; RF=$W/work/range-fragment; R=/tmp/w47-receipt-staging date -u +%Y-%m-%dT%H:%M:%SZ | tee "$R/logs/end-utc.txt" uptime | tee "$R/logs/load-after-arm.txt" free -b | tee "$R/logs/mem-after-arm.txt" df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee "$R/logs/free-after-arm.txt" ps -eo pid,ppid,psr,pcpu,rss,etime,comm,args --sort=-pcpu | head -40 > "$R/logs/concurrent-after-arm.txt" cp /mnt/nvme1n1/erikg/w47/preflight/common/* "$R/logs/preflight-common/" for f in arm-rc.txt arm-stderr.log arm-stdout.log arm-time.txt command.sh sampler.sh pss_sampler.sh waiter.sh samples.tsv pss-samples.tsv waiter.log wrapper.pid time-taskset.pid start-utc-arm.txt end-utc-arm.txt start-epoch.txt end-epoch.txt; do cp "$W/logs/$f" "$R/logs/"; done for f in stages.stderr stages.stdout assemble.stderr assemble.stdout fold.stderr fold.stdout journal.json groups.ndjson range-plan.txt; do cp "$RF/logs/$f" "$R/logs/" 2>/dev/null || cp "$RF/$f" "$R/logs/$f"; done cp "$RF/logs/stages.stderr" "$R/logs/stages.stderr" cp "$RF/logs/stages.stdout" "$R/logs/stages.stdout" cp "$RF/logs/assemble.stderr" "$R/logs/assemble.stderr" cp "$RF/logs/assemble.stdout" "$R/logs/assemble.stdout" cp "$RF/logs/fold.stderr" "$R/logs/fold.stderr" cp "$RF/logs/fold.stdout" "$R/logs/fold.stdout" cp "$RF/journal.json" "$R/logs/journal.json" cp "$RF/groups.ndjson" "$R/logs/groups.ndjson" cp "$RF/range-plan.txt" "$R/logs/range-plan.txt" cp "$W/logs/verify/cmp.txt" "$W/logs/verify/cmp-time.txt" "$W/logs/verify/index.sha256" "$W/logs/verify/index-size.txt" "$W/logs/verify/reference.sha256" "$W/logs/verify/plan-trailer.sha256" "$R/logs/verify/" ls -la "$R/logs" | head -40; echo ---; ls -la "$R/logs/verify"
+ 437443       1  46 10.0 6892436 58-05:15:16 mfsmount      mfsmount (mounted on: /moosefs)
+1085614 1084907 100  8.8 2128852 7-20:25:31 pi             pi
+2279804 1989708   2  7.3 2007300 3-22:14:46 pi             pi
+   1581       2  73  6.3     0 89-05:04:31 kcompactd1      [kcompactd1]
+   1580       2  53  5.4     0 89-05:04:31 kcompactd0      [kcompactd0]
+3681639       1 224  4.8 586364 5-18:37:45 python          /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3438789 3891681  96  4.8 786084   08:50:26 pi              pi
+2887450 2484520  98  4.6 1701752 4-00:50:41 pi             pi
+3858371 3857838 225  4.3 1844248 2-03:15:09 pi             pi
+3800854 3800018 227  4.1 579456   03:17:33 pi              pi
+3160772 3158939 224  3.5 886864 3-05:44:26 pi              pi
+3048668 3048066   3  3.0 712204 9-05:29:41 pi              pi
+3788705 3777582 226  2.9 719540   03:32:41 pi              pi
+3274660 3992440 168  2.6 767368   20:23:58 pi              pi
+3279571  884358 101  2.3 515308   20:21:59 pi              pi
+3761120 2279804  17  1.9 581980   03:45:39 node-MainThread /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-0b11fd91-20cd-49df-8a5d-b3bdec7a1291.json
+2844983       1  92  1.4 91016  4-02:14:20 tailscaled      /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1638       2  24  1.1     0 89-05:04:22 kswapd0         [kswapd0]
+3556932       2 210  1.0     0    07:37:50 kworker/u512:1- [kworker/u512:1-ext4-rsv-conversion]
+ 502577  501515 103  1.0 467028 18-09:19:41 claude         claude
+   1639       2 101  0.9     0 89-05:04:22 kswapd1         [kswapd1]
+1973402 1337397 172  0.7 424564 21-22:42:05 claude         claude --resume bf2ffd30-9287-4619-97ee-b0744ac471f2
+1942672       1  69  0.5 39440 19-10:47:45 tmux: server    tmux
+4119894 4119707 184  0.5 422228 31-22:14:29 claude         claude
+   4582       1 176  0.4 177484 89-04:57:55 dockerd        /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+     17       2  30  0.3     0 89-05:04:32 rcu_preempt     [rcu_preempt]
+3941764       2  83  0.3     0       29:41 kworker/u523:1- [kworker/u523:1-flush-259:0]
+ 341680       1 197  0.2 1618184 88-01:30:15 python3       python3 /home/shuoc/.claude/scripts/claude_route_proxy.py
+3951357       2 106  0.2     0       11:54 kworker/106:0-m [kworker/106:0-mm_percpu_wq]
+3301373       1 253  0.1 13592  7-07:45:45 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+ 535230       1 103  0.1 11072  1-12:19:43 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+1381769       1   6  0.0 12072  8-08:34:43 mosh-server     mosh-server new -c 256 -s -l LANG=en_US.UTF-8
+2663222       1 231  0.0 25248  3-17:46:15 containerd      /usr/bin/containerd
+      1       0 104  0.0 12332 89-05:04:32 systemd         /usr/lib/systemd/systemd --system --deserialize=106
+3951436       2 108  0.0     0       11:52 kworker/108:1-m [kworker/108:1-mm_percpu_wq]
+3801417       2 132  0.0     0    03:17:17 kworker/u513:3- [kworker/u513:3-events_power_efficient]
+3728446       2  92  0.0     0    04:39:10 kworker/u524:0- [kworker/u524:0-events_power_efficient]
+3799194       2 219  0.0     0    03:19:02 kworker/u524:2- [kworker/u524:2-flush-259:1]

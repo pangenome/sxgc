@@ -1,0 +1,23 @@
+REFUSAL_PASS case=merge-duplicate-sealed message=chi chunk sealed fragment carries duplicate multiplicities and cannot be merged exactly (/tmp/w47-chi-selftest/merge-dup.chi)
+REFUSAL_PASS case=merge-corrupt-sealed message=chi chunk checksum mismatch (chunk 0; /tmp/w47-chi-selftest/merge-corrupt.chi)
+REFUSAL_PASS case=merge-extra-range message=chi chunk witness position out of corpus extent
+REFUSAL_PASS case=merge-same-path message=chi chunk merge output must differ from sealed input
+REFUSAL_PASS case=magic message=chi chunk magic mismatch (/tmp/w47-chi-selftest/corrupt-magic.chi)
+REFUSAL_PASS case=version message=chi chunk version mismatch (got 2, expected 1; /tmp/w47-chi-selftest/corrupt-version.chi)
+REFUSAL_PASS case=header-length message=chi chunk header length mismatch (/tmp/w47-chi-selftest/corrupt-header-length.chi)
+REFUSAL_PASS case=header-checksum message=chi chunk header checksum mismatch (/tmp/w47-chi-selftest/corrupt-header-checksum.chi)
+REFUSAL_PASS case=truncated-header message=chi chunk truncated header (/tmp/w47-chi-selftest/corrupt-truncated-header.chi)
+REFUSAL_PASS case=truncated-tail message=chi chunk truncated (/tmp/w47-chi-selftest/corrupt-truncated-tail.chi: 5260 < 5265)
+REFUSAL_PASS case=trailing message=chi chunk trailing bytes (/tmp/w47-chi-selftest/corrupt-trailing.chi)
+REFUSAL_PASS case=index-checksum message=chi chunk index checksum mismatch (/tmp/w47-chi-selftest/corrupt-index-checksum.chi)
+REFUSAL_PASS case=chunk-checksum message=chi chunk checksum mismatch (chunk 0; /tmp/w47-chi-selftest/corrupt-chunk-checksum.chi)
+REFUSAL_PASS case=codec message=chi chunk codec unsupported (got 8; /tmp/w47-chi-selftest/corrupt-codec.chi)
+REFUSAL_PASS case=zero-flag message=chi chunk zero-witness flag inconsistent (/tmp/w47-chi-selftest/corrupt-zero-flag.chi)
+REFUSAL_PASS case=reserved message=chi chunk reserved header fields nonzero (/tmp/w47-chi-selftest/corrupt-reserved.chi)
+REFUSAL_PASS case=cursor-block-credit-zero message=chi chunk cursor block bytes out of range
+REFUSAL_PASS case=cursor-block-credit-high message=chi chunk cursor block bytes out of range
+REFUSAL_PASS case=validate-chunk message=chi chunk checksum mismatch (chunk 0; /tmp/w47-chi-selftest/corrupt-validate-chunk.chi)
+REFUSAL_PASS case=reader-credit-values message=chi chunk chunk value count exceeds reader bound (/tmp/w47-chi-selftest/corrupt-good.chi)
+REFUSAL_PASS case=reader-credit-index message=chi chunk index exceeds reader bound (/tmp/w47-chi-selftest/corrupt-good.chi)
+REFUSAL_PASS case=reader-credit-bytes message=chi chunk chunk data bytes exceed reader bound (/tmp/w47-chi-selftest/credit-large-chunks.chi)
+CHI_CHUNKS_SELFTEST_PASS roundtrips=108 determinism=136 queries=2400 refusals=22 pool_fd_bound=3 zero_witness=1 union=1 cursor_windows=38025 cursor_merges=7060 append_merges=6 append_determinism=4
