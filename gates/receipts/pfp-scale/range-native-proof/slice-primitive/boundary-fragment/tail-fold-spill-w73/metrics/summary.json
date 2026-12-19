@@ -1,0 +1,154 @@
+{
+  "lane": "W73",
+  "base": "2421daf3",
+  "pins": [
+    {
+      "scale": "100 MB",
+      "bands": 128,
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "bytes": 91598584,
+      "exact": true,
+      "trailer_sha256": "20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334"
+    },
+    {
+      "scale": "1 GB",
+      "bands": 142,
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "bytes": 846903896,
+      "exact": true,
+      "trailer_sha256": "20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6"
+    }
+  ],
+  "fold_bounds": {
+    "workers_cap": 16,
+    "credit_declared_default": 1073741824,
+    "transport": "tail-list file",
+    "spill_prefix": "fold.spill.*",
+    "spill_cleanup": "written==deleted, no leftovers"
+  },
+  "synthetic": [
+    {
+      "bands": 128,
+      "credit_base": 100000000,
+      "credit_bounded": 65536,
+      "trailer_sha256": "3a5db47cf07027016e2e4a2720adc726fbfb1d240ac088d4b5de63ff24aa5bd0",
+      "trailer_bytes_base": 992,
+      "base": {
+        "wall_s": 0.014708115719258785,
+        "user_s": 0.004627,
+        "sys_s": 0.011567,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 166912,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.06606430187821388,
+        "user_s": 0.007871,
+        "sys_s": 0.023612,
+        "spill_files": 149,
+        "spill_files_deleted": 149,
+        "spill_bytes": 243728,
+        "spill_bytes_read": 243728,
+        "spill_peak_bytes": 148728,
+        "resident_peak_bytes": 63896,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 334,
+      "argv_bytes_old_all_tails": 7357
+    },
+    {
+      "bands": 512,
+      "credit_base": 100000000,
+      "credit_bounded": 65536,
+      "trailer_sha256": "e518e19ee46e431d4f11d3c8f6f84cbcaf6ea18abca881f18f91c3b566a3911e",
+      "trailer_bytes_base": 1056,
+      "base": {
+        "wall_s": 0.036264121532440186,
+        "user_s": 0.010858999999999999,
+        "sys_s": 0.041461,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 667648,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.07631236594170332,
+        "user_s": 0.014792000000000003,
+        "sys_s": 0.10566199999999999,
+        "spill_files": 917,
+        "spill_files_deleted": 917,
+        "spill_bytes": 1500736,
+        "spill_bytes_read": 1500736,
+        "spill_peak_bytes": 775416,
+        "resident_peak_bytes": 63896,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 334,
+      "argv_bytes_old_all_tails": 29245
+    },
+    {
+      "bands": 2500,
+      "credit_base": 100000000,
+      "credit_bounded": 1048576,
+      "trailer_sha256": "ad95537e70d667cde03506a8d7913f4e1a5ae4fa7935efe9c617a4eaa4a46393",
+      "trailer_bytes_base": 1152,
+      "base": {
+        "wall_s": 0.11016978044062853,
+        "user_s": 0.07246499999999999,
+        "sys_s": 0.177964,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 3260000,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.28475412633270025,
+        "user_s": 0.08118500000000001,
+        "sys_s": 0.3894849999999999,
+        "spill_files": 3023,
+        "spill_files_deleted": 3023,
+        "spill_bytes": 4944144,
+        "spill_bytes_read": 4944144,
+        "spill_peak_bytes": 2769504,
+        "resident_peak_bytes": 1047112,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 338,
+      "argv_bytes_old_all_tails": 142562
+    },
+    {
+      "bands": 32698,
+      "credit_base": 100000000,
+      "credit_bounded": 4194304,
+      "trailer_sha256": "ab2c0a909f7dbab8d59f8cf9cc308c46cdfb7182ad329322a75883ef1d1f5f77",
+      "trailer_bytes_base": 1168,
+      "base": {
+        "wall_s": 3.002624592743814,
+        "user_s": 1.1194659999999999,
+        "sys_s": 3.082481,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 42638192,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 7.140175919048488,
+        "user_s": 2.000317,
+        "sys_s": 8.1683,
+        "spill_files": 57430,
+        "spill_files_deleted": 57430,
+        "spill_bytes": 93976752,
+        "spill_bytes_read": 93976752,
+        "spill_peak_bytes": 48114624,
+        "resident_peak_bytes": 4193664,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 340,
+      "argv_bytes_old_all_tails": 1863849
+    }
+  ],
+  "refusals": 10,
+  "arg_max": 2097152,
+  "load_caveat": "W69 100GB full gate and W72 1GB lane ran concurrently; load averages recorded in logs"
+}

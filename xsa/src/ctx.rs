@@ -1761,6 +1761,87 @@ impl FoldAcc {
         self.par.rows
     }
 
+    /// The heap bytes this decoded accumulator holds (capacity-based), for the
+    /// bounded fold credit.  It charges the node vector, every child vector
+    /// allocation and the packed document store, including allocator overhead for
+    /// the per-node child vectors.
+    pub fn heap_bytes(&self) -> u64 {
+        let mut bytes = (self.par.nodes.capacity() as u64)
+            .saturating_mul(std::mem::size_of::<Retained>() as u64);
+        for r in &self.par.nodes {
+            if !r.children.is_empty() {
+                bytes = bytes
+                    .saturating_add((r.children.capacity() as u64).saturating_mul(std::mem::size_of::<Child>() as u64))
+                    .saturating_add(16);
+            }
+        }
+        bytes.saturating_add(self.par.dstore.bytes())
+    }
+
+    /// Conservative decoded-heap estimate of an XSLICE02 partial, without
+    /// decoding it.  `None` means the bytes are not a partial this type would
+    /// resume.  The estimate assumes the decoder's fixed-capacity node vector,
+    /// exact-capacity child vectors and up-to-2x growing document-store vectors.
+    pub fn estimate_heap_bytes(part: &[u8]) -> Option<u64> {
+        if part.len() < HEAD || get(&part[184..], 8) != SLICE_MAGIC {
+            return None;
+        }
+        let nodes = get(&part[40..], 8) as usize;
+        let edges = get(&part[48..], 8) as usize;
+        if nodes == 0 || nodes > u32::MAX as usize || edges > u32::MAX as usize {
+            return None;
+        }
+        let mut offs = [0usize; SLICE_SECTIONS];
+        for (i, off) in offs.iter_mut().enumerate() {
+            *off = usize::try_from(get(&part[64 + 8 * i..], 8)).ok()?;
+            if *off < HEAD || *off > part.len() {
+                return None;
+            }
+        }
+        let fixed_end = offs[0].checked_add(nodes.checked_mul(4)?)?;
+        let dacc_end = offs[6].checked_add(DOCACC_BYTES.checked_mul(nodes)?)?;
+        if fixed_end > part.len() || dacc_end > part.len() {
+            return None;
+        }
+        let mut blob_upper = 0u64;
+        let mut pool_count = 0u64;
+        for i in 0..nodes {
+            let b = &part[offs[6] + DOCACC_BYTES * i..][..DOCACC_BYTES];
+            let n = get(&b[32..], 4) as usize;
+            if n > DOC_SMALL {
+                return None;
+            }
+            if get(&b[36..], 4) != 0 {
+                pool_count = pool_count.saturating_add(1);
+            } else {
+                blob_upper = blob_upper.saturating_add((n as u64).saturating_mul(5));
+            }
+        }
+        let nodes_u = nodes as u64;
+        let edges_u = edges as u64;
+        let retain = nodes_u.saturating_mul(std::mem::size_of::<Retained>() as u64);
+        let children = edges_u.saturating_mul(std::mem::size_of::<Child>() as u64);
+        let slots = nodes_u.saturating_mul(DOC_SLOT_BYTES as u64).saturating_mul(2);
+        let blob = blob_upper.saturating_mul(2);
+        let pool = pool_count
+            .saturating_mul(std::mem::size_of::<DocAcc>() as u64)
+            .saturating_mul(2);
+        let decode_scratch = nodes_u.saturating_mul(
+            (std::mem::size_of::<Vec<Child>>() as u64)
+                .saturating_add(2)
+                .saturating_add(8)
+                .saturating_add(16),
+        );
+        Some(
+            retain
+                .saturating_add(children)
+                .saturating_add(slots)
+                .saturating_add(blob)
+                .saturating_add(pool)
+                .saturating_add(decode_scratch),
+        )
+    }
+
     /// Fold the NEXT band's partial in, in band order. The partial must be the one
     /// whose rows follow every row already accumulated.
     ///

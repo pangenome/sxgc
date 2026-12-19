@@ -1,0 +1,3 @@
+RANGE_FOLD_TRANSPORT tails=32698 source=list argv_tail_paths=0 argv_bytes=224 credit_bytes=100000000
+build --pfp: BALANCED_FOLD shards=32698 merges=32697 rows=9809400 acc_bytes=1688 acc_sha256=4fc202bc74ad799465d1f6fd70f3fe1e381f5bde12b5d14dbf709e933e120b3e workers_cap=16 workers_used=16 acc_heap_bytes=1760 credit_bytes=100000000 resident_peak_bytes=42638192 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_bytes_read=0 spill_peak_bytes=0
+RANGE_FOLD tails=32698 out=/mnt/nvme1n1/erikg/w73-test/synth-bounded/dup32698-base.trailer bytes=1168 contract=xsa-range-tail-v2 credit_bytes=100000000 workers_used=16 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_peak_bytes=0

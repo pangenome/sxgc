@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -48,6 +49,7 @@ struct Config {
     workers: u64,
     grant: u64,
     cap: u64,
+    fold_credit: u64,
     lanes: u64,
     target: u64,
     expected_sha: Option<String>,
@@ -115,6 +117,7 @@ fn usage() -> io::Error {
         --range-native-work DIR --range-native-fragments [--output INDEX] \
         [--range-native-groups N] [--range-native-workers N] \
         [--range-native-grant BYTES] [--range-native-cap BYTES] \
+        [--range-native-fold-credit BYTES] \
         [--range-native-expand-lanes N] [--range-native-target N] \
         [--range-native-resume|--range-native-plan] \
         [--expected-sha HEX --expected-size N | --allow-unpinned]")
@@ -145,6 +148,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
     let mut work = None;
     let mut output = None;
     let (mut groups, mut workers, mut grant, mut cap) = (64u64, 8u64, 1u64 << 30, 1u64 << 30);
+    let mut fold_credit: Option<u64> = None;
     let mut lanes = 16u64;
     let mut target = 0u64;
     let (mut expected_sha, mut expected_size, mut allow_unpinned) = (None, None, false);
@@ -170,6 +174,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
             "--range-native-workers" | "--workers" => workers = parse_u64(value)?,
             "--range-native-grant" | "--grant" => grant = parse_u64(value)?,
             "--range-native-cap" | "--cap" => cap = parse_u64(value)?,
+            "--range-native-fold-credit" => fold_credit = Some(parse_u64(value)?),
             "--range-native-expand-lanes" | "--expand-lanes" => lanes = parse_u64(value)?,
             "--range-native-target" | "--target" => target = parse_u64(value)?,
             "--range-native-stage-concurrency" | "--stage-concurrency" => {}
@@ -189,6 +194,10 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
     if groups < 1 || workers == 0 || grant == 0 || cap == 0 || lanes == 0 {
         return Err(io_err("range-fragment groups/workers/grant/cap/lanes out of range"));
     }
+    let fold_credit = fold_credit.unwrap_or(grant);
+    if fold_credit == 0 {
+        return Err(io_err("range-fragment fold credit must be positive"));
+    }
     if target == 0 {
         let n = fs::metadata(&raw).map_err(|e| io_err(format!("{}: {e}", raw.display())))?.len();
         // Coarse Route: hundreds of jobs for K=16..64, not tens of thousands.
@@ -203,7 +212,7 @@ fn parse_args(args: &[String]) -> io::Result<Config> {
             return Err(io_err("range-fragment expected SHA-256 must be 64 hex digits"));
         }
     }
-    Ok(Config { raw, map, columns, work, output, groups, workers, grant, cap, lanes, target,
+    Ok(Config { raw, map, columns, work, output, groups, workers, grant, cap, fold_credit, lanes, target,
         expected_sha, expected_size, allow_unpinned, resume, plan_only, quiet })
 }
 
@@ -378,6 +387,27 @@ fn input_identity(cfg: &Config) -> io::Result<Value> {
         "workers": cfg.workers, "grant": cfg.grant, "cap": cfg.cap,
         "groups": cfg.groups, "lanes": cfg.lanes, "target": cfg.target,
     }))
+}
+
+/// Write the bounded fold tail list: one path per line in band order, under the
+/// range-fragment state directory so the fold invocation passes one bounded path
+/// argument instead of every tail path in argv.  It is a transient transport file.
+fn write_fold_tail_list(dir: &Path, tails: &[PathBuf]) -> io::Result<tempfile::NamedTempFile> {
+    let mut f = tempfile::NamedTempFile::new_in(dir)
+        .map_err(|e| io_err(format!("fold tail list in {}: {e}", dir.display())))?;
+    f.write_all(b"XSAFOLDLIST1\n").map_err(|e| io_err(format!("fold tail list: {e}")))?;
+    f.write_all(format!("{}\n", tails.len()).as_bytes())
+        .map_err(|e| io_err(format!("fold tail list: {e}")))?;
+    for tail in tails {
+        let bytes = tail.as_os_str().as_bytes();
+        if bytes.contains(&b'\n') {
+            return Err(io_err(format!("fold tail path contains newline: {}", tail.display())));
+        }
+        f.write_all(bytes).and_then(|()| f.write_all(b"\n"))
+            .map_err(|e| io_err(format!("fold tail list: {e}")))?;
+    }
+    f.as_file().sync_all().map_err(|e| io_err(format!("fold tail list sync: {e}")))?;
+    Ok(f)
 }
 
 fn run_logged(mut cmd: Command, stdout: &Path, stderr: &Path, what: &str) -> io::Result<()> {
@@ -1046,15 +1076,19 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             return Err(io_err("range-fragment resume refused: trailer belongs to different groups"));
         }
     } else {
+        let tail_paths: Vec<PathBuf> = (0..groups).map(|g| layout.tail(g)).collect();
+        let tail_list = write_fold_tail_list(&layout.state, &tail_paths)?;
         let mut cmd = Command::new(&xsa);
         cmd.arg("range-fold")
             .arg("--map").arg(&cfg.map)
             .arg("--text-len").arg(fs::metadata(&cfg.raw)?.len().to_string())
+            .arg("--credit").arg(cfg.fold_credit.to_string())
+            .arg("--tail-list").arg(tail_list.path())
             .arg(&layout.trailer);
-        for g in 0..groups { cmd.arg(layout.tail(g)); }
         let (out, err) = layout.log("fold");
         let t_fold = Instant::now();
         run_logged(cmd, &out, &err, "range-fragment balanced trailer fold")?;
+        drop(tail_list);
         stats.fold_wall_s += t_fold.elapsed().as_secs_f64();
         let mut record = file_info(&layout.trailer)?;
         record["basis_groups_sha256"] = json!(group_set_digest);

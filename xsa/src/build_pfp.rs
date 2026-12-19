@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::fd::{FromRawFd, OwnedFd};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command as Process, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -1930,11 +1930,13 @@ fn balanced_fold(
     tmp: &Path,
     bands: usize,
     tail_of: &dyn Fn(usize) -> PathBuf,
+    credit: u64,
 ) -> Result<(), Fail> {
     if bands == 0 {
         return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
     }
-    let mut level: Vec<ctx::FoldAcc> = Vec::with_capacity(bands);
+    let mut engine = BoundedFold::new(tmp, credit, "BALANCED_FOLD_REFUSED")?;
+    let mut level: Vec<FoldSlot> = Vec::with_capacity(bands);
     let mut docs: Option<Vec<u8>> = None;
     let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(bands);
     for band in 0..bands {
@@ -1958,93 +1960,508 @@ fn balanced_fold(
         }
         let tail_sha = format!("{:x}", Sha256::digest(&bytes));
         let payload_sha = format!("{:x}", Sha256::digest(payload));
-        meta.push((payload_rows(payload), tail_sha, payload_sha));
-        level.push(ctx::FoldAcc::start(payload));
+        let rows = payload_rows(payload);
+        meta.push((rows, tail_sha, payload_sha));
+        level.push(engine.leaf_slot(band, payload, rows)?);
     }
     let docs = docs.expect("a balanced fold has a document map");
-    finish_balanced_fold(tmp, level, meta, &docs)
+    finish_balanced_fold(tmp, engine, level, meta, &docs).map(|_| ())
 }
 
-/// Fold validated partials as a balanced tree, then write the accumulator, the
-/// one document-map block and the ledger.
-fn finish_balanced_fold(
-    tmp: &Path,
-    mut level: Vec<ctx::FoldAcc>,
-    meta: Vec<(u64, String, String)>,
-    docs: &[u8],
-) -> Result<(), Fail> {
-    let bands = level.len();
-    if bands == 0 {
-        return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
+/// The declared accumulator credit of a fold when the caller did not pass one.
+/// It is the same 1 GiB cap the lane grant uses; `range-fold --credit` and the
+/// range-native coordinators can lower or raise it explicitly.  The fold never
+/// silently exceeds it: a merge whose operands do not fit is a named refusal.
+pub const BALANCED_FOLD_CREDIT: u64 = 1 << 30;
+const FOLD_SPILL_PREFIX: &str = "fold.spill.";
+const FOLD_TAIL_LIST_MAGIC: &[u8] = b"XSAFOLDLIST1";
+/// A bounded transport list may name at most this many tails.  The Pile target
+/// is 32,698; the limit is a named overflow guard, not a corpus projection.
+const FOLD_MAX_TAILS: usize = 1 << 20;
+
+/// One accumulator in the balanced tree: resident (charged against the declared
+/// credit) or spilled to a child temp file under the fold temp directory.  The
+/// spilled form is an XSLICE02 partial this type wrote or a tail payload in that
+/// same format, so resuming it is the ordinary accumulator round trip.
+enum FoldSlot {
+    Mem { acc: ctx::FoldAcc, heap: u64 },
+    Disk { path: PathBuf, bytes: u64, heap: u64, rows: u64 },
+}
+
+impl FoldSlot {
+    fn heap(&self) -> u64 {
+        match self {
+            FoldSlot::Mem { heap, .. } | FoldSlot::Disk { heap, .. } => *heap,
+        }
     }
-    let mut merges = 0usize;
-    while level.len() > 1 {
-        let mut pairs: Vec<Option<(ctx::FoldAcc, ctx::FoldAcc)>> = Vec::with_capacity(level.len() / 2);
-        let mut carried = None;
-        let mut iter = level.into_iter();
-        loop {
-            match (iter.next(), iter.next()) {
-                (Some(lower), Some(upper)) => pairs.push(Some((lower, upper))),
-                (Some(only), None) => {
-                    carried = Some(only);
-                    break;
+    fn rows(&self) -> u64 {
+        match self {
+            FoldSlot::Mem { acc, .. } => acc.rows(),
+            FoldSlot::Disk { rows, .. } => *rows,
+        }
+    }
+}
+
+#[derive(Default)]
+struct FoldStats {
+    credit: u64,
+    resident_heap: u64,
+    max_resident_heap: u64,
+    spill_bytes_written: u64,
+    spill_bytes_read: u64,
+    spill_files_written: u64,
+    spill_files_deleted: u64,
+    spill_live_bytes: u64,
+    spill_peak_bytes: u64,
+    max_workers_used: usize,
+    merges: usize,
+}
+
+/// A bounded balanced fold over XSLICE02 accumulators.  `credit` is the declared
+/// heap budget for resident accumulators and for the operands of one concurrent
+/// merge batch.  When storing a result would exceed it the accumulator is
+/// spilled to `tmp/fold.spill.*`; the spill file is deleted as soon as its child
+/// is consumed (or the final accumulator is harvested).  The merge tree order is
+/// the same adjacent-pair reduction as before, so the final accumulator and the
+/// trailer bytes are independent of the credit and of spill scheduling.
+struct BoundedFold {
+    tmp: PathBuf,
+    refuse: &'static str,
+    stats: FoldStats,
+    spill_seq: u64,
+}
+
+impl BoundedFold {
+    fn new(tmp: &Path, credit: u64, refuse: &'static str) -> Result<BoundedFold, Fail> {
+        if credit == 0 {
+            return Err(Fail::Run(format!("{refuse} reason=credit_invalid credit=0")));
+        }
+        // A resumed build's scratch may hold spill files from an interrupted fold.
+        // They are transient and never journaled; only the original tails and the
+        // durable final accumulator are adopted, so stale spill files are removed.
+        if let Ok(rd) = fs::read_dir(tmp) {
+            for entry in rd.flatten() {
+                if entry.file_name().to_string_lossy().starts_with(FOLD_SPILL_PREFIX) {
+                    let _ = fs::remove_file(entry.path());
                 }
-                _ => break,
             }
         }
-        let mut results: Vec<Option<ctx::FoldAcc>> = (0..pairs.len()).map(|_| None).collect();
-        let workers = BALANCED_FOLD_WORKERS.max(1);
-        for start in (0..pairs.len()).step_by(workers) {
-            let end = (start + workers).min(pairs.len());
-            let batch: Vec<(usize, ctx::FoldAcc, ctx::FoldAcc)> = (start..end)
-                .map(|i| {
-                    let (lower, upper) = pairs[i].take().expect("balanced fold pair");
-                    (i, lower, upper)
-                })
-                .collect();
-            let joined = std::thread::scope(|scope| {
-                let mut handles = Vec::with_capacity(batch.len());
-                for (i, mut lower, upper) in batch {
-                    handles.push((
-                        i,
-                        scope.spawn(move || {
-                            lower.fold_window(upper);
-                            lower
-                        }),
-                    ));
-                }
-                let mut out = Vec::with_capacity(handles.len());
-                for (i, handle) in handles {
-                    let acc = handle.join().map_err(|_| {
-                        Fail::Run("BALANCED_FOLD_REFUSED reason=merge_thread_panicked".into())
-                    })?;
-                    out.push((i, acc));
-                }
-                Ok::<_, Fail>(out)
+        Ok(BoundedFold {
+            tmp: tmp.to_path_buf(),
+            refuse,
+            stats: FoldStats { credit, ..FoldStats::default() },
+            spill_seq: 0,
+        })
+    }
+
+    fn refuse(&self, msg: String) -> Fail {
+        Fail::Run(format!("{} {msg}", self.refuse))
+    }
+
+    fn spill_path(&mut self, tag: &str) -> Result<PathBuf, Fail> {
+        self.spill_seq = self
+            .spill_seq
+            .checked_add(1)
+            .ok_or_else(|| self.refuse("reason=overflow field=spill_seq".into()))?;
+        Ok(self.tmp.join(format!("{FOLD_SPILL_PREFIX}{:08}.{tag}.acc", self.spill_seq)))
+    }
+
+    fn write_spill_bytes(&mut self, tag: &str, bytes: &[u8], heap: u64, rows: u64) -> Result<FoldSlot, Fail> {
+        let path = self.spill_path(tag)?;
+        fs::write(&path, bytes).map_err(|e| Fail::Run(format!("{}: {e}", path.display())))?;
+        let n = bytes.len() as u64;
+        self.stats.spill_bytes_written = self
+            .stats
+            .spill_bytes_written
+            .checked_add(n)
+            .ok_or_else(|| self.refuse("reason=overflow field=spill_bytes_written".into()))?;
+        self.stats.spill_files_written += 1;
+        self.stats.spill_live_bytes = self.stats.spill_live_bytes.saturating_add(n);
+        self.stats.spill_peak_bytes = self.stats.spill_peak_bytes.max(self.stats.spill_live_bytes);
+        Ok(FoldSlot::Disk { path, bytes: n, heap, rows })
+    }
+
+    fn spill_acc(&mut self, tag: &str, acc: ctx::FoldAcc) -> Result<FoldSlot, Fail> {
+        let heap = acc.heap_bytes();
+        let rows = acc.rows();
+        let bytes = acc.encode();
+        drop(acc);
+        self.write_spill_bytes(tag, &bytes, heap, rows)
+    }
+
+    fn spill_slot(&mut self, slot: &mut FoldSlot, tag: &str) -> Result<u64, Fail> {
+        if !matches!(slot, FoldSlot::Mem { .. }) {
+            return Ok(0);
+        }
+        let placeholder = FoldSlot::Disk { path: PathBuf::new(), bytes: 0, heap: 0, rows: 0 };
+        let old = std::mem::replace(slot, placeholder);
+        let (acc, heap) = match old {
+            FoldSlot::Mem { acc, heap } => (acc, heap),
+            _ => unreachable!(),
+        };
+        let spilled = self.spill_acc(tag, acc)?;
+        self.stats.resident_heap = self
+            .stats
+            .resident_heap
+            .checked_sub(heap)
+            .ok_or_else(|| self.refuse("reason=overflow field=resident_heap_sub".into()))?;
+        *slot = spilled;
+        Ok(heap)
+    }
+
+    /// A validated tail payload becomes a resident accumulator if the declared
+    /// credit can hold it, otherwise the payload bytes are spilled directly (the
+    /// payload is already an XSLICE02 partial, so no decode/re-encode is needed).
+    fn leaf_slot(&mut self, band: usize, payload: &[u8], rows: u64) -> Result<FoldSlot, Fail> {
+        let estimate = ctx::FoldAcc::estimate_heap_bytes(payload).ok_or_else(|| {
+            self.refuse(format!("reason=resume_failed shard={band} field=tail_payload partial=invalid"))
+        })?;
+        if estimate > self.stats.credit {
+            return Err(self.refuse(format!(
+                "reason=credit_exceeded shard={band} heap={estimate} credit={}",
+                self.stats.credit
+            )));
+        }
+        if self.stats.resident_heap.saturating_add(estimate) <= self.stats.credit {
+            let acc = ctx::FoldAcc::resume(payload).ok_or_else(|| {
+                self.refuse(format!("reason=resume_failed shard={band} field=accumulator"))
             })?;
-            for (i, acc) in joined {
-                results[i] = Some(acc);
-                merges += 1;
+            if acc.rows() != rows {
+                return Err(self.refuse(format!(
+                    "reason=row_sum shard={band} accumulator={} shards={rows}",
+                    acc.rows()
+                )));
+            }
+            let heap = acc.heap_bytes();
+            if heap > self.stats.credit {
+                return Err(self.refuse(format!(
+                    "reason=credit_exceeded shard={band} heap={heap} credit={}",
+                    self.stats.credit
+                )));
+            }
+            if self.stats.resident_heap.saturating_add(heap) <= self.stats.credit {
+                self.stats.resident_heap = self.stats.resident_heap.saturating_add(heap);
+                self.stats.max_resident_heap = self.stats.max_resident_heap.max(self.stats.resident_heap);
+                return Ok(FoldSlot::Mem { acc, heap });
+            }
+            return self.spill_acc(&format!("leaf{band}"), acc);
+        }
+        self.write_spill_bytes(&format!("leaf{band}"), payload, estimate, rows)
+    }
+
+    fn spill_room(
+        &mut self,
+        pending: &mut [Option<FoldSlot>],
+        next: &mut [FoldSlot],
+        carry: &mut Option<FoldSlot>,
+        batch_end: usize,
+        need_free: &mut u64,
+        level: usize,
+    ) -> Result<(), Fail> {
+        let mut candidates: Vec<(u64, u8, usize)> = Vec::new();
+        for (idx, slot) in pending.iter().enumerate().skip(batch_end) {
+            if let Some(FoldSlot::Mem { heap, .. }) = slot {
+                candidates.push((*heap, 0, idx));
             }
         }
-        let mut next: Vec<ctx::FoldAcc> = results
-            .into_iter()
-            .map(|acc| acc.expect("balanced fold result"))
-            .collect();
-        if let Some(only) = carried {
-            next.push(only);
+        for (idx, slot) in next.iter().enumerate() {
+            if let FoldSlot::Mem { heap, .. } = slot {
+                candidates.push((*heap, 1, idx));
+            }
         }
-        level = next;
+        if let Some(FoldSlot::Mem { heap, .. }) = carry {
+            candidates.push((*heap, 2, 0));
+        }
+        candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+        for (_, which, idx) in candidates {
+            if *need_free == 0 {
+                break;
+            }
+            let tag = format!("l{level}s{which}_{idx}");
+            let freed = match which {
+                0 => self.spill_slot(pending[idx].as_mut().expect("pending slot"), &tag)?,
+                1 => self.spill_slot(&mut next[idx], &tag)?,
+                _ => self.spill_slot(carry.as_mut().expect("carry slot"), &tag)?,
+            };
+            *need_free = need_free.saturating_sub(freed);
+        }
+        Ok(())
     }
-    let acc = level.pop().expect("a balanced fold has one accumulator");
-    let rows: u64 = meta.iter().map(|m| m.0).sum();
+
+    fn reduce(&mut self, mut slots: Vec<FoldSlot>) -> Result<FoldSlot, Fail> {
+        if slots.is_empty() {
+            return Err(self.refuse("reason=no_shards".into()));
+        }
+        let mut level = 0usize;
+        while slots.len() > 1 {
+            level += 1;
+            let mut carry = if slots.len() % 2 == 1 { slots.pop() } else { None };
+            let mut pending: Vec<Option<FoldSlot>> = slots.into_iter().map(Some).collect();
+            let mut next: Vec<FoldSlot> = Vec::with_capacity(pending.len().div_ceil(2) + usize::from(carry.is_some()));
+            let mut i = 0usize;
+            while i < pending.len() {
+                let mut batch: Vec<(usize, usize)> = Vec::new();
+                let mut batch_need = 0u64;
+                while batch.len() < BALANCED_FOLD_WORKERS && i + 2 * batch.len() < pending.len() {
+                    let li = i + 2 * batch.len();
+                    let ui = li + 1;
+                    let lh = pending[li].as_ref().expect("pending lower").heap();
+                    let uh = pending[ui].as_ref().expect("pending upper").heap();
+                    let need = lh
+                        .checked_add(uh)
+                        .ok_or_else(|| self.refuse("reason=overflow field=merge_need".into()))?;
+                    if need > self.stats.credit {
+                        return Err(self.refuse(format!(
+                            "reason=credit_exceeded level={level} pair={} need={need} credit={}",
+                            batch.len(),
+                            self.stats.credit
+                        )));
+                    }
+                    if !batch.is_empty() && batch_need.saturating_add(need) > self.stats.credit {
+                        break;
+                    }
+                    batch_need = batch_need.saturating_add(need);
+                    batch.push((li, ui));
+                }
+                let batch_end = i + 2 * batch.len();
+                let mut batch_disk_need = 0u64;
+                for &(li, ui) in &batch {
+                    for idx in [li, ui] {
+                        if let FoldSlot::Disk { heap, .. } = pending[idx].as_ref().expect("pending operand") {
+                            batch_disk_need = batch_disk_need.saturating_add(*heap);
+                        }
+                    }
+                }
+                if self.stats.resident_heap.saturating_add(batch_disk_need) > self.stats.credit {
+                    let mut need_free = self
+                        .stats
+                        .resident_heap
+                        .saturating_add(batch_disk_need)
+                        .saturating_sub(self.stats.credit);
+                    self.spill_room(&mut pending, &mut next, &mut carry, batch_end, &mut need_free, level)?;
+                }
+                if self.stats.resident_heap.saturating_add(batch_disk_need) > self.stats.credit {
+                    return Err(self.refuse(format!(
+                        "reason=credit_exceeded level={level} pair={} need={batch_need} credit={}",
+                        batch.len(),
+                        self.stats.credit
+                    )));
+                }
+                let mut inputs: Vec<(FoldSlot, FoldSlot)> = Vec::with_capacity(batch.len());
+                let mut mem_heaps: Vec<u64> = Vec::with_capacity(batch.len());
+                for &(li, ui) in &batch {
+                    let lower = pending[li].take().expect("pending lower taken");
+                    let upper = pending[ui].take().expect("pending upper taken");
+                    let mut mem = 0u64;
+                    if let FoldSlot::Mem { heap, .. } = &lower { mem = mem.saturating_add(*heap); }
+                    if let FoldSlot::Mem { heap, .. } = &upper { mem = mem.saturating_add(*heap); }
+                    mem_heaps.push(mem);
+                    inputs.push((lower, upper));
+                }
+                let refuse = self.refuse;
+                let credit = self.stats.credit;
+                let outcomes: Vec<Result<MergeOutcome, Fail>> = std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(inputs.len());
+                    for (lower, upper) in inputs {
+                        handles.push(scope.spawn(move || merge_pair(lower, upper, refuse, credit)));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| {
+                            h.join().unwrap_or_else(|_| {
+                                Err(Fail::Run(format!("{refuse} reason=merge_thread_panicked")))
+                            })
+                        })
+                        .collect()
+                });
+                self.stats.max_workers_used = self.stats.max_workers_used.max(batch.len());
+                for (pair_idx, outcome) in outcomes.into_iter().enumerate() {
+                    let out = outcome?;
+                    self.stats.resident_heap = self
+                        .stats
+                        .resident_heap
+                        .checked_sub(mem_heaps[pair_idx])
+                        .ok_or_else(|| self.refuse("reason=overflow field=resident_heap_release".into()))?;
+                    for (path, bytes) in out.consumed {
+                        fs::remove_file(&path)
+                            .map_err(|e| Fail::Run(format!("{}: {e}", path.display())))?;
+                        self.stats.spill_bytes_read = self
+                            .stats
+                            .spill_bytes_read
+                            .checked_add(bytes)
+                            .ok_or_else(|| self.refuse("reason=overflow field=spill_bytes_read".into()))?;
+                        self.stats.spill_live_bytes = self
+                            .stats
+                            .spill_live_bytes
+                            .checked_sub(bytes)
+                            .ok_or_else(|| self.refuse("reason=overflow field=spill_live_sub".into()))?;
+                        self.stats.spill_files_deleted += 1;
+                    }
+                    self.stats.merges += 1;
+                    if self.stats.resident_heap.saturating_add(out.heap) <= self.stats.credit {
+                        self.stats.resident_heap = self.stats.resident_heap.saturating_add(out.heap);
+                        self.stats.max_resident_heap = self.stats.max_resident_heap.max(self.stats.resident_heap);
+                        next.push(FoldSlot::Mem { acc: out.acc, heap: out.heap });
+                    } else {
+                        let tag = format!("l{level}o{}", next.len());
+                        next.push(self.spill_acc(&tag, out.acc)?);
+                    }
+                }
+                i = batch_end;
+            }
+            if let Some(c) = carry {
+                next.push(c);
+            }
+            slots = next;
+        }
+        Ok(slots.pop().expect("a bounded fold has one accumulator"))
+    }
+}
+
+struct MergeOutcome {
+    acc: ctx::FoldAcc,
+    heap: u64,
+    consumed: Vec<(PathBuf, u64)>,
+}
+
+fn load_slot(
+    slot: FoldSlot,
+    refuse: &'static str,
+    credit: u64,
+) -> Result<(ctx::FoldAcc, Option<(PathBuf, u64)>), Fail> {
+    match slot {
+        FoldSlot::Mem { acc, .. } => Ok((acc, None)),
+        FoldSlot::Disk { path, bytes, rows, .. } => {
+            let raw = fs::read(&path).map_err(|e| {
+                Fail::Run(format!(
+                    "{refuse} reason=resume_failed shard=spill path={} stored={bytes} err={e}",
+                    path.display()
+                ))
+            })?;
+            if raw.len() as u64 != bytes {
+                return Err(Fail::Run(format!(
+                    "{refuse} reason=resume_failed shard=spill path={} stored={bytes} current={}",
+                    path.display(),
+                    raw.len()
+                )));
+            }
+            let acc = ctx::FoldAcc::resume(&raw).ok_or_else(|| {
+                Fail::Run(format!(
+                    "{refuse} reason=resume_failed shard=spill path={} field=accumulator",
+                    path.display()
+                ))
+            })?;
+            if acc.rows() != rows {
+                return Err(Fail::Run(format!(
+                    "{refuse} reason=resume_failed shard=spill path={} field=rows stored={rows} current={}",
+                    path.display(),
+                    acc.rows()
+                )));
+            }
+            let heap = acc.heap_bytes();
+            if heap > credit {
+                return Err(Fail::Run(format!(
+                    "{refuse} reason=credit_exceeded shard=spill path={} heap={heap} credit={credit}",
+                    path.display()
+                )));
+            }
+            drop(raw);
+            Ok((acc, Some((path, bytes))))
+        }
+    }
+}
+
+fn merge_pair(
+    lower: FoldSlot,
+    upper: FoldSlot,
+    refuse: &'static str,
+    credit: u64,
+) -> Result<MergeOutcome, Fail> {
+    let (mut acc, lower_consumed) = load_slot(lower, refuse, credit)?;
+    let (ups, upper_consumed) = load_slot(upper, refuse, credit)?;
+    let rows = acc
+        .rows()
+        .checked_add(ups.rows())
+        .ok_or_else(|| Fail::Run(format!("{refuse} reason=overflow field=merge_rows")))?;
+    acc.fold_window(ups);
     if acc.rows() != rows {
         return Err(Fail::Run(format!(
-            "BALANCED_FOLD_REFUSED reason=row_sum accumulator={} shards={rows}",
+            "{refuse} reason=row_sum accumulator={} shards={rows}",
             acc.rows()
         )));
     }
+    let heap = acc.heap_bytes();
+    if heap > credit {
+        return Err(Fail::Run(format!(
+            "{refuse} reason=credit_exceeded shard=merge heap={heap} credit={credit}"
+        )));
+    }
+    let mut consumed = Vec::new();
+    if let Some(c) = lower_consumed { consumed.push(c); }
+    if let Some(c) = upper_consumed { consumed.push(c); }
+    Ok(MergeOutcome { acc, heap, consumed })
+}
+
+/// Fold validated partials as a bounded balanced tree, then write the
+/// accumulator, the one document-map block and the ledger.
+fn finish_balanced_fold(
+    tmp: &Path,
+    mut engine: BoundedFold,
+    level: Vec<FoldSlot>,
+    meta: Vec<(u64, String, String)>,
+    docs: &[u8],
+) -> Result<FoldStats, Fail> {
+    let bands = level.len();
+    if bands == 0 {
+        return Err(Fail::Run(format!("{} reason=no_shards", engine.refuse)));
+    }
+    if bands != meta.len() {
+        return Err(engine.refuse(format!(
+            "reason=overflow field=shards level={bands} meta={}",
+            meta.len()
+        )));
+    }
+    let final_slot = engine.reduce(level)?;
+    let acc = match final_slot {
+        FoldSlot::Mem { acc, .. } => acc,
+        disk @ FoldSlot::Disk { .. } => {
+            let (acc, consumed) = load_slot(disk, engine.refuse, engine.stats.credit)?;
+            if let Some((path, bytes)) = consumed {
+                fs::remove_file(&path).map_err(|e| Fail::Run(format!("{}: {e}", path.display())))?;
+                engine.stats.spill_bytes_read = engine
+                    .stats
+                    .spill_bytes_read
+                    .checked_add(bytes)
+                    .ok_or_else(|| engine.refuse("reason=overflow field=spill_bytes_read".into()))?;
+                engine.stats.spill_live_bytes = engine
+                    .stats
+                    .spill_live_bytes
+                    .checked_sub(bytes)
+                    .ok_or_else(|| engine.refuse("reason=overflow field=spill_live_sub".into()))?;
+                engine.stats.spill_files_deleted += 1;
+            }
+            acc
+        }
+    };
+    let mut rows = 0u64;
+    for (band_rows, _, _) in &meta {
+        rows = rows
+            .checked_add(*band_rows)
+            .ok_or_else(|| engine.refuse("reason=overflow field=row_sum".into()))?;
+    }
+    if acc.rows() != rows {
+        return Err(engine.refuse(format!("reason=row_sum accumulator={} shards={rows}", acc.rows())));
+    }
+    if engine.stats.spill_live_bytes != 0 || engine.stats.spill_files_deleted != engine.stats.spill_files_written {
+        return Err(engine.refuse(format!(
+            "reason=spill_cleanup live_bytes={} written={} deleted={}",
+            engine.stats.spill_live_bytes,
+            engine.stats.spill_files_written,
+            engine.stats.spill_files_deleted
+        )));
+    }
     let acc_bytes = acc.encode();
+    let acc_heap = acc.heap_bytes();
     let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
     let acc_name = format!("{BALANCED_FOLD_ACC_PREFIX}{acc_sha}.acc");
     let acc_path = tmp.join(&acc_name);
@@ -2054,7 +2471,9 @@ fn finish_balanced_fold(
     let mut cumulative = 0u64;
     let mut ledger = String::new();
     for (band, (band_rows, tail_sha, payload_sha)) in meta.iter().enumerate() {
-        cumulative += *band_rows;
+        cumulative = cumulative
+            .checked_add(*band_rows)
+            .ok_or_else(|| engine.refuse("reason=overflow field=ledger_rows".into()))?;
         ledger.push_str(&FoldClaim {
             band,
             rows: *band_rows,
@@ -2074,10 +2493,22 @@ fn finish_balanced_fold(
         .map_err(|e| format!("{}: {e}", tmp.join(BALANCED_FOLD_LEDGER).display()))?;
     fsync_dir(tmp)?;
     eprintln!(
-        "build --pfp: BALANCED_FOLD shards={bands} merges={merges} rows={rows} acc_bytes={} acc_sha256={acc_sha} workers_cap={BALANCED_FOLD_WORKERS}",
-        acc_bytes.len()
+        "build --pfp: BALANCED_FOLD shards={bands} merges={} rows={rows} acc_bytes={} acc_sha256={acc_sha} \
+         workers_cap={BALANCED_FOLD_WORKERS} workers_used={} acc_heap_bytes={acc_heap} credit_bytes={} \
+         resident_peak_bytes={} spill_files={} spill_files_deleted={} spill_bytes={} spill_bytes_read={} \
+         spill_peak_bytes={}",
+        engine.stats.merges,
+        acc_bytes.len(),
+        engine.stats.max_workers_used,
+        engine.stats.credit,
+        engine.stats.max_resident_heap,
+        engine.stats.spill_files_written,
+        engine.stats.spill_files_deleted,
+        engine.stats.spill_bytes_written,
+        engine.stats.spill_bytes_read,
+        engine.stats.spill_peak_bytes,
     );
-    Ok(())
+    Ok(engine.stats)
 }
 
 /// One line of the fold ledger: which band went in, the bytes it contributed, and
@@ -3313,7 +3744,7 @@ fn summary_band_driver(
         let fold_started = Instant::now();
         let tmp = fold.tmp.clone();
         let mut balanced_ok = true;
-        if let Err(fail) = balanced_fold(&tmp, bands, tail_of) {
+        if let Err(fail) = balanced_fold(&tmp, bands, tail_of, total_grant) {
             failure = Some(fail);
             balanced_ok = false;
         }
@@ -3967,6 +4398,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             keep.extend_from_slice(&["range-fragment-work", "index"]);
             retire_working_set(&tmp, &keep)?;
             let geometry = range_fragment_geometry(n, a.threads, a.threads_explicit, affinity(), &grant);
+            let fold_credit = grant.at("fold");
             let work = tmp.join("range-fragment-work");
             let mut rf: Vec<String> = vec![
                 "--pfp".into(), raw.to_string_lossy().into_owned(),
@@ -3980,6 +4412,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                 "--range-native-target".into(), geometry.target.to_string(),
                 "--range-native-grant".into(), geometry.grant.to_string(),
                 "--range-native-cap".into(), geometry.grant.to_string(),
+                "--range-native-fold-credit".into(), fold_credit.to_string(),
                 "-o".into(), index.to_string_lossy().into_owned(),
                 "--allow-unpinned".into(),
             ];
@@ -4349,17 +4782,21 @@ pub fn range_finish(args: &[String]) -> io::Result<()> {
 }
 
 /// Private lab helper: fold independent stream-context tails into the exact
-/// trailer the range assembler consumes.  This is the same balanced_fold and
-/// assemble_trailer production code, exposed only to make the range-native
+/// trailer the range assembler consumes.  This is the same bounded balanced fold
+/// and assemble_trailer production code, exposed only to make the range-native
 /// prototype's no-row-spool experiment independently checkable.
 ///
 /// With `--map MAP --text-len N` the tails are the private range-tail contract
 /// (`xsa-range-tail-v2`): each carries only its m20 partial and the shared
 /// document-map identity; the m15 member is encoded once here from MAP. Without
 /// the pair, the legacy per-tail m20+m15 trailer contract is folded unchanged.
+/// `--tail-list FILE` supplies the tail paths from a bounded list file instead of
+/// argv; `--credit BYTES` declares the accumulator credit.
 pub fn fold_command(args: &[String]) -> io::Result<()> {
     let mut map: Option<String> = None;
     let mut text_len: Option<u64> = None;
+    let mut tail_list: Option<PathBuf> = None;
+    let mut credit = BALANCED_FOLD_CREDIT;
     let mut positional: Vec<PathBuf> = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -4381,6 +4818,22 @@ pub fn fold_command(args: &[String]) -> io::Result<()> {
                         .map_err(|_| io::Error::other(format!("range-fold: bad --text-len {v}")))?,
                 );
             }
+            "--tail-list" => {
+                i += 1;
+                tail_list = Some(PathBuf::from(
+                    args.get(i)
+                        .ok_or_else(|| io::Error::other("range-fold: --tail-list needs a file"))?,
+                ));
+            }
+            "--credit" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .ok_or_else(|| io::Error::other("range-fold: --credit needs a byte count"))?;
+                credit = v.parse::<u64>().map_err(|_| {
+                    io::Error::other(format!("RANGE_FOLD_REFUSED reason=credit_invalid value={v}"))
+                })?;
+            }
             a if a.starts_with("--") => {
                 return Err(io::Error::other(format!("range-fold: unsupported option {a}")));
             }
@@ -4388,20 +4841,112 @@ pub fn fold_command(args: &[String]) -> io::Result<()> {
         }
         i += 1;
     }
-    if positional.len() < 2 {
+    if credit == 0 {
+        return Err(io::Error::other("RANGE_FOLD_REFUSED reason=credit_invalid credit=0"));
+    }
+    if positional.is_empty() {
         return Err(io::Error::other(
-            "range-fold [--map MAP --text-len N] OUT_TRAILER TAIL0 [TAIL...]",
+            "range-fold [--map MAP --text-len N] [--credit BYTES] [--tail-list FILE] OUT_TRAILER [TAIL...]",
         ));
     }
     let out = positional[0].clone();
-    let tails = &positional[1..];
-    match (map, text_len) {
-        (None, None) => fold_legacy(&out, tails),
-        (Some(map), Some(text_len)) => fold_range_tail_v2(&out, tails, &map, text_len),
+    let argv_tails = &positional[1..];
+    let tails: Vec<PathBuf>;
+    let from_list;
+    if let Some(list) = tail_list {
+        if !argv_tails.is_empty() {
+            return Err(io::Error::other(
+                "RANGE_FOLD_REFUSED reason=tail_list_mixed_with_argv (give tails either in --tail-list or in argv, not both)",
+            ));
+        }
+        tails = read_tail_list(&list)?;
+        from_list = true;
+    } else {
+        if argv_tails.is_empty() {
+            return Err(io::Error::other(
+                "range-fold [--map MAP --text-len N] [--credit BYTES] [--tail-list FILE] OUT_TRAILER [TAIL...]",
+            ));
+        }
+        tails = argv_tails.to_vec();
+        from_list = false;
+    }
+    let argv_bytes: usize = args.iter().map(|a| a.len().saturating_add(1)).sum();
+    eprintln!(
+        "RANGE_FOLD_TRANSPORT tails={} source={} argv_tail_paths={} argv_bytes={argv_bytes} credit_bytes={credit}",
+        tails.len(),
+        if from_list { "list" } else { "argv" },
+        if from_list { 0 } else { tails.len() },
+    );
+    let result = match (map, text_len) {
+        (None, None) => fold_legacy(&out, &tails, credit),
+        (Some(map), Some(text_len)) => fold_range_tail_v2(&out, &tails, &map, text_len, credit),
         _ => Err(io::Error::other(
             "range-fold: --map and --text-len must be given together",
         )),
+    };
+    result
+}
+
+/// The bounded tail-list transport: one path per line in band order, with a magic
+/// line and an explicit count above them.  The count is the truncation/trailing
+/// guard: a short, long or overflowing list refuses by name before any tail is
+/// opened, so a Pile-scale fold never depends on the argv size limit.
+fn read_tail_list(path: &Path) -> io::Result<Vec<PathBuf>> {
+    let bytes = fs::read(path).map_err(|e| {
+        io::Error::other(format!(
+            "RANGE_FOLD_REFUSED reason=tail_list_missing path={} err={e}",
+            path.display()
+        ))
+    })?;
+    let refuse = |msg: String| io::Error::other(format!("RANGE_FOLD_REFUSED {msg}"));
+    if !bytes.ends_with(b"\n") {
+        return Err(refuse(format!("reason=tail_list_truncated path={} field=final_newline", path.display())));
     }
+    let mut lines = bytes.split(|&b| b == b'\n');
+    if lines.next() != Some(FOLD_TAIL_LIST_MAGIC) {
+        return Err(refuse(format!("reason=tail_list_bad_magic path={}", path.display())));
+    }
+    let count_line = lines
+        .next()
+        .ok_or_else(|| refuse(format!("reason=tail_list_truncated path={} field=count", path.display())))?;
+    let count_text = std::str::from_utf8(count_line)
+        .map_err(|_| refuse(format!("reason=overflow field=tail_count path={} non_utf8=1", path.display())))?;
+    let count: u64 = count_text.parse().map_err(|_| {
+        refuse(format!(
+            "reason=overflow field=tail_count path={} value={count_text}",
+            path.display()
+        ))
+    })?;
+    if count > FOLD_MAX_TAILS as u64 {
+        return Err(refuse(format!(
+            "reason=overflow field=tail_count path={} count={count} max={FOLD_MAX_TAILS}",
+            path.display()
+        )));
+    }
+    let count = count as usize;
+    let mut out: Vec<PathBuf> = Vec::with_capacity(count);
+    for band in 0..count {
+        let line = lines
+            .next()
+            .ok_or_else(|| refuse(format!("reason=tail_list_truncated path={} shard={band} need={count}", path.display())))?;
+        if line.is_empty() {
+            return Err(refuse(format!("reason=tail_list_empty_path path={} shard={band}", path.display())));
+        }
+        out.push(PathBuf::from(OsString::from_vec(line.to_vec())));
+    }
+    for extra in lines {
+        if !extra.is_empty() {
+            return Err(refuse(format!(
+                "reason=tail_list_trailing path={} shard={count} extra_bytes={}",
+                path.display(),
+                extra.len()
+            )));
+        }
+    }
+    if out.is_empty() {
+        return Err(refuse(format!("reason=no_shards path={} count=0", path.display())));
+    }
+    Ok(out)
 }
 
 fn fold_fail_text(f: Fail) -> String {
@@ -4412,13 +4957,9 @@ fn fold_fail_text(f: Fail) -> String {
     }
 }
 
-fn fold_legacy(out: &Path, tails: &[PathBuf]) -> io::Result<()> {
+fn fold_legacy(out: &Path, tails: &[PathBuf], credit: u64) -> io::Result<()> {
     let tmp = tempfile::tempdir().map_err(io::Error::other)?;
-    for (i, tail) in tails.iter().enumerate() {
-        let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
-        fs::write(tmp.path().join(format!("tail.{i}")), bytes).map_err(io::Error::other)?;
-    }
-    balanced_fold(tmp.path(), tails.len(), &|band| tmp.path().join(format!("tail.{band}")))
+    balanced_fold(tmp.path(), tails.len(), &|band| tails[band].clone(), credit)
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
     let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
@@ -4426,7 +4967,7 @@ fn fold_legacy(out: &Path, tails: &[PathBuf]) -> io::Result<()> {
     let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
     assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
-    eprintln!("RANGE_FOLD tails={} out={} bytes={}", tails.len(), out.display(),
+    eprintln!("RANGE_FOLD tails={} out={} bytes={} credit_bytes={credit}", tails.len(), out.display(),
               fs::metadata(out).map(|m| m.len()).unwrap_or(0));
     Ok(())
 }
@@ -4436,9 +4977,13 @@ fn fold_range_tail_v2(
     tails: &[PathBuf],
     map: &str,
     text_len: u64,
+    credit: u64,
 ) -> io::Result<()> {
     let (docs, starts_sha, m15) = encode_m15_once(map, text_len)?;
-    let mut level: Vec<ctx::FoldAcc> = Vec::with_capacity(tails.len());
+    let tmp = tempfile::tempdir().map_err(io::Error::other)?;
+    let mut engine = BoundedFold::new(tmp.path(), credit, "RANGE_FOLD_REFUSED")
+        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+    let mut level: Vec<FoldSlot> = Vec::with_capacity(tails.len());
     let mut meta: Vec<(u64, String, String)> = Vec::with_capacity(tails.len());
     for (band, tail) in tails.iter().enumerate() {
         let bytes = fs::read(tail).map_err(|e| io::Error::other(format!("{}: {e}", tail.display())))?;
@@ -4450,19 +4995,19 @@ fn fold_range_tail_v2(
                 tail.display()
             )));
         }
+        let rows = payload_rows(payload);
         meta.push((
-            payload_rows(payload),
+            rows,
             format!("{:x}", Sha256::digest(&bytes)),
             format!("{:x}", Sha256::digest(payload)),
         ));
-        level.push(ctx::FoldAcc::start(payload));
+        level.push(engine.leaf_slot(band, payload, rows).map_err(|e| io::Error::other(fold_fail_text(e)))?);
     }
     let mut docs_block = Vec::with_capacity(16 + m15.bytes.len());
     docs_block.extend_from_slice(&m15.docs.to_le_bytes());
     docs_block.extend_from_slice(&(m15.bytes.len() as u64).to_le_bytes());
     docs_block.extend_from_slice(&m15.bytes);
-    let tmp = tempfile::tempdir().map_err(io::Error::other)?;
-    finish_balanced_fold(tmp.path(), level, meta, &docs_block)
+    let stats = finish_balanced_fold(tmp.path(), engine, level, meta, &docs_block)
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
     let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
@@ -4470,8 +5015,19 @@ fn fold_range_tail_v2(
     let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
     assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
-    eprintln!("RANGE_FOLD tails={} out={} bytes={} contract={TAIL_CONTRACT_V2}", tails.len(),
-              out.display(), fs::metadata(out).map(|m| m.len()).unwrap_or(0));
+    eprintln!(
+        "RANGE_FOLD tails={} out={} bytes={} contract={TAIL_CONTRACT_V2} credit_bytes={} \
+         workers_used={} spill_files={} spill_files_deleted={} spill_bytes={} spill_peak_bytes={}",
+        tails.len(),
+        out.display(),
+        fs::metadata(out).map(|m| m.len()).unwrap_or(0),
+        stats.credit,
+        stats.max_workers_used,
+        stats.spill_files_written,
+        stats.spill_files_deleted,
+        stats.spill_bytes_written,
+        stats.spill_peak_bytes,
+    );
     Ok(())
 }
 

@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -384,6 +385,25 @@ fn spawn_logged(mut cmd: Command, stdout: &Path, stderr: &Path) -> io::Result<Ch
     let err = File::create(stderr).map_err(|e| io_err(format!("{}: {e}", stderr.display())))?;
     cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err));
     cmd.spawn().map_err(|e| io_err(format!("spawn {}: {e}", cmd.get_program().to_string_lossy())))
+}
+
+/// Bounded fold tail list: one tail path per line in group order, with magic and
+/// count, so the fold command takes one bounded path instead of every tail.
+fn write_fold_tail_list(dir: &Path, tails: &[PathBuf]) -> io::Result<tempfile::NamedTempFile> {
+    let mut f = tempfile::NamedTempFile::new_in(dir)
+        .map_err(|e| io_err(format!("fold tail list in {}: {e}", dir.display())))?;
+    f.write_all(b"XSAFOLDLIST1\n")?;
+    f.write_all(format!("{}\n", tails.len()).as_bytes())?;
+    for tail in tails {
+        let bytes = tail.as_os_str().as_bytes();
+        if bytes.contains(&b'\n') {
+            return Err(io_err(format!("fold tail path contains newline: {}", tail.display())));
+        }
+        f.write_all(bytes)?;
+        f.write_all(b"\n")?;
+    }
+    f.as_file().sync_all()?;
+    Ok(f)
 }
 
 fn run_logged(cmd: Command, stdout: &Path, stderr: &Path, what: &str) -> io::Result<()> {
@@ -1125,11 +1145,18 @@ pub fn command(args: &[String]) -> io::Result<()> {
             return Err(io_err("range-native resume refused: trailer belongs to different groups"));
         }
     } else {
+        let tail_paths: Vec<PathBuf> = (0..groups.len() as u64)
+            .map(|g| layout.group_dir(g).join("tail"))
+            .collect();
+        let tail_list = write_fold_tail_list(&layout.state, &tail_paths)?;
         let mut cmd = make_command(&xsa);
-        cmd.arg("range-fold").arg(&layout.trailer);
-        for g in 0..groups.len() as u64 { cmd.arg(layout.group_dir(g).join("tail")); }
+        cmd.arg("range-fold")
+            .arg("--credit").arg(cfg.grant.to_string())
+            .arg("--tail-list").arg(tail_list.path())
+            .arg(&layout.trailer);
         let (out, err) = log_paths(&layout, "fold");
         run_logged(cmd, &out, &err, "balanced trailer fold")?;
+        drop(tail_list);
         let mut record = file_info(&layout.trailer)?;
         record["basis_groups_sha256"] = json!(group_set_digest);
         journal["trailer"] = record;

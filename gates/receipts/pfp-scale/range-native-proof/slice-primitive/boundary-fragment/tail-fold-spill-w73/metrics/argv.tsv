@@ -1,0 +1,5 @@
+label	scale	old_all_tail_argv_bytes	new_range_fold_args_bytes	full_argv_bytes	note
+100m-128	100 MB / 128 bands	10002	274		measured: old=sum of 128 tail path args; new=RANGE_FOLD_TRANSPORT argv_bytes
+1g-142	1 GB / 142 bands	10114	258		measured: old=sum of 142 tail path args; new=RANGE_FOLD_TRANSPORT argv_bytes
+synth-32698	synthetic / 32,698 bands	1863849	225	340	measured: old=sum of 32,698 repeated short tail paths; new args=225, full argv=340
+pile-32698-projection	Pile / 32,698 bands (projection)	4141536	225		projection using W69 scratch path prefix; old > ARG_MAX 2,097,152
