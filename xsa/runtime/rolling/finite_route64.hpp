@@ -2,6 +2,7 @@
 #include <cinttypes>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <memory>
 #include <map>
 #include <type_traits>
@@ -22,6 +23,8 @@ namespace finiteemit { struct SharedPlanData; }
 #include "wide_lane_accounting.hpp"
 namespace route64 {
 struct Load {U d=0,rows=0;};
+// Process-wide CPU clock (all threads) for additive occupancy accounting.
+inline double process_cpu_seconds(){timespec t{};if(clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t))return 0;return double(t.tv_sec)+double(t.tv_nsec)*1e-9;}
 // A tuple of seven-digit u64 words, most significant word first. All words
 // before the last are common: keep them by reference to one immutable
 // dictionary representative, not a variable-length key per posting. [lo,hi)
@@ -181,6 +184,11 @@ struct BasicRoute {
  // Exact Route phase split (additive instrumentation; no algorithm change).
  double root_census_s=0,root_plan_s=0,root_encode_s=0,refine_s=0,refine_decode_s=0,refine_encode_s=0,refine_space_s=0;
  U refine_parents=0,refine_steps=0,refine_splits=0,refine_unary=0,refine_keep=0,refine_write_offsets=0;
+ // Additive occupancy counters: CPU per phase, effective encoder lanes and
+ // root lane work spread. No algorithm or output change.
+ double root_encode_cpu_s=0;
+ int root_encode_lanes=0,encode_lanes_last=0;unsigned root_encode_enc_type=0,encode_type_last=0;
+ U root_counted_lane_min=0,root_counted_lane_max=0,root_routed_lane_min=0,root_routed_lane_max=0;
  U root_buckets=0,final_bands=0,max_depth_used=0,refined_offsets=0,root_offsets=0,census_bytes=0,posting_read=0,posting_extent=0,posting_peak=0;
  BasicRoute(const ViewT& view,const uint8_t* src,U len,U ranks,int workers,rawview::Stop guard):v(view),text(src),n(len),m(ranks),team(workers),stop(guard),row_total(len){}
  int scratch_fd()const{return resident.scratch>=0?resident.scratch:fd;}
@@ -264,7 +272,9 @@ struct BasicRoute {
   b.width=width;b.prefix_at=prefix_at;b.depth=width-local+common_depth(b.lo,b.hi,local);
  }
  struct Census {U buckets=0,root_buckets=0,max_bucket=0,bytes=0,visits=0,posting_read=0,multiword_buckets=0,peak_wire=0;unsigned width=ROOT_WIDTH;double seconds=0,root_s=0,root_plan_s=0,root_encode_s=0,refine_s=0,encode_seconds=0,space_seconds=0;
-  U refine_parents=0,refine_steps=0,refine_splits=0,refine_unary=0,refine_keep=0,refine_write_offsets=0;};
+  U refine_parents=0,refine_steps=0,refine_splits=0,refine_unary=0,refine_keep=0,refine_write_offsets=0;
+  double decode_cpu=0,encode_cpu=0,witness_s=0,witness_cpu=0;
+  U encode_batches=0,encode_threads_min=UINT64_MAX,wave_min=UINT64_MAX,wave_singletons=0,encode_direct=0;};
  // A parent remains readable until all its child streams close. Reuse retired
  // extents before extending the file, coalescing adjacent holes. Each level
  // handles disjoint parents (no raw text, key, or per-occurrence row spools).
@@ -288,6 +298,7 @@ struct BasicRoute {
   auto run=[&]<unsigned N>(){using E=PostingEncoder<N>;Big per=Big(ranges)*sizeof(E)+2*sizeof(InBuf);
    if(fixed+per>grant)return false;
    int lanes=int(std::min<Big>(team,(grant-fixed)/per));array_bound=std::max(array_bound,narrow(fixed+lanes*per));
+   encode_lanes_last=lanes;encode_type_last=unsigned(N);
 #pragma omp parallel for num_threads(lanes) schedule(static)
    for(int lane=0;lane<team;++lane){std::vector<E> enc(ranges);work(lane,enc);}
    return true;};
@@ -412,7 +423,7 @@ struct BasicRoute {
  struct ParallelEvent {U lo=0,hi=0,bucket=0,target=0,max_child=0;unsigned w=0,word=0,next_word=0;size_t children=0;bool note=false,equal=false;};
  struct ParallelPlan {enum Kind:unsigned char{Keep,Unary,Split};Kind kind=Keep;Band band;std::vector<Band> children;U split=UINT64_MAX;};
  struct ParallelSplit {U node=0;std::array<unsigned,DIGITS> child{};U nchild=0;std::vector<Layout> dest;unsigned enc_type=0;U per=0;};
- struct ParallelJob {unsigned split;int lane;};
+ struct ParallelJob {unsigned split;int lane;U words=0;};
  // Bounded first-divergence lookahead constants and controls (W14). The
  // lookahead length, lookahead generations per descriptor and per-parent bin
  // fan-out are hard-capped here; over-cap runtime controls refuse explicitly.
@@ -442,6 +453,18 @@ struct BasicRoute {
  void decode_span_batch(int fd,const Layout& s,U universe,Run&& run)const{
   std::array<U,REFINE_SPAN_BATCH> tokens;U used=0;
   decode(fd,s,universe,stop,[&](U rel){tokens[size_t(used++)]=rel;
+   if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
+  if(used)run(tokens.data(),used);
+ }
+ // Decode a pre-staged copy of the same EF words (main extent then tail
+ // fragment) in memory. Produces exactly the same token sequence as
+ // decode_span_batch on the payload fd.
+ template<class Run>
+ void decode_span_batch_mem(const U* low_words,U low_count,const U* high_words,U high_count,
+                            const Layout& s,U universe,Run&& run)const{
+  std::array<U,REFINE_SPAN_BATCH> tokens;U used=0;
+  MemBuf low(low_words,low_count),high(high_words,high_count);
+  decode_with(s,universe,stop,low,high,[&](U rel){tokens[size_t(used++)]=rel;
    if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
   if(used)run(tokens.data(),used);
  }
@@ -763,6 +786,8 @@ struct BasicRoute {
   std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
   while(ws.wave_size()){
    ++wave_no;max_wave=std::max<U>(max_wave,ws.wave_size());
+   c.wave_min=std::min(c.wave_min,ws.wave_size());
+   if(ws.wave_size()==1)++c.wave_singletons;
    for(U w0=0;w0<ws.wave_size();){
     const U w1=std::min<U>(ws.wave_size(),w0+PARALLEL_ROUTE_WINDOW),win_load=w1-w0;
     ws.load_window(w0,win_load,win_bands,win_layouts,win_gen);
@@ -776,6 +801,7 @@ struct BasicRoute {
      std::vector<U> lbytes(static_cast<size_t>(team),0),lmin(static_cast<size_t>(team),UINT64_MAX);
      const int threads=int(std::min<U>(U(pool),U(team)));
      const double t=omp_get_wtime();
+     const double cpuc=process_cpu_seconds();
 #pragma omp parallel for num_threads(threads) schedule(static)
      for(int lane=0;lane<team;++lane){
       const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];
@@ -792,6 +818,7 @@ struct BasicRoute {
       lbytes[static_cast<size_t>(lane)]=bytes;lmin[static_cast<size_t>(lane)]=mn;
      }
      c.seconds+=omp_get_wtime()-t;
+     c.decode_cpu+=process_cpu_seconds()-cpuc;
      h.fill({});minpos_out=UINT64_MAX;U bytes_sum=0;
      for(int lane=0;lane<team;++lane){
       for(unsigned d=0;d<DIGITS;++d){const auto& z=hist[static_cast<size_t>(lane)][d];if(!z.d)continue;h[d].d+=z.d;h[d].rows+=z.rows;}
@@ -913,6 +940,7 @@ struct BasicRoute {
      array_bound=std::max(array_bound,narrow(Big(fixed)+Big(look_unit)));
      // Deterministic witness sample: one descriptor per non-empty stripe, mode
      // of the first bounded signature (ties by lane order).
+     const double twitness=omp_get_wtime(),twitness_cpu=process_cpu_seconds();
      std::vector<U> samppos,samplen,samphash;
      const U siglen=std::min<U>(L,64);
      {
@@ -936,6 +964,8 @@ struct BasicRoute {
      size_t best=0,bestcount=0;
      for(size_t i=0;i<samppos.size();++i){size_t cnt=0;for(size_t j=0;j<samppos.size();++j)if(samphash[j]==samphash[i])++cnt;if(cnt>bestcount){bestcount=cnt;best=i;}}
      const U wpos=samppos[best],wlen=samplen[best];
+     c.witness_s+=omp_get_wtime()-twitness;
+     c.witness_cpu+=process_cpu_seconds()-twitness_cpu;
      need(wlen>=previous,"lookahead witness shorter than prefix");
      U leff=std::min<U>(L,wlen-previous+1);
      if(leff<1)leff=1;
@@ -954,6 +984,7 @@ struct BasicRoute {
      {
       const int threads=int(std::min<U>(U(pool),U(team)));
       const double tcls=omp_get_wtime();
+      const double cpuc=process_cpu_seconds();
 #pragma omp parallel for num_threads(threads) schedule(static)
       for(int lane=0;lane<team;++lane){
        const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& h=ls[size_t(lane)];
@@ -993,6 +1024,7 @@ struct BasicRoute {
        });
       }
       c.seconds+=omp_get_wtime()-tcls;
+      c.decode_cpu+=process_cpu_seconds()-cpuc;
      }
      std::array<Load,DIGITS> h1{};std::vector<Load> lower(static_cast<size_t>(leff)),higher(static_cast<size_t>(leff));
      std::vector<uint16_t> lmin(static_cast<size_t>(leff),0xFFFF),lmax(static_cast<size_t>(leff),0),hmin(static_cast<size_t>(leff),0xFFFF),hmax(static_cast<size_t>(leff),0);
@@ -1045,6 +1077,7 @@ struct BasicRoute {
        std::vector<U> lbytes(static_cast<size_t>(team),0);
        const int threads=int(std::min<U>(U(pool),U(team)));
        const double t2=omp_get_wtime();
+       const double cpuc2=process_cpu_seconds();
 #pragma omp parallel for num_threads(threads) schedule(static)
        for(int lane=0;lane<team;++lane){
         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];U bytes=0;
@@ -1071,6 +1104,7 @@ struct BasicRoute {
         lbytes[size_t(lane)]=bytes;
        }
        c.seconds+=omp_get_wtime()-t2;++look_extra_dec;
+       c.decode_cpu+=process_cpu_seconds()-cpuc2;
        U b2=0;for(int lane=0;lane<team;++lane){
         for(unsigned d=0;d<DIGITS;++d){const auto& z=lh[size_t(lane)][d];if(!z.d)continue;level_hist[d].d+=z.d;level_hist[d].rows+=z.rows;}
         b2+=lbytes[size_t(lane)];
@@ -1196,63 +1230,107 @@ struct BasicRoute {
     // whole window's splits and lanes; the credit cap (not the thread count)
     // bounds the batch, so a single heavy stripe no longer serialises the
     // other lanes' splits into successive 64-job batches.
-    for(unsigned si=0;si<splits.size();++si)for(int lane=0;lane<team;++lane)jobs.push_back({si,lane});
+    for(unsigned si=0;si<splits.size();++si)for(int lane=0;lane<team;++lane){
+     ParallelJob job{si,lane};
+     const LSplit& sp0=splits[size_t(si)];
+     job.words=layout_read_words(win_layouts[size_t(sp0.node-w0)*size_t(team)+size_t(lane)]);
+     jobs.push_back(job);
+    }
     jobs_total+=jobs.size();
     const double tenc=omp_get_wtime();
+    const double cpuc_enc=process_cpu_seconds();
+    auto encode_job=[&](const ParallelJob& job,const U* mem){
+     LSplit& sp=splits[size_t(job.split)];
+     const Band& parent=win_bands[size_t(sp.node-w0)];
+     const unsigned previous=parent.width;
+     const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
+     auto run=[&]<unsigned N>(){
+      using E=PostingEncoder<N>;
+      std::vector<E> enc(static_cast<size_t>(sp.nchild));
+      std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+      std::array<U,REFINE_SPAN_BATCH> rb,ob;
+      std::array<unsigned,REFINE_SPAN_BATCH> jb;
+      auto visit=[&](const U* rels,U n){
+       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
+       for(U i=0;i<n;++i){
+        const U dpos=spb[i].p+ob[i],xlen=spb[i].len-ob[i];
+        const U avail=xlen>previous?xlen-previous:0;
+        const uint8_t* tp=text+dpos+previous;
+        unsigned j=0;
+        if(sp.mode==0)j=sp.child[digit_suffix(text,dpos,xlen,sp.digit_pos)];
+        else if(sp.mode==1){
+         U k=0;for(;k<sp.leff;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
+         if(k==sp.leff)j=sp.child[0];
+        }else{
+         U k=0;for(;k<sp.kstop;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
+         if(k==sp.kstop){const unsigned d=sp.kstop<avail?1u+tp[sp.kstop]:0u;j=sp.level_child[d];}
+        }
+        need(U(j)<sp.nchild,"lookahead child routing index");
+        jb[i]=j;
+       }
+       for(U i=0;i<n;++i){const unsigned j=jb[i];
+        enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
+      };
+      if(mem)decode_span_batch_mem(mem,src.fmt.low,mem+src.fmt.low,src.used_high,src,st.pages*PAGE,visit);
+      else decode_span_batch(writer,src,st.pages*PAGE,visit);
+      for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
+     };
+     if(sp.enc_type==0)run.template operator()<BUF>();
+     else if(sp.enc_type==1)run.template operator()<8>();
+     else run.template operator()<1>();
+    };
     U pos=0;
     while(pos<jobs.size()){
-     U end=pos,batch=0;
+     U end=pos;Big batch=0;
+     bool direct=false;
      while(end<jobs.size()){
-      const U per=splits[size_t(jobs[size_t(end)].split)].per;
-      if(end>pos && per>cap-batch)break;
-      batch+=per;++end;
+      const ParallelJob& jb=jobs[size_t(end)];
+      const U per=splits[size_t(jb.split)].per;
+      const Big need=Big(per)+Big(jb.words)*8;
+      if(end>pos && batch+need>Big(cap))break;
+      if(end==pos && need>Big(cap)){direct=true;++end;break;}
+      batch+=need;++end;
      }
-     const U count=end-pos;peak_credit=std::max(peak_credit,batch);
-     array_bound=std::max(array_bound,narrow(Big(fixed)+Big(batch)));
+     const U count=end-pos;
+     if(direct){
+      ++c.encode_direct;
+      const U per=splits[size_t(jobs[size_t(pos)].split)].per;
+      peak_credit=std::max(peak_credit,per);
+      array_bound=std::max(array_bound,narrow(Big(fixed)+Big(per)));
+      encode_job(jobs[size_t(pos)],nullptr);
+      pos=end;continue;
+     }
+     const U enc_batch=narrow(batch);
+     peak_credit=std::max(peak_credit,enc_batch);
+     array_bound=std::max(array_bound,narrow(Big(fixed)+Big(enc_batch)));
      const int threads=int(std::min<U>(U(pool),count));
+     ++c.encode_batches;if(U(threads)<c.encode_threads_min)c.encode_threads_min=U(threads);
+     std::vector<U> off(static_cast<size_t>(count+1),0);
+     for(U qi=0;qi<count;++qi)off[size_t(qi+1)]=off[size_t(qi)]+jobs[size_t(pos+qi)].words;
+     const U total_words=off[size_t(count)];
+     std::unique_ptr<U[]> arena;
+     if(total_words)arena.reset(new U[static_cast<size_t>(total_words)]);
+     else arena.reset(new U[1]);
+     // Phase R: stage every job's exact source EF ranges from the payload into
+     // bounded memory. All threads only read the payload inode here.
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
      for(U qi=0;qi<count;++qi){
       const ParallelJob job=jobs[size_t(pos+qi)];
-      LSplit& sp=splits[size_t(job.split)];
-      const Band& parent=win_bands[size_t(sp.node-w0)];
-      const unsigned previous=parent.width;
-      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
-      auto run=[&]<unsigned N>(){
-       using E=PostingEncoder<N>;
-       std::vector<E> enc(static_cast<size_t>(sp.nchild));
-       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
-       std::array<U,REFINE_SPAN_BATCH> rb,ob;
-       std::array<unsigned,REFINE_SPAN_BATCH> jb;
-       decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
-        for(U i=0;i<n;++i){
-         const U dpos=spb[i].p+ob[i],xlen=spb[i].len-ob[i];
-         const U avail=xlen>previous?xlen-previous:0;
-         const uint8_t* tp=text+dpos+previous;
-         unsigned j=0;
-         if(sp.mode==0)j=sp.child[digit_suffix(text,dpos,xlen,sp.digit_pos)];
-         else if(sp.mode==1){
-          U k=0;for(;k<sp.leff;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
-          if(k==sp.leff)j=sp.child[0];
-         }else{
-          U k=0;for(;k<sp.kstop;++k){const unsigned dx=k<avail?1u+tp[k]:0u;if(dx!=sp.wdigits[size_t(k)]){j=dx<sp.wdigits[size_t(k)]?sp.lower_idx[size_t(k)]:sp.higher_idx[size_t(k)];break;}}
-          if(k==sp.kstop){const unsigned d=sp.kstop<avail?1u+tp[sp.kstop]:0u;j=sp.level_child[d];}
-         }
-         need(U(j)<sp.nchild,"lookahead child routing index");
-         jb[i]=j;
-        }
-        for(U i=0;i<n;++i){const unsigned j=jb[i];
-         enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
-       });
-       for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish(writer,sp.dest[size_t(j)*team+size_t(job.lane)]);
-      };
-      if(sp.enc_type==0)run.template operator()<BUF>();
-      else if(sp.enc_type==1)run.template operator()<8>();
-      else run.template operator()<1>();
+      const LSplit& sp=splits[size_t(job.split)];
+      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];
+      U roff[4],rw[4];const int rn=layout_read_ranges(src,roff,rw);
+      U* dst=arena.get()+off[size_t(qi)];
+      for(int r=0;r<rn;++r)if(rw[r]){transfer(writer,false,roff[r],dst,rw[r]*8);dst+=rw[r];}
      }
+     // Phase W: decode the staged words and write children to the payload. All
+     // threads only write the payload inode here, so the XFS inode lock is not
+     // held in conflicting read/write modes across the team.
+#pragma omp parallel for num_threads(threads) schedule(dynamic,1)
+     for(U qi=0;qi<count;++qi)encode_job(jobs[size_t(pos+qi)],arena.get()+off[size_t(qi)]);
      pos=end;
     }
     c.encode_seconds+=omp_get_wtime()-tenc;
+    c.encode_cpu+=process_cpu_seconds()-cpuc_enc;
     const double tsr=omp_get_wtime();
     for(U li=0;li<win;++li){
      if(plans[li].kind!=LPlan::Split)continue;
@@ -1319,6 +1397,8 @@ struct BasicRoute {
   std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
   while(ws.wave_size()){
    ++wave_no;const U nw=ws.wave_size();max_wave=std::max(max_wave,nw);
+   c.wave_min=std::min(c.wave_min,nw);
+   if(nw==1)++c.wave_singletons;
    for(U w0=0;w0<nw;){
     const U w1=std::min(nw,w0+PARALLEL_ROUTE_WINDOW),win_load=w1-w0;
     ws.load_window(w0,win_load,win_bands,win_layouts,win_gen);
@@ -1369,6 +1449,7 @@ struct BasicRoute {
      peak_credit=std::max(peak_credit,ncls*hist_unit);
      const int threads=int(std::min<U>(U(pool),pairs));
      const double tcls=omp_get_wtime();
+     const double cpuc=process_cpu_seconds();
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
      for(U t=0;t<pairs;++t){
       const U ci=t%ncls;const int lane=int(t/ncls);
@@ -1394,6 +1475,7 @@ struct BasicRoute {
       lbytes[size_t(ci)*team+size_t(lane)]=bytes;lwit[size_t(ci)*team+size_t(lane)]=wit;
      }
      c.seconds+=omp_get_wtime()-tcls;
+     c.decode_cpu+=process_cpu_seconds()-cpuc;
      for(U ci=0;ci<ncls;++ci){
       const U li=cls[size_t(ci)];
       if(window_children>child_budget){win=li;stop_window=true;break;}
@@ -1497,6 +1579,7 @@ struct BasicRoute {
     for(unsigned si=0;si<splits.size();++si)for(int lane=0;lane<team;++lane)jobs.push_back({si,lane});
     jobs_total+=jobs.size();
     const double tenc=omp_get_wtime();
+    const double cpuc_enc=process_cpu_seconds();
     U pos=0;
     while(pos<jobs.size()){
      U end=pos,batch=0;
@@ -1509,6 +1592,7 @@ struct BasicRoute {
      peak_credit=std::max(peak_credit,batch);
      array_bound=std::max(array_bound,narrow(Big(fixed)+Big(batch)));
      const int threads=int(std::min<U>(U(pool),count));
+     ++c.encode_batches;if(U(threads)<c.encode_threads_min)c.encode_threads_min=U(threads);
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
      for(U qi=0;qi<count;++qi){
       const ParallelJob job=jobs[size_t(pos+qi)];
@@ -1538,6 +1622,7 @@ struct BasicRoute {
      pos=end;
     }
     c.encode_seconds+=omp_get_wtime()-tenc;
+    c.encode_cpu+=process_cpu_seconds()-cpuc_enc;
     const double tsr=omp_get_wtime();
     for(U li=0;li<win;++li){
      if(plans[size_t(li)].kind!=ParallelPlan::Split)continue;
@@ -1704,6 +1789,7 @@ struct BasicRoute {
    heads(s,[&](U r,auto w,U owned){U freq=v.after_head(r)-r;if(sparse){++hc;s.pages+=1+(owned-1)/PAGE;}else s.pages+=(owned-1)/PAGE;s.longest=std::max(s.longest,owned);
     offsets(w,owned,[&](U,unsigned key){++s.counted;auto& z=c.add(key);++z.d;z.rows+=freq;});});
    if(sparse)head_counts[size_t(lane)]=hc;}
+  {U mn=UINT64_MAX,mx=0;for(int lane=0;lane<team;++lane){const U z=stripe[lane].counted;mn=std::min(mn,z);mx=std::max(mx,z);}root_counted_lane_min=mn;root_counted_lane_max=mx;}
   double tc=omp_get_wtime();U page_count=0,total_heads=0;
   for(int lane=0;lane<team;++lane){auto& s=stripe[lane];s.base=page_count;page_count=narrow(Big(page_count)+s.pages);
    if(sparse){head_base[size_t(lane)]=total_heads;total_heads+=head_counts[size_t(lane)];}}
@@ -1790,6 +1876,7 @@ struct BasicRoute {
   const Big root_fixed=fixed;
 #endif
   double tenroot=omp_get_wtime();
+  const double cpuroot=process_cpu_seconds();
   encode_stripes(writer,nb,root_fixed,arrays,disjoint?Big(INT64_MAX):2*Big(n)-other_files,census.peak_wire,[&](int lane,auto& enc){auto& s=stripe[lane];U extra=0,jh=0;
    heads(s,[&](U r,auto w,U owned){U page=sparse?s.base+jh+extra:s.base+(r-1-s.lo)+extra;if(sparse)++jh;U more=(owned-1)/PAGE;pages.extras(page+1,more,stop);extra+=more;
     U rel=PAGE*(page-s.base);offsets(w,owned,[&](U off,unsigned key){++s.routed;
@@ -1804,6 +1891,9 @@ struct BasicRoute {
    else need(s.hi-s.lo+extra==s.pages,"stripe extra-page total");
    for(U b=0;b<nb;++b)enc[b].finish(writer,slices[b*team+lane]);});
   census.root_encode_s=omp_get_wtime()-tenroot;
+  root_encode_cpu_s=process_cpu_seconds()-cpuroot;
+  root_encode_lanes=encode_lanes_last;root_encode_enc_type=encode_type_last;
+  {U mn=UINT64_MAX,mx=0;for(int lane=0;lane<team;++lane){const U z=stripe[lane].routed;mn=std::min(mn,z);mx=std::max(mx,z);}root_routed_lane_min=mn;root_routed_lane_max=mx;}
   pages.finish(m,stop);if(v.scratch_dir){pages.flags_mem.advise(MADV_RANDOM);pages.dir_mem.advise(MADV_RANDOM);}
   double tref=omp_get_wtime();
   bool used_construction=false;
@@ -1871,6 +1961,18 @@ struct BasicRoute {
     (unsigned long long)io.read_bytes,(unsigned long long)io.write_bytes,(unsigned long long)io.minflt,(unsigned long long)io.majflt,
     (unsigned long long)io.inblock,(unsigned long long)io.oublock,(unsigned long long)io.maxrss_kib,(unsigned long long)mem.pss_anon,
     (unsigned long long)mem.pss_file,(unsigned long long)mem.rss,(unsigned long long)mem.vm_hwm);}
+  {const double dec_w=decode_s,enc_w=census.encode_seconds;
+   std::fprintf(stderr,"PFP_ROUTE_OCCUPANCY team=%d root_encode_lanes=%d root_encode_enc_type=%u root_encode_cpu_s=%.6f root_encode_wall_s=%.6f root_encode_avg_cores=%.2f root_counted_lane_min=%llu root_counted_lane_max=%llu root_routed_lane_min=%llu root_routed_lane_max=%llu refine_decode_cpu_s=%.6f refine_decode_wall_s=%.6f refine_decode_avg_cores=%.2f refine_encode_cpu_s=%.6f refine_encode_wall_s=%.6f refine_encode_avg_cores=%.2f refine_witness_s=%.6f refine_witness_cpu_s=%.6f refine_encode_batches=%llu refine_encode_threads_min=%llu refine_waves_min=%llu refine_waves_singletons=%llu refine_encode_direct=%llu\n",
+    team,root_encode_lanes,root_encode_enc_type,root_encode_cpu_s,census.root_encode_s,
+    census.root_encode_s>0?root_encode_cpu_s/census.root_encode_s:0.0,
+    (unsigned long long)root_counted_lane_min,(unsigned long long)root_counted_lane_max,
+    (unsigned long long)root_routed_lane_min,(unsigned long long)root_routed_lane_max,
+    census.decode_cpu,dec_w,dec_w>0?census.decode_cpu/dec_w:0.0,
+    census.encode_cpu,enc_w,enc_w>0?census.encode_cpu/enc_w:0.0,
+    census.witness_s,census.witness_cpu,(unsigned long long)census.encode_batches,
+    (unsigned long long)(census.encode_threads_min==UINT64_MAX?0:census.encode_threads_min),
+    (unsigned long long)(census.wave_min==UINT64_MAX?0:census.wave_min),
+    (unsigned long long)census.wave_singletons,(unsigned long long)census.encode_direct);}
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
   if(construction){
    std::vector<Layout> snap;snap.resize(size_t(team));

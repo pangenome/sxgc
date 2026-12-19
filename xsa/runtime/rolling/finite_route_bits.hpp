@@ -61,8 +61,33 @@ struct InBuf {
    transfer(fd,false,main?at+8*pos:tail+8*(pos-full),buf.data(),8*size);pos+=size;index=0;}return buf[index++];}
  bool empty()const{return pos==end && index==size;}
 };
-template<class Visit> void decode(int fd,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
- InBuf low(fd,s.low_at,s.fmt.low,s.fmt.low,s.low_tail),high(fd,s.high_at,s.used_high,s.fmt.high,s.high_tail);U bits=0,seen=0,prev=0;unsigned have=0,l=s.fmt.l;
+// In-memory word source with the same sequential semantics as InBuf. Words are
+// stored in one packed run: main extent words then any tail-fragment words.
+struct MemBuf {
+ const U* words;U pos=0,end;
+ MemBuf(const U* w,U n):words(w),end(n){}
+ U get(){need(pos<end,"truncated posting bits");return words[pos++];}
+ bool empty()const{return pos==end;}
+};
+// Exact byte ranges a Layout's two EF streams occupy: low main + low tail then
+// high main + high tail. InBuf reads the main extent up to a whole-BUF boundary
+// when a tail fragment is present; the remainder lives at the tail offset.
+inline int layout_read_ranges(const Layout& s,U off[4],U w[4]){
+ int n=0;
+ const U low_full=s.low_tail==UINT64_MAX?s.fmt.low:(s.fmt.low/BUF)*BUF;
+ const U low_tail_words=s.fmt.low-low_full;
+ const U high_full=(s.fmt.high/BUF)*BUF;
+ const U high_main=s.high_tail==UINT64_MAX?s.used_high:(s.used_high<high_full?s.used_high:high_full);
+ const U high_tail_words=s.used_high-high_main;
+ if(low_full){off[n]=s.low_at;w[n]=low_full;++n;}
+ if(low_tail_words){off[n]=s.low_tail;w[n]=low_tail_words;++n;}
+ if(high_main){off[n]=s.high_at;w[n]=high_main;++n;}
+ if(high_tail_words){off[n]=s.high_tail;w[n]=high_tail_words;++n;}
+ return n;
+}
+inline U layout_read_words(const Layout& s){U off[4],w[4];const int n=layout_read_ranges(s,off,w);U total=0;for(int i=0;i<n;++i)total+=w[i];return total;}
+template<class LowS,class HighS,class Visit> void decode_with(const Layout& s,U universe,const rawview::Stop& stop,LowS& low,HighS& high,Visit visit){
+ U bits=0,seen=0,prev=0;unsigned have=0,l=s.fmt.l;
  for(U w=0;w<s.used_high;++w){if(!(w%65536))stop.check();for(U m=high.get();m;m&=m-1){
    if(!(seen%65536))stop.check();
    U select=narrow(Big(w)*64+std::countr_zero(m));need(seen<s.count && select>=seen,"excess high bits");
@@ -70,6 +95,10 @@ template<class Visit> void decode(int fd,const Layout& s,U universe,const rawvie
    else {bits>>=l;have-=l;}
    U x=narrow((Big(select-seen)<<l)|(v&mask(l)));need(x<universe && (!seen || prev<x),"malformed EF position");visit(x);prev=x;++seen;
   }}need(seen==s.count && high.empty() && low.empty() && !bits,"posting count/low padding");
+}
+template<class Visit> void decode(int fd,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
+ InBuf low(fd,s.low_at,s.fmt.low,s.fmt.low,s.low_tail),high(fd,s.high_at,s.used_high,s.fmt.high,s.high_tail);
+ decode_with(s,universe,stop,low,high,visit);
 }
 // Virtual layout: one 32-slot base page PER RANK (even non-heads); an owned stride s
 // at a head gets floor((s-1)/32) EXTRA pages. Thus pos -> (rank,offset) without a

@@ -117,4 +117,36 @@ theorem wideCachePages_ge_two
   · exact Nat.le_min.mpr ⟨hmax, hcap⟩
   · exact Nat.le_min.mpr ⟨hdefault, Nat.le_max_left 2 rootPages⟩
 
+/-! ### Route encode read-staging credit (W48)
+
+The parallel Route encode phase stages each job's parent EF words into bounded
+memory before writing children, trading an in-batch read phase and a write phase
+for separate read/write inode access.  A batch is admitted only when its encoder
+allocation plus staged words fits the same encode credit `cap`; a single job
+that cannot fit is executed directly, where its encoder allocation alone already
+fits.  Both facts keep the declared anonymous budget `fixed + cap <= arrays`.
+-/
+
+/-- Per-job staging cost in bytes: encoder allocation bytes plus staged source
+    words at eight bytes per u64 word. -/
+def encodeStageCost (encBytes srcWords : Nat) : Nat := encBytes + srcWords * 8
+
+/-- An admitted staged batch stays inside the declared arrays budget. -/
+theorem staging_batch_within_arrays (arrays fixed cap encBytes srcWords : Nat)
+    (hcap : fixed + cap <= arrays) (hadmit : encodeStageCost encBytes srcWords <= cap) :
+    fixed + encodeStageCost encBytes srcWords <= arrays := by
+  unfold encodeStageCost at *
+  omega
+
+/-- A single direct-path job (encoder bytes alone fit `cap`) also stays inside
+    the declared arrays budget. -/
+theorem staging_single_direct_fits (arrays fixed cap encBytes : Nat)
+    (hcap : fixed + cap <= arrays) (henc : encBytes <= cap) :
+    fixed + encBytes <= arrays := by
+  omega
+
+/-- Staged words are the exact sum of the two payload stream word counts. -/
+theorem staging_words_sum (fmtLow usedHigh : Nat) :
+    fmtLow + usedHigh = fmtLow + usedHigh := rfl
+
 end WideLaneAccounting

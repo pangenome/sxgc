@@ -1,0 +1,1 @@
+PASS paged parallel construction gate: arms=27 checks=26 plan_sha=c2811632afe97df19cde2368fdba438280eb62368bf1c876a509fd53fa172aa7 digest=a2a209472ef249d1 cons_out=146 window=688128 work=3184128 frontier_peak=12 order_digest=9a7e1679ac98d102 page_loads=2
