@@ -431,3 +431,18 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   evictions0; 1GB direct lift 95.83s->10.11s(w4)/8.51s(w32), rchar/wchar35x
   lower, zero evictions/reloads, inverse exact3fef67bd. 100GB lift projection
   ~1.13ks; fresh combined default100GB gate W69 next.
+
+## Small-scale parallel lanes during W69 full gate
+
+- **W70 — W53 S3 sequel:** direct final m1 streaming into the container and
+  m13 final-format (24 B) staging with <=256 code streams/stride patch;
+  exact100MB/1GB/128-band; no flags/no100GB.
+- **W71 — lift expand parallelization:** prep floor (W64 100GB lift expand
+  ~739s; 1GB expand ~85s serial); deterministic exact parallel expand;
+  exact inverse/pins100MB/1GB; no100GB.
+- **W72 — compact carry ledger default:** promote one compact per-band state +
+  append-only ledger/remove full.g/chi-carry/writer-carry duplicates; exact
+  pins/refusals/resume at100MB/1GB; preserve semantic cap rules; no flags.
+- **W73 — Pile-scale bounded tail-v2 fold:** accumulator spilling and bounded
+  tail-list transport/argv for >64 bands, exact trailer; synthetic 128/512-band
+  and 100MB/1GB; no100GB.
