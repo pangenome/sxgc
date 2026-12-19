@@ -1,0 +1,24 @@
+PFP_SUPERBAND_SHARED_STORE_BAND index=0 rows=49234119 types=9848615 ranks=10725807 metadata_bytes=82768256 head_bytes=78788920 closure_bytes=3973016 rank_s=2.450035 view_s=2.526382
+PFP_SUPERBAND_SHARED_STORE_BAND index=1 rows=48324911 types=17852380 ranks=19748524 metadata_bytes=146798376 head_bytes=142819040 closure_bytes=3973016 rank_s=3.123238 view_s=3.480285
+PFP_SUPERBAND_SHARED_STORE_BAND index=2 rows=45337074 types=16776841 ranks=18441404 metadata_bytes=138194064 head_bytes=134214728 closure_bytes=3973016 rank_s=2.740887 view_s=2.823845
+PFP_SUPERBAND_SHARED_STORE_BAND index=3 rows=48293586 types=17318996 ranks=19113280 metadata_bytes=142531304 head_bytes=138551968 closure_bytes=3973016 rank_s=1.862610 view_s=1.927126
+PFP_SUPERBAND_SHARED_STORE_BAND index=4 rows=48466858 types=14024208 ranks=15223721 metadata_bytes=116173000 head_bytes=112193664 closure_bytes=3973016 rank_s=2.355166 view_s=2.416607
+PFP_SUPERBAND_SHARED_STORE_BAND index=5 rows=49776462 types=13473143 ranks=14777109 metadata_bytes=111764480 head_bytes=107785144 closure_bytes=3973016 rank_s=3.206088 view_s=3.402686
+PFP_SUPERBAND_SHARED_STORE_BAND index=6 rows=44853186 types=16541284 ranks=18322003 metadata_bytes=136309608 head_bytes=132330272 closure_bytes=3973016 rank_s=2.575191 view_s=2.828680
+PFP_SUPERBAND_SHARED_STORE_BAND index=7 rows=32398188 types=14772802 ranks=16223501 metadata_bytes=122161752 head_bytes=118182416 closure_bytes=3973016 rank_s=1.974354 view_s=2.126398
+PFP_SUPERBAND_SHARED_STORE_BAND index=8 rows=49546937 types=17432651 ranks=19413186 metadata_bytes=143440544 head_bytes=139461208 closure_bytes=3973016 rank_s=3.573916 view_s=3.623627
+PFP_SUPERBAND_SHARED_STORE_BAND index=9 rows=49973150 types=17612647 ranks=19577592 metadata_bytes=144880512 head_bytes=140901176 closure_bytes=3973016 rank_s=2.179495 view_s=2.267847
+PFP_SUPERBAND_SHARED_STORE_BAND index=10 rows=49789980 types=17399147 ranks=19310326 metadata_bytes=143172512 head_bytes=139193176 closure_bytes=3973016 rank_s=3.586075 view_s=3.640407
+PFP_SUPERBAND_SHARED_STORE_BAND index=11 rows=46406758 types=16998081 ranks=18801725 metadata_bytes=139963984 head_bytes=135984648 closure_bytes=3973016 rank_s=3.225806 view_s=3.361365
+PFP_SUPERBAND_SHARED_STORE_BAND index=12 rows=49268677 types=17558991 ranks=19551657 metadata_bytes=144451264 head_bytes=140471928 closure_bytes=3973016 rank_s=4.867992 view_s=5.094059
+PFP_SUPERBAND_SHARED_STORE_BAND index=13 rows=33920134 types=14537387 ranks=15932498 metadata_bytes=120278432 head_bytes=116299096 closure_bytes=3973016 rank_s=2.654616 view_s=2.720554
+PFP_SUPERBAND_SHARED_STORE_BAND index=14 rows=17689732 types=10295654 ranks=11196760 metadata_bytes=86344568 head_bytes=82365232 closure_bytes=3973016 rank_s=1.721806 view_s=1.829057
+PFP_SUPERBAND_SHARED_STORE_BAND index=15 rows=49105433 types=17785975 ranks=19760743 metadata_bytes=146267136 head_bytes=142287800 closure_bytes=3973016 rank_s=2.778989 view_s=2.906104
+PFP_SUPERBAND_SHARED_STORE_BAND index=16 rows=48920992 types=17480070 ranks=19461122 metadata_bytes=143819896 head_bytes=139840560 closure_bytes=3973016 rank_s=3.402494 view_s=4.061586
+PFP_SUPERBAND_SHARED_STORE_BAND index=17 rows=19152216 types=10629610 ranks=11579295 metadata_bytes=89016216 head_bytes=85036880 closure_bytes=3973016 rank_s=3.833410 view_s=4.208987
+PFP_SUPERBAND_SHARED_STORE_BAND index=18 rows=43647906 types=16956827 ranks=18785218 metadata_bytes=139633952 head_bytes=135654616 closure_bytes=3973016 rank_s=3.434974 view_s=3.540214
+PFP_SUPERBAND_SHARED_STORE_BAND index=19 rows=44312514 types=16716158 ranks=18393045 metadata_bytes=137708600 head_bytes=133729264 closure_bytes=3973016 rank_s=2.450156 view_s=2.563709
+PFP_SUPERBAND_SHARED_STORE_BAND index=20 rows=47586729 types=17251767 ranks=19243126 metadata_bytes=141993472 head_bytes=138014136 closure_bytes=3973016 rank_s=2.816337 view_s=2.913564
+PFP_SUPERBAND_SHARED_STORE_BAND index=21 rows=41616456 types=16285422 ranks=18019611 metadata_bytes=134262712 head_bytes=130283376 closure_bytes=3973016 rank_s=2.479656 view_s=2.776415
+PFP_SUPERBAND_SHARED_STORE_BAND index=22 rows=42378668 types=14431525 ranks=15809846 metadata_bytes=119431536 head_bytes=115452200 closure_bytes=3973016 rank_s=2.291500 view_s=2.360608
+PFP_SUPERBAND_SHARED_PROBE bands=23 entries=2766 records=31784026 groups=25336659 cache_pages=8 page_loads=176996 page_bytes=1449951232 hits=397411099 misses=0 records_cached=646875577 records_computed=0 groups_cached=359980181 view_s=69.400112 rank_s=65.584790 total_s=85.543340 store_bytes=1542709388 retained_metadata_bytes_sum=2971366176 head_bytes_sum=2879841448 closure_bytes_sum=91379368 store_load_page_loads=176996 store_load_page_bytes=1449951232

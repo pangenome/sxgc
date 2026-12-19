@@ -721,6 +721,15 @@ struct SuperbandView {
     U rank_cache_groups_cached = 0;      // type RMQ groups loaded from cache
     U rank_cache_page_loads = 0;
     U rank_cache_page_bytes = 0;
+    // W52 private prototype: bounded per-band metadata over one decoded,
+    // compact, shared rank store.  Retained state is head_ranks/head_end plus a
+    // closure membership bitset; no per-band RankRec/RMQ/TypeSel vectors.
+    rankcache::SharedStore* shared_store = nullptr;
+    bool shared_store_used = false;
+    U shared_store_bytes = 0;
+    std::vector<uint32_t> head_ranks32;      // selected heads (m < 2^32), aligned with head_end32
+    std::vector<uint32_t> head_end32;        // selected type end rank (m < 2^32), aligned with head_ranks
+    std::vector<uint64_t> closure_bits;      // per-band closure rank membership over global ranks
 #endif
     const char* const scratch_dir;
 #ifdef PFP_SHAPE_RADIX_DIRECTORY
@@ -758,12 +767,14 @@ struct SuperbandView {
                   bool boundary_probe = true
 #ifdef PFP_RANK_METADATA_CACHE
                   , rankcache::Reader* rank_cache_ = nullptr
+                  , rankcache::SharedStore* shared_store_ = nullptr
 #endif
                   )
         : SuperbandView(raw_path, cols, {}, key_hi_, guard, scratch, nullptr, false, true,
                         dir_path, boundary_probe
 #ifdef PFP_RANK_METADATA_CACHE
                         , rank_cache_
+                        , shared_store_
 #endif
                         ) {}
     void open_inputs(const std::string& raw_path, const std::string& cols) {
@@ -796,12 +807,14 @@ struct SuperbandView {
                   bool boundary_probe = true
 #ifdef PFP_RANK_METADATA_CACHE
                   , rankcache::Reader* rank_cache_ = nullptr
+                  , rankcache::SharedStore* shared_store_ = nullptr
 #endif
                   )
         : key_lo(key_lo_), key_hi(key_hi_), have_boundary_input(incoming != nullptr),
           scratch_dir(scratch), stop(guard)
 #ifdef PFP_RANK_METADATA_CACHE
           , rank_cache(rank_cache_)
+          , shared_store(shared_store_)
 #endif
         {
         if (!key_hi.empty() && !key_lo.empty())
@@ -833,10 +846,13 @@ struct SuperbandView {
 #ifdef PFP_RANK_METADATA_CACHE
         if (rank_cache && build_maps)
             rank_cache->require_geometry(n, m, k, terminal_type);
+        if (shared_store && build_maps)
+            shared_store->require_geometry(n, m, k, terminal_type);
 #endif
         if (build_maps) {
             const double tr = now_s();
 #ifdef PFP_RANK_METADATA_CACHE
+            if (shared_store) need(false, "shared-store view requires a precomputed selection");
             if (rank_cache) build_rank_maps_cached();
             else
 #endif
@@ -854,12 +870,14 @@ struct SuperbandView {
                   bool build_maps = true
 #ifdef PFP_RANK_METADATA_CACHE
                   , rankcache::Reader* rank_cache_ = nullptr
+                  , rankcache::SharedStore* shared_store_ = nullptr
 #endif
                   )
         : key_lo(sel.key_lo), key_hi(sel.key_hi), have_boundary_input(incoming != nullptr),
           scratch_dir(scratch), stop(guard)
 #ifdef PFP_RANK_METADATA_CACHE
           , rank_cache(rank_cache_)
+          , shared_store(shared_store_)
 #endif
         {
         require(sel.valid, "precomputed superband selection is not valid");
@@ -875,11 +893,21 @@ struct SuperbandView {
                 "precomputed selection key bounds disagree with manifest");
         require(mf.closure_ok && !mf.equal_split, "precomputed selection boundary is not closed");
         terminal_type = mf.terminal_type;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store)
+            shared_store_used = true;
+        else
+#endif
         types = sel.types;
         min_group = sel.min_group;
         max_group = sel.max_group;
         first_exc_group = sel.first_exc_group;
+#ifdef PFP_RANK_METADATA_CACHE
+        require(shared_store ? !sel.types.empty() : !types.empty(),
+                "precomputed selection has no selected types");
+#else
         require(!types.empty(), "precomputed selection has no selected types");
+#endif
         const double te = now_s();
         compute_edges();
         edge_s = now_s() - te;
@@ -891,10 +919,20 @@ struct SuperbandView {
 #ifdef PFP_RANK_METADATA_CACHE
         if (rank_cache && build_maps)
             rank_cache->require_geometry(n, m, k, terminal_type);
+        if (shared_store && build_maps)
+            shared_store->require_geometry(n, m, k, terminal_type);
 #endif
         if (build_maps) {
             const double tr = now_s();
 #ifdef PFP_RANK_METADATA_CACHE
+            if (shared_store) {
+                size_t si = 0;
+                build_rank_maps_shared([&](TypeSel& t) {
+                    if (si >= sel.types.size()) return false;
+                    t = sel.types[si++];
+                    return true;
+                }, U(sel.types.size()));
+            } else
             if (rank_cache) build_rank_maps_cached();
             else
 #endif
@@ -907,6 +945,59 @@ struct SuperbandView {
         scanned_bytes = sel.scanned_bytes;
         fill_stats();
     }
+#ifdef PFP_RANK_METADATA_CACHE
+    // Shared-store selection-stream constructor: consumes the exact
+    // XSBANDS1/XSBANDS2 selection header and delta-varint type records without
+    // materialising a per-band TypeSel vector.
+    SuperbandView(const std::string& raw_path, const std::string& cols,
+                  SelectionStream& st, rawview::Stop guard, const char* scratch = nullptr,
+                  const BoundaryInput* incoming = nullptr, bool require_incoming = false,
+                  bool build_maps = true, rankcache::SharedStore* shared_store_ = nullptr)
+        : key_lo(st.header.key_lo), key_hi(st.header.key_hi),
+          have_boundary_input(incoming != nullptr), scratch_dir(scratch), stop(guard) {
+        require(shared_store_ != nullptr,
+                "shared-store selection stream needs a shared rank store");
+        shared_store = shared_store_;
+        shared_store_used = true;
+        require(st.header.valid, "precomputed superband selection is not valid");
+        open_inputs(raw_path, cols);
+        if (!key_hi.empty() && !key_lo.empty())
+            require(key_cmp(key_lo.data(), U(key_lo.size()), key_hi.data(), U(key_hi.size())) < 0,
+                    "superband key interval [key_lo,key_hi) is empty or reversed");
+        mf = st.header.mf;
+        require(mf.n == n && mf.m == m && mf.k == k && mf.terminal_type < k,
+                "precomputed selection geometry disagrees with columns");
+        require(mf.key_lo_hex == hex_prefix(key_lo, 128) &&
+                mf.key_hi_hex == hex_prefix(key_hi, 128),
+                "precomputed selection key bounds disagree with manifest");
+        require(mf.closure_ok && !mf.equal_split, "precomputed selection boundary is not closed");
+        terminal_type = mf.terminal_type;
+        min_group = st.header.min_group;
+        max_group = st.header.max_group;
+        first_exc_group = st.header.first_exc_group;
+        require(st.type_count() > 0, "precomputed selection has no selected types");
+        const double te = now_s();
+        compute_edges();
+        edge_s = now_s() - te;
+        const double tb = now_s();
+        if (incoming) apply_boundary_input(*incoming);
+        else if (require_incoming && !key_lo.empty())
+            refuse_band("a non-prefix lexical superband needs the previous superband boundary/carry state");
+        boundary_s = now_s() - tb;
+        if (build_maps) {
+            shared_store->require_geometry(n, m, k, terminal_type);
+            const double tr = now_s();
+            build_rank_maps_shared([&](TypeSel& t) { return st.next(t); }, st.type_count());
+            st.finish();
+            rank_s = now_s() - tr;
+        }
+        mf.selection_mode = "precomputed";
+        scanned_shapes = st.header.scanned_shapes;
+        scanned_types = st.header.scanned_types;
+        scanned_bytes = st.header.scanned_bytes;
+        fill_stats();
+    }
+#endif
 
     void scan_manifest() {
         mf.n = n; mf.m = m; mf.k = k;
@@ -1589,12 +1680,59 @@ struct SuperbandView {
 #endif
 
     U ordinal_of(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband rank outside local map");
+            if (!r.selected) ++outside_position_reads;
+            return r.ordinal;
+        }
+#endif
         const auto it = lookup(rank);
         need(it != nullptr, "superband rank outside local map");
         if (!it->selected) ++outside_position_reads;
         return it->ordinal;
     }
+    // Shared-store rank record fetch: rank membership is the band's closure
+    // bitset; fields come from the compact shared store and selected/group
+    // coordinates from the band's head_ranks/head_end arrays.
+    bool fetch_rank(U rank, RankRec& rec) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            if (!rank || rank > m) return false;
+            if (!((closure_bits[size_t(rank >> 6)] >> (rank & 63)) & 1)) return false;
+            const rankcache::Record r = shared_store->record(rank);
+            rec = RankRec{};
+            rec.rank = rank;
+            rec.ordinal = r.ordinal;
+            rec.pos = r.position;
+            rec.type_id = r.type_id;
+            rec.succ = r.successor;
+            rec.plcp = r.plcp_valid ? r.plcp : 0;
+            rec.plcp_known = r.plcp_valid;
+            auto it = std::upper_bound(head_ranks32.begin(), head_ranks32.end(), uint32_t(rank));
+            if (it != head_ranks32.begin()) {
+                const size_t ti = size_t(it - head_ranks32.begin() - 1);
+                if (ti < head_end32.size() && rank < U(head_end32[ti])) {
+                    rec.selected = true;
+                    rec.type_index = ti;
+                    rec.group_head = U(head_ranks32[ti]);
+                    rec.group_end = U(head_end32[ti]);
+                }
+            }
+            return true;
+        }
+#endif
+        const RankRec* p = lookup(rank);
+        if (!p) return false;
+        rec = *p;
+        return true;
+    }
     const RankRec* lookup(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used)
+            need(false, "shared-store view does not materialise a local rank table");
+#endif
         if (!rank || rank > m) return nullptr;
         auto it = std::lower_bound(ranks.begin(), ranks.end(), rank,
             [](const RankRec& r, U x) { return r.rank < x; });
@@ -1952,6 +2090,87 @@ struct SuperbandView {
             out_groups.push_back(std::move(g));
         }
     }
+#ifdef PFP_RANK_METADATA_CACHE
+    // W52 private prototype: shared-store metadata build.  Validates every
+    // selected type group against one compact in-process SharedStore and
+    // retains only bounded per-band state (head_ranks/head_end plus a closure
+    // rank bitset).  No per-band RankRec vector, RMQ tree copy or TypeSel
+    // vector is materialised.
+    template <class F>
+    void build_rank_maps_shared(F&& next_type, U type_count) {
+        shared_store_used = true;
+        require(shared_store != nullptr, "shared-store view has no shared store");
+        require(type_count > 0, "shared-store selection has no selected types");
+        const rankcache::CacheHeader& sh = shared_store->header();
+        require(sh.n == n && sh.m == m && sh.k == k && sh.terminal_type == terminal_type,
+                "shared rank store geometry differs from superband geometry");
+        require(sh.records == sh.m, "shared rank store is not dense over global ranks");
+        require(m < 0xffffffffull, "shared rank store head ranks require 32-bit rank geometry");
+        types.clear(); ranks.clear(); sel_ranks.clear();
+        group_rmq_refs.clear(); group_rmq_data.clear();
+        head_ranks.clear(); head_ranks32.clear(); head_end32.clear();
+        head_ranks32.reserve(size_t(type_count));
+        head_end32.reserve(size_t(type_count));
+        closure_bits.assign(size_t((m >> 6) + 2), 0);
+        auto set_bit = [&](U r) {
+            closure_bits[size_t(r >> 6)] |= U(1) << (r & 63);
+        };
+        size_t gi = 0;
+        U count = 0, sel_rank_total = 0;
+        U prev_id = ~U(0), prev_head = 0;
+        TypeSel t;
+        while (next_type(t)) {
+            require(t.freq > 0 && t.head >= 1 && t.head + t.freq - 1 <= m,
+                    "shared-store selected type rank extent");
+            require(t.id < k, "shared-store selected type id extent");
+            require(count == 0 || (t.id > prev_id && t.head > prev_head),
+                    "shared-store selected type order");
+            U base = 1;
+            while (base < t.freq) base <<= 1;
+            while (gi < shared_store->group_count()) {
+                U gid = 0, gh = 0, gf = 0, gb = 0;
+                shared_store->group_at(gi, gid, gh, gf, gb);
+                if (gh < t.head) { ++gi; continue; }
+                require(gh == t.head, "shared rank store selected group missing");
+                require(gid == t.id && gf == t.freq && gb == base,
+                        "shared rank store selected group mismatch");
+                break;
+            }
+            require(gi < shared_store->group_count(), "shared rank store selected group missing");
+            for (U r = t.head; r < t.head + t.freq; ++r) {
+                const rankcache::Record rec = shared_store->record(r);
+                require(rec.type_id == t.id, "shared rank store selected type mismatch");
+                require(rec.ordinal < m && rec.position < n && rec.successor <= m,
+                        "shared rank store selected record extent");
+                require(rec.plcp_valid, "shared rank store selected PLCP missing");
+                set_bit(r);
+                if (r > 1) set_bit(r - 1);
+                if (rec.successor) {
+                    set_bit(rec.successor);
+                    if (rec.successor > 1) set_bit(rec.successor - 1);
+                }
+            }
+            head_ranks32.push_back(uint32_t(t.head));
+            head_end32.push_back(uint32_t(t.head + t.freq));
+            sel_rank_total += t.freq;
+            prev_id = t.id; prev_head = t.head; ++count;
+        }
+        require(count == type_count, "shared rank store selection type count");
+        require(sel_rank_total == mf.rank_count, "shared rank store selected rank count mismatch");
+        U closure_count = 0;
+        for (uint64_t w : closure_bits) closure_count += U(__builtin_popcountll(w));
+        rank_cache_used = true;
+        rank_cache_hits = sel_rank_total;
+        rank_cache_misses = 0;
+        rank_cache_records_cached = closure_count;
+        rank_cache_records_computed = 0;
+        rank_cache_groups_cached = count;
+        rank_cache_page_loads = shared_store->stats().load_page_loads;
+        rank_cache_page_bytes = shared_store->stats().load_page_bytes;
+        shared_store_bytes = shared_store->bytes();
+        local_control_bytes = narrow_bytes();
+    }
+#endif
     // Cache-backed build_rank_maps: stream cached rank records for the exact
     // needed closure, compute any uncovered type groups normally, and reuse
     // cached per-group RMQ trees.  Every field is validated against the exact
@@ -2227,7 +2446,13 @@ struct SuperbandView {
         + Big(sel_ranks.capacity()) * sizeof(U)
         + Big(group_rmq_refs.capacity()) * sizeof(GroupRmqRef)
         + Big(group_rmq_data.capacity()) * sizeof(U)
-        + Big(head_ranks.capacity()) * sizeof(U); }
+        + Big(head_ranks.capacity()) * sizeof(U)
+#ifdef PFP_RANK_METADATA_CACHE
+        + Big(head_ranks32.capacity()) * sizeof(uint32_t)
+        + Big(head_end32.capacity()) * sizeof(uint32_t)
+        + Big(closure_bits.capacity()) * sizeof(uint64_t)
+#endif
+        ; }
     void fill_stats() {
         stats.owned = mf.descriptor_count;
         stats.groups = mf.type_count;
@@ -2236,9 +2461,30 @@ struct SuperbandView {
         mf.metadata_bytes = local_control_bytes;
         local_scratch_bytes = narrow_bytes();
     }
-    U local_rank_count() const { return U(sel_ranks.size()); }
-    U local_rank_lo() const { return sel_ranks.empty() ? 0 : sel_ranks.front(); }
-    U local_rank_hi() const { return sel_ranks.empty() ? 0 : sel_ranks.back(); }
+    size_t head_count() const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) return head_ranks32.size();
+#endif
+        return head_ranks.size();
+    }
+    U local_rank_count() const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) return mf.rank_count;
+#endif
+        return U(sel_ranks.size());
+    }
+    U local_rank_lo() const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) return head_ranks32.empty() ? 0 : U(head_ranks32.front());
+#endif
+        return sel_ranks.empty() ? 0 : sel_ranks.front();
+    }
+    U local_rank_hi() const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) return head_end32.empty() ? 0 : U(head_end32.back()) - 1;
+#endif
+        return sel_ranks.empty() ? 0 : sel_ranks.back();
+    }
     U metadata_bytes() const { return local_control_bytes; }
     const Manifest& manifest() const { return mf; }
 
@@ -2248,12 +2494,27 @@ struct SuperbandView {
     U scratch_peak_bytes() const { return local_scratch_bytes; }
     U slot(U rank) const { need(rank && rank <= m, "superband rank outside view"); return rank - 1; }
     U position(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband position rank outside local map");
+            if (!r.selected) ++outside_position_reads;
+            return r.pos;
+        }
+#endif
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband position rank outside local map");
         if (!r->selected) ++outside_position_reads;
         return r->pos;
     }
     U successor(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband successor rank outside local map");
+            return r.succ;
+        }
+#endif
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband successor rank outside local map");
         return r->succ;
@@ -2261,6 +2522,22 @@ struct SuperbandView {
     U previous_lcp(U rank) const {
         need(rank && rank <= m, "superband previous_lcp rank extent");
         if (rank == 1) return 0;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband previous_lcp rank outside local map");
+            if (r.selected) {
+                need(r.plcp_known, "superband selected previous_lcp missing");
+                return r.plcp;
+            }
+            RankRec p;
+            need(fetch_rank(rank - 1, p), "superband previous_lcp predecessor outside local map");
+            if (r.plcp_known) return r.plcp;
+            ++outside_prev_lcp_calls;
+            if (p.pos == r.pos) return n - r.pos;
+            return raw_lce_pos(raw, n, p.pos, r.pos, raw_lce_calls, raw_lce_bytes);
+        }
+#endif
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband previous_lcp rank outside local map");
         if (r->selected) {
@@ -2275,6 +2552,15 @@ struct SuperbandView {
         return raw_lce_pos(raw, n, p->pos, r->pos, raw_lce_calls, raw_lce_bytes);
     }
     rawview::Word word(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband word rank outside local map");
+            const U id = r.type_id;
+            need(id < k, "superband word type id");
+            return {vox[id], vox[id + 1] - vox[id], r.succ};
+        }
+#endif
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband word rank outside local map");
         const U id = r->type_id;
@@ -2283,6 +2569,16 @@ struct SuperbandView {
     }
 #ifdef PFP_PARALLEL_ROUTE_REFINE
     rawview::WordSpan span(U rank) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec r;
+            need(fetch_rank(rank, r), "superband span rank outside local map");
+            const U id = r.type_id;
+            need(id < k, "superband span type id");
+            const U p = vox[id];
+            return {p, vox[id + 1] - p};
+        }
+#endif
         const RankRec* r = lookup(rank);
         need(r != nullptr, "superband span rank outside local map");
         const U id = r->type_id;
@@ -2319,6 +2615,20 @@ struct SuperbandView {
     // rather than a scan over the global rank universe.
     template <class F>
     void for_heads(U lo, U hi, F&& visit) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            auto it = std::upper_bound(head_ranks32.begin(), head_ranks32.end(), uint32_t(lo));
+            size_t i = size_t(it - head_ranks32.begin());
+            for (; i < head_ranks32.size() && U(head_ranks32[i]) <= hi; ++i) {
+                const U r = U(head_ranks32[i]);
+                auto w = word(r);
+                const U owned = w.len - (w.next ? 8 : 0);
+                need(owned, "superband empty representative");
+                visit(r, w, owned);
+            }
+            return;
+        }
+#endif
         auto it = std::upper_bound(head_ranks.begin(), head_ranks.end(), lo);
         size_t i = size_t(it - head_ranks.begin());
         for (; i < head_ranks.size() && head_ranks[i] <= hi; ++i) {
@@ -2331,10 +2641,24 @@ struct SuperbandView {
     }
     bool is_head(U r) const {
         if (!r || r > m) return false;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            auto it = std::lower_bound(head_ranks32.begin(), head_ranks32.end(), uint32_t(r));
+            return it != head_ranks32.end() && U(*it) == r;
+        }
+#endif
         auto it = std::lower_bound(head_ranks.begin(), head_ranks.end(), r);
         return it != head_ranks.end() && *it == r;
     }
     U after_head(U r) const {
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec rec;
+            need(fetch_rank(r, rec) && rec.selected && rec.group_head && r < rec.group_end,
+                 "not a group start");
+            return rec.group_end;
+        }
+#endif
         const RankRec* rec = lookup(r);
         need(rec && rec->selected && rec->group_head && r < rec->group_end,
              "not a group start");
@@ -2346,6 +2670,31 @@ struct SuperbandView {
     U lce(U a, U b) const {
         need(std::max(a, b) <= m, "LCE outside ranks");
         if (!a || !b) return 0;
+#ifdef PFP_RANK_METADATA_CACHE
+        if (shared_store_used) {
+            RankRec ra, rb;
+            need(fetch_rank(a, ra) && fetch_rank(b, rb),
+                 "superband LCE rank outside local map");
+            if (a == b) return n - ra.pos;
+            const U l = std::min(a, b), r = std::max(a, b);
+            RankRec rl, rr;
+            need(fetch_rank(l, rl) && fetch_rank(r, rr),
+                 "superband LCE endpoint rank outside local map");
+            if (rl.selected && rr.selected && rl.group_head == rr.group_head &&
+                rl.type_index != ~U(0) && rr.type_index != ~U(0) &&
+                rl.type_index == rr.type_index) {
+                ++local_lce_calls;
+                U ans = 0;
+                const bool ok = shared_store->group_rmq(
+                    rl.group_head, rl.group_end - rl.group_head,
+                    (l - rl.group_head) + 1, (r - rl.group_head) + 1, ans);
+                need(ok, "superband shared group rmq extent");
+                return ans == UINT64_MAX ? 0 : ans;
+            }
+            if (rl.pos == rr.pos) return n - rl.pos;
+            return raw_lce_pos(raw, n, rl.pos, rr.pos, raw_lce_calls, raw_lce_bytes);
+        }
+#endif
         const RankRec* ra = lookup(a); const RankRec* rb = lookup(b);
         need(ra && rb, "superband LCE rank outside local map");
         if (a == b) return n - ra->pos;

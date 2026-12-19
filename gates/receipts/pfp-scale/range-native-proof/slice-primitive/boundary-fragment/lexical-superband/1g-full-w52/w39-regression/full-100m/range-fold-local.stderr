@@ -1,0 +1,2 @@
+build --pfp: BALANCED_FOLD shards=12 merges=11 rows=100000504 acc_bytes=12572968 acc_sha256=11d28ca76055a0bdc0c5def4d0d4651c62839f5828210f1090ede8c349a550d5
+RANGE_FOLD tails=12 out=/tmp/w52-100m-full/folded.local.trailer bytes=6717488 contract=xsa-range-tail-v2

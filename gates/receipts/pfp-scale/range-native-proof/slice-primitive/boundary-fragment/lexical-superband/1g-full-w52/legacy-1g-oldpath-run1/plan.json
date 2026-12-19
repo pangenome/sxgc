@@ -1,0 +1,30 @@
+{
+  "lane":"W33 full-corpus multi-superband plan",
+  "n":1000000665, "m":31784026, "k":25336659, "descriptors":938179281, "terminal_type":5951369, "target_rows":50000000,
+  "bands":[
+    {"index":0, "lo_hex":"", "hi_hex":"2043", "planned_rows":49234118, "planned_descriptors":44948371},
+    {"index":1, "lo_hex":"2043", "hi_hex":"2066", "planned_rows":48324911, "planned_descriptors":45614896},
+    {"index":2, "lo_hex":"2066", "hi_hex":"2073", "planned_rows":45337074, "planned_descriptors":42999123},
+    {"index":3, "lo_hex":"2073", "hi_hex":"29", "planned_rows":48293586, "planned_descriptors":45524375},
+    {"index":4, "lo_hex":"29", "hi_hex":"34", "planned_rows":48466858, "planned_descriptors":45635448},
+    {"index":5, "lo_hex":"34", "hi_hex":"55", "planned_rows":49776462, "planned_descriptors":45926829},
+    {"index":6, "lo_hex":"55", "hi_hex":"6172", "planned_rows":44853186, "planned_descriptors":41857282},
+    {"index":7, "lo_hex":"6172", "hi_hex":"63", "planned_rows":32398188, "planned_descriptors":30424824},
+    {"index":8, "lo_hex":"63", "hi_hex":"6520", "planned_rows":49546937, "planned_descriptors":46483356},
+    {"index":9, "lo_hex":"6520", "hi_hex":"656e", "planned_rows":49973150, "planned_descriptors":47040515},
+    {"index":10, "lo_hex":"656e", "hi_hex":"67", "planned_rows":49789980, "planned_descriptors":46756395},
+    {"index":11, "lo_hex":"67", "hi_hex":"6963", "planned_rows":46406758, "planned_descriptors":43802506},
+    {"index":12, "lo_hex":"6963", "hi_hex":"6b", "planned_rows":49268677, "planned_descriptors":46242101},
+    {"index":13, "lo_hex":"6b", "hi_hex":"6d", "planned_rows":33920134, "planned_descriptors":31871868},
+    {"index":14, "lo_hex":"6d", "hi_hex":"6e", "planned_rows":17689732, "planned_descriptors":16564912},
+    {"index":15, "lo_hex":"6e", "hi_hex":"6f20", "planned_rows":49105433, "planned_descriptors":46202591},
+    {"index":16, "lo_hex":"6f20", "hi_hex":"6f77", "planned_rows":48920992, "planned_descriptors":46001025},
+    {"index":17, "lo_hex":"6f77", "hi_hex":"72", "planned_rows":19152216, "planned_descriptors":17915017},
+    {"index":18, "lo_hex":"72", "hi_hex":"73", "planned_rows":43647906, "planned_descriptors":40952483},
+    {"index":19, "lo_hex":"73", "hi_hex":"7420", "planned_rows":44312514, "planned_descriptors":41792339},
+    {"index":20, "lo_hex":"7420", "hi_hex":"746f", "planned_rows":47586729, "planned_descriptors":44665781},
+    {"index":21, "lo_hex":"746f", "hi_hex":"77", "planned_rows":41616456, "planned_descriptors":39041124},
+    {"index":22, "lo_hex":"77", "hi_hex":"", "planned_rows":42378668, "planned_descriptors":39916120}
+  ],
+  "trace":[]
+}

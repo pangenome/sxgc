@@ -1,0 +1,26 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=4251928 entries=0 duplicates=0 storage=fragment
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=27799808
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=27799808 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=27799824
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=27799824 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=27267842 offset=27800080
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=27800080 count=27267842
+PILE_CONTAINER_BEGIN id=11 codec=111 count=426060 offset=27800080
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=27800080 count=426060
+XSA_FINISH_M11 stride=6 every=64 samples=426060 runs=27267842 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=26629 offset=31208576
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=31208576 count=26629
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1308326 offset=31425008
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=31425008 count=1308326
+SXI2_MEMBER id=1 codec=116 count=27267842 bytes=27799744
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=27267842 bytes=0
+SXI2_MEMBER id=11 codec=111 count=426060 bytes=3408496
+SXI2_MEMBER id=12 codec=112 count=26629 bytes=216432
+SXI2_MEMBER id=13 codec=115 count=1308326 bytes=31446160
+SXI2_PASS bytes=62871448 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/w52-1g-full2/art-4/carry next_row=239656548 row_base=191189690 run_base=140878987 open_run=0 open_code=181 boundary_fresh=1 runs=27267842 m13_fixes=669
+XSA_FINISH_ROWS from=191189690 to=239656548 carried=1 run_base=113611145 runs=27267842 open_run=0
+XSA_FINISH_TIME total=5.756704 pre=0.000313 read=0.126576 rows=5.565759 add=1.393519 sweep=2.974118 sweep_finish=0.000000 chi=0.000023 tail=0.061734 runs=27267842 rows_n=1000000666

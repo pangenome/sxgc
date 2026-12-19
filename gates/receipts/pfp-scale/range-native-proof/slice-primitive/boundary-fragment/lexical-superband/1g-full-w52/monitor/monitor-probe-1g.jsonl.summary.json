@@ -1,0 +1,28 @@
+{
+ "bands": {
+  "0": {
+   "cpu_s": 71.38000000000001,
+   "first_t": 1797664136.0184362,
+   "last_t": 1797664221.2717617,
+   "peak_pss_kb": 1884493,
+   "peak_rss_kb": 1887588
+  }
+ },
+ "elapsed_s": 86.47109985351562,
+ "peak_sum_pss_kb": 1884493,
+ "peak_sum_rss_kb": 1887588,
+ "peak_tree_procs": 1,
+ "phases": {
+  "lab-other": {
+   "active_wall_s": 85.25332546234131,
+   "avg_cores": 0.8372693922834773,
+   "cpu_s": 71.38000000000001,
+   "last": 1797664221.2717617,
+   "peak_pss_kb": 1884493,
+   "peak_rss_kb": 1887588,
+   "samples": 73,
+   "since": 1797664136.0184362,
+   "wall_s": 0.0
+  }
+ }
+}

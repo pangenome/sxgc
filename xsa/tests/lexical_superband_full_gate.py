@@ -83,6 +83,15 @@ def fields(line):
     return out
 
 
+def key_hex_matches(full_hex, boundary, name):
+    """State files store full key hex; manifest boundary hex caps at 128 bytes."""
+    if name + "_hex" not in boundary or name + "_len" not in boundary:
+        return False
+    mh = boundary[name + "_hex"]
+    if len(full_hex) != 2 * int(boundary[name + "_len"]):
+        return False
+    return full_hex[:len(mh)] == mh
+
 def find_line(stderr, prefix):
     lines = [s for s in stderr.splitlines() if s.startswith(prefix + " ")]
     assert lines, f"missing {prefix} line in stderr:\n{stderr[-4000:]}"
@@ -544,8 +553,10 @@ def main():
             for line in state_paths[i - 1].read_text().splitlines():
                 k, v = line.split("=", 1); prev_state_kv[k] = v
             assert prev_state_kv["key_hi_hex"] == lo_hex
-            assert prev_state_kv["first_excluded_key_hex"] == man["boundary"]["first_included_key_hex"]
-            assert prev_state_kv["last_included_key_hex"] == man["boundary"]["last_excluded_left_key_hex"]
+            assert key_hex_matches(prev_state_kv["first_excluded_key_hex"],
+                                   man["boundary"], "first_included_key")
+            assert key_hex_matches(prev_state_kv["last_included_key_hex"],
+                                   man["boundary"], "last_excluded_left_key")
             assert prev_state_kv["last_included_type"] == str(man["boundary"]["last_excluded_left_type"])
             assert prev_state_kv["last_included_off"] == str(man["boundary"]["last_excluded_left_off"])
             assert man["entry"]["prev_magic"] == "XSBANDB2" and man["entry"]["prev_version"] == 2

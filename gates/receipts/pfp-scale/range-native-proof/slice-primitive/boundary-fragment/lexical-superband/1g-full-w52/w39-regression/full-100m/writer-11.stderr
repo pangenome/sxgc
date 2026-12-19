@@ -1,0 +1,27 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_FINISH_CHI_BITMAP bytes=0 mmap=0 peak_rss_kb=802816 entries=0 duplicates=0 storage=fragment
+SWEEP_STATS advances=1001886 char_changes=1001886 scans=0 fired=0 mean_fired=0.00 max_fired=0 emits=767201 chi=767201
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=1105864
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=1105864 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=1105880
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=1105880 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=1001886 offset=1106136
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=1106136 count=1001886
+PILE_CONTAINER_BEGIN id=11 codec=111 count=15654 offset=1106136
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=1106136 count=15654
+XSA_FINISH_M11 stride=6 every=64 samples=15654 runs=1001886 source=configured
+PILE_CONTAINER_BEGIN id=12 codec=112 count=978 offset=1231384
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=1231384 count=978
+PILE_CONTAINER_BEGIN id=13 codec=115 count=36703 offset=1239400
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=1239400 count=36703
+SXI2_MEMBER id=1 codec=116 count=1001886 bytes=1105800
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=1001886 bytes=0
+SXI2_MEMBER id=11 codec=111 count=15654 bytes=125248
+SXI2_MEMBER id=12 codec=112 count=978 bytes=8016
+SXI2_MEMBER id=13 codec=115 count=36703 bytes=888648
+SXI2_PASS bytes=2128328 lite=1 members=7
+XSA_FINISH_ROW_CARRY out=/tmp/w52-100m-full/art-11/carry next_row=100000504 row_base=96899404 run_base=38647521 open_run=1 open_code=0 boundary_fresh=1 runs=1001886 m13_fixes=1752
+XSA_FINISH_ROWS from=96899404 to=100000504 carried=1 run_base=37645635 runs=1001886 open_run=1
+XSA_FINISH_TIME total=0.374461 pre=0.000757 read=0.064600 rows=0.298500 add=0.084854 sweep=0.137935 sweep_finish=0.000162 chi=0.000019 tail=0.009179 runs=1001886 rows_n=100000504

@@ -1,0 +1,1 @@
+SUPERBAND_MANIFEST rows=10 row_base=0 row_end=10 descriptors=9 types=9 ranks=9 run_base=0 end_boundary=fresh first_pred=32 last_pred=115 next_pred=10 closure_ok=1 metadata_bytes=10440 view_s=0.815672 scan_s=0.659454 rank_s=0.150129 edge_s=0.006002 open_s=0.000072
