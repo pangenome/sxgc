@@ -1,0 +1,20 @@
+{
+  "mode": "scan",
+  "raw_bytes": 100000000,
+  "occurrences": 3170513,
+  "raw_read_logical_bytes": 100000000,
+  "hist_sha256": "462abc4a6252b548479c1837387d43d589386f6d1ccbf1bb750a5a33267b513b",
+  "starts_sha256": "3f61367302e6e4f7de6aa5fd6fa4284a6816898e41775d65052bb2db268bcbee",
+  "starts_bytes_written": 25364104,
+  "wall_s": 0.546722,
+  "cpu_s": 0.575293,
+  "rchar_delta": 125452204,
+  "wchar_delta": 25366152,
+  "read_syscall_bytes_delta": 0,
+  "write_syscall_bytes_delta": 25370624,
+  "peak_rss_kib": 18576,
+  "peak_anon_kib": 13944,
+  "peak_file_kib": 399,
+  "vm_hwm_kib": 18576,
+  "raw_pages_touched": 24415
+}

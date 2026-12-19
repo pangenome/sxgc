@@ -1,0 +1,23 @@
+{
+  "mode": "oracle_view",
+  "raw_bytes": 100000000,
+  "occurrences": 3170513,
+  "types": 2689450,
+  "owned_offsets": 95434021,
+  "row_mass": 100000000,
+  "target": 11053391,
+  "view_group_intervals_valid": true,
+  "view_successor_order_checks": 481063,
+  "vocab_bytes_compared_to_raw": 116949613,
+  "root_buckets_nonempty": 18889,
+  "root_max_d": 2282770,
+  "root_max_rows": 2454398,
+  "root_bands": 9,
+  "key_digest_sha256": "63e75e91c8804fd04ef33c33b1bf85393473d6582e5a315780d6b1ffb6fcfa0b",
+  "vocab_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9",
+  "refs_sha256": "dbc78f02e0d8658bf596aac2068049632b625072ed4486d7a7aa4b777d09f86a",
+  "parse_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed",
+  "inverse_sha256": "97d5dbf627215d3cddc3d40e9b378f5b0c8cf7a42e91a501b16255e0b80fdc92",
+  "wall_s": 6.891922,
+  "cpu_s": 6.891384
+}

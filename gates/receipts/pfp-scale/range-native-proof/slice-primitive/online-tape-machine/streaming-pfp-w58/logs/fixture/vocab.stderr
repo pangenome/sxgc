@@ -1,0 +1,2 @@
+XSA_SHAPE site=vocab choice=resident footprint=9986 grant=0 reason=sequential_footprint_exceeds_resident margin=0 sequential_footprint=11106 request_bytes=3384 tagged_payload_min=7722
+PFP_VOCAB_GATHER k=141 bytes=6602 pages=2 source_bytes=5882

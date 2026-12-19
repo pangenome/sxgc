@@ -1,0 +1,228 @@
+{
+  "fixture": {
+    "raw_bytes": 5882,
+    "occurrences": 204,
+    "types": 141,
+    "owned_offsets": 4346,
+    "vocab_sha256": "dc45103a8297339c5f9ae7b6094fb96f4056a7c856c2e3ef6edff5f2bdf59299",
+    "refs_sha256": "bd9183f32a95af6f8613582d2a99cd9a08efd2f260c4edc4ac30f2c7068cd78d",
+    "parse_sha256": "90eb0928f663d74285607c13036430a4924aee623bb6847da30b648489667fe8",
+    "root_buckets_nonempty": 4004,
+    "root_max_d": 34,
+    "root_bands": 3,
+    "key_digest_sha256": "5d09ee9b46d1cfb1d65ad3dfaf2a9355cadf850f12c59aebd0863e81c522cd05",
+    "level2_starts": 7,
+    "level2_starts_sha256": "219d5608c221766ed6fb0f56eb73f0a416fb02fe893cdf7f324be7f39ec46d0e",
+    "view_validation": true,
+    "successor_order_checks": 63
+  },
+  "100m": {
+    "raw_bytes": 100000000,
+    "occurrences": 3170513,
+    "types": 2689450,
+    "owned_offsets": 95434021,
+    "occurrences_per_type": 1.178870401011359,
+    "owned_offsets_per_type": 35.48458643960661,
+    "current_columns": {
+      "vocab": 138465221,
+      "refs": 64546800,
+      "parse": 25364104,
+      "inverse": 25364104,
+      "histogram": 2048,
+      "total": 253742277,
+      "ratio_raw": 2.53742277,
+      "view_scratch": 58258198,
+      "route_posting_extent": 69615320
+    },
+    "online_lab": {
+      "scan": {
+        "wall_s": 0.546722,
+        "cpu_s": 0.575293,
+        "peak_rss_kib": 18576,
+        "peak_anon_kib": 13944,
+        "peak_file_kib": 399,
+        "rchar_delta": 125452204,
+        "wchar_delta": 25366152
+      },
+      "types_no_columns": {
+        "wall_s": 4.574498,
+        "cpu_s": 6.03135,
+        "peak_rss_kib": 298512,
+        "peak_anon_kib": 196140,
+        "peak_file_kib": 98063,
+        "rchar_delta": 25896296,
+        "wchar_delta": 159980829,
+        "required_bytes": 101456480,
+        "grant": 1073741824,
+        "naming_pages_logical": 24415,
+        "naming_bytes_logical": 100003840,
+        "vocab_pages_logical": 24374,
+        "vocab_bytes_logical": 99835904,
+        "level2_starts": 102819,
+        "level2_scan_s": 0.021814
+      },
+      "keys_root_census_no_digest": {
+        "wall_s": 0.146035,
+        "cpu_s": 0.162546,
+        "peak_rss_kib": 162084,
+        "peak_anon_kib": 1644,
+        "peak_file_kib": 156164,
+        "rchar_delta": 20758,
+        "wchar_delta": 1052672,
+        "root_census_s": 0.133372,
+        "root_census_logical_bytes": 190868041,
+        "root_buckets_nonempty": 18889,
+        "root_max_d": 2282770,
+        "root_max_rows": 2454398,
+        "root_bands": 9
+      },
+      "keys_full_digest_verification": {
+        "wall_s": 6.106584,
+        "cpu_s": 7.743511,
+        "key_digest_s": 5.95511,
+        "key_digest_sha256": "63e75e91c8804fd04ef33c33b1bf85393473d6582e5a315780d6b1ffb6fcfa0b"
+      },
+      "retained_vocab_bytes": 138465221,
+      "retained_typemeta_u64_bytes": 21515608,
+      "retained_online_actual_bytes": 159980829,
+      "retained_online_compact_u64_meta_including_packed_tape_inverse": 185344933,
+      "retained_online_compact_packed_meta_including_packed_tape_inverse": 174587133,
+      "ratio_retained_actual_vs_columns": 0.6304855103038269,
+      "ratio_compact_packed_vs_columns": 0.6880490514397015
+    },
+    "oracle_view": {
+      "mode": "oracle_view",
+      "raw_bytes": 100000000,
+      "occurrences": 3170513,
+      "types": 2689450,
+      "owned_offsets": 95434021,
+      "row_mass": 100000000,
+      "target": 11053391,
+      "view_group_intervals_valid": true,
+      "view_successor_order_checks": 481063,
+      "vocab_bytes_compared_to_raw": 116949613,
+      "root_buckets_nonempty": 18889,
+      "root_max_d": 2282770,
+      "root_max_rows": 2454398,
+      "root_bands": 9,
+      "key_digest_sha256": "63e75e91c8804fd04ef33c33b1bf85393473d6582e5a315780d6b1ffb6fcfa0b",
+      "vocab_sha256": "1463a93ab59443e240330fc802131b1427cf1cfd84de8d884fa4f3f11f6159e9",
+      "refs_sha256": "dbc78f02e0d8658bf596aac2068049632b625072ed4486d7a7aa4b777d09f86a",
+      "parse_sha256": "d54ab4e15d4205d0288c00464906460e588b0e048b3fd5605497eb01282296ed",
+      "inverse_sha256": "97d5dbf627215d3cddc3d40e9b378f5b0c8cf7a42e91a501b16255e0b80fdc92",
+      "wall_s": 6.891922,
+      "cpu_s": 6.891384
+    },
+    "exact_checks": {
+      "vocab_sha256_equal": true,
+      "refs_sha256_equal": true,
+      "parse_sha256_equal": true,
+      "root_hist_bytes_equal": true,
+      "key_digest_sha256_equal": true,
+      "key_digest_sha256": "63e75e91c8804fd04ef33c33b1bf85393473d6582e5a315780d6b1ffb6fcfa0b",
+      "level2_starts_sha256_match": true,
+      "level2_occurrences": 102819,
+      "view_group_intervals_valid": true,
+      "successor_order_checks": 481063
+    },
+    "recursive_lift_100m": {
+      "level2_parse_occurrences": 102819,
+      "level2_parse_types": 102285,
+      "level2_owned_offsets": 3161788,
+      "level2_rank_wall_s": 0.04,
+      "lift_total_s": 0.424,
+      "lift_posting_bytes": 50588608,
+      "lift_lower_resident_bytes": 25364104,
+      "lift_ranks": 3170513,
+      "lift_shared_groups": 3350,
+      "lift_inverse_equals_direct_inverse": true,
+      "inverse_sha256": "97d5dbf627215d3cddc3d40e9b378f5b0c8cf7a42e91a501b16255e0b80fdc92"
+    }
+  },
+  "projections": {
+    "basis": {
+      "100m_measured": true,
+      "100g_measured_w57": true,
+      "pile": "linear x13.0791 projection, not measured",
+      "note": "packed tape/inverse use width(k)=4/width(m)=4 at 100MB/100GB; Pile needs width=5, so Pile savings are only approximate (we use linear 100GB component ratios)."
+    },
+    "100g_columns": {
+      "current_total_bytes": 218370548689,
+      "current_ratio_raw": 2.18370548689,
+      "vocab_bytes": 117967420633,
+      "refs_bytes": 49501774200,
+      "parse_bytes": 25450675904,
+      "inverse_bytes": 25450675904,
+      "online_vocab_plus_u64_freq_terminal": 134468012041,
+      "online_vocab_plus_packed_freq_terminal": 126217716341,
+      "online_tape_packed_bytes": 12725337952,
+      "online_inverse_packed_bytes": 12725337952,
+      "online_total_u64_meta_bytes": 159918687945,
+      "online_total_packed_meta_bytes": 151668392245,
+      "saving_u64_meta_bytes": 58451860744,
+      "saving_packed_meta_bytes": 66702156444,
+      "saving_u64_ratio_of_columns": 0.2676728207852161,
+      "saving_packed_ratio_of_columns": 0.3054539948012687
+    },
+    "100g_w53_target": {
+      "current_target_union_bytes": 471710920000,
+      "current_target_peak_bytes": 429996538142,
+      "target_union_with_u64_meta_bytes": 413259059256,
+      "target_union_with_packed_meta_bytes": 405008763556,
+      "target_union_with_u64_ratio_raw": 4.13259059256,
+      "target_union_with_packed_ratio_raw": 4.05008763556,
+      "target_peak_with_packed_bytes": 363294381698
+    },
+    "pile_linear_projection": {
+      "raw_bytes": 1307910000000,
+      "ratio_to_100g": 13.0791,
+      "current_columns_floor_61tb": 2861000000000,
+      "target_union_current_bytes": 6056639000000,
+      "columns_saving_u64_bytes": 764497731856,
+      "columns_saving_packed_bytes": 872404174346,
+      "target_union_with_u64_bytes": 5292141268144,
+      "target_union_with_packed_bytes": 5184234825654,
+      "target_union_with_packed_ratio_raw": 3.9637550180471135,
+      "target_peak_with_packed_bytes": 4724494825654
+    },
+    "postings_and_view": {
+      "online_root_census_matches_current_route": {
+        "root_buckets_nonempty": [
+          18889,
+          18889
+        ],
+        "root_max_d": [
+          2282770,
+          2282770
+        ],
+        "root_max_rows": [
+          2454398,
+          2454398
+        ],
+        "root_bands": [
+          9,
+          9
+        ],
+        "census_logical_bytes": [
+          190868041,
+          190868041
+        ]
+      },
+      "current_route_root_census_seconds_100m": 0.484399,
+      "lab_root_census_seconds_100m": 0.133372,
+      "note": "Root census/bins are dictionary-only and were computed without View/parse/inverse. Full refined posting partition (U descriptors) and occurrence rank/position joins are not removed by this prototype; W53/W59 handle bounded windows."
+    },
+    "one_day": {
+      "budget_100g_equivalent_s": 6606,
+      "w57_full_wall_s": 15773,
+      "w57_prep_s": 3957.72,
+      "w57_range_s": 11815.28,
+      "w57_full_over_budget": 2.387677868604299,
+      "prep_share_of_full_wall": 0.2509173904773981,
+      "prep_share_of_one_day_budget_100g": 0.5991099000908265,
+      "linear_pile_wall_days": 2.3876926423611113,
+      "linear_pile_prep_hours": 14.37872657,
+      "conclusion": "One-day is not established. At 100 GB W57 full wall is 2.388x the one-day equivalent budget; prep alone is 0.599x. Linear Pile projection is 2.39 days; range/emit+assembly dominate, and online parse changes disk/columns, not rank/lift or emission compute."
+    }
+  }
+}
