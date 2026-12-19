@@ -66,6 +66,56 @@ static void roundtrip(const char* label, const std::vector<U>& toks, U universe,
  decode(fd, s, universe, stop, [&](U rel) { from_fd.push_back(rel); });
  check(from_fd == toks, label);
 
+ // W65: staged output encoder writes the exact same bitstream into a bounded
+ // memory arena; compare against the payload fd bytes and used_high shape.
+ {
+  Layout st;
+  st.count = U(toks.size());
+  st.place(0, universe);
+  st.low_tail = UINT64_MAX;
+  st.high_tail = UINT64_MAX;
+  std::vector<U> mem(static_cast<size_t>(st.fmt.low + st.fmt.high), 0xA5A5A5A5A5A5A5A5ULL);
+  Layout lm = st;
+  lm.low_at = 0;
+  lm.high_at = 8 * st.fmt.low;
+  MemSink sink{mem.data()};
+  PostingEncoder<N> menc;
+  for (U x : toks) menc.put_sink(sink, lm, universe, x, stop);
+  menc.finish_sink(sink, lm);
+  check(lm.used_high == s.used_high, "staged sink used_high");
+  std::vector<U> low(static_cast<size_t>(s.fmt.low)), high(static_cast<size_t>(s.used_high));
+  if (!low.empty()) transfer(fd, false, s.low_at, low.data(), low.size() * 8);
+  if (!high.empty()) transfer(fd, false, s.high_at, high.data(), high.size() * 8);
+  const bool low_ok = low.empty() || std::memcmp(low.data(), mem.data(), low.size() * 8) == 0;
+  const bool high_ok = high.empty() || std::memcmp(high.data(), mem.data() + st.fmt.low, high.size() * 8) == 0;
+  check(low_ok && high_ok, "staged sink exact bytes");
+ }
+
+ // W65: chunked EF subrange decode matches the full decode exactly.
+ {
+  const U cnt = U(toks.size());
+  auto chunk_check = [&](const std::vector<U>& marks, const char* what) {
+   std::vector<ChunkBound> bounds(marks.size());
+   layout_chunk_bounds(fd, s, marks.data(), marks.size(), bounds.data(), stop);
+   std::vector<U> out;
+   out.reserve(static_cast<size_t>(cnt));
+   for (size_t t = 0; t < marks.size(); ++t) {
+    const U k1 = (t + 1 < marks.size()) ? marks[t + 1] : cnt;
+    decode_chunk_batch<32>(fd, s, bounds[t], marks[t], k1, universe, stop,
+      [&](const U* rels, U n) { out.insert(out.end(), rels, rels + n); });
+   }
+   check(out == toks, what);
+  };
+  if (cnt) chunk_check({0}, "chunk whole");
+  if (cnt >= 2) {
+   chunk_check({0, 1}, "chunk split 1");
+   chunk_check({0, cnt - 1}, "chunk split last");
+  }
+  if (cnt >= 3) chunk_check({0, cnt / 2}, "chunk split half");
+  if (cnt >= 4) chunk_check({0, cnt / 3, 2 * cnt / 3}, "chunk split three");
+  if (cnt <= 128) for (U k = 1; k < cnt; ++k) chunk_check({0, k}, "chunk all single splits");
+ }
+
  // Stage the exact ranges into a packed memory buffer and decode from memory.
  U roff[4], rw[4];
  const int rn = layout_read_ranges(s, roff, rw);
@@ -139,12 +189,12 @@ static void roundtrip(const char* label, const std::vector<U>& toks, U universe,
 
 // Batch read-staging arithmetic: encoder bytes plus staged source bytes stay
 // within the declared encode credit cap; the batch end is monotone in cap.
-static U stage_batch_end(U jobs_enc[], U jobs_src[], U n, U cap, bool* direct) {
+static U stage_batch_end(U jobs_enc[], U jobs_src[], U jobs_out[], U n, U cap, bool* direct) {
  U end = 0;
  Big batch = 0;
  *direct = false;
  while (end < n) {
-  const Big need = Big(jobs_enc[end]) + Big(jobs_src[end]) * 8;
+  const Big need = Big(jobs_enc[end]) + Big(jobs_src[end]) * 8 + Big(jobs_out[end]) * 8;
   if (end > 0 && batch + need > Big(cap)) break;
   if (end == 0 && need > Big(cap)) { *direct = true; ++end; break; }
   batch += need;
@@ -156,15 +206,18 @@ static U stage_batch_end(U jobs_enc[], U jobs_src[], U n, U cap, bool* direct) {
 static void batch_credit_checks() {
  U enc[4] = {100, 100, 100, 100};
  U src[4] = {10, 10, 10, 10};
+ U out[4] = {5, 5, 5, 5};
  bool direct = false;
- U cap_zero = stage_batch_end(enc, src, 4, 80, &direct);
+ U cap_zero = stage_batch_end(enc, src, out, 4, 120, &direct);
  check(cap_zero == 1 && direct, "batch: below-first-job direct fallback");
- U cap0 = 100 + 80;  // exactly one job (100 + 10*8 = 180)
- check(stage_batch_end(enc, src, 4, cap0, &direct) == 1, "batch: exact single job");
- check(stage_batch_end(enc, src, 4, cap0 * 2, &direct) == 2, "batch: two jobs");
+ U cap0 = 100 + 80 + 40;  // exactly one job (100 + 10*8 + 5*8 = 220)
+ check(stage_batch_end(enc, src, out, 4, cap0, &direct) == 1, "batch: exact single job");
+ check(stage_batch_end(enc, src, out, 4, cap0 * 2, &direct) == 2, "batch: two jobs");
  check(!direct, "batch: not direct within cap");
- U end = stage_batch_end(enc, src, 4, 1, &direct);
+ U end = stage_batch_end(enc, src, out, 4, 1, &direct);
  check(end == 1 && direct, "batch: oversized single job falls back");
+ U src0[4] = {0, 0, 0, 0};
+ check(stage_batch_end(enc, src0, out, 4, cap0, &direct) == 1, "batch: output credit binds");
 }
 
 int main() {
@@ -183,6 +236,12 @@ int main() {
   roundtrip<1>(label, toks, c.universe, false);
   ++ci;
  }
+ std::vector<U> dense(1000);
+ for (U i = 0; i < dense.size(); ++i) dense[static_cast<size_t>(i)] = i;
+ roundtrip<BUF>("dense-l0", dense, 1000, false);
+ roundtrip<8>("dense-l0", dense, 1000, false);
+ roundtrip<1>("dense-l0", dense, 1000, false);
+ ++ci;
  if (failures) { std::fprintf(stderr, "ROUTE_STAGING_TEST_FAIL failures=%d\n", failures); return 1; }
  std::printf("ROUTE_STAGING_TEST_PASS cases=%d batch_credit=ok tails=ok failures=0\n", ci);
  return 0;

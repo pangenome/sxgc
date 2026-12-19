@@ -1,0 +1,1 @@
+DEFAULT_FAST_STACK_GUARD_PASS gates=5 default_unconditional=1 opt_in=0 raw_legacy_fallback=0 lookahead_default=128 max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 w48_read_staging=1 w49_wires_run_overlap=1

@@ -1,0 +1,8 @@
+import WideLaneAccounting
+#print axioms WideLaneAccounting.staging_batch_within_arrays
+#print axioms WideLaneAccounting.staging_single_direct_fits
+#print axioms WideLaneAccounting.staging_out_batch_within_arrays
+#print axioms WideLaneAccounting.staging_out_single_direct_fits
+#print axioms WideLaneAccounting.chunkStart_zero
+#print axioms WideLaneAccounting.chunkStart_last
+#print axioms WideLaneAccounting.chunkStart_mono

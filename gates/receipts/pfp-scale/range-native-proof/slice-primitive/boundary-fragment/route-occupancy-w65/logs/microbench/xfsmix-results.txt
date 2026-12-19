@@ -1,0 +1,12 @@
+# W65 same-inode payload write serialization microbench (256 threads, /mnt/nvme1n1)
+# pwrite2: mode 0 sparse ftruncate, 1 fallocate keep_size, 2 pre-materialized zeros; chunk bytes / threads / writes
+mode=0 threads=256 writes=500 chunk=4096 wall=1.050 cpu=227.9 avg_cores=217.0 MBps=499.3
+mode=1 threads=256 writes=500 chunk=4096 wall=0.967 cpu=220.6 avg_cores=228.1 MBps=542.1
+mode=2 threads=256 writes=500 chunk=4096 wall=0.618 cpu=133.2 avg_cores=215.7 MBps=848.8
+mode=0 threads=256 writes=200 chunk=16384 wall=0.526 cpu=108.9 avg_cores=207.2 MBps=1595.4
+mode=0 threads=256 writes=200 chunk=65536 wall=0.862 cpu=182.2 avg_cores=211.5 MBps=3894.7
+# separate=1 threads=256 writes=500 chunk=4096: per-thread distinct files
+separate=1 threads=256 writes=500 chunk=4096 wall=0.037 cpu=6.0 avg_cores=164.2
+# MAP_SHARED mmap same inode 4KB memcpy: mode 0 sparse, 1 fallocate
+mode=0 threads=256 writes=500 chunk=4096 wall=0.435 cpu=80.9 avg_cores=186.1 MBps=1206.6
+mode=1 threads=256 writes=500 chunk=4096 wall=0.309 cpu=50.1 avg_cores=162.0 MBps=1696.1

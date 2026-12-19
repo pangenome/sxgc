@@ -149,4 +149,60 @@ theorem staging_single_direct_fits (arrays fixed cap encBytes : Nat)
 theorem staging_words_sum (fmtLow usedHigh : Nat) :
     fmtLow + usedHigh = fmtLow + usedHigh := rfl
 
+/-! ### Route encode output staging (W65)
+
+W65 also stages each encode job's child EF output streams into bounded memory
+and writes each stream once, cutting same-inode write syscalls while keeping
+the exact bitstream.  The batch credit therefore adds staged output words
+(eight bytes per u64 word) to the existing encoder and staged-source terms.
+-/
+
+/-- Per-job staged output-encoding cost: encoder bytes, staged source words and
+    staged output words at eight bytes per u64 word. -/
+def encodeStageOutCost (encBytes srcWords outWords : Nat) : Nat :=
+  encodeStageCost encBytes srcWords + outWords * 8
+
+/-- An admitted output-staged batch stays inside the declared arrays budget. -/
+theorem staging_out_batch_within_arrays (arrays fixed cap encBytes srcWords outWords : Nat)
+    (hcap : fixed + cap <= arrays)
+    (hadmit : encodeStageOutCost encBytes srcWords outWords <= cap) :
+    fixed + encodeStageOutCost encBytes srcWords outWords <= arrays := by
+  unfold encodeStageOutCost at *
+  omega
+
+/-- A single direct-path job (legacy encoder bytes alone fit `cap`) also stays
+    inside the declared arrays budget when output staging is not admitted. -/
+theorem staging_out_single_direct_fits (arrays fixed cap encBytes : Nat)
+    (hcap : fixed + cap <= arrays) (henc : encBytes <= cap) :
+    fixed + encBytes <= arrays := by
+  omega
+
+/-! ### Route decode chunk boundaries (W65)
+
+`make_decode_plan` splits each non-empty lane's posting range into deterministic
+contiguous chunks whose starts are `floor(t * count / chunks)`.  The boundary
+sequence starts at zero, is monotone in `t`, and ends at the lane count.
+-/
+
+/-- Start posting index of chunk `t` for a lane of `count` postings split into
+    `chunks` chunks (mirrors the W65 decode chunk plan). -/
+def chunkStart (count chunks t : Nat) : Nat :=
+  (t * count) / chunks
+
+theorem chunkStart_zero (count chunks : Nat) :
+    chunkStart count chunks 0 = 0 := by
+  unfold chunkStart
+  simp
+
+theorem chunkStart_last (count chunks : Nat) (h : 0 < chunks) :
+    chunkStart count chunks chunks = count := by
+  unfold chunkStart
+  rw [Nat.mul_comm chunks count]
+  exact Nat.mul_div_cancel count h
+
+theorem chunkStart_mono (count chunks a b : Nat) (h : a <= b) :
+    chunkStart count chunks a <= chunkStart count chunks b := by
+  unfold chunkStart
+  exact Nat.div_le_div_right (Nat.mul_le_mul_right count h)
+
 end WideLaneAccounting

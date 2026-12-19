@@ -1,0 +1,9 @@
++ g++ -std=c++20 -O2 -fopenmp <no gate> -I xsa/runtime finite_route64.hpp
++ g++ -std=c++20 -O2 -fopenmp  -I xsa/runtime -include rolling/finite_route64.hpp TU
+default-compile-ok flags=''
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -I xsa/runtime -include rolling/finite_route64.hpp TU
+default-compile-ok flags='-DPFP_PAGED_ROUTE_DIRECTORY'
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PARALLEL_ROUTE_REFINE -I xsa/runtime -include rolling/finite_route64.hpp TU
+default-compile-ok flags='-DPFP_PARALLEL_ROUTE_REFINE'
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -DPFP_PARALLEL_ROUTE_REFINE -DPFP_WIDE_LANE_ACCOUNTING -I xsa/runtime -include rolling/finite_route64.hpp TU
+default-compile-ok flags='-DPFP_PAGED_ROUTE_DIRECTORY -DPFP_PARALLEL_ROUTE_REFINE -DPFP_WIDE_LANE_ACCOUNTING'
