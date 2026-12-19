@@ -275,3 +275,25 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   Selection window 5.684GB avg at64x40M =1.53x W53 assumed3.713GB. Next:
   streamed rank-page writer + shared/paged rank store accounting, online
   census/selection folded into PFP naming/rank stage, no separate builder/gate.
+
+## Fleet after W58/W59 (W60-W65)
+
+- **W60 — compact parse representation production seam (W58 step 1).** Compact
+  typemeta + packed width(k)/width(m) tape/inverse + dictionary-only root
+  radix census in the default parse/rank/Route path; no flags, exact
+  100MB/1GB/10GB; preserve vocab.
+- **W61 — streamed shared rank store + online selection writer (W59 step 2).**
+  Extend lab prototype to streamed XSRKMC01 page writer (no materialized
+  records/groups), shared minimal rank store accounting/window correction,
+  exact 100MB/1GB W33/W52 parity; no product gate/builder change.
+- **W62 — W50 job-level single-order phase pipeline production wiring (step 3).**
+  Order each job once in bounded lane arena, derive grid/phase, expand same
+  slots once; replace duplicate scan+replay work in default range path; no
+  flags, exact 100MB/1GB/10GB.
+- **W63 — direct assembly + bounded fan-in (W53 S3/S4, step 4a).** Fold
+  direct final m1 streaming/final-format m11/m12/m13 staging and compact carry
+  ledger, bounded chi/tail fan-in for >64 bands; exact 100MB/1GB and synthetic
+  fan-in; no flags.
+- **W64 — prep/vocab/lift optimization (step 5a, after W60 merge).** Reserved.
+- **W65 — Route root/refine occupancy (step 5b).** Improve root-encode lane
+  credit and refine decode/encode occupancy; exact pins/plan; no flags.
