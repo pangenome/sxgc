@@ -414,6 +414,220 @@ static int cmd_rank_band_counts(int argc, char** argv) {
     return 0;
 }
 
+
+static U arg_u_or(int argc, char** argv, const std::string& name, U def) {
+    if (!has_arg(argc, argv, name)) return def;
+    return parse_u(arg_after(argc, argv, name), name.c_str());
+}
+
+static void print_stream_write(const online59::StreamWriteStats61& s) {
+    std::fprintf(stderr,
+        "ONLINE_STREAM_WRITE selected_ranks=%" PRIu64 " base_ranks=%" PRIu64
+        " extra_only_ranks=%" PRIu64 " need_ranks=%" PRIu64 " records=%" PRIu64
+        " groups=%" PRIu64 " rmq_values=%" PRIu64 " passes=%" PRIu64
+        " events=%" PRIu64 " stream_bytes=%" PRIu64 " raw_lce_calls=%" PRIu64
+        " raw_lce_bytes=%" PRIu64 " field_bytes=%" PRIu64 " record_bytes=%" PRIu64
+        " w52_record_bytes=%" PRIu64 " min_record_bytes=%" PRIu64
+        " w52_group_bytes=%" PRIu64 " min_group_bytes=%" PRIu64
+        " rmq_bytes=%" PRIu64 " record_pages=%" PRIu64 " group_pages=%" PRIu64
+        " total_pages=%" PRIu64 " group_payload_bytes=%" PRIu64
+        " file_bytes=%" PRIu64 " digest=%" PRIu64 " index_stride=%" PRIu64
+        " index_field_bytes=%" PRIu64 " record_index_entries=%" PRIu64
+        " group_index_entries=%" PRIu64 " index_bytes=%" PRIu64
+        " bitmap_bytes=%" PRIu64 " bitmap_credit_bytes=%" PRIu64
+        " root_buckets=%" PRIu64 " bucket_fanout=%" PRIu64
+        " bucket_buffer_bytes=%" PRIu64 " bucket_buffer_total_bytes=%" PRIu64
+        " bucket_peak_buffer_bytes=%" PRIu64 " bucket_credit_bytes=%" PRIu64
+        " leaf_span_target=%" PRIu64 " leaf_windows=%" PRIu64
+        " leaf_max_span=%" PRIu64 " leaf_peak_bytes=%" PRIu64
+        " leaf_credit_bytes=%" PRIu64 " group_tree_peak_bytes=%" PRIu64
+        " group_tree_credit_bytes=%" PRIu64 " raw_page_bytes=%" PRIu64
+        " raw_page_loads=%" PRIu64 " raw_page_hits=%" PRIu64
+        " raw_page_load_bytes=%" PRIu64 " raw_cache_credit_bytes=%" PRIu64
+        " temp_files_created=%" PRIu64 " temp_bytes_written=%" PRIu64
+        " temp_bytes_read=%" PRIu64 " temp_peak_bytes=%" PRIu64
+        " temp_cap_bytes=%" PRIu64 " finalize_read_bytes=%" PRIu64
+        " finalize_verified_pages=%" PRIu64 " geometry_s=%.6f pass1_s=%.6f"
+        " pass2_s=%.6f emit_s=%.6f finalize_s=%.6f\n",
+        s.selected_ranks, s.base_ranks, s.extra_only_ranks, s.need_ranks,
+        s.records, s.groups, s.rmq_values, s.passes, s.events, s.stream_bytes,
+        s.raw_lce_calls, s.raw_lce_bytes, s.field_bytes, s.record_bytes,
+        s.w52_record_bytes, s.min_record_bytes, s.w52_group_bytes,
+        s.min_group_bytes, s.rmq_bytes, s.record_pages, s.group_pages,
+        s.total_pages, s.group_payload_bytes, s.file_bytes, s.digest,
+        s.index_stride, s.index_field_bytes, s.record_index_entries,
+        s.group_index_entries, s.index_bytes, s.bitmap_bytes,
+        s.bitmap_credit_bytes, s.root_buckets, s.bucket_fanout,
+        s.bucket_buffer_bytes, s.bucket_buffer_total_bytes,
+        s.bucket_peak_buffer_bytes, s.bucket_credit_bytes, s.leaf_span_target,
+        s.leaf_windows, s.leaf_max_span, s.leaf_peak_bytes, s.leaf_credit_bytes,
+        s.group_tree_peak_bytes, s.group_tree_credit_bytes, s.raw_page_bytes,
+        s.raw_page_loads, s.raw_page_hits, s.raw_page_load_bytes,
+        s.raw_cache_credit_bytes, s.temp_files_created, s.temp_bytes_written,
+        s.temp_bytes_read, s.temp_peak_bytes, s.temp_cap_bytes,
+        s.finalize_read_bytes, s.finalize_verified_pages, s.geometry_s,
+        s.pass1_s, s.pass2_s, s.emit_s, s.finalize_s);
+}
+
+static int cmd_rank_cache_stream(int argc, char** argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "rank-cache-stream RAW COLS --out CACHE (--full | "
+                             "--selection-file SEL) [--n N] [--temp DIR] [--verify] "
+                             "[--leaf-span N] [--bucket-fanout N] [--bucket-buffer N] "
+                             "[--bucket-credit N] [--leaf-credit N] "
+                             "[--group-tree-credit N] [--raw-page-bytes N] "
+                             "[--raw-credit N] [--bitmap-credit N] [--temp-cap N] "
+                             "[--max-bytes N]\n");
+        return 2;
+    }
+    const std::string raw = argv[1], cols = argv[2];
+    const std::string out = arg_after(argc, argv, "--out");
+    online59::need(!out.empty(), "rank_out_required");
+    const bool full = has_arg(argc, argv, "--full");
+    const std::string sel = arg_after(argc, argv, "--selection-file");
+    online59::need(full != !sel.empty(), "stream_source_required");
+    const double t0 = online59::now_s();
+    U n = 0, m = 0, k = 0, terminal_type = 0;
+    online59::TypeSource61 src;
+    if (full) {
+        n = parse_u(arg_after(argc, argv, "--n"), "n");
+        online59::ColumnsGeometry61 g = online59::detect_columns_geometry61(cols, n);
+        m = g.m; k = g.k; terminal_type = g.terminal_type;
+        std::fprintf(stderr,
+            "ONLINE_COLUMNS_GEOMETRY n=%" PRIu64 " m=%" PRIu64 " k=%" PRIu64
+            " terminal_type=%" PRIu64 " terminal_width=%" PRIu64 "\n",
+            g.n, g.m, g.k, g.terminal_type, g.terminal_width);
+        src.columns_full = true;
+        src.path = cols;
+    } else {
+        online59::SelectionCursor59 c;
+        c.open(sel);
+        const online59::SelectionHeader59& h = c.header();
+        n = h.n; m = h.m; k = h.k; terminal_type = h.terminal_type;
+        std::fprintf(stderr,
+            "ONLINE_SELECTION_GEOMETRY n=%" PRIu64 " m=%" PRIu64 " k=%" PRIu64
+            " terminal_type=%" PRIu64 " type_count=%" PRIu64 "\n",
+            h.n, h.m, h.k, h.terminal_type, h.type_count);
+        src.columns_full = false;
+        src.path = sel;
+    }
+    online59::WidthIndex59 wi;
+    wi.load(cols, k, terminal_type);
+    std::fprintf(stderr, "ONLINE_WIDTH_INDEX bytes=%" PRIu64 " k=%" PRIu64 "\n",
+                 wi.bytes(), k);
+    online59::StreamWriteConfig61 cfg;
+    if (has_arg(argc, argv, "--temp")) cfg.temp_dir = arg_after(argc, argv, "--temp");
+    cfg.leaf_span_target = arg_u_or(argc, argv, "--leaf-span", cfg.leaf_span_target);
+    cfg.bucket_fanout = arg_u_or(argc, argv, "--bucket-fanout", cfg.bucket_fanout);
+    cfg.bucket_buffer_bytes = arg_u_or(argc, argv, "--bucket-buffer", cfg.bucket_buffer_bytes);
+    cfg.bucket_credit_bytes = arg_u_or(argc, argv, "--bucket-credit", cfg.bucket_credit_bytes);
+    cfg.leaf_credit_bytes = arg_u_or(argc, argv, "--leaf-credit", cfg.leaf_credit_bytes);
+    cfg.group_tree_credit_bytes = arg_u_or(argc, argv, "--group-tree-credit", cfg.group_tree_credit_bytes);
+    cfg.raw_page_bytes = arg_u_or(argc, argv, "--raw-page-bytes", cfg.raw_page_bytes);
+    cfg.raw_credit_bytes = arg_u_or(argc, argv, "--raw-credit", cfg.raw_credit_bytes);
+    cfg.bitmap_credit_bytes = arg_u_or(argc, argv, "--bitmap-credit", cfg.bitmap_credit_bytes);
+    cfg.temp_cap_bytes = arg_u_or(argc, argv, "--temp-cap", cfg.temp_cap_bytes);
+    cfg.max_bytes = arg_u_or(argc, argv, "--max-bytes", cfg.max_bytes);
+    const bool verify = has_arg(argc, argv, "--verify");
+    online59::StreamedRankWriter61 w;
+    online59::StreamWriteStats61 st =
+        w.run(cols, raw, n, m, k, terminal_type, wi, src, out, cfg, verify);
+    print_stream_write(st);
+    std::fprintf(stderr, "ONLINE_STREAM_PHASE geometry_s=%.6f pass1_s=%.6f "
+                 "pass2_s=%.6f emit_s=%.6f finalize_s=%.6f total_s=%.6f\n",
+                 st.geometry_s, st.pass1_s, st.pass2_s, st.emit_s, st.finalize_s,
+                 online59::now_s() - t0);
+    print_rss("ONLINE_RSS");
+    return 0;
+}
+
+static int cmd_rank_window(int argc, char** argv) {
+    if (argc < 2) {
+        std::fprintf(stderr, "rank-window CACHE [--cache-pages P] [--credit C] "
+                             "[--count N] [--stride S] [--start-rank R]\n");
+        return 2;
+    }
+    const std::string path = argv[1];
+    const U pages = arg_u_or(argc, argv, "--cache-pages", 8);
+    const U credit = arg_u_or(argc, argv, "--credit", 65536);
+    const U count = arg_u_or(argc, argv, "--count", 4096);
+    const U stride = arg_u_or(argc, argv, "--stride", 1);
+    const U start_rank = arg_u_or(argc, argv, "--start-rank", 1);
+    rankcache::Config cfg;
+    cfg.cache_pages = pages;
+    cfg.shared_mode = true;
+    cfg.credit_bytes = credit;
+    cfg.credit_set = true;
+    rankcache::Reader rd(path, cfg);
+    const auto& h = rd.header();
+    std::vector<U> ranks;
+    ranks.reserve(size_t(count));
+    U r = start_rank;
+    for (U i = 0; i < count && r <= h.m; ++i) {
+        ranks.push_back(r);
+        if (stride > h.m - r) break;
+        r += stride;
+    }
+    std::vector<rankcache::Record> out;
+    std::vector<char> found;
+    rd.reset_counters();
+    rd.lookup_records(ranks, out, found);
+    U got = 0;
+    for (U i = 0; i < ranks.size(); ++i) {
+        if (found[size_t(i)]) {
+            ++got;
+            online59::need(out[size_t(i)].rank == ranks[size_t(i)], "rank_window_rank");
+        }
+    }
+    online59::need(got == ranks.size(), "rank_window_missing");
+    std::fprintf(stderr,
+        "ONLINE_RANK_WINDOW file_bytes=%" PRIu64 " records=%" PRIu64
+        " groups=%" PRIu64 " requested=%" PRIu64 " found=%" PRIu64
+        " cache_pages=%" PRIu64 " credit_bytes=%" PRIu64
+        " page_loads=%" PRIu64 " page_bytes=%" PRIu64 " index_stride=%" PRIu64
+        "\n",
+        rd.file_bytes(), h.records, h.groups, U(ranks.size()), got,
+        cfg.cache_pages, cfg.credit_bytes, rd.page_loads(), rd.page_bytes_read(),
+        h.index_stride);
+    print_rss("ONLINE_RSS");
+    return 0;
+}
+
+static int cmd_sizing(int argc, char** argv) {
+    (void)argv;
+    const U records = arg_u_or(argc, argv, "--records", 0);
+    const U groups = arg_u_or(argc, argv, "--groups", 0);
+    const U rmq = arg_u_or(argc, argv, "--rmq-values", 0);
+    const U fb = arg_u_or(argc, argv, "--field-bytes", 4);
+    online59::need(records > 0 && groups > 0 && rmq > 0 && (fb == 4 || fb == 8),
+                   "sizing_args");
+    const U data = online59::minimal_store_data_bytes61(records, groups, rmq, fb);
+    const U file = online59::minimal_store_file_bytes61(records, groups, rmq, fb);
+    U mixed = 0;
+    if (has_arg(argc, argv, "--m") && has_arg(argc, argv, "--n"))
+        mixed = online59::mixed_minimal_record_bytes61(
+            arg_u_or(argc, argv, "--m", 0), arg_u_or(argc, argv, "--n", 0));
+    std::fprintf(stderr,
+        "ONLINE_SIZING records=%" PRIu64 " groups=%" PRIu64 " rmq_values=%" PRIu64
+        " field_bytes=%" PRIu64 " min_data_bytes=%" PRIu64
+        " min_file_bytes=%" PRIu64 " mixed_record_bytes=%" PRIu64 "\n",
+        records, groups, rmq, fb, data, file, mixed);
+    if (has_arg(argc, argv, "--chunk-ranks")) {
+        const U m = arg_u_or(argc, argv, "--m", 0);
+        const U cr = arg_u_or(argc, argv, "--chunk-ranks", 0);
+        online59::RankChunkPlan61 p = online59::rank_chunk_plan61(m, cr, fb);
+        std::fprintf(stderr,
+            "ONLINE_RANK_CHUNK m=%" PRIu64 " chunk_ranks=%" PRIu64
+            " chunk_count=%" PRIu64 " entry_fields=%" PRIu64
+            " index_field_bytes=%" PRIu64 " index_bytes=%" PRIu64
+            " rank_bits=%" PRIu64 " leaf_window_bytes=%" PRIu64 "\n",
+            p.m, p.chunk_ranks, p.chunk_count, p.entry_fields,
+            p.index_field_bytes, p.index_bytes, p.rank_bits,
+            cr * sizeof(online59::LeafRec61));
+    }
+    return 0;
+}
+
 static int cmd_union_audit(int argc, char** argv) {
     if (argc < 3) {
         std::fprintf(stderr, "union-audit SEL0 [SEL1 ...]\n");
@@ -455,6 +669,9 @@ int main(int argc, char** argv) {
         if (cmd == "rank-cache-single") return cmd_rank_cache(argc - 1, argv + 1, true);
         if (cmd == "rank-band-counts") return cmd_rank_band_counts(argc - 1, argv + 1);
         if (cmd == "union-audit") return cmd_union_audit(argc - 1, argv + 1);
+        if (cmd == "rank-cache-stream") return cmd_rank_cache_stream(argc - 1, argv + 1);
+        if (cmd == "rank-window") return cmd_rank_window(argc - 1, argv + 1);
+        if (cmd == "sizing") return cmd_sizing(argc - 1, argv + 1);
         std::fprintf(stderr, "unknown command %s\n", cmd.c_str());
         return 2;
     } catch (const std::exception& e) {

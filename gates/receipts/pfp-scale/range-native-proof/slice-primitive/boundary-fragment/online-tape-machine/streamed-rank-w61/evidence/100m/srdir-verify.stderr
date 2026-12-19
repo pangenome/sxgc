@@ -1,0 +1,1 @@
+SRDIR_VERIFY PASS n=100000503 m=3170531 k=2689467 descriptors=95434516 pair_entries=18888 block_count=168092 dispatch_bytes=18346352 list_entries=40764715 broad_lists=0 digest=16643927985507016441 page_loads=5332 page_bytes=43679744 wall_s=0.903900

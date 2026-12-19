@@ -1,0 +1,682 @@
+{
+  "lane": "W61 streamed shared occurrence-rank store writer and corrected accounting",
+  "inputs": {
+    "100g_bytes": 100000000000.0,
+    "pile_bytes": 1307910000000.0,
+    "w53_target_union_100g_bytes": 471710920486,
+    "w53_target_union_pile_bytes": 6056638711716,
+    "w53_selection_window_bytes": 3712809408,
+    "w53_rank_cache_window_bytes": 3754931769
+  },
+  "measured": {
+    "100m": {
+      "raw_bytes": 100000503,
+      "n": 100000503,
+      "m": 3170531,
+      "k": 2689467,
+      "streamed_store_bytes": 146677760,
+      "streamed_sha256": "ca725f478f00143ebe23e342c518a261264093df5dbc759e2194f55fa2ed21f8",
+      "streamed_equal_w52_w59_oracle": true,
+      "streamed_records": 3170531,
+      "streamed_groups": 2689467,
+      "streamed_rmq_values": 6661792,
+      "streamed_passes": 2,
+      "streamed_events": 6341062,
+      "streamed_stream_bytes": 101456992,
+      "streamed_raw_lce_calls": 3170530,
+      "streamed_raw_lce_bytes": 135238448,
+      "streamed_field_bytes": 4,
+      "streamed_geometry_s": 0.075484,
+      "streamed_pass1_s": 0.092011,
+      "streamed_pass2_s": 0.19542,
+      "streamed_emit_s": 3.110356,
+      "streamed_finalize_s": 0.417951,
+      "streamed_total_s": 5.770753,
+      "streamed_vmhwm_kib": 91548,
+      "writer_state_bounds": {
+        "bitmap_bytes": 1188984,
+        "raw_cache_credit_bytes": 67108864,
+        "raw_page_loads": 727132,
+        "raw_page_load_bytes": 2978302639,
+        "leaf_peak_bytes": 9755480,
+        "leaf_credit_bytes": 33554432,
+        "bucket_buffer_total_bytes": 425984,
+        "bucket_peak_buffer_bytes": 425984,
+        "bucket_credit_bytes": 16777216,
+        "group_tree_peak_bytes": 65536,
+        "group_tree_credit_bytes": 67108864
+      },
+      "disk": {
+        "temp_peak_bytes": 63410620,
+        "temp_bytes_written": 63410620,
+        "temp_bytes_read": 63410620,
+        "temp_files_created": 13,
+        "finalize_read_bytes": 146644992,
+        "output_bytes": 146677760
+      },
+      "band0_streamed": {
+        "file_bytes": 127369216,
+        "sha256": "ad27aaad188ff883592682380f46391f493977a291c2dbba4f7bdbdc150049cf",
+        "records": 3085872,
+        "groups": 2110933,
+        "temp_peak_bytes": 61717440,
+        "vmhwm_kib": 91116
+      },
+      "window": {
+        "cache_pages": 8,
+        "credit_bytes": 65536,
+        "requested": 4096,
+        "found": 4096,
+        "page_loads": 13,
+        "page_bytes": 106496,
+        "index_stride": 4
+      },
+      "legacy_rank_cache": {
+        "file_bytes": 146677760,
+        "sha256": "ca725f478f00143ebe23e342c518a261264093df5dbc759e2194f55fa2ed21f8",
+        "vmhwm_kib": 591144,
+        "closure_s": 3.483435,
+        "write_s": 2.618971,
+        "total_s": 8.692885,
+        "peak_record_bytes": 177549736,
+        "rank_slot_bytes": 12682128,
+        "minimal_store_w59_estimate_bytes": 110555644
+      },
+      "selection": {
+        "file_bytes": 145032347,
+        "records": 23735396,
+        "bands": 12,
+        "sha_equal_w33_oracle": true,
+        "window_audit": {
+          "2": {
+            "selection_files": 2,
+            "type_band_records": 4349017,
+            "union_types": 2523923,
+            "multi_band_types": 1825094,
+            "selected_rank_total": 2823117
+          },
+          "4": {
+            "selection_files": 4,
+            "type_band_records": 8287508,
+            "union_types": 2620796,
+            "multi_band_types": 2399792,
+            "selected_rank_total": 2997489
+          },
+          "8": {
+            "selection_files": 8,
+            "type_band_records": 16239739,
+            "union_types": 2670997,
+            "multi_band_types": 2600225,
+            "selected_rank_total": 3124106
+          },
+          "12": {
+            "selection_files": 12,
+            "note": "full union measured by rank-cache"
+          }
+        },
+        "scan_s": 5.288109,
+        "finalize_s": 0.212883
+      },
+      "per_band_closure_minimal_window_proxy": {
+        "bands": 12,
+        "records": 35813591,
+        "groups": 23735396,
+        "min_record_bytes": 573017456,
+        "min_group_bytes": 496679960,
+        "rmq_bytes": 211855208,
+        "passes": 12,
+        "stream_bytes": 608741952,
+        "total_s": 4.127514,
+        "matches_w52_oracle": true
+      },
+      "sizing": {
+        "measured_fb4": {
+          "sizing": {
+            "records": "3170531",
+            "groups": "2689467",
+            "rmq_values": "6661792",
+            "field_bytes": "4",
+            "min_data_bytes": "109649268",
+            "min_file_bytes": "110272512",
+            "mixed_record_bytes": "16"
+          },
+          "rank_chunk": {
+            "m": "3170531",
+            "chunk_ranks": "262144",
+            "chunk_count": "13",
+            "entry_fields": "2",
+            "index_field_bytes": "4",
+            "index_bytes": "104",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "measured_fb8": {
+          "sizing": {
+            "records": "3170531",
+            "groups": "2689467",
+            "rmq_values": "6661792",
+            "field_bytes": "8",
+            "min_data_bytes": "219298536",
+            "min_file_bytes": "220717056",
+            "mixed_record_bytes": "16"
+          },
+          "rank_chunk": {
+            "m": "3170531",
+            "chunk_ranks": "262144",
+            "chunk_count": "13",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "208",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "100g": {
+          "scale": 999.9949700253007,
+          "projected": {
+            "records": 3170515052,
+            "groups": 2689453472,
+            "rmq_values": 6661758491,
+            "m": 3170515052,
+            "n": 100000000000,
+            "k": 2689453472
+          },
+          "field_bytes_geometry": 8,
+          "sizing": {
+            "records": "3170515052",
+            "groups": "2689453472",
+            "rmq_values": "6661758491",
+            "field_bytes": "8",
+            "min_data_bytes": "219297432920",
+            "min_file_bytes": "220674564096",
+            "mixed_record_bytes": "24"
+          },
+          "rank_chunk": {
+            "m": "3170515052",
+            "chunk_ranks": "262144",
+            "chunk_count": "12095",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "193520",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "pile": {
+          "scale": 13079.034212457911,
+          "projected": {
+            "records": 41467483421,
+            "groups": 35175630906,
+            "rmq_values": 87129805484,
+            "m": 41467483421,
+            "n": 1307910000000,
+            "k": 35175630906
+          },
+          "field_bytes_geometry": 8,
+          "sizing": {
+            "records": "41467483421",
+            "groups": "35175630906",
+            "rmq_values": "87129805484",
+            "field_bytes": "8",
+            "min_data_bytes": "2868213055088",
+            "min_file_bytes": "2886224175104",
+            "mixed_record_bytes": "32"
+          },
+          "rank_chunk": {
+            "m": "41467483421",
+            "chunk_ranks": "262144",
+            "chunk_count": "158186",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "2530976",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        }
+      }
+    },
+    "1g": {
+      "raw_bytes": 1000000665,
+      "n": 1000000665,
+      "m": 31784026,
+      "k": 25336659,
+      "streamed_store_bytes": 1449984000,
+      "streamed_sha256": "35cc6c9044dc1c12496f55945d0399790b5a2a4daa0083e0f9ab15f6e52893bb",
+      "streamed_equal_w52_w59_oracle": true,
+      "streamed_records": 31784026,
+      "streamed_groups": 25336659,
+      "streamed_rmq_values": 68289896,
+      "streamed_passes": 2,
+      "streamed_events": 63568052,
+      "streamed_stream_bytes": 1017088832,
+      "streamed_raw_lce_calls": 31784025,
+      "streamed_raw_lce_bytes": 1758157542,
+      "streamed_field_bytes": 4,
+      "streamed_geometry_s": 0.617155,
+      "streamed_pass1_s": 1.873803,
+      "streamed_pass2_s": 3.808596,
+      "streamed_emit_s": 48.969769,
+      "streamed_finalize_s": 3.690191,
+      "streamed_total_s": 73.456516,
+      "streamed_vmhwm_kib": 185840,
+      "writer_state_bounds": {
+        "bitmap_bytes": 11919048,
+        "raw_cache_credit_bytes": 67108864,
+        "raw_page_loads": 23436827,
+        "raw_page_load_bytes": 95997171099,
+        "leaf_peak_bytes": 10421000,
+        "leaf_credit_bytes": 33554432,
+        "bucket_buffer_total_bytes": 3997696,
+        "bucket_peak_buffer_bytes": 3997696,
+        "bucket_credit_bytes": 16777216,
+        "group_tree_peak_bytes": 524288,
+        "group_tree_credit_bytes": 67108864
+      },
+      "disk": {
+        "temp_peak_bytes": 635680520,
+        "temp_bytes_written": 635680520,
+        "temp_bytes_read": 635680520,
+        "temp_files_created": 122,
+        "finalize_read_bytes": 1449951232,
+        "output_bytes": 1449984000
+      },
+      "band0_streamed": {
+        "file_bytes": 772481024,
+        "sha256": "10c925a21fd30110eab4280e46694a111787724d74dc6924cb4561a2c667fd26",
+        "records": 21751215,
+        "groups": 9848615,
+        "temp_peak_bytes": 435024300,
+        "vmhwm_kib": 184864
+      },
+      "window": {
+        "cache_pages": 8,
+        "credit_bytes": 65536,
+        "requested": 4096,
+        "found": 4096,
+        "page_loads": 13,
+        "page_bytes": 106496,
+        "index_stride": 64
+      },
+      "legacy_rank_cache": {
+        "file_bytes": 1449984000,
+        "sha256": "35cc6c9044dc1c12496f55945d0399790b5a2a4daa0083e0f9ab15f6e52893bb",
+        "vmhwm_kib": 5623384,
+        "closure_s": 16.363451,
+        "write_s": 20.489944,
+        "total_s": 68.629644,
+        "peak_record_bytes": 1779905456,
+        "rank_slot_bytes": 127136108,
+        "minimal_store_w59_estimate_bytes": 1094365156
+      },
+      "selection": {
+        "file_bytes": 2220450086,
+        "records": 359980181,
+        "bands": 23,
+        "sha_equal_w33_oracle": true,
+        "window_audit": {
+          "2": {
+            "selection_files": 2,
+            "type_band_records": 27700995,
+            "union_types": 20472946,
+            "multi_band_types": 7228049,
+            "selected_rank_total": 22880439
+          },
+          "4": {
+            "selection_files": 4,
+            "type_band_records": 61796832,
+            "union_types": 24061411,
+            "multi_band_types": 19881722,
+            "selected_rank_total": 28193781
+          },
+          "8": {
+            "selection_files": 8,
+            "type_band_records": 120608269,
+            "union_types": 24823584,
+            "multi_band_types": 23397301,
+            "selected_rank_total": 29849590
+          },
+          "23": {
+            "selection_files": 23,
+            "note": "full union measured by rank-cache"
+          }
+        },
+        "scan_s": 83.249229,
+        "finalize_s": 3.315244
+      },
+      "per_band_closure_minimal_window_proxy": {
+        "bands": 23,
+        "records": 646875577,
+        "groups": 359980181,
+        "min_record_bytes": 10350009232,
+        "min_group_bytes": 7595274492,
+        "rmq_bytes": 3275512320,
+        "passes": 23,
+        "stream_bytes": 11696521568,
+        "total_s": 105.913777,
+        "matches_w52_oracle": true
+      },
+      "sizing": {
+        "measured_fb4": {
+          "sizing": {
+            "records": "31784026",
+            "groups": "25336659",
+            "rmq_values": "68289896",
+            "field_bytes": "4",
+            "min_data_bytes": "1085743908",
+            "min_file_bytes": "1091616768",
+            "mixed_record_bytes": "16"
+          },
+          "rank_chunk": {
+            "m": "31784026",
+            "chunk_ranks": "262144",
+            "chunk_count": "122",
+            "entry_fields": "2",
+            "index_field_bytes": "4",
+            "index_bytes": "976",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "measured_fb8": {
+          "sizing": {
+            "records": "31784026",
+            "groups": "25336659",
+            "rmq_values": "68289896",
+            "field_bytes": "8",
+            "min_data_bytes": "2171487816",
+            "min_file_bytes": "2185199616",
+            "mixed_record_bytes": "16"
+          },
+          "rank_chunk": {
+            "m": "31784026",
+            "chunk_ranks": "262144",
+            "chunk_count": "122",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "1952",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "100g": {
+          "scale": 99.99993350004422,
+          "projected": {
+            "records": 3178400486,
+            "groups": 2533664215,
+            "rmq_values": 6828985059,
+            "m": 3178400486,
+            "n": 100000000000,
+            "k": 2533664215
+          },
+          "field_bytes_geometry": 8,
+          "sizing": {
+            "records": "3178400486",
+            "groups": "2533664215",
+            "rmq_values": "6828985059",
+            "field_bytes": "8",
+            "min_data_bytes": "217148637184",
+            "min_file_bytes": "218515972096",
+            "mixed_record_bytes": "24"
+          },
+          "rank_chunk": {
+            "m": "3178400486",
+            "chunk_ranks": "262144",
+            "chunk_count": "12125",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "194000",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        },
+        "pile": {
+          "scale": 1307.9091302404283,
+          "projected": {
+            "records": 41570617801,
+            "groups": 33138047636,
+            "rmq_values": 89316978482,
+            "m": 41570617801,
+            "n": 1307910000000,
+            "k": 33138047636
+          },
+          "field_bytes_geometry": 8,
+          "sizing": {
+            "records": "41570617801",
+            "groups": "33138047636",
+            "rmq_values": "89316978482",
+            "field_bytes": "8",
+            "min_data_bytes": "2840108740752",
+            "min_file_bytes": "2857991749632",
+            "mixed_record_bytes": "32"
+          },
+          "rank_chunk": {
+            "m": "41570617801",
+            "chunk_ranks": "262144",
+            "chunk_count": "158580",
+            "entry_fields": "2",
+            "index_field_bytes": "8",
+            "index_bytes": "2537280",
+            "rank_bits": "64",
+            "leaf_window_bytes": "10485760"
+          }
+        }
+      }
+    }
+  },
+  "minimal_store_correction": {
+    "note": "W59 projected 109.4 GB at 100 GB by scaling 1 GB 4-byte fields; the canonical XSRKMC01 field_bytes_for() selects 8 bytes whenever n, m or k >= 2^32. At 100 GB n=1e11 so uniform 4-field records are 32 B, not 16 B; Pile m~41.6e9, k~33.1e9, n=1.30791e12 also require 8-byte fields.",
+    "measured_1g_fb4": {
+      "sizing": {
+        "records": "31784026",
+        "groups": "25336659",
+        "rmq_values": "68289896",
+        "field_bytes": "4",
+        "min_data_bytes": "1085743908",
+        "min_file_bytes": "1091616768",
+        "mixed_record_bytes": "16"
+      },
+      "rank_chunk": {
+        "m": "31784026",
+        "chunk_ranks": "262144",
+        "chunk_count": "122",
+        "entry_fields": "2",
+        "index_field_bytes": "4",
+        "index_bytes": "976",
+        "rank_bits": "64",
+        "leaf_window_bytes": "10485760"
+      }
+    },
+    "measured_1g_fb8": {
+      "sizing": {
+        "records": "31784026",
+        "groups": "25336659",
+        "rmq_values": "68289896",
+        "field_bytes": "8",
+        "min_data_bytes": "2171487816",
+        "min_file_bytes": "2185199616",
+        "mixed_record_bytes": "16"
+      },
+      "rank_chunk": {
+        "m": "31784026",
+        "chunk_ranks": "262144",
+        "chunk_count": "122",
+        "entry_fields": "2",
+        "index_field_bytes": "8",
+        "index_bytes": "1952",
+        "rank_bits": "64",
+        "leaf_window_bytes": "10485760"
+      }
+    },
+    "projected_100g_fb4_nominal_w59": {
+      "scale": 99.99993350004422,
+      "min_data_bytes": 108574318598,
+      "min_file_bytes": 109161604208
+    },
+    "projected_100g_fb8_uniform": {
+      "records": "3178400486",
+      "groups": "2533664215",
+      "rmq_values": "6828985059",
+      "field_bytes": "8",
+      "min_data_bytes": "217148637184",
+      "min_file_bytes": "218515972096",
+      "mixed_record_bytes": "24"
+    },
+    "projected_100g_mixed_width": {
+      "record_bytes": 24,
+      "group_header_bytes": 12,
+      "rmq_field_bytes": 8,
+      "records_per_page": 339,
+      "record_pages": 9375813,
+      "group_payload_bytes": 85035851052,
+      "group_pages": 10431287,
+      "data_bytes": 161317462716,
+      "file_bytes": 162259795968
+    },
+    "projected_pile_fb4_nominal_w59": {
+      "scale": 1307.9091302404283,
+      "min_file_bytes": 1427735537591
+    },
+    "projected_pile_fb8_uniform": {
+      "records": "41570617801",
+      "groups": "33138047636",
+      "rmq_values": "89316978482",
+      "field_bytes": "8",
+      "min_data_bytes": "2840108740752",
+      "min_file_bytes": "2857991749632",
+      "mixed_record_bytes": "32"
+    },
+    "projected_pile_mixed_width_same_as_fb8": true,
+    "projected_counts": {
+      "100g": {
+        "records": 3178400486,
+        "groups": 2533664215,
+        "rmq_values": 6828985059,
+        "m": 3178400486,
+        "n": 100000000000,
+        "k": 2533664215
+      },
+      "pile": {
+        "records": 41570617801,
+        "groups": 33138047636,
+        "rmq_values": 89316978482,
+        "m": 41570617801,
+        "n": 1307910000000,
+        "k": 33138047636
+      }
+    }
+  },
+  "rank_addressing": {
+    "dense_rank_slot_bytes_4b": {
+      "100m_m": 3170531,
+      "100m_bytes": 12682124,
+      "1g_m": 31784026,
+      "1g_bytes": 127136104,
+      "100g_projected_bytes": 12713601944,
+      "pile_projected_bytes": 166282471204
+    },
+    "w59_measured_rank_slot_bytes": {
+      "100m": 12682128,
+      "1g": 127136108
+    },
+    "chunk_plan": {
+      "1g": {
+        "m": "31784026",
+        "chunk_ranks": "262144",
+        "chunk_count": "122",
+        "entry_fields": "2",
+        "index_field_bytes": "4",
+        "index_bytes": "976",
+        "rank_bits": "64",
+        "leaf_window_bytes": "10485760"
+      },
+      "100g": {
+        "m": "3178400486",
+        "chunk_ranks": "262144",
+        "chunk_count": "12125",
+        "entry_fields": "2",
+        "index_field_bytes": "8",
+        "index_bytes": "194000",
+        "rank_bits": "64",
+        "leaf_window_bytes": "10485760"
+      },
+      "pile": {
+        "m": "41570617801",
+        "chunk_ranks": "262144",
+        "chunk_count": "158580",
+        "entry_fields": "2",
+        "index_field_bytes": "8",
+        "index_bytes": "2537280",
+        "rank_bits": "64",
+        "leaf_window_bytes": "10485760"
+      }
+    },
+    "writer_actual_leaf_peak_bytes": {
+      "100m": 9755480,
+      "1g": 10421000
+    },
+    "note": "The shared streamed writer never allocates a dense m*4 rank->slot array and uses 64-bit rank arithmetic; bounded rank chunks replace it.  Pile chunk directory is 2,537,280 B at chunk_ranks=262144 plus a 10,485,760 B leaf window versus 166.28 GB for dense 4-byte slots."
+  },
+  "w53_target_gap": {
+    "target_union_100g_bytes": 471710920486,
+    "target_union_100g_ratio": 4.71710920486,
+    "target_union_pile_bytes": 6056638711716,
+    "target_union_pile_ratio": 4.630776362070785,
+    "w59_nominal_4b_100g": {
+      "additive_bytes": 580872524694,
+      "additive_ratio": 5.80872524694,
+      "net_replace_window_bytes": 577117592925,
+      "net_replace_ratio": 5.77117592925,
+      "store_bytes": 109161604208
+    },
+    "w59_nominal_4b_pile": {
+      "additive_bytes": 7484374249307,
+      "additive_ratio": 5.7223924041463095,
+      "net_replace_window_bytes": 7480619317538,
+      "net_replace_ratio": 5.719521463661873,
+      "store_bytes": 1427735537591
+    },
+    "corrected_fb8_uniform_100g": {
+      "additive_bytes": 690226892582,
+      "additive_ratio": 6.90226892582,
+      "net_replace_window_bytes": 686471960813,
+      "net_replace_ratio": 6.86471960813,
+      "store_bytes": 218515972096
+    },
+    "corrected_fb8_uniform_pile": {
+      "additive_bytes": 8914630461348,
+      "additive_ratio": 6.815935699970181,
+      "net_replace_window_bytes": 8910875529579,
+      "net_replace_ratio": 6.813064759485744,
+      "store_bytes": 2857991749632
+    },
+    "corrected_mixed_width_100g": {
+      "additive_bytes": 633970716454,
+      "additive_ratio": 6.33970716454,
+      "net_replace_window_bytes": 630215784685,
+      "net_replace_ratio": 6.30215784685,
+      "store_bytes": 162259795968
+    },
+    "selection_window_correction": {
+      "w53_bytes": 3712809408,
+      "w59_corrected_bytes": 5684348440,
+      "factor": 1.5310100291579525,
+      "delta_100g_bytes": 1971539032
+    },
+    "hard_bound_bytes_100g": 800000000000,
+    "hard_bound_bytes_pile": 10463280000000,
+    "note": "W59 quoted ~5.81x at 100 GB assuming 4-byte fields (471.711 + ~109.4 GB). Corrected canonical XSRKMC01 geometry at 100 GB requires 8-byte fields: 6.90x additive (6.86x net replacing the W53 3.755 GB rank window); a mixed-width u32/u64 minimal layout gives ~6.34x. Pile requires 8-byte fields for all fields: 2.858 TB store -> ~8.915 TB additive = 6.82x (still below the 8x bound, above the 4.6x target)."
+  },
+  "online_selection_seam": {
+    "xsabands2_parity": {
+      "100m_files_sha_equal_w33_oracle": true,
+      "1g_files_sha_equal_w33_oracle": true,
+      "100m_bands": 12,
+      "1g_bands": 23,
+      "100m_selection_bytes": 145032347,
+      "1g_selection_bytes": 2220450086
+    },
+    "fold": "Keep the W59 census/plan/selection code as the online collector inside the PFP naming/type stage: accumulate the fixed 1,052,672 B first/two-byte bucket and 4,112 B refinement buckets while types are named, plan complete-byte-key bands, and append delta-varint type selections directly to the existing band ring. Delete each per-band selection file after the band emits; no W30 XSRDIR01 directory/dispatch temp and no new builder or product flag. The same PFP occurrence stream events feed the streamed shared rank-store writer; each band reads bounded rank pages from the shared store rather than rebuilding a per-band closure.",
+    "remaining_gap": "selection window correction 1.53x (5.684 GB vs W53 3.713 GB at 64x40M rows); corrected shared rank store is the dominant added cost (see w53_target_gap)."
+  }
+}

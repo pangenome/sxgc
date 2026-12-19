@@ -1,0 +1,5 @@
+ONLINE_CENSUS n=32 m=3 k=3 descriptors=32 terminal_type=2 terminal_width=16 end_pred_byte=66 short_key_desc=1 short_key_rows=1 nonempty_pairs=2 types=3 shapes=32 bytes_read=144 bucket_bytes=1052672 mapping_checked_types=3 mapping_checked_bytes=48 mapping_mismatches=0 scan_s=0.000770
+ONLINE_REFINE passes=11 over_targets=21 over_rows=268 peak_bucket_bytes=8224 total_bucket_bytes=86352 stream_bytes=1584 max_level=11
+ONLINE_PLAN n=32 m=3 k=3 descriptors=32 terminal_type=2 target_rows=8 bands=5
+ONLINE_PHASE census_s=0.000770 plan_s=0.000591 total_s=0.005176
+ONLINE_RSS maxrss_kib=20480 vmhwm_kib=5140 vmrss_kib=5140 minflt=725 majflt=0 user_s=0.000924 sys_s=0.004622

@@ -1,0 +1,2 @@
+ONLINE_RANK_WINDOW file_bytes=146677760 records=3170531 groups=2689467 requested=4096 found=4096 cache_pages=8 credit_bytes=65536 page_loads=13 page_bytes=106496 index_stride=4
+ONLINE_RSS maxrss_kib=47104 vmhwm_kib=4120 vmrss_kib=4120 minflt=227 majflt=0 user_s=0.001371 sys_s=0.001371

@@ -1,0 +1,2 @@
+ONLINE_SIZING records=3 groups=3 rmq_values=6 field_bytes=4 min_data_bytes=108 min_file_bytes=49152 mixed_record_bytes=16
+ONLINE_RANK_CHUNK m=3 chunk_ranks=2 chunk_count=2 entry_fields=2 index_field_bytes=4 index_bytes=16 rank_bits=64 leaf_window_bytes=80
