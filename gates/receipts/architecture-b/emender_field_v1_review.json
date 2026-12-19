@@ -7,7 +7,6 @@
   "decision": "reviewed_bounded_dev_only_pass",
   "operator_authorized_review_scope": "bounded Architecture B xsa-native token-field validation on fresh S3-PD shard 00001; no expanded claim",
   "result": {
-    "host_bpb": 1.0,
     "host_bpb_exact": 0.9994126047517896,
     "emended_bpb": 0.9779143329487164,
     "delta_bpb": -0.02149827180307303,
