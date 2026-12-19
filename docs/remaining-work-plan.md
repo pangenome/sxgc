@@ -219,3 +219,4 @@ without a recorded reason.
   1 GB retained metadata 2.971 GB vs 97.137 GB (32.7x; 21.5x with shared store)
   and 100 MB 194.7 MB vs 5.827 GB (29.9x), rank_map 686.7->21.2 s at 1 GB;
   superband remains a disk/scaling prototype, not a separate default builder.
+- **W57 complete (`ca19073d`, merged `9cdcb880`)** — fresh unconditional ordinary-default full 100 GB exact gate: rc0, pin `312958d1...`/69,146,841,904 B, external cmp0, pland2c1b61d/trailer identical; groups512/workers256/lanes256, exact W47 plan/all512 chunks; 512/512 contexts zero, journal v4/chi-only/tail-v2, no spool; full ordinary wall 4:22:52 (15,773 s, 100.76 avg cores, maxRSS437 GiB) including 3,957.7 s parse/vocab/columns setup; range-fragment portion 11,815.3 s (0.9728x W47 range-only); full pipeline 2.388x one-day budget. Default promotion is now exact at 100 GB. Next: prep/vocab/columns 3,958 s, assembly tail1,358 s, Wires+Run7,616 s, Route2,763 s.
