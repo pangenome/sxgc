@@ -368,3 +368,14 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   oversize arm shows ~1.30x CPU overhead of tile/pipe/merge vs retained path;
   pool peak retention at100GB upper bound~135.8GB; 100GB Wires+Run directional
   projection5.0-6.0k (0.66-0.79x W57) but full100GB gate pending; no full10GB.
+
+## Combined verification and prep (W64/W66)
+
+- **W66 — fresh ordinary-default full 100 GB exact gate** on merged main
+  (W60 compact parse + W62 single-order + W63 direct-assembly slice + W65
+  Route occupancy). Receipt-only; verify pin `312958d1...`/69,146,841,904 B,
+  contexts/journal/no spool, phase timings vs W57, load/RSS/disk.
+- **W64 — prep/vocab/lift optimization** on the compact-column default path:
+  reduce the 3,958 s prep (parse columns 1,108 s, lift/inverse 1,499 s, vocab
+  986 s, finalize 365 s) without flags/new builder; exact 100MB/1GB, 10GB prep
+  or plan only if affordable; no 100GB.
