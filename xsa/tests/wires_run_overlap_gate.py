@@ -79,7 +79,15 @@ def compare_grid(base_lines, ov_lines):
     gb = single(base_lines, "ONE_EXPANSION_GRID")
     go = single(ov_lines, "ONE_EXPANSION_GRID")
     keys = set(gb) | set(go)
-    for k in sorted(keys - TIMING_KEYS):
+    # W62 job-pipeline grid accumulation is per-job (merged exactly by the
+    # range Wires accumulator); sampling/lazy-resolution diagnostics that
+    # depend on accumulation boundaries are timing/process diagnostics, while
+    # every semantic field must stay identical.
+    job_pipeline = bool(prefixed(ov_lines, "RANGE_FRAG_JOB_PIPELINE"))
+    diagnostic = {"cache_verify", "run_position_reads", "run_prev_lcp_calls",
+                  "sweep_witness_raises", "run_seam_slot_cached", "span",
+                  "run_lce_calls"} if job_pipeline else set()
+    for k in sorted(keys - TIMING_KEYS - diagnostic):
         assert gb.get(k) == go.get(k), ("grid field", k, gb.get(k), go.get(k))
     cb = single(base_lines, "ONE_EXPANSION_GRID_CERT")
     co = single(ov_lines, "ONE_EXPANSION_GRID_CERT")
@@ -167,10 +175,23 @@ def main():
         assert ov["ranges"] == str(groups) and ov["lanes"] == str(lanes), ov
         assert ov["rows"] == str(corpus_n) and ro["rows"] == str(corpus_n), (ov, ro)
         assert ov["expand_rows"] == str(corpus_n) and ro["expand_rows"] == str(corpus_n), (ov, ro)
-        assert ov["order_calls"] == plan["jobs"] == ro["order_calls"], (ov, ro, plan["jobs"])
-        assert ov["order_desc"] == ro["order_desc"], (ov, ro)
-        # Baseline oversize Run counters match the W49 streaming emit counters.
-        assert cb["order_calls"] == ro["order_calls"] and cb["order_desc"] == ro["order_desc"], (cb, ro)
+        jpipe = prefixed(ov_lines, "RANGE_FRAG_JOB_PIPELINE")
+        if jpipe:
+            assert len(jpipe) == 1, jpipe
+            jp = jpipe[0]
+            assert jp["order_calls"] == plan["jobs"], (jp, plan["jobs"])
+            assert ov["order_calls"] == ro["order_calls"] == "0", (ov, ro)
+            assert ov["order_pass_calls"] == plan["jobs"] == jp["order_calls"], (ov, jp)
+            assert ov["order_pass_desc"] == jp["order_desc"], (ov, jp)
+            assert ov["order_pass_calls"] == cb["order_calls"], (ov, cb)
+            assert ov["order_pass_desc"] == cb["order_desc"], (ov, cb)
+            assert ov["expand_rows"] == jp["expand_rows"] == ro["expand_rows"] == cb["expand_rows"], (ov, jp, ro, cb)
+            assert ro["order_desc"] == "0", ro
+        else:
+            assert ov["order_calls"] == plan["jobs"] == ro["order_calls"], (ov, ro, plan["jobs"])
+            assert ov["order_desc"] == ro["order_desc"], (ov, ro)
+            # Baseline oversize Run counters match the W49 streaming emit counters.
+            assert cb["order_calls"] == ro["order_calls"] and cb["order_desc"] == ro["order_desc"], (cb, ro)
         assert cb["expand_rows"] == ro["expand_rows"], (cb, ro)
         assert cb["rows"] == ro["rows"], (cb, ro)
         scans = prefixed(ov_lines, "RANGE_FRAG_SCAN")
