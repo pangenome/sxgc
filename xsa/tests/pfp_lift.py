@@ -52,9 +52,12 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
                 else: os.environ['XSA_PFP_LIFT_BUCKETS'] = str(int(bucketed))
                 log = run([tools/'pfp_lift', p, q, out, workers, mem, cap])
             shape, = [s for s in log.splitlines() if s.startswith(b'XSA_SHAPE site=lift ')]
+            fields = dict(x.split(b'=') for x in shape.split()[1:])
+            # The resident destination slab stores one U per ordinal (8L bytes),
+            # independent of the packed inverse width.
+            assert int(fields[b'footprint']) == 8 * n
             if bucketed is None:
-                fields = dict(x.split(b'=') for x in shape.split()[1:])
-                bucketed = HEADER + n*col_width(n) > mem-int(fields[b'margin'])
+                bucketed = 8 * n > mem - int(fields[b'margin'])
                 assert fields[b'reason'] == (b'footprint_exceeds_grant' if bucketed else b'footprint_fits_grant')
             else:
                 assert (b'reason=forced_buckets' if bucketed else b'reason=forced_resident') in shape
@@ -64,6 +67,16 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             assert counts['counted'] == counts['routed'] == counts['ordered'] == owned
             assert counts['upper'] == len(tape) and counts['lower'] == counts['ranks'] == n
             assert counts['array_bound'] <= mem and counts['posting_bytes'] == 16*owned
+            needed = (n + 511) // 512
+            assert counts['slab_pages_needed'] == needed
+            if bucketed:
+                assert counts['slab_pages'] == 0 and counts['slab_complete'] == 0
+                bucket_line, = [s for s in log.splitlines() if s.startswith(b'PFP_LIFT_BUCKETS ')]
+                bfields = dict(x.split(b'=') for x in bucket_line.split()[1:])
+                assert int(fields[b'sink_arrays']) == int(bfields[b'buffer_bytes']) + int(bfields[b'packed_bytes'])
+            else:
+                assert counts['slab_pages'] >= needed and counts['slab_complete'] == 1
+                assert counts['slab_evictions'] == 0 and counts['slab_reloads'] == 0
             assert not (q/'lift.offsets').exists()
             return counts
 
@@ -80,12 +93,18 @@ def check(tools, values, *, vary=False, shared=False, refuse=False):
             run([tools/'pfp_parse', 'ids', p, parallel, team, ROOM, ROOM])
             for column in ('parse.u64', 'typemeta', 'census'):
                 assert (parallel/column).read_bytes() == (q/column).read_bytes()
-            more = lift('small', 1, 320<<10)
+            more = lift('small', 1, 320<<10, bucketed=None)
             assert 'batch_slots' not in lift('auto-resident', 1, ROOM, bucketed=None)
             tight = lift('small-bucketed', 1, 320<<10, bucketed=True)
             assert tight['buckets'] > 1 and n % tight['block_slots']  # short final block
             assert (root/'small-bucketed').read_bytes() == (root/'small').read_bytes()
             assert more['ranges'] > one['ranges'] and one['shared_groups'] == more['shared_groups']
+            # A forced resident slab that cannot complete refuses instead of
+            # evicting and reloading pages on every collision.
+            with patch.dict(os.environ):
+                os.environ['XSA_PFP_LIFT_BUCKETS'] = '0'
+                refused = run([tools/'pfp_lift', p, q, root/'incomplete', 1, 320<<10, cap], False)
+            assert b'incomplete ID inverse scatter slab' in refused and not (root/'incomplete').exists()
             if len(os.sched_getaffinity(0)) >= 2:
                 # The 192 KB tape fits two lanes' combined read grant, not one lane's share.
                 parallel = lift('parallel', 2, 1<<20)
@@ -114,7 +133,19 @@ def main(tools):
     check(tools,sum((tr+(i,)+tail for i in range(1,18)),())*3+tr,shared=True)
     for _ in range(16): check(tools,[rng.randrange(4) for _ in range(rng.randint(23,390))])
     check(tools,[rng.randrange(1<<14) for _ in range(24000)],vary=True)  # crosses 8192-ID scan pages
-    print('PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges and refusal')
+    # Compact lower tapes (width 4/5) have fewer lower-tape cache pages than
+    # the Scatter IdPages their occurrences need: 2*needed for lw=4 and
+    # needed*8/5 for lw=5. Width 8 has equal counts. The slab must still cover
+    # every ordinal and stay complete, with exact inverse output.
+    width_rng = random.Random(6800)
+    for shift, width in ((1<<16, 4), (1<<32, 5), (1<<48, 8)):
+        values = [shift + width_rng.randrange(4) for _ in range(2048)]
+        assert col_width(max(values)) == width
+        lower_pages = (len(values)*width + 4095) // 4096
+        needed = (len(values) + 511) // 512
+        assert (needed > lower_pages) == (width < 8)
+        check(tools, values)
+    print('PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, compact slab and refusal')
 
 
 if __name__=='__main__': main(Path(sys.argv[1]).resolve())

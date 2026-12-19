@@ -14,11 +14,15 @@ class LiftBuckets {
     std::vector<U> counts, buffers, dense;
     std::vector<uint8_t> packed;
 
-    static U batch_size(U budget, U block, U buckets) {
-        // One cursor and one append buffer per bucket, plus one dense drain block.
-        U per = (budget / sizeof(U) - block) / buckets;
-        if (per < 2) return 0;
-        return std::bit_floor(std::min({U(8192), block, per - 1}));
+    static U batch_size(U budget, U block, U buckets, unsigned width) {
+        // One cursor and one append buffer per bucket, one dense drain block,
+        // and the packed write block. Price all of them against the budget.
+        U fixed = (block + buckets) * sizeof(U);
+        if (budget <= fixed) return 0;
+        U per_bucket = buckets * sizeof(U) + width;
+        U max_batch = (budget - fixed) / per_bucket;
+        if (max_batch < 1) return 0;
+        return std::bit_floor(std::min({U(8192), block, max_batch}));
     }
     U length(U b) const { return std::min(block, n - b * block); }
     void flush(U b, U used) {
@@ -28,12 +32,13 @@ class LiftBuckets {
 public:
     struct Layout {
         U block,buckets,batch;
-        U bytes() const { return (block+buckets*(1+batch))*sizeof(U); }
+        unsigned width;
+        U bytes() const { return (block+buckets*(1+batch))*sizeof(U)+batch*U(width); }
     };
-    static Layout layout(U n,U budget) {
+    static Layout layout(U n,U budget,unsigned width) {
         U block=std::bit_floor(std::min({U(1)<<offset_bits,n,budget/(2*sizeof(U))}));
         U buckets=ceildiv(n,block);
-        return {block,buckets,batch_size(budget,block,buckets)};
+        return {block,buckets,batch_size(budget,block,buckets,width),width};
     }
     LiftBuckets(const File& file,U count,Layout plan,unsigned width,U hdr_): inverse(file), n(count),
         block(plan.block), buckets(plan.buckets), batch(plan.batch),
@@ -77,8 +82,8 @@ public:
             }
         }
         std::fprintf(stderr, "PFP_LIFT_BUCKETS buckets=%" PRIu64 " block_slots=%" PRIu64 " batch_slots=%" PRIu64
-            " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 "\n", buckets, block, batch, n * U(w),
-            (counts.size() + buffers.size() + dense.size()) * sizeof(U));
+            " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 " packed_bytes=%" PRIu64 "\n", buckets, block, batch, n * U(w),
+            U((counts.size() + buffers.size() + dense.size()) * sizeof(U)), U(packed.size()));
     }
 };
 }

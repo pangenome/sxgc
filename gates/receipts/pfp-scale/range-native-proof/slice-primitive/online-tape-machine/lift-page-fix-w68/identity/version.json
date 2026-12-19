@@ -1,0 +1,58 @@
+{
+  "bundle": "83c49473d5cb4ab8af0bcae028b00bc3f84e2e1cb64316a5cf9555fefff1601f",
+  "features": {
+    "consumers": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "PFP_CHILD_USAGE",
+      "value": "present"
+    },
+    "naming": {
+      "derived_from": "stage_bytes:pfp_parse",
+      "marker": "naming=msd_radix",
+      "value": "msd_radix"
+    },
+    "plans": {
+      "derived_from": "launcher_source:plan.rs",
+      "marker": "XSA_PLAN v=",
+      "value": "present"
+    },
+    "resume": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "RESUME_ADOPT stage=",
+      "value": "present"
+    },
+    "rows": {
+      "derived_from": "stage_bytes:pfp_rows",
+      "marker": "PFP_ROWS_FLOOR",
+      "value": "file_backed"
+    },
+    "session": {
+      "derived_from": "stage_bytes:libsession_phrase.a",
+      "marker": "SESSION_CLOSE",
+      "value": "present"
+    },
+    "shards": {
+      "derived_from": "launcher_source:build_pfp.rs",
+      "marker": "SHARD_PROCESSES shards=",
+      "value": "present"
+    },
+    "typed_naming": {
+      "derived_from": "stage_bytes:typed_tape",
+      "marker": "usage: typed_tape",
+      "value": "present"
+    },
+    "vocab": {
+      "derived_from": "stage_bytes:pfp_parse",
+      "marker": "PFP_VOCAB",
+      "value": "present"
+    }
+  },
+  "git": {
+    "dirty": true,
+    "sha": "0f7ce42a43b51778d3f0da30c30c8c9c394ca60e"
+  },
+  "pfp_lift_sha256": "95034b2b6dde51891b24a114f4e922f25a53dee252f6acedf6c2f97bb3088399",
+  "source_sha256": "49a7e1afa50b2b454648ab79f0e4e5dbd2f4ed8154bcd6ff079efca5c00456bf",
+  "stage_hash_count": 49,
+  "version": "0.1.0"
+}
