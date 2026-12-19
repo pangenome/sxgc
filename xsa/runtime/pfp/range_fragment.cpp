@@ -8,17 +8,23 @@
 #include "range_native.cpp"
 #undef RANGE_NATIVE_NO_MAIN
 
+#include "rolling/wires_run_overlap.hpp"
+
 #ifdef ONE_EXPANSION_PROTOTYPE
 #include "../bit6/one_expansion_capsule.hpp"
 #include "../bit6/one_expansion_grid.hpp"
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
 #include <csignal>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -29,6 +35,7 @@
 #include <stdexcept>
 #include <sys/resource.h>
 #include <sys/wait.h>
+#include <thread>
 #include <spawn.h>
 extern char **environ;
 
@@ -5804,6 +5811,12 @@ static double process_cpu_s() {
     if (::clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) != 0) return 0;
     return double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
 }
+static double children_cpu_s() {
+    rusage ru{};
+    if (getrusage(RUSAGE_CHILDREN, &ru) != 0) return 0;
+    return double(ru.ru_utime.tv_sec) + double(ru.ru_utime.tv_usec) * 1e-6 +
+           double(ru.ru_stime.tv_sec) + double(ru.ru_stime.tv_usec) * 1e-6;
+}
 
 static void write_bands_manifest(const std::string& path, u64 n,
                                  const std::vector<RangePlan>& ranges) {
@@ -7126,11 +7139,18 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
 // aggregate retained descriptors never exceed the existing per-lane arenas.
 // Ranges whose descriptors exceed one lane arena fall back to the ordinary
 // two-pass path (their replay is left to the run stage).
+struct OverlapEmitSummary {
+    bool active = false;
+    u64 ranges = 0, rows = 0, order_calls = 0, order_desc = 0, expand_rows = 0;
+    double order_s = 0, expand_s = 0, wall_s = 0;
+};
+
 static std::vector<bool> wires_and_replay_with_engine(
         rn::Engine& e, const std::string& raw, const std::string& cols,
         const std::string& map, u64 workers, u64 grant, u64 cap, u64 lanes,
         FragPlan p, const std::string& workdir, const std::string& ranges_path,
-        const std::string& xsa_finish_path, const std::string& xsa_path) {
+        const std::string& xsa_finish_path, const std::string& xsa_path,
+        OverlapEmitSummary* overlap_out = nullptr) {
     check(e.n + 1 == p.n && e.m == p.m && e.emit->plan.jobs.size() == p.jobs,
           "fragment wires view/plan mismatch");
     const u64 K = p.ranges;
@@ -7193,8 +7213,19 @@ static std::vector<bool> wires_and_replay_with_engine(
     std::vector<u64> oe_m11_expected;
     bool oe_expected_valid = false;
     if (oe_enabled && !fused_row_planned) {
+        const u64 cert_threads = wires_run_overlap::cert_threads_for(nlanes);
+        double cert_wall_s = 0;
         oe_cert = std::make_unique<one_expansion::Cert>(
-            one_expansion::build_cert(*e.view, codes, e.m));
+            one_expansion::build_cert_parallel(*e.view, codes, e.m, cert_threads,
+                                               &cert_wall_s));
+        if (cert_threads > 1)
+            std::fprintf(stderr,
+                "PFP_WIRES_RUN_CERT parallel=1 threads=%llu wall_s=%.6f cpu_s=%.6f "
+                "ops=%llu after_head=%llu bytes=%llu\n",
+                (unsigned long long)cert_threads, cert_wall_s, oe_cert->cpu,
+                (unsigned long long)oe_cert->ops,
+                (unsigned long long)oe_cert->build_after_head,
+                (unsigned long long)oe_cert->bytes);
         std::fprintf(stderr,
             "ONE_EXPANSION_GRID_CERT ops=%llu after_head=%llu bytes=%llu cpu_s=%.6f\n",
             (unsigned long long)oe_cert->ops, (unsigned long long)oe_cert->build_after_head,
@@ -7207,6 +7238,59 @@ static std::vector<bool> wires_and_replay_with_engine(
     std::vector<GroupCarry> full_carries;
     const RepairLedgerMode ledger_mode = repair_ledger_mode();
     LocalWireComposer composer(scans, codes, ranges, carry_in, full_carries, true, ledger_mode);
+    wires_run_overlap::Policy overlap_policy;
+    bool overlap_stream = false;
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (oe_enabled && !fused_single && !fused_multi) {
+        overlap_policy = wires_run_overlap::policy(K, nlanes);
+        if (ledger_mode != RepairLedgerMode::Off) {
+            std::fprintf(stderr,
+                "PFP_WIRES_RUN_FALLBACK reason=repair_ledger ranges=%llu lanes=%llu\n",
+                (unsigned long long)K, (unsigned long long)nlanes);
+        } else {
+            bool all_oversize = true;
+            for (u64 g = 0; g < K; ++g)
+                if (load[g] <= slot_cap) { all_oversize = false; break; }
+            if (!all_oversize) {
+                std::fprintf(stderr,
+                    "PFP_WIRES_RUN_FALLBACK reason=nonoversize ranges=%llu lanes=%llu\n",
+                    (unsigned long long)K, (unsigned long long)nlanes);
+            } else {
+                bool supported = true;
+                for (u64 g = 0; g < K && supported; ++g) {
+                    const auto& rp = ranges[g];
+                    for (u64 j = rp.j0; j < rp.j1; ++j) {
+                        const auto& job = e.emit->plan.jobs[j];
+                        const u64 lo = j == rp.j0 ? rp.first_lo : 0;
+                        const u64 hi = j + 1 == rp.j1 && rp.last_hi != ~0ull
+                            ? rp.last_hi : job.rows;
+                        if (lo != 0 || hi != job.rows || job.exact || job.d == 0 ||
+                            job.d > slot_cap) {
+                            supported = false;
+                            break;
+                        }
+                    }
+                }
+                if (supported) {
+                    overlap_stream = true;
+                } else {
+                    std::fprintf(stderr,
+                        "PFP_WIRES_RUN_FALLBACK reason=unsupported_range ranges=%llu lanes=%llu\n",
+                        (unsigned long long)K, (unsigned long long)nlanes);
+                }
+            }
+        }
+        std::fprintf(stderr,
+            "PFP_WIRES_RUN_POLICY version=1 schedule=%s lanes=%llu ranges=%llu "
+            "ready_credit=%llu scan_window=%llu cert_threads=%llu stream=%d "
+            "bounded_queue=1 default_activation=NO-GO\n",
+            wires_run_overlap::schedule_name(overlap_policy.schedule),
+            (unsigned long long)nlanes, (unsigned long long)K,
+            (unsigned long long)overlap_policy.ready_credit,
+            (unsigned long long)overlap_policy.scan_window,
+            (unsigned long long)overlap_policy.cert_threads, int(overlap_stream));
+    }
+#endif
     {
         const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<u64>(e.m, slot_cap)));
         const U per_lane_arena = slot_cap * 2 * sizeof(finiteemit::Slot);
@@ -7256,6 +7340,290 @@ static std::vector<bool> wires_and_replay_with_engine(
     u64 replayed_count = 0;
     u64 scan_cursor = 0, next_comp = 0;
 
+#ifdef ONE_EXPANSION_PROTOTYPE
+    if (overlap_stream) {
+        // W49: one bounded lane pool serves both the one-expansion scan and the
+        // two-pass replay.  A range becomes emit-ready as soon as its scan and
+        // the following boundary's first byte exist; composition is
+        // backpressured at the declared ready credit and scan dispatch stays
+        // inside the declared sliding prefix window.
+        struct OverlapTask {
+            enum Kind { Scan, Emit, Done } kind = Done;
+            u64 g = 0;
+        };
+        const double t_stream0 = now_s();
+        const double proc_cpu0 = process_cpu_s();
+        const double child_cpu0 = children_cpu_s();
+        std::vector<double> scan_cost(static_cast<size_t>(K), 0.0);
+        std::vector<double> emit_cost(static_cast<size_t>(K), 0.0);
+        for (u64 g = 0; g < K; ++g) {
+            const double c = double(ranges[size_t(g)].rows) + 8.0 * double(load[size_t(g)]);
+            scan_cost[size_t(g)] = c;
+            emit_cost[size_t(g)] = 1.35 * c;
+        }
+        std::mutex ov_mu;
+        std::condition_variable ov_cv;
+        std::deque<u64> ready_emit;
+        std::vector<u8> scan_claimed(static_cast<size_t>(K), 0);
+        std::vector<u8> scan_done_v(static_cast<size_t>(K), 0);
+        std::vector<u8> composed_v(static_cast<size_t>(K), 0);
+        std::vector<u8> emitted_v(static_cast<size_t>(K), 0);
+        std::atomic<bool> failed{false};
+        u64 scan_lo = 0, scan_inflight = 0, scan_done_count = 0;
+        u64 composed_count = 0, emitted_done = 0;
+        u64 pending_peak = 0, ready_peak = 0, credit_hits = 0;
+        u64 scan_inflight_peak = 0, emit_started_before_all_scans = 0;
+        bool all_scans_done = false, credit_blocked = false;
+        double compose_total_s = 0.0;
+        double first_emit_start_rel = -1.0, last_scan_end_rel = -1.0, last_emit_end_rel = -1.0;
+        std::vector<std::exception_ptr> lane_errs(nlanes);
+        std::vector<SliceWork> lane_scan_work(nlanes), lane_emit_work(nlanes);
+        std::vector<double> lane_scan_wall(nlanes, 0.0), lane_emit_wall(nlanes, 0.0);
+        std::vector<u64> lane_scan_ranges(nlanes, 0), lane_emit_ranges(nlanes, 0);
+        std::vector<u64> lane_emit_rows(nlanes, 0);
+
+        auto pick_scan_locked = [&]() -> u64 {
+            if (scan_lo >= K) return ~0ull;
+            const u64 end = std::min<u64>(K, scan_lo + overlap_policy.scan_window);
+            u64 best = ~0ull;
+            double best_c = -1.0;
+            for (u64 g = scan_lo; g < end; ++g) {
+                if (scan_claimed[size_t(g)]) continue;
+                const double c = scan_cost[size_t(g)];
+                if (c > best_c || (c == best_c && (best == ~0ull || g < best))) {
+                    best_c = c; best = g;
+                }
+            }
+            return best;
+        };
+        auto advance_compose_locked = [&]() {
+            for (;;) {
+                if (next_comp >= K) break;
+                if (!scan_done_v[size_t(next_comp)]) break;
+                if (next_comp + 1 < K && !scan_done_v[size_t(next_comp + 1)]) break;
+                const u64 pending = composed_count - emitted_done;
+                if (pending >= overlap_policy.ready_credit) {
+                    if (!credit_blocked) { ++credit_hits; credit_blocked = true; }
+                    break;
+                }
+                credit_blocked = false;
+                const bool end_open = next_comp + 1 < K &&
+                    scans[size_t(next_comp)].last_b == scans[size_t(next_comp + 1)].first_b;
+                const double tc0 = now_s();
+                composer.step(next_comp, end_open);
+                compose_total_s += now_s() - tc0;
+                composed_v[size_t(next_comp)] = 1;
+                composed[size_t(next_comp)] = 1;
+                ready_emit.push_back(next_comp);
+                if (ready_emit.size() > ready_peak) ready_peak = ready_emit.size();
+                ++next_comp;
+                ++composed_count;
+                const u64 after = composed_count - emitted_done;
+                wires_run_overlap::check_pending_credit(after, overlap_policy.ready_credit);
+                if (after > pending_peak) pending_peak = after;
+            }
+        };
+        auto claim_locked = [&](OverlapTask& task) -> bool {
+            if (failed.load(std::memory_order_relaxed)) {
+                task.kind = OverlapTask::Done;
+                return true;
+            }
+            advance_compose_locked();
+            u64 emit_g = ~0ull;
+            size_t emit_pos = 0;
+            double emit_c = -1.0;
+            for (size_t i = 0; i < ready_emit.size(); ++i) {
+                const u64 g = ready_emit[i];
+                const double c = emit_cost[size_t(g)];
+                if (c > emit_c || (c == emit_c && g < emit_g)) {
+                    emit_c = c; emit_g = g; emit_pos = i;
+                }
+            }
+            const u64 scan_g = pick_scan_locked();
+            const double scan_c = scan_g == ~0ull ? -1.0 : scan_cost[size_t(scan_g)];
+            const bool choose_emit = emit_g != ~0ull && (scan_g == ~0ull || emit_c >= scan_c);
+            if (choose_emit) {
+                ready_emit.erase(ready_emit.begin() + std::ptrdiff_t(emit_pos));
+                task.kind = OverlapTask::Emit;
+                task.g = emit_g;
+                if (first_emit_start_rel < 0) first_emit_start_rel = now_s() - t_stream0;
+                if (!all_scans_done) ++emit_started_before_all_scans;
+                return true;
+            }
+            if (scan_g != ~0ull) {
+                scan_claimed[size_t(scan_g)] = 1;
+                ++scan_inflight;
+                if (scan_inflight > scan_inflight_peak) scan_inflight_peak = scan_inflight;
+                while (scan_lo < K && scan_claimed[size_t(scan_lo)]) ++scan_lo;
+                task.kind = OverlapTask::Scan;
+                task.g = scan_g;
+                return true;
+            }
+            if (scan_done_count == K && emitted_done == K) {
+                task.kind = OverlapTask::Done;
+                return true;
+            }
+            return false;
+        };
+        auto ov_worker = [&](u64 li) {
+            try {
+                for (;;) {
+                    OverlapTask task;
+                    {
+                        std::unique_lock<std::mutex> lk(ov_mu);
+                        for (;;) {
+                            if (claim_locked(task)) break;
+                            ov_cv.wait(lk);
+                        }
+                    }
+                    if (task.kind == OverlapTask::Done) break;
+                    if (failed.load(std::memory_order_relaxed)) break;
+                    if (task.kind == OverlapTask::Scan) {
+                        const u64 g = task.g;
+                        const double ts = now_s();
+                        LocalWireSummary s = scan_local_lane_oversize(
+                            *lane[size_t(li)], e.n, *e.view, codes, ranges[size_t(g)],
+                            oe_cert.get());
+                        const double wall = now_s() - ts;
+                        scans[size_t(g)] = std::move(s);
+                        lane_scan_work[size_t(li)].add(scans[size_t(g)].slice);
+                        lane_scan_wall[size_t(li)] += wall;
+                        ++lane_scan_ranges[size_t(li)];
+                        std::fprintf(stderr,
+                            "RANGE_FRAG_SCAN g=%llu rows=%llu wall_s=%.6f end_s=%.6f "
+                            "retained=0 load=%llu overlap=1\n",
+                            (unsigned long long)g,
+                            (unsigned long long)ranges[size_t(g)].rows, wall, now_s(),
+                            (unsigned long long)load[size_t(g)]);
+                        {
+                            std::lock_guard<std::mutex> lk(ov_mu);
+                            scan_done_v[size_t(g)] = 1;
+                            scanned[size_t(g)] = 1;
+                            --scan_inflight;
+                            ++scan_done_count;
+                            if (scan_done_count == K) {
+                                all_scans_done = true;
+                                last_scan_end_rel = now_s() - t_stream0;
+                            }
+                            ov_cv.notify_all();
+                        }
+                    } else {
+                        const u64 g = task.g;
+                        const double ts = now_s();
+                        EmitRangeResult res = emit_range_one(
+                            *lane[size_t(li)], &e, codes, ccodes, sa_stride, g, raw,
+                            cols + "/histogram", ranges[size_t(g)], carry_in[size_t(g)],
+                            full, workdir, full_carries[size_t(g)], codes.n, nullptr,
+                            &composer.ledger, ledger_mode);
+                        const double wall = now_s() - ts;
+                        res.frag.write(workdir + "/fragments/frag." + num(g));
+                        lane_emit_work[size_t(li)].add(res.slice);
+                        lane_emit_wall[size_t(li)] += wall;
+                        lane_emit_rows[size_t(li)] += res.rows;
+                        ++lane_emit_ranges[size_t(li)];
+                        std::fprintf(stderr,
+                            "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu "
+                            "group_bytes=%llu wall_s=%.6f end_s=%.6f overlap=1\n",
+                            (unsigned long long)g, (unsigned long long)res.rows,
+                            (unsigned long long)res.chi_bytes,
+                            (unsigned long long)res.tail_bytes,
+                            (unsigned long long)res.group_bytes, res.wall, now_s());
+                        {
+                            std::lock_guard<std::mutex> lk(ov_mu);
+                            emitted_v[size_t(g)] = 1;
+                            prod[size_t(g)] = 1;
+                            ++emitted_done;
+                            last_emit_end_rel = now_s() - t_stream0;
+                            ov_cv.notify_all();
+                        }
+                    }
+                }
+            } catch (...) {
+                std::lock_guard<std::mutex> lk(ov_mu);
+                lane_errs[size_t(li)] = std::current_exception();
+                failed.store(true, std::memory_order_relaxed);
+                ov_cv.notify_all();
+            }
+        };
+        {
+            std::vector<std::thread> pool;
+            pool.reserve(size_t(nlanes));
+            for (u64 t = 0; t < nlanes; ++t) pool.emplace_back(ov_worker, t);
+            for (auto& th : pool) th.join();
+        }
+        for (u64 t = 0; t < nlanes; ++t)
+            if (lane_errs[size_t(t)]) std::rethrow_exception(lane_errs[size_t(t)]);
+        check(failed.load(std::memory_order_relaxed) == false, "overlap worker failed");
+        SliceWork emit_work;
+        double scan_wall_sum = 0.0, emit_wall_sum = 0.0;
+        u64 scan_ranges_total = 0, emit_ranges_total = 0, emit_rows_total = 0;
+        for (u64 t = 0; t < nlanes; ++t) {
+            pass1_work.add(lane_scan_work[size_t(t)]);
+            emit_work.add(lane_emit_work[size_t(t)]);
+            scan_wall_sum += lane_scan_wall[size_t(t)];
+            emit_wall_sum += lane_emit_wall[size_t(t)];
+            scan_ranges_total += lane_scan_ranges[size_t(t)];
+            emit_ranges_total += lane_emit_ranges[size_t(t)];
+            emit_rows_total += lane_emit_rows[size_t(t)];
+        }
+        check(scan_ranges_total == K, "overlap scan range coverage");
+        check(emit_ranges_total == K, "overlap emit range coverage");
+        check(emit_rows_total == e.n, "overlap emit row coverage");
+        for (u64 g = 0; g < K; ++g) {
+            check(scan_done_v[size_t(g)] && composed_v[size_t(g)] && emitted_v[size_t(g)],
+                  "overlap range task completion");
+        }
+        const double stream_wall = now_s() - t_stream0;
+        const double proc_cpu = process_cpu_s() - proc_cpu0;
+        const double child_cpu = children_cpu_s() - child_cpu0;
+        const double total_cpu = proc_cpu + child_cpu;
+        const double avg_cores = stream_wall > 0.0 ? total_cpu / stream_wall : 0.0;
+        const double lane_occ = stream_wall > 0.0
+            ? (scan_wall_sum + emit_wall_sum) / (double(nlanes) * stream_wall) : 0.0;
+        const double overlap_s = (first_emit_start_rel >= 0.0 && last_scan_end_rel >= 0.0 &&
+                                  last_scan_end_rel > first_emit_start_rel)
+            ? last_scan_end_rel - first_emit_start_rel : 0.0;
+        oversize_count = K; retained_count = 0; replayed_count = 0; replay_rows = 0;
+        batches = 1; oversize_batches = 1;
+        oversize_scan_s = stream_wall;
+        compose_s = compose_total_s;
+        replay_s = 0.0; retained_scan_s = 0.0;
+        if (overlap_out) {
+            overlap_out->active = true;
+            overlap_out->ranges = K;
+            overlap_out->rows = emit_rows_total;
+            overlap_out->order_calls = emit_work.order_calls;
+            overlap_out->order_desc = emit_work.order_desc;
+            overlap_out->expand_rows = emit_work.expand_rows;
+            overlap_out->order_s = emit_work.order_s;
+            overlap_out->expand_s = emit_work.expand_s;
+            overlap_out->wall_s = stream_wall;
+        }
+        std::fprintf(stderr,
+            "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu rows=%llu "
+            "order_calls=%llu order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f\n",
+            (unsigned long long)K, (unsigned long long)nlanes,
+            (unsigned long long)scan_ranges_total, (unsigned long long)emit_ranges_total,
+            (unsigned long long)emit_rows_total, (unsigned long long)emit_work.order_calls,
+            (unsigned long long)emit_work.order_desc, (unsigned long long)emit_work.expand_rows,
+            emit_work.order_s, emit_work.expand_s);
+        std::fprintf(stderr,
+            "RANGE_FRAG_OVERLAP_PHASES schedule=%s stream_wall_s=%.6f scan_wall_sum=%.6f "
+            "emit_wall_sum=%.6f lane_occupancy=%.6f proc_cpu_s=%.6f child_cpu_s=%.6f "
+            "total_cpu_s=%.6f avg_cores=%.6f first_emit_start_s=%.6f "
+            "last_scan_end_s=%.6f last_emit_end_s=%.6f overlap_s=%.6f "
+            "emit_before_all_scans=%llu pending_peak=%llu ready_queue_peak=%llu "
+            "credit_hits=%llu scan_inflight_peak=%llu ready_credit=%llu scan_window=%llu\n",
+            wires_run_overlap::schedule_name(overlap_policy.schedule), stream_wall,
+            scan_wall_sum, emit_wall_sum, lane_occ, proc_cpu, child_cpu, total_cpu,
+            avg_cores, first_emit_start_rel, last_scan_end_rel, last_emit_end_rel,
+            overlap_s, (unsigned long long)emit_started_before_all_scans,
+            (unsigned long long)pending_peak, (unsigned long long)ready_peak,
+            (unsigned long long)credit_hits, (unsigned long long)scan_inflight_peak,
+            (unsigned long long)overlap_policy.ready_credit,
+            (unsigned long long)overlap_policy.scan_window);
+    } else
+#endif
 #ifdef ONE_EXPANSION_PROTOTYPE
     if (fused_multi) {
         const double t_multi = now_s();
@@ -8015,6 +8383,7 @@ static void frag_session(const std::string& raw, const std::string& cols,
     // session starts empty and replays every missing range through the
     // ordinary two-pass path.
     std::vector<bool> produced;
+    OverlapEmitSummary overlap_emit;
     double plan_stage_s = 0, wires_stage_s = 0, run_stage_s = 0;
     std::string cmd;
     while (std::getline(std::cin, cmd)) {
@@ -8037,8 +8406,10 @@ static void frag_session(const std::string& raw, const std::string& cols,
             std::filesystem::create_directories(workdir + "/wires");
             std::filesystem::create_directories(workdir + "/carries");
             const double tw0 = now_s();
+            overlap_emit = OverlapEmitSummary{};
             produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
-                cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path);
+                cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path,
+                &overlap_emit);
             wires_stage_s += now_s() - tw0;
             session_stage("wires");
         } else if (op == "run") {
@@ -8069,6 +8440,16 @@ static void frag_session(const std::string& raw, const std::string& cols,
             if (!todo.empty())
                 emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
                                         workdir, xsa_finish_path, xsa_path, todo);
+            else if (overlap_emit.active && overlap_emit.ranges == ids.size())
+                std::fprintf(stderr,
+                    "RANGE_FRAG_RUN ranges=%llu lanes=%llu rows=%llu order_calls=%llu "
+                    "order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f wall_s=%.6f\n",
+                    (unsigned long long)overlap_emit.ranges, (unsigned long long)lanes,
+                    (unsigned long long)overlap_emit.rows,
+                    (unsigned long long)overlap_emit.order_calls,
+                    (unsigned long long)overlap_emit.order_desc,
+                    (unsigned long long)overlap_emit.expand_rows,
+                    overlap_emit.order_s, overlap_emit.expand_s, overlap_emit.wall_s);
             else
                 std::fprintf(stderr, "RANGE_FRAG_RUN ranges=0 adopted_retained=%zu\n", ids.size());
             run_stage_s += now_s() - tr0;

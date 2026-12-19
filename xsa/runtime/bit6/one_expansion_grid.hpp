@@ -32,6 +32,7 @@
 #include <cstring>
 #include <ctime>
 #include <queue>
+#include <thread>
 #include <vector>
 
 namespace one_expansion {
@@ -202,6 +203,86 @@ inline Cert build_cert(const rawview::View& view, const rangesummary::CodeMap& c
         return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) ? 0.0
             : double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
     }() - start;
+    return cert;
+}
+
+// W49 occupancy fill for the serial Wires certificate: partition the head
+// rank scan across the same configured lanes and write disjoint per-head
+// entries.  Counters (ops/build_after_head), raw mapping and every code/mixed
+// byte are identical to build_cert; only wall time falls.
+inline Cert build_cert_parallel(const rawview::View& view,
+                                const rangesummary::CodeMap& codes, U m,
+                                U threads, double* wall_s_out) {
+    if (threads <= 1) {
+        Cert c = build_cert(view, codes, m);
+        if (wall_s_out) *wall_s_out = c.cpu;
+        return c;
+    }
+    Cert cert;
+    cert.code.assign(size_t(m + 2), 0);
+    cert.mixed.assign(size_t(m + 2), 0);
+    cert.raw[0] = 256;
+    for (unsigned b = 0; b < 256; ++b)
+        if (codes.hist[b]) cert.raw[codes.map[b]] = uint16_t(b);
+    const U chunk = m ? std::max<U>(1, (m + threads - 1) / threads) : 0;
+    std::vector<U> ops(size_t(threads), 0), heads(size_t(threads), 0);
+    const double start_proc = [] {
+        timespec t{};
+        return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) ? 0.0
+            : double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
+    }();
+    const double start_wall = [] {
+        timespec t{};
+        return clock_gettime(CLOCK_MONOTONIC, &t) ? 0.0
+            : double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
+    }();
+    std::vector<std::thread> pool;
+    pool.reserve(size_t(threads));
+    for (U t = 0; t < threads; ++t) {
+        pool.emplace_back([&, t] {
+            if (!m) return;
+            const U lo = 1 + t * chunk;
+            if (lo > m) return;
+            U hi = lo + chunk;
+            if (hi < lo || hi > m + 1) hi = m + 1;
+            for (U r = lo; r < hi; ++r) {
+                if (!view.is_head(r)) continue;
+                const U h = view.after_head(r);
+                ++heads[size_t(t)];
+                uint16_t first = 0;
+                bool mixed = false;
+                for (U z = r; z < h; ++z) {
+                    const uint16_t sym = uint16_t(codes.code(view.at_offset(z, 0, 0)));
+                    ++ops[size_t(t)];
+                    if (z == r) first = sym;
+                    else if (sym != first) { mixed = true; break; }
+                }
+                cert.code[size_t(r)] = uint8_t(first);
+                cert.mixed[size_t(r)] = mixed ? 1 : 0;
+            }
+        });
+    }
+    for (auto& th : pool) th.join();
+    U total_ops = 0, total_heads = 0;
+    for (U t = 0; t < threads; ++t) {
+        total_ops += ops[size_t(t)];
+        total_heads += heads[size_t(t)];
+    }
+    cert.ops = total_ops;
+    cert.build_after_head = total_heads;
+    cert.bytes = cert.code.size() + cert.mixed.size();
+    const double end_proc = [] {
+        timespec t{};
+        return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) ? 0.0
+            : double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
+    }();
+    const double end_wall = [] {
+        timespec t{};
+        return clock_gettime(CLOCK_MONOTONIC, &t) ? 0.0
+            : double(t.tv_sec) + double(t.tv_nsec) * 1e-9;
+    }();
+    cert.cpu = end_proc - start_proc;
+    if (wall_s_out) *wall_s_out = end_wall - start_wall;
     return cert;
 }
 
