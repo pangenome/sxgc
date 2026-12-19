@@ -1,0 +1,51 @@
+In file included from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/int_vector.hpp:27,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/sd_vector.hpp:26,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/slim_lce.hpp:5,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/xsa_finish.cpp:82,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/range_fragment.cpp:4:
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/io.hpp:123:30: warning: ‘template<class _Tp> struct std::is_pod’ is deprecated: use 'is_standard_layout && is_trivial' instead [-Wdeprecated-declarations]
+  123 | typename std::enable_if<std::is_pod<X>::value,uint64_t>::type
+      |                              ^~~~~~
+In file included from /usr/include/c++/13/bits/stl_pair.h:60,
+                 from /usr/include/c++/13/bits/stl_algobase.h:64,
+                 from /usr/include/c++/13/algorithm:60,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/sxi_format.hpp:3,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/xsa_finish.cpp:26:
+/usr/include/c++/13/type_traits:819:5: note: declared here
+  819 |     is_pod
+      |     ^~~~~~
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/io.hpp:151:30: warning: ‘template<class _Tp> struct std::is_pod’ is deprecated: use 'is_standard_layout && is_trivial' instead [-Wdeprecated-declarations]
+  151 | typename std::enable_if<std::is_pod<X>::value,void>::type
+      |                              ^~~~~~
+/usr/include/c++/13/type_traits:819:5: note: declared here
+  819 |     is_pod
+      |     ^~~~~~
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/int_vector.hpp:855:45: warning: ‘template<class _Category, class _Tp, class _Distance, class _Pointer, class _Reference> struct std::iterator’ is deprecated [-Wdeprecated-declarations]
+  855 | class int_vector_iterator_base: public std::iterator<std::random_access_iterator_tag, typename t_int_vector::value_type, typename t_int_vector::difference_type>
+      |                                             ^~~~~~~~
+In file included from /usr/include/c++/13/bits/stl_algobase.h:65:
+/usr/include/c++/13/bits/stl_iterator_base_types.h:127:34: note: declared here
+  127 |     struct _GLIBCXX17_DEPRECATED iterator
+      |                                  ^~~~~~~~
+In file included from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/int_vector_buffer.hpp:25,
+                 from /tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/int_vector.hpp:1599:
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/iterators.hpp:33:49: warning: ‘template<class _Category, class _Tp, class _Distance, class _Pointer, class _Reference> struct std::iterator’ is deprecated [-Wdeprecated-declarations]
+   33 | class random_access_const_iterator: public std::iterator<std::random_access_iterator_tag, typename t_rac::value_type, typename t_rac::difference_type>
+      |                                                 ^~~~~~~~
+/usr/include/c++/13/bits/stl_iterator_base_types.h:127:34: note: declared here
+  127 |     struct _GLIBCXX17_DEPRECATED iterator
+      |                                  ^~~~~~~~
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/deps/sdsl/include/sdsl/int_vector_buffer.hpp:489:37: warning: ‘template<class _Category, class _Tp, class _Distance, class _Pointer, class _Reference> struct std::iterator’ is deprecated [-Wdeprecated-declarations]
+  489 |         class iterator: public std::iterator<std::random_access_iterator_tag, value_type, difference_type, value_type*, reference>
+      |                                     ^~~~~~~~
+/usr/include/c++/13/bits/stl_iterator_base_types.h:127:34: note: declared here
+  127 |     struct _GLIBCXX17_DEPRECATED iterator
+      |                                  ^~~~~~~~
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/xsa_finish.cpp: In lambda function:
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/xsa_finish.cpp:8542:27: warning: explicit by-reference capture of ‘nb’ redundant with by-reference capture default
+ 8542 |                 [&, cnt, &nb, &gx, prevTailS, next, headRank, band, arrived, staged,
+      |                           ^~
+/tmp/w49-target-gated/release/build/xsa-2dfcfb6cbbc0de33/out/stages-147nbs4c/repo/pfp/../bit6/xsa_finish.cpp:8542:32: warning: explicit by-reference capture of ‘gx’ redundant with by-reference capture default
+ 8542 |                 [&, cnt, &nb, &gx, prevTailS, next, headRank, band, arrived, staged,
+      |                                ^~
+rc=0

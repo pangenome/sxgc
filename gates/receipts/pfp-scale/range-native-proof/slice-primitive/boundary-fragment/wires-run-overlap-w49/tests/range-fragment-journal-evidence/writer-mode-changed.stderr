@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/tmp/w49-rf-gate/range-fragment/range-plan.txt sha256=aae158ea40fcdf237dc13ed87ad8e11044ee87861b0e37f05d30c7317d792cd2
+RANGE_FRAG_ADOPT wires count=4
+xsa: error: range-fragment internal: range-fragment resume refused: group 3 writer_mode full != chi-only

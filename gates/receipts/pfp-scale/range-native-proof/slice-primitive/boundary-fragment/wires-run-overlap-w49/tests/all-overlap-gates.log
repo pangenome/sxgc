@@ -1,0 +1,6 @@
+WIRES_RUN_OVERLAP_GATE_PASS mode=retained_fallback pin=ee8d83b1d41a9cca size=91598584 groups=426 lanes=256 artifact_identical=1 artifact_files=3410 grid_exact=1 cert_exact=1 writers=426
+WIRES_RUN_OVERLAP_GATE_PASS mode=retained_fallback pin=5aa10baceb00b657 size=846903896 groups=394 lanes=256 artifact_identical=1 artifact_files=3154 grid_exact=1 cert_exact=1 writers=394
+WIRES_RUN_OVERLAP_GATE_PASS mode=stream pin=5aa10baceb00b657 size=846903896 groups=512 lanes=256 artifact_identical=1 artifact_files=4098 grid_exact=1 cert_exact=1 writers=512
+WIRES_RUN_OVERLAP_GATE_PASS mode=stream pin=5aa10baceb00b657 size=846903896 groups=16 lanes=16 artifact_identical=1 artifact_files=130 grid_exact=1 cert_exact=1 writers=16
+WIRES_RUN_OVERLAP_GATE_PASS mode=stream pin=ee8d83b1d41a9cca size=91598584 groups=4 lanes=4 artifact_identical=1 artifact_files=34 grid_exact=1 cert_exact=1 writers=4
+WIRES_RUN_OVERLAP_GATE_PASS mode=stream pin=ee8d83b1d41a9cca size=91598584 groups=4 lanes=2 artifact_identical=1 artifact_files=34 grid_exact=1 cert_exact=1 writers=4

@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/tmp/w49-rf-gate/range-fragment/range-plan.txt sha256=aae158ea40fcdf237dc13ed87ad8e11044ee87861b0e37f05d30c7317d792cd2
+RANGE_FRAG_ADOPT wires count=4
+RANGE_FRAG_ADOPT groups count=4 (validated)
+xsa: error: range-fragment internal: range-fragment resume refused: trailer /tmp/w49-rf-gate/range-fragment/trailer SHA-256 changed (journal 20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334, disk 78f95b926a8188da9ff67e4adc70d722a18441c7c3ba37039e96c9eea92202cf)

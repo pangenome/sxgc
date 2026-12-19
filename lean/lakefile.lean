@@ -82,3 +82,6 @@ lean_lib SuperbandRankCache
 
 -- Private W46 wide-lane credit invariants.
 lean_lib WideLaneAccounting
+
+-- W49 Wires|Run overlap queue/credit invariants.
+lean_lib WiresRunOverlap

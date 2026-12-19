@@ -1,0 +1,64 @@
+{
+  "w47": {
+    "wires_s": 4205.450186,
+    "run_s": 3461.098321,
+    "oversize_scan_s": 2622.288114,
+    "compose_s": 0.508333,
+    "save_s": 1.391476,
+    "lane_prepare_s": 0.056266,
+    "cert_cpu_s": 1567.331822,
+    "scan_wall_sum": 582662.789,
+    "emit_wall_sum": 786800.285,
+    "wires_order_s": 320602.960045,
+    "run_order_s": 311453.962844,
+    "run_expand_s": 465906.686209,
+    "lanes": 256,
+    "budget_s": 6606.0,
+    "wires_run_s": 7666.5485069999995,
+    "cert_serial_wall_est_s": 1581.205997,
+    "body_s": 6083.386435,
+    "task_lane_s": 1369463.074,
+    "ideal_body_s": 5349.4651328125
+  },
+  "measured": {
+    "cert_wall_speedup_100m_retained": 15.493119039905343,
+    "cert_wall_speedup_1g_retained": 22.136039968610103,
+    "cert_wall_speedup_1g_stream": 41.397222853706644,
+    "stream_body_delta_1g_lowgrant": 0.9152684945473551,
+    "stream_wires_run_delta_1g_lowgrant": 0.7624925870129048
+  },
+  "projection_100g": {
+    "conservative_no_body_gain": {
+      "cert_wall_s": 158.1,
+      "body_s": 6083.4,
+      "wires_run_s": 6243.5,
+      "ratio_vs_w47": 0.8144,
+      "ratio_vs_budget_5000_target": 1.2487,
+      "ratio_vs_one_day_budget": 0.9451
+    },
+    "measured_1g_body_ratio_cert10x": {
+      "cert_wall_s": 158.1,
+      "body_s": 5567.9,
+      "wires_run_s": 5728.0,
+      "ratio_vs_w47": 0.7471,
+      "ratio_vs_budget_5000_target": 1.1456,
+      "ratio_vs_one_day_budget": 0.8671
+    },
+    "ideal_occupancy_cert20x": {
+      "cert_wall_s": 79.1,
+      "body_s": 5349.5,
+      "wires_run_s": 5430.5,
+      "ratio_vs_w47": 0.7083,
+      "ratio_vs_budget_5000_target": 1.0861,
+      "ratio_vs_one_day_budget": 0.8221
+    },
+    "ideal_occupancy_cert_measured": {
+      "cert_wall_s": 38.2,
+      "body_s": 5349.5,
+      "wires_run_s": 5389.6,
+      "ratio_vs_w47": 0.703,
+      "ratio_vs_budget_5000_target": 1.0779,
+      "ratio_vs_one_day_budget": 0.8159
+    }
+  }
+}
