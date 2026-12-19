@@ -162,7 +162,9 @@ Exact 10 GB production range-native build (`production-10g/` receipt):
 
 51. **W45 full100GB width256 exact gate with bounded controls (merged `b3f7d5a4`).** Explicit `PFP_ROUTE_POOL=256`,`PFP_ROUTE_CONSTRUCTION_FRONTIER=4096`; exact pin `312958d1…`/69,146,841,904 B, external cmp0,512/512 contexts0,no spool,tail exact; wall3:58:30(14,310s)=0.9296×W37,avg98.43 cores,maxRSS352.5GiB,PSS352.8GiB; Wires+Run8,366s=1.2665×one-day,wall2.1662×; plan5afee243(20,030 bands,slots11.16M,target8.47M),frontier4096/peak1487,pool256,Route4,530s. Prerequisite before default; controls combined not isolated. Receipt `full-100g-wide256-controls/`.
 
-**Active overnight lanes:** W47 full100GB wide256 gate with W46 adaptive wide-lane accounting (five gates; no explicit frontier/pool controls). Next: W33+W35 1GB full pin/rank working-set compaction; Pile qualification/default activation after wide-lane result.
+52. **W47 full100GB width256 exact gate with adaptive accounting (merged `019ada55`).** Five gates including W46; no explicit frontier/pool controls; adaptive reserve6898/peak737,pool256,cache6; exact pin `312958d1…`/69,146,841,904 B,cmp0,512/512 contexts0,no spool,tail exact; plan `d2c1b61d` 10,171 bands/slots22.10M/target16.58M; wall3:22:25(12,145s)=0.7890×W37,0.8487×W45,avg112.65 cores,maxRSS445.8GiB,PSS445.8GiB (anon248.4/file213.4GiB); Route2,969s,Wires4,205.4s,Run3,461.1s(Wires+Run7,666.5s=1.1605×budget),assembly717.8s,fold305.3s,post-helper1,087s; work disk114.31GB; one row expansion,retained0/512. One-day1.8385×; default activation NO-GO. Receipt `full-100g-wide256-accounting/`.
+
+**Next:** W33+W35 1GB full superband pin/rank working-set compaction and carry-independent/distributed superband design; wide two-pass still needs major Route/Wires/Run work/overlap reduction to reach one-day; default activation remains NO-GO pending selected full gates/Pile qualification.
 
 ## Acceptance invariant
 
