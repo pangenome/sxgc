@@ -1,0 +1,48 @@
+{
+ "note": "W53 read-only evidence inputs; all paths are in this repository unless marked /mnt accepted arm",
+ "accepted_arm_measured": "inputs/w47-components.json (scripts/measure_w47_components.py; read-only stat/header reads of /mnt/nvme1n1/erikg/w47/100g-wide256)",
+ "receipts_read": {
+  "W47": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/full-100g-wide256-accounting/README.md",
+  "W45": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/full-100g-wide256-controls/README.md",
+  "W37": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/full-100g-combined/README.md",
+  "W33": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/lexical-superband-full/README.md",
+  "W39": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/superband-selection-rank-cache/README.md",
+  "W30": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/shape-radix-directory/README.md",
+  "W31": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-w27/README.md",
+  "W26": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/plan100g-1g-parity/README.md",
+  "W19": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/repair-ledger/README.md",
+  "Astra": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/astra-stocktake/04_pile_disk_occupancy.md",
+  "laws": [
+   "MACHINE_LAW.md",
+   "TAPE_VISION.md"
+  ]
+ },
+ "measured_100g": {
+  "raw": 100000000000,
+  "map_dir": 1470600831,
+  "columns": 218370548689,
+  "work_total": 114312836871,
+  "fragments": 66806580693,
+  "output": 69146841904
+ },
+ "host_free_snapshot": {
+  "note": "host snapshot taken during W53 (read-only); decimal bytes; /dev/nvme1n1 and /dev/nvme2n1",
+  "loadavg": "56.43 83.04 43.10 9/7077 4050509",
+  "nvme1n1": {
+   "path": "/mnt/nvme1n1",
+   "size_bytes": 15360854417408,
+   "available_bytes": 7646282342400,
+   "free_bytes": 7646282342400,
+   "used_bytes": 7714572075008,
+   "frsize": 4096
+  },
+  "nvme2n1": {
+   "path": "/mnt/nvme2n1",
+   "size_bytes": 15360854417408,
+   "available_bytes": 5255815462912,
+   "free_bytes": 5255815462912,
+   "used_bytes": 10105038954496,
+   "frsize": 4096
+  }
+ }
+}

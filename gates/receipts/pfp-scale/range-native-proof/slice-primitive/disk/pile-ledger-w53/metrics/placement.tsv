@@ -1,0 +1,7 @@
+scenario	scale	nvme2_peak_bytes	nvme2_used_of_free	nvme2_free_after	nvme1_peak_bytes	nvme1_route_bytes	nvme1_end_bytes	nvme1_used_of_free	nvme1_free_after	total_peak_bytes	fits_15pct	note
+baseline_w47_as_run	100g	394204843197	0.0750	4861610619715	183459678775	163036199488	183459678775	0.0240	7462822663625	557241042685	True	W47 placement: inputs+View on nvme2, posting/work/output on nvme1
+baseline_w47_as_run	pile	5371144135329	1.0219	-115328672417	2399487484665	2188704188400	2399487484665	0.3138	5246794857735	7559848323728	False	W47 placement extrapolated: nvme2 inputs+View exceeds measured free space
+baseline_w47_resplit	100g	319841149520	0.0609	4935974313392	237399893165	237399893165	183459678775	0.0310	7408882449235	557241042685	True	move View scratch to nvme1 with postings; route and end phases do not overlap
+baseline_w47_resplit	pile	4188144135329	0.7969	1067671327583	3371704188400	3371704188400	2399487484665	0.4410	4274578154000	7559848323728	True	inputs on nvme2; View+posting+route metadata and work/output on nvme1
+target_single_path	100g	319841149520	0.0609	4935974313392	110155388622	0	110155388622	0.0144	7536126953778	429996538142	True	no global View/postings; all band/assembly scratch and output on nvme1
+target_single_path	pile	4188144135329	0.7969	1067671327583	1408754418633	0	1408754418633	0.1842	6237527923767	5596898553962	True	inputs on nvme2; bounded band windows/staging/output on nvme1

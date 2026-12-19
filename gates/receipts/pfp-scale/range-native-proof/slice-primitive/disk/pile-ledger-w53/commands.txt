@@ -1,0 +1,6 @@
+# W53 read-only measurement and accounting (run from receipt root; no heavy runs)
+python3 scripts/measure_w47_components.py --out inputs/w47-components.json
+python3 scripts/pile_ledger.py
+python3 scripts/test_pile_ledger.py
+# Optional read-only unit run of the accounting model only:
+# python3 -m unittest -v scripts/test_pile_ledger.py

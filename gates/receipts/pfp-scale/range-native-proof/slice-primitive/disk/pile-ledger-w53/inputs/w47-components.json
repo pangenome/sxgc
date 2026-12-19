@@ -1,0 +1,157 @@
+{
+ "arm": "/mnt/nvme1n1/erikg/w47/100g-wide256",
+ "container": {
+  "container_version": 10,
+  "directory_bytes": 400,
+  "file_bytes": 69146841904,
+  "header_bytes": 64,
+  "k": 1,
+  "member_count": 10,
+  "members": [
+   {
+    "bytes": 29738280736,
+    "codec": 116,
+    "count": 31381597694,
+    "crc": 2759745156,
+    "id": 1,
+    "offset": 64
+   },
+   {
+    "bytes": 12,
+    "codec": 4,
+    "count": 0,
+    "crc": 822617187,
+    "id": 4,
+    "offset": 41932783032
+   },
+   {
+    "bytes": 12194502226,
+    "codec": 105,
+    "count": 24185339204,
+    "crc": 3300957768,
+    "id": 5,
+    "offset": 29738280800
+   },
+   {
+    "bytes": 256,
+    "codec": 7,
+    "count": 256,
+    "crc": 1157560345,
+    "id": 7,
+    "offset": 41932783048
+   },
+   {
+    "bytes": 0,
+    "codec": 110,
+    "count": 31381597694,
+    "crc": 0,
+    "id": 10,
+    "offset": 41932783304
+   },
+   {
+    "bytes": 3922699728,
+    "codec": 111,
+    "count": 490337464,
+    "crc": 2606471704,
+    "id": 11,
+    "offset": 41932783304
+   },
+   {
+    "bytes": 248999568,
+    "codec": 112,
+    "count": 30646092,
+    "crc": 683317999,
+    "id": 12,
+    "offset": 45855483032
+   },
+   {
+    "bytes": 20736537752,
+    "codec": 115,
+    "count": 862898581,
+    "crc": 2930011628,
+    "id": 13,
+    "offset": 46104482600
+   },
+   {
+    "bytes": 36165080,
+    "codec": 15,
+    "count": 16119767,
+    "crc": 3908939645,
+    "id": 15,
+    "offset": 69110676424
+   },
+   {
+    "bytes": 2269656072,
+    "codec": 20,
+    "count": 100000000000,
+    "crc": 4039172712,
+    "id": 20,
+    "offset": 66841020352
+   }
+  ],
+  "n": 100000000001,
+  "path": "/mnt/nvme1n1/erikg/w47/100g-wide256/out/index",
+  "r": 31381597694,
+  "trailing_bytes": 474
+ },
+ "fragments": {
+  "block_heads": 21258325730,
+  "block_lengths": 7882374115,
+  "block_records": 1716209712,
+  "counts": {
+   "blocks": 30646602,
+   "fragments": 512,
+   "m11": 490337464,
+   "m12": 30646092,
+   "m13": 862898581
+  },
+  "fragment_headers": 1179648,
+  "fragments": 66806580693,
+  "m11_records": 7845399424,
+  "m12_records": 490337472,
+  "m13_records": 27612754592
+ },
+ "inputs": {
+  "columns_dir": 218370548689,
+  "columns_files": {
+   "histogram": 2048,
+   "inverse": 25450675904,
+   "parse.u64": 25450675904,
+   "phrases.ref": 49501774200,
+   "vocab": 117967420633
+  },
+  "map_dir": 1470600831,
+  "map_files": {
+   "MANIFEST.json": 20850,
+   "meta.bin": 548073068,
+   "names.bin": 578428935,
+   "seps.bin": 66494092,
+   "titles.bin": 277583886
+  },
+  "raw": 100000000000
+ },
+ "work": {
+  "carries": {
+   "compact": 4268032,
+   "full": 744596256
+  },
+  "full": {
+   "chi": 38403890676,
+   "chi_carry": 744596256,
+   "logs": 562283,
+   "tail": 4253784272,
+   "writer_carry": 747437440
+  },
+  "parts": {
+   "carries": 748864288,
+   "fragments": 66806580693,
+   "full": 44150270927,
+   "logs": 767614,
+   "root_files": 987053,
+   "state": 0,
+   "trailer": 2305821176,
+   "wires": 299545120
+  },
+  "total": 114312836871
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "note": "host snapshot taken during W53 (read-only); decimal bytes; /dev/nvme1n1 and /dev/nvme2n1",
+ "loadavg": "56.43 83.04 43.10 9/7077 4050509",
+ "nvme1n1": {
+  "path": "/mnt/nvme1n1",
+  "size_bytes": 15360854417408,
+  "available_bytes": 7646282342400,
+  "free_bytes": 7646282342400,
+  "used_bytes": 7714572075008,
+  "frsize": 4096
+ },
+ "nvme2n1": {
+  "path": "/mnt/nvme2n1",
+  "size_bytes": 15360854417408,
+  "available_bytes": 5255815462912,
+  "free_bytes": 5255815462912,
+  "used_bytes": 10105038954496,
+  "frsize": 4096
+ }
+}

@@ -1,0 +1,28 @@
+W53_PILE_LEDGER_PASS checks=19
+baseline_100g work+output=183.459679 GB m5_def=638.641075 GB (6.3864x) full_union=740.700721 GB (7.4070x) lifetime_peak=557.241043 GB (5.5724x)
+baseline_pile m5_def=8.624487 TB (6.5941x) full_union=9.959336 TB (7.6147x) lifetime_peak=7.559848 TB (5.7801x)
+target_100g union=471.710920 GB (4.7171x) m5_def=370.240320 GB (3.7024x) lifetime_peak=429.996538 GB (4.3000x)
+target_pile union=6.056639 TB (4.6308x) m5_def=4.729495 TB (3.6161x) lifetime_peak=5.596899 TB (4.2793x)
+net_saved_100g=268.989801 GB net_saved_pile=3.902697 TB
+band_geometry rows=40000000 bands_100g=2501 bands_pile=32698 active=64 local_meta_per_band=2.120084 GB active_meta=135.685408 GB
+CHECK work_parts_sum ok=1 parts=114312836871 total=114312836871
+CHECK fragment_subcomponents_sum ok=1 sum=66806580693 fragments=66806580693
+CHECK member_sum_plus_trailing ok=1 members+trailing=69146841904 file=69146841904
+CHECK work_total_matches_w47_receipt ok=1 work_total=114312836871
+CHECK m1_payload_dir_reconciles ok=1 m1=29738280736 count=31381597694
+CHECK m5_matches_union ok=1 m5=12194502226 count=24185339204
+CHECK baseline100_work_matches ok=1 fragment rows sum
+CHECK w47_m5_definition_100g ok=1 W47 M5-def=638641074869 (638.641 GB, 6.386x)
+CHECK w37_m5_definition_100g_reconciles ok=1 W37 posting 166,727,913,296 + W37 work 114,314,409,468 -> 642.923 GB
+CHECK target_peak_le_union ok=1 target peak 429.997/5596.899 <= union 471.711/6056.639
+CHECK baseline_peak_le_union ok=1 baseline peak 557.241/7559.848 <= union 740.701/9959.336
+CHECK baseline_within_hard_bound ok=1 baseline full union 7.407x/7.615x <= 8x
+CHECK target_within_target_band ok=1 target full union 4.717x/4.631x in 4.6..5.4x
+CHECK target_below_baseline ok=1 target union 471.711 GB/6.057 TB < baseline 740.701 GB/9.959 TB
+CHECK full_dir_variant_within_hard_bound ok=1 variant ratios 5.317x/5.231x
+CHECK target_fits_placement ok=1 target placement reserves: target_single_path/100g nvme1=98.6% nvme2=93.9%, target_single_path/pile nvme1=81.6% nvme2=20.3%
+CHECK baseline_resplit_fits_placement ok=1 resplit baseline placement reserves: baseline_w47_resplit/100g nvme1=96.9% nvme2=93.9%, baseline_w47_resplit/pile nvme1=55.9% nvme2=20.3%
+CHECK baseline_as_run_pile_does_not_fit ok=1 W47 as-run placement on nvme2 at Pile = 102.2% of free
+CHECK reconciliation_identity ok=1 reconciliation 100g=-268989800974 pile=-3902697096679 vs leftover 100g=-268989800974 pile=-3902697096677
+VARIANT full_w30_directory_plus_build_temp 100g=5.3166x pile=5.2306x W30 measured full XSRDIR01 + 0.4008 B/input build temp; still inside 4.6..5.4x
+VARIANT no_per_band_rank_cache 100g=4.6796x pile=4.6279x delete the rank-cache window; recompute rank maps per band (W35 wall cost)
