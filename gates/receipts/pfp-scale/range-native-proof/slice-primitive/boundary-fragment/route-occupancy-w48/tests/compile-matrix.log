@@ -1,0 +1,6 @@
++ g++ -std=c++20 -O2 -fopenmp <no gate> -I xsa/runtime finite_route64.hpp
+default-compile-ok low=1
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -I xsa/runtime finite_route64.hpp
+default-compile-ok low=1
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PARALLEL_ROUTE_REFINE -I xsa/runtime finite_route64.hpp
+default-compile-ok low=1

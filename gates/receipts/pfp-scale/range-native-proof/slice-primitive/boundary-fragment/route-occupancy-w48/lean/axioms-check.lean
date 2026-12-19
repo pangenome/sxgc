@@ -1,0 +1,4 @@
+import WideLaneAccounting
+#print axioms WideLaneAccounting.staging_batch_within_arrays
+#print axioms WideLaneAccounting.staging_single_direct_fits
+#print axioms WideLaneAccounting.staging_words_sum
