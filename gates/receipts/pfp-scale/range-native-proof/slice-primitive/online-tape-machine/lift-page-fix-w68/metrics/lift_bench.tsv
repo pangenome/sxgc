@@ -1,0 +1,5 @@
+scale	arm	workers	slab_pages	slab_pages_needed	slab_complete	total_s	expand_s	sort_s	rchar_gb	wchar_gb	syscr	syscw	slab_evictions	slab_reloads	maxrss_kib	note
+1g	old_w60	4	31040	62079	0	95.828	90.952	2.856	22.953396162	22.809915055	11017916	11385319			1034240	dev/shm matched pair; /usr/bin/time elapsed 102.17 s; PFP_LIFT_TIME total 95.828 s
+1g	fixed	4	62079	62079	1	10.111	5.159	2.713	0.650550586	0.634205669	127811	557294	0	0	1161216	dev/shm matched pair; /usr/bin/time elapsed 10.79 s; PFP_LIFT_TIME total 10.111 s
+1g	fixed	32	62079	62079	1	8.514	5.113	1.118	0.650550586	0.634206235	127842	557410	0	0		PFP_LIFT_TIME total 8.514 s
+100m	fixed	4	6193	6193	1	0.55	0.161	0.193	0.064911726	0.06327773	12776	55634	0	0		PFP_LIFT_TIME total 0.550 s; inverse c39cba9b exact

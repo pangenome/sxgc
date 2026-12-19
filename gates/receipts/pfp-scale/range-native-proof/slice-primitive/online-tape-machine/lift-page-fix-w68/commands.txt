@@ -1,0 +1,68 @@
+# W68 commands (base 0f7ce42a, isolated worktree).
+# Host load is recorded in the logs/ and metrics/summary.json.
+
+# Release binary + embedded stage bundle (pfp_lift sha 95034b2b..., bundle MANIFEST 83c49473...)
+CARGO_TARGET_DIR=/tmp/w68-target BUILD_JOBS=4 CARGO_BUILD_JOBS=8 \
+  cargo build --release --offline --locked -j 8 --manifest-path xsa/Cargo.toml
+B=/tmp/w68-target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-bobjxu0c/bundle
+X=/tmp/w68-target/release/xsa
+
+# Qualification tests (all pass)
+python3 -B xsa/tests/pfp_lift.py "$B"
+python3 -B xsa/tests/pfp_parse.py "$B/pfp_parse" "$B/stream_rank"
+python3 -B xsa/tests/pfp_hash_split.py "$B/pfp_parse"
+python3 -B xsa/tests/pfp_vocab_buckets.py "$B/pfp_parse"
+python3 -B xsa/tests/pfp_rows.py "$B"
+python3 -B xsa/tests/pfp_row_funnel.py "$B"
+python3 -B xsa/tests/raw_rank_view64_scatter.py
+python3 -B xsa/tests/pfp_direct_summary_seam.py "$B"
+python3 -B xsa/tests/build_pfp.py "$X"
+python3 -B xsa/tests/build_pfp_resume.py "$X"
+python3 -B xsa/tests/default_fast_stack_guard.py
+python3 -B xsa/runtime/rolling/raw_rank_view64_test.py "$B/pfp_rows"
+
+# 1 GB matched direct-lift bench (columns from W64 prep1g-base24, exact pins;
+# lower parse.u64 6d4b3e6e..., inverse 3fef67bd...). /dev/shm scratch, memory 8GiB, cap 1528830863.
+D=/dev/shm/w68-1g   # columns/parse.u64 + child/{parse.u64,typemeta,census,inverse}
+"$B/stream_rank" inverse "$D/child/parse.u64" "$D/child/inverse" 4 8589934592
+# old W60 lift.cpp binary (sha e198b6db...)
+python3 /tmp/w68-sample.py /tmp/w68-base-pfp_lift "$D/parse.u64" "$D/child" /dev/shm/w68-old-w4-inv 4 8589934592 1528830863
+# fixed stage, w4 and w32
+python3 /tmp/w68-sample.py "$B/pfp_lift" "$D/parse.u64" "$D/child" /dev/shm/w68-new-w4-inv 4 8589934592 1528830863
+python3 /tmp/w68-sample.py "$B/pfp_lift" "$D/parse.u64" "$D/child" /dev/shm/w68-new-w32-inv 32 8589934592 1528830863
+sha256sum /dev/shm/w68-old-w4-inv /dev/shm/w68-new-w4-inv /dev/shm/w68-new-w32-inv  # all 3fef67bd...
+
+# 100 MB direct-lift equivalence (base100 columns; parse 3df1eb19..., inverse c39cba9b...)
+SRC=/mnt/nvme2n1/erikg/w64/base100/scratch/.xsa-pfp-09e4e778c8b3b753/columns
+D=/dev/shm/w68-100; cp "$SRC/parse.u64" "$D/parse.u64"
+"$B/pfp_parse" ids "$D/parse.u64" "$D/child" 4 2147483648 2147483648
+"$B/stream_rank" inverse "$D/child/parse.u64" "$D/child/inverse" 4 2147483648
+python3 /tmp/w68-sample.py "$B/pfp_lift" "$D/parse.u64" "$D/child" /dev/shm/w68-100-inv 4 8589934592 268435456
+cmp /dev/shm/w68-100-inv "$SRC/inverse"   # exact; sha c39cba9b...
+
+# Exact full 100 MB default pin (fresh scratch; load 7.33 -> 9.94)
+W=/mnt/nvme2n1/erikg/w68/full100; mkdir -p "$W/scratch"
+/usr/bin/time -v -o "$W/time.txt" "$X" build --pfp \
+  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  -T "$W/scratch" -o "$W/index" -v >"$W/stdout.log" 2>"$W/stderr.log"
+# -> BUILD_DONE ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c (91598584 B)
+
+# Exact full 1 GB default pin (fresh scratch; load 9.54 -> 39.04)
+W=/mnt/nvme2n1/erikg/w68/full1g; mkdir -p "$W/scratch"
+/usr/bin/time -v -o "$W/time.txt" "$X" build --pfp \
+  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+  -T "$W/scratch" -o "$W/index" -v >"$W/stdout.log" 2>"$W/stderr.log"
+# -> BUILD_DONE 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b (846903896 B)
+
+# 100 MB full build that executes recursive compact lift (forced descent -m 128M -j 4)
+W=/mnt/nvme2n1/erikg/w68/lift100; mkdir -p "$W/scratch"
+/usr/bin/time -v -o "$W/time.txt" "$X" build --pfp \
+  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw \
+  --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  -T "$W/scratch" -o "$W/index" -m 128M -j 4 -v >"$W/stdout.log" 2>"$W/stderr.log"
+# -> BUILD_DONE ee8d83b1...; PFP_LIFT lower slab_pages=6193 needed=6193 complete=1 evictions=0 reloads=0
+
+# /tmp/w68-sample.py is a 2 ms /proc/<pid>/io sampler around the single pfp_lift child.
+# It is a measurement harness, not a product builder or gate.

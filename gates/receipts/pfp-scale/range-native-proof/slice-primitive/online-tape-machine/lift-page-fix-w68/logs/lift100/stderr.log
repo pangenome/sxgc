@@ -1,0 +1,63 @@
+XSA_IDENTITY version=0.1.0 git=0f7ce42a43b51778d3f0da30c30c8c9c394ca60e-dirty source_sha256=49a7e1afa50b2b454648ab79f0e4e5dbd2f4ed8154bcd6ff079efca5c00456bf bundle=83c49473d5cb4ab8af0bcae028b00bc3f84e2e1cb64316a5cf9555fefff1601f features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present
+BUILD_ROUTE name=range-fragment reason=default
+PFP_SCRATCH free=5201735155712 used=0 projected=200001006 path=/mnt/nvme2n1/erikg/w68/lift100/scratch/.xsa-pfp-09e4e778c8b3b753
+PFP_GRANT stage=parse bytes=134217728 source=-m discovered=0
+PFP_GATHER pages_touched=24395 page_faults_maj=490 text_accesses=24395 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=66631536 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99918583 bytes_read_at_start=0 bytes_read_at_end=12288 bytes_written=199094272 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=99080 max_residual=3367 external_merge_passes=0 scan_s=0.138759 root_s=0.055138 radix_s=0.057602 gather_s=0.071981 name_s=0.063669 scratch_peak=177551848 scratch_final=46882160 scratch_over=0 workers=4
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=1.533287 pipeline_elapsed_s=0.422806 cores=3.626 peak_rss_kib=268292
+build --pfp: parse 0.423s
+PFP_GRANT stage=rank bytes=134217728 source=-m discovered=0
+PFP_GATHER pages_touched=1000 page_faults_maj=12 text_accesses=1000 corpus_sweeps=3 tied_keys=965 tied_occurrences=2473 tail_bytes=700992 tail_budget=66631536 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=2473 gathered_bytes=4096000 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=6537216 corpus_bytes=25364248 amplification=0.000
+PFP_ID_PARSE symbols=3170531 count_passes=1 trigger_scans=1 occurrences=101950 words=101505 owned_offsets=3162140 naming=msd_radix record_bytes=4078000 target_records=3186 max_residual=29 external_merge_passes=0 scan_s=0.009123 root_s=0.002006 radix_s=0.001684 gather_s=0.002428 name_s=0.001858 scratch_peak=5709304 scratch_final=1627808 scratch_over=0 workers=4
+build --pfp: parse P1 0.063s
+PFP_CENSUS level=1 lower=3170531 upper=101950 words=101505 owned=3162140 direct_bytes=139404152 lift_scratch=64904300 free=153300908 descend=1
+PFP_GATHER pages_touched=5 page_faults_maj=8 text_accesses=5 corpus_sweeps=3 tied_keys=7 tied_occurrences=14 tail_bytes=3184 tail_budget=66631536 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=14 gathered_bytes=20480 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=229376 corpus_bytes=815600 amplification=0.000
+PFP_ID_PARSE symbols=101950 count_passes=1 trigger_scans=1 occurrences=3327 words=3327 owned_offsets=101950 naming=msd_radix record_bytes=133080 target_records=104 max_residual=2 external_merge_passes=0 scan_s=0.000792 root_s=0.000326 radix_s=0.000112 gather_s=0.000105 name_s=0.000498 scratch_peak=186416 scratch_final=46746 scratch_over=0 workers=4
+build --pfp: parse P2 0.007s
+PFP_CENSUS level=2 lower=101950 upper=3327 words=3327 owned=101950 direct_bytes=16660912 lift_scratch=2072566 free=152080900 descend=0
+PFP_LEAF level=2 symbols=101950 alphabet=101505 array_bound=16660912
+HEAD rows=101950 tiles=128 distinct=101505 max_group=18 unresolved=782 radix_passes=3 keys_above_u32=0 requested=4 team=4
+REFINE depth=2 unresolved=491 max_group=15
+REFINE depth=4 unresolved=294 max_group=9
+REFINE depth=8 unresolved=168 max_group=2
+REFINE depth=16 unresolved=76 max_group=2
+REFINE depth=32 unresolved=12 max_group=2
+REFINE depth=64 unresolved=0 max_group=0
+build --pfp: rank P2 0.009s
+XSA_SHAPE site=lift choice=resident footprint=25364248 grant=134217728 reason=footprint_fits_grant margin=94015488 sequential_footprint=21365740 inverse_bytes=12682188 sink_arrays=8683552
+PFP_LIFT_LANES wave=1 requested=4 lanes=4 units=390948,392537,390767,395007 slots=3162140 ranges=4 wave_units=1569259 nonempty_lanes=4 lane_wall_max=0.086 lane_wall_mean=0.063 sort_wall=0.143 expand_wall=0.083
+PFP_LIFT_LANES wave=2 requested=4 lanes=4 units=394345,391783,390904,394692 slots=3162140 ranges=4 wave_units=1571724 nonempty_lanes=4 lane_wall_max=0.058 lane_wall_mean=0.051 sort_wall=0.058 expand_wall=0.075
+PFP_LIFT_LANES wave=3 requested=4 lanes=4 units=5289,5289,5289,5290 slots=3162140 ranges=1 wave_units=21157 nonempty_lanes=4 lane_wall_max=0.001 lane_wall_mean=0.001 sort_wall=0.001 expand_wall=0.001
+PFP_LIFT_TIME view=0.008 count=0.053 plan=0.000 route=0.162 sort=0.203 expand=0.159 finish=0.031 total=0.616 waves=3 team_sum=12 ranges=9 slots=3162140 extent=3162140 workers=4
+PFP_LIFT lower=3170531 upper=101950 words=101505 ranges=9 slots=3162140 counted=3162140 routed=3162140 ordered=3162140 shared_groups=3358 ranks=3170531 posting_bytes=50594240 array_bound=119302148 lower_resident_bytes=12682188 slab_pages=6193 slab_pages_needed=6193 slab_complete=1 slab_evictions=0 slab_reloads=0
+build --pfp: lift P2->P1 0.639s
+PFP_GRANT stage=vocab bytes=134217728 source=-m discovered=0
+PFP_GRANT stage=vocab bytes=134217728 source=-m discovered=0
+XSA_SHAPE site=vocab choice=resident footprint=159981788 grant=134217728 reason=sequential_footprint_exceeds_resident margin=8388608 sequential_footprint=224528924 request_bytes=64547208 tagged_payload_min=159981716
+PFP_VOCAB_GATHER k=2689467 bytes=138465988 pages=24437 source_bytes=100090615 workers=4
+PFP_CHILD_USAGE stage=pfp_parse cpu_s=2.822931 pipeline_elapsed_s=0.829700 cores=3.402 peak_rss_kib=264296
+build --pfp: vocab 0.830s
+PFP_VOCAB k=2689467 bytes=138465988 sha=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+PFP_GRANT stage=emit bytes=134217728 source=-m discovered=0
+RANGE_FRAG_PLAN path=/mnt/nvme2n1/erikg/w68/lift100/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment/range-plan.txt sha256=48254af7286ab1d2c17ef0671de13b05bc036b7ae6abd23244f2ea4dc511a1e0
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=66.751476 helper_exit_s=66.903541 helper_exit_wait_s=0.047145
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=2.443346 hash_wall_s=0.087054
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=66.751476 helper_exit_s=66.903541 helper_exit_wait_s=0.047145 group_hash_wall_s=0.017532 group_commit_wall_s=0.000854 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=1 group_hash_files=64 group_hash_bytes=124091162 journal_writes=6 journal_bytes=84669 journal_json_writes=5 journal_json_bytes=65198 group_log_writes=1 group_log_bytes=19471 fold_wall_s=0.835466 assemble_wall_s=2.443346 hash_wall_s=0.087054 post_helper_tail_s=3.396998 total_wall_s=70.300540
+BUILD_DONE container=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c path=/mnt/nvme2n1/erikg/w68/lift100/index
+build --pfp: /mnt/nvme2n1/erikg/w68/lift100/index (91598584 bytes); raw-to-prepared 2.320s

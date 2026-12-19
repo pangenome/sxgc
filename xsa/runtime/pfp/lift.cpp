@@ -178,9 +178,14 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     // the array dial, not an OS cache or OpenMP stack limit.
     U base=(64<<10)+workers*(16<<10)+ncells*(sizeof(Cell)+sizeof(Range)+sizeof(Batch))
           +(c.k+1)*sizeof(Word)+c.m*sizeof(Aligned);
-    fits(base,memory,"upper navigation + controls"); U room=memory-base, pages=ceildiv(c.n*U(lw),PAGE);
-    U cp=std::min(pages,std::max<U>(1,room/(3*workers*sizeof(Page))));
-    U ip=std::min(pages,std::max<U>(1,room/(3*sizeof(IdPage))));
+    fits(base,memory,"upper navigation + controls"); U room=memory-base;
+    // Cache pages hold the packed lower tape (lw bytes per symbol); Scatter
+    // IdPages hold one U target per ordinal (PAGE/8 targets per page).
+    // Compact tapes need a larger destination slab than their byte extent.
+    U lower_pages=ceildiv(c.n*U(lw),PAGE);
+    U id_pages=ceildiv(c.n,U(PAGE/8));
+    U cp=std::min(lower_pages,std::max<U>(1,room/(3*workers*sizeof(Page))));
+    U ip=std::min(id_pages,std::max<U>(1,room/(3*sizeof(IdPage))));
     // Spend the private read caches' combined grant on a single immutable P
     // when it fits. All lanes then read IDs directly, including during expand.
     U read_budget=workers*cp*sizeof(Page);
@@ -189,6 +194,20 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     U fixed=base+(resident_bytes?resident_bytes:read_budget)+ip*sizeof(IdPage);
     fits(fixed+sizeof(Item),memory,"page caches + one slot");
     U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
+    std::optional<Scatter> scatter;
+    std::optional<LiftBuckets> buckets;
+    // The resident Scatter slab needs one U per ordinal (8L bytes of payload)
+    // regardless of the packed inverse width. Price that whole slab against
+    // the room-third allowance BEFORE the id_pages cap, so a small, complete
+    // slab is not misclassified as out of core. An incomplete slab would
+    // evict and reload pages on every collision; use buckets when the whole
+    // slab does not fit, and refuse a forced resident that cannot complete.
+    U slab_bytes=8*c.n;
+    U margin=memory-(shape_residency::usable(room/3)/sizeof(IdPage))*PAGE;
+    auto shape=shape_residency::choose(slab_bytes,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
+    auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage),inv_w);
+    if (shape.buckets) check(sink.batch,"insufficient destination bucket budget");
+    else check(ip==id_pages,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
     View view(c,refs,q,inv); t_view=clock.lap();
     std::unique_ptr<uint8_t[]> tape;
     if (resident_bytes) {
@@ -220,24 +239,14 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     }
     t_route=clock.lap();
     check(routed==extent && post.size()==wire,"ID posting extent");
+    shape_residency::journal("lift",shape,slab_bytes,memory,margin,inv_bytes+sink.bytes(),
+        "inverse_bytes="+std::to_string(inv_bytes)+" sink_arrays="+std::to_string(sink.bytes()));
     File inverse(dest,true); inverse.resize(xsacol::HEADER+8*c.n);
     {
         uint8_t ih[xsacol::HEADER];xsacol::inv_header(ih,c.n,inv_w);
         check(xsacol::pwrite_all(inverse.fd,0,ih,xsacol::HEADER),"write inverse header");
     }
-    std::optional<Scatter> scatter;
-    std::optional<LiftBuckets> buckets;
-    // ip is capped at the inverse size. Apply headroom BEFORE that cap,
-    // so a small, complete slab is not misclassified as out of core.
-    U margin=memory-(shape_residency::usable(room/3)/sizeof(IdPage))*PAGE;
-    auto shape=shape_residency::choose(inv_bytes,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
-    auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage));
-    shape_residency::journal("lift",shape,inv_bytes,memory,margin,inv_bytes+sink.bytes(),
-        "inverse_bytes="+std::to_string(inv_bytes)+" sink_arrays="+std::to_string(sink.bytes()));
-    if (shape.buckets) {
-        check(sink.batch,"insufficient destination bucket budget");
-        buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
-    }
+    if (shape.buckets) buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
     else scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::vector<IdPage>(ip));
     U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0;
@@ -327,8 +336,12 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         t_view+t_count+t_plan+t_route+t_sort+t_expand+t_finish,waves,team_seen,ranges.size(),slots,extent,workers);
     std::fprintf(stderr,"PFP_LIFT lower=%" PRIu64 " upper=%" PRIu64 " words=%" PRIu64 " ranges=%zu slots=%" PRIu64
         " counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64 " shared_groups=%" PRIu64 " ranks=%" PRIu64
-        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " lower_resident_bytes=%" PRIu64 "\n",
-        c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes);
+        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " lower_resident_bytes=%" PRIu64
+        " slab_pages=%" PRIu64 " slab_pages_needed=%" PRIu64 " slab_complete=%u"
+        " slab_evictions=%" PRIu64 " slab_reloads=%" PRIu64 "\n",
+        c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes,
+        scatter?U(scatter->pages.size()):U(0),id_pages,unsigned(scatter&&scatter->complete),
+        scatter?scatter->evictions:U(0),scatter?scatter->reloads:U(0));
 }
 }
 }

@@ -39,6 +39,7 @@ struct Cache {
 struct IdPage { U key=UINT64_MAX; std::array<U,PAGE/8> ids; };
 struct Scatter {
     const File& f; U m; unsigned w; U header; bool complete; std::vector<IdPage> pages;
+    U evictions=0, reloads=0; // diagnostics: replaced pages during set, old-page reads
     Scatter(const File& file,U count,unsigned width,U hdr,std::vector<IdPage> slab)
         :f(file),m(count),w(width),header(hdr),
          complete(slab.size()>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)) {}
@@ -54,9 +55,12 @@ struct Scatter {
     // there is no reload at all (no eviction, no read of an unset page).
     void set(U i,U id) {
         U key=i/(PAGE/8); IdPage& b=pages[key%pages.size()];
-        if (b.key!=key) { flush(b); b.key=key; U base=key*(PAGE/8);
+        if (b.key!=key) {
+            if (b.key!=UINT64_MAX) ++evictions;
+            flush(b); b.key=key; U base=key*(PAGE/8);
             if (complete) b.ids.fill(0);
             else {
+                ++reloads;
                 U count=std::min<U>(PAGE/8,m-base);
                 std::array<uint8_t,PAGE> raw{};
                 f.read(header+base*U(w),raw.data(),count*U(w));

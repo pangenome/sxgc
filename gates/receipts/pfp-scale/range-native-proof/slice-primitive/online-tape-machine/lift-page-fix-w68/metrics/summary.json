@@ -1,0 +1,180 @@
+{
+  "base": "0f7ce42a43b51778d3f0da30c30c8c9c394ca60e",
+  "blocker_reference": "W66 child run b4661ba6 aborted at 100GB: lower lw=4 old pages=3,106,772 vs needed IdPages=6,213,544; ~50% slab evictions; 495.2GB rchar/499.2GB wchar/845.4GB write_bytes in 64min lift unfinished",
+  "bundle": "83c49473d5cb4ab8af0bcae028b00bc3f84e2e1cb64316a5cf9555fefff1601f",
+  "lift_bench": {
+    "cap": 1528830863,
+    "columns": "/mnt/nvme2n1/erikg/w64/prep1g-base24/cols (parse 6d4b3e6e, inverse 3fef67bd, child level-1/census)",
+    "fixed_w32": {
+      "complete": true,
+      "evictions": 0,
+      "expand_s": 5.113,
+      "rchar_gb": 0.650550586,
+      "reloads": 0,
+      "slab_pages": 62079,
+      "slab_pages_needed": 62079,
+      "sort_s": 1.118,
+      "syscr": 127842,
+      "syscw": 557410,
+      "total_s": 8.514,
+      "wchar_gb": 0.634206235
+    },
+    "fixed_w4": {
+      "complete": true,
+      "evictions": 0,
+      "expand_s": 5.159,
+      "maxrss_kib": 1161216,
+      "rchar_gb": 0.650550586,
+      "reloads": 0,
+      "slab_pages": 62079,
+      "slab_pages_needed": 62079,
+      "sort_s": 2.713,
+      "syscr": 127811,
+      "syscw": 557294,
+      "total_s": 10.111,
+      "usr_time_wall_s": 10.79,
+      "wchar_gb": 0.634205669
+    },
+    "memory": 8589934592,
+    "old_binary": "/tmp/w68-base-pfp_lift sha256 e198b6dba2fed4b280afb3fa4a54b428a4000ead2bd9bda566b999c37757d93f",
+    "old_w4": {
+      "complete": false,
+      "expand_s": 90.952,
+      "maxrss_kib": 1034240,
+      "rchar_gb": 22.953396162,
+      "slab_pages": 31040,
+      "slab_pages_needed": 62079,
+      "sort_s": 2.856,
+      "syscr": 11017916,
+      "syscw": 11385319,
+      "total_s": 95.828,
+      "usr_time_wall_s": 102.17,
+      "wchar_gb": 22.809915055
+    },
+    "storage": "/dev/shm",
+    "w64_reference": {
+      "note": "W64 observed on W60 buggy slab; new/old ratio w4 0.113x, w32 0.095x",
+      "w32_expand_s": 86.499,
+      "w32_total_s": 89.61,
+      "w4_expand_s": 85.115,
+      "w4_total_s": 89.36
+    }
+  },
+  "pfp_lift_sha256": "95034b2b6dde51891b24a114f4e922f25a53dee252f6acedf6c2f97bb3088399",
+  "pins": {
+    "100m": {
+      "bytes": 91598584,
+      "exact": true,
+      "load_after": "9.94 7.63 7.32",
+      "load_before": "7.33 6.99 7.11",
+      "maxrss_kib": 3154388,
+      "raw_to_prepared_s": 1.543,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "sys_s": 11.72,
+      "user_s": 228.09,
+      "wall_s": 20.82
+    },
+    "100m_direct_lift_inverse": {
+      "evictions": 0,
+      "exact": true,
+      "rchar_gb": 0.064912,
+      "reloads": 0,
+      "sha256": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+      "slab_complete": 1,
+      "slab_pages": 6193,
+      "slab_pages_needed": 6193,
+      "total_s": 0.55,
+      "wchar_gb": 0.063278
+    },
+    "100m_forced_lift": {
+      "bytes": 91598584,
+      "command": "-m 128M -j 4",
+      "exact": true,
+      "lift_total_s": 0.616,
+      "load_after": "14.11 16.39 11.32",
+      "load_before": "29.38 18.78 11.60",
+      "maxrss_kib": 666028,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "slab_complete": 1,
+      "slab_evictions": 0,
+      "slab_pages": 6193,
+      "slab_pages_needed": 6193,
+      "slab_reloads": 0,
+      "sys_s": 7.61,
+      "user_s": 215.05,
+      "wall_s": 72.84
+    },
+    "1g": {
+      "bytes": 846903896,
+      "exact": true,
+      "load_after": "39.04 19.73 11.75",
+      "load_before": "9.54 7.59 7.30",
+      "maxrss_kib": 48162240,
+      "raw_to_prepared_s": 13.703,
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "sys_s": 600.05,
+      "user_s": 4240.36,
+      "wall_s": 96.12
+    },
+    "1g_direct_lift_inverse": {
+      "exact": true,
+      "sha256": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe"
+    }
+  },
+  "projection_100g": {
+    "fixed_rchar_gb": 65.1,
+    "fixed_wchar_gb": 63.5,
+    "lift_internal_s": 1130,
+    "method": "measured 1GB old/fixed logical IO x (3181334488/31784026 = 100.1x)",
+    "no_full_100g_run": true,
+    "old_rchar_gb": 2297.5,
+    "old_wchar_gb": 2283.1,
+    "prep_projection_s": [
+      2300,
+      2800
+    ]
+  },
+  "sizing": {
+    "100g": {
+      "id_pages": 6213544,
+      "lower_pages": 3106772,
+      "lw": 4,
+      "n": 3181334488,
+      "slab_bytes_idpage": 25500384576,
+      "slab_payload_8n": 25450675904
+    },
+    "100m": {
+      "id_pages": 6193,
+      "lower_pages": 3097,
+      "lw": 4,
+      "n": 3170531,
+      "slab_bytes_idpage": 25416072,
+      "slab_payload_8n": 25364248
+    },
+    "1g": {
+      "id_pages": 62079,
+      "lower_pages": 31040,
+      "lw": 4,
+      "n": 31784026,
+      "slab_bytes_idpage": 254772216,
+      "slab_payload_8n": 254272208
+    }
+  },
+  "source_sha256": "49a7e1afa50b2b454648ab79f0e4e5dbd2f4ed8154bcd6ff079efca5c00456bf",
+  "tests": {
+    "build_pfp.py": "PASS",
+    "build_pfp_resume.py": "PASS",
+    "default_fast_stack_guard.py": "PASS",
+    "pfp_direct_summary_seam.py": "PASS",
+    "pfp_hash_split.py": "PASS",
+    "pfp_lift.py": "PASS (new lw=4/5/8 slab/complete assertions, footprint=8n, sink_arrays==buffer+packed, forced-resident refusal)",
+    "pfp_parse.py": "PASS",
+    "pfp_row_funnel.py": "PASS",
+    "pfp_rows.py": "PASS",
+    "pfp_vocab_buckets.py": "PASS",
+    "raw_rank_view64_scatter.py": "PASS",
+    "raw_rank_view64_test.py": "PASS"
+  },
+  "work": "W68 fix W60 compact-lift page/slab sizing regression",
+  "xsa_sha256": "153cfd206076eb8b842d59577c8d41b68aa532abb84cdc45c5ea791ecf86d33d"
+}
