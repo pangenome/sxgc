@@ -57,6 +57,7 @@ def main():
     route_h = read("xsa/runtime/rolling/finite_route64.hpp")
     chi_h = read("xsa/runtime/bit6/chi_witness_chunks.hpp")
     finish_h = read("xsa/runtime/bit6/stream_finish.hpp")
+    ledger_h = read("xsa/runtime/bit6/repair_ledger.hpp")
     frag_cpp = read("xsa/runtime/pfp/range_fragment.cpp")
     native_cpp = read("xsa/runtime/pfp/range_native.cpp")
     bits_h = read("xsa/runtime/rolling/finite_route_bits.hpp")
@@ -105,6 +106,15 @@ def main():
         fail("compressed chi chunks are still an opt-in env gate")
     if "compressed chi chunks are the unconditional production format" not in chi_h:
         fail("compressed chi chunks no longer refuse a stale disable env")
+
+    # W72: the compact repair ledger is unconditional with no compile opt-in;
+    # an explicit stale PFP_REPAIR_LEDGER value refuses by name.
+    if "XSA_BUILD_REPAIR_LEDGER" in bt or "XSA_BUILD_REPAIR_LEDGER" in br:
+        fail("repair ledger still has a compile opt-in gate")
+    if "is retired: the compact repair ledger" not in ledger_h:
+        fail("stale PFP_REPAIR_LEDGER values are not refused by name")
+    if "return RepairLedgerMode::Compact;" not in ledger_h:
+        fail("compact repair ledger is not the unconditional default mode")
 
     # One-expansion grid/chi path is unconditional and has no prototype env gate.
     if 'env_enabled("ONE_EXPANSION_PROTOTYPE")' in frag_cpp or 'env_enabled("ONE_EXPANSION_PROTOTYPE")' in finish_h:
@@ -177,6 +187,7 @@ def main():
 
     print("DEFAULT_FAST_STACK_GUARD_PASS "
           f"gates={len(UNCONDITIONAL_FLAGS)} default_unconditional=1 opt_in=0 "
+          "compact_repair_ledger=1 "
           "raw_legacy_fallback=0 lookahead_default=128 "
           f"max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 "
           "w48_read_staging=1 w49_wires_run_overlap=1")

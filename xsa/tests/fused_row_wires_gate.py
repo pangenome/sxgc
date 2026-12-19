@@ -198,8 +198,10 @@ def main():
         assert "row_wires=1" not in stages_d, "default run executed the fused row Wires path"
         for g in range(groups):
             for rel in (f"fragments/frag.{g}", f"full/range.{g}/tail",
-                        f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry",
-                        f"wires/local.{g}", f"carries/carry.{g}", f"carries/full.{g}"):
+                        f"wires/local.{g}", f"carries/carry.{g}"):
+                assert not (base_o / f"carries/full.{g}").exists()
+                assert not (base_o / f"full/range.{g}/chi-carry").exists()
+                assert not (base_o / f"full/range.{g}/writer-carry").exists()
                 assert (base_d / rel).read_bytes() == (base_o / rel).read_bytes(), rel
             ce = chi_equal(base_d / f"full/range.{g}/chi", base_o / f"full/range.{g}/chi")
             assert ce != "different", (g, ce)

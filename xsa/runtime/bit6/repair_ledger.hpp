@@ -1,8 +1,8 @@
-// Private W19/W36 repair-ledger prototype: one append-only m13 repair history
-// with prefix endpoints (offset/count/digest), shared by the range-native
-// helper and its chi-only writer child.  The default GroupCarry v2 wire format
-// is unchanged; a gated compact carry stores only a bounded local repair slice
-// plus the cumulative prefix cursor instead of copying the whole prefix.
+// One append-only m13 repair history with prefix endpoints
+// (offset/count/digest), shared by the range-native helper and its chi-only
+// writer child.  The compact ROWLEDG1 carry stores only a bounded local repair
+// slice plus the cumulative prefix cursor instead of copying the whole prefix,
+// and is the unconditional default carry format on the single build path.
 #pragma once
 
 #include <array>
@@ -26,12 +26,14 @@ static constexpr uint64_t REPAIR_CARRY_CAP = 1ull << 20;
 // ROWLEDG1 v2 therefore allows the cumulative cursor to pass the legacy
 // 1,048,576 cap up to the declared maximum below (449x the W19 65k-range Pile
 // projection of 9,564,613 repairs) while keeping the local slice bounded.
+// The default path uses the CompactChiOnly policy; the 1,048,576 legacy cap
+// remains for ROWGRP01 v2 / ROWLEDG1 v1 and is refused by name.
 static constexpr uint64_t REPAIR_LEDGER_LEGACY_VERSION = 1;
 static constexpr uint64_t REPAIR_LEDGER_COMPACT_VERSION = 2;
 static constexpr uint64_t REPAIR_LEDGER_COMPACT_PREFIX_CAP = 1ull << 32;
 static constexpr uint64_t REPAIR_LEDGER_FNV_OFFSET = 1469598103934665603ULL;
 static constexpr uint64_t REPAIR_LEDGER_FNV_PRIME = 1099511628211ULL;
-// Little-endian bytes "ROWLEDG1": the private compact carry vector.
+// Little-endian bytes "ROWLEDG1": the compact carry vector.
 static constexpr uint64_t REPAIR_LEDGER_MAGIC = 0x314744454c574f52ULL;
 // magic, version, the 19 GroupCarry header words minus its local-fix count,
 // then local fix count, boundary_fresh, prefix offset/count/digest.
@@ -49,25 +51,15 @@ inline const char* repair_ledger_mode_name(RepairLedgerMode m) {
 }
 
 inline RepairLedgerMode repair_ledger_mode() {
+    // W72: the compact repair ledger is the unconditional production default.
+    // PFP_REPAIR_LEDGER is retired as an opt-in/opt-out switch; an explicit
+    // stale value is refused by name instead of silently switching the stack.
     const char* e = std::getenv("PFP_REPAIR_LEDGER");
-    if (!e || !*e || std::string(e) == "0" || std::string(e) == "off")
-        return RepairLedgerMode::Off;
-    if (std::string(e) == "1" || std::string(e) == "memory") {
-#ifndef XSA_BUILD_REPAIR_LEDGER
-        throw std::runtime_error("PFP_REPAIR_LEDGER=1 requires a binary built with XSA_BUILD_REPAIR_LEDGER=1");
-#else
-        return RepairLedgerMode::Memory;
-#endif
-    }
-    if (std::string(e) == "compact") {
-#ifndef XSA_BUILD_REPAIR_LEDGER
-        throw std::runtime_error("PFP_REPAIR_LEDGER=compact requires a binary built with XSA_BUILD_REPAIR_LEDGER=1");
-#else
+    if (!e || !*e || std::string(e) == "compact")
         return RepairLedgerMode::Compact;
-#endif
-    }
-    throw std::runtime_error("PFP_REPAIR_LEDGER has unknown mode " + std::string(e) +
-                             " (expected 0, 1, memory or compact)");
+    throw std::runtime_error("PFP_REPAIR_LEDGER=" + std::string(e) +
+                             " is retired: the compact repair ledger (ROWLEDG1 v1/v2) "
+                             "is the unconditional production format");
 }
 
 // Cumulative-repair policy for one ledger/carry version.  LegacyCap is the

@@ -32,7 +32,7 @@ Checks on the fused work:
 
 When --default is supplied (the same geometry through the unchanged two-pass
 schedule), also checks:
-  * index, fragment, tail, chi-carry, writer-carry, local wire, compact carry
+  * index, fragment, tail, local wire, compact carry
     and full carry bytes are identical;
   * per-range chi files are byte-identical (or, for raw chi, multiset-equal);
   * the two-pass schedule ordered every descriptor twice (Wires scan + Run
@@ -202,8 +202,10 @@ def main():
         assert sha(index_d) == sha(index_o) == a.pin
         for g in range(groups):
             for rel in (f"fragments/frag.{g}", f"full/range.{g}/tail",
-                        f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry",
-                        f"wires/local.{g}", f"carries/carry.{g}", f"carries/full.{g}"):
+                        f"wires/local.{g}", f"carries/carry.{g}"):
+                assert not (base_o / f"carries/full.{g}").exists()
+                assert not (base_o / f"full/range.{g}/chi-carry").exists()
+                assert not (base_o / f"full/range.{g}/writer-carry").exists()
                 assert (base_d / rel).read_bytes() == (base_o / rel).read_bytes(), rel
             ce = chi_equal(base_d / f"full/range.{g}/chi", base_o / f"full/range.{g}/chi")
             assert ce != "different", (g, ce)

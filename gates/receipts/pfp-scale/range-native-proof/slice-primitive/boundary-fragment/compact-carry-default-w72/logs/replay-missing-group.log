@@ -1,0 +1,7 @@
+MATCH fragments/frag.15 440c46e53ba035d4d093f6035eafd3f328b7075441d2f8150fcfe558977ac40a
+MATCH full/range.15/chi 57b4012a1eff7b4bdece6958c602e13e83bcddaab9358a45484d2bd81424d7d7
+MATCH full/range.15/tail 4a5fe1e742b96404f100b2a6120e325db07e16de545ac4acb9e7f460c91166cf
+MATCH index ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+MATCH trailer 20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334
+recovered range=15 from compact carry + ledger replay; groups.ndjson appended; validated index adopted
+work wrapper: 100m-replay-fresh.log / 100m-replay-resume.log

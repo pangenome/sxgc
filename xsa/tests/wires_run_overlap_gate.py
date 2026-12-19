@@ -142,8 +142,10 @@ def main():
     rels = ["range-plan.txt", "ranges.txt"]
     for g in range(groups):
         rels += [f"fragments/frag.{g}", f"full/range.{g}/chi", f"full/range.{g}/tail",
-                 f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry",
-                 f"wires/local.{g}", f"carries/carry.{g}", f"carries/full.{g}"]
+                 f"wires/local.{g}", f"carries/carry.{g}"]
+        for rel in (f"carries/full.{g}", f"full/range.{g}/chi-carry",
+                    f"full/range.{g}/writer-carry"):
+            assert not (ov_b / rel).exists(), f"duplicate carry artifact: {rel}"
     for rel in rels:
         pb, po = base_b / rel, ov_b / rel
         assert pb.is_file() and po.is_file(), rel

@@ -13,7 +13,7 @@ compressed_chi_chunks.py unit) for exact raw-multiset verification and optional
 canonical byte comparison.
 
 Checks:
-  * exact index pin/size, 48/48 fragment/tail/chi-carry bytes and writer-carry;
+  * exact index pin/size and fragment/tail bytes;
   * per-range chunk raw multiset equals the default raw u64 chi fragment;
   * chunk header/raw sums, disk sizes and canonical byte identity;
   * writer ordinary/deferred/finish/event totals and per-range chunk merge
@@ -158,11 +158,14 @@ def main():
     cstage = (chunk / "logs" / "stages.stderr").read_text()
     cassemble = (chunk / "logs" / "assemble.stderr").read_text()
 
-    # artifacts identical to default (48/48 + writer-carry)
-    kinds = lambda g: (f"fragments/frag.{g}", f"full/range.{g}/tail",
-                       f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry")
+    # artifacts identical to default; cumulative/duplicate carries absent
+    kinds = lambda g: (f"fragments/frag.{g}", f"full/range.{g}/tail")
     exact = artifact_sha_exact(default, chunk, groups, kinds)
-    assert exact == groups * 4, (exact, groups * 4)
+    assert exact == groups * 2, (exact, groups * 2)
+    for g in range(groups):
+        for rel in (f"carries/full.{g}", f"full/range.{g}/chi-carry",
+                    f"full/range.{g}/writer-carry"):
+            assert not (chunk / rel).exists(), f"duplicate carry artifact: {rel}"
 
     # contexts / no leftovers
     ctx_zero = contexts_zero(chunk, groups)
@@ -316,7 +319,7 @@ def main():
             r_raw += p.stat().st_size // 8
         assert r_raw == a.raw_total
         rexact = artifact_sha_exact(default, oe_raw, groups, kinds)
-        assert rexact == groups * 4, (rexact, groups * 4)
+        assert rexact == groups * 2, (rexact, groups * 2)
         rw = parse_prefix(rst.splitlines(), "ONE_EXPANSION_WRITER")
         assert len(rw) == groups
         rtot = {k: sum(int(w[k]) for w in rw) for k in ("events", "ordinary", "deferred", "finish", "total")}
@@ -324,7 +327,7 @@ def main():
 
     print(f"ONE_EXPANSION_CHUNK_GATE_PASS groups={groups} pin={a.pin[:16]} size={a.size} "
           f"oversize={int(a.expect_oversize)} scan_expand_rows=0 "
-          f"exact_artifacts={exact}/{groups * 4} contexts_text_at_zero={ctx_zero}/{groups} "
+          f"exact_artifacts={exact}/{groups * 2} contexts_text_at_zero={ctx_zero}/{groups} "
           f"chi_raw={c_raw} phase1_chunks={phase1_chunks} final_chunks={c_chunks} "
           f"phase1_bytes={phase1_bytes} chunk_bytes={c_bytes} raw_bytes={raw_bytes} "
           f"saved_bytes={raw_bytes - c_bytes} ratio={raw_bytes / c_bytes:.3f} "

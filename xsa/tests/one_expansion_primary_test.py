@@ -66,7 +66,6 @@ def artifact_rel(groups):
     rels = ["index"]
     for g in range(groups):
         rels += [f"fragments/frag.{g}", f"full/range.{g}/tail",
-                 f"full/range.{g}/chi-carry", f"full/range.{g}/writer-carry",
                  f"wires/local.{g}"]
     return rels
 
