@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Private W21 gated paged immutable Route directory / shared plan gate.
+"""W56 default paged immutable Route directory / shared plan gate.
 
-Exercises the compile/runtime-gated prototype (`PFP_PAGED_ROUTE_DIRECTORY`):
+Exercises the unconditional default W47 stack (`PFP_PAGED_ROUTE_DIRECTORY`):
 
-* plan-only exact parity between runtime gate off/on on the same gated binary
-  (plan bytes, logical Route/plan/capacity fields) and the default binary;
+* plan-only exact parity between the no-env default and the legacy `=1`
+  spelling (plan bytes, logical Route/plan/capacity fields);
 * deterministic publication (directory digest and plan bytes) across page-cache
   window sizes and plan-cache sizes;
 * bounded page/plan cache accounting and one shared immutable plan published
   once (`plan_builds=1`, lane `plan_adopts>=1`);
-* explicit refusals for invalid controls and over-budget credits;
-* default-compiled binary ignores the runtime gate.
+* explicit refusals for invalid/disable controls and over-budget credits.
 
 Usage: paged_route_directory_gate.py XSA [--default-xsa DEFAULT_XSA]
        [--raw RAW] [--map MAP] [--columns DIR] [--work-root DIR]
@@ -226,28 +225,28 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"arms": {}, "checks": []}
 
-    # Runtime gate off control on this binary.
-    off = plan_arm(xsa, a, root / "gate-off", {})
+    # Default no-env arm: paged directory, shared plan and bounded capacity
+    # accounting are unconditional.
+    off = plan_arm(xsa, a, root / "default", {})
     assert off["rc"] == 0, off["stderr"][-4000:]
-    assert not maybe_line(off["stages"], "PFP_ROUTE_DIRECTORY"), "gate-off emitted directory line"
-    assert "RANGE_NATIVE_SHARED_PLAN" not in off["stages"], "gate-off published a shared plan"
-    assert not bounded_emit(off)[0], "gate-off activated the bounded capacity arm"
-    if a.raw == Path(DEFAULT_INPUTS) / "raw" and a.target == 1_048_576:
-        assert off["plan_sha"] == PLAN_SHA_100M, (off["plan_sha"], PLAN_SHA_100M)
-    results["arms"]["gate-off"] = {"plan_sha": off["plan_sha"], "radix": logical_radix(off)}
-    results["checks"].append({"check": "gate-off", "ok": True})
+    pub, fin, shp = assert_paged_active(off, "default")
+    assert_bounded_active(off, "default")
+    results["arms"]["default"] = {
+        "plan_sha": off["plan_sha"], "publish": pub, "final": fin, "shared_plan": shp,
+        "radix": logical_radix(off), "bounded_floor": bounded_emit(off)[1],
+    }
+    results["checks"].append({"check": "default-paged-active", "ok": True})
 
-    # Runtime gate on: exact plan/logical parity, bounded capacity arm, shared
-    # plan, bounded page window.
-    on = plan_arm(xsa, a, root / "gate-on", {GATE_ENV: "1"})
-    compare_plan_parity(off, on, "gate-on", capacity_arm=True)
-    pub, fin, shp = assert_paged_active(on, "gate-on")
-    assert_bounded_active(on, "gate-on")
-    results["arms"]["gate-on"] = {
+    # Legacy env=1 spelling is accepted and preserves exact plan/logical parity.
+    on = plan_arm(xsa, a, root / "env-on", {GATE_ENV: "1"})
+    compare_plan_parity(off, on, "env-on", capacity_arm=True)
+    pub, fin, shp = assert_paged_active(on, "env-on")
+    assert_bounded_active(on, "env-on")
+    results["arms"]["env-on"] = {
         "plan_sha": on["plan_sha"], "publish": pub, "final": fin, "shared_plan": shp,
         "radix": logical_radix(on), "bounded_floor": bounded_emit(on)[1],
     }
-    results["checks"].append({"check": "gate-on-parity", "ok": True})
+    results["checks"].append({"check": "env-on-parity", "ok": True})
 
     # Determinism across page-window and plan-cache sizes: plan bytes and
     # directory digest must stay identical; only bounded capacity accounting
@@ -277,6 +276,7 @@ def main():
     required_credit = page_bytes * int(pub["cache_pages"])
     for label, env_extra, token in (
         ("refuse-gate", {GATE_ENV: "maybe"}, "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
+        ("refuse-gate-disable", {GATE_ENV: "0"}, "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
         ("refuse-pages-0", {GATE_ENV: "1", PAGES_ENV: "0"}, "kind=invalid_control"),
         ("refuse-pages-65", {GATE_ENV: "1", PAGES_ENV: "65"}, "kind=invalid_control"),
         ("refuse-pages-invalid", {GATE_ENV: "1", PAGES_ENV: "abc"}, "kind=invalid_control"),
@@ -299,17 +299,6 @@ def main():
                                   "refusal": [s for s in run["stages"].splitlines()
                                               if "PFP_ROUTE_DIRECTORY_REFUSED" in s][-1]}
         results["checks"].append({"check": label, "ok": True})
-
-    # Default-compiled binary must ignore the runtime gate entirely.
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {})
-        assert base_d["rc"] == 0, base_d["stderr"][-4000:]
-        gated_d = plan_arm(default_xsa, a, root / "default-env-on", {GATE_ENV: "1"})
-        compare_plan_parity(base_d, gated_d, "default-compile-gate", capacity_arm=False)
-        assert not maybe_line(gated_d["stages"], "PFP_ROUTE_DIRECTORY"), "default build emitted directory line"
-        assert "RANGE_NATIVE_SHARED_PLAN" not in gated_d["stages"], "default build published shared plan"
-        results["arms"]["default-compile-gate"] = {"plan_sha": gated_d["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if a.evidence:
         (a.evidence / "summary.json").write_text(json.dumps(results, indent=2) + "\n")

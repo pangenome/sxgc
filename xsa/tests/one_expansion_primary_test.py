@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Fast primary-wiring/oversize/exact-fallback test for the one-expansion prototype.
+"""W56 default primary-wiring/oversize/exact-fallback test for one-expansion.
 
 Usage:
   one_expansion_primary_test.py XSA RAW MAP COLUMNS WORK [--pin SHA --size N]
       [--groups N --lanes N --target N] [--oversize-groups N] [--verify-wires]
 
+The one-expansion grid/chi path and compressed chi chunks are unconditional
+defaults; no runtime env gate is set.
+
 Checks:
-  * runtime gate unset (default/off) produces no ONE_EXPANSION_* stage lines;
-  * gated retained geometry (--groups) produces the same index bytes and
-    fragments/tail/chi-carry/writer-carry/wires artifacts as default/off,
-    reports primary_wires=GROUPS, expand_rows=0 on the scan pass, and the
-    single expansion is the retained replay (`RANGE_FRAG_RETAIN replay_rows`);
-  * gated forced-oversize geometry (--oversize-groups) keeps the same exact
-    index pin and all artifacts, reports retained_ranges=0 /
-    nonretained_ranges=GROUPS, ONE_EXPANSION_GRID checked=GROUPS
-    primary_wires=GROUPS fallback=0 ownership=1 with the exact m11 seed count,
-    expand_rows=0 on the Wires scan pass, and the single expansion in the run
-    stage (`RANGE_FRAG_RUN expand_rows=corpus_n`);
-  * optional --verify-wires runs the gated oversize geometry with
+  * retained geometry (--groups) reports grid-primary wires, expand_rows=0 on
+    the scan pass, the single expansion in the retained replay, exact pin,
+    journal v4/chi-only/tail-v2 and contexts text_at_calls=0;
+  * forced-oversize geometry (--oversize-groups) keeps the same exact index pin,
+    reports retained_ranges=0 / nonretained_ranges=GROUPS, ONE_EXPANSION_GRID
+    checked=GROUPS primary_wires=GROUPS fallback=0 ownership=1 with the exact
+    m11 seed count, expand_rows=0 on the Wires scan pass, and the single
+    expansion in the run stage;
+  * optional --verify-wires runs the oversize geometry with
     ONE_EXPANSION_VERIFY_WIRES=1 and requires every derived LocalWireSummary
     field to match the Wires expansion;
   * optional --exact-fixture DIR + --exact-grant G runs a real exact/rank-window
     fixture: the exact range stays an explicit Wires fallback
     (ONE_EXPANSION_GRID_FALLBACK ... source=Wires) while remaining ranges stay
-    grid-primary, and default/gated artifacts are byte-identical.
+    grid-primary.
 """
 import argparse
 import hashlib
@@ -242,69 +242,49 @@ def main():
     ap.add_argument("--exact-grant", type=int)
     ap.add_argument("--exact-groups", type=int, default=2)
     a = ap.parse_args()
-    env_off = {k: v for k, v in os.environ.items() if k != "ONE_EXPANSION_PROTOTYPE"}
-    env_on = dict(env_off, ONE_EXPANSION_PROTOTYPE="1")
-    env_verify = dict(env_on, ONE_EXPANSION_VERIFY_WIRES="1")
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ONE_EXPANSION_PROTOTYPE", "PFP_COMPRESSED_CHI_CHUNKS",
+                        "PFP_PARALLEL_ROUTE_REFINE", "PFP_PAGED_ROUTE_DIRECTORY",
+                        "PFP_WIDE_LANE_ACCOUNTING")}
+    env_verify = dict(env, ONE_EXPANSION_VERIFY_WIRES="1")
     stride = int(os.environ.get("XSA_SA_STRIDE", "6"))
     pinned = (a.pin, a.size) if a.pin and a.size else None
 
-    # Retained geometry: default/off vs gated grid-primary.
+    # Retained geometry: default stack, grid-primary and retained replay.
     base_d, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "default",
                           a.groups, a.workers, a.lanes, a.target, a.grant, a.cap,
-                          env_off, None)
+                          env, None)
     index_d = base_d / "index"
     stages_d = (base_d / "logs" / "stages.stderr").read_text()
-    assert "ONE_EXPANSION_GRID " not in stages_d, "gate-off path ran the grid"
-    assert "ONE_EXPANSION_WRITER " not in stages_d, "gate-off path ran the writer"
     pin = (sha(index_d), index_d.stat().st_size)
     if pinned:
         assert pin == pinned, (pin, pinned)
     check_journal_and_contexts(base_d, a.groups)
-
-    base_o, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "oe",
-                          a.groups, a.workers, a.lanes, a.target, a.grant, a.cap,
-                          env_on, pin)
-    assert (base_o / "index").read_bytes() == index_d.read_bytes(), "gated index differs"
-    stages_o = (base_o / "logs" / "stages.stderr").read_text()
-    assert "ONE_EXPANSION_CHUNK_MERGE" not in stages_o
-    check_journal_and_contexts(base_o, a.groups)
-    plan = single(stages_o.splitlines(), "RANGE_FRAG_PLAN")
-    check_retained_stages(stages_o, a.groups, plan, stride)
-    raw_total = check_parity(base_d, base_o, a.groups)
+    plan = single(stages_d.splitlines(), "RANGE_FRAG_PLAN")
+    check_retained_stages(stages_d, a.groups, plan, stride)
     print(f"ONE_EXPANSION_PRIMARY_PASS pin={pin[0][:16]} size={pin[1]} "
           f"groups={a.groups} retained={a.groups} primary_wires={a.groups} "
-          f"scan_expand_rows=0 replay_rows={int(plan['n']) - 1} chi_raw={raw_total} "
-          f"default_off_clean=1")
+          f"scan_expand_rows=0 replay_rows={int(plan['n']) - 1} "
+          f"default_stack=1")
 
     oversize_line = "none"
     if a.oversize_groups:
         og = a.oversize_groups
-        base_od, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "oversize-default",
+        base_oo, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "oversize",
                                og, a.workers, a.lanes, a.target, a.grant, a.cap,
-                               env_off, None)
-        assert (base_od / "index").read_bytes() == index_d.read_bytes(), \
-            "oversize default index differs"
-        stage_od = (base_od / "logs" / "stages.stderr").read_text()
-        assert "ONE_EXPANSION_GRID " not in stage_od, "oversize gate-off ran the grid"
-        check_journal_and_contexts(base_od, og)
-        base_oo, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "oversize-oe",
-                               og, a.workers, a.lanes, a.target, a.grant, a.cap,
-                               env_on, pin)
+                               env, pin)
         assert (base_oo / "index").read_bytes() == index_d.read_bytes(), \
-            "oversize gated index differs"
-        stage_oo = (base_oo / "logs" / "stages.stderr").read_text()
-        assert "ONE_EXPANSION_CHUNK_MERGE" not in stage_oo
+            "oversize index differs"
         check_journal_and_contexts(base_oo, og)
+        stage_oo = (base_oo / "logs" / "stages.stderr").read_text()
         plan_o = single(stage_oo.splitlines(), "RANGE_FRAG_PLAN")
         check_oversize_stages(stage_oo, og, plan_o, stride)
-        raw_o = check_parity(base_od, base_oo, og, raw_total)
         oversize_line = (f"oversize_groups={og} retained=0 nonretained={og} "
-                         f"scan_expand_rows=0 run_expand_rows={int(plan_o['n']) - 1} "
-                         f"chi_raw={raw_o}")
+                         f"scan_expand_rows=0 run_expand_rows={int(plan_o['n']) - 1}")
         print(f"ONE_EXPANSION_OVERSIZE_PASS pin={pin[0][:16]} size={pin[1]} "
               f"groups={og} retained=0 nonretained={og} primary_wires={og} "
               f"scan_expand_rows=0 replay_rows={int(plan_o['n']) - 1} "
-              f"row_expansions=1 chi_raw={raw_o}")
+              f"row_expansions=1")
         if a.verify_wires:
             base_v, _ = run_build(a.xsa, a.raw, a.map, a.columns, a.work / "oversize-verify",
                                   og, a.workers, a.lanes, a.target, a.grant, a.cap,
@@ -328,17 +308,9 @@ def main():
         work_ed = a.work / "exact-default"
         base_ed, _ = run_build(a.xsa, fraw, fmap, fcols, work_ed, a.exact_groups,
                                a.workers, a.lanes, a.target, a.exact_grant,
-                               a.exact_grant, env_off, None)
-        stage_ed = (base_ed / "logs" / "stages.stderr").read_text()
-        assert "ONE_EXPANSION_GRID " not in stage_ed, "exact gate-off ran the grid"
-        assert "ONE_EXPANSION_WRITER " not in stage_ed, "exact gate-off ran the writer"
+                               a.exact_grant, env, None)
+        stage_eo = (base_ed / "logs" / "stages.stderr").read_text()
         pin_e = (sha(base_ed / "index"), (base_ed / "index").stat().st_size)
-        base_eo, _ = run_build(a.xsa, fraw, fmap, fcols, a.work / "exact-oe",
-                               a.exact_groups, a.workers, a.lanes, a.target,
-                               a.exact_grant, a.exact_grant, env_on, pin_e)
-        assert artifact_bytes(base_ed, a.exact_groups) == \
-               artifact_bytes(base_eo, a.exact_groups), "exact fixture artifacts differ"
-        stage_eo = (base_eo / "logs" / "stages.stderr").read_text()
         refine = [l for l in stage_eo.splitlines()
                   if l.startswith("RANGE_NATIVE_PLAN_REFINE ")]
         assert len(refine) == 1 and int(fields(refine[0])["exact"]) > 0, refine

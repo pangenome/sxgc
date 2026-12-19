@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Private W24 gated construction-time paged Route metadata gate.
+"""W56 default construction-time paged Route metadata gate.
 
-Exercises the compile/runtime-gated prototype (`PFP_PAGED_ROUTE_DIRECTORY`):
+Exercises the unconditional default W47 stack (`PFP_PAGED_ROUTE_DIRECTORY`):
 construction-time bands/layouts/refinement frontier are stored in a private
 unlinked page file with a declared bounded page window and working credit.
 
@@ -212,35 +212,39 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"arms": {}, "checks": []}
 
-    # Gate off: original flat construction path, no construction/directory lines.
-    off = plan_arm(xsa, a, root / "gate-off", {})
+    # Default no-env arm: paged construction/directory active unconditionally.
+    off = plan_arm(xsa, a, root / "default", {})
     assert off["rc"] == 0, off["stderr"][-4000:]
-    assert "PFP_ROUTE_CONSTRUCTION" not in off["stages"], "gate-off emitted construction line"
-    assert not maybe_line(off["stages"], "PFP_ROUTE_DIRECTORY"), "gate-off emitted directory line"
+    cons, pub, fin, shp, rfloor = assert_construction_active(off, "default")
+    assert int(cons["output_digest"], 16) != 0, ("output digest", cons)
     if a.raw == Path(DEFAULT_INPUTS) / "raw" and a.target == 1_048_576:
         assert off["plan_sha"] == PLAN_SHA_100M, (off["plan_sha"], PLAN_SHA_100M)
-    results["arms"]["gate-off"] = {"plan_sha": off["plan_sha"], "radix": logical_radix(off)}
-    results["checks"].append({"check": "gate-off", "ok": True})
+    results["arms"]["default"] = {
+        "plan_sha": off["plan_sha"], "construction": cons, "publish": pub,
+        "final": fin, "shared_plan": shp, "route_floor": rfloor,
+        "radix": logical_radix(off),
+    }
+    results["checks"].append({"check": "default-construction-active", "ok": True})
 
-    # Gate on: exact plan/logical/directory parity, construction paged active.
-    on = plan_arm(xsa, a, root / "gate-on", {GATE_ENV: "1"})
-    compare_plan_parity(off, on, "gate-on")
-    cons, pub, fin, shp, rfloor = assert_construction_active(on, "gate-on")
+    # Legacy env=1 spelling: exact plan/logical/directory parity.
+    on = plan_arm(xsa, a, root / "env-on", {GATE_ENV: "1"})
+    compare_plan_parity(off, on, "env-on")
+    cons, pub, fin, shp, rfloor = assert_construction_active(on, "env-on")
     assert int(cons["output_digest"], 16) != 0, ("output digest", cons)
-    results["arms"]["gate-on"] = {
+    results["arms"]["env-on"] = {
         "plan_sha": on["plan_sha"], "construction": cons, "publish": pub,
         "final": fin, "shared_plan": shp, "route_floor": rfloor,
         "radix": logical_radix(on),
     }
-    results["checks"].append({"check": "gate-on-parity", "ok": True})
+    results["checks"].append({"check": "env-on-parity", "ok": True})
 
     # Determinism across construction page-window sizes: plan, directory digest
     # and construction output digest are invariant; only cache accounting moves.
     base_digest = cons["output_digest"]
     for label, env_extra, pages in (
-        ("cpages-1", {GATE_ENV: "1", CPAGES_ENV: "1"}, 1),
-        ("cpages-2", {GATE_ENV: "1", CPAGES_ENV: "2"}, 2),
-        ("cpages-16", {GATE_ENV: "1", CPAGES_ENV: "16"}, 16),
+        ("cpages-1", {CPAGES_ENV: "1"}, 1),
+        ("cpages-2", {CPAGES_ENV: "2"}, 2),
+        ("cpages-16", {CPAGES_ENV: "16"}, 16),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
         compare_plan_parity(off, run, label)
@@ -254,56 +258,39 @@ def main():
                                   "publish": p2, "route_floor": rf2}
         results["checks"].append({"check": label, "ok": True})
 
-    # Gate-off must ignore construction controls entirely (fallback path).
-    ignored = plan_arm(xsa, a, root / "gate-off-controls", {CPAGES_ENV: "0", CCREDIT_ENV: "0"})
-    assert ignored["rc"] == 0, ignored["stderr"][-4000:]
-    compare_plan_parity(off, ignored, "gate-off-controls")
-    assert "PFP_ROUTE_CONSTRUCTION" not in ignored["stages"], "gate-off parsed construction controls"
-    results["arms"]["gate-off-controls"] = {"plan_sha": ignored["plan_sha"]}
-    results["checks"].append({"check": "gate-off-ignores-controls", "ok": True})
-
     # Refusal arms: invalid controls, under/over credits, working credit, frontier.
     page_bytes = int(cons["page_bytes"])
     window_credit = int(cons["window_credit_bytes"])
     work_required = int(cons["work_required_bytes"])
     for label, env_extra, token in (
-        ("refuse-pages-0", {GATE_ENV: "1", CPAGES_ENV: "0"}, "kind=invalid_control"),
-        ("refuse-pages-65", {GATE_ENV: "1", CPAGES_ENV: "65"}, "kind=invalid_control"),
-        ("refuse-pages-invalid", {GATE_ENV: "1", CPAGES_ENV: "abc"}, "kind=invalid_control"),
-        ("refuse-credit-0", {GATE_ENV: "1", CCREDIT_ENV: "0"}, "kind=invalid_control"),
-        ("refuse-work-0", {GATE_ENV: "1", CWORK_ENV: "0"}, "kind=invalid_control"),
-        ("refuse-frontier-0", {GATE_ENV: "1", CFRONTIER_ENV: "0"}, "kind=invalid_control"),
-        ("refuse-frontier-over", {GATE_ENV: "1", CFRONTIER_ENV: "65537"}, "kind=invalid_control"),
-        ("refuse-credit-under", {GATE_ENV: "1", CCREDIT_ENV: str(window_credit - 1)},
+        ("refuse-gate-disable", {GATE_ENV: "0"}, "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control"),
+        ("refuse-pages-0", {CPAGES_ENV: "0"}, "kind=invalid_control"),
+        ("refuse-pages-65", {CPAGES_ENV: "65"}, "kind=invalid_control"),
+        ("refuse-pages-invalid", {CPAGES_ENV: "abc"}, "kind=invalid_control"),
+        ("refuse-credit-0", {CCREDIT_ENV: "0"}, "kind=invalid_control"),
+        ("refuse-work-0", {CWORK_ENV: "0"}, "kind=invalid_control"),
+        ("refuse-frontier-0", {CFRONTIER_ENV: "0"}, "kind=invalid_control"),
+        ("refuse-frontier-over", {CFRONTIER_ENV: "65537"}, "kind=invalid_control"),
+        ("refuse-credit-under", {CCREDIT_ENV: str(window_credit - 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_credit"),
-        ("refuse-credit-over", {GATE_ENV: "1", CCREDIT_ENV: str(window_credit + 1)},
+        ("refuse-credit-over", {CCREDIT_ENV: str(window_credit + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit"),
-        ("refuse-work-under", {GATE_ENV: "1", CWORK_ENV: "1"},
+        ("refuse-work-under", {CWORK_ENV: "1"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit"),
-        ("refuse-work-over", {GATE_ENV: "1", CWORK_ENV: str(work_required + 1)},
+        ("refuse-work-over", {CWORK_ENV: str(work_required + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit"),
-        ("refuse-frontier", {GATE_ENV: "1", CFRONTIER_ENV: "1"},
+        ("refuse-frontier", {CFRONTIER_ENV: "1"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
         assert run["rc"] != 0, (label, "did not refuse", run["stderr"][-2000:])
-        assert "PFP_ROUTE_CONSTRUCTION_REFUSED" in run["stages"], (label, run["stages"][-2000:])
+        assert ("PFP_ROUTE_CONSTRUCTION_REFUSED" in run["stages"] or
+                "PFP_ROUTE_DIRECTORY_REFUSED" in run["stages"]), (label, run["stages"][-2000:])
         assert token in run["stages"], (label, token, run["stages"][-2000:])
         results["arms"][label] = {"rc": run["rc"], "refusal": [
-            s for s in run["stages"].splitlines() if "PFP_ROUTE_CONSTRUCTION_REFUSED" in s][-1]}
+            s for s in run["stages"].splitlines()
+            if "PFP_ROUTE_CONSTRUCTION_REFUSED" in s or "PFP_ROUTE_DIRECTORY_REFUSED" in s][-1]}
         results["checks"].append({"check": label, "ok": True})
-
-    # Default-compiled binary ignores the runtime gate and construction controls.
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {})
-        assert base_d["rc"] == 0, base_d["stderr"][-4000:]
-        env_d = plan_arm(default_xsa, a, root / "default-env-on",
-                         {GATE_ENV: "1", CPAGES_ENV: "1", CCREDIT_ENV: "1"})
-        compare_plan_parity(base_d, env_d, "default-compile-gate")
-        assert "PFP_ROUTE_CONSTRUCTION" not in env_d["stages"], "default build emitted construction line"
-        assert not maybe_line(env_d["stages"], "PFP_ROUTE_DIRECTORY"), "default build emitted directory line"
-        results["arms"]["default-compile-gate"] = {"plan_sha": env_d["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if a.evidence:
         (a.evidence / "summary.json").write_text(json.dumps(results, indent=2) + "\n")

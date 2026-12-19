@@ -1,4 +1,4 @@
-// PROTOTYPE ONLY: compiled only under -DONE_EXPANSION_PROTOTYPE.
+// Unconditional default production path since W56 (compiled under -DONE_EXPANSION_PROTOTYPE in every ordinary build).
 //
 // Order-integrated exact descriptor-grid accumulation for the retained
 // production schedule (W7 Phase A).  This is the production-side adaptation of

@@ -1,0 +1,13 @@
+journal.format=xsa-range-fragment-v4
+journal.state=complete
+journal.ranges=16
+journal.writer_mode=chi-only
+journal.tail_contract=xsa-range-tail-v2
+journal.groups.count=16
+groups.ndjson.count=16
+groups.ndjson.writer_modes=chi-only
+groups.ndjson.group_key_any=False
+group_artifacts=0
+spool_bad=[]
+state_empty=True
+contexts_text_at_calls_zero=16/16

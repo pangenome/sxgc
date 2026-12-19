@@ -1,0 +1,33 @@
+=== ONE_EXPANSION_PROTOTYPE_0 rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 1): ONE_EXPANSION_REFUSED kind=gate name=ONE_EXPANSION_PROTOTYPE value=0 expected=1
+  pfp: ONE_EXPANSION_PROTOTYPE is retired: one-expansion is the unconditional production path
+=== PFP_COMPRESSED_CHI_CHUNKS_0 rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment run failed: helper session ended before run stage (exit status: 1): e=emit anonymous_bytes=11657336 view_controls=3664 stripes=56 bands=0 layouts=0 planner=2359296 pipes=73976 radix=524288 marks_window=8 margin=8388608 minimum_slots=48 tile_con
+=== PFP_PARALLEL_ROUTE_REFINE_0 rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=34 peak_bytes=34 ordinal_bytes=1 starts_bytes=4 position_bytes=2 psi_bytes=1 heads_bytes=8 stride_bytes=2 aligned_bytes=2 rmq_bytes=16 input_p
+  PFP_ROUTE_REFINE_REFUSED kind=gate name=PFP_PARALLEL_ROUTE_REFINE value=0 expected=1
+=== PFP_PAGED_ROUTE_DIRECTORY_0 rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=34 peak_bytes=34 ordinal_bytes=1 starts_bytes=4 position_bytes=2 psi_bytes=1 heads_bytes=8 stride_bytes=2 aligned_bytes=2 rmq_bytes=16 input_p
+  PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control gate=PFP_PAGED_ROUTE_DIRECTORY value=0 expected=1
+=== PFP_WIDE_LANE_ACCOUNTING_0 rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=34 peak_bytes=34 ordinal_bytes=1 starts_bytes=4 position_bytes=2 psi_bytes=1 heads_bytes=8 stride_bytes=2 aligned_bytes=2 rmq_bytes=16 input_p
+  PFP_WIDE_LANE_REFUSED kind=invalid_control gate=PFP_WIDE_LANE_ACCOUNTING value=0 expected=1
+=== fused_oversize rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=34 peak_bytes=34 ordinal_bytes=1 starts_bytes=4 position_bytes=2 psi_bytes=1 heads_bytes=8 stride_bytes=2 aligned_bytes=2 rmq_bytes=16 input_p
+  PFP_WIDE_LANE_REFUSED kind=policy_conflict term=fused_intra_range_team_supported=0
+=== fused_multirange rc=1 output_exists=False
+  xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=34 peak_bytes=34 ordinal_bytes=1 starts_bytes=4 position_bytes=2 psi_bytes=1 heads_bytes=8 stride_bytes=2 aligned_bytes=2 rmq_bytes=16 input_p
+  PFP_WIDE_LANE_REFUSED kind=policy_conflict term=fused_intra_range_team_supported=0
+=== selector_shards1 rc=1 output_exists=False
+  xsa: error: build --pfp: raw builds run the unconditional range-native fast stack; --shards/--bands selects the retired legacy row pipe
+=== selector_scanners2 rc=1 output_exists=False
+  xsa: error: build --pfp: raw builds run the unconditional range-native fast stack; --scanners selects the retired legacy row pipe
+=== selector_consumers1 rc=1 output_exists=False
+  xsa: error: build --pfp: raw builds run the unconditional range-native fast stack; --consumers selects the retired legacy row pipe
+=== selector_range_summaries rc=2 output_exists=False
+  xsa build --pfp: error: --range-summaries requires --shards N > 1: a single shard has no cross-range carry to build
+=== selector_naming_typed rc=1 output_exists=False
+  xsa: error: build --pfp: raw builds run the unconditional range-native fast stack; --naming=typed selects the retired legacy row pipe
+=== selector_m20_lookups rc=1 output_exists=False
+  xsa: error: build --pfp: raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe
+ALL_REFUSALS_PASS

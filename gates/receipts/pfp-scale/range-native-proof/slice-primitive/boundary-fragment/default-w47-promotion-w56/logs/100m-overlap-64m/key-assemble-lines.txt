@@ -1,0 +1,4 @@
+XSA_CHI_CHUNKS_LAYOUT fragments=16 raw=29716347 fragment_unique_sum=29716347 chunks=461 chunk_bytes=28106781 raw_bytes=237730776 saved_bytes=209623995
+XSA_CHI_CHUNK_MERGE fragments=16 chunks=461 ranges=64 windows=1024 max_active=16 max_block_bytes=7680 cursor_buffer_credit_bytes=15728640 budget_bytes=62914560 reader_fds=16
+XSA_CHI_UNION_SORTED fragments=16 ranges=64 raw=29716347 distinct=29716347 duplicates=0 min_range=380795 max_range=533111 external=1
+BOUNDARY_FULL_M5 fragments=16 raw=29716347 chi=29716347 overlaps=0 bytes=13679143 union=external_sorted

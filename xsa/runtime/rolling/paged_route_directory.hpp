@@ -1,6 +1,7 @@
 #pragma once
-// Private W21 prototype: immutable, file-backed Route job/band/per-stripe
-// layout directory with page/superband lookup and a bounded active page window.
+// W21 immutable, file-backed Route job/band/per-stripe layout directory with
+// page/superband lookup and a bounded active page window; unconditional default
+// production path since W56.
 //
 // Format (one private, unlinked scratch file, one bounded fd):
 //   offset 0             DirHeader (versioned, checksummed, 4 KiB padded)
@@ -10,7 +11,7 @@
 // validated (magic, geometry, checksum) whenever it enters the bounded LRU
 // page cache; readers never write the file.  Publication writes every page in
 // lexical band order and records one deterministic FNV-1a digest over the
-// complete page sequence.  Default builds do not compile this header.
+// complete page sequence.
 #ifdef PFP_PAGED_ROUTE_DIRECTORY
 #include <algorithm>
 #include <cerrno>
@@ -130,8 +131,7 @@ inline bool parse_control_u(const char* kind, const char* s, U& out, U maxv) {
 }
 inline bool paged_route_directory_enabled() {
  const char* s = std::getenv("PFP_PAGED_ROUTE_DIRECTORY");
- if (!s || !*s || !std::strcmp(s, "0")) return false;
- if (std::strcmp(s, "1")) {
+ if (s && *s && std::strcmp(s, "1")) {
   char b[160]; std::snprintf(b, sizeof b, "gate=PFP_PAGED_ROUTE_DIRECTORY value=%s expected=1", s);
   refuse_directory("invalid_control", b);
  }

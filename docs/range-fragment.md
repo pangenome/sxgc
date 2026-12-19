@@ -1,7 +1,16 @@
 # Boundary-fragment range-native executor (default `xsa build` route)
 
-The compiled boundary-fragment range-native executor is the **default
-production construction route** for the ordinary single-stream build:
+The compiled boundary-fragment range-native executor is the **unconditional
+default and only production construction route** for the ordinary single-stream
+build.  The W47 fast stack is compiled in and active with no environment gate:
+one-expansion grid/chi path, compressed chi chunks, parallel Route refine with
+lookahead default L=128 (G=3, bins=513; bounded explicit tuning controls only)
+including W48 encode read staging, W49 bounded Wires|Run overlap and parallel
+grid certificate (active by default on the all-oversize regime), paged Route
+directory/construction, and W46 wide-lane accounting (adaptive
+frontier/page/work, pool=team).  Stale disable/invalid env values are refused
+by name; fused W40-W43 env prototypes remain OFF/refused as a wide-policy
+conflict.
 
 ```
 xsa build RAW --docs-map MAP -T SCRATCH -o INDEX
@@ -18,37 +27,37 @@ bundle stage.
 For an ordinary default build the coordinator computes the range geometry from
 the corpus size and the requested workers/memory:
 
-- `groups = clamp(n / 6_250_000, 1, 512)`: the validated 100 MB shape is 16
-  ranges and corpora of 3.2 GB or more select 512; the helper still clamps the
-  count to the Route job count.  Finer ranges keep the range work-item tail
-  small under the lane batch schedule and let one range's ordered descriptor
-  slots fit a lane arena for the retained single-sort schedule.  The requested
-  count is an
-  upper bound: the helper clamps it to the Route job count and records the
-  actual count in the journal (`ranges`); the coordinator adopts that count.
-  A tiny corpus therefore gets a one-range plan rather than an invalid request.
-- `lanes = min(groups, workers, min(CPU affinity, 64))`; without an explicit
-  `-j`, `workers = clamp(max(4, groups), 1, min(CPU affinity, 64))` (16 at
-  100 MB, 64 from 1 GB up on this host); an explicit `-j N` sets the worker
-  team and the lane width together (still bounded by the range count and the
-  64-lane cap). `grant = min(-m or three quarters of the box grant, 1 GiB)` is
-  a fixed per-lane budget, not a corpus-scaled quantity.  The pool budget is
-  `lanes x grant` (at most 64 GiB under the fixed 64-lane/1 GiB policy) and is
-  reported by `RANGE_NATIVE_POOL`.  This scaling settles the M4 4-worker/16-lane
-  default: the lane series in
+- `groups = clamp(n / 6_250_000, 1, 512)`: the validated 100 MB default shape
+  is 16 requested ranges and corpora of 3.2 GB or more select 512; the helper
+  still clamps the count to the Route job count.  Finer ranges keep the range
+  work-item tail small under the lane batch schedule and let one range's
+  ordered descriptor slots fit a lane arena for the retained single-sort
+  schedule.  The requested count is an upper bound: the helper clamps it to
+  the Route job count and records the actual count in the journal (`ranges`);
+  the coordinator adopts that count.  A tiny corpus therefore gets a one-range
+  plan rather than an invalid request.
+- `lanes = min(groups, workers, min(CPU affinity, 256))`; without an explicit
+  `-j`, `workers = clamp(max(4, groups), 1, min(CPU affinity, 256))`.  Small
+  archives stay small (`groups=1`, `workers<=4`, `lanes=1`); 100 MB on this
+  host is 16/16/16, 1 GB is 160/160/160, and W47's 100 GB on 256 vCPUs is
+  512/256/256.  An explicit `-j N` sets the worker team and lane width together
+  (still bounded by the range count and `min(affinity, 256)`).
+  `grant = min(-m or three quarters of the box grant, 1 GiB)` is a fixed
+  per-lane budget, not a corpus-scaled quantity.  The pool budget is
+  `lanes x grant` (at most 256 GiB under the min(affinity,256)-lane/1 GiB
+  policy) and is reported by `RANGE_NATIVE_POOL`.  The lane series in
   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/m5-lane-series/`
   shows 2.5x at 1 GB and 4.2x at 10 GB for L=64 versus the M4 default while
   the per-lane budget and uninitialized-slot memory bound are unchanged.
-- `target = clamp((n + 1) / 100, 1 MiB, 256 MiB)`: about a hundred ordered
+- `target = clamp((n + 1) / 100, 1 MiB, 100,000,000)`: about a hundred ordered
   Route jobs per corpus at small/mid sizes, with a floor that keeps small or
   repetitive corpora out of unary route refinement.  The helper clamps the
   **effective** Route target to `3/4` of its computed preliminary slot
   capacity (`RANGE_NATIVE_PLAN_CAPACITY`) so a band always fits a lane arena
-  and `Planner::build` takes its fit-only path.  The 256 MiB request ceiling
-  is an upper bound only: on large corpora the capacity clamp chooses the real
-  target, avoiding the deep multiword Route refinement that a 10 MiB ceiling
-  forced on dense buckets just above it.  This is deterministic and never
-  silently falls back to the legacy row pipe.
+  and `Planner::build` takes its fit-only path.  The 100,000,000 request
+  ceiling is the W47 100 GB request; on that corpus the capacity clamp chooses
+  the real target (16,579,293 in the W47 gate), avoiding deep multiword Route
+  refinement.  This is deterministic and has no legacy raw fallback.
 
 ### Fixed lane budget and bounded capacity (M4)
 
@@ -94,16 +103,19 @@ control is silently ignored:
 |---|---|
 | `--pfp` (ordinary `RAW --docs-map MAP` command) | default range-native |
 | `--vocab=buckets`, `--naming=hash-split` | default range-native (front stages only) |
-| any explicit `--shards N` (including `1`; `-K`/`--bands`), `--range-summaries` | legacy row/shard pipe |
-| `--scanners K`, `--consumers C` | legacy row pipe |
-| `--naming=typed`, `--typed-scratch` | legacy row pipe |
-| explicit `XSA_M20_LOOKUPS` (`direct`/`profile`/`bucket`/`carry`/`sideband`) | legacy row pipe (its existing refusals apply) |
-| `--agc`, `--dataset`, `--input FILE|DIR` | legacy adapter route, unchanged |
-| `XSA_BUILD_RANGE_FRAGMENTS=0` | explicit legacy opt-out (non-default) |
+| any explicit `--shards N` (including `1`; `-K`/`--bands`), `--range-summaries` | refused by name for raw builds (legacy row/shard pipe retired) |
+| `--scanners K`, `--consumers C` | refused by name for raw builds (legacy row pipe retired) |
+| `--naming=typed`, `--typed-scratch` | refused by name for raw builds |
+| explicit `XSA_M20_LOOKUPS` (`direct`/`profile`/`bucket`/`carry`/`sideband`) | refused by name for raw builds |
+| `--agc`, `--dataset`, `--input FILE|DIR` | compatibility adapter routes, unchanged; they materialize a dataset and are not a selectable raw build type |
+| `XSA_BUILD_RANGE_FRAGMENTS=0` | removed; a stale value cannot switch the raw build off the fast stack |
 
-The legacy construction chain is reachable only when explicitly selected
-(`--tape`, `--bin`, `--selftest`, or the old `--input PATH --scratch DIR`
-spelling without `-o`).  The internal column-mode entry
+The legacy raw/row-pipe product route is retired: only the non-raw
+compatibility adapters keep the row path, and no raw selector silently switches
+to it.  The legacy construction chain is reachable only when explicitly
+selected via the old internal/legacy entry points (`--tape`, `--bin`,
+`--selftest`, or the old `--input PATH --scratch DIR` spelling without `-o`).
+The internal column-mode entry
 `xsa build --pfp ... --range-native-internal COLUMNS --range-native-work WORK
 --range-native-fragments ...` remains available only for isolated column gates
 and journal tests; it is not in the public help and is not needed by an

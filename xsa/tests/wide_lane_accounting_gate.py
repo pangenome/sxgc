@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Private W46 gated wide-lane RowsFloor/Route construction accounting gate.
+"""W56 default wide-lane RowsFloor/Route construction accounting gate.
 
-Exercises the private `PFP_WIDE_LANE_ACCOUNTING` compile+env gate on the 100 MB
+Exercises the W47/W56 default `PFP_WIDE_LANE_ACCOUNTING` policy on the 100 MB
 fixture (`--range-native-plan`):
 
-* default-compiled binary ignores the env gate and keeps the baseline plane;
-* a gated binary with the env unset keeps the unchanged baseline plan/slots;
-* with the gate on it charges shared structures once across the declared pool,
-  scales per-lane Marks/radix/pipes once, recovers slot capacity, preserves the
-  exact plan bytes/pins, and resolves adaptive bounded construction credits;
+* with NO gate env, the default binary charges shared structures once across the
+  declared pool, scales per-lane Marks/radix/pipes once, preserves exact plan
+  bytes and resolves adaptive bounded construction credits;
+* the legacy runtime env `PFP_WIDE_LANE_ACCOUNTING=1` is accepted for
+  compatibility and gives the same plan/accounting; a stale `0`/invalid value is
+  refused by name;
 * explicit construction frontier/page/credit/work controls and named refusals
-  (invalid gate, fused policy conflict, under/over window/work credits, explicit
-  frontier) are preserved;
+  (fused policy conflict, under/over window/work credits, explicit frontier) are
+  preserved;
 * the parallel Route pool defaults to `team` and honours explicit lower caps;
 * the construction policy line arithmetic matches the declared rate bounds.
 
@@ -130,7 +131,7 @@ def assert_wide_floor(run, a, label):
     assert pol.get("lane_threads") == "1" and pol.get("pool_lanes") == str(a.workers), (label, pol)
     assert pol.get("shared_structures") == "charged_once_across_pool", (label, pol)
     assert pol.get("parallel_route_pool") == "team_unless_explicit_cap", (label, pol)
-    assert pol.get("default_activation") == "NO-GO", (label, pol)
+    assert pol.get("default_activation") == "ACTIVE", (label, pol)
     assert floor.get("wide_lane") == "1" and budget.get("wide_lane") == "1", (label, floor, budget)
     assert int(floor["wide_lane_threads"]) == 1 and int(budget["wide_lane_threads"]) == 1, (label, floor, budget)
     assert int(floor["wide_lane_pool"]) == a.workers and int(budget["wide_lane_pool"]) == a.workers, (label, floor, budget)
@@ -225,54 +226,40 @@ def main():
         root = tmp
     results = {"arms": {}, "checks": []}
 
-    base_env = {GATE_ENV: "1", PAR_ENV: "1", LOOK_ENV: "128"}
-    baseline = plan_arm(xsa, a, root / "baseline", base_env)
+    # The default arm runs with NO gate env at all; wide accounting is active.
+    baseline = plan_arm(xsa, a, root / "baseline", {})
     assert baseline["rc"] == 0, baseline["stderr"][-4000:]
-    assert "PFP_WIDE_LANE_POLICY" not in baseline["stages"], "wide policy active with env unset"
     base_capacity = line(baseline["stages"], "RANGE_NATIVE_PLAN_CAPACITY")
     base_final_cap = line(baseline["stages"], "RANGE_NATIVE_CAPACITY")
-    base_floor = line(baseline["stages"], "PFP_ROWS_FLOOR phase=emit")
-    assert "wide_lane" not in base_floor, "baseline floor reported wide_lane"
+    base_floor, base_budget, base_cap = assert_wide_floor(baseline, a, "baseline-default")
+    base_cpol, base_cfin = assert_construction_policy(baseline, a, "baseline-default")
     results["arms"]["baseline"] = {"plan_sha": baseline["plan_sha"],
                                    "capacity": base_capacity, "final_capacity": base_final_cap,
-                                   "floor": base_floor}
+                                   "floor": base_floor, "construction_policy": base_cpol}
 
-    wide = plan_arm(xsa, a, root / "wide", {**base_env, WIDE_ENV: "1"})
-    assert_plan_parity(baseline, wide, "wide-parity")
-    floor, budget, cap = assert_wide_floor(wide, a, "wide")
-    assert int(cap["slots"]) > int(base_final_cap["slots"]), (
-        "wide capacity did not recover", cap, base_final_cap)
-    assert int(cap["marks_window_bytes"]) * a.workers > int(budget["marks_window_bytes"]), (
-        "marks window still team-scaled", cap, budget)
-    cpol, cfin = assert_construction_policy(wide, a, "wide")
+    # The legacy env=1 spelling is still accepted and changes nothing.
+    wide = plan_arm(xsa, a, root / "wide", {WIDE_ENV: "1"})
+    assert_plan_parity(baseline, wide, "wide-env-compat")
+    floor, budget, cap = assert_wide_floor(wide, a, "wide-env-compat")
+    cpol, cfin = assert_construction_policy(wide, a, "wide-env-compat")
+    assert {k: v for k, v in base_floor.items() if k != "anonymous_bytes"} == {k: v for k, v in floor.items() if k != "anonymous_bytes"}
     results["arms"]["wide"] = {
         "plan_sha": wide["plan_sha"], "floor": floor, "budget": budget,
         "capacity": cap, "construction_policy": cpol, "construction_final": cfin,
     }
-    results["checks"].append({"check": "wide-parity-and-accounting", "ok": True})
-
-    # Explicit additive gates ignore the wide compile+env gate.
-    if default_xsa:
-        off0 = plan_arm(default_xsa, a, root / "default-off", {})
-        off1 = plan_arm(default_xsa, a, root / "default-on", {**base_env, WIDE_ENV: "1"})
-        assert_plan_parity(off0, off1, "default-compile-gate")
-        assert "PFP_WIDE_LANE_POLICY" not in off1["stages"], "default build honoured wide env"
-        assert "wide_lane" not in line(off1["stages"], "PFP_ROWS_FLOOR phase=emit"), off1["stages"][-2000:]
-        assert "PFP_ROUTE_CONSTRUCTION_POLICY" not in off1["stages"], "default build emitted construction policy"
-        results["arms"]["default-compile-gate"] = {"plan_sha": off1["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
+    results["checks"].append({"check": "default-wide-parity-and-accounting", "ok": True})
 
     # Explicit construction controls override adaptive defaults and preserve
     # exact plan output.
     explicit_front = plan_arm(xsa, a, root / "explicit-frontier",
-                              {**base_env, WIDE_ENV: "1", CFRONTIER_ENV: "1024"})
+                              {CFRONTIER_ENV: "1024"})
     assert_plan_parity(baseline, explicit_front, "explicit-frontier")
     assert_construction_policy(explicit_front, a, "explicit-frontier",
                                expect_frontier=1024, frontier_source="explicit")
     results["arms"]["explicit-frontier"] = {"plan_sha": explicit_front["plan_sha"]}
 
     explicit_pages = plan_arm(xsa, a, root / "explicit-pages",
-                              {**base_env, WIDE_ENV: "1", CPAGES_ENV: "8"})
+                              {CPAGES_ENV: "8"})
     assert_plan_parity(baseline, explicit_pages, "explicit-pages")
     assert_construction_policy(explicit_pages, a, "explicit-pages",
                                expect_pages=8, page_source="explicit")
@@ -283,22 +270,23 @@ def main():
     window = int(cpol["window_credit_bytes"])
     work = int(cpol["work_required_bytes"])
     for label, env_extra, token in (
+        ("refuse-wide-disable", {WIDE_ENV: "0"}, "PFP_WIDE_LANE_REFUSED kind=invalid_control"),
         ("refuse-wide-invalid", {WIDE_ENV: "2"}, "PFP_WIDE_LANE_REFUSED kind=invalid_control"),
-        ("refuse-wide-fused", {**base_env, WIDE_ENV: "1", "ONE_EXPANSION_FUSED_MULTIRANGE": "1"},
+        ("refuse-wide-fused", {"ONE_EXPANSION_FUSED_MULTIRANGE": "1"},
          "PFP_WIDE_LANE_REFUSED kind=policy_conflict"),
-        ("refuse-credit-under", {**base_env, WIDE_ENV: "1", CCREDIT_ENV: str(window - 1)},
+        ("refuse-credit-under", {CCREDIT_ENV: str(window - 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_credit"),
-        ("refuse-credit-over", {**base_env, WIDE_ENV: "1", CCREDIT_ENV: str(window + 1)},
+        ("refuse-credit-over", {CCREDIT_ENV: str(window + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=construction_over_credit"),
-        ("refuse-work-under", {**base_env, WIDE_ENV: "1", CWORK_ENV: str(work - 1)},
+        ("refuse-work-under", {CWORK_ENV: str(work - 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_credit"),
-        ("refuse-work-over", {**base_env, WIDE_ENV: "1", CWORK_ENV: str(work + 1)},
+        ("refuse-work-over", {CWORK_ENV: str(work + 1)},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=working_over_credit"),
-        ("refuse-frontier-explicit", {**base_env, WIDE_ENV: "1", CFRONTIER_ENV: "1"},
+        ("refuse-frontier-explicit", {CFRONTIER_ENV: "1"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=frontier_credit"),
-        ("refuse-frontier-invalid", {**base_env, WIDE_ENV: "1", CFRONTIER_ENV: "65537"},
+        ("refuse-frontier-invalid", {CFRONTIER_ENV: "65537"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
-        ("refuse-pages-invalid", {**base_env, WIDE_ENV: "1", CPAGES_ENV: "0"},
+        ("refuse-pages-invalid", {CPAGES_ENV: "0"},
          "PFP_ROUTE_CONSTRUCTION_REFUSED kind=invalid_control"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
@@ -312,16 +300,14 @@ def main():
 
     # Parallel Route pool: defaults to team, honours an explicit lower cap.
     small_grant = 192 << 20
-    par_base = plan_arm(xsa, a, root / "pool-default",
-                        {**base_env, WIDE_ENV: "1"}, grant=small_grant)
+    par_base = plan_arm(xsa, a, root / "pool-default", {}, grant=small_grant)
     assert par_base["rc"] == 0, par_base["stderr"][-4000:]
     par0 = line(par_base["stages"], "PFP_ROUTE_PARALLEL")
     assert int(par0["team"]) == a.workers and int(par0["pool"]) == a.workers, par0
     assert "PFP_ROUTE_PARALLEL_FALLBACK" not in par_base["stages"], par_base["stages"][-2000:]
     assert "PFP_ROUTE_PARALLEL_REFUSED" not in par_base["stages"], par_base["stages"][-2000:]
     par_cap = plan_arm(xsa, a, root / "pool-capped",
-                       {**base_env, WIDE_ENV: "1", POOL_ENV: str(max(1, a.workers // 2))},
-                       grant=small_grant)
+                       {POOL_ENV: str(max(1, a.workers // 2))}, grant=small_grant)
     assert par_cap["rc"] == 0, par_cap["stderr"][-4000:]
     pc = line(par_cap["stages"], "PFP_ROUTE_PARALLEL")
     assert int(pc["team"]) == a.workers and int(pc["pool"]) == max(1, a.workers // 2), pc

@@ -1,7 +1,7 @@
-// PROTOTYPE ONLY: compiled only under -DONE_EXPANSION_PROTOTYPE.
+// Unconditional default production path since W56 (compiled under -DONE_EXPANSION_PROTOTYPE in every ordinary build).
 //
-// Bounded private result capsule between the chi-only writer child and the
-// range helper (W7 Phase B).  The child streams ordinary first-touch witnesses
+// Bounded result capsule between the chi-only writer child and the range
+// helper (W7 Phase B; unconditional production path since W56).  The child streams ordinary first-touch witnesses
 // directly to its sparse chi fragment and returns this capsule; the helper
 // resolves the deferred witnesses against the exact incoming sweep carry and
 // appends them to the same fragment without reopening with O_TRUNC (the raw

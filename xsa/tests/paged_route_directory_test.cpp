@@ -199,8 +199,10 @@ int main(int argc, char** argv) {
  setenv("PFP_ROUTE_DIRECTORY_PLAN_CACHE", "16385", 1);
  expect_refusal("plan16385", "kind=invalid_control", refuse_env_plan_cache, path);
  unsetenv("PFP_ROUTE_DIRECTORY_PLAN_CACHE");
+ unsetenv("PFP_PAGED_ROUTE_DIRECTORY");
+ check(paged_route_directory_enabled(), "gate default on without env");
  setenv("PFP_PAGED_ROUTE_DIRECTORY", "0", 1);
- check(!paged_route_directory_enabled(), "gate off");
+ expect_refusal("gate0", "PFP_ROUTE_DIRECTORY_REFUSED kind=invalid_control", refuse_env_gate, path);
  unsetenv("PFP_PAGED_ROUTE_DIRECTORY");
 
  expect_refusal("credit", "PFP_ROUTE_DIRECTORY_REFUSED kind=directory_credit", refuse_credit, path);

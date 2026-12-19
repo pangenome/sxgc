@@ -525,8 +525,8 @@ struct EmitT {
    declare_wide(wl);
   }
 #endif
-  // Private W46 declared wide-lane accounting. Inactive by default; set only
-  // by range-native lane engines when the compile+env gate is on.
+  // W46 declared wide-lane accounting: unconditional default when a
+  // range-native lane engine declares its wide policy (W56).
   bool wide_lane=false;U wide_lane_threads=1,wide_lane_pool=1,shared_once=0,shared_lane=0;
   RowsFloor(const ViewT& v,U team,U nb,U ns,U ranks_=0,const WideLaneDecl& wl=WideLaneDecl{}):view(v.control_bytes()),stripes(team*sizeof(Stripe)),bands(nb*sizeof(Band)),layouts(ns*sizeof(Layout)),
     planner(2*PlanJobsT<RouteT>::RESIDENT*sizeof(Job)),pipes(team*sizeof(TilePipe)),radix(team*65536*sizeof(U)),ranks(ranks_){declare_wide(wl);}

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Private gated tests for parallel Route refinement (W10/W13 window).
+"""W56 default tests for parallel Route refinement with lookahead (W10/W13/W14).
 
-Exercises the compile/runtime-gated prototype (`PFP_PARALLEL_ROUTE_REFINE`):
+Parallel first-divergence Route refinement (L=128/G=3/bin_cap=513) is the
+unconditional default W47 stack behavior:
 
-* exact plan parity (plan bytes, capacity/planner/radix logical fields) against
-  the same binary's serial path;
-* determinism across task-pool sizes and credit caps;
+* exact plan parity against the default no-env arm;
+* determinism across task-pool sizes and bounded tuning credit caps;
 * bounded byte credits (reported peak <= configured credit) and an explicit
   refusal when a fixed-window destination reservation exceeds
   `PFP_ROUTE_EXTENT_CREDIT`;
-* explicit refusal when the configured credit/pool/extent credit is too small
-  or invalid;
-* fallback to the serial DFS when the resident posting memfd is active, and
-  default-compiled binaries ignoring the runtime gate.
+* explicit refusal when a stale disable gate or configured credit/pool/extent
+  credit is too small or invalid;
+* fallback to the serial DFS when the resident posting memfd is active.
 
 Usage: parallel_route_refine.py XSA [--default-xsa DEFAULT_XSA] [--raw RAW]
        [--map MAP] [--columns DIR] [--work-root DIR] [--evidence DIR]
@@ -144,7 +143,9 @@ def parallel_line(run):
 def assert_parallel_active(run, label):
     d = parallel_line(run)
     assert d, f"{label}: missing PFP_ROUTE_PARALLEL"
-    assert d.get("mode") == "wave" and d.get("fallback") == "0", (label, d)
+    assert d.get("mode") == "lookahead" and d.get("fallback") == "0", (label, d)
+    la = maybe_line(run["stages"], "PFP_ROUTE_LOOKAHEAD")
+    assert la and la.get("L") == "128" and la.get("generations") == "3" and la.get("bin_cap") == "513", (label, la)
     assert 0 < int(d["window"]), (label, d)
     assert int(d["max_window"]) <= int(d["window"]), (label, d)
     return d
@@ -187,20 +188,21 @@ def main():
         a.evidence.mkdir(parents=True)
     results = {"arms": {}, "checks": []}
 
-    # Serial baseline on this binary (runtime gate off), resident-inactive grant.
-    serial = plan_arm(xsa, a, root / "serial", {}, a.credit_grant)
+    # Default no-env baseline (parallel lookahead is active), resident-inactive grant.
+    serial = plan_arm(xsa, a, root / "default", {}, a.credit_grant)
     assert serial["rc"] == 0, serial["stderr"][-4000:]
-    assert not maybe_line(serial["stages"], "PFP_ROUTE_PARALLEL"), "gated binary serial arm reported parallel"
-    assert "PFP_ROUTE_PARALLEL_FALLBACK" not in serial["stages"], "serial arm reported fallback"
-    results["arms"]["serial"] = {"plan_sha": serial["plan_sha"],
-                                 "radix": logical_radix(serial),
-                                 "phases": logical_phases(serial)}
+    base_pd = assert_parallel_active(serial, "default")
+    assert int(base_pd["pool"]) == a.workers, base_pd
+    assert "PFP_ROUTE_PARALLEL_FALLBACK" not in serial["stages"], "default arm reported fallback"
+    results["arms"]["default"] = {"plan_sha": serial["plan_sha"], "parallel": base_pd,
+                                  "radix": logical_radix(serial),
+                                  "phases": logical_phases(serial)}
 
     # Determinism across fixed-pool sizes.
     for pool in (1, 2, 4, 8, a.workers):
         label = f"pool-{pool}"
         run = plan_arm(xsa, a, root / label,
-                       {PARALLEL_ENV: "1", POOL_ENV: str(pool)}, a.credit_grant)
+                       {POOL_ENV: str(pool)}, a.credit_grant)
         compare_parity(serial, run, label)
         pd = assert_parallel_active(run, label)
         assert int(pd["pool"]) == pool, (label, pd)
@@ -211,7 +213,7 @@ def main():
     # Budget arm: bounded byte credit smaller than default but enough for the work.
     configured = 262_144
     run = plan_arm(xsa, a, root / "budget",
-                   {PARALLEL_ENV: "1", POOL_ENV: "8", CREDIT_ENV: str(configured)},
+                   {POOL_ENV: "8", CREDIT_ENV: str(configured)},
                    a.credit_grant)
     compare_parity(serial, run, "budget")
     pd = assert_parallel_active(run, "budget")
@@ -224,7 +226,7 @@ def main():
     # does not change the deterministic window boundaries or logical output.
     extent_credit = 1 << 30
     run = plan_arm(xsa, a, root / "extent-budget",
-                   {PARALLEL_ENV: "1", POOL_ENV: "8", EXTENT_CREDIT_ENV: str(extent_credit)},
+                   {POOL_ENV: "8", EXTENT_CREDIT_ENV: str(extent_credit)},
                    a.credit_grant)
     compare_parity(serial, run, "extent-budget")
     pd = assert_parallel_active(run, "extent-budget")
@@ -235,11 +237,12 @@ def main():
 
     # Refusal arms: explicit budget/pool refusals with no silent overflow.
     for label, env_extra, token in (
-        ("refuse-credit", {PARALLEL_ENV: "1", CREDIT_ENV: "1024"}, "kind=classify_credit"),
-        ("refuse-pool", {PARALLEL_ENV: "1", POOL_ENV: "0"}, "kind=pool"),
-        ("refuse-credit-invalid", {PARALLEL_ENV: "1", CREDIT_ENV: "abc"}, "kind=credit"),
-        ("refuse-extent-credit", {PARALLEL_ENV: "1", EXTENT_CREDIT_ENV: "1024"}, "kind=extent_credit"),
-        ("refuse-extent-credit-invalid", {PARALLEL_ENV: "1", EXTENT_CREDIT_ENV: "abc"}, "kind=extent_credit"),
+        ("refuse-parallel-disable", {PARALLEL_ENV: "0"}, "kind=gate"),
+        ("refuse-credit", {CREDIT_ENV: "1024"}, "kind=lookahead_credit"),
+        ("refuse-pool", {POOL_ENV: "0"}, "kind=pool"),
+        ("refuse-credit-invalid", {CREDIT_ENV: "abc"}, "kind=credit"),
+        ("refuse-extent-credit", {EXTENT_CREDIT_ENV: "1024"}, "kind=extent_credit"),
+        ("refuse-extent-credit-invalid", {EXTENT_CREDIT_ENV: "abc"}, "kind=extent_credit"),
     ):
         run = plan_arm(xsa, a, root / label, env_extra, a.credit_grant)
         assert run["rc"] != 0, (label, "did not refuse", run["stderr"][-2000:])
@@ -255,7 +258,7 @@ def main():
     serial_fb = plan_arm(xsa, a, root / "serial-fallback", {}, a.default_grant)
     assert serial_fb["rc"] == 0, serial_fb["stderr"][-4000:]
     fb = plan_arm(xsa, a, root / "fallback",
-                  {PARALLEL_ENV: "1", POOL_ENV: "8"}, a.default_grant)
+                  {POOL_ENV: "8"}, a.default_grant)
     compare_parity(serial_fb, fb, "fallback")
     assert "PFP_ROUTE_PARALLEL_FALLBACK reason=resident_postings" in fb["stages"], fb["stages"][-2000:]
     assert not maybe_line(fb["stages"], "PFP_ROUTE_PARALLEL"), "fallback arm ran the parallel path"
@@ -263,18 +266,6 @@ def main():
                                    "fallback": [s for s in fb["stages"].splitlines()
                                                 if s.startswith("PFP_ROUTE_PARALLEL_FALLBACK")][-1]}
     results["checks"].append({"check": "fallback", "ok": True})
-
-    # Default-compiled binary must ignore the runtime gate (compile gate off).
-    if default_xsa:
-        base_d = plan_arm(default_xsa, a, root / "default-off", {}, a.credit_grant)
-        assert base_d["rc"] == 0, base_d["stderr"][-4000:]
-        gated_d = plan_arm(default_xsa, a, root / "default-env-on",
-                           {PARALLEL_ENV: "1", POOL_ENV: "8"}, a.credit_grant)
-        compare_parity(base_d, gated_d, "default-compile-gate")
-        assert not maybe_line(gated_d["stages"], "PFP_ROUTE_PARALLEL"), "default build ran parallel code"
-        assert "PFP_ROUTE_PARALLEL_FALLBACK" not in gated_d["stages"], "default build reported gate fallback"
-        results["arms"]["default-compile-gate"] = {"plan_sha": gated_d["plan_sha"]}
-        results["checks"].append({"check": "compile-gate-off", "ok": True})
 
     if a.evidence:
         (a.evidence / "summary.json").write_text(json.dumps(results, indent=2) + "\n")

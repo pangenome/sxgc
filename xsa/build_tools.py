@@ -93,23 +93,17 @@ p.write_text('set(GIT_BRANCH "vendored")\nset(GIT_COMMIT_HASH "'+pin+'")\n'+text
 jobs = str(max(1, min(4, int(os.environ.get('BUILD_JOBS', os.environ.get('NUM_JOBS', '2'))))))
 env = dict(os.environ, BUILD_JOBS=jobs, CARGO_BUILD_JOBS=jobs,
            SXI_DEPS=str(deps), SXI_RPFBWT_BUILD=str(work/'rpfbwt-build'))
-oe_flags = ['-DONE_EXPANSION_PROTOTYPE'] if os.environ.get('XSA_BUILD_ONE_EXPANSION_PROTOTYPE') == '1' else []
-# Private W10 prototype gate: default build has no parallel Route refinement.
-parallel_route_flags = (['-DPFP_PARALLEL_ROUTE_REFINE']
-                        if os.environ.get('XSA_BUILD_PARALLEL_ROUTE_REFINE') == '1' else [])
-# Private W15 prototype gate: default build has no compressed chi witness chunks.
-compressed_chi_flags = (['-DPFP_COMPRESSED_CHI_CHUNKS']
-                        if os.environ.get('XSA_BUILD_COMPRESSED_CHI_CHUNKS') == '1' else [])
+# The W47 fast stack is the unconditional production build: these five flags
+# are compiled into every ordinary build with no opt-in environment gate.
+oe_flags = ['-DONE_EXPANSION_PROTOTYPE']
+parallel_route_flags = ['-DPFP_PARALLEL_ROUTE_REFINE']
+compressed_chi_flags = ['-DPFP_COMPRESSED_CHI_CHUNKS']
+paged_route_flags = ['-DPFP_PAGED_ROUTE_DIRECTORY']
+wide_lane_flags = ['-DPFP_WIDE_LANE_ACCOUNTING']
+# Private W19 repair-ledger policy remains an explicit research opt-in.
 repair_ledger_flags = (['-DXSA_BUILD_REPAIR_LEDGER']
                        if os.environ.get('XSA_BUILD_REPAIR_LEDGER') == '1' else [])
-# Private W21 prototype gate: default build has no paged Route directory path.
-paged_route_flags = (['-DPFP_PAGED_ROUTE_DIRECTORY']
-                     if os.environ.get('XSA_BUILD_PAGED_ROUTE_DIRECTORY') == '1' else [])
-# Private W46 prototype gate: default build has no wide-lane accounting policy.
-wide_lane_flags = (['-DPFP_WIDE_LANE_ACCOUNTING']
-                   if os.environ.get('XSA_BUILD_WIDE_LANE_ACCOUNTING') == '1' else [])
-if oe_flags or compressed_chi_flags or repair_ledger_flags or paged_route_flags:
-    env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags + repair_ledger_flags + paged_route_flags)
+env['SXI_EXTRA_CXXFLAGS'] = ' '.join(oe_flags + compressed_chi_flags + repair_ledger_flags + paged_route_flags)
 # Nested Cargo must not inherit the outer jobserver or target settings.
 for name in ('CARGO_MAKEFLAGS', 'MAKEFLAGS', 'MFLAGS', 'CARGO_ENCODED_RUSTFLAGS'):
     env.pop(name, None)

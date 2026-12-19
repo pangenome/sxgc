@@ -1,0 +1,4 @@
+ARM_PASS 100m-default pin=ee8d83b1d41a9cca size=91598584 ranges=16
+ARM_PASS 1g-default pin=5aa10baceb00b657 size=846903896 ranges=142
+ARM_PASS 100m-overlap-64m pin=ee8d83b1d41a9cca size=91598584 ranges=16
+W56_PROMOTION_GATE_PASS identity_clean=1 default_unconditional=1 pins=100m+1g exact=1 lookahead=128 wide=ACTIVE paged=1 one_expansion=grid+chunks w48_staging=1 w49_overlap=1 refusals=all
