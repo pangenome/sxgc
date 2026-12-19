@@ -396,3 +396,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   unchanged floors (expand 739 s, route+count 207 s, vocab Phase A/C, raw
   hash). No 10GB/100GB run. Receipt
   `gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/prep-w64/`.
+
+- **W64 complete (`f0df53e4`, merged HEAD)** — bounded adaptive prep team
+  (range group formula cap32/affinity; explicit -j unchanged), parallel vocab
+  gather/bucket writer, concurrent receipt/input hashing, concise HSA exact.
+  Exact100MB/1GB pins ee8d83b1/5aa10bac; clean stage prep 100MB1.23->0.66s
+  (0.54x),1GB13.70->5.63s(0.41x), forced bucket1GB15.28->7.43s(0.49x), stage
+  SHAs equal; full1GB contended raw-to-prepared17.56->8.18s exact pin. Prep
+  projection~2.55ks (2.3-2.8ks,0.58-0.71x W57); lift expand ~739s remains.
+  Parallel in-place packed rewrite rejected unsafe; serial retained.
