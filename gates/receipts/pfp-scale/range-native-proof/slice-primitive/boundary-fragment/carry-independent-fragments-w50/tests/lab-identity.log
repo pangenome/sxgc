@@ -1,0 +1,6 @@
+lab binary: /tmp/w50/carry_free_lab_final
+binary sha256: 338062dfd539693bb4f42532f446159e52a9b0b14fb15ed778d29098924a9dd1
+same binary sha256 as /tmp/w50/carry_free_lab used for both 100 MB arms: yes
+no new compile/runtime gate or env flag; only the existing W41-W43 private flags
+
+g++ -O2 -std=c++20 -fopenmp -pthread -DONE_EXPANSION_PROTOTYPE -DPFP_COMPRESSED_CHI_CHUNKS -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY -I <worktree>/xsa/runtime/bit6/pfp_ds_vendor -I /tmp/xt/out/stages-euvb6ep2/deps/pfp_ds/include -I /tmp/xt/out/stages-euvb6ep2/deps/spdlog/include -I /tmp/xt/out/stages-euvb6ep2/deps/gsacak -I /tmp/xt/out/stages-euvb6ep2/deps/teratools/src/include -I /tmp/xt/out/stages-euvb6ep2/deps/sdsl/include -I /tmp/xt/out/stages-euvb6ep2/rpfbwt-build/_deps/divsufsort-build/include -I <worktree>/xsa/runtime -I <worktree>/xsa xsa/runtime/pfp/range_fragment.cpp <deps>/rpfbwt-build/gsacak64.o <deps>/rpfbwt-build/_deps/sdsl-build/lib/libsdsl.a <deps>/rpfbwt-build/_deps/divsufsort-build/lib/libdivsufsort.a <deps>/rpfbwt-build/_deps/divsufsort-build/lib/libdivsufsort64.a -lcrypto -o /tmp/w50/carry_free_lab_final

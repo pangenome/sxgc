@@ -455,6 +455,509 @@ struct FragEncoder {
 
 namespace bf {
 
+// ---------------------------------------------------------------------------
+// W50 carry-independent local fragment schema + resolver (private lab/test
+// prototype).  Reached only from `range_fragment selftest` and the private
+// `integrate` lab path; the default build route
+// (`xsa build` -> plan-native/wires-native/run-native/assemble-native) never
+// calls it, and no new compile/runtime gate is introduced.
+//
+// A local fragment stores a range's cold local run sequence (local m1 block
+// bitstreams), its boundary run records and only the m11 sample tails for the
+// one resolved run-base phase (has_phase/phase).  It stores no global
+// row_base/run_base-derived index, no m12/m13 directory and no per-local-run
+// tail candidate table.  The resolver derives the global row/run base, the
+// open-run merges, the canonical 1024-run m1 reblock, m12/m13 directories,
+// code_runs and headers from the local fragments alone (cross-checked against
+// the composed carry when supplied) and refuses by name when the m11 phase is
+// absent or mismatched.
+// ---------------------------------------------------------------------------
+namespace carry_free {
+
+static constexpr char CF_MAGIC[8] = {'X','S','C','F','R','G','0','1'};
+static constexpr u64 CF_VERSION = 1;
+
+#pragma pack(push,1)
+struct CFHeaderDisk {
+    char magic[8];
+    u64 version;
+    u64 range_id, row_base, row_count, local_runs;
+    u64 first_code, last_code, first_byte, last_byte;
+    u64 has_phase, phase, m11_count, block_count;
+    u64 first_run_len, first_run_h, first_run_t, first_run_top, first_run_interior;
+    u64 last_run_len, last_run_h, last_run_t, last_run_top, last_run_interior;
+    u64 header_bytes, payload_bytes, checksum;
+};
+struct CFBlockDisk {
+    u64 first_local_run, run_count, heads_nbits, lengths_nbits, heads_bytes, lengths_bytes;
+};
+struct CFM11Disk { u64 local_run, tail; };
+#pragma pack(pop)
+
+struct CFBlock {
+    CFBlockDisk d{};
+    std::vector<u8> heads, lengths;
+};
+struct CFM11 { u64 local_run = 0, tail = 0; };
+
+struct CFrag {
+    CFHeaderDisk h{};
+    std::vector<CFBlock> blocks;
+    std::vector<CFM11> m11;
+    u64 bytes() const {
+        u64 n = sizeof(CFHeaderDisk);
+        for (const auto& b : blocks)
+            n += sizeof(CFBlockDisk) + b.heads.size() + b.lengths.size();
+        n += m11.size() * sizeof(CFM11Disk);
+        return n;
+    }
+};
+
+// One cold local segmentation of a range's row stream.  The encoder consumes
+// no CarryIn: only the O(1) run-base phase (first global run index mod
+// 2^sa_stride) and the carry-free outgoing seam flag (end_open, derived from
+// boundary bytes) are supplied.  Without a phase it produces no m11 entries
+// and the resolver refuses by name.
+struct LocalEncoder {
+    const CorpusCodes& cc;
+    const M1Code huff;
+    const unsigned sa_stride;
+    const bool end_open;
+    CFrag frag;
+    u64 rows_seen = 0, local_run_idx = 0;
+    bool cur_open = false;
+    u8 cur_c = 0;
+    u64 cur_len = 0, cur_h = 0, cur_t = 0, cur_top = 0, cur_interior = INF;
+    u64 cur_block = ~0ull, cur_block_first = 0, cur_block_runs = 0;
+    BitsOut heads, lengths;
+    bool have_rows = false, first_recorded = false;
+    u64 first_code = 0, last_code = 0, first_byte = 0, last_byte = 0;
+
+    LocalEncoder(u64 range_id, u64 rb, u64 rc, const CorpusCodes& c_,
+                 unsigned stride_exp, bool phase_known, u64 phase_, bool end_open_)
+        : cc(c_), huff(canonical_huffman_m1(c_.freq)), sa_stride(stride_exp),
+          end_open(end_open_), cur_interior(INF) {
+        check(rc > 0, "carry-free empty fragment ranges are not representable");
+        check(stride_exp < 63, "carry-free sa stride");
+        std::memcpy(frag.h.magic, CF_MAGIC, 8);
+        frag.h.version = CF_VERSION;
+        frag.h.range_id = range_id;
+        frag.h.row_base = rb;
+        frag.h.row_count = rc;
+        const u64 stride = 1ull << stride_exp;
+        frag.h.has_phase = phase_known ? 1 : 0;
+        frag.h.phase = phase_known ? (phase_ % stride) : 0;
+    }
+    void record_run_fields() {
+        if (!first_recorded) {
+            frag.h.first_run_len = cur_len; frag.h.first_run_h = cur_h;
+            frag.h.first_run_t = cur_t; frag.h.first_run_top = cur_top;
+            frag.h.first_run_interior = cur_interior;
+            first_recorded = true;
+        }
+        frag.h.last_run_len = cur_len; frag.h.last_run_h = cur_h;
+        frag.h.last_run_t = cur_t; frag.h.last_run_top = cur_top;
+        frag.h.last_run_interior = cur_interior;
+    }
+    void finish_block() {
+        if (cur_block == ~0ull) return;
+        CFBlock b;
+        b.d.first_local_run = cur_block_first;
+        b.d.run_count = cur_block_runs;
+        b.d.heads_nbits = heads.bitPos; b.d.lengths_nbits = lengths.bitPos;
+        b.heads = bits_snapshot(heads); b.lengths = bits_snapshot(lengths);
+        b.d.heads_bytes = b.heads.size(); b.d.lengths_bytes = b.lengths.size();
+        check(b.d.run_count > 0, "carry-free empty local block segment");
+        frag.blocks.push_back(std::move(b));
+        heads = BitsOut(); lengths = BitsOut();
+        cur_block = ~0ull; cur_block_runs = 0;
+    }
+    void close_run(bool encode) {
+        check(cur_open, "carry-free close_run without an open run");
+        const u64 j = local_run_idx;
+        if (encode) {
+            if (cur_block != j / BLOCK_RUNS) {
+                finish_block();
+                cur_block = j / BLOCK_RUNS; cur_block_first = j; cur_block_runs = 0;
+            }
+            Blocks::encode_run(huff, heads, lengths, cur_c, cur_len);
+            ++cur_block_runs;
+            if (frag.h.has_phase) {
+                const u64 stride = 1ull << sa_stride;
+                if (((frag.h.phase + j) % stride) == 0)
+                    frag.m11.push_back({j, cur_t});
+            }
+            record_run_fields();
+            ++local_run_idx;
+            cur_open = false; cur_len = 0;
+        } else {
+            record_run_fields();
+        }
+    }
+    void put_row(u64 p, u64 h, unsigned code, unsigned raw_byte) {
+        check(rows_seen < frag.h.row_count, "carry-free local fragment row overflow");
+        if (!have_rows) { first_code = code; first_byte = raw_byte; have_rows = true; }
+        last_code = code; last_byte = raw_byte;
+        if (!cur_open) {
+            cur_open = true; cur_c = u8(code); cur_len = 1;
+            cur_h = p; cur_t = p; cur_top = h; cur_interior = INF;
+        } else if (code == cur_c) {
+            ++cur_len; cur_t = p; cur_interior = std::min(cur_interior, h);
+        } else {
+            close_run(true);
+            cur_open = true; cur_c = u8(code); cur_len = 1;
+            cur_h = p; cur_t = p; cur_top = h; cur_interior = INF;
+        }
+        ++rows_seen;
+    }
+    CFrag finish() {
+        if (end_open) {
+            check(cur_open, "carry-free open local fragment has no open run");
+            record_run_fields();
+        } else if (cur_open) {
+            close_run(true);
+        }
+        check(rows_seen == frag.h.row_count, "carry-free local fragment row count: " +
+              num(rows_seen) + " != " + num(frag.h.row_count));
+        finish_block();
+        frag.h.local_runs = local_run_idx + (end_open ? 1 : 0);
+        check(frag.h.local_runs > 0, "carry-free local fragment has no runs");
+        check(frag.h.first_run_len > 0 && frag.h.last_run_len > 0,
+              "carry-free local fragment missing boundary run fields");
+        u64 block_runs = 0;
+        for (const auto& b : frag.blocks) block_runs += b.d.run_count;
+        check(block_runs == local_run_idx, "carry-free local block run coverage");
+        frag.h.first_code = first_code; frag.h.last_code = last_code;
+        frag.h.first_byte = first_byte; frag.h.last_byte = last_byte;
+        frag.h.m11_count = frag.m11.size();
+        frag.h.block_count = frag.blocks.size();
+        frag.h.header_bytes = sizeof(CFHeaderDisk);
+        return std::move(frag);
+    }
+};
+
+struct BitReader {
+    const u8* data = nullptr;
+    u64 nbits = 0, pos = 0;
+    bool bit() {
+        check(pos < nbits, "carry-free m1 bitstream overrun");
+        const u64 byte = pos >> 3;
+        const unsigned off = unsigned(pos & 7);
+        ++pos;
+        return ((data[byte] >> off) & 1) != 0;
+    }
+};
+
+struct HuffDec {
+    std::array<u64,64> min_code{};
+    std::array<unsigned,64> count{};
+    std::array<std::vector<unsigned>,64> syms;
+    unsigned max_len = 0;
+    explicit HuffDec(const M1Code& h) {
+        std::array<std::vector<std::pair<u64,unsigned>>,64> tmp;
+        for (unsigned c = 0; c < 256; ++c) {
+            const unsigned l = unsigned(h.lens[c]);
+            check(l >= 1 && l < 64, "carry-free m1 codebook length");
+            tmp[l].push_back({h.codes[c], c});
+            max_len = std::max(max_len, l);
+        }
+        for (unsigned l = 1; l < 64; ++l) {
+            if (tmp[l].empty()) continue;
+            std::sort(tmp[l].begin(), tmp[l].end());
+            min_code[l] = tmp[l][0].first;
+            count[l] = unsigned(tmp[l].size());
+            for (const auto& p : tmp[l]) syms[l].push_back(p.second);
+        }
+    }
+    unsigned next(BitReader& br) const {
+        u64 val = 0;
+        for (unsigned l = 1; l <= max_len; ++l) {
+            val = (val << 1) | u64(br.bit());
+            if (count[l] && val >= min_code[l] && val - min_code[l] < count[l])
+                return syms[l][size_t(val - min_code[l])];
+        }
+        check(false, "carry-free m1 head code not decodable");
+        return 0;
+    }
+};
+
+static u64 read_gamma(BitReader& br) {
+    unsigned zeros = 0;
+    while (!br.bit()) {
+        ++zeros;
+        check(zeros < 64, "carry-free m1 gamma code overrun");
+    }
+    u64 v = 1;
+    for (unsigned i = 0; i < zeros; ++i) v = (v << 1) | u64(br.bit());
+    return v;
+}
+
+struct ResolveStats {
+    u64 local_bytes = 0, canonical_bytes = 0, all_tail_bytes = 0;
+    u64 local_runs = 0, runs = 0, m11 = 0, m12 = 0, m13 = 0, blocks = 0;
+};
+
+struct OpenState {
+    bool open = false;
+    u64 code = 0, len = 0, h = 0, t = 0, top = 0, interior = INF, start_row = 0;
+};
+
+static u64 canonical_frag_bytes(const Frag& f) {
+    u64 n = sizeof(FragHeader);
+    for (const auto& b : f.blocks)
+        n += sizeof(BlockFragDisk) + b.heads.size() + b.lengths.size();
+    n += f.m11.size() * sizeof(M11Disk) + f.m12.size() * sizeof(M12Disk) +
+         f.m13.size() * sizeof(M13Disk);
+    return n;
+}
+
+// Resolve local fragments into canonical range fragments.  `carry_check`, when
+// supplied, is the composer's independently derived carry state; every field
+// the resolver derives is cross-checked against it (disagreement is a named
+// refusal).
+static std::vector<Frag> resolve(const std::vector<CFrag>& local,
+                                 const CorpusCodes& cc, unsigned sa_stride,
+                                 u64 total_rows,
+                                 const std::vector<CarryIn>* carry_check,
+                                 ResolveStats* stats = nullptr) {
+    check(!local.empty(), "carry-free resolve: no local fragments");
+    check(sa_stride < 63, "carry-free resolve sa stride");
+    const u64 stride = 1ull << sa_stride;
+    const M1Code code = canonical_huffman_m1(cc.freq);
+    const HuffDec huff(code);
+    std::vector<Frag> out;
+    out.reserve(local.size());
+    ResolveStats st;
+    u64 row_cursor = 0, run_cursor = 0;
+    OpenState open;
+    bool prev_end_open = false;
+    std::array<u64,256> occ{}, cum{}, lastSample{}, lastSampleOcc{};
+    const u64 K = local.size();
+    for (u64 g = 0; g < K; ++g) {
+        const CFrag& cf = local[size_t(g)];
+        check(memcmp(cf.h.magic, CF_MAGIC, 8) == 0 && cf.h.version == CF_VERSION,
+              "carry-free fragment magic/version at range " + num(g));
+        check(cf.h.range_id == g, "carry-free fragment range ids are not contiguous");
+        check(cf.h.row_count > 0, "carry-free empty fragment range " + num(g));
+        check(cf.h.row_base == row_cursor,
+              "carry-free fragment row base discontinuity at range " + num(g));
+        const bool start_open = prev_end_open;
+        const bool end_open = (g + 1 < K) &&
+            (cf.h.last_byte == local[size_t(g + 1)].h.first_byte);
+        if (end_open) {
+            check(cf.h.last_code == local[size_t(g + 1)].h.first_code,
+                  "carry-free seam code continuation mismatch at range " + num(g));
+        } else if (g + 1 < K) {
+            check(cf.h.last_byte != local[size_t(g + 1)].h.first_byte,
+                  "carry-free fresh boundary bytes are equal at range " + num(g));
+            check(cf.h.last_code != local[size_t(g + 1)].h.first_code,
+                  "carry-free fresh boundary codes are equal at range " + num(g));
+        }
+        check(cf.h.local_runs > 0, "carry-free local run count is zero at range " + num(g));
+        const u64 closed_g = cf.h.local_runs - (end_open ? 1 : 0);
+        check(open.open == start_open,
+              "carry-free open run continuity at range " + num(g));
+        if (start_open) {
+            check(cf.h.first_code == open.code,
+                  "carry-free open run code mismatch at range " + num(g));
+            check(open.start_row + open.len == cf.h.row_base,
+                  "carry-free open run row extent mismatch at range " + num(g));
+        }
+        const u64 first_run_row = start_open ? open.start_row : cf.h.row_base;
+        // Snapshot the composed carry state for the post-derivation check.
+        std::array<u64,256> occ0 = occ, cum0 = cum;
+        std::array<u64,256> lastSample0 = lastSample, lastSampleOcc0 = lastSampleOcc;
+        if (carry_check && g < carry_check->size()) {
+            const CarryIn& ci = (*carry_check)[size_t(g)];
+            check(ci.run_base == run_cursor,
+                  "carry-free run base disagrees with composed carry at range " + num(g));
+            check(ci.idx_row == first_run_row,
+                  "carry-free run start row disagrees with composed carry at range " + num(g));
+            check(ci.open == start_open,
+                  "carry-free open flag disagrees with composed carry at range " + num(g));
+            if (start_open) {
+                check(ci.c == open.code && ci.len == open.len && ci.h == open.h &&
+                      ci.t == open.t && ci.top == open.top && ci.interior == open.interior &&
+                      ci.start_row == open.start_row,
+                      "carry-free open fields disagree with composed carry at range " + num(g));
+            }
+            check(ci.occ == occ0 && ci.cum == cum0 && ci.lastSample == lastSample0 &&
+                  ci.lastSampleOcc == lastSampleOcc0,
+                  "carry-free sample state disagrees with composed carry at range " + num(g));
+        }
+        Frag f;
+        f.h = FragHeader{};
+        std::memcpy(f.h.magic, FRAG_MAGIC, 8);
+        f.h.version = FRAG_VERSION;
+        f.h.range_id = g;
+        f.h.row_base = cf.h.row_base;
+        f.h.row_count = cf.h.row_count;
+        f.h.run_base = run_cursor;
+        f.h.first_run_row = first_run_row;
+        f.h.row_at_start = first_run_row;
+        f.h.start_open_flag = start_open ? 1 : 0;
+        if (start_open) {
+            f.h.start_open_code = open.code;
+            f.h.start_open_len = open.len;
+            f.h.start_open_tail = open.t;
+            f.h.start_open_start_row = open.start_row;
+            f.h.start_open_h = open.h;
+            f.h.start_open_top = open.top;
+            f.h.start_open_interior = open.interior;
+        }
+        u64 sample_row = first_run_row;
+        u64 block_index = ~0ull, block_first = 0, block_runs = 0;
+        BitsOut bheads, blengths;
+        auto finish_block = [&] {
+            if (block_index == ~0ull) return;
+            BlockFrag b;
+            b.d.block_index = block_index;
+            b.d.first_run = block_first;
+            b.d.run_count = block_runs;
+            b.d.heads_nbits = bheads.bitPos; b.d.lengths_nbits = blengths.bitPos;
+            b.heads = bits_snapshot(bheads); b.lengths = bits_snapshot(blengths);
+            b.d.heads_bytes = b.heads.size(); b.d.lengths_bytes = b.lengths.size();
+            check(b.d.run_count > 0, "carry-free empty canonical block segment");
+            f.blocks.push_back(std::move(b));
+            bheads = BitsOut(); blengths = BitsOut();
+            block_index = ~0ull; block_runs = 0;
+        };
+        u64 local_run_seen = 0;
+        for (const auto& blk : cf.blocks) {
+            check(blk.d.first_local_run == local_run_seen,
+                  "carry-free local block first run discontinuity at range " + num(g));
+            check(blk.d.run_count > 0, "carry-free empty local block at range " + num(g));
+            BitReader hbr{blk.heads.data(), blk.d.heads_nbits, 0};
+            BitReader lbr{blk.lengths.data(), blk.d.lengths_nbits, 0};
+            for (u64 i = 0; i < blk.d.run_count; ++i) {
+                const unsigned c = huff.next(hbr);
+                const u64 len = read_gamma(lbr);
+                check(len > 0, "carry-free local run length is zero at range " + num(g));
+                const u64 j = local_run_seen++;
+                check(j < closed_g, "carry-free local block run count exceeds closed runs at range " + num(g));
+                u64 mcode = c, mlen = len;
+                if (j == 0 && start_open) {
+                    check(c == open.code, "carry-free continued first run code mismatch at range " + num(g));
+                    mlen = open.len + len;
+                }
+                const u64 k = run_cursor + j;
+                if (k % PF_RUNSTART_STRIDE == 0) f.m12.push_back({k, sample_row});
+                if (occ[mcode] % PF_RUNDIR_OCC == 0 ||
+                    k - lastSample[mcode] >= PF_RUNDIR_GAP) {
+                    f.m13.push_back({k, cum[mcode], occ[mcode], mcode});
+                    lastSample[mcode] = k; lastSampleOcc[mcode] = occ[mcode];
+                }
+                if (block_index != k / BLOCK_RUNS) {
+                    finish_block();
+                    block_index = k / BLOCK_RUNS; block_first = k; block_runs = 0;
+                }
+                Blocks::encode_run(code, bheads, blengths, u8(mcode), mlen);
+                ++block_runs;
+                sample_row += mlen; cum[mcode] += mlen; ++occ[mcode];
+                ++f.h.code_runs[mcode];
+            }
+            check(hbr.pos == blk.d.heads_nbits && lbr.pos == blk.d.lengths_nbits,
+                  "carry-free local block bitstream length mismatch at range " + num(g));
+        }
+        check(local_run_seen == closed_g,
+              "carry-free local closed run count mismatch at range " + num(g));
+        // Open-run state and canonical open fields.
+        if (end_open) {
+            OpenState nxt;
+            nxt.open = true;
+            if (start_open && cf.h.local_runs == 1) {
+                check(cf.h.last_code == open.code,
+                      "carry-free continued open run code mismatch at range " + num(g));
+                nxt.code = open.code;
+                nxt.len = open.len + cf.h.last_run_len;
+                nxt.h = open.h;
+                nxt.t = cf.h.last_run_t;
+                nxt.top = open.top;
+                nxt.interior = std::min(open.interior,
+                    std::min(cf.h.last_run_top, cf.h.last_run_interior));
+                nxt.start_row = open.start_row;
+            } else {
+                nxt.code = cf.h.last_code;
+                nxt.len = cf.h.last_run_len;
+                nxt.h = cf.h.last_run_h;
+                nxt.t = cf.h.last_run_t;
+                nxt.top = cf.h.last_run_top;
+                nxt.interior = cf.h.last_run_interior;
+                nxt.start_row = cf.h.row_base + cf.h.row_count - cf.h.last_run_len;
+            }
+            check(sample_row + nxt.len == cf.h.row_base + cf.h.row_count,
+                  "carry-free open run does not reach the range row end at range " + num(g));
+            f.h.open_flag = 1;
+            f.h.open_code = nxt.code;
+            f.h.open_len = nxt.len;
+            f.h.open_tail = nxt.t;
+            f.h.open_start_row = nxt.start_row;
+            f.h.open_h = nxt.h;
+            f.h.open_top = nxt.top;
+            f.h.open_interior = nxt.interior;
+            open = nxt;
+        } else {
+            check(sample_row == cf.h.row_base + cf.h.row_count,
+                  "carry-free closed range does not reach its row end: sample_row=" +
+                  num(sample_row) + " end=" + num(cf.h.row_base + cf.h.row_count));
+            f.h.open_flag = 0;
+            open = OpenState{};
+        }
+        // m11: phase-resolved local samples, shifted by the derived run base.
+        check(cf.h.has_phase != 0,
+              "carry-free m11 phase missing at range " + num(g) +
+              ": an unknown-phase bounded fragment cannot emit m11 (retaining all local tails is 8*local_runs bytes)");
+        const u64 want_phase = run_cursor % stride;
+        check(cf.h.phase == want_phase,
+              "carry-free m11 phase mismatch at range " + num(g) + ": local=" +
+              num(cf.h.phase) + " derived=" + num(want_phase));
+        u64 want11 = 0;
+        for (u64 j = 0; j < closed_g; ++j)
+            if (((run_cursor + j) % stride) == 0) ++want11;
+        check(cf.m11.size() == want11,
+              "carry-free m11 sample count mismatch at range " + num(g) + ": local=" +
+              num(cf.m11.size()) + " expected=" + num(want11));
+        u64 prev_local = 0;
+        bool have_prev = false;
+        for (const auto& m : cf.m11) {
+            check(m.local_run < closed_g, "carry-free m11 local run out of range at range " + num(g));
+            check((run_cursor + m.local_run) % stride == 0,
+                  "carry-free m11 sample grid mismatch at range " + num(g));
+            if (have_prev) check(m.local_run > prev_local,
+                  "carry-free m11 local run order at range " + num(g));
+            have_prev = true; prev_local = m.local_run;
+            f.m11.push_back({run_cursor + m.local_run, m.tail});
+        }
+        finish_block();
+        f.h.runs_closed = closed_g;
+        f.h.block_count = f.blocks.size();
+        f.h.m11_count = f.m11.size();
+        f.h.m12_count = f.m12.size();
+        f.h.m13_count = f.m13.size();
+        st.local_bytes += cf.bytes();
+        st.local_runs += cf.h.local_runs;
+        st.all_tail_bytes += cf.h.local_runs * 8;
+        st.canonical_bytes += canonical_frag_bytes(f);
+        st.runs += closed_g;
+        st.m11 += f.m11.size();
+        st.m12 += f.m12.size();
+        st.m13 += f.m13.size();
+        st.blocks += f.blocks.size();
+        out.push_back(std::move(f));
+        run_cursor += closed_g;
+        row_cursor += cf.h.row_count;
+        prev_end_open = end_open;
+    }
+    check(row_cursor == total_rows, "carry-free fragments cover " + num(row_cursor) +
+          " rows, expected " + num(total_rows));
+    check(!prev_end_open, "carry-free corpus ends inside an open local run");
+    check(run_cursor > 0, "carry-free fragments contain no runs");
+    if (stats) *stats = st;
+    return out;
+}
+
+} // namespace carry_free
+
 struct AssemblyResult {
     u64 runs = 0, rows = 0;
     std::vector<u64> m11;
@@ -2852,6 +3355,8 @@ static void chi_carry_probe() {
         (unsigned long long)(hot_out.empty() ? 0 : hot_out.front()));
 }
 
+static void carry_free_selftest(const std::string& dir, const CorpusCodes& codes);
+
 static int selftest(const std::string& dir) {
     chi_carry_probe();
     {
@@ -2879,6 +3384,7 @@ static int selftest(const std::string& dir) {
     for (unsigned b = 0; b < 16; ++b) hist[b] = 1000 + b;
     write_file(hist_path, hist.data(), sizeof(hist));
     const CorpusCodes codes(hist_path);
+    carry_free_selftest(dir, codes);
     const unsigned sa_stride = 4;
     u64 cases = 0, fragments_written = 0;
     u64 open_ranges = 0, zero_run_ranges = 0, split_blocks = 0, max_ranges_per_block = 0;
@@ -5254,6 +5760,256 @@ static void save_carry_with_ledger(const std::string& path, const GroupCarry& ca
     }
 }
 
+// W50 private fixture: carry-independent local fragment schema against the
+// synthetic global oracle (the exact production Blocks/StreamRunIndex
+// reference container), all seams and strides 2^4..2^10.
+static std::vector<TestRun> cf_make_runs(unsigned style, u64& total_rows) {
+    std::vector<TestRun> runs;
+    u64 row = 0, seed = style == 0 ? 0x123456789abcdefULL : 0x9e3779b97f4a7c15ULL;
+    auto rnd = [&]() { seed ^= seed >> 12; seed ^= seed << 25; seed ^= seed >> 27;
+                       return seed * 2685821657736338717ULL; };
+    const u64 count = style == 0 ? 2600 : 3300;
+    for (u64 i = 0; i < count; ++i) {
+        u64 len = 1 + rnd() % (style == 0 ? 23 : 7);
+        if (style == 1 && (i == 997 || i == 1024 || i == 2049)) len = 5000 + i;
+        if (style == 1 && i == 1500) len = 30000;
+        u8 c = u8(1 + rnd() % 9);
+        if (!runs.empty() && c == runs.back().c) c = u8(1 + (c % 9));
+        TestRun r; r.c = c; r.len = len; r.h = row; r.t = row + len - 1;
+        r.row_start = row; row += len; r.row_end = row;
+        runs.push_back(r);
+    }
+    total_rows = row;
+    return runs;
+}
+
+static LocalWireSummary cf_local_summary(const std::vector<TestRun>& runs, u64 lo, u64 hi,
+                                         const rangesummary::CodeMap& cmap) {
+    check(lo < hi, "carry-free local summary extent");
+    LocalWiresSink sink(cmap);
+    u64 rows = 0;
+    size_t k = 0;
+    while (k < runs.size() && runs[k].row_end <= lo) ++k;
+    u64 at = lo;
+    while (at < hi) {
+        check(k < runs.size(), "carry-free local summary run coverage");
+        const u64 end = std::min(hi, runs[k].row_end);
+        const unsigned raw = unsigned(runs[k].c) - 1;
+        for (u64 r = at; r < end; ++r) {
+            sink.put(finiteemit::row(r, test_lcp(r), raw));
+            ++rows;
+        }
+        at = end;
+        if (at == runs[k].row_end) ++k;
+    }
+    sink.finish();
+    check(rows == hi - lo && sink.s.rows == hi - lo, "carry-free local summary row count");
+    LocalWireSummary s = std::move(sink.s);
+    s.mid.first_p = s.first_p; s.mid.first_h = s.first_h; s.mid.first_b = s.first_b;
+    s.mid.last_p = s.last_p; s.mid.last_h = s.last_h; s.mid.last_b = s.last_b;
+    return s;
+}
+
+static carry_free::CFrag cf_encode_range(u64 g, const std::vector<TestRun>& runs,
+                                         u64 total_rows, u64 lo, u64 hi,
+                                         const CorpusCodes& codes, unsigned sa_stride,
+                                         bool has_phase, u64 phase, bool end_open) {
+    (void)total_rows;
+    carry_free::LocalEncoder enc(g, lo, hi - lo, codes, sa_stride, has_phase, phase, end_open);
+    size_t k = 0;
+    while (k < runs.size() && runs[k].row_end <= lo) ++k;
+    u64 at = lo;
+    while (at < hi) {
+        check(k < runs.size(), "carry-free encode run coverage");
+        const u64 end = std::min(hi, runs[k].row_end);
+        const unsigned raw = unsigned(runs[k].c) - 1;
+        for (u64 r = at; r < end; ++r)
+            enc.put_row(r, test_lcp(r), runs[k].c, raw);
+        at = end;
+        if (at == runs[k].row_end) ++k;
+    }
+    return enc.finish();
+}
+
+static void carry_free_selftest(const std::string& dir, const CorpusCodes& codes) {
+    const std::string cfdir = dir + "/carry-free";
+    std::filesystem::create_directories(cfdir);
+    rangesummary::CodeMap cmap(dir + "/histogram");
+    u64 cases = 0, ranges_ok = 0, open_seams = 0, fresh_seams = 0;
+    u64 local_bytes = 0, canonical_bytes = 0, all_tail_bytes = 0;
+    u64 total_runs = 0, total_m11 = 0, total_m12 = 0, total_m13 = 0;
+    u64 runs64 = 0, m11_64 = 0;
+    u64 refusals = 0;
+    for (unsigned style = 0; style < 2; ++style) {
+        u64 total_rows = 0;
+        const std::vector<TestRun> runs = cf_make_runs(style, total_rows);
+        const std::vector<u64> bounds = split_boundaries(runs, total_rows, style);
+        const u64 K = bounds.size() - 1;
+        for (unsigned exp = 4; exp <= 10; ++exp) {
+            const u64 stride = 1ull << exp;
+            std::vector<RangePlan> ranges(static_cast<size_t>(K));
+            for (u64 g = 0; g < K; ++g) {
+                ranges[size_t(g)].row_base = bounds[size_t(g)];
+                ranges[size_t(g)].row_end = bounds[size_t(g + 1)];
+                ranges[size_t(g)].rows = bounds[size_t(g + 1)] - bounds[size_t(g)];
+            }
+            std::vector<Frag> oracle;
+            std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
+            for (u64 g = 0; g < K; ++g) {
+                oracle.push_back(encode_run_range(g, runs, total_rows, bounds[size_t(g)],
+                                                  bounds[size_t(g + 1)], codes, exp));
+                scans[size_t(g)] = cf_local_summary(runs, bounds[size_t(g)],
+                                                    bounds[size_t(g + 1)], cmap);
+            }
+            std::vector<CarryIn> carry_in;
+            std::vector<GroupCarry> full_carries;
+            std::vector<std::array<u64,4>> all_fixes;
+            u64 run_total = 0, fresh_checks = 0, open_checks = 0;
+            compose_local_wires(scans, cmap, ranges, carry_in, full_carries, false,
+                                all_fixes, run_total, fresh_checks, open_checks);
+            std::vector<carry_free::CFrag> local;
+            local.reserve(size_t(K));
+            for (u64 g = 0; g < K; ++g) {
+                const u64 phase = carry_in[size_t(g)].run_base % stride;
+                local.push_back(cf_encode_range(g, runs, total_rows, bounds[size_t(g)],
+                                                bounds[size_t(g + 1)], codes, exp, true,
+                                                phase, ranges[size_t(g)].end_open));
+            }
+            carry_free::ResolveStats st;
+            const std::vector<Frag> resolved =
+                carry_free::resolve(local, codes, exp, total_rows, &carry_in, &st);
+            check(resolved.size() == size_t(K), "carry-free resolved range count");
+            for (u64 g = 0; g < K; ++g) {
+                const std::string po = cfdir + "/oracle." + num(style) + "." + num(exp) + "." + num(g);
+                const std::string pr = cfdir + "/resolved." + num(style) + "." + num(exp) + "." + num(g);
+                oracle[size_t(g)].write(po);
+                resolved[size_t(g)].write(pr);
+                check(same_file(po, pr), "carry-free resolved fragment differs from oracle at style=" +
+                      num(style) + " exp=" + num(exp) + " range=" + num(g));
+                ::unlink(po.c_str()); ::unlink(pr.c_str());
+                ++ranges_ok;
+            }
+            // Section assembly oracle: resolved fragments assemble to the
+            // canonical reference container members.
+            const std::string rdir = cfdir + "/case." + num(style) + "." + num(exp);
+            std::filesystem::create_directories(rdir);
+            const std::string ref = rdir + "/reference.sxi";
+            const std::string got = rdir + "/carry-free.sxi";
+            write_reference_container(ref, codes, exp, total_rows, runs);
+            write_section_container(got, codes, exp, total_rows,
+                                    assemble_sections(resolved, total_rows, exp));
+            check(same_file(ref, got), "carry-free section container differs at style=" +
+                  num(style) + " exp=" + num(exp));
+            for (const auto& r : ranges) {
+                if (r.end_open) ++open_seams; else ++fresh_seams;
+            }
+            local_bytes += st.local_bytes; canonical_bytes += st.canonical_bytes;
+            all_tail_bytes += st.all_tail_bytes; total_runs += st.runs;
+            total_m11 += st.m11; total_m12 += st.m12; total_m13 += st.m13;
+            if (exp == 6) { runs64 += st.runs; m11_64 += st.m11; }
+            ++cases;
+        }
+    }
+
+    // Named refusal fixtures on the first style / stride 16 geometry.
+    {
+        u64 total_rows = 0;
+        const std::vector<TestRun> runs = cf_make_runs(0, total_rows);
+        const std::vector<u64> bounds = split_boundaries(runs, total_rows, 0);
+        const u64 K = bounds.size() - 1;
+        const unsigned exp = 4;
+        const u64 stride = 1ull << exp;
+        std::vector<RangePlan> ranges(static_cast<size_t>(K));
+        for (u64 g = 0; g < K; ++g) {
+            ranges[size_t(g)].row_base = bounds[size_t(g)];
+            ranges[size_t(g)].row_end = bounds[size_t(g + 1)];
+            ranges[size_t(g)].rows = bounds[size_t(g + 1)] - bounds[size_t(g)];
+        }
+        std::vector<LocalWireSummary> scans(static_cast<size_t>(K));
+        for (u64 g = 0; g < K; ++g)
+            scans[size_t(g)] = cf_local_summary(runs, bounds[size_t(g)], bounds[size_t(g + 1)], cmap);
+        std::vector<CarryIn> carry_in;
+        std::vector<GroupCarry> full_carries;
+        std::vector<std::array<u64,4>> all_fixes;
+        u64 run_total = 0, fresh_checks = 0, open_checks = 0;
+        compose_local_wires(scans, cmap, ranges, carry_in, full_carries, false,
+                            all_fixes, run_total, fresh_checks, open_checks);
+        std::vector<carry_free::CFrag> local;
+        for (u64 g = 0; g < K; ++g)
+            local.push_back(cf_encode_range(g, runs, total_rows, bounds[size_t(g)],
+                                            bounds[size_t(g + 1)], codes, exp, true,
+                                            carry_in[size_t(g)].run_base % stride,
+                                            ranges[size_t(g)].end_open));
+        const auto good = local;
+        auto expect_refuse = [&](const std::string& what, const std::vector<carry_free::CFrag>& v) {
+            bool threw = false;
+            try { carry_free::resolve(v, codes, exp, total_rows, &carry_in, nullptr); }
+            catch (const std::exception&) { threw = true; }
+            check(threw, "carry-free resolver accepted malformed fixture: " + what);
+            ++refusals;
+        };
+        expect_refuse("phase missing", [&] {
+            auto v = good; v[0].h.has_phase = 0; return v;
+        }());
+        expect_refuse("phase mismatch", [&] {
+            auto v = good; v[0].h.phase = (v[0].h.phase + 1) % stride; return v;
+        }());
+        expect_refuse("m11 count", [&] {
+            auto v = good;
+            for (auto& f : v) if (!f.m11.empty()) { f.m11.pop_back(); break; }
+            return v;
+        }());
+        expect_refuse("seam byte", [&] {
+            auto v = good;
+            for (size_t g = 0; g + 1 < v.size(); ++g) {
+                if (v[g].h.last_byte == v[g + 1].h.first_byte) {
+                    v[g + 1].h.first_byte = (v[g + 1].h.first_byte + 1) % 256;
+                    break;
+                }
+            }
+            return v;
+        }());
+        expect_refuse("local run count", [&] {
+            auto v = good; v[0].h.local_runs += 1; return v;
+        }());
+        expect_refuse("local block run count", [&] {
+            auto v = good;
+            for (auto& f : v) if (!f.blocks.empty()) { f.blocks[0].d.run_count += 1; break; }
+            return v;
+        }());
+        expect_refuse("open run length", [&] {
+            auto v = good;
+            for (size_t g = 0; g < v.size(); ++g) if (ranges[g].end_open) {
+                v[g].h.last_run_len += 1; break;
+            }
+            return v;
+        }());
+    }
+    const u64 extra = local_bytes >= canonical_bytes
+        ? local_bytes - canonical_bytes : canonical_bytes - local_bytes;
+    std::fprintf(stderr,
+        "CARRY_FREE_SELFTEST_PASS styles=2 strides=4..10 cases=%llu ranges=%llu "
+        "open_seams=%llu fresh_seams=%llu refusals=%llu byte_identity=1 section_identity=1\n",
+        (unsigned long long)cases, (unsigned long long)ranges_ok,
+        (unsigned long long)open_seams, (unsigned long long)fresh_seams,
+        (unsigned long long)refusals);
+    std::fprintf(stderr,
+        "CARRY_FREE_BOUND local_bytes=%llu canonical_bytes=%llu extra_abs_bytes=%llu "
+        "all_tail_candidate_bytes=%llu runs=%llu m11=%llu m12=%llu m13=%llu "
+        "local_header_bytes=%zu canonical_header_bytes=%zu\n",
+        (unsigned long long)local_bytes, (unsigned long long)canonical_bytes,
+        (unsigned long long)extra, (unsigned long long)all_tail_bytes,
+        (unsigned long long)total_runs, (unsigned long long)total_m11,
+        (unsigned long long)total_m12, (unsigned long long)total_m13,
+        sizeof(carry_free::CFHeaderDisk), sizeof(FragHeader));
+    std::fprintf(stderr,
+        "CARRY_FREE_OBSTRUCTION m11_phase_missing_refused=1 stride_exp=6 "
+        "runs=%llu m11_samples=%llu all_tail_bytes=%llu m11_bytes=%llu ratio=%llu\n",
+        (unsigned long long)runs64, (unsigned long long)m11_64,
+        (unsigned long long)(8 * runs64), (unsigned long long)(8 * m11_64),
+        (unsigned long long)(m11_64 ? (runs64 / m11_64) : 0));
+}
+
 static void save_local_wires(const std::string& path, const LocalWireSummary& s) {
     std::vector<u8> out;
     auto put = [&](const auto& v) {
@@ -6148,6 +6904,56 @@ struct FusedCollector {
     void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
 };
 
+// Lab-only pair scan: one row stream feeds both the canonical FragEncoder
+// (the existing oracle fragment) and the carry-independent LocalEncoder.  The
+// local encoder consumes no CarryIn, only the O(1) run-base phase and the
+// boundary-derived outgoing seam flag.  Reached only from the private
+// `integrate` lab path; not a product route.
+struct CarryFreePair {
+    Frag oracle;
+    carry_free::CFrag local;
+    u64 jobs = 0, rows = 0;
+    SliceWork work;
+};
+template<class E>
+static CarryFreePair emit_range_pair(E& eng, rn::Engine* base, u64 n,
+                                     rawview::View& view, const rangesummary::CodeMap& codes,
+                                     const CorpusCodes& cc, unsigned sa_stride, u64 g,
+                                     const RangePlan& rp, const CarryIn& in,
+                                     bool has_phase, u64 phase) {
+    CarryFreePair out;
+    FragEncoder enc(g, rp.row_base, rp.rows, in, cc, sa_stride);
+    carry_free::LocalEncoder cf(g, rp.row_base, rp.rows, cc, sa_stride,
+                                has_phase, phase, rp.end_open);
+    struct Sink {
+        FragEncoder& enc;
+        carry_free::LocalEncoder& cf;
+        const rangesummary::CodeMap& codes;
+        u64 rows = 0;
+        void put(const finiteemit::Row& r, const u8*, u64) { put(r); }
+        void put(const finiteemit::Row& r) {
+            const unsigned b = unsigned(r.tag & 511);
+            const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
+            const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
+            const unsigned c = codes.code(b);
+            enc.put_row(p, h, c);
+            cf.put_row(p, h, c, b);
+            ++rows;
+        }
+    } sink{enc, cf, codes};
+    u64 jobs = 0, expanded = 0;
+    if constexpr (std::is_same_v<E, rn::Engine>)
+        scan_range_rows(eng, rp, rp.prev_in, sink, jobs, expanded, &out.work, false);
+    else
+        scan_range_rows_lane(eng, n, view, rp, rp.prev_in, sink, jobs, expanded, &out.work, false);
+    check(sink.rows == rp.rows, "carry-free pair row count " + num(sink.rows) +
+          " != " + num(rp.rows));
+    out.oracle = enc.finish(!rp.end_open);
+    out.local = cf.finish();
+    out.jobs = jobs; out.rows = expanded;
+    return out;
+}
+
 static int integrate(const std::string& raw, const std::string& cols,
                      u64 workers, u64 grant, u64 cap, const std::string& outdir,
                      u64 range_count, u64 plan_target,
@@ -6510,6 +7316,8 @@ static int integrate(const std::string& raw, const std::string& cols,
         st.fragment_s = 0;
     } else {
         std::vector<EmitRangeResult> emitted(range_count);
+        const bool cf_lab = !full.enabled && local_wires;
+        std::vector<carry_free::CFrag> cf_local(cf_lab ? static_cast<size_t>(range_count) : 0);
         if (st.lanes > 1) {
             std::atomic<u64> next{0};
             std::vector<std::exception_ptr> errors(range_count);
@@ -6526,10 +7334,20 @@ static int integrate(const std::string& raw, const std::string& cols,
                         for (;;) {
                             const u64 g = next.fetch_add(1, std::memory_order_relaxed);
                             if (g >= range_count) break;
-                            emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
-                                raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                                outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
-                                nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
+                            if (cf_lab) {
+                                CarryFreePair pr = emit_range_pair(le, &e, e.n, *e.view,
+                                    codes, ccodes, sa_stride, g, ranges[g], carry_in[g],
+                                    true, carry_in[g].run_base % (1ull << sa_stride));
+                                emitted[g].frag = std::move(pr.oracle);
+                                emitted[g].jobs = pr.jobs; emitted[g].rows = pr.rows;
+                                emitted[g].slice = pr.work;
+                                cf_local[g] = std::move(pr.local);
+                            } else {
+                                emitted[g] = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
+                                    raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                                    outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
+                                    nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
+                            }
                         }
                     } catch (...) { errors[t] = std::current_exception(); }
                     cpu[t] = thread_cpu_s() - c0;
@@ -6543,12 +7361,56 @@ static int integrate(const std::string& raw, const std::string& cols,
             }
         } else {
             const double c0 = thread_cpu_s();
-            for (u64 g = 0; g < range_count; ++g)
-                emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
-                    raw, cols + "/histogram", ranges[g], carry_in[g], full,
-                    outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
-                    nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
+            for (u64 g = 0; g < range_count; ++g) {
+                if (cf_lab) {
+                    CarryFreePair pr = emit_range_pair(e, nullptr, e.n, *e.view,
+                        codes, ccodes, sa_stride, g, ranges[g], carry_in[g],
+                        true, carry_in[g].run_base % (1ull << sa_stride));
+                    emitted[g].frag = std::move(pr.oracle);
+                    emitted[g].jobs = pr.jobs; emitted[g].rows = pr.rows;
+                    emitted[g].slice = pr.work;
+                    cf_local[g] = std::move(pr.local);
+                } else {
+                    emitted[g] = emit_range_one(e, nullptr, codes, ccodes, sa_stride, g,
+                        raw, cols + "/histogram", ranges[g], carry_in[g], full,
+                        outdir, full.enabled ? full_carries[g] : GroupCarry(), codes.n,
+                        nullptr, full.enabled ? &ledger : nullptr, ledger_mode);
+                }
+            }
             st.replay_lane_cpu_s = thread_cpu_s() - c0;
+        }
+        if (cf_lab) {
+            carry_free::ResolveStats cfst;
+            const std::vector<Frag> resolved = carry_free::resolve(
+                cf_local, ccodes, sa_stride, codes.n, &carry_in, &cfst);
+            std::filesystem::create_directories(outdir + "/carry-free");
+            for (u64 g = 0; g < range_count; ++g) {
+                const std::string po = outdir + "/carry-free/oracle." + num(g);
+                const std::string pr = outdir + "/carry-free/resolved." + num(g);
+                emitted[g].frag.write(po);
+                resolved[g].write(pr);
+                check(same_file(po, pr),
+                      "carry-free lab resolved fragment differs from FragEncoder oracle at range " +
+                      num(g));
+                ::unlink(po.c_str()); ::unlink(pr.c_str());
+            }
+            for (u64 g = 0; g < range_count; ++g) emitted[g].frag = resolved[g];
+            const u64 extra = cfst.local_bytes >= cfst.canonical_bytes
+                ? cfst.local_bytes - cfst.canonical_bytes
+                : cfst.canonical_bytes - cfst.local_bytes;
+            std::fprintf(stderr,
+                "CARRY_FREE_LAB ranges=%llu verified=1 local_bytes=%llu canonical_bytes=%llu "
+                "extra_abs_bytes=%llu all_tail_candidate_bytes=%llu runs=%llu m11=%llu m12=%llu "
+                "m13=%llu\n",
+                (unsigned long long)range_count,
+                (unsigned long long)cfst.local_bytes,
+                (unsigned long long)cfst.canonical_bytes,
+                (unsigned long long)extra,
+                (unsigned long long)cfst.all_tail_bytes,
+                (unsigned long long)cfst.runs,
+                (unsigned long long)cfst.m11,
+                (unsigned long long)cfst.m12,
+                (unsigned long long)cfst.m13);
         }
         for (u64 g = 0; g < range_count; ++g) {
             st.fragment_jobs += emitted[g].jobs; st.fragment_rows += emitted[g].rows;

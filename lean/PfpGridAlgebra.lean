@@ -339,6 +339,40 @@ theorem fused_tile_order (job : List Nat) (tiles : List (List Nat))
     foldJobs (tiles.map grid) = grid job := by
   rw [← h, ← grid_flatten_jobs]
 
+/-- W50 carry-free fragment bound.  For a fixed phase the local sampler
+selects at most the `c` closed local run indices; across all `S` phases every
+local run index `j < c` is selected by some phase (`phase_cover`), and the
+sampler depends on the incoming global base only through its residue
+(`localSamples_mod`).  A bounded record that must emit the legal samples for an
+unknown phase therefore cannot retain fewer than all `c` local tail values;
+the legal output is only `localSamples S b c` of them. -/
+def allLocalTails (c : Nat) : Nat := c
+
+theorem localSamples_le_localTails (S b c : Nat) :
+    (localSamples S b c).length ≤ allLocalTails c := by
+  have h := List.length_filter_le (fun j => (b + j) % S == 0) (List.range c)
+  simpa [localSamples, allLocalTails] using h
+
+theorem phase_cover (S : Nat) (hS : 0 < S) (c j : Nat) (hj : j < c) :
+    ∃ b, j ∈ localSamples S b c := by
+  refine ⟨(S - j % S) % S, ?_⟩
+  simp only [localSamples, List.mem_filter, List.mem_range, beq_iff_eq]
+  refine ⟨hj, ?_⟩
+  have hmod : j % S < S := Nat.mod_lt j hS
+  have hdiv := Nat.div_add_mod j S
+  by_cases hr : j % S = 0
+  · have hb : (S - j % S) % S = 0 := by simp [hr]
+    rw [hb, Nat.zero_add, hr]
+  · have hb : (S - j % S) % S = S - j % S := Nat.mod_eq_of_lt (by omega)
+    rw [hb]
+    have hsum : S - j % S + j = S * (j / S + 1) := by
+      calc S - j % S + j
+        = (S - j % S) + (S * (j / S) + j % S) := by rw [hdiv]
+      _ = S * (j / S) + ((S - j % S) + j % S) := by omega
+      _ = S * (j / S) + S := by rw [Nat.sub_add_cancel (Nat.le_of_lt hmod)]
+      _ = S * (j / S + 1) := by rw [Nat.mul_add, Nat.mul_one]
+    rw [hsum, Nat.mul_comm, Nat.mul_mod_left]
+
 /-- A run crosses two seams, with no closure in the middle range. -/
 theorem continued_demo :
     let ranges := [[1,2], [2,2], [2,3,4]]
@@ -376,4 +410,6 @@ end PfpGridAlgebra
 #print axioms PfpGridAlgebra.fused_multirange_order_once_work
 #print axioms PfpGridAlgebra.fused_row_wires_matches_grid
 #print axioms PfpGridAlgebra.fused_tile_order
+#print axioms PfpGridAlgebra.localSamples_le_localTails
+#print axioms PfpGridAlgebra.phase_cover
 #print axioms PfpGridAlgebra.continued_demo
