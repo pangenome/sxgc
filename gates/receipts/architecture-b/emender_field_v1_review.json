@@ -1,0 +1,48 @@
+{
+  "schema": "sxgc-arch-b-emender-field-review-v1",
+  "date_utc": "2026-12-19",
+  "gate_id": "ARCH-B-XSA-FIELD-V1",
+  "claim_row": "C0-ARCH-B-XSA-FIELD-DEV1",
+  "emender_commit": "07155bee8",
+  "decision": "reviewed_bounded_dev_only_pass",
+  "operator_authorized_review_scope": "bounded Architecture B xsa-native token-field validation on fresh S3-PD shard 00001; no expanded claim",
+  "result": {
+    "host_bpb": 1.0,
+    "host_bpb_exact": 0.9994126047517896,
+    "emended_bpb": 0.9779143329487164,
+    "delta_bpb": -0.02149827180307303,
+    "delta_bits": -1379.3506171569688,
+    "bootstrap_ci95": [-0.029438665922962317, -0.014639546238253734],
+    "positions_better_worse_tied": [426, 302, 13256],
+    "documents_improved_worse_tied": [1331, 342, 75],
+    "evaluation_positions": 13984,
+    "evaluation_bytes": 64161,
+    "evaluation_docs_eligible": 1748,
+    "excluded_docs": [302, 300],
+    "gate_decision": "PASS"
+  },
+  "artifacts": {
+    "submission_receipt_sha256": "2ae9894232606ca6263b1346d035c9d9cc7b74bcc6045d130200786c99430e58",
+    "result_md_sha256": "c4f06130215a997327cd8b60d3c0aa8f8079db54401a7c47bf4a36a0dec5842b",
+    "prereg_md_sha256": "06fc5044b0631420338dfe54b7a6fa838ee7b473826ae8feabab44930e294efb",
+    "prereg_json_sha256": "216aedc081ed899864bb15ca906fd82a0dbe8495e707729bcae2220c94ed7686",
+    "hash_check": {"checked": 23, "ok": 23, "missing": 0, "mismatches": 0},
+    "evidence_root": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/arch_b_xsa_field_v1/"
+  },
+  "xsa_binding": {
+    "command_path": "xsa token-view",
+    "schema": "sxgc-arch-b-token-view-next-token-schema-v1",
+    "emender_used_binary_sha256": "0acad183d9be767d25313a0acbc8e32e27eb43394169b871ff0cd4e234dde976",
+    "w67_tested_binary_sha256": "7fd3595ba486c6566411b312e333c99607eca94a238eaccdb8a9602b8e678f76",
+    "xsa_src_commit": "47dc4785",
+    "xsa_src_unchanged_since_w67": true
+  },
+  "scope_boundaries": [
+    "development-only fresh S3-PD shard 00001; shard00000 not reused",
+    "exact depths 7..16 only; depths1..6 forced absent; not full16-depth/all-position",
+    "answer-free context-only width<=10 eligibility; 302/300 docs excluded; 5.2% positions have present depth",
+    "host Pile exposure unverified; no multi-tokenizer/generation/task/serving/scale/G4/post-cutoff/final U3/C3 claim",
+    "no Tier1/Tier2/container mutation; no Tier2 feature queries; no follow-on gate authorized"
+  ],
+  "notes": "All 23 listed artifact/checkpoint hashes verified read-only by SXGC. Bounded result is consistent with the pre-registered PASS rule and W67-compatible exact xsa token-view schema. Acceptance is scoped to this development-only bounded result; no follow-on work or expanded claim is authorized."
+}
