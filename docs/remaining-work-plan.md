@@ -248,3 +248,30 @@ by vocab phrase bytes.
 
 These are research/prototype lanes inside the single-build direction: no
 alternate default builder, no new product gate/flags, no 100 GB runs.
+
+## Online tape-machine findings (W58/W59 complete)
+
+- **W58 (`7b4746d3`, merged `16238320`)** — sequential online PFP + dictionary
+  naming reproduces current vocab/phrases.ref/parse.u64 exactly on fixture and
+  100MB; online root radix census from vocab+typemeta exact (18889 root buckets,
+  9 bands, full key digest) with 1.6MiB anon and no View/postings; level-2
+  trigger starts exact; recursive lift inverse byte-identical. Compact
+  typemeta + packed width(k)/width(m) tape/inverse projects structural columns
+  218.37GB -> 151.67-159.92GB at100GB (-58 to -67GB), W53 target4.717x ->
+  4.050x (linear Pile 3.964x). Vocab obligatory (117.97GB); 3 raw page sweeps
+  remain; full refined posting partition162GB not removed; one-day unproven.
+- **W59 (`d1ea45d1`, merged `5d9a9e28`)** — lab-only online radix/superband
+  selector and rank-metadata prototype exact vs W30/W33/W35/W52 at fixture,
+  100MB, 1GB. Census bucket fixed1.05MB, online peak5.2/6.4MiB; all12/23
+  XSBANDS2 selections SHA-equal; equal-key closure/offset splits exact
+  (98.30%/98.92% of types have offsets split across bands with shared
+  head/freq groups); 100MB/1GB XSRKMC01 rank caches byte-identical; minimal
+  shared rank store 4 fields saves24.5% (109.4GB at100GB/1.431TB Pile).
+  **Accounting correction:** per-band independent rank closure repeats almost
+  the whole type universe (1GB per-band closure 17.95GB; 64-band minimal window
+  ~45.9GB, 12.2x W53's assumed3.755GB). A shared minimal occurrence-rank store
+  (109.4GB at100GB) or bounded rank-chunk access is required; W53 target union
+  becomes ~581GB =5.81x at100GB (still under8x hard bound, above4.6x target).
+  Selection window 5.684GB avg at64x40M =1.53x W53 assumed3.713GB. Next:
+  streamed rank-page writer + shared/paged rank store accounting, online
+  census/selection folded into PFP naming/rank stage, no separate builder/gate.
