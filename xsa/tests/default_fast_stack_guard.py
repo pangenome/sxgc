@@ -64,6 +64,7 @@ def main():
     cols_h = read("xsa/runtime/pfp/columns.hpp")
     cols_rs = read("xsa/src/build_pfp/columns.rs")
     view_h = read("xsa/runtime/rolling/raw_rank_view64.hpp")
+    parse_cpp = read("xsa/runtime/pfp/parse.cpp")
 
     for macro in UNCONDITIONAL_FLAGS:
         if not re.search(rf"^\s*\w+\s*=\s*\[['\"]-D{macro}['\"]\]\s*$", bt, re.M):
@@ -156,6 +157,12 @@ def main():
         fail("adaptive groups formula changed from clamp(n / 6.25MB, 1, 512)")
     if "range_fragment_default_workers(groups, cpus)" not in bpfp:
         fail("adaptive default worker formula missing")
+    if "fn prep_default_workers(n: u64, cpus: usize) -> usize" not in bpfp or "PREP_WORKERS_MAX: u64 = 32" not in bpfp:
+        fail("bounded adaptive prep worker formula missing")
+    if "workers = prep_default_workers(n, affinity()).to_string();" not in bpfp:
+        fail("prep stages do not use the bounded adaptive team on the raw route")
+    if 'PFP_VOCAB_GATHER k=' not in parse_cpp or "workers=%" not in parse_cpp:
+        fail("vocab gather worker accounting missing")
 
     # Raw builds have no legacy opt-out or silent legacy selector fallback.
     if "XSA_BUILD_RANGE_FRAGMENTS" in bpfp:

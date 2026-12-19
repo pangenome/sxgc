@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise both axes, a word spanning windows, and the terminal-overlap seam."""
 from pathlib import Path
+import os
 import struct
 import subprocess
 import sys
@@ -43,32 +44,54 @@ def check(parse):
         for word, _ in lexical:
             offsets.append(offsets[-1]+len(word))
         expected = u64(offsets) + b''.join(word for word, _ in lexical)
+        workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
         for mode in ('vocab', 'vocab-buckets'):
-            tail = [str(4<<20)]  # neither the refs + output nor the two spools fit
-            result = subprocess.run([parse, mode, root/'raw', root, *tail], capture_output=True, check=True)
-            assert (root/'vocab').read_bytes() == expected
-            (root/'vocab').unlink()
-            shape, = [line for line in result.stderr.splitlines() if line.startswith(b'XSA_SHAPE site=vocab ')]
-            fields = dict(part.split(b'=') for part in shape.split()[1:])
-            assert int(fields[b'footprint']) == len(meta) + len(expected)
-            assert int(fields[b'sequential_footprint']) > int(fields[b'footprint'])
-            if mode == 'vocab':
-                assert fields[b'choice'] == b'resident' and fields[b'reason'] == b'sequential_footprint_exceeds_resident'
-            else:
-                assert fields[b'reason'] == b'forced_buckets'
-                detail, = [line for line in result.stderr.splitlines() if line.startswith(b'PFP_VOCAB_BUCKETS ')]
-                fields = dict(part.split(b'=') for part in detail.split()[1:])
-                assert int(fields[b'source_ranges']) > 1 and int(fields[b'target_ranges']) == 3
-                assert int(fields[b'fragments']) > len(lexical)
+            for tail in ([str(4<<20)], [str(4<<20), workers]):
+                result = subprocess.run([parse, mode, root/'raw', root, *tail], capture_output=True, check=True)
+                assert (root/'vocab').read_bytes() == expected
+                (root/'vocab').unlink()
+                shape, = [line for line in result.stderr.splitlines() if line.startswith(b'XSA_SHAPE site=vocab ')]
+                fields = dict(part.split(b'=') for part in shape.split()[1:])
+                assert int(fields[b'footprint']) == len(meta) + len(expected)
+                assert int(fields[b'sequential_footprint']) > int(fields[b'footprint'])
+                if mode == 'vocab':
+                    assert fields[b'choice'] == b'resident' and fields[b'reason'] == b'sequential_footprint_exceeds_resident'
+                    detail, = [line for line in result.stderr.splitlines() if line.startswith(b'PFP_VOCAB_GATHER ')]
+                    fields = dict(part.split(b'=') for part in detail.split()[1:])
+                    assert fields[b'workers'] == (workers.encode() if len(tail) == 2 else b'1')
+                else:
+                    assert fields[b'reason'] == b'forced_buckets'
+                    detail, = [line for line in result.stderr.splitlines() if line.startswith(b'PFP_VOCAB_BUCKETS ')]
+                    fields = dict(part.split(b'=') for part in detail.split()[1:])
+                    assert int(fields[b'source_ranges']) > 1 and int(fields[b'target_ranges']) == 3
+                    assert int(fields[b'fragments']) > len(lexical)
+                    if len(tail) == 2:
+                        assert int(fields[b'groups']) > 1
         assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
         # Refuse malformed representative geometry (zero stride), even with valid totals.
         # Rebuild via pack_type with one zero stride.
+        good_meta = meta
         terminal = max(i for i in range(len(lexical)) if refs[3*i] + refs[3*i+1] == len(raw))
         (root/'typemeta').write_bytes(pack_type(len(lexical), len(ids), len(raw), terminal,
                                                [0 if i == ids[2] else refs[3*i+1] for i in range(len(lexical))],
                                                [refs[3*i+2] for i in range(len(lexical))]))
-        failed = subprocess.run([parse,'vocab-buckets',root/'raw',root,str(4<<20)], capture_output=True)
-        assert failed.returncode and b'vocab reference' in failed.stderr
+        for mode in ('vocab', 'vocab-buckets'):
+            failed = subprocess.run([parse,mode,root/'raw',root,str(4<<20),workers], capture_output=True)
+            assert failed.returncode and b'vocab reference' in failed.stderr
+            if (root/'vocab').exists(): (root/'vocab').unlink()
+        (root/'typemeta').write_bytes(good_meta)
+        # Refuse a packed tape ID outside the typemeta alphabet in both writers
+        # and both worker widths (single-threaded and chunk-parallel).
+        good_ids = (root/'parse.u64').read_bytes()
+        bad = bytearray(good_ids)
+        bad[64] = len(lexical)  # width(k-1)=1; value k is outside [0,k)
+        (root/'parse.u64').write_bytes(bytes(bad))
+        for mode in ('vocab', 'vocab-buckets'):
+            for w in ('1', workers):
+                failed = subprocess.run([parse,mode,root/'raw',root,str(4<<20),w], capture_output=True)
+                assert failed.returncode and b'vocab parse ID' in failed.stderr
+                if (root/'vocab').exists(): (root/'vocab').unlink()
+        (root/'parse.u64').write_bytes(good_ids)
 
 
 if __name__ == '__main__':

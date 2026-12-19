@@ -352,11 +352,26 @@ fn record_digest(value: &Value) -> String {
 }
 
 fn input_identity(cfg: &Config) -> io::Result<Value> {
-    let raw = file_info(&cfg.raw)?;
-    let seps = file_info(&cfg.map.join("seps.bin"))?;
+    // Independent inputs hash concurrently; each file still yields the exact
+    // same path/bytes/sha256 entry in the same order and is fully re-read.
+    let mut paths = vec![cfg.raw.clone(), cfg.map.join("seps.bin")];
+    for name in ["parse.u64", "typemeta", "vocab", "inverse", "histogram"] {
+        paths.push(cfg.columns.join(name));
+    }
+    let results: Vec<io::Result<Value>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = paths.iter().map(|path| scope.spawn(move || file_info(path))).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io_err("input identity hash thread panicked")))).collect()
+    });
+    let mut values = Vec::with_capacity(results.len());
+    for result in results {
+        values.push(result?);
+    }
+    let mut it = values.into_iter();
+    let raw = it.next().expect("raw identity");
+    let seps = it.next().expect("seps identity");
     let mut columns = serde_json::Map::new();
     for name in ["parse.u64", "typemeta", "vocab", "inverse", "histogram"] {
-        columns.insert(name.into(), file_info(&cfg.columns.join(name))?);
+        columns.insert(name.into(), it.next().expect("column identity"));
     }
     Ok(json!({
         "raw": raw, "map_seps": seps, "columns": columns,

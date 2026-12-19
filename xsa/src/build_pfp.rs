@@ -85,7 +85,9 @@ options:
                         statvfs as PFP_SCRATCH free= used= projected=)
   -j, --threads N       worker/lane width (default: up to 4 for legacy stages;
                         the range-native default scales with corpus size up to
-                        min(CPU affinity, 256); 1..=256, limited by CPU affinity)
+                        min(CPU affinity, 256), and the ordinary raw prep stages
+                        scale with corpus size up to 32; 1..=256, limited by CPU
+                        affinity)
   -m, --sort-memory SIZE
                         sort array budget, not total RSS (default: what the box
                         can give at THAT STAGE'S start - 3/4 of MemAvailable, and
@@ -377,6 +379,18 @@ fn range_fragment_lanes(groups: u64, workers: u64, cpus: usize) -> u64 {
     groups.min(workers).min(cap)
 }
 
+// Prep stages (parse, recursive ID parse, rank/lift, vocab) are bounded short
+// stages beside the range-native helper. Their team scales with corpus size
+// like the range geometry, but caps at 32: a wider prep team measured worse
+// on a shared host (barrier spin) while 16-32 held the best wall/CPU balance.
+const PREP_WORKERS_MAX: u64 = 32;
+
+fn prep_default_workers(n: u64, cpus: usize) -> usize {
+    let groups = (n / RANGE_FRAGMENT_BYTES_PER_GROUP).clamp(1, RANGE_FRAGMENT_MAX_GROUPS);
+    let cap = PREP_WORKERS_MAX.min(cpus.max(1) as u64);
+    groups.max(4.min(cap)).min(cap) as usize
+}
+
 fn range_fragment_geometry(n: u64, threads: usize, threads_explicit: bool, cpus: usize, grant: &Grant) -> RangeFragmentGeometry {
     let groups = (n / RANGE_FRAGMENT_BYTES_PER_GROUP).clamp(1, RANGE_FRAGMENT_MAX_GROUPS);
     let workers = if threads_explicit {
@@ -460,15 +474,40 @@ impl Receipt {
     /// bytes that exist, never from a formula.
     fn build(name: &str, outputs: &[PathBuf], inputs: &[(PathBuf, String)], params: Vec<(String, String)>) -> Result<Receipt, Fail> {
         let path_text = |p: &Path| p.to_str().map(str::to_owned).ok_or_else(|| format!("{name}: non-UTF-8 receipt path: {p:?}"));
-        let mut out = Vec::new();
-        for path in outputs {
-            let size = file_len(path)?;
-            out.push((path_text(path)?, sha256_file(path)?, size));
-        }
+        // Independent outputs hash concurrently: each file still contributes its
+        // own exact path/sha/size, in receipt order.
+        let entries: Vec<(String, String, u64)> = if outputs.len() > 1 {
+            let hashed: Result<Vec<Result<(String, String, u64), Fail>>, Fail> = std::thread::scope(|scope| {
+                let handles: Vec<_> = outputs
+                    .iter()
+                    .map(|path| {
+                        let path_text = &path_text;
+                        scope.spawn(move || {
+                            let size = file_len(path)?;
+                            let sha = sha256_file(path)?;
+                            Ok((path_text(path)?, sha, size))
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().map_err(|_| Fail::Run(format!("{name}: output hash thread panicked"))))
+                    .collect::<Result<Vec<_>, Fail>>()
+            });
+            hashed?.into_iter().collect::<Result<Vec<_>, Fail>>()?
+        } else {
+            outputs
+                .iter()
+                .map(|path| {
+                    let size = file_len(path)?;
+                    Ok((path_text(path)?, sha256_file(path)?, size))
+                })
+                .collect::<Result<Vec<_>, Fail>>()?
+        };
         Ok(Receipt {
             name: name.to_string(),
             inputs: inputs.iter().map(|(p, s)| Ok((path_text(p)?, s.clone()))).collect::<Result<_, String>>()?,
-            outputs: out,
+            outputs: entries,
             params,
         })
     }
@@ -3446,7 +3485,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // n (a 1 GB Pile slice needs ~13x n), so a predicted default would be wrong by
     // an order of magnitude on exactly the corpora we care about.
     let grant = Grant(a.sort_memory);
-    let workers = a.threads.to_string();
+    let mut workers = a.threads.to_string();
     let publish_parent = match a.output.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
@@ -3502,6 +3541,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let n = metadata.len();
     if !metadata.is_file() || n == 0 || n >= 1 << 43 {
         return Err(Fail::Usage("corpus must be a nonempty regular file shorter than 2^43 bytes".into()));
+    }
+    // Ordinary raw builds (the range-fragment route) let prep stages use the
+    // bounded adaptive team; an explicit -j keeps its exact width and non-raw
+    // legacy adapters keep the historical 4-worker default.
+    if raw_source && !a.threads_explicit {
+        workers = prep_default_workers(n, affinity()).to_string();
     }
     if !docs_map.join("seps.bin").is_file() {
         return Err(Fail::Usage("--docs-map must contain seps.bin".into()));
@@ -3837,6 +3882,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             let mode = if bucket_vocab { "vocab-buckets" } else { "vocab" };
             let mut cmd = vec![tool(&tools, "pfp_parse"), mode.into(), path_arg(&raw), path_arg(&cols)];
             cmd.push(grant.at("vocab").to_string().into());
+            cmd.push(workers.clone().into());
             phases.run("vocab", &[cmd])?;
         }
         let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
