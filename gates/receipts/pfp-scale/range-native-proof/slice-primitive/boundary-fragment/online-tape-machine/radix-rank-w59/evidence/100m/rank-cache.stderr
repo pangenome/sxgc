@@ -1,0 +1,6 @@
+ONLINE_UNION selection_files=12 type_band_records=23735396 union_types=2689467 multi_band_types=2643648 selected_rank_total=3170531
+ONLINE_WIDTH_INDEX bytes=10757868 k=2689467
+ONLINE_RANK selected_ranks=3170531 base_ranks=3170531 extra_only_ranks=0 need_ranks=3170531 records=3170531 groups=2689467 rmq_values=6661792 passes=2 events=6341062 stream_bytes=101456992 raw_lce_calls=3170530 raw_lce_bytes=135238448 field_bytes=4 w52_record_bytes=76092744 min_record_bytes=50728496 w52_group_bytes=69678640 min_group_bytes=58920772 rmq_bytes=26647168 peak_bitset_bytes=1585312 peak_need_bytes=25364248 peak_record_bytes=177549736 rank_slot_bytes=12682128 pass1_s=0.071327 pass2_s=0.309444 plcp_s=0.093636 group_s=0.170463
+ONLINE_CACHE_BUILD records=3170531 groups=2689467 rmq_values=6661792 file_bytes=146677760 record_pages=9353 group_pages=8548 group_payload_bytes=69678640 field_bytes=4 index_stride=4 index_field_bytes=4 record_index_entries=2339 group_index_entries=2137 index_bytes=26456 digest=3720131787763375058
+ONLINE_RANK_PHASE closure_s=0.790590 write_s=2.019425 total_s=4.563188
+ONLINE_RSS maxrss_kib=595200 vmhwm_kib=595200 vmrss_kib=526872 minflt=180175 majflt=0 user_s=3.948404 sys_s=0.616906
