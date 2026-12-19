@@ -1,0 +1,2 @@
+RANGE_FOLD_TRANSPORT tails=1 source=list argv_tail_paths=0 argv_bytes=215 credit_bytes=100000000
+xsa: error: range-fold: RANGE_FOLD_REFUSED tail=/mnt/nvme1n1/erikg/w73-test/synth-bounded/identity.tail shard=0 reason=document_map_identity_differs tail_docs=2 tail_text_len=1199 map_docs=2 map_text_len=1200

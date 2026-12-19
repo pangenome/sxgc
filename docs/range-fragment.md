@@ -146,10 +146,17 @@ Work lives in `WORK/range-fragment/` (under the ordinary build's
   shared document-map identity (document count, text length and SHA-256 of the
   document-starts sequence).  The full m15 member is encoded once by the fold
   from the shared map instead of being repeated in every range's tail.
-- `trailer` — balanced `range-fold --map MAP --text-len N` of the v2 context
-  tails: it verifies every tail's document-map identity against the map,
-  folds the m20 partials, encodes m15 once and writes the final m20/m15
-  trailer the assembler streams.
+- `trailer` — bounded balanced `range-fold --map MAP --text-len N` of the v2
+  context tails: it verifies every tail's document-map identity against the
+  map, folds the m20 partials, encodes m15 once and writes the final m20/m15
+  trailer the assembler streams. The coordinator passes the tail paths in a
+  transient `XSAFOLDLIST1` list file (`--tail-list`) rather than argv (the Pile
+  band count would exceed `ARG_MAX`) and declares an accumulator credit
+  (`--credit`; ordinary builds pass the box/`-m` grant). Resident accumulators
+  are spilled to `fold.spill.*` child files under the fold temp directory when
+  the credit is exceeded and unlinked as consumed; a merge pair over credit
+  refuses by name. Workers remain capped at 16 and the trailer bytes are
+  unchanged.
 - `journal.json` — format `xsa-range-fragment-v4` identity and SHA-256/size
   records for the plan, Wires, trailer and index stages, with
   `writer_mode: chi-only`, `tail_contract: xsa-range-tail-v2` and a `groups`

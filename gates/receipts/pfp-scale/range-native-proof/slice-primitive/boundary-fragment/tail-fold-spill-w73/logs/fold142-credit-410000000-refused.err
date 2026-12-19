@@ -1,0 +1,26 @@
+RANGE_FOLD_TRANSPORT tails=142 source=list argv_tail_paths=0 argv_bytes=229 credit_bytes=410000000
+xsa: error: range-fold: RANGE_FOLD_REFUSED reason=credit_exceeded level=8 pair=0 need=415911784 credit=410000000
+Command exited with non-zero status 1
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-e6893556-72c3-4dde-a669-c439d5f8f99c-s0-0/xsa/target/release/xsa range-fold --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map --text-len 1000000665 --credit 410000000 --tail-list /mnt/nvme1n1/erikg/w73-test/tails1g.list /mnt/nvme1n1/erikg/w73-test/fold142-spill-410000000.trailer"
+	User time (seconds): 3.90
+	System time (seconds): 4.88
+	Percent of CPU this job got: 177%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.94
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1431276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 576239
+	Voluntary context switches: 87824
+	Involuntary context switches: 374
+	Swaps: 0
+	File system inputs: 24
+	File system outputs: 114048
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

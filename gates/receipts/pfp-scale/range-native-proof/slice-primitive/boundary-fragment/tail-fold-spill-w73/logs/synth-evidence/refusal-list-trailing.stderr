@@ -1,0 +1,1 @@
+xsa: error: range-fold: RANGE_FOLD_REFUSED reason=tail_list_trailing path=/mnt/nvme1n1/erikg/w73-test/synth-bounded/trailing.list shard=1 extra_bytes=56

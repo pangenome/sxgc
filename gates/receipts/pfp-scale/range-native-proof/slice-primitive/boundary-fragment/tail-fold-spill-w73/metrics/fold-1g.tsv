@@ -1,0 +1,4 @@
+label	shards	credit	wall_s	user_s	sys_s	maxrss_kib	merges	acc_bytes	acc_sha256	workers_used	acc_heap_bytes	resident_peak_bytes	spill_files	spill_files_deleted	spill_bytes	spill_peak_bytes	argv_bytes	trailer_sha256	result
+fold142-nospill	142	1073741824	8.35	6.43	7.01	1465984.0	141	100925264	1ed2f7644366a459e9eae1dcd9cb91708091df4e7871109246daf4de7968309a	16	407519544	432623064	0	0	0	0	231	20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6	pass
+fold142-spill	142	420000000	9.55	7.44	7.16	1460748.0	141	100925264	1ed2f7644366a459e9eae1dcd9cb91708091df4e7871109246daf4de7968309a	16	407519544	419386496	6	6	6814720	5068392	229	20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6	pass
+fold142-credit-refused	142	410000000	4.94	3.9	4.88	1431276.0											229		refused
