@@ -337,3 +337,13 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   100MB16/128-band pins ee8d83b1 and 1GB142 pin5aa10bac, 28 refusals/resume,
   no spool. Remaining S3: direct final m1 streaming/m13 24B staging, default
   compact carry, Pile accumulator-spill/argv bound.
+
+- **W60 complete (`d95dcd7a`, merged HEAD)** — compact parse representation on
+  default path: XSCIDS01 packed parse tape, XSCINV01 packed inverse, XSCTYP01
+  typemeta replaces 24B phrases.ref; explicit legacy column refusal by magic/
+  name; dictionary_typemeta Route root census without View head/rank columns.
+  Exact100MB/1GB pins ee8d83b1/5aa10bac; columns 100MB 253.74->185.35MB
+  (0.7305x), 1GB 2.460->1.801GB (0.7319x), 10GB 23.599->17.536GB (0.7431x);
+  10GB plan d126dae1 exact; contexts zero/no spool. View/rank columns and full
+  refined postings still required for emission; recursive ID parse/lift bucket
+  transient details documented. No 10GB full/100GB run.
