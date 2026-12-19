@@ -220,3 +220,31 @@ without a recorded reason.
   and 100 MB 194.7 MB vs 5.827 GB (29.9x), rank_map 686.7->21.2 s at 1 GB;
   superband remains a disk/scaling prototype, not a separate default builder.
 - **W57 complete (`ca19073d`, merged `9cdcb880`)** — fresh unconditional ordinary-default full 100 GB exact gate: rc0, pin `312958d1...`/69,146,841,904 B, external cmp0, pland2c1b61d/trailer identical; groups512/workers256/lanes256, exact W47 plan/all512 chunks; 512/512 contexts zero, journal v4/chi-only/tail-v2, no spool; full ordinary wall 4:22:52 (15,773 s, 100.76 avg cores, maxRSS437 GiB) including 3,957.7 s parse/vocab/columns setup; range-fragment portion 11,815.3 s (0.9728x W47 range-only); full pipeline 2.388x one-day budget. Default promotion is now exact at 100 GB. Next: prep/vocab/columns 3,958 s, assembly tail1,358 s, Wires+Run7,616 s, Route2,763 s.
+
+## Online tape-machine investigation (W58/W59)
+
+Operator hypothesis (worth a deeper look now): run PFP online over the raw
+corpus (and recursively over the resulting ID stream) rather than
+materializing parse/columns and then building global View/postings; collect
+radix bins/superband selections and compact rank metadata directly. Key
+contract reminder: radix bins/superbands are contiguous intervals of complete
+finite **byte-keys** from `(type_id, off)` suffix bytes (weight freq[type_id],
+occurrence-rank group head..after_head), never vocab type IDs; offsets of one
+type may split across bands, and the byte-key radix directory (W30) is keyed
+by vocab phrase bytes.
+
+- **W58 — streaming PFP / recursive tape machine prototype + accounting.**
+  Determine what can be emitted online from a sequential raw PFP scan (and
+  recursive scans over ID streams) without storing parse.u64/inverse/
+  phrases.ref; dictionary/type resolution pass count; online recursive
+  PFP/rank lift feasibility; exact fixture/first-slice prototype and
+  bytes/passes/wall/CPU/RSS accounting vs current prep/columns/View.
+- **W59 — online radix-bin/superband key and rank-metadata selection.**
+  Prototype emitting radix-bin/superband shape/weight/rank counts and compact
+  rank metadata directly from a streaming PFP/type stream without global
+  View/postings; verify byte-key mapping `(type_id,off)->vocab suffix bytes`,
+  equal-key closure/open-middle/final boundaries, W30/W52 equivalence, and
+  measure disk/pass/occupancy accounting.
+
+These are research/prototype lanes inside the single-build direction: no
+alternate default builder, no new product gate/flags, no 100 GB runs.
