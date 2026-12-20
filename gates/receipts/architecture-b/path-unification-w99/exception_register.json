@@ -1,0 +1,732 @@
+{
+  "schema": "sxgc-path-unification-exception-register-w99-v1",
+  "lane": "W99",
+  "baseline": {
+    "sxgc_main_commit": "fbf8e876",
+    "sxgc_main_commit_subject": "docs: enforce single symbol-alphabet build path and open W99 path-unification audit",
+    "note": "Design + bounded static audit only; source/line evidence is read-only at this baseline. No product source, container, Tier-1/Tier-2 or Emender asset was modified."
+  },
+  "register_status": "candid_audit_pending_operator_approval",
+  "law": "After the alphabet front-end there must be exactly one build code path; the only orthogonal input element may be the symbol alphabet (plus clearly justified, self-contained edge adapters). No hacky alphabet-size thresholds, alternate ordering algorithms, scale-based build systems, or hidden fallbacks. Every exception must be named and approved in review/acceptance.",
+  "classification_definitions": {
+    "i": "Mathematically/artifact-required adapter. Cannot be removed without changing the mathematical order, canonical artifact schema, or exact query semantics. Must be a thin named edge adapter with no ordering algorithm and no thresholds.",
+    "ii": "Resource-scheduling policy / data-driven census. Allowed only if shown output-invariant (proof + forced-path parity test) and listed in the approved threshold register; never selects a different order/artifact/query semantics.",
+    "iii": "Forbidden alternate algorithm/threshold/fallback. Must be removed, refused by name, or explicitly approved by the operator with a self-contained justification, scope, evidence and revisit trigger."
+  },
+  "methods": {
+    "source_scan": "Read-only grep/line inspection of xsa/src and xsa/runtime plus docs/receipts at fbf8e876.",
+    "guard_prototype": "gates/path_unification_guard.py scans curated patterns over xsa/src and xsa/runtime and classifies hits against this register; --check fails on unregistered or class-iii hits.",
+    "limits": "Textual prototype, not a general taint analysis; line numbers drift after edits; every finding still needs reviewer confirmation. W95 census numbers are quoted from the accepted W95 receipt, not re-run in W99 (no A10/100GB/Pile run)."
+  },
+  "biggest_conflict": {
+    "statement": "Byte PFP/Route/Emit construction vs token direct SA-IS/BWT/wavelet/FM construction is two ordering algorithms, not one alphabet parameterization. W95 proved generic token-PFP/recursive-PFP is order-exact vs direct token order, then rejected it on performance (NO-GO). Under the W99 law that NO-GO is a performance-driven algorithm fork and therefore an explicit operator exception, not a neutral implementation detail.",
+    "evidence_entries": [
+      "EX-F1-DIRECT-TOKEN-SA",
+      "EX-F2-W95-PERF-FORK"
+    ],
+    "re_evaluation_summary": "Generic token-PFP is technically feasible and order-exact (fixture/A3/slice rep_order_bad=0; recursive lift equals direct ranks), but token phrase dictionaries are near-unique (slice L1 owned/N 0.9877, L2 0.9993, L3 1.0), the inherited owned+m<n lift criterion is false at every level, L1 metadata adds 0.381 B/sym (~16% of final XSTK1 core projection at A10/Pile), and final XSTK1 storage is unchanged. Direct token SA is O(n), bounded per 2^30 shard, and already exact; there is no measured end-to-end generic-token-PFP win and no SA memory cliff at the 2^30 shard cap. Therefore the minimal honest position is either an explicit direct-token-SA performance exception or an operator mandate for a new end-to-end generic token-PFP parity/cost gate."
+  },
+  "counts": {
+    "i": 15,
+    "ii": 8,
+    "iii": 14,
+    "total": 37
+  },
+  "entries": [
+    {
+      "id": "EX-A1-BYTE-ALPHABET",
+      "category": "front_end_alphabet_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte front-end maps corpus bytes to symbols 0..255 and requires one unused byte value as the END code; all 256 values present refuses.",
+      "source_evidence": [
+        "xsa/runtime/pfp/parse.cpp:411 check(std::find(hist.begin(),hist.end(),0)!=hist.end(),\"all 256 bytes are present: v10 needs an absent END code\")",
+        "docs/build-pfp.md input section: one of 256 byte values must be unused"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as front-end alphabet adapter; document alphabet_params {sigma<=256, end_code, content_max}; no build-logic branch may test alphabet size.",
+      "output_invariance": "not applicable (adapter or refused path)",
+      "operator_approval_required": true,
+      "notes": "Alphabet encoding is the one orthogonal input the law allows; END reservation is a front-end contract, not an ordering algorithm."
+    },
+    {
+      "id": "EX-A2-TOKEN-ALPHABET",
+      "category": "front_end_alphabet_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Token front-end maps accepted Tier-1/builtin tokenizer IDs to content symbols 0..100277 with virtual SEP=100278 and TERM=100279 (ALPHABET=100280).",
+      "source_evidence": [
+        "xsa/src/token_index.rs:39-48 VOCAB_SIZE=100278 CONTENT_MAX=100277 SEP_ID=100278 TERM_ID=100279 ALPHABET=100280",
+        "xsa/src/token_build.rs:880-888 content ID bound and SEP append; 899-906 TERM append"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as front-end alphabet adapter; expose {sigma, content_max, sep_id, term_id, end_code:0, digit_bits} in alphabet_params.",
+      "output_invariance": "not applicable (adapter or refused path)",
+      "operator_approval_required": true,
+      "notes": "Tokenizer symbol policy is frozen (W67/W77); EOS 100257 and PAD 100277 are ordinary content tokens."
+    },
+    {
+      "id": "EX-A3-SEP-TERM-POLICY",
+      "category": "front_end_policy_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Document boundary/SEP/TERM policy differs by alphabet: byte uses m15 document starts plus explicit XSEP/XPM1 map (never inferred from bytes); token uses virtual SEP after every document including empty and one TERM per shard.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1896-1911 encode_m15_once document starts member",
+        "xsa/src/token_index.rs:39-48 SEP/TERM constants",
+        "xsa/src/token_build.rs:627-700 manifest policy binding",
+        "docs/architecture-b-token-index-design.md SEP/TERM policy non-negotiable"
+      ],
+      "guard_patterns": [],
+      "action": "Represent as front-end SepTermPolicy on SymbolTape/DocumentTable; adapter translates to SXI2 m15 or XSTK1 SEP/TERM; generic engine consumes only the policy fields.",
+      "output_invariance": "not applicable (adapter or refused path)",
+      "operator_approval_required": true,
+      "notes": "Byte needs an unused END byte plus m15 boundaries; token needs structural SEP/TERM and no-cross-document matches. This is mathematically/artifact-required edge policy."
+    },
+    {
+      "id": "EX-A4-INPUT-MODE-TOKEN",
+      "category": "front_end_input_mode_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`xsa token-build` requires exactly one `--input-mode`: tier1-sidecar (b) or builtin-tokenizer (a). Core A3 members are byte-identical between modes (W78A); only manifest/evidence/identity differ.",
+      "source_evidence": [
+        "xsa/src/token_build.rs:157-193 input mode parsing/refusal",
+        "xsa/src/token_build.rs:627-700 mode label/id/validation reference",
+        "gates/receipts/architecture-b/token-index-prototype-w78a/README.md both local modes core members identical"
+      ],
+      "guard_patterns": [
+        "input_mode_adapter"
+      ],
+      "action": "Keep as front-end adapter; both modes must yield the same SymbolTape/DocumentTable/SEP-TERM contract and identical core members.",
+      "output_invariance": "A3 core members (docs/shard_dir/c_table/wavelet/sa_samples) byte-identical between modes; manifest differs by mode/evidence only.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A5-MODE-A-BUFFERING",
+      "category": "front_end_resource_behavior",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Mode (a) `builtin-tokenizer` currently materializes all shard sequences in memory (`Vec<Vec<u32>>`) during Tier-1 validation, while mode (b) reads each shard sequence on demand. Same core bytes; different memory behavior and a scale blocker for A100/100GB.",
+      "source_evidence": [
+        "xsa/src/token_build.rs:834 mode_a_sequences: Option<Vec<Vec<u32>>>",
+        "xsa/src/token_build.rs:844-847 per-shard capacity allocation",
+        "xsa/src/token_build.rs:1024-1027 mode-a clone vs build_shard_sequence"
+      ],
+      "guard_patterns": [],
+      "action": "W98 must make mode (a) streaming per 2^30 shard, keeping only the current shard sequence; then both modes share one streaming front-end. Register as output-invariant resource behavior.",
+      "output_invariance": "A3 core members identical across modes; must preserve exact stream/boundary/count evidence after streaming.",
+      "operator_approval_required": true,
+      "notes": "Not an ordering algorithm fork, but currently mode-coupled buffering; under the law it is an allowed scheduling policy only after streaming unification."
+    },
+    {
+      "id": "EX-A6-TOKEN-VALIDATION",
+      "category": "front_end_validation_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Mode (a) validates every tokenizer output token-for-token and byte-roundtrip against the accepted Tier-1 reference; mode (b) opens the accepted Tier-1 sidecar fail-closed. Neither changes the token-order construction.",
+      "source_evidence": [
+        "xsa/src/token_tokenizer.rs:1969-2000 validate_against_tier1 contract",
+        "xsa/src/token_build.rs:833-967 mode-a evidence/identity checks",
+        "gates/receipts/architecture-b/token-index-prototype-w78b/README.md A3 evidence"
+      ],
+      "guard_patterns": [],
+      "action": "Keep validation in the front-end adapter; generic engine must not see tokenizer/Tier-1 specifics.",
+      "output_invariance": "Validation only; fails closed before any token-order member is written.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A7-TOKEN-POLICY-BINDING",
+      "category": "artifact_input_binding",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Token manifest binds the Tier-1 policy name to POLICY_ID_A3 or POLICY_ID_A10 (unsupported policy refuses).",
+      "source_evidence": [
+        "xsa/src/token_build.rs:1114-1123 policy_id match and TOKEN_INDEX_IDENTITY_MISMATCH",
+        "xsa/src/token_index.rs:49-50 POLICY_ID_A3/POLICY_ID_A10"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as input/artifact binding adapter; no build stage may branch on policy except SEP/TERM metadata already carried in SepTermPolicy.",
+      "output_invariance": "Policy is a bound input/artifact property, not a scheduling or algorithm choice.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A8-SHARD-CAP",
+      "category": "artifact_format_bound",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Token index shards are document-disjoint with N_s <= 2^30 symbols (greedy plan in m15 ordinal order); a doc with tokens+2 > 2^30 refuses. 32-bit SA-IS positions require this bound.",
+      "source_evidence": [
+        "xsa/src/token_index.rs:48 SHARD_CAP = 1 << 30",
+        "xsa/src/token_index.rs:226-259 plan_shards greedy document-disjoint",
+        "xsa/src/token_sa.rs:1-10 bounded 32-bit SA-IS; u32 positions exact under 2^30",
+        "gates/receipts/architecture-b/token-pfp-census-w95/metrics.json A10 shards=3, Pile=300"
+      ],
+      "guard_patterns": [
+        "shard_cap"
+      ],
+      "action": "Keep as format/artifact bound in alphabet_params.shard_cap; do not silently change shard cap or shard policy. Revisit only with an authorized scale path and 64-bit SA proof.",
+      "output_invariance": "Deterministic shard plan is pinned (plan_sha256); format constant, not a fallback.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A9-TOKEN-FORMAT-CONSTANTS",
+      "category": "artifact_format_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "XSTK1 v1 fixed format parameters: ALPHABET=100280, 17-level wavelet matrix, 512-bit rank checkpoints, stride-64 SA samples, C table, docs/shard_dir members.",
+      "source_evidence": [
+        "xsa/src/token_index.rs:39-52 constants",
+        "xsa/src/token_index.rs:763-790 wavelet open validation levels/sigma",
+        "xsa/src/token_index.rs:985-995 C-table sigma assertion"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as artifact adapter constants; no ordering algorithm belongs here beyond encoding the ordered BWT.",
+      "output_invariance": "Format constants; open validation refuses mismatches by name.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A10-BYTE-FORMAT",
+      "category": "artifact_format_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Canonical SXI2 v10 byte container with fixed member set/flags (m1/m5/m11..m16/m20) and qlite's single supported shape; reader refuses all other shapes by name.",
+      "source_evidence": [
+        "xsa/src/qlite.rs:420-537 SUPPORTED_SHAPE and single-shape gate",
+        "xsa/src/sxi.rs:88-126 SXI2 v10 shape/flags validation",
+        "xsa/src/sxi2.rs:1-63 member codecs"
+      ],
+      "guard_patterns": [],
+      "action": "Keep SXI2 v10 writer/reader untouched until an authorized refactor proves byte-exact pins; generic engine may only feed it ordered rows via an artifact adapter.",
+      "output_invariance": "Canonical byte pins (A3 253a4e9f..., 10GB 5f133df3..., 100GB 312958d1...) must stay byte-identical.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A11-QUERY-ADAPTER",
+      "category": "artifact_query_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`xsa token-view` chooses exactly one source: `--container` (byte view via qlite) or `--token-index` (XSTK1 wavelet/FM), then shares one v1 JSONL schema emitter (`emit_record`).",
+      "source_evidence": [
+        "xsa/src/token_view.rs:237-316 source selector/refusals",
+        "xsa/src/token_view.rs:795 emit_record shared schema",
+        "gates/receipts/architecture-b/token-index-prototype-w78a/README.md 38/38 parity and shared schema"
+      ],
+      "guard_patterns": [
+        "query_source_adapter"
+      ],
+      "action": "Keep query source selection as an edge adapter; shared query semantics/accounting/schema stay common. Adapter contains no ordering algorithm or thresholds.",
+      "output_invariance": "Same v1 schema field order and accounting; byte-path counters 0 on token source and vice versa.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A12-CONTAINER-BINDING",
+      "category": "artifact_input_binding",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Optional `--container` assertion is checked against the Tier-1 manifest container path; disagreement refuses.",
+      "source_evidence": [
+        "xsa/src/token_build.rs:666-677 container assertion check",
+        "xsa/src/token_view.rs:1059-1065 token-view container assertion"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as binding/refusal adapter; not an alternate build mode.",
+      "output_invariance": "Binding check only.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A13-FORMAT-SEPARATION",
+      "category": "artifact_boundary",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "SXI2 and XSTK1 readers refuse each other's format by name; XSTK1 is an optional derived per-tokenizer artifact, never an SXI2 member.",
+      "source_evidence": [
+        "xsa/src/token_index.rs:1-14 container separation doc/refusal",
+        "xsa/src/qlite.rs:475-487 format describe/refuse",
+        "docs/unified-build-architecture.md D3 distinct artifacts"
+      ],
+      "guard_patterns": [],
+      "action": "Keep mutual refusal; no shared format header/directory schema.",
+      "output_invariance": "Artifact-type separation.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A14-M16-NAMES",
+      "category": "artifact_feature_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Optional m16 names member is additive in SXI2 v10; build journal records names_count/names_bytes; query reports name:offset when names exist.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1896-1911 encode m15 once and names path handling",
+        "docs/build-pfp.md Input adapters m16 contract"
+      ],
+      "guard_patterns": [],
+      "action": "Keep as optional artifact feature; not a route/scheduling fork.",
+      "output_invariance": "Additive member; no change to the one build route.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-A15-TOKEN-CHI-OMISSION",
+      "category": "artifact_query_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte SXI2 carries m5 chi; XSTK1 v1 omits token-chi entirely because exact token histograms/status/support come from the wavelet FM rank structure.",
+      "source_evidence": [
+        "xsa/src/token_index.rs:1-14 no token-chi v1 member",
+        "docs/architecture-b-token-index-design.md token-chi omission; query histogram via wavelet"
+      ],
+      "guard_patterns": [],
+      "action": "Keep token-chi v1 omitted; a generic byte+token chi engine requires a separately authorized v2 design/gate.",
+      "output_invariance": "Query exactness proven by W78A parity; no token-chi member.",
+      "operator_approval_required": true,
+      "notes": ""
+    },
+    {
+      "id": "EX-T1-LIFT-CENSUS",
+      "category": "data_driven_pfp_census",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte PFP rank recursion decides lift-vs-direct by measured census: `m>=2 && 2*m<=n && (!kernel_fits || owned+m<n) && lift_bytes<=free`; `kernel_fits = required <= memory`.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1570-1576 kernel_fits and n>=16/alphabet<n parse trigger",
+        "xsa/src/build_pfp.rs:1621-1625 use_lift census",
+        "gates/receipts/architecture-b/token-pfp-census-w95/metrics.json recursive_lift lifted_l1_inverse_equals_direct=true; lift_criterion_slice owned+m<n false every level"
+      ],
+      "guard_patterns": [
+        "lift_census"
+      ],
+      "action": "Approve only as a data-driven output-invariant PFP census policy: drop `alphabet < n` and `n >= 16` special cases, keep measured fit/census terms, and require forced direct-vs-lift parity plus order proof.",
+      "output_invariance": "W95 verified recursive lift equals direct P1 ranks on fixture/A3/slice; order equivalence shown in lean/TokenPfpOrder.lean and lean/SymbolTapePath.lean. Parity test for forced descent/lift still required.",
+      "operator_approval_required": true,
+      "notes": "Thresholds allowed: measured kernel_fits, 2m<=n, owned+m<n, lift_bytes<=free. This is the 'data-driven PFP census levels' candidate the operator asked about."
+    },
+    {
+      "id": "EX-T2-GEOMETRY",
+      "category": "resource_scheduling_policy",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte range/prep geometry scales with corpus bytes: groups=clamp(n/6.25MB,1,512), workers/lanes<=min(affinity,256), prep workers<=32, target=clamp((n+1)/100,1MiB,100M), per-lane grant<=1GiB.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:356-362 geometry constants",
+        "xsa/src/build_pfp.rs:372-407 worker/lane/target/grant formula",
+        "xsa/src/build_pfp.rs:449-457 Receipt doc: GRANT deliberately absent because -m/-j change schedule, never bytes"
+      ],
+      "guard_patterns": [
+        "geometry_threshold"
+      ],
+      "action": "Approve as resource scheduling only; keep journal invariant that scheduling parameters are absent from output receipts; add forced-geometry parity tests (same SHA across -j/groups/lanes) where not already pinned.",
+      "output_invariance": "Required: identical artifact bytes across grant/worker/lane/group settings. Existing journal contract asserts schedule-only; A3/100MB/1GB/10GB/100GB pins provide points; forced matrix test still required.",
+      "operator_approval_required": true,
+      "notes": "Scale-based geometry is allowed only as scheduling; it must not select a different algorithm or artifact."
+    },
+    {
+      "id": "EX-T3-VOCAB-BUCKETS",
+      "category": "output_invariant_writer_policy",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte vocab materialization selects a bucket writer vs ordinary scatter writer by explicit `--vocab=buckets` or by hard-coded `n >= 8 GiB && bucket_fits`; both are claimed to produce identical vocab bytes.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:4298-4309 bucket_estimate/bucket_fits/bucket_vocab and VOCAB_WRITER reasons",
+        "xsa/runtime/pfp/parse.cpp:195-270 materialize_vocab forced_buckets and materialize_bucket_vocab",
+        "xsa/runtime/pfp/parse.cpp:617-624 vocab vs vocab-buckets entry"
+      ],
+      "guard_patterns": [
+        "alternate_algorithm",
+        "compat_alias",
+        "tape_size_threshold"
+      ],
+      "action": "Either prove byte-identical output with a forced-path parity test at small/medium scale and approve the 8 GiB switch as scheduling, or collapse to one bounded writer and delete the threshold/flag.",
+      "output_invariance": "Claimed exact (same vocab column) but not yet proven by a forced both-writers parity receipt; required before approval.",
+      "operator_approval_required": true,
+      "notes": "The `--vocab=buckets` flag is accepted on the default route; its params include writer=buckets, so adoption across writers must refuse/handle correctly.",
+      "match": "bucket_vocab|vocab-buckets|--vocab=buckets|8u64\\s*<<\\s*30"
+    },
+    {
+      "id": "EX-T4-RETAINED-OVERSIZE",
+      "category": "output_invariant_schedule_fallback",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Range Run splits ranges into retained (fits slot_cap) and oversize (> slot_cap) batches; `PFP_WIRES_RUN_FALLBACK reason=nonoversize|unsupported_range` selects the bounded two-pass grid fallback instead of W49 overlap streaming.",
+      "source_evidence": [
+        "xsa/runtime/pfp/range_fragment.cpp:9021-9048 all_oversize and fallback reasons",
+        "xsa/runtime/pfp/range_fragment.cpp:9714 oversize_ids by slot_cap",
+        "xsa/runtime/pfp/range_fragment.cpp:9818-9846 retained batch placement under slot_cap",
+        "docs/remaining-work-plan.md W88/W91/W92 mixed retained/oversize exact parity"
+      ],
+      "guard_patterns": [
+        "fallback_path"
+      ],
+      "action": "Approve as named output-invariant schedule fallback; require the fallback reason to be logged by name (it is) and exact output parity across forced retained/oversize/mixed shapes.",
+      "output_invariance": "W88 (all oversize), W91 (mixed), W92 (all oversize 100GB) report identical artifacts vs W82/W57; forced small/mixed matrix still part of register.",
+      "operator_approval_required": true,
+      "notes": "This is a fallback path; under the law it is allowed only because it is named, bounded and output-invariant, not an alternate ordering algorithm.",
+      "match": "PFP_WIRES_RUN_FALLBACK|PFP_WIRES_RUN_POLICY|all_oversize|oversize_ids|retained"
+    },
+    {
+      "id": "EX-T5-DIRECT-M1",
+      "category": "output_invariant_schedule_fallback",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Direct final-m1 streaming (`XSA_RANGE_DIRECT_M1_TMP`, DirectM1Stream, deferred mask, mixed retained/oversize, credit-overflow fallback/rebuild) chooses a bounded streaming schedule for block_count0 vs staging fragments.",
+      "source_evidence": [
+        "xsa/runtime/pfp/range_fragment.cpp:8959-9000 direct_env/DirectM1Stream session",
+        "docs/remaining-work-plan.md W91 DirectM1Stream deferred mask, 4GiB credit/hold, credit-overflow fallback/rebuild",
+        "docs/remaining-work-plan.md W92 512/512 direct, 30,646,092 blocks exact"
+      ],
+      "guard_patterns": [
+        "fallback_path"
+      ],
+      "action": "Approve as named schedule fallback only with forced direct/non-direct and credit-overflow parity; remove or whitelist the env path selector.",
+      "output_invariance": "W91 mixed and W92 100GB exact artifact parity; credit-overflow rebuild parity counted in W91 refusals. Forced matrix still required.",
+      "operator_approval_required": true,
+      "notes": "Env var `XSA_RANGE_DIRECT_M1_TMP` is also caught by the env default entry; it is an internal helper control and must be whitelisted/approved.",
+      "match": "DirectM1Stream|direct_m1|credit_overflow|deferred|direct_env|XSA_RANGE_DIRECT_M1_TMP"
+    },
+    {
+      "id": "EX-T6-CHI-BACKING",
+      "category": "output_invariant_storage_backing",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "\u03c7 union witness storage chooses sorted union/external chunking or immediate bitmap/bucket backing by size vs grant (`raw_fits`, `chi_witness::select(n,grant,0)`, `XSA_FINISH_CHI_SORTED_UNION`/`XSA_FINISH_CHI_BUCKETS` overrides).",
+      "source_evidence": [
+        "xsa/runtime/pfp/range_fragment.cpp:2741-2757 forced_sorted/bucket_forced/raw_fits/sorted_union/external and WitnessBitmap backing",
+        "docs/build-pfp.md W47 compressed chi chunks, chi sweep"
+      ],
+      "guard_patterns": [
+        "chi_backing",
+        "env_toggle"
+      ],
+      "action": "Approve backing selection as output-invariant storage policy after forced parity (immediate vs bucket vs sorted-union chunk) at small/medium scale; remove/refuse env overrides unless approved diagnostic.",
+      "output_invariance": "All backings must produce identical m5 chi bytes; forced parity receipt required (not yet recorded in W99).",
+      "operator_approval_required": true,
+      "notes": "Env-forced chi switches are hidden alternate paths until parity + approval.",
+      "match": "chi_witness::select|sorted_union|WitnessBitmap|XSA_FINISH_CHI"
+    },
+    {
+      "id": "EX-T7-TOKEN-J",
+      "category": "output_invariant_scheduling",
+      "classification": "ii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`xsa token-build -j N` is parsed/recorded (`threads`) but the token build loop is currently single-threaded (shards built sequentially).",
+      "source_evidence": [
+        "xsa/src/token_build.rs:55-95 args threads default 1 and -j parsing",
+        "xsa/src/token_build.rs:968-992 journal records threads",
+        "xsa/src/token_build.rs:1000-1095 sequential shard loop"
+      ],
+      "guard_patterns": [],
+      "action": "Scheduling-only; W93 P5 may wire -j to the shared worker pool with strict output invariance. No algorithm fork.",
+      "output_invariance": "Trivially invariant today (single-threaded); any future -j use must pass `-j 1` vs `-j N` identical output SHA (already tested W78A: -j 1/-j 4 identical).",
+      "operator_approval_required": true,
+      "notes": "This is a resource-scheduling gap, not a forbidden alternate path."
+    },
+    {
+      "id": "EX-F1-DIRECT-TOKEN-SA",
+      "category": "ordering_algorithm_exception",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Token build uses a direct token-order SA-IS/BWT/wavelet/C/SA-sample construction kernel instead of the generic symbol-PFP/recursive/range engine. This is the performance-driven algorithm fork (W95 NO-GO) and the single biggest violation of the law.",
+      "source_evidence": [
+        "xsa/src/token_sa.rs:1-140 bounded 32-bit SA-IS",
+        "xsa/src/token_build.rs:1024-1040 build_cyclic_bwt + verify_bwt_inversion + build_c_table/wavelet/sa_samples",
+        "gates/receipts/architecture-b/token-pfp-census-w95/README.md \u00a73.3 NO-GO token-PFP; keep W93 two kernels",
+        "gates/receipts/architecture-b/token-pfp-census-w95/metrics.json slice L1 metadata 0.381 B/sym, owned/N 0.9877->1.0"
+      ],
+      "guard_patterns": [
+        "token_direct_sa"
+      ],
+      "action": "Requires explicit operator exception (recommended: grant self-contained direct-token-SA construction exception for the 2^30 shard regime with W95 evidence and revisit triggers) OR mandate a new generic token-PFP construction backend with end-to-end parity/cost gate.",
+      "output_invariance": "Token-order output is exact vs W78A A3 pins (7461284b.../b855ba7a...) and 38/38 query parity; the fork is construction algorithm performance, not order correctness.",
+      "operator_approval_required": true,
+      "notes": "W95 proved generic token-PFP is order-exact, so this is NOT a mathematical impossibility; it is a cost-driven fork that the law requires be named and approved."
+    },
+    {
+      "id": "EX-F2-W95-PERF-FORK",
+      "category": "ordering_algorithm_exception",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "W95 rejected generic token-PFP/recursive-PFP on performance: phrase dictionaries near-unique, recursion criterion fails every level, adds 0.381 B/sym L1 metadata (~16% core projection), final XSTK1 storage unchanged, 2^30 shard cap removes the SA memory cliff.",
+      "source_evidence": [
+        "gates/receipts/architecture-b/token-pfp-census-w95/README.md \u00a72.2-2.5, \u00a73.3",
+        "gates/receipts/architecture-b/token-pfp-census-w95/metrics.json projections a10/pile, lift_criterion_slice",
+        "lean/TokenPfpOrder.lean exact token/SEP/TERM ordering invariants"
+      ],
+      "guard_patterns": [],
+      "action": "Operator must either approve this performance exception (recommended) or overturn W95 NO-GO and authorize the generic token-PFP construction backend under the law; no hidden middle ground.",
+      "output_invariance": "Order-exactness and SEP/TERM/no-cross already verified; unresolved is end-to-end cost/parity from generic PFP rows to XSTK1 wavelet/SA samples.",
+      "operator_approval_required": true,
+      "notes": "Biggest conflict named in the task: byte PFP vs token direct SA/BWT/FM; W95 NO-GO is a performance-driven algorithm fork under this law."
+    },
+    {
+      "id": "EX-F3-ALPHABET-BRANCH",
+      "category": "forbidden_alphabet_size_threshold",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Byte rank recursion triggers recursive parse on `n >= 16 && (!kernel_fits || alphabet < n)` \u2014 an explicit branch on alphabet size and tape size.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1572-1576 comment and condition `n >= 16 && (!kernel_fits || alphabet < n)`",
+        "xsa/src/build_pfp.rs:1540 alphabet validity check (alphabet > n refuses)"
+      ],
+      "guard_patterns": [
+        "alphabet_size_branch",
+        "tape_size_threshold"
+      ],
+      "action": "Forbidden under the law: remove alphabet-size/tape-size trigger; replace with the data-driven census (measured dictionary/owned/fit) or always-measured parse policy, and add a parity test proving identical ranks.",
+      "output_invariance": "Must be shown identical by forced-census parity on byte and token symbol tapes; no current proof that the `alphabet < n`/`n>=16` gate is output-invariant.",
+      "operator_approval_required": true,
+      "notes": "Direct target for the static guard; should be fixed before any generic engine adoption.",
+      "match": "alphabet\\s*<|n\\s*>=\\s*16"
+    },
+    {
+      "id": "EX-F4-ENV-DEFAULT",
+      "category": "forbidden_hidden_env_control",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "The byte helper/runtime exposes environment-variable controls and debug/AB switches (XSA_PFP_TOOLS, XSA_PFP_KEEP_COLUMNS, XSA_CHECKPOINT_JOURNAL, XSA_CTX_ROWS/TAIL, XSA_PFP_CUT_INSIDE_RUN, BOUNDARY_FAST_EDGES, BOUNDARY_RANGE_LANES, BOUNDARY_LOCAL_WIRES, BOUNDARY_FUSED, ONE_EXPANSION_VERIFY_WIRES, RANGE_NATIVE_* / RN_*, XSA_RANGE_DIRECT_M1_TMP, XSA_FINISH_CHI_*, XSA_M20_LOOKUPS, etc.).",
+      "source_evidence": [
+        "xsa/runtime/pfp/range_fragment.cpp:2743,4606,5832,5976,6076,6258,7454,7840-7846,8332-8363,8686,8748,8959,9572,10240-10537",
+        "xsa/runtime/pfp/range_native.cpp:492,540,569,843,1036,1122,1167,1663,1989,1995,2270",
+        "xsa/runtime/pfp/rows.cpp:2130 XSA_M20_LOOKUPS; xsa/src/build_pfp.rs:4009-4014,4051,4062,4386"
+      ],
+      "guard_patterns": [
+        "env_toggle",
+        "internal_env"
+      ],
+      "action": "Forbidden unless each variable is explicitly whitelisted as diagnostic-only (provably no product output effect) or approved in the register; remove/refuse product-affecting env selectors. Product build must have one flags-free path.",
+      "output_invariance": "Unclassified; many are AB/debug controls. Must be audited and converted to named flags/refusals or removed.",
+      "operator_approval_required": true,
+      "notes": "Examples include stale/refused values already handled (XSA_FINISH_SPOOL removed; XSA_M20_LOOKUPS explicit raw refuse); the rest need per-variable disposition."
+    },
+    {
+      "id": "EX-F5-SA-STRIDE",
+      "category": "forbidden_hidden_artifact_parameter",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`XSA_SA_STRIDE` env var (4..10) changes the m11 SA sampling stride, which changes artifact bytes rather than just scheduling.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:186-198 sa_stride env parse and range check",
+        "xsa/src/build_pfp.rs:687 emit receipt params include sa_stride"
+      ],
+      "guard_patterns": [
+        "env_toggle",
+        "internal_env"
+      ],
+      "action": "Forbidden hidden artifact parameter: pin the constant stride (or make it an explicit approved artifact parameter in the register with versioned container semantics); remove env control.",
+      "output_invariance": "Not output-invariant: stride changes m11 sample content.",
+      "operator_approval_required": true,
+      "notes": "Artifact parameter must be named/versioned, not an environment variable.",
+      "match": "XSA_SA_STRIDE"
+    },
+    {
+      "id": "EX-F6-HASH-SPLIT",
+      "category": "forbidden_alternate_naming_algorithm",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`--naming=hash-split` selects an experimental byte-phrase naming mode on the default route; `pfp_parse --naming=hash-split` changes naming implementation.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1048-1050 parse --naming=hash-split",
+        "xsa/src/build_pfp.rs:4243 pass --naming=hash-split",
+        "xsa/runtime/pfp/parse.cpp:617-623 split naming mode",
+        "docs/build-pfp.md compatibility boundaries: --naming=hash-split works on default route"
+      ],
+      "guard_patterns": [
+        "legacy_route"
+      ],
+      "action": "Forbidden alternate algorithm: remove/refuse the mode or obtain explicit operator approval with output-invariance proof; do not leave it selectable on the production route.",
+      "output_invariance": "Not proven; separate naming mode may change phrase IDs/dictionary.",
+      "operator_approval_required": true,
+      "notes": "Even if output-equivalent, the law forbids alternate ordering/naming algorithms unless approved.",
+      "match": "hash-split|HashSplit"
+    },
+    {
+      "id": "EX-F7-TYPED-NAMING",
+      "category": "retired_alternate_algorithm_refusal",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`--naming=typed` and `--typed-scratch` are retired and refused for raw builds; typed_tape binary remains a legacy path.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1049,1104-1108 --naming=typed parse/refusal",
+        "xsa/src/build_pfp.rs:415-433 select_build_route refuses typed raw",
+        "xsa/src/build_pfp.rs:4117-4128 typed_bin and typed params"
+      ],
+      "guard_patterns": [
+        "legacy_route"
+      ],
+      "action": "Keep refused/dead; remove dead typed branch in any authorized cleanup; never resurrect as route.",
+      "output_invariance": "Refused path; no artifact produced.",
+      "operator_approval_required": true,
+      "notes": "Compatibility/legacy path class.",
+      "match": "typed|Naming::Typed"
+    },
+    {
+      "id": "EX-F8-LEGACY-ROUTE",
+      "category": "forbidden_legacy_build_path",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`xsa build` has two routes: default PFP/range-fragment and the legacy construction chain (`chain.rs`, row pipe) reachable by `--tape`/`--bin`/`--selftest` or old `--input --scratch` spelling; non-raw `--agc/--dataset/--input` adapters were historically routed through it (now materialize dataset then PFP).",
+      "source_evidence": [
+        "xsa/src/build.rs:1-95 dispatch legacy chain vs build_pfp",
+        "xsa/src/build_pfp.rs:415-433 select_build_route and non-raw source_not_raw",
+        "xsa/src/chain.rs 4,076 lines legacy construction chain",
+        "docs/build-pfp.md compatibility boundaries"
+      ],
+      "guard_patterns": [
+        "legacy_route"
+      ],
+      "action": "Forbidden alternate build system: confine non-raw adapters to front-end dataset materialization and refuse/remove the legacy chain; never select by scale or compatibility.",
+      "output_invariance": "Legacy path is a separate construction chain; must not be selectable for product builds.",
+      "operator_approval_required": true,
+      "notes": "Compatibility adapter itself (dataset materialization) is allowed at the front-end edge; the legacy ordering/build chain is not."
+    },
+    {
+      "id": "EX-F9-SHARDS-BANDS",
+      "category": "forbidden_scale_build_path",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Legacy band/shard route (`--shards/--bands`, `--scanners`, `--consumers`, `--range-summaries`) is refused for raw builds; old `XSA_BUILD_RANGE_FRAGMENTS=0` opt-out is gone; band code remains for legacy/refusal accounting.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:415-433 explicit refusal messages",
+        "docs/build-pfp.md compatibility boundaries and -K/--bands description",
+        "xsa/src/build_pfp.rs:1775 M1_BLOCK=1024 band cut grid"
+      ],
+      "guard_patterns": [
+        "legacy_route"
+      ],
+      "action": "Keep refused; remove dead legacy band path in authorized cleanup; no scale-based route selection.",
+      "output_invariance": "Refused raw path; band assembly remains legacy compatibility only.",
+      "operator_approval_required": true,
+      "notes": "Scale must not switch build systems.",
+      "match": "--shards|--bands|--scanners|--consumers|--range-summaries|band_split|M1_BLOCK"
+    },
+    {
+      "id": "EX-F10-FUSED-PROTOS",
+      "category": "forbidden_env_prototype_path",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "W40-W43 fused oversize/multirange prototypes are env-gated (`ONE_EXPANSION_FUSED_OVERSIZE`, `ONE_EXPANSION_FUSED_MULTIRANGE`, `BOUNDARY_FUSED`, `BOUNDARY_LOCAL_WIRES`) and documented as OFF/refused under the default wide-policy conflict.",
+      "source_evidence": [
+        "xsa/runtime/pfp/range_fragment.cpp:7838-7850 BOUNDARY_FUSED/BOUNDARY_LOCAL_WIRES/BOUNDARY_RANGE_LANES/BOUNDARY_FAST_EDGES",
+        "xsa/runtime/pfp/range_fragment.cpp:8910-8920 fused_single/fused_multi env_enabled and #else false",
+        "xsa/runtime/pfp/range_fragment.cpp:8992-8993 fused_row_planned",
+        "docs/build-pfp.md fused W40-W43 env prototypes remain OFF/refused as wide-policy conflict"
+      ],
+      "guard_patterns": [
+        "fallback_path",
+        "alternate_algorithm",
+        "env_toggle"
+      ],
+      "action": "Forbidden env-gated prototype path: keep compiled off/refused; remove env activation or require explicit operator approval + parity.",
+      "output_invariance": "Prototype off; if ever enabled must prove identical rows/\u03c7/container.",
+      "operator_approval_required": true,
+      "notes": "Hidden fallback/alternate path class.",
+      "match": "fused_single|fused_multi|fused_row_planned|fused_oversize_range_supported|ONE_EXPANSION_FUSED|BOUNDARY_FUSED|BOUNDARY_LOCAL_WIRES|fused_oversize"
+    },
+    {
+      "id": "EX-F11-M20-LOOKUPS",
+      "category": "forbidden_alternate_context_algorithm",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`XSA_M20_LOOKUPS` selects legacy context lookup modes (profile/bucket/carry/sideband/direct); raw ordinary builds refuse explicit values, sideband is default only for legacy band route.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:3901-3930 mode_requested/m20_mode validation",
+        "xsa/runtime/pfp/rows.cpp:2130 XSA_M20_LOOKUPS lookup_mode",
+        "xsa/src/build_pfp.rs:429 select_build_route refuses explicit XSA_M20_LOOKUPS raw"
+      ],
+      "guard_patterns": [
+        "alternate_algorithm",
+        "env_toggle"
+      ],
+      "action": "Keep refused for raw product; remove env selector and dead alternate lookup modes in cleanup.",
+      "output_invariance": "Must be output-invariant if ever used; currently treated as forbidden alternate algorithm.",
+      "operator_approval_required": true,
+      "notes": "Named in build-pfp.md as explicit legacy control.",
+      "match": "XSA_M20_LOOKUPS|m20_mode|Mode::Bucket|Mode::Carry|Mode::Profile"
+    },
+    {
+      "id": "EX-F12-REPAIR-LEDGER",
+      "category": "forbidden_alternate_ledger_mode",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "RepairLedgerMode has Off/Memory/Compact variants; compact is the unconditional production default and stale PFP_REPAIR_LEDGER values refuse by name, but legacy modes/code remain.",
+      "source_evidence": [
+        "xsa/runtime/bit6/repair_ledger.hpp:42-62 enum + deferred stale env refusal",
+        "xsa/runtime/bit6/stream_finish.hpp:1099 (void)repair_ledger_mode() refuses stale values",
+        "xsa/runtime/pfp/range_fragment.cpp:7844,8702,8778 ledger_mode"
+      ],
+      "guard_patterns": [
+        "alternate_algorithm",
+        "env_toggle"
+      ],
+      "action": "Keep compact unconditional; remove dead Off/Memory modes and env variable in cleanup; no legacy alternate ledger format.",
+      "output_invariance": "If modes differ only in scratch format, must prove identical artifacts; otherwise forbidden alternate format.",
+      "operator_approval_required": true,
+      "notes": "Compatibility/legacy class.",
+      "match": "PFP_REPAIR_LEDGER|RepairLedgerMode|repair_ledger_mode"
+    },
+    {
+      "id": "EX-F13-LEGACY-COLUMNS",
+      "category": "forbidden_legacy_artifact_format",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "Legacy u64 column formats are refused by `columns::refuse_legacy_columns`; current tape formats XSCIDS01/XSCINV01 are versioned.",
+      "source_evidence": [
+        "xsa/src/build_pfp.rs:1518 legacy u64 columns note",
+        "xsa/src/build_pfp.rs:4064 columns::refuse_legacy_columns",
+        "xsa/src/build_pfp.rs:1549 tape_format XSCIDS01; inverse XSCINV01"
+      ],
+      "guard_patterns": [
+        "legacy_columns"
+      ],
+      "action": "Keep refusal; no legacy column reader/fallback.",
+      "output_invariance": "Refused legacy format; no artifact produced.",
+      "operator_approval_required": true,
+      "notes": "Compatibility/legacy class."
+    },
+    {
+      "id": "EX-F14-TOKEN-EMIT-REFRESH",
+      "category": "forbidden_alternate_output_path",
+      "classification": "iii",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`--emit-tier1`/`--refresh-tier1` are parsed and refused by name as deferred W78A+ paths; they must not become a silent alternate sidecar writer.",
+      "source_evidence": [
+        "xsa/src/token_build.rs:110-145 emit_tier1/refresh_tier1 args",
+        "xsa/src/token_build.rs:150+ mode/flag validation (grep emit_tier1 refusals)",
+        "gates/receipts/architecture-b/token-index-prototype-w78a/README.md --emit-tier1/--refresh-tier1 deferred and refuse by name"
+      ],
+      "guard_patterns": [],
+      "action": "Keep refused until separately authorized; any implementation must be a front-end artifact adapter, not an alternate build route.",
+      "output_invariance": "Refused path currently.",
+      "operator_approval_required": true,
+      "notes": "Compatibility/deferred path class."
+    },
+    {
+      "id": "EX-A16-PFP-ALIAS",
+      "category": "cli_compat_adapter",
+      "classification": "i",
+      "status": "registered_candidate_pending_operator_approval",
+      "summary": "`--pfp` is accepted as a compatibility CLI alias for the already-default PFP/range route; it selects no alternate algorithm.",
+      "source_evidence": [
+        "xsa/src/build.rs:49-52 --pfp dispatch and mutual exclusion",
+        "xsa/src/build_pfp.rs:1002 \"--pfp\" => pfp = true",
+        "docs/build-pfp.md --pfp remains accepted for compatibility"
+      ],
+      "guard_patterns": [
+        "compat_alias",
+        "legacy_route"
+      ],
+      "match": "--pfp|\\\"--pfp\\\"\\s*=>",
+      "action": "Keep as CLI alias only; never allow it to select legacy chain or typed naming.",
+      "output_invariance": "Same PFP/range route and artifact; alias only.",
+      "operator_approval_required": true,
+      "notes": "Front-end CLI adapter class (i)."
+    }
+  ]
+}
