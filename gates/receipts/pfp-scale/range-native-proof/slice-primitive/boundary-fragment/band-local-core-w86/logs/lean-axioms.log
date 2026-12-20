@@ -1,0 +1,5 @@
+'BandLocalCore.inline_need_eq_closure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BandLocalCore.base_subset_inlineNeed' does not depend on any axioms
+'BandLocalCore.extra_subset_inlineNeed' does not depend on any axioms
+'BandLocalCore.shared_route_reads_bounded' does not depend on any axioms
+'BandLocalCore.window_records_monotone' does not depend on any axioms
