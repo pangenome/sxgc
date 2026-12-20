@@ -358,21 +358,53 @@ fn record_digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(&bytes))
 }
 
-fn input_identity(cfg: &Config) -> io::Result<Value> {
+/// Hashes whose exact bytes were already verified by the invoking build in this
+/// same run (raw and seps freshly, compact columns by receipt construction or
+/// resume re-hash). `internal_build_command_verified` uses them only when the
+/// file's current metadata still matches; otherwise it re-reads the file.
+pub struct VerifiedInputs {
+    pub raw: (u64, String),
+    pub map_seps: (u64, String),
+    pub columns: [(u64, String); 5],
+}
+
+fn file_info_or_verified(path: &Path, verified: Option<&(u64, String)>) -> io::Result<Value> {
+    let md = fs::metadata(path).map_err(|e| io_err(format!("{}: {e}", path.display())))?;
+    if !md.is_file() { return Err(io_err(format!("{}: not a regular file", path.display()))); }
+    match verified {
+        Some((bytes, sha)) if *bytes == md.len() => Ok(json!({"path": path, "bytes": md.len(), "sha256": sha})),
+        _ => Ok(json!({"path": path, "bytes": md.len(), "sha256": sha256_file(path)?})),
+    }
+}
+
+fn input_identity(cfg: &Config, verified: Option<&VerifiedInputs>) -> io::Result<Value> {
     // Independent inputs hash concurrently; each file still yields the exact
     // same path/bytes/sha256 entry in the same order and is fully re-read.
     let mut paths = vec![cfg.raw.clone(), cfg.map.join("seps.bin")];
     for name in ["parse.u64", "typemeta", "vocab", "inverse", "histogram"] {
         paths.push(cfg.columns.join(name));
     }
-    let results: Vec<io::Result<Value>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = paths.iter().map(|path| scope.spawn(move || file_info(path))).collect();
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io_err("input identity hash thread panicked")))).collect()
-    });
-    let mut values = Vec::with_capacity(results.len());
-    for result in results {
-        values.push(result?);
-    }
+    let values: Vec<Value> = if let Some(v) = verified {
+        let expected = [
+            Some(&v.raw), Some(&v.map_seps),
+            Some(&v.columns[0]), Some(&v.columns[1]), Some(&v.columns[2]), Some(&v.columns[3]), Some(&v.columns[4]),
+        ];
+        let mut out = Vec::with_capacity(paths.len());
+        for (i, path) in paths.iter().enumerate() {
+            out.push(file_info_or_verified(path, expected.get(i).copied().flatten())?);
+        }
+        out
+    } else {
+        let results: Vec<io::Result<Value>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = paths.iter().map(|path| scope.spawn(move || file_info(path))).collect();
+            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io_err("input identity hash thread panicked")))).collect()
+        });
+        let mut collected = Vec::with_capacity(results.len());
+        for result in results {
+            collected.push(result?);
+        }
+        collected
+    };
     let mut it = values.into_iter();
     let raw = it.next().expect("raw identity");
     let seps = it.next().expect("seps identity");
@@ -779,8 +811,8 @@ fn hash_group_batch(layout: &Layout, batch: &[u64], plan_sha: &str, wires_sha: &
     Ok(GroupBatchHash { records, files, bytes, workers })
 }
 
-fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
-    let identity = input_identity(cfg)?;
+fn validate_or_init(cfg: &Config, layout: &Layout, verified: Option<&VerifiedInputs>) -> io::Result<Value> {
+    let identity = input_identity(cfg, verified)?;
     if cfg.resume {
         let bytes = fs::read(&layout.journal)
             .map_err(|e| io_err(format!("range-fragment resume refused: {}: {e}", layout.journal.display())))?;
@@ -841,7 +873,7 @@ fn validate_or_init(cfg: &Config, layout: &Layout) -> io::Result<Value> {
     }))
 }
 
-fn internal_command(args: &[String]) -> io::Result<()> {
+fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Result<()> {
     let t0 = Instant::now();
     let cfg = parse_args(args)?;
     let bundle = crate::bundle::resolve().map_err(io_err)?;
@@ -860,7 +892,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
         }
     }
     let layout = Layout::new(&cfg.work, &cfg.output);
-    let mut journal = validate_or_init(&cfg, &layout)?;
+    let mut journal = validate_or_init(&cfg, &layout, verified.as_ref())?;
     let mut groups = cfg.groups;
     let mut stats = CoordinatorStats::default();
     let mut t_helper_exit: Option<Instant> = None;
@@ -1168,5 +1200,11 @@ fn internal_command(args: &[String]) -> io::Result<()> {
 }
 
 pub fn internal_build_command(args: &[String]) -> io::Result<()> {
-    internal_command(args)
+    internal_command(args, None)
+}
+
+/// Build entry for a caller in the same process that already proved every
+/// input hash; the direct internal-command path keeps hashing from bytes.
+pub fn internal_build_command_verified(args: &[String], verified: VerifiedInputs) -> io::Result<()> {
+    internal_command(args, Some(verified))
 }

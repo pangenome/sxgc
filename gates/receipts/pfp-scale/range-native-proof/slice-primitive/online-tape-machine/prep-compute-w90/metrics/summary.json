@@ -1,0 +1,614 @@
+{
+  "base": "f02623c3",
+  "bundle": "3661941d5c0c3f1ea3863c36ea87bd882d54bc7ca4794eb408f4c26a80316ef0",
+  "columns": {
+    "100m": {
+      "inverse": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+      "parse.u64": "3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba",
+      "typemeta": "883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2",
+      "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+    },
+    "10g": {
+      "inverse": "861d6002eb8e7040e2da5ee8912933b66e75c3e49fba6b75b8dffe3285fc6e00",
+      "parse.u64": "99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121",
+      "typemeta": "17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac",
+      "vocab": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+    },
+    "1g": {
+      "inverse": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe",
+      "parse.u64": "6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7",
+      "typemeta": "5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b",
+      "vocab": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+    },
+    "exact": "100MB/1GB/10GB equal W60/W64/W75/W80; full 64-hex prefixes logged (10GB inverse/vocab full hashes in logs/bench)"
+  },
+  "full_pins": {
+    "100m-base": {
+      "bytes": 91598584,
+      "columns": {
+        "histogram": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff",
+        "inverse": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+        "parse.u64": "3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba",
+        "typemeta": "883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2",
+        "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+      },
+      "cpu_pct": 1162.0,
+      "journal": {
+        "format": "xsa-range-fragment-v4",
+        "ranges": 16,
+        "state": "complete",
+        "tail_contract": "xsa-range-tail-v2",
+        "writer_mode": "chi-only"
+      },
+      "load_after": "140.98 97.68 95.65 175/7033 3660893",
+      "load_before": "138.13 93.45 94.27 164/6567 3659042",
+      "maxrss_kib": 3269492,
+      "raw_to_prepared_s": 1.643,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "sys_s": 10.75,
+      "user_s": 264.73,
+      "wall_s": 23.69
+    },
+    "100m-cand": {
+      "bytes": 91598584,
+      "columns": {
+        "histogram": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff",
+        "inverse": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+        "parse.u64": "3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba",
+        "typemeta": "883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2",
+        "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+      },
+      "cpu_pct": 1212.0,
+      "journal": {
+        "format": "xsa-range-fragment-v4",
+        "ranges": 16,
+        "state": "complete",
+        "tail_contract": "xsa-range-tail-v2",
+        "writer_mode": "chi-only"
+      },
+      "load_after": "127.38 97.77 95.74 3/6407 3661986",
+      "load_before": "140.98 97.68 95.65 179/7029 3660929",
+      "maxrss_kib": 3270696,
+      "raw_to_prepared_s": 1.436,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "sys_s": 9.46,
+      "user_s": 253.2,
+      "wall_s": 21.66
+    },
+    "1g-base": {
+      "bytes": 846903896,
+      "columns": {
+        "histogram": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+        "inverse": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe",
+        "parse.u64": "6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7",
+        "typemeta": "5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b",
+        "vocab": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+      },
+      "cpu_pct": 2954.0,
+      "journal": {
+        "format": "xsa-range-fragment-v4",
+        "ranges": 142,
+        "state": "complete",
+        "tail_contract": "xsa-range-tail-v2",
+        "writer_mode": "chi-only"
+      },
+      "load_after": "45.37 78.23 88.95 5/6383 3666444",
+      "load_before": "117.74 96.26 95.27 4/6398 3662089",
+      "maxrss_kib": 41415568,
+      "raw_to_prepared_s": 9.173,
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "sys_s": 123.04,
+      "user_s": 2831.53,
+      "wall_s": 100.01
+    },
+    "1g-cand": {
+      "bytes": 846903896,
+      "columns": {
+        "histogram": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+        "inverse": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe",
+        "parse.u64": "6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7",
+        "typemeta": "5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b",
+        "vocab": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+      },
+      "cpu_pct": 2966.0,
+      "journal": {
+        "format": "xsa-range-fragment-v4",
+        "ranges": 142,
+        "state": "complete",
+        "tail_contract": "xsa-range-tail-v2",
+        "writer_mode": "chi-only"
+      },
+      "load_after": "43.68 68.67 84.44 20/6385 3671163",
+      "load_before": "45.37 78.23 88.95 5/6382 3666500",
+      "maxrss_kib": 41436012,
+      "raw_to_prepared_s": 8.68,
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "sys_s": 118.72,
+      "user_s": 2829.32,
+      "wall_s": 99.39
+    }
+  },
+  "hash_passes_removed_100g_bytes": {
+    "emit_ins_hist_plus_inverse": 12725000000,
+    "note": "Removed duplicate SHA-256 passes by reusing journal receipt output hashes and passing parent-verified input hashes into range-fragment identity; bytes are 100GB W82 column extents. The identity entry JSON/values are byte-identical to fresh hashing (path differs only by base/cand scratch root).",
+    "parse_standalone_tape_plus_typemeta": 31288000000,
+    "range_fragment_input_identity": 262640000000,
+    "rank_tape_ins_tape": 12725000000,
+    "recursive_child_and_lift_input_duplicates": 2420000000
+  },
+  "lift_phases_10g": [
+    {
+      "count": 9.825,
+      "expand": 4.606,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 3.092,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 25.617,
+      "run": "10g-fin-baselift",
+      "slots": 315892924.0,
+      "sort": 15.871,
+      "team_sum": 96.0,
+      "total": 60.235,
+      "view": 1.223,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 1.201,
+      "expand": 6.388,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 2.431,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 10.34,
+      "run": "10g-fin-candlift",
+      "slots": 315892924.0,
+      "sort": 15.18,
+      "team_sum": 96.0,
+      "total": 36.621,
+      "view": 1.081,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 5.462,
+      "expand": 4.312,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 2.833,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 18.072,
+      "run": "10g-liftp-base1",
+      "slots": 315892924.0,
+      "sort": 11.872,
+      "team_sum": 96.0,
+      "total": 43.682,
+      "view": 1.131,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 0.933,
+      "expand": 4.198,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 2.419,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 9.107,
+      "run": "10g-liftp-cand1",
+      "slots": 315892924.0,
+      "sort": 11.775,
+      "team_sum": 96.0,
+      "total": 29.53,
+      "view": 1.097,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 5.467,
+      "expand": 7.059,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 4.283,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 22.83,
+      "run": "10g-liftp-base2",
+      "slots": 315892924.0,
+      "sort": 17.421,
+      "team_sum": 96.0,
+      "total": 58.146,
+      "view": 1.086,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 1.386,
+      "expand": 4.514,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 2.6,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 9.657,
+      "run": "10g-liftp-cand2",
+      "slots": 315892924.0,
+      "sort": 13.055,
+      "team_sum": 96.0,
+      "total": 32.792,
+      "view": 1.58,
+      "waves": 3.0,
+      "workers": 32.0
+    },
+    {
+      "count": 1.11,
+      "expand": 4.126,
+      "expand_lanes_max": 32.0,
+      "expand_team_sum": 67.0,
+      "extent": 315892924.0,
+      "finish": 1.624,
+      "plan": 0.0,
+      "ranges": 67.0,
+      "route": 10.059,
+      "run": "10g-liftp-cand4",
+      "slots": 315892924.0,
+      "sort": 12.804,
+      "team_sum": 96.0,
+      "total": 30.899,
+      "view": 1.176,
+      "waves": 3.0,
+      "workers": 32.0
+    }
+  ],
+  "pins": {
+    "100m": {
+      "bytes": 91598584,
+      "exact": true,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+    },
+    "1g": {
+      "bytes": 846903896,
+      "exact": true,
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    },
+    "plan10g_a25": {
+      "exact": true,
+      "sha256": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd"
+    },
+    "plan10g_d126": {
+      "exact": true,
+      "sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e"
+    }
+  },
+  "plans": {
+    "a25": {
+      "cpu_pct": 15915.0,
+      "load_after": "184.74 104.51 92.79 26/6502 3678204",
+      "load_before": "35.09 56.37 77.89 3/6376 3674723",
+      "maxrss_kib": 35042432,
+      "sha256": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd",
+      "sys_s": 1623.32,
+      "user_s": 16780.7,
+      "wall_s": 115.63
+    },
+    "d126": {
+      "cpu_pct": 2171.0,
+      "load_after": "35.09 56.37 77.89 3/6376 3674713",
+      "load_before": "38.35 66.70 83.63 7/6369 3671584",
+      "maxrss_kib": 34349352,
+      "sha256": "d126dae1b9431c369a5151df461166f6048f380df94ee7ca686402015d5e6d5e",
+      "sys_s": 72.62,
+      "user_s": 2489.43,
+      "wall_s": 118.0
+    }
+  },
+  "projection_100g_prep": {
+    "basis": "W82 100GB prep 1952.862s (parse483.576; id/lift/inverse650.510 incl lift526.005; vocab629.758; post_vocab_finalize189.019) plus paired 10GB stage deltas and measured pack subphase; no 100GB run",
+    "hash_saving_s": [
+      105,
+      170
+    ],
+    "lift_phase_w82_s": {
+      "count": 57.268,
+      "expand": 87.867,
+      "finish": 29.509,
+      "plan": 0.0,
+      "route": 188.331,
+      "sort": 152.11,
+      "total": 526.005,
+      "view": 10.92
+    },
+    "lift_projection_s": {
+      "count": [
+        7,
+        14
+      ],
+      "finish": [
+        18,
+        25
+      ],
+      "route": [
+        76,
+        94
+      ],
+      "saving": [
+        140,
+        175
+      ],
+      "total": [
+        350,
+        385
+      ],
+      "unchanged_view_sort_expand": 250.897
+    },
+    "one_day_projection": "W82 full wall 11,102s -> ~10,760-10,850s (~1.63-1.64x 6,606s budget); one-day remains blocked by Wires+Run 5,821s and Route 2,019s floors; prep is not the one-day gate.",
+    "parse_pack_saving_s": 3.3,
+    "prep_ratio_vs_w57": [
+      0.407,
+      0.43
+    ],
+    "prep_ratio_vs_w82": [
+      0.824,
+      0.87
+    ],
+    "prep_total_projection_s": [
+      1610,
+      1700
+    ],
+    "saving_vs_w82_s": [
+      250,
+      345
+    ],
+    "vocab_projection": "wall neutral to ~-20s (buffered VocabBucket reduced system CPU at 10GB 75->49s; serial PhaseA/starts-scan/fdatasync floors remain)"
+  },
+  "source_sha256": "0beeeadb3642c43c0f76500ab97608e8b743d86db53b10fda9ddc1691bd549a6",
+  "stage_bench_10g": [
+    {
+      "cpu_pct": 1023.0,
+      "load_after": "86.49 90.55 88.69 23/6518 3682045",
+      "load_before": "92.89 91.86 89.10 20/6386 3681565",
+      "maxrss_kib": 3729456,
+      "stage": "10g-fin-baseidparse",
+      "sys_s": 6.08,
+      "user_s": 55.97,
+      "wall_s": 6.06
+    },
+    {
+      "cpu_pct": 428.0,
+      "load_after": "116.63 100.18 92.22 12/6427 3686455",
+      "load_before": "86.49 90.55 88.69 19/6518 3682052",
+      "maxrss_kib": 11615640,
+      "stage": "10g-fin-baselift",
+      "sys_s": 29.69,
+      "user_s": 234.94,
+      "wall_s": 61.8
+    },
+    {
+      "cpu_pct": 894.0,
+      "load_after": "148.98 110.14 95.94 202/7043 3690186",
+      "load_before": "116.63 100.18 92.22 28/6426 3686460",
+      "maxrss_kib": 29154572,
+      "stage": "10g-fin-basevocabb",
+      "sys_s": 75.06,
+      "user_s": 369.97,
+      "wall_s": 49.75
+    },
+    {
+      "cpu_pct": 612.0,
+      "load_after": "135.33 109.27 95.90 8/6444 3691118",
+      "load_before": "135.33 109.27 95.90 8/6444 3690987",
+      "maxrss_kib": 3729420,
+      "stage": "10g-fin-candidparse",
+      "sys_s": 6.33,
+      "user_s": 21.89,
+      "wall_s": 4.6
+    },
+    {
+      "cpu_pct": 699.0,
+      "load_after": "173.17 120.35 100.08 273/6749 3695488",
+      "load_before": "135.33 109.27 95.90 8/6444 3691125",
+      "maxrss_kib": 11617928,
+      "stage": "10g-fin-candlift",
+      "sys_s": 17.06,
+      "user_s": 251.82,
+      "wall_s": 38.41
+    },
+    {
+      "cpu_pct": 824.0,
+      "load_after": "207.16 139.14 107.61 163/7238 3700834",
+      "load_before": "173.17 120.35 100.08 273/6749 3695493",
+      "maxrss_kib": 29423244,
+      "stage": "10g-fin-candvocabb",
+      "sys_s": 49.0,
+      "user_s": 369.3,
+      "wall_s": 50.72
+    },
+    {
+      "cpu_pct": 468.0,
+      "load_after": "28.01 63.77 106.57 3/6347 3625096",
+      "load_before": "50.03 72.80 111.46 3/6347 3624230",
+      "maxrss_kib": 11621800,
+      "stage": "10g-liftp-base1",
+      "sys_s": 23.85,
+      "user_s": 187.88,
+      "wall_s": 45.22
+    },
+    {
+      "cpu_pct": 467.0,
+      "load_after": "94.73 70.68 104.49 164/6944 3628791",
+      "load_before": "23.20 58.59 103.25 4/6347 3625767",
+      "maxrss_kib": 11622240,
+      "stage": "10g-liftp-base2",
+      "sys_s": 32.56,
+      "user_s": 251.36,
+      "wall_s": 60.73
+    },
+    {
+      "cpu_pct": 881.0,
+      "load_after": "24.61 59.46 103.77 4/6346 3625739",
+      "load_before": "28.01 63.77 106.57 3/6347 3625118",
+      "maxrss_kib": 11620640,
+      "stage": "10g-liftp-cand1",
+      "sys_s": 90.06,
+      "user_s": 180.99,
+      "wall_s": 30.75
+    },
+    {
+      "cpu_pct": 827.0,
+      "load_after": "71.29 67.67 102.24 4/6214 3630119",
+      "load_before": "94.73 70.68 104.49 181/6949 3628833",
+      "maxrss_kib": 11617672,
+      "stage": "10g-liftp-cand2",
+      "sys_s": 95.3,
+      "user_s": 186.9,
+      "wall_s": 34.11
+    },
+    {
+      "cpu_pct": 618.0,
+      "load_after": "40.96 59.84 97.76 24/6451 3632314",
+      "load_before": "58.48 65.00 100.81 23/6435 3631372",
+      "maxrss_kib": 11617520,
+      "stage": "10g-liftp-cand4",
+      "sys_s": 16.05,
+      "user_s": 183.2,
+      "wall_s": 32.22
+    },
+    {
+      "cpu_pct": 1837.0,
+      "load_after": "20.17 42.14 84.81 10/6358 3640432",
+      "load_before": "14.68 42.72 85.93 4/6349 3639930",
+      "maxrss_kib": 29190232,
+      "stage": "10g-parsep-base1",
+      "sys_s": 138.22,
+      "user_s": 274.9,
+      "wall_s": 22.48
+    },
+    {
+      "cpu_pct": 2022.0,
+      "load_after": "32.32 41.44 81.68 7/6387 3642543",
+      "load_before": "27.69 41.59 83.05 21/6382 3641490",
+      "maxrss_kib": 29190144,
+      "stage": "10g-parsep-base2",
+      "sys_s": 195.89,
+      "user_s": 450.42,
+      "wall_s": 31.95
+    },
+    {
+      "cpu_pct": 1961.0,
+      "load_after": "29.23 42.13 83.44 5/6369 3641397",
+      "load_before": "19.20 41.58 84.40 6/6350 3640502",
+      "maxrss_kib": 29186052,
+      "stage": "10g-parsep-cand1",
+      "sys_s": 197.0,
+      "user_s": 350.24,
+      "wall_s": 27.9
+    },
+    {
+      "cpu_pct": 2273.0,
+      "load_after": "97.41 57.48 84.61 99/6544 3645501",
+      "load_before": "32.13 41.25 81.40 19/6389 3642655",
+      "maxrss_kib": 29188096,
+      "stage": "10g-parsep-cand2",
+      "sys_s": 210.61,
+      "user_s": 996.05,
+      "wall_s": 53.07
+    },
+    {
+      "cpu_pct": 2118.0,
+      "load_after": "139.87 80.02 90.41 142/7141 3653678",
+      "load_before": "115.38 65.08 86.41 127/7031 3650671",
+      "maxrss_kib": 29188108,
+      "stage": "10g-pk-base",
+      "sys_s": 195.81,
+      "user_s": 849.91,
+      "wall_s": 49.36
+    },
+    {
+      "cpu_pct": 2055.0,
+      "load_after": "137.25 88.58 92.78 125/7007 3656146",
+      "load_before": "139.87 80.02 90.41 151/7132 3653703",
+      "maxrss_kib": 29188100,
+      "stage": "10g-pk-cand",
+      "sys_s": 193.09,
+      "user_s": 753.88,
+      "wall_s": 46.07
+    },
+    {
+      "cpu_pct": 341.0,
+      "load_after": "239.45 210.99 167.72 66/7473 3595171",
+      "load_before": "245.79 211.97 161.95 97/6806 3589314",
+      "maxrss_kib": 29177384,
+      "stage": "10g-prof-vocabb",
+      "sys_s": 74.47,
+      "user_s": 394.02,
+      "wall_s": 137.27
+    },
+    {
+      "cpu_pct": 751.0,
+      "load_after": "208.07 185.50 137.14 83/6895 3575959",
+      "load_before": "212.42 180.44 131.87 214/7648 3573278",
+      "maxrss_kib": 29277412,
+      "stage": "10g-vosc-base1",
+      "sys_s": 82.24,
+      "user_s": 426.65,
+      "wall_s": 67.7
+    },
+    {
+      "cpu_pct": 774.0,
+      "load_after": "177.15 183.46 144.46 6/6795 3586382",
+      "load_before": "172.12 182.76 141.56 273/7399 3583993",
+      "maxrss_kib": 29213528,
+      "stage": "10g-vosc-base2",
+      "sys_s": 69.47,
+      "user_s": 403.81,
+      "wall_s": 61.12
+    },
+    {
+      "cpu_pct": 634.0,
+      "load_after": "165.08 182.16 140.71 97/6870 3582517",
+      "load_before": "206.25 185.77 137.74 138/6894 3576303",
+      "maxrss_kib": 28552580,
+      "stage": "10g-vosc-cand1",
+      "sys_s": 76.22,
+      "user_s": 429.76,
+      "wall_s": 79.74
+    },
+    {
+      "cpu_pct": 651.0,
+      "load_after": "228.90 195.88 151.85 169/6898 3587834",
+      "load_before": "155.51 178.15 143.33 252/6889 3586843",
+      "maxrss_kib": 29165668,
+      "stage": "10g-vosc-cand2",
+      "sys_s": 64.5,
+      "user_s": 366.19,
+      "wall_s": 66.09
+    }
+  ],
+  "tests": {
+    "build_pfp.py": "PASS",
+    "build_pfp_resume.py": "PASS",
+    "default_fast_stack_guard.py": "PASS",
+    "pfp_direct_summary_seam.py": "PASS",
+    "pfp_hash_split.py": "PASS",
+    "pfp_lift.py": "PASS (parallel count/route-batch/finish exact, refusals)",
+    "pfp_parse.py": "PASS (incl. 600KB/2-worker multi-wave packed rewrite)",
+    "pfp_row_funnel.py": "PASS",
+    "pfp_rows.py": "PASS",
+    "pfp_vocab_buckets.py": "PASS (multi-block buffer flush, direct + spooled targets, refusals)",
+    "raw_rank_view64_scatter.py": "PASS (11 refusals)",
+    "raw_rank_view64_test.py": "PASS"
+  },
+  "work": "W90 prep compute reduction after W82 (parse rewrite, lift count/route/finish, receipt/identity hash fusion, vocab buffer I/O)",
+  "xsa_sha256": "e99c02bc3cb01359433d73bfbb4d284404b146310568007d3c484125042e2506"
+}

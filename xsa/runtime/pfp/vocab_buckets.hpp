@@ -10,29 +10,64 @@ namespace pfp {
 // Each spool is one forward writer followed by one forward reader. Unlink on
 // open: an interrupted materialization never leaves bucket names to adopt.
 struct VocabBucket {
-    FILE* stream=nullptr;
+    // One explicit forward buffer over a raw descriptor replaces stdio's
+    // per-record fwrite_unlocked call: at 100 GB the request spool is billions
+    // of 24-byte puts, and the stage already prices this exact block.
+    int fd=-1;
     std::vector<char> buffer;
-    U bytes=0;
+    U bytes=0,used=0,written=0,read_at=0,read_pos=0,read_len=0;
     VocabBucket()=default;
     VocabBucket(const VocabBucket&)=delete;
+    bool is_open() const { return fd>=0; }
+    void flush() {
+        if(used) {
+            check(xsacol::pwrite_all(fd,written,buffer.data(),used),"write vocab bucket");
+            written+=used; used=0;
+        }
+    }
     void close() {
-        if(stream) check(!std::fclose(std::exchange(stream,nullptr)),"close vocab bucket");
+        if(fd>=0) { flush(); check(!::close(fd),"close vocab bucket"); fd=-1; }
         std::vector<char>().swap(buffer);
     }
     ~VocabBucket() { close(); }
     void open(const fs::path& dir,U block) {
         auto name=(dir/".vocab.XXXXXX").string();
-        int fd=::mkstemp(name.data());
-        check(fd>=0 && !::unlink(name.c_str()),"open temporary vocab bucket");
-        stream=::fdopen(fd,"w+b"); check(stream,"open vocab bucket stream");
+        int raw=::mkstemp(name.data());
+        check(raw>=0 && !::unlink(name.c_str()),"open temporary vocab bucket");
+        fd=raw; bytes=used=written=read_at=read_pos=read_len=0;
         buffer.resize(block);
-        check(!std::setvbuf(stream,buffer.data(),_IOFBF,block),"buffer vocab bucket");
     }
     void put(const void* src,U len) {
-        check(::fwrite_unlocked(src,1,len,stream)==len,"write vocab bucket"); bytes+=len;
+        const char* p=static_cast<const char*>(src);
+        bytes+=len;
+        while(len) {
+            if(used==buffer.size()) flush();
+            U take=std::min<U>(len,buffer.size()-used);
+            std::memcpy(buffer.data()+used,p,take);
+            used+=take; p+=take; len-=take;
+        }
     }
-    void rewind() { check(!::fseeko(stream,0,SEEK_SET),"rewind vocab bucket"); }
-    void get(void* dst,U len) { check(::fread_unlocked(dst,1,len,stream)==len,"read vocab bucket"); }
+    void rewind() { flush(); read_at=0; read_pos=read_len=0; }
+    void get(void* dst,U len) {
+        char* out=static_cast<char*>(dst);
+        while(len) {
+            if(read_pos<read_len) {
+                U take=std::min<U>(len,read_len-read_pos);
+                std::memcpy(out,buffer.data()+read_pos,take);
+                out+=take; read_pos+=take; len-=take;
+                continue;
+            }
+            U avail=bytes-read_at;
+            if(len>=buffer.size() || len>=avail) {
+                check(len<=avail && xsacol::pread_all(fd,read_at,out,len),"read vocab bucket");
+                read_at+=len; read_len=read_pos=0;
+                return;
+            }
+            U take=std::min<U>(buffer.size(),avail);
+            check(take && xsacol::pread_all(fd,read_at,buffer.data(),take),"read vocab bucket");
+            read_at+=take; read_len=take; read_pos=0;
+        }
+    }
 };
 
 struct VocabRequest { U pos, stride, target; }; // target relative to payload start
@@ -88,7 +123,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         offsets.put(header+payload);
         VocabRequest request{p,width,payload};
         U si=p/source_span;
-        auto& dst=requests[si]; if(!dst.stream) dst.open(dir,block);
+        auto& dst=requests[si]; if(!dst.is_open()) dst.open(dir,block);
         dst.put(&request,sizeof request);
         if(first_pos[si]==UINT64_MAX || p<first_pos[si]) first_pos[si]=p;
         if(last_pos[si]==UINT64_MAX || p>=last_pos[si]) {last_pos[si]=p;last_end[si]=p+width;}
@@ -136,7 +171,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         for(U g=0;g<groups;++g) {
             for(U s=g;s<sources;s+=groups) {
                 auto& run=requests[s];
-                if(!run.stream) continue;
+                if(!run.is_open()) continue;
                 // Unique representative byte starts: even maximum trigger density
                 // in this range cannot exceed the priced resident sort window.
                 check(run.bytes<=window,"too many representatives in vocab source range");
@@ -158,7 +193,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
                         ++group_fragments; group_covered+=width+(end==n?0:xsa_pfp::width);
                     } else while(left) {
                         U at=target%window,len=std::min(left,window-at);
-                        auto& dst=buckets[g*targets+target/window]; if(!dst.stream) dst.open(dir,block);
+                        auto& dst=buckets[g*targets+target/window]; if(!dst.is_open()) dst.open(dir,block);
                         VocabFragment frag{at,len}; dst.put(&frag,sizeof frag); ++group_fragments;
                         left-=len; target+=len;
                         while(len) {
@@ -186,7 +221,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         std::vector<uint8_t> tile(length);
         for(U g=0;g<groups;++g) {
             auto& src=buckets[g*targets+b];
-            if(!src.stream) continue;
+            if(!src.is_open()) continue;
             src.rewind();
             for(U consumed=0;consumed<src.bytes;) {
                 VocabFragment frag; src.get(&frag,sizeof frag);

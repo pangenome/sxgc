@@ -792,6 +792,17 @@ fn report_adopt(journal: &Journal, name: &str) {
     ));
 }
 
+/// The sha256 this journal's receipt already proved for one exact output path.
+/// Every writer of a receipt hashed those bytes after the stage exited, and an
+/// adopted receipt re-hashed them in `check_outputs_params`; callers reuse that
+/// proof instead of reading the same file again in the same invocation.
+fn receipt_output_sha(journal: &Journal, name: &str, path: &Path) -> Result<String, Fail> {
+    journal
+        .last(name)
+        .and_then(|r| r.outputs.iter().find(|(p, _, _)| Path::new(p) == path).map(|(_, sha, _)| sha.clone()))
+        .ok_or_else(|| Fail::Run(format!("missing {name} output receipt path={}", path.display())))
+}
+
 /// The stage label a receipt carried BEFORE the shards rename: the split's stages
 /// were `bands`, `band-rows`, `band.<k>` and `band-trailer`. A scratch written then
 /// is still adopted (RESUME_LEGACY_LABEL says so by name) rather than read as if its
@@ -1515,6 +1526,7 @@ fn rank_tape(
     journal: &mut Journal,
     tools: &Path,
     tape: &Path,
+    tape_sha: &str,
     alphabet: u64,
     inverse: &Path,
     workers: &str,
@@ -1537,7 +1549,7 @@ fn rank_tape(
         ("tape_format".into(), "XSCIDS01".into()),
         ("inverse_format".into(), "XSCINV01".into()),
     ];
-    let ins = [(tape.to_owned(), sha256_file(tape)?)];
+    let ins = [(tape.to_owned(), tape_sha.to_owned())];
     let out = [inverse.to_owned()];
     let leaf = format!("leaf.{level}");
     if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(()); }
@@ -1573,6 +1585,9 @@ fn rank_tape(
                 path_arg(&dir), workers.into(), memory.to_string().into(), free.to_string().into()]])?;
             journal.append(Receipt::build(&parse_name, &columns, &ins, params.clone())?)?;
         }
+        let q_sha = receipt_output_sha(journal, &parse_name, &q)?;
+        let qmeta_sha = receipt_output_sha(journal, &parse_name, &qmeta)?;
+        let census_sha = receipt_output_sha(journal, &parse_name, &columns[2])?;
         let census = fs::read(dir.join("census")).map_err(|e| format!("census: {e}"))?;
         if census.len() != 40 {
             return Err(Fail::Run("bad recursive parse census".into()));
@@ -1614,15 +1629,19 @@ fn rank_tape(
         let descended = journal.last(&lift).is_some() || journal.last(&child_rank).is_some()
             || journal.last(&format!("leaf.{}",level+1)).is_some() || journal.last(&format!("id-parse.{}",level+1)).is_some();
         if use_lift || descended {
-            let child_inputs = [(q.clone(),sha256_file(&q)?)];
+            let child_inputs = [(q.clone(), q_sha.clone())];
             if journal.last(&child_rank).is_none() || !journal.adopt(&child_rank,&child_inputs,std::slice::from_ref(&qi),&params)? {
-                rank_tape(phases, journal, tools, &q, k, &qi, workers, memory, free - child_bytes, level + 1)?;
+                rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
                 journal.append(Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?)?;
             }
+            let qi_sha = receipt_output_sha(journal, &child_rank, &qi)?;
             let subtree = dir.join(format!("level-{}",level+1));
             if subtree.exists() { fs::remove_dir_all(subtree).map_err(|e| e.to_string())?; }
             let mut lift_inputs = ins.to_vec();
-            for p in columns.iter().chain([&qi]) { lift_inputs.push((p.clone(), sha256_file(p)?)); }
+            lift_inputs.push((q.clone(), q_sha.clone()));
+            lift_inputs.push((qmeta.clone(), qmeta_sha.clone()));
+            lift_inputs.push((columns[2].clone(), census_sha.clone()));
+            lift_inputs.push((qi.clone(), qi_sha));
             if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(()); }
             phases.run(
                 &format!("lift P{}->P{level}", level + 1),
@@ -4254,8 +4273,9 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if tape_len + typemeta_len + projected_inv + 2048 + bitmap > budget - reserve {
         return Err(Fail::Run("PFP columns, inverse and v10 bitmap exceed scratch budget".into()));
     }
-    let tape_sha = sha256_file(&tape)?;
-    let typemeta_sha = sha256_file(&typemeta)?;
+    let tape_sha = receipt_output_sha(&journal, "parse", &tape)?;
+    let typemeta_sha = receipt_output_sha(&journal, "parse", &typemeta)?;
+    let hist_sha = receipt_output_sha(&journal, "parse", &hist)?;
     let rank_inputs = [(tape.clone(), tape_sha.clone()), (typemeta.clone(), typemeta_sha.clone())];
     // A completed leaf/lift can predate the composite rank receipt by one
     // journal append. Validate that child rather than deleting its inverse.
@@ -4264,10 +4284,11 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if !rank_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, file_len(&vocab)?)?; }
         let free = budget - reserve - tape_len - typemeta_len - file_len(&hist)?;
-        rank_tape(&mut phases, &mut journal, &tools, &tape, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
+        rank_tape(&mut phases, &mut journal, &tools, &tape, &tape_sha, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
         journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
     }
     // The composite receipt is now durable: it subsumes the recursive tree.
+    let inv_sha = receipt_output_sha(&journal, "rank", &inv)?;
     let levels = cols.join("level-1");
     if levels.exists() { fs::remove_dir_all(levels).map_err(|e| e.to_string())?; }
     // The type table is not a rank input. Materialize after the recursive rank
@@ -4335,11 +4356,11 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     let mut emit_ins = vec![
         (raw.clone(), raw_id.clone()),
         (map_seps.clone(), map_id.clone()),
-        (hist.clone(), sha256_file(&hist)?),
-        (tape.clone(), tape_sha),
-        (typemeta.clone(), typemeta_sha),
-        (vocab, vocab_sha),
-        (inv.clone(), sha256_file(&inv)?),
+        (hist.clone(), hist_sha.clone()),
+        (tape.clone(), tape_sha.clone()),
+        (typemeta.clone(), typemeta_sha.clone()),
+        (vocab.clone(), vocab_sha.clone()),
+        (inv.clone(), inv_sha.clone()),
     ];
     if let Some(tsv) = &names { emit_ins.push((names_path.clone(), tsv.sha256.clone())); }
     if let Some(k) = a.scanners { emit_params.push(("scanners".into(), k.to_string())); }
@@ -4420,7 +4441,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             if work.join("range-fragment/journal.json").exists() {
                 rf.push("--range-native-resume".into());
             }
-            crate::range_fragment::internal_build_command(&rf)
+            let verified = crate::range_fragment::VerifiedInputs {
+                raw: (file_len(&raw)?, raw_id.to_string()),
+                map_seps: (file_len(&map_seps)?, map_id.clone()),
+                columns: [
+                    (file_len(&tape)?, tape_sha.clone()),
+                    (file_len(&typemeta)?, typemeta_sha.clone()),
+                    (file_len(&vocab)?, vocab_sha.clone()),
+                    (file_len(&inv)?, inv_sha.clone()),
+                    (file_len(&hist)?, hist_sha.clone()),
+                ],
+            };
+            crate::range_fragment::internal_build_command_verified(&rf, verified)
                 .map_err(|e| Fail::Run(format!("range-fragment: {e}")))?;
         } else {
         if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }

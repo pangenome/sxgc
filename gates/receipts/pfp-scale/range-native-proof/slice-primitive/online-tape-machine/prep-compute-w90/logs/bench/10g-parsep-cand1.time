@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w90-target-final/release/build/xsa-2dfcfb6cbbc0de33/out/stages-3srd8whq/bundle/pfp_parse /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w90/bench/parsepair/cand1 32 68719476736 20000065536"
+	User time (seconds): 350.24
+	System time (seconds): 197.00
+	Percent of CPU this job got: 1961%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:27.90
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29186052
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 752588
+	Minor (reclaiming a frame) page faults: 4331699
+	Voluntary context switches: 427081
+	Involuntary context switches: 4611
+	Swaps: 0
+	File system inputs: 19531256
+	File system outputs: 38920952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

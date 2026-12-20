@@ -69,8 +69,25 @@ struct Scatter {
     }
     void finish() {
         if (complete) {
-            U count=std::min<U>(pages.size(),ceildiv(m,U(PAGE/8)));
-            for (U k=0;k<count;++k) flush_at(k,pages[k]);
+            // Consecutive pages cover consecutive ordinals. Pack a bounded
+            // 64 KiB run of pages and issue one pwrite instead of 6M 2-4 KiB
+            // pwrites; bytes at every offset are identical to flush_at.
+            const U count=std::min<U>(pages.size(),ceildiv(m,U(PAGE/8)));
+            const U per_page=(PAGE/8)*U(w);
+            const U batch_pages=std::max<U>(1,(64<<10)/per_page);
+            std::vector<uint8_t> out;
+            out.reserve(batch_pages*per_page);
+            for (U k=0;k<count;) {
+                U take=std::min<U>(batch_pages,count-k);
+                out.resize(take*per_page);
+                for (U j=0;j<take;++j) {
+                    const IdPage& b=pages[k+j];
+                    const U base=(k+j)*(PAGE/8), n=std::min<U>(PAGE/8,m-base);
+                    for (U i=0;i<n;++i) xsacol::store(out.data()+j*per_page+i*U(w),b.ids[size_t(i)],w);
+                }
+                f.write(header+(k*(PAGE/8))*U(w),out.data(),take*per_page);
+                k+=take;
+            }
             return;
         }
         for (auto& b:pages) flush(b);

@@ -2,6 +2,7 @@
 """Exercise both axes, a word spanning windows, and the terminal-overlap seam."""
 from pathlib import Path
 import os
+import random
 import struct
 import subprocess
 import sys
@@ -94,6 +95,43 @@ def check(parse):
         (root/'parse.u64').write_bytes(good_ids)
 
 
+def check_many(parse):
+    """A many-type fixture spans several put/get buffer flushes and both the
+    single-target direct mapping and the multi-target spool merge."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        k, width = 100_000, 20
+        n = k * width
+        raw = random.Random(17).randbytes(n)
+        (root/'raw').write_bytes(raw)
+        ids = list(range(k))
+        terminal = k - 1
+        (root/'typemeta').write_bytes(pack_type(k, k, n, terminal, [width]*k, [1]*k))
+        (root/'parse.u64').write_bytes(pack_ids(ids))
+        header = 8 * (k + 1)
+        offsets = [header]
+        for i in range(k):
+            offsets.append(offsets[-1] + width + (0 if i == terminal else 8))
+        payload = b''.join(raw[i*width:min(n, i*width + width + (0 if i == terminal else 8))]
+                           for i in range(k))
+        expected = u64(offsets) + payload
+        workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
+        for memory, targets in ((4 << 20, 2), (8 << 20, 1)):
+            result = subprocess.run([parse, 'vocab-buckets', root/'raw', root,
+                                     str(memory), workers], capture_output=True, check=True)
+            assert (root/'vocab').read_bytes() == expected
+            (root/'vocab').unlink()
+            detail, = [line for line in result.stderr.splitlines()
+                       if line.startswith(b'PFP_VOCAB_BUCKETS ')]
+            fields = dict(part.split(b'=') for part in detail.split()[1:])
+            assert int(fields[b'target_ranges']) == targets, fields
+            assert (int(fields[b'payload_spool']) > 0) == (targets > 1), fields
+            if targets > 1:
+                assert int(fields[b'payload_spool']) > 0
+        assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
+
+
 if __name__ == '__main__':
     check(str(Path(sys.argv[1]).resolve()))
-    print('vocab-buckets: full words, overlap, duplicates, range splits and refusal passed')
+    check_many(str(Path(sys.argv[1]).resolve()))
+    print('vocab-buckets: full words, overlap, duplicates, range splits, buffer flushes and refusal passed')
