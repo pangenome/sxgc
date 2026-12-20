@@ -472,3 +472,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   resume refusals; carry bytes eliminated100MBg16 2.48MB(19.6x)/g128
   108.5MB(102.7x)/1GB142 156.9MB(133.6x); W47100GB projection2.237GB(29.25GB
   Pile). In-memory ledger32B/entry; missing-group resume extra scan; no100GB.
+
+- **W70 complete (`4e3bd639`, merged HEAD)** — fragment v3 m13 final-format
+  24B per-code staging (<=256 append streams, stride patch, 6KB per-fragment
+  dir), bounded m1 complete-block direct finalization (no bit concat/re-encode
+  for 1024-run interior blocks; 37,726/37,614/359,269 direct blocks at
+  100MB/128/1GB; seam blocks only buffered). Exact pins100MB16/128,1GB142;
+  member m1/m13 hashes identical; m13 fragment bytes -9.92MB 100MB/-88.4MB
+  1GB; projections -6.888GB 100GB/-90.09GB Pile; full emitter-to-container m1
+  streaming still pending architecture/order.
