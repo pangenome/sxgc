@@ -13,26 +13,30 @@ namespace job_pipeline {
 
 using U = uint64_t;
 
+// W81: pipeline tile granularity (descriptors per expansion tile).  The
+// emitted rows and equal-key cut rule are independent of the tile width.
+static constexpr U TILE_GRAIN = 8192;
+
 // Exact transfer of one DirectGroupScan sweep summary onto an arbitrary
 // incoming sweep state.  This is the sweep-only projection of
 // pfprows::funnel::direct_apply_scan (the sample/occ half updates carries,
 // not sweep state).
 static inline void sweep_apply_summary(rangesummary::SweepState& state,
-                                       const pfprows::funnel::DirectGroupScan& sc,
+                                       const one_expansion::DerivedWires& d,
                                        U n) {
     rangesummary::SweepTracker seam(n);
     seam.set_state(state);
-    seam.advance(u8(sc.first_run.code), sc.first_run.h, sc.first_run.t,
-                 sc.first_run.top, sc.first_run.interior);
+    seam.advance(u8(d.mid_first.code), d.mid_first.h, d.mid_first.t,
+                 d.mid_first.top, d.mid_first.interior);
     rangesummary::SweepState out = state;
     for (unsigned c = 0; c < 256; ++c) {
         const int64_t x = seam.s.rr_len[c];
-        if (sc.max_raise[c] > sc.min_clamp || x < sc.max_raise[c]) {
-            out.rr_len[c] = sc.cold.rr_len[c];
-            out.rr_act[c] = sc.cold.rr_act[c];
-            out.rr_pos[c] = sc.cold.rr_pos[c];
-        } else if (x > sc.min_clamp) {
-            out.rr_len[c] = sc.min_clamp;
+        if (d.max_raise[c] > d.min_clamp || x < d.max_raise[c]) {
+            out.rr_len[c] = d.cold.rr_len[c];
+            out.rr_act[c] = d.cold.rr_act[c];
+            out.rr_pos[c] = d.cold.rr_pos[c];
+        } else if (x > d.min_clamp) {
+            out.rr_len[c] = d.min_clamp;
             out.rr_act[c] = 0;
             out.rr_pos[c] = 0;
         } else {
@@ -41,10 +45,10 @@ static inline void sweep_apply_summary(rangesummary::SweepState& state,
             out.rr_pos[c] = seam.s.rr_pos[c];
         }
     }
-    out.m = sc.cold.m;
-    out.p = sc.cold.p;
-    out.p_sa_last = sc.cold.p_sa_last;
-    out.previous_interior = sc.cold.previous_interior;
+    out.m = d.cold.m;
+    out.p = d.cold.p;
+    out.p_sa_last = d.cold.p_sa_last;
+    out.previous_interior = d.cold.previous_interior;
     out.first = 0;
     state = out;
 }
@@ -85,99 +89,70 @@ static inline void append_single_mid_run(pfprows::funnel::DirectGroupScan& mid,
 }
 
 // Append a job-middle summary (runs 1..r-2 of a job) to the range middle
-// summary.  `run_offset` maps the job-local run index stored in sc.head/tail
+// summary.  `run_offset` maps the job-local run index stored in d.mid_head/tail
 // to the range-local run index.  The chunk's first run is fresh against the
 // accumulated middle last run (job runs alternate symbols), so the seam
 // transition is the one LocalWiresSink performs for the first chunk run.
 static inline void append_mid_scan(pfprows::funnel::DirectGroupScan& mid,
-                                   const pfprows::funnel::DirectGroupScan& sc,
+                                   const one_expansion::DerivedWires& d,
                                    U run_offset, U n) {
-    if (!sc.runs) return;
-    check(sc.have_run, "empty middle scan summary");
+    if (!d.mid_runs) return;
+    check(d.have_run, "empty middle scan summary");
     if (!mid.have_run) {
         mid.have_run = true;
-        mid.first_run = sc.first_run;
-        mid.min_clamp = sc.min_clamp;
-        mid.max_raise = sc.max_raise;
+        mid.first_run = d.mid_first;
+        mid.min_clamp = d.min_clamp;
+        mid.max_raise = d.max_raise;
         rangesummary::SweepTracker initial(n);
         mid.cold = initial.s;
-        sweep_apply_summary(mid.cold, sc, n);
+        sweep_apply_summary(mid.cold, d, n);
     } else {
-        check(mid.last_run.code != sc.first_run.code, "mid chunk seam code merge");
-        mid.min_clamp = std::min(mid.min_clamp, sc.min_clamp);
+        check(mid.last_run.code != d.mid_first.code, "mid chunk seam code merge");
+        mid.min_clamp = std::min(mid.min_clamp, d.min_clamp);
         mid.min_clamp = std::min(mid.min_clamp,
-            int64_t(std::min<U>(mid.last_run.interior, sc.first_run.top)));
+            int64_t(std::min<U>(mid.last_run.interior, d.mid_first.top)));
         for (unsigned c = 0; c < 256; ++c)
-            mid.max_raise[c] = std::max(mid.max_raise[c], sc.max_raise[c]);
+            mid.max_raise[c] = std::max(mid.max_raise[c], d.max_raise[c]);
         mid.max_raise[mid.last_run.code] =
-            std::max(mid.max_raise[mid.last_run.code], int64_t(sc.first_run.top));
-        mid.max_raise[sc.first_run.code] =
-            std::max(mid.max_raise[sc.first_run.code], int64_t(sc.first_run.top));
-        sweep_apply_summary(mid.cold, sc, n);
+            std::max(mid.max_raise[mid.last_run.code], int64_t(d.mid_first.top));
+        mid.max_raise[d.mid_first.code] =
+            std::max(mid.max_raise[d.mid_first.code], int64_t(d.mid_first.top));
+        sweep_apply_summary(mid.cold, d, n);
     }
     for (unsigned c = 0; c < 256; ++c) {
-        const U nA = mid.count[c];
-        const U nB = sc.count[c];
+        const U nB = d.mid_count[c];
         if (!nB) continue;
+        const U nA = mid.count[c];
         if (mid.head[c].size() < rangesummary::RUN_DIR_OCC) {
             const U need = rangesummary::RUN_DIR_OCC - mid.head[c].size();
-            const U take = std::min<U>(need, sc.head[c].size());
+            const U take = std::min<U>(need, d.mid_head[c].size());
             for (U k = 0; k < take; ++k)
-                mid.head[c].push_back(sc.head[c][k] + run_offset);
+                mid.head[c].push_back(d.mid_head[c][k] + run_offset);
         }
-        std::array<U, 256> tv{};
-        std::array<u8, 256> have{};
-        for (U k = 0; k < mid.tail[c].size(); ++k) {
-            tv[k] = mid.tail[c][k];
-            have[k] = 1;
-        }
+        std::array<U, rangesummary::RUN_DIR_OCC> tv;
+        const U old_len = std::min<U>(rangesummary::RUN_DIR_OCC, mid.tail[c].size());
+        for (U k = 0; k < old_len; ++k) tv[k] = mid.tail[c][k];
         if (nB >= rangesummary::RUN_DIR_OCC) {
-            check(sc.tail[c].size() == rangesummary::RUN_DIR_OCC,
+            check(d.mid_tail[c].size() == rangesummary::RUN_DIR_OCC,
                   "middle scan tail window shape");
             for (U q = 0; q < rangesummary::RUN_DIR_OCC; ++q) {
                 const U r = (nA + q) % rangesummary::RUN_DIR_OCC;
-                tv[r] = sc.tail[c][q] + run_offset;
-                have[r] = 1;
+                tv[r] = d.mid_tail[c][q] + run_offset;
             }
         } else {
-            check(sc.head[c].size() == nB, "middle scan head window shape");
+            check(d.mid_head[c].size() == nB, "middle scan head window shape");
             for (U j = 0; j < nB; ++j) {
                 const U r = (nA + j) % rangesummary::RUN_DIR_OCC;
-                tv[r] = sc.head[c][j] + run_offset;
-                have[r] = 1;
+                tv[r] = d.mid_head[c][j] + run_offset;
             }
         }
         const U new_len = std::min<U>(rangesummary::RUN_DIR_OCC, nA + nB);
-        mid.tail[c].clear();
-        mid.tail[c].reserve(new_len);
-        for (U r = 0; r < new_len; ++r) {
-            check(have[r] != 0, "middle scan tail residue coverage");
-            mid.tail[c].push_back(tv[r]);
-        }
+        mid.tail[c].assign(tv.begin(), tv.begin() + new_len);
         mid.count[c] = nA + nB;
-        mid.bytes[c] += sc.bytes[c];
+        mid.bytes[c] += d.mid_bytes[c];
     }
-    mid.runs += sc.runs;
-    mid.last_run = sc.last_run;
-}
-
-static inline pfprows::funnel::DirectGroupScan mid_from_derived(
-        const one_expansion::DerivedWires& d, U n) {
-    pfprows::funnel::DirectGroupScan sc;
-    rangesummary::SweepTracker initial(n);
-    sc.cold = initial.s;
-    sc.have_run = d.mid_runs > 0;
-    sc.runs = d.mid_runs;
-    sc.first_run = d.mid_first;
-    sc.last_run = d.mid_last;
-    sc.min_clamp = d.min_clamp;
-    sc.max_raise = d.max_raise;
-    sc.cold = d.cold;
-    sc.count = d.mid_count;
-    sc.bytes = d.mid_bytes;
-    sc.head = d.mid_head;
-    sc.tail = d.mid_tail;
-    return sc;
+    mid.runs += d.mid_runs;
+    mid.last_run = d.mid_last;
 }
 
 // Exact range Wires summary assembled from independently ordered/gridded job
@@ -236,17 +211,16 @@ struct RangeWiresAccumulator {
         const U shift = n_runs - 1; // range run index of job-local run 0
         const U r = d.local_runs;
         if (r >= 3) {
-            pfprows::funnel::DirectGroupScan sc = mid_from_derived(d, n);
             if (n_runs == 1) {
-                append_mid_scan(mid, sc, shift, n);
-                n_runs += sc.runs;
-                tail = sc.last_run;
+                append_mid_scan(mid, d, shift, n);
+                n_runs += d.mid_runs;
+                tail = d.mid_last;
                 tail_committed = true;
             } else {
                 append_single_mid_run(mid, tail, n_runs - 1, n);
-                append_mid_scan(mid, sc, shift, n);
-                n_runs += sc.runs;
-                tail = sc.last_run;
+                append_mid_scan(mid, d, shift, n);
+                n_runs += d.mid_runs;
+                tail = d.mid_last;
                 tail_committed = true;
             }
             check(tail.code != d.last.code, "job last merged with middle scan last");
@@ -367,7 +341,11 @@ namespace job_pipeline {
 // coordinator drains the same tiles in exact lexical order.  No packet or
 // row leaves memory except through the existing range sink.
 struct TeamRowPipe {
-    static constexpr U Q = 3, K = 2048, MAX_SIDE = 9;
+    // A pipeline tile (~TILE_GRAIN descriptors) fits in Q packets for the
+    // typical row density, so one worker can keep a complete tile buffered
+    // while the coordinator drains the previous one.  Q*K rows per worker
+    // bounds the total in-flight row memory (16 slots * team <= 256 workers).
+    static constexpr U Q = 4, K = 4096, MAX_SIDE = 9;
     struct Header { U tile = 0, size = 0; bool last = false; };
     std::array<std::array<finiteemit::Row, K>, Q> data;
     std::array<Header, Q> headers;
@@ -380,7 +358,10 @@ struct TeamRowPipe {
     bool active = false;
     rawview::Stop stop;
     std::atomic<bool>* cancelled = nullptr;
-    double blocked = 0, sink_s = 0;
+    double blocked = 0, sink_s = 0, wait_s = 0;
+    finiteemit::Row* cur_data = nullptr;
+    u8* cur_side = nullptr;
+    u8* cur_side_len = nullptr;
 
     TeamRowPipe(rawview::Stop s, bool sideband_mode, std::atomic<bool>* cancel)
         : with_side(sideband_mode), stop(s), cancelled(cancel) {
@@ -409,6 +390,9 @@ struct TeamRowPipe {
         check(!active && !fill, "overlapping job pipeline tile writer");
         active = true;
         id = i;
+        cur_data = nullptr;
+        cur_side = nullptr;
+        cur_side_len = nullptr;
     }
     void put(const finiteemit::Row& r, const u8* bytes, U len) {
         check(active && len <= MAX_SIDE, "job pipeline row/side extent");
@@ -424,12 +408,18 @@ struct TeamRowPipe {
                 }
                 blocked += now_s() - t;
             }
+            const U q = made % Q;
+            cur_data = data[q].data();
+            if (with_side) {
+                cur_side = (*side)[q].data();
+                cur_side_len = (*side_len)[q].data();
+            }
         }
         if (with_side) {
-            (*side_len)[made % Q][fill] = u8(len);
-            if (len) std::memcpy(&(*side)[made % Q][fill * MAX_SIDE], bytes, len);
+            cur_side_len[fill] = u8(len);
+            if (len) std::memcpy(cur_side + fill * MAX_SIDE, bytes, len);
         }
-        data[made % Q][fill++] = r;
+        cur_data[fill++] = r;
     }
     void put(const finiteemit::Row& r) { put(r, nullptr, 0); }
     void put_byte(unsigned) {}
@@ -443,30 +433,49 @@ struct TeamRowPipe {
         U rows = 0;
         for (;;) {
             Header h{};
-            U q = 0;
+            finiteemit::Row* rp = nullptr;
+            const u8* sp = nullptr;
+            const u8* lp = nullptr;
             {
                 std::unique_lock<std::mutex> lock(mu);
-                while (used == made) {
-                    if (is_cancelled()) throw std::runtime_error("job pipeline cancelled");
-                    stop.check();
-                    cv.wait_for(lock, std::chrono::milliseconds(50));
+                if (used == made) {
+                    const double tw = now_s();
+                    while (used == made) {
+                        if (is_cancelled()) throw std::runtime_error("job pipeline cancelled");
+                        stop.check();
+                        cv.wait_for(lock, std::chrono::milliseconds(50));
+                    }
+                    wait_s += now_s() - tw;
                 }
-                q = used % Q;
+                const U q = used % Q;
                 h = headers[q];
                 check(h.tile == wanted && h.size && h.size <= K &&
                       rows <= remaining && h.size <= remaining - rows,
                       "job pipeline wrong tile/row count");
-                const double put0 = now_s();
-                for (U i = 0; i < h.size; ++i) {
-                    if (with_side)
-                        out.put(data[q][i], &(*side)[q][i * MAX_SIDE], (*side_len)[q][i]);
-                    else
-                        out.put(data[q][i], nullptr, 0);
+                rp = data[q].data();
+                if (with_side) {
+                    sp = (*side)[q].data();
+                    lp = (*side_len)[q].data();
                 }
-                sink_s += now_s() - put0;
+                // Keep `used` unchanged while the sink consumes this packet:
+                // the producer can fill the other Q-1 slots but cannot publish
+                // into this slot until it is released below.
+                lock.unlock();
+            }
+            const double put0 = now_s();
+            std::exception_ptr put_err;
+            try {
+                out.put_rows(rp, h.size, sp, lp, MAX_SIDE);
+            } catch (...) {
+                put_err = std::current_exception();
+            }
+            sink_s += now_s() - put0;
+            {
+                std::lock_guard<std::mutex> lock(mu);
                 ++used;
                 cv.notify_all();
             }
+            if (put_err) std::rethrow_exception(put_err);
             rows += h.size;
             if (h.last) return rows;
         }
@@ -479,6 +488,9 @@ struct TeamRowPipe {
         check(!active && !fill && used == made, "reset undrained job pipeline pipe");
         made = used = fill = id = 0;
         active = false;
+        cur_data = nullptr;
+        cur_side = nullptr;
+        cur_side_len = nullptr;
         cv.notify_all();
     }
 };
@@ -591,6 +603,10 @@ struct PipelineRangeEmitter {
         }
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
+        for (auto& t : sink.tee)
+            t.reserve(FragRowSink::TEE_CAP + size_t(TeamRowPipe::K) * sizeof(finiteemit::Row));
+        if (side)
+            sink.side_buf.reserve((1u << 20) + size_t(TeamRowPipe::K) * TeamRowPipe::MAX_SIDE);
         chi_writer.in = -1; ctx.in = -1;
         tail_thread = std::thread(pump_context_tail, ctx.out, a.tail,
                                   std::ref(tail_error));
@@ -602,6 +618,10 @@ struct PipelineRangeEmitter {
     }
     void put(const finiteemit::Row& r, const u8* side, u64 len) { sink.put(r, side, len); }
     void put(const finiteemit::Row& r) { sink.put(r, nullptr, 0); }
+    void put_rows(const finiteemit::Row* rp, u64 n, const u8* side, const u8* lens,
+                  u64 side_stride) {
+        sink.put_rows(rp, n, side, lens, side_stride);
+    }
     Frag finish() {
         sink.close_tees();
         Frag f = enc.finish(!rp.end_open);
@@ -653,6 +673,7 @@ struct PipelineCounters {
     u64 order_workers = 0, expand_threads = 0, active_range_cap = 0;
     double grid_s = 0, tile_plan_s = 0, compose_s = 0;
     double scan_wall_sum = 0, emit_wall_sum = 0, sink_s = 0, cat_wait_s = 0;
+    double pipe_block_s = 0, drain_wait_s = 0, merge_s = 0;
     double proc_cpu_s = 0, child_cpu_s = 0, total_cpu_s = 0;
     double avg_cores = 0, lane_occupancy = 0;
     double first_emit_start_s = -1, last_scan_end_s = -1, last_emit_end_s = -1;
@@ -760,7 +781,7 @@ struct JobOrderPipeline {
     U tiles_total = 0;
     double expand_rows_sum = 0, expand_s_sum = 0, grid_s_sum = 0, tile_s_sum = 0, order_s_sum = 0;
     U order_calls_sum = 0, order_desc_sum = 0;
-    double sink_s_sum = 0, cat_wait_s_sum = 0;
+    double sink_s_sum = 0, cat_wait_s_sum = 0, merge_s_sum = 0;
     U boundary_probes = 0, boundary_desc = 0;
     U ordering_active = 0;
     double t_stream0 = 0, t_pool0 = 0;
@@ -770,7 +791,9 @@ struct JobOrderPipeline {
         U id = 0, team = 1;
         std::mutex mu;
         std::condition_variable cv;
+        std::condition_variable tile_cv;
         U gen = 0;
+        U workers_done = 0;
         bool active = false, done = false, shutdown = false;
         U range_id = 0;
         std::vector<PipeTile> tiles;
@@ -1092,7 +1115,7 @@ struct JobOrderPipeline {
                 const double tp0 = now_s();
                 one_expansion::DerivedWires dd = std::move(acc.derived());
                 finiteemit::Emit::DirectTilePlan plan =
-                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena);
+                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena, TILE_GRAIN);
                 const double tp1 = now_s();
                 auto res = std::make_unique<JobGridResult>();
                 res->d = std::move(dd);
@@ -1117,8 +1140,10 @@ struct JobOrderPipeline {
                     job_res[size_t(j)] = std::move(res);
                     job_grid_done[size_t(j)] = 1;
                     if (ordering_active) --ordering_active;
+                    const double m0 = now_s();
                     merge_locked(g);
                     compose_locked();
+                    merge_s_sum += now_s() - m0;
                 }
             }
         } catch (...) {
@@ -1148,23 +1173,27 @@ struct JobOrderPipeline {
                         throw std::runtime_error("job pipeline failed");
                     const U i = slot.next_tile.fetch_add(1, std::memory_order_relaxed);
                     if (i >= total) break;
-                    PipeTile& pt = slot.tiles[size_t(i)];
+                    const PipeTile& pt = slot.tiles[size_t(i)];
+                    const U pj = pt.job;
+                    const finiteemit::Slot* pbase = pt.arena;
+                    const finiteemit::Span pprev = pt.tile.prev;
+                    const U pstart = pt.tile.start, plen = pt.tile.len;
                     auto& pipe = *slot.pipes[size_t(w)];
                     pipe.begin(i);
                     {
                         std::lock_guard<std::mutex> lk2(slot.mu);
                         slot.owner[size_t(i)] = w;
-                        slot.cv.notify_all();
+                        slot.tile_cv.notify_one();
                     }
-                    const auto job = em.plan.jobs[pt.job];
+                    const auto job = em.plan.jobs[pj];
                     finiteemit::Counts c;
                     const double t0 = now_s();
                     if (row_sideband_enabled())
-                        em.template expand<0>(pt.job, job, pt.arena + pt.tile.start,
-                                              pt.tile.prev, marks, pipe, c, pt.tile.len);
+                        em.template expand<0>(pj, job, pbase + pstart,
+                                              pprev, marks, pipe, c, plen);
                     else
-                        em.template expand<1>(pt.job, job, pt.arena + pt.tile.start,
-                                              pt.tile.prev, marks, pipe, c, pt.tile.len);
+                        em.template expand<1>(pj, job, pbase + pstart,
+                                              pprev, marks, pipe, c, plen);
                     const double t1 = now_s();
                     {
                         std::lock_guard<std::mutex> lk2(mu);
@@ -1172,16 +1201,23 @@ struct JobOrderPipeline {
                         expand_s_sum += t1 - t0;
                     }
                     const U left =
-                        job_tiles_left[size_t(pt.job)].fetch_sub(1, std::memory_order_acq_rel) - 1;
+                        job_tiles_left[size_t(pj)].fetch_sub(1, std::memory_order_acq_rel) - 1;
                     if (left == 0) {
                         std::lock_guard<std::mutex> lk2(mu);
-                        const U off = job_slot_off[size_t(pt.job)];
-                        const U len = job_slot_len[size_t(pt.job)];
+                        const U off = job_slot_off[size_t(pj)];
+                        const U len = job_slot_len[size_t(pj)];
                         check(off != ~0ull, "released job has no slot block");
-                        job_tiles_left[size_t(pt.job)].store(0, std::memory_order_relaxed);
+                        job_tiles_left[size_t(pj)].store(0, std::memory_order_relaxed);
                         pool_free_locked(off, len);
                         cv.notify_all();
                     }
+                }
+                // W81 generation barrier: the coordinator must not reuse this
+                // slot until every expansion worker has left this generation.
+                {
+                    std::lock_guard<std::mutex> lk2(slot.mu);
+                    ++slot.workers_done;
+                    slot.cv.notify_all();
                 }
             }
         } catch (...) {
@@ -1241,7 +1277,7 @@ struct JobOrderPipeline {
                     {
                         std::unique_lock<std::mutex> lk(slot.mu);
                         const double tw = now_s();
-                        slot.cv.wait(lk, [&] {
+                        slot.tile_cv.wait(lk, [&] {
                             return failed.load(std::memory_order_relaxed) ||
                                    slot.owner[size_t(i)] != ~0ull;
                         });
@@ -1283,7 +1319,13 @@ struct JobOrderPipeline {
                         (unsigned long long)em.a.group_bytes, wall, now_s());
                 }
                 {
-                    std::lock_guard<std::mutex> lk(slot.mu);
+                    std::unique_lock<std::mutex> lk(slot.mu);
+                    slot.cv.wait(lk, [&] {
+                        return failed.load(std::memory_order_relaxed) || slot.shutdown ||
+                               slot.workers_done == slot.team;
+                    });
+                    if (failed.load(std::memory_order_relaxed))
+                        throw std::runtime_error("job pipeline failed");
                     slot.active = false;
                     slot.done = true;
                     slot.cv.notify_all();
@@ -1352,7 +1394,7 @@ struct JobOrderPipeline {
         const double proc_cpu0 = process_cpu_s();
         const double child_cpu0 = children_cpu_s();
         const U slot_count = std::max<U>(1, std::min<U>(nlanes, 16));
-        const U team = std::max<U>(1, std::min<U>(8, nlanes / slot_count));
+        const U team = std::max<U>(1, std::min<U>(16, (nlanes + slot_count - 1) / slot_count));
         slots = std::make_unique<ActiveSlot[]>(size_t(slot_count));
         slot_count_ = slot_count;
         slot_done.assign(size_t(slot_count), 0);
@@ -1464,6 +1506,7 @@ struct JobOrderPipeline {
                             sl.sentinel_row = finiteemit::row(e.n, 0, e.view->end_predecessor());
                         sl.nrows = sl.rp.rows;
                         sl.expected_m11 = expected_m11;
+                        sl.workers_done = 0;
                         sl.gen += 1;
                         sl.active = true;
                         sl.done = false;
@@ -1556,6 +1599,10 @@ struct JobOrderPipeline {
         }
         pc.sink_s = sink_s_sum;
         pc.cat_wait_s = cat_wait_s_sum;
+        pc.merge_s = merge_s_sum;
+        for (U s = 0; s < slot_count; ++s)
+            for (auto& p : slots[size_t(s)].pipes)
+                if (p) { pc.pipe_block_s += p->blocked; pc.drain_wait_s += p->wait_s; }
         pc.proc_cpu_s = process_cpu_s() - proc_cpu0;
         pc.child_cpu_s = children_cpu_s() - child_cpu0;
         pc.total_cpu_s = pc.proc_cpu_s + pc.child_cpu_s;

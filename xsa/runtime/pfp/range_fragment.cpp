@@ -4463,6 +4463,58 @@ struct FragRowSink {
             }
         }
     }
+    // W81 packet form: identical concatenated sideband and tee byte streams,
+    // with one bulk row-frame append per tee instead of one per row.
+    void put_rows(const finiteemit::Row* rp, u64 n, const u8* side, const u8* lens,
+                  u64 side_stride) {
+        if (!n) return;
+        if (side_pump && !side_header_written) {
+            const finiteemit::Row& r0 = rp[0];
+            const u64 p0 = u64(r0.p) | (u64((r0.tag >> 9) & 2047) << 32);
+            u8 head[32]{};
+            std::memcpy(head, "XSBAND01", 8);
+            if (side_raw_fd >= 0 && p0 < side_n) {
+                const u64 m = std::min<u64>(side_n - p0, 9);
+                size_t got = 0;
+                while (got < m) {
+                    ssize_t z = ::pread(side_raw_fd, head + 9 + got, size_t(m - got), off_t(p0 + got));
+                    check(z > 0 || (z < 0 && errno == EINTR), "sideband header pread");
+                    if (z > 0) got += size_t(z);
+                }
+                head[8] = u8(m);
+            }
+            side_buf.insert(side_buf.end(), head, head + sizeof(head));
+            side_header_written = true;
+            flush_side();
+        }
+        for (u64 i = 0; i < n; ++i) {
+            const finiteemit::Row& r = rp[i];
+            const unsigned b = unsigned(r.tag & 511);
+            const u64 p = u64(r.p) | (u64((r.tag >> 9) & 2047) << 32);
+            const u64 h = u64(r.h) | (u64((r.tag >> 20) & 2047) << 32);
+            enc.put_row(p, h, codes.code(b)); ++rows;
+            if (side_pump && side && lens) {
+                const u64 len = lens[i];
+                if (len) {
+                    check(len <= side_stride, "packet sideband row extent");
+                    side_buf.insert(side_buf.end(), side + i * side_stride,
+                                    side + i * side_stride + len);
+                    side_bytes += len;
+                }
+            }
+        }
+        if (side_pump && side_buf.size() >= (1u << 20)) flush_side();
+        if (!fds.empty()) {
+            static_assert(sizeof(finiteemit::Row) == 12, "row43 wire frame");
+            const u8* raw = reinterpret_cast<const u8*>(rp);
+            const size_t nbytes = size_t(n) * sizeof(finiteemit::Row);
+            for (size_t i = 0; i < fds.size(); ++i) {
+                auto& b = tee[i];
+                b.insert(b.end(), raw, raw + nbytes);
+                if (b.size() >= TEE_CAP) { flush_side(); flush_one(i); }
+            }
+        }
+    }
 };
 
 template<class Consumer>
@@ -8490,7 +8542,8 @@ static std::vector<bool> wires_and_replay_with_engine(
                 "grid_s=%.6f tile_plan_s=%.6f expand_s=%.6f sink_s=%.6f "
                 "scan_wall_sum=%.6f emit_wall_sum=%.6f pool_cap=%llu "
                 "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu "
-                "phase_jobs=%llu phase_m11=%llu\n",
+                "phase_jobs=%llu phase_m11=%llu pipe_block_s=%.6f cat_wait_s=%.6f "
+                "drain_wait_s=%.6f merge_s=%.6f\n",
                 (unsigned long long)pc.jobs, (unsigned long long)pc.ranges,
                 (unsigned long long)pc.order_calls, (unsigned long long)pc.order_desc,
                 (unsigned long long)pc.expand_rows, (unsigned long long)pc.rows,
@@ -8501,7 +8554,8 @@ static std::vector<bool> wires_and_replay_with_engine(
                 (unsigned long long)pc.boundary_probes,
                 (unsigned long long)pc.boundary_desc,
                 (unsigned long long)pc.phase_jobs,
-                (unsigned long long)pc.phase_m11);
+                (unsigned long long)pc.phase_m11,
+                pc.pipe_block_s, pc.cat_wait_s, pc.drain_wait_s, pc.merge_s);
             std::fprintf(stderr,
                 "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu "
                 "rows=%llu order_calls=0 order_desc=0 expand_rows=%llu "
