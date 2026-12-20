@@ -1,0 +1,49 @@
+{
+  "columns": {
+    "histogram": {
+      "bytes": 2048,
+      "mtime_epoch": 1797751351.718371,
+      "since_start_s": 161.71837091445923
+    },
+    "inverse": {
+      "bytes": 12725338016,
+      "mtime_epoch": 1797752324.0858462,
+      "since_start_s": 1134.0858461856842
+    },
+    "parse.u64": {
+      "bytes": 12725338016,
+      "mtime_epoch": 1797751673.5760248,
+      "since_start_s": 483.5760247707367
+    },
+    "typemeta": {
+      "bytes": 18563165389,
+      "mtime_epoch": 1797751648.4431207,
+      "since_start_s": 458.4431207180023
+    },
+    "vocab": {
+      "bytes": 117967420633,
+      "mtime_epoch": 1797752891.359104,
+      "since_start_s": 1701.3591039180756
+    }
+  },
+  "columns_byte_identical_to_w69": {
+    "histogram": true,
+    "inverse": true,
+    "parse.u64": true,
+    "typemeta": true,
+    "vocab": true
+  },
+  "helper_since_start_s": 1952.8622391223907,
+  "helper_start_epoch": 1797753142.8622391,
+  "helper_wall_s": 7969.865753,
+  "phase_breakdown_s": {
+    "id_lift_inverse": 650.5098214149475,
+    "parse_columns": 483.5760247707367,
+    "post_vocab_finalize": 189.01850247383118,
+    "vocab": 629.7578904628754
+  },
+  "start_epoch": 1797751190,
+  "start_utc": "2026-12-20T07:19:50Z",
+  "vocab_done_mtime_epoch": 1797752953.8437366,
+  "vocab_file_mtime_epoch": 1797752891.359104
+}
