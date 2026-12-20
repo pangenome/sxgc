@@ -1,0 +1,20 @@
+2026-12-20T02:53:24+00:00 load=9.46 tag=100m16-base cpus=96-127 lanes=16
+100m16-base rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 9.11 	System time (seconds): 1.49 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.39 	Maximum resident set size (kbytes): 33748 
+2026-12-20T02:53:26+00:00 load=9.46 tag=100m16-final cpus=96-127 lanes=16
+100m16-final rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 9.23 	System time (seconds): 1.53 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.45 	Maximum resident set size (kbytes): 33752 
+2026-12-20T02:53:28+00:00 load=9.46 tag=100m128-base cpus=96-127 lanes=16
+100m128-base rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 17.43 	System time (seconds): 2.40 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.22 	Maximum resident set size (kbytes): 57132 
+2026-12-20T02:53:30+00:00 load=10.39 tag=100m128-final cpus=96-127 lanes=16
+100m128-final rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 17.51 	System time (seconds): 2.37 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.32 	Maximum resident set size (kbytes): 59228 
+2026-12-20T02:53:32+00:00 load=10.39 tag=100m128-l64-base cpus=96-159 lanes=64
+100m128-l64-base rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 17.90 	System time (seconds): 11.43 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.64 	Maximum resident set size (kbytes): 150376 
+2026-12-20T02:53:34+00:00 load=10.39 tag=100m128-l64-final cpus=96-159 lanes=64
+100m128-l64-final rc=0 sha=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c 	User time (seconds): 17.72 	System time (seconds): 7.97 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.56 	Maximum resident set size (kbytes): 157348 
+2026-12-20T02:53:36+00:00 load=10.04 tag=1g142-l16-base cpus=96-127 lanes=16
+1g142-l16-base rc=0 sha=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 	User time (seconds): 102.35 	System time (seconds): 14.41 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.14 	Maximum resident set size (kbytes): 58740 
+2026-12-20T02:53:51+00:00 load=10.52 tag=1g142-l16-final cpus=96-127 lanes=16
+1g142-l16-final rc=0 sha=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 	User time (seconds): 102.05 	System time (seconds): 13.45 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:13.93 	Maximum resident set size (kbytes): 58796 
+2026-12-20T02:54:06+00:00 load=11.12 tag=1g142-l64-base cpus=96-159 lanes=64
+1g142-l64-base rc=0 sha=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 	User time (seconds): 104.90 	System time (seconds): 22.07 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.99 	Maximum resident set size (kbytes): 192188 
+2026-12-20T02:54:16+00:00 load=10.49 tag=1g142-l64-final cpus=96-159 lanes=64
+1g142-l64-final rc=0 sha=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 	User time (seconds): 104.19 	System time (seconds): 21.08 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.27 	Maximum resident set size (kbytes): 205452 

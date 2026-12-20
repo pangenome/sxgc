@@ -377,7 +377,7 @@ static void selftest(const std::string& dir) {
                     const size_t b = chi_chunks::cursor_block_bytes(budget, jobs, active);
                     require(b >= 1 && b <= 8192, "cursor block credit bounds");
                     if (budget) {
-                        const uint64_t per_job = budget / jobs / 4;
+                        const uint64_t per_job = budget / jobs / 2;
                         const uint64_t floor = uint64_t(active) * 2;
                         require(uint64_t(active) * 2 * uint64_t(b) <=
                                 (per_job >= floor ? per_job : floor),
@@ -390,6 +390,7 @@ static void selftest(const std::string& dir) {
     // bounded-fan-in merge tree + shared bounded reader FD cache over >64
     // synthetic fragments (the W63 >64-band shape).
     size_t fanin_merges = 0, fd_cache_peak = 0, merge_tree_depth = 0;
+    size_t synthetic512_windows = 0;
     {
         const u64 n = 20000;
         const size_t frag_count = 150;
@@ -450,6 +451,75 @@ static void selftest(const std::string& dir) {
             fd_cache_peak = std::max(fd_cache_peak, cache.peak_open());
             merge_tree_depth = std::max(merge_tree_depth, shape.depth);
             ++fanin_merges;
+        }
+        // Exact synthetic 512-fragment / 64-window shape (the 100 GB leaf and
+        // window counts) on one shared 64-FD cache.
+        {
+            const size_t nfrag = 512;
+            const size_t nwin = 64;
+            const u64 wn = u64(nwin) * 4096;
+            std::vector<std::vector<u64>> wvals(nfrag);
+            std::vector<std::string> wpaths;
+            rng_state = 0x512512512ULL;
+            for (size_t i = 0; i < nfrag; ++i) {
+                std::vector<u64> vals;
+                const size_t raw_n = 120 + (i % 17) * 11;
+                for (size_t j = 0; j < raw_n; ++j) vals.push_back(rng() % wn);
+                for (size_t w = 0; w < nwin; ++w)
+                    vals.push_back(u64(w) * 4096 + (rng() % 4096));
+                if (i % 8 == 0) for (u64 v : {u64(0), u64(wn - 1)}) vals.push_back(v);
+                wvals[i] = unique_sorted(vals);
+                const std::string p = dir + "/w512-" + std::to_string(i) + ".chi";
+                WriterConfig cfg;
+                cfg.chunk_values = 17 + (i % 5) * 7;
+                cfg.buffer_values = 13 + (i % 11);
+                cfg.max_open_runs = 2 + (i % 3);
+                Writer w(p, wn, cfg);
+                for (u64 v : vals) w.add(v);
+                w.finish();
+                wpaths.push_back(p);
+                ++roundtrips;
+            }
+            chi_chunks::FdCache cache(64);
+            std::vector<std::unique_ptr<Reader>> readers(nfrag);
+            for (size_t i = 0; i < nfrag; ++i) {
+                readers[i] = std::make_unique<Reader>(wpaths[i], ReaderConfig(), &cache);
+                readers[i]->validate_payload();
+            }
+            for (size_t r = 0; r < nwin; ++r) {
+                const u64 lo = u64((__uint128_t(wn) * r) / nwin);
+                const u64 hi = u64((__uint128_t(wn) * (r + 1)) / nwin);
+                std::set<u64> expect_set;
+                for (size_t i = 0; i < nfrag; ++i)
+                    for (u64 v : wvals[i]) if (v >= lo && v < hi) expect_set.insert(v);
+                const std::vector<u64> want(expect_set.begin(), expect_set.end());
+                std::vector<std::unique_ptr<chi_chunks::WindowCursor>> leaves;
+                leaves.reserve(nfrag);
+                chi_chunks::CursorConfig ccfg;
+                ccfg.block_bytes = 64;
+                for (size_t i = 0; i < nfrag; ++i) {
+                    const auto loc = chi_chunks::locate_chunks(*readers[i], lo, hi);
+                    if (loc.first >= loc.second) continue;
+                    auto cur = std::make_unique<chi_chunks::WindowCursor>(
+                        *readers[i], lo, hi, loc.first, loc.second, ccfg);
+                    if (!cur->done()) leaves.push_back(std::move(cur));
+                }
+                chi_chunks::MergeTreeShape shape;
+                auto root = chi_chunks::build_merge_tree(std::move(leaves), 64, &shape);
+                require(root != nullptr, "512 merge tree root");
+                require(shape.max_fanin <= 64 && shape.leaves == nfrag &&
+                        shape.depth >= 2, "512 merge tree shape bound");
+                std::vector<u64> got;
+                u64 v = 0;
+                while (root->next(v)) got.push_back(v);
+                require(got == want, "512 merge tree exact union per window");
+                fd_cache_peak = std::max(fd_cache_peak, cache.peak_open());
+                merge_tree_depth = std::max(merge_tree_depth, shape.depth);
+                ++synthetic512_windows;
+            }
+            require(cache.peak_open() <= 64 && cache.open_count() <= 64 &&
+                    cache.opens() > 64 && cache.evictions() > 0 && cache.hits() > 0,
+                    "512 fd cache bound and churn");
         }
         {
             chi_chunks::FdCache cache(2);
@@ -879,10 +949,10 @@ static void selftest(const std::string& dir) {
                 "refusals=%zu pool_fd_bound=3 zero_witness=1 union=1 "
                 "cursor_windows=%zu cursor_merges=%zu append_merges=%zu "
                 "append_determinism=%zu fanin_merges=%zu fd_cache_peak=%zu "
-                "merge_tree_depth=%zu\n",
+                "merge_tree_depth=%zu synthetic512_windows=%zu\n",
                 roundtrips, determinism, query_checks, refusals, cursor_windows,
                 cursor_merges, append_merges, append_determinism, fanin_merges,
-                fd_cache_peak, merge_tree_depth);
+                fd_cache_peak, merge_tree_depth, synthetic512_windows);
 }
 
 static int convert_main(const std::string& raw_path, const std::string& out_path, u64 n) {

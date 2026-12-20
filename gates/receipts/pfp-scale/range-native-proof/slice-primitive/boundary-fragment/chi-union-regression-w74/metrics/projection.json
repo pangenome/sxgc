@@ -1,0 +1,23 @@
+{
+  "status": "projection_not_measured",
+  "base_w69": {
+    "assembly_s": 1394.405874,
+    "chi_count_s": 382.221935,
+    "chi_encode_s": 283.461420
+  },
+  "w57_reference": {"assembly_s": 853.300643, "chi_count_s": 36.943251, "chi_encode_s": 78.545788},
+  "synthetic_512_fixture": {
+    "old_wall_s": 173.236852,
+    "new_wall_s": 44.656322,
+    "speedup": 3.879678,
+    "note": "same 512 fragments, 369152 chunks, 64 windows, 64 threads, two passes; new ran at load 35.4 vs old 18.9"
+  },
+  "projected_100g": {
+    "chi_union_count_encode_s": 171.570,
+    "assembly_s_central": 900.293,
+    "assembly_s_band": [850, 950],
+    "assembly_saving_vs_w69": 494.113,
+    "ratio_vs_w69": 0.6457,
+    "block_credit_effect": "not included in synthetic speedup: at 100 GB block rises 3840->7680 and credit 251658240->503316480 <= 1006632960 budget, halving refill/open lookups"
+  }
+}

@@ -1,0 +1,10 @@
+2026-12-20T02:42:51+00:00 load=8.80 tag=100m-base
+100m-base rc=0 	User time (seconds): 191.33 	System time (seconds): 11.82 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:25.13 	Maximum resident set size (kbytes): 3200796 
+2026-12-20T02:43:16+00:00 load=9.56 tag=100m-final
+100m-final rc=0 	User time (seconds): 190.47 	System time (seconds): 12.13 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:25.05 	Maximum resident set size (kbytes): 3168704 
+2026-12-20T02:43:42+00:00 load=10.68 tag=100m-g128-final
+100m-g128-final rc=0 	User time (seconds): 208.54 	System time (seconds): 15.53 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:27.69 	Maximum resident set size (kbytes): 3084476 
+2026-12-20T02:44:13+00:00 load=10.46 tag=1g-base
+1g-base rc=0 	User time (seconds): 2632.83 	System time (seconds): 83.34 	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:10.12 	Maximum resident set size (kbytes): 11670964 
+2026-12-20T02:48:23+00:00 load=29.86 tag=1g-final
+1g-final rc=0 	User time (seconds): 2637.17 	System time (seconds): 91.38 	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:09.77 	Maximum resident set size (kbytes): 11623704 

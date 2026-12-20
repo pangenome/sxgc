@@ -642,8 +642,15 @@ inline void Writer::finish() {
 // opened on demand and at most `max_open` files are open at once across all
 // readers and worker threads.  This is the bounded-FD credit the range-native
 // assembly uses for >64 bands instead of one descriptor per fragment.
+//
+// Entries are addressed by a stable per-path id so a cursor refill never hashes
+// a path.  The fast path only updates the reference count and LRU position
+// under a short lock; open/close syscalls run outside the lock so a cache miss
+// cannot serialise every merge worker behind one descriptor syscall.  Capacity
+// is reserved under the lock before an open and never exceeds `max_open`.
 class FdCache {
 public:
+    using Id = uint32_t;
     explicit FdCache(size_t max_open = 64)
         : max_open_(std::max<size_t>(1, max_open)) {
         struct rlimit rl {};
@@ -657,80 +664,161 @@ public:
     FdCache& operator=(const FdCache&) = delete;
     ~FdCache() {
         std::lock_guard<std::mutex> lock(mu_);
-        for (auto& kv : entries_) if (kv.second.fd >= 0) ::close(kv.second.fd);
+        for (auto& e : entries_) if (e->fd >= 0) ::close(e->fd);
         entries_.clear();
+        lru_.clear();
     }
-    void pread(const std::string& path, void* data, size_t n, uint64_t off,
+    Id register_path(const std::string& path) {
+        std::lock_guard<std::mutex> lock(mu_);
+        auto it = path_ids_.find(path);
+        if (it != path_ids_.end()) return it->second;
+        if (entries_.size() >= size_t(UINT32_MAX)) fail("fd cache path id overflow");
+        const Id id = Id(entries_.size());
+        entries_.push_back(std::make_unique<Entry>());
+        path_ids_.emplace(path, id);
+        return id;
+    }
+    void pread(Id id, const std::string& path, void* data, size_t n, uint64_t off,
                const char* what) {
         int fd = -1;
+        bool open_new = false;
+        int victim_fd = -1;
+        Entry* const entry = [&] {
+            std::lock_guard<std::mutex> lock(mu_);
+            if (id >= entries_.size()) fail("fd cache unknown id");
+            return entries_[id].get();
+        }();
         {
             std::unique_lock<std::mutex> lock(mu_);
+            Entry& e = *entry;
             for (;;) {
-                auto it = entries_.find(path);
-                if (it != entries_.end()) {
-                    it->second.stamp = ++stamp_;
-                    it->second.users += 1;
-                    fd = it->second.fd;
-                    break;
-                }
-                if (entries_.size() < max_open_) {
-                    Entry e;
-                    e.fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-                    if (e.fd < 0)
-                        fail("fd cache open " + path + ": " + std::strerror(errno));
-                    e.users = 1;
-                    e.stamp = ++stamp_;
-                    entries_.emplace(path, e);
-                    const size_t now = entries_.size();
-                    size_t old = peak_open_.load();
-                    while (now > old && !peak_open_.compare_exchange_weak(old, now)) {}
+                if (e.fd >= 0) {
+                    e.users += 1;
+                    if (e.in_lru) lru_.splice(lru_.end(), lru_, e.lru_it);
+                    hits_.fetch_add(1, std::memory_order_relaxed);
                     fd = e.fd;
                     break;
                 }
-                // Evict the least recently used descriptor that no worker is
-                // currently reading through.
-                auto victim = entries_.end();
-                for (auto it2 = entries_.begin(); it2 != entries_.end(); ++it2) {
-                    if (it2->second.users != 0) continue;
-                    if (victim == entries_.end() || it2->second.stamp < victim->second.stamp)
-                        victim = it2;
-                }
-                if (victim != entries_.end()) {
-                    if (victim->second.fd >= 0) ::close(victim->second.fd);
-                    entries_.erase(victim);
+                if (e.opening) {
+                    e.open_cv.wait(lock, [&] { return !e.opening; });
                     continue;
                 }
-                cv_.wait(lock);
+                if (open_count_ < max_open_) {
+                    ++open_count_;
+                    e.opening = true;
+                    open_new = true;
+                } else {
+                    // Evict the least recently used descriptor that no worker
+                    // is currently reading through.  The capacity moves to the
+                    // entry we are about to open; the victim is closed outside
+                    // the lock before the new descriptor is opened.
+                    Id victim = entries_.size();
+                    for (Id id2 : lru_) {
+                        const Entry& v = *entries_[id2];
+                        if (v.fd >= 0 && v.users == 0) { victim = id2; break; }
+                    }
+                    if (victim == entries_.size()) {
+                        ++cap_waiters_;
+                        cap_cv_.wait(lock);
+                        --cap_waiters_;
+                        continue;
+                    }
+                    Entry& v = *entries_[victim];
+                    victim_fd = v.fd;
+                    v.fd = -1;
+                    if (v.in_lru) { lru_.erase(v.lru_it); v.in_lru = false; }
+                    e.opening = true;
+                    open_new = true;
+                    evictions_.fetch_add(1, std::memory_order_relaxed);
+                }
+                misses_.fetch_add(1, std::memory_order_relaxed);
+                break;
             }
+        }
+        if (open_new) {
+            if (victim_fd >= 0) ::close(victim_fd);
+            const int opened = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+            if (opened < 0) {
+                const int err = errno;
+                bool cap_wake = false;
+                {
+                    std::lock_guard<std::mutex> lock(mu_);
+                    entry->opening = false;
+                    --open_count_;
+                    cap_wake = cap_waiters_ > 0;
+                }
+                entry->open_cv.notify_all();
+                if (cap_wake) cap_cv_.notify_one();
+                fail("fd cache open " + path + ": " + std::strerror(err));
+            }
+            opens_.fetch_add(1, std::memory_order_relaxed);
+            {
+                std::lock_guard<std::mutex> lock(mu_);
+                entry->fd = opened;
+                entry->opening = false;
+                entry->users = 1;
+                entry->in_lru = true;
+                lru_.push_back(id);
+                entry->lru_it = std::prev(lru_.end());
+                const size_t now = open_count_;
+                size_t old = peak_open_.load(std::memory_order_relaxed);
+                while (now > old &&
+                       !peak_open_.compare_exchange_weak(old, now, std::memory_order_relaxed)) {}
+                fd = opened;
+            }
+            entry->open_cv.notify_all();
         }
         try {
             pread_all(fd, data, n, off, what);
         } catch (...) {
-            release(path);
+            release(id);
             throw;
         }
-        release(path);
+        release(id);
+    }
+    void pread(const std::string& path, void* data, size_t n, uint64_t off,
+               const char* what) {
+        pread(register_path(path), path, data, n, off, what);
     }
     size_t max_open() const { return max_open_; }
-    size_t peak_open() const { return peak_open_.load(); }
+    size_t peak_open() const { return peak_open_.load(std::memory_order_relaxed); }
     size_t open_count() const {
         std::lock_guard<std::mutex> lock(mu_);
-        return entries_.size();
+        return open_count_;
     }
+    size_t opens() const { return opens_.load(std::memory_order_relaxed); }
+    size_t evictions() const { return evictions_.load(std::memory_order_relaxed); }
+    size_t hits() const { return hits_.load(std::memory_order_relaxed); }
+    size_t misses() const { return misses_.load(std::memory_order_relaxed); }
 private:
-    struct Entry { int fd = -1; uint32_t users = 0; uint64_t stamp = 0; };
-    void release(const std::string& path) {
-        std::lock_guard<std::mutex> lock(mu_);
-        auto it = entries_.find(path);
-        if (it != entries_.end() && it->second.users) --it->second.users;
-        cv_.notify_all();
+    struct Entry {
+        int fd = -1;
+        uint32_t users = 0;
+        bool opening = false;
+        bool in_lru = false;
+        std::list<Id>::iterator lru_it{};
+        std::condition_variable open_cv;
+    };
+    void release(Id id) {
+        bool wake = false;
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            Entry& e = *entries_[id];
+            if (e.users) --e.users;
+            wake = (e.users == 0 && cap_waiters_ > 0);
+        }
+        if (wake) cap_cv_.notify_one();
     }
     size_t max_open_;
     mutable std::mutex mu_;
-    std::condition_variable cv_;
-    std::unordered_map<std::string, Entry> entries_;
-    uint64_t stamp_ = 0;
+    std::condition_variable cap_cv_;
+    size_t open_count_ = 0;
+    uint32_t cap_waiters_ = 0;
+    std::vector<std::unique_ptr<Entry>> entries_;
+    std::unordered_map<std::string, Id> path_ids_;
+    std::list<Id> lru_;
     std::atomic<size_t> peak_open_{0};
+    std::atomic<size_t> opens_{0}, evictions_{0}, hits_{0}, misses_{0};
 };
 
 struct ReaderConfig {
@@ -755,6 +843,7 @@ public:
         if (::fstat(fd_, &st) != 0) fail("stat " + path_ + ": " + std::strerror(errno));
         if (st.st_size < 0) fail("negative size " + path_);
         file_size_ = uint64_t(st.st_size);
+        if (fd_cache_) fd_id_ = fd_cache_->register_path(path_);
         read_header();
         read_index();
         if (fd_cache_) {
@@ -768,7 +857,7 @@ public:
     void read_at(void* data, size_t n, uint64_t off, const char* what) const {
         if (fd_ >= 0) { pread_all(fd_, data, n, off, what); return; }
         if (!fd_cache_) fail("reader has no descriptor or fd cache (" + path_ + ")");
-        fd_cache_->pread(path_, data, n, off, what);
+        fd_cache_->pread(fd_id_, path_, data, n, off, what);
     }
     Reader(const Reader&) = delete;
     Reader& operator=(const Reader&) = delete;
@@ -1109,6 +1198,7 @@ private:
     std::string path_;
     ReaderConfig cfg_;
     FdCache* fd_cache_ = nullptr;
+    FdCache::Id fd_id_ = 0;
     int fd_ = -1;
     uint64_t file_size_ = 0;
     Metadata meta_;
@@ -1126,7 +1216,7 @@ struct CursorConfig {
 // Split `budget_bytes` (an assembly-wide merge read-buffer allowance) across
 // the concurrently active range workers, the active cursor slices in one
 // worker and the two streams of each cursor.  Returns the block size each
-// cursor stream may hold; total cursor buffers stay below a quarter of the
+// cursor stream may hold; total cursor buffers stay within half of the
 // allowance (apart from the one-byte floor on an extremely small budget).
 inline size_t cursor_block_bytes(uint64_t budget_bytes, uint64_t concurrent_jobs,
                                  size_t active_cursors) {
@@ -1135,7 +1225,7 @@ inline size_t cursor_block_bytes(uint64_t budget_bytes, uint64_t concurrent_jobs
     if (!budget_bytes) return kDefault;
     if (!concurrent_jobs) concurrent_jobs = 1;
     if (!active_cursors) active_cursors = 1;
-    const uint64_t per_job = budget_bytes / concurrent_jobs / 4;
+    const uint64_t per_job = budget_bytes / concurrent_jobs / 2;
     const uint64_t per_stream = per_job / (uint64_t(active_cursors) * 2);
     if (per_stream < 1) return 1;
     if (per_stream > kMax) return kMax;
@@ -1471,49 +1561,33 @@ inline MergeTreeShape merge_tree_shape(size_t leaves, size_t fanin) {
 
 class MergeTreeCursor {
 public:
-    explicit MergeTreeCursor(std::unique_ptr<WindowCursor> leaf)
-        : leaf_(std::move(leaf)) {}
-    explicit MergeTreeCursor(std::vector<std::unique_ptr<MergeTreeCursor>> children)
-        : children_(std::move(children)) {
-        if (children_.empty()) { done_ = true; return; }
-        heap_.reserve(children_.size());
+    explicit MergeTreeCursor(std::unique_ptr<WindowCursor> leaf) {
+        if (leaf) leaves_.push_back(std::move(*leaf));
     }
     MergeTreeCursor(const MergeTreeCursor&) = delete;
     MergeTreeCursor& operator=(const MergeTreeCursor&) = delete;
     bool next(uint64_t& out) {
-        if (leaf_) return leaf_->next(out);
-        if (done_) return false;
-        if (!primed_) {
-            primed_ = true;
-            for (size_t i = 0; i < children_.size(); ++i) {
-                uint64_t v = 0;
-                if (children_[i]->next(v)) heap_.push_back({v, uint32_t(i)});
-            }
-            for (size_t i = heap_.size() / 2; i-- > 0;) sift_down(heap_, i);
+        if (levels_.empty()) {
+            if (leaves_.empty()) return false;
+            return leaves_[0].next(out);
         }
-        while (!heap_.empty()) {
-            const Item top = heap_[0];
-            uint64_t next_value = 0;
-            if (children_[top.cursor]->next(next_value)) {
-                heap_[0].value = next_value;
-                sift_down(heap_, 0);
-            } else {
-                heap_[0] = heap_.back();
-                heap_.pop_back();
-                if (!heap_.empty()) sift_down(heap_, 0);
-            }
-            if (!have_last_ || top.value != last_) {
-                last_ = top.value;
-                have_last_ = true;
-                out = top.value;
-                return true;
-            }
-        }
-        done_ = true;
-        return false;
+        if (levels_.size() == 1) return bottom_next(levels_[0][0], out);
+        if (levels_.size() == 2) return root2_next(out);
+        return node_next(levels_.size() - 1, 0, out);
     }
 private:
-    struct Item { uint64_t value; uint32_t cursor; };
+    friend std::unique_ptr<MergeTreeCursor> build_merge_tree(
+        std::vector<std::unique_ptr<WindowCursor>>, size_t, MergeTreeShape*);
+    struct Item { uint64_t value; uint32_t child; };
+    struct Node {
+        std::vector<Item> heap;
+        uint32_t base = 0, children = 0;
+        bool child_is_leaf = false;
+        bool primed = false, have_last = false, done = false;
+        uint64_t last = 0;
+    };
+    explicit MergeTreeCursor(std::vector<WindowCursor> leaves)
+        : leaves_(std::move(leaves)) {}
     static void sift_down(std::vector<Item>& h, size_t i) {
         const size_t n = h.size();
         for (;;) {
@@ -1526,11 +1600,148 @@ private:
             i = b;
         }
     }
-    std::unique_ptr<WindowCursor> leaf_;
-    std::vector<std::unique_ptr<MergeTreeCursor>> children_;
-    std::vector<Item> heap_;
-    bool primed_ = false, have_last_ = false, done_ = false;
-    uint64_t last_ = 0;
+    // Replace the heap root with a larger value from the same child, moving
+    // the displaced item down once without pairwise swaps.
+    static void replace_top(std::vector<Item>& h, uint64_t value) {
+        const size_t n = h.size();
+        Item v{value, h[0].child};
+        size_t i = 0;
+        for (;;) {
+            size_t l = 2 * i + 1;
+            if (l >= n) break;
+            size_t b = l, r = l + 1;
+            if (r < n && h[r].value < h[l].value) b = r;
+            if (h[b].value >= v.value) break;
+            h[i] = h[b];
+            i = b;
+        }
+        h[i] = v;
+    }
+    static void pop_top(std::vector<Item>& h) {
+        if (h.size() <= 1) { h.pop_back(); return; }
+        Item v = h.back();
+        h.pop_back();
+        const size_t n = h.size();
+        size_t i = 0;
+        for (;;) {
+            size_t l = 2 * i + 1;
+            if (l >= n) break;
+            size_t b = l, r = l + 1;
+            if (r < n && h[r].value < h[l].value) b = r;
+            if (h[b].value >= v.value) break;
+            h[i] = h[b];
+            i = b;
+        }
+        h[i] = v;
+    }
+    bool bottom_next(Node& n, uint64_t& out) {
+        if (n.done) return false;
+        if (!n.primed) {
+            n.primed = true;
+            for (uint32_t c = 0; c < n.children; ++c) {
+                uint64_t v = 0;
+                const uint32_t child = n.base + c;
+                if (leaves_[child].next(v)) n.heap.push_back({v, child});
+            }
+            for (size_t i = n.heap.size() / 2; i-- > 0;) sift_down(n.heap, i);
+        }
+        while (!n.heap.empty()) {
+            const Item top = n.heap[0];
+            uint64_t next_value = 0;
+            if (leaves_[top.child].next(next_value)) replace_top(n.heap, next_value);
+            else pop_top(n.heap);
+            if (!n.have_last || top.value != n.last) {
+                n.last = top.value;
+                n.have_last = true;
+                out = top.value;
+                return true;
+            }
+        }
+        n.done = true;
+        return false;
+    }
+    bool root2_next(uint64_t& out) {
+        Node& root = levels_[1][0];
+        if (root.done) return false;
+        if (!root.primed) {
+            root.primed = true;
+            for (uint32_t c = 0; c < root.children; ++c) {
+                const uint32_t child = root.base + c;
+                uint64_t v = 0;
+                if (bottom_next(levels_[0][child], v)) root.heap.push_back({v, child});
+            }
+            for (size_t i = root.heap.size() / 2; i-- > 0;) sift_down(root.heap, i);
+        }
+        while (!root.heap.empty()) {
+            const Item top = root.heap[0];
+            uint64_t next_value = 0;
+            if (bottom_next(levels_[0][top.child], next_value))
+                replace_top(root.heap, next_value);
+            else
+                pop_top(root.heap);
+            if (!root.have_last || top.value != root.last) {
+                root.last = top.value;
+                root.have_last = true;
+                out = top.value;
+                return true;
+            }
+        }
+        root.done = true;
+        return false;
+    }
+    bool child_next(size_t level, const Node& n, uint32_t child, uint64_t& out) {
+        if (n.child_is_leaf) return leaves_[child].next(out);
+        return node_next(level - 1, child, out);
+    }
+    bool node_next(size_t level, size_t node, uint64_t& out) {
+        Node& n = levels_[level][node];
+        if (n.done) return false;
+        if (!n.primed) {
+            n.primed = true;
+            for (uint32_t c = 0; c < n.children; ++c) {
+                uint64_t v = 0;
+                const uint32_t child = n.base + c;
+                if (child_next(level, n, child, v)) n.heap.push_back({v, child});
+            }
+            for (size_t i = n.heap.size() / 2; i-- > 0;) sift_down(n.heap, i);
+        }
+        while (!n.heap.empty()) {
+            const Item top = n.heap[0];
+            uint64_t next_value = 0;
+            if (child_next(level, n, top.child, next_value)) replace_top(n.heap, next_value);
+            else pop_top(n.heap);
+            if (!n.have_last || top.value != n.last) {
+                n.last = top.value;
+                n.have_last = true;
+                out = top.value;
+                return true;
+            }
+        }
+        n.done = true;
+        return false;
+    }
+    void build_levels(size_t fanin) {
+        size_t below = leaves_.size();
+        bool child_is_leaf = true;
+        while (below > 1) {
+            const size_t count = (below + fanin - 1) / fanin;
+            std::vector<Node> level;
+            level.reserve(count);
+            for (size_t i = 0; i < count; ++i) {
+                Node n;
+                n.child_is_leaf = child_is_leaf;
+                n.base = uint32_t(i * fanin);
+                n.children = uint32_t(std::min(fanin, below - i * fanin));
+                n.heap.reserve(n.children);
+                level.push_back(std::move(n));
+            }
+            levels_.push_back(std::move(level));
+            below = count;
+            child_is_leaf = false;
+        }
+    }
+    std::vector<WindowCursor> leaves_;
+    std::vector<std::vector<Node>> levels_;
 };
 
 inline std::unique_ptr<MergeTreeCursor> build_merge_tree(
@@ -1539,23 +1750,13 @@ inline std::unique_ptr<MergeTreeCursor> build_merge_tree(
     if (fanin < 2) fail("merge tree fanin must be at least 2");
     if (leaves.empty()) return nullptr;
     if (shape) *shape = merge_tree_shape(leaves.size(), fanin);
-    std::vector<std::unique_ptr<MergeTreeCursor>> level;
-    level.reserve(leaves.size());
-    for (auto& leaf : leaves) level.push_back(std::make_unique<MergeTreeCursor>(std::move(leaf)));
-    while (level.size() > 1) {
-        std::vector<std::unique_ptr<MergeTreeCursor>> next;
-        next.reserve((level.size() + fanin - 1) / fanin);
-        for (size_t i = 0; i < level.size(); i += fanin) {
-            const size_t take = std::min(fanin, level.size() - i);
-            if (take == 1) { next.push_back(std::move(level[i])); continue; }
-            std::vector<std::unique_ptr<MergeTreeCursor>> kids;
-            kids.reserve(take);
-            for (size_t j = 0; j < take; ++j) kids.push_back(std::move(level[i + j]));
-            next.push_back(std::make_unique<MergeTreeCursor>(std::move(kids)));
-        }
-        level.swap(next);
-    }
-    return std::move(level[0]);
+    std::vector<WindowCursor> flat;
+    flat.reserve(leaves.size());
+    for (auto& leaf : leaves) flat.push_back(std::move(*leaf));
+    auto root = std::unique_ptr<MergeTreeCursor>(
+        new MergeTreeCursor(std::move(flat)));
+    root->build_levels(fanin);
+    return root;
 }
 
 // Result of appending/merging extra raw witnesses into a sealed chunk file.

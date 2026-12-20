@@ -1,0 +1,1 @@
+SYNTH512_RUN fragments=512 windows=64 threads=64 passes=2 distinct=94502912 block_bytes=31 wall=173.236852

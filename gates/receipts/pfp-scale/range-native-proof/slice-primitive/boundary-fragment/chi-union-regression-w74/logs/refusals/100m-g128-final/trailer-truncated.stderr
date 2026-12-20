@@ -1,0 +1,4 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/range-plan.txt sha256=6a3ab52cc32210423a95878276c0dc7ba79c85c86b4ade822897bfa630e1c0b0
+RANGE_FRAG_ADOPT wires count=128
+RANGE_FRAG_ADOPT groups count=128 (validated)
+xsa: error: range-fragment internal: range-fragment resume refused: trailer /mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/trailer truncated/size changed (journal 6717488, disk 3358744)

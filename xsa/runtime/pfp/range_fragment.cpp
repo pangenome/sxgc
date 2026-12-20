@@ -2510,16 +2510,21 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
             max_tree_depth = std::max<u64>(max_tree_depth, shape.depth);
         }
         const size_t fd_peak = fd_cache ? fd_cache->peak_open() : 0;
+        const size_t fd_opens = fd_cache ? fd_cache->opens() : 0;
+        const size_t fd_evictions = fd_cache ? fd_cache->evictions() : 0;
+        const size_t fd_hits = fd_cache ? fd_cache->hits() : 0;
         std::fprintf(stderr,
             "XSA_CHI_CHUNK_MERGE fragments=%zu chunks=%llu ranges=%zu windows=%llu "
             "max_active=%llu max_block_bytes=%llu cursor_buffer_credit_bytes=%llu "
             "budget_bytes=%llu reader_files=%zu reader_fds=%zu fd_cache_max=%zu "
+            "fd_cache_opens=%zu fd_cache_evictions=%zu fd_cache_hits=%zu "
             "fanin_limit=%zu max_tree_fanin=%llu max_tree_depth=%llu\n",
             nfrag, (unsigned long long)chi_chunk_count, range_count,
             (unsigned long long)windows, (unsigned long long)max_active,
             (unsigned long long)max_block, (unsigned long long)credit_bytes,
             (unsigned long long)merge_budget, nfrag, fd_peak,
-            chi_chunks::DEFAULT_READER_FDS, chi_chunks::DEFAULT_MERGE_FANIN,
+            chi_chunks::DEFAULT_READER_FDS, fd_opens, fd_evictions, fd_hits,
+            chi_chunks::DEFAULT_MERGE_FANIN,
             (unsigned long long)max_tree_fanin, (unsigned long long)max_tree_depth);
     }
 #endif

@@ -1,0 +1,3 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/range-plan.txt sha256=6a3ab52cc32210423a95878276c0dc7ba79c85c86b4ade822897bfa630e1c0b0
+RANGE_FRAG_ADOPT wires count=128
+xsa: error: range-fragment internal: range-fragment resume refused: group 127 fragment /mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/fragments/frag.127 SHA-256 changed (journal 8b618e6d929ba2c40e732c745c6b7316584bb1d1815f1a123276d6f1b070f412, disk 8a9cac4654229f8b6a5766f27514ab73f7e707c27f0a63f97fe18f83fc4184e0)

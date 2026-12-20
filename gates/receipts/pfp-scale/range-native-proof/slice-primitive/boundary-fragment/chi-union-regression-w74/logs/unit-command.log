@@ -1,0 +1,2 @@
+CHI_CHUNKS_SELFTEST_PASS roundtrips=770 determinism=136 queries=2400 refusals=24 pool_fd_bound=3 zero_witness=1 union=1 cursor_windows=38025 cursor_merges=7060 append_merges=6 append_determinism=4 fanin_merges=3 fd_cache_peak=64 merge_tree_depth=4 synthetic512_windows=64
+CHI_CHUNKS_UNIT_PASS refusals=24 binary=/tmp/w74-prof/tests/unit-work/build/chi_witness_chunks_test
