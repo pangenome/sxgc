@@ -1,0 +1,54 @@
+{
+  "created_utc": "2026-12-20T22:03:27.000032+00:00",
+  "decision": "ACCEPT W104 A3 global gate scoped product XSTK2 v2 + A3 mechanical evidence only; APPROVE merge of 78fb570a into main; effective guard resolution condition i accepted (operator narrow baseline exception, raw370 preserved, effective forbidden0); scope limits binding.",
+  "guard_resolution": {
+    "approval": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+    "approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+    "effective_forbidden": 0,
+    "effective_rerun": "gates/receipts/architecture-b/token-space-index/w104_guard_effective_rerun.json",
+    "effective_rerun_sha256": "5e754e7a00f97f73ac8c2c650771e631680b1794c53c6c4f24db70c6c1ee92df",
+    "exact_baseline_matches": 370,
+    "new_w104_module_class_iii": 0,
+    "not_a_blanket_waiver": true,
+    "raw_forbidden": 370,
+    "raw_rerun": "gates/receipts/architecture-b/token-space-index/w104_guard_report_raw_rerun.json",
+    "raw_rerun_sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9",
+    "unmatched": 0
+  },
+  "merge_commit": "e7039141",
+  "merged_main_receipt": "gates/receipts/architecture-b/token-space-index/merged-main-w104/",
+  "merged_main_receipt_commit": "7902e617",
+  "merged_main_receipt_sha256": {
+    "README.md": "e6912c35551635005da1e4ff363e4ab1aa51aacb80c22ac4e38e388c8fa3f927",
+    "checks.json": "ea05da8d100eb2a9c9ae1c76e08c94ee11e2c9ae5452b5c3238c95bf7d5ac59e",
+    "identity.json": "6eab2242f6b7f0fbe4eaacdbe3c06d6bc4e9b1d4b7b9110b87f8ad262f5f3aa4",
+    "logs/MANIFEST.sha256": "66579bdf6abf8ba21c67870d28172a936326beb771cbef5a1a799297bc4d5003",
+    "metrics.json": "2b2ba1c11dacbdb89ae3b11375e227a8d935a5e8edad3ee17862a84bffc634ff"
+  },
+  "merged_main_reruns": {
+    "binary_sha256": "2712be8d13729f50971def0932db582f8c3dc02347a331e098b450e7ee76a650",
+    "byte_pins": {
+      "100MB": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "1GB": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    },
+    "cargo_test": {
+      "failed_preexisting": 5,
+      "ignored": 2,
+      "new_failures": 0,
+      "passed": 145
+    },
+    "effective_forbidden": 0,
+    "guard_raw_sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9"
+  },
+  "schema": "sxgc-token-space-index-emender-review-w104-v1",
+  "scope_limits": [
+    "A3 only; no product default/flag beyond reviewed W104 implementation",
+    "no A10/10GB/100GB/Pile/serving/scale authorization or claim",
+    "locate cost/no serving claim acknowledged",
+    "raw byte-path guard-cleanup remains separate future lane for literal raw forbidden=0",
+    "no G4 or expanded claim",
+    "historical W95/W100/W101/W103 receipts unchanged"
+  ],
+  "status": "w104_a3_global_gate_accepted_scoped; merge_approved; merged_main_verified",
+  "w104_branch_commit": "78fb570a"
+}

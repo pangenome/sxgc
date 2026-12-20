@@ -1164,3 +1164,10 @@ format/guard/deprecation) are the active correction lanes.
   `gates/receipts/architecture-b/token-space-index/emender_review_w102.json`.
   No product default/flag change until A3 gate accepted; no A10/10GB/100GB/
   Pile/serving/scale; historical W95/W100/W101/W103 receipts unchanged.
+
+- **W104 merged/accepted (scoped A3)**: Emender ACCEPT W104 A3 global gate and
+  APPROVE merge; merge commit e7039141; merged-main rerun receipt 7902e617
+  (145 passed/5 baseline failures, 100MB/1GB byte pins exact, guard raw
+  d7b7bcac... effective0 under operator narrow baseline exception). Scope: A3
+  only; no A10/10GB/100GB/Pile/serving/scale; raw byte-path guard cleanup
+  separate future lane.

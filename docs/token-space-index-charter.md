@@ -298,3 +298,18 @@ separate authorization. No product/A10/10 GB/100 GB/Pile/serving/scale claim.
   guard forbidden=0, honest cost; address W102 expansion 24.88 s/355 MB
   prototype cost (not production speed); A10/10 GB/100 GB remain unauthorized;
   historical W95/W100/W101/W103 receipts unchanged; new product/gate receipts.
+
+## 11. W104 merged / accepted (Emender, scoped A3)
+
+- Emender W104 review: ACCEPT scoped product XSTK2 v2 + A3 mechanical evidence
+  only; APPROVE merge of W104 branch `78fb570a` into main; guard effective
+  resolution condition (i) accepted via operator-approved narrow baseline
+  exception (raw forbidden=370 preserved, 370/370 exact W101 baseline matches,
+  unmatched/new=0, new XSTK2 modules class-iii=0, effective_forbidden=0; no
+  blanket waiver). Merged as `e7039141`; merged-main rerun receipt
+  `gates/receipts/architecture-b/token-space-index/merged-main-w104/`
+  (145 tests pass + same 5 baseline failures, 100MB/1GB byte pins exact, guard
+  raw d7b7bcac... effective0).
+- Scope limits binding: A3 only; no A10/10GB/100GB/Pile/serving/scale; locate
+  cost/no serving claim; raw byte-path guard cleanup separate future lane; no
+  G4/expanded claim; historical W95/W100/W101/W103 receipts unchanged.
