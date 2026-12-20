@@ -1,0 +1,6 @@
+$ /usr/bin/python3 /home/erikg/worktrees/sxgc/pi-worktree-13d106e5-f604-43ae-9ab8-1834cf713e0d-s0-0/xsa/tests/tier1_sidecar.py /home/erikg/worktrees/sxgc/pi-worktree-13d106e5-f604-43ae-9ab8-1834cf713e0d-s0-0/xsa/target/release/xsa
+rc=0
+--- stderr ---
+
+--- stdout ---
+tier1_sidecar: A3 serve/one-shot parity, no-flag identity, A3/A10 fail-closed refusals passed

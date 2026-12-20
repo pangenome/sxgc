@@ -1,0 +1,9 @@
+$ token-build --input-mode tier1-sidecar --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json -o /tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b_j4.xstk -T /tmp/xstk-w78a-gate-0f0wc44f/scratch_b4 -j 4
+--- stderr ---
+TOKEN_BUILD_OPEN source=tier1_sidecar_local manifest=/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json container=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 policy=xsep_v1_flags1_last_partial_tail tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 docs=2209 tokens=833594 tier1_open_ms=31.6
+TOKEN_BUILD_PLAN shards=1 docs=2209 tokens=833594 n_symbols_total=835804 plan_sha256=49a6f1f6781a8679dd5c9ef34c88014198a897619800e9c84dda8718bac74799 virtual_bases=0:0
+TOKEN_BUILD_SHARD shard=0 source=built doc_count=2209 token_count=833594 n_symbols=835804 seq_ms=8.81 sa_bwt_ms=141.37 core_ms=74.27 c_bytes=802279 wavelet_bytes=1887311 sa_bytes=104519
+TOKEN_BUILD_STATS out=/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b_j4.xstk out_bytes=2834128 out_sha256=7461284b7413ab51b64a067a137df3017c944f2c0764bbf7240e6293665cc30b wall_s=0.338 peak_rss_kb=48348 rss_start_kb=5864 rss_end_kb=22832 threads=4 shards=1 docs=2209 tokens=833594 n_symbols_total=835804 plan_sha256=49a6f1f6781a8679dd5c9ef34c88014198a897619800e9c84dda8718bac74799 scratch_peak_bytes=2829587 pack_ms=11.21 index_validation_ms=20.03 loadavg=162.00,182.56,227.40 tier1_open_ms=31.6 input_mode=tier1_sidecar_local policy=xsep_v1_flags1_last_partial_tail
+
+--- stdout ---
+xsa token-build: wrote /tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b_j4.xstk (2834128 B, 1 shard(s), 2209 docs, 833594 tokens, 835804 symbols)

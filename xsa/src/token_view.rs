@@ -16,6 +16,8 @@
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
+use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path};
+use crate::token_index::TokenIndex;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -35,7 +37,7 @@ const MAX_PATTERN_TOKENS: usize = 65_536;
 /// intervals use the parallel locate kernel with identical row-order results.
 const PARALLEL_LOCATE_MIN: u64 = 4096;
 
-const USAGE: &str = "xsa token-view --container C --tokenizer-sidecar MANIFEST --patterns FILE \
+const USAGE: &str = "xsa token-view (--container C | --token-index OUT.xstk) --tokenizer-sidecar MANIFEST --patterns FILE \
 [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] \
 [--limit N] [-k N] [--exact-budget N] [--repeat N] [-j N] [--docs-map DIR] [--corpus FILE]";
 
@@ -192,7 +194,8 @@ impl TokenizerVocab {
 // ---------------------------------------------------------------------- args
 
 struct Args {
-    container: String,
+    container: Option<String>,
+    token_index: Option<String>,
     manifest: String,
     patterns: String,
     patterns_format: String,
@@ -215,6 +218,7 @@ fn next_arg(args: &[String], i: &mut usize, what: &str) -> Result<String> {
 
 fn parse_args(args: &[String]) -> Result<Option<Args>> {
     let mut container = None;
+    let mut token_index = None;
     let mut manifest = None;
     let mut patterns = None;
     let mut patterns_format = "lines".to_string();
@@ -232,6 +236,9 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         match flag {
             "--container" => {
                 container = Some(next_arg(args, &mut i, "--container")?);
+            }
+            "--token-index" => {
+                token_index = Some(next_arg(args, &mut i, "--token-index")?);
             }
             "--tokenizer-sidecar" | "--tier1-manifest" => {
                 manifest = Some(next_arg(args, &mut i, flag)?);
@@ -302,11 +309,17 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         }
         i += 1;
     }
-    let container = container.context("--container is required")?;
+    if container.is_some() && token_index.is_some() {
+        bail!("TOKEN_VIEW_SOURCE_CONFLICT: exactly one source selector is required (--container or --token-index), got both");
+    }
+    if container.is_none() && token_index.is_none() {
+        bail!("TOKEN_VIEW_SOURCE_REQUIRED: exactly one source selector is required (--container or --token-index), got neither");
+    }
     let manifest = manifest.context("--tokenizer-sidecar is required")?;
     let patterns = patterns.context("--patterns is required")?;
     Ok(Some(Args {
         container,
+        token_index,
         manifest,
         patterns,
         patterns_format,
@@ -411,7 +424,7 @@ fn validate_pattern(pattern: &[u32], vocab_size: u64) -> Result<()> {
 
 // ---------------------------------------------------------------- query engine
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Occurrence {
     pos: u64,
     end: u64,
@@ -420,6 +433,16 @@ struct Occurrence {
     token_index_local: u64,
     next_symbol: u32,
     end_is_doc_end: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+struct IndexQueryInfo {
+    shards_queried: u64,
+    per_shard: String,
+    distinct_symbols: usize,
+    wavelet_rank_steps: u64,
+    token_lf_steps: u64,
+    max_token_lf_steps: u64,
 }
 
 struct TokenStats {
@@ -444,6 +467,7 @@ struct TokenStats {
     occurrences: Vec<Occurrence>,
     truncated: bool,
     query_us: u64,
+    index_info: Option<IndexQueryInfo>,
 }
 
 fn status_for(raw_support: u64, distinct: usize) -> &'static str {
@@ -714,6 +738,7 @@ fn query_token_pattern(
         occurrences,
         truncated,
         query_us,
+        index_info: None,
     })
 }
 
@@ -867,6 +892,367 @@ fn open_fd_count() -> u64 {
 
 // ------------------------------------------------------------------- command
 
+// ------------------------------------------------------- token-index source
+
+fn query_token_pattern_index(
+    index: &TokenIndex,
+    tier1: &Tier1,
+    pattern: &[u32],
+    op: &str,
+    exact_budget: u64,
+    collect_limit: Option<u64>,
+) -> Result<TokenStats> {
+    let t_query = Instant::now();
+    let depth = pattern.len() as u64;
+    let iq = index.search(pattern)?;
+    if op == "query" && exact_budget > 0 && iq.raw_support > exact_budget {
+        bail!(
+            "token-view: EXACT_BUDGET_EXCEEDED support={} exact_budget={exact_budget} \
+             (raise --exact-budget; exact token-index query never silently samples)",
+            iq.raw_support
+        );
+    }
+    let mut occurrences: Vec<Occurrence> = Vec::new();
+    let mut rows_located = 0u64;
+    let mut truncated = false;
+    let mut sidecar_rank_calls = 0u64;
+    let mut sidecar_token_reads = 0u64;
+    let mut token_lf_steps = 0u64;
+    let mut max_token_lf_steps = 0u64;
+    let mut wavelet_rank_steps = iq.wavelet_rank_steps;
+    if op == "query" {
+        let lim = collect_limit.unwrap_or(u64::MAX);
+        let loc = index.locate_occurrences(pattern, &iq, lim)?;
+        rows_located = loc.rows_located;
+        truncated = loc.rows_located < iq.raw_support;
+        token_lf_steps = loc.token_lf_steps;
+        max_token_lf_steps = loc.max_token_lf_steps;
+        wavelet_rank_steps += loc.wavelet_rank_steps;
+        for occ in &loc.occurrences {
+            let info = tier1.doc_info(occ.doc_id)?;
+            ensure!(
+                occ.token_index_local < u64::from(info.token_count)
+                    && occ.token_index_local + depth <= u64::from(info.token_count),
+                "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence local offset out of document"
+            );
+            let g = occ.token_global_index;
+            ensure!(
+                g >= info.token_first && g - info.token_first == occ.token_index_local,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: token_global_index disagrees with Tier-1 doc table"
+            );
+            let pos = tier1.select1(g)?;
+            sidecar_rank_calls += 1;
+            ensure!(
+                tier1.bit_at(pos)?,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: select1({g})={pos} is not a boundary bit"
+            );
+            let rank = tier1.rank1(pos)?;
+            sidecar_rank_calls += 1;
+            ensure!(
+                rank == g,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: rank1(select1({g})={pos})={rank}"
+            );
+            ensure!(
+                pos >= info.content_start && pos < info.content_end,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: byte start {pos} outside doc content [{},{})",
+                info.content_start,
+                info.content_end
+            );
+            let end = if occ.end_is_doc_end {
+                info.content_end
+            } else {
+                let e = tier1.select1(g + depth)?;
+                sidecar_rank_calls += 1;
+                e
+            };
+            ensure!(
+                pos < end && end <= info.content_end,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: byte span [{pos},{end}) outside doc content_end {}",
+                info.content_end
+            );
+            let ids = tier1.token_ids_at_global(g, pattern.len())?;
+            sidecar_token_reads += pattern.len() as u64;
+            ensure!(
+                ids.as_slice() == pattern,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: Tier-1 token ids at global {g} disagree with pattern"
+            );
+            ensure!(
+                occ.next_symbol != TERM_TOKEN,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: TERM next symbol in occurrence"
+            );
+            ensure!(
+                (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with end_is_doc_end"
+            );
+            occurrences.push(Occurrence {
+                pos,
+                end,
+                doc_id: occ.doc_id,
+                token_global_index: g,
+                token_index_local: occ.token_index_local,
+                next_symbol: occ.next_symbol,
+                end_is_doc_end: occ.end_is_doc_end,
+            });
+        }
+    }
+    let per_shard = iq
+        .per_shard
+        .iter()
+        .map(|h| format!("{}:{}-{}/{}", h.shard_id, h.lo, h.hi, h.support))
+        .collect::<Vec<_>>()
+        .join(",");
+    let index_info = IndexQueryInfo {
+        shards_queried: iq.per_shard.len() as u64,
+        per_shard,
+        distinct_symbols: iq.distinct_symbols,
+        wavelet_rank_steps,
+        token_lf_steps,
+        max_token_lf_steps,
+    };
+    let query_us = t_query.elapsed().as_micros() as u64;
+    Ok(TokenStats {
+        status: iq.status,
+        raw_support: iq.raw_support,
+        content_support: iq.content_support,
+        sep_count: iq.sep_count,
+        histogram: iq.histogram,
+        vocab_size: tier1.vocab_size(),
+        byte_interval_width: 0,
+        byte_spelling_len: 0,
+        rows_located,
+        lf_steps: 0,
+        max_lf_steps: 0,
+        rejected_start: 0,
+        rejected_end: 0,
+        rejected_token_mismatch: 0,
+        rejected_cross_doc: 0,
+        rejected_out_of_range: 0,
+        sidecar_rank_calls,
+        sidecar_token_reads,
+        occurrences,
+        truncated,
+        query_us,
+        index_info: Some(index_info),
+    })
+}
+
+fn command_token_index(
+    a: &Args,
+    token_index_path: &str,
+    patterns: &[Vec<u32>],
+    rss_start_kb: u64,
+) -> Result<()> {
+    let t0 = Instant::now();
+    ensure_local_path(&a.manifest, "--tokenizer-sidecar")?;
+    ensure_local_path(token_index_path, "--token-index")?;
+    if let Some(c) = &a.corpus {
+        ensure_local_path(c, "--corpus")?;
+    }
+    if let Some(d) = &a.docs_map {
+        ensure_local_path(d, "--docs-map")?;
+    }
+    let manifest_json = load_manifest_json(&a.manifest)?;
+    let container_from_manifest =
+        manifest_bound_path(&manifest_json, "/container/path", "container.path")?;
+    let container_path = match &a.container {
+        Some(c) => {
+            ensure_local_path(c, "--container")?;
+            let c_canon = std::fs::canonicalize(c).unwrap_or_else(|_| std::path::PathBuf::from(c));
+            let m_canon = std::fs::canonicalize(&container_from_manifest)
+                .unwrap_or_else(|_| std::path::PathBuf::from(&container_from_manifest));
+            ensure!(
+                c_canon == m_canon,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with Tier-1 manifest container {container_from_manifest}"
+            );
+            c.clone()
+        }
+        None => container_from_manifest,
+    };
+    let reader = Reader::open(&container_path).map_err(anyhow::Error::msg)?;
+    ensure!(
+        reader.members.iter().any(|m| m.id == M15),
+        "--tokenizer-sidecar requires embedded m15 document starts in the container"
+    );
+    let doc_starts = DocStarts::from_container(&reader);
+    let corpus_len = match &a.corpus {
+        Some(path) => Some(
+            std::fs::metadata(path)
+                .with_context(|| format!("token-view: stat --corpus {path}"))?
+                .len(),
+        ),
+        None => None,
+    };
+    let tier1 = Tier1::open(
+        &a.manifest,
+        &container_path,
+        &reader,
+        &doc_starts,
+        a.docs_map.as_deref().map(std::path::Path::new),
+        a.corpus.as_deref(),
+        corpus_len,
+    )?;
+    let validation_ms = t0.elapsed().as_secs_f64() * 1e3;
+    for (pid, pattern) in patterns.iter().enumerate() {
+        validate_pattern(pattern, tier1.vocab_size())
+            .with_context(|| format!("token-view: pattern_id {pid}"))?;
+    }
+    let t_idx = Instant::now();
+    let index = TokenIndex::open(token_index_path)?;
+    index.validate_identity(&tier1)?;
+    let index_validation_ms = t_idx.elapsed().as_secs_f64() * 1e3;
+    let startup_ms = t0.elapsed().as_secs_f64() * 1e3;
+    if a.threads > 1 {
+        let _ = rayon::ThreadPoolBuilder::new()
+            .num_threads(a.threads)
+            .build_global();
+    }
+    eprintln!(
+        "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk1 header_version={} \
+         header_bytes={} shards={} docs={} tokens={} tier1_manifest_sha256={} tokenizer_sha256={} \
+         vocab_size={} sidecar_validation_ms={validation_ms:.1} \
+         index_open_validation_ms={index_validation_ms:.1} startup_ms={startup_ms:.1}",
+        token_index_path,
+        index.header().header_version,
+        index.header().header_bytes,
+        index.shard_count(),
+        index.header().doc_count,
+        index.header().token_count,
+        tier1.manifest_sha256(),
+        tier1.tokenizer_sha256(),
+        tier1.vocab_size()
+    );
+    let collect_limit = if a.op == "query" { a.limit } else { None };
+    let mut results: Vec<Option<TokenStats>> = (0..patterns.len()).map(|_| None).collect();
+    let mut cold_us: Vec<u64> = vec![0; patterns.len()];
+    let mut warm_sum: Vec<u64> = vec![0; patterns.len()];
+    let mut warm_cnt: Vec<u64> = vec![0; patterns.len()];
+    for pass in 0..a.repeat {
+        for (pid, pattern) in patterns.iter().enumerate() {
+            let stats = query_token_pattern_index(
+                &index,
+                &tier1,
+                pattern,
+                &a.op,
+                a.exact_budget,
+                collect_limit,
+            )
+            .with_context(|| format!("token-view: pattern_id {pid}"))?;
+            if pass == 0 {
+                cold_us[pid] = stats.query_us;
+            } else {
+                warm_sum[pid] += stats.query_us;
+                warm_cnt[pid] += 1;
+                if let Some(first) = &results[pid] {
+                    ensure!(
+                        first.status == stats.status
+                            && first.raw_support == stats.raw_support
+                            && first.content_support == stats.content_support
+                            && first.sep_count == stats.sep_count
+                            && first.histogram == stats.histogram
+                            && (a.op != "query"
+                                || (first.occurrences == stats.occurrences
+                                    && first.rows_located == stats.rows_located
+                                    && first.truncated == stats.truncated)),
+                        "token-view: non-deterministic answer for pattern_id {pid} on repeat pass {pass}"
+                    );
+                }
+            }
+            results[pid] = Some(stats);
+        }
+    }
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    for (pid, stats) in results.iter().enumerate() {
+        let stats = stats.as_ref().expect("computed for every pattern");
+        let warm = if warm_cnt[pid] > 0 {
+            warm_sum[pid] / warm_cnt[pid]
+        } else {
+            cold_us[pid]
+        };
+        emit_record(
+            &mut out,
+            pid,
+            &patterns[pid],
+            &a.op,
+            stats,
+            cold_us[pid],
+            warm,
+            a.top_k,
+        )?;
+        if let Some(info) = &stats.index_info {
+            eprintln!(
+                "TOKEN_VIEW_INDEX_QUERY pattern_id={pid} op={} shards_queried={} per_shard={} \
+                 distinct_symbols={} wavelet_rank_steps={} token_lf_steps={} \
+                 max_token_lf_steps={} rows_located={} support={} sidecar_rank_calls={} \
+                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm}",
+                a.op,
+                info.shards_queried,
+                info.per_shard,
+                info.distinct_symbols,
+                info.wavelet_rank_steps,
+                info.token_lf_steps,
+                info.max_token_lf_steps,
+                stats.rows_located,
+                stats.raw_support,
+                stats.sidecar_rank_calls,
+                stats.sidecar_token_reads,
+                cold_us[pid],
+            );
+        }
+    }
+    out.flush()?;
+    let total_query_ms: f64 = cold_us.iter().map(|&u| u as f64 / 1000.0).sum();
+    let shards_queried_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter_map(|s| s.index_info.as_ref().map(|i| i.shards_queried))
+        .sum();
+    let rank_steps_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter_map(|s| s.index_info.as_ref().map(|i| i.wavelet_rank_steps))
+        .sum();
+    let token_lf_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter_map(|s| s.index_info.as_ref().map(|i| i.token_lf_steps))
+        .sum();
+    let hist_symbols_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter_map(|s| s.index_info.as_ref().map(|i| i.distinct_symbols as u64))
+        .sum();
+    let rows_located_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .map(|s| s.rows_located)
+        .sum();
+    let sidecar_rank_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .map(|s| s.sidecar_rank_calls)
+        .sum();
+    let sidecar_reads_sum: u64 = results
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .map(|s| s.sidecar_token_reads)
+        .sum();
+    eprintln!(
+        "TOKEN_VIEW_STATS source=token_index patterns={} repeat={} query_total_ms={total_query_ms:.2} \
+         shards_queried_sum={shards_queried_sum} wavelet_rank_steps_sum={rank_steps_sum} \
+         token_lf_steps_sum={token_lf_sum} histogram_symbols_sum={hist_symbols_sum} \
+         rows_located_sum={rows_located_sum} sidecar_rank_calls_sum={sidecar_rank_sum} \
+         sidecar_token_reads_sum={sidecar_reads_sum} index_open_validation_ms={index_validation_ms:.1} \
+         rss_start_kb={rss_start_kb} max_rss_kb={} rss_end_kb={} open_fds={}",
+        patterns.len(),
+        a.repeat,
+        proc_status_kb("VmHWM:"),
+        proc_status_kb("VmRSS:"),
+        open_fd_count()
+    );
+    Ok(())
+}
+
 pub(crate) fn command(args: &[String]) -> Result<()> {
     let t0 = Instant::now();
     let rss_start_kb = proc_status_kb("VmRSS:");
@@ -883,8 +1269,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         validate_pattern(pattern, CONTRACT_VOCAB_SIZE)
             .with_context(|| format!("token-view: pattern_id {pid}"))?;
     }
-
-    let reader = Reader::open(&a.container).map_err(anyhow::Error::msg)?;
+    if let Some(token_index_path) = a.token_index.clone() {
+        return command_token_index(&a, &token_index_path, &patterns, rss_start_kb);
+    }
+    let container = a.container.clone().expect("source selector validated");
+    let reader = Reader::open(&container).map_err(anyhow::Error::msg)?;
     ensure!(
         reader.members.iter().any(|m| m.id == M15),
         "--tokenizer-sidecar requires embedded m15 document starts in the container"
@@ -902,7 +1291,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     };
     let tier1 = Tier1::open(
         &a.manifest,
-        &a.container,
+        &container,
         &reader,
         &doc_starts,
         a.docs_map.as_deref().map(std::path::Path::new),
@@ -945,7 +1334,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
          runs={reader_r} members={} tier1_manifest_sha256={} tokenizer_sha256={} vocab_size={} \
          sidecar_validation_ms={validation_ms:.1} vocab_load_ms={vocab_load_ms:.1} \
          index_build_ms={index_build_ms:.1} startup_ms={startup_ms:.1}",
-        a.container,
+        container,
         members.join(","),
         tier1.manifest_sha256(),
         tier1.tokenizer_sha256(),

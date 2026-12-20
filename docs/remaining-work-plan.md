@@ -605,3 +605,18 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   edge suite6 cases44docs9700tokens +32 refusals; wall1.802s/RSS224544KiB;
   no mutation. Integration seam for W78A: BuiltinTokenizer/validate_against_tier1/
   ShardSequenceBuilder; no emit/refresh-tier1; no A10 run.
+
+- **W78A complete (`44b36fbd`)** — A3-first XSTK1 token-space prototype core
+  (`xsa token-build` modes (b) tier1-sidecar and (a) builtin-tokenizer using the
+  W78B component; `xsa token-view --token-index` exclusive source selector with
+  exact v1 schema/zero byte counters/index stderr counters; 520B header
+  correction and 72B directory entry folded-reserved note; no token-chi v1
+  core; atomic .partial publish/resume/no overwrite). A3 gate: 38/38 patterns
+  exact (report+canonical+framing+depth1..16+SEP/doc probes), 33/33 named
+  refusals, 22-path no mutation, XSTW1/XSTS1 payloads byte-equal to frozen A3
+  Tier-2 payloads, mode (a)/(b) core members identical, byte SXI2 sources/tests/
+  pins unchanged. XSTK1 2,834,128B (vs frozen 8,723,133B, χ=0), mode (b) build
+  0.34s/48.6MB RSS, mode (a) 2.74s/131MB RSS, query cold mean 0.0458ms (38
+  patterns, loadavg ~161/182/227 recorded). Receipt
+  `gates/receipts/architecture-b/token-index-prototype-w78a/`. No A10/100GB
+  run; emit/refresh-tier1 deferred; no Tier1/Tier2/container mutation.

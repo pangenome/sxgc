@@ -1,0 +1,55 @@
+[
+ {
+  "op": "count",
+  "command": [
+   "token-view",
+   "--token-index",
+   "/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk",
+   "--tokenizer-sidecar",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "--patterns",
+   "/tmp/xstk-w78a-gate-0f0wc44f/one.ids",
+   "--op",
+   "count"
+  ],
+  "returncode": 0,
+  "stderr": "TOKEN_VIEW_OPEN source=token_index token_index=/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk format=xstk1 header_version=1 header_bytes=520 shards=1 docs=2209 tokens=833594 tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=21.2 index_open_validation_ms=15.7 startup_ms=36.9\nTOKEN_VIEW_INDEX_QUERY pattern_id=0 op=count shards_queried=1 per_shard=0:135423-135430/7 distinct_symbols=7 wavelet_rank_steps=360 token_lf_steps=0 max_token_lf_steps=0 rows_located=0 support=7 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=28 query_us_warm=28\nTOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=0.03 shards_queried_sum=1 wavelet_rank_steps_sum=360 token_lf_steps_sum=0 histogram_symbols_sum=7 rows_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=15.7 rss_start_kb=5844 max_rss_kb=13788 rss_end_kb=13788 open_fds=5\n",
+  "stdout": "{\"type\":\"token_view\",\"op\":\"count\",\"pattern_id\":0,\"pattern\":[1884,315,279],\"status\":\"FORK\",\"raw_support\":7,\"content_support\":7,\"sep_count\":0,\"vocab_size\":100278,\"byte_interval_width\":0,\"byte_spelling_len\":0,\"rows_located\":0,\"lf_steps\":0,\"max_lf_steps\":0,\"rejected_start\":0,\"rejected_end\":0,\"rejected_token_mismatch\":0,\"rejected_cross_doc\":0,\"rejected_out_of_range\":0,\"sidecar_rank_calls\":0,\"sidecar_token_reads\":0,\"query_us_cold\":28,\"query_us_warm\":28}\n"
+ },
+ {
+  "op": "branch",
+  "command": [
+   "token-view",
+   "--token-index",
+   "/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk",
+   "--tokenizer-sidecar",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "--patterns",
+   "/tmp/xstk-w78a-gate-0f0wc44f/one.ids",
+   "--op",
+   "branch",
+   "-k",
+   "2"
+  ],
+  "returncode": 0,
+  "stderr": "TOKEN_VIEW_OPEN source=token_index token_index=/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk format=xstk1 header_version=1 header_bytes=520 shards=1 docs=2209 tokens=833594 tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=21.5 index_open_validation_ms=15.8 startup_ms=37.3\nTOKEN_VIEW_INDEX_QUERY pattern_id=0 op=branch shards_queried=1 per_shard=0:135423-135430/7 distinct_symbols=7 wavelet_rank_steps=360 token_lf_steps=0 max_token_lf_steps=0 rows_located=0 support=7 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=35 query_us_warm=35\nTOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=0.04 shards_queried_sum=1 wavelet_rank_steps_sum=360 token_lf_steps_sum=0 histogram_symbols_sum=7 rows_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=15.8 rss_start_kb=6044 max_rss_kb=14000 rss_end_kb=14000 open_fds=5\n",
+  "stdout": "{\"type\":\"token_view\",\"op\":\"branch\",\"pattern_id\":0,\"pattern\":[1884,315,279],\"status\":\"FORK\",\"raw_support\":7,\"content_support\":7,\"sep_count\":0,\"vocab_size\":100278,\"byte_interval_width\":0,\"byte_spelling_len\":0,\"rows_located\":0,\"lf_steps\":0,\"max_lf_steps\":0,\"rejected_start\":0,\"rejected_end\":0,\"rejected_token_mismatch\":0,\"rejected_cross_doc\":0,\"rejected_out_of_range\":0,\"sidecar_rank_calls\":0,\"sidecar_token_reads\":0,\"query_us_cold\":35,\"query_us_warm\":35,\"branches\":[{\"token\":312,\"count\":1},{\"token\":3160,\"count\":1}],\"other\":5,\"truncated\":true}\n"
+ },
+ {
+  "op": "query",
+  "command": [
+   "token-view",
+   "--token-index",
+   "/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk",
+   "--tokenizer-sidecar",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "--patterns",
+   "/tmp/xstk-w78a-gate-0f0wc44f/one.ids",
+   "--op",
+   "query"
+  ],
+  "returncode": 0,
+  "stderr": "TOKEN_VIEW_OPEN source=token_index token_index=/tmp/xstk-w78a-gate-0f0wc44f/a3_mode_b.xstk format=xstk1 header_version=1 header_bytes=520 shards=1 docs=2209 tokens=833594 tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=21.4 index_open_validation_ms=15.7 startup_ms=37.1\nTOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query shards_queried=1 per_shard=0:135423-135430/7 distinct_symbols=7 wavelet_rank_steps=29702 token_lf_steps=573 max_token_lf_steps=174 rows_located=7 support=7 sidecar_rank_calls=21 sidecar_token_reads=21 query_us_cold=1812 query_us_warm=1812\nTOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=1.81 shards_queried_sum=1 wavelet_rank_steps_sum=29702 token_lf_steps_sum=573 histogram_symbols_sum=7 rows_located_sum=7 sidecar_rank_calls_sum=21 sidecar_token_reads_sum=21 index_open_validation_ms=15.7 rss_start_kb=5976 max_rss_kb=14116 rss_end_kb=14116 open_fds=5\n",
+  "stdout": "{\"type\":\"token_view\",\"op\":\"query\",\"pattern_id\":0,\"pattern\":[1884,315,279],\"status\":\"FORK\",\"raw_support\":7,\"content_support\":7,\"sep_count\":0,\"vocab_size\":100278,\"byte_interval_width\":0,\"byte_spelling_len\":0,\"rows_located\":7,\"lf_steps\":0,\"max_lf_steps\":0,\"rejected_start\":0,\"rejected_end\":0,\"rejected_token_mismatch\":0,\"rejected_cross_doc\":0,\"rejected_out_of_range\":0,\"sidecar_rank_calls\":21,\"sidecar_token_reads\":21,\"query_us_cold\":1812,\"query_us_warm\":1812,\"occurrences\":[{\"pos\":2096544,\"end\":2096557,\"doc_id\":1181,\"token_global_index\":439978,\"token_index_local\":116,\"next_symbol\":12593,\"end_is_doc_end\":false},{\"pos\":1809,\"end\":1822,\"doc_id\":0,\"token_global_index\":334,\"token_index_local\":334,\"next_symbol\":16940,\"end_is_doc_end\":false},{\"pos\":511678,\"end\":511691,\"doc_id\":299,\"token_global_index\":105786,\"token_index_local\":299,\"next_symbol\":312,\"end_is_doc_end\":false},{\"pos\":97920,\"end\":97933,\"doc_id\":56,\"token_global_index\":19861,\"token_index_local\":253,\"next_symbol\":26954,\"end_is_doc_end\":false},{\"pos\":1853732,\"end\":1853745,\"doc_id\":1046,\"token_global_index\":388422,\"token_index_local\":150,\"next_symbol\":4113,\"end_is_doc_end\":false},{\"pos\":3079755,\"end\":3079768,\"doc_id\":1744,\"token_global_index\":647515,\"token_index_local\":179,\"next_symbol\":40269,\"end_is_doc_end\":false},{\"pos\":2147935,\"end\":2147948,\"doc_id\":1213,\"token_global_index\":450968,\"token_index_local\":272,\"next_symbol\":3160,\"end_is_doc_end\":false}],\"taken\":7,\"truncated\":false}\n"
+ }
+]
