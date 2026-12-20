@@ -1,0 +1,20 @@
+1318 |     open_ms: f64,
+     |     ^^^^^^^
+
+warning: methods `manifest`, `open_ms`, and `member_bytes` are never used
+    --> src/token_index.rs:1641:12
+     |
+1325 | impl TokenIndex {
+     | --------------- methods in this implementation
+...
+1641 |     pub fn manifest(&self) -> &Value {
+     |            ^^^^^^^^
+...
+1645 |     pub fn open_ms(&self) -> f64 {
+     |            ^^^^^^^
+...
+1653 |     pub fn member_bytes(&self, id: u32) -> Option<&[u8]> {
+     |            ^^^^^^^^^^^^
+
+warning: `xsa` (bin "xsa") generated 67 warnings (run `cargo fix --bin "xsa" -p xsa` to apply 7 suggestions)
+    Finished `release` profile [optimized] target(s) in 6m 20s

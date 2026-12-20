@@ -1,0 +1,5 @@
+case	groups	base_fragment_bytes	final_fragment_bytes	fragment_bytes_removed	m1_dir_stage_bytes	m1_ckpt_bytes	net_removed
+100m-base_vs_100m-final	16	72662629	35318816	37343813	603872	96	36739845
+100m-g128-final	128	None	36265888	None	603872	96	None
+1g-base_vs_1g-final	142	674196033	317923048	356272985	5750576	96	350522313
+100m-jobpipe-direct	16	None	35318816	None	603872	96	None

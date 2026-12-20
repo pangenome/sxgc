@@ -739,6 +739,7 @@ struct JobOrderPipeline {
     u64 slot_cap;
     u64 ready_credit, scan_window;
     std::vector<u8>& prod;
+    DirectM1Stream* direct = nullptr;
 
     U K = 0, J = 0;
     bool cache_avail = false;
@@ -824,13 +825,13 @@ struct JobOrderPipeline {
                      std::vector<GroupCarry>& full_carries_,
                      LocalWireComposer& composer_, const FullConfig& full_,
                      U corpus_n_, U slot_cap_, U ready_credit_, U scan_window_,
-                     std::vector<u8>& prod_)
+                     std::vector<u8>& prod_, DirectM1Stream* direct_ = nullptr)
         : e(e_), lane(lane_), nlanes(nlanes_), codes(codes_), ccodes(ccodes_),
           sa_stride(sa_stride_), cert(cert_), raw(raw_), hist(hist_),
           workdir(workdir_), ranges(ranges_), scans(scans_), carry_in(carry_in_),
           full_carries(full_carries_), composer(composer_), full(full_),
           corpus_n(corpus_n_), slot_cap(slot_cap_), ready_credit(ready_credit_),
-          scan_window(scan_window_), prod(prod_) {
+          scan_window(scan_window_), prod(prod_), direct(direct_) {
         K = ranges.size();
         J = e.emit->plan.jobs.size();
         cache_avail = e.emit->pair && e.emit->payload <= 56;
@@ -1306,7 +1307,7 @@ struct JobOrderPipeline {
                 check(f.m11.size() == expected_m11,
                       "job pipeline per-job m11 phase grid mismatch at range " + num(rid) +
                       ": fragment=" + num(f.m11.size()) + " expected=" + num(expected_m11));
-                f.write(workdir + "/fragments/frag." + num(rid));
+                write_range_fragment(f, rid, workdir, direct);
                 const double wall = now_s() - em.begin;
                 {
                     std::lock_guard<std::mutex> lk(log_mu);

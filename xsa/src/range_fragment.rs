@@ -876,6 +876,7 @@ fn internal_command(args: &[String]) -> io::Result<()> {
             .arg(cfg.lanes.to_string()).arg(&layout.plan).arg(&layout.ranges)
             .arg(&layout.base).arg(&xsa_finish).arg(&xsa)
             .env("XSA_RANGE_FRAGMENT_SESSION", "1")
+            .env("XSA_RANGE_DIRECT_M1_TMP", layout.output.with_extension("tmp-range-fragment"))
             .env("RANGE_NATIVE_PLAN_TARGET", cfg.target.to_string())
             .env("BOUNDARY_M20_SIDEBAND", "1");
         cmd.env_remove("XSA_M20_LOOKUPS");
