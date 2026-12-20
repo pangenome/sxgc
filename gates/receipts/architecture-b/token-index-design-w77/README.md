@@ -341,3 +341,11 @@ verbatim resolved constraints, remaining Q10/Q11, and prior confirmation hash
 binding; README updated with new hashes and canonical verification. Out of
 scope and intentionally absent: prototype, build, xsa edit, runtime gate,
 Tier-1/Tier-2/container mutation, push/merge.
+
+## W77c addendum — Q10/Q11 resolved (design-only)
+
+Emender confirmed W77b and answered Q10 (implementation identity/hash rule)
+and Q11 (local Tier-1 artifact acceptance). See
+`design_confirmation_w77c_addendum.json` and
+`docs/architecture-b-token-index-design-w77c-addendum.md`. No prototype/build
+or xsa edit authorized; W77b verified artifact hashes remain unchanged.

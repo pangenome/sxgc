@@ -1,0 +1,31 @@
+{
+  "baseline_sxgc_main": "f427f6ca76421b33e80c79907426b452e1d6aaa4",
+  "created_utc": "2026-12-20T04:15:04.158221+00:00",
+  "emender_confirmation": "W77b confirmed (design 216ea93e, confirmation file 5ec67693 canonical 32a80dab, README e781424a verified); Q1-Q9 resolved constraints and same-machine local pipeline accepted.",
+  "prior_confirmed_artifacts": {
+    "design_confirmation_local_pipeline_canonical_sha256": "32a80daab935ee15660b2423cee9fd669ca71e30267303dd1f0ccb7ea70422f9",
+    "design_confirmation_local_pipeline_file_sha256": "5ec67693070bdfac32c1c3779781628d34108131fa6145fa21a6c0dd163544d0",
+    "design_doc_sha256": "216ea93eff13d54a50fb1018eeed86026ed7e379b98615dc410c821e732f5c10",
+    "readme_sha256": "e781424a"
+  },
+  "prototype_authorization": {
+    "authorized": false,
+    "candidate_next": "W78 bounded A3-first prototype only after explicit operator authorization; then separately gated A10 parity/cost; no Tier1/Tier2/container mutation; no G4/100GB/Pile/serving/scale/generation/task claim."
+  },
+  "q10_implementation_identity": {
+    "status": "resolved",
+    "summary": "Both local modes require explicit tokenizer implementation binding. First prototype prefers pinned official tokenizers 0.22.2 native binding/version with crate/library version + compiled artifact/implementation hash recorded. Rust-native built-in acceptable only with exact tokenizer config sha256, implementation source/commit + compiled binary/library version hash recorded in Tier1/XSTK1 receipt, bit-identical token-for-token (IDs+byte spans+doc boundaries+SEP/TERM) vs accepted local Tier1/reference tokenizer on all A3/A10 docs, AND frozen edge-case/refusal suite matching exactly (empty docs, whitespace/punctuation, unicode/UTF-8 edge bytes, special-token-looking text, long-doc boundary, prefix/tail, invalid tokenizer/config binding refusals). A3/A10 bit identity+refusals necessary but not sufficient for arbitrary future tokenizers/corpora; printed implementation identity + edge suite required; mismatch fails closed before publish."
+  },
+  "q11_local_tier1_acceptance": {
+    "status": "resolved",
+    "summary": "Locally emitted/refreshed XST1M001 v1 artifacts are local-only derived artifacts until Emender receipts/accepts them. Explicit --emit-tier1/--refresh-tier1 to operator-owned local dir; never in-place mutate accepted sidecars; no sidecar v2; no cross-machine transfer requirement. Mode (a) A3/A10 validation must use accepted Emender Tier1 manifests. For a future separately authorized 100GB/Pile build (not authorized now), mode (a) may validate token-for-token against a locally emitted Tier1 in scratch, but Emender must receipt/accept that local Tier1 sidecar before resulting XSTK1 is treated as accepted evidence/deployment; local scratch validation alone is not acceptance."
+  },
+  "schema": "sxgc-arch-b-token-index-design-w77c-addendum-v1",
+  "scope_boundaries": [
+    "canonical byte xsa/SXI2 untouched; optional derived XSTK1 per-tokenizer index only",
+    "no prototype/build/xsa edit until explicit operator authorization after this design addendum",
+    "Tier1/Tier2/containers/frozen assets read-only; no sidecar v2",
+    "no G4/100GB/Pile/serving/scale/generation/task claim"
+  ],
+  "status": "design_confirmed_prototype_not_yet_authorized"
+}
