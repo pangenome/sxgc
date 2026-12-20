@@ -1,0 +1,52 @@
+{
+ "schema": "sxgc-arch-b-token-index-a10-w96-refusals-v1",
+ "created_unix": 1797787276,
+ "status": "not_run_blocked",
+ "query_refusals_executed": 0,
+ "query_refusals_planned": [
+  "INVALID_PATTERN (SEP id 100278)",
+  "INVALID_PATTERN (empty JSONL pattern)",
+  "INVALID_PATTERN (out-of-vocab 1000000)",
+  "A10 wrong framing policy",
+  "A10 missing XPM1 map.meta",
+  "stale container sha256",
+  "TOKEN_VIEW_SOURCE_CONFLICT",
+  "TOKEN_VIEW_SOURCE_REQUIRED",
+  "TOKEN_INDEX_FORMAT_REFUSED (SXI2 as XSTK1)",
+  "SXI2 reader refuses XSTK1",
+  "EXACT_BUDGET_EXCEEDED (query on shallow-wide)"
+ ],
+ "stop_condition_entry": {
+  "label": "a10_mode_b_build_envelope_peak_rss_per_shard",
+  "kind": "gate_envelope_breach",
+  "named_reason": "W96_ENVELOPE_PEAK_RSS_PER_SHARD_EXCEEDED",
+  "passed": false,
+  "limit_kb": 33554432,
+  "observed_peak_rss_kb": 33665260,
+  "observed_peak_pss_kb": 33691159,
+  "exceeded_kb": 110828,
+  "wall_sec_before_stop": 169.10373091697693,
+  "returncode": -15,
+  "action": "SIGTERM by gate monitor on first 0.2s sample above 32GiB; no output published",
+  "source": "logs/build_monitor_summary.json, logs/samples.jsonl"
+ },
+ "refusals": [
+  {
+   "label": "a10_mode_b_build_envelope_peak_rss_per_shard",
+   "kind": "gate_envelope_breach",
+   "named_reason": "W96_ENVELOPE_PEAK_RSS_PER_SHARD_EXCEEDED",
+   "passed": false,
+   "limit_kb": 33554432,
+   "observed_peak_rss_kb": 33665260,
+   "observed_peak_pss_kb": 33691159,
+   "exceeded_kb": 110828,
+   "wall_sec_before_stop": 169.10373091697693,
+   "returncode": -15,
+   "stderr_tail": "TOKEN_BUILD_OPEN source=tier1_sidecar_local manifest=/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json container=/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2 policy=xpm1_pile_seps_meta_v1 tier1_manifest_sha256=15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 docs=1606585 tokens=2454373233 tier1_open_ms=19613.3\nTOKEN_BUILD_PLAN shards=3 docs=1606585 tokens=2454373233 n_symbols_total=2455979821 plan_sha256=491cc6453a6b14f4f560d407a0419273ed48a2d1c1a3a4357b5c2073bb3773ba virtual_bases=0:0,1:1073661780,2:2147331505\n"
+  }
+ ],
+ "notes": [
+  "No product refusal occurred: the binary was stopped by the gate's peak-RSS envelope monitor during shard 0 SA/BWT construction.",
+  "Query gate refusals were not run because no XSTK1 output exists."
+ ]
+}

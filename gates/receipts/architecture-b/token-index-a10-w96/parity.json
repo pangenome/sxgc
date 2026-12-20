@@ -1,0 +1,147 @@
+{
+ "schema": "sxgc-arch-b-token-index-a10-w96-parity-v1",
+ "gate_id": "ARCH-B-TOKEN-INDEX-PARITY-A10-W96",
+ "created_unix": 1797787276,
+ "stage": "a10",
+ "status": "not_run_blocked",
+ "gate_passed": false,
+ "reason": "W96_ENVELOPE_PEAK_RSS_PER_SHARD_EXCEEDED during mode-(b) build before any XSTK1 container was published; parity requires --token-index output",
+ "planned_not_executed": {
+  "oracle_patterns": 42,
+  "depth_sample_entries": 40,
+  "union_expected_patterns": 81,
+  "canonical_a10_vectors": 14,
+  "additional_probes": [
+   {
+    "label": "shallow_wide",
+    "pattern": [
+     0
+    ],
+    "purpose": "shallow wide-support exact histogram (expected live frozen Tier-2 oracle query) + query --exact-budget refusal"
+   },
+   {
+    "label": "doc3_last_token_sep_next",
+    "pattern": [
+     5403
+    ],
+    "purpose": "SEP-next at a document content end"
+   },
+   {
+    "label": "doc3_last4__doc4_first4_cross_boundary",
+    "pattern": [
+     8339,
+     4696,
+     3136,
+     5403,
+     10714,
+     10517,
+     74723,
+     53408
+    ],
+    "purpose": "no cross-document content match across SEP boundary"
+   }
+  ],
+  "refusals_planned": [
+   "INVALID_PATTERN (SEP id 100278)",
+   "INVALID_PATTERN (empty JSONL pattern)",
+   "INVALID_PATTERN (out-of-vocab 1000000)",
+   "A10 wrong framing policy",
+   "A10 missing XPM1 map.meta",
+   "stale container sha256",
+   "TOKEN_VIEW_SOURCE_CONFLICT",
+   "TOKEN_VIEW_SOURCE_REQUIRED",
+   "TOKEN_INDEX_FORMAT_REFUSED (SXI2 as XSTK1)",
+   "SXI2 reader refuses XSTK1",
+   "EXACT_BUDGET_EXCEEDED (query on shallow-wide)"
+  ],
+  "determinism_planned": "JSONL batch repeat/independent-process determinism excluding timing fields",
+  "query_cost_planned": "startup/latency/fanout/RSS/cost via TOKEN_VIEW_OPEN/TOKEN_VIEW_STATS/TOKEN_VIEW_INDEX_QUERY"
+ },
+ "comparisons": [],
+ "all_match": null,
+ "schema_compatible_sxgc_arch_b_token_view_next_token_schema_v1": null,
+ "frozen_oracle_mutated": false,
+ "no_mutation": {
+  "checked_paths": 22,
+  "changed_paths": [],
+  "passed": true,
+  "paths": [
+   "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+  ]
+ },
+ "byte_sxi2_unchanged": {
+  "source_diff_vs_baseline": [],
+  "byte_stack_files_checked": [
+   "xsa/src/sxi2.rs",
+   "xsa/src/sxi.rs",
+   "xsa/src/qlite.rs",
+   "xsa/src/build.rs",
+   "xsa/src/build_pfp.rs",
+   "xsa/src/docstarts.rs"
+  ],
+  "tests": {
+   "build_pfp.py": {
+    "returncode": 0,
+    "passed": true,
+    "log": "logs/test_build_pfp.log"
+   },
+   "token_view.py": {
+    "returncode": 0,
+    "passed": true,
+    "log": "logs/test_token_view.log"
+   },
+   "tier1_sidecar.py": {
+    "returncode": 0,
+    "passed": true,
+    "log": "logs/test_tier1_sidecar.log"
+   }
+  }
+ },
+ "token_a3_tests": {
+  "token_index.py": {
+   "returncode": 0,
+   "passed": true,
+   "log": "logs/test_token_index.log"
+  },
+  "cargo_test_token_": {
+   "returncode": 0,
+   "passed": true,
+   "passed_count": 27,
+   "failed_count": 0,
+   "log": "logs/cargo_test_token.log"
+  },
+  "cargo_test_tier1": {
+   "returncode": 0,
+   "passed": true,
+   "passed_count": 7,
+   "failed_count": 0,
+   "log": "logs/cargo_test_tier1.log"
+  }
+ },
+ "notes": [
+  "Parity gate was NOT run because the prerequisite mode-(b) XSTK1 build was stopped by the gate envelope (peak RSS per shard > 32GiB).",
+  "No A10 parity, schema, refusals, determinism, or query-cost claim is made.",
+  "No A10/100GB/serving/scale claim; sidecar-free mode-(a) A10/100GB is deferred to W98/W99 per operator steering."
+ ]
+}

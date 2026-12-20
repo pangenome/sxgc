@@ -1,0 +1,42 @@
+{
+ "command": [
+  "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/xsa/target/release/xsa",
+  "token-build",
+  "--input-mode",
+  "tier1-sidecar",
+  "--tokenizer-sidecar",
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+  "-o",
+  "/mnt/nvme1n1/erikg/xsa-w96-out/a10_mode_b.xstk",
+  "-T",
+  "/mnt/nvme1n1/erikg/xsa-w96-scratch",
+  "-j",
+  "32"
+ ],
+ "start_unix": 1797786971.2800875,
+ "wall_sec": 169.10373091697693,
+ "returncode": -15,
+ "limit_kb": 33554432,
+ "limit_hit": true,
+ "killed": true,
+ "max_rss_kb": 33665260,
+ "max_hwm_kb": 33665260,
+ "max_pss_kb": 33691159,
+ "max_rss_by_shard_kb": {
+  "0": 33665260
+ },
+ "samples": 442,
+ "scratch_peak_bytes": 211,
+ "scratch_final_bytes": 211,
+ "scratch_final_listing": [
+  [
+   "journal.jsonl",
+   211
+  ]
+ ],
+ "out_bytes": null,
+ "out_partial_bytes": null,
+ "stdout_log": "/mnt/nvme1n1/erikg/xsa-w96-monitor/build_stdout.log",
+ "stderr_log": "/mnt/nvme1n1/erikg/xsa-w96-monitor/build_stderr.log",
+ "loadavg_end": "8.32 8.04 8.26 4/6356 227361"
+}

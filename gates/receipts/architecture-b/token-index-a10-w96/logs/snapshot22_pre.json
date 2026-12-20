@@ -1,0 +1,93 @@
+{
+ "checked_paths": 22,
+ "snapshot": {
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+   "size": 6152,
+   "mtime_ns": 1797351369357766063
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": {
+   "size": 11791,
+   "mtime_ns": 1797352956501752339
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json": {
+   "size": 8153,
+   "mtime_ns": 1797375054857839546
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json": {
+   "size": 24681,
+   "mtime_ns": 1797433863670967465
+  },
+  "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json": {
+   "size": 20908,
+   "mtime_ns": 1797458013913053722
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json": {
+   "size": 48071,
+   "mtime_ns": 1797446013657331464
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl": {
+   "size": 5601,
+   "mtime_ns": 1797446013077335518
+  },
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": {
+   "size": 7137558,
+   "mtime_ns": 1796223072131470197
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json": {
+   "size": 1028,
+   "mtime_ns": 1797786580512194226
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json": {
+   "size": 20404,
+   "mtime_ns": 1797786580511194229
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin": {
+   "size": 1887311,
+   "mtime_ns": 1797375025468982639
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin": {
+   "size": 104519,
+   "mtime_ns": 1797375025469982635
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin": {
+   "size": 6731303,
+   "mtime_ns": 1797375032029950653
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin": {
+   "size": 2424127194,
+   "mtime_ns": 1797424873135956648
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin": {
+   "size": 134207767,
+   "mtime_ns": 1797424802741206427
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin": {
+   "size": 10274123783,
+   "mtime_ns": 1797432794020737135
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin": {
+   "size": 2424145163,
+   "mtime_ns": 1797420036024840549
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin": {
+   "size": 134208759,
+   "mtime_ns": 1797419967246150764
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin": {
+   "size": 10266206663,
+   "mtime_ns": 1797424523965186633
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin": {
+   "size": 696870227,
+   "mtime_ns": 1797432873833469481
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin": {
+   "size": 38581079,
+   "mtime_ns": 1797432850398548032
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin": {
+   "size": 2936977895,
+   "mtime_ns": 1797433427347800924
+  }
+ }
+}

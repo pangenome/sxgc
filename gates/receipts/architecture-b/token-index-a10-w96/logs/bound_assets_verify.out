@@ -1,0 +1,173 @@
+{
+ "manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+ "manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+ "manifest_declared_checksum": "dd350f939bce736d7591d226b99daf45b04227deec8690c76b37e8fdf955d4ab",
+ "manifest_files_canonical_checksum": "dd350f939bce736d7591d226b99daf45b04227deec8690c76b37e8fdf955d4ab",
+ "manifest_checksum_matches": true,
+ "assets": [
+  {
+   "label": "raw_corpus",
+   "path": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "exists": true,
+   "stat_bytes": 10000000000,
+   "expected_bytes": 10000000000,
+   "bytes_match": true,
+   "hashed_bytes": 10000000000,
+   "sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d",
+   "expected_sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d",
+   "sha256_match": true
+  },
+  {
+   "label": "container",
+   "path": "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+   "exists": true,
+   "stat_bytes": 7780454408,
+   "expected_bytes": 7780454408,
+   "bytes_match": true,
+   "hashed_bytes": 7780454408,
+   "sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+   "expected_sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+   "sha256_match": true
+  },
+  {
+   "label": "map.seps",
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin",
+   "exists": true,
+   "stat_bytes": 6627212,
+   "expected_bytes": 6627212,
+   "bytes_match": true,
+   "hashed_bytes": 6627212,
+   "sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58",
+   "expected_sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58",
+   "sha256_match": true
+  },
+  {
+   "label": "map.meta",
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin",
+   "exists": true,
+   "stat_bytes": 54624880,
+   "expected_bytes": 54624880,
+   "bytes_match": true,
+   "hashed_bytes": 54624880,
+   "sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+   "expected_sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+   "sha256_match": true
+  },
+  {
+   "label": "map.source_map_manifest",
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/MANIFEST.json",
+   "exists": true,
+   "stat_bytes": 20722,
+   "expected_bytes": null,
+   "bytes_match": true,
+   "hashed_bytes": 20722,
+   "sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7",
+   "expected_sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7",
+   "sha256_match": true
+  },
+  {
+   "label": "boundary_bitvector",
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_boundary_bits.bin",
+   "exists": true,
+   "stat_bytes": 1250000000,
+   "expected_bytes": 1250000000,
+   "bytes_match": true,
+   "hashed_bytes": 1250000000,
+   "sha256": "44a5266a0999cf890cf5ad5d26c452d1d0aacf74036091e02930b6f6c0d498ed",
+   "expected_sha256": "44a5266a0999cf890cf5ad5d26c452d1d0aacf74036091e02930b6f6c0d498ed",
+   "sha256_match": true
+  },
+  {
+   "label": "files.content_sha256",
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_content_sha256.bin",
+   "exists": true,
+   "stat_bytes": 51410720,
+   "expected_bytes": 51410720,
+   "bytes_match": true,
+   "hashed_bytes": 51410720,
+   "sha256": "179ec0e1425d741383394b019626675c69c2be31cdfe6ddb8aa0cab677ac7ab0",
+   "expected_sha256": "179ec0e1425d741383394b019626675c69c2be31cdfe6ddb8aa0cab677ac7ab0",
+   "sha256_match": true
+  },
+  {
+   "label": "files.documents",
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_documents.bin",
+   "exists": true,
+   "stat_bytes": 51410720,
+   "expected_bytes": 51410720,
+   "bytes_match": true,
+   "hashed_bytes": 51410720,
+   "sha256": "5329494db949dd9ce20d6b539c078bcad15529aa00e3c193b0ae76535806a250",
+   "expected_sha256": "5329494db949dd9ce20d6b539c078bcad15529aa00e3c193b0ae76535806a250",
+   "sha256_match": true
+  },
+  {
+   "label": "files.token_counts",
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32",
+   "exists": true,
+   "stat_bytes": 6426340,
+   "expected_bytes": 6426340,
+   "bytes_match": true,
+   "hashed_bytes": 6426340,
+   "sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1",
+   "expected_sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1",
+   "sha256_match": true
+  },
+  {
+   "label": "files.token_id_stream",
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin",
+   "exists": true,
+   "stat_bytes": 5215543121,
+   "expected_bytes": 5215543121,
+   "bytes_match": true,
+   "hashed_bytes": 5215543121,
+   "sha256": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+   "expected_sha256": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+   "sha256_match": true
+  },
+  {
+   "label": "tokenizer",
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "exists": true,
+   "stat_bytes": 7137558,
+   "expected_bytes": null,
+   "bytes_match": true,
+   "hashed_bytes": 7137558,
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "expected_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "sha256_match": true
+  }
+ ],
+ "m15_embedded_in_container": {
+  "container_path": "/mnt/nvme2n1/erikg/sal-stride/stride10g/c10g-k6.sxi2",
+  "container_header": {
+   "magic": "SXI2",
+   "version": 10,
+   "n": 10000000001,
+   "r": 3474883891,
+   "member_count": 10,
+   "header_plus_dir_bytes": 464,
+   "file_bytes_header": 7780454408,
+   "actual_file_bytes": 7780454408,
+   "flags": 825
+  },
+  "m15": {
+   "member_id": 15,
+   "codec": 15,
+   "offset": 7776849968,
+   "bytes": 3604040,
+   "count": 1606585,
+   "crc32": 3635021927,
+   "crc32_actual": 3635021927,
+   "sha256": "4d65d3588c5da35190fd89839171b39a24d935bce4f801ada94ff0bd8388b6d7"
+  },
+  "expected_m15_bytes": 3604040,
+  "expected_m15_crc32": 3635021927,
+  "expected_m15_raw_member_sha256": "4d65d3588c5da35190fd89839171b39a24d935bce4f801ada94ff0bd8388b6d7",
+  "m15_bytes_match": true,
+  "m15_crc32_match": true,
+  "m15_sha256_match": true
+ },
+ "all_assets_exist": true,
+ "all_hashes_match": true
+}
