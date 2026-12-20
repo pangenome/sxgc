@@ -1,0 +1,7 @@
+/home/erikg/worktrees/sxgc/pi-worktree-5b122222-d856-4690-a830-9cf983a1ad24-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/inline-rank-events-w94/scripts/inline_rank_events_lab.cpp:28:2: error: #error "inline_rank_events_lab.cpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+   28 | #error "inline_rank_events_lab.cpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+      |  ^~~~~
+In file included from /home/erikg/worktrees/sxgc/pi-worktree-5b122222-d856-4690-a830-9cf983a1ad24-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/inline-rank-events-w94/scripts/inline_rank_events_lab.cpp:32:
+/home/erikg/worktrees/sxgc/pi-worktree-5b122222-d856-4690-a830-9cf983a1ad24-s0-0/xsa/runtime/rolling/online_radix_rank.hpp:24:2: error: #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+   24 | #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+      |  ^~~~~

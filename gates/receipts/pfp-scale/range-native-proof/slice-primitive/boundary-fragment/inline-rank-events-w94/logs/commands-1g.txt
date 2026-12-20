@@ -1,0 +1,10 @@
+# 1 GB band-0 W94 producer/fold exactness (taskset 0-7; load 6.56->6.92; timeout 1200)
+env PFP_LEXICAL_SUPERBAND=1 PFP_RANK_METADATA_CACHE=1 PFP_ONLINE_RADIX_RANK=1 taskset -c 0-7 \
+  /tmp/w94-lab-test route-fold /tmp/cols1g \
+  --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --compact-cols /tmp/w94-1g-compact \
+  --selection /tmp/w52-1g-full/selection/selection-0.bin \
+  --oracle --event-oracle --chunk-ranks 262144 --chunk-credit 67108864 \
+  --lce-page-bytes 4096 --lce-credit 67108864 --metadata-credit 206158430208 \
+  --inverse-page-bytes 4096 --inverse-credit 134217728 --type-index-credit 67108864 \
+  --view-scratch /tmp/w94-1g/view --view-workers 4 --work /tmp/w94-1g

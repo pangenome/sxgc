@@ -86,6 +86,9 @@ lean_lib BandLocalCore
 -- Private W87 rank-ordered band-local fold closure/chunk-credit invariants.
 lean_lib BandLocalFold
 
+-- Private W94 inline rank-event producer/type-index/inverse-cache credit invariants.
+lean_lib InlineRankEvents
+
 -- Private W46 wide-lane credit invariants.
 lean_lib WideLaneAccounting
 

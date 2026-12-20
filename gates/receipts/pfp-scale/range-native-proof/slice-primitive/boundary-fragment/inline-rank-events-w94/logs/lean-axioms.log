@@ -1,0 +1,5 @@
+'InlineRankEvents.local_need_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'InlineRankEvents.type_index_credit_admits_iff' does not depend on any axioms
+'InlineRankEvents.type_index_credit_refuses_over' depends on axioms: [propext, Classical.choice, Quot.sound]
+'InlineRankEvents.inverse_cache_cap_le_credit' depends on axioms: [propext]
+'InlineRankEvents.chunk_credit_unchanged' does not depend on any axioms

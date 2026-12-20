@@ -277,6 +277,10 @@ class View {
  }
  U slot(U rank)const{need(rank && rank<=m,"rank outside view");return rank-1;}
  U position(U r)const{return pos.get(slot(r));}U successor(U r)const{return psi.get(slot(r));}U previous_lcp(U r)const{return aligned.get(slot(r));}
+ // W94 rank-order event fields already present in the rank-indexed stage output.
+ U event_ordinal(U r)const{return vocab.ordinal.get(slot(r));}
+ U event_type_of_ordinal(U j)const{need(j<m,"ordinal outside view");return vocab.id(j);}
+ U event_type(U r)const{return event_type_of_ordinal(event_ordinal(r));}
  Word word(U r)const{
   if(vocab.offsets){U id=vocab.id(vocab.ordinal.get(slot(r)));
    return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],successor(r)};}
@@ -373,7 +377,11 @@ class View {
  // PFP path: IDs supply text order and strides; frequencies supply the exact
  // lexical intervals of equal first tokens in the parse SA. Within each such
  // interval rank order already IS successor order. Never find triggers again.
- void from_parse(int ids,int meta_fd,U k,int inverse,U grant,const uint8_t* types,U bytes){
+ // W94: rank_events_only builds only the rank-indexed event columns
+ // (pos/psi/ordinal) from the compact PFP columns and skips PLCP/RMQ and the
+ // byte-adjacent suffix check; the bounded event producer consumes them
+ // directly.  Default false keeps the product View path unchanged.
+ void from_parse(int ids,int meta_fd,U k,int inverse,U grant,const uint8_t* types,U bytes,bool rank_events_only=false){
   (void)grant;   // sizes the arena elsewhere; the mapping is page cache
   need(k && k<=m,"PFP column/view grant");double start=omp_get_wtime();
   ViewPhaseTimes pt{};
@@ -542,6 +550,11 @@ class View {
    pt.vocab_open=t_vocab-start;pt.columns_open=t_cols-t_vocab;
    pt.census=t_census-t_cols;pt.scatter=omp_get_wtime()-t_census;
   } // Drop text-order stride lookup before allocating aligned LCP.
+  if(rank_events_only){
+   scratch_peak=std::max<U>(scratch_peak,scratch_bytes());
+   vocab.starts.mem.drop();head_mem.drop();head=nullptr;
+   stats.scatter=omp_get_wtime()-start;stats.build=stats.scatter;return;
+  }
   const U base_cols=U(vocab.ordinal.mem.size+vocab.starts.mem.size+pos.mem.size+psi.mem.size+head_mem.size);
   double grouped=omp_get_wtime();stats.scatter=grouped-start;finish_aligned(start,grouped,&pt);
   if(scratch_dir){
