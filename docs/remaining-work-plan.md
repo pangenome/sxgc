@@ -580,3 +580,19 @@ explicit implementation identity/hash binding (prefer pinned tokenizers0.22.2
 or Q10-compliant native), token-for-token A3 Tier1 validation and frozen
 edge-case/refusal fixtures. No A10 run yet, no Tier1/Tier2/container mutation,
 no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
+
+## Parallel build-efficiency lanes (W79-W81)
+
+- **W79 — Route root/refine encode occupancy.** W69 Route2,124s: root
+  encode391s at ~62cores (89/256 lanes; same-inode write serialization),
+  refine encode933s at ~75cores. Redesign bounded root-encode payload
+  staging/team width and refine encode occupancy, exact plans/pins; small
+  gates/10GB plan; no100GB.
+- **W80 — View census + parse root-scatter efficiency.** W75 notes View serial
+  compact-typemeta census~35-39s at100GB and parse root_s178s at32workers vs
+  61s W57 at4; parallelize/prefault exact bounded; 100MB/1GB/10GB plan;
+  exact pins/plans; no100GB.
+- **W81 — W62 single-order Wires+Run overhead.** W62 exact order once but
+  tile/pipe/merge CPU overhead ~1.30x vs retained at1GB; Wires+Run5,752s
+  dominant in W69. Reduce bounded scheduling/packet/merge/sink overhead, exact
+  pins/artifacts; 100MB/1GB/128-band; no100GB.
