@@ -512,3 +512,12 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   all members equal, 39 refusals/resume; synthetic512-leaf/64-window exact
   profile173.2->44.7s (3.88x) with FDpeak64; 100GB assembly projection
   1,394->~900s (band850-950s) vs W57853 (+5%); no100GB rerun.
+
+- **W75 complete (`a4742fe7`, merged HEAD)** — fix W64 vocab and W60/W65 root
+  census regressions: forced-bucket duplicate serial offsets pass removed;
+  single-target direct MAP_SHARED payload write (no 134GB spool/118GB tile
+  roundtrip); parallel root-census frequency thresholds. Exact100MB/1GB pins
+  and10GB plans a25d7b66/d126dae1; vocab10GB130.33->66.53->39.51s(0.303x W60/
+  0.594x W64 pre-fix); root census10GB 2.898->0.799s(0.276x; 0.59x W57;
+  0.206x View census); 100GB vocab projection~870s(0.59x W69), root~8-15s.
+  View serial census~35-39s remains; no100GB.
