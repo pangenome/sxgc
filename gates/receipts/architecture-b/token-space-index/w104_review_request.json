@@ -1,0 +1,22 @@
+{
+  "blocker": "Whole-product path-unification guard forbidden_count=370 (W101 baseline560 reduced to370; new XSTK2 modules class-iii=0 with 82 declared literal refusal adapters); residual pre-existing non-XSTK2 byte-path/legacy/env/bit6-CRC hits; acceptance not claimed. xsa/runtime/bit6/sxi_format.hpp:26 while(n>=16) CRC slice-by-16 false-positive recorded honestly; 4 pre-existing tokenizer test env reads remain. A3 gate mechanical only, Emender/operator review required. No A10/10GB/100GB/Pile/serving/scale.",
+  "created_utc": "2026-12-20T21:31:49.365742+00:00",
+  "merge_status": "not_merged_to_main_pending_emender_review_and_guard_blocker_resolution",
+  "receipt": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/",
+  "receipt_sha256": {
+    "README.md": "08f8601d02f7c383f390ebdbe2f5d6e2d34925517006cd3554efd7e56fec537b",
+    "byte_pins.json": "835684be13d264f778bf7118bd255a8c73a52294571030df2c9ca5b1ca9081bd",
+    "checks.json": "6f3e6e5d46b4a228d7cc810e2b21a8b6a3b3ef6e5cc1af9e754a09adc2b9f15b",
+    "cost_probe_100mb.json": "f6442cbda4ac08c9f4dc79437d0ca17098dbcbfb5e26eb89c7603136029049d9",
+    "guard_report.json": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9",
+    "guard_report_xstk2_path.json": "9926aba688e83a07ec518c1c32e46f15e3a197f4646a35872c6b46a82f7498e2",
+    "identity.json": "5eec7d90c1750ca7a682b0687275574e3d170251682f7006f3041be73e0a23b4",
+    "metrics.json": "0c5083e44d0b0db19495407de10990c0725cc130bca4faf5996c511e39996835",
+    "path_unification.json": "222a97f74d728b1e0c3d02e3918e9e2daad3ed7e81e202e1e3ea767147e28994"
+  },
+  "request": "Review W104 product implementation and A3 global gate mechanical evidence; decide whether guard residual whole-product hits are acceptable blocker or must be eliminated before merge/acceptance; confirm whether W104 code may be merged to main before acceptance or held pending guard resolution.",
+  "schema": "sxgc-token-space-index-w104-review-request-v1",
+  "summary": "Product XSTK2 v2 global token-space index implemented on one generic path (symbol_expansion.rs+xstk2.rs); token_build/view/tokenizer reworked; token_sa.rs and sharded token_index.rs removed; old XSTK1 refused by name; build_pfp census threshold removed; byte SXI2 v10 pins exact (100MB ee8d83b1..., 1GB 5aa10bac...); A3 mechanical gate pass across ranges 0/262144/4096, direct/validated/Tier1; logical_index_sha256 69fb6de6...; independent full order all N 835804 exact; frozen Tier2 38/38 all policies; accepted A3 Tier1 span equality; 35/35 refusals; 100MB product probe 50.79s/1.025GB RSS (expansion sort2.29s); 145 tests pass, same5 baseline failures.",
+  "w104_branch": "pi-subagents/worker-Lane-W104-approved-OPT-W102-B-C-product-XSTK2-implementation-A3-global-gate-base-fb0d887f-bed800e-3c4e-s0-t0",
+  "w104_branch_commit": "78fb570a"
+}
