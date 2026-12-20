@@ -543,3 +543,17 @@ no prototype/build/xsa edit until design confirmation. Requirements:
   comparison vs frozen 29GB/3.7h A10 Tier2 baseline; optional derived index.
 - no Tier1/Tier2/container mutation, no G4/100GB/Pile/serving/scale claim; report
   honestly if xsa token build is not fast/compact enough.
+
+- **W77 design complete (`af3273d6`, merged HEAD)** — design-only token-space
+  index: XSTK1 container distinct from SXI2, token-order cyclic BWT/FM/wavelet
+  core (17-level,512-bit rank checkpoints, per-shard C table, SA samples stride64,
+  doc starts), reversed-shard orientation forward pattern via reverse(P),
+  document-disjoint greedy2^30 shards, one virtual TERM per shard
+  N=tokens+docs+shard_count; no token-chi in v1 core (χ23.48GB atA10 omitted),
+  defined token LCP/suffix-link/suffixient-χ semantics; Tier1-only input/no
+  retokenization; exact v1 schema JSONL compatibility; A3→A10 gate/cost plan
+  vs frozen29.33GB/3.71h baseline; core projections A10 5.88GB vs29.33GB; 9
+  open questions Q1-Q9 for Emender/operator. Design doc
+  docs/architecture-b-token-index-design.md; receipt
+  token-index-design-w77/design_confirmation.json file0e07a932/canonical
+  1a6d5b4f. No prototype/build/xsa edit.
