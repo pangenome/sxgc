@@ -1,0 +1,7 @@
+/home/erikg/worktrees/sxgc/pi-worktree-9105c619-70e5-4704-b5d2-284a267aa755-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/band-local-core-w87/scripts/band_local_fold_lab.cpp:29:2: error: #error "band_local_fold_lab.cpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+   29 | #error "band_local_fold_lab.cpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+      |  ^~~~~
+In file included from /home/erikg/worktrees/sxgc/pi-worktree-9105c619-70e5-4704-b5d2-284a267aa755-s0-0/gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/band-local-core-w87/scripts/band_local_fold_lab.cpp:33:
+/home/erikg/worktrees/sxgc/pi-worktree-9105c619-70e5-4704-b5d2-284a267aa755-s0-0/xsa/runtime/rolling/online_radix_rank.hpp:24:2: error: #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+   24 | #error "online_radix_rank.hpp is private to the gated PFP_ONLINE_RADIX_RANK prototype"
+      |  ^~~~~

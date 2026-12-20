@@ -1,0 +1,4 @@
+'BandLocalFold.local_need_eq_closure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BandLocalFold.chunk_bytes_monotone' does not depend on any axioms
+'BandLocalFold.chunk_credit_refuses_over' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BandLocalFold.ring_records_monotone' does not depend on any axioms
