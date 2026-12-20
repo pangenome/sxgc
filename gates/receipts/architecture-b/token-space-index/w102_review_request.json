@@ -1,0 +1,22 @@
+{
+  "created_utc": "2026-12-20T19:41:54.544141+00:00",
+  "not_done": [
+    "product xsa source/format/default edit",
+    "XSTK2 product reader/writer/query",
+    "deprecated token_direct_sharded path removal/refusal",
+    "A10/10GB/100GB/Pile gate"
+  ],
+  "receipt": "gates/receipts/architecture-b/token-space-index/global-expansion-w102/",
+  "receipt_sha256": {
+    "README.md": "de97ee75686745e538227ca2d514c1291169fea974f348ec9dcbddff826d1ef1",
+    "checks.json": "d972b0cd571a7b731408d82070933f4a49c79faa174205560f05a14f8d0fad3d",
+    "design_confirmation.json": "08ea34c7cb714f62fbf4b9d1e22045ff454fae32b92575fdff3581bf8e018bf0",
+    "identity.json": "ef03cda42275ea9ca64429651c2d78a3ae5d1c630731ad6f9c65ce73453ddef0",
+    "metrics.json": "a8158e199b1439c2ae11ea93c6c473f59c471f17cb9d5d545cd4242ce7216603",
+    "production_seam.json": "f79cc8d068038c03c3379969d4dc1b9528fe9f99226bdc8d32daee1163b751a8"
+  },
+  "request": "Emender review: confirm W102 bounded lab closure of W100 production blocker; confirm OPT-W102-B+C seam and conditions for product XSTK2 implementation/A3 global gate. No product/A10/10GB/100GB/Pile/serving/scale claim or authorization.",
+  "result": "generic PFP->full global owned-offset order/BWT expansion exact for both byte/token SymbolTape alphabets; no direct oracle in builder; one global index/range invariance/exact query; A3 38/38 frozen Tier2; lab guard forbidden0; Lean TokenSpaceExpansion; production seam OPT-W102-B+C recommended",
+  "schema": "sxgc-token-space-index-w102-review-request-v1",
+  "w102_commit": "27a3f705"
+}
