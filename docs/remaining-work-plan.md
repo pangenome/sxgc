@@ -557,3 +557,14 @@ no prototype/build/xsa edit until design confirmation. Requirements:
   docs/architecture-b-token-index-design.md; receipt
   token-index-design-w77/design_confirmation.json file0e07a932/canonical
   1a6d5b4f. No prototype/build/xsa edit.
+
+- **W77b design complete (`a108c267`, merged HEAD)** — local same-machine
+  token-order pipeline revision: distinct `xsa token-build` modes
+  (a) exact built-in tokenizer validated token-for-token vs local Tier1
+  (b) accepted locally built Tier1 sidecar; same-pass local streaming/hash
+  binding optional local `--emit-tier1/--refresh-tier1` (operator-owned local
+  dir; Emender owns accepted sidecars; no sidecar v2/no cross-machine
+  transfer); deterministic greedy2^30 shards; Q1-Q9 resolved; new Q10
+  (built-in tokenizer impl identity/hash rule) and Q11 (local Tier1 artifact
+  acceptance/validation authority). Design doc216ea93e, confirmation
+  local_pipeline file5ec67693/canonical32a80daa; prior W77 bound unchanged.
