@@ -862,3 +862,13 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   kernel. OQ1-OQ9 need operator decisions (names, byte pins, SXI2 sharing,
   token Launch check, emit/refresh/streaming scope, token -j, refusal registry,
   Emender acceptance, scope). Design doc9700ac3a/receipt acb88240/canonical465f63dc.
+
+- **W95 active — token-PFP / recursive-PFP census & prototype comparison.**
+  Apply generic symbol PFP/recursive PFP to token-ID tape (A3 + ~100MB tokenized
+  slice) with token-ID trigger/SEP/TERM/doc policy; measure dictionary/occurrence
+  ratios, level1/2/3 gaps/condensation, deepest sort input, metadata bytes, exact
+  tie/order vs direct token BWT/FM (W78), wall/RSS/storage. Compare against W78
+  direct token FM and decide whether generic symbol-PFP construction engine is
+  worthwhile for token space (one PFP machine after tokenization) or direct
+  token kernel remains better. Lab/design only; no A10/100GB/flag/Tier1-Tier2
+  mutation.
