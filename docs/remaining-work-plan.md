@@ -796,3 +796,14 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   0B vs3.324GB potential. W91 to cover mixed path; no100GB.
 - **W91 active** — extend W84 direct m1 streaming to mixed retained/oversize
   default shapes; exact small +10GB recheck.
+
+- **W90 complete (`c3d9629f`, merged HEAD)** — prep compute reductions: reuse
+  journal receipt hashes/VerifiedInputs removing duplicate59GB+262.6GB identity
+  hashing; wave-parallel parse packed rewrite0.437->0.105s10GB; parallel lift
+  offset census/adaptive route batches/batched inverse finish (10GB lift
+  60.235->36.621s; count9.825->1.201,route25.617->10.340,finish3.092->2.431);
+  raw-fd VocabBucket buffer (systemCPU75->49s,wallflat). Exact100MB/1GB pins,
+  columns,10GB plans d126/a25,stage tests/refusals pass. 100GB prep projection
+  1,952.9->~1,610-1,700s (save~300s); one-day still blocked~10,760-10,850s by
+  Wires+Run/Route. Residual vocab serial floors/lift sort/expand; identity
+  reuse size-match/scratch lock; no100GB.
