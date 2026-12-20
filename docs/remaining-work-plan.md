@@ -782,3 +782,17 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   columns/chunk (26 scans/1.319GB100MB); production PFP rank/lift must emit
   rank-ordered events inline; pred binary-search135M probes; Marks O(m) ties;
   no100GB.
+
+- **W88 complete (`37773a93`, merged HEAD)** — fresh ordinary-default full10GB
+  exact gate: rc0 pin5f133df3/7,780,454,408B cmp0, plan a25d7b66/trailer7039b9f5/
+  columns identical W17/W23/W75; contexts512 zero/journal v4/chi-only/tail-v2/
+  no spool; chunk511/selfcheck512/rawchi512 parity. Wall24:26.75(1467s)/77.38
+  avgcores,RSS218.8GiB; prep186.8s, View23.7,Route81.2,Wires+Run989.1(609.4+
+  379.7),fold50.4,assemble98.0,post170.4; work11.72GB output7.78GB scratch37.03GB.
+  **Blocker:** default10GB geometry (groups512/workers256/lanes256, slotcap
+  22.104M) splits 395 retained +117 oversize; PFP_WIRES_RUN_FALLBACK
+  reason=nonoversize; W84 direct=nullptr when oversize_ids nonempty; no direct
+  checkpoint, all512 fragments staged m1 (3.379GB); actual direct-m1 removal
+  0B vs3.324GB potential. W91 to cover mixed path; no100GB.
+- **W91 active** — extend W84 direct m1 streaming to mixed retained/oversize
+  default shapes; exact small +10GB recheck.
