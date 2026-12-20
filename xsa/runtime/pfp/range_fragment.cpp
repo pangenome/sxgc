@@ -371,6 +371,353 @@ static void append_bits(BitsOut& dst, const std::vector<u8>& bytes, u64 nbits) {
     append_bits_ptr(dst, bytes.data(), nbits);
 }
 
+// ---------------------------------------------------------------------------
+// W84 direct final m1 emitter-to-container streaming.
+//
+// The range emitter normally stages each range's m1 block segments in its
+// fragment; assembly then re-reads them and appends complete canonical blocks
+// through an ordered sink.  For the supported default Wires+Run emit paths
+// (job pipeline, W49 overlap and the retained single-sort path), the ordered
+// emitter below commits completed range blocks directly into the output
+// container's m1 member payload as they become the contiguous canonical
+// prefix.  Only the block straddling a range boundary stays bit-concatenated
+// (bounded to one block); ahead-of-prefix completed ranges sit in a bounded
+// reorder window (C=64, bounded byte credit) until the prefix reaches them.
+// The m1 member header is written once; per-block directory entries (16 B) are
+// staged in a bounded file and appended by assembly after the payload.  Shapes
+// outside the supported emit paths keep the existing fragment m1 staging and
+// assembly ingest path unchanged (exact fallback).
+// ---------------------------------------------------------------------------
+static void put_le64(u8* p, u64 v) { std::memcpy(p, &v, 8); }
+
+static std::array<u8, 2336> direct_m1_member_header(const std::array<u64,256>& freq) {
+    const M1Code code = canonical_huffman_m1(freq);
+    std::array<u8, 2336> h{};
+    u64 sum = 0;
+    for (unsigned c = 0; c < 256; ++c) {
+        put_le64(h.data() + 8 * c, sum);
+        sum += freq[c];
+        h[2048 + c] = u8(code.lens[c]);
+    }
+    put_le64(h.data() + 2312, BLOCK_RUNS);
+    put_le64(h.data() + 2328, h.size());
+    return h;
+}
+
+static constexpr char DIRECT_M1_CKPT_MAGIC[8] = {'X','S','A','M','1','D','R','1'};
+static constexpr u64 DIRECT_M1_CKPT_VERSION = 1;
+static constexpr u64 DIRECT_M1_REORDER_WINDOW = 64;
+static constexpr u64 DIRECT_M1_REORDER_CREDIT = 4ull << 30;
+#pragma pack(push,1)
+struct DirectM1Checkpoint {
+    char magic[8];
+    u64 version;
+    u64 range_count, runs_total, block_count;
+    u64 payload_bytes, directory_bytes;
+    u64 direct_blocks, seam_blocks;
+    u64 m1_crc, directory_fnv;
+    u64 checksum;
+};
+#pragma pack(pop)
+static_assert(sizeof(DirectM1Checkpoint) == 96, "direct m1 checkpoint layout");
+
+static std::string direct_m1_ckpt_path(const std::string& workdir) {
+    return workdir + "/state/m1-direct.ckpt";
+}
+static std::string direct_m1_dir_path(const std::string& workdir) {
+    return workdir + "/state/m1-direct.dir";
+}
+static bool direct_m1_checkpoint_complete(const std::string& workdir) {
+    return std::filesystem::is_regular_file(direct_m1_ckpt_path(workdir));
+}
+static DirectM1Checkpoint read_direct_m1_checkpoint(const std::string& workdir) {
+    const std::string p = direct_m1_ckpt_path(workdir);
+    std::vector<u8> b = read_file(p);
+    check(b.size() == sizeof(DirectM1Checkpoint), p + ": direct m1 checkpoint length");
+    DirectM1Checkpoint d;
+    std::memcpy(&d, b.data(), sizeof(d));
+    check(!std::memcmp(d.magic, DIRECT_M1_CKPT_MAGIC, 8) && d.version == DIRECT_M1_CKPT_VERSION,
+          p + ": direct m1 checkpoint magic/version");
+    const u64 want = d.checksum;
+    d.checksum = 0;
+    check(fnv(&d, sizeof(d)) == want, p + ": direct m1 checkpoint checksum");
+    check(d.directory_bytes == d.block_count * 16, p + ": direct m1 directory geometry");
+    check(d.direct_blocks + d.seam_blocks == d.block_count, p + ": direct m1 block split");
+    return d;
+}
+
+struct DirectM1Stats {
+    u64 ranges = 0, runs = 0, blocks = 0, direct_blocks = 0, seam_blocks = 0;
+    u64 payload_bytes = 0, directory_bytes = 0, peak_reorder_bytes = 0;
+    u64 reorder_window = 0, reorder_credit = 0;
+    u64 m1_crc = 0, directory_fnv = 0;
+};
+
+class DirectM1Stream {
+public:
+    DirectM1Stream(const std::string& tmp_path, const std::string& workdir,
+                   const std::array<u64,256>& freq, u64 total_ranges)
+        : workdir_(workdir), total_ranges_(total_ranges) {
+        check(total_ranges_ > 0, "direct m1 stream empty range plan");
+        partial_ = tmp_path + ".partial";
+        ckpt_ = direct_m1_ckpt_path(workdir);
+        dir_path_ = direct_m1_dir_path(workdir);
+        ::unlink(partial_.c_str());
+        ::unlink(ckpt_.c_str());
+        ::unlink(dir_path_.c_str());
+        fd_ = ::open(partial_.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+        check(fd_ >= 0, "create direct m1 container partial " + partial_ + ": " + std::strerror(errno));
+        dir_fd_ = ::open(dir_path_.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        check(dir_fd_ >= 0, "create direct m1 directory stage " + dir_path_ + ": " + std::strerror(errno));
+        std::array<u8, 64> reserve{};
+        pf_write_full(fd_, reserve.data(), reserve.size(), "direct m1 header reserve");
+        header_ = direct_m1_member_header(freq);
+        pf_write_full(fd_, header_.data(), header_.size(), "direct m1 member header");
+        m1_crc_ = sxi::crc(~0u, header_.data(), header_.size());
+        payload_file_off_ = 64 + header_.size();
+        dir_fnv_ = 1469598103934665603ULL;
+    }
+    ~DirectM1Stream() {
+        if (fd_ >= 0) ::close(fd_);
+        if (dir_fd_ >= 0) ::close(dir_fd_);
+    }
+    DirectM1Stream(const DirectM1Stream&) = delete;
+    DirectM1Stream& operator=(const DirectM1Stream&) = delete;
+
+    // Buffer one range's canonical block segments.  The caller may clear its
+    // Frag immediately: the segments are moved into the bounded reorder window
+    // and committed in range order as the contiguous prefix allows.
+    void submit(u64 rid, std::vector<BlockFrag>&& blocks) {
+        u64 bytes = 0;
+        for (const auto& b : blocks) {
+            check(b.d.heads_bytes <= ~u64(0) - bytes, "direct m1 block bytes overflow");
+            bytes += b.d.heads_bytes;
+            check(b.d.lengths_bytes <= ~u64(0) - bytes, "direct m1 block bytes overflow");
+            bytes += b.d.lengths_bytes;
+        }
+        std::unique_lock<std::mutex> lk(mu_);
+        for (;;) {
+            if (error_) std::rethrow_exception(error_);
+            check(rid < total_ranges_, "direct m1 range id outside plan");
+            check(rid >= next_range_, "direct m1 range submitted out of order");
+            const bool window_ok = rid == next_range_ ||
+                rid < next_range_ + DIRECT_M1_REORDER_WINDOW;
+            const u64 credit_left = buffered_bytes_ >= DIRECT_M1_REORDER_CREDIT
+                ? 0 : DIRECT_M1_REORDER_CREDIT - buffered_bytes_;
+            const bool credit_ok = rid == next_range_ || bytes <= credit_left;
+            if (window_ok && credit_ok) break;
+            cv_.wait(lk);
+        }
+        auto ins = pending_.emplace(rid, PendingRange{std::move(blocks), bytes});
+        check(ins.second, "direct m1 duplicate range " + num(rid));
+        buffered_bytes_ += bytes;
+        peak_buffered_ = std::max(peak_buffered_, buffered_bytes_);
+        try {
+            drain_locked();
+        } catch (...) {
+            if (!error_) error_ = std::current_exception();
+            cv_.notify_all();
+            throw;
+        }
+        cv_.notify_all();
+    }
+
+    DirectM1Stats finish(u64 expected_runs) {
+        expected_runs_ = expected_runs;
+        std::unique_lock<std::mutex> lk(mu_);
+        if (error_) std::rethrow_exception(error_);
+        drain_locked();
+        check(next_range_ == total_ranges_, "direct m1 missing ranges: committed " + num(next_range_) +
+              " of " + num(total_ranges_));
+        check(expected_runs_ > 0, "direct m1 expected total run count missing");
+        flush_payload_locked();
+        flush_dir_locked();
+        if (dir_fd_ >= 0) {
+            const int f = dir_fd_;
+            dir_fd_ = -1;
+            check(::fsync(f) == 0, "fsync direct m1 directory stage");
+            check(::close(f) == 0, "close direct m1 directory stage");
+        }
+        check(::fsync(fd_) == 0, "fsync direct m1 container partial");
+        check(runs_emitted_ == expected_runs_, "direct m1 run coverage: blocks carry " +
+              num(runs_emitted_) + " runs of " + num(expected_runs_));
+        check(blocks_emitted_ == (expected_runs_ + BLOCK_RUNS - 1) / BLOCK_RUNS,
+              "direct m1 block count differs from canonical run grid");
+        check(!pending_open_, "direct m1 pending seam block at end of stream");
+        DirectM1Checkpoint d{};
+        std::memcpy(d.magic, DIRECT_M1_CKPT_MAGIC, 8);
+        d.version = DIRECT_M1_CKPT_VERSION;
+        d.range_count = total_ranges_;
+        d.runs_total = expected_runs_;
+        d.block_count = blocks_emitted_;
+        d.payload_bytes = payload_written_;
+        d.directory_bytes = dir_bytes_;
+        d.direct_blocks = direct_blocks_;
+        d.seam_blocks = seam_blocks_;
+        d.m1_crc = m1_crc_;
+        d.directory_fnv = dir_fnv_;
+        d.checksum = 0;
+        d.checksum = fnv(&d, sizeof(d));
+        write_file(ckpt_, &d, sizeof(d));
+        DirectM1Stats s;
+        s.ranges = total_ranges_;
+        s.runs = runs_emitted_;
+        s.blocks = blocks_emitted_;
+        s.direct_blocks = direct_blocks_;
+        s.seam_blocks = seam_blocks_;
+        s.payload_bytes = payload_written_;
+        s.directory_bytes = dir_bytes_;
+        s.peak_reorder_bytes = peak_buffered_;
+        s.reorder_window = DIRECT_M1_REORDER_WINDOW;
+        s.reorder_credit = DIRECT_M1_REORDER_CREDIT;
+        s.m1_crc = m1_crc_;
+        s.directory_fnv = dir_fnv_;
+        return s;
+    }
+
+private:
+    struct PendingRange { std::vector<BlockFrag> blocks; u64 bytes = 0; };
+    std::string workdir_, partial_, ckpt_, dir_path_;
+    u64 total_ranges_ = 0, expected_runs_ = 0;
+    int fd_ = -1, dir_fd_ = -1;
+    std::array<u8, 2336> header_{};
+    u64 payload_file_off_ = 0, payload_written_ = 0, dir_bytes_ = 0, dir_file_off_ = 0;
+    u64 m1_crc_ = ~0u, dir_fnv_ = 0;
+    u64 runs_emitted_ = 0, blocks_emitted_ = 0, direct_blocks_ = 0, seam_blocks_ = 0;
+    std::vector<u8> payload_buf_, dir_buf_;
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::map<u64, PendingRange> pending_;
+    u64 next_range_ = 0, buffered_bytes_ = 0, peak_buffered_ = 0;
+    bool pending_open_ = false;
+    u64 pending_index_ = 0, pending_first_ = 0, pending_runs_ = 0;
+    BitsOut pending_heads_, pending_lengths_;
+    std::exception_ptr error_;
+
+    void drain_locked() {
+        for (;;) {
+            auto it = pending_.find(next_range_);
+            if (it == pending_.end()) return;
+            PendingRange pr = std::move(it->second);
+            pending_.erase(it);
+            check(pr.bytes <= buffered_bytes_, "direct m1 reorder byte accounting");
+            buffered_bytes_ -= pr.bytes;
+            for (const auto& b : pr.blocks) commit_segment_locked(b);
+            ++next_range_;
+            if (next_range_ == total_ranges_) flush_pending_block_locked();
+        }
+    }
+    void commit_segment_locked(const BlockFrag& b) {
+        const auto& d = b.d;
+        check(d.heads_bytes == (d.heads_nbits + 7) / 8 &&
+              d.lengths_bytes == (d.lengths_nbits + 7) / 8,
+              "direct m1 block bitstream byte/bit disagreement");
+        check(b.heads.size() == d.heads_bytes && b.lengths.size() == d.lengths_bytes,
+              "direct m1 block bitstream shape");
+        check(d.run_count > 0 && d.run_count <= BLOCK_RUNS &&
+              d.block_index == d.first_run / BLOCK_RUNS &&
+              d.first_run % BLOCK_RUNS + d.run_count <= BLOCK_RUNS,
+              "direct m1 invalid block segment geometry");
+        check(runs_emitted_ <= ~u64(0) - d.run_count, "direct m1 run count overflow");
+        runs_emitted_ += d.run_count;
+        const bool complete = d.first_run % BLOCK_RUNS == 0 && d.run_count == BLOCK_RUNS;
+        if (!pending_open_ && complete) {
+            append_direct_block_locked(b);
+            return;
+        }
+        if (!pending_open_) {
+            pending_open_ = true;
+            pending_index_ = d.block_index;
+            pending_first_ = d.first_run;
+            pending_runs_ = 0;
+            pending_heads_ = BitsOut();
+            pending_lengths_ = BitsOut();
+        }
+        check(pending_index_ == d.block_index && pending_first_ + pending_runs_ == d.first_run,
+              "direct m1 seam block continuity");
+        append_bits_ptr(pending_heads_, b.heads.data(), d.heads_nbits);
+        append_bits_ptr(pending_lengths_, b.lengths.data(), d.lengths_nbits);
+        pending_runs_ += d.run_count;
+        check(pending_runs_ <= BLOCK_RUNS, "direct m1 seam block overflow");
+        if (pending_runs_ == BLOCK_RUNS) flush_pending_block_locked();
+    }
+    void append_direct_block_locked(const BlockFrag& b) {
+        check(b.d.block_index == blocks_emitted_, "direct m1 block index order");
+        const u64 off = payload_written_;
+        const u64 bits = b.d.heads_nbits | (b.d.lengths_nbits << 32);
+        std::vector<u8> payload;
+        payload.reserve(b.heads.size() + b.lengths.size() + 8);
+        payload.insert(payload.end(), b.heads.begin(), b.heads.end());
+        payload.insert(payload.end(), b.lengths.begin(), b.lengths.end());
+        const size_t pad = (0 - payload.size()) & 7;
+        payload.insert(payload.end(), pad, 0);
+        append_payload_locked(payload);
+        append_dir_entry_locked(off, bits);
+        ++blocks_emitted_;
+        ++direct_blocks_;
+    }
+    void flush_pending_block_locked() {
+        if (!pending_open_) return;
+        check(pending_runs_ > 0, "direct m1 empty pending seam block");
+        check(pending_index_ == blocks_emitted_, "direct m1 seam block index order");
+        std::vector<u8> payload;
+        std::vector<std::array<u64,2>> directory;
+        u64 off = payload_written_;
+        Blocks::encode_block(pending_heads_, pending_lengths_, payload, directory, off);
+        check(directory.size() == 1, "direct m1 seam block encoder directory shape");
+        append_payload_locked(payload);
+        append_dir_entry_locked(directory[0][0], directory[0][1]);
+        ++blocks_emitted_;
+        ++seam_blocks_;
+        pending_open_ = false;
+        pending_runs_ = 0;
+        pending_heads_ = BitsOut();
+        pending_lengths_ = BitsOut();
+    }
+    void append_payload_locked(const std::vector<u8>& p) {
+        check(!p.empty(), "direct m1 empty block payload");
+        m1_crc_ = sxi::crc(m1_crc_, p.data(), p.size());
+        payload_buf_.insert(payload_buf_.end(), p.begin(), p.end());
+        payload_written_ += p.size();
+        if (payload_buf_.size() >= (8u << 20)) flush_payload_locked();
+    }
+    void flush_payload_locked() {
+        if (payload_buf_.empty()) return;
+        pf_pwrite_full_or_seek(fd_, payload_buf_.data(), payload_buf_.size(), payload_file_off_);
+        payload_file_off_ += payload_buf_.size();
+        payload_buf_.clear();
+    }
+    void append_dir_entry_locked(u64 off, u64 bits) {
+        u8 ent[16];
+        std::memcpy(ent, &off, 8);
+        std::memcpy(ent + 8, &bits, 8);
+        dir_fnv_ = fnv(ent, sizeof(ent), dir_fnv_);
+        dir_buf_.insert(dir_buf_.end(), ent, ent + 16);
+        dir_bytes_ += 16;
+        if (dir_buf_.size() >= (1u << 16)) flush_dir_locked();
+    }
+    void flush_dir_locked() {
+        if (dir_buf_.empty()) return;
+        pf_pwrite_full_or_seek(dir_fd_, dir_buf_.data(), dir_buf_.size(), dir_file_off_);
+        dir_file_off_ += dir_buf_.size();
+        dir_buf_.clear();
+    }
+};
+
+// Write one range fragment.  When direct m1 streaming is active the canonical
+// block segments are handed to the ordered emitter first and the fragment is
+// written without m1 staging (block_count 0); the fallback path writes the
+// unchanged v3 fragment with its staged m1 blocks.
+static void write_range_fragment(Frag& f, u64 rid, const std::string& workdir,
+                                 DirectM1Stream* direct) {
+    if (direct) {
+        direct->submit(rid, std::move(f.blocks));
+        f.blocks.clear();
+        f.h.block_count = 0;
+    }
+    f.write(workdir + "/fragments/frag." + num(rid));
+}
+
 struct CarryIn {
     u64 run_base = 0, idx_row = 0;
     bool open = false;
@@ -2691,7 +3038,8 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
                                  const std::vector<std::string>& chi_paths,
                                  const std::string& chi_union, u64 grant,
                                  const std::string& trailer_path, int lanes,
-                                 AssemblyProfile& prof) {
+                                 AssemblyProfile& prof,
+                                 const std::string& direct_workdir = "") {
     const double t_total0 = now_s();
     prof.lanes = u64(std::max(1, lanes));
     check(!fragment_paths.empty(), "no fragments");
@@ -2760,13 +3108,56 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     check(block_count <= SIZE_MAX / 16, "m1 directory size overflow");
     prof.header_s = now_s() - t_hdr0;
 
-    ::unlink(path.c_str()); ::unlink((path + ".partial").c_str());
-    ContainerOut out(path, 10, true);
+    ::unlink(path.c_str());
+    const bool direct = !direct_workdir.empty() && direct_m1_checkpoint_complete(direct_workdir);
+    DirectM1Checkpoint direct_ckpt{};
+    std::unique_ptr<ContainerOut> out_holder;
+    if (direct) {
+        direct_ckpt = read_direct_m1_checkpoint(direct_workdir);
+        check(direct_ckpt.range_count == nfrag,
+              "direct m1 checkpoint range count differs from fragments");
+        check(direct_ckpt.runs_total == run_at,
+              "direct m1 checkpoint run total differs from fragments");
+        check(direct_ckpt.block_count == block_count,
+              "direct m1 checkpoint block count differs from canonical run grid");
+        for (size_t i = 0; i < nfrag; ++i)
+            check(meta[i].h.block_count == 0,
+                  "direct m1 checkpoint with staged fragment m1 blocks at range " + num(i));
+        const std::string partial = path + ".partial";
+        struct stat pst {};
+        check(::stat(partial.c_str(), &pst) == 0, "direct m1 container partial missing");
+        check(u64(pst.st_size) == 64 + 2336 + direct_ckpt.payload_bytes,
+              "direct m1 container partial length differs from checkpoint");
+        out_holder = std::make_unique<ContainerOut>(path, 10, true, true);
+    } else {
+        ::unlink((path + ".partial").c_str());
+        out_holder = std::make_unique<ContainerOut>(path, 10, true);
+    }
+    ContainerOut& out = *out_holder;
     out.hashDiagnostics = false;
     out.writeVersion = 10;
     out.profile = true;
-    Blocks blocks(out, codes.freq, sa_stride);
-    (void)blocks; // canonical m1 header/codebook
+    if (direct) {
+        const std::array<u8, 2336> want_header = direct_m1_member_header(codes.freq);
+        std::array<u8, 2336> got_header{};
+        pf_pread_full(out.fd, got_header.data(), got_header.size(), 64,
+                      "direct m1 member header verify");
+        check(got_header == want_header,
+              "direct m1 member header differs from the canonical codebook");
+        out.ms[0].bytes = 2336 + direct_ckpt.payload_bytes;
+        out.ms[0].count = 0;
+        out.ms[0].checksum = u32(direct_ckpt.m1_crc);
+        out.extent = 64 + out.ms[0].bytes;
+        out.streamIdx = 0;
+        prof.blocks = block_count;
+        prof.payload_bytes = direct_ckpt.payload_bytes;
+        prof.directory_bytes = direct_ckpt.directory_bytes;
+        prof.m1_direct_blocks = direct_ckpt.direct_blocks;
+        prof.m1_seam_blocks = direct_ckpt.seam_blocks;
+    } else {
+        Blocks blocks(out, codes.freq, sa_stride);
+        (void)blocks; // canonical m1 header/codebook
+    }
 
     const int dir_fd = chi_temp(path + ".m1dir");
     std::vector<u8> dir_buf; dir_buf.reserve(1 << 16);
@@ -2792,7 +3183,8 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         }
         ++sink_blocks;
     };
-    StreamingBlockPool pool(std::max(1, lanes), size_t(std::max(2, lanes)) * 4, sink);
+    StreamingBlockPool pool(direct ? 1 : std::max(1, lanes),
+                            direct ? 4 : size_t(std::max(2, lanes)) * 4, sink);
 
     std::array<u64, 256> m13_seen{}, m13_prev_run{}, m13_prev_occ{};
     m13_seen.fill(0); m13_prev_run.fill(0); m13_prev_occ.fill(0);
@@ -2996,25 +3388,45 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     const double t_drain0 = now_s();
     const u64 drained = pool.finish();
     prof.drain_s = now_s() - t_drain0;
-    check(drained == block_count, "stream encoded block count");
-    prof.blocks = drained;
+    check(direct || drained == block_count, "stream encoded block count");
+    prof.blocks = direct ? block_count : drained;
     for (double v : pool.encode_) prof.encode_s += v;
     for (double v : pool.wait_) prof.wait_s += v;
     prof.max_queue = pool.max_queue_;
-    check(sink_blocks == block_count, "m1 sink block count");
+    check(direct || sink_blocks == block_count, "m1 sink block count");
     check(prof.m1_direct_blocks + prof.m1_seam_blocks == block_count,
           "m1 direct/seam block classification");
-    if (!dir_buf.empty()) {
-        pf_write_full(dir_fd, dir_buf.data(), dir_buf.size(), "m1 directory spill");
-        dir_buf.clear();
-    }
     const double t_m1dir0 = now_s();
-    if (!m1_buf.empty()) {
-        out.append(m1_buf.data(), m1_buf.size());
-        m1_buf.clear();
-    }
-    check(sink_dir_bytes == block_count * 16, "m1 directory byte count");
-    {
+    if (direct) {
+        const std::string dir_path = direct_m1_dir_path(direct_workdir);
+        struct stat dst {};
+        check(::stat(dir_path.c_str(), &dst) == 0 &&
+              u64(dst.st_size) == direct_ckpt.directory_bytes,
+              "direct m1 directory stage missing or wrong length");
+        const int dfd = ::open(dir_path.c_str(), O_RDONLY | O_CLOEXEC);
+        check(dfd >= 0, "open direct m1 directory stage " + dir_path);
+        std::vector<u8> bufr(1u << 16);
+        u64 at = 0, dir_fnv = 1469598103934665603ULL;
+        while (at < direct_ckpt.directory_bytes) {
+            const size_t z = size_t(std::min<u64>(bufr.size(), direct_ckpt.directory_bytes - at));
+            pf_pread_full(dfd, bufr.data(), z, at, "direct m1 directory stage read");
+            dir_fnv = fnv(bufr.data(), z, dir_fnv);
+            out.append(bufr.data(), z);
+            at += z;
+        }
+        check(::close(dfd) == 0, "close direct m1 directory stage");
+        check(dir_fnv == direct_ckpt.directory_fnv,
+              "direct m1 directory stage digest differs from checkpoint");
+    } else {
+        if (!dir_buf.empty()) {
+            pf_write_full(dir_fd, dir_buf.data(), dir_buf.size(), "m1 directory spill");
+            dir_buf.clear();
+        }
+        if (!m1_buf.empty()) {
+            out.append(m1_buf.data(), m1_buf.size());
+            m1_buf.clear();
+        }
+        check(sink_dir_bytes == block_count * 16, "m1 directory byte count");
         std::vector<u8> copy_buf(1u << 20);
         for (u64 at = 0; at < sink_dir_bytes;) {
             const size_t z = size_t(std::min<u64>(copy_buf.size(), sink_dir_bytes - at));
@@ -3025,10 +3437,26 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     }
     check(::close(dir_fd) == 0, "close m1 directory spill");
     out.ms[0].count = run_at;
-    prof.directory_bytes = sink_dir_bytes;
-    prof.payload_bytes = sink_payload;
-    check(out.ms[0].bytes == 2336 + sink_payload + sink_dir_bytes, "m1 member byte count");
+    prof.directory_bytes = direct ? direct_ckpt.directory_bytes : sink_dir_bytes;
+    prof.payload_bytes = direct ? direct_ckpt.payload_bytes : sink_payload;
+    check(out.ms[0].bytes ==
+              2336 + prof.payload_bytes + prof.directory_bytes,
+          "m1 member byte count");
     prof.m1_dir_s = now_s() - t_m1dir0;
+    if (direct) {
+        std::fprintf(stderr,
+            "RANGE_FRAG_M1_ADOPT mode=direct path=%s ranges=%zu runs=%llu blocks=%llu "
+            "direct_blocks=%llu seam_blocks=%llu payload_bytes=%llu "
+            "directory_bytes=%llu m1_crc=%llu directory_fnv=%llu\n",
+            path.c_str(), nfrag, (unsigned long long)run_at,
+            (unsigned long long)block_count,
+            (unsigned long long)direct_ckpt.direct_blocks,
+            (unsigned long long)direct_ckpt.seam_blocks,
+            (unsigned long long)direct_ckpt.payload_bytes,
+            (unsigned long long)direct_ckpt.directory_bytes,
+            (unsigned long long)direct_ckpt.m1_crc,
+            (unsigned long long)direct_ckpt.directory_fnv);
+    }
 
     check(m11_seen == want11, "stream m11 sample count");
     check(m12_seen == want12, "stream m12 sample count");
@@ -8351,6 +8779,33 @@ static std::vector<bool> wires_and_replay_with_engine(
         cost[g] = double(ranges[g].rows) + double(d);
     }
     const u64 slot_cap = e.plan_slots;
+    const char* direct_env = std::getenv("XSA_RANGE_DIRECT_M1_TMP");
+    const std::string direct_tmp = direct_env ? std::string(direct_env) : std::string();
+    std::unique_ptr<DirectM1Stream> direct;
+    auto start_direct = [&]() -> DirectM1Stream* {
+        if (direct_tmp.empty()) return nullptr;
+        if (!direct) {
+            direct = std::make_unique<DirectM1Stream>(direct_tmp, workdir, ccodes.freq, K);
+        }
+        return direct.get();
+    };
+    auto finish_direct = [&]() {
+        if (!direct) return;
+        const u64 runs_total = ranges.empty() ? 0 :
+            ranges.back().first_run + ranges.back().runs;
+        const DirectM1Stats st = direct->finish(runs_total);
+        std::fprintf(stderr,
+            "RANGE_FRAG_M1_DIRECT mode=direct ranges=%llu runs=%llu blocks=%llu "
+            "direct_blocks=%llu seam_blocks=%llu payload_bytes=%llu "
+            "directory_bytes=%llu reorder_window=%llu reorder_credit=%llu "
+            "peak_reorder_bytes=%llu m1_crc=%llu directory_fnv=%llu\n",
+            (unsigned long long)st.ranges, (unsigned long long)st.runs,
+            (unsigned long long)st.blocks, (unsigned long long)st.direct_blocks,
+            (unsigned long long)st.seam_blocks, (unsigned long long)st.payload_bytes,
+            (unsigned long long)st.directory_bytes, (unsigned long long)st.reorder_window,
+            (unsigned long long)st.reorder_credit, (unsigned long long)st.peak_reorder_bytes,
+            (unsigned long long)st.m1_crc, (unsigned long long)st.directory_fnv);
+    };
 #ifdef ONE_EXPANSION_PROTOTYPE
     const bool oe_enabled = true; // unconditional production grid path (W56)
     // The supported single cold-carry fused range derives Wires from its one
@@ -8508,12 +8963,14 @@ static std::vector<bool> wires_and_replay_with_engine(
         }
         if (job_pipeline_ok) {
             const std::string job_hist_path = cols + "/histogram";
+            DirectM1Stream* dm = start_direct();
             job_pipeline::JobOrderPipeline pipe(
                 e, lane, nlanes, codes, ccodes, sa_stride, oe_cert.get(), raw,
                 job_hist_path, workdir, ranges, scans, carry_in, full_carries,
                 composer, full, codes.n, e.plan_slots,
-                overlap_policy.ready_credit, overlap_policy.scan_window, prod);
+                overlap_policy.ready_credit, overlap_policy.scan_window, prod, dm);
             job_pipeline::PipelineCounters pc = pipe.run();
+            finish_direct();
             for (u64 g = 0; g < K; ++g) pass1_work.add(scans[size_t(g)].slice);
             oversize_count = K; retained_count = 0; replayed_count = 0;
             replay_rows = 0; batches = 1; oversize_batches = 1;
@@ -8618,6 +9075,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             scan_cost[size_t(g)] = c;
             emit_cost[size_t(g)] = 1.35 * c;
         }
+        DirectM1Stream* dm = start_direct();
         std::mutex ov_mu;
         std::condition_variable ov_cv;
         std::deque<u64> ready_emit;
@@ -8773,7 +9231,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                             full, workdir, full_carries[size_t(g)], codes.n, nullptr,
                             &composer.ledger, ledger_mode);
                         const double wall = now_s() - ts;
-                        res.frag.write(workdir + "/fragments/frag." + num(g));
+                        write_range_fragment(res.frag, g, workdir, dm);
                         lane_emit_work[size_t(li)].add(res.slice);
                         lane_emit_wall[size_t(li)] += wall;
                         lane_emit_rows[size_t(li)] += res.rows;
@@ -8830,6 +9288,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             check(scan_done_v[size_t(g)] && composed_v[size_t(g)] && emitted_v[size_t(g)],
                   "overlap range task completion");
         }
+        finish_direct();
         const double stream_wall = now_s() - t_stream0;
         const double proc_cpu = process_cpu_s() - proc_cpu0;
         const double child_cpu = children_cpu_s() - child_cpu0;
@@ -9074,6 +9533,7 @@ static std::vector<bool> wires_and_replay_with_engine(
     std::vector<u64> oversize_ids;
     for (u64 g = 0; g < K; ++g)
         if (load[g] > slot_cap) oversize_ids.push_back(g);
+    DirectM1Stream* dm = oversize_ids.empty() ? start_direct() : nullptr;
     if (!oversize_ids.empty()) {
         const double t_oversize = now_s();
         std::sort(oversize_ids.begin(), oversize_ids.end(), [&](u64 a, u64 b) {
@@ -9277,7 +9737,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                                 check(res.frag.m11.size() == oe_m11_expected[size_t(g)],
                                       "one-expansion grid m11 seed count differs from fragment");
 #endif
-                            res.frag.write(workdir + "/fragments/frag." + num(g));
+                            write_range_fragment(res.frag, g, workdir, dm);
                             std::fprintf(stderr,
                                 "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f retained=1 load=%llu\n",
                                 (unsigned long long)g, (unsigned long long)res.rows,
@@ -9334,6 +9794,7 @@ static std::vector<bool> wires_and_replay_with_engine(
             check(next_comp == K, "composer stalled before range scan coverage");
         }
     }
+    if (dm) finish_direct();
     }
     composer.finish();
     for (u8 done : scanned) check(done, "wires range scan coverage");
@@ -9661,6 +10122,12 @@ static void frag_session(const std::string& raw, const std::string& cols,
                   "fragment wires geometry differs from plan");
             std::filesystem::create_directories(workdir + "/wires");
             std::filesystem::create_directories(workdir + "/carries");
+            const char* direct_env = std::getenv("XSA_RANGE_DIRECT_M1_TMP");
+            if (direct_env && *direct_env) {
+                ::unlink((std::string(direct_env) + ".partial").c_str());
+                ::unlink(direct_m1_ckpt_path(workdir).c_str());
+                ::unlink(direct_m1_dir_path(workdir).c_str());
+            }
             const double tw0 = now_s();
             overlap_emit = OverlapEmitSummary{};
             produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
@@ -9684,11 +10151,14 @@ static void frag_session(const std::string& raw, const std::string& cols,
                   e.emit->plan.jobs.size() == plan.jobs,
                   "fragment run view/plan mismatch");
             std::vector<u64> todo;
+            const bool direct_ckpt = direct_m1_checkpoint_complete(workdir);
             for (u64 g : ids) {
-                const bool have = g < produced.size() && produced[size_t(g)] &&
+                const bool files_exist =
                     std::filesystem::is_regular_file(workdir + "/fragments/frag." + num(g)) &&
                     std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/chi") &&
                     std::filesystem::is_regular_file(workdir + "/full/range." + num(g) + "/tail");
+                const bool have = files_exist &&
+                    (direct_ckpt || (g < produced.size() && produced[size_t(g)]));
                 if (!have) todo.push_back(g);
             }
             const double tr0 = now_s();
@@ -9736,7 +10206,8 @@ static void frag_assemble(const std::string& cols, u64 grant, u64 lanes,
     AssemblyProfile prof;
     const double t_assemble = now_s();
     write_full_container(out_path, codes, sa_stride, p.n, paths, chi_paths,
-                         workdir + "/chi-union", grant, trailer_path, int(lanes), prof);
+                         workdir + "/chi-union", grant, trailer_path, int(lanes), prof,
+                         workdir);
     const double assemble_s = now_s() - t_assemble;
     print_assembly_profile(prof);
     std::fprintf(stderr, "RANGE_FRAG_ASSEMBLE_PHASES assemble_s=%.6f ranges=%llu bytes=%llu\n",

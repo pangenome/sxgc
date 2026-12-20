@@ -1,0 +1,134 @@
+{
+  "parity": [
+    {
+      "case": "100m-base_vs_100m-final",
+      "artifacts": 67,
+      "identical": 67,
+      "diff": 0,
+      "members": 10
+    },
+    {
+      "case": "1g-base_vs_1g-final",
+      "artifacts": 571,
+      "identical": 571,
+      "diff": 0,
+      "members": 10
+    }
+  ],
+  "disk": [
+    {
+      "case": "100m-base_vs_100m-final",
+      "groups": 16,
+      "base_fragment_bytes": 72662629,
+      "final_fragment_bytes": 35318816,
+      "fragment_bytes_removed": 37343813,
+      "m1_dir_stage_bytes": 603872,
+      "m1_ckpt_bytes": 96,
+      "net_removed": 36739845
+    },
+    {
+      "case": "100m-g128-final",
+      "groups": 128,
+      "base_fragment_bytes": null,
+      "final_fragment_bytes": 36265888,
+      "fragment_bytes_removed": null,
+      "m1_dir_stage_bytes": 603872,
+      "m1_ckpt_bytes": 96,
+      "net_removed": null
+    },
+    {
+      "case": "1g-base_vs_1g-final",
+      "groups": 142,
+      "base_fragment_bytes": 674196033,
+      "final_fragment_bytes": 317923048,
+      "fragment_bytes_removed": 356272985,
+      "m1_dir_stage_bytes": 5750576,
+      "m1_ckpt_bytes": 96,
+      "net_removed": 350522313
+    },
+    {
+      "case": "100m-jobpipe-direct",
+      "groups": 16,
+      "base_fragment_bytes": null,
+      "final_fragment_bytes": 35318816,
+      "fragment_bytes_removed": null,
+      "m1_dir_stage_bytes": 603872,
+      "m1_ckpt_bytes": 96,
+      "net_removed": null
+    }
+  ],
+  "direct": [
+    {
+      "mode": "direct",
+      "ranges": "16",
+      "runs": "38647521",
+      "blocks": "37742",
+      "direct_blocks": "37726",
+      "seam_blocks": "16",
+      "payload_bytes": "35361496",
+      "directory_bytes": "603872",
+      "reorder_window": "64",
+      "reorder_credit": "4294967296",
+      "peak_reorder_bytes": "32580213",
+      "m1_crc": "215363801",
+      "directory_fnv": "8515798857472401633"
+    },
+    {
+      "mode": "direct",
+      "ranges": "128",
+      "runs": "38647521",
+      "blocks": "37742",
+      "direct_blocks": "37614",
+      "seam_blocks": "128",
+      "payload_bytes": "35361496",
+      "directory_bytes": "603872",
+      "reorder_window": "64",
+      "reorder_credit": "4294967296",
+      "peak_reorder_bytes": "16019660",
+      "m1_crc": "215363801",
+      "directory_fnv": "8515798857472401633"
+    },
+    {
+      "mode": "direct",
+      "ranges": "142",
+      "runs": "368036627",
+      "blocks": "359411",
+      "direct_blocks": "359269",
+      "seam_blocks": "142",
+      "payload_bytes": "337396776",
+      "directory_bytes": "5750576",
+      "reorder_window": "64",
+      "reorder_credit": "4294967296",
+      "peak_reorder_bytes": "118613590",
+      "m1_crc": "472603408",
+      "directory_fnv": "8565219577810568359"
+    },
+    {
+      "mode": "direct",
+      "ranges": "16",
+      "runs": "38647521",
+      "blocks": "37742",
+      "direct_blocks": "37726",
+      "seam_blocks": "16",
+      "payload_bytes": "35361496",
+      "directory_bytes": "603872",
+      "reorder_window": "64",
+      "reorder_credit": "4294967296",
+      "peak_reorder_bytes": "10967199",
+      "m1_crc": "215363801",
+      "directory_fnv": "8515798857472401633"
+    }
+  ],
+  "refusals": [],
+  "fallback": {
+    "case": "100m-fallback-lanes1",
+    "groups": 4,
+    "fragment_m1_staged": true,
+    "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  },
+  "mid_resume": {
+    "case": "100m-midresume",
+    "adopted_direct_m1": true,
+    "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  }
+}

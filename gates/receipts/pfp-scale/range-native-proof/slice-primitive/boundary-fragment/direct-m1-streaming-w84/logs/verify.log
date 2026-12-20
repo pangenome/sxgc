@@ -1,0 +1,6 @@
+OK 100m-base_vs_100m-final members=10 artifacts=67 frag_delta=37343813
+OK 1g-base_vs_1g-final members=10 artifacts=571 frag_delta=356272985
+OK 100m-jobpipe job-pipeline direct m1 exact
+OK 100m-fallback-lanes1 fallback fragment m1 ingest exact
+OK 100m-midresume direct m1 adoption exact
+W84_VERIFY_PASS
