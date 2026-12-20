@@ -493,3 +493,14 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   0.769x; W63 assembly regressed1.634x(XSA_CHI_UNION_EXTERNAL count382s/encode
   283s); W64 vocab regressed1.482x; W65 encode occupancy75cores. Followups
   W74/W75; W70-73 merged after W69 binary so another full gate later.
+
+## W69 regression follow-ups (W74/W75)
+
+- **W74 — bounded chi-union assembly regression fix.** W69 100GB assembly
+  1,394s vs W57 853s (+541); XSA_CHI_UNION_EXTERNAL count382s vs37, encode283s
+  vs79. Profile 100MB/1GB/142-band/512-window paths, optimize bounded
+  FD/cursor/merge-tree windowing without removing bounds; exact members/pins.
+- **W75 — W64 prep/vocab and W60/W65 root-census regression profile/fix.**
+  W69 vocab1,462s vs W57986 (W64 projected550); root census39s vs15.
+  Reproduce 100MB/1GB/10GB prep/plan under recorded load, isolate contention
+  vs real regression, fix bounded exact default path; no100GB.
