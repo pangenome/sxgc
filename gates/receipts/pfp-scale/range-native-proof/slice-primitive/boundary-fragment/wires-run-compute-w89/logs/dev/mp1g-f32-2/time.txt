@@ -1,0 +1,23 @@
+	Command being timed: "env -i PATH=/usr/bin:/bin HOME=/home/erikg XSA_RANGE_FRAGMENT_SESSION=1 RANGE_NATIVE_PLAN_TARGET=904789 XSA_RANGE_DIRECT_M1_TMP=/mnt/nvme1n1/erikg/w89/mp1g-f32-2/direct.tmp taskset -c 0-255 nice -n 10 /tmp/w89/rf-f32 run-native /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/w64/prep1g-base4/cols /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 160 67108864 67108864 160 /mnt/nvme1n1/erikg/w89/mp1g-f32-2/range-plan.txt /mnt/nvme1n1/erikg/w89/mp1g-f32-2/ranges.txt /mnt/nvme1n1/erikg/w89/mp1g-f32-2 /home/erikg/.cache/xsa/01403902a2f2ed3d335b316aeac7ff74580d8afd0825a0ac8c4f3563f04a5be7/xsa_finish /tmp/w89/xsa-base"
+	User time (seconds): 5361.94
+	System time (seconds): 153.26
+	Percent of CPU this job got: 11165%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:49.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 11829220
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 435202
+	Minor (reclaiming a frame) page faults: 9014677
+	Voluntary context switches: 1634337
+	Involuntary context switches: 46146
+	Swaps: 0
+	File system inputs: 32
+	File system outputs: 12101968
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

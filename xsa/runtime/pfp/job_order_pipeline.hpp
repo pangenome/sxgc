@@ -1103,7 +1103,8 @@ struct JobOrderPipeline {
                 const U g = job_range[size_t(j)];
                 one_expansion::GridRange gr;
                 one_expansion::GridAccum acc(*e.view, codes, *le.emit, cert,
-                                             cache_avail, cache_avail, gr);
+                                             cache_avail, cache_avail, gr,
+                                             finiteemit::key_meta_available(le.emit->payload));
                 if (ranges[size_t(g)].row_base == 0 && j == ranges[size_t(g)].j0) {
                     const uint16_t end_pred = e.view->end_predecessor();
                     acc.init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), e.n, end_pred);
@@ -1191,10 +1192,12 @@ struct JobOrderPipeline {
                     const double t0 = now_s();
                     if (row_sideband_enabled())
                         em.template expand<0>(pj, job, pbase + pstart,
-                                              pprev, marks, pipe, c, plen);
+                                              pprev, marks, pipe, c, plen, cache_avail,
+                                              finiteemit::key_meta_available(em.payload));
                     else
                         em.template expand<1>(pj, job, pbase + pstart,
-                                              pprev, marks, pipe, c, plen);
+                                              pprev, marks, pipe, c, plen, cache_avail,
+                                              finiteemit::key_meta_available(em.payload));
                     const double t1 = now_s();
                     {
                         std::lock_guard<std::mutex> lk2(mu);
@@ -1394,7 +1397,10 @@ struct JobOrderPipeline {
         t_stream0 = now_s();
         const double proc_cpu0 = process_cpu_s();
         const double child_cpu0 = children_cpu_s();
-        const U slot_count = std::max<U>(1, std::min<U>(nlanes, 16));
+        // W89: 32 active range slots match the ~33 ranges the bounded lane
+        // slot pool can hold at production scale, so every dispatched range
+        // keeps a full adaptive expansion team instead of idling unwired slots.
+        const U slot_count = std::max<U>(1, std::min<U>(std::min<U>(nlanes, K), 32));
         const U team = std::max<U>(1, std::min<U>(16, (nlanes + slot_count - 1) / slot_count));
         slots = std::make_unique<ActiveSlot[]>(size_t(slot_count));
         slot_count_ = slot_count;

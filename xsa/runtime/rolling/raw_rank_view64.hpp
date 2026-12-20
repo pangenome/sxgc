@@ -282,6 +282,15 @@ class View {
    return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],successor(r)};}
   U p=position(r),next=successor(r),q=next?position(next):n;
   need(p<q && q<=n && (!next || n-q>=W),"invalid owned span");return {p,q-p+(next?W:0),next};}
+ // W89: span lookup for the planner/emitter key path.  Only whether the word
+ // has a successor matters there, and in the PFP dictionary view the unique
+ // terminal dictionary type is exactly the text-order final token, so that
+ // flag needs no random psi-column read.
+ Word word_for_span(U r)const{
+  if(vocab.offsets){U id=vocab.id(vocab.ordinal.get(slot(r)));
+   return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],
+           id==vocab.terminal?U(0):U(1)};}
+  return word(r);}
 #ifdef PFP_PARALLEL_ROUTE_REFINE
  // Span lookup without the successor column. Batched `spans` issues the
  // independent ordinal, phrase-id and offset loads in stages so a caller that

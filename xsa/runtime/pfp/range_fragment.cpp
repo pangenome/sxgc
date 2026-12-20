@@ -56,6 +56,7 @@ using rowfinish::repair_ledger_policy_tag;
 static constexpr u64 BLOCK_RUNS = XSA_FINISH_M1_BLOCK_RUNS;
 static constexpr u64 INF = rangesummary::INF64;
 
+static inline void check(bool ok, const char* msg) { if (!ok) throw std::runtime_error(msg); }
 static void check(bool ok, const std::string& msg) { if (!ok) throw std::runtime_error(msg); }
 static std::string num(u64 v) { return std::to_string(v); }
 
@@ -5837,7 +5838,8 @@ static LocalWireSummary scan_local_lane_oversize(rn::LaneEngine& le, u64 n,
     one_expansion::GridRange oe_grid;
     one_expansion::OrderCacheStats oe_order;
     one_expansion::GridAccum oe_acc(view, codes, *le.emit, oe_cert,
-                                    oe_cache_available, oe_cache_available, oe_grid);
+                                    oe_cache_available, oe_cache_available, oe_grid,
+                                    finiteemit::key_meta_available(le.emit->payload));
     if (rp.row_base == 0) {
         const uint16_t end_pred = view.end_predecessor();
         oe_acc.init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
@@ -5932,7 +5934,8 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
     if (oe_enabled) {
         oe_acc = std::make_unique<one_expansion::GridAccum>(view, codes, *le.emit, oe_cert,
                                                             oe_cache_available, oe_cache_available,
-                                                            oe_grid);
+                                                            oe_grid,
+                                                            finiteemit::key_meta_available(le.emit->payload));
         if (rp.row_base == 0) {
             const uint16_t end_pred = view.end_predecessor();
             oe_acc->init_sentinel(uint16_t(codes.code(uint16_t(end_pred))), n, end_pred);
@@ -6975,6 +6978,15 @@ static ChildProc spawn_piped(const std::vector<std::string>& args,
     return c;
 }
 
+// W89: bounded pipe capacity for the two row-consumer children.  The default
+// 64 KiB pipe makes the parent's 1 MiB tee flush and the child's 384 KiB read
+// alternate in small copies; 512 KiB lets one child read chunk sit in flight
+// while the coordinator encodes the next packet.  Bounded kernel memory is
+// 2 * 512 KiB * active ranges (32 ranges -> 32 MiB).  Failures leave the
+// kernel default; no artifact or contract changes.
+static void grow_row_pipe(int fd) {
+    if (fd >= 0) (void)::fcntl(fd, F_SETPIPE_SZ, 512 << 10);
+}
 static void wait_child(ChildProc& c) {
     if (c.in >= 0) { ::close(c.in); c.in = -1; }
     int status = 0;
@@ -7410,6 +7422,8 @@ static EmitRangeResult emit_range_one(E& eng, rn::Engine* base,
         }
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
+        grow_row_pipe(chi_writer.in);
+        grow_row_pipe(ctx.in);
         chi_writer.in = -1; ctx.in = -1;
     }
     std::exception_ptr tail_error;
@@ -7557,6 +7571,8 @@ struct RangeEmitSession {
         }
         sink.fds = {chi_writer.in, ctx.in};
         sink.tee.resize(2);
+        grow_row_pipe(chi_writer.in);
+        grow_row_pipe(ctx.in);
         chi_writer.in = -1; ctx.in = -1;
         tail_thread = std::thread(pump_context_tail, ctx.out, art.tail,
                                   std::ref(tail_error));
