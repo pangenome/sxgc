@@ -1,0 +1,14 @@
+W84/W91 direct m1 emitter file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=RANGE_FRAG_M1_DIRECT,DirectM1Stream,release_deferred,DIRECT_M1_REORDER_CREDIT
+W85 Route release window file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=PAYLOAD_MAP_RELEASE_BUDGET,decode_span_batch_map
+W85 release MADV_DONTNEED file=xsa/runtime/rolling/finite_route_bits.hpp present=1 markers=MADV_DONTNEED
+W89 fastkey metadata file=xsa/runtime/rolling/finite_emit64.hpp present=1 markers=KEY_META_MAX_PAYLOAD = 50,slot_cmp_known,slot_seam_known
+W89 word_for_span file=xsa/runtime/rolling/raw_rank_view64.hpp present=1 markers=word_for_span
+W89 occupancy slot32 file=xsa/runtime/pfp/job_order_pipeline.hpp present=1 markers=std::min<U>(std::min<U>(nlanes, K), 32)
+W89 child pipe file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=grow_row_pipe,F_SETPIPE_SZ
+W90 packed rewrite file=xsa/runtime/pfp/parse.cpp present=1 markers=pack_resolved_tape
+W90 lift count/route/finish file=xsa/runtime/pfp/lift.cpp present=1 markers=offsets_range
+W90 batched finish file=xsa/runtime/pfp/pages.hpp present=1 markers=finish
+W90 vocab raw-fd buffer file=xsa/runtime/pfp/vocab_buckets.hpp present=1 markers=VocabBucket
+W90 hash fusion file=xsa/src/build_pfp.rs present=1 markers=receipt_output_sha,VerifiedInputs
+W87 band-local fold lab file=lean/BandLocalFold.lean present=1 markers=BandLocalFold
+W78 token prototype file=xsa/src/token_build.rs present=1 markers=token-build

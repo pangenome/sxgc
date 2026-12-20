@@ -1,0 +1,21 @@
+{
+  "durations_s": {
+    "id_lift_inverse": 477.258,
+    "parse_columns": 400.173,
+    "post_vocab_finalize": 93.255,
+    "prep_total": 1632.807,
+    "vocab": 662.121
+  },
+  "end_epoch": 1797783112,
+  "end_utc": "2026-12-20T16:11:52Z",
+  "helper_start_epoch": 1797776195.807,
+  "helper_start_utc": "2026-12-20T14:16:35Z",
+  "inverse_done_epoch": 1797775440.431,
+  "inverse_done_utc": "2026-12-20T14:04:00Z",
+  "parse_columns_done_epoch": 1797774963.173,
+  "parse_columns_done_utc": "2026-12-20T13:56:03Z",
+  "start_epoch": 1797774563,
+  "start_utc": "2026-12-20T13:49:23Z",
+  "vocab_done_epoch": 1797776102.552,
+  "vocab_done_utc": "2026-12-20T14:15:02Z"
+}

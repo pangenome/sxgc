@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w92-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w92/100g-default/scratch -o /mnt/nvme1n1/erikg/w92/100g-default/out/index"
+	User time (seconds): 811486.04
+	System time (seconds): 42607.49
+	Percent of CPU this job got: 9989%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:22:29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 470004080
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 79985132
+	Minor (reclaiming a frame) page faults: 1401026648
+	Voluntary context switches: 156303569
+	Involuntary context switches: 24174746
+	Swaps: 0
+	File system inputs: 953625080
+	File system outputs: 3644097704
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
