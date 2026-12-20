@@ -1,0 +1,20 @@
+RANGE_FRAG_PLAN path=/tmp/w81/clean/final-100m-pipe16/work/range-fragment/range-plan.txt sha256=0bb3df73163acf7da388af11b9e8c6b7eb12471e554e2e679d65a8d6400f3589
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=18.543014 helper_exit_s=18.776668 helper_exit_wait_s=0.088839
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+RANGE_FRAG_ASSEMBLE_HASH bytes=91598584 assemble_wall_s=1.555696 hash_wall_s=0.112339
+RANGE_FRAG_COORDINATOR helper_ran=1 helper_session_wall_s=18.543014 helper_exit_s=18.776668 helper_exit_wait_s=0.088839 group_hash_wall_s=0.016869 group_commit_wall_s=0.000829 group_verify_wall_s=0.000000 group_hash_workers=8 group_hash_batches=1 group_hash_files=48 group_hash_bytes=113366544 journal_writes=6 journal_bytes=53683 journal_json_writes=5 journal_json_bytes=40252 group_log_writes=1 group_log_bytes=13431 fold_wall_s=0.845352 assemble_wall_s=1.555696 hash_wall_s=0.112339 post_helper_tail_s=2.546396 total_wall_s=21.323064

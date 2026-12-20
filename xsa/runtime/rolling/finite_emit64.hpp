@@ -641,14 +641,15 @@ struct EmitT {
   std::vector<DirectTile> tiles;
   Span out_prev{};bool out_valid=false;U extended=0;
  };
- DirectTilePlan plan_direct_tiles(U job_index,const Job& job,U begin,U end,const Slot* arena)const{
+ DirectTilePlan plan_direct_tiles(U job_index,const Job& job,U begin,U end,const Slot* arena,U grain=GRAIN)const{
   DirectTilePlan plan;
+  need(grain,"empty tile grain");
   if(job.exact){DirectTile t;t.job=job_index;t.start=begin;t.len=job.d;t.last=true;
    plan.tiles.push_back(std::move(t));plan.out_prev=job.anchor;plan.out_valid=true;return plan;}
   if(begin==end)return plan;
   const U known=std::max<U>(skip(job.band),job.depth);Span prev{};
-  plan.tiles.reserve(divup(end-begin,GRAIN)+1);
-  for(U a=begin;a<end;){stop.check();U b=a+std::min(GRAIN,end-a),wanted=b;Span last=span(arena[b-1]);
+  plan.tiles.reserve(divup(end-begin,grain)+1);
+  for(U a=begin;a<end;){stop.check();U b=a+std::min(grain,end-a),wanted=b;Span last=span(arena[b-1]);
    while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
    DirectTile t;t.job=job_index;t.start=a;t.len=b-a;t.prev=prev;t.last=(b==end);
    plan.extended+=b-wanted;plan.tiles.push_back(std::move(t));prev=last;a=b;}
