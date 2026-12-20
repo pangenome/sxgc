@@ -1,0 +1,4 @@
+tag=base bin=/tmp/w90-target-default/release/xsa sha=cd90044c407d7905 load_before=138.13 93.45 94.27 164/6567 3659042
+rc=0 load_after=140.98 97.68 95.65 175/7033 3660893
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w90/gates/100m-base/index
+91598584 /mnt/nvme1n1/erikg/w90/gates/100m-base/index

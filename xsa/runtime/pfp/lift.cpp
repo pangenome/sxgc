@@ -19,7 +19,7 @@ struct Offset { U word, off; };
 struct Item { Offset at; U first; };    // first ID; reused as a list cursor *after* sorting
 struct Cell { U count=0, mass=0, range=0; };
 struct Range { U start, count=0, mass=0; };
-struct Batch { std::array<Offset,64> data; U used=0, sent=0; };
+struct Batch { std::vector<Offset> data; U used=0, sent=0; };
 static_assert(sizeof(Offset)==16 && sizeof(Item)==24);
 
 void fits(U required,U available,const char* what) {
@@ -93,11 +93,14 @@ struct View {
             else check(start+words[id].stride<=c.n && c.n-start-words[id].stride>=W,"short ID overlap");
         }
     }
-    template<class Visit> void offsets(Cache& ids,Visit visit) const {
-        for (U id=0;id<c.k;++id) {
+    template<class Visit> void offsets_range(Cache& ids,U lo,U hi,Visit visit) const {
+        for (U id=lo;id<hi;++id) {
             auto w=words[id]; U mass=words[id+1].begin-w.begin;
             for (U off=0;off<w.stride;++off) visit(Offset{id,off},ids.token(w.start+off),mass);
         }
+    }
+    template<class Visit> void offsets(Cache& ids,Visit visit) const {
+        offsets_range(ids,0,c.k,visit);
     }
     int compare(const Item& a,const Item& b,Cache& ids) const {
         if (a.first!=b.first) return a.first<b.first?-1:1;
@@ -172,13 +175,20 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     // All live ancestors/child columns have ALREADY been deducted from cap.
     U wire=c.owned*sizeof(Offset); fits(wire+inv_bytes,cap,"postings + lower inverse bytes");
     unsigned bits=std::bit_width(c.max_id), cellbits=std::min(10u,bits);
-    while (cellbits && (U(1)<<cellbits)*sizeof(Batch)>memory/32) --cellbits;
+    // Route write batches: 64 slots is the historical minimum and keeps tight
+    // tests unchanged; larger grants amortize the per-range pwrite syscalls
+    // (up to 4096 offsets = 64 KiB per batch) without changing offset order.
+    U batch_items=std::clamp<U>(memory/(32*U(1024)*sizeof(Offset)),64,4096);
+    U per_cell=sizeof(Cell)+sizeof(Range)+sizeof(Batch)+batch_items*sizeof(Offset);
+    while (cellbits && (U(1)<<cellbits)*per_cell>memory/32) --cellbits;
     U ncells=U(1)<<cellbits;
     auto bin=[&](U id){check(id<=c.max_id,"invalid ID census maximum");return ncells==1?0:id>>(bits-cellbits);};
-    // Charge upper navigation, routing/IO controls (incl. maximum #ranges),
-    // per-lane buffers, caches and all sort slots BEFORE allocating. This is
-    // the array dial, not an OS cache or OpenMP stack limit.
-    U base=(64<<10)+workers*(16<<10)+ncells*(sizeof(Cell)+sizeof(Range)+sizeof(Batch))
+    // Charge upper navigation, routing/IO controls (incl. maximum #ranges and
+    // the route batches), per-lane cell counts, caches and all sort slots
+    // BEFORE allocating. This is the array dial, not an OS cache or OpenMP
+    // stack limit.
+    U base=(64<<10)+workers*(16<<10)+ncells*per_cell
+          +U(workers)*ncells*sizeof(Cell)
           +(c.k+1)*sizeof(Word)+c.m*sizeof(Aligned);
     fits(base,memory,"upper navigation + controls"); U room=memory-base;
     // Cache pages hold the packed lower tape (lw bytes per symbol); Scatter
@@ -219,7 +229,34 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     std::vector<Cache> caches; caches.reserve(workers);
     for (U j=0;j<workers;++j) caches.push_back({lower,c.n,lw,xsacol::HEADER,std::vector<Page>(resident_bytes?0:cp),tape.get()});
     std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
-    view.offsets(caches[0],[&](Offset,U id,U f){auto& cell=cells[bin(id)];++cell.count;cell.mass+=f;++counted;});
+    {
+        // Balanced word-ID cuts by owned offset mass, then per-lane cell sums.
+        // Integer count/mass addition is order-independent; the plan and every
+        // later route/sort order stay exactly the serial one.
+        std::vector<U> cuts(U(workers)+1,0);
+        U cum=0,lane=1;
+        for (U id=0;id<c.k && lane<U(workers);++id) {
+            cum+=view.words[id].stride;
+            while (lane<U(workers) && cum>=c.owned*lane/U(workers)) {cuts[lane]=id+1;++lane;}
+        }
+        for (U j=lane;j<U(workers);++j) cuts[j]=c.k;
+        cuts[U(workers)]=c.k;
+        std::vector<Cell> lane_cells(U(workers)*ncells);
+        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
+        for (U j=0;j<U(workers);++j) {
+            Cell* local=lane_cells.data()+j*ncells;
+            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset,U id,U f){
+                auto& cell=local[bin(id)];++cell.count;cell.mass+=f;
+            });
+        }
+        for (U j=0;j<U(workers);++j) {
+            const Cell* local=lane_cells.data()+j*ncells;
+            for (U c=0;c<ncells;++c) {
+                cells[c].count+=local[c].count; cells[c].mass+=local[c].mass;
+                counted+=local[c].count;
+            }
+        }
+    }
     t_count=clock.lap();
     std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0;
     for (auto& cell:cells) if (cell.count) {
@@ -233,6 +270,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     File post(child/"lift.offsets",true);
     {
         std::vector<Batch> batches(ranges.size());
+        for (auto& b:batches) b.data.resize(batch_items);
         auto flush=[&](U i){auto& b=batches[i];auto r=ranges[i];check(b.sent+b.used<=r.count,"overfilled ID range");
             post.write((r.start+b.sent)*sizeof(Offset),b.data.data(),b.used*sizeof(Offset));b.sent+=b.used;b.used=0;};
         view.offsets(caches[0],[&](Offset x,U id,U){U i=cells[bin(id)].range;auto& b=batches[i];

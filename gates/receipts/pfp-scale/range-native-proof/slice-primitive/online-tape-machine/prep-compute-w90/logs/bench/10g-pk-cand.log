@@ -1,0 +1,5 @@
+tag=pk scale=10g stage=cand load_before=139.87 80.02 90.41 151/7132 3653703
+PACK_TIME work=0.105133
+PFP_GATHER pages_touched=2440015 page_faults_maj=753311 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=10000003072 bytes_written=19927490560 corpus_bytes=10000000000 amplification=1.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=24.716031 root_s=4.313406 radix_s=2.395256 gather_s=9.098553 name_s=2.631098 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32 root_workers=8
+rc=0 load_after=137.25 88.58 92.78 125/7007 3656146

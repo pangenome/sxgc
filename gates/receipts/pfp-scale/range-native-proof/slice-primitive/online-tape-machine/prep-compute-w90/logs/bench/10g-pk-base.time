@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w90/bin/pfp_parse_pkbase /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w90/bench/pk/base 32 68719476736 20000065536"
+	User time (seconds): 849.91
+	System time (seconds): 195.81
+	Percent of CPU this job got: 2118%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:49.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29188108
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 752636
+	Minor (reclaiming a frame) page faults: 4332591
+	Voluntary context switches: 439283
+	Involuntary context switches: 14032
+	Swaps: 0
+	File system inputs: 19531272
+	File system outputs: 38920888
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -133,6 +133,9 @@ def main(front, rank):
                  random.Random(732).randbytes(8192).replace(b'\xff', b'\x00'), 65537*b'a']:
         check(front, rank, text)
     if len(os.sched_getaffinity(0)) >= 2: check(front, rank, witness, workers=2)
+    # ~600 KB of random bytes has ~19k triggers, crossing the 2-worker packed
+    # rewrite wave (8192 words/lane) several times.
+    check(front, rank, random.Random(901).randbytes(600_000).replace(b'\xff', b'\x00'), workers=2)
     # These distinct 41- and 73-byte words have identical 16-byte prefixes.
     # Repeat each, including nonuniform occurrence gaps: the representative
     # must still be the earliest ordinal after the unstable MSD partition.

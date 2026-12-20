@@ -140,6 +140,34 @@ template<class Symbol> Occ prefix_occurrence(const Symbol* text,U n,U pos,U end,
     return {pos,end-pos,ordinal,a,b};
 }
 
+// Rewrite resolved ordinal->ID slots in place into the packed width(k) tape.
+// Slot j's packed bytes end before byte 8*(j+1), so a chunk's writes can only
+// cover words of earlier chunks. One barrier per wave of workers chunks lets
+// every read in the wave finish before its writes, and each wave's writes stay
+// below the next wave's first read byte. Width 8 is already the packed column.
+void pack_resolved_tape(U* tape,uint8_t* dest,U m,unsigned iw,U workers) {
+    if (iw==sizeof(U)) return;
+    constexpr U chunk=8192;
+    if (workers<=1) {
+        for(U j=0;j<m;++j) xsacol::store(dest+j*U(iw),tape[j],iw);
+        return;
+    }
+    const U wave=chunk*workers;
+    #pragma omp parallel num_threads(int(workers))
+    {
+        std::vector<uint8_t> buf(chunk*U(iw));
+        const U tid=U(omp_get_thread_num());
+        for(U base=0;base<m;base+=wave) {
+            const U lo=base+tid*chunk;
+            const U count=lo<m?std::min<U>(chunk,m-lo):0;
+            for(U j=0;j<count;++j) xsacol::store(buf.data()+j*U(iw),tape[lo+j],iw);
+            #pragma omp barrier
+            if(count) std::memcpy(dest+lo*U(iw),buf.data(),count*U(iw));
+            #pragma omp barrier
+        }
+    }
+}
+
 // Requests arrive in original occurrence order. Fetch each requested source
 // page once. Two adjacent pages suffice for the trigger overlap, even for a
 // giant phrase. A tail ends at the finite word boundary, not in the next ID.
@@ -394,7 +422,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         const hash_split::Words words{text,static_cast<const U*>(cuts.ptr),n};
         auto result=hash_split::name(words,m,dir,dict,n,tape_data,workers,memory-fixed,scratch);
         unsigned iw=xsacol::col_width(result.k-1);
-        for(U j=0;j<m;++j){U v=tape_data[j];xsacol::store(tape.data()+xsacol::HEADER+j*U(iw),v,iw);}
+        pack_resolved_tape(tape_data,tape.data()+xsacol::HEADER,m,iw,workers);
         tape.close();ids.resize(xsacol::HEADER+m*U(iw));
         uint8_t ih[xsacol::HEADER];xsacol::ids_header(ih,m,result.k,iw);
         check(xsacol::pwrite_all(ids.fd,0,ih,xsacol::HEADER),"write parse header");
@@ -552,9 +580,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     check(dict.size()==meta_size,"typemeta extent");
     unsigned iw=xsacol::col_width(k-1);
     uint8_t* idbytes=tape_map.data()+xsacol::HEADER;
-    // Ascending order is load-bearing in place: slot j's packed bytes lie at
-    // or below its eight-byte word, so only already-read words may be covered.
-    for(U j=0;j<m;++j){U v=tape[j];xsacol::store(idbytes+j*U(iw),v,iw);}
+    pack_resolved_tape(tape,idbytes,m,iw,workers);
     tape_map.close();ids.resize(xsacol::HEADER+m*U(iw));
     {
         uint8_t h[xsacol::HEADER];xsacol::ids_header(h,m,k,iw);
