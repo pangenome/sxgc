@@ -1,0 +1,27 @@
+{
+  "accepted_evidence": "A3 38/38 exact patterns vs frozen Tier2 oracle incl depth1..16/SEP/doc probes; 33/33 named refusals; 22-path no-mutation changed=[]; XSTW1/XSTS1 payloads byte-equal frozen A3; byte SXI2 untouched/tests pass; mode(b)/(a) core members identical; mode(a) pinned tokenizers0.22.2 identity + token-for-token A3 Tier1 validation + 6 content/44-doc/32-refusal edge suite; XSTK1 2,834,128B 3.08x smaller than frozen A3 8,723,133B with chi intentionally omitted; build/query cost recorded.",
+  "deferrals_before_A10": [
+    "A10 NOT authorized by A3 acceptance; separate operator/SXGC authorization required.",
+    "Recommended A10 gate: mode(b) only using accepted A10 Tier1 sidecar streaming against frozen A10 Tier2 oracle (42-pattern+depth1..16+shallow-wide/SEP/doc probes/refusals), 22-path no-mutation, <=8GB core storage/<=4h wall/<=32GiB peak RSS per shard, explicit amendment if target exceeded.",
+    "Mode(a) A10 waits for streaming-shard redesign; current A3 mode(a) buffers shard sequences and is not A10-safe.",
+    "--emit-tier1/--refresh-tier1 remain deferred; mode(a) requires accepted local Tier1 sidecar; no sidecar v2/new-tokenizer bootstrap claim until local emit/refresh per Q11 or accepted Tier1.",
+    "Full cargo test has 5 pre-existing unrelated failures; baseline recorded; no new failures; existing tool subset green.",
+    "A3 acceptance does not authorize token-chi, 100GB/Pile, serving/scale, generation/task, or host-adapter claims."
+  ],
+  "emender_message_ref": "DM W78A/W78B A3 prototype reviewed/accepted; A10 remains unauthorized pending explicit operator authorization",
+  "schema": "sxgc-arch-b-token-index-w78-emender-acceptance-v1",
+  "scope": "bounded A3-first prototype acceptance only; A10 gate pending explicit operator authorization",
+  "status": "accepted_bounded_a3_first_prototype_only",
+  "verified_hashes": {
+    "w78a_gate_summary_sha256": "625017cecbdcc267fb623c94aa343d41eda97fd67cec2ab217c670a4bc8685c5",
+    "w78a_identity_sha256": "cec7f737c6ad54bc11bb0f7709033a0f3424f500f4bb842dff1c8c7be74b9eb1",
+    "w78a_parity_sha256": "5cf8f7a7c1599fb4f34470c63e1bf10753cc34d116ec53fa091fa008985b8f9d",
+    "w78a_readme_sha256": "bacfc83c28bf1a21763d4a239a8d6633bb286e02ea798e8de636b7eeb04d006a",
+    "w78b_readme_sha256": "46ecc35a299cce3b9a17a5fdb9207b57425e81f6729bb97a4533b08847087ca5"
+  },
+  "w78a_code_commit": "44b36fbd",
+  "w78a_merge": "326b0d3a",
+  "w78a_receipt_commit": "15bf9b89",
+  "w78b_commit": "97894afe",
+  "w78b_merge": "630ebdb5"
+}

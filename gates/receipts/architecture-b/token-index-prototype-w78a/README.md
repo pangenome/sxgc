@@ -220,3 +220,18 @@ SHA-256 and runtime HEAD).
 - `refusals.json` — 33 refusal checks with commands/expected codes/log tails.
 - `gate_summary.json` — compact PASS summary with host loadavg.
 - `logs/` — raw build/query/byte-test logs.
+
+## Emender A3 prototype acceptance (bound)
+
+Emender reviewed/verified W78A/W78B receipt hashes (`bacfc83c…`, `cec7f737…`,
+`5cf8f7a7…`, `625017ce…`; W78B inspected) and **accepted W78A/W78B as bounded
+A3-first prototype acceptance only**. A10 is not authorized; subsequent A10
+gate (mode b only, accepted A10 Tier1 sidecar streaming, frozen A10 Tier2
+oracle, 22-path no mutation, <=8GB core/<=4h/<=32GiB peak per shard) requires
+separate operator/SXGC authorization. `--emit-tier1`/`--refresh-tier1` remain
+deferred; mode (a) A10 waits for streaming-shard redesign; 5 pre-existing
+unrelated full-cargo-test failures remain baseline; no token-chi/100GB/Pile/
+serving/scale/generation/task/host-adapter claim.
+
+Machine binding: `emender_acceptance_a3.json`. Emender will report A10 gate
+remains pending explicit operator authorization.
