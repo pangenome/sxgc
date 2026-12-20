@@ -975,3 +975,15 @@ Every exception must be named and approved in review/acceptance.
   exception is mathematically unavoidable); add mandatory receipt/design
   `path_unification` review section and guard; re-evaluate W95 token-PFP NO-GO
   under this law. No product edits/A10/100GB; design + bounded census.
+
+- **W97 complete (`34fc3ebd`, merged HEAD)** — 100GB readiness/audit: fresh raw
+  prefix `/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt` 100,000,000,000B SHA
+  de79fe96... verified; pilemap100 covers prefix (16,119,767 docs, sep/meta
+  tiling/anchors/framing verified); W92 canonical container pin312958d1 verified;
+  tokenizer/config/vocab assets verified; ~23 shards/~58.8GB core/worst local
+  disk287.4GB vs5.39TB free. A100 Tier1 sidecar absent and NOT blocker.
+  Readiness: GO prefix/assets/audit; NO-GO100GB build until W98 streaming
+  direct mode(a), W99 path law, accepted caps, and independent sidecar-free
+  exact oracle ready. Recommended oracle sidecar-free streaming exact over raw+
+  map+tokenizer calibrated vs frozen A3/A10 oracles; no Tier2 G4 oracle.
+  Path-unification audit lists exceptions; no exception approved.
