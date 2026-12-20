@@ -1,0 +1,6 @@
+ONLINE_CENSUS n=376 m=177 k=26 descriptors=74 terminal_type=12 terminal_width=24 end_pred_byte=120 short_key_desc=1 short_key_rows=1 nonempty_pairs=18 types=26 shapes=74 bytes_read=1106 bucket_bytes=1052672 mapping_checked_types=26 mapping_checked_bytes=274 mapping_mismatches=0 scan_s=0.000814
+ONLINE_REFINE passes=9 over_targets=26 over_rows=1588 peak_bucket_bytes=16448 total_bucket_bytes=106912 stream_bytes=9954 max_level=9
+ONLINE_PLAN n=376 m=177 k=26 descriptors=74 terminal_type=12 target_rows=40 bands=11
+ONLINE_SELECT n=376 m=177 k=26 descriptors=74 terminal_type=12 bands=11 selected_type_records=44 census_desc=74 census_rows=376 selection_file_bytes=52260 temp_bytes_peak=56 temp_bytes_total=278 band_buffer_bytes=720896 scan_bytes=1106 scan_s=0.000427 finalize_s=0.005167
+ONLINE_PHASE census_s=0.000814 plan_s=0.000320 select_s=0.005738 total_s=0.006915
+ONLINE_RSS maxrss_kib=38912 vmhwm_kib=6540 vmrss_kib=6540 minflt=1051 majflt=0 user_s=0.001016 sys_s=0.005080

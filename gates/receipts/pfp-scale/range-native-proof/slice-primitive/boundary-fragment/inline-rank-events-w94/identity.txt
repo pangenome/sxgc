@@ -1,0 +1,17 @@
+lane: W94 inline rank-ordered PFP event producer + chunked-mask fold
+base_commit: af03b0c9
+worktree: /home/erikg/worktrees/sxgc/pi-worktree-5b122222-d856-4690-a830-9cf983a1ad24-s0-0
+branch: pi-subagents/worker-Lane-W94-programming-disk-compute-production-inline-rank-ordered-PFP-event-procu-c491824e-5b12222-f39f-s0-t0
+rules: one writer; no push/merge; no Emender/Tier1/Tier2 edits; no new product flags/gates/alternate builder; no 100GB/10GB full runs
+read_only_inputs:
+  100m_raw: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw (100000503 B, sha256 3c965f58...)
+  100m_columns: /tmp/range-summary-100m/columns (accepted legacy compact staging; converted to W60 compact columns in work dir)
+  1g_raw: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw (1000000665 B)
+  1g_columns: /tmp/cols1g (converted to compact in /tmp/w94-1g-compact)
+  1g_selection_band0: /tmp/w52-1g-full/selection/selection-0.bin
+  w33_artifacts: /tmp/w38-w33-100m/art-{0,1,10,11}
+non_receipt_changes:
+  xsa/runtime/rolling/raw_rank_view64.hpp
+  lean/InlineRankEvents.lean
+  lean/lakefile.lean
+product_tree_files_changed: xsa/runtime/rolling/raw_rank_view64.hpp (4 accessors + default-false rank_events_only path)
