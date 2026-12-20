@@ -996,3 +996,19 @@ Every exception must be named and approved in review/acceptance.
   no silent amendment; requires explicit envelope decision or bounded memory
   reduction before rerun. Mode(b) baseline only; W98 direct sidecar-free and
   W99 path law active.
+
+- **W99 complete (`de1ab476`, merged HEAD)** — path-unification audit at
+  fbf8e876: law not satisfied; 37-entry exception register (15 class-i
+  artifact/math adapters, 8 class-ii scheduling/data census policies, 14
+  class-iii forbidden algorithms/thresholds/fallbacks); biggest conflict byte
+  PFP vs token direct SA/BWT/FM; W95 token-PFP exact but +0.381B/sym metadata
+  (~16% core), no recursion pay, no SA cliff under2^30 shards. Designed generic
+  SymbolTape/DocumentTable/Alphabet/SepTermPolicy + generic symbol-PFP/
+  recursive/range/chi core, two thin SXI2/XSTK1 adapters. Added mandatory
+  path_unification receipt schema/validator, guard prototype (baseline191
+  files/649 hits i115/ii147/iii387/unregistered0; --check fails as expected),
+  reviewer checklist, Lean SymbolTapePath. Recommended minimal explicit
+  direct-token-SA performance exception (shards<=2^30, exact W78A/query parity,
+  revisit triggers) + approved threshold/adapter exceptions; law-strict
+  generic token-PFP would need end-to-end parity/cost proof. OQ1-OQ7 open for
+  operator; no production edits.
