@@ -1,0 +1,560 @@
+diff --git a/xsa/runtime/pfp/range_fragment.cpp b/xsa/runtime/pfp/range_fragment.cpp
+index 0cd92fba..c8f8b967 100644
+--- a/xsa/runtime/pfp/range_fragment.cpp
++++ b/xsa/runtime/pfp/range_fragment.cpp
+@@ -446,19 +446,46 @@ static DirectM1Checkpoint read_direct_m1_checkpoint(const std::string& workdir)
+     return d;
+ }
+ 
++struct DirectM1PendingCapacity : std::runtime_error {
++    explicit DirectM1PendingCapacity(const std::string& m) : std::runtime_error(m) {}
++};
++
+ struct DirectM1Stats {
+     u64 ranges = 0, runs = 0, blocks = 0, direct_blocks = 0, seam_blocks = 0;
+     u64 payload_bytes = 0, directory_bytes = 0, peak_reorder_bytes = 0;
++    u64 peak_reorder_ranges = 0, deferred_ranges = 0;
+     u64 reorder_window = 0, reorder_credit = 0;
+     u64 m1_crc = 0, directory_fnv = 0;
++    bool mixed = false;
+ };
+ 
+ class DirectM1Stream {
+ public:
+     DirectM1Stream(const std::string& tmp_path, const std::string& workdir,
+-                   const std::array<u64,256>& freq, u64 total_ranges)
++                   const std::array<u64,256>& freq, u64 total_ranges,
++                   const std::vector<u8>* deferred_mask = nullptr)
+         : workdir_(workdir), total_ranges_(total_ranges) {
+         check(total_ranges_ > 0, "direct m1 stream empty range plan");
++        if (deferred_mask) {
++            check(deferred_mask->size() == total_ranges_, "direct m1 deferred mask shape");
++            deferred_ = *deferred_mask;
++            deferred_ordinal_.assign(size_t(total_ranges_), ~u64(0));
++            u64 dcount = 0;
++            for (u64 g = 0; g < total_ranges_; ++g)
++                if (deferred_[size_t(g)]) deferred_ordinal_[size_t(g)] = dcount++;
++            def_count_ = dcount;
++            mixed_ = def_count_ > 0 && def_count_ < total_ranges_;
++            if (mixed_) {
++                submitted_.assign(size_t(total_ranges_), 0);
++                def_submitted_.assign(size_t(def_count_), 0);
++                while (nd_frontier_ < total_ranges_ && deferred_[size_t(nd_frontier_)])
++                    ++nd_frontier_;
++            } else {
++                deferred_.clear();
++                deferred_ordinal_.clear();
++                def_count_ = 0;
++            }
++        }
+         partial_ = tmp_path + ".partial";
+         ckpt_ = direct_m1_ckpt_path(workdir);
+         dir_path_ = direct_m1_dir_path(workdir);
+@@ -500,18 +527,58 @@ public:
+             if (error_) std::rethrow_exception(error_);
+             check(rid < total_ranges_, "direct m1 range id outside plan");
+             check(rid >= next_range_, "direct m1 range submitted out of order");
+-            const bool window_ok = rid == next_range_ ||
+-                rid < next_range_ + DIRECT_M1_REORDER_WINDOW;
++            if (mixed_) check(!submitted_[size_t(rid)], "direct m1 duplicate range " + num(rid));
+             const u64 credit_left = buffered_bytes_ >= DIRECT_M1_REORDER_CREDIT
+                 ? 0 : DIRECT_M1_REORDER_CREDIT - buffered_bytes_;
+-            const bool credit_ok = rid == next_range_ || bytes <= credit_left;
++            bool window_ok = false, credit_ok = false;
++            if (!mixed_) {
++                window_ok = rid == next_range_ ||
++                    rid < next_range_ + DIRECT_M1_REORDER_WINDOW;
++                credit_ok = rid == next_range_ || bytes <= credit_left;
++            } else if (deferred_[size_t(rid)]) {
++                const u64 ord = deferred_ordinal_[size_t(rid)];
++                window_ok = rid == next_range_ ||
++                    ord < def_frontier_ord_ + DIRECT_M1_REORDER_WINDOW;
++                credit_ok = rid == next_range_ || bytes <= credit_left;
++            } else {
++                window_ok = rid == next_range_ ||
++                    rid < nd_frontier_ + DIRECT_M1_REORDER_WINDOW;
++                credit_ok = rid == next_range_ || bytes <= credit_left;
++            }
+             if (window_ok && credit_ok) break;
++            if (mixed_ && !credit_ok && !release_deferred_ && rid != next_range_) {
++                // A deferred gap cannot commit until the later Run stage fills
++                // it, so credit blocking here would deadlock the Wires stage.
++                // The shape is unsupported for mixed direct streaming; fail by
++                // name so the session retries the exact staged fallback.
++                auto ex = std::make_exception_ptr(DirectM1PendingCapacity(
++                    "direct m1 mixed pending bytes exceed reorder credit:"
++                    " buffered=" + num(buffered_bytes_) + " submit=" + num(bytes) +
++                    " credit=" + num(DIRECT_M1_REORDER_CREDIT)));
++                if (!error_) error_ = ex;
++                cv_.notify_all();
++                std::rethrow_exception(ex);
++            }
+             cv_.wait(lk);
+         }
+         auto ins = pending_.emplace(rid, PendingRange{std::move(blocks), bytes});
+         check(ins.second, "direct m1 duplicate range " + num(rid));
++        if (mixed_) {
++            submitted_[size_t(rid)] = 1;
++            if (deferred_[size_t(rid)]) {
++                const u64 ord = deferred_ordinal_[size_t(rid)];
++                def_submitted_[size_t(ord)] = 1;
++                while (def_frontier_ord_ < def_count_ &&
++                       def_submitted_[size_t(def_frontier_ord_)])
++                    ++def_frontier_ord_;
++            }
++            while (nd_frontier_ < total_ranges_ &&
++                   (deferred_[size_t(nd_frontier_)] || submitted_[size_t(nd_frontier_)]))
++                ++nd_frontier_;
++        }
+         buffered_bytes_ += bytes;
+         peak_buffered_ = std::max(peak_buffered_, buffered_bytes_);
++        pending_peak_ = std::max(pending_peak_, u64(pending_.size()));
+         try {
+             drain_locked();
+         } catch (...) {
+@@ -529,6 +596,9 @@ public:
+         drain_locked();
+         check(next_range_ == total_ranges_, "direct m1 missing ranges: committed " + num(next_range_) +
+               " of " + num(total_ranges_));
++        if (mixed_)
++            check(nd_frontier_ == total_ranges_ && def_frontier_ord_ == def_count_,
++                  "direct m1 mixed submission coverage");
+         check(expected_runs_ > 0, "direct m1 expected total run count missing");
+         flush_payload_locked();
+         flush_dir_locked();
+@@ -568,13 +638,32 @@ public:
+         s.payload_bytes = payload_written_;
+         s.directory_bytes = dir_bytes_;
+         s.peak_reorder_bytes = peak_buffered_;
++        s.peak_reorder_ranges = pending_peak_;
++        s.deferred_ranges = mixed_ ? def_count_ : 0;
+         s.reorder_window = DIRECT_M1_REORDER_WINDOW;
+         s.reorder_credit = DIRECT_M1_REORDER_CREDIT;
+         s.m1_crc = m1_crc_;
+         s.directory_fnv = dir_fnv_;
++        s.mixed = mixed_;
+         return s;
+     }
+ 
++    // Switch a mixed stream to its deferred-release phase (Run stage): credit
++    // may now block because the stage emits every deferred gap in lexical
++    // order, so the contiguous prefix is guaranteed to advance.
++    void release_deferred() {
++        std::lock_guard<std::mutex> lk(mu_);
++        release_deferred_ = true;
++        cv_.notify_all();
++    }
++    struct Snapshot {
++        u64 pending_ranges = 0, buffered_bytes = 0, next_range = 0, blocks_committed = 0;
++    };
++    Snapshot snapshot() {
++        std::lock_guard<std::mutex> lk(mu_);
++        return Snapshot{u64(pending_.size()), buffered_bytes_, next_range_, blocks_emitted_};
++    }
++
+ private:
+     struct PendingRange { std::vector<BlockFrag> blocks; u64 bytes = 0; };
+     std::string workdir_, partial_, ckpt_, dir_path_;
+@@ -588,7 +677,12 @@ private:
+     std::mutex mu_;
+     std::condition_variable cv_;
+     std::map<u64, PendingRange> pending_;
+-    u64 next_range_ = 0, buffered_bytes_ = 0, peak_buffered_ = 0;
++    u64 next_range_ = 0, buffered_bytes_ = 0, peak_buffered_ = 0, pending_peak_ = 0;
++    std::vector<u8> deferred_, submitted_;
++    std::vector<u64> deferred_ordinal_;
++    std::vector<u8> def_submitted_;
++    u64 def_count_ = 0, def_frontier_ord_ = 0, nd_frontier_ = 0;
++    bool mixed_ = false, release_deferred_ = false;
+     bool pending_open_ = false;
+     u64 pending_index_ = 0, pending_first_ = 0, pending_runs_ = 0;
+     BitsOut pending_heads_, pending_lengths_;
+@@ -704,6 +798,64 @@ private:
+     }
+ };
+ 
++// Session-scoped owner for the ordered m1 emitter.  The default coordinator
++// runs the Wires and Run stages in one helper session.  In the mixed
++// retained/oversize default shape the Wires stage emits every retained range
++// and declares the oversize range ids deferred for the Run stage; the same
++// stream stays open across the stage boundary and the Run stage submits the
++// deferred fragments in lexical order before finishing the checkpoint.  A
++// fresh helper session rebuilds an incomplete direct state from the retained
++// fragments and the plan rather than leaving a mixed staged/direct workdir.
++struct DirectM1Session {
++    std::string tmp, workdir;
++    std::unique_ptr<DirectM1Stream> stream;
++    bool mixed = false, finished = false, disabled = false;
++    u64 deferred_ranges = 0;
++    void reset_for_wires(const std::string& wd, const std::string& t) {
++        stream.reset();
++        tmp = t; workdir = wd;
++        mixed = false; finished = false; disabled = false; deferred_ranges = 0;
++    }
++    void clear() {
++        stream.reset();
++        mixed = false; finished = false; deferred_ranges = 0;
++    }
++    DirectM1Stream* begin(const std::string& t, const std::string& wd,
++                          const std::array<u64,256>& freq, u64 total_ranges,
++                          const std::vector<u8>* deferred_mask) {
++        if (disabled || t.empty()) return nullptr;
++        if (!stream) {
++            tmp = t; workdir = wd;
++            stream = std::make_unique<DirectM1Stream>(t, wd, freq, total_ranges,
++                                                      deferred_mask);
++            mixed = deferred_mask != nullptr;
++            u64 dc = 0;
++            if (deferred_mask) for (u8 v : *deferred_mask) dc += v ? 1 : 0;
++            deferred_ranges = dc;
++            finished = false;
++        }
++        return stream.get();
++    }
++};
++
++static void log_direct_m1(const DirectM1Stats& st) {
++    std::fprintf(stderr,
++        "RANGE_FRAG_M1_DIRECT mode=%s ranges=%llu runs=%llu blocks=%llu "
++        "direct_blocks=%llu seam_blocks=%llu payload_bytes=%llu "
++        "directory_bytes=%llu reorder_window=%llu reorder_credit=%llu "
++        "peak_reorder_bytes=%llu peak_reorder_ranges=%llu deferred_ranges=%llu "
++        "m1_crc=%llu directory_fnv=%llu\n",
++        st.mixed ? "mixed" : "direct",
++        (unsigned long long)st.ranges, (unsigned long long)st.runs,
++        (unsigned long long)st.blocks, (unsigned long long)st.direct_blocks,
++        (unsigned long long)st.seam_blocks, (unsigned long long)st.payload_bytes,
++        (unsigned long long)st.directory_bytes, (unsigned long long)st.reorder_window,
++        (unsigned long long)st.reorder_credit, (unsigned long long)st.peak_reorder_bytes,
++        (unsigned long long)st.peak_reorder_ranges,
++        (unsigned long long)st.deferred_ranges,
++        (unsigned long long)st.m1_crc, (unsigned long long)st.directory_fnv);
++}
++
+ // Write one range fragment.  When direct m1 streaming is active the canonical
+ // block segments are handed to the ordered emitter first and the fragment is
+ // written without m1 staging (block_count 0); the fallback path writes the
+@@ -8591,7 +8743,8 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
+                                     const std::string& workdir,
+                                     const std::string& xsa_finish_path,
+                                     const std::string& xsa_path,
+-                                    const std::vector<u64>& ids) {
++                                    const std::vector<u64>& ids,
++                                    DirectM1Stream* direct = nullptr) {
+     const rangesummary::CodeMap codes(cols + "/histogram");
+     const CorpusCodes ccodes(cols + "/histogram");
+     const unsigned sa_stride = pf_sa_stride();
+@@ -8635,19 +8788,26 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
+               "run ledger replay produced a non-compact carry at range " + num(g));
+     }
+     // Cost-aware dispatch (longest expected range first): range work scales
+-    // with rows and with the descriptors that must be ordered/expanded.
++    // with rows and with the descriptors that must be ordered/expanded.  When
++    // the ordered m1 emitter owns the fragments, dispatch lexically so the
++    // contiguous range prefix is always claimed by an unblocked worker and the
++    // bounded reorder window/credit can never deadlock.
+     std::vector<u64> order = ids;
+-    std::vector<double> cost(ranges.size(), 0);
+-    for (u64 g : ids) {
+-        u64 d = 0;
+-        for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
+-            d += e.emit->plan.jobs[j].d;
+-        cost[g] = double(ranges[g].rows) + double(d);
++    if (direct) {
++        std::sort(order.begin(), order.end());
++    } else {
++        std::vector<double> cost(ranges.size(), 0);
++        for (u64 g : ids) {
++            u64 d = 0;
++            for (u64 j = ranges[g].j0; j < ranges[g].j1; ++j)
++                d += e.emit->plan.jobs[j].d;
++            cost[g] = double(ranges[g].rows) + double(d);
++        }
++        std::sort(order.begin(), order.end(), [&](u64 a, u64 b) {
++            if (cost[a] != cost[b]) return cost[a] > cost[b];
++            return a < b;
++        });
+     }
+-    std::sort(order.begin(), order.end(), [&](u64 a, u64 b) {
+-        if (cost[a] != cost[b]) return cost[a] > cost[b];
+-        return a < b;
+-    });
+     const double run_t0 = now_s();
+     u64 nlanes = std::max<u64>(1, std::min<u64>(lanes, order.size()));
+     std::atomic<size_t> next{0};
+@@ -8675,7 +8835,7 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
+                 EmitRangeResult res = emit_range_one(le, &e, codes, ccodes, sa_stride, g,
+                     raw, cols + "/histogram", r, in, full, workdir, gc, codes.n,
+                     nullptr, &replay_ledger, emit_ledger_mode);
+-                res.frag.write(workdir + "/fragments/frag." + num(g));
++                write_range_fragment(res.frag, g, workdir, direct);
+                 lane_work.add(res.slice);
+                 lane_rows += res.rows;
+                 std::fprintf(stderr, "RANGE_FRAG_RANGE g=%llu rows=%llu chi_bytes=%llu tail_bytes=%llu group_bytes=%llu wall_s=%.6f end_s=%.6f\n",
+@@ -8726,7 +8886,8 @@ static std::vector<bool> wires_and_replay_with_engine(
+         const std::string& map, u64 workers, u64 grant, u64 cap, u64 lanes,
+         FragPlan p, const std::string& workdir, const std::string& ranges_path,
+         const std::string& xsa_finish_path, const std::string& xsa_path,
+-        OverlapEmitSummary* overlap_out = nullptr) {
++        OverlapEmitSummary* overlap_out = nullptr,
++        DirectM1Session* direct_session = nullptr) {
+     check(e.n + 1 == p.n && e.m == p.m && e.emit->plan.jobs.size() == p.jobs,
+           "fragment wires view/plan mismatch");
+     const u64 K = p.ranges;
+@@ -8782,29 +8943,31 @@ static std::vector<bool> wires_and_replay_with_engine(
+     const char* direct_env = std::getenv("XSA_RANGE_DIRECT_M1_TMP");
+     const std::string direct_tmp = direct_env ? std::string(direct_env) : std::string();
+     std::unique_ptr<DirectM1Stream> direct;
+-    auto start_direct = [&]() -> DirectM1Stream* {
++    auto start_direct = [&](const std::vector<u8>* deferred_mask) -> DirectM1Stream* {
+         if (direct_tmp.empty()) return nullptr;
++        if (direct_session)
++            return direct_session->begin(direct_tmp, workdir, ccodes.freq, K, deferred_mask);
+         if (!direct) {
+-            direct = std::make_unique<DirectM1Stream>(direct_tmp, workdir, ccodes.freq, K);
++            direct = std::make_unique<DirectM1Stream>(direct_tmp, workdir, ccodes.freq, K,
++                                                      deferred_mask);
+         }
+         return direct.get();
+     };
+     auto finish_direct = [&]() {
+-        if (!direct) return;
++        DirectM1Stream* s = direct_session ? direct_session->stream.get() : direct.get();
++        if (!s) return;
+         const u64 runs_total = ranges.empty() ? 0 :
+             ranges.back().first_run + ranges.back().runs;
+-        const DirectM1Stats st = direct->finish(runs_total);
+-        std::fprintf(stderr,
+-            "RANGE_FRAG_M1_DIRECT mode=direct ranges=%llu runs=%llu blocks=%llu "
+-            "direct_blocks=%llu seam_blocks=%llu payload_bytes=%llu "
+-            "directory_bytes=%llu reorder_window=%llu reorder_credit=%llu "
+-            "peak_reorder_bytes=%llu m1_crc=%llu directory_fnv=%llu\n",
+-            (unsigned long long)st.ranges, (unsigned long long)st.runs,
+-            (unsigned long long)st.blocks, (unsigned long long)st.direct_blocks,
+-            (unsigned long long)st.seam_blocks, (unsigned long long)st.payload_bytes,
+-            (unsigned long long)st.directory_bytes, (unsigned long long)st.reorder_window,
+-            (unsigned long long)st.reorder_credit, (unsigned long long)st.peak_reorder_bytes,
+-            (unsigned long long)st.m1_crc, (unsigned long long)st.directory_fnv);
++        const DirectM1Stats st = s->finish(runs_total);
++        log_direct_m1(st);
++        if (direct_session) {
++            direct_session->finished = true;
++            direct_session->mixed = false;
++            direct_session->deferred_ranges = 0;
++            direct_session->stream.reset();
++        } else {
++            direct.reset();
++        }
+     };
+ #ifdef ONE_EXPANSION_PROTOTYPE
+     const bool oe_enabled = true; // unconditional production grid path (W56)
+@@ -8963,7 +9126,7 @@ static std::vector<bool> wires_and_replay_with_engine(
+         }
+         if (job_pipeline_ok) {
+             const std::string job_hist_path = cols + "/histogram";
+-            DirectM1Stream* dm = start_direct();
++            DirectM1Stream* dm = start_direct(nullptr);
+             job_pipeline::JobOrderPipeline pipe(
+                 e, lane, nlanes, codes, ccodes, sa_stride, oe_cert.get(), raw,
+                 job_hist_path, workdir, ranges, scans, carry_in, full_carries,
+@@ -9075,7 +9238,7 @@ static std::vector<bool> wires_and_replay_with_engine(
+             scan_cost[size_t(g)] = c;
+             emit_cost[size_t(g)] = 1.35 * c;
+         }
+-        DirectM1Stream* dm = start_direct();
++        DirectM1Stream* dm = start_direct(nullptr);
+         std::mutex ov_mu;
+         std::condition_variable ov_cv;
+         std::deque<u64> ready_emit;
+@@ -9533,7 +9696,32 @@ static std::vector<bool> wires_and_replay_with_engine(
+     std::vector<u64> oversize_ids;
+     for (u64 g = 0; g < K; ++g)
+         if (load[g] > slot_cap) oversize_ids.push_back(g);
+-    DirectM1Stream* dm = oversize_ids.empty() ? start_direct() : nullptr;
++    std::vector<u8> deferred_mask(static_cast<size_t>(K), 0);
++    for (u64 g : oversize_ids) deferred_mask[size_t(g)] = 1;
++    const u64 retained_ranges = K - u64(oversize_ids.size());
++    // Mixed retained/oversize default shapes: the Wires stage emits every
++    // retained range and declares the oversize ids deferred for the Run stage.
++    // The same session-scoped stream stays open across the stage boundary and
++    // commits the retained ranges ahead of the oversize gaps in its bounded
++    // reorder buffer (C=64 emission window over the retained sequence, 4 GiB
++    // credit); the Run stage submits the deferred fragments in lexical order
++    // and finishes the checkpoint.  Shapes whose pending retained bitstreams
++    // exceed the credit fail by name and retry the exact staged fallback.
++    DirectM1Stream* dm = nullptr;
++    bool direct_mixed = false;
++    if (oversize_ids.empty()) {
++        dm = start_direct(nullptr);
++    } else if (retained_ranges > 0 && direct_session != nullptr && !direct_tmp.empty() &&
++               !fused_single && !fused_multi) {
++        dm = start_direct(&deferred_mask);
++        if (dm) {
++            direct_mixed = true;
++            std::fprintf(stderr,
++                "RANGE_FRAG_M1_DEFER mode=mixed ranges=%llu deferred=%zu retained=%llu\n",
++                (unsigned long long)K, oversize_ids.size(),
++                (unsigned long long)retained_ranges);
++        }
++    }
+     if (!oversize_ids.empty()) {
+         const double t_oversize = now_s();
+         std::sort(oversize_ids.begin(), oversize_ids.end(), [&](u64 a, u64 b) {
+@@ -9794,7 +9982,22 @@ static std::vector<bool> wires_and_replay_with_engine(
+             check(next_comp == K, "composer stalled before range scan coverage");
+         }
+     }
+-    if (dm) finish_direct();
++    if (dm) {
++        if (direct_mixed) {
++            const DirectM1Stream::Snapshot snap = dm->snapshot();
++            std::fprintf(stderr,
++                "RANGE_FRAG_M1_HOLD mode=mixed ranges=%llu deferred_ranges=%zu "
++                "pending_ranges=%llu buffered_bytes=%llu next_range=%llu "
++                "committed_blocks=%llu\n",
++                (unsigned long long)K, oversize_ids.size(),
++                (unsigned long long)snap.pending_ranges,
++                (unsigned long long)snap.buffered_bytes,
++                (unsigned long long)snap.next_range,
++                (unsigned long long)snap.blocks_committed);
++        } else {
++            finish_direct();
++        }
++    }
+     }
+     composer.finish();
+     for (u8 done : scanned) check(done, "wires range scan coverage");
+@@ -10101,6 +10304,7 @@ static void frag_session(const std::string& raw, const std::string& cols,
+     // ordinary two-pass path.
+     std::vector<bool> produced;
+     OverlapEmitSummary overlap_emit;
++    DirectM1Session session_direct;
+     double plan_stage_s = 0, wires_stage_s = 0, run_stage_s = 0;
+     std::string cmd;
+     while (std::getline(std::cin, cmd)) {
+@@ -10123,16 +10327,38 @@ static void frag_session(const std::string& raw, const std::string& cols,
+             std::filesystem::create_directories(workdir + "/wires");
+             std::filesystem::create_directories(workdir + "/carries");
+             const char* direct_env = std::getenv("XSA_RANGE_DIRECT_M1_TMP");
+-            if (direct_env && *direct_env) {
+-                ::unlink((std::string(direct_env) + ".partial").c_str());
+-                ::unlink(direct_m1_ckpt_path(workdir).c_str());
+-                ::unlink(direct_m1_dir_path(workdir).c_str());
+-            }
++            const std::string direct_tmp = direct_env ? std::string(direct_env) : std::string();
++            session_direct.reset_for_wires(workdir, direct_tmp);
++            auto clear_direct_artifacts = [&]() {
++                if (!direct_tmp.empty()) {
++                    ::unlink((direct_tmp + ".partial").c_str());
++                    ::unlink(direct_m1_ckpt_path(workdir).c_str());
++                    ::unlink(direct_m1_dir_path(workdir).c_str());
++                }
++            };
++            clear_direct_artifacts();
+             const double tw0 = now_s();
+             overlap_emit = OverlapEmitSummary{};
+-            produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
+-                cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path,
+-                &overlap_emit);
++            try {
++                produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
++                    cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path,
++                    &overlap_emit, &session_direct);
++            } catch (const DirectM1PendingCapacity& ex) {
++                // Mixed shape whose ahead-of-gap retained bitstreams exceed the
++                // reorder credit: retry the Wires stage on the exact staged
++                // fallback instead of blocking before the Run stage can fill
++                // the deferred gaps.
++                std::fprintf(stderr,
++                    "RANGE_FRAG_M1_FALLBACK reason=pending_credit ranges=%llu detail=%s\n",
++                    (unsigned long long)p.ranges, ex.what());
++                session_direct.clear();
++                session_direct.disabled = true;
++                clear_direct_artifacts();
++                overlap_emit = OverlapEmitSummary{};
++                produced = wires_and_replay_with_engine(e, raw, cols, map, workers, grant,
++                    cap, lanes, p, workdir, ranges_path, xsa_finish_path, xsa_path,
++                    &overlap_emit, &session_direct);
++            }
+             wires_stage_s += now_s() - tw0;
+             session_stage("wires");
+         } else if (op == "run") {
+@@ -10162,10 +10388,66 @@ static void frag_session(const std::string& raw, const std::string& cols,
+                 if (!have) todo.push_back(g);
+             }
+             const double tr0 = now_s();
+-            if (!todo.empty())
++            const char* direct_env = std::getenv("XSA_RANGE_DIRECT_M1_TMP");
++            const std::string direct_tmp = direct_env ? std::string(direct_env) : std::string();
++            DirectM1Stream* dm = nullptr;
++            bool finish_dm = false;
++            const bool session_mixed_open = session_direct.stream && session_direct.mixed &&
++                !session_direct.finished;
++            const bool direct_incomplete = !direct_ckpt &&
++                (std::filesystem::is_regular_file(direct_m1_dir_path(workdir)) ||
++                 (!direct_tmp.empty() &&
++                  std::filesystem::is_regular_file(direct_tmp + ".partial")));
++            if (session_mixed_open) {
++                // Same-session Run stage: fill the deferred oversize gaps in
++                // the open ordered emitter, then write the checkpoint.
++                check(!todo.empty(), "direct m1 mixed run stage has no deferred ranges");
++                dm = session_direct.stream.get();
++                dm->release_deferred();
++                finish_dm = true;
++            } else if (direct_incomplete) {
++                // A prior helper session emitted ranges directly but never
++                // wrote the checkpoint (for example it stopped after Wires).
++                // Rebuild every range in lexical order so the resumed workdir
++                // never mixes staged and direct fragments.
++                check(ids.size() == rp.ranges,
++                      "direct m1 incomplete state without a full range replay");
++                todo.clear();
++                for (u64 g = 0; g < rp.ranges; ++g) todo.push_back(g);
++                session_direct.clear();
++                session_direct.disabled = false;
++                if (!direct_tmp.empty()) {
++                    const CorpusCodes ccodes(cols + "/histogram");
++                    session_direct.tmp = direct_tmp;
++                    session_direct.workdir = workdir;
++                    session_direct.stream = std::make_unique<DirectM1Stream>(
++                        direct_tmp, workdir, ccodes.freq, rp.ranges);
++                    session_direct.mixed = false;
++                    session_direct.finished = false;
++                    dm = session_direct.stream.get();
++                    finish_dm = true;
++                    std::fprintf(stderr,
++                        "RANGE_FRAG_M1_REBUILD mode=run ranges=%llu\n",
++                        (unsigned long long)rp.ranges);
++                } else {
++                    ::unlink(direct_m1_ckpt_path(workdir).c_str());
++                    ::unlink(direct_m1_dir_path(workdir).c_str());
++                }
++            }
++            if (!todo.empty()) {
+                 emit_ranges_with_engine(e, raw, cols, map, workers, grant, cap, lanes, rp.r,
+-                                        workdir, xsa_finish_path, xsa_path, todo);
+-            else if (overlap_emit.active && overlap_emit.ranges == ids.size())
++                                        workdir, xsa_finish_path, xsa_path, todo, dm);
++                if (finish_dm) {
++                    const u64 runs_total = rp.r.empty() ? 0 :
++                        rp.r.back().first_run + rp.r.back().runs;
++                    const DirectM1Stats st = dm->finish(runs_total);
++                    log_direct_m1(st);
++                    session_direct.finished = true;
++                    session_direct.mixed = false;
++                    session_direct.deferred_ranges = 0;
++                    session_direct.stream.reset();
++                }
++            } else if (overlap_emit.active && overlap_emit.ranges == ids.size())
+                 std::fprintf(stderr,
+                     "RANGE_FRAG_RUN ranges=%llu lanes=%llu rows=%llu order_calls=%llu "
+                     "order_desc=%llu expand_rows=%llu order_s=%.6f expand_s=%.6f wall_s=%.6f\n",
+@@ -10185,6 +10467,8 @@ static void frag_session(const std::string& raw, const std::string& cols,
+             check(false, "fragment session unknown command " + op);
+         }
+     }
++    check(!(session_direct.stream && session_direct.mixed && !session_direct.finished),
++          "direct m1 mixed stream unfinished at session end");
+     std::fprintf(stderr,
+                  "RANGE_FRAG_SESSION_PHASES plan_s=%.6f wires_s=%.6f run_s=%.6f session_wall_s=%.6f\n",
+                  plan_stage_s, wires_stage_s, run_stage_s, now_s() - route_t0);

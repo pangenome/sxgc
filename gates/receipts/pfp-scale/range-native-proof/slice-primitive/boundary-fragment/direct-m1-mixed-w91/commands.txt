@@ -1,0 +1,106 @@
+W91 direct final m1 streaming, mixed retained/oversize default shapes.
+Base main 8647f07ff4643d79379a9941956fc9bf80b1dadb, isolated worktree,
+one writer, no push/merge, no Emender/Tier1/Tier2 edits, no new user
+flags/gates/alternate builder, no 100 GB run.
+
+# 1. Fresh clean ordinary default build (source diff in this commit only)
+cd xsa
+env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
+  CARGO_TARGET_DIR=/tmp/w91-target BUILD_JOBS=16 \
+  taskset -c 96-127 cargo build --release --locked -p xsa
+/tmp/w91-target/release/xsa version --json
+sha256sum /tmp/w91-target/release/xsa
+taskset -c 96-127 python3 xsa/tests/default_fast_stack_guard.py
+B=/tmp/w91-target/release/build/xsa-2dfcfb6cbbc0de33/out/stages-tz7ofc1q/bundle
+taskset -c 96-127 $B/range_fragment selftest /tmp/w91-selftest
+
+# 2. Exact 100 MB / 1 GB arms with the new binary (range_fragment.py runs the
+#    fresh build, 38 named refusal mutations, validated resume, no-spool checks)
+X=/tmp/w91-target/release/xsa
+R=/mnt/nvme1n1/erikg/w91
+run100(){ taskset -c 128-159 python3 xsa/tests/range_fragment.py $X \
+  --columns /tmp/w70-cols100 --work $R/$1 --groups $2 --workers 16 --lanes $3 \
+  --target 1000000 --grant $4 --cap $4 --evidence $R/ev-$1; }
+run100 100m-final 16 16 1073741824
+run100 100m-g128-final 128 16 1073741824
+run100 100m-mixed-gap0 16 16 419430400
+run100 100m-mixed-gap9 16 16 440401920
+run100 100m-mixed-gap0-lanes2 16 2 419430400
+
+taskset -c 96-127 python3 xsa/tests/range_fragment.py $X \
+  --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+  --columns /mnt/nvme2n1/erikg/w64/prep1g-base4/cols \
+  --work $R/1g-final --groups 142 --workers 16 --lanes 16 \
+  --target 1000000 --grant 1073741824 --cap 1073741824 \
+  --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b \
+  --expected-size 846903896 --timeout 2400 --resume-timeout 900 \
+  --evidence $R/ev-1g-final
+
+# 3. Pre-W91 mixed retained/oversize staged-fallback baseline (W84 binary;
+#    dm=nullptr on the mixed shape, fragments carry staged m1 blocks)
+OLD=/tmp/w84-target/release/xsa
+runold(){ taskset -c 96-127 python3 xsa/tests/range_fragment.py $OLD \
+  --columns /tmp/w70-cols100 --work $R/$1 --groups 16 --workers 16 --lanes 16 \
+  --target 1000000 --grant $2 --cap $2 --evidence $R/ev-$1; }
+runold 100m-mixed-gap0-base 419430400
+runold 100m-mixed-gap9-base 440401920
+
+# 4. Cross-session resume / direct-m1 refusal cases copied from completed mixed
+#    arms (journal stripped to plan+wires; partial frontier restored from the
+#    completed index prefix; see scripts/make_resume_cases.py)
+G=gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/direct-m1-mixed-w91
+python3 $G/scripts/make_resume_cases.py --src $R/100m-mixed-gap0 \
+  --dst $R/100m-mixed-gap0-midresume --mode adopt
+python3 $G/scripts/make_resume_cases.py --src $R/100m-mixed-gap9 \
+  --dst $R/100m-mixed-gap9-incomplete-resume --mode incomplete --drop-range 9
+for m in ckpt dir partial; do
+  python3 $G/scripts/make_resume_cases.py --src $R/100m-mixed-gap0 \
+    --dst $R/100m-mixed-gap0-refuse-$m --mode refuse-$m
+done
+RAW=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw
+MAP=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map
+PIN=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c
+resume(){ taskset -c 128-159 $X build --pfp $RAW --docs-map $MAP \
+  --range-native-internal /tmp/w70-cols100 --range-native-work $R/$1 \
+  --range-native-fragments --range-native-groups 16 --range-native-workers 16 \
+  --range-native-expand-lanes 16 --range-native-target 1000000 \
+  --range-native-grant $2 --range-native-cap $2 --range-native-resume \
+  --expected-sha $PIN --expected-size 91598584 > $R/logs/$3.out 2> $R/logs/$3.err; }
+resume 100m-mixed-gap0-midresume 419430400 midresume-adopt
+resume 100m-mixed-gap9-incomplete-resume 440401920 incomplete-rebuild
+resume 100m-mixed-gap0-refuse-ckpt 419430400 refuse-ckpt
+resume 100m-mixed-gap0-refuse-dir 419430400 refuse-dir
+resume 100m-mixed-gap0-refuse-partial 419430400 refuse-partial
+
+# 5. Fresh ordinary-default full 10 GB gate (no --pfp, no internal flags, no
+#    expected-pin flags, no private env; W88 command shape)
+W=/mnt/nvme1n1/erikg/w91/10g-default
+env -i PATH=/usr/bin:/bin HOME=/home/erikg \
+  taskset -c 0-255 /usr/bin/time -v -o $W/logs/arm-time.txt \
+  /tmp/w91-target/release/xsa build /mnt/nvme2n1/erikg/pf-10gb.txt \
+  --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+  -T $W/scratch -o $W/out/index
+sha256sum $W/out/index
+cmp -s $W/out/index \
+  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2
+# reference cmp_rc recorded in /mnt/nvme1n1/erikg/w91/10g-verify/cmp-rc.txt
+
+# 6. Verification (members/artifacts/fragments/direct accounting/refusals/10 GB)
+python3 $G/scripts/verify_w91.py --root $R \
+  --w84-root /mnt/nvme1n1/erikg/w84-test \
+  --w88-root /mnt/nvme1n1/erikg/w88/10g-default/scratch/.xsa-pfp-d6838cbd65eff853/range-fragment-work/range-fragment \
+  --out-dir $G/metrics
+
+# 6. Post-run 10 GB verification artifacts and direct-m1 refusal results
+V=/mnt/nvme1n1/erikg/w91/10g-verify
+REF=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2
+sha256sum $W/out/index > $V/index.sha256
+stat -c %s $W/out/index > $V/index-size.txt
+sha256sum $REF > $V/reference.sha256
+cmp $W/out/index $REF > $V/cmp.txt; echo $? > $V/cmp-rc.txt
+cat > /mnt/nvme1n1/erikg/w91/verify/refuse-results.json <<'JSON'
+{"refuse-ckpt": {"rc": 1, "needle": "direct m1 checkpoint checksum"},
+ "refuse-dir": {"rc": 1, "needle": "direct m1 directory stage missing or wrong length"},
+ "refuse-partial": {"rc": 1, "needle": "direct m1 container partial length differs from checkpoint"}}
+JSON

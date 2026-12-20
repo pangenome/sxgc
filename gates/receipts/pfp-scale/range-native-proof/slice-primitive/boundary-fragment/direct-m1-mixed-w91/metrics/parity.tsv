@@ -1,0 +1,10 @@
+case	artifacts	identical	diff	members
+100m-final	67	67	0	10
+100m-g128-final	515	515	0	10
+1g-final	571	571	0	10
+100m-mixed-gap0	67	67	0	10
+100m-mixed-gap9	67	67	0	10
+100m-mixed-gap0-lanes2	67	67	0	10
+100m-mixed-gap0-midresume	67	67	0	10
+100m-mixed-gap9-incomplete-resume	67	67	0	10
+10g-default	2051	2051	0	10

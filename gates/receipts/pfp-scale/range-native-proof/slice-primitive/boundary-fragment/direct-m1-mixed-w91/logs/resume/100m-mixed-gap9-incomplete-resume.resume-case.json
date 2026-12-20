@@ -1,0 +1,23 @@
+{
+  "src": "/mnt/nvme1n1/erikg/w91/100m-mixed-gap9",
+  "dst": "/mnt/nvme1n1/erikg/w91/100m-mixed-gap9-incomplete-resume",
+  "mode": "incomplete",
+  "drop_ranges": [
+    9
+  ],
+  "ckpt": {
+    "version": 1,
+    "range_count": 16,
+    "runs_total": 38647521,
+    "block_count": 37742,
+    "payload_bytes": 35361496,
+    "directory_bytes": 603872,
+    "direct_blocks": 37726,
+    "seam_blocks": 16,
+    "m1_crc": 215363801,
+    "directory_fnv": 8515798857472401633,
+    "checksum": 13888992365013510422
+  },
+  "partial_bytes": 35363896,
+  "dir_stage_bytes": 603872
+}

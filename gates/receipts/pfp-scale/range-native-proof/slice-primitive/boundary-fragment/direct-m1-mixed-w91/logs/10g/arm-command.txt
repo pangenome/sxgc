@@ -1,0 +1,6 @@
+env -i PATH=/usr/bin:/bin HOME=/home/erikg \
+  taskset -c 0-255 /usr/bin/time -v -o /mnt/nvme1n1/erikg/w91/10g-default/logs/arm-time.txt \
+  /tmp/w91-target/release/xsa build /mnt/nvme2n1/erikg/pf-10gb.txt \
+  --docs-map /mnt/nvme2n1/erikg/pilemap100 \
+  -T /mnt/nvme1n1/erikg/w91/10g-default/scratch \
+  -o /mnt/nvme1n1/erikg/w91/10g-default/out/index

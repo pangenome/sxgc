@@ -1,0 +1,22 @@
+RANGE_FRAG_PLAN path=/mnt/nvme1n1/erikg/w91/100m-mixed-gap0-refuse-partial/range-fragment/range-plan.txt sha256=f66f8d9fd8ae761fdf3124f5f11a0ca7a510e8fb35d388879b80629a686359ae
+RANGE_FRAG_ADOPT wires count=16
+RANGE_FRAG_HELPER_EXIT helper_session_wall_s=1.368383 helper_exit_s=1.541776 helper_exit_wait_s=0.054377
+RANGE_FRAG_RANGE_RECORDED range=0 completed=1/16
+RANGE_FRAG_RANGE_RECORDED range=1 completed=2/16
+RANGE_FRAG_RANGE_RECORDED range=2 completed=3/16
+RANGE_FRAG_RANGE_RECORDED range=3 completed=4/16
+RANGE_FRAG_RANGE_RECORDED range=4 completed=5/16
+RANGE_FRAG_RANGE_RECORDED range=5 completed=6/16
+RANGE_FRAG_RANGE_RECORDED range=6 completed=7/16
+RANGE_FRAG_RANGE_RECORDED range=7 completed=8/16
+RANGE_FRAG_RANGE_RECORDED range=8 completed=9/16
+RANGE_FRAG_RANGE_RECORDED range=9 completed=10/16
+RANGE_FRAG_RANGE_RECORDED range=10 completed=11/16
+RANGE_FRAG_RANGE_RECORDED range=11 completed=12/16
+RANGE_FRAG_RANGE_RECORDED range=12 completed=13/16
+RANGE_FRAG_RANGE_RECORDED range=13 completed=14/16
+RANGE_FRAG_RANGE_RECORDED range=14 completed=15/16
+RANGE_FRAG_RANGE_RECORDED range=15 completed=16/16
+xsa: error: range-fragment internal: range-fragment container assembly failed (exit status: 1): BOUNDARY_LAB_FATAL: direct m1 container partial length differs from checkpoint
+RANGE_NATIVE_SELF wall_s=0.000776 user_s=0.000936 sys_s=0.003745 maxrss_kib=29456 read_bytes=0 write_bytes=4096
+

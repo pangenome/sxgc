@@ -1,0 +1,10 @@
+arm	mode	load1_before	helper_session_wall_s	fold_wall_s	assemble_wall_s	total_wall_s
+100m-final	range_fragment.py	95.83	15.589610	0.836222	1.090236	17.784141
+100m-g128-final	range_fragment.py	75.07	16.461746	0.874889	1.778624	19.386315
+1g-final	range_fragment.py	198.18	246.447134	7.219391	10.539333	266.104438
+100m-mixed-gap0	range_fragment.py	61.49	35.263949	0.784853	0.990722	37.300207
+100m-mixed-gap9	range_fragment.py	45.08	33.319769	0.836777	1.026617	35.456705
+100m-mixed-gap0-lanes2	range_fragment.py	34.37	140.610096	0.799086	4.102967	145.790947
+100m-mixed-gap0-base	range_fragment.py	110.98	54.127755	0.839804	1.641820	56.983341
+100m-mixed-gap9-base	range_fragment.py	112.74	54.102910	1.162889	3.215660	58.886316
+10g-default	ordinary_default	29.59	945.121124	56	52.105164	1232.86

@@ -1,0 +1,3 @@
+{"refuse-ckpt": {"rc": 1, "needle": "direct m1 checkpoint checksum"},
+ "refuse-dir": {"rc": 1, "needle": "direct m1 directory stage missing or wrong length"},
+ "refuse-partial": {"rc": 1, "needle": "direct m1 container partial length differs from checkpoint"}}
