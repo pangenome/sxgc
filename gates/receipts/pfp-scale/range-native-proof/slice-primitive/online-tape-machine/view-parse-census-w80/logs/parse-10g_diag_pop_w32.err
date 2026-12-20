@@ -1,0 +1,4 @@
+PFP_ROOT_DIAG populate_s=11.467147
+PFP_ROOT_DIAG write_sum_s=12.449145 lane_sum_s=14.340180 read_s=1.891035
+PFP_GATHER pages_touched=2440015 page_faults_maj=782654 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=10000007168 bytes_written=19927543808 corpus_bytes=10000000000 amplification=1.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=68.870983 root_s=12.644716 radix_s=2.401863 gather_s=10.892546 name_s=4.036001 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32

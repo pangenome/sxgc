@@ -1,0 +1,12 @@
+rep=1 load=281.13 339.28 301.72 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=6 populate=0 setup_s=0.000243 pop_s=0.000000 loop_s=10.101617 write_sum_s=54.753268 lane_sum_s=56.967070
+rep=1 load=284.02 337.34 301.70 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=8 populate=0 setup_s=0.000203 pop_s=0.000000 loop_s=6.088712 write_sum_s=42.789244 lane_sum_s=43.936873
+rep=1 load=261.25 330.68 299.91 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=10 populate=0 setup_s=0.000194 pop_s=0.000000 loop_s=4.157498 write_sum_s=34.335478 lane_sum_s=35.646065
+rep=1 load=253.14 327.85 299.16 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=12 populate=0 setup_s=0.000191 pop_s=0.000000 loop_s=3.964603 write_sum_s=40.076376 lane_sum_s=41.302011
+rep=2 load=242.79 323.17 297.94 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=6 populate=0 setup_s=0.000176 pop_s=0.000000 loop_s=4.977877 write_sum_s=24.838141 lane_sum_s=25.812590
+rep=2 load=258.58 325.11 298.71 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=8 populate=0 setup_s=0.000193 pop_s=0.000000 loop_s=7.963907 write_sum_s=59.992749 lane_sum_s=61.771823
+rep=2 load=274.45 326.35 299.40 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=10 populate=0 setup_s=0.000259 pop_s=0.000000 loop_s=6.580578 write_sum_s=54.367431 lane_sum_s=55.627374
+rep=2 load=304.56 330.47 301.18 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=12 populate=0 setup_s=0.000211 pop_s=0.000000 loop_s=8.931281 write_sum_s=91.410595 lane_sum_s=92.730861
+rep=3 load=320.78 333.09 302.35 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=6 populate=0 setup_s=0.000192 pop_s=0.000000 loop_s=5.296218 write_sum_s=25.761582 lane_sum_s=26.828567
+rep=3 load=329.68 334.62 303.17 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=8 populate=0 setup_s=0.000152 pop_s=0.000000 loop_s=3.917649 write_sum_s=27.983547 lane_sum_s=28.992721
+rep=3 load=333.71 335.37 303.59 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=10 populate=0 setup_s=0.000158 pop_s=0.000000 loop_s=5.628211 write_sum_s=47.390570 lane_sum_s=48.292267
+rep=3 load=343.81 337.45 304.60 ROOT_BENCH n=10000000000 m=318164488 workers=32 cap=12 populate=0 setup_s=0.000241 pop_s=0.000000 loop_s=6.499443 write_sum_s=66.269275 lane_sum_s=67.424924

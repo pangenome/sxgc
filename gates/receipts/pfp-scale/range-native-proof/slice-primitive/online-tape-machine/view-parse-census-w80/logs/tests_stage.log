@@ -1,0 +1,48 @@
+=== python3 -B xsa/tests/pfp_parse.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle/pfp_parse /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle/stream_rank
+PASS lexical tape, first references, census, histogram, parse suffix ranks, MSD naming and refusals
+rc=0
+=== python3 -B xsa/tests/pfp_lift.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle
+ranges 3 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, parallel expand, compact slab and refusal
+rc=0
+=== python3 -B xsa/tests/pfp_hash_split.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle/pfp_parse
+cc1plus: note: destination object is likely at address zero
+forced: PFP_HASH_SORT cells=75000 record_bytes=16 tile_bytes=393216 largest_root_bytes=1200000 spool_written=1200000 placement_read=1200000 placement_written=1200000 dfs_read=6897152 dfs_written=3448576
+forced: PFP_HASH_SPLIT types=4 colliding_groups=1 discovery_comparisons=149997 discovery_operand_bytes=11499720 tail_comparisons=2 tail_operand_bytes=128 merge_comparisons=150001 merge_operand_bytes=11500092 discovery_proc_read=0 lexical_proc_read=0 reunion_proc_read=0 sort_s=0.008938 discovery_s=0.001823 lexical_s=0.000066 reunion_s=0.001556
+PASS shipped columns/vocab; forced collisions, cross-chunk run, DFS overflow, resident-type refusal
+rc=0
+=== python3 -B xsa/tests/pfp_vocab_buckets.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle/pfp_parse
+vocab-buckets: full words, overlap, duplicates, range splits and refusal passed
+rc=0
+=== python3 -B xsa/tests/pfp_rows.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle
+ranges 2 -> 3; 8192 dictionary offsets each counted/routed/ordered once; 8193 exact rows
+PASS positions, adjacent byte LCPs across ranges, predecessor, shared representatives, final overlap, END
+rc=0
+=== python3 -B xsa/tests/pfp_row_funnel.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle
+PASS parallel row funnel: exact transport and direct rows/manifest (5 files), sideband=True, deterministic replay, direct range summaries, fail-closed transport modes
+rc=0
+=== python3 -B xsa/tests/raw_rank_view64_scatter.py
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘std::vector<unsigned char> {anonymous}::pack_ids_for(const Fixture&)’:
+cc1plus: note: destination object is likely at address zero
+PASS parallel View::from_parse scatter: exhaustive fixtures + 11 refusals
+rc=0
+=== python3 -B xsa/tests/pfp_direct_summary_seam.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.1 sha256=329481ad3845ec9ec780273d6589aad9a6824e6af9ec2b7097abe469217733c4
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.2 sha256=99d429125d28d1026c3095aa348e454728f4e3007ae4bde0d9c83da638f2ee13
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.3 sha256=ce7f3be5ca3ee1881e454f8c3b745dadea699a8298dee5e75a73eefbbb6d23a3
+PASS direct summary seam: CodeMap.n preserves canonical whole-group Wires
+rc=0
+=== python3 -B xsa/runtime/rolling/raw_rank_view64_test.py /tmp/w80-target-default/release/build/xsa-2dfcfb6cbbc0de33/out/stages-0a6d020n/bundle/pfp_rows
+PASS bad parse order refuses before any emitted row, with the exact END and PLCP slices
+rc=0
+=== python3 -B xsa/tests/default_fast_stack_guard.py
+DEFAULT_FAST_STACK_GUARD_PASS gates=5 default_unconditional=1 opt_in=0 compact_repair_ledger=1 raw_legacy_fallback=0 lookahead_default=128 max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 w48_read_staging=1 w49_wires_run_overlap=1
+rc=0
+=== build_pfp.py
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+rc=0
+=== build_pfp_resume.py
+pfp resume: delimiter path adopted without a second vocab invocation; missing proofs refused
+recursive resume: journaled inner lift and leaf retained; only outer lift executed on restart
+rc=0

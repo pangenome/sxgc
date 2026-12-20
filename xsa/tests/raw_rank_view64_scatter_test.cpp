@@ -377,6 +377,23 @@ void valid_suite() {
 }
 
 Fixture corrupt_fixture(const std::string& name) {
+    if (name == "typemeta-terminal") {
+        Fixture fx = repeated_unit(std::vector<U>(5, 0));
+        std::swap_ranges(fx.refs.begin(), fx.refs.begin() + 3, fx.refs.begin() + 3);
+        for (U& v : fx.parse) v = 1 - v;
+        fx.refs[3 * 0 + 2] = 2; // terminal ID 0 is not unique
+        return fx;
+    }
+    if (name == "typemeta-overflow") {
+        Fixture fx = all_distinct({1, 1, 1, 8}, {0, 1, 2, 3}, {4, 2, 1, 3});
+        fx.refs[3 * 0 + 2] = 2; // individual frequencies fit m; prefix exceeds m
+        return fx;
+    }
+    if (name == "dictionary-census") {
+        Fixture fx = repeated_unit(std::vector<U>(5, 0));
+        fx.refs[3 * 0 + 2] -= 1; // all local checks pass, frequencies miss m
+        return fx;
+    }
     if (name == "incomplete-tape") {
         Fixture fx;
         fx.k = 3;
@@ -398,6 +415,8 @@ Fixture corrupt_fixture(const std::string& name) {
         fx.parse[1] = fx.k - 1;
         fx.parse.back() = 0;
     } else if (name == "id-out-of-range") fx.parse[2] = fx.k;
+    else if (name == "typemeta-zero-freq") fx.refs[3 * 0 + 2] = 0;
+    else if (name == "vocab-stride") {} // patched into packed typemeta below
     else {
         std::fprintf(stderr, "unknown corrupt case %s\n", name.c_str());
         std::_Exit(2);
@@ -425,6 +444,13 @@ int main(int ac, char** av) {
             auto ids_b = pack_ids_for(fx);
             auto refs_b = pack_typemeta_for(fx);
             auto inv_b = pack_inv_for(fx);
+            if (std::string(av[2]) == "vocab-stride") {
+                U tk = 0, tm = 0, tn = 0, tterm = 0; unsigned fw = 0, sw = 0;
+                check(xsacol::parse_type_header(refs_b.data(), tk, tm, tn, tterm, fw, sw),
+                      "fixture typemeta header");
+                const U at = xsacol::type_stride_offset(tk, fw);
+                xsacol::store(refs_b.data() + at, xsacol::load(refs_b.data() + at, sw) + 1, sw);
+            }
             int ids_fd = write_file(ids_path, ids_b.data(), ids_b.size());
             int refs_fd = write_file(refs_path, refs_b.data(), refs_b.size());
             int inv_fd = write_file(inv_path, inv_b.data(), inv_b.size());

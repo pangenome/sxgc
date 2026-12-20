@@ -391,14 +391,92 @@ class View {
   U stride_bytes=0;
   {
    double t_cols=omp_get_wtime();
-   U slot=0;Big owned=0;
-   for(U id=0;id<k;++id){U width=stride_of(id),freq=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
-    need(width && width<=n && freq && freq<=m-slot,"PFP typemeta extent");bool last=id==tterm;
-    if(last)need(freq==1,"nonunique terminal phrase");
-    need(vocab.offsets[id]<=vocab.offsets[id+1] && vocab.offsets[id+1]-vocab.offsets[id]==width+(last?0:W),"vocab stride/overlap");
-    head[slot/B]|=U(1)<<(slot%B);slot+=freq;owned+=Big(width)*freq;stats.owned+=width;
+   // Per-type widths/frequencies and the vocab stride check are independent of
+   // lexical slot; only the head bitmap needs the frequency prefix. Chunk sums
+   // give that prefix in O(team) memory, then one pass per chunk sets its head
+   // words (fully owned words stored once, boundary words atomically ORed).
+   // Any refusal is resolved in lexical ID order after the join, matching the
+   // serial first-failure cause exactly.
+   U census_width=0;
+   {
+    constexpr uint8_t E_EXTENT=1,E_TERMINAL=2,E_STRIDE=3;
+    U chunks=std::min<U>(k,U(std::max(1,team)));
+    const U per=divup(k,chunks);chunks=divup(k,per);
+    std::vector<U> chunk_freq(chunks,0),chunk_width(chunks,0),chunk_bad(chunks,UINT64_MAX);
+    std::vector<Big> chunk_owned(chunks,0);std::vector<uint8_t> chunk_code(chunks,0);
+    #pragma omp parallel for schedule(static) num_threads(team)
+    for(U c=0;c<chunks;++c){
+     const U lo=c*per,hi=std::min(k,lo+per);
+     U freq_sum=0,width_sum=0,bad=UINT64_MAX;Big owned_sum=0;uint8_t code=0;
+     for(U id=lo;id<hi;++id){
+      U width=stride_of(id),freq=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
+      if(!(width && width<=n && freq && freq<=m)){bad=id;code=E_EXTENT;break;}
+      bool last=id==tterm;
+      if(last && freq!=1){bad=id;code=E_TERMINAL;break;}
+      if(!(vocab.offsets[id]<=vocab.offsets[id+1] && vocab.offsets[id+1]-vocab.offsets[id]==width+(last?0:W))){bad=id;code=E_STRIDE;break;}
+      freq_sum+=freq;width_sum+=width;owned_sum+=Big(width)*freq;
+     }
+     chunk_freq[c]=freq_sum;chunk_width[c]=width_sum;chunk_owned[c]=owned_sum;
+     chunk_bad[c]=bad;chunk_code[c]=code;
+    }
+    U first_bad=UINT64_MAX;uint8_t first_code=0;
+    for(U c=0;c<chunks;++c)if(chunk_bad[c]<first_bad){first_bad=chunk_bad[c];first_code=chunk_code[c];}
+    // Accumulate frequencies in ID order until the first local failure. A
+    // chunk before that failure has exact sums; the failing chunk is scanned
+    // serially only up to its first bad ID to preserve the serial cause.
+    const U stop_id=first_bad==UINT64_MAX?k:first_bad;
+    Big acc=0;U overflow=UINT64_MAX;
+    for(U c=0;c<chunks && overflow==UINT64_MAX;++c){
+     const U lo=c*per,hi=std::min(k,lo+per);
+     if(lo>=stop_id)break;
+     if(hi<=stop_id && chunk_bad[c]==UINT64_MAX){
+      if(acc+Big(chunk_freq[c])<=Big(m)){acc+=Big(chunk_freq[c]);continue;}
+     }
+     U at=U(acc),end=std::min(hi,stop_id);
+     for(U id=lo;id<end;++id){
+      U freq=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
+      if(freq>m-at){overflow=id;break;}
+      at+=freq;
+     }
+     acc=Big(at);
+    }
+    if(overflow!=UINT64_MAX)refuse("PFP typemeta extent");
+    if(first_bad!=UINT64_MAX){
+     if(first_code!=E_EXTENT){
+      U freq=xsacol::load(meta+xsacol::HEADER+first_bad*U(fw),fw);
+      if(freq>m-U(acc))refuse("PFP typemeta extent");
+     }
+     refuse(first_code==E_EXTENT?"PFP typemeta extent":first_code==E_TERMINAL?"nonunique terminal phrase":"vocab stride/overlap");
+    }
+    Big owned=0;
+    for(U c=0;c<chunks;++c){owned+=chunk_owned[c];census_width+=chunk_width[c];}
+    need(tterm<k && acc==Big(m) && owned==Big(n),"PFP dictionary census");
+    std::vector<U> prefix(chunks+1,0);
+    for(U c=0;c<chunks;++c)prefix[c+1]=prefix[c]+chunk_freq[c];
+    need(prefix[chunks]==m,"PFP dictionary census");
+    #pragma omp parallel for schedule(static) num_threads(team)
+    for(U c=0;c<chunks;++c){
+     const U lo=c*per,hi=std::min(k,lo+per),begin=prefix[c],end=prefix[c+1];
+     if(begin==end)continue;
+     U w=begin/B,mask=0,at=begin;
+     auto flush=[&](U word,U bits){
+      if(!bits)return;
+      const U base=word*B;
+      if(base>=begin && base+B<=end)head[word]=bits;
+      else __atomic_fetch_or(head+word,bits,__ATOMIC_RELAXED);
+     };
+     for(U id=lo;id<hi;++id){
+      U freq=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
+      const U nw=at/B;
+      if(nw!=w){flush(w,mask);w=nw;mask=0;}
+      mask|=U(1)<<(at%B);
+      at+=freq;
+     }
+     flush(w,mask);
+     need(at==end,"PFP dictionary census");
+    }
    }
-   need(tterm<k && slot==m && owned==n,"PFP dictionary census");stats.groups=k;
+   stats.owned+=census_width;stats.groups=k;
    double t_census=omp_get_wtime();
    // Source stripes make the parse/inverse projection parallel without a spool:
    // pass 1 validates the inverse permutation and writes each occurrence width

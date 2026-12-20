@@ -112,6 +112,7 @@ def check(front, rank, text, workers=1, mem=64<<20):
         freq = Counter(text)
         assert (out/'histogram').read_bytes() == struct.pack('<256Q', *(freq[i] for i in range(256)))
         assert b'naming=msd_radix' in log and b'external_merge_passes=0 ' in log, log
+        assert int(re.search(rb'root_workers=(\d+)', log)[1]) == min(workers, 8), log
         assert int(re.search(rb'record_bytes=(\d+)', log)[1]) == 40*m, log
         run([rank, 'inverse', out/'parse.u64', d/'inverse', workers, 64<<20])
         inv = unpack_inv((d/'inverse').read_bytes()); order = sorted(range(m), key=inv.__getitem__)

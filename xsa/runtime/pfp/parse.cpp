@@ -27,6 +27,11 @@ struct Map {
 };
 
 constexpr U NEED=1, UNKEYED=2;
+// Root scatter writes one stream per first-digit bucket for each lane into a
+// fresh MAP_SHARED records extent. Page-generation faults serialize on the
+// filesystem inode lock, so 32 concurrent lanes were 4x slower than 8 on
+// 10 GB (11.93 s vs 3.02 s); other phases keep the full worker team.
+constexpr U ROOT_SCATTER_WORKERS=8;
 struct alignas(64) SpillOperands { U accesses=0, bytes=0; };
 template<class Symbol> struct Tails {
     U n; const uint8_t* data=nullptr; SpillOperands* spill_operands=nullptr;
@@ -420,7 +425,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         records_map.open(f,m*sizeof(Occ),true);
     }
     auto* records=static_cast<Occ*>(records_map.ptr);
-    #pragma omp parallel for schedule(static) num_threads(workers)
+    const U root_team=std::min<U>(workers,ROOT_SCATTER_WORKERS);
+    #pragma omp parallel for schedule(static) num_threads(int(root_team))
     for(U lane=0;lane<workers;++lane) {
         auto& cursor=roots[lane];
         visit_ends(ends,ord[lane],ord[lane+1],[&](U start,U count,U pos,const U* stop){
@@ -572,7 +578,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     std::fprintf(stderr,"%s=%" PRIu64 " count_passes=1 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64
         " owned_offsets=%" PRIu64 " naming=msd_radix record_bytes=%" PRIu64 " target_records=%" PRIu64
         " max_residual=%" PRIu64 " external_merge_passes=0 scan_s=%.6f root_s=%.6f radix_s=%.6f gather_s=%.6f name_s=%.6f"
-        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 " scratch_over=%" PRIu64 " workers=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,m*sizeof(Occ),target,max_residual,scan_s,root_s,radix_s,gather_s,name_s,scratch.peak,scratch.live,scratch.over,workers);
+        " scratch_peak=%" PRIu64 " scratch_final=%" PRIu64 " scratch_over=%" PRIu64 " workers=%" PRIu64 " root_workers=%" PRIu64 "\n",ids_level?"PFP_ID_PARSE symbols":"PFP_PARSE bytes",n,m,k,owned,m*sizeof(Occ),target,max_residual,scan_s,root_s,radix_s,gather_s,name_s,scratch.peak,scratch.live,scratch.over,workers,root_team);
 }
 } // namespace pfp
 int main(int argc,char** argv) try {
