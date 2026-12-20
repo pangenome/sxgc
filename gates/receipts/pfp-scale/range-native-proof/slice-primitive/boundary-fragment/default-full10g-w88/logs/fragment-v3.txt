@@ -1,0 +1,1 @@
+fragments=512 version3=512 fragment_bytes=6242198029 block_count=3393953 m11_count=54295061 m12_count=3393442 m13_count=99899961 m13_stage_dir_bytes=3145728

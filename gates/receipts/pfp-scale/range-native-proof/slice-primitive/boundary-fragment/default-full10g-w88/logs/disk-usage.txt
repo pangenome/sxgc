@@ -1,0 +1,12 @@
+full 4875913093
+fragments 6242198029
+wires 224861392
+carries 4268032
+trailer 368694320
+logs 788562
+state 0
+work_total 11717612874
+output 7780454408
+columns_total 17536426331
+scratch_total 37034501438
+retained_work_plus_output 19498067282

@@ -1,0 +1,1 @@
+plan a25d7b66 (512 ranges, target 100000000) has no prior full raw-chi work tree; W17/W23 10 GB runs used plan d126dae1 (64 ranges, target 50000000) with 0 shared row intervals. Canonical parity is global via external cmp_rc=0, trailer byte identity and raw chi total 2676925006.

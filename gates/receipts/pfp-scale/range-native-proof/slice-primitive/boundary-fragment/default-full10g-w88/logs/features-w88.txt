@@ -1,0 +1,71 @@
+W88 10 GB ordinary-default feature evidence (base main f02623c3, W84 direct m1 + W86 lab prototype + W82 stack)
+================================================================================================================
+W65 chunked Route decode/encode:
+  PFP_ROUTE_OCCUPANCY refine_decode_chunk_passes=196 refine_decode_chunk_tasks=225236
+  refine_encode_batches=23 refine_encode_threads_min=256 refine_waves_singletons=0
+W70 fragment v3 m13 24-byte staging + assembly block classification:
+  fragments=512 version3=512 fragment_bytes=6242198029 block_count=3393953 m11_count=54295061 m12_count=3393442 m13_count=99899961 m13_stage_dir_bytes=3145728
+  BOUNDARY_CONCAT_PROFILE blocks=3393442 m1_direct_blocks=3392930 m1_seam_blocks=512
+W71 lift: NOT SELECTED at 10 GB (census formula chooses direct leaf rank; no PFP_LIFT* lines;
+  checkpoint.journal has PFP_STAGE leaf.1/rank, no lift.1; PFP_ID_PARSE symbols=318164488 words=10139275)
+W72 compact carry ledger:
+  carries/carry.<g> 512 files x 8336 B = 4268032 B; no full.*, chi-carry, writer-carry
+  REPAIR_LEDGER where=wires mode=compact policy=compact-chi-only prefix_cap=4294967296 ranges=512
+  repairs=81668 max_local=213 max_prefix=81668 prefix_sum=21251234 ledger_bytes=2625664
+  local_slice_bytes=2613376 naive_prefix_bytes=680039488 digest=e232d9562ec009f1
+W73 bounded tail-v2 fold:
+  RANGE_FOLD_TRANSPORT tails=512 source=list argv_tail_paths=0 argv_bytes=326 credit_bytes=658168538112
+  BALANCED_FOLD shards=512 merges=511 rows=10000000001 acc_bytes=693236576
+    acc_sha256=d5f50a529b202ea8cc4019722e2c865988abb0757c1e251c9350a21c3bf39169
+    workers_cap=16 workers_used=16 acc_heap_bytes=2879735448 resident_peak_bytes=3033413048
+    spill_files=0 spill_bytes=0
+  RANGE_FOLD tails=512 bytes=368694320 contract=xsa-range-tail-v2 spill_files=0
+  trailer sha256=7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7
+    byte-identical W17/W23 10 GB baseline
+W74 bounded chi-union FdCache/merge-tree:
+  XSA_CHI_CHUNK_MERGE fragments=512 chunks=41111 ranges=64 windows=32768 max_active=512
+    max_block_bytes=7680 cursor_buffer_credit_bytes=503316480 budget_bytes=1006632960
+    reader_files=512 reader_fds=64 fd_cache_max=64 fd_cache_opens=460336 fd_cache_evictions=460272
+    fd_cache_hits=422398 fanin_limit=64 max_tree_fanin=64 max_tree_depth=2
+  XSA_CHI_UNION_EXTERNAL reason=auto_raw_exceeds_grant fragments=512 runs=512 ranges=64
+    raw=2676925006 distinct=2676925006 duplicates=0 chunk_values=7864320 generation_workers=1
+    generation_s=10.575815 count_s=6.528285 encode_s=11.642788 peak_rss_kb=560716
+  BOUNDARY_FULL_M5 fragments=512 raw=2676925006 chi=2676925006 overlaps=0 bytes=1294231276
+    union=external_sorted
+W75 vocab bucket writer / parallel root census:
+  PFP_VOCAB_BUCKETS k=234472723 bytes=12880853680 source_ranges=1 target_ranges=1
+    source_pages=2429632 source_bytes=9951769600 fragments=234472723 request_spool=5627345352
+    payload_spool=0 block=1048576 workers=32 groups=1
+  XSA_SHAPE site=vocab choice=buckets footprint=14991108251 grant=651875970048
+    reason=forced_buckets margin=40742248128 sequential_footprint=20383980808
+    request_bytes=5627345352 tagged_payload_min=14756635456
+W79 mapped Route encode / adaptive rung:
+  PFP_ROUTE_OCCUPANCY team=256 root_encode_lanes=256 root_encode_enc_type=512
+    root_encode_map=1 refine_encode_map_batches=23 refine_encode_map_out_peak=765663824
+    refine_encode_stage_batches=23 refine_encode_stage_out_peak=0 refine_encode_direct=0
+    root_counted_lane_min=24997274 root_counted_lane_max=41882147
+    root_encode_wall_s=12.326517 root_encode_avg_cores=114.36
+    refine_decode_wall_s=19.678336 refine_decode_avg_cores=216.94
+    refine_encode_wall_s=20.700817 refine_encode_avg_cores=139.49
+W80 parallel View typemeta census / parse root scatter cap:
+  PFP_VIEW_PHASES census_s=0.285597 scatter_s=10.294506 plcp_s=12.744145 rmq_s=0.338427
+    total_s=23.663644 scratch_bytes=7437094933
+  PFP_PARSE scan_s=5.976865 root_s=3.135719 radix_s=1.401657 gather_s=3.909716 name_s=2.399816
+    workers=32 root_workers=8
+  PFP_ID_PARSE symbols=318164488 root_workers=8
+W62/W81 job pipeline (NOT ACTIVE at 10 GB mixed shape):
+  PFP_WIRES_RUN_FALLBACK reason=nonoversize ranges=512 lanes=256
+  PFP_WIRES_RUN_POLICY version=1 schedule=lpt lanes=256 ranges=512 ready_credit=256
+    scan_window=256 cert_threads=256 stream=0 bounded_queue=1 default_activation=ACTIVE
+  no RANGE_FRAG_JOB_PIPELINE / RANGE_FRAG_OVERLAP lines; no W81 tile counters
+W84 direct m1 streaming (INACTIVE BLOCKER):
+  RANGE_FRAG_RETAIN ranges=512 lanes=256 batches=3 oversize_batches=1 slot_cap=22104849
+    total_slot_capacity=5658841344 retained_ranges=395 nonretained_ranges=117 replayed=395
+    replay_rows=6562509966 replay_order_calls=0
+  RANGE_FRAG_SCAN loads: 395 retained <= 22054761; 117 oversize >= 22139820 (max 33127198)
+  RANGE_FRAG_WIRES order_calls=993 order_desc=9129290112 expand_rows=0
+  RANGE_FRAG_RUN ranges=117 lanes=117 rows=3437490034 expand_rows=3437490034 order_calls=363
+  no RANGE_FRAG_M1_DIRECT / RANGE_FRAG_M1_ADOPT; state/ empty; all fragments block_count>0
+  m1 staging bytes in fragments = 3378761469; would-be directory stage = 54295072;
+  would-be checkpoint = 96; net removal if direct path were active = 3324466301; actual = 0
+W86 band-local core prototype: lab-only receipt content; no default product path change in xsa/
