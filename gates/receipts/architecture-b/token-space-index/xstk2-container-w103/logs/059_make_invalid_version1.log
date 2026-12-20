@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab make-invalid /tmp/w103-xstk2-final/fixture_k7.xstk2 /tmp/w103-xstk2-final/invalid/version1.xstk2 version1
+rc=0 wall_s=0.021497
+--- stdout ---
+MADE_INVALID kind=version1 expect=TOKEN_INDEX_SHARDED_XSTK1_REFUSED

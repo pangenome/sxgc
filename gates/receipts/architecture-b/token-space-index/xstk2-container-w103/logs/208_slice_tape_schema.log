@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/token_space_global_lab tape-schema /tmp/w100-token-space-global-final/inputs/slice/S.u32 /tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32 /tmp/w103-xstk2-final/slice_tape_schema.json
+rc=0 wall_s=1.960642
+--- stdout ---
+TAPE_SCHEMA N=25018352 docs=17036 tokens=25001315 seps=17036 terms=1 empty_docs=0

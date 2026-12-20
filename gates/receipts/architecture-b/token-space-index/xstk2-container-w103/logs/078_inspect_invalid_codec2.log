@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/codec2.xstk2
+rc=1 wall_s=0.003274
+--- stderr ---
+TOKEN_INDEX_UNSUPPORTED_MEMBER: global_suffix_codec_id=2 is a candidate not enabled in W103 lab

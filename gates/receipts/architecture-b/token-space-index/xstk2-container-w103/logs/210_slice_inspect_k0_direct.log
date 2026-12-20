@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/slice_k0.xstk2 --json /tmp/w103-xstk2-final/slice_k0.inspect.json
+rc=0 wall_s=0.442180
+--- stdout ---
+XSTK2_INSPECT file_bytes=64288544 docs=17036 tokens=25001315 symbols=25018352 ranges=0 codec=1 logical_sha256=854d4bad07cc878997651ecca929ebfc98dbac6bb940369cf90ab0620eb1e9ac logical_members_bytes=64284486

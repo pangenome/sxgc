@@ -1115,3 +1115,20 @@ format/guard/deprecation) are the active correction lanes.
   PFP-to-BWT expansion + A3 global gate + guard forbidden=0). No A10/100GB/
   Pile/serving/scale authorization. W102 prototype lane launched for generic
   PFP-to-BWT full owned-offset expansion on both alphabets.
+
+- **W103 lab complete (`3d428429`, lab/prototype only; acceptance NOT claimed)
+  —** bounded XSTK2 v2 global container reader/writer/query around W100/W101
+  (`gates/xstk2_container_lab.cpp`, `gates/token_space_xstk2_w103.py`,
+  `docs/xstk2-container-w103.md`, receipt `xstk2-container-w103/`). Verified
+  fixture/A3/100MB: 560 B header, global docs/token_starts, one global 64-bit
+  C/wavelet/SA, optional global-only exec_range_dir excluded logical/query,
+  optional span_binding, XSTK1/SXI2/version/hash/structure refusals, exact
+  schema-v1 next-token/count/branch/query vs independent direct-scan oracle and
+  W100 logical members/answers, range-size invariance across policies,
+  byte-identical rebuild/rewrite, direct sidecar-free span default + optional
+  read-only lab Tier-1 stand-in, deterministic jsonl batch, 27 named refusals,
+  lab static guard forbidden=0. No product/A10/100GB/Pile/Tier-1/Tier-2/
+  container edit; product guard baseline unchanged (forbidden=560). Blockers:
+  product XSTK2 implementation + W100 PFP-to-BWT full-order expansion; W101
+  span_binding header_bytes 216-vs-248 field-list erratum; accepted A3 Tier-1
+  span equality not run (lab stand-in only).

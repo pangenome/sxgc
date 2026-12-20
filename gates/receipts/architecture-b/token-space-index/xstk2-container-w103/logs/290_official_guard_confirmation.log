@@ -1,0 +1,4 @@
+$ python3 /home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/path_unification_guard.py --check-confirmation /home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/receipts/architecture-b/token-space-index/xstk2-container-w103/design_confirmation.json
+rc=0 wall_s=0.049434
+--- stdout ---
+TOKEN_SPACE_INDEX_CONFIRMATION_VALID

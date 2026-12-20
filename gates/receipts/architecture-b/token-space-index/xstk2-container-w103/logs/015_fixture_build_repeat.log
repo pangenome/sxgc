@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab build-xstk2 /tmp/w100-token-space-global-final/inputs/fixture/S.u32 /tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32 /tmp/w103-xstk2-final/fixture_rt_b.xstk2 7 /tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32 --span-policy 1 --input-mode 2 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --raw /tmp/w103-xstk2-final/bindings/fixture_raw.u32
+rc=0 wall_s=0.010782
+--- stdout ---
+BUILD_XSTK2 N=1771 docs=13 tokens=1757 seps=13 terms=1 range_ranks=7 ranges=253 wavelet_chunks=4301 file_bytes=834216 logical_sha256=77f57113dbde113907652e5ffed4575f6b28c04af81082a5b8861e5575eaa665

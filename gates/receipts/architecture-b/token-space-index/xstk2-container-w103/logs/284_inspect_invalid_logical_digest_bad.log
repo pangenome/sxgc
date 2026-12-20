@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2
+rc=1 wall_s=0.410661
+--- stderr ---
+TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH: computed logical_index_sha256 disagrees with header

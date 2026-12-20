@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_k0.xstk2 /tmp/w103-xstk2-final/fixture_queries/bad_batch.jsonl next-token 4 100000 /tmp/w103-xstk2-final/fixture_queries/bad_batch_out.jsonl --patterns-format jsonl
+rc=1 wall_s=0.004816
+--- stderr ---
+INVALID_PATTERN: token id 100279 is not a content token

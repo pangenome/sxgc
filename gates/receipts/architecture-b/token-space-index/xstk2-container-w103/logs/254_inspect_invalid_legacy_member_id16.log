@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2
+rc=1 wall_s=0.042262
+--- stderr ---
+TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: legacy sharded member id range 16..31 refused

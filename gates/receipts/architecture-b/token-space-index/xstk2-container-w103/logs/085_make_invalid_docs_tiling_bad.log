@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab make-invalid /tmp/w103-xstk2-final/fixture_k7.xstk2 /tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2 docs_tiling_bad
+rc=0 wall_s=0.021618
+--- stdout ---
+MADE_INVALID kind=docs_tiling_bad expect=TOKEN_INDEX_GLOBAL_TABLE_INVALID

@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_no_span.xstk2 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids query 4 100000 /tmp/w103-xstk2-final/fixture_queries/nospan_sidecar.jsonl --tokenizer-sidecar /tmp/w103-xstk2-final/bindings/fixture_sidecar.json
+rc=0 wall_s=0.015265
+--- stderr ---
+XSTK2_QUERY patterns=33 op=query global_index_queries=33 global_interval_rows=463 wavelet_rank_steps=919637 sa_samples_used=463 lf_steps=17752 max_lf_steps=206 range_dir_consulted=false global_search=true span_source=tier1_sidecar

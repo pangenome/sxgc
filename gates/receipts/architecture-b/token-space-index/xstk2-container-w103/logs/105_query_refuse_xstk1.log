@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids next-token 4 100000 /tmp/w103-xstk2-final/fixture_queries/xstk1_query.jsonl
+rc=1 wall_s=0.002590
+--- stderr ---
+TOKEN_INDEX_SHARDED_XSTK1_REFUSED: legacy sharded XSTK1 magic refused; no read/migration/fallback

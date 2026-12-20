@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_k512.xstk2 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids branch 4 100000 /tmp/w103-xstk2-final/fixture_queries/k512_branch.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/fixture_raw.u32
+rc=0 wall_s=0.005971
+--- stderr ---
+XSTK2_QUERY patterns=33 op=branch global_index_queries=33 global_interval_rows=463 wavelet_rank_steps=6414 sa_samples_used=0 lf_steps=0 max_lf_steps=0 range_dir_consulted=false global_search=true span_source=none
