@@ -1,0 +1,27 @@
+{
+  "approved_seam": [
+    "OPT-W102-B-SHARED-GENERIC-EXPANSION-MODULE",
+    "OPT-W102-C-BYTES-FIRST-GENERALIZATION"
+  ],
+  "authorization": "W102 bounded lab closure accepted; product seam approved with conditions above. No product default/flag change until A3 global gate accepted; no A10/10GB/100GB/Pile/serving/scale.",
+  "conditions_before_product_a3_global_gate": [
+    "Product XSTK2 reader/writer/query implements W101 global contract + 248B span_binding erratum, XSTK1/SXI2/version/structure refusals, exact v1 schema, sidecar-free direct spans default/optional Tier1; no product default/flag change until A3 global gate accepted.",
+    "A3 global gate requires accepted A3 Tier1 span equality (not stand-in), independent full-order oracle all N positions, range-size invariance >=2 policies, frozen Tier2 read-only 38/38 positive control (oracle_only/no mutation), refusals/no-mutation, guard forbidden=0, honest build/query/RSS cost.",
+    "Product implementation must address W102 expansion cost (24.88s/355MB at ~100MB, slower wall than direct oracle 18.39s); full-window sort prototype not claimed production speed; A10/10GB/100GB unauthorized until A3 global gate + production implementation accepted and separate resource/oracle gates exist; Tier2 oracle_only; no G4/Pile/serving/scale.",
+    "Do not modify historical W95/W100/W101/W103 receipts; add new product/gate receipts; path_unification guard must show forbidden=0 for accepted lanes."
+  ],
+  "created_utc": "2026-12-20T19:42:23.041029+00:00",
+  "emender_review": "ACCEPT W102 as bounded lab closure of W100 production PFP-to-BWT blocker (not product acceptance). APPROVE OPT-W102-B+C as bounded next product direction: shared generic symbol owned-offset expansion + global wavelet/FM module, token XSTK2 adapter per W101, remove build_pfp alphabet/n>=16 census threshold by forced-census parity, refuse/remove deprecated token_build direct-SA sharded path, no fallback/branch. Byte SXI2 v10 untouched, byte outputs byte-identical. Only word width/range, uniform boundary policy, thin artifact/query adapters vary; no codec/algorithm chooser/fallback.",
+  "receipt": "gates/receipts/architecture-b/token-space-index/global-expansion-w102/",
+  "schema": "sxgc-token-space-index-emender-review-w102-v1",
+  "status": "w102_bounded_lab_closure_accepted; opt_w102_b_c_approved; product_pending_a3_gate",
+  "verified_sha256": {
+    "README.md": "de97ee75686745e5",
+    "checks.json": "d972b0cd571a7b73",
+    "design_confirmation.json": "08ea34c7cb714f62",
+    "identity.json": "ef03cda42275ea9c",
+    "metrics.json": "a8158e199b1439c2",
+    "production_seam.json": "f79cc8d068038c03"
+  },
+  "w102_commit": "27a3f705"
+}

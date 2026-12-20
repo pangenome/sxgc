@@ -280,3 +280,21 @@ shared generic expansion module + remove `build_pfp` census threshold). W102
 is lab evidence only; XSTK2 product reader/writer/query, removal/refusal of the
 deprecated token direct-SA sharded path, and A3 global gate remain pending
 separate authorization. No product/A10/10 GB/100 GB/Pile/serving/scale claim.
+
+## 10. W102 review bound (Emender)
+
+- W102 accepted as **bounded lab closure of the W100 production PFP-to-BWT
+  blocker** (not product acceptance). OPT-W102-B+C approved as bounded next
+  product direction: shared generic symbol owned-offset expansion + global
+  wavelet/FM module; token XSTK2 adapter per W101/248B; remove build_pfp
+  alphabet/n>=16 census threshold by forced-census parity; refuse/remove
+  deprecated token_build direct-SA sharded path with no fallback/branch; byte
+  SXI2 v10 untouched and byte outputs byte-identical.
+- Conditions before product/A3 global gate: product XSTK2 reader/writer/query
+  with W101 global contract/248B span and refusals/direct spans (no product
+  default/flag change until A3 gate accepted); A3 global gate with accepted A3
+  Tier-1 span equality (not stand-in), independent full-order oracle all N,
+  range invariance >=2, frozen Tier-2 read-only 38/38, refusals/no-mutation,
+  guard forbidden=0, honest cost; address W102 expansion 24.88 s/355 MB
+  prototype cost (not production speed); A10/10 GB/100 GB remain unauthorized;
+  historical W95/W100/W101/W103 receipts unchanged; new product/gate receipts.

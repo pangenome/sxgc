@@ -1157,3 +1157,10 @@ format/guard/deprecation) are the active correction lanes.
   sharded path not implemented/authorized; expansion exact full-window sort
   prototype lacks production radix/streaming refinement; product guard baseline
   still 560; no A10/10GB/100GB/Pile/product edits.
+
+- **Emender W102 review bound:** W102 accepted bounded lab closure of W100
+  blocker; OPT-W102-B+C approved; product XSTK2 implementation + A3 global gate
+  conditions recorded in charter §10 and
+  `gates/receipts/architecture-b/token-space-index/emender_review_w102.json`.
+  No product default/flag change until A3 gate accepted; no A10/10GB/100GB/
+  Pile/serving/scale; historical W95/W100/W101/W103 receipts unchanged.
