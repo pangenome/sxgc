@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/term_count2.xstk2 term_count2
+rc=0 wall_s=0.021113
+--- stdout ---
+MADE_INVALID kind=term_count2 expect=TOKEN_INDEX_TERM_POLICY_INVALID

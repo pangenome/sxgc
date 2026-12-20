@@ -1,0 +1,68 @@
+{
+  "charter_ref": "docs/token-space-index-charter.md",
+  "entries": [
+    {
+      "action": "Keep as a thin fail-closed refusal adapter with literal exact names; no sharded data structure, no per-shard field, no ordering algorithm, no threshold.",
+      "category": "token_index_required_refusal_adapter",
+      "classification": "i",
+      "guard_patterns": [
+        "shard_dir_virtual_base",
+        "per_shard_term",
+        "semantic_shard_cap"
+      ],
+      "id": "EX-W104-XSTK2-REFUSAL-SHARD-MANIFEST-FIELDS",
+      "match": "REFUSED_SHARDED_MANIFEST_FIELDS|refuses_sharded_manifest_key",
+      "notes": "Literal exact refusal constant; no sharded field/data path exists.",
+      "operator_approval_required": true,
+      "output_invariance": "Refused path only; produces no index and no query answer.",
+      "source_evidence": [
+        "xsa/src/xstk2.rs::REFUSED_SHARDED_MANIFEST_FIELDS literal refusal list",
+        "xsa/src/xstk2.rs::refuses_sharded_manifest_key check"
+      ],
+      "status": "product_refusal_adapter",
+      "summary": "Literal fail-closed refusal list naming historical sharded manifest fields so XSTK2 rejects them by name."
+    },
+    {
+      "action": "Keep as a thin fail-closed refusal adapter with literal magics; no XSTK1 parsing, migration, or fallback.",
+      "category": "token_index_required_refusal_adapter",
+      "classification": "i",
+      "guard_patterns": [
+        "shard_dir_virtual_base",
+        "legacy_sharded_xstk1"
+      ],
+      "id": "EX-W104-XSTK2-REFUSAL-LEGACY-MAGIC",
+      "match": "REFUSED_LEGACY_SHARDED_MAGICS|refused_legacy_xstk1_magic|refused_xstk1_magic|legacy_magic_refused",
+      "notes": "Literal exact magics named as refused constants; no XSTK1 parsing/migration/fallback.",
+      "operator_approval_required": true,
+      "output_invariance": "Refused path only; produces no index and no query answer.",
+      "source_evidence": [
+        "xsa/src/xstk2.rs::REFUSED_LEGACY_SHARDED_MAGICS literal refusal list",
+        "xsa/src/xstk2.rs::legacy_magic_refused",
+        "xsa/src/xstk2.rs::refused_legacy_xstk1_magic"
+      ],
+      "status": "product_refusal_adapter",
+      "summary": "Literal historical sharded member/container magic list used only to refuse XSTK1/legacy members by name."
+    },
+    {
+      "action": "Test-only read of the historical fixture key; product code uses only global_terminator_count=1 and one global TERM.",
+      "category": "test_only_historical_fixture_adapter",
+      "classification": "i",
+      "guard_patterns": [
+        "per_shard_term"
+      ],
+      "id": "EX-W104-TOKENIZER-HISTORICAL-FIXTURE-KEY",
+      "match": "HISTORICAL_FIXTURE_TERM_KEY|case\\[\"terminator_count\"\\]",
+      "notes": "No per-shard terminator exists in the product global sequence builder.",
+      "operator_approval_required": true,
+      "output_invariance": "Test harness only; no index/query output path.",
+      "source_evidence": [
+        "xsa/src/token_tokenizer.rs::tests::HISTORICAL_FIXTURE_TERM_KEY (test-only frozen fixture key)"
+      ],
+      "status": "test_only_frozen_fixture_key",
+      "summary": "Frozen W78B tokenizer fixture JSON key 'terminator_count' read by the test harness to compare a single global TERM accounting field."
+    }
+  ],
+  "lane": "W104",
+  "law": "XSTK2 v2 global token index uses literal exact refusal adapters for historical sharded formats; no deprecated sharded code or per-shard fields exist in the product XSTK2 path.",
+  "schema": "sxgc-path-unification-token-index-format-register-w104-v1"
+}

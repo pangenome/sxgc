@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --patterns /tmp/w104-final-work/one.pat --op next-token
+rc=1 wall_s=0.005750
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_FORMAT_REFUSED: /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 is an SXI2 byte container, not an XSTK2 global token index

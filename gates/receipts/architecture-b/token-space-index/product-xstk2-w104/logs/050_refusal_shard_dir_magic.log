@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w104-final-work/invalid/shard_dir_magic.xstk2 --patterns /tmp/w104-final-work/one.pat --op next-token
+rc=1 wall_s=0.006638
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: historical sharded XSTK1 member magic refused

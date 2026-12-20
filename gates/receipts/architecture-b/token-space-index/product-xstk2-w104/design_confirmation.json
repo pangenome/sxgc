@@ -1,0 +1,416 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a10_10gb_100gb_pile_run": false,
+  "acceptance_claimed_by_lane": false,
+  "emender_tier1_tier2_container_mutation": false,
+  "one_writer_isolated_worktree": true,
+  "product_default_or_flag_change_before_a3_acceptance": false,
+  "product_source_edit": true,
+  "push_or_merge": false,
+  "xsa_build": true
+ },
+ "baseline": {
+  "scope": "isolated worktree; one writer; product XSTK2 v2 implementation + A3 global gate; no push/merge",
+  "sxgc_main_commit": "831d8fde"
+ },
+ "blockers": [
+  "whole-product path-unification guard forbidden=370 (pre-existing non-XSTK2 byte-path/legacy/env/columns/bit6 CRC hits); exact residual grouped/exact list in guard_report_xstk2_path.json; no broad byte change authorized; do not claim accepted",
+  "xsa/runtime/bit6/sxi_format.hpp:26 while(n>=16) is a pre-existing CRC slice-by-16 byte loop false-positive for tape_size_threshold, left untouched (byte path unauthorized change) and recorded residual",
+  "xsa/src/token_tokenizer.rs retains 4 pre-existing test-harness env_toggle hits identical to W101 baseline (W78B_TOKENIZER_JSON/CONFIG/A3_MANIFEST/EVIDENCE_OUT); not XSTK2 algorithm/default controls",
+  "A10/10GB/100GB/Pile/serving/scale not authorized/not run; no acceptance claimed by lane",
+  "A3 global gate receipt is mechanical pre-review evidence; Emender/operator review required for acceptance"
+ ],
+ "checks_evidence": {
+  "byte_pins": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/byte_pins.json",
+  "checks": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/checks.json",
+  "cost_probe_100mb": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/cost_probe_100mb.json",
+  "format_rules_register": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+  "guard_residual_and_scope": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/guard_report_xstk2_path.json",
+  "guard_whole_product": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/guard_report.json",
+  "identity": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/identity.json",
+  "logs_manifest": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/logs/MANIFEST.sha256",
+  "metrics": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/metrics.json",
+  "product_doc": "docs/xstk2-product-w104.md"
+ },
+ "cost": {
+  "a3_direct_scan_oracle_wall_s": 0.07,
+  "a3_expansion_ms": "77.72",
+  "a3_pfp_levels": "5",
+  "a3_product_build_k0_max_rss_kb": 184328,
+  "a3_product_build_k0_wall_s": 2.07,
+  "a3_product_build_tier1_wall_s": 0.46,
+  "a3_query_next_token_wall_s": 0.02,
+  "a3_query_occurrences_rows": "5284",
+  "a3_query_occurrences_wall_s": 3.95,
+  "a3_verification_ms": "24.20",
+  "locate_cost_note": "A3 --op query locate cost (global SA samples + LF walk, up to 63 steps/row) is measured against direct scan oracle; locate is slower than direct scan for dense supports and is reported honestly (no serving claim).",
+  "product_100mb_cost_probe_comparison": {
+   "W102_lab_full_window_sort_expansion_at_~100MB": {
+    "N": 25018352,
+    "dataset": "token_slice",
+    "max_rss_kb": 354912,
+    "wall_s": 24.88
+   },
+   "honest_notes": [
+    "Product expansion uses MSD radix prefix refinement, not full-window comparator sort; sort wall is lower than W102 prototype on a comparable N.",
+    "Whole product build peak RSS 1,025,272 KB (~0.98 GiB), higher than W102 expansion-only 354,912 KB; includes u64 owned-offset arrays, Q/PFP columns, wavelet/C/SA index, tokenizer and output; no memory-parity claim.",
+    "No prototype speed claim for product generally; one measured local ~100MB probe plus A3 gate cost.",
+    "Addresses W102 24.88s/355MB prototype cost concern; no 100GB/Pile/serving claim."
+   ],
+   "product_prefix_radix_expansion_sort": {
+    "N": 24270243,
+    "dataset": "100MB raw tokenized by builtin tokenizer",
+    "verification_wall_s": 3.32588,
+    "wall_s": 2.28758
+   }
+  },
+  "product_100mb_raw_cost_probe": {
+   "bytes_per_symbol": 2.5709,
+   "command": "xsa token-build --input-mode builtin-tokenizer --tokenizer ... --tokenizer-config ... --corpus <100MB raw> --docs-map <100MB map> -o index.xstk2 -T scratch -j 8 --exec-range-ranks 0",
+   "direct_suffix_oracle_in_builder": false,
+   "expansion_sort_ms": 2287.58,
+   "expansion_total_ms": 11058.31,
+   "index_validation_ms": 409.56,
+   "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+   "max_rss_kb": 1025272,
+   "out_bytes": 62395272,
+   "out_sha256": "90cb2b3fc76181aa708eb0071e81c5494e4147ddbc4fefdce5a644a1346e1a2a",
+   "pack_ms": 242.25,
+   "pfp_levels": 5,
+   "tokenize_ms": 38178.8,
+   "verification_ms": 3325.88,
+   "wall_s": 50.787
+  }
+ },
+ "deprecation": {
+  "accepted_receipt_hash_edits": [],
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token_index",
+ "design_status": "product_implementation_mechanical_gate_pass_with_whole_product_guard_blocker_pending_emender_operator_review",
+ "evidence_extra": {
+  "cost_probe_100mb": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/cost_probe_100mb.json",
+  "gate": "gates/token_space_xstk2_w104.py",
+  "product_doc": "docs/xstk2-product-w104.md"
+ },
+ "gate_wall_s": 41.13,
+ "global_order_oracle": {
+  "evidence": {
+   "frozen_tier2_38_exact_all_policies": true,
+   "independent_direct_scan_oracle_exact_all_ops": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   },
+   "logical_members_equal_independent_oracle_writer": true,
+   "oracle_N": 835804,
+   "oracle_sa_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+   "query_occurrence_multiset_exact": true
+  },
+  "exact_equality_required": true,
+  "independent_oracle": "independent direct suffix-array oracle (W100/W102 committed gates/token_space_global_lab direct-sa, prefix-doubling radix) on all N=835,804 positions + independent C++ XSTK2 writer from oracle order; frozen A3 Tier-2 direct-scan query oracle and Tier-2 38-pattern read-only positive control",
+  "status": "verified_exact_A3_all_N",
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "implemented_product_scope": {
+  "byte_sxi2_v10_untouched": true,
+  "commands": {
+   "a3_gate": "python3 gates/token_space_xstk2_w104.py xsa/target/release/xsa --work-dir /tmp/w104-final-work --out-dir gates/receipts/architecture-b/token-space-index/product-xstk2-w104",
+   "byte_pin_100m": "xsa build <100MB raw> --docs-map <100MB map> -j 8 -T <scratch> -o <out> -> ee8d83b1...",
+   "byte_pin_1gb": "xsa build <1GB raw> --docs-map <1GB map> -j 32 -T <scratch> -o <out> -> 5aa10bac...",
+   "token_build": "xsa token-build --input-mode builtin-tokenizer|tier1-sidecar ... -o OUT.xstk2 [--exec-range-ranks N]",
+   "token_view": "xsa token-view --token-index OUT.xstk2 --patterns FILE --op next-token|count|branch|query ..."
+  },
+  "modified_product_files": [
+   "xsa/src/token_build.rs",
+   "xsa/src/token_view.rs",
+   "xsa/src/token_tokenizer.rs",
+   "xsa/src/build_pfp.rs",
+   "xsa/src/main.rs"
+  ],
+  "new_modules": [
+   "xsa/src/xstk2.rs",
+   "xsa/src/symbol_expansion.rs"
+  ],
+  "no_alternate_toggle_or_hidden_env": true,
+  "no_direct_suffix_oracle_in_builder": true,
+  "removed_deprecated_files": [
+   "xsa/src/token_sa.rs",
+   "xsa/src/token_index.rs"
+  ]
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> token_first_global, token_count, flags(empty)",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global 64-bit rank/run bases and exact carry/stitch; optional exec_range_dir global base/carry only",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "logical_index_sha256": "canonical logical members + symbol/policy/counts + content identity; excludes manifest/exec_range_dir/span_binding; range-size invariant",
+  "schema": "sxgc-token-space-index-object-model-w103-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id=1 (global_bwt_wavelet_fm_v1) product implementation",
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "doc_id -> token_first_global, virtual_start_global",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1"
+ },
+ "lane": "W104",
+ "packet": "SXGC-TOKEN-SPACE-INDEX-XSTK2-PRODUCT-W104-V1",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 255; token 100277",
+   "digit_bits": "byte 9; token 17",
+   "end_code": "byte unused byte value; token TERM/END sentinel",
+   "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+   "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+   "sigma": "byte <=256; token 100280",
+   "term_id": "byte reserved unused byte END code; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "unchanged (100MB ee8d83b1... / 1GB 5aa10bac...)",
+    "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container product implementation",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W104-PRODUCT-TOKEN-XSTK2",
+    "pin": "product-xstk2-w104 receipt",
+    "role": "thin token artifact/query adapter for one global order; historical XSTK1 refused by name; exact v1 schema; optional 248B span_binding",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape{alphabet word width/range, uniform SEP/TERM document policy} -> generic PFP parse recursion/lift -> shared owned-offset MSD radix prefix refinement -> one global BWT/wavelet/FM/C/SA/docs index -> thin SXI2/XSTK2 artifact adapters; no codec chooser, no fallback, no direct suffix oracle in builder",
+  "guard": {
+   "forbidden": 0,
+   "registered": 82,
+   "residual_hits_evidence": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/guard_report_xstk2_path.json",
+   "scope": "new XSTK2 modules (xsa/src/xstk2.rs, xsa/src/symbol_expansion.rs, xsa/src/token_build.rs, xsa/src/token_view.rs) with declared W104 literal refusal adapters in format_rules_register_w104.json",
+   "status": "new_xstk2_modules_clean_with_declared_refusal_adapters_whole_product_blocker_recorded",
+   "unregistered": 0,
+   "whole_product_guard": {
+    "baseline_w101_forbidden_count": 560,
+    "blocker": "whole-product guard forbidden is not 0 due to pre-existing non-XSTK2 byte-path/legacy/env/CRC hits; exact residual hits listed in guard_report_xstk2_path.json; no broad byte change authorized; do NOT claim accepted",
+    "by_class": {
+     "i": 126,
+     "ii": 146,
+     "iii": 370,
+     "unregistered": 0
+    },
+    "forbidden_count": 370,
+    "hits_total": 642,
+    "scanned_files": 191
+   }
+  },
+  "product_baseline_guard": {
+   "forbidden": 560,
+   "scanned_files": 191,
+   "status": "unchanged_W101_baseline_pending_product_implementation_no_product_edits_in_W103"
+  },
+  "proof_output_invariance": [
+   "range-size invariance: logical_index_sha256 + logical members + normalized next-token/count/branch/query JSONL + byte spans equal across range policies",
+   "exact full-order suffix order vs independent direct-SA oracle all N=835804 and independent oracle XSTK2 writer member parity",
+   "exact 38/38 A3 frozen Tier-2 read-only positive control and independent direct-scan query oracle (occurrence multiset exact)",
+   "accepted A3 Tier-1 read-only span equality direct vs sidecar",
+   "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in product XSTK2 path"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "optional build-time execution range/resource credit (--exec-range-ranks)",
+    "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+    "output_invariant": true,
+    "proof": "logical_index_sha256, logical members and normalized query JSONL equal across 0/262144/4096",
+    "where": "XSTK2 build-time execution_range_policy; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "product_baseline_guard": {
+  "baseline_w101": {
+   "by_class": {
+    "i": 130,
+    "ii": 147,
+    "iii": 560
+   },
+   "forbidden": 560,
+   "hits_total": 837
+  },
+  "blocker": "whole-product path-unification guard forbidden=370 (down from 560 baseline by deleting XSTK2/old sharded path and forced-census threshold); remaining hits are pre-existing non-XSTK2 byte-path legacy/env/columns/bit6 CRC/exceptions; XSTK2 new modules have no class-iii hits beyond declared literal refusal adapters; no accepted claim",
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "forbidden": 370,
+  "hits_total": 642,
+  "residual_bit6_crc_threshold": {
+   "classification": "iii",
+   "file": "xsa/runtime/bit6/sxi_format.hpp",
+   "line": 26,
+   "note": "pre-existing CRC slice-by-16 byte loop false-positive; not a symbol/tape ordering threshold; left untouched because byte path change unauthorized",
+   "pattern": "tape_size_threshold",
+   "text": "while(n>=16){"
+  },
+  "scanned_files": 191,
+  "status": "blocked_residual_whole_product_class_iii_hits_outside_w104_scope"
+ },
+ "query_contract": {
+  "byte_spans": "sidecar-free direct bound tokenizer default; optional read-only accepted A3 Tier-1 sidecar verification; exact span equality proven",
+  "evidence": {
+   "accepted_a3_tier1_span_equality_direct_vs_sidecar": true,
+   "direct_sidecar_counter_contract": true,
+   "frozen_tier2_38_exact_all_policies": true,
+   "frozen_tier2_38_mismatches_by_policy": {
+    "k0": 0,
+    "k262144": 0,
+    "k4096": 0
+   },
+   "independent_direct_scan_oracle_exact_all_ops": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   },
+   "independent_direct_scan_oracle_query_occurrence_multiset_exact": {
+    "query": true
+   },
+   "independent_direct_scan_oracle_query_order_note": "product query walks one global SA-order interval; direct-scan oracle walks document order; exact token-level occurrence multiset equality is the contract",
+   "jsonl_batch_deterministic_equals_lines": true,
+   "range_policy_normalized_jsonl_identical": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   },
+   "schema_accounting_sep_no_term_checked_records": 456
+  },
+  "exact_v1_schema": "sxgc-arch-b-token-view-next-token-schema-v1",
+  "global_only": true,
+  "no_shard_aggregation": true,
+  "ops": [
+   "next-token",
+   "count",
+   "branch",
+   "query"
+  ],
+  "range_size_invariance": "required exact"
+ },
+ "range_invariance": {
+  "allowed_differences": [
+   "optional exec_range_dir provenance",
+   "build journal/cost/timing"
+  ],
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "whole_corpus_no_exec_range_dir (0)",
+   "declared_execution_credit_262144",
+   "declared_execution_credit_4096"
+  ],
+  "evidence": {
+   "byte_span_equality": "direct vs accepted A3 Tier-1 sidecar spans exact; normalized JSONL identical across range policies",
+   "exec_range_dir_excluded_from_logical_identity": true,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "logical_members_identical_across_policies": true,
+   "query_jsonl_identical_across_policies": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   }
+  },
+  "logical_index_equality": "required_exact",
+  "query_jsonl_equality": "required_exact",
+  "required": true
+ },
+ "schema": "sxgc-token-space-index-xstk2-container-w103-confirmation-v1",
+ "tier2_role": "oracle_only",
+ "tier2_role_note": "Frozen A3 Tier-2 used read-only as 38-pattern positive control and expected histogram source; no rebuild/reshard/format reuse/mutation.",
+ "validation": {
+  "guard_confirmation": "TOKEN_SPACE_INDEX_CONFIRMATION_VALID",
+  "guard_self_test": "SELF_TEST PASS",
+  "lab_static_guard_forbidden": 0
+ },
+ "workstream": "Lane W103 XSTK2 v2 global container reader/writer/query lab prototype",
+ "xsa_binary_sha256": "86dd53ea4b8a091022fa7fd80aeecb7c8d5ce1e4f515bda791a5be8dfa547b04",
+ "xstk2_format": {
+  "container_schema": "xsa-token-space-index-container-v2",
+  "header_bytes": 560,
+  "header_version": 2,
+  "magic": "XSTK2\\0\\0\\0",
+  "manifest_schema": "xsa-token-space-index-manifest-v2",
+  "members_implemented": [
+   "manifest(1)",
+   "docs(2)",
+   "token_starts(3)",
+   "exec_range_dir(4 optional global base/carry only)",
+   "span_binding(5 optional)",
+   "global_c_table(32)",
+   "global_wavelet(33)",
+   "global_sa_samples(34)"
+  ],
+  "span_binding_bytes_note": "W101 schema says header_bytes=216 but lists 6 binding hashes + optional tier1_manifest_sha256 (8+4+4+8+192+32=248); W103 lab implements 248 and flags W101 erratum for product",
+  "xstk1_refusal": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED / TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN"
+ }
+}

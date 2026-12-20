@@ -1,0 +1,31 @@
+$ /usr/bin/time -v /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json -o /tmp/w104-final-work/build_tier1/a3.xstk2 -T /tmp/w104-final-work/build_tier1/scratch -j 8 --exec-range-ranks 0
+rc=0 wall_s=0.471673
+--- stdout ---
+xsa token-build: wrote /tmp/w104-final-work/build_tier1/a3.xstk2 (2981072 B, XSTK2 v2, 2209 docs, 833594 tokens, 835804 symbols, logical_index_sha256 69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca)
+--- stderr ---
+TOKEN_BUILD_OPEN source=tier1_sidecar_local format=xstk2_v2 manifest=/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json container=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 policy=xsep_v1_flags1_last_partial_tail tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 docs=2209 tokens=833594 tier1_open_ms=23.3
+TOKEN_BUILD_PLAN format=xstk2_v2 docs=2209 tokens=833594 symbol_count=835804 global_terminator_count=1 exec_range_ranks=0 expansion=generic_pfp_prefix_radix
+TOKEN_BUILD_STATS out=/tmp/w104-final-work/build_tier1/a3.xstk2 out_bytes=2981072 out_sha256=c4ae6e638890da853363c2abdb2f361fb01059eb8eb66a57c7b398c299d0b122 logical_index_sha256=69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca wall_s=0.415 peak_rss_kb=261232 rss_start_kb=6092 rss_end_kb=261232 threads=8 docs=2209 tokens=833594 symbol_count=835804 global_terminator_count=1 separator_count=2209 execution_range_count=0 exec_range_ranks=0 pfp_levels=5 expansion_total_ms=324.46 expansion_ms=77.37 verification_ms=26.51 pack_ms=8.90 index_validation_ms=19.72 tokenize_ms=0.00 tier1_open_ms=23.3 loadavg=11.62,15.91,15.49 input_mode=tier1_sidecar_local policy=xsep_v1_flags1_last_partial_tail direct_suffix_oracle_in_builder=false
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json -o /tmp/w104-final-work/build_tier1/a3.xstk2 -T /tmp/w104-final-work/build_tier1/scratch -j 8 --exec-range-ranks 0"
+	User time (seconds): 3.20
+	System time (seconds): 7.02
+	Percent of CPU this job got: 2182%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 61396
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 22
+	Minor (reclaiming a frame) page faults: 79111
+	Voluntary context switches: 10908
+	Involuntary context switches: 2613
+	Swaps: 0
+	File system inputs: 136
+	File system outputs: 16928
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

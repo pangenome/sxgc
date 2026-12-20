@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/logical_digest_bad.xstk2 logical_digest_bad
+rc=0 wall_s=0.019732
+--- stdout ---
+MADE_INVALID kind=logical_digest_bad expect=TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH

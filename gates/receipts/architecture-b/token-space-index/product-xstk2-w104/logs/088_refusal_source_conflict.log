@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w104-final-work/build_k0/a3.xstk2 --container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json --patterns /tmp/w104-final-work/one.pat --op next-token
+rc=1 wall_s=0.006007
+--- stderr ---
+xsa: error: token-view: TOKEN_VIEW_SOURCE_CONFLICT: exactly one source selector is required (--container or --token-index), got both

@@ -1,38 +1,30 @@
-//! `xsa token-build`: local same-machine XSTK1 token-space index builder.
+//! `xsa token-build`: local same-machine global XSTK2 token-space index builder.
 //!
-//! W78A implements mode (b) `tier1-sidecar` only: it consumes an accepted
-//! locally built Tier-1 sidecar package read-only via `Tier1::open`, streams
-//! the local 17-bit token stream into one virtual `S_s` per document-disjoint
-//! shard (SEP after every document including empty, one TERM per shard), builds
-//! the token-order cyclic BWT/FM/wavelet core, and atomically publishes an
-//! XSTK1 container. Mode (a) `builtin-tokenizer` refuses by name until W78B.
-//!
-//! No SXI2/byte-build code is touched; no Tier-1/Tier-2/container input is
-//! modified; no token-chi member is built.
+//! The build consumes one global SymbolTape (content token IDs + SEP after
+//! every document including empty documents + one global TERM at the
+//! complete-corpus end), runs the generic PFP parse recursion/lift and shared
+//! owned-offset prefix-radix expansion (`symbol_expansion`), builds one global
+//! reversed-cyclic BWT/wavelet/FM/C/SA index, and atomically publishes one
+//! XSTK2 v2 container (W101 contract, 248 B span_binding).  There is no sharded
+//! direct-SA path, no per-shard terminator, no codec chooser and no fallback.
+//! Historical sharded XSTK1 files are refused by the reader by name.
 
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::Reader;
+use crate::symbol_expansion::{build_generic_global_index, SymbolTape, TOKEN_ALPHABET};
 use crate::tier1::Tier1;
-use crate::token_index::{
-    build_c_table_member, build_cyclic_bwt, build_docs_member, build_sa_samples_member,
-    build_shard_dir_member, build_wavelet_member, bytes32_to_hex, canonical_json, hex_to_bytes32,
-    member_name, plan_sha256, plan_shards, shard_member_id, sha256_bytes, sha256_hex,
-    verify_bwt_inversion, verify_scratch_shard_files, write_container, DocRow, HeaderCore,
-    MemberSource, ShardDirRow, ShardPlan, WriteMember, XstkIdentity, CODEC_C_TABLE,
-    CODEC_DOCS16, CODEC_MANIFEST_JSON, CODEC_SA_SAMPLES, CODEC_SHARD_DIR80, CODEC_WAVELET,
-    HEADER_BYTES, INPUT_MODE_BUILTIN, INPUT_MODE_BUILTIN_TOKENIZER, INPUT_MODE_TIER1,
-    INPUT_MODE_TIER1_SIDECAR, MEMBER_ID_DOCS,
-    MEMBER_ID_MANIFEST, MEMBER_ID_SHARD_DIR, POLICY_A10, POLICY_A3, POLICY_ID_A10, POLICY_ID_A3,
-    SA_STRIDE, SEP_ID, TERM_ID, VOCAB_SIZE, WAVELET_LEVELS, ALPHABET, SHARD_CAP,
-};
-use crate::token_index::{MANIFEST_SCHEMA, TokenIndex};
 use crate::token_tokenizer::{
     validate_content_token_ids, validate_manifest_tokenizer_binding, BuiltinTokenizer,
-    DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher, ShardDocRange,
+    DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher,
+};
+use crate::xstk2::{
+    build_xstk2_bytes, bytes32_to_hex, hex_to_bytes32, policy_id_from_name,
+    SpanBindingInput, Xstk2Identity, Xstk2Index, Xstk2WriteRequest, INPUT_MODE_BUILTIN_DIRECT,
+    INPUT_MODE_BUILTIN_VALIDATED, INPUT_MODE_TIER1_SIDECAR,
 };
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use sha2::Digest;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::FileExt;
@@ -42,9 +34,9 @@ use std::time::Instant;
 const USAGE: &str = "xsa token-build (--input-mode tier1-sidecar --tokenizer-sidecar MANIFEST | \
 --input-mode builtin-tokenizer --tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON \
 --corpus RAW --docs-map DIR [--validate-against-tier1 MANIFEST]) \
--o OUT.xstk [--container C] [-T SCRATCH] [-j N]";
+-o OUT.xstk2 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N]";
 
-const LANE: &str = "W98";
+const LANE: &str = "W104";
 
 // ------------------------------------------------------------------- args
 
@@ -70,6 +62,7 @@ struct Args {
     validate_against_tier1: Option<String>,
     emit_tier1: Option<String>,
     refresh_tier1: Option<String>,
+    exec_range_ranks: u64,
 }
 
 fn next_arg(args: &[String], i: &mut usize, what: &str) -> Result<String> {
@@ -96,6 +89,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         validate_against_tier1: None,
         emit_tier1: None,
         refresh_tier1: None,
+        exec_range_ranks: 0,
     };
     let mut i = 0usize;
     while i < args.len() {
@@ -130,6 +124,12 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
                     .with_context(|| format!("token-build: -j needs a positive integer, got {v:?}"))?;
                 ensure!(a.threads >= 1, "token-build: -j must be >= 1");
             }
+            "--exec-range-ranks" => {
+                let v = next_arg(args, &mut i, "--exec-range-ranks")?;
+                a.exec_range_ranks = v
+                    .parse::<u64>()
+                    .with_context(|| format!("token-build: --exec-range-ranks needs a nonnegative integer, got {v:?}"))?;
+            }
             "--tokenizer" => {
                 a.tokenizer_json = Some(next_arg(args, &mut i, "--tokenizer")?);
             }
@@ -155,7 +155,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
     }
     if a.emit_tier1.is_some() || a.refresh_tier1.is_some() {
         bail!(
-            "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED_W78A: --emit-tier1/--refresh-tier1 are deferred to W78B"
+            "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED: --emit-tier1/--refresh-tier1 are not part of XSTK2"
         );
     }
     if a.input_mode_count != 1 {
@@ -190,10 +190,6 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
             if a.tokenizer_config.is_none() {
                 bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode builtin-tokenizer needs --tokenizer-config CONFIG_JSON");
             }
-            // Direct mode requires local raw corpus + docs map; an optional
-            // sidecar validation reference may supply their bound paths when
-            // the explicit flags are omitted, but the direct path never reads
-            // the sidecar token stream for construction.
             if a.validate_against_tier1.is_none() {
                 if a.corpus.is_none() {
                     bail!("TOKEN_INDEX_RAW_CORPUS_REQUIRED: mode builtin-tokenizer direct build needs --corpus RAW");
@@ -323,22 +319,6 @@ fn loadavg() -> String {
         .unwrap_or_else(|_| "n/a".to_string())
 }
 
-// ------------------------------------------------------------- scratch IO
-
-fn atomic_write_file(path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("partial");
-    {
-        let mut f = File::create(&tmp)
-            .with_context(|| format!("token-build: create {}", tmp.display()))?;
-        f.write_all(bytes)?;
-        f.flush()?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, path)
-        .with_context(|| format!("token-build: rename {} -> {}", tmp.display(), path.display()))?;
-    Ok(())
-}
-
 fn append_journal(path: &Path, value: &Value) -> Result<()> {
     let mut f = OpenOptions::new()
         .create(true)
@@ -358,67 +338,11 @@ impl Scratch {
     fn path(&self, name: &str) -> PathBuf {
         self.dir.join(name)
     }
-
-    fn cleanup_created(&self) {
-        if let Ok(rd) = std::fs::read_dir(&self.dir) {
-            for e in rd.flatten() {
-                let name = e.file_name().to_string_lossy().to_string();
-                if name == "journal.jsonl"
-                    || (name.starts_with("shard_")
-                        && (name.ends_with(".c_table.bin")
-                            || name.ends_with(".wavelet.bin")
-                            || name.ends_with(".sa_samples.bin")
-                            || name.ends_with(".partial")))
-                {
-                    let _ = std::fs::remove_file(e.path());
-                }
-            }
-        }
-    }
-}
-
-struct ScratchShard {
-    c_path: PathBuf,
-    w_path: PathBuf,
-    sa_path: PathBuf,
-    c_bytes: u64,
-    c_sha: [u8; 32],
-    w_bytes: u64,
-    w_sha: [u8; 32],
-    sa_bytes: u64,
-    sa_sha: [u8; 32],
-}
-
-struct ResumeShard {
-    members: BTreeMap<String, (PathBuf, u64, [u8; 32])>,
-}
-
-fn parse_journal(path: &Path) -> Result<Option<Vec<Value>>> {
-    if !path.exists() {
-        return Ok(None);
-    }
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(_) => return Ok(None),
-    };
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        match serde_json::from_str::<Value>(line) {
-            Ok(v) => out.push(v),
-            Err(_) => return Ok(None),
-        }
-    }
-    Ok(Some(out))
 }
 
 fn sha256_file(path: &Path) -> Result<(u64, [u8; 32])> {
     let mut f = File::open(path).with_context(|| format!("token-build: open {}", path.display()))?;
     let mut h = sha2::Sha256::new();
-    use sha2::Digest;
     let mut buf = vec![0u8; 1 << 20];
     let mut total = 0u64;
     loop {
@@ -432,418 +356,11 @@ fn sha256_file(path: &Path) -> Result<(u64, [u8; 32])> {
     Ok((total, h.finalize().into()))
 }
 
-fn sha256_u32le(ids: &[u32]) -> String {
-    use sha2::Digest;
-    let mut h = sha2::Sha256::new();
-    for &id in ids {
-        h.update(id.to_le_bytes());
-    }
-    let digest: [u8; 32] = h.finalize().into();
-    bytes32_to_hex(&digest)
-}
-
 fn basename(path: &str) -> String {
     Path::new(path)
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_else(|| path.to_string())
-}
-
-fn resume_candidates(
-    journal: &Option<Vec<Value>>,
-    plan_hash: &str,
-    shard_dir: &[ShardDirRow],
-    scratch: &Scratch,
-) -> Result<BTreeMap<u32, ResumeShard>> {
-    let mut out = BTreeMap::new();
-    let Some(records) = journal else {
-        return Ok(out);
-    };
-    let planned = records
-        .iter()
-        .find(|v| v.get("phase").and_then(Value::as_str) == Some("planned"));
-    let Some(planned) = planned else {
-        return Ok(out);
-    };
-    if planned.get("plan_sha256").and_then(Value::as_str) != Some(plan_hash) {
-        bail!("TOKEN_INDEX_SCRATCH_PLAN_MISMATCH: scratch journal plan digest disagrees with the current shard plan");
-    }
-    // Last shard_verified record per shard wins.
-    let mut last: BTreeMap<u32, &Value> = BTreeMap::new();
-    for v in records {
-        if v.get("phase").and_then(Value::as_str) == Some("shard_verified") {
-            if let Some(s) = v.get("shard_id").and_then(Value::as_u64) {
-                last.insert(s as u32, v);
-            }
-        }
-    }
-    for (sid, rec) in last {
-        let Some(row) = shard_dir.get(sid as usize) else {
-            continue;
-        };
-        let Some(members) = rec.get("members").and_then(Value::as_object) else {
-            continue;
-        };
-        let mut parsed: BTreeMap<String, (PathBuf, u64, [u8; 32])> = BTreeMap::new();
-        let mut ok = true;
-        for kind in ["c_table", "wavelet", "sa_samples"] {
-            let Some(m) = members.get(kind).and_then(Value::as_object) else {
-                ok = false;
-                break;
-            };
-            let (Some(file), Some(bytes), Some(sha_hex)) = (
-                m.get("file").and_then(Value::as_str),
-                m.get("bytes").and_then(Value::as_u64),
-                m.get("sha256").and_then(Value::as_str),
-            ) else {
-                ok = false;
-                break;
-            };
-            let path = scratch.path(file);
-            if !path.exists() {
-                ok = false;
-                break;
-            }
-            match (sha256_file(&path), hex_to_bytes32(sha_hex, &format!("scratch {kind}"))) {
-                (Ok((got_bytes, got_sha)), Ok(want_sha)) => {
-                    if got_bytes != bytes || got_sha != want_sha {
-                        ok = false;
-                        break;
-                    }
-                    parsed.insert(kind.to_string(), (path, bytes, want_sha));
-                }
-                _ => {
-                    ok = false;
-                    break;
-                }
-            }
-        }
-        if ok {
-            let c = parsed.get("c_table").unwrap();
-            let w = parsed.get("wavelet").unwrap();
-            let sa = parsed.get("sa_samples").unwrap();
-            if verify_scratch_shard_files(&c.0, &w.0, &sa.0, sid, row).is_err() {
-                ok = false;
-            }
-        }
-        if ok {
-            out.insert(sid, ResumeShard { members: parsed });
-        } else {
-            // Corrupt/partial scratch for this shard is deleted and rebuilt.
-            for name in [
-                format!("shard_{sid:05}.c_table.bin"),
-                format!("shard_{sid:05}.wavelet.bin"),
-                format!("shard_{sid:05}.sa_samples.bin"),
-            ] {
-                let _ = std::fs::remove_file(scratch.path(&name));
-            }
-        }
-    }
-    Ok(out)
-}
-
-// ------------------------------------------------------------------- build
-
-fn build_shard_sequence(tier1: &Tier1, plan: &ShardPlan) -> Result<Vec<u32>> {
-    ensure!(
-        plan.doc_count > 0,
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: planned shard without documents"
-    );
-    let mut s: Vec<u32> = Vec::with_capacity(plan.n_symbols as usize);
-    let mut token_cursor = plan.token_start;
-    for d in plan.doc_start..plan.doc_start + plan.doc_count {
-        let info = tier1.doc_info(d)?;
-        ensure!(
-            info.token_first == token_cursor,
-            "TOKEN_INDEX_DOCS_INVALID: doc {d} token_first {} != plan cursor {token_cursor}",
-            info.token_first
-        );
-        for k in 0..u64::from(info.token_count) {
-            let global = info.token_first + k;
-            let id = tier1.raw_token_id_at(global)?;
-            ensure!(
-                id < VOCAB_SIZE,
-                "TOKEN_INDEX_INVALID_TOKEN_ID: stored token id {id} at global index {global} is not a content token (0..{})",
-                VOCAB_SIZE - 1
-            );
-            s.push(id);
-        }
-        token_cursor += u64::from(info.token_count);
-        s.push(SEP_ID);
-    }
-    s.push(TERM_ID);
-    ensure!(
-        token_cursor == plan.token_start + plan.token_count,
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: shard {} token cursor {token_cursor} != planned end {}",
-        plan.shard_id,
-        plan.token_start + plan.token_count
-    );
-    ensure!(
-        s.len() as u64 == plan.n_symbols,
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: shard {} S_s length {} != planned {}",
-        plan.shard_id,
-        s.len(),
-        plan.n_symbols
-    );
-    Ok(s)
-}
-
-fn read_raw_at(file: &File, mut buf: &mut [u8], mut offset: u64, label: &str) -> Result<()> {
-    while !buf.is_empty() {
-        let n = file
-            .read_at(buf, offset)
-            .with_context(|| format!("{label}: read at offset {offset}"))?;
-        if n == 0 {
-            bail!(
-                "{label}: short read at offset {offset} ({} bytes still needed)",
-                buf.len()
-            );
-        }
-        offset += n as u64;
-        buf = &mut buf[n..];
-    }
-    Ok(())
-}
-
-/// Build and write one verified shard's core scratch members from an exact
-/// virtual `S_s` sequence (content IDs, SEP after every doc, one TERM).
-fn build_shard_from_sequence(
-    scratch: &Scratch,
-    journal_path: &Path,
-    plan_hash: Option<&str>,
-    shard_plan: &ShardPlan,
-    s: Vec<u32>,
-) -> Result<(ScratchShard, f64, f64)> {
-    let sid = shard_plan.shard_id;
-    let c_name = format!("shard_{sid:05}.c_table.bin");
-    let w_name = format!("shard_{sid:05}.wavelet.bin");
-    let sa_name = format!("shard_{sid:05}.sa_samples.bin");
-    let c_path = scratch.path(&c_name);
-    let w_path = scratch.path(&w_name);
-    let sa_path = scratch.path(&sa_name);
-    ensure!(
-        s.len() as u64 == shard_plan.n_symbols,
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: shard {sid} S_s length {} != planned {}",
-        s.len(),
-        shard_plan.n_symbols
-    );
-    let t_sa = Instant::now();
-    let r: Vec<u32> = s.iter().rev().copied().collect();
-    let (bwt, sa_r) = build_cyclic_bwt(&r)?;
-    verify_bwt_inversion(&bwt, &s)?;
-    drop(r);
-    drop(s);
-    let sa_ms = t_sa.elapsed().as_secs_f64() * 1e3;
-    let t_core = Instant::now();
-    let c_bytes = build_c_table_member(sid, shard_plan.n_symbols, &bwt)?;
-    let w_bytes = build_wavelet_member(sid, shard_plan.n_symbols, &bwt)?;
-    let sa_bytes = build_sa_samples_member(sid, shard_plan.n_symbols, &sa_r)?;
-    drop(sa_r);
-    drop(bwt);
-    let core_ms = t_core.elapsed().as_secs_f64() * 1e3;
-    let c_sha = sha256_bytes(&c_bytes);
-    let w_sha = sha256_bytes(&w_bytes);
-    let sa_sha = sha256_bytes(&sa_bytes);
-    let c_len = c_bytes.len() as u64;
-    let w_len = w_bytes.len() as u64;
-    let sa_len = sa_bytes.len() as u64;
-    atomic_write_file(&c_path, &c_bytes)?;
-    atomic_write_file(&w_path, &w_bytes)?;
-    atomic_write_file(&sa_path, &sa_bytes)?;
-    drop(c_bytes);
-    drop(w_bytes);
-    drop(sa_bytes);
-    let members_json = json!({
-        "c_table": {"file": c_name, "bytes": c_len, "sha256": bytes32_to_hex(&c_sha)},
-        "wavelet": {"file": w_name, "bytes": w_len, "sha256": bytes32_to_hex(&w_sha)},
-        "sa_samples": {"file": sa_name, "bytes": sa_len, "sha256": bytes32_to_hex(&sa_sha)},
-    });
-    append_journal(
-        journal_path,
-        &json!({
-            "phase": "shard_written",
-            "plan_sha256": plan_hash,
-            "shard_id": sid,
-            "members": members_json,
-        }),
-    )?;
-    let row = ShardDirRow {
-        doc_start: shard_plan.doc_start,
-        doc_count: shard_plan.doc_count,
-        token_start: shard_plan.token_start,
-        token_count: shard_plan.token_count,
-        n_symbols: shard_plan.n_symbols,
-        virtual_base: shard_plan.virtual_base,
-        separator_count: shard_plan.separator_count,
-        terminator_count: shard_plan.terminator_count,
-        c_table_member_id: shard_member_id(sid, 0),
-        wavelet_member_id: shard_member_id(sid, 1),
-        sa_member_id: shard_member_id(sid, 2),
-    };
-    verify_scratch_shard_files(&c_path, &w_path, &sa_path, sid, &row)?;
-    append_journal(
-        journal_path,
-        &json!({
-            "phase": "shard_verified",
-            "plan_sha256": plan_hash,
-            "shard_id": sid,
-            "members": members_json,
-        }),
-    )?;
-    Ok((
-        ScratchShard {
-            c_path,
-            w_path,
-            sa_path,
-            c_bytes: c_len,
-            c_sha,
-            w_bytes: w_len,
-            w_sha,
-            sa_bytes: sa_len,
-            sa_sha,
-        },
-        sa_ms,
-        core_ms,
-    ))
-}
-
-struct CurrentShard {
-    doc_start: u64,
-    doc_count: u64,
-    token_start: u64,
-    token_count: u64,
-    seq: Vec<u32>,
-}
-
-/// Online, bounded, one-shard-at-a-time shard assembler for the direct
-/// tokenizer path. `push_doc` greedily fills the current document-disjoint
-/// shard up to the `2^30` symbol cap and builds/drops it as soon as the next
-/// document would overflow; only one shard's `S_s` is ever retained.
-struct DirectShardStreamer<'a> {
-    scratch: &'a Scratch,
-    journal_path: &'a Path,
-    plan_hash: Option<&'a str>,
-    plan: Vec<ShardPlan>,
-    shards: Vec<ScratchShard>,
-    sequence_sha256: Vec<String>,
-    cur: Option<CurrentShard>,
-    next_virtual_base: u64,
-    total_token_count: u64,
-    shard_seq_ms: Vec<f64>,
-}
-
-impl<'a> DirectShardStreamer<'a> {
-    fn new(scratch: &'a Scratch, journal_path: &'a Path, plan_hash: Option<&'a str>) -> Self {
-        Self {
-            scratch,
-            journal_path,
-            plan_hash,
-            plan: Vec::new(),
-            shards: Vec::new(),
-            sequence_sha256: Vec::new(),
-            cur: None,
-            next_virtual_base: 0,
-            total_token_count: 0,
-            shard_seq_ms: Vec::new(),
-        }
-    }
-
-    fn push_doc(&mut self, doc_id: u64, ids: &[u32]) -> Result<()> {
-        validate_content_token_ids(ids)?;
-        let count = ids.len() as u64;
-        if count + 2 > SHARD_CAP {
-            bail!(
-                "TOKEN_INDEX_DOC_EXCEEDS_SHARD_CAP: doc {doc_id} tokens={count} + SEP + TERM exceeds 2^30"
-            );
-        }
-        if let Some(cur) = &self.cur {
-            // `cur.seq.len() + 1` reserves the shard's single TERM.
-            if cur.seq.len() as u64 + 1 + count + 1 > SHARD_CAP {
-                self.finish_current(0)?;
-            }
-        }
-        if self.cur.is_none() {
-            self.cur = Some(CurrentShard {
-                doc_start: doc_id,
-                doc_count: 0,
-                token_start: self.total_token_count,
-                token_count: 0,
-                seq: Vec::new(),
-            });
-        }
-        let cur = self.cur.as_mut().expect("current shard");
-        ensure!(
-            cur.doc_start + cur.doc_count == doc_id,
-            "TOKEN_INDEX_SHARD_DIR_MISMATCH: streaming shard doc cursor {} != doc {doc_id}",
-            cur.doc_start + cur.doc_count
-        );
-        cur.seq.extend_from_slice(ids);
-        cur.seq.push(SEP_ID);
-        cur.doc_count += 1;
-        cur.token_count += count;
-        self.total_token_count += count;
-        Ok(())
-    }
-
-    fn finish_current(&mut self, _next_doc: u64) -> Result<()> {
-        let Some(mut cur) = self.cur.take() else {
-            return Ok(());
-        };
-        cur.seq.push(TERM_ID);
-        let n_symbols = cur.seq.len() as u64;
-        ensure!(
-            n_symbols <= SHARD_CAP,
-            "TOKEN_INDEX_SHARD_DIR_MISMATCH: shard {} exceeds 2^30 symbols",
-            self.plan.len()
-        );
-        let shard_id = self.plan.len() as u32;
-        let plan = ShardPlan {
-            shard_id,
-            doc_start: cur.doc_start,
-            doc_count: cur.doc_count,
-            token_start: cur.token_start,
-            token_count: cur.token_count,
-            n_symbols,
-            virtual_base: self.next_virtual_base,
-            separator_count: cur.doc_count,
-            terminator_count: 1,
-        };
-        self.next_virtual_base = self
-            .next_virtual_base
-            .checked_add(n_symbols)
-            .ok_or_else(|| anyhow!("TOKEN_INDEX_SHARD_DIR_MISMATCH: virtual_base overflow"))?;
-        let seq_sha = sha256_u32le(&cur.seq);
-        let t_seq = Instant::now();
-        let (sc, sa_ms, core_ms) =
-            build_shard_from_sequence(self.scratch, self.journal_path, self.plan_hash, &plan, cur.seq)?;
-        let seq_ms = t_seq.elapsed().as_secs_f64() * 1e3;
-        eprintln!(
-            "TOKEN_BUILD_SHARD shard={shard_id} source=stream doc_count={} token_count={} \
-             n_symbols={} seq_ms={seq_ms:.2} sa_bwt_ms={sa_ms:.2} core_ms={core_ms:.2} \
-             c_bytes={} wavelet_bytes={} sa_bytes={}",
-            plan.doc_count,
-            plan.token_count,
-            plan.n_symbols,
-            sc.c_bytes,
-            sc.w_bytes,
-            sc.sa_bytes
-        );
-        self.sequence_sha256.push(seq_sha);
-        self.shard_seq_ms.push(seq_ms);
-        self.plan.push(plan);
-        self.shards.push(sc);
-        Ok(())
-    }
-
-    fn finish(mut self) -> Result<(Vec<ShardPlan>, Vec<ScratchShard>, Vec<String>, u64)> {
-        self.finish_current(u64::MAX)?;
-        Ok((
-            self.plan,
-            self.shards,
-            self.sequence_sha256,
-            self.total_token_count,
-        ))
-    }
 }
 
 fn identity_tuple(t: &Tier1) -> Vec<String> {
@@ -884,6 +401,43 @@ fn open_tier1(
     )
 }
 
+fn read_raw_doc(file: &File, start: u64, end: u64) -> Result<Vec<u8>> {
+    ensure!(end >= start, "TOKEN_INDEX_QUERY_INCONSISTENT: reversed doc interval");
+    let len = (end - start) as usize;
+    let mut buf = vec![0u8; len];
+    let mut off = start;
+    let mut done = 0usize;
+    while done < len {
+        let n = file
+            .read_at(&mut buf[done..], off)
+            .with_context(|| format!("raw corpus: read at {off}"))?;
+        ensure!(
+            n > 0,
+            "TOKEN_INDEX_RAW_CORPUS_REQUIRED: raw corpus short read at {off}"
+        );
+        done += n;
+        off += n as u64;
+    }
+    Ok(buf)
+}
+
+
+fn finish_symbol_tape(
+    symbols: Vec<u32>,
+    counts: &[u32],
+) -> Result<SymbolTape> {
+    let mut symbols = symbols;
+    symbols.push(TOKEN_ALPHABET.term_id);
+    SymbolTape::from_symbols(TOKEN_ALPHABET, symbols, Some(counts))
+}
+
+fn hex_or_zero(v: Option<&str>, what: &str) -> Result<[u8; 32]> {
+    match v {
+        Some(s) => hex_to_bytes32(s, what),
+        None => Ok([0u8; 32]),
+    }
+}
+
 pub(crate) fn command(args: &[String]) -> Result<()> {
     let t0 = Instant::now();
     let rss_start_kb = proc_status_kb("VmRSS:");
@@ -921,17 +475,17 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         ensure_local_path(a.tokenizer_json.as_deref().unwrap(), "--tokenizer")?;
         ensure_local_path(a.tokenizer_config.as_deref().unwrap(), "--tokenizer-config")?;
     }
-    if a.scratch.is_some() {
-        ensure_local_path(a.scratch.as_deref().unwrap(), "-T scratch")?;
+    if let Some(s) = a.scratch.as_deref() {
+        ensure_local_path(s, "-T scratch")?;
     }
-    if a.corpus.is_some() {
-        ensure_local_path(a.corpus.as_deref().unwrap(), "--corpus")?;
+    if let Some(c) = a.corpus.as_deref() {
+        ensure_local_path(c, "--corpus")?;
     }
-    if a.docs_map.is_some() {
-        ensure_local_path(a.docs_map.as_deref().unwrap(), "--docs-map")?;
+    if let Some(d) = a.docs_map.as_deref() {
+        ensure_local_path(d, "--docs-map")?;
     }
-    if a.container.is_some() {
-        ensure_local_path(a.container.as_deref().unwrap(), "--container")?;
+    if let Some(c) = a.container.as_deref() {
+        ensure_local_path(c, "--container")?;
     }
 
     let sidecar_manifest_json: Option<Value> = match &sidecar_manifest_path {
@@ -958,7 +512,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                     c_canon == m_canon,
                     "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with Tier-1 manifest container {container_from_manifest}"
                 );
-                container_from_manifest
+                c.clone()
             }
             None => container_from_manifest,
         };
@@ -969,10 +523,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         raw_path = a.corpus.clone().unwrap_or(rp);
         docs_map_dir = a.docs_map.clone();
     } else {
-        // Direct builtin-tokenizer mode: raw corpus + docs map are the
-        // required local inputs. When an optional validation sidecar is
-        // supplied, omitted --corpus/--docs-map fall back to the sidecar
-        // manifest's bound local paths (never to its token stream).
         let mj_opt = sidecar_manifest_json.as_ref();
         let raw = match &a.corpus {
             Some(c) => c.clone(),
@@ -1010,7 +560,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         };
         raw_path = raw;
         docs_map_dir = Some(dm_dir);
-
         if let Some(c) = &a.container {
             ensure!(
                 Path::new(c).is_file(),
@@ -1019,8 +568,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             if let Some(mj) = mj_opt {
                 let c_from = manifest_bound_path(mj, "/container/path", "container.path")?;
                 let c_canon = std::fs::canonicalize(c).unwrap_or_else(|_| PathBuf::from(c));
-                let m_canon = std::fs::canonicalize(&c_from)
-                    .unwrap_or_else(|_| PathBuf::from(&c_from));
+                let m_canon = std::fs::canonicalize(&c_from).unwrap_or_else(|_| PathBuf::from(&c_from));
                 ensure!(
                     c_canon == m_canon,
                     "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with validation sidecar container {c_from}"
@@ -1076,15 +624,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     if let Some(s) = &a.scratch {
         let sp = PathBuf::from(s);
         check_write_not_in_bound(&sp, &bound_paths, "scratch")?;
-        if sp.exists() {
-            ensure!(
-                sp.is_dir(),
-                "token-build: -T scratch {s} exists and is not a directory"
-            );
-        } else {
+        if !sp.exists() {
             std::fs::create_dir_all(&sp)
                 .with_context(|| format!("token-build: create scratch {s}"))?;
         }
+        ensure!(
+            sp.is_dir(),
+            "token-build: -T scratch {s} exists and is not a directory"
+        );
     }
 
     let scratch = match &a.scratch {
@@ -1094,9 +641,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         },
         None => {
             let td = tempfile::Builder::new()
-                .prefix(".xstk-scratch-")
+                .prefix(".xstk2-scratch-")
                 .tempdir_in(out_parent)
-                .with_context(|| format!("token-build: create local scratch in {}", out_parent.display()))?;
+                .with_context(|| {
+                    format!("token-build: create local scratch in {}", out_parent.display())
+                })?;
             Scratch {
                 dir: td.path().to_path_buf(),
                 _temp: Some(td),
@@ -1110,86 +659,60 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let mut builtin_opt: Option<BuiltinTokenizer> = None;
     let mut docs_map_opt: Option<DirectDocsMap> = None;
     let mut mode_a_evidence: Option<ModeAValidationEvidence> = None;
-    let mut input_mode_id: u32;
-    let mut input_mode_str: String;
-    let mut mode_label: String;
-    let mut validation_reference: String;
-    let mut policy_name: String;
-    let mut n_docs: u64 = 0;
-    let mut token_count: u64 = 0;
-    let mut docs_rows: Vec<DocRow> = Vec::new();
-    let mut plan: Vec<ShardPlan> = Vec::new();
-    let mut scratch_shards: Vec<ScratchShard> = Vec::new();
     let mut identity_before_tier1: Option<Vec<String>> = None;
     let mut direct_input_pre: Vec<(String, String, u64, [u8; 32])> = Vec::new();
+    let token_counts: Vec<u32>;
+    let mut symbols: Vec<u32> = Vec::new();
+    let mut input_mode_id: u32;
+    let mut input_mode_str: String;
+    let mut policy_name: String;
+    let mut validation_reference: String;
     let mut direct_stream_sha: Option<String> = None;
     let mut direct_counts_sha: Option<String> = None;
     let mut direct_raw_sha: Option<String> = None;
     let mut direct_raw_bytes: Option<u64> = None;
     let mut tier1_open_ms = 0.0f64;
+    let mut tokenize_ms = 0.0f64;
+    let mut direct_rederive = false;
 
     if a.mode == InputKind::Tier1Sidecar {
         let manifest_path = sidecar_manifest_path.clone().unwrap();
         let container_path = container_for_open.clone().unwrap();
-        let tier1 = open_tier1(
-            &manifest_path,
-            &container_path,
-            &raw_path,
-            a.docs_map.as_deref(),
-        )?;
+        let tier1 = open_tier1(&manifest_path, &container_path, &raw_path, a.docs_map.as_deref())?;
         let identity_before = identity_tuple(&tier1);
         tier1_open_ms = t0.elapsed().as_secs_f64() * 1e3;
-        n_docs = tier1.n_docs();
-        token_count = tier1.total_tokens();
-        let mut token_counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
+        let n_docs = tier1.n_docs();
+        let token_count = tier1.total_tokens();
+        let mut counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
+        symbols.reserve((token_count + n_docs + 1) as usize);
         let mut running = 0u64;
         for d in 0..n_docs {
             let info = tier1.doc_info(d)?;
             ensure!(
                 info.token_first == running,
-                "TOKEN_INDEX_DOCS_INVALID: doc {d} token_first {} != running {running}",
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc {d} token_first {} != running {running}",
                 info.token_first
             );
+            let ids = tier1.token_ids_at_global(running, info.token_count as usize)?;
+            validate_content_token_ids(&ids)?;
+            symbols.extend_from_slice(&ids);
+            symbols.push(TOKEN_ALPHABET.sep_id);
             running += u64::from(info.token_count);
-            docs_rows.push(DocRow {
-                token_first_global: info.token_first,
-                token_count: info.token_count,
-                empty: info.token_count == 0,
-            });
-            token_counts.push(info.token_count);
+            counts.push(info.token_count);
         }
         ensure!(
             running == token_count,
-            "TOKEN_INDEX_DOCS_INVALID: doc token sum {running} != tier1 total_tokens {token_count}"
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc token sum {running} != tier1 total_tokens {token_count}"
         );
-        plan = plan_shards(&token_counts)?;
-        ensure!(!plan.is_empty(), "token-build: empty document corpus is not supported");
-        let plan_hash = plan_sha256(&plan);
-        let shard_count = plan.len() as u64;
-        let n_symbols_total: u64 = plan.iter().map(|s| s.n_symbols).sum();
-        ensure!(
-            n_symbols_total == token_count + n_docs + shard_count,
-            "TOKEN_INDEX_SHARD_DIR_MISMATCH: n_symbols_total formula mismatch"
-        );
-        let shard_dir_rows: Vec<ShardDirRow> = plan
-            .iter()
-            .map(|s| ShardDirRow {
-                doc_start: s.doc_start,
-                doc_count: s.doc_count,
-                token_start: s.token_start,
-                token_count: s.token_count,
-                n_symbols: s.n_symbols,
-                virtual_base: s.virtual_base,
-                separator_count: s.separator_count,
-                terminator_count: s.terminator_count,
-                c_table_member_id: shard_member_id(s.shard_id, 0),
-                wavelet_member_id: shard_member_id(s.shard_id, 1),
-                sa_member_id: shard_member_id(s.shard_id, 2),
-            })
-            .collect();
+        token_counts = counts;
+        input_mode_id = INPUT_MODE_TIER1_SIDECAR;
+        input_mode_str = "tier1_sidecar_local".to_string();
+        validation_reference = "tier1_sidecar_local:Tier1::open".to_string();
+        policy_name = tier1.policy_name().to_string();
+        identity_before_tier1 = Some(identity_before);
         eprintln!(
-            "TOKEN_BUILD_OPEN source=tier1_sidecar_local manifest={} container={} policy={} \
-             tier1_manifest_sha256={} tokenizer_sha256={} docs={} tokens={} \
+            "TOKEN_BUILD_OPEN source=tier1_sidecar_local format=xstk2_v2 manifest={} container={} \
+             policy={} tier1_manifest_sha256={} tokenizer_sha256={} docs={} tokens={} \
              tier1_open_ms={tier1_open_ms:.1}",
             manifest_path,
             container_path,
@@ -1199,116 +722,8 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             n_docs,
             token_count
         );
-        eprintln!(
-            "TOKEN_BUILD_PLAN shards={} docs={} tokens={} n_symbols_total={} plan_sha256={plan_hash} \
-             virtual_bases={}",
-            shard_count,
-            n_docs,
-            token_count,
-            n_symbols_total,
-            plan.iter()
-                .map(|s| format!("{}:{}", s.shard_id, s.virtual_base))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
-        let journal = parse_journal(&journal_path)?;
-        let resume = resume_candidates(&journal, &plan_hash, &shard_dir_rows, &scratch)?;
-        if journal.is_none() || !journal_path.exists() {
-            append_journal(
-                &journal_path,
-                &json!({
-                    "phase": "planned",
-                    "plan_sha256": plan_hash,
-                    "shard_count": shard_count,
-                    "n_symbols_total": n_symbols_total,
-                    "input_mode_id": INPUT_MODE_TIER1_SIDECAR,
-                    "policy": tier1.policy_name(),
-                    "threads": a.threads,
-                }),
-            )?;
-        }
-        for (sid, shard_plan) in plan.iter().enumerate() {
-            let c_name = format!("shard_{sid:05}.c_table.bin");
-            let w_name = format!("shard_{sid:05}.wavelet.bin");
-            let sa_name = format!("shard_{sid:05}.sa_samples.bin");
-            let c_path = scratch.path(&c_name);
-            let w_path = scratch.path(&w_name);
-            let sa_path = scratch.path(&sa_name);
-            if let Some(r) = resume.get(&(sid as u32)) {
-                let c = r.members.get("c_table").unwrap();
-                let w = r.members.get("wavelet").unwrap();
-                let sa = r.members.get("sa_samples").unwrap();
-                scratch_shards.push(ScratchShard {
-                    c_path: c.0.clone(),
-                    w_path: w.0.clone(),
-                    sa_path: sa.0.clone(),
-                    c_bytes: c.1,
-                    c_sha: c.2,
-                    w_bytes: w.1,
-                    w_sha: w.2,
-                    sa_bytes: sa.1,
-                    sa_sha: sa.2,
-                });
-                eprintln!(
-                    "TOKEN_BUILD_SHARD shard={sid} source=resume doc_count={} token_count={} \
-                     n_symbols={} c_bytes={} wavelet_bytes={} sa_bytes={}",
-                    shard_plan.doc_count,
-                    shard_plan.token_count,
-                    shard_plan.n_symbols,
-                    c.1,
-                    w.1,
-                    sa.1
-                );
-                continue;
-            }
-            let t_seq = Instant::now();
-            let s = build_shard_sequence(&tier1, shard_plan)?;
-            let seq_ms = t_seq.elapsed().as_secs_f64() * 1e3;
-            let n_symbols = shard_plan.n_symbols;
-            let (c_bytes, w_bytes, sa_bytes) = {
-                let (sc, sa_ms, core_ms) =
-                    build_shard_from_sequence(&scratch, &journal_path, Some(&plan_hash), shard_plan, s)?;
-                eprintln!(
-                    "TOKEN_BUILD_SHARD shard={sid} source=built doc_count={} token_count={} \
-                     n_symbols={n_symbols} seq_ms={seq_ms:.2} sa_bwt_ms={sa_ms:.2} core_ms={core_ms:.2} \
-                     c_bytes={} wavelet_bytes={} sa_bytes={}",
-                    shard_plan.doc_count,
-                    shard_plan.token_count,
-                    sc.c_bytes,
-                    sc.w_bytes,
-                    sc.sa_bytes
-                );
-                (sc.c_bytes, sc.w_bytes, sc.sa_bytes)
-            };
-            let _ = (c_bytes, w_bytes, sa_bytes);
-            // Reuse the scratch files just verified by build_shard_from_sequence.
-            let c_path = scratch.path(&format!("shard_{sid:05}.c_table.bin"));
-            let w_path = scratch.path(&format!("shard_{sid:05}.wavelet.bin"));
-            let sa_path = scratch.path(&format!("shard_{sid:05}.sa_samples.bin"));
-            let (c_len, c_sha) = sha256_file(&c_path)?;
-            let (w_len, w_sha) = sha256_file(&w_path)?;
-            let (sa_len, sa_sha) = sha256_file(&sa_path)?;
-            scratch_shards.push(ScratchShard {
-                c_path,
-                w_path,
-                sa_path,
-                c_bytes: c_len,
-                c_sha,
-                w_bytes: w_len,
-                w_sha,
-                sa_bytes: sa_len,
-                sa_sha,
-            });
-        }
-        input_mode_id = INPUT_MODE_TIER1_SIDECAR;
-        input_mode_str = INPUT_MODE_TIER1.to_string();
-        mode_label = INPUT_MODE_TIER1.to_string();
-        validation_reference = "tier1_sidecar_local:Tier1::open".to_string();
-        policy_name = tier1.policy_name().to_string();
-        identity_before_tier1 = Some(identity_before);
         tier1_opt = Some(tier1);
     } else {
-        // ------------------------------------------------ mode (a): built-in tokenizer
         let tok_json = a.tokenizer_json.as_deref().unwrap();
         let tok_cfg = a.tokenizer_config.as_deref().unwrap();
         let builtin = BuiltinTokenizer::open(Path::new(tok_json), Path::new(tok_cfg))?;
@@ -1340,7 +755,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             let (b, s) = sha256_file(Path::new(mp))?;
             direct_input_pre.push(("meta".to_string(), mp.clone(), b, s));
         }
-        let mut container_binding_json = Value::Null;
         if let Some(cp) = &container_for_binding {
             let c_canon = std::fs::canonicalize(cp).unwrap_or_else(|_| PathBuf::from(cp));
             let (b, s) = sha256_file(&c_canon)?;
@@ -1350,17 +764,17 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 b,
                 s,
             ));
-            container_binding_json = json!({
-                "path": c_canon.to_string_lossy().into_owned(),
-                "bytes": b,
-                "sha256": bytes32_to_hex(&s),
-            });
         }
-
+        let n_docs = docs_map.doc_count;
+        let total_tokens: u64 = docs_map
+            .content_end
+            .iter()
+            .zip(docs_map.content_start.iter())
+            .map(|(&e, &s)| e - s)
+            .sum();
+        // Reserve conservatively (upper bound on tokens <= content bytes).
+        symbols.reserve((total_tokens + n_docs + 1) as usize);
         if let Some(manifest_path) = validation_manifest.clone() {
-            // Optional verification against an accepted local Tier-1 sidecar:
-            // the build still tokenizes the direct raw corpus + docs map; the
-            // sidecar is only a read-only exact reference.
             let mj = sidecar_manifest_json.as_ref().unwrap();
             validate_manifest_tokenizer_binding(builtin.identity(), mj)?;
             let container_path = container_for_open.clone().unwrap();
@@ -1371,7 +785,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 docs_map_dir.as_deref(),
             )?;
             tier1_open_ms = t0.elapsed().as_secs_f64() * 1e3;
-            // Bind direct docs map/raw/tokenizer exactly to the sidecar.
             ensure!(
                 docs_map.policy == tier1.policy_name()
                     && docs_map.doc_count == tier1.n_docs()
@@ -1385,75 +798,53 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                     && builtin.identity().tokenizer_sha256 == tier1.tokenizer_sha256(),
                 "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct raw/docs-map/tokenizer hashes disagree with validation sidecar"
             );
-            n_docs = tier1.n_docs();
-            token_count = tier1.total_tokens();
-            let mut token_counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
-            let mut running = 0u64;
-            for d in 0..n_docs {
-                let info = tier1.doc_info(d)?;
-                ensure!(
-                    info.token_first == running,
-                    "TOKEN_INDEX_DOCS_INVALID: doc {d} token_first {} != running {running}",
-                    info.token_first
-                );
-                let di = d as usize;
-                ensure!(
-                    docs_map.content_start[di] == info.content_start
-                        && docs_map.content_end[di] == info.content_end,
-                    "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: doc {d} direct intervals [{}, {}) disagree with validation sidecar [{}, {})",
-                    docs_map.content_start[di],
-                    docs_map.content_end[di],
-                    info.content_start,
-                    info.content_end
-                );
-                running += u64::from(info.token_count);
-                docs_rows.push(DocRow {
-                    token_first_global: info.token_first,
-                    token_count: info.token_count,
-                    empty: info.token_count == 0,
-                });
-                token_counts.push(info.token_count);
-            }
-            ensure!(
-                running == token_count,
-                "TOKEN_INDEX_DOCS_INVALID: doc token sum {running} != tier1 total_tokens {token_count}"
-            );
-            plan = plan_shards(&token_counts)?;
-            let plan_hash = plan_sha256(&plan);
-            let ranges: Vec<ShardDocRange> = plan
-                .iter()
-                .map(|s| ShardDocRange {
-                    doc_start: s.doc_start,
-                    doc_count: s.doc_count,
-                })
-                .collect();
-            let mut streamer =
-                DirectShardStreamer::new(&scratch, &journal_path, Some(plan_hash.as_str()));
+            let counts_cell = std::cell::RefCell::new(Vec::<u32>::with_capacity(n_docs as usize));
+            let symbols_cell = std::cell::RefCell::new(Vec::<u32>::new());
+            symbols_cell.borrow_mut().reserve((tier1.total_tokens() + n_docs + 1) as usize);
+            let t_tok = Instant::now();
             let ev = builtin.validate_against_tier1(
                 Path::new(&manifest_path),
                 Some(Path::new(&raw_path)),
                 &tier1,
-                &ranges,
-                |out| streamer.push_doc(out.doc_id, out.ids),
+                |out| {
+                    let info = tier1.doc_info(out.doc_id)?;
+                    let mut sb = symbols_cell.borrow_mut();
+                    sb.extend_from_slice(out.ids);
+                    sb.push(TOKEN_ALPHABET.sep_id);
+                    counts_cell.borrow_mut().push(info.token_count);
+                    Ok(())
+                },
             )?;
-            let (stream_plan, stream_shards, stream_seq_shas, stream_tokens) = streamer.finish()?;
+            tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
+            let mut syms = symbols_cell.into_inner();
+            let counts = counts_cell.into_inner();
             ensure!(
-                stream_tokens == token_count && stream_plan == plan,
-                "TOKEN_INDEX_TOKENIZER_MISMATCH: streaming shard plan disagrees with sidecar plan"
+                counts.len() as u64 == n_docs && syms.len() as u64 == tier1.total_tokens() + n_docs,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: validation sequence count mismatch"
             );
             ensure!(
-                ev.shards.len() == stream_plan.len()
-                    && ev.shards.iter().zip(stream_plan.iter()).zip(stream_seq_shas.iter()).all(
-                        |((sh, sp), sha)| sh.shard_id == u64::from(sp.shard_id)
-                            && sh.doc_count == sp.doc_count
-                            && sh.token_count == sp.token_count
-                            && sh.n_symbols == sp.n_symbols
-                            && &sh.sequence_sha256 == sha
-                    ),
-                "TOKEN_INDEX_TOKENIZER_MISMATCH: streaming shard digests disagree with ShardSequenceBuilder"
+                counts.iter().map(|&c| u64::from(c)).sum::<u64>() == tier1.total_tokens(),
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct token count disagrees with validation sidecar"
             );
+            let mut sym_bytes: Vec<u8> = syms.iter().flat_map(|s| s.to_le_bytes()).collect();
+            sym_bytes.extend_from_slice(&TOKEN_ALPHABET.term_id.to_le_bytes());
+            ensure!(
+                _sha_bytes(&sym_bytes) == ev.sequence_sha256,
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct virtual sequence disagrees with validation evidence"
+            );
+            symbols = std::mem::take(&mut syms);
+            token_counts = counts;
             direct_stream_sha = Some(ev.token_id_stream_sha256_recomputed.clone());
             direct_counts_sha = Some(ev.token_counts_sha256_recomputed.clone());
+            input_mode_id = INPUT_MODE_BUILTIN_VALIDATED;
+            input_mode_str =
+                "builtin_tokenizer_local_direct_validated_against_tier1".to_string();
+            validation_reference =
+                "builtin_tokenizer_local_direct_validated_against_tier1:validate_against_tier1"
+                    .to_string();
+            policy_name = tier1.policy_name().to_string();
+            identity_before_tier1 = Some(identity_tuple(&tier1));
+            mode_a_evidence = Some(ev);
             eprintln!(
                 "TOKEN_BUILD_DIRECT raw={} raw_sha256={} docs_map={} seps_sha256={} meta_sha256={} \
                  policy={} tokenizer_sha256={} config_sha256={} vocab_sha256={} validation_sidecar={}",
@@ -1468,60 +859,22 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 builtin.identity().vocab_sha256,
                 manifest_path
             );
-            eprintln!(
-                "TOKEN_BUILD_MODE_A tokenizer_sha256={} config_sha256={} vocab_sha256={} \
-                 implementation={} implementation_version={} implementation_sha256={} \
-                 validation_wall_sec={:.3} content_hashes_verified={} boundary_rank_checks={} \
-                 byte_roundtrip_docs={}",
-                ev.identity.tokenizer_sha256,
-                ev.identity.config_sha256,
-                ev.identity.vocab_sha256,
-                ev.identity.implementation,
-                ev.identity.implementation_version,
-                ev.identity.implementation_sha256,
-                ev.wall_sec,
-                ev.content_hashes_verified,
-                ev.boundary_rank_checks,
-                ev.byte_roundtrip_docs
-            );
-            eprintln!(
-                "TOKEN_BUILD_MODE_A_EVIDENCE {}",
-                serde_json::to_string(&ev.to_json())?
-            );
-            scratch_shards = stream_shards;
-            input_mode_id = INPUT_MODE_BUILTIN_TOKENIZER;
-            input_mode_str = INPUT_MODE_BUILTIN.to_string();
-            mode_label = "builtin_tokenizer_local_validated_against_tier1".to_string();
-            validation_reference =
-                "builtin_tokenizer_local_validated_against_tier1:validate_against_tier1".to_string();
-            policy_name = tier1.policy_name().to_string();
-            identity_before_tier1 = Some(identity_tuple(&tier1));
-            mode_a_evidence = Some(ev);
+            direct_rederive = true;
             tier1_opt = Some(tier1);
         } else {
-            // Sidecar-free direct streaming build: tokenize local raw docs,
-            // greedily fill/finalize one document-disjoint 2^30 shard at a
-            // time, and never retain all shard sequences.
-            let n = docs_map.doc_count;
+            // Sidecar-free direct tokenization into one global SymbolTape.
             let mut raw_file = File::open(&raw_canon)
                 .with_context(|| format!("raw corpus: open {}", raw_canon.display()))?;
-            let mut doc_buf: Vec<u8> = Vec::new();
             let mut ids_hasher = Packed17BitHasher::new();
             let mut counts_hasher = sha2::Sha256::new();
-            use sha2::Digest;
+            let mut counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
             let mut running = 0u64;
-            let mut streamer = DirectShardStreamer::new(&scratch, &journal_path, None);
             let t_tok = Instant::now();
-            docs_rows.reserve(n as usize);
-            for doc_id in 0..n {
+            for doc_id in 0..n_docs {
                 let start = docs_map.content_start[doc_id as usize];
                 let end = docs_map.content_end[doc_id as usize];
-                let len = end - start;
-                doc_buf.resize(len as usize, 0);
-                if len > 0 {
-                    read_raw_at(&raw_file, &mut doc_buf, start, "raw doc content")?;
-                }
-                let tokenized = builtin.tokenize_bytes(&doc_buf[..len as usize])?;
+                let buf = read_raw_doc(&raw_file, start, end)?;
+                let tokenized = builtin.tokenize_bytes(&buf)?;
                 validate_content_token_ids(&tokenized.ids)?;
                 let tok_count = u32::try_from(tokenized.ids.len())
                     .map_err(|_| anyhow!("TOKEN_INDEX_INVALID_TOKEN_ID: doc {doc_id} token count exceeds u32"))?;
@@ -1529,52 +882,25 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                     ids_hasher.push(id)?;
                 }
                 counts_hasher.update(tok_count.to_le_bytes());
-                docs_rows.push(DocRow {
-                    token_first_global: running,
-                    token_count: tok_count,
-                    empty: tok_count == 0,
-                });
-                streamer.push_doc(doc_id, &tokenized.ids)?;
+                symbols.extend_from_slice(&tokenized.ids);
+                symbols.push(TOKEN_ALPHABET.sep_id);
+                counts.push(tok_count);
                 running += u64::from(tok_count);
             }
-            let tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
-            let (stream_plan, stream_shards, _seq_shas, stream_tokens) = streamer.finish()?;
-            ensure!(
-                !stream_plan.is_empty(),
-                "token-build: empty document corpus is not supported"
-            );
-            ensure!(
-                stream_tokens == running,
-                "TOKEN_INDEX_DOCS_INVALID: streamed tokens {stream_tokens} != doc sum {running}"
-            );
-            n_docs = n;
-            token_count = running;
-            plan = stream_plan;
-            scratch_shards = stream_shards;
-            let stream_hex = ids_hasher.finish();
+            tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
+            token_counts = counts;
+            direct_stream_sha = Some(ids_hasher.finish());
             let counts_digest: [u8; 32] = counts_hasher.finalize().into();
-            let counts_hex = bytes32_to_hex(&counts_digest);
-            direct_stream_sha = Some(stream_hex.clone());
-            direct_counts_sha = Some(counts_hex.clone());
-            let plan_hash = plan_sha256(&plan);
-            append_journal(
-                &journal_path,
-                &json!({
-                    "phase": "planned",
-                    "plan_mode": "streaming_online",
-                    "plan_sha256": plan_hash,
-                    "shard_count": plan.len(),
-                    "n_symbols_total": plan.iter().map(|s| s.n_symbols).sum::<u64>(),
-                    "input_mode_id": INPUT_MODE_BUILTIN_TOKENIZER,
-                    "policy": docs_map.policy,
-                    "threads": a.threads,
-                }),
-            )?;
+            direct_counts_sha = Some(bytes32_to_hex(&counts_digest));
+            input_mode_id = INPUT_MODE_BUILTIN_DIRECT;
+            input_mode_str = "builtin_tokenizer_local_direct_sidecar_free".to_string();
+            validation_reference =
+                "builtin_tokenizer_local_direct:streaming_builtin_tokenizer".to_string();
+            policy_name = docs_map.policy.clone();
             eprintln!(
-                "TOKEN_BUILD_OPEN source={} raw={} raw_sha256={} docs_map={} seps_sha256={} \
-                 meta_sha256={} policy={} tokenizer_sha256={} config_sha256={} vocab_sha256={} \
-                 implementation={} implementation_version={} implementation_sha256={} docs={} tokens={}",
-                "builtin_tokenizer_local_direct",
+                "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw={} \
+                 raw_sha256={} docs_map={} seps_sha256={} meta_sha256={} policy={} tokenizer_sha256={} \
+                 config_sha256={} vocab_sha256={} docs={} tokens={} tokenize_ms={tokenize_ms:.2}",
                 raw_canon.display(),
                 raw_sha,
                 dm_dir,
@@ -1584,129 +910,49 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 builtin.identity().tokenizer_sha256,
                 builtin.identity().config_sha256,
                 builtin.identity().vocab_sha256,
-                builtin.identity().implementation,
-                builtin.identity().implementation_version,
-                builtin.identity().implementation_sha256,
-                n,
-                token_count
+                n_docs,
+                running
             );
-            eprintln!(
-                "TOKEN_BUILD_PLAN shards={} docs={} tokens={} n_symbols_total={} plan_sha256={plan_hash} \
-                 virtual_bases={} plan_mode=streaming_online",
-                plan.len(),
-                n,
-                token_count,
-                plan.iter().map(|s| s.n_symbols).sum::<u64>(),
-                plan.iter()
-                    .map(|s| format!("{}:{}", s.shard_id, s.virtual_base))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            );
-            eprintln!(
-                "TOKEN_BUILD_DIRECT_TOKENIZE docs={} content_bytes={} tokens={} tokenize_ms={tokenize_ms:.2} \
-                 token_id_stream_sha256={stream_hex} token_counts_sha256={counts_hex}",
-                n,
-                raw_bytes,
-                token_count
-            );
-            input_mode_id = INPUT_MODE_BUILTIN_TOKENIZER;
-            input_mode_str = "builtin_tokenizer_local_direct".to_string();
-            mode_label = "builtin_tokenizer_local_direct".to_string();
-            validation_reference =
-                "builtin_tokenizer_local_direct:streaming_builtin_tokenizer".to_string();
-            policy_name = docs_map.policy.clone();
         }
-        // keep the direct binding inputs for manifest/query; tokenizer identity
-        // stays owned by builtin_opt until manifest construction.
         docs_map_opt = Some(docs_map);
         builtin_opt = Some(builtin);
-        // Save container binding JSON via a temporary side channel: we build
-        // direct_binding at manifest time; store container json in a thread-local
-        // free way by attaching to docs_map? Recompute below from container_for_binding.
-        let _ = container_binding_json;
     }
 
-    // ------------------------------------------------- shard directory rows etc.
-    let plan_hash = plan_sha256(&plan);
-    let shard_count = plan.len() as u64;
-    let n_symbols_total: u64 = plan.iter().map(|s| s.n_symbols).sum();
-    ensure!(
-        n_symbols_total == token_count + n_docs + shard_count,
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: n_symbols_total formula mismatch"
-    );
-    ensure!(
-        scratch_shards.len() == plan.len(),
-        "TOKEN_INDEX_SHARD_DIR_MISMATCH: scratch shard count {} != plan {}",
-        scratch_shards.len(),
-        plan.len()
-    );
-    let max_shard_symbols = plan.iter().map(|s| s.n_symbols).max().unwrap_or(0);
-    let shard_dir_rows: Vec<ShardDirRow> = plan
-        .iter()
-        .map(|s| ShardDirRow {
-            doc_start: s.doc_start,
-            doc_count: s.doc_count,
-            token_start: s.token_start,
-            token_count: s.token_count,
-            n_symbols: s.n_symbols,
-            virtual_base: s.virtual_base,
-            separator_count: s.separator_count,
-            terminator_count: s.terminator_count,
-            c_table_member_id: shard_member_id(s.shard_id, 0),
-            wavelet_member_id: shard_member_id(s.shard_id, 1),
-            sa_member_id: shard_member_id(s.shard_id, 2),
-        })
-        .collect();
+    let tape = finish_symbol_tape(symbols, &token_counts)?;
+    let n_docs = tape.doc_count;
+    let token_count = tape.token_count;
+    let symbol_count = tape.symbol_count;
+    let policy_id = policy_id_from_name(&policy_name)?;
 
-    let docs_bytes = build_docs_member(&docs_rows, token_count);
-    let docs_sha = sha256_bytes(&docs_bytes);
-    let shard_dir_bytes = build_shard_dir_member(&shard_dir_rows);
-    let shard_dir_sha = sha256_bytes(&shard_dir_bytes);
-
-    // --------------------------------------------------------- identity binding
-    let hex32 = |v: &str, what: &str| -> Result<String> {
-        let _ = hex_to_bytes32(v, what)?;
-        Ok(v.to_string())
-    };
-    let (policy_id, policy_name_for_header) = match policy_name.as_str() {
-        POLICY_A3 => (POLICY_ID_A3, policy_name.clone()),
-        POLICY_A10 => (POLICY_ID_A10, policy_name.clone()),
-        _ => bail!("TOKEN_INDEX_IDENTITY_MISMATCH: unsupported policy {policy_name:?}"),
-    };
-    let _ = policy_name_for_header;
-
-    let identity: XstkIdentity;
-    let identity_hex: Value;
-    if let Some(tier1) = &tier1_opt {
-        let tier1_manifest_hex = hex32(tier1.manifest_sha256(), "tier1_manifest_sha256")?;
-        let tokenizer_hex = hex32(tier1.tokenizer_sha256(), "tokenizer_sha256")?;
-        let container_hex = hex32(tier1.container_sha256(), "container_sha256")?;
-        let raw_hex = hex32(tier1.raw_sha256(), "raw_sha256")?;
-        let m15_hex = hex32(tier1.m15_sha256(), "m15_sha256")?;
-        let seps_hex = hex32(tier1.seps_sha256(), "seps_sha256")?;
-        let token_stream_hex = hex32(tier1.token_id_stream_sha256(), "token_id_stream_sha256")?;
-        let docs_hex = hex32(tier1.docs_sha256(), "docs_sha256")?;
-        let counts_hex = hex32(tier1.token_counts_sha256(), "token_counts_sha256")?;
-        let meta_hex_opt: Option<String> = match tier1.meta_sha256() {
-            Some(m) => Some(hex32(m, "meta_sha256")?),
-            None => None,
-        };
-        identity = XstkIdentity {
+    // ----------------------------------------------------------- identity binding
+    let (identity, identity_hex) = if let Some(tier1) = &tier1_opt {
+        let tier1_manifest_hex = tier1.manifest_sha256().to_string();
+        let tokenizer_hex = tier1.tokenizer_sha256().to_string();
+        let container_hex = tier1.container_sha256().to_string();
+        let raw_hex = tier1.raw_sha256().to_string();
+        let m15_hex = tier1.m15_sha256().to_string();
+        let seps_hex = tier1.seps_sha256().to_string();
+        let meta_hex_opt: Option<String> = tier1.meta_sha256().map(str::to_string);
+        let stream_hex = direct_stream_sha
+            .clone()
+            .unwrap_or_else(|| tier1.token_id_stream_sha256().to_string());
+        let counts_hex = direct_counts_sha
+            .clone()
+            .unwrap_or_else(|| tier1.token_counts_sha256().to_string());
+        let id = Xstk2Identity {
             tier1_manifest_sha256: hex_to_bytes32(&tier1_manifest_hex, "tier1_manifest_sha256")?,
             tokenizer_sha256: hex_to_bytes32(&tokenizer_hex, "tokenizer_sha256")?,
             container_sha256: hex_to_bytes32(&container_hex, "container_sha256")?,
             raw_sha256: hex_to_bytes32(&raw_hex, "raw_sha256")?,
             m15_sha256: hex_to_bytes32(&m15_hex, "m15_sha256")?,
             seps_sha256: hex_to_bytes32(&seps_hex, "seps_sha256")?,
-            meta_sha256: match &meta_hex_opt {
-                Some(m) => hex_to_bytes32(m, "meta_sha256")?,
-                None => [0u8; 32],
-            },
-            token_id_stream_sha256: hex_to_bytes32(&token_stream_hex, "token_id_stream_sha256")?,
-            docs_sha256: hex_to_bytes32(&docs_hex, "docs_sha256")?,
+            meta_sha256: hex_or_zero(meta_hex_opt.as_deref(), "meta_sha256")?,
+            token_id_stream_sha256: hex_to_bytes32(&stream_hex, "token_id_stream_sha256")?,
+            docs_sha256: [0u8; 32],
             token_counts_sha256: hex_to_bytes32(&counts_hex, "token_counts_sha256")?,
+            logical_index_sha256: [0u8; 32],
         };
-        identity_hex = json!({
+        let ih = json!({
             "tier1_manifest_sha256": tier1_manifest_hex,
             "tokenizer_sha256": tokenizer_hex,
             "container_sha256": container_hex,
@@ -1714,10 +960,10 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "m15_sha256": m15_hex,
             "seps_sha256": seps_hex,
             "meta_sha256": meta_hex_opt,
-            "token_id_stream_sha256": token_stream_hex,
-            "docs_sha256": docs_hex,
+            "token_id_stream_sha256": stream_hex,
             "token_counts_sha256": counts_hex,
         });
+        (id, ih)
     } else {
         let builtin = builtin_opt.as_ref().expect("builtin tokenizer");
         let docs_map = docs_map_opt.as_ref().expect("direct docs map");
@@ -1725,31 +971,28 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         let tokenizer_hex = builtin.identity().tokenizer_sha256.clone();
         let stream_hex = direct_stream_sha.clone().unwrap();
         let counts_hex = direct_counts_sha.clone().unwrap();
-        let docs_hex = bytes32_to_hex(&docs_sha);
-        let (container_hex, _container_bytes) = if let Some(cp) = &container_for_binding {
+        let container_hex = if let Some(cp) = &container_for_binding {
             let c_canon = std::fs::canonicalize(cp).unwrap_or_else(|_| PathBuf::from(cp));
-            let (b, s) = sha256_file(&c_canon)?;
-            (bytes32_to_hex(&s), b)
+            let (_, s) = sha256_file(&c_canon)?;
+            bytes32_to_hex(&s)
         } else {
-            ("0".repeat(64), 0u64)
+            "0".repeat(64)
         };
         let meta_hex_opt = docs_map.meta_sha256.clone();
-        identity = XstkIdentity {
+        let id = Xstk2Identity {
             tier1_manifest_sha256: [0u8; 32],
             tokenizer_sha256: hex_to_bytes32(&tokenizer_hex, "tokenizer_sha256")?,
             container_sha256: hex_to_bytes32(&container_hex, "container_sha256")?,
             raw_sha256: hex_to_bytes32(&raw_hex, "raw_sha256")?,
             m15_sha256: [0u8; 32],
             seps_sha256: hex_to_bytes32(&docs_map.seps_sha256, "seps_sha256")?,
-            meta_sha256: match &meta_hex_opt {
-                Some(m) => hex_to_bytes32(m, "meta_sha256")?,
-                None => [0u8; 32],
-            },
+            meta_sha256: hex_or_zero(meta_hex_opt.as_deref(), "meta_sha256")?,
             token_id_stream_sha256: hex_to_bytes32(&stream_hex, "token_id_stream_sha256")?,
-            docs_sha256: docs_sha,
+            docs_sha256: [0u8; 32],
             token_counts_sha256: hex_to_bytes32(&counts_hex, "token_counts_sha256")?,
+            logical_index_sha256: [0u8; 32],
         };
-        identity_hex = json!({
+        let ih = json!({
             "tier1_manifest_sha256": "0".repeat(64),
             "tokenizer_sha256": tokenizer_hex,
             "container_sha256": container_hex,
@@ -1758,62 +1001,38 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "seps_sha256": docs_map.seps_sha256,
             "meta_sha256": meta_hex_opt,
             "token_id_stream_sha256": stream_hex,
-            "docs_sha256": docs_hex,
             "token_counts_sha256": counts_hex,
         });
-    }
+        (id, ih)
+    };
 
-    // Member receipts (all members except the manifest itself).
-    let mut receipts = Map::new();
-    receipts.insert(
-        "docs".to_string(),
-        json!({"bytes": docs_bytes.len() as u64, "sha256": bytes32_to_hex(&docs_sha)}),
+    // ------------------------------------------------------- generic expansion
+    append_journal(
+        &journal_path,
+        &json!({
+            "phase": "planned",
+            "format": "xstk2_v2",
+            "doc_count": n_docs,
+            "token_count": token_count,
+            "symbol_count": symbol_count,
+            "global_terminator_count": 1,
+            "exec_range_ranks": a.exec_range_ranks,
+            "input_mode_id": input_mode_id,
+            "policy": policy_name,
+            "threads": a.threads,
+        }),
+    )?;
+    eprintln!(
+        "TOKEN_BUILD_PLAN format=xstk2_v2 docs={} tokens={} symbol_count={} \
+         global_terminator_count=1 exec_range_ranks={} expansion=generic_pfp_prefix_radix",
+        n_docs, token_count, symbol_count, a.exec_range_ranks
     );
-    receipts.insert(
-        "shard_dir".to_string(),
-        json!({"bytes": shard_dir_bytes.len() as u64, "sha256": bytes32_to_hex(&shard_dir_sha)}),
-    );
-    let mut shard_plan_json = Vec::with_capacity(plan.len());
-    for (s, sc) in plan.iter().zip(scratch_shards.iter()) {
-        let (c_name, w_name, sa_name) = (
-            member_name(shard_member_id(s.shard_id, 0)).unwrap(),
-            member_name(shard_member_id(s.shard_id, 1)).unwrap(),
-            member_name(shard_member_id(s.shard_id, 2)).unwrap(),
-        );
-        receipts.insert(
-            c_name.clone(),
-            json!({"bytes": sc.c_bytes, "sha256": bytes32_to_hex(&sc.c_sha)}),
-        );
-        receipts.insert(
-            w_name.clone(),
-            json!({"bytes": sc.w_bytes, "sha256": bytes32_to_hex(&sc.w_sha)}),
-        );
-        receipts.insert(
-            sa_name.clone(),
-            json!({"bytes": sc.sa_bytes, "sha256": bytes32_to_hex(&sc.sa_sha)}),
-        );
-        shard_plan_json.push(json!({
-            "shard_id": s.shard_id,
-            "doc_start": s.doc_start,
-            "doc_count": s.doc_count,
-            "token_start": s.token_start,
-            "token_count": s.token_count,
-            "n_symbols": s.n_symbols,
-            "virtual_base": s.virtual_base,
-            "separator_count": s.separator_count,
-            "terminator_count": s.terminator_count,
-            "chi": Value::Null,
-            "members": {
-                "c_table": {"bytes": sc.c_bytes, "sha256": bytes32_to_hex(&sc.c_sha)},
-                "wavelet": {"bytes": sc.w_bytes, "sha256": bytes32_to_hex(&sc.w_sha)},
-                "sa_samples": {"bytes": sc.sa_bytes, "sha256": bytes32_to_hex(&sc.sa_sha)},
-            },
-        }));
-    }
-    let receipts_value = Value::Object(receipts);
-    let checksum = sha256_hex(canonical_json(&receipts_value).as_bytes());
+    let t_exp = Instant::now();
+    let (global_index, exp_stats) =
+        build_generic_global_index(&tape, &scratch.dir, a.threads, a.exec_range_ranks)?;
+    let expansion_total_ms = t_exp.elapsed().as_secs_f64() * 1e3;
 
-    // --------------------------------------------------------- manifest blocks
+    // ------------------------------------------------------------- manifest extras
     let tokenizer_block = if let Some(builtin) = &builtin_opt {
         let tid = builtin.identity();
         json!({
@@ -1863,64 +1082,27 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     };
     let mode_a_validation = match &mode_a_evidence {
         None => Value::Null,
-        Some(ev) => {
-            let tid = &ev.identity;
-            json!({
-                "schema": "sxgc-arch-b-token-index-mode-a-validation-v1",
-                "implementation_identity": {
-                    "implementation": tid.implementation,
-                    "implementation_version": tid.implementation_version,
-                    "implementation_features": tid.implementation_features,
-                    "implementation_kind": tid.implementation_kind,
-                    "implementation_sha256": tid.implementation_sha256,
-                    "source_file_sha256": tid.source_file_sha256,
-                    "source_git_commit": tid.source_git_commit,
-                    "compiled_artifact_sha256": tid.compiled_artifact_sha256,
-                    "compiled_artifact_bytes": tid.compiled_artifact_bytes,
-                },
-                "tokenizer_sha256": ev.identity.tokenizer_sha256,
-                "config_sha256": ev.identity.config_sha256,
-                "vocab_sha256": ev.identity.vocab_sha256,
-                "vocab_size": ev.identity.vocab_size,
-                "model_type": ev.identity.model_type,
-                "special_token_policy": ev.identity.special_token_policy.to_json(),
-                "framing_policy": ev.framing_policy,
-                "token_id_stream_sha256_recomputed": ev.token_id_stream_sha256_recomputed,
-                "boundary_bitvector_sha256_recomputed": ev.boundary_bitvector_sha256_recomputed,
-                "token_counts_sha256_recomputed": ev.token_counts_sha256_recomputed,
-                "content_hashes_verified": ev.content_hashes_verified,
-                "boundary_rank_checks": ev.boundary_rank_checks,
-                "byte_roundtrip_docs": ev.byte_roundtrip_docs,
-                "no_cross_document_token": ev.no_cross_document_token,
-                "shards": ev.shards.iter().map(|s| s.to_json()).collect::<Vec<_>>(),
-                "n_symbols_total": ev.n_symbols_total,
-                "separator_count": ev.separator_count,
-                "terminator_count": ev.terminator_count,
-                "sequence_sha256": ev.sequence_sha256,
-            })
-        }
+        Some(ev) => ev.to_json(),
     };
     let direct_binding = if let Some(builtin) = &builtin_opt {
         let tid = builtin.identity();
         let docs_map = docs_map_opt.as_ref().expect("direct docs map");
-        let raw_canon = std::fs::canonicalize(&raw_path)
-            .unwrap_or_else(|_| PathBuf::from(&raw_path));
+        let raw_canon =
+            std::fs::canonicalize(&raw_path).unwrap_or_else(|_| PathBuf::from(&raw_path));
         let container_binding = match &container_for_binding {
             Some(cp) => {
                 if let Some(tier1) = &tier1_opt {
-                    let c_canon = std::fs::canonicalize(cp)
-                        .unwrap_or_else(|_| PathBuf::from(cp));
-                    let bytes = std::fs::metadata(&c_canon)
-                        .map(|m| m.len())
-                        .unwrap_or(0);
+                    let c_canon =
+                        std::fs::canonicalize(cp).unwrap_or_else(|_| PathBuf::from(cp));
+                    let bytes = std::fs::metadata(&c_canon).map(|m| m.len()).unwrap_or(0);
                     json!({
                         "path": c_canon.to_string_lossy().into_owned(),
                         "bytes": bytes,
                         "sha256": tier1.container_sha256(),
                     })
                 } else {
-                    let c_canon = std::fs::canonicalize(cp)
-                        .unwrap_or_else(|_| PathBuf::from(cp));
+                    let c_canon =
+                        std::fs::canonicalize(cp).unwrap_or_else(|_| PathBuf::from(cp));
                     let (bytes, sha) = sha256_file(&c_canon)?;
                     json!({
                         "path": c_canon.to_string_lossy().into_owned(),
@@ -1931,24 +1113,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             }
             None => Value::Null,
         };
-        let stream_hex = direct_stream_sha
-            .clone()
-            .or_else(|| {
-                identity_hex
-                    .get("token_id_stream_sha256")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            })
-            .unwrap();
-        let counts_hex = direct_counts_sha
-            .clone()
-            .or_else(|| {
-                identity_hex
-                    .get("token_counts_sha256")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            })
-            .unwrap();
         json!({
             "schema": "sxgc-arch-b-token-index-direct-binding-v1",
             "raw_corpus": {
@@ -1967,10 +1131,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "doc_count": docs_map.doc_count,
                 "corpus_bytes": docs_map.text_len,
                 "policy": docs_map.policy,
-                "policy_id": docs_map.policy_id(),
+                "policy_id": policy_id,
                 "last_partial_tail": docs_map.last_partial_tail,
                 "separator_count": docs_map.doc_count,
-                "terminator_count": shard_count,
+                "global_terminator_count": 1,
+                "symbol_count": symbol_count,
             },
             "tokenizer": {
                 "path": tid.tokenizer_json_path,
@@ -1995,151 +1160,116 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             },
             "docs_policy": {
                 "policy": docs_map.policy,
-                "policy_id": docs_map.policy_id(),
+                "policy_id": policy_id,
                 "doc_count": docs_map.doc_count,
                 "token_count": token_count,
                 "separator_count": docs_map.doc_count,
-                "terminator_count": shard_count,
+                "global_terminator_count": 1,
                 "separator_byte": 30,
                 "last_partial_tail": true,
             },
-            "token_id_stream_sha256_recomputed": stream_hex,
-            "token_counts_sha256_recomputed": counts_hex,
+            "token_id_stream_sha256_recomputed": direct_stream_sha.clone().unwrap_or_default(),
+            "token_counts_sha256_recomputed": direct_counts_sha.clone().unwrap_or_default(),
             "docs_sha256": identity_hex.get("docs_sha256").and_then(Value::as_str).unwrap_or(""),
-            "docs_member_sha256": bytes32_to_hex(&docs_sha),
         })
     } else {
         Value::Null
     };
-    let lane = LANE;
-    let manifest_value = json!({
-        "schema": MANIFEST_SCHEMA,
-        "format_version": 1,
-        "header_bytes": HEADER_BYTES,
-        "build_tool": {
-            "name": "xsa token-build",
-            "package_version": env!("CARGO_PKG_VERSION"),
-            "lane": lane,
-        },
-        "input_mode": input_mode_str,
-        "input_mode_id": input_mode_id,
-        "local_pipeline": {
-            "same_machine": true,
-            "cross_machine_transfer": false,
-            "tier1_origin": if tier1_opt.is_some() { "accepted_local" } else { "local_direct_tokenization" },
-            "validation_reference": validation_reference,
-        },
-        "tokenizer": tokenizer_block,
-        "direct_binding": direct_binding,
-        "local_tier1_emit": Value::Null,
-        "mode_a_validation": mode_a_validation,
-        "policy": policy_name,
-        "policy_id": policy_id,
-        "symbol_policy": {
-            "vocab_size": VOCAB_SIZE,
-            "content_min": 0,
-            "content_max": VOCAB_SIZE - 1,
-            "sep_id": SEP_ID,
-            "term_id": TERM_ID,
-            "alphabet": ALPHABET,
-        },
-        "orientation": "reversed_shard_sequence_R_shard",
-        "orientation_id": 1,
-        "hash_id": 1,
-        "wavelet_levels": WAVELET_LEVELS,
-        "rank_block_bits": 512,
-        "sa_stride": SA_STRIDE,
-        "counts": {
-            "doc_count": n_docs,
-            "token_count": token_count,
-            "shard_count": shard_count,
-            "n_symbols_total": n_symbols_total,
-            "separator_count": n_docs,
-            "terminator_count": shard_count,
-        },
-        "header_identity": identity_hex,
-        "shard_plan": shard_plan_json,
-        "members": receipts_value,
-        "checksum": {
-            "algorithm": "sha256",
-            "over": "canonical JSON of member receipts (sorted keys, no spaces)",
-            "value": checksum,
-        },
-    });
-    let manifest_bytes = canonical_json(&manifest_value).into_bytes();
+    let span_binding = if let Some(builtin) = &builtin_opt {
+        let tid = builtin.identity();
+        let docs_map = docs_map_opt.as_ref().expect("direct docs map");
+        Some(SpanBindingInput {
+            span_policy_id: 1,
+            tokenizer_sha256: identity.tokenizer_sha256,
+            config_sha256: hex_to_bytes32(&tid.config_sha256, "config_sha256")?,
+            vocab_sha256: hex_to_bytes32(&tid.vocab_sha256, "vocab_sha256")?,
+            raw_sha256: identity.raw_sha256,
+            seps_sha256: identity.seps_sha256,
+            meta_sha256: hex_or_zero(docs_map.meta_sha256.as_deref(), "meta_sha256")?,
+            tier1_manifest_sha256: identity.tier1_manifest_sha256,
+        })
+    } else {
+        None
+    };
 
-    // Pack the deterministic container into a .partial file.
-    let partial_path = PathBuf::from(format!("{out_path_str}.partial"));
-    let core = HeaderCore {
+    let mut extra = Map::new();
+    extra.insert("tokenizer".into(), tokenizer_block);
+    extra.insert("local_pipeline".into(), json!({
+        "same_machine": true,
+        "cross_machine_transfer": false,
+        "tier1_origin": if tier1_opt.is_some() { "accepted_local" } else { "local_direct_tokenization" },
+        "validation_reference": validation_reference,
+    }));
+    extra.insert("direct_binding".into(), direct_binding);
+    extra.insert("mode_a_validation".into(), mode_a_validation);
+    if let Some(tier1) = &tier1_opt {
+        extra.insert("tier1_validation_reference".into(), json!({
+            "role": "optional_read_only_reference_not_required_for_order",
+            "manifest_path": sidecar_manifest_path.clone().unwrap_or_default(),
+            "manifest_sha256": tier1.manifest_sha256(),
+            "docs_sha256": tier1.docs_sha256(),
+            "tokenizer_sha256": tier1.tokenizer_sha256(),
+            "policy": tier1.policy_name(),
+        }));
+    }
+    extra.insert("build_provenance".into(), json!({
+        "expansion_engine": "generic_symbol_pfp_recursive_lift_owned_offset_prefix_radix",
+        "pfp_levels": exp_stats.pfp_levels,
+        "parse_l1_m": exp_stats.parse_l1_m,
+        "parse_l1_k": exp_stats.parse_l1_k,
+        "owned_distinct_strides": exp_stats.owned_distinct_strides,
+        "owned_offsets": exp_stats.owned_offsets,
+        "radix_symbol_buckets": exp_stats.radix_symbol_buckets,
+        "wavelet_chunks_total": global_index.wavelet_chunks_total,
+        "direct_suffix_oracle_in_builder": false,
+    }));
+
+    // --------------------------------------------------------- pack XSTK2 bytes
+    let t_pack = Instant::now();
+    let (bytes, summary) = build_xstk2_bytes(Xstk2WriteRequest {
+        tape: &tape,
+        global_index: &global_index,
+        identity,
         policy_id,
         input_mode_id,
-        doc_count: n_docs,
-        token_count,
-        shard_count,
-        n_symbols_total,
-        separator_count: n_docs,
-        terminator_count: shard_count,
-        identity: identity.clone(),
-    };
-    let mut members: Vec<WriteMember> = Vec::new();
-    members.push(WriteMember {
-        member_id: MEMBER_ID_MANIFEST,
-        codec: CODEC_MANIFEST_JSON,
-        count: 1,
-        source: MemberSource::Bytes(manifest_bytes),
-    });
-    members.push(WriteMember {
-        member_id: MEMBER_ID_DOCS,
-        codec: CODEC_DOCS16,
-        count: n_docs,
-        source: MemberSource::Bytes(docs_bytes.clone()),
-    });
-    members.push(WriteMember {
-        member_id: MEMBER_ID_SHARD_DIR,
-        codec: CODEC_SHARD_DIR80,
-        count: shard_count,
-        source: MemberSource::Bytes(shard_dir_bytes.clone()),
-    });
-    for (s, sc) in plan.iter().zip(scratch_shards.iter()) {
-        members.push(WriteMember {
-            member_id: shard_member_id(s.shard_id, 0),
-            codec: CODEC_C_TABLE,
-            count: u64::from(ALPHABET) + 1,
-            source: MemberSource::File(sc.c_path.clone()),
-        });
-        members.push(WriteMember {
-            member_id: shard_member_id(s.shard_id, 1),
-            codec: CODEC_WAVELET,
-            count: WAVELET_LEVELS as u64,
-            source: MemberSource::File(sc.w_path.clone()),
-        });
-        members.push(WriteMember {
-            member_id: shard_member_id(s.shard_id, 2),
-            codec: CODEC_SA_SAMPLES,
-            count: (s.n_symbols + SA_STRIDE as u64 - 1) / SA_STRIDE as u64,
-            source: MemberSource::File(sc.sa_path.clone()),
-        });
-    }
-    let t_pack = Instant::now();
-    let (file_bytes, packed_entries) = write_container(&partial_path, &core, members)?;
+        exec_range_ranks: a.exec_range_ranks,
+        span_binding,
+        manifest_extra: extra,
+        build_tool: json!({
+            "name": "xsa token-build",
+            "package_version": env!("CARGO_PKG_VERSION"),
+            "lane": LANE,
+        }),
+    })?;
     let pack_ms = t_pack.elapsed().as_secs_f64() * 1e3;
+    let partial_path = PathBuf::from(format!("{out_path_str}.partial"));
+    {
+        let mut f = File::create(&partial_path)
+            .with_context(|| format!("token-build: create {}", partial_path.display()))?;
+        f.write_all(&bytes)?;
+        f.flush()?;
+        f.sync_all()?;
+    }
     append_journal(
         &journal_path,
         &json!({
             "phase": "container_packed",
-            "plan_sha256": plan_hash,
             "partial": partial_path.display().to_string(),
-            "file_bytes": file_bytes,
-            "members": packed_entries.len(),
+            "file_bytes": summary.file_bytes,
+            "logical_index_sha256": bytes32_to_hex(&summary.logical_index_sha256),
         }),
     )?;
 
-    // Fail-closed validation of the packed .partial container before publish.
+    // Fail-closed open validation of the packed .partial container before publish.
     let t_val = Instant::now();
     let partial_str = partial_path.to_string_lossy().to_string();
-    let idx = TokenIndex::open(&partial_str)?;
+    let idx = Xstk2Index::open(&partial_str)?;
     if let Some(tier1) = &tier1_opt {
-        idx.validate_identity(tier1)?;
+        if input_mode_id == INPUT_MODE_TIER1_SIDECAR {
+            idx.validate_identity(tier1)?;
+        } else {
+            idx.validate_sidecar_compat(tier1)?;
+        }
     }
     let index_validation_ms = t_val.elapsed().as_secs_f64() * 1e3;
     drop(idx);
@@ -2160,10 +1290,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             identity_before_tier1.as_ref().unwrap() == &identity_after,
             "TOKEN_INDEX_INPUT_MUTATED: bound Tier-1/index inputs changed during the build"
         );
-        ensure!(
-            identity_token_stream(&identity) == tier1.token_id_stream_sha256(),
-            "TOKEN_INDEX_INPUT_MUTATED: identity drift on tier-1 token stream"
-        );
     }
     if builtin_opt.is_some() {
         for (label, path, bytes_pre, sha_pre) in &direct_input_pre {
@@ -2176,6 +1302,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             );
         }
     }
+    let _ = direct_rederive;
 
     // Atomic publish without overwrite; then remove the .partial file.
     match std::fs::hard_link(&partial_path, &out_path) {
@@ -2198,52 +1325,62 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         &journal_path,
         &json!({
             "phase": "published",
-            "plan_sha256": plan_hash,
             "out": out_path_str,
-            "bytes": file_bytes,
+            "bytes": summary.file_bytes,
             "sha256": bytes32_to_hex(&out_sha),
         }),
     )?;
 
-    let scratch_peak_bytes: u64 = scratch_shards
-        .iter()
-        .map(|s| s.c_bytes + s.w_bytes + s.sa_bytes)
-        .sum::<u64>()
-        + docs_bytes.len() as u64
-        + shard_dir_bytes.len() as u64;
     let wall_s = t0.elapsed().as_secs_f64();
+    let range_count = global_index.range_count;
     eprintln!(
-        "TOKEN_BUILD_STATS out={} out_bytes={} out_sha256={} wall_s={wall_s:.3} \
-         peak_rss_kb={} rss_start_kb={rss_start_kb} rss_end_kb={} threads={} \
-         shards={} docs={} tokens={} n_symbols_total={} max_shard_symbols={max_shard_symbols} \
-         plan_sha256={plan_hash} scratch_peak_bytes={scratch_peak_bytes} pack_ms={pack_ms:.2} \
-         index_validation_ms={index_validation_ms:.2} loadavg={} tier1_open_ms={tier1_open_ms:.1} \
-         input_mode={} policy={} streaming_per_shard=true",
+        "TOKEN_BUILD_STATS out={} out_bytes={} out_sha256={} logical_index_sha256={} wall_s={wall_s:.3} \
+         peak_rss_kb={} rss_start_kb={rss_start_kb} rss_end_kb={} threads={} docs={} tokens={} \
+         symbol_count={} global_terminator_count=1 separator_count={} execution_range_count={} \
+         exec_range_ranks={} pfp_levels={} expansion_total_ms={expansion_total_ms:.2} \
+         expansion_ms={:.2} verification_ms={:.2} pack_ms={pack_ms:.2} \
+         index_validation_ms={index_validation_ms:.2} tokenize_ms={tokenize_ms:.2} \
+         tier1_open_ms={tier1_open_ms:.1} loadavg={} input_mode={} policy={} \
+         direct_suffix_oracle_in_builder=false",
         out_path_str,
-        file_bytes,
+        summary.file_bytes,
         bytes32_to_hex(&out_sha),
+        bytes32_to_hex(&summary.logical_index_sha256),
         proc_status_kb("VmHWM:"),
         proc_status_kb("VmRSS:"),
         a.threads,
-        shard_count,
         n_docs,
         token_count,
-        n_symbols_total,
+        symbol_count,
+        n_docs,
+        range_count,
+        a.exec_range_ranks,
+        exp_stats.pfp_levels,
+        exp_stats.expansion_wall_ms,
+        exp_stats.verification_wall_ms,
         loadavg(),
         input_mode_str,
         policy_name,
     );
     println!(
-        "xsa token-build: wrote {out_path_str} ({file_bytes} B, {shard_count} shard(s), \
-         {n_docs} docs, {token_count} tokens, {n_symbols_total} symbols)"
+        "xsa token-build: wrote {out_path_str} ({} B, XSTK2 v2, {n_docs} docs, \
+         {token_count} tokens, {symbol_count} symbols, logical_index_sha256 {})",
+        summary.file_bytes,
+        bytes32_to_hex(&summary.logical_index_sha256)
     );
-
-    scratch.cleanup_created();
+    if let Some(_temp) = &scratch._temp {
+        // tempdir cleans itself on drop
+    }
     Ok(())
 }
 
-fn identity_token_stream(identity: &XstkIdentity) -> String {
-    bytes32_to_hex(&identity.token_id_stream_sha256)
+fn _sha_bytes(bytes: &[u8]) -> String {
+    let d = sha2::Sha256::digest(bytes);
+    let mut out = String::with_capacity(64);
+    for b in d {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -2268,10 +1405,10 @@ mod tests {
             "--tokenizer-sidecar".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         assert!(parse_args(&base).unwrap().is_some());
-        let missing = vec!["-o".to_string(), "/tmp/o.xstk".to_string()];
+        let missing = vec!["-o".to_string(), "/tmp/o.xstk2".to_string()];
         let e = parse_args(&missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
         let builtin_ok = vec![
@@ -2284,7 +1421,7 @@ mod tests {
             "--validate-against-tier1".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         let parsed = parse_args(&builtin_ok).unwrap().unwrap();
         assert_eq!(parsed.mode, InputKind::BuiltinTokenizer);
@@ -2292,7 +1429,7 @@ mod tests {
             "--input-mode".to_string(),
             "builtin-tokenizer".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         let e = parse_args(&builtin_missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED"), "{e}");
@@ -2304,7 +1441,7 @@ mod tests {
             "--tokenizer-sidecar".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         let e = parse_args(&both).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
@@ -2316,7 +1453,7 @@ mod tests {
             "--tokenizer".to_string(),
             "/tmp/t.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         let e = parse_args(&cross).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
@@ -2332,7 +1469,7 @@ mod tests {
             "--validate-against-tier1".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk".to_string(),
+            "/tmp/o.xstk2".to_string(),
         ];
         let e = parse_args(&cross_a).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");

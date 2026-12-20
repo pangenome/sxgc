@@ -3,7 +3,7 @@
 //! the two metadata members. The stages are the bundled binaries; nothing in
 //! this path is interpreted (no Python orchestrator, no script in the bundle).
 pub mod census;
-mod columns;
+pub(crate) mod columns;
 mod forward;
 mod m20;
 mod typed;
@@ -1569,11 +1569,12 @@ fn rank_tape(
     };
     let kernel_fits = required <= memory;
 
-    // No repeated first symbol means no repeated block, and tiny tapes are
-    // cheaper as leaves. Otherwise measure the ACTUAL next dictionary. A
-    // shorter Q alone is not a work saving: count owned offsets as well.
+    // Measure the ACTUAL next dictionary for every tape: a shorter Q alone is
+    // not a work saving, so owned offsets are counted as well.
     let parse_name = format!("id-parse.{level}");
-    if journal.last(&parse_name).is_some() || (n >= 16 && (!kernel_fits || alphabet < n)) {
+    // Forced census for every tape: no alphabet-size or tape-size branch. The
+    // recursive parse/lift decision below is purely data/census driven.
+    {
         let dir = inverse.parent().unwrap().join(format!("level-{level}"));
         let q = dir.join("parse.u64");
         let qi = dir.join("inverse");

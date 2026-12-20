@@ -17,7 +17,7 @@ use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
 use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path};
-use crate::token_index::{IndexOccurrence, TokenIndex};
+use crate::xstk2::{Xstk2Index, Xstk2Occurrence};
 use crate::token_tokenizer::{validate_content_token_ids, BuiltinTokenizer, DirectDocsMap, TokenizedDocument};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::Value;
@@ -39,7 +39,7 @@ const MAX_PATTERN_TOKENS: usize = 65_536;
 /// intervals use the parallel locate kernel with identical row-order results.
 const PARALLEL_LOCATE_MIN: u64 = 4096;
 
-const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk [--tokenizer-sidecar MANIFEST]) --patterns FILE \
+const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk2 [--tokenizer-sidecar MANIFEST]) --patterns FILE \
 [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] \
 [--limit N] [-k N] [--exact-budget N] [--repeat N] [-j N] [--docs-map DIR] [--corpus FILE]";
 
@@ -460,10 +460,12 @@ struct Occurrence {
 
 #[derive(Clone, Debug, Default)]
 struct IndexQueryInfo {
-    shards_queried: u64,
-    per_shard: String,
+    global_interval_rows: u64,
+    global_lo: u64,
+    global_hi: u64,
     distinct_symbols: usize,
     wavelet_rank_steps: u64,
+    sa_samples_used: u64,
     token_lf_steps: u64,
     max_token_lf_steps: u64,
 }
@@ -929,7 +931,7 @@ struct DirectSpanMapper {
 
 impl DirectSpanMapper {
     fn open(
-        index: &TokenIndex,
+        index: &Xstk2Index,
         corpus_assert: Option<&str>,
         docs_map_assert: Option<&str>,
     ) -> Result<Self> {
@@ -1084,9 +1086,9 @@ impl DirectSpanMapper {
 
     fn map_occurrence(
         &mut self,
-        index: &TokenIndex,
+        index: &Xstk2Index,
         pattern: &[u32],
-        occ: &IndexOccurrence,
+        occ: &Xstk2Occurrence,
     ) -> Result<(u64, u64)> {
         let doc_row = index.doc_row(occ.doc_id)?;
         let di = occ.doc_id as usize;
@@ -1193,7 +1195,7 @@ impl SpanSource {
 }
 
 fn query_token_pattern_index(
-    index: &TokenIndex,
+    index: &Xstk2Index,
     span_source: Option<&mut SpanSource>,
     pattern: &[u32],
     op: &str,
@@ -1217,6 +1219,7 @@ fn query_token_pattern_index(
     let mut sidecar_token_reads = 0u64;
     let mut token_lf_steps = 0u64;
     let mut max_token_lf_steps = 0u64;
+    let mut sa_samples_used = 0u64;
     let mut wavelet_rank_steps = iq.wavelet_rank_steps;
     if op == "query" {
         let mut span_source = span_source
@@ -1227,6 +1230,7 @@ fn query_token_pattern_index(
         truncated = loc.rows_located < iq.raw_support;
         token_lf_steps = loc.token_lf_steps;
         max_token_lf_steps = loc.max_token_lf_steps;
+        sa_samples_used = loc.sa_samples_used;
         wavelet_rank_steps += loc.wavelet_rank_steps;
         for occ in &loc.occurrences {
             ensure!(
@@ -1301,17 +1305,13 @@ fn query_token_pattern_index(
             });
         }
     }
-    let per_shard = iq
-        .per_shard
-        .iter()
-        .map(|h| format!("{}:{}-{}/{}", h.shard_id, h.lo, h.hi, h.support))
-        .collect::<Vec<_>>()
-        .join(",");
     let index_info = IndexQueryInfo {
-        shards_queried: iq.per_shard.len() as u64,
-        per_shard,
+        global_interval_rows: iq.raw_support,
+        global_lo: iq.lo,
+        global_hi: iq.hi,
         distinct_symbols: iq.distinct_symbols,
         wavelet_rank_steps,
+        sa_samples_used,
         token_lf_steps,
         max_token_lf_steps,
     };
@@ -1357,7 +1357,7 @@ fn command_token_index(
         ensure_local_path(d, "--docs-map")?;
     }
     let t_idx = Instant::now();
-    let index = TokenIndex::open(token_index_path)?;
+    let index = Xstk2Index::open(token_index_path)?;
     let index_open_validation_ms = t_idx.elapsed().as_secs_f64() * 1e3;
     let vocab_size = index.vocab_size();
     for (pid, pattern) in patterns.iter().enumerate() {
@@ -1465,7 +1465,7 @@ fn command_token_index(
                 a.docs_map.as_deref(),
             )?))
         } else {
-            bail!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK1 index");
+            bail!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index");
         }
     } else {
         drop(tier1_opt.take());
@@ -1483,17 +1483,23 @@ fn command_token_index(
     }
     let startup_ms = t0.elapsed().as_secs_f64() * 1e3;
     eprintln!(
-        "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk1 header_version={} \
-         header_bytes={} shards={} docs={} tokens={} tier1_manifest_sha256={} tokenizer_sha256={} \
+        "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk2 header_version={} \
+         header_bytes={} logical_index_sha256={} docs={} tokens={} symbols={} \
+         separator_count={} global_terminator_count={} execution_range_count={} \
+         tier1_manifest_sha256={} tokenizer_sha256={} \
          vocab_size={} sidecar_validation_ms={sidecar_validation_ms:.1} \
          index_open_validation_ms={index_open_validation_ms:.1} startup_ms={startup_ms:.1} \
          direct_binding={} span_source={span_source_label}",
         token_index_path,
-        index.header().header_version,
+        index.header().format_version,
         index.header().header_bytes,
-        index.shard_count(),
+        crate::xstk2::bytes32_to_hex(&index.header().identity.logical_index_sha256),
         index.header().doc_count,
         index.header().token_count,
+        index.header().symbol_count,
+        index.header().separator_count,
+        index.header().global_terminator_count,
+        index.header().execution_range_count,
         tier1_manifest_str,
         tokenizer_str,
         vocab_size,
@@ -1559,15 +1565,19 @@ fn command_token_index(
         )?;
         if let Some(info) = &stats.index_info {
             eprintln!(
-                "TOKEN_VIEW_INDEX_QUERY pattern_id={pid} op={} shards_queried={} per_shard={} \
-                 distinct_symbols={} wavelet_rank_steps={} token_lf_steps={} \
+                "TOKEN_VIEW_INDEX_QUERY pattern_id={pid} op={} global_index_queries=1 \
+                 global_interval_rows={} global_interval={}:{} distinct_symbols={} \
+                 wavelet_rank_steps={} sa_samples_used={} token_lf_steps={} \
                  max_token_lf_steps={} rows_located={} support={} sidecar_rank_calls={} \
-                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm} span_source={span_source_label}",
+                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm} \
+                 range_dir_consulted=false span_source={span_source_label}",
                 a.op,
-                info.shards_queried,
-                info.per_shard,
+                info.global_interval_rows,
+                info.global_lo,
+                info.global_hi,
                 info.distinct_symbols,
                 info.wavelet_rank_steps,
+                info.sa_samples_used,
                 info.token_lf_steps,
                 info.max_token_lf_steps,
                 stats.rows_located,
@@ -1580,10 +1590,10 @@ fn command_token_index(
     }
     out.flush()?;
     let total_query_ms: f64 = cold_us.iter().map(|&u| u as f64 / 1000.0).sum();
-    let shards_queried_sum: u64 = results
+    let global_interval_rows_sum: u64 = results
         .iter()
         .filter_map(|s| s.as_ref())
-        .filter_map(|s| s.index_info.as_ref().map(|i| i.shards_queried))
+        .filter_map(|s| s.index_info.as_ref().map(|i| i.global_interval_rows))
         .sum();
     let rank_steps_sum: u64 = results
         .iter()
@@ -1621,7 +1631,8 @@ fn command_token_index(
         .unwrap_or((0, 0));
     eprintln!(
         "TOKEN_VIEW_STATS source=token_index patterns={} repeat={} query_total_ms={total_query_ms:.2} \
-         shards_queried_sum={shards_queried_sum} wavelet_rank_steps_sum={rank_steps_sum} \
+         global_index_queries_sum={} global_interval_rows_sum={global_interval_rows_sum} \
+         wavelet_rank_steps_sum={rank_steps_sum} \
          token_lf_steps_sum={token_lf_sum} histogram_symbols_sum={hist_symbols_sum} \
          rows_located_sum={rows_located_sum} sidecar_rank_calls_sum={sidecar_rank_sum} \
          sidecar_token_reads_sum={sidecar_reads_sum} index_open_validation_ms={index_open_validation_ms:.1} \
@@ -1629,6 +1640,7 @@ fn command_token_index(
          direct_docs_tokenized={direct_docs} direct_tokens_read={direct_tokens}",
         patterns.len(),
         a.repeat,
+        patterns.len(),
         proc_status_kb("VmHWM:"),
         proc_status_kb("VmRSS:"),
         open_fd_count()

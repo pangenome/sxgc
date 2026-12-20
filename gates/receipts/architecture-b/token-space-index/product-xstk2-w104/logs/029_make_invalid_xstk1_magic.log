@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/xstk1_magic.xstk2 xstk1_magic
+rc=0 wall_s=0.004181
+--- stdout ---
+MADE_INVALID kind=xstk1_magic expect=TOKEN_INDEX_SHARDED_XSTK1_REFUSED

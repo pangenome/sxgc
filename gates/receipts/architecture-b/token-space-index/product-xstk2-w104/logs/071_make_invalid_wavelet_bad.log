@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/wavelet_bad.xstk2 wavelet_bad
+rc=0 wall_s=0.018960
+--- stdout ---
+MADE_INVALID kind=wavelet_bad expect=TOKEN_INDEX_WAVELET_INVALID

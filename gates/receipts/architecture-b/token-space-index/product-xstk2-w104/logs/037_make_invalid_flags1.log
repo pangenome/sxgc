@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/flags1.xstk2 flags1
+rc=0 wall_s=0.008753
+--- stdout ---
+MADE_INVALID kind=flags1 expect=TOKEN_INDEX_VERSION_UNSUPPORTED

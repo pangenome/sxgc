@@ -1364,37 +1364,34 @@ pub fn validate_content_token_ids(ids: &[u32]) -> Result<()> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShardSequenceStats {
-    pub shard_id: u64,
+pub struct GlobalSequenceStats {
     pub doc_count: u64,
     pub token_count: u64,
     pub separator_count: u64,
-    pub terminator_count: u64,
+    pub global_terminator_count: u64,
     pub n_symbols: u64,
     pub sequence_sha256: String,
 }
 
-impl ShardSequenceStats {
+impl GlobalSequenceStats {
     pub fn to_json(&self) -> Value {
         json!({
-            "shard_id": self.shard_id,
             "doc_count": self.doc_count,
             "token_count": self.token_count,
             "separator_count": self.separator_count,
-            "terminator_count": self.terminator_count,
+            "global_terminator_count": self.global_terminator_count,
             "n_symbols": self.n_symbols,
             "sequence_sha256": self.sequence_sha256,
         })
     }
 }
 
-/// Virtual token-space sequence builder for one document-disjoint shard:
-/// every content document contributes its content token IDs followed by one
-/// virtual `SEP=100278` (including empty documents), and the shard ends with
-/// exactly one virtual `TERM=100279`. `sequence_sha256` is the SHA-256 of the
+/// Global virtual token-space sequence builder: every content document
+/// contributes its content token IDs followed by one virtual `SEP=100278`
+/// (including empty documents), and the complete corpus ends with exactly one
+/// global virtual `TERM=100279`. `sequence_sha256` is the SHA-256 of the
 /// little-endian `u32` virtual symbol stream in this order.
-pub struct ShardSequenceBuilder {
-    shard_id: u64,
+pub struct GlobalSequenceBuilder {
     hasher: Sha256,
     doc_count: u64,
     token_count: u64,
@@ -1402,10 +1399,9 @@ pub struct ShardSequenceBuilder {
     n_symbols: u64,
 }
 
-impl ShardSequenceBuilder {
-    pub fn new(shard_id: u64) -> Self {
+impl GlobalSequenceBuilder {
+    pub fn new() -> Self {
         Self {
-            shard_id,
             hasher: Sha256::new(),
             doc_count: 0,
             token_count: 0,
@@ -1427,19 +1423,24 @@ impl ShardSequenceBuilder {
         Ok(())
     }
 
-    pub fn finish(mut self) -> ShardSequenceStats {
+    pub fn finish(mut self) -> GlobalSequenceStats {
         self.hasher.update(TERM_ID.to_le_bytes());
         self.n_symbols += 1;
         let sequence_sha256 = hex(&self.hasher.finalize());
-        ShardSequenceStats {
-            shard_id: self.shard_id,
+        GlobalSequenceStats {
             doc_count: self.doc_count,
             token_count: self.token_count,
             separator_count: self.separator_count,
-            terminator_count: 1,
+            global_terminator_count: 1,
             n_symbols: self.n_symbols,
             sequence_sha256,
         }
+    }
+}
+
+impl Default for GlobalSequenceBuilder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -1794,9 +1795,9 @@ impl DirectDocsMap {
 
     pub fn policy_id(&self) -> u32 {
         if self.policy == A10_POLICY {
-            crate::token_index::POLICY_ID_A10
+            crate::xstk2::POLICY_ID_A10
         } else {
-            crate::token_index::POLICY_ID_A3
+            crate::xstk2::POLICY_ID_A3
         }
     }
 }
@@ -1982,12 +1983,6 @@ fn rusage_self() -> (f64, f64, u64) {
 
 // ------------------------------------------------------- mode (a) validation
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShardDocRange {
-    pub doc_start: u64,
-    pub doc_count: u64,
-}
-
 #[derive(Clone, Debug)]
 pub struct DocTokenOutput<'a> {
     pub doc_id: u64,
@@ -2050,10 +2045,10 @@ pub struct ModeAValidationEvidence {
     pub boundary_rank_checks: u64,
     pub byte_roundtrip_docs: u64,
     pub no_cross_document_token: bool,
-    pub shards: Vec<ShardSequenceStats>,
+    pub sequence: GlobalSequenceStats,
     pub n_symbols_total: u64,
     pub separator_count: u64,
-    pub terminator_count: u64,
+    pub global_terminator_count: u64,
     pub sequence_sha256: String,
     pub input_hashes: Vec<InputHashCheck>,
     pub wall_sec: f64,
@@ -2090,10 +2085,10 @@ impl ModeAValidationEvidence {
             "boundary_rank_checks": self.boundary_rank_checks,
             "byte_roundtrip_docs": self.byte_roundtrip_docs,
             "no_cross_document_token": self.no_cross_document_token,
-            "shards": self.shards.iter().map(|s| s.to_json()).collect::<Vec<_>>(),
+            "sequence": self.sequence.to_json(),
             "n_symbols_total": self.n_symbols_total,
             "separator_count": self.separator_count,
-            "terminator_count": self.terminator_count,
+            "global_terminator_count": self.global_terminator_count,
             "sequence_sha256": self.sequence_sha256,
             "input_hashes": self.input_hashes.iter().map(|h| h.to_json()).collect::<Vec<_>>(),
             "wall_sec": self.wall_sec,
@@ -2231,48 +2226,6 @@ fn open_content_hash_source(root: &Value, n_docs: u64) -> Result<ContentHashSour
     ))
 }
 
-fn validate_shard_ranges(shards: &[ShardDocRange], n_docs: u64) -> Result<()> {
-    if shards.is_empty() && n_docs > 0 {
-        return Err(refuse(
-            REFUSAL_TOKENIZER_MISMATCH,
-            format!("shard ranges empty for {n_docs} documents"),
-        ));
-    }
-    let mut expect = 0u64;
-    for (i, s) in shards.iter().enumerate() {
-        if s.doc_count == 0 {
-            return Err(refuse(
-                REFUSAL_TOKENIZER_MISMATCH,
-                format!("shard {i} has doc_count 0"),
-            ));
-        }
-        if s.doc_start != expect {
-            return Err(refuse(
-                REFUSAL_TOKENIZER_MISMATCH,
-                format!(
-                    "shard {i} doc_start {} != expected {expect} (gap/overlap)",
-                    s.doc_start
-                ),
-            ));
-        }
-        expect = expect
-            .checked_add(s.doc_count)
-            .ok_or_else(|| refuse(REFUSAL_TOKENIZER_MISMATCH, "shard doc range overflow"))?;
-        if expect > n_docs {
-            return Err(refuse(
-                REFUSAL_TOKENIZER_MISMATCH,
-                format!("shard {i} ends at {expect}, past doc_count {n_docs}"),
-            ));
-        }
-    }
-    if expect != n_docs {
-        return Err(refuse(
-            REFUSAL_TOKENIZER_MISMATCH,
-            format!("shard ranges cover {expect} docs, expected {n_docs}"),
-        ));
-    }
-    Ok(())
-}
 
 fn collect_bound_input_paths(
     root: &Value,
@@ -2341,20 +2294,19 @@ impl BuiltinTokenizer {
     ///   SHA-256 values against the accepted manifest;
     /// - verifies per-document content SHA-256 hashes and framing bytes
     ///   (never inferring framing from content bytes);
-    /// - assembles the SEP/TERM policy per shard and digests the virtual
-    ///   symbol stream;
+    /// - assembles the global SEP/TERM policy (SEP after every document
+    ///   including empty, one global TERM at complete-corpus end) and digests
+    ///   the virtual symbol stream;
     /// - records pre/post hashes of every bound input (no mutation).
     ///
     /// Any mismatch refuses by name before `Ok` is returned. `on_doc` receives
-    /// each validated document in order so the caller can fill its shard
-    /// buffer in the same pass (append `SEP_ID` after each doc, `TERM_ID` once
-    /// per shard).
+    /// each validated document in order so the caller can fill its global
+    /// symbol tape in the same pass.
     pub fn validate_against_tier1<F>(
         &self,
         manifest_path: &Path,
         raw_corpus_path: Option<&Path>,
         tier1: &Tier1,
-        shard_ranges: &[ShardDocRange],
         mut on_doc: F,
     ) -> Result<ModeAValidationEvidence>
     where
@@ -2487,7 +2439,6 @@ impl BuiltinTokenizer {
 
         let n_docs = tier1.n_docs();
         let text_len = tier1.text_len();
-        validate_shard_ranges(shard_ranges, n_docs)?;
 
         // ---- bound-input pre-hashes (no mutation evidence) --------------
         let bound = collect_bound_input_paths(&root, &manifest_canon, &self.identity, &raw_path);
@@ -2520,15 +2471,7 @@ impl BuiltinTokenizer {
         let mut ids_hasher = Packed17BitHasher::new();
         let mut bit_hasher = LsbBitStreamHasher::new(text_len);
         let mut counts_hasher = Sha256::new();
-        let mut sequence_hasher = Sha256::new();
-        let mut shard_stats: Vec<ShardSequenceStats> = Vec::with_capacity(shard_ranges.len());
-        let mut shard_idx = 0usize;
-        let mut shard_builder = if shard_ranges.is_empty() {
-            None
-        } else {
-            Some(ShardSequenceBuilder::new(0))
-        };
-        let mut docs_in_shard: u64 = 0;
+        let mut sequence_builder = GlobalSequenceBuilder::new();
 
         let mut total_tokens: u64 = 0;
         let mut content_bytes_total: u64 = 0;
@@ -2755,34 +2698,9 @@ impl BuiltinTokenizer {
             total_tokens += tokenized.ids.len() as u64;
             content_bytes_total += len;
 
-            // Shard bookkeeping: doc ranges tile the doc table; every doc
-            // contributes SEP (including empty docs), one TERM per shard.
-            while shard_idx < shard_ranges.len()
-                && doc_id >= shard_ranges[shard_idx].doc_start + shard_ranges[shard_idx].doc_count
-            {
-                if docs_in_shard != shard_ranges[shard_idx].doc_count {
-                    return Err(refuse(
-                        REFUSAL_TOKENIZER_MISMATCH,
-                        format!(
-                            "shard {shard_idx} saw {docs_in_shard} docs, expected {}",
-                            shard_ranges[shard_idx].doc_count
-                        ),
-                    ));
-                }
-                let builder = shard_builder.take().expect("shard builder");
-                let stats = builder.finish();
-                sequence_hasher.update(stats.sequence_sha256.as_bytes());
-                shard_stats.push(stats);
-                shard_idx += 1;
-                docs_in_shard = 0;
-                if shard_idx < shard_ranges.len() {
-                    shard_builder = Some(ShardSequenceBuilder::new(shard_idx as u64));
-                }
-            }
-            if let Some(b) = shard_builder.as_mut() {
-                b.push_document(&tokenized.ids)?;
-                docs_in_shard += 1;
-            }
+            // Global sequence bookkeeping: every document contributes one SEP
+            // (including empty documents); one global TERM is appended once.
+            sequence_builder.push_document(&tokenized.ids)?;
 
             let output = DocTokenOutput {
                 doc_id,
@@ -2795,22 +2713,7 @@ impl BuiltinTokenizer {
             };
             on_doc(&output)?;
         }
-        if shard_idx < shard_ranges.len() {
-            if let Some(b) = shard_builder.take() {
-                if docs_in_shard != shard_ranges[shard_idx].doc_count {
-                    return Err(refuse(
-                        REFUSAL_TOKENIZER_MISMATCH,
-                        format!(
-                            "final shard {shard_idx} saw {docs_in_shard} docs, expected {}",
-                            shard_ranges[shard_idx].doc_count
-                        ),
-                    ));
-                }
-                let stats = b.finish();
-                sequence_hasher.update(stats.sequence_sha256.as_bytes());
-                shard_stats.push(stats);
-            }
-        }
+        let sequence = sequence_builder.finish();
 
         // ---- final hashes vs accepted manifest --------------------------
         let recomputed_ids_sha = ids_hasher.finish();
@@ -2849,23 +2752,22 @@ impl BuiltinTokenizer {
             ));
         }
 
-        let n_symbols_total: u64 = shard_stats.iter().map(|s| s.n_symbols).sum();
-        let separator_count: u64 = shard_stats.iter().map(|s| s.separator_count).sum();
-        let terminator_count: u64 = shard_stats.iter().map(|s| s.terminator_count).sum();
-        let want_symbols = total_tokens + n_docs + shard_stats.len() as u64;
+        let n_symbols_total = sequence.n_symbols;
+        let separator_count = sequence.separator_count;
+        let global_terminator_count = sequence.global_terminator_count;
+        let want_symbols = total_tokens + n_docs + 1;
         if n_symbols_total != want_symbols
             || separator_count != n_docs
-            || terminator_count != shard_ranges.len() as u64
+            || global_terminator_count != 1
         {
             return Err(refuse(
                 REFUSAL_TOKENIZER_MISMATCH,
                 format!(
-                    "SEP/TERM accounting mismatch: n_symbols={n_symbols_total} (want {want_symbols}), separators={separator_count} (want {n_docs}), terminators={terminator_count} (want {})",
-                    shard_ranges.len()
+                    "SEP/TERM accounting mismatch: n_symbols={n_symbols_total} (want {want_symbols}), separators={separator_count} (want {n_docs}), global_terminators={global_terminator_count} (want 1)"
                 ),
             ));
         }
-        let sequence_sha256 = hex(&sequence_hasher.finalize());
+        let sequence_sha256 = sequence.sequence_sha256.clone();
 
         // ---- post hashes: every bound input unchanged -------------------
         let mut input_hashes: Vec<InputHashCheck> = Vec::with_capacity(bound.len());
@@ -2924,10 +2826,10 @@ impl BuiltinTokenizer {
             boundary_rank_checks,
             byte_roundtrip_docs: n_docs,
             no_cross_document_token: true,
-            shards: shard_stats,
+            sequence,
             n_symbols_total,
             separator_count,
-            terminator_count,
+            global_terminator_count,
             sequence_sha256,
             input_hashes,
             wall_sec,
@@ -2996,6 +2898,9 @@ mod tests {
         serde_json::from_slice(&raw).expect("fixture JSON")
     }
 
+    /// Historical W78B fixture JSON key (read-only test comparison).
+    const HISTORICAL_FIXTURE_TERM_KEY: &str = "terminator_count";
+
     fn run_edge_fixture_suite(fixture: &Value) -> Result<Value> {
         let (tok_path, cfg_path) = accepted_paths()
             .ok_or_else(|| anyhow!("accepted tokenizer/config assets unavailable for fixture suite"))?;
@@ -3015,7 +2920,7 @@ mod tests {
             if docs.len() != expected_docs.len() {
                 return Err(anyhow!("case {name}: docs/expected_docs length mismatch"));
             }
-            let mut builder = ShardSequenceBuilder::new(0);
+            let mut builder = GlobalSequenceBuilder::new();
             let mut first = 0u64;
             for (di, (doc_v, exp_v)) in docs.iter().zip(expected_docs.iter()).enumerate() {
                 let hex_s = doc_v["hex"].as_str().ok_or_else(|| anyhow!("doc hex"))?;
@@ -3051,7 +2956,7 @@ mod tests {
             }
             let stats = builder.finish();
             if case["separator_count"].as_u64() != Some(stats.separator_count)
-                || case["terminator_count"].as_u64() != Some(stats.terminator_count)
+                || case[HISTORICAL_FIXTURE_TERM_KEY].as_u64() != Some(stats.global_terminator_count)
                 || case["n_symbols"].as_u64() != Some(stats.n_symbols)
                 || case["sequence_sha256"].as_str() != Some(stats.sequence_sha256.as_str())
             {
@@ -3065,7 +2970,7 @@ mod tests {
                 "doc_count": stats.doc_count,
                 "token_count": stats.token_count,
                 "separator_count": stats.separator_count,
-                "terminator_count": stats.terminator_count,
+                "global_terminator_count": stats.global_terminator_count,
                 "n_symbols": stats.n_symbols,
                 "sequence_sha256": stats.sequence_sha256,
                 "exact_ids_and_spans": true,
@@ -3307,16 +3212,16 @@ mod tests {
             let err = validate_content_token_ids(&[1, bad]).unwrap_err().to_string();
             assert!(err.starts_with(REFUSAL_INVALID_TOKEN_ID), "got {err}");
         }
-        let mut b = ShardSequenceBuilder::new(0);
+        let mut b = GlobalSequenceBuilder::new();
         b.push_document(&[]).unwrap();
         b.push_document(&[1, 2]).unwrap();
         let s = b.finish();
         assert_eq!(s.doc_count, 2);
         assert_eq!(s.token_count, 2);
         assert_eq!(s.separator_count, 2);
-        assert_eq!(s.terminator_count, 1);
+        assert_eq!(s.global_terminator_count, 1);
         assert_eq!(s.n_symbols, 5);
-        let mut b = ShardSequenceBuilder::new(0);
+        let mut b = GlobalSequenceBuilder::new();
         let err = b.push_document(&[SEP_ID]).unwrap_err().to_string();
         assert!(err.starts_with(REFUSAL_INVALID_TOKEN_ID));
     }
@@ -3367,9 +3272,8 @@ mod tests {
         .expect("Tier1::open");
         let builtin = BuiltinTokenizer::open(&tok_path, &cfg_path).expect("open builtin");
         let n_docs = tier1.n_docs();
-        let shards = [ShardDocRange { doc_start: 0, doc_count: n_docs }];
         let evidence = builtin
-            .validate_against_tier1(&manifest, Some(Path::new(raw)), &tier1, &shards, |_| Ok(()))
+            .validate_against_tier1(&manifest, Some(Path::new(raw)), &tier1, |_| Ok(()))
             .expect("mode (a) validation");
         assert_eq!(evidence.doc_count, 2209);
         assert_eq!(evidence.token_count, 833594);
@@ -3390,9 +3294,10 @@ mod tests {
             "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff"
         );
         assert_eq!(evidence.content_hashes_verified, 2209);
-        assert_eq!(evidence.shards.len(), 1);
+        assert_eq!(evidence.sequence.doc_count, 2209);
+        assert_eq!(evidence.sequence.global_terminator_count, 1);
         assert_eq!(evidence.separator_count, 2209);
-        assert_eq!(evidence.terminator_count, 1);
+        assert_eq!(evidence.global_terminator_count, 1);
         assert_eq!(evidence.n_symbols_total, 833594 + 2209 + 1);
         assert!(evidence.no_cross_document_token);
         assert!(evidence.input_hashes.iter().all(|h| h.unchanged));
@@ -3454,9 +3359,8 @@ mod tests {
         )
         .expect("Tier1::open");
         let n_docs = tier1.n_docs();
-        let shards = [ShardDocRange { doc_start: 0, doc_count: n_docs }];
         let a3_evidence = builtin
-            .validate_against_tier1(&manifest, Some(Path::new(raw)), &tier1, &shards, |_| Ok(()))
+            .validate_against_tier1(&manifest, Some(Path::new(raw)), &tier1, |_| Ok(()))
             .expect("A3 mode (a) validation");
         let (u1, s1, max_rss_kb) = rusage_self();
         let report = json!({

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w104-final-work/build_tier1/a3.xstk2 --patterns /tmp/w104-final-work/one.pat --op query
+rc=1 wall_s=0.029245
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index
