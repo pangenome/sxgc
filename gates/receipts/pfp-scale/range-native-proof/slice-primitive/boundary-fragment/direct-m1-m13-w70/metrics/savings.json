@@ -1,0 +1,30 @@
+{
+  "m1_direct_prototype_disk_bytes_saved": 0,
+  "m1_full_direct_remaining_fragment_bytes_100g": 30856909557,
+  "m1_full_direct_remaining_fragment_bytes_pile": 403580605787,
+  "m1_measured_direct_blocks": {
+    "100m": 37726,
+    "100m_g128": 37614,
+    "1g": 359269
+  },
+  "m1_measured_seam_blocks": {
+    "100m": 16,
+    "100m_g128": 128,
+    "1g": 142
+  },
+  "measured_100m_fragment_bytes_base": 82581205,
+  "measured_100m_fragment_bytes_final": 72662629,
+  "measured_100m_g128_fragment_bytes_final": 73616084,
+  "measured_100m_m13_bytes_saved": 9918576,
+  "measured_100m_m13_dir_bytes_added": 98304,
+  "measured_100m_m13_entry_bytes_saved": 10016880,
+  "measured_1g_fragment_bytes_base": 762604393,
+  "measured_1g_fragment_bytes_final": 674196033,
+  "measured_1g_m13_bytes_saved": 88408360,
+  "measured_1g_m13_dir_bytes_added": 872448,
+  "measured_1g_m13_entry_bytes_saved": 89280808,
+  "projected_100g_m13_bytes_saved": 6887822504,
+  "projected_100g_m13_entries": 862898581,
+  "projected_pile_m13_bytes_saved": 90086598136,
+  "projected_pile_m13_entries": 11285936831
+}

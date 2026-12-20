@@ -39,7 +39,7 @@ def parse_fragment(path):
     b = path.read_bytes()
     assert b[:8] == b"XSBFRG01", path
     v = struct.unpack_from("<32Q", b, 8)
-    assert v[0] == 2, (path, v[0])
+    assert v[0] == 3, (path, v[0])
     hb = v[29]
     assert hb == 8 + 32 * 8 + 256 * 8, (path, hb)
     off = hb

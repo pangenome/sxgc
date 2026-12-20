@@ -1,0 +1,7 @@
+100m-base_vs_100m-final	artifacts=116	identical=116	diff=0
+1g-base_vs_1g-final	artifacts=998	identical=998	diff=0
+100m-base_vs_100m-g128-final	common=116	identical=4	diff=896
+m1_100m	bytes=35967704	count=38647521	sha256=2e97605dd6a00b151091e45f39f092b28c26b59fb72c57373ade12d15ba4eecc	base_equal=True
+m1_1g	bytes=343149688	count=368036627	sha256=19c449769d5c40c0f33e2a85c9e1fee40634064963f390739cfea1629d69c2c8	base_equal=True
+m13_100m	bytes=30095856	count=1252110	sha256=7e6c1bf1b8aa3bda6406f3be7df8b89a55c66843a4b0304699dea3a76b65e56c	base_equal=True
+m13_1g	bytes=268197544	count=11160101	sha256=d2142138fd803bc0aeefc31fdd240eceb6b2dcdfcc08a29070921efa0c49a9b5	base_equal=True
