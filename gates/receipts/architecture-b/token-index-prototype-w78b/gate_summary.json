@@ -1,0 +1,85 @@
+{
+  "a3": {
+    "boundary_bitvector_sha256": "a3bf3813d6b2e1e5839600a90bd21c5ef8e50c3410796a4f718019df5a767dfb",
+    "cpu_sys_sec": 0.026981000000000033,
+    "cpu_user_sec": 1.7744929999999997,
+    "doc_count": 2209,
+    "max_rss_kb": 224544,
+    "sequence_sha256": "d593ce0e90bdb53a3a0a6b0fcb26704ef3f9ccb401bc59267bcd3be64590730e",
+    "token_count": 833594,
+    "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+    "token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+    "wall_sec": 1.801641092
+  },
+  "commands": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--manifest-path",
+        "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/Cargo.toml",
+        "token_tokenizer::tests::",
+        "--",
+        "--test-threads=1"
+      ],
+      "elapsed_sec": 354.177533,
+      "returncode": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--manifest-path",
+        "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/Cargo.toml",
+        "w78b_evidence_report",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "elapsed_sec": 6.557013,
+      "returncode": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "--manifest-path",
+        "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/Cargo.toml"
+      ],
+      "elapsed_sec": 19.759417,
+      "returncode": 0
+    }
+  ],
+  "edge_fixtures": {
+    "content_cases": 6,
+    "docs": 44,
+    "fixture_sha256": "71d3a8febdbbff1f238ee5ea8ba2d67d2663f598aab47faa6a771ad9704d896f",
+    "refusal_cases": 32,
+    "tokens": 9700
+  },
+  "frozen_input_hashes": {
+    "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/tests/fixtures/w78b_tokenizer_edge_fixtures_v1.json": "71d3a8febdbbff1f238ee5ea8ba2d67d2663f598aab47faa6a771ad9704d896f",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin": "a3bf3813d6b2e1e5839600a90bd21c5ef8e50c3410796a4f718019df5a767dfb",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": "81c715137f24f42fce95029b87bdcea5b6d3d8cfb867c54ed188cc5215f3f0f1",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  "frozen_inputs_pre_post_unchanged": true,
+  "generated_utc": "2026-12-20T05:03:21.502652+00:00",
+  "implementation_crate": "tokenizers 0.22.2 (onig)",
+  "implementation_sha256": "959db0bc72308d5aaeb79efcc90972de7177d1f2803087dd1995bf6ddb74e638",
+  "release_xsa_sha256": "4d6f920ffddbba6ff46e2e742e687755e829c6ef68d4211f320decfb4ee7aa5c",
+  "result": "PASS",
+  "schema": "w78b-builtin-tokenizer-gate-summary-v1",
+  "scope": "A3 mode (a) component + frozen edge/refusal fixtures; no A10/10GB/100GB; no Tier1/Tier2/container mutation; no sidecar v2"
+}

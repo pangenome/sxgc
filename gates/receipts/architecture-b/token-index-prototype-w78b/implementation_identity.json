@@ -1,0 +1,71 @@
+{
+  "compiled_artifacts": {
+    "release_xsa_bytes": 76771656,
+    "release_xsa_path": "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/target/release/xsa",
+    "release_xsa_sha256": "4d6f920ffddbba6ff46e2e742e687755e829c6ef68d4211f320decfb4ee7aa5c",
+    "test_binary_bytes": 9725808,
+    "test_binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/target/release/deps/xsa-6a565d5b16d3966f",
+    "test_binary_sha256": "a9fc08fd5400552b2ecad986fdd7d839baf05874d93fe5fa774fd90aba79ff19"
+  },
+  "generated_utc": "2026-12-20T05:03:21.501138+00:00",
+  "git_state": {
+    "commit": "022798a9aa686110768d2bfebefb57cb9d484f4a",
+    "dirty": false,
+    "status_short": ""
+  },
+  "implementation": {
+    "compiled_artifact_bytes": 9725808,
+    "compiled_artifact_path": "/home/erikg/worktrees/sxgc/pi-worktree-f555e4c4-46c7-407b-985b-0f39f78baac0-s0-0/xsa/target/release/deps/xsa-6a565d5b16d3966f",
+    "compiled_artifact_sha256": "a9fc08fd5400552b2ecad986fdd7d839baf05874d93fe5fa774fd90aba79ff19",
+    "config_bytes": 332,
+    "config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+    "implementation": "tokenizers",
+    "implementation_features": "onig",
+    "implementation_kind": "pinned_official_crate",
+    "implementation_sha256": "959db0bc72308d5aaeb79efcc90972de7177d1f2803087dd1995bf6ddb74e638",
+    "implementation_version": "0.22.2",
+    "model_type": "BPE",
+    "schema": "w78b-builtin-tokenizer-identity-v1",
+    "source_file_sha256": "8467ff4763cf33b3c3b3422a3791cbc4b9f3328b1fbd96a0bd4833bc54eec888",
+    "source_git_commit": "022798a9aa686110768d2bfebefb57cb9d484f4a",
+    "special_token_policy": {
+      "add_special_tokens": false,
+      "boundary_id": 100278,
+      "byte_fallback": "exact byte-level decoder; token byte strings tile each document content interval",
+      "content_max_id": 100277,
+      "content_min_id": 0,
+      "eos_id": 100257,
+      "guard_id": 100279,
+      "normalization": "none",
+      "pad_id": 100277,
+      "stored_in_stream": false,
+      "vocab_size": 100278
+    },
+    "tokenizer_bytes": 7137558,
+    "tokenizer_config_path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "tokenizer_json_path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+    "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+    "vocab_size": 100278
+  },
+  "q10_rule": "preferred pinned official tokenizers 0.22.2 crate; exact crate/library version + compiled artifact/implementation hash + tokenizer.json/config/vocab sha recorded",
+  "schema": "w78b-builtin-tokenizer-implementation-identity-v1",
+  "source": {
+    "git_commit_at_run": "022798a9aa686110768d2bfebefb57cb9d484f4a",
+    "implementation_source": "xsa/src/token_tokenizer.rs",
+    "implementation_source_sha256": "8467ff4763cf33b3c3b3422a3791cbc4b9f3328b1fbd96a0bd4833bc54eec888"
+  },
+  "tokenizers_crate": {
+    "checksum_cargo_lock": "b238e22d44a15349529690fb07bd645cf58149a1b1e44d6cb5bd1641ff1a6223",
+    "feature_spec": "tokenizers = { version = \"=0.22.2\", default-features = false, features = [\"onig\"] }",
+    "features": "onig",
+    "name": "tokenizers",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.22.2"
+  },
+  "toolchain": {
+    "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)"
+  },
+  "workstream": "Lane W78B: mode (a) exact built-in local tokenizer component (A3-first prototype)"
+}
