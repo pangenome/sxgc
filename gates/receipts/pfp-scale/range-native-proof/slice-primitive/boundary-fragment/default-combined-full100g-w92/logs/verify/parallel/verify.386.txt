@@ -1,0 +1,1 @@
+range=386 CHI_CHUNKS_VERIFY raw=/mnt/nvme1n1/erikg/m5/100g-w64-L64/work/range-fragment/full/range.386/chi chunk=/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/range-fragment-work/range-fragment/full/range.386/chi corpus_n=100000000001 raw_count=26577392 unique_count=26577392 raw_bytes=212619136 chunk_bytes=45995851 exact=1
