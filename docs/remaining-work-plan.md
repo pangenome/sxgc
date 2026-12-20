@@ -642,3 +642,10 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   credit_peak-21.4%; RSS23.86->35.13GB(+11.27GB; 100GB projection+110-120GB);
   128CPU reduced arm oversubscription/regression noted; 100GB Route projection
   ~1700-1950s vs2124s; no100GB.
+
+- **W80 complete (`84b21a08`, merged HEAD)** — parallel View compact-typemeta
+  census (O(team) chunk sums/prefix/head bitmap exact refusals) + parse root
+  scatter capped8 lanes (`root_workers=`). Exact100MB/1GB pins &10GB plans d126/
+  a25, compact column hashes equal; View census10GB5.137->0.681s(0.133x; plans
+  d1260.639/a25 0.267s), parse root10GB14.70->4.15s(0.282x;1GB1.033->0.463s);
+  prefault rejected; 100GB projection~3-8s census/~50-75s parse root. No100GB.
