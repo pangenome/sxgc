@@ -1,0 +1,12 @@
+scale	arm	wall_s	user_s	sys_s	maxrss_kib	sha256_ok	notes
+100m	W60_serial_base	0.91	0.67	0.20	263224	1	workers=1 groups=20 source_ranges=20 target_ranges=1
+100m	W64_pre_fix	0.73	2.80	0.33	286816	1	workers=16 groups=13
+100m	W75_final	0.41	2.47	0.65	268920	1	workers=16 groups=13 direct=1 payload_spool=0
+1g	W60_serial_base	11.59	9.19	2.07	2514204	1	workers=1 groups=6 source_ranges=6 target_ranges=1
+1g	W64_pre_fix	6.61	36.51	2.80	2503740	1	workers=32 groups=6
+1g	W75_final	3.70	35.98	4.73	2983744	1	workers=32 groups=6 direct=1 payload_spool=0
+10g	W60_serial_base	130.33	102.94	22.31	24979752	1	workers=1 groups=6 source_ranges=6 target_ranges=1
+10g	W64_pre_fix	66.53	374.48	25.30	24961800	1	workers=32 groups=6
+10g	W75_final	39.51	344.00	76.74	29306868	1	workers=32 groups=6 direct=1 payload_spool=0 load=16.50->15.62
+10g_phases	W64_pre_fix	67.46	-	-	-	1	offsets=6.32 starts_scan=11.43 phase_a=9.11 phase_b=7.80 phase_c=29.14 sync=3.66
+10g_phases	W75_final	34.88	-	-	-	1	offsets=0.00 starts_scan=10.87 phase_a=8.91 phase_b=10.55 phase_c=0.77 sync=3.77

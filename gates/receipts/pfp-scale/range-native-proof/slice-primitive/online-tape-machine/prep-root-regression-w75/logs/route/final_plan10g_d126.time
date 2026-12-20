@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-31 env -i PATH=/usr/bin:/bin HOME=/home/erikg /tmp/w75-target-default/release/xsa build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/packed-10g-l2-b1-t4-r1-GWrxev/in/corpus --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/w60-10g-plan-1797706433/cols --range-native-work /mnt/nvme1n1/erikg/w75/final_plan10g_d126/work --range-native-fragments --range-native-groups 64 --range-native-workers 32 --range-native-expand-lanes 32 --range-native-target 50000000 --range-native-grant 4294967296 --range-native-cap 4294967296 --range-native-plan"
+	User time (seconds): 2517.87
+	System time (seconds): 125.24
+	Percent of CPU this job got: 2157%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:02.49
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25059820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1414334
+	Minor (reclaiming a frame) page faults: 4412244
+	Voluntary context switches: 307615
+	Involuntary context switches: 6635
+	Swaps: 0
+	File system inputs: 19531264
+	File system outputs: 45921552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

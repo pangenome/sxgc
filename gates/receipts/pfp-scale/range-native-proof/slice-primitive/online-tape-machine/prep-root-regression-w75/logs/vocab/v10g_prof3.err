@@ -1,0 +1,3 @@
+XSA_SHAPE site=vocab choice=buckets footprint=14991108251 grant=68000000000 reason=forced_buckets margin=4250000000 sequential_footprint=20383980808 request_bytes=5627345352 tagged_payload_min=14756635456
+PFP_VOCAB_BUCKETS k=234472723 bytes=12880853680 source_ranges=6 target_ranges=1 source_pages=2429626 source_bytes=9951745024 fragments=234472723 request_spool=5627345352 payload_spool=0 block=1048576 workers=32 groups=6 phase_a=8.906296 phase_b=10.550272 phase_c=0.772103 sync=3.773939 total=24.002610
+PFP_VOCAB_FORCED_PHASES offsets=0.000000 starts_scan=10.873516 bucket=24.002724 total=34.876240

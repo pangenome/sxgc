@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-63 env -i PATH=/usr/bin:/bin HOME=/home/erikg /tmp/w75-target-default/release/xsa build /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme1n1/erikg/w75/full100m_w75/scratch -o /mnt/nvme1n1/erikg/w75/full100m_w75/index"
+	User time (seconds): 187.07
+	System time (seconds): 9.07
+	Percent of CPU this job got: 1086%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3201280
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 23615
+	Minor (reclaiming a frame) page faults: 1166717
+	Voluntary context switches: 159204
+	Involuntary context switches: 569
+	Swaps: 0
+	File system inputs: 220112
+	File system outputs: 1845072
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

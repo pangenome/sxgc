@@ -263,14 +263,17 @@ class View {
  U scratch_peak_bytes()const{return scratch_peak;}
  bool dictionary_available()const{return vocab.k>0;}
  U dictionary_types()const{return vocab.k;}
+ U dictionary_frequency(U id)const{
+  need(id<vocab.k,"dictionary type outside view");
+  unsigned fw=vocab.fw,sw=vocab.sw;U k=vocab.k;
+  need(fw&&sw&&vocab.meta.size==xsacol::type_size(k,fw,sw),"unmapped dictionary typemeta");
+  return xsacol::load(vocab.meta.bytes()+xsacol::HEADER+id*U(fw),fw);
+ }
  void dictionary_word(U id,U& p,U& len,U& owned,U& freq)const{
   need(id<vocab.k,"dictionary type outside view");
   p=vocab.offsets[id];len=vocab.offsets[id+1]-p;
   owned=len-(id==vocab.terminal?0:W);
-  unsigned fw=vocab.fw,sw=vocab.sw;U k=vocab.k;
-  need(fw&&sw&&vocab.meta.size==xsacol::type_size(k,fw,sw),"unmapped dictionary typemeta");
-  freq=xsacol::load(vocab.meta.bytes()+xsacol::HEADER+id*U(fw),fw);
-  (void)sw;
+  freq=dictionary_frequency(id);
  }
  U slot(U rank)const{need(rank && rank<=m,"rank outside view");return rank-1;}
  U position(U r)const{return pos.get(slot(r));}U successor(U r)const{return psi.get(slot(r));}U previous_lcp(U r)const{return aligned.get(slot(r));}
