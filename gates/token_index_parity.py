@@ -558,6 +558,7 @@ def main() -> int:
     logs_dir = receipt_dir / "logs"
     logs_dir.mkdir(exist_ok=True)
     t_gate = time.time()
+    gate_loadavg_start = Path("/proc/loadavg").read_text().strip().split()[:3]
 
     frozen = verify_frozen_hashes()
     xsa_sha = sha256_file(xsa)
@@ -859,11 +860,13 @@ def main() -> int:
             "w67_xsa_byte_view_a3_wall_s": 0.72,
             "w67_xsa_byte_view_a3_startup_ms": 138.0,
             "w67_xsa_byte_view_a3_peak_mb": 57.8,
-            "note": "timings recorded honestly under observed host loadavg "
-                    f"{stats_q.get('loadavg', open_q.get('loadavg', 'n/a'))}; "
+            "note": "timings recorded honestly under observed host loadavg; "
                     "no serving threshold claim",
         },
-        "loadavg": stats_q.get("loadavg", open_q.get("loadavg", "n/a")),
+        "loadavg": Path("/proc/loadavg").read_text().strip().split()[:3],
+        "host_loadavg_note": "1/5/15-minute load averages observed when the query "
+                             "metrics were assembled; timings are honest under "
+                             "host contention, no serving threshold claim",
     }
 
     # ----------------------------------------- other operations + mode a query
@@ -1462,6 +1465,8 @@ def main() -> int:
         "schema": "sxgc-arch-b-token-index-prototype-w78a-summary-v1",
         "created_unix": int(time.time()),
         "gate_wall_sec": time.time() - t_gate,
+        "host_loadavg_start": gate_loadavg_start,
+        "host_loadavg_end": Path("/proc/loadavg").read_text().strip().split()[:3],
         "all_pass": True,
         "a3_patterns_match": parity["all_match"],
         "a3_patterns": len(comparisons),
