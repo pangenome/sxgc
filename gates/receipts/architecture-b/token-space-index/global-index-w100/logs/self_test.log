@@ -1,0 +1,4 @@
+$ /tmp/w100-token-space-global-final/bin/token_space_global_lab self-test
+rc=0 wall_s=0.137282
+--- stdout ---
+SELF_TEST PASS

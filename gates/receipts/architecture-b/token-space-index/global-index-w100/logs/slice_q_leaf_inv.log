@@ -1,0 +1,4 @@
+$ /tmp/w100-token-space-global-final/bin/token_space_global_lab direct-inv-ids /tmp/w100-token-space-global-final/runs/slice/pfp_q/l4/parse.u64 /tmp/w100-token-space-global-final/runs/slice/pfp_q/l4/inverse
+rc=0 wall_s=0.001452
+--- stdout ---
+DIRECT_INV_IDS m=27 k=27

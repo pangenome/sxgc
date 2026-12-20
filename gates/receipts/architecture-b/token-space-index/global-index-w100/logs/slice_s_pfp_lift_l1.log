@@ -1,0 +1,32 @@
+$ /usr/bin/time -v /tmp/w100-token-space-global-final/bin/pfp_lift /tmp/w100-token-space-global-final/runs/slice/pfp_s/l1/parse.u64 /tmp/w100-token-space-global-final/runs/slice/pfp_s/l2 /tmp/w100-token-space-global-final/runs/slice/pfp_s/l1/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.086483
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=6460720 grant=2147483648 reason=footprint_fits_grant margin=1488601088 sequential_footprint=5622520 inverse_bytes=3230424 sink_arrays=2392096
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=50375,48811,48677,49942,50178,50135,50026,50287 slots=807055 ranges=8 wave_units=398431 nonempty_lanes=8 lane_wall_max=0.005 lane_wall_mean=0.005 sort_wall=0.021 expand_wall=0.002 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=50318,50315,48456,50300,50193,50253,50380,50334 slots=807055 ranges=8 wave_units=400549 nonempty_lanes=8 lane_wall_max=0.005 lane_wall_mean=0.005 sort_wall=0.005 expand_wall=0.001 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=3 requested=8 lanes=8 units=1009,1009,1010,1009,1009,1010,1009,1010 slots=807055 ranges=1 wave_units=8075 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=1 expand_team=1
+PFP_LIFT_TIME view=0.002 count=0.008 plan=0.000 route=0.029 sort=0.026 expand=0.003 finish=0.007 total=0.075 waves=3 team_sum=24 expand_team_sum=17 expand_lanes_max=8 ranges=17 slots=807055 extent=807055 workers=8
+PFP_LIFT lower=807590 upper=26157 words=26104 ranges=17 slots=807055 counted=807055 routed=807055 ordered=807055 shared_groups=443 ranks=807590 posting_bytes=12912880 array_bound=64015288 lower_resident_bytes=3230424 slab_pages=1578 slab_pages_needed=1578 slab_complete=1 slab_evictions=0 slab_reloads=0
+	Command being timed: "/tmp/w100-token-space-global-final/bin/pfp_lift /tmp/w100-token-space-global-final/runs/slice/pfp_s/l1/parse.u64 /tmp/w100-token-space-global-final/runs/slice/pfp_s/l2 /tmp/w100-token-space-global-final/runs/slice/pfp_s/l1/inverse 8 2147483648 2147483648"
+	User time (seconds): 0.21
+	System time (seconds): 0.05
+	Percent of CPU this job got: 322%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 7840
+	Voluntary context switches: 26
+	Involuntary context switches: 33
+	Swaps: 0
+	File system inputs: 6312
+	File system outputs: 31544
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

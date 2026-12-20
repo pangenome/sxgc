@@ -1,0 +1,5 @@
+$ /tmp/w100-token-space-global-final/bin/pfp_parse ids /tmp/w100-token-space-global-final/runs/a3/pfp_s/l1/parse.u64 /tmp/w100-token-space-global-final/runs/a3/pfp_s/l2 8 1073741824 4294967296
+rc=0 wall_s=0.003919
+--- stderr ---
+PFP_GATHER pages_touched=24 page_faults_maj=4 text_accesses=24 corpus_sweeps=3 tied_keys=5 tied_occurrences=41 tail_bytes=11776 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=41 gathered_bytes=98304 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=57344 corpus_bytes=213016 amplification=0.000
+PFP_ID_PARSE symbols=26627 count_passes=1 trigger_scans=1 occurrences=904 words=888 owned_offsets=26611 naming=msd_radix record_bytes=36160 target_records=24 max_residual=17 external_merge_passes=0 scan_s=0.000376 root_s=0.000299 radix_s=0.000031 gather_s=0.000076 name_s=0.000371 scratch_peak=50728 scratch_final=10952 scratch_over=0 workers=8 root_workers=8

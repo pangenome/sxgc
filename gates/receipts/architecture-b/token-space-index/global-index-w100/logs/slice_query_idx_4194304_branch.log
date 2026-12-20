@@ -1,0 +1,4 @@
+$ /tmp/w100-token-space-global-final/bin/token_space_global_lab query-index /tmp/w100-token-space-global-final/runs/slice/idx_4194304 /tmp/w100-token-space-global-final/inputs/slice/patterns.ids branch 4 100000 /tmp/w100-token-space-global-final/runs/slice/queries/idx_4194304_branch.jsonl
+rc=0 wall_s=0.094999
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY patterns=19 op=branch global_search=true range_aggregation=false range_dir_consulted=false

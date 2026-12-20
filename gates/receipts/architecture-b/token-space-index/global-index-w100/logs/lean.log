@@ -1,0 +1,6 @@
+$ cd lean && lake env lean TokenSpaceGlobal.lean
+'TokenSpaceGlobal.take_add_split' depends on axioms: [propext]
+'TokenSpaceGlobal.rank_carry_stitch' depends on axioms: [propext]
+'TokenSpaceGlobal.count_flatten' depends on axioms: [propext]
+'TokenSpaceGlobal.one_global_term_count' depends on axioms: [propext]
+rc=0
