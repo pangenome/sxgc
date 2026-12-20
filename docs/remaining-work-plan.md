@@ -720,3 +720,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   global View/postings; prototype/design exact per-band occurrence routing,
   band-local postings and compact rank/LCP reconstruction vs oracle at
   100MB/1GB; no production flags/no100GB.
+
+- **W86 complete (`34acfcfa`, merged HEAD)** — band-local core prototype:
+  inline occurrence stream routes exact per-active-band closure in2 shared
+  passes (vs12 per-band independently;6x less stream), bounded64MiB raw PLCP
+  page cache, band-local View/Route/Emit/writer/chi/carry/tail exact on
+  376B fixture+100MB: all12band closure counts exact vsW59, band0/continued
+  band1 row SHAs exact, writer group/carry/chi/tail byte-identical, canonical
+  chi chunks equal; local postings0.975x target, local View50.29B/row
+  (128.7GB RAM for64x40M), no global View/postings/persisted shared store.
+  Prototype still holds per-band closure vector RAM (1.43GB/12bands+need_rank);
+  production must fuse pass2 direct into local postings ring/chunked masks.
+  Ledger85checks/Lean BandLocalCore axiom-free main lemmas; no100GB.
