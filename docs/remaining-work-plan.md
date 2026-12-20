@@ -660,3 +660,16 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   wide256 avgcores+29.3%, stream wall-4.0%; RSS+0.2-0.8%; pipe bound<=92.3MB
   at256. 100GB projection Wires+Run3.4-4.6k(0.59-0.79x W69), full11.2-12.3k
   (1.69-1.86x budget); no100GB.
+
+- **W76 complete (`945a15a8`, merged HEAD)** — fresh ordinary-default full100GB
+  exact gate on W70-W75 stack: rc0 pin312958d1/69,146,841,904B cmp0, plan/ranges/
+  trailer/all512 chi identical W57; contexts512 zero/journal v4/chi-only/
+  tail-v2/no spool. Wall3:32:28(12,748s)=0.943xW69(-769s)/0.808xW57=1.930x
+  one-day; CPU961,112s/75.39avgcores,RSS461.7GiB. Prep2,070s(0.559xW69):
+  parse553,lift683,vocab631(0.432xW69),finalize203; W71 lift541(0.401xW69)
+  expand83(0.092x); Route2,525(root census5.37); Wires+Run6,767; fold295;
+  assembly812(0.582xW69); post-tail1,272. W70 fragment55.74GB(-6.9GB); W72
+  compact carries only4.27MB; W73 list transport argv0; W74 chi count60.6/
+  encode115.3; work disk101.0GB(-9.14GB). Route/Wires regressions vsW69
+  confounded by load peak507.86. One-day still1.93x. W79-81 merged after W76;
+  next W82 combined gate.
