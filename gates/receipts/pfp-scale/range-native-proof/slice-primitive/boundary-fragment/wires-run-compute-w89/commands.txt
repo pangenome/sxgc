@@ -1,0 +1,52 @@
+W89 commands (all arms taskset -c 0-255 nice -n 10; load recorded before/after)
+
+Build final (base f02623c3 + W89 source):
+  env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
+    CARGO_TARGET_DIR=/tmp/w89-target-final \
+    cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+  /tmp/w89-target-final/release/xsa version --json
+
+Official arms (base binary /tmp/w89/xsa-base from clean f02623c3, final /tmp/w89/xsa-final):
+  xsa build --pfp RAW --docs-map MAP --range-native-internal COLS \
+    --range-native-work WORK --range-native-fragments \
+    --range-native-groups G --range-native-workers W --range-native-expand-lanes L \
+    --range-native-target T --range-native-grant GR --range-native-cap CP \
+    --range-native-fold-credit FC --expected-sha PIN --expected-size SIZE
+  100 MB pipeline16: RAW/MAP=real-v10-map100-S4bZm0/inputs/{raw,map}, COLS=/tmp/w70-cols100,
+    G=16 W=16 L=16 T=1000000 GR=CP=FC=268435456 pin=ee8d83b1... size=91598584
+  100 MB ret16:       same geometry, GR=CP=FC=1073741824
+  100 MB ret128:      G=128 W=16 L=16 T=1000000 GR=CP=FC=1073741824
+  1 GB pipeline160:   RAW/MAP=rolling-build-1g-U4MRhu/in/{raw,map}, COLS=prep1g-base4/cols,
+    G=160 W=160 L=160 T=904789 GR=CP=67108864 FC=1073741824 pin=5aa10bac... size=846903896
+  1 GB pipeline256:   G=512 W=256 L=256 T=500000 GR=CP=67108864 FC=1073741824
+  1 GB ret142:        G=142 W=16 L=16 T=1000000 GR=CP=FC=1073741824
+  100 MB verify-wires: same 100 MB pipeline16 command with env ONE_EXPANSION_VERIFY_WIRES=1
+
+Journal/refusals/resume:
+  python3 xsa/tests/range_fragment.py /tmp/w89/xsa-final --raw RAW --map MAP --columns COLS \
+    --work WORK --groups G --workers W --lanes L --target T --grant GR --cap CP \
+    --expected-sha PIN --expected-size SIZE --evidence EV
+  used for 100 MB pipeline16 (G=16 W=16 L=16 T=1000000 GR=CP=268435456)
+  and 1 GB ret142 (G=142 W=16 L=16 T=1000000 GR=CP=1073741824).
+
+W62 gates:
+  python3 xsa/tests/single_order_phase_w62_gate.py --work FINAL_WORK --baseline BASE_WORK \
+    --groups G --pin PIN --size SIZE --raw-total R [--verify-log VERIFY_HELPER_STAGES]
+  raw-total 100000503 (100 MB) / 1000000665 (1 GB); see logs/w62-gates.log.
+
+Other checks:
+  python3 xsa/tests/default_fast_stack_guard.py
+  g++ -std=c++17 -O2 -I xsa/runtime xsa/tests/wires_run_overlap_test.cpp -o /tmp/w89/w49-unit && /tmp/w89/w49-unit
+  /tmp/w89-target-final/release/build/xsa-.../out/stages-n3s_ijqi/bundle/range_fragment selftest /tmp/w89/selftest-final
+
+Session ablation harness (dev/ logs):
+  printf 'wires\nquit\n' | env -i PATH=/usr/bin:/bin HOME=/home/erikg \
+    XSA_RANGE_FRAGMENT_SESSION=1 RANGE_NATIVE_PLAN_TARGET=T \
+    XSA_RANGE_DIRECT_M1_TMP=WORK/direct.tmp taskset -c 0-255 nice -n 10 \
+    HELPER run-native RAW COLS MAP W GR CP L WORK/range-plan.txt WORK/ranges.txt WORK \
+    XSA_FINISH /tmp/w89/xsa-base
+
+Metrics/verification:
+  python3 gates/receipts/.../wires-run-compute-w89/scripts/build_metrics.py
+  python3 gates/receipts/.../wires-run-compute-w89/scripts/verify_w89.py \
+    --workroot /mnt/nvme1n1/erikg/w89

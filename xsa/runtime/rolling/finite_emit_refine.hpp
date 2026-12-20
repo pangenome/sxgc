@@ -122,7 +122,7 @@ struct PlannerT {
   shared_plan=std::move(s);jobs.adopt(shared_plan);scans=shared_plan->scans;exact=shared_plan->exact;
   decodes=shared_plan->decodes;max_stack=shared_plan->max_stack;seconds=shared_plan->seconds;}
 #endif
- Span span(U r,U off)const{auto w=ix.v.word(r);need(off<w.len-(w.next?8:0),"finite offset exceeds owned stride");return {w.p+off,w.len-off,!w.next};}
+ Span span(U r,U off)const{rawview::Word w;if constexpr(requires{ix.v.word_for_span(r);})w=ix.v.word_for_span(r);else w=ix.v.word(r);need(off<w.len-(w.next?8:0),"finite offset exceeds owned stride");return {w.p+off,w.len-off,!w.next};}
  unsigned code(Span s,U h)const{need(h<=s.len,"split depth exceeds key");return h==s.len?0:1u+ix.text[s.p+h];}
  U prefix(Span a,Span b,U limit)const{U h=0,n=std::min({a.len,b.len,limit});if(a.p==b.p)return n;while(n-h>=8){U x,y;std::memcpy(&x,ix.text+a.p+h,8);std::memcpy(&y,ix.text+b.p+h,8);
    if(x!=y)return h+std::countr_zero(x^y)/8;

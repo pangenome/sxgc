@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <atomic>
+#include <bit>
 #include <functional>
 #include <memory>
 namespace finiteemit {
@@ -12,6 +13,54 @@ namespace finiteemit {
 // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
 // bytes is what the row planner already reserves per descriptor slot.
 struct Slot {U k1,k2,code;};   // 24 bytes: 16 representative key bytes + the code
+// W89: exact key metadata carried in the free code bits above the packed value
+// (bits payload..payload+5 when payload <= 50; bits 56..63 stay the cached
+// symbol byte).  rest = min(key.len-known, 16), terminal = key.terminal.  It
+// lets the grid and expansion decide equal-key grouping and consecutive-key
+// LCP without re-resolving the word span when the first 16 bytes settle it.
+static constexpr U KEY_META_MAX_PAYLOAD = 50;
+static inline bool key_meta_available(U payload){return payload<=KEY_META_MAX_PAYLOAD;}
+static inline void set_key_meta(Slot& s,U payload,U rest,bool terminal) {
+ const U bits=(rest&31u)|(terminal?32u:0u);s.code|=bits<<payload;
+}
+static inline U slot_key_rest(const Slot& s,U payload){return (s.code>>payload)&31u;}
+static inline bool slot_key_terminal(const Slot& s,U payload){return ((s.code>>(payload+5))&1u)!=0;}
+static inline U slot_key_diff(const Slot& a,const Slot& b){
+ if(a.k1!=b.k1)return U(std::countl_zero(a.k1^b.k1))/8;
+ if(a.k2!=b.k2)return 8+U(std::countl_zero(a.k2^b.k2))/8;
+ return 16;
+}
+// Full key comparison from the 16 stored bytes and the exact short-length
+// metadata.  Returns -1/0/1, or 2 when both spans extend past known+16 and
+// the caller must compare the live spans.
+static inline int slot_cmp_known(const Slot& a,const Slot& b,U payload){
+ const U ra=slot_key_rest(a,payload),rb=slot_key_rest(b,payload);
+ const U diff=slot_key_diff(a,b),minr=std::min(ra,rb);
+ if(diff<minr)return (a.k1<b.k1||(a.k1==b.k1&&a.k2<b.k2))?-1:1;
+ if(ra<16&&rb<16){
+  if(ra!=rb)return ra<rb?-1:1;
+  const bool ta=slot_key_terminal(a,payload),tb=slot_key_terminal(b,payload);
+  return ta==tb?0:(ta?1:-1);
+ }
+ if(ra==16&&rb==16)return 2;
+ return ra<16?-1:1;
+}
+// Exact seam LCP of sorted consecutive keys a<b when the stored bytes decide
+// it.  False means the live spans (and their assertions) must run.
+static inline bool slot_seam_known(const Slot& a,const Slot& b,U known,U payload,U& h){
+ const U ra=slot_key_rest(a,payload),rb=slot_key_rest(b,payload);
+ const U diff=slot_key_diff(a,b),minr=std::min(ra,rb);
+ if(diff<minr){h=known+diff;return true;}
+ if(ra<16&&rb==16){
+  if(!slot_key_terminal(a,payload))return false;
+  h=known+ra;return true;
+ }
+ if(ra<16&&rb<16&&ra<rb){
+  if(!slot_key_terminal(a,payload))return false;
+  h=known+ra;return true;
+ }
+ return false;
+}
 // Raw uninitialized slot storage: reserving a lane arena must not touch every
 // page of the grant when only a batch prefix is live.  order() writes [0,d)
 // before any reader or sorter sees the arena.
@@ -459,26 +508,54 @@ struct EmitT {
   c.loaded+=job.d;++c.multi;++c.bitmaps;
   if constexpr(MODE!=2)std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
  }
- template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
+ template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count,bool slot_symbols=false,bool slot_meta=false)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
   const U known=std::max<U>(skip(job.band),job.depth);
   if(job.exact){auto key=job.anchor;
    if(plan.local_passes)exact_windows<MODE>(job_index,job,known,prev,marks,out,c);
    else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    else union_group<MODE>(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
-  for(U i=0,j=0;i<d;i=j){auto key=span(a[i]);U h0=0;if constexpr(MODE!=2)h0=seam(prev,key);prev=key;j=i+1;
-   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2 && !suffix_less(key,span(a[j]),known)){if(!(j%16384))stop.check();++j;}
+  finiteemit::Span prev_span=prev;bool prev_span_valid=true;const Slot* prev_slot=nullptr;
+  for(U i=0,j=0;i<d;i=j){
+   finiteemit::Span key{};bool key_valid=false;
+   auto ensure_key=[&]()->finiteemit::Span&{if(!key_valid){key=span(a[i]);key_valid=true;}return key;};
+   U h0=0;
+   if constexpr(MODE!=2){
+    bool seam_done=false;
+    if(slot_meta&&prev_slot)seam_done=slot_seam_known(*prev_slot,a[i],known,payload,h0);
+    if(!seam_done){auto& k=ensure_key();Span pv=prev_span_valid?prev_span:span(*prev_slot);h0=seam(pv,k);}
+   }
+   j=i+1;
+   while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2){
+    const int rel=slot_meta?slot_cmp_known(a[i],a[j],payload):2;
+    if(rel==0){if(!(j%16384))stop.check();++j;continue;}
+    if(rel==-1)break;
+    auto& k=ensure_key();
+    if(!suffix_less(k,span(a[j]),known)){if(!(j%16384))stop.check();++j;}else break;
+   }
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
-   if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
+   if(j==i+1){if constexpr(MODE==0)(void)ensure_key();auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
+    // W89: an offset descriptor's predecessor byte is inside the word type, so
+    // every occurrence in the head interval has the same symbol.  Use the
+    // order pass's cached top byte when present, else resolve it once here.
+    unsigned const_b=0;bool have_const=false;
+    if(off>0){if(slot_symbols){const_b=unsigned(a[i].code>>56);have_const=true;}
+     else{const U p0=v.position(r)+off;const_b=unsigned(v.at_offset(r,off,p0));have_const=true;}}
     for(U z=r;z<hi;++z){if(!(c.rows%16384))stop.check();U p=v.position(z)+off;
-     if constexpr(MODE==2){out.put_byte(v.at_offset(z,off,p));++c.rows;continue;}
+     const unsigned b=have_const?const_b:unsigned(v.at_offset(z,off,p));
+     if constexpr(MODE==2){out.put_byte(b);++c.rows;continue;}
      U h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
-     if constexpr(MODE==1){out.put(row(p,h,v.at_offset(z,off,p)),nullptr,0);++c.rows;continue;}
+     if constexpr(MODE==1){out.put(row(p,h,b),nullptr,0);++c.rows;continue;}
      uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c);
-     out.put(row(p,h,v.at_offset(z,off,p)),side,len);++c.rows;}}
-   else if constexpr(MODE==2)union_group<2>(job_index,key,0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
-   else union_group<MODE>(job_index,key,h0,known,&a[i],marks,out,c,[&](auto add){for(U k=i;k<j;++k)add(unpack(a[k]).first);});
+     out.put(row(p,h,b),side,len);++c.rows;}}
+   else{
+    auto& k=ensure_key();
+    if constexpr(MODE==2)union_group<2>(job_index,k,0,known,&a[i],marks,out,c,[&](auto add){for(U q=i;q<j;++q)add(unpack(a[q]).first);});
+    else union_group<MODE>(job_index,k,h0,known,&a[i],marks,out,c,[&](auto add){for(U q=i;q<j;++q)add(unpack(a[q]).first);});
+   }
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
+   if(key_valid){prev_span=key;prev_span_valid=true;}else prev_span_valid=false;
+   prev_slot=&a[i];
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
  }

@@ -1,0 +1,9 @@
+case	artifacts	result
+100m-pipe16	83	identical
+100m-pipe16-journal	83	identical
+100m-pipe16-verify	83	identical
+100m-ret16	83	identical
+100m-ret128	643	identical
+1g-pipe160	803	identical
+1g-pipe256	2563	identical
+1g-ret142	713	identical

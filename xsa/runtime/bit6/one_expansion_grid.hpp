@@ -318,6 +318,9 @@ inline void order_cached(const finiteemit::Emit& emit, U job_index,
             sl.code |= U(emit.text[s.p - 1]) << 56;
             ++os.cached_descriptors;
         }
+        if (finiteemit::key_meta_available(emit.payload))
+            finiteemit::set_key_meta(sl, emit.payload,
+                                      std::min<U>(s.len - known, 16), s.terminal);
         a[i++] = sl;
         ++c.loaded;
     });
@@ -335,10 +338,11 @@ class GridAccum {
 public:
     GridAccum(const rawview::View& view, const rangesummary::CodeMap& codes,
               const finiteemit::Emit& emit, const Cert* cert,
-              bool cache_available, bool cache_symbols, GridRange& out)
+              bool cache_available, bool cache_symbols, GridRange& out,
+              bool key_meta = false)
         : view_(view), codes_(codes), emit_(emit), cert_(cert),
-          cache_available_(cache_available), cache_symbols_(cache_symbols), out_(out),
-          m_rank_(emit.m), sweep_(codes.n) {
+          cache_available_(cache_available), cache_symbols_(cache_symbols),
+          key_meta_(key_meta), out_(out), m_rank_(emit.m), sweep_(codes.n) {
         max_raise_.fill(-1);
         out_.enabled = true;
     }
@@ -367,20 +371,40 @@ public:
         }
         finiteemit::Span prev_key = job_prev;
         const finiteemit::Slot* prev_slot = nullptr;
+        bool prev_span_valid = true;
         U i = 0;
         while (i < d) {
-            auto key = emit_.span(a[i]);
+            finiteemit::Span key{};
+            bool key_valid = false;
+            auto load_key = [&]() {
+                if (!key_valid) { key = emit_.span(a[i]); key_valid = true; }
+            };
             ++c_.span_calls;
             U j2 = i + 1;
             while (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
-                auto sj = emit_.span(a[j2]);
                 ++c_.span_calls;
                 ++c_.group_suffix_calls;
+                const int rel = key_meta_
+                    ? finiteemit::slot_cmp_known(a[i], a[j2], emit_.payload) : 2;
+                if (rel == 0) { ++j2; continue; }
+                if (rel == -1) break;
+                load_key();
+                auto sj = emit_.span(a[j2]);
                 if (!emit_.suffix_less(key, sj, known)) ++j2;
                 else break;
             }
-            const U h0 = prev_slot ? seam_cached(*prev_slot, a[i], prev_key, key, known)
-                                   : emit_.seam(prev_key, key);
+            U h0 = 0;
+            bool seam_done = false;
+            if (prev_slot && key_meta_)
+                seam_done = finiteemit::slot_seam_known(*prev_slot, a[i], known,
+                                                        emit_.payload, h0);
+            if (!seam_done) {
+                load_key();
+                const finiteemit::Span pv = prev_span_valid ? prev_key
+                                                            : emit_.span(*prev_slot);
+                h0 = prev_slot ? seam_cached(*prev_slot, a[i], pv, key, known)
+                               : emit_.seam(prev_key, key);
+            }
             ++c_.run_seam_calls;
             if (prev_slot) ++c_.run_seam_slot_cached;
             if (j2 == i + 1) {
@@ -437,6 +461,7 @@ public:
                 }
             } else {
                 const U cnt = j2 - i;
+                load_key();
                 rawview::need(!key.terminal && key.len > 8, "tie key extent");
                 const U left = key.len - 8;
                 ++c_.ties;
@@ -568,6 +593,7 @@ public:
                 }
             }
             prev_key = key;
+            prev_span_valid = key_valid;
             prev_slot = &a[i];
             i = j2;
         }
@@ -999,6 +1025,7 @@ private:
     const Cert* cert_;
     bool cache_available_;
     bool cache_symbols_;
+    bool key_meta_ = false;
     GridRange& out_;
     U m_rank_;
     rangesummary::SweepTracker sweep_;

@@ -1,0 +1,23 @@
+	Command being timed: "env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255 nice -n 10 /tmp/w89/xsa-base build --pfp /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map --range-native-internal /tmp/w70-cols100 --range-native-work /mnt/nvme1n1/erikg/w89/base/m100-pipe16-r1 --range-native-fragments --range-native-groups 16 --range-native-workers 16 --range-native-expand-lanes 16 --range-native-target 1000000 --range-native-grant 268435456 --range-native-cap 268435456 --range-native-fold-credit 268435456 --expected-sha ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c --expected-size 91598584"
+	User time (seconds): 241.85
+	System time (seconds): 6.83
+	Percent of CPU this job got: 1168%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:21.28
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2076964
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 11086
+	Minor (reclaiming a frame) page faults: 848418
+	Voluntary context switches: 91502
+	Involuntary context switches: 757
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1006600
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

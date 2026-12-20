@@ -1,0 +1,134 @@
+{
+  "arms": [
+    "base-100m-pipe16",
+    "final-100m-pipe16",
+    "final-100m-pipe16-journal",
+    "final-100m-pipe16-verify",
+    "base-100m-ret16",
+    "final-100m-ret16",
+    "base-100m-ret128",
+    "final-100m-ret128",
+    "base-1g-pipe160",
+    "final-1g-pipe160",
+    "base-1g-pipe256",
+    "final-1g-pipe256",
+    "base-1g-ret142",
+    "final-1g-ret142",
+    "matched-100m-pipe16-base-r1",
+    "matched-100m-pipe16-final-r1",
+    "matched-100m-pipe16-final-r2",
+    "matched-100m-pipe16-base-r2"
+  ],
+  "matched": {
+    "100m_pipe16_direct": {
+      "stream_wall_s": 0.767136,
+      "total_cpu_s": 0.718128,
+      "avg_cores": 0.936116,
+      "order_s": 0.886663,
+      "grid_s": 0.49199,
+      "expand_active_s": 0.711182,
+      "sink_s": 0.770183
+    },
+    "1g_pipe160": {
+      "stream_wall_s": 0.748443,
+      "total_cpu_s": 0.857159,
+      "avg_cores": 1.145257,
+      "order_s": 1.06962,
+      "grid_s": 0.497748,
+      "expand_active_s": 0.93231,
+      "sink_s": 1.204116
+    },
+    "1g_pipe256": {
+      "stream_wall_s": 0.81221,
+      "total_cpu_s": 0.933851,
+      "avg_cores": 1.149765,
+      "order_s": 1.158757,
+      "grid_s": 0.526766,
+      "expand_active_s": 1.052952,
+      "sink_s": 1.623723
+    },
+    "100m_ret16": {},
+    "100m_ret128": {},
+    "1g_ret142": {}
+  },
+  "projection": {
+    "basis": "W82 100 GB stage split scaled by matched 1 GB official pairs (base/final, f02623c3 vs final) and the session ablation; no 10 GB/100 GB run was launched.",
+    "w82_wires_run_s": 5821.05,
+    "w82_full_default_s": 11102,
+    "one_day_budget_s": 6606,
+    "scenarios": {
+      "w82_stage_split": {
+        "order_s": 250784.51,
+        "grid_s": 224010.187,
+        "tile_plan_s": 5673.97,
+        "expand_active_s": 278397.583,
+        "sink_put_s": 49823.438,
+        "drain_wait_s": 26170.196,
+        "merge_s": 9.181,
+        "total_cpu_s": 658096.297,
+        "stream_wall_s": 5685.199,
+        "avg_cores": 115.756
+      },
+      "ratios": {
+        "order": 0.94,
+        "grid": 0.497748,
+        "expand_active_dev": 0.55,
+        "expand_active_official_floor": 0.93231,
+        "sink_put_drain": 0.95,
+        "tile": 1.0,
+        "official_1g_stream_wall_ratio_min": 0.748443,
+        "matched_1g_avg_cores_multiplier": 1.145
+      },
+      "conservative_official_pairs": {
+        "terms_s": {
+          "order_s": 250784.5,
+          "grid_s": 111500.6,
+          "tile_plan_s": 5674.0,
+          "expand_active_s": 259552.9,
+          "sink_put_s": 49823.4,
+          "drain_wait_s": 26170.2,
+          "merge_s": 9.2
+        },
+        "cpu_ratio": 0.842665,
+        "stream_cpu_s": 554554.6,
+        "stream_wall_s": 4790.7,
+        "wires_run_s": 4926.7,
+        "full_default_s": 10207.6,
+        "full_vs_one_day": 1.545
+      },
+      "session_ablation_scaled": {
+        "terms_s": {
+          "order_s": 235737.4,
+          "grid_s": 111500.6,
+          "tile_plan_s": 5674.0,
+          "expand_active_s": 153118.7,
+          "sink_put_s": 47332.3,
+          "drain_wait_s": 24861.7,
+          "merge_s": 9.2
+        },
+        "cpu_ratio": 0.692604,
+        "stream_cpu_s": 455800.3,
+        "stream_wall_s": 3438.9,
+        "wires_run_s": 3574.9,
+        "full_default_s": 8855.9,
+        "full_vs_one_day": 1.341
+      }
+    },
+    "projected_stream_wall_s_range": [
+      3438.9,
+      4790.7
+    ],
+    "projected_wires_run_s_range": [
+      3574.9,
+      4926.7
+    ],
+    "projected_full_default_s_range": [
+      8855.9,
+      10207.6
+    ],
+    "projected_full_vs_one_day_range": [
+      1.341,
+      1.545
+    ]
+  }
+}
