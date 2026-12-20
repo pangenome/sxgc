@@ -807,3 +807,14 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   1,952.9->~1,610-1,700s (save~300s); one-day still blocked~10,760-10,850s by
   Wires+Run/Route. Residual vocab serial floors/lift sort/expand; identity
   reuse size-match/scratch lock; no100GB.
+
+- **W89 complete (`220d3865`, merged HEAD)** — Wires+Run compute/occupancy:
+  per-slot fast key metadata in Slot.code bits(payload<=50), offset singleton
+  symbol hoist, word_for_span terminal derivation(no random psi load), active
+  range slots16->32, 512KiB child pipes, check overload. Exact100MB16/128/1GB
+  142/160/256 pins;5,054/5,054 artifact parity; W62 4/4,verify-wires,units,
+  journals/refusals pass. 1GB160 stream wall37.07->27.75s(0.748x), CPU0.857x,
+  grid0.498x, avgcores1.145x;256 0.812x/0.934x/0.527x;100MB0.767x/0.718x.
+  100GB projection Wires+Run~3.6-4.9ks(0.62-0.85xW82), full~8.9-10.2ks
+  (1.34-1.55x budget); no100GB. Risks fastkey fallback untested prod, word_span
+  invariant, slot32/pipe16+threads, order/sink/child consumers remain.
