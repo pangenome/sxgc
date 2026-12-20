@@ -694,3 +694,13 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   ordered emitter+seam buffers+growable extent, design/model only C++ not impl);
   then inline occurrence routing/band-local postings/View removal. Placement:
   W76 columns on nvme1 hits87-99% Pile; place inputs/columns nvme2. No100GB/Pile run.
+
+- **W82 complete (merged HEAD)** — fresh ordinary-default full100GB exact gate
+  on main41ddabf5 (W70-W76+W79-W81+W78): rc0 pin312958d1/69,146,841,904B cmp0,
+  plan/ranges/trailer/all512 chi/columns identical W76/W57; contexts512 zero/
+  journal v4/chi-only/tail-v2/no spool. Wall3:05:01(11,102s)=0.871xW76(-1,646s)/
+  0.704xW57=1.681x one-day; CPU895,103s/80.63avgcores,RSS461.6GiB,work101.0GB.
+  Prep1,953s(0.943xW76); range9,149s; Route2,019s(0.7995xW76;root lanes256/rung
+  128;RSS+116.3GB); Wires+Run5,821s(0.8603xW76;tiles-80.7%,expand256); assembly
+  723s(0.89xW76? vs812); post-tail1,179s. W80 View census0.731s(0.021xW76),
+  parse root44.4s(0.255x); one-day gap4,496s. W83 disk/next seam merged.
