@@ -1,0 +1,12 @@
+=== binary ===
+-rwxrwxr-x 2 erikg erikg 83457048 Dec 20 17:15 xsa/target/release/xsa
+9dbda012d2d4b782ff67d5c57d001cfa22edee677a201294a7b5d71e37ea70a5  xsa/target/release/xsa
+=== version ===
+xsa version=0.1.0 git=bcc0fd7eb902e89cb98716cbd540dfd81fb77be8 source_sha256=45a688eaaada023d2a8e8a4ef1ee14c2a1e6363dba29f2942b0ef49f40b5fa68 bundle=3292dd815f9ff955cb6e4ff10aaed64e3f7abeda64bdf602a1d2d959b4087b64 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present stage_hash_count=12
+=== token-build usage ===
+xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar MANIFEST -o OUT.xstk [--container C] [--corpus FILE] [--docs-map DIR] [-T SCRATCH] [-j N]
+=== guard ===
+DEFAULT_FAST_STACK_GUARD_PASS gates=5 default_unconditional=1 opt_in=0 compact_repair_ledger=1 raw_legacy_fallback=0 lookahead_default=128 max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 w48_read_staging=1 w49_wires_run_overlap=1
+=== git state ===
+bcc0fd7eb902e89cb98716cbd540dfd81fb77be8
+=== byte stack diff vs bcc0fd7e ===

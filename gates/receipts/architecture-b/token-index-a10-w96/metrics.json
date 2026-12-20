@@ -1,0 +1,265 @@
+{
+ "schema": "sxgc-arch-b-token-index-a10-w96-metrics-v1",
+ "created_unix": 1797787276,
+ "host": {
+  "nproc": 256,
+  "host_loadavg_observed_before_build": [
+   9.79,
+   8.36,
+   8.41
+  ],
+  "host_loadavg_at_monitor_end": "8.32 8.04 8.26 4/6356 227361",
+  "timing_note": "single observation on a shared host; build was stopped by gate envelope before completion"
+ },
+ "disk": {
+  "scratch_fs": "/mnt/nvme1n1",
+  "free_bytes_after_gate": 5394563121152,
+  "free_space_before_build_df_h": "5.0T available",
+  "scratch_dir": "/mnt/nvme1n1/erikg/xsa-w96-scratch",
+  "output_dir": "/mnt/nvme1n1/erikg/xsa-w96-out",
+  "output_path": "/mnt/nvme1n1/erikg/xsa-w96-out/a10_mode_b.xstk",
+  "note": "fresh scratch/output dirs; output file never created"
+ },
+ "build": {
+  "command": [
+   "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/xsa/target/release/xsa",
+   "token-build",
+   "--input-mode",
+   "tier1-sidecar",
+   "--tokenizer-sidecar",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "-o",
+   "/mnt/nvme1n1/erikg/xsa-w96-out/a10_mode_b.xstk",
+   "-T",
+   "/mnt/nvme1n1/erikg/xsa-w96-scratch",
+   "-j",
+   "32"
+  ],
+  "open": {
+   "policy": "xpm1_pile_seps_meta_v1",
+   "tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "docs": 1606585,
+   "tokens": 2454373233,
+   "tier1_open_ms": 19613.3
+  },
+  "plan": {
+   "shards": 3,
+   "docs": 1606585,
+   "tokens": 2454373233,
+   "n_symbols_total": 2455979821,
+   "plan_sha256": "491cc6453a6b14f4f560d407a0419273ed48a2d1c1a3a4357b5c2073bb3773ba",
+   "per_shard": [
+    {
+     "shard_id": 0,
+     "doc_start": 0,
+     "doc_count": 708630,
+     "token_start": 0,
+     "token_count": 1072953149,
+     "n_symbols": 1073661780,
+     "virtual_base": 0,
+     "separator_count": 708630,
+     "terminator_count": 1
+    },
+    {
+     "shard_id": 1,
+     "doc_start": 708630,
+     "doc_count": 702042,
+     "token_start": 1072953149,
+     "token_count": 1072967682,
+     "n_symbols": 1073669725,
+     "virtual_base": 1073661780,
+     "separator_count": 702042,
+     "terminator_count": 1
+    },
+    {
+     "shard_id": 2,
+     "doc_start": 1410672,
+     "doc_count": 195913,
+     "token_start": 2145920831,
+     "token_count": 308452402,
+     "n_symbols": 308648316,
+     "virtual_base": 2147331505,
+     "separator_count": 195913,
+     "terminator_count": 1
+    }
+   ]
+  },
+  "envelope": {
+   "core_storage_limit_bytes": 8000000000,
+   "core_storage_limit_note": "<=8GB storage",
+   "core_storage_observed_bytes": null,
+   "core_storage_status": "not_produced",
+   "wall_limit_sec": 14400,
+   "wall_observed_before_stop_sec": 169.10373091697693,
+   "wall_status": "not_completed_blocked_by_rss",
+   "peak_rss_per_shard_limit_kb": 33554432,
+   "peak_rss_per_shard_limit_bytes": 34359738368,
+   "peak_rss_per_shard_limit_gib": 32,
+   "observed_peak_rss_kb": 33665260,
+   "observed_peak_rss_bytes": 34473226240,
+   "observed_peak_rss_gib": 32.10569381713867,
+   "observed_peak_hwm_kb": 33665260,
+   "observed_peak_pss_kb": 33691159,
+   "observed_peak_pss_bytes": 34499746816,
+   "observed_peak_pss_gib": 32.13039302825928,
+   "observed_peak_rss_shard_id": 0,
+   "rss_exceeded_kb": 110828,
+   "rss_exceeded_bytes": 113487872,
+   "rss_exceeded_mib": 108.23046875,
+   "rss_exceeded_pct": 0.3302931785583496,
+   "per_shard_peak_rss_kb_sampled": {
+    "0": 33665260
+   },
+   "shard_0_n_symbols": 1073661780,
+   "shard_0_completed": false,
+   "shards_1_2_started": false,
+   "status": "FAIL",
+   "named_reason": "W96_ENVELOPE_PEAK_RSS_PER_SHARD_EXCEEDED",
+   "enforcement": "gate monitor observed VmRSS > 32GiB at 0.2s sampling, sent SIGTERM; process exited rc=-15; no output or scratch members published"
+  },
+  "wall_sec_before_stop": 169.10373091697693,
+  "returncode": -15,
+  "monitor_samples": 442,
+  "monitor_summary": {
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "tier1-sidecar",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "-o",
+    "/mnt/nvme1n1/erikg/xsa-w96-out/a10_mode_b.xstk",
+    "-T",
+    "/mnt/nvme1n1/erikg/xsa-w96-scratch",
+    "-j",
+    "32"
+   ],
+   "start_unix": 1797786971.2800875,
+   "wall_sec": 169.10373091697693,
+   "returncode": -15,
+   "limit_kb": 33554432,
+   "limit_hit": true,
+   "killed": true,
+   "max_rss_kb": 33665260,
+   "max_hwm_kb": 33665260,
+   "max_pss_kb": 33691159,
+   "max_rss_by_shard_kb": {
+    "0": 33665260
+   },
+   "samples": 442,
+   "scratch_peak_bytes": 211,
+   "scratch_final_bytes": 211,
+   "scratch_final_listing": [
+    [
+     "journal.jsonl",
+     211
+    ]
+   ],
+   "out_bytes": null,
+   "out_partial_bytes": null,
+   "stdout_log": "/mnt/nvme1n1/erikg/xsa-w96-monitor/build_stdout.log",
+   "stderr_log": "/mnt/nvme1n1/erikg/xsa-w96-monitor/build_stderr.log",
+   "loadavg_end": "8.32 8.04 8.26 4/6356 227361"
+  },
+  "scratch_peak_bytes_sampled": 211,
+  "scratch_final_bytes": 211,
+  "scratch_final_listing": [
+   [
+    "journal.jsonl",
+    211
+   ]
+  ],
+  "output_bytes": null,
+  "output_sha256": null,
+  "per_shard_scratch_output": {
+   "note": "no shard core members were written before the stop; scratch contained only journal.jsonl (211 B). Container/per-shard member sizes not produced.",
+   "shards": []
+  },
+  "projection_reference_not_measured": {
+   "w95_xstk1_a10_projection_bytes": 5880252293,
+   "w95_core_bytes_per_symbol": 2.383,
+   "note": "design/projection reference only; no output was produced in W96"
+  }
+ },
+ "query": {
+  "status": "not_run",
+  "reason": "no XSTK1 output was published because the mode-(b) build breached the 32GiB per-shard peak RSS envelope",
+  "startup": null,
+  "latency": null,
+  "fanout": null,
+  "rss": null,
+  "cost": null
+ },
+ "parity": {
+  "status": "not_run",
+  "reason": "blocked by build envelope breach"
+ },
+ "tests": {
+  "build_pfp.py": {
+   "returncode": 0,
+   "passed": true,
+   "log": "logs/test_build_pfp.log"
+  },
+  "token_view.py": {
+   "returncode": 0,
+   "passed": true,
+   "log": "logs/test_token_view.log"
+  },
+  "tier1_sidecar.py": {
+   "returncode": 0,
+   "passed": true,
+   "log": "logs/test_tier1_sidecar.log"
+  },
+  "token_index.py": {
+   "returncode": 0,
+   "passed": true,
+   "log": "logs/test_token_index.log"
+  },
+  "cargo_test_token_": {
+   "returncode": 0,
+   "passed": true,
+   "passed_count": 27,
+   "failed_count": 0,
+   "log": "logs/cargo_test_token.log"
+  },
+  "cargo_test_tier1": {
+   "returncode": 0,
+   "passed": true,
+   "passed_count": 7,
+   "failed_count": 0,
+   "log": "logs/cargo_test_tier1.log"
+  }
+ },
+ "no_mutation": {
+  "checked_paths": 22,
+  "changed_paths": [],
+  "passed": true,
+  "paths": [
+   "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-33e25906-3228-4ac7-a68a-65f3410cfcb8-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+  ]
+ },
+ "disk_after": 5394563121152
+}
