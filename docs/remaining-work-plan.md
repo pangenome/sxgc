@@ -673,3 +673,12 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   encode115.3; work disk101.0GB(-9.14GB). Route/Wires regressions vsW69
   confounded by load peak507.86. One-day still1.93x. W79-81 merged after W76;
   next W82 combined gate.
+
+- **W82 active** — fresh combined default full100GB exact gate on main41ddabf5
+  (W70-W76 + W79/W80/W81).
+- **W83 — updated Pile disk ledger + next direct-m1/band-local decision.**
+  Recompute exact W76 100GB disk ledger after W60 compact columns/W70 m13/
+  W72 carries/W73 fold/W75 vocab/root/W79 Route changes, reconcile W53 target
+  with W59/W61 shared rank-store field-width correction, and design/prototype
+  the next bounded direct-m1 emitter-to-container streaming or band-local
+  postings seam; no100GB/Tier1-Tier2 mutation.
