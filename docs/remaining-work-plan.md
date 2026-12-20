@@ -1084,3 +1084,9 @@ format/guard/deprecation) are the active correction lanes.
   logical-threshold patterns and token-index confirmation requirements; added
   deprecation pointers; Emender Q3/Q6/W78A acceptance reopened/superseded;
   Tier2 oracle_only; no product/A10 edits. OQ-W101-1..7 open.
+
+- **Operator law refinement (one path only):** byte and token builds are the
+  same integer-SymbolTape machine (vector + DocumentTable + uniform boundary
+  policy); only word width/range is orthogonal. W101 codec1-vs-codec2 choice
+  withdrawn; one generic symbol codec is mandatory. W100 steered accordingly;
+  no alternative ordering algorithm/threshold/sharding.

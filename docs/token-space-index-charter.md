@@ -7,6 +7,29 @@ per-shard `TERM`, independent per-shard BWT/FM, or query-time shard aggregation
 are **deprecated as architecture** and retained only as historical/oracle
 evidence.
 
+## 0. One path through the algorithm (operator law)
+
+There is **exactly one algorithm path** after the front-end. Byte and token
+inputs are the same abstract machine input:
+
+```
+SymbolTape = integer vector (word width/range parameterized) + DocumentTable
+```
+
+- Byte symbols: 8-bit integer range; tokens: wider integer range (content IDs +
+  boundary policy). The ONLY orthogonal numeric parameter is word width/range.
+- Same generic symbol-PFP / recursive-PFP / lift / lexical-range / χ / suffix
+  query engine for both. No byte-vs-token codec selection, no PFP-vs-SA branch,
+  no per-alphabet/scale threshold, no `2^30` semantic sharding, no alternate
+  builder.
+- Document boundaries are a uniform `DocumentTable` + generic boundary policy
+  (SEP/TERM virtual query semantics) shared by both alphabets; any output/query
+  adapter exception must be thin, declared, and operator-approved.
+- W101's codec-1-vs-codec-2 choice is withdrawn: there is one generic symbol
+  codec, not a chooser. A receipt/design must show the concrete path trace and
+  prove only word width/range and the declared thin artifact/boundary adapter
+  vary.
+
 ## 1. Why Tier-2 exists, and what is deprecated
 
 The frozen Tier-2 token-BWT/χ index was a **positive control / independent oracle

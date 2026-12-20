@@ -1,3 +1,11 @@
+> **OPERATOR LAW UPDATE (2026-12-20): one path through the algorithm.**
+> Byte and token builds are the same integer-SymbolTape machine over
+> vector + document boundaries; only word width/range differs. The
+> codec-1-vs-codec-2 choice in this document is withdrawn. There is one
+> generic symbol-PFP/recursive/lift/lexical-range/suffix-query codec shared by
+> both alphabets; any output/query adapter must be thin/declared. No `2^30`
+> sharding, no per-shard TERM/index/aggregation.
+
 # XSTK2 global token-space index format, query contract, and W101 acceptance/deprecation apparatus
 
 **Status:** DESIGN-ONLY (Lane W101) — pending operator/Emender confirmation. No
