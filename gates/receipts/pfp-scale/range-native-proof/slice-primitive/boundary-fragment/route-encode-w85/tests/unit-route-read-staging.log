@@ -1,0 +1,4 @@
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY -DPFP_WIDE_LANE_ACCOUNTING -I xsa/runtime -I xsa -o /tmp/w85-route_read_staging_test xsa/tests/route_read_staging_test.cpp
++ /tmp/w85-route_read_staging_test
+ROUTE_STAGING_TEST_PASS cases=8 batch_credit=ok tails=ok mapped=ok digits=ok failures=0
+rc=0
