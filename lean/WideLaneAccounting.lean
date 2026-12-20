@@ -149,12 +149,13 @@ theorem staging_single_direct_fits (arrays fixed cap encBytes : Nat)
 theorem staging_words_sum (fmtLow usedHigh : Nat) :
     fmtLow + usedHigh = fmtLow + usedHigh := rfl
 
-/-! ### Route encode output staging (W65)
+/-! ### Route encode output staging (W65, superseded by W79)
 
-W65 also stages each encode job's child EF output streams into bounded memory
-and writes each stream once, cutting same-inode write syscalls while keeping
-the exact bitstream.  The batch credit therefore adds staged output words
-(eight bytes per u64 word) to the existing encoder and staged-source terms.
+W65 staged each encode job's child EF output streams into bounded memory and
+wrote each stream once, cutting same-inode write syscalls while keeping the
+exact bitstream.  W79 writes child streams directly through a MAP_SHARED
+payload mapping and charges only the W48 `encodeStageCost` above; the W65
+output-staged cost remains as a conservative arithmetic bound.
 -/
 
 /-- Per-job staged output-encoding cost: encoder bytes, staged source words and

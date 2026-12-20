@@ -1,0 +1,1 @@
+taskset -c 0-63 nice -n 10 /tmp/w79-target-default/release/xsa build /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map -T /mnt/nvme1n1/erikg/w79/full100m-cand/scratch -o /mnt/nvme1n1/erikg/w79/full100m-cand/out/index

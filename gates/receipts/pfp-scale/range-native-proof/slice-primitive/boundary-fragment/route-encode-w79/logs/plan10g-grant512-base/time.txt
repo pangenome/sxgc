@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w79/base-xsa build --pfp /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme1n1/erikg/w75/cols10g_pf10g --range-native-work /mnt/nvme1n1/erikg/w79/plan10g-grant512-base/work --range-native-fragments --range-native-groups 512 --range-native-workers 256 --range-native-expand-lanes 256 --range-native-target 100000000 --range-native-grant 536870912 --range-native-cap 536870912 --range-native-plan"
+	User time (seconds): 8156.79
+	System time (seconds): 1741.91
+	Percent of CPU this job got: 5130%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:12.95
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24072880
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1414811
+	Minor (reclaiming a frame) page faults: 13531601
+	Voluntary context switches: 1311353
+	Involuntary context switches: 1160025
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 68312720
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
