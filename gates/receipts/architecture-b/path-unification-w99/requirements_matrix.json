@@ -1,0 +1,112 @@
+{
+  "schema": "sxgc-path-unification-requirements-matrix-w99-v1",
+  "lane": "W99",
+  "baseline": "fbf8e876",
+  "requirements": [
+    {
+      "id": "R1",
+      "requirement": "Force the operator law of one build code path after the alphabet front-end; baseline fbf8e876; candid audit of current system.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a70-\u00a72; exception_register.json",
+      "evidence": "37-entry register: 15 class (i), 8 class (ii), 14 class (iii); baseline guard 649 hits, unregistered=0, forbidden=387",
+      "status": "satisfied"
+    },
+    {
+      "id": "R2",
+      "requirement": "Enumerate every place build logic branches by alphabet size/type, algorithm, scale/threshold, compatibility/legacy, output/query adapters, sidecar/direct input modes.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a72; exception_register.json",
+      "evidence": "EX-A1..A16, EX-T1..T7, EX-F1..F14 with source_evidence lines at fbf8e876",
+      "status": "satisfied"
+    },
+    {
+      "id": "R3",
+      "requirement": "Classify each exception as (i) mathematically/artifact-required adapter, (ii) resource-scheduling policy that must be shown output-invariant, or (iii) forbidden alternate algorithm/threshold/fallback.",
+      "deliverable_or_evidence": "exception_register.json classification_definitions + each entry.classification",
+      "evidence": "counts i=15 ii=8 iii=14; each entry carries classification and action/output_invariance",
+      "status": "satisfied"
+    },
+    {
+      "id": "R4",
+      "requirement": "State clearly the biggest conflict: byte PFP vs token direct SA/BWT/FM; W95 NO-GO is a performance-driven algorithm fork under this law.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a71 item 2, \u00a72.4, \u00a73.4; design_confirmation.biggest_conflict",
+      "evidence": "EX-F1-DIRECT-TOKEN-SA and EX-F2-W95-PERF-FORK named; conflict stated verbatim in \u00a72.4",
+      "status": "satisfied"
+    },
+    {
+      "id": "R5",
+      "requirement": "Design a single generic symbol-tape engine: front-end yields SymbolTape/DocumentTable/alphabet/SEP-TERM policy; generic symbol-PFP/recursive-PFP/range/chi construction/query engine for both alphabets.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a74.1-\u00a74.3",
+      "evidence": "SymbolTape/Alphabet/SepTermPolicy/DocumentTable/ShardPlan/Orientation contract; generic trigger/parse/rank/lift/range/chi/query stages",
+      "status": "satisfied"
+    },
+    {
+      "id": "R6",
+      "requirement": "Output/query codecs/adapters only at edges; determine whether token direct SA/BWT/FM can be eliminated and whether byte PFP/recursive machinery can be generalized to token alphabet at acceptable cost.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a74.3-\u00a74.5",
+      "evidence": "Two thin adapters (EX-A10/A11/A13/A15); token elimination technically conceivable but not acceptable on W95 evidence; byte PFP/range partial generalization with 9->17 bit risk",
+      "status": "satisfied"
+    },
+    {
+      "id": "R7",
+      "requirement": "Re-evaluate W95 NO-GO under this law: include census/cost delta, storage/time, query hist/support exactness, 2^30 shard plan, SEP/TERM/no-cross.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a73.1-\u00a73.4; design_confirmation.w95_reevaluation",
+      "evidence": "A3/slice census numbers, metadata 0.381 B/sym (~16% core), recursion owned+m<n false, 2^30 shard P1 ~34.56M/array ~1.38GB, query needs wavelet FM, SEP/TERM no-cross exact in both variants",
+      "status": "satisfied"
+    },
+    {
+      "id": "R8",
+      "requirement": "If generic PFP is not feasible/acceptable as sole builder, identify the minimal explicit operator exception required (self-contained, justified) rather than hiding it.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a75; design_confirmation.minimal_exception; open question OQ1",
+      "evidence": "Direct-token-SA performance exception + artifact/query adapter exception + threshold register; scope, justification, revisit triggers stated",
+      "status": "satisfied"
+    },
+    {
+      "id": "R9",
+      "requirement": "Propose acceptance/review process: mandatory path_unification section in every design_confirmation/receipt with engine path, alphabet params, thresholds list, alternate algorithms, adapters, proof/output invariance.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a76.1; gates/path_unification_guard.py --check-confirmation; design_confirmation.path_unification",
+      "evidence": "Required schema + validator; W99 confirmation includes path_unification; validator self-tested and applied",
+      "status": "satisfied"
+    },
+    {
+      "id": "R10",
+      "requirement": "Static guard scanning for alphabet-size branches/thresholds/fallback paths; reviewer checklist; no lane accepted without it.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a76.2-\u00a76.3; gates/path_unification_guard.py; guard_report.json",
+      "evidence": "Curated pattern table over xsa/src + xsa/runtime; 649 baseline hits classified against exception_register; reviewer checklist 10 items; --check fails on class-iii/unregistered",
+      "status": "satisfied"
+    },
+    {
+      "id": "R11",
+      "requirement": "Add bounded test/guard prototype if feasible; core Lean invariant if clean.",
+      "deliverable_or_evidence": "gates/path_unification_guard.py (--self-test); lean/SymbolTapePath.lean",
+      "evidence": "SELF_TEST PASS; Lean 4.37.1 compiles SymbolTapePath.lean with no sorry/new axioms (lexLt_map_iff, induced_order_agree)",
+      "status": "satisfied"
+    },
+    {
+      "id": "R12",
+      "requirement": "Include exact recommendations/open questions for operator: generic engine vs exception; allowed thresholds; adapter boundary; W96/W97/W98/10GB/100GB gates.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a77-\u00a78; design_confirmation.recommendations + open_questions",
+      "evidence": "R1-R4 recommendations and OQ1-OQ7; impact table for W98/W96/W97 and 10GB/100GB byte gates",
+      "status": "satisfied"
+    },
+    {
+      "id": "R13",
+      "requirement": "Deliver docs/symbol-tape-path-unification.md and gates/receipts/architecture-b/path-unification-w99/{README,design_confirmation.json,exception_register.json,requirements_matrix}; commit.",
+      "deliverable_or_evidence": "All listed deliverables present; commit in worktree",
+      "evidence": "design_confirmation records SHA-256 of design doc/register/requirements/guard report; git commit W99",
+      "status": "satisfied"
+    },
+    {
+      "id": "R14",
+      "requirement": "Boundaries: isolated worktree; one writer; no push/merge; no Emender/Tier1/Tier2 edits/mutation; no product source changes; no A10/100GB/Pile run; design + bounded lab/census only.",
+      "deliverable_or_evidence": "design_confirmation.authorization_boundary; git status/diff",
+      "evidence": "Only W99 artifacts + lab guard + Lean invariant added; no product/xsa source edit; no build/gate/data run; no push/merge",
+      "status": "satisfied"
+    },
+    {
+      "id": "R15",
+      "requirement": "Preserve frozen contracts: SXI2 v10 canonical bytes, XSTK1 v1 layout, W67/W77/W78A/W78B, W92 100GB pin, W93 D1-D7, W95 evidence.",
+      "deliverable_or_evidence": "docs/symbol-tape-path-unification.md \u00a70, \u00a74.3, \u00a78; design_confirmation.bound_inputs",
+      "evidence": "Read-only input/source SHA-256 hashes bound; no frozen asset touched",
+      "status": "satisfied"
+    }
+  ]
+}

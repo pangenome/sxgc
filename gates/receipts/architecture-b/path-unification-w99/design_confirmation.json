@@ -1,0 +1,531 @@
+{
+  "schema": "sxgc-path-unification-design-confirmation-w99-v1",
+  "packet": "SXGC-PATH-UNIFICATION-W99-V1",
+  "created_unix": 1797787261,
+  "created_utc": "2026-12-20T17:21:01Z",
+  "workstream": "Lane W99 (design + bounded audit): enforce operator law of one build code path after the symbol-alphabet front-end; path-unification audit, exception register, generic symbol-engine feasibility, acceptance review gate",
+  "design_status": "design_only_pending_operator_approval",
+  "baseline": {
+    "sxgc_main_commit": "fbf8e876",
+    "sxgc_main_commit_subject": "docs: enforce single symbol-alphabet build path and open W99 path-unification audit",
+    "tested_code": null,
+    "note": "Design + read-only audit only; no product source edit, build, runtime gate, or A10/10GB/100GB/Pile run. Source/doc hashes in bound_inputs are read-only audit baseline."
+  },
+  "authorization_boundary": {
+    "design_only": true,
+    "bounded_audit_census": true,
+    "lab_guard_prototype": true,
+    "core_lean_invariant": true,
+    "product_source_edit": false,
+    "xsa_build": false,
+    "runtime_gate": false,
+    "product_gate_run": false,
+    "a10_10gb_100gb_pile_run_or_claim": false,
+    "emender_tier1_tier2_container_mutation": false,
+    "new_product_flags_or_alternate_builder": false,
+    "push_or_merge": false,
+    "one_writer_isolated_worktree": true,
+    "comment": "W99 adds only docs/symbol-tape-path-unification.md, gates/receipts/architecture-b/path-unification-w99/{README.md,design_confirmation.json,exception_register.json,requirements_matrix.json,guard_report.json}, gates/path_unification_guard.py (lab prototype), and lean/SymbolTapePath.lean (core invariant). No xsa/src, xsa/runtime, container, Tier-1/Tier-2, or Emender edit."
+  },
+  "deliverables": [
+    {
+      "path": "docs/symbol-tape-path-unification.md",
+      "sha256": "9b983e71da270c33901dc34f0ad382a649ca9b9a15e2aba5406aac868db19800",
+      "role": "W99 design + bounded audit document"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99/exception_register.json",
+      "sha256": "e4d488fafddf42e3019f809158ab57afa6ea3af82241818447d07a4c2d77b3ed",
+      "role": "full 37-entry candid exception register"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99/requirements_matrix.json",
+      "sha256": "9072ac96af6d16ec8984c7eaf36b5bde037e6787d325939a0da39405c646a5fd",
+      "role": "requirement-to-evidence matrix R1-R15"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99/guard_report.json",
+      "sha256": "f3b6071d5284c37a30b00ef8d8791372d3581d82f31b0e44c09cd52c81e3404a",
+      "role": "baseline static guard scan report"
+    },
+    {
+      "path": "gates/path_unification_guard.py",
+      "sha256": "412c9984960b36d16b10e251e56517165e9bd4e54b5903c0bc56da386b47d6a5",
+      "role": "bounded lab-only static guard/validator prototype"
+    },
+    {
+      "path": "lean/SymbolTapePath.lean",
+      "sha256": "f733e6c9eff66f9610cc62697076d359154efd17f1f05e557a9ccf257d1c9114",
+      "role": "core alphabet-order embedding invariant (compiled)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99/README.md",
+      "role": "W99 receipt/ledger (not self-referential; hashes recorded after)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99/design_confirmation.json",
+      "role": "W99 machine-readable confirmation (this file; file SHA and canonical confirmation_sha256 recorded in README.md)"
+    }
+  ],
+  "operator_law": "After the alphabet front-end there must be exactly one build code path; the only orthogonal input element may be the symbol alphabet (plus clearly justified, self-contained edge adapters). No hacky alphabet-size thresholds, alternate ordering algorithms, scale-based build systems, or hidden fallbacks. Every exception must be named and approved in review/acceptance.",
+  "verdict": {
+    "law_compliance": "NOT compliant at baseline fbf8e876",
+    "summary": "Two full build paths (byte PFP/Route/Emit -> SXI2 v10 vs token direct SA-IS/BWT/wavelet/FM -> XSTK1 v1), byte-internal alphabet/scale thresholds, many env-gated controls/fallbacks, and legacy/compat routes. Register: 37 entries = 15 (i) adapters + 8 (ii) scheduling/census + 14 (iii) forbidden alternatives. Recommendation: unify front-end/SymbolTape and generic symbol-PFP/range core, keep two thin pinned artifact/query adapters, and approve explicit direct-token-SA performance exception (or mandate law-strict generic token-PFP with a new end-to-end gate)."
+  },
+  "biggest_conflict": {
+    "statement": "Byte PFP/Route/Emit vs token direct SA-IS/BWT/wavelet/FM is two ordering algorithms, not an alphabet parameterization. W95 proved generic token-PFP/recursive-PFP is order-exact vs direct token order, then rejected it on performance (NO-GO). Under the W99 law that rejection is a performance-driven algorithm fork requiring an explicit operator exception, not a hidden detail.",
+    "register_entries": [
+      "EX-F1-DIRECT-TOKEN-SA",
+      "EX-F2-W95-PERF-FORK"
+    ],
+    "recommended_decision": "Approve EX-F1/EX-F2 as a self-contained direct-token-SA construction exception (shards <=2^30, exact W78A pins/query parity, W95 justification, revisit triggers), while unifying everything else; alternative law-strict option is generic token-PFP with a new end-to-end parity/cost lane."
+  },
+  "exception_register_summary": {
+    "path": "gates/receipts/architecture-b/path-unification-w99/exception_register.json",
+    "schema": "sxgc-path-unification-exception-register-w99-v1",
+    "counts": {
+      "i": 15,
+      "ii": 8,
+      "iii": 14,
+      "total": 37
+    },
+    "class_i_ids": [
+      "EX-A1-BYTE-ALPHABET",
+      "EX-A2-TOKEN-ALPHABET",
+      "EX-A3-SEP-TERM-POLICY",
+      "EX-A4-INPUT-MODE-TOKEN",
+      "EX-A6-TOKEN-VALIDATION",
+      "EX-A7-TOKEN-POLICY-BINDING",
+      "EX-A8-SHARD-CAP",
+      "EX-A9-TOKEN-FORMAT-CONSTANTS",
+      "EX-A10-BYTE-FORMAT",
+      "EX-A11-QUERY-ADAPTER",
+      "EX-A12-CONTAINER-BINDING",
+      "EX-A13-FORMAT-SEPARATION",
+      "EX-A14-M16-NAMES",
+      "EX-A15-TOKEN-CHI-OMISSION",
+      "EX-A16-PFP-ALIAS"
+    ],
+    "class_ii_ids": [
+      "EX-A5-MODE-A-BUFFERING",
+      "EX-T1-LIFT-CENSUS",
+      "EX-T2-GEOMETRY",
+      "EX-T3-VOCAB-BUCKETS",
+      "EX-T4-RETAINED-OVERSIZE",
+      "EX-T5-DIRECT-M1",
+      "EX-T6-CHI-BACKING",
+      "EX-T7-TOKEN-J"
+    ],
+    "class_iii_ids": [
+      "EX-F1-DIRECT-TOKEN-SA",
+      "EX-F2-W95-PERF-FORK",
+      "EX-F3-ALPHABET-BRANCH",
+      "EX-F4-ENV-DEFAULT",
+      "EX-F5-SA-STRIDE",
+      "EX-F6-HASH-SPLIT",
+      "EX-F7-TYPED-NAMING",
+      "EX-F8-LEGACY-ROUTE",
+      "EX-F9-SHARDS-BANDS",
+      "EX-F10-FUSED-PROTOS",
+      "EX-F11-M20-LOOKUPS",
+      "EX-F12-REPAIR-LEDGER",
+      "EX-F13-LEGACY-COLUMNS",
+      "EX-F14-TOKEN-EMIT-REFRESH"
+    ]
+  },
+  "generic_symbol_engine": {
+    "front_end_contract": "SymbolTape{symbols, Alphabet{sigma,content_max,sep_id,term_id,end_code,digit_bits}, SepTermPolicy, DocumentTable, ShardPlan, Orientation, InputIdentity}",
+    "engine": "One generic symbol-PFP trigger/parse, recursive rank/lift (data-driven census), symbol-range/Route/Emit with parameterized digit width (byte 9-bit/7-per-u64; token 17-bit), optional chi only when artifact requests it, shared query semantics/accounting over adapter rank/FM primitives",
+    "adapters": [
+      "EX-A10/A11/A13/A15 SXI2 v10 byte writer/reader/qlite",
+      "EX-A9/A11/A13/A15 XSTK1 v1 token writer/reader/wavelet-FM query"
+    ],
+    "token_direct_sa_elimination": "Technically conceivable (W95 order-exact) but not acceptable on current evidence: end-to-end token-PFP->BWT/wavelet/SA-sample unmeasured, +0.381 B/sym L1 metadata (~16% core projection), recursion no-pay (owned+m<n false), final XSTK1 unchanged, no 2^30 SA memory cliff, token query still needs wavelet/FM. Minimal exception recommended: direct-token-SA performance exception.",
+    "byte_pfp_generalization": "PFP trigger/parse/rank/lift is already numeric-symbol generic (pfp_parse ids/pfp_lift/stream_rank; W95 exercised token tapes). Range/Route/Emit/chi/m20/m1 layers are byte-specialized (9-bit digits, 256 assumptions, byte-oriented m1 head); generalizing to 100280-symbol alphabet is substantial multi-lane work with byte-pin risk and no measured end-to-end win.",
+    "minimal_exception": "1) Direct-token-SA construction performance exception (self-contained scope/justification/revisit trigger); 2) Artifact/query adapter exception for thin SXI2 v10 byte and XSTK1 v1 token codecs/queries (no ordering algorithm/thresholds); 3) Approved threshold register for class-(ii) policies only; all class-(iii) byte thresholds/env/legacy paths removed or separately approved."
+  },
+  "w95_reevaluation": {
+    "source": "gates/receipts/architecture-b/token-pfp-census-w95/README.md + metrics.json + checks.json (read-only, not re-run in W99)",
+    "order_exactness": {
+      "fixture": "13 docs/1757 tokens/N=1771: full L1 m=78 k=63 owned=1658 metadata=435B; doclocal m=84 k=66 owned=1637 metadata=450B; starts/owned order exact, prefix-free, recursive levels exact",
+      "a3": "N=835804 docs=2209 content=833594: full L1 m=26627 k=25511 owned=802680 (0.9604) metadata=206488B; L2 m=904 k=888 owned=26611 (0.9994); L3 26/26/904; all-level metadata=212459B; rep_order_bad=0; lift=direct",
+      "slice": "N=25018352 docs=17036 content=25001315: full L1 m=807590 k=788216 owned=24711249 (0.9877) metadata=9536256B (0.38117 B/sym); L2 m=26157 k=26104 owned=807055 (0.9993) metadata=209106B; L3 803/803/26157; L4 25/25/803; L5 1/1/25; all-level metadata=9750787B (0.390 B/sym); rep_order_bad=0 max_adj_lcp=7423 mean=8.15979",
+      "se_term_no_cross": "fixture/A3/slice both full-tape and doclocal exact; slice doclocal sep_occ=17036=docs; full L1 sep_occ=21057 (21048 types), term_occ=1; doclocal no-cross phrase check true; full-tape fewer phrases/metadata"
+    },
+    "cost_delta": {
+      "storage": "final XSTK1 core unchanged (2.383 B/sym: wavelet+SA samples+C+docs); token-PFP metadata additive ~0.381 B/sym L1, ~0.390 B/sym all levels (~16% of core projection at A10/Pile)",
+      "time_components": "slice L1 pfp_parse wall 0.48s RSS 363820KiB scratch 45225144B vs direct suffix-rank reference stream_rank inverse wall 0.97s RSS 860148KiB; A3 direct token FM core 0.339s/48532KiB/2834128B; no end-to-end token-PFP->XSTK1 measurement",
+      "projections": "A10: N=2455979821, shards=3, L1 metadata ~936.1MB, all-level ~957.2MB, direct core 5880252293B (~16.3% metadata/core); Pile: N=321220253779, shards=300, L1 metadata ~122.44GB, all-level ~125.19GB, direct core ~769GB (~16.3%); per-shard P1 ~34.56M, array bound ~1.38GB << 32GiB envelope"
+    },
+    "recursion": "owned+m<n false at every level (slice: P1 from P2 807055+26157>807590; P2 from P3 26157+803>26157; P3 from P4 803+25>803; P4 from P5 25+1>25); 2*m<=n true every level; length condenses ~31x but owned~n",
+    "query_exactness": "PFP parse/dictionary alone cannot answer exact next-symbol histograms/status/support/SEP; token-order wavelet/FM remains required; direct FM O(d log sigma) exact hist/support/SEP and never TERM; frozen Tier-2/W78A parity proven",
+    "verdict": "W95 retains NO-GO on measured performance; under W99 law this is a performance-driven algorithm fork requiring explicit operator exception (recommended) or mandate for end-to-end generic token-PFP parity/cost lane (law-strict)."
+  },
+  "path_unification": {
+    "engine_path": "PROPOSED TARGET: front-end (byte raw+docs map | token raw+docs map+tokenizer/Tier1) -> SymbolTape{Alphabet,DocumentTable,SepTermPolicy,ShardPlan,Orientation} -> ONE generic symbol-PFP/recursive-PFP/symbol-range/chi construction+query core -> thin edge artifact/query adapter (SXI2 v10 byte | XSTK1 v1 token). Current baseline fbf8e876 still has byte PFP/Route/Emit and token direct SA/BWT/FM as two construction paths; W99 proposes unifying the PFP/range core and names the direct-token-SA performance exception pending operator decision.",
+    "alphabet_params": {
+      "sigma": "per front-end alphabet: byte <=256; token 100280",
+      "content_max": "byte 255; token 100277",
+      "sep_id": "byte none (document map m15/XSEP/XPM1); token 100278",
+      "term_id": "byte reserved unused byte END code; token 100279",
+      "end_code": "byte unused byte value; token TERM/END sentinel",
+      "digit_bits": "byte 9 (END 0, bytes 1..256); token 17 (END 0, symbols 1..100280)",
+      "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_structural_sep_after_every_doc_incl_empty_term_once_per_shard_no_cross",
+      "shard_cap": "byte none (one stream); token 1073741824 (2^30 symbols, document-disjoint greedy plan)",
+      "orientation": "byte forward_linear; token reversed_cyclic"
+    },
+    "thresholds": [
+      {
+        "id": "EX-A5-MODE-A-BUFFERING",
+        "where": "xsa/src/token_build.rs:834,844-847,1024-1027",
+        "condition": "mode (a) buffers all shard sequences vs mode (b) per-shard sequence",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "A3 core members identical between modes (W78A); W98 must make mode (a) streaming",
+        "parity_test": "pending W98 streaming mode (a) exact evidence"
+      },
+      {
+        "id": "EX-T1-LIFT-CENSUS",
+        "where": "xsa/src/build_pfp.rs:1570-1576,1621-1625",
+        "condition": "m>=2 && 2*m<=n && (!kernel_fits || owned+m<n) && lift_bytes<=free; kernel_fits = required <= memory",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "lean/TokenPfpOrder.lean token_pfp_order_key; lean/SymbolTapePath.lean lexLt_map_iff; W95 lift=direct ranks",
+        "parity_test": "pending forced direct-vs-lift parity; remove alphabet<n and n>=16 gates"
+      },
+      {
+        "id": "EX-T2-GEOMETRY",
+        "where": "xsa/src/build_pfp.rs:356-407",
+        "condition": "groups=clamp(n/6.25MB,1,512); workers/lanes<=min(affinity,256); prep<=32; target=clamp((n+1)/100,1MiB,100M); grant<=1GiB",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "journal contract GRANT absent (build_pfp.rs:449-457); A3/100MB/1GB/10GB/100GB pins",
+        "parity_test": "pending forced geometry/worker/lane matrix"
+      },
+      {
+        "id": "EX-T3-VOCAB-BUCKETS",
+        "where": "xsa/src/build_pfp.rs:4298-4309; xsa/runtime/pfp/parse.cpp:195-270,617-624",
+        "condition": "--vocab=buckets OR (n >= 8 GiB && bucket_fits) selects bucket writer vs ordinary scatter",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "claimed identical vocab bytes; NOT YET proven by forced both-writers parity",
+        "parity_test": "pending forced ordinary-vs-buckets vocab byte equality"
+      },
+      {
+        "id": "EX-T4-RETAINED-OVERSIZE",
+        "where": "xsa/runtime/pfp/range_fragment.cpp:9021-9048,9714,9818-9846",
+        "condition": "load<=slot_cap retained vs >slot_cap oversize; PFP_WIRES_RUN_FALLBACK reason=nonoversize|unsupported_range two-pass grid",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "W88 all-oversize, W91 mixed, W92 100GB exact artifacts vs W82/W57",
+        "parity_test": "named reason logged; forced mixed-matrix parity pending"
+      },
+      {
+        "id": "EX-T5-DIRECT-M1",
+        "where": "xsa/runtime/pfp/range_fragment.cpp:8959-9000",
+        "condition": "XSA_RANGE_DIRECT_M1_TMP/DirectM1Stream deferred mask and credit-overflow fallback/rebuild",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "W91 mixed and W92 100GB exact artifacts (512/512 direct, 30,646,092 blocks)",
+        "parity_test": "forced direct/non-direct and credit-overflow parity pending"
+      },
+      {
+        "id": "EX-T6-CHI-BACKING",
+        "where": "xsa/runtime/pfp/range_fragment.cpp:2741-2757",
+        "condition": "raw_fits / chi_witness::select sorted-union-external vs immediate bitmap/bucket; env overrides XSA_FINISH_CHI_SORTED_UNION/XSA_FINISH_CHI_BUCKETS",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "all backings must produce identical m5 chi bytes; NOT YET proven in W99",
+        "parity_test": "pending forced backing parity receipt"
+      },
+      {
+        "id": "EX-T7-TOKEN-J",
+        "where": "xsa/src/token_build.rs:55-95,968-1095",
+        "condition": "-j N parsed/recorded; token build loop currently sequential",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "W78A -j 1 and -j 4 output SHA identical; W93 P5 shared worker pool",
+        "parity_test": "existing W78A -j invariance"
+      }
+    ],
+    "alternate_algorithms": [
+      {
+        "id": "EX-F1-DIRECT-TOKEN-SA",
+        "justification": "W95 census: near-unique token phrases (slice L1 owned/N 0.9877, L2 0.9993, L3 1.0); inherited owned+m<n recursion false every level; generic token-PFP adds 0.381 B/sym L1 metadata (~16% core projected at A10/Pile); final XSTK1 storage unchanged; 2^30 shard cap removes direct SA memory cliff (per-shard P1 ~34.56M, array bound ~1.38GB << 32GiB); no measured end-to-end generic token-PFP win.",
+        "scope": "xsa token-build token-order kernel only; document-disjoint shards N_s <= 2^30; token alphabet 0..100279 with structural SEP/TERM; direct SA-IS/BWT/wavelet/C/SA-samples/FM; exact W78A pins and 38/38 query parity.",
+        "operator_approval_ref": "PENDING: W99 operator decision OQ1 (recommend approve as self-contained performance exception; no approval exists yet)",
+        "revisit_trigger": "future authorized shard cap >2^30 or per-shard memory budget direct SA-IS cannot meet; OR measured end-to-end generic token-PFP construction parity/improvement; OR operator mandates law-strict generic token-PFP."
+      }
+    ],
+    "artifact_query_adapters": [
+      {
+        "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+        "artifact": "SXI2 v10 byte container + qlite query",
+        "role": "byte artifact/query adapter: canonical SXI2 v10 writer/reader and qlite single-shape query; carries m1/m5 chi/m11..m16/m20; no token semantics",
+        "contains_ordering_algorithm": false,
+        "thresholds": [],
+        "pin": "A3 253a4e9f...; 10GB 5f133df3...; 100GB 312958d1..."
+      },
+      {
+        "id": "EX-A9-A11-A13-A15-TOKEN-XSTK1",
+        "artifact": "XSTK1 v1 token container + token_view query",
+        "role": "token artifact/query adapter: docs/shard_dir/C/17-level wavelet/stride-64 SA samples/manifest; exact hist/support/status/SEP, never TERM; no token-chi v1",
+        "contains_ordering_algorithm": false,
+        "thresholds": [],
+        "pin": "A3 mode(a) b855ba7a...; mode(b) 7461284b...; core members identical; 38/38 parity"
+      }
+    ],
+    "proof_output_invariance": [
+      "lean/SymbolTapePath.lean: lexLt_map_iff and induced_order_agree (alphabet order embedding invariance; no sorry/new axioms)",
+      "lean/TokenPfpOrder.lean: token/SEP/TERM boundary, prefix cancellation, exact-phrase successor tie, fixed-width trigger prefix-freeness",
+      "W95 order exactness: fixture/A3/slice rep_order_bad=0; recursive lift equals direct ranks",
+      "W88/W91/W92 byte exact artifact parity for retained/oversize/direct-m1 schedule variants; W78A mode (a)/(b) core parity and -j invariance",
+      "PENDING forced-path parity matrix for EX-T1 direct-vs-lift, EX-T3 vocab writers, EX-T6 chi backings, EX-T2 geometry matrix"
+    ],
+    "guard": {
+      "registered": 649,
+      "unregistered": 0,
+      "forbidden": 387,
+      "status": "baseline_violations_pending_operator_decision",
+      "report": "gates/receipts/architecture-b/path-unification-w99/guard_report.json",
+      "note": "Baseline guard is intentionally non-clean: class-iii violations exist and are enumerated in exception_register.json. Accepted lanes must show forbidden=0."
+    }
+  },
+  "acceptance_process": {
+    "mandatory_section": "Every design_confirmation/receipt must contain path_unification with engine_path, alphabet_params, thresholds, alternate_algorithms, artifact_query_adapters, proof_output_invariance, guard.",
+    "validator": "gates/path_unification_guard.py --check-confirmation PATH (validates schema; accepts only design-only pending baseline exceptions; accepted lanes require guard forbidden=0)",
+    "static_guard": "gates/path_unification_guard.py --check scans curated patterns over xsa/src and xsa/runtime against exception_register.json; fails on unregistered or class-iii hits; --report writes JSON; --self-test synthetic verification",
+    "reviewer_checklist": "10-item checklist in docs/symbol-tape-path-unification.md \u00a76.3; no lane accepted without path_unification section + guard report + clean pins/parity/no-mutation",
+    "guard_baseline": {
+      "scanned_files": 191,
+      "hits_total": 649,
+      "by_class": {
+        "i": 115,
+        "ii": 147,
+        "iii": 387
+      },
+      "unregistered": 0,
+      "forbidden": 387,
+      "env_names_seen": 111,
+      "report": "gates/receipts/architecture-b/path-unification-w99/guard_report.json"
+    },
+    "lean_invariant": {
+      "path": "lean/SymbolTapePath.lean",
+      "compiler": "Lean 4.37.1",
+      "command": "cd lean && lake env lean SymbolTapePath.lean",
+      "sorry_or_new_axioms": false,
+      "theorems": [
+        "lexLt_map_iff",
+        "induced_order_agree"
+      ]
+    }
+  },
+  "recommendations": [
+    "R1: Adopt generic symbol-tape front-end + generic symbol-PFP/recursive/range core with two thin pinned artifact/query adapters; approve explicit direct-token-SA performance exception (EX-F1/F2) or mandate law-strict generic token-PFP with new end-to-end parity/cost gate.",
+    "R2: Allow only data-driven PFP census thresholds (EX-T1) and resource scheduling policies (EX-A5/T2..T7) with forced output-invariance parity; forbid/remove alphabet<n, n>=16, hard n>=8GiB switch unless proven, XSA_SA_STRIDE, hash-split, legacy/fused/env paths.",
+    "R3: Confirm SXI2 v10 byte and XSTK1 v1 token artifact/query adapters as the only adapters, no ordering algorithm/thresholds, token-chi v1 omitted, SEP/TERM/DocumentTable/Orientation as front-end contract.",
+    "R4: Make path_unification mandatory in every future design_confirmation/receipt; adopt exception_register as allowlist and guard/checklist as review gate; burn down 387 class-iii baseline hits."
+  ],
+  "open_questions": [
+    {
+      "id": "OQ1",
+      "question": "Generic symbol-PFP engine for both alphabets vs explicit direct-token-SA exception?",
+      "recommendation": "Explicit direct-token-SA performance exception + generic symbol-PFP core; law-strict generic token-PFP only with new end-to-end parity/cost lane.",
+      "blocks": [
+        "W98 construction scope",
+        "W96/W97 token gates if law-strict"
+      ]
+    },
+    {
+      "id": "OQ2",
+      "question": "Which thresholds are approved? EX-T1 data-driven census terms? EX-T2..T7 resource policies? Vocab buckets single writer vs 8GiB switch?",
+      "recommendation": "Approve EX-T1; require forced parity before EX-T2..T7; replace or prove EX-T3 8GiB switch; remove EX-F3/EX-F5 hard thresholds.",
+      "blocks": [
+        "generic engine adoption",
+        "guard clean"
+      ]
+    },
+    {
+      "id": "OQ3",
+      "question": "Artifact/query adapter boundary and front-end contract fields?",
+      "recommendation": "Confirm SXI2 v10 + XSTK1 v1 adapters only; no ordering algorithm/thresholds; token-chi v1 omitted; SEP/TERM/DocumentTable/Orientation front-end contract.",
+      "blocks": [
+        "design acceptance"
+      ]
+    },
+    {
+      "id": "OQ4",
+      "question": "Cleanup authorization for --naming=hash-split, legacy BuildRoute/chain/band route, env-gated fused/repair/lookup paths, XSA_SA_STRIDE, and env whitelist?",
+      "recommendation": "Authorize removal/refusal; whitelist diagnostic-only env vars; keep compact repair ledger and 2^30 shard cap.",
+      "blocks": [
+        "guard --check passing"
+      ]
+    },
+    {
+      "id": "OQ5",
+      "question": "Impact/authorization for W98/W96/W97 and 10GB/100GB gates under the chosen exception?",
+      "recommendation": "W98 streams mode (a) on direct token SA under exception; W96/W97 proceed under exception with path_unification; byte 10GB/100GB pins untouched and not re-run in W99; law-strict generic token-PFP blocks token gates until proven.",
+      "blocks": [
+        "W98/W96/W97 dispatch"
+      ]
+    },
+    {
+      "id": "OQ6",
+      "question": "Adopt guard prototype/checklist as mandatory review gate and assign burn-down owner?",
+      "recommendation": "Yes; extend guard to receipts/design confirmations and require clean guard at acceptance.",
+      "blocks": [
+        "acceptance process enforcement"
+      ]
+    },
+    {
+      "id": "OQ7",
+      "question": "Accept Lean invariants and require forced-path parity matrix for class (ii)?",
+      "recommendation": "Accept lean/SymbolTapePath.lean + lean/TokenPfpOrder.lean; require matrix for lift/direct, vocab writers, chi backings, retained/oversize/direct-m1.",
+      "blocks": [
+        "threshold approval"
+      ]
+    }
+  ],
+  "impact": {
+    "W98": "No W98 code/receipt at fbf8e876. Under recommended exception, W98 proceeds direct token SA and must make mode (a) stream per 2^30 shard (remove all-shard Vec<Vec<u32>> buffering; EX-A5); path_unification must cite EX-F1/F2 approval and streaming invariance. Law-strict generic token-PFP changes W98 construction scope and needs new parity/cost plan.",
+    "W96": "A10 mode-(b) token-index gate proceeds under direct-token-SA exception; exact parity/schema/no-mutation/envelope unchanged; receipt requires path_unification + guard report. Law-strict generic token-PFP blocks W96 until proven.",
+    "W97": "100GB token readiness/prefix audit: direct token SA per 2^30 shard bounded (~30 shards for 100GB token scale from A10 3 shards x ~10); mode (a) must stream. If generic token-PFP forced, add ~16% build metadata/scratch (~9-10GB at 100GB token projection) to disk/RAM envelope (125.19GB Pile metadata projection illustrates scale).",
+    "byte_10GB_100GB": "Canonical byte path W88/W91/W92 (pin 5f133df3/312958d1, 8,549s, 1.2941x one-day) must remain unchanged; any generic engine/PFP-core refactor touching build_pfp/range_fragment/rows/SXI2 requires A3/100MB/1GB/10GB exact re-gate before a 100GB re-run; W99 does not authorize re-running 100GB.",
+    "query": "qlite byte query and token_view v1 schema frozen; shared schema/accounting must preserve exact hist/SEP/no-TERM; no token-chi v1."
+  },
+  "bound_inputs": [
+    {
+      "path": "docs/remaining-work-plan.md",
+      "sha256": "4351f84466fb89f8807a50da9ff4278646ffa09a40555d6657efd1f0e696cd36",
+      "read_only": true
+    },
+    {
+      "path": "docs/unified-build-architecture.md",
+      "sha256": "9700ac3a7b8e9386831646e8c4972c0b6312f1abb4bf04906ee6f11a1a9da9d5",
+      "read_only": true
+    },
+    {
+      "path": "docs/architecture-b-token-index-design.md",
+      "sha256": "216ea93eff13d54a50fb1018eeed86026ed7e379b98615dc410c821e732f5c10",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-pfp-census-w95/README.md",
+      "sha256": "0834fa35ba72fa7c28e0b1cdee645d92de3c64e7368785693661383c0f6deb86",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-pfp-census-w95/metrics.json",
+      "sha256": "60afee598c624d9d5d65bb0e4859411b636c48891dcc50109558dd473cc55206",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-pfp-census-w95/checks.json",
+      "sha256": "e4e9be9c4218111789dced8be279048b2eec7c20420b205889dbadb4e0bf021d",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/unified-build-design-w93/design_confirmation.json",
+      "sha256": "acb882403ff32158595ce226f0c26a54a33e7c364c33d6703c2d08e4362a0790",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-prototype-w78a/README.md",
+      "sha256": "3a20f1a56961d45eb08ab6c8018bfe81b39222ae5d25576599528c3ce34575e3",
+      "read_only": true
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-prototype-w78b/README.md",
+      "sha256": "46ecc35a299cce3b9a17a5fdb9207b57425e81f6729bb97a4533b08847087ca5",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/build_pfp.rs",
+      "sha256": "488080183248b31e1e3a6a0829f7e47ab074f34e91670e26238ebeb2f11fd0cb",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/build.rs",
+      "sha256": "d6176063ffad3f0d58973cdb14c2c913cd7f7f7f4a396590e3952c898d7316ce",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/range_fragment.rs",
+      "sha256": "8d8d334f75e3d0b6ddab257ed535fdbe55aaf7016e1c0d895fd8655900b8541a",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/token_build.rs",
+      "sha256": "15a085174d3f18af0804833ae00ca94601217a40a1229b326e070615d01f4b1e",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/token_index.rs",
+      "sha256": "c94778a6169c9416a69a649107f31977560d1f9893b2382dbe6cc6e66f131e95",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/token_sa.rs",
+      "sha256": "a516e87aebe9b75dc16e53b6af1c2b3d9946f44dff8aa604d9c29e7ebd97ef0e",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/token_tokenizer.rs",
+      "sha256": "8467ff4763cf33b3c3b3422a3791cbc4b9f3328b1fbd96a0bd4833bc54eec888",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/token_view.rs",
+      "sha256": "096b9debd259b17ec4bb27a672f4cdec23d8fbdb321e9f205ab89e5d54a14482",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/qlite.rs",
+      "sha256": "5584b46dc03cbe6a8e859057882b94ecbb3fd781f52ee34c9b413be2c64a2e19",
+      "read_only": true
+    },
+    {
+      "path": "xsa/src/sxi.rs",
+      "sha256": "e7f6461c960eb9ef5b0488be038cb1d45152ad4feab8ab8f305aa1ad4652e60f",
+      "read_only": true
+    },
+    {
+      "path": "xsa/runtime/pfp/parse.cpp",
+      "sha256": "40d3d9591f5dfb47e8e1c995fd37e9904dff62d64b370234da9bd8b602d27069",
+      "read_only": true
+    },
+    {
+      "path": "xsa/runtime/pfp/range_fragment.cpp",
+      "sha256": "ec580eb3ed3ac1b3e4d93922aae0ff79f77df8a63e945d16a6f09e4f7ef0add3",
+      "read_only": true
+    },
+    {
+      "path": "xsa/runtime/pfp/rows.cpp",
+      "sha256": "1ab38f607111f74fd551118478470d230b12c846f8571275b4b3680445713c5a",
+      "read_only": true
+    },
+    {
+      "path": "xsa/runtime/bit6/repair_ledger.hpp",
+      "sha256": "ad01f72ae75ef64b7b2867ab66d3f740bf7f3d7cf7aa32930c65ae4fef96cdf2",
+      "read_only": true
+    },
+    {
+      "path": "xsa/runtime/bit6/one_expansion_capsule.hpp",
+      "sha256": "1e49c32b7116cd0d01af3192df2464c18a16d551196c063b2f1dda34bd74036f",
+      "read_only": true
+    },
+    {
+      "path": "lean/TokenPfpOrder.lean",
+      "sha256": "2427bd707027b8778115cf3282f3bafd2495cb4f6c4e3d94aefb47d26d2de464",
+      "read_only": true
+    }
+  ],
+  "validation": {
+    "guard_self_test": "python3 gates/path_unification_guard.py --self-test -> SELF_TEST PASS",
+    "guard_check": "python3 gates/path_unification_guard.py --check -> rc=1, PATH_UNIFICATION_GUARD_FAIL: class-iii (forbidden) hits: 387 (expected baseline violation; report in guard_report.json)",
+    "confirmation_validator": "python3 gates/path_unification_guard.py --check-confirmation gates/receipts/architecture-b/path-unification-w99/design_confirmation.json -> PATH_UNIFICATION_VALID (design-only pending baseline accepted explicitly; accepted lanes require forbidden=0)",
+    "lean": "cd lean && lake env lean SymbolTapePath.lean -> rc=0 (Lean 4.37.1; no sorry/no new axioms)",
+    "scope": "git status shows only W99 artifacts; no xsa source/build/container/Tier-1/Tier-2/Emender mutation; no A10/100GB/Pile run"
+  },
+  "confirmation_sha256": "8fd9efe8b3e4cdd2514a958f99f7019de409393fb8b99fae17b1545b119bec30"
+}
