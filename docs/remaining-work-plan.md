@@ -596,3 +596,12 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   tile/pipe/merge CPU overhead ~1.30x vs retained at1GB; Wires+Run5,752s
   dominant in W69. Reduce bounded scheduling/packet/merge/sink overhead, exact
   pins/artifacts; 100MB/1GB/128-band; no100GB.
+
+- **W78B complete (`97894afe`, merged HEAD)** — mode(a) exact built-in
+  tokenizer component with pinned `tokenizers=0.22.2` onig binding, Q10
+  implementation identity/hash (lock checksum/source/composite/artifact),
+  token-for-token A3 validation: all2209 docs/833594 tokens,17bit stream SHA
+  equal, boundary bits SHA equal, counts equal, SEP2209/TERM1/n835804 exact,
+  edge suite6 cases44docs9700tokens +32 refusals; wall1.802s/RSS224544KiB;
+  no mutation. Integration seam for W78A: BuiltinTokenizer/validate_against_tier1/
+  ShardSequenceBuilder; no emit/refresh-tier1; no A10 run.
