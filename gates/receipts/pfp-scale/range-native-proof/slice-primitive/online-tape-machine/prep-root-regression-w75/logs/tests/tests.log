@@ -1,0 +1,133 @@
+=== pfp_parse.py
+PASS lexical tape, first references, census, histogram, parse suffix ranks, MSD naming and refusals
+rc=0
+=== pfp_lift.py
+ranges 3 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, parallel expand, compact slab and refusal
+rc=0
+=== pfp_hash_split.py
+In file included from /usr/include/string.h:548,
+                 from /usr/include/c++/13/cstring:42,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/pfp/io.hpp:11,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/pfp/hash_split_radix.hpp:2,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/pfp/hash_split.hpp:2,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/pfp_hash_split_forced.cpp:3:
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::ids_header(uint8_t*, U, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/pfp/columns.hpp:65:16,
+    inlined from ‘int main(int, char**)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/pfp_hash_split_forced.cpp:15:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘int main(int, char**)’:
+cc1plus: note: destination object is likely at address zero
+forced: PFP_HASH_SORT cells=75000 record_bytes=16 tile_bytes=393216 largest_root_bytes=1200000 spool_written=1200000 placement_read=1200000 placement_written=1200000 dfs_read=6897152 dfs_written=3448576
+forced: PFP_HASH_SPLIT types=4 colliding_groups=1 discovery_comparisons=149997 discovery_operand_bytes=11499720 tail_comparisons=2 tail_operand_bytes=128 merge_comparisons=150001 merge_operand_bytes=11500092 discovery_proc_read=0 lexical_proc_read=0 reunion_proc_read=0 sort_s=0.006899 discovery_s=0.001460 lexical_s=0.000049 reunion_s=0.001322
+PASS shipped columns/vocab; forced collisions, cross-chunk run, DFS overflow, resident-type refusal
+rc=0
+=== pfp_vocab_buckets.py
+vocab-buckets: full words, overlap, duplicates, range splits and refusal passed
+rc=0
+=== pfp_rows.py
+ranges 2 -> 3; 8192 dictionary offsets each counted/routed/ordered once; 8193 exact rows
+PASS positions, adjacent byte LCPs across ranges, predecessor, shared representatives, final overlap, END
+rc=0
+=== pfp_row_funnel.py
+PASS parallel row funnel: exact transport and direct rows/manifest (5 files), sideband=True, deterministic replay, direct range summaries, fail-closed transport modes
+rc=0
+=== raw_rank_view64_scatter.py
+In file included from /usr/include/string.h:548,
+                 from /usr/include/c++/13/cstring:42,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/rolling/view64_proof.hpp:9,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/rolling/raw_rank_view64.hpp:4,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:5:
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::inv_header(uint8_t*, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/rolling/../pfp/columns.hpp:88:16,
+    inlined from ‘std::vector<unsigned char> {anonymous}::pack_inv_for(const Fixture&)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:160:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘std::vector<unsigned char> {anonymous}::pack_inv_for(const Fixture&)’:
+cc1plus: note: destination object is likely at address zero
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::ids_header(uint8_t*, U, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/../runtime/rolling/../pfp/columns.hpp:65:16,
+    inlined from ‘std::vector<unsigned char> {anonymous}::pack_ids_for(const Fixture&)’ at /home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:125:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘std::vector<unsigned char> {anonymous}::pack_ids_for(const Fixture&)’:
+cc1plus: note: destination object is likely at address zero
+PASS parallel View::from_parse scatter: exhaustive fixtures + 6 refusals
+rc=0
+=== pfp_direct_summary_seam.py
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.0 sha256=1f51e1f14f568b92a4e23ef912a6474027093d9c42a9c1dae3ecaadae27f9fad
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.1 sha256=329481ad3845ec9ec780273d6589aad9a6824e6af9ec2b7097abe469217733c4
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.2 sha256=99d429125d28d1026c3095aa348e454728f4e3007ae4bde0d9c83da638f2ee13
+DIRECT_SUMMARY_WIRE_UNCHANGED summary.3 sha256=ce7f3be5ca3ee1881e454f8c3b745dadea699a8298dee5e75a73eefbbb6d23a3
+PASS direct summary seam: CodeMap.n preserves canonical whole-group Wires
+rc=0
+=== build_pfp.py
+build --pfp: query, document boundaries, deterministic bytes, error cleanup and resume adoption passed
+rc=0
+=== build_pfp_resume.py
+pfp resume: delimiter path adopted without a second vocab invocation; missing proofs refused
+recursive resume: journaled inner lift and leaf retained; only outer lift executed on restart
+rc=0
+=== default_fast_stack_guard.py
+DEFAULT_FAST_STACK_GUARD_PASS gates=5 default_unconditional=1 opt_in=0 compact_repair_ledger=1 raw_legacy_fallback=0 lookahead_default=128 max_lanes=256 groups_cap=512 grant_cap=1073741824 target_max=100000000 w48_read_staging=1 w49_wires_run_overlap=1
+rc=0
+=== raw_rank_view64_test.py
+python3: can't open file '/home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/raw_rank_view64_test.py': [Errno 2] No such file or directory
+rc=2
+=== raw_rank_view64_test
+PASS bad parse order refuses before any emitted row, with the exact END and PLCP slices
+rc=0
+=== route_lookahead
+usage: route_lookahead.py [-h] [--default-xsa DEFAULT_XSA] [--raw RAW]
+                          [--map DOCS_MAP] [--columns COLUMNS]
+                          [--work-root WORK_ROOT] [--evidence EVIDENCE]
+                          [--groups GROUPS] [--workers WORKERS]
+                          [--lanes LANES] [--target TARGET]
+                          [--credit-grant CREDIT_GRANT]
+                          [--default-grant DEFAULT_GRANT] [--timeout TIMEOUT]
+                          [--skip-synthetic]
+                          xsa
+route_lookahead.py: error: the following arguments are required: xsa
+rc=2
+=== parallel_route_refine
+usage: parallel_route_refine.py [-h] [--default-xsa DEFAULT_XSA] [--raw RAW]
+                                [--map DOCS_MAP] [--columns COLUMNS]
+                                [--work-root WORK_ROOT] [--evidence EVIDENCE]
+                                [--groups GROUPS] [--workers WORKERS]
+                                [--lanes LANES] [--target TARGET]
+                                [--credit-grant CREDIT_GRANT]
+                                [--default-grant DEFAULT_GRANT]
+                                [--timeout TIMEOUT]
+                                xsa
+parallel_route_refine.py: error: the following arguments are required: xsa
+rc=2
+=== route_lookahead
+Traceback (most recent call last):
+  File "/home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/route_lookahead.py", line 358, in <module>
+    main()
+  File "/home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/route_lookahead.py", line 249, in main
+    assert serial["rc"] == 0, serial["stderr"][-4000:]
+           ^^^^^^^^^^^^^^^^^
+AssertionError: xsa: error: range-fragment internal: range-fragment column /tmp/range-summary-100m/columns/typemeta: missing
+
+rc=1
+=== parallel_route_refine
+Traceback (most recent call last):
+  File "/home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/parallel_route_refine.py", line 279, in <module>
+    main()
+  File "/home/erikg/worktrees/sxgc/pi-worktree-e5778271-95b3-417d-a026-4f337d7eda39-s0-0/xsa/tests/parallel_route_refine.py", line 193, in main
+    assert serial["rc"] == 0, serial["stderr"][-4000:]
+           ^^^^^^^^^^^^^^^^^
+AssertionError: xsa: error: range-fragment internal: range-fragment column /tmp/range-summary-100m/columns/typemeta: missing
+
+rc=1

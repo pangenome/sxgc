@@ -1,0 +1,8 @@
+run	scale	geometry	view_census_s	root_census_s	root/view	plan_sha	notes
+W57_baseline	10g	workers=256	3.348936	1.353222	0.404	a25d7b66	rank_view_heads; old u64 columns; load~159-188
+main_251fa275_pre_fix	10g	workers=256	4.016403	2.897935	0.722	a25d7b66	dictionary_typemeta; serial frequency boundary pass
+W75_final	10g	workers=256	3.884478	0.798535	0.206	a25d7b66	dictionary_typemeta; parallel chunk boundaries
+W60_receipt	10g	workers=32	4.777066	6.602582	1.383	d126dae1	dictionary_typemeta; baseline root census
+W75_final	10g	workers=32	3.833610	3.889749	1.015	d126dae1	dictionary_typemeta; load 166->45 (low-load direct: 3.444502)
+W75_final	100m	workers=16	0.047071	0.064526	1.371	ee8d83b1	ordinary default full build exact
+W75_final	1g	workers=32x64	0.443165	0.247900	0.559	5aa10bac	ordinary default full build exact

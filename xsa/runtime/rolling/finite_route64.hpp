@@ -2030,15 +2030,39 @@ struct BasicRoute {
    if (!sparse && v.dictionary_available()) {
     dictionary_census_used=true;
     const U types=v.dictionary_types();
-    std::vector<U> type_begin(static_cast<size_t>(team)+1); std::vector<U> rank_begin(static_cast<size_t>(team),0);
-    U acc=0,id=0;
-    for(int lane=0;lane<team;++lane){
-     type_begin[U(lane)]=id;rank_begin[U(lane)]=acc+1;
-     U hi=rawview::cut(m,lane+1,team);
-     while(id<types && acc<hi){U p,len,owned,freq;v.dictionary_word(id,p,len,owned,freq);acc+=freq;++id;}
+    std::vector<U> type_begin(static_cast<size_t>(team)+1,0);
+    // The stripe thresholds cut(m,lane,team) fall on cumulative frequencies in
+    // lexical ID order. Sum per-chunk frequencies in parallel, then let each
+    // chunk scan its own types once to place every threshold it contains.
+    {
+     const int chunks=std::max(1,team);
+     const U per=divup(types,U(chunks));
+     std::vector<U> chunk_sum(U(chunks),0),prefix(U(chunks)+1,0);
+     #pragma omp parallel for schedule(static) num_threads(team)
+     for(int c=0;c<chunks;++c){
+      U lo=U(c)*per,hi=std::min(types,lo+per),sum=0;
+      for(U t=lo;t<hi;++t)sum+=v.dictionary_frequency(t);
+      chunk_sum[U(c)]=sum;
+     }
+     for(int c=0;c<chunks;++c)prefix[U(c)+1]=prefix[U(c)]+chunk_sum[U(c)];
+     need(prefix[U(chunks)]==m,"dictionary root census frequency coverage");
+     type_begin[U(team)]=types;
+     #pragma omp parallel num_threads(team)
+     {
+      const int c=omp_get_thread_num();need(omp_get_num_threads()==chunks,"route census chunks");
+      const U lo=U(c)*per,hi=std::min(types,lo+per);
+      int lane=1;while(lane<team && rawview::cut(m,U(lane),team)<=prefix[U(c)])++lane;
+      if(lane<team){
+       U acc=prefix[U(c)],t=lo;
+       for(;lane<team;++lane){
+        const U hi_rank=rawview::cut(m,U(lane),team);
+        if(hi_rank>prefix[U(c)+1])break;
+        while(t<hi && acc<hi_rank){acc+=v.dictionary_frequency(t);++t;}
+        type_begin[U(lane)]=t;
+       }
+      }
+     }
     }
-    type_begin[U(team)]=id;
-    need(acc==m && id==types,"dictionary root census frequency coverage");
 #pragma omp parallel num_threads(team)
     {int lane=omp_get_thread_num();need(omp_get_num_threads()==team,"route team");
      auto& s=stripe[lane];auto& c=counts[lane];

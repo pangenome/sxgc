@@ -117,12 +117,20 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
     check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
 
     const U targets=ceildiv(payload,window);
-    std::vector<VocabBucket> buckets(groups*targets);
-    std::atomic<U> fragments{0},pages{0},bytes{0},occ{0};
+    // One target window holds the whole payload: write each gathered word into
+    // the reserved output mapping instead of spooling and copying it again.
+    const bool direct=targets==1 && header+payload<=memory;
+    std::vector<VocabBucket> buckets(direct?0:groups*targets);
+    uint8_t* outmap=nullptr;
+    if(direct){
+        outmap=static_cast<uint8_t*>(::mmap(nullptr,header+payload,PROT_READ|PROT_WRITE,MAP_SHARED,out.fd,0));
+        check(outmap!=MAP_FAILED,"map vocab output");
+    }
+    std::atomic<U> fragments{0},pages{0},bytes{0},occ{0},covered{0};
     #pragma omp parallel num_threads(int(groups)) if(groups>1)
     {
         Gather local=gather;
-        U group_fragments=0;
+        U group_fragments=0,group_covered=0;
         std::array<uint8_t,64<<10> chunk;
         #pragma omp for schedule(dynamic,1)
         for(U g=0;g<groups;++g) {
@@ -139,7 +147,16 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
                 for(auto [p,width,target]:sorted) {
                     check(p>=end,"overlapping vocab representatives"); end=p+width;
                     U left=width+(end==n?0:xsa_pfp::width);
-                    while(left) {
+                    if(direct){
+                        check(target<=payload && left<=payload-target,"vocab target extent");
+                        U at=target;
+                        while(left) {
+                            U take=std::min<U>(left,chunk.size());
+                            local.copy(p,take,outmap+header+at);
+                            p+=take; at+=take; left-=take;
+                        }
+                        ++group_fragments; group_covered+=width+(end==n?0:xsa_pfp::width);
+                    } else while(left) {
                         U at=target%window,len=std::min(left,window-at);
                         auto& dst=buckets[g*targets+target/window]; if(!dst.stream) dst.open(dir,block);
                         VocabFragment frag{at,len}; dst.put(&frag,sizeof frag); ++group_fragments;
@@ -154,12 +171,17 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
             }
         }
         fragments.fetch_add(group_fragments,std::memory_order_relaxed);
+        covered.fetch_add(group_covered,std::memory_order_relaxed);
         pages.fetch_add(local.pages,std::memory_order_relaxed);
         bytes.fetch_add(local.bytes,std::memory_order_relaxed);
         occ.fetch_add(local.occurrences,std::memory_order_relaxed);
     }
     gather.pages+=pages.load(); gather.bytes+=bytes.load(); gather.occurrences+=occ.load();
-    for(U b=0;b<targets;++b) {
+    if(direct){
+        check(covered.load()==payload,"incomplete vocab target range");
+        check(!::munmap(outmap,header+payload),"unmap vocab output");
+    }
+    for(U b=0;!direct && b<targets;++b) {
         U length=std::min(window,payload-b*window),copied=0;
         std::vector<uint8_t> tile(length);
         for(U g=0;g<groups;++g) {
@@ -183,6 +205,6 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         " request_spool=%" PRIu64 " payload_spool=%" PRIu64 " block=%" PRIu64 " workers=%" PRIu64
         " groups=%" PRIu64 "\n",
         k,header+payload,sources,targets,gather.pages,gather.bytes,fragments.load(),
-        k*sizeof(VocabRequest),payload+fragments.load()*sizeof(VocabFragment),block,workers,groups);
+        k*sizeof(VocabRequest),direct?0:payload+fragments.load()*sizeof(VocabFragment),block,workers,groups);
 }
 } // namespace pfp

@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-31 /tmp/w75/pfp_parse_w75 vocab-buckets /mnt/nvme2n1/erikg/pf-10gb.txt vocab10g 68000000000 32"
+	User time (seconds): 344.00
+	System time (seconds): 76.74
+	Percent of CPU this job got: 1064%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:39.51
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29306868
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2941041
+	Minor (reclaiming a frame) page faults: 2140354
+	Voluntary context switches: 58533
+	Involuntary context switches: 980
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 38438632
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

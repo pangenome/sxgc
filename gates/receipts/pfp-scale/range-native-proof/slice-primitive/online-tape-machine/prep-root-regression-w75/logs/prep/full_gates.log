@@ -1,0 +1,9 @@
+W75 ordinary-default exact pins (fresh scratch, env -i, taskset -c 0-63)
+full100m  start load=12.94 18.12 38.12; rc=0; end load=15.24 18.33 37.76
+  sha256=ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c bytes=91598584
+  wall=18.06s user=187.07s sys=9.07s maxrss=3201280 KiB
+full1g    start load=15.24 18.33 37.76; rc=0; end load=59.85 32.19 40.68
+  sha256=5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b bytes=846903896
+  wall=98.73s user=2875.86s sys=183.01s maxrss=41200808 KiB
+W57 full rerun refused XSA_STALE_SOURCE_REFUSED (old 0158eb7a binary in a different checkout);
+baselines are cited from W57/W64/W65 receipts.

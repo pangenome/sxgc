@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 0-255 env -i PATH=/usr/bin:/bin HOME=/home/erikg /tmp/w57-target-default/release/xsa build --pfp /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 --range-native-internal /mnt/nvme2n1/erikg/ladder/d10g-scratch/.xsa-pfp-5ad56391be2f15bb/columns --range-native-work /mnt/nvme1n1/erikg/w75/plan10g_w57/work --range-native-fragments --range-native-groups 512 --range-native-workers 256 --range-native-expand-lanes 256 --range-native-target 100000000 --range-native-grant 1073741824 --range-native-cap 1073741824 --range-native-plan"
+	User time (seconds): 11062.41
+	System time (seconds): 11222.81
+	Percent of CPU this job got: 12036%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:05.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22974688
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1414833
+	Minor (reclaiming a frame) page faults: 9056845
+	Voluntary context switches: 1253435
+	Involuntary context switches: 309903
+	Swaps: 0
+	File system inputs: 18555696
+	File system outputs: 62986888
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
