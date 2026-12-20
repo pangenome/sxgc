@@ -1,3 +1,11 @@
+> **DEPRECATED AS ARCHITECTURE (2026-12-20, operator ruling).** The `2^30`
+> document-sharded token-index design, per-shard `TERM`, independent per-shard
+> BWT/FM, and query aggregation are rejected. Tier-2 is retained only as a
+> frozen positive-control/oracle. The governing work charter is
+> [`docs/token-space-index-charter.md`](token-space-index-charter.md): one
+> global token suffix order, one global terminator, generic symbol-PFP/range
+> engine shared with bytes, execution ranges only as lexical partitions.
+
 # Symbol-tape path unification — operator law of one build code path after the alphabet front-end (W99)
 
 **Status:** DESIGN + BOUNDED AUDIT (Lane W99) — no product source edit, no

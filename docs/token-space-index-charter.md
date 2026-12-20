@@ -1,0 +1,146 @@
+# Token-space index charter (supersedes sharded token-index design)
+
+**Status:** operator-directed architectural correction, 2026-12-20. This
+document is the guiding work charter for the token-space index. Existing token
+index design docs/receipts that describe `2^30` document-disjoint shards,
+per-shard `TERM`, independent per-shard BWT/FM, or query-time shard aggregation
+are **deprecated as architecture** and retained only as historical/oracle
+evidence.
+
+## 1. Why Tier-2 exists, and what is deprecated
+
+The frozen Tier-2 token-BWT/χ index was a **positive control / independent oracle
+and baseline**, not a production format and not a template for the new token
+index. Its `2^30` document-disjoint sharding, per-shard terminator, independent
+per-shard BWT/wavelet/FM, and query aggregation were implementation artifacts of
+that reference (memory envelope for a direct per-shard SA/BWT builder and the
+G0 pre-registration), not mathematical properties of token suffix order.
+
+**Deprecated as architecture/product/format:**
+- `2^30` semantic sharding of token suffix/FM order;
+- one virtual `TERM` per document-disjoint shard;
+- `virtual_base` / `shard_dir` independent BWT/wavelet/FM indexes;
+- query-time aggregation of shard-local histograms/support as the index model;
+- `XSTK1` sharded semantics as the target token-space index format;
+- W77/W77b sharded token-index design, W93/W99 "direct-token-SA + 2^30 shard
+  exception", and W96/W97/W98 sharded token-index evidence as acceptance paths.
+
+**Retained only as frozen positive controls/oracles (read-only):**
+- Tier-2 A3/A10 manifests/shards and accepted oracle outputs;
+- Tier-2 A3/A10 parity vectors/oracles for verifying tokenization/query
+  semantics;
+- no Tier-2 rebuild/reshard/mutation; no G4/100GB/Pile/serving/scale claim.
+
+## 2. The target: one token-space index in the same symbol machine as bytes
+
+A token-space index is the token-ID analogue of the byte index, with tokenization
+as the front-end only:
+
+```
+raw corpus + bound tokenizer/config + docs (or byte parse front-end for bytes)
+        ↓
+one SymbolTape: alphabet + DocumentTable + SEP/TERM policy + identity hashes
+        ↓
+ONE generic symbol-PFP / recursive-PFP / lift / lexical-range / χ engine
+  (same algorithm for byte alphabet and token alphabet)
+        ↓
+one global suffix order for the complete corpus
+        ↓
+execution ranges = contiguous lexical intervals of that one order
+  (global rank/run bases + carry/stitch; NOT semantic shards)
+        ↓
+one logical global token index + query
+        ↓
+thin artifact/query adapters: SXI2 byte container / XSTK2 token index
+```
+
+Hard invariants:
+1. **One global token suffix order** over the complete tokenized corpus.
+2. **One global terminator** at the complete-corpus/container end; SEP after
+   every document including empty docs; no per-shard TERM.
+3. **No `2^30` semantic cap.** `2^30` may exist only as an explicitly declared
+   execution-resource unit if a job must be bounded, never as an index
+   boundary, terminator, format field, query boundary, or algorithm selector.
+4. **Execution ranges are lexical partitions of the global order**, with global
+   rank/run bases and exact carry/stitch; changing range size must produce the
+   same logical index and query answers (range-size invariance).
+5. **No independent per-shard suffix/BWT/FM indexes and no query aggregation.**
+   Query operates on the one global index.
+6. **One generic symbol engine for byte and token alphabets.** Only the symbol
+   alphabet (and an explicitly declared document/SEP/TERM policy + thin
+   artifact/query adapter) may vary. No alternate ordering algorithms or
+   alphabet-size/scale thresholds without explicit operator approval.
+7. Tokenization is a local same-machine front-end: accepted Tier-1 sidecar or
+   bound built-in tokenizer/config (+ docs map); direct tokenizer mode is
+   sidecar-free; no cross-machine transfer; never silently re-tokenize.
+8. Exact output/query contract: `sxgc-arch-b-token-view-next-token-schema-v1`
+   semantics, status/support/SEP accounting, TERM never in histogram/pattern,
+   full ascending histogram, deterministic JSONL/batch, named refusals.
+
+## 3. Format direction
+
+The token-space container must be explicitly versioned as a **global** index
+format (working name **XSTK2**, not an in-place reinterpretation of accepted
+`XSTK1`):
+
+- global document/token tables, one global terminator, SEP policy;
+- one global BWT/FM/wavelet (or PFP/range global suffix structure) with global
+  rank/run bases;
+- optional execution-range directory carrying global base/carry only, no
+  independent per-shard indexes and no per-shard terminator;
+- fail-closed version refusal of old sharded `XSTK1` by name;
+- byte-identical query answers across execution range sizes;
+- optional direct tokenizer span mapping; no mandatory Tier-1 sidecar.
+
+Byte canonical `SXI2 v10` remains untouched and exact.
+
+## 4. Work plan / lanes
+
+- **W100 — global token-space index prototype (symbol-PFP/range).** Build a
+  bounded prototype of the generic symbol-tape PFP/recursive/lift + lexical
+  range/index construction for token IDs, one global terminator, no `2^30`
+  semantic shards, range-size invariance; exact order/query vs independent
+  token oracle on fixture/A3/100MB; design XSTK2 global layout; no100GB/product
+  default edit until proven.
+- **W101 — XSTK2 format/query contract and acceptance-guard update.** Define
+  global index/query schema, deprecate sharded XSTK1 semantics, update
+  `path_unification` guard/review rules to forbid `2^30`/shard/TERM-per-shard
+  in logical/index layers, require range-invariance tests and one global index;
+  update Emender/operator handshake and documentation notices (no Tier-1/Tier-2
+  mutation).
+- **P3+ — production integration/gates:** fold corrected global token index into
+  the one build path; exact A3/A10 → 100MB/1GB → 10GB → 100GB gates with
+  independent oracle (Tier-2 only as read-only positive control; no G4/Pile/
+  serving/scale without separate authorization); 100GB raw prefix/direct
+  tokenizer front-end (W97/W98 assets) reused; no A100 sidecar required.
+
+## 5. Acceptance/review law
+
+Every token-index design receipt/confirmation must include:
+- `index_object_model`: one global suffix order, one global terminator, SEP/doc
+  policy, global bases/carry, execution-range policy (no semantic shards);
+- `range_invariance`: exact same logical index/query answers for multiple
+  range sizes;
+- `global_order_oracle`: exact equality to an independent full suffix/query
+  oracle;
+- `path_unification`: shared generic symbol engine; only alphabet/document
+  policy/artifact adapter differences; no unapproved algorithm/threshold/scale
+  exception;
+- `tier2_role`: oracle/positive control only; no mutation, no format reuse;
+- static guard evidence: reject `2^30`/`shard_dir`/per-shard `TERM`/query
+  aggregation in the logical/index layer (execution-only range policy allowed
+  only if range-size invariant and declared).
+
+## 6. Document disposition
+
+- `docs/architecture-b-token-index-design.md` (W77/W77b): **deprecated as
+  architecture** (sharded/`2^30`/per-shard TERM design); retained historical.
+- `docs/unified-build-architecture.md` (W93): **superseded** where it proposes
+  two ordering kernels/direct-token-SA exception + `2^30` shards; generic
+  symbol-tape path in this charter governs.
+- `docs/symbol-tape-path-unification.md` (W99): audit/exception register stays
+  as historical audit; its recommendation of direct-token-SA + `2^30` shard
+  exception is **withdrawn/rejected** by operator; this charter governs.
+- W96/W97/W98 receipts and Tier-2/token-index prototypes: historical evidence
+  only; not acceptance of the token-space index architecture.
+- Byte canonical SXI2/range build docs remain valid; no byte behavior change.

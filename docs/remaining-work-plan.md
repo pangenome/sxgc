@@ -1024,3 +1024,13 @@ Every exception must be named and approved in review/acceptance.
   A3 direct build1.70s/RSS133MB/query0.036ms. Path-unification register records
   UNIFIED-PATH-EXC-TOKEN-ORDER-KERNEL as unapproved exception; no acceptance
   claim; W99 path law pending; no10GB/100GB run.
+
+## Token-space index corrected charter (2026-12-20)
+
+Operator rejected the `2^30` document-sharded/per-shard-TERM/index-aggregation
+architecture and directed a single global token-space index in the shared
+generic symbol-PFP/range machine. Governing charter:
+`docs/token-space-index-charter.md`. Tier-2 remains frozen oracle/positive
+control only. W77/W77b/W93/W96/W97/W98/W99 sharded recommendations are
+deprecated as architecture; W100 (global token prototype) and W101 (XSTK2
+format/guard/deprecation) are the active correction lanes.
