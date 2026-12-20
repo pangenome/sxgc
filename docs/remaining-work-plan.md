@@ -1106,3 +1106,12 @@ format/guard/deprecation) are the active correction lanes.
   Blockers: production generic PFP-to-BWT full owned-offset expansion not
   built (lab uses unique order after proof); XSTK2 product format/query impl
   pending; locate slower; noA10/100GB. Emender questions listed.
+
+- **Emender review W100/W101 bound:** W100 accepted bounded lab/prototype only;
+  W101 XSTK2 global contract confirmed (OQ-W101-1..7 resolved: one fixed generic
+  symbol path/no chooser; XSTK1 refuse; optional global-only exec_range_dir
+  excluded logical/query; range invariance; sidecar-free spans default; Emender
+  Q3/Q6/W78A historical; Tier2 oracle_only; product blocked until production
+  PFP-to-BWT expansion + A3 global gate + guard forbidden=0). No A10/100GB/
+  Pile/serving/scale authorization. W102 prototype lane launched for generic
+  PFP-to-BWT full owned-offset expansion on both alphabets.

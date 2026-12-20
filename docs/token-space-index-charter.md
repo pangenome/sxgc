@@ -215,3 +215,18 @@ Every token-index design receipt/confirmation must include:
   `range_invariance`, `global_order_oracle`, `tier2_role=oracle_only`,
   deprecation refs, `path_unification`) and select/justify one global suffix
   codec for XSTK2 v1. No product default change or A10/100GB run until proven.
+
+## 7. Emender review status (W100/W101)
+
+- W100 accepted as **bounded lab/prototype evidence only** (one global order oracle
+  exact, range-size invariance, A3 38/38 vs frozen Tier-2 positive control,
+  100 MB global index/query cost).
+- W101 XSTK2 global contract **confirmed** with OQ-W101-1..7 resolved:
+  one fixed generic symbol path (no codec chooser/threshold), fail-closed XSTK1
+  refusal, optional global-only exec_range_dir excluded from logical identity/
+  query, range-invariance matrix, sidecar-free direct tokenizer spans default,
+  Emender Q3/Q6/W78A acceptance historical-only, Tier-2 oracle_only, and
+  product XSTK2 implementation blocked until W100 production generic
+  PFP-to-BWT full-order expansion is proven on both symbol alphabets + A3
+  global gate + guard forbidden=0. No product/A10/100 GB/Pile/serving/scale
+  authorization.

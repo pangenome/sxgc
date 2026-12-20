@@ -1,0 +1,28 @@
+{
+  "authorization": "No product/build/A10/100GB/Pile/serving/scale authorization from this review; W100 lab evidence only; W102 generic PFP-to-BWT expansion prototype next.",
+  "created_utc": "2026-12-20T19:22:11.162034+00:00",
+  "emender_review": "ACCEPT W100 as bounded lab/prototype evidence only; CONFIRM W101 XSTK2 global contract with OQ-W101-1..7 answered.",
+  "global_contract_confirmed": {
+    "byte": "SXI2 v10 untouched",
+    "forbidden": "shard_dir, virtual_base, per-shard TERM, independent shard indexes, query aggregation",
+    "global_64bit": "global counters/C/rank/run bases/SA/offsets with overflow refusals",
+    "query": "exact sxgc-arch-b-token-view-next-token-schema-v1 semantics/SEP/no-TERM/refusals",
+    "sequence": "one global sequence tokens + SEP per doc incl empty + ONE global TERM at corpus end; separator_count=doc_count; terminator_count=1; N=tokens+docs+1",
+    "xstk2": "magic XSTK2, format_version=2, 560B header, distinct/refused XSTK1"
+  },
+  "resolved_questions": {
+    "OQ-W101-1": "One fixed generic symbol path: SymbolTape+DocumentTable+generic symbol-PFP/recursive/lift/lexical-range -> one global order -> global BWT/wavelet/FM; no codec1/codec2 chooser or alphabet/scale threshold. Product XSTK2 blocked until W100 production generic PFP-to-BWT/full-order expansion proven on both alphabets; direct suffix oracle lab-only.",
+    "OQ-W101-2": "Confirm fail-closed XSTK1 refusal by name (TOKEN_INDEX_SHARDED_XSTK1_REFUSED / TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN), no migration/reinterpretation/fallback; SXI2 untouched/mutually refused; historical hashes unchanged; W77/W78/W93/W96/W97/W98/W99 sharded architecture and W78A A3 acceptance reopened historical-only.",
+    "OQ-W101-3": "Confirm optional exec_range_dir global row_start/end/global_base/run_base/carry_sha256 only; excluded from logical_index_sha256; never read by query; range-invariance matrix >=2 (prefer whole-corpus + >=2 nontrivial sizes) with identical logical members/query JSONL/byte spans; 2^30 only declared build-time execution resource, never semantic boundary/format field.",
+    "OQ-W101-4": "Confirm sidecar-free direct bound tokenizer/config/vocab + raw corpus + docs map as default span source; optional read-only Tier1 sidecar verification only; no mandatory Tier1/A100 sidecar; no cross-machine transfer/silent retokenization; pinned tokenizers0.22.2 or Q10-compliant implementation identity/edge suite required.",
+    "OQ-W101-5": "Confirm Emender W77b Q3/Q6, W78A A3 prototype acceptance, W77b Q7 sidecar-span contract reopened/superseded as historical evidence pending new XSTK2 A3 global gate.",
+    "OQ-W101-6": "Confirm Tier2 oracle_only/read-only positive control; 100GB must use independently pre-registered exact global oracle (not Tier2 G4); no Tier2/Tier1/container mutation; no100GB build until W97/W100 oracle/caps and separate operator authorization.",
+    "OQ-W101-7": "Product XSTK2 implementation only after W100 production PFP-to-BWT blocker closed, XSTK2 reader/writer/global query contract accepted, A3 global gate (global order oracle + range invariance + exact Tier2 oracle parity + spans/refusals/no-mutation) and guard forbidden=0; no A10/100GB/Pile/serving/scale claim yet."
+  },
+  "schema": "sxgc-token-space-index-emender-review-w100-w101-v1",
+  "status": "w100_bounded_lab_evidence_accepted; w101_global_contract_confirmed; product_blocked",
+  "w100_commit": "22233118",
+  "w100_receipt": "gates/receipts/architecture-b/token-space-index/global-index-w100/",
+  "w101_commit": "efac5346",
+  "w101_receipt": "gates/receipts/architecture-b/token-space-index/format-guard-w101/"
+}
