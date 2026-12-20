@@ -1,0 +1,27 @@
+{
+  "authorization": "No product/A10/100GB/Pile/serving/scale authorization from this review.",
+  "conditions_blockers": [
+    "W102 generic PFP->full owned-offset global order/BWT expansion required before product",
+    "product XSTK2 reader/writer/query implementation blocked",
+    "A3 global gate requires accepted A3 Tier1 span equality (lab stand-in only), independent full order oracle, range invariance, frozen Tier2 read-only positive control, refusals/no-mutation, guard forbidden=0",
+    "prototype occurrence-locate cost slower than direct scan (10.6s vs1.4s on 100MB dense support) recorded risk/no serving claim"
+  ],
+  "created_utc": "2026-12-20T19:36:11.926117+00:00",
+  "emender_review": "ACCEPT W103 as bounded lab/prototype evidence only (not product/architecture acceptance). Confirmed global XSTK2 v2 layout/semantics, refusals, direct spans, parity, guard0; span_binding header fixed 248B; 216B refused by name; preserve historical W101 hashes; follow-up erratum/receipt required.",
+  "erratum": {
+    "doc": "docs/xstk2-span-binding-erratum.md",
+    "doc_sha256_prefix": "6f6ca685628d7542",
+    "resolution": "fixed span_binding header 248B (8B magic + u32 version + u32 span_policy_id + u64 doc_count + 6x32B binding hashes + zero-allowed 32B tier1_manifest_sha256); 216B short form refused by name; historical W101 schema/receipt hashes unchanged; follow-up erratum receipt format-guard-w101-erratum-248b/ published; product implements 248B."
+  },
+  "schema": "sxgc-token-space-index-emender-review-w103-v1",
+  "status": "w103_bounded_lab_evidence_accepted; span_binding_248b_confirmed; product_blocked",
+  "verified_sha256": {
+    "README.md": "e776bf175a4fe3fc",
+    "checks.json": "3971c1d84d535189",
+    "design_confirmation.json": "278d8460d7925dd3",
+    "identity.json": "aa90e344e64c7b8a",
+    "metrics.json": "8c311390cab4fbf2"
+  },
+  "w103_commit": "8159d44b",
+  "w103_receipt": "gates/receipts/architecture-b/token-space-index/xstk2-container-w103/"
+}

@@ -244,3 +244,18 @@ Every token-index design receipt/confirmation must include:
   product guard baseline unchanged. Blockers: product XSTK2 implementation and
   W100 PFP-to-BWT full-order expansion; W101 span_binding 216-vs-248 schema
   erratum; accepted A3 Tier-1 span equality (lab uses read-only stand-in).
+
+## 8. W103 review bound (Emender)
+
+- W103 accepted as **bounded lab/prototype evidence only** (XSTK2 v2 global
+  container/query, one global sequence/index, range invariance, XSTK1/SXI2
+  refusals, direct sidecar-free spans, W100/W101 parity, guard forbidden=0).
+- `span_binding` header fixed **248 B**; 216 B short form refused by name;
+  historical W101 schema/receipt hashes preserved; follow-up erratum receipt
+  `format-guard-w101-erratum-248b/`.
+- Product/A10/100 GB still blocked on W102 generic PFP-to-BWT full-order
+  expansion, product XSTK2 reader/writer/query, and A3 global gate with accepted
+  Tier-1 span equality/order oracle/range invariance/frozen Tier-2 oracle/
+  refusal/no-mutation/guard0. No product/A10/100 GB/Pile/serving/scale
+  authorization. Prototype locate cost slower than direct scan is recorded as a
+  risk/no serving claim.

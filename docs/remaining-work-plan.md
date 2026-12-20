@@ -1132,3 +1132,12 @@ format/guard/deprecation) are the active correction lanes.
   product XSTK2 implementation + W100 PFP-to-BWT full-order expansion; W101
   span_binding header_bytes 216-vs-248 field-list erratum; accepted A3 Tier-1
   span equality not run (lab stand-in only).
+
+- **Emender W103 review bound (commit binding):** W103 accepted bounded lab
+  evidence only; XSTK2 v2 global layout/semantics confirmed; span_binding fixed
+  248B (216B refused by name); historical W101 hashes unchanged; follow-up
+  erratum receipt `gates/receipts/architecture-b/token-space-index/format-guard-w101-erratum-248b/`;
+  binding `emender_review_w103.json`. Product blocked on W102 expansion + product
+  XSTK2 + A3 global gate (accepted Tier1 span equality, independent order oracle,
+  range invariance, frozen Tier2 read-only oracle, refusals/no-mutation/guard0);
+  locate cost risk recorded; no product/A10/100GB/Pile/serving/scale.

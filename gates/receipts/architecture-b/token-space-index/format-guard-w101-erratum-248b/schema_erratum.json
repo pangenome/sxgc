@@ -1,0 +1,90 @@
+{
+  "corrected_member": {
+    "codec": 5,
+    "header_bytes": 248,
+    "header_bytes_sum": 248,
+    "header_fields": [
+      {
+        "bytes": 8,
+        "name": "magic",
+        "type": "bytes[8]",
+        "value": "XSPB2\\0\\0\\0"
+      },
+      {
+        "bytes": 4,
+        "name": "version",
+        "type": "u32",
+        "value": 2
+      },
+      {
+        "bytes": 4,
+        "name": "span_policy_id",
+        "type": "u32"
+      },
+      {
+        "bytes": 8,
+        "name": "doc_count",
+        "type": "u64"
+      },
+      {
+        "bytes": 32,
+        "name": "tokenizer_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "config_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "vocab_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "raw_corpus_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "seps_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "docs_map_sha256",
+        "type": "bytes[32]"
+      },
+      {
+        "bytes": 32,
+        "name": "tier1_manifest_sha256",
+        "optional_zero_allowed": true,
+        "type": "bytes[32]"
+      }
+    ],
+    "magic": "XSPB2\\0\\0\\0",
+    "member_id": 5,
+    "name": "span_binding",
+    "required": false,
+    "scope": "binding metadata only; no ordering/codec logic; excluded from logical_index_sha256 and query input",
+    "short_form_216_refused_by_name": "TOKEN_INDEX_SPAN_BINDING_HEADER_INVALID"
+  },
+  "created_utc": "2026-12-20T19:36:11.926117+00:00",
+  "erroneous_field": {
+    "path": "members[span_binding].header_bytes",
+    "value": 216
+  },
+  "historical_w101_receipt_hash": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+  "historical_w101_receipt_unchanged": true,
+  "historical_w101_schema": "gates/receipts/architecture-b/token-space-index/format-guard-w101/xstk2_format_schema.json",
+  "invariants": [
+    "no in-place reinterpretation of historical W101 receipt/schema",
+    "product XSTK2 implements/validates exactly 248B",
+    "216B/any other header length refused by name",
+    "historical W101 schema/receipt hashes preserved unchanged"
+  ],
+  "schema": "sxgc-xstk2-span-binding-schema-erratum-v1",
+  "status": "confirmed_by_emender_review_w103",
+  "validation_receipt": "gates/receipts/architecture-b/token-space-index/xstk2-container-w103/"
+}
