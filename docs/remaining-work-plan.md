@@ -846,3 +846,19 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   pred_type) events inline from PFP rank/lift (2 shared passes/101MB projected)
   and folding into chunked masks/local-postings ring; exact100MB/1GB vs W59/
   W33 oracle, no flags/no100GB.
+
+- **W93 design complete (`0e539295`, merged HEAD)** — unified single-build
+  architecture: one xsa codebase/binary/orchestrator/shared framework
+  (InputIR/SymbolTape/DocumentTable/SEP-TERM, plan/geometry/credits/scratch/
+  journal/resume/publish/IO/cache/hash/identity/refusal/workers/query schema)
+  + two narrow OrderKernel implementations (byte PFP/Route/Emit→SXI2 vs token
+  SA/BWT/FM/wavelet→XSTK1) because mathematical orders/artifacts differ.
+  Generic single suffix/range engine rejected for scope. Migration P1 shared
+  utility extraction token-first passive; P2 shared query layer; P3 OrderKernel
+  seam/token adapter; P4 narrow byte orchestration adapter last (C++ runtime/
+  Route/Emit/m1/SXI2 untouched); P5 optional token improvements. Guards:
+  duplicate-primitive shrinking allowlist/single binary/cross-import/pins/
+  schema/refusal/determinism; optimize once framework-wide or within one
+  kernel. OQ1-OQ9 need operator decisions (names, byte pins, SXI2 sharing,
+  token Launch check, emit/refresh/streaming scope, token -j, refusal registry,
+  Emender acceptance, scope). Design doc9700ac3a/receipt acb88240/canonical465f63dc.
