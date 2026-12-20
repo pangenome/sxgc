@@ -744,3 +744,19 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   net30.367GB/Pile397.17GB; assembly100MB1.35->0.986s/1GB13.509->9.786s(-27%).
   Fragment v3 bytes change in direct path (block_count0) requiring fresh
   baseline for old parity gates; commit mutex serialization not100GB-measured.
+
+## Active programming lanes after W82/W84/W86 (W87-W90)
+
+- **W87 — band-local production fold (W86 follow-up).** Fuse pass2 occurrence
+  stream directly into the bounded local-postings/View ring, eliminate per-band
+  closure vector/O(k)/O(m) masks, chunked rank routing; exact100MB/1GB plus
+  memory/refusals/disk accounting; no flags.
+- **W88 — 10GB full ordinary-default exact gate on W84/W86 merged main.**
+  Validate direct m1 streaming at 10GB (pin5f133df3/7,780,454,408B), disk/assembly
+  bytes/timing, fragment v3 direct path, contexts/journal/no spool; no100GB.
+- **W89 — Wires+Run further compute/occupancy reduction after W81/W82.**
+  W82 Wires+Run5,821s dominant; profile order/grid/expand/sink/parallelism and
+  reduce bounded exact work/occupancy; exact100MB/1GB/128; no100GB.
+- **W90 — prep compute reduction after W82.** W82 prep1,953s (parse553,lift683,
+  vocab631,finalize203); optimize remaining parse/naming/lift route-sort-count/
+  vocab PhaseA-C floors; exact100MB/1GB/10GB plan; no100GB.
