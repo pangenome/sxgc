@@ -38,6 +38,16 @@ struct MemSink {
  U* base;
  void write(U at,const U* p,U n){if(n)std::memcpy((char*)base+at,p,8*n);}
 };
+// Runtime payload sink: writes into a shared payload mapping when present,
+// otherwise the exact fd path. Offsets are byte offsets in the payload file.
+struct PayloadSink {
+ U* base=nullptr;int fd=-1;
+ void write(U at,const U* p,U n)const{
+  if(!n)return;
+  if(base)std::memcpy((char*)base+at,p,8*n);
+  else transfer(fd,true,at,const_cast<U*>(p),8*n);
+ }
+};
 template<unsigned N> struct PostingBuffer {
  std::array<U,N> buf; U used=0,sent=0;
  template<class Sink> void flush_sink(Sink& sink,U at){if(used){sink.write(at+8*sent,buf.data(),used);sent+=used;used=0;}}
@@ -74,6 +84,34 @@ struct InBuf {
    transfer(fd,false,main?at+8*pos:tail+8*(pos-full),buf.data(),8*size);pos+=size;index=0;}return buf[index++];}
  bool empty()const{return pos==end && index==size;}
 };
+// Encoder buffer rung: a larger N batches more EF words per sink write at the
+// cost of more per-range memory. Rungs are ordered largest first.
+struct EncoderRung { unsigned words; U bytes; };
+struct EncoderRungChoice { unsigned words=0; U lanes=0; Big per=0; };
+inline constexpr std::array<EncoderRung,7> ENCODER_RUNGS{{
+ {BUF,sizeof(PostingEncoder<BUF>)},
+ {256,sizeof(PostingEncoder<256>)},
+ {128,sizeof(PostingEncoder<128>)},
+ {64,sizeof(PostingEncoder<64>)},
+ {32,sizeof(PostingEncoder<32>)},
+ {8,sizeof(PostingEncoder<8>)},
+ {1,sizeof(PostingEncoder<1>)},
+}};
+// Pick the largest encoder rung that fits `team` lanes inside `grant`; when no
+// rung reaches the full team, pick the one with the most lanes (ties keep the
+// larger buffer). A zero `lanes` result means not even one encoder fits.
+inline EncoderRungChoice choose_encoder_rung(const EncoderRung* rungs,size_t n,int team,U ranges,Big fixed,Big grant){
+ EncoderRungChoice best{};
+ for(size_t i=0;i<n;++i){
+  const Big per=Big(ranges)*rungs[i].bytes+2*sizeof(InBuf);
+  if(fixed+per>grant)continue;
+  const U lanes=std::min<U>(U(team),U((grant-fixed)/per));
+  if(!lanes)continue;
+  if(lanes==U(team))return {rungs[i].words,lanes,per};
+  if(lanes>best.lanes)best={rungs[i].words,lanes,per};
+ }
+ return best;
+}
 // In-memory word source with the same sequential semantics as InBuf. Words are
 // stored in one packed run: main extent words then any tail-fragment words.
 struct MemBuf {

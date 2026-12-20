@@ -1,0 +1,4 @@
+format=xsa-range-fragment-v4 state=complete writer_mode=chi-only tail_contract=xsa-range-tail-v2 ranges=16 groups=16
+state_entries=0
+leftover_count=0
+nonempty_range_scratch=0

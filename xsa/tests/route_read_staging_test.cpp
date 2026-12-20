@@ -1,4 +1,4 @@
-// W48 Route occupancy staging unit test.
+// W48/W65/W79 Route occupancy staging unit test.
 //
 // Compile with -DPFP_PARALLEL_ROUTE_REFINE -DPFP_PAGED_ROUTE_DIRECTORY
 // -DPFP_WIDE_LANE_ACCOUNTING -fopenmp and the worktree runtime.
@@ -9,7 +9,8 @@
 // the same token sequence as decoding that Layout from the scratch payload fd.
 // Also checks the staged-word count and the append-only event heuristic that
 // bounds the undeclared state an encode batch may hold, and exercises the
-// empty-layout and tail-fragment shapes.
+// empty-layout and tail-fragment shapes. W79 adds exact MAP_SHARED payload
+// sink, adaptive encoder-rung selection, and source-only batch credit checks.
 #include "rolling/finite_route64.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -89,6 +90,55 @@ static void roundtrip(const char* label, const std::vector<U>& toks, U universe,
   const bool low_ok = low.empty() || std::memcmp(low.data(), mem.data(), low.size() * 8) == 0;
   const bool high_ok = high.empty() || std::memcmp(high.data(), mem.data() + st.fmt.low, high.size() * 8) == 0;
   check(low_ok && high_ok, "staged sink exact bytes");
+ }
+
+ // W79: PayloadSink writes the same exact stream into a MAP_SHARED payload
+ // extent (and falls back to the fd path when no mapping is supplied).
+ {
+  const char* mpath = "/tmp/w79-route-payload-map.bin";
+  const int mfd = ::open(mpath, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+  check(mfd >= 0, "open mapped payload");
+  if (mfd >= 0) {
+   Layout mt;
+   mt.count = U(toks.size());
+   mt.place(4096, universe);
+   mt.low_tail = UINT64_MAX;
+   mt.high_tail = UINT64_MAX;
+   const U extent = mt.end();
+   check(!ftruncate(mfd, off_t(extent)), "extend mapped payload");
+   void* mp = extent ? mmap(nullptr, extent, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0) : MAP_FAILED;
+   check(mp != MAP_FAILED, "map payload");
+   if (mp != MAP_FAILED) {
+    PayloadSink mapped{static_cast<U*>(mp), mfd};
+    PostingEncoder<N> menc;
+    for (U x : toks) menc.put_sink(mapped, mt, universe, x, stop);
+    menc.finish_sink(mapped, mt);
+    check(mt.used_high == s.used_high, "mapped sink used_high");
+    check(!munmap(mp, extent), "unmap payload");
+    std::vector<U> mlow(static_cast<size_t>(s.fmt.low)), mhigh(static_cast<size_t>(s.used_high));
+    std::vector<U> rlow(static_cast<size_t>(s.fmt.low)), rhigh(static_cast<size_t>(s.used_high));
+    if (!mlow.empty()) transfer(mfd, false, mt.low_at, mlow.data(), mlow.size() * 8);
+    if (!mhigh.empty()) transfer(mfd, false, mt.high_at, mhigh.data(), mhigh.size() * 8);
+    if (!rlow.empty()) transfer(fd, false, s.low_at, rlow.data(), rlow.size() * 8);
+    if (!rhigh.empty()) transfer(fd, false, s.high_at, rhigh.data(), rhigh.size() * 8);
+    check(mlow == rlow && mhigh == rhigh, "mapped sink exact bytes");
+   }
+   // No mapping: PayloadSink falls back to the same fd write path.
+   {
+    Layout ft;
+    ft.count = U(toks.size());
+    ft.place(4096, universe);
+    ft.low_tail = UINT64_MAX;
+    ft.high_tail = UINT64_MAX;
+    PayloadSink fd_sink{nullptr, mfd};
+    PostingEncoder<N> fenc;
+    for (U x : toks) fenc.put_sink(fd_sink, ft, universe, x, stop);
+    fenc.finish_sink(fd_sink, ft);
+    check(ft.used_high == s.used_high, "fd sink fallback used_high");
+   }
+   ::close(mfd);
+   ::unlink(mpath);
+  }
  }
 
  // W65: chunked EF subrange decode matches the full decode exactly.
@@ -203,6 +253,42 @@ static U stage_batch_end(U jobs_enc[], U jobs_src[], U jobs_out[], U n, U cap, b
  return end;
 }
 
+static void rung_choice_checks() {
+ // The root encode at 100 GB (1404 root bands, 1 GiB grant) cannot fit a
+ // 512-word encoder for every one of 256 lanes; the adaptive chooser must pick
+ // the largest rung that restores the full team (128 words) without exceeding
+ // the declared grant. At 10 GB (394 bands) the 512-word rung already fits the
+ // team and must be preserved.
+ const U fixed100 = 28867888;
+ const Big grant = Big(1073741824);
+ EncoderRungChoice c = choose_encoder_rung(ENCODER_RUNGS.data(), ENCODER_RUNGS.size(),
+                                           256, 1404, Big(fixed100), grant);
+ check(c.words == 128 && c.lanes == 256, "rung: 100 GB root fills team with 128");
+ check(c.per == Big(1404) * sizeof(PostingEncoder<128>) + 2 * sizeof(InBuf), "rung: 100 GB per");
+ c = choose_encoder_rung(ENCODER_RUNGS.data(), ENCODER_RUNGS.size(),
+                         256, 394, Big(8138960), grant);
+ check(c.words == BUF && c.lanes == 256, "rung: 10 GB root keeps 512");
+ c = choose_encoder_rung(ENCODER_RUNGS.data(), ENCODER_RUNGS.size(),
+                         256, 1404, Big(fixed100), Big(512) << 20);
+ check(c.words == 64 && c.lanes == 256, "rung: tighter grant steps down to fill team");
+ c = choose_encoder_rung(ENCODER_RUNGS.data(), ENCODER_RUNGS.size(),
+                         1024, 1, Big(0), Big(200000));
+ // No rung reaches the whole team here; the chooser must return the maximum
+ // lane count under the grant, keeping the larger buffer on equal lanes.
+ U best_lanes = 0; unsigned best_words = 0;
+ for (const auto& r : ENCODER_RUNGS) {
+  const Big per = Big(1) * r.bytes + 2 * sizeof(InBuf);
+  if (per > Big(200000)) continue;
+  const U lanes = std::min<U>(1024, U(Big(200000) / per));
+  if (lanes > best_lanes) { best_lanes = lanes; best_words = r.words; }
+ }
+ check(c.lanes == best_lanes && c.words == best_words && c.lanes > 0 && c.lanes < 1024,
+       "rung: max lanes when team cannot be filled");
+ c = choose_encoder_rung(ENCODER_RUNGS.data(), ENCODER_RUNGS.size(),
+                         256, 1404, grant, grant);
+ check(c.lanes == 0, "rung: no fit returns zero lanes");
+}
+
 static void batch_credit_checks() {
  U enc[4] = {100, 100, 100, 100};
  U src[4] = {10, 10, 10, 10};
@@ -218,9 +304,25 @@ static void batch_credit_checks() {
  check(end == 1 && direct, "batch: oversized single job falls back");
  U src0[4] = {0, 0, 0, 0};
  check(stage_batch_end(enc, src0, out, 4, cap0, &direct) == 1, "batch: output credit binds");
+ // W79: mapped output removes the staged-output credit term; only encoder
+ // allocation plus staged source words bind the batch.
+ auto encoded_end = [](U n, U enc_b, U src_w, U cap) {
+  U end = 0; Big batch = 0;
+  while (end < n) {
+   const Big need = Big(enc_b) + Big(src_w) * 8;
+   if (end > 0 && batch + need > Big(cap)) break;
+   if (end == 0 && need > Big(cap)) { ++end; break; }
+   batch += need; ++end;
+  }
+  return end;
+ };
+ check(encoded_end(4, 100, 10, 720) == 4, "batch: mapped output fits four jobs");
+ check(encoded_end(4, 100, 10, 360) == 2, "batch: mapped output source binds at two");
+ check(encoded_end(3, 1000, 10, 100) == 1, "batch: oversize direct job");
 }
 
 int main() {
+ rung_choice_checks();
  batch_credit_checks();
  const struct { U universe, count; } cases[] = {
   {1, 0}, {2, 1}, {257, 1}, {1000, 7}, {1u << 12, 100}, {1u << 20, 1000}, {1u << 24, 5000},
@@ -232,6 +334,9 @@ int main() {
   char label[64];
   std::snprintf(label, sizeof label, "case%u-%zu", unsigned(c.universe), toks.size());
   roundtrip<BUF>(label, toks, c.universe, true);
+  roundtrip<256>(label, toks, c.universe, false);
+  roundtrip<128>(label, toks, c.universe, false);
+  roundtrip<64>(label, toks, c.universe, false);
   roundtrip<8>(label, toks, c.universe, false);
   roundtrip<1>(label, toks, c.universe, false);
   ++ci;

@@ -1,0 +1,1 @@
+W79_RECEIPT_VERIFY_PASS pins=100m+1g+10g_a25+d126+grant512 plan=exact gates=13 map=1 syscw<300 refusals=gate-parity
