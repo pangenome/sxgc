@@ -36,6 +36,9 @@ mod pilemap;
 mod corpusv2;
 mod docstarts;
 mod tier1;
+mod token_sa;
+mod token_index;
+mod token_build;
 mod token_view;
 mod docnames;
 mod names;
@@ -377,11 +380,15 @@ fn usage() -> ! {
     eprintln!("           CONSULT.md for the row layout, the journal and the memory law.");
     eprintln!("  {}", places::USAGE);
     eprintln!("           sample SA rows (default 256), locate their starts, report document shares as JSONL");
-    eprintln!("  xsa token-view --container C --tokenizer-sidecar MANIFEST --patterns FILE [--op next-token|count|query|branch]");
+    eprintln!("  xsa token-view (--container C | --token-index OUT.xstk) --tokenizer-sidecar MANIFEST --patterns FILE [--op next-token|count|query|branch]");
     eprintln!("           [--patterns-format lines|jsonl] [--jsonl] [--limit N] [-k N] [--exact-budget N] [--repeat N]");
-    eprintln!("           Architecture B token-space view over the canonical byte container + bound Tier-1");
-    eprintln!("           tokenizer sidecar: exact token-boundary-filtered occurrences and next-token histogram");
+    eprintln!("           Architecture B token-space view: byte-container source (unchanged) or explicit XSTK1");
+    eprintln!("           token-index source; exact token-boundary-filtered occurrences and next-token histogram");
     eprintln!("           including SEP=100278 (never TERM); exact default path, named refusals, no sampling");
+    eprintln!("  xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar MANIFEST -o OUT.xstk [--container C]");
+    eprintln!("           [--corpus FILE] [--docs-map DIR] [-T SCRATCH] [-j N]");
+    eprintln!("           Build the optional XSTK1 token-space index (token-order cyclic BWT/FM/wavelet core) from a");
+    eprintln!("           locally accepted Tier-1 sidecar; atomic .partial publish, no token-chi in v1 core");
     eprintln!("  xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--tier1-manifest PATH] [--jsonl]");
     eprintln!("           exact systematic row positions over an arbitrary byte-context interval:");
     eprintln!("           row=lo+floor(i*N/K_eff), absolute corpus offset, LF-step cost, optional docid");
@@ -548,6 +555,7 @@ fn main() {
         Some("places") => places::command(&args[1..]).unwrap_or_else(|e| die(&format!("places: {e:#}"))),
         Some("sample-rows") => places::sample_rows(&args[1..]).unwrap_or_else(|e| die(&format!("sample-rows: {e:#}"))),
         Some("token-view") => token_view::command(&args[1..]).unwrap_or_else(|e| die(&format!("token-view: {e:#}"))),
+        Some("token-build") => token_build::command(&args[1..]).unwrap_or_else(|e| die(&format!("token-build: {e:#}"))),
         Some("sxi-info") => sxi::command(&args[1..]),
         Some("docstarts") => docstarts::command(&args[1..]),
         Some("session") => session::command(&args[1..]).unwrap_or_else(|e| die(&e)),

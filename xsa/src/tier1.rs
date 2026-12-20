@@ -105,6 +105,19 @@ pub struct Tier1 {
     manifest_sha256: String,
     tokenizer_path: String,
     tokenizer_sha256: String,
+    tokenizer_vocab_sha256: Option<String>,
+    tokenizer_implementation: Option<String>,
+    tokenizer_implementation_version: Option<String>,
+    tokenizer_model_size: Option<String>,
+    policy_name: String,
+    container_sha256: String,
+    raw_sha256: String,
+    m15_sha256: String,
+    seps_sha256: String,
+    meta_sha256: Option<String>,
+    token_id_stream_sha256: String,
+    docs_sha256: String,
+    token_counts_sha256: String,
     n_docs: u64,
     text_len: u64,
     content_start: Vec<u64>,
@@ -140,6 +153,62 @@ impl Tier1 {
 
     pub(crate) fn tokenizer_sha256(&self) -> &str {
         &self.tokenizer_sha256
+    }
+
+    pub(crate) fn tokenizer_vocab_sha256(&self) -> Option<&str> {
+        self.tokenizer_vocab_sha256.as_deref()
+    }
+
+    pub(crate) fn tokenizer_implementation(&self) -> Option<&str> {
+        self.tokenizer_implementation.as_deref()
+    }
+
+    pub(crate) fn tokenizer_implementation_version(&self) -> Option<&str> {
+        self.tokenizer_implementation_version.as_deref()
+    }
+
+    pub(crate) fn tokenizer_model_size(&self) -> Option<&str> {
+        self.tokenizer_model_size.as_deref()
+    }
+
+    pub(crate) fn policy_name(&self) -> &str {
+        &self.policy_name
+    }
+
+    pub(crate) fn container_sha256(&self) -> &str {
+        &self.container_sha256
+    }
+
+    pub(crate) fn raw_sha256(&self) -> &str {
+        &self.raw_sha256
+    }
+
+    pub(crate) fn m15_sha256(&self) -> &str {
+        &self.m15_sha256
+    }
+
+    pub(crate) fn seps_sha256(&self) -> &str {
+        &self.seps_sha256
+    }
+
+    pub(crate) fn meta_sha256(&self) -> Option<&str> {
+        self.meta_sha256.as_deref()
+    }
+
+    pub(crate) fn token_id_stream_sha256(&self) -> &str {
+        &self.token_id_stream_sha256
+    }
+
+    pub(crate) fn docs_sha256(&self) -> &str {
+        &self.docs_sha256
+    }
+
+    pub(crate) fn token_counts_sha256(&self) -> &str {
+        &self.token_counts_sha256
+    }
+
+    pub(crate) fn total_tokens(&self) -> u64 {
+        self.total_tokens
     }
 
     pub(crate) fn vocab_size(&self) -> u64 {
@@ -324,6 +393,19 @@ impl Tier1 {
     }
 
     pub(crate) fn token_id_at(&self, global_index: u64) -> Result<u32> {
+        let value = self.raw_token_id_at(global_index)?;
+        ensure!(
+            u64::from(value) < self.vocab_size,
+            "tier1: token_id {value} >= manifest vocab_size {}",
+            self.vocab_size
+        );
+        Ok(value)
+    }
+
+    /// Read the raw 17-bit stored token ID without the vocabulary guard, so a
+    /// caller that needs a named refusal (for example a stored SEP/TERM) can
+    /// distinguish it from a read error. Never used by the byte-path view.
+    pub(crate) fn raw_token_id_at(&self, global_index: u64) -> Result<u32> {
         ensure!(
             global_index < self.total_tokens,
             "tier1: token global index {global_index} out of range (total {})",
@@ -347,12 +429,70 @@ impl Tier1 {
             acc |= u64::from(b) << (8 * j);
         }
         let value = ((acc >> (bit0 & 7)) & ((1u64 << TOKEN_WIDTH_BITS) - 1)) as u32;
-        ensure!(
-            u64::from(value) < self.vocab_size,
-            "tier1: token_id {value} >= manifest vocab_size {}",
-            self.vocab_size
-        );
         Ok(value)
+    }
+
+    /// Position (0-based bit coordinate) of the `k`-th set bit of the boundary
+    /// bitvector. Read-only accessor for token-index byte-span mapping.
+    pub(crate) fn select1(&self, k: u64) -> Result<u64> {
+        ensure!(
+            k < self.total_tokens,
+            "tier1: select1 rank {k} out of range (total {})",
+            self.total_tokens
+        );
+        let nblocks = (self.bits.len() + RANK_BLOCK_BYTES - 1) / RANK_BLOCK_BYTES;
+        ensure!(
+            nblocks > 0 && !self.rank_checkpoints.is_empty(),
+            "tier1: select1 on empty boundary bitvector"
+        );
+        // Largest block whose starting cumulative rank is <= k.
+        let avail = nblocks.min(self.rank_checkpoints.len());
+        let mut lo = 0usize;
+        let mut hi = avail;
+        while lo + 1 < hi {
+            let mid = lo + (hi - lo) / 2;
+            if self.rank_checkpoints[mid] <= k {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let block = lo;
+        let mut remaining = k - self.rank_checkpoints[block];
+        let start_byte = block * RANK_BLOCK_BYTES;
+        let end_byte = (start_byte + RANK_BLOCK_BYTES).min(self.bits.len());
+        let mut i = start_byte;
+        while i < end_byte {
+            if i + 8 <= end_byte {
+                let word = u64::from_le_bytes(self.bits[i..i + 8].try_into().unwrap());
+                let cnt = u64::from(word.count_ones());
+                if remaining < cnt {
+                    // Find the `remaining`-th set bit in this 64-bit word.
+                    let mut w = word;
+                    for _ in 0..remaining {
+                        w &= w - 1;
+                    }
+                    let bit = w.trailing_zeros() as u64;
+                    return Ok(((i as u64) * 8) + bit);
+                }
+                remaining -= cnt;
+                i += 8;
+            } else {
+                let byte = self.bits[i];
+                let cnt = u64::from(byte.count_ones());
+                if remaining < cnt {
+                    let mut b = byte;
+                    for _ in 0..remaining {
+                        b &= b - 1;
+                    }
+                    let bit = b.trailing_zeros() as u64;
+                    return Ok(((i as u64) * 8) + bit);
+                }
+                remaining -= cnt;
+                i += 1;
+            }
+        }
+        bail!("tier1: select1 rank {k} not found in boundary bitvector");
     }
 }
 
@@ -966,6 +1106,11 @@ impl Tier1 {
         let tokenizer_v = field(&root, "tokenizer", "manifest")?;
         let tokenizer_path = str_field(tokenizer_v, "path", "tokenizer")?;
         let tokenizer_sha = str_field(tokenizer_v, "sha256", "tokenizer")?;
+        let tokenizer_vocab_sha256 = opt_str(tokenizer_v, "vocab_sha256", "tokenizer")?;
+        let tokenizer_implementation = opt_str(tokenizer_v, "implementation", "tokenizer")?;
+        let tokenizer_implementation_version =
+            opt_str(tokenizer_v, "implementation_version", "tokenizer")?;
+        let tokenizer_model_size = opt_str(tokenizer_v, "model_size", "tokenizer")?;
         let tokenizer_vocab = opt_u64(tokenizer_v, "vocab_size", "tokenizer")?;
         let top_vocab = opt_u64(&root, "vocab_size", "manifest")?;
         if let (Some(a), Some(b)) = (tokenizer_vocab, top_vocab) {
@@ -1702,6 +1847,8 @@ impl Tier1 {
         let mut token_counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
         let mut token_first: Vec<u64> = Vec::with_capacity(n_docs as usize);
         let mut running_first: u64 = 0;
+        let mut docs_sha_identity = String::new();
+        let mut counts_sha_identity = String::new();
 
         if is_bin32 {
             let docs_path = str_field(pd_v, "documents_file", "per_document")?;
@@ -1736,6 +1883,8 @@ impl Tier1 {
             )?;
             let docs_map = mmap_readonly(&docs_path, "documents.bin")?;
             let counts_map = mmap_readonly(&counts_path, "token_counts.u32")?;
+            docs_sha_identity = docs_sha.clone();
+            counts_sha_identity = counts_sha.clone();
             ensure!(
                 docs_map.len() as u64 == docs_bytes && counts_map.len() as u64 == counts_bytes,
                 "tier1: documents/counts mmap size mismatch"
@@ -1796,6 +1945,8 @@ impl Tier1 {
                 &mut verified,
             )?;
             let docs_map = mmap_readonly(&docs_path, "documents.json")?;
+            docs_sha_identity = docs_sha.clone();
+            counts_sha_identity = counts_sha.clone();
             ensure!(
                 docs_map.len() as u64 == docs_bytes,
                 "tier1: documents.json size mismatch"
@@ -2032,10 +2183,30 @@ impl Tier1 {
             Some(m)
         };
 
+        let (seps_sha_identity, meta_sha_identity) = match &policy {
+            Policy::A3 { seps_sha, .. } => (seps_sha.clone(), None),
+            Policy::A10 {
+                seps_sha, meta_sha, ..
+            } => (seps_sha.clone(), Some(meta_sha.clone())),
+        };
+
         Ok(Self {
             manifest_sha256,
             tokenizer_path,
             tokenizer_sha256: tokenizer_sha,
+            tokenizer_vocab_sha256,
+            tokenizer_implementation,
+            tokenizer_implementation_version,
+            tokenizer_model_size,
+            policy_name,
+            container_sha256: container_sha,
+            raw_sha256: raw_sha,
+            m15_sha256: m15_sha,
+            seps_sha256: seps_sha_identity,
+            meta_sha256: meta_sha_identity,
+            token_id_stream_sha256: stream_sha,
+            docs_sha256: docs_sha_identity,
+            token_counts_sha256: counts_sha_identity,
             n_docs,
             text_len,
             content_start,
@@ -2192,6 +2363,19 @@ mod tests {
             manifest_sha256: "test-manifest".to_string(),
             tokenizer_path: String::new(),
             tokenizer_sha256: String::new(),
+            tokenizer_vocab_sha256: None,
+            tokenizer_implementation: None,
+            tokenizer_implementation_version: None,
+            tokenizer_model_size: None,
+            policy_name: A3_POLICY.to_string(),
+            container_sha256: String::new(),
+            raw_sha256: String::new(),
+            m15_sha256: String::new(),
+            seps_sha256: String::new(),
+            meta_sha256: None,
+            token_id_stream_sha256: String::new(),
+            docs_sha256: String::new(),
+            token_counts_sha256: String::new(),
             n_docs: starts.len() as u64,
             text_len,
             content_start: starts.to_vec(),
