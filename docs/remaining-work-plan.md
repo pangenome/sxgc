@@ -769,3 +769,16 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   -2.4%, Route RSS35.05->26.49GB(-24.4%)/PSS34.92->26.68GB(-23.6%);
   100GB projection RouteRSS335.9->~222-226GB, encode917->~760-880s, Route
   2019->~1840-1990s. Root encode wall+2.8% refault/CPU+21%; fallocate rejected.
+
+- **W87 complete (`e15127aa`, merged HEAD)** — band-local rank-chunk direct
+  View/postings fold prototype: need(r)=sel(r)|sel(r+1)|sel(pred(r))|
+  sel(pred(r+1)),2 passes, chunk peak16.78MB(credit64MiB), zero closure
+  vectors/O(k)mask/O(m)bitsets; PLCP once per rank via64MiB raw cache.
+  Exact fixture11/11 bands,100MB12/12 bands vsW59 oracle; band0/band1/band11
+  row SHAs b9715e7e/771dcd34/3b36caea exact; W33 writer group/chi/carry/chi
+  chunks/tail-v2 SHA/byte equal; local posting6.59/6.72/2.44MB, View
+  496.2/510.1/341.9MB, Marks402632B; LCE calls3.17M(10.99x lessW86), raw
+  loads11.41x lower; Lean BandLocalFold axiom checks. Lab producer rescans
+  columns/chunk (26 scans/1.319GB100MB); production PFP rank/lift must emit
+  rank-ordered events inline; pred binary-search135M probes; Marks O(m) ties;
+  no100GB.
