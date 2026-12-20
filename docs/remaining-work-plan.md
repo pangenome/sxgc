@@ -1073,3 +1073,14 @@ format/guard/deprecation) are the active correction lanes.
   one global suffix codec for XSTK2 v1. No product default change or
   A10/100GB run until proven; separate operator authorization for subsequent
   A3/A10/100MB/1GB/10GB/100GB global gates and product integration.
+
+- **W101 complete (`efac5346`, merged HEAD)** — XSTK2 global format/query
+  contract (one global suffix order/FM, one global TERM, SEP after docs, global
+  docs/token-starts, global BWT/wavelet/FM codec1 or W100 global PFP/range
+  codec2,64-bit global bases, optional exec_range_dir global base/carry only,
+  optional direct span binding; old sharded XSTK1 refused by name; no2^30/
+  shard_dir/virtual_base/per-shard TERM/aggregation; unchanged v1 query schema;
+  range-size invariance). Extended path_unification guard with shard/2^30/
+  logical-threshold patterns and token-index confirmation requirements; added
+  deprecation pointers; Emender Q3/Q6/W78A acceptance reopened/superseded;
+  Tier2 oracle_only; no product/A10 edits. OQ-W101-1..7 open.
