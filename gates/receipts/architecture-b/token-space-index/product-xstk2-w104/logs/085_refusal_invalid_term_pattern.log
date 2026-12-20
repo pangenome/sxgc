@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w104-final-work/build_k0/a3.xstk2 --patterns /tmp/w104-final-work/invalid_term_pattern.pat --op next-token
+rc=1 wall_s=0.004350
+--- stderr ---
+xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 100279 is not a content token (content ids are 0..100277)

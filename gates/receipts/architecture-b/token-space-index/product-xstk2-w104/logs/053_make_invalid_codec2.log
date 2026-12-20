@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/codec2.xstk2 codec2
+rc=0 wall_s=0.025518
+--- stdout ---
+MADE_INVALID kind=codec2 expect=TOKEN_INDEX_UNSUPPORTED_MEMBER

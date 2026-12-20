@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k262144/a3.xstk2 /tmp/w104-final-work/invalid/range_dir_bad.xstk2 range_dir_bad
+rc=0 wall_s=0.020374
+--- stdout ---
+MADE_INVALID kind=range_dir_bad expect=TOKEN_INDEX_RANGE_DIR_INVALID

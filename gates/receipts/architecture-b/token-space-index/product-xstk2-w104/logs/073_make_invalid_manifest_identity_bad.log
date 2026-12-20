@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/manifest_identity_bad.xstk2 manifest_identity_bad
+rc=0 wall_s=0.026361
+--- stdout ---
+MADE_INVALID kind=manifest_identity_bad expect=TOKEN_INDEX_IDENTITY_MISMATCH

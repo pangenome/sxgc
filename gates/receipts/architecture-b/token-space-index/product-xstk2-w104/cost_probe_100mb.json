@@ -1,0 +1,64 @@
+{
+ "build": {
+  "bytes_per_symbol": 2.5709,
+  "command": "xsa token-build --input-mode builtin-tokenizer --tokenizer ... --tokenizer-config ... --corpus <100MB raw> --docs-map <100MB map> -o index.xstk2 -T scratch -j 8 --exec-range-ranks 0",
+  "direct_suffix_oracle_in_builder": false,
+  "expansion_sort_ms": 2287.58,
+  "expansion_total_ms": 11058.31,
+  "index_validation_ms": 409.56,
+  "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "max_rss_kb": 1025272,
+  "out_bytes": 62395272,
+  "out_sha256": "90cb2b3fc76181aa708eb0071e81c5494e4147ddbc4fefdce5a644a1346e1a2a",
+  "pack_ms": 242.25,
+  "pfp_levels": 5,
+  "tokenize_ms": 38178.8,
+  "verification_ms": 3325.88,
+  "wall_s": 50.787
+ },
+ "comparison_to_W102_prototype": {
+  "W102_lab_full_window_sort_expansion_at_~100MB": {
+   "N": 25018352,
+   "dataset": "token_slice",
+   "max_rss_kb": 354912,
+   "wall_s": 24.88
+  },
+  "honest_notes": [
+   "Product expansion uses MSD radix prefix refinement, not full-window comparator sort; sort wall is lower than W102 prototype on a comparable N.",
+   "Whole product build peak RSS 1,025,272 KB (~0.98 GiB), higher than W102 expansion-only 354,912 KB; includes u64 owned-offset arrays, Q/PFP columns, wavelet/C/SA index, tokenizer and output; no memory-parity claim.",
+   "No prototype speed claim for product generally; one measured local ~100MB probe plus A3 gate cost.",
+   "Addresses W102 24.88s/355MB prototype cost concern; no 100GB/Pile/serving claim."
+  ],
+  "product_prefix_radix_expansion_sort": {
+   "N": 24270243,
+   "dataset": "100MB raw tokenized by builtin tokenizer",
+   "verification_wall_s": 3.32588,
+   "wall_s": 2.28758
+  }
+ },
+ "input": {
+  "docs": 16556,
+  "docs_map": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map",
+  "global_terminator_count": 1,
+  "raw_bytes": 100000503,
+  "raw_path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+  "raw_sha256": "3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383",
+  "seps_sha256": "63bb635e128e00d06037eaef5ce9e83d343cc622509b155d010789e4a20654ac",
+  "symbol_count": 24270243,
+  "tokens": 24253686
+ },
+ "note": "Local ~100MB raw fixture (same 100MB byte-pin input, read-only) tokenized with bound builtin tokenizer and indexed by product XSTK2; cost measurement only, NOT an A10/100GB/Pile/serving gate and NOT a correctness acceptance receipt. Different dataset from W102 token_slice (24,270,243 symbols vs 25,018,352).",
+ "query_probe": {
+  "content_support": 33560,
+  "distinct_symbols": 4649,
+  "log": "logs/100m_probe_query.stderr.log",
+  "op": "next-token",
+  "pattern": [
+   1
+  ],
+  "raw_support": 33584,
+  "sep_count": 24
+ },
+ "schema": "sxgc-w104-product-100mb-raw-token-cost-probe-v1",
+ "xsa_binary_sha256": "86dd53ea4b8a091022fa7fd80aeecb7c8d5ce1e4f515bda791a5be8dfa547b04"
+}

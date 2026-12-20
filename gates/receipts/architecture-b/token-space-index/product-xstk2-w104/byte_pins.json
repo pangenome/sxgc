@@ -1,0 +1,32 @@
+{
+ "byte_sxi2_v10_path_unchanged": true,
+ "fixture_test": "python3 xsa/tests/build_pfp.py xsa/target/release/xsa PASS",
+ "forced_census_parity_build_pfp_threshold_removed": true,
+ "not_run": "10GB/100GB are not run; 100GB unauthorized in W104.",
+ "pins": [
+  {
+   "bytes": 91598584,
+   "command": "xsa build RAW --docs-map MAP -T scratch -o index.sxi2 -j 8",
+   "exact_match": true,
+   "map": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map",
+   "max_rss_kb": 2920044,
+   "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+   "scale": "100MB",
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+   "wall_s": 31.38
+  },
+  {
+   "bytes": 846903896,
+   "command": "xsa build RAW --docs-map MAP -T scratch -o index.sxi2 -j 32",
+   "exact_match": true,
+   "map": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+   "max_rss_kb": 26614080,
+   "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+   "scale": "1GB",
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+   "wall_s": 145.56
+  }
+ ],
+ "schema": "sxgc-w104-byte-pins-final-binary-v1",
+ "xsa_binary_sha256": "86dd53ea4b8a091022fa7fd80aeecb7c8d5ce1e4f515bda791a5be8dfa547b04"
+}

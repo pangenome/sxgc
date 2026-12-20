@@ -1,0 +1,4 @@
+$ /tmp/w104-final-work/bin/xstk2_container_lab make-invalid /tmp/w104-final-work/build_k0/a3.xstk2 /tmp/w104-final-work/invalid/sxi2_magic.xstk2 sxi2_magic
+rc=0 wall_s=0.003259
+--- stdout ---
+MADE_INVALID kind=sxi2_magic expect=TOKEN_INDEX_FORMAT_REFUSED
