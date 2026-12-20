@@ -1090,3 +1090,19 @@ format/guard/deprecation) are the active correction lanes.
   policy); only word width/range is orthogonal. W101 codec1-vs-codec2 choice
   withdrawn; one generic symbol codec is mandatory. W100 steered accordingly;
   no alternative ordering algorithm/threshold/sharding.
+
+- **W100 complete (`22233118`, merged HEAD)** — corrected global token-space
+  index prototype: one SymbolTape (content0..100277, SEP per doc incl empty,
+  ONE global TERM at N-1), DocumentTable, generic PFP/recursive/lift over full
+  token tape; global order exact vs independent direct suffix oracle all N
+  positions fixture/A3/100MB S and reversed-cyclic Q; one global BWT/wavelet/FM
+  + C/SA/docs built in execution ranges; range-size invariance fixture/A3/100MB
+  (all policies byte-identical logical members/BWT/query answers; query ignores
+  range dir); exact next-token/count/branch/query vs direct oracle, A3 38/38
+  vs frozen Tier2 positive control; all accounting/SEP/no-TERM exact; no2^30/
+  shard/per-shard TERM/query aggregation/codec branch; static guard0 forbidden;
+  Lean TokenSpaceGlobal. 100MB global index64,557,030B (2.5804B/sym;1.064xW95
+  32bit core), PFP metadata15.1%; build8.0s/RSS713MB, next-token0.10s/123MB.
+  Blockers: production generic PFP-to-BWT full owned-offset expansion not
+  built (lab uses unique order after proof); XSTK2 product format/query impl
+  pending; locate slower; noA10/100GB. Emender questions listed.
