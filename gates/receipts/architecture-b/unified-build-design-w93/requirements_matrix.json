@@ -1,0 +1,152 @@
+{
+  "schema": "sxgc-unified-build-requirements-matrix-w93-v1",
+  "workstream": "Lane W93 (DESIGN-ONLY): unified single-build codebase architecture for the byte PFP build and the Architecture B token-order index",
+  "baseline_main_commit": "af03b0c9516379a39cd1e35906e6055ba4384cd2",
+  "design_document": "docs/unified-build-architecture.md",
+  "requirements": [
+    {
+      "id": "R1",
+      "source": "W93 task item 1 (what cannot be identical)",
+      "requirement": "State honestly that token suffix order and byte/PFP suffix order are different mathematical orders (different sequences, alphabets, boundary models, query objects); the order definition, construction algorithm, and query math must live in separate kernels.",
+      "status": "satisfied",
+      "design_sections": ["3.1", "3.4"],
+      "evidence": "docs/unified-build-architecture.md section 3.1 contrasts byte PFP recursive dictionary/range ordering over bytes with token reversed-shard cyclic BWT over 17-bit token IDs, SEP/TERM structural boundaries, and wavelet histogram queries."
+    },
+    {
+      "id": "R2",
+      "source": "W93 task item 1 + W77/W78 frozen constraints",
+      "requirement": "Keep distinct artifacts: canonical SXI2 v10 shared byte container vs distinct optional derived token-space XSTK1 v1; no SXI2 overloading, no token index replacing SXI2, no silent fallback; token index stays an optional derived per-tokenizer artifact.",
+      "status": "satisfied",
+      "design_sections": ["0", "3.2", "4.12"],
+      "evidence": "Design sections 0, 3.2 and 4.12 record distinct magic/readers/members and the optional-derived-layer policy compatible with W77 Q4/Q9 and W78A."
+    },
+    {
+      "id": "R3",
+      "source": "W93 task item 1 (minimal OrderKernel interface)",
+      "requirement": "Define a minimal OrderKernel interface and an explicit split of what belongs inside each kernel (order math, construction kernel, artifact payload layout, query math) vs the shared framework, with byte PFP/Route/Emit and token SA/BWT/FM explicitly different.",
+      "status": "satisfied",
+      "design_sections": ["3.3", "3.4"],
+      "evidence": "Design section 3.3 defines OrderKernel (plan, build_unit, verify_unit, pack, open_query), SymbolTape, PatternQuery and BuildCtx with a minimal contract; section 3.4 is the inside-vs-shared table."
+    },
+    {
+      "id": "R4",
+      "source": "W93 task item 2 (what must be unified: shared BuildPlan/InputIR/SymbolTape/DocumentTable/SEP-TERM policy)",
+      "requirement": "Unify the build plan envelope, input IR, symbol tape, document table, and SEP/TERM policy contract over byte and token front-ends while preserving XSEP/XPM1 and token SEP/TERM semantics.",
+      "status": "satisfied",
+      "design_sections": ["4.1", "5.3"],
+      "evidence": "Design section 4.1 specifies one BuildPlan/InputIR/SymbolTape/DocumentTable/SEP-TERM policy contract; section 5.3 shows byte and token front-ends over one shared orchestrator."
+    },
+    {
+      "id": "R5",
+      "source": "W93 task item 2 + W77b/W77c Q5/Q10/Q11",
+      "requirement": "Unify Tier-1/tokenizer validation and explicit front-end modes: mode (b) local Tier-1 sidecar and mode (a) exact builtin tokenizer validated token-for-token against accepted Tier-1; single pinned tokenizer component; shared Tier1 binding.",
+      "status": "satisfied",
+      "design_sections": ["4.2", "5.1", "5.3"],
+      "evidence": "Design section 4.2 keeps modes explicit/exclusive and puts argument preflight, Tier1::open orchestration and identity binding in the front-end framework; token_tokenizer.rs stays the single mode (a) implementation."
+    },
+    {
+      "id": "R6",
+      "source": "W93 task item 2 (sharding/geometry/credits/scratch/journal/resume/atomic publish)",
+      "requirement": "Unify sharding/geometry envelope, credit and disk accounting, scratch directory/lock, journal/resume state machine, corrupt-scratch rebuild, foreign-plan refusal, and atomic no-replace publish while kernel geometry rules remain distinct.",
+      "status": "satisfied",
+      "design_sections": ["4.3", "4.4", "4.5", "7"],
+      "evidence": "Design sections 4.3-4.5 define one shared geometry/credit service, one scratch/journal/resume module and one atomic publish primitive; section 7 stages migrate incrementally under pins."
+    },
+    {
+      "id": "R7",
+      "source": "W93 task item 2 (IO/mmap/cache/hash/identity/refusal registry/worker pools)",
+      "requirement": "Unify IO/mmap/page cache, hashing/canonical JSON/identity/pre-post bound-input check, named refusal registry, and bounded worker pools; `-j` stays scheduling-only with output-invariant pins.",
+      "status": "satisfied",
+      "design_sections": ["2.3", "4.6", "4.7", "4.8", "4.9"],
+      "evidence": "Design section 2.3 inventories the duplicated primitives with file/line evidence; sections 4.6-4.9 require one implementation of each and worker `-j` invariance."
+    },
+    {
+      "id": "R8",
+      "source": "W93 task item 2 (query schema + CLI output)",
+      "requirement": "Unify the token-view query schema/CLI/accounting/CLI output layer (sxgc-arch-b-token-view-next-token-schema-v1) over both query kernels without changing byte query product surfaces or the schema.",
+      "status": "satisfied",
+      "design_sections": ["2.3", "4.10", "7"],
+      "evidence": "Design section 4.10 defines one shared query layer for pattern validation, JSONL field order/accounting, repeat/budget/limit and stderr journaling; byte xsa query/branches remain unchanged."
+    },
+    {
+      "id": "R9",
+      "source": "W93 task item 2 (one xsa binary/codebase; no duplicate token plumbing; no separate optimization tracks)",
+      "requirement": "One xsa binary and codebase with one build orchestrator and two kernels; no second token-build container/query/pipeline plumbing and no separate token optimization track; xsa build and xsa token-build remain thin adapters over the shared orchestrator (W77 Q4 compatible).",
+      "status": "satisfied",
+      "design_sections": ["1", "4.11", "5", "9"],
+      "evidence": "Design sections 1, 4.11, 5.1-5.3 and 9 define one orchestrator, thin product adapters, no alternate builder/flags, and optimize-once policy."
+    },
+    {
+      "id": "R10",
+      "source": "W93 task item 3 (audit current duplication)",
+      "requirement": "Audit current duplication across token_build/token_index/token_view/token_tokenizer vs build_pfp/range_fragment/range_native/qlite and related modules with concrete evidence.",
+      "status": "satisfied",
+      "design_sections": ["2.1", "2.2", "2.3"],
+      "evidence": "Design sections 2.1-2.3 map the byte and token stacks with line counts and inventory duplicated SHA-256, canonical JSON, atomic write, journal/resume, scratch, identity, sys stats, workers, geometry and refusal handling at baseline af03b0c9."
+    },
+    {
+      "id": "R11",
+      "source": "W93 task item 3 (module/directory map, ownership, seams, interfaces)",
+      "requirement": "Propose a concrete module/directory map with ownership and seam rules and interfaces.",
+      "status": "satisfied",
+      "design_sections": ["5.1", "5.2", "5.3", "3.3"],
+      "evidence": "Design section 5 gives the target tree (framework/, kernel/byte, kernel/token, shared/), ownership/no-cross-import seam rules, product entries, and the OrderKernel interface sketch."
+    },
+    {
+      "id": "R12",
+      "source": "W93 task item 3 (migration/refactor stages preserving exact byte and token A3 pins)",
+      "requirement": "Provide staged migration/refactor preserving exact byte and token A3 pins, with byte C++ runtime/SXI2 untouched, stop-on-mismatch, and rollback containment.",
+      "status": "satisfied",
+      "design_sections": ["7"],
+      "evidence": "Design section 7 defines stages 0-5 (design, shared utilities token-first, shared query layer, OrderKernel seam/token adapter, narrow byte orchestration adapter last, optional token improvements), pinned references, gates per stage, and containment."
+    },
+    {
+      "id": "R13",
+      "source": "W93 task item 3 (tests/guard preventing divergence)",
+      "requirement": "Define tests and guards that prevent the two kernels from diverging into separate plumbing/optimization tracks.",
+      "status": "satisfied",
+      "design_sections": ["8"],
+      "evidence": "Design section 8 lists ten guards: duplicate-primitive guard, single-builder guard, cross-import boundary guard, byte/token pin gates, query schema freeze, refusal registry, artifact separation, determinism/-j, no-mutation snapshot."
+    },
+    {
+      "id": "R14",
+      "source": "W93 task item 3 (how future optimizations apply once)",
+      "requirement": "Explain how future optimizations apply once (framework-level or kernel-level) and explicitly classify W94 as byte-kernel optimization, with no token-only optimization track.",
+      "status": "satisfied",
+      "design_sections": ["9"],
+      "evidence": "Design section 9 defines framework-level once, kernel-level inside kernel interface, admission rules, W94 byte-kernel classification, and no token plumbing forks."
+    },
+    {
+      "id": "R15",
+      "source": "W93 task item 3 (radical alternative vs shared framework+two kernels; cost/complexity/risk; recommendation)",
+      "requirement": "Discuss the radical alternative (generic suffix/range/chi engine over both) vs shared framework+two kernels with cost/complexity/risk and recommend one.",
+      "status": "satisfied",
+      "design_sections": ["6"],
+      "evidence": "Design section 6.1 details Option A; 6.2 analyzes the generic engine and why not now; 6.3 compares criteria and recommends Option A (Decision D1)."
+    },
+    {
+      "id": "R16",
+      "source": "W93 task (no A10/100GB or expanded scope; compatibility)",
+      "requirement": "No A10/100GB/Pile/serving/scale claim or expanded scope; preserve W67/W77/W77b/W77c/W78A/W78B compatibilities and byte flags-free behavior; no new product flags/alternate builders/token-chi/sidecar v2.",
+      "status": "satisfied",
+      "design_sections": ["0", "7", "11"],
+      "evidence": "Design sections 0, 7 and 11 (OQ9) explicitly bound scope and compatibility; migrations add no flags or alternate builders."
+    },
+    {
+      "id": "R17",
+      "source": "W93 task (design-only constraints)",
+      "requirement": "Design-only lane: no prototype/build/xsa source edit; no Emender/Tier1/Tier2 edits; isolated worktree; one writer; no push/merge.",
+      "status": "satisfied",
+      "design_sections": ["0", "13"],
+      "evidence": "Only docs/unified-build-architecture.md and gates/receipts/architecture-b/unified-build-design-w93/* were added; no production/source/build/asset file changed; no push/merge."
+    },
+    {
+      "id": "R18",
+      "source": "W93 task (deliverables, decisions, open questions)",
+      "requirement": "Deliver docs/unified-build-architecture.md plus receipt directory containing README.md, design_confirmation.json, and requirements_matrix, with explicit decisions and open questions and bound hashes.",
+      "status": "satisfied",
+      "design_sections": ["10", "11", "13"],
+      "evidence": "Design sections 10-11 list decisions D1-D7 and open questions OQ1-OQ9; receipt directory holds README.md, design_confirmation.json, requirements_matrix.json with pinned baseline/input/source hashes."
+    }
+  ]
+}
