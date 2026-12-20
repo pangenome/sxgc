@@ -682,3 +682,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   with W59/W61 shared rank-store field-width correction, and design/prototype
   the next bounded direct-m1 emitter-to-container streaming or band-local
   postings seam; no100GB/Tier1-Tier2 mutation.
+
+- **W83 complete (`185d4e43`, merged HEAD)** — updated W76 disk ledger:
+  work+output170.155GB, columns161.981GB, View74.364GB, postings162.447GB;
+  100GB union671.007GB=6.710x, Pile9.043TB=6.914x linear columns /9.785TB=
+  7.482x old floor; lifetime peak500.852GB=5.0085x/Pile6.817TB5.212x linear
+  (7.560TB5.780x floor); inside8x by1.29x/0.518x floor, above4.6-5.4 by
+  1.31x/2.08x Pile. W53 target amendment with rank store: no-store4.101x/4.031x;
+  uniform6.286x/6.216x; mixed5.723x (Pile6.216x). Next seam direct final m1
+  streaming removes30.367GB 100GB/397.17GB Pile (post-seam6.406x/7.178x floor;
+  ordered emitter+seam buffers+growable extent, design/model only C++ not impl);
+  then inline occurrence routing/band-local postings/View removal. Placement:
+  W76 columns on nvme1 hits87-99% Pile; place inputs/columns nvme2. No100GB/Pile run.
