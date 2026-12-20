@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/fixture_sidecar_validated.xstk2 --json /tmp/w103-xstk2-final/fixture_sidecar_validated.inspect.json
+rc=0 wall_s=0.005954
+--- stdout ---
+XSTK2_INSPECT file_bytes=811528 docs=13 tokens=1757 symbols=1771 ranges=0 codec=1 logical_sha256=77f57113dbde113907652e5ffed4575f6b28c04af81082a5b8861e5575eaa665 logical_members_bytes=807494

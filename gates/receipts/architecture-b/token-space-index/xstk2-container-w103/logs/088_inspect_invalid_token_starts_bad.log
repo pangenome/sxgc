@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2
+rc=1 wall_s=0.005866
+--- stderr ---
+TOKEN_INDEX_GLOBAL_TABLE_INVALID: virtual_start_global != token_first_global + doc_id

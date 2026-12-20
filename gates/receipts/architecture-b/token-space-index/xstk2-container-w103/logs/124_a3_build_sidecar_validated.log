@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w103-xstk2-final/bin/xstk2_container_lab build-xstk2 /tmp/w100-token-space-global-final/inputs/a3/S.u32 /tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32 /tmp/w103-xstk2-final/a3_sidecar_validated.xstk2 0 /tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32 --span-policy 2 --input-mode 3 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --raw /tmp/w103-xstk2-final/bindings/a3_raw.u32 --tier1-manifest /tmp/w103-xstk2-final/bindings/a3_tier1_validation_ref.json
+rc=0 wall_s=0.179068
+--- stdout ---
+BUILD_XSTK2 N=835804 docs=2209 tokens=833594 seps=2209 terms=1 range_ranks=0 ranges=0 wavelet_chunks=17 file_bytes=2979944 logical_sha256=f58adb001ba60de4c262d9f4227ee8995ee6e4e7ce11cf84ee0b14be3a3f0d0b
+--- stderr ---
+	Command being timed: "/tmp/w103-xstk2-final/bin/xstk2_container_lab build-xstk2 /tmp/w100-token-space-global-final/inputs/a3/S.u32 /tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32 /tmp/w103-xstk2-final/a3_sidecar_validated.xstk2 0 /tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32 --span-policy 2 --input-mode 3 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --raw /tmp/w103-xstk2-final/bindings/a3_raw.u32 --tier1-manifest /tmp/w103-xstk2-final/bindings/a3_tier1_validation_ref.json"
+	User time (seconds): 0.14
+	System time (seconds): 0.03
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 38532
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11023
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 5824
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

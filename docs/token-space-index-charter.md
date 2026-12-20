@@ -230,3 +230,17 @@ Every token-index design receipt/confirmation must include:
   PFP-to-BWT full-order expansion is proven on both symbol alphabets + A3
   global gate + guard forbidden=0. No product/A10/100 GB/Pile/serving/scale
   authorization.
+- **W103 lab complete (baseline `3d428429`, lab/prototype only; acceptance NOT
+  claimed):** bounded XSTK2 v2 global container writer/reader/query around the
+  W100/W101 model (`gates/xstk2_container_lab.cpp`,
+  `gates/token_space_xstk2_w103.py`, `docs/xstk2-container-w103.md`, receipt
+  `gates/receipts/architecture-b/token-space-index/xstk2-container-w103/`).
+  Verified fixture/A3/100 MB: 560 B header, global docs/token_starts, one global
+  C/wavelet/SA, optional global-only exec_range_dir excluded logical/query,
+  optional span_binding, XSTK1/SXI2/version/hash/structure refusals, exact
+  schema-v1 next-token/count/branch/query vs independent oracle and W100
+  answers, range-size invariance, roundtrip, span mapping, lab static guard
+  forbidden=0. No product/A10/100 GB/Pile/Tier-1/Tier-2/container edit;
+  product guard baseline unchanged. Blockers: product XSTK2 implementation and
+  W100 PFP-to-BWT full-order expansion; W101 span_binding 216-vs-248 schema
+  erratum; accepted A3 Tier-1 span equality (lab uses read-only stand-in).

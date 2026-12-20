@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/a3_no_span.xstk2 /tmp/w100-token-space-global-final/inputs/a3/patterns.ids query 4 100000 /tmp/w103-xstk2-final/a3_queries/nospan_refuse.jsonl
+rc=1 wall_s=0.029673
+--- stderr ---
+TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs a bound direct tokenizer or optional sidecar

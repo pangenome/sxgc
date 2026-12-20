@@ -1,0 +1,260 @@
+{
+ "authorization_boundary": {
+  "a10_10gb_100gb_pile_run": false,
+  "emender_tier1_tier2_container_mutation": false,
+  "lab_prototype": true,
+  "one_writer_isolated_worktree": true,
+  "product_source_edit": false,
+  "push_or_merge": false,
+  "xsa_build": false
+ },
+ "baseline": {
+  "scope": "isolated worktree; lab/prototype only; no product source/default/flag edit",
+  "sxgc_main_commit": "3d428429"
+ },
+ "deprecation": {
+  "accepted_receipt_hash_edits": [],
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token_index",
+ "design_status": "lab_prototype_evidence_only",
+ "global_order_oracle": {
+  "evidence": [
+   "checks.json datasets.*.queries.*.index_vs_oracle.exact",
+   "checks.json datasets.*.w100_logical_members.all_equal"
+  ],
+  "exact_equality_required": true,
+  "independent_oracle": "W100 independent direct suffix-array/global order (verified on all N positions) + W103 independent direct-scan query oracle",
+  "status": "verified_exact_fixture_A3_100MB",
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> token_first_global, token_count, flags(empty)",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global 64-bit rank/run bases and exact carry/stitch; optional exec_range_dir global base/carry only",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "logical_index_sha256": "canonical logical members + symbol/policy/counts + content identity; excludes manifest/exec_range_dir/span_binding; range-size invariant",
+  "schema": "sxgc-token-space-index-object-model-w103-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id=1",
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "doc_id -> token_first_global, virtual_start_global",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1"
+ },
+ "packet": "SXGC-TOKEN-SPACE-INDEX-XSTK2-CONTAINER-W103-V1",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 255; token 100277",
+   "digit_bits": "byte 9; token 17",
+   "end_code": "byte unused byte value; token TERM/END sentinel",
+   "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+   "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+   "sigma": "byte <=256; token 100280",
+   "term_id": "byte reserved unused byte END code; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "unchanged",
+    "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container (W103 lab)",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W103-TOKEN-XSTK2",
+    "pin": "W103 lab receipt",
+    "role": "thin token artifact/query adapter for one global order; XSTK1 refused by name; exact v1 schema",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape + DocumentTable + global order -> one global C/wavelet/FM index -> thin XSTK2 artifact/query adapters; no second ordering kernel; execution ranges lexical with global base/carry only",
+  "guard": {
+   "forbidden": 0,
+   "lab_guard": {
+    "comment_mentions_are_negative_requirement_statements": 134,
+    "forbidden_code_hits": [],
+    "forbidden_code_hits_count": 0,
+    "forbidden_patterns": [
+     "2\\s*\\^\\s*30",
+     "1\\s*<<\\s*30",
+     "\\bSHARD_CAP\\b",
+     "\\bMEMBER_ID_SHARD_DIR\\b",
+     "\\bshard_cap\\b",
+     "\\bshards_queried\\b",
+     "\\bShardHit\\b",
+     "\\bshard_hist\\b",
+     "\\bper_shard\\s*[:=]\\s*Vec\\b",
+     "if\\s*\\([^\\n]*alphabet\\s*<",
+     "\\balphabet\\s*<\\s*n"
+    ],
+    "no_codec_selection_in_lab": true,
+    "one_global_index_query": true,
+    "query_function_mentions_shard": false,
+    "query_function_reads_exec_range_dir": false,
+    "refusal_adapter_hits": [
+     {
+      "file": "gates/xstk2_container_lab.cpp",
+      "line": "lk == \"shard_plan\" || lk == \"per_shard_term\" || lk == \"shard_cap\" ||",
+      "pattern": "\\bshard_cap\\b"
+     },
+     {
+      "file": "gates/token_space_xstk2_w103.py",
+      "line": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\",",
+      "pattern": "2\\s*\\^\\s*30"
+     }
+    ],
+    "refusal_adapter_hits_count": 2,
+    "schema": "sxgc-xstk2-lab-static-guard-w103-v1",
+    "scope": [
+     "gates/xstk2_container_lab.cpp",
+     "gates/token_space_xstk2_w103.py"
+    ]
+   },
+   "registered": 2,
+   "scope": "W103 lab sources (gates/xstk2_container_lab.cpp, gates/token_space_xstk2_w103.py)",
+   "status": "lab_code_clean",
+   "unregistered": 0
+  },
+  "product_baseline_guard": {
+   "forbidden": 560,
+   "scanned_files": 191,
+   "status": "unchanged_W101_baseline_pending_product_implementation_no_product_edits_in_W103"
+  },
+  "proof_output_invariance": [
+   "range-size invariance: logical_index_sha256 + normalized query JSONL + byte spans equal across policies",
+   "exact query vs independent direct-scan oracle; logical members equal W100",
+   "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation in lab logical/index/format/query"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "optional build-time execution range/resource credit",
+    "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+    "output_invariant": true,
+    "proof": "logical_index_sha256 and normalized query JSONL equal across range policies",
+    "where": "XSTK2 build-time execution_range_policy; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "query_contract": {
+  "byte_spans": "sidecar-free direct tokenizer default; optional read-only lab Tier-1 stand-in verification; TOKEN_INDEX_SPAN_SOURCE_REQUIRED without source",
+  "exact_v1_schema": "sxgc-arch-b-token-view-next-token-schema-v1",
+  "global_only": true,
+  "no_shard_aggregation": true,
+  "ops": [
+   "next-token",
+   "count",
+   "branch",
+   "query"
+  ],
+  "range_size_invariance": "required exact"
+ },
+ "range_invariance": {
+  "allowed_differences": [
+   "optional exec_range_dir provenance",
+   "build journal/cost/timing"
+  ],
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "whole_corpus_no_dir",
+   "declared_execution_credit_large",
+   "odd_nondivisible_credit"
+  ],
+  "evidence": [
+   "checks.json datasets.*.range_size_invariance_logical",
+   "checks.json datasets.*.queries.*.range_invariance.identical"
+  ],
+  "logical_index_equality": "required_exact",
+  "query_jsonl_equality": "required_exact",
+  "required": true,
+  "status": "verified_fixture_A3_100MB",
+  "status_histogram_support_sep_equality": "required_exact"
+ },
+ "schema": "sxgc-token-space-index-xstk2-container-w103-confirmation-v1",
+ "tier2_role": "oracle_only",
+ "validation": {
+  "guard_confirmation": "TOKEN_SPACE_INDEX_CONFIRMATION_VALID",
+  "guard_self_test": "SELF_TEST PASS",
+  "lab_static_guard_forbidden": 0
+ },
+ "workstream": "Lane W103 XSTK2 v2 global container reader/writer/query lab prototype",
+ "xstk2_format": {
+  "container_schema": "xsa-token-space-index-container-v2",
+  "header_bytes": 560,
+  "header_version": 2,
+  "magic": "XSTK2\\0\\0\\0",
+  "manifest_schema": "xsa-token-space-index-manifest-v2",
+  "members_implemented": [
+   "manifest(1)",
+   "docs(2)",
+   "token_starts(3)",
+   "exec_range_dir(4 optional global base/carry only)",
+   "span_binding(5 optional)",
+   "global_c_table(32)",
+   "global_wavelet(33)",
+   "global_sa_samples(34)"
+  ],
+  "span_binding_bytes_note": "W101 schema says header_bytes=216 but lists 6 binding hashes + optional tier1_manifest_sha256 (8+4+4+8+192+32=248); W103 lab implements 248 and flags W101 erratum for product",
+  "xstk1_refusal": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED / TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN"
+ }
+}

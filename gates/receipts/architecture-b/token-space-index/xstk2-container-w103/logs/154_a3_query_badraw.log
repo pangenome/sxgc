@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/a3_k0.xstk2 /tmp/w100-token-space-global-final/inputs/a3/patterns.ids query 4 100000 /tmp/w103-xstk2-final/a3_queries/badraw.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/a3_badraw.u32
+rc=1 wall_s=0.034825
+--- stderr ---
+TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_sha256 mismatch

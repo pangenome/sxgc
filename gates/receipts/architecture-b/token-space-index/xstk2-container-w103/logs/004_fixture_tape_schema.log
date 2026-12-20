@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/token_space_global_lab tape-schema /tmp/w100-token-space-global-final/inputs/fixture/S.u32 /tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32 /tmp/w103-xstk2-final/fixture_tape_schema.json
+rc=0 wall_s=0.002453
+--- stdout ---
+TAPE_SCHEMA N=1771 docs=13 tokens=1757 seps=13 terms=1 empty_docs=3

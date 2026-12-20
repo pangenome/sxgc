@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/a3_k65536.xstk2 /tmp/w100-token-space-global-final/inputs/a3/patterns.ids count 4 100000 /tmp/w103-xstk2-final/a3_queries/k65536_count.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/a3_raw.u32
+rc=0 wall_s=0.031575
+--- stderr ---
+XSTK2_QUERY patterns=38 op=count global_index_queries=38 global_interval_rows=5284 wavelet_rank_steps=33752 sa_samples_used=0 lf_steps=0 max_lf_steps=0 range_dir_consulted=false global_search=true span_source=none

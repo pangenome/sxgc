@@ -1,0 +1,27 @@
+$ /usr/bin/time -v /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_k0.xstk2 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids next-token 4 100000 /tmp/w103-xstk2-final/fixture_queries/k0_next-token.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/fixture_raw.u32
+rc=0 wall_s=0.007241
+--- stderr ---
+XSTK2_QUERY patterns=33 op=next-token global_index_queries=33 global_interval_rows=463 wavelet_rank_steps=6414 sa_samples_used=0 lf_steps=0 max_lf_steps=0 range_dir_consulted=false global_search=true span_source=none
+	Command being timed: "/tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_k0.xstk2 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids next-token 4 100000 /tmp/w103-xstk2-final/fixture_queries/k0_next-token.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 80%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8192
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 943
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

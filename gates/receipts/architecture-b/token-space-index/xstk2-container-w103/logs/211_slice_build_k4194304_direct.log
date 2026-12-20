@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w103-xstk2-final/bin/xstk2_container_lab build-xstk2 /tmp/w100-token-space-global-final/inputs/slice/S.u32 /tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32 /tmp/w103-xstk2-final/slice_k4194304.xstk2 4194304 /tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32 --span-policy 1 --input-mode 2 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --raw /tmp/w103-xstk2-final/bindings/slice_raw.u32
+rc=0 wall_s=6.945086
+--- stdout ---
+BUILD_XSTK2 N=25018352 docs=17036 tokens=25001315 seps=17036 terms=1 range_ranks=4194304 ranges=6 wavelet_chunks=102 file_bytes=64289512 logical_sha256=854d4bad07cc878997651ecca929ebfc98dbac6bb940369cf90ab0620eb1e9ac
+--- stderr ---
+	Command being timed: "/tmp/w103-xstk2-final/bin/xstk2_container_lab build-xstk2 /tmp/w100-token-space-global-final/inputs/slice/S.u32 /tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32 /tmp/w103-xstk2-final/slice_k4194304.xstk2 4194304 /tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32 --span-policy 1 --input-mode 2 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --raw /tmp/w103-xstk2-final/bindings/slice_raw.u32"
+	User time (seconds): 6.01
+	System time (seconds): 0.91
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.94
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 834256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 403486
+	Voluntary context switches: 261
+	Involuntary context switches: 11
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 125568
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,4655 @@
+{
+ "artifact_hashes": {
+  "design_confirmation.json": "278d8460d7925dd37366be07efa17dac3d498fa2c382551181b908d2583542c1",
+  "guard_report_product_baseline.json": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "baseline_main": "3d428429",
+ "bound_inputs": {
+  "a10_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+  "a10_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+  "a3_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+  "a3_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+  "w100_readme_sha256": "d690f74f8d215ca99276470e29e2f36811712ee5ba5598676666000e8eef608b",
+  "w101_design_confirmation_sha256": "b0c514656ce0a7a4ee3a61b90a8116d305c033fb9d1b7b028e961776e70d71d8",
+  "w95_metrics_sha256": "60afee598c624d9d5d65bb0e4859411b636c48891dcc50109558dd473cc55206"
+ },
+ "commands_run": [
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/xstk2_container_lab.cpp",
+    "-lcrypto",
+    "-o",
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab"
+   ],
+   "log": "logs/001_build_xstk2_lab.log",
+   "name": "build_xstk2_lab",
+   "rc": 0,
+   "wall_s": 7.045406
+  },
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/token_space_global_lab.cpp",
+    "-o",
+    "/tmp/w103-xstk2-final/bin/token_space_global_lab"
+   ],
+   "log": "logs/002_build_w100_lab.log",
+   "name": "build_w100_lab",
+   "rc": 0,
+   "wall_s": 4.042497
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "self-test"
+   ],
+   "log": "logs/003_xstk2_self_test.log",
+   "name": "xstk2_self_test",
+   "rc": 0,
+   "wall_s": 0.042848
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/token_space_global_lab",
+    "tape-schema",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "/tmp/w103-xstk2-final/fixture_tape_schema.json"
+   ],
+   "log": "logs/004_fixture_tape_schema.log",
+   "name": "fixture_tape_schema",
+   "rc": 0,
+   "wall_s": 0.002453
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/005_fixture_build_k0_direct.log",
+   "name": "fixture_build_k0_direct",
+   "rc": 0,
+   "wall_s": 0.011208
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_k0.inspect.json"
+   ],
+   "log": "logs/006_fixture_inspect_k0_direct.log",
+   "name": "fixture_inspect_k0_direct",
+   "rc": 0,
+   "wall_s": 0.005412
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "7",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/007_fixture_build_k7_direct.log",
+   "name": "fixture_build_k7_direct",
+   "rc": 0,
+   "wall_s": 0.00992
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_k7.inspect.json"
+   ],
+   "log": "logs/008_fixture_inspect_k7_direct.log",
+   "name": "fixture_inspect_k7_direct",
+   "rc": 0,
+   "wall_s": 0.004789
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "64",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/009_fixture_build_k64_direct.log",
+   "name": "fixture_build_k64_direct",
+   "rc": 0,
+   "wall_s": 0.00963
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_k64.inspect.json"
+   ],
+   "log": "logs/010_fixture_inspect_k64_direct.log",
+   "name": "fixture_inspect_k64_direct",
+   "rc": 0,
+   "wall_s": 0.004735
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "512",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/011_fixture_build_k512_direct.log",
+   "name": "fixture_build_k512_direct",
+   "rc": 0,
+   "wall_s": 0.009857
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_k512.inspect.json"
+   ],
+   "log": "logs/012_fixture_inspect_k512_direct.log",
+   "name": "fixture_inspect_k512_direct",
+   "rc": 0,
+   "wall_s": 0.005785
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_rt_a.xstk2",
+    "7",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/013_fixture_build_roundtrip_7.log",
+   "name": "fixture_build_roundtrip_7",
+   "rc": 0,
+   "wall_s": 0.010783
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_rt_a.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_rt_a.inspect.json"
+   ],
+   "log": "logs/014_fixture_inspect_roundtrip_7.log",
+   "name": "fixture_inspect_roundtrip_7",
+   "rc": 0,
+   "wall_s": 0.005786
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_rt_b.xstk2",
+    "7",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/015_fixture_build_repeat.log",
+   "name": "fixture_build_repeat",
+   "rc": 0,
+   "wall_s": 0.010782
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "rewrite-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_rewrite.xstk2"
+   ],
+   "log": "logs/016_fixture_rewrite.log",
+   "name": "fixture_rewrite",
+   "rc": 0,
+   "wall_s": 0.009704
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "extract-members",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_extract"
+   ],
+   "log": "logs/017_fixture_extract_members.log",
+   "name": "fixture_extract_members",
+   "rc": 0,
+   "wall_s": 0.00776
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_no_span.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "0",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/018_fixture_build_no_span.log",
+   "name": "fixture_build_no_span",
+   "rc": 0,
+   "wall_s": 0.013904
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_no_span.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_no_span.inspect.json"
+   ],
+   "log": "logs/019_fixture_inspect_no_span.log",
+   "name": "fixture_inspect_no_span",
+   "rc": 0,
+   "wall_s": 0.007069
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/Q.sa.u32",
+    "/tmp/w103-xstk2-final/fixture_sidecar_validated.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "--span-policy",
+    "2",
+    "--input-mode",
+    "3",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32",
+    "--tier1-manifest",
+    "/tmp/w103-xstk2-final/bindings/fixture_tier1_validation_ref.json"
+   ],
+   "log": "logs/020_fixture_build_sidecar_validated.log",
+   "name": "fixture_build_sidecar_validated",
+   "rc": 0,
+   "wall_s": 0.011971
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/fixture_sidecar_validated.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/fixture_sidecar_validated.inspect.json"
+   ],
+   "log": "logs/021_fixture_inspect_sidecar_validated.log",
+   "name": "fixture_inspect_sidecar_validated",
+   "rc": 0,
+   "wall_s": 0.005954
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "validate-samples",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_sa_samples.json"
+   ],
+   "log": "logs/022_fixture_validate_samples.log",
+   "name": "fixture_validate_samples",
+   "rc": 0,
+   "wall_s": 0.006794
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/oracle_next-token.jsonl"
+   ],
+   "log": "logs/023_fixture_oracle_next-token.log",
+   "name": "fixture_oracle_next-token",
+   "rc": 0,
+   "wall_s": 0.004191
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k0_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/024_fixture_query_k0_next-token.log",
+   "name": "fixture_query_k0_next-token",
+   "rc": 0,
+   "wall_s": 0.007241
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k7_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/025_fixture_query_k7_next-token.log",
+   "name": "fixture_query_k7_next-token",
+   "rc": 0,
+   "wall_s": 0.006357
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k64_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/026_fixture_query_k64_next-token.log",
+   "name": "fixture_query_k64_next-token",
+   "rc": 0,
+   "wall_s": 0.006114
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k512_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/027_fixture_query_k512_next-token.log",
+   "name": "fixture_query_k512_next-token",
+   "rc": 0,
+   "wall_s": 0.006119
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/oracle_count.jsonl"
+   ],
+   "log": "logs/028_fixture_oracle_count.log",
+   "name": "fixture_oracle_count",
+   "rc": 0,
+   "wall_s": 0.004293
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k0_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/029_fixture_query_k0_count.log",
+   "name": "fixture_query_k0_count",
+   "rc": 0,
+   "wall_s": 0.005884
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k7_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/030_fixture_query_k7_count.log",
+   "name": "fixture_query_k7_count",
+   "rc": 0,
+   "wall_s": 0.005953
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k64_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/031_fixture_query_k64_count.log",
+   "name": "fixture_query_k64_count",
+   "rc": 0,
+   "wall_s": 0.005682
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k512_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/032_fixture_query_k512_count.log",
+   "name": "fixture_query_k512_count",
+   "rc": 0,
+   "wall_s": 0.005889
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/oracle_branch.jsonl"
+   ],
+   "log": "logs/033_fixture_oracle_branch.log",
+   "name": "fixture_oracle_branch",
+   "rc": 0,
+   "wall_s": 0.003895
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k0_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/034_fixture_query_k0_branch.log",
+   "name": "fixture_query_k0_branch",
+   "rc": 0,
+   "wall_s": 0.006232
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k7_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/035_fixture_query_k7_branch.log",
+   "name": "fixture_query_k7_branch",
+   "rc": 0,
+   "wall_s": 0.005711
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k64_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/036_fixture_query_k64_branch.log",
+   "name": "fixture_query_k64_branch",
+   "rc": 0,
+   "wall_s": 0.005728
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k512_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/037_fixture_query_k512_branch.log",
+   "name": "fixture_query_k512_branch",
+   "rc": 0,
+   "wall_s": 0.005971
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/fixture/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/oracle_query.jsonl"
+   ],
+   "log": "logs/038_fixture_oracle_query.log",
+   "name": "fixture_oracle_query",
+   "rc": 0,
+   "wall_s": 0.00415
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k0_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/039_fixture_query_k0_query.log",
+   "name": "fixture_query_k0_query",
+   "rc": 0,
+   "wall_s": 0.016405
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k7_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/040_fixture_query_k7_query.log",
+   "name": "fixture_query_k7_query",
+   "rc": 0,
+   "wall_s": 0.015058
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k64.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k64_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/041_fixture_query_k64_query.log",
+   "name": "fixture_query_k64_query",
+   "rc": 0,
+   "wall_s": 0.015505
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k512.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k512_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/042_fixture_query_k512_query.log",
+   "name": "fixture_query_k512_query",
+   "rc": 0,
+   "wall_s": 0.015903
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/k0_query_sidecar.jsonl",
+    "--tokenizer-sidecar",
+    "/tmp/w103-xstk2-final/bindings/fixture_sidecar.json"
+   ],
+   "log": "logs/043_fixture_query_sidecar.log",
+   "name": "fixture_query_sidecar",
+   "rc": 0,
+   "wall_s": 0.017138
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_no_span.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/nospan_refuse.jsonl"
+   ],
+   "log": "logs/044_fixture_query_nospan_refuse.log",
+   "name": "fixture_query_nospan_refuse",
+   "rc": 1,
+   "wall_s": 0.006069
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_no_span.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/nospan_sidecar.jsonl",
+    "--tokenizer-sidecar",
+    "/tmp/w103-xstk2-final/bindings/fixture_sidecar.json"
+   ],
+   "log": "logs/045_fixture_query_nospan_sidecar.log",
+   "name": "fixture_query_nospan_sidecar",
+   "rc": 0,
+   "wall_s": 0.015265
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/badraw.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/fixture_badraw.u32"
+   ],
+   "log": "logs/046_fixture_query_badraw.log",
+   "name": "fixture_query_badraw",
+   "rc": 1,
+   "wall_s": 0.005158
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_queries/batch_lines.jsonl",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/batch_0.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/047_fixture_batch_0.log",
+   "name": "fixture_batch_0",
+   "rc": 0,
+   "wall_s": 0.005693
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_queries/batch_lines.jsonl",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/batch_1.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/048_fixture_batch_1.log",
+   "name": "fixture_batch_1",
+   "rc": 0,
+   "wall_s": 0.005152
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_queries/bad_batch.jsonl",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/bad_batch_out.jsonl",
+    "--patterns-format",
+    "jsonl"
+   ],
+   "log": "logs/049_fixture_bad_batch.log",
+   "name": "fixture_bad_batch",
+   "rc": 1,
+   "wall_s": 0.004816
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "query",
+    "4",
+    "2",
+    "/tmp/w103-xstk2-final/fixture_queries/limit2_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/050_fixture_query_limit2.log",
+   "name": "fixture_query_limit2",
+   "rc": 0,
+   "wall_s": 0.00582
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_queries/budget_pattern.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/budget_nt.jsonl",
+    "--exact-budget",
+    "1",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/051_fixture_exact_budget_next_token.log",
+   "name": "fixture_exact_budget_next_token",
+   "rc": 0,
+   "wall_s": 0.00493
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/fixture_k0.xstk2",
+    "/tmp/w103-xstk2-final/fixture_queries/budget_pattern.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/budget_q.jsonl",
+    "--exact-budget",
+    "1",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/fixture_raw.u32"
+   ],
+   "log": "logs/052_fixture_exact_budget_query.log",
+   "name": "fixture_exact_budget_query",
+   "rc": 1,
+   "wall_s": 0.005068
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "xstk1_magic"
+   ],
+   "log": "logs/053_make_invalid_xstk1_magic.log",
+   "name": "make_invalid_xstk1_magic",
+   "rc": 0,
+   "wall_s": 0.001926
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2"
+   ],
+   "log": "logs/054_inspect_invalid_xstk1_magic.log",
+   "name": "inspect_invalid_xstk1_magic",
+   "rc": 1,
+   "wall_s": 0.002078
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2",
+    "sxi2_magic"
+   ],
+   "log": "logs/055_make_invalid_sxi2_magic.log",
+   "name": "make_invalid_sxi2_magic",
+   "rc": 0,
+   "wall_s": 0.001775
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2"
+   ],
+   "log": "logs/056_inspect_invalid_sxi2_magic.log",
+   "name": "inspect_invalid_sxi2_magic",
+   "rc": 1,
+   "wall_s": 0.001745
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2",
+    "version3"
+   ],
+   "log": "logs/057_make_invalid_version3.log",
+   "name": "make_invalid_version3",
+   "rc": 0,
+   "wall_s": 0.017123
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2"
+   ],
+   "log": "logs/058_inspect_invalid_version3.log",
+   "name": "inspect_invalid_version3",
+   "rc": 1,
+   "wall_s": 0.002752
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2",
+    "version1"
+   ],
+   "log": "logs/059_make_invalid_version1.log",
+   "name": "make_invalid_version1",
+   "rc": 0,
+   "wall_s": 0.021497
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2"
+   ],
+   "log": "logs/060_inspect_invalid_version1.log",
+   "name": "inspect_invalid_version1",
+   "rc": 1,
+   "wall_s": 0.00278
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2",
+    "flags1"
+   ],
+   "log": "logs/061_make_invalid_flags1.log",
+   "name": "make_invalid_flags1",
+   "rc": 0,
+   "wall_s": 0.015612
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2"
+   ],
+   "log": "logs/062_inspect_invalid_flags1.log",
+   "name": "inspect_invalid_flags1",
+   "rc": 1,
+   "wall_s": 0.002883
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2",
+    "header_bytes_bad"
+   ],
+   "log": "logs/063_make_invalid_header_bytes_bad.log",
+   "name": "make_invalid_header_bytes_bad",
+   "rc": 0,
+   "wall_s": 0.017262
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2"
+   ],
+   "log": "logs/064_inspect_invalid_header_bytes_bad.log",
+   "name": "inspect_invalid_header_bytes_bad",
+   "rc": 1,
+   "wall_s": 0.002708
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2",
+    "truncated_head"
+   ],
+   "log": "logs/065_make_invalid_truncated_head.log",
+   "name": "make_invalid_truncated_head",
+   "rc": 0,
+   "wall_s": 0.003153
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2"
+   ],
+   "log": "logs/066_inspect_invalid_truncated_head.log",
+   "name": "inspect_invalid_truncated_head",
+   "rc": 1,
+   "wall_s": 0.0022
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2",
+    "footer_checksum_bad"
+   ],
+   "log": "logs/067_make_invalid_footer_checksum_bad.log",
+   "name": "make_invalid_footer_checksum_bad",
+   "rc": 0,
+   "wall_s": 0.015365
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2"
+   ],
+   "log": "logs/068_inspect_invalid_footer_checksum_bad.log",
+   "name": "inspect_invalid_footer_checksum_bad",
+   "rc": 1,
+   "wall_s": 0.004177
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2",
+    "member_sha_bad"
+   ],
+   "log": "logs/069_make_invalid_member_sha_bad.log",
+   "name": "make_invalid_member_sha_bad",
+   "rc": 0,
+   "wall_s": 0.014862
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2"
+   ],
+   "log": "logs/070_inspect_invalid_member_sha_bad.log",
+   "name": "inspect_invalid_member_sha_bad",
+   "rc": 1,
+   "wall_s": 0.004961
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2",
+    "legacy_member_id16"
+   ],
+   "log": "logs/071_make_invalid_legacy_member_id16.log",
+   "name": "make_invalid_legacy_member_id16",
+   "rc": 0,
+   "wall_s": 0.018851
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2"
+   ],
+   "log": "logs/072_inspect_invalid_legacy_member_id16.log",
+   "name": "inspect_invalid_legacy_member_id16",
+   "rc": 1,
+   "wall_s": 0.00423
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2",
+    "shard_dir_magic"
+   ],
+   "log": "logs/073_make_invalid_shard_dir_magic.log",
+   "name": "make_invalid_shard_dir_magic",
+   "rc": 0,
+   "wall_s": 0.018795
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2"
+   ],
+   "log": "logs/074_inspect_invalid_shard_dir_magic.log",
+   "name": "inspect_invalid_shard_dir_magic",
+   "rc": 1,
+   "wall_s": 0.003849
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2",
+    "unknown_member6"
+   ],
+   "log": "logs/075_make_invalid_unknown_member6.log",
+   "name": "make_invalid_unknown_member6",
+   "rc": 0,
+   "wall_s": 0.018843
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2"
+   ],
+   "log": "logs/076_inspect_invalid_unknown_member6.log",
+   "name": "inspect_invalid_unknown_member6",
+   "rc": 1,
+   "wall_s": 0.004052
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2",
+    "codec2"
+   ],
+   "log": "logs/077_make_invalid_codec2.log",
+   "name": "make_invalid_codec2",
+   "rc": 0,
+   "wall_s": 0.018882
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2"
+   ],
+   "log": "logs/078_inspect_invalid_codec2.log",
+   "name": "inspect_invalid_codec2",
+   "rc": 1,
+   "wall_s": 0.003274
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2",
+    "term_count2"
+   ],
+   "log": "logs/079_make_invalid_term_count2.log",
+   "name": "make_invalid_term_count2",
+   "rc": 0,
+   "wall_s": 0.018725
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2"
+   ],
+   "log": "logs/080_inspect_invalid_term_count2.log",
+   "name": "inspect_invalid_term_count2",
+   "rc": 1,
+   "wall_s": 0.002987
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2",
+    "sep_count_bad"
+   ],
+   "log": "logs/081_make_invalid_sep_count_bad.log",
+   "name": "make_invalid_sep_count_bad",
+   "rc": 0,
+   "wall_s": 0.019094
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2"
+   ],
+   "log": "logs/082_inspect_invalid_sep_count_bad.log",
+   "name": "inspect_invalid_sep_count_bad",
+   "rc": 1,
+   "wall_s": 0.00316
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2",
+    "symbol_count_bad"
+   ],
+   "log": "logs/083_make_invalid_symbol_count_bad.log",
+   "name": "make_invalid_symbol_count_bad",
+   "rc": 0,
+   "wall_s": 0.020582
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2"
+   ],
+   "log": "logs/084_inspect_invalid_symbol_count_bad.log",
+   "name": "inspect_invalid_symbol_count_bad",
+   "rc": 1,
+   "wall_s": 0.003642
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2",
+    "docs_tiling_bad"
+   ],
+   "log": "logs/085_make_invalid_docs_tiling_bad.log",
+   "name": "make_invalid_docs_tiling_bad",
+   "rc": 0,
+   "wall_s": 0.021618
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2"
+   ],
+   "log": "logs/086_inspect_invalid_docs_tiling_bad.log",
+   "name": "inspect_invalid_docs_tiling_bad",
+   "rc": 1,
+   "wall_s": 0.00583
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2",
+    "token_starts_bad"
+   ],
+   "log": "logs/087_make_invalid_token_starts_bad.log",
+   "name": "make_invalid_token_starts_bad",
+   "rc": 0,
+   "wall_s": 0.021618
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2"
+   ],
+   "log": "logs/088_inspect_invalid_token_starts_bad.log",
+   "name": "inspect_invalid_token_starts_bad",
+   "rc": 1,
+   "wall_s": 0.005866
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2",
+    "range_dir_bad"
+   ],
+   "log": "logs/089_make_invalid_range_dir_bad.log",
+   "name": "make_invalid_range_dir_bad",
+   "rc": 0,
+   "wall_s": 0.02212
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2"
+   ],
+   "log": "logs/090_inspect_invalid_range_dir_bad.log",
+   "name": "inspect_invalid_range_dir_bad",
+   "rc": 1,
+   "wall_s": 0.007042
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2",
+    "sa_sample_bad"
+   ],
+   "log": "logs/091_make_invalid_sa_sample_bad.log",
+   "name": "make_invalid_sa_sample_bad",
+   "rc": 0,
+   "wall_s": 0.022228
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2"
+   ],
+   "log": "logs/092_inspect_invalid_sa_sample_bad.log",
+   "name": "inspect_invalid_sa_sample_bad",
+   "rc": 1,
+   "wall_s": 0.006984
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2",
+    "c_table_bad"
+   ],
+   "log": "logs/093_make_invalid_c_table_bad.log",
+   "name": "make_invalid_c_table_bad",
+   "rc": 0,
+   "wall_s": 0.021934
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2"
+   ],
+   "log": "logs/094_inspect_invalid_c_table_bad.log",
+   "name": "inspect_invalid_c_table_bad",
+   "rc": 1,
+   "wall_s": 0.006453
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2",
+    "wavelet_bad"
+   ],
+   "log": "logs/095_make_invalid_wavelet_bad.log",
+   "name": "make_invalid_wavelet_bad",
+   "rc": 0,
+   "wall_s": 0.022219
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2"
+   ],
+   "log": "logs/096_inspect_invalid_wavelet_bad.log",
+   "name": "inspect_invalid_wavelet_bad",
+   "rc": 1,
+   "wall_s": 0.006356
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2",
+    "manifest_identity_bad"
+   ],
+   "log": "logs/097_make_invalid_manifest_identity_bad.log",
+   "name": "make_invalid_manifest_identity_bad",
+   "rc": 0,
+   "wall_s": 0.022171
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2"
+   ],
+   "log": "logs/098_inspect_invalid_manifest_identity_bad.log",
+   "name": "inspect_invalid_manifest_identity_bad",
+   "rc": 1,
+   "wall_s": 0.00641
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2",
+    "manifest_shard_field"
+   ],
+   "log": "logs/099_make_invalid_manifest_shard_field.log",
+   "name": "make_invalid_manifest_shard_field",
+   "rc": 0,
+   "wall_s": 0.022308
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2"
+   ],
+   "log": "logs/100_inspect_invalid_manifest_shard_field.log",
+   "name": "inspect_invalid_manifest_shard_field",
+   "rc": 1,
+   "wall_s": 0.006782
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2",
+    "logical_digest_bad"
+   ],
+   "log": "logs/101_make_invalid_logical_digest_bad.log",
+   "name": "make_invalid_logical_digest_bad",
+   "rc": 0,
+   "wall_s": 0.022446
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2"
+   ],
+   "log": "logs/102_inspect_invalid_logical_digest_bad.log",
+   "name": "inspect_invalid_logical_digest_bad",
+   "rc": 1,
+   "wall_s": 0.006381
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/fixture_k7.xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2",
+    "span_short_bad"
+   ],
+   "log": "logs/103_make_invalid_span_short_bad.log",
+   "name": "make_invalid_span_short_bad",
+   "rc": 0,
+   "wall_s": 0.021795
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2"
+   ],
+   "log": "logs/104_inspect_invalid_span_short_bad.log",
+   "name": "inspect_invalid_span_short_bad",
+   "rc": 1,
+   "wall_s": 0.006278
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/fixture/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/fixture_queries/xstk1_query.jsonl"
+   ],
+   "log": "logs/105_query_refuse_xstk1.log",
+   "name": "query_refuse_xstk1",
+   "rc": 1,
+   "wall_s": 0.00259
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/token_space_global_lab",
+    "tape-schema",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "/tmp/w103-xstk2-final/a3_tape_schema.json"
+   ],
+   "log": "logs/106_a3_tape_schema.log",
+   "name": "a3_tape_schema",
+   "rc": 0,
+   "wall_s": 0.073523
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/107_a3_build_k0_direct.log",
+   "name": "a3_build_k0_direct",
+   "rc": 0,
+   "wall_s": 0.185206
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_k0.inspect.json"
+   ],
+   "log": "logs/108_a3_inspect_k0_direct.log",
+   "name": "a3_inspect_k0_direct",
+   "rc": 0,
+   "wall_s": 0.030777
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "262144",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/109_a3_build_k262144_direct.log",
+   "name": "a3_build_k262144_direct",
+   "rc": 0,
+   "wall_s": 0.205948
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_k262144.inspect.json"
+   ],
+   "log": "logs/110_a3_inspect_k262144_direct.log",
+   "name": "a3_inspect_k262144_direct",
+   "rc": 0,
+   "wall_s": 0.032993
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "65536",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/111_a3_build_k65536_direct.log",
+   "name": "a3_build_k65536_direct",
+   "rc": 0,
+   "wall_s": 0.184049
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_k65536.inspect.json"
+   ],
+   "log": "logs/112_a3_inspect_k65536_direct.log",
+   "name": "a3_inspect_k65536_direct",
+   "rc": 0,
+   "wall_s": 0.030213
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "4096",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/113_a3_build_k4096_direct.log",
+   "name": "a3_build_k4096_direct",
+   "rc": 0,
+   "wall_s": 0.183342
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_k4096.inspect.json"
+   ],
+   "log": "logs/114_a3_inspect_k4096_direct.log",
+   "name": "a3_inspect_k4096_direct",
+   "rc": 0,
+   "wall_s": 0.030372
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "1000",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/115_a3_build_k1000_direct.log",
+   "name": "a3_build_k1000_direct",
+   "rc": 0,
+   "wall_s": 0.18398
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_k1000.inspect.json"
+   ],
+   "log": "logs/116_a3_inspect_k1000_direct.log",
+   "name": "a3_inspect_k1000_direct",
+   "rc": 0,
+   "wall_s": 0.030691
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_rt_a.xstk2",
+    "4096",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/117_a3_build_roundtrip_4096.log",
+   "name": "a3_build_roundtrip_4096",
+   "rc": 0,
+   "wall_s": 0.183818
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_rt_a.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_rt_a.inspect.json"
+   ],
+   "log": "logs/118_a3_inspect_roundtrip_4096.log",
+   "name": "a3_inspect_roundtrip_4096",
+   "rc": 0,
+   "wall_s": 0.03218
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_rt_b.xstk2",
+    "4096",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/119_a3_build_repeat.log",
+   "name": "a3_build_repeat",
+   "rc": 0,
+   "wall_s": 0.181395
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "rewrite-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w103-xstk2-final/a3_rewrite.xstk2"
+   ],
+   "log": "logs/120_a3_rewrite.log",
+   "name": "a3_rewrite",
+   "rc": 0,
+   "wall_s": 0.039479
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "extract-members",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w103-xstk2-final/a3_extract"
+   ],
+   "log": "logs/121_a3_extract_members.log",
+   "name": "a3_extract_members",
+   "rc": 0,
+   "wall_s": 0.033182
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_no_span.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "0",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/122_a3_build_no_span.log",
+   "name": "a3_build_no_span",
+   "rc": 0,
+   "wall_s": 0.180117
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_no_span.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_no_span.inspect.json"
+   ],
+   "log": "logs/123_a3_inspect_no_span.log",
+   "name": "a3_inspect_no_span",
+   "rc": 0,
+   "wall_s": 0.030172
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/Q.sa.u32",
+    "/tmp/w103-xstk2-final/a3_sidecar_validated.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "--span-policy",
+    "2",
+    "--input-mode",
+    "3",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32",
+    "--tier1-manifest",
+    "/tmp/w103-xstk2-final/bindings/a3_tier1_validation_ref.json"
+   ],
+   "log": "logs/124_a3_build_sidecar_validated.log",
+   "name": "a3_build_sidecar_validated",
+   "rc": 0,
+   "wall_s": 0.179068
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/a3_sidecar_validated.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/a3_sidecar_validated.inspect.json"
+   ],
+   "log": "logs/125_a3_inspect_sidecar_validated.log",
+   "name": "a3_inspect_sidecar_validated",
+   "rc": 0,
+   "wall_s": 0.028355
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "validate-samples",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w103-xstk2-final/a3_sa_samples.json"
+   ],
+   "log": "logs/126_a3_validate_samples.log",
+   "name": "a3_validate_samples",
+   "rc": 0,
+   "wall_s": 0.350534
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/oracle_next-token.jsonl"
+   ],
+   "log": "logs/127_a3_oracle_next-token.log",
+   "name": "a3_oracle_next-token",
+   "rc": 0,
+   "wall_s": 0.068725
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k0_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/128_a3_query_k0_next-token.log",
+   "name": "a3_query_k0_next-token",
+   "rc": 0,
+   "wall_s": 0.033189
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k262144_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/129_a3_query_k262144_next-token.log",
+   "name": "a3_query_k262144_next-token",
+   "rc": 0,
+   "wall_s": 0.032095
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k65536_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/130_a3_query_k65536_next-token.log",
+   "name": "a3_query_k65536_next-token",
+   "rc": 0,
+   "wall_s": 0.032114
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k4096_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/131_a3_query_k4096_next-token.log",
+   "name": "a3_query_k4096_next-token",
+   "rc": 0,
+   "wall_s": 0.032966
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k1000_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/132_a3_query_k1000_next-token.log",
+   "name": "a3_query_k1000_next-token",
+   "rc": 0,
+   "wall_s": 0.031661
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/oracle_count.jsonl"
+   ],
+   "log": "logs/133_a3_oracle_count.log",
+   "name": "a3_oracle_count",
+   "rc": 0,
+   "wall_s": 0.069347
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k0_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/134_a3_query_k0_count.log",
+   "name": "a3_query_k0_count",
+   "rc": 0,
+   "wall_s": 0.031394
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k262144_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/135_a3_query_k262144_count.log",
+   "name": "a3_query_k262144_count",
+   "rc": 0,
+   "wall_s": 0.030619
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k65536_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/136_a3_query_k65536_count.log",
+   "name": "a3_query_k65536_count",
+   "rc": 0,
+   "wall_s": 0.031575
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k4096_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/137_a3_query_k4096_count.log",
+   "name": "a3_query_k4096_count",
+   "rc": 0,
+   "wall_s": 0.031445
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k1000_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/138_a3_query_k1000_count.log",
+   "name": "a3_query_k1000_count",
+   "rc": 0,
+   "wall_s": 0.031119
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/oracle_branch.jsonl"
+   ],
+   "log": "logs/139_a3_oracle_branch.log",
+   "name": "a3_oracle_branch",
+   "rc": 0,
+   "wall_s": 0.069336
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k0_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/140_a3_query_k0_branch.log",
+   "name": "a3_query_k0_branch",
+   "rc": 0,
+   "wall_s": 0.031734
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k262144_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/141_a3_query_k262144_branch.log",
+   "name": "a3_query_k262144_branch",
+   "rc": 0,
+   "wall_s": 0.030874
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k65536_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/142_a3_query_k65536_branch.log",
+   "name": "a3_query_k65536_branch",
+   "rc": 0,
+   "wall_s": 0.032587
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k4096_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/143_a3_query_k4096_branch.log",
+   "name": "a3_query_k4096_branch",
+   "rc": 0,
+   "wall_s": 0.031584
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k1000_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/144_a3_query_k1000_branch.log",
+   "name": "a3_query_k1000_branch",
+   "rc": 0,
+   "wall_s": 0.032017
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/a3/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/oracle_query.jsonl"
+   ],
+   "log": "logs/145_a3_oracle_query.log",
+   "name": "a3_oracle_query",
+   "rc": 0,
+   "wall_s": 0.072703
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k0_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/146_a3_query_k0_query.log",
+   "name": "a3_query_k0_query",
+   "rc": 0,
+   "wall_s": 0.387752
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k262144_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/147_a3_query_k262144_query.log",
+   "name": "a3_query_k262144_query",
+   "rc": 0,
+   "wall_s": 0.385258
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k65536.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k65536_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/148_a3_query_k65536_query.log",
+   "name": "a3_query_k65536_query",
+   "rc": 0,
+   "wall_s": 0.387038
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k4096.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k4096_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/149_a3_query_k4096_query.log",
+   "name": "a3_query_k4096_query",
+   "rc": 0,
+   "wall_s": 0.386355
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k1000.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k1000_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/a3_raw.u32"
+   ],
+   "log": "logs/150_a3_query_k1000_query.log",
+   "name": "a3_query_k1000_query",
+   "rc": 0,
+   "wall_s": 0.38431
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/k0_query_sidecar.jsonl",
+    "--tokenizer-sidecar",
+    "/tmp/w103-xstk2-final/bindings/a3_sidecar.json"
+   ],
+   "log": "logs/151_a3_query_sidecar.log",
+   "name": "a3_query_sidecar",
+   "rc": 0,
+   "wall_s": 0.398404
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_no_span.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/nospan_refuse.jsonl"
+   ],
+   "log": "logs/152_a3_query_nospan_refuse.log",
+   "name": "a3_query_nospan_refuse",
+   "rc": 1,
+   "wall_s": 0.029673
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_no_span.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/nospan_sidecar.jsonl",
+    "--tokenizer-sidecar",
+    "/tmp/w103-xstk2-final/bindings/a3_sidecar.json"
+   ],
+   "log": "logs/153_a3_query_nospan_sidecar.log",
+   "name": "a3_query_nospan_sidecar",
+   "rc": 0,
+   "wall_s": 0.397058
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/a3_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/badraw.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/a3_badraw.u32"
+   ],
+   "log": "logs/154_a3_query_badraw.log",
+   "name": "a3_query_badraw",
+   "rc": 1,
+   "wall_s": 0.034825
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "xstk1_magic"
+   ],
+   "log": "logs/155_make_invalid_xstk1_magic.log",
+   "name": "make_invalid_xstk1_magic",
+   "rc": 0,
+   "wall_s": 0.003226
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2"
+   ],
+   "log": "logs/156_inspect_invalid_xstk1_magic.log",
+   "name": "inspect_invalid_xstk1_magic",
+   "rc": 1,
+   "wall_s": 0.002517
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2",
+    "sxi2_magic"
+   ],
+   "log": "logs/157_make_invalid_sxi2_magic.log",
+   "name": "make_invalid_sxi2_magic",
+   "rc": 0,
+   "wall_s": 0.002558
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2"
+   ],
+   "log": "logs/158_inspect_invalid_sxi2_magic.log",
+   "name": "inspect_invalid_sxi2_magic",
+   "rc": 1,
+   "wall_s": 0.002377
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2",
+    "version3"
+   ],
+   "log": "logs/159_make_invalid_version3.log",
+   "name": "make_invalid_version3",
+   "rc": 0,
+   "wall_s": 0.007296
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2"
+   ],
+   "log": "logs/160_inspect_invalid_version3.log",
+   "name": "inspect_invalid_version3",
+   "rc": 1,
+   "wall_s": 0.004253
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2",
+    "version1"
+   ],
+   "log": "logs/161_make_invalid_version1.log",
+   "name": "make_invalid_version1",
+   "rc": 0,
+   "wall_s": 0.007661
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2"
+   ],
+   "log": "logs/162_inspect_invalid_version1.log",
+   "name": "inspect_invalid_version1",
+   "rc": 1,
+   "wall_s": 0.005172
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2",
+    "flags1"
+   ],
+   "log": "logs/163_make_invalid_flags1.log",
+   "name": "make_invalid_flags1",
+   "rc": 0,
+   "wall_s": 0.007866
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2"
+   ],
+   "log": "logs/164_inspect_invalid_flags1.log",
+   "name": "inspect_invalid_flags1",
+   "rc": 1,
+   "wall_s": 0.004731
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2",
+    "header_bytes_bad"
+   ],
+   "log": "logs/165_make_invalid_header_bytes_bad.log",
+   "name": "make_invalid_header_bytes_bad",
+   "rc": 0,
+   "wall_s": 0.007381
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2"
+   ],
+   "log": "logs/166_inspect_invalid_header_bytes_bad.log",
+   "name": "inspect_invalid_header_bytes_bad",
+   "rc": 1,
+   "wall_s": 0.004246
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2",
+    "truncated_head"
+   ],
+   "log": "logs/167_make_invalid_truncated_head.log",
+   "name": "make_invalid_truncated_head",
+   "rc": 0,
+   "wall_s": 0.004759
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2"
+   ],
+   "log": "logs/168_inspect_invalid_truncated_head.log",
+   "name": "inspect_invalid_truncated_head",
+   "rc": 1,
+   "wall_s": 0.002155
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2",
+    "footer_checksum_bad"
+   ],
+   "log": "logs/169_make_invalid_footer_checksum_bad.log",
+   "name": "make_invalid_footer_checksum_bad",
+   "rc": 0,
+   "wall_s": 0.007268
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2"
+   ],
+   "log": "logs/170_inspect_invalid_footer_checksum_bad.log",
+   "name": "inspect_invalid_footer_checksum_bad",
+   "rc": 1,
+   "wall_s": 0.005336
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2",
+    "member_sha_bad"
+   ],
+   "log": "logs/171_make_invalid_member_sha_bad.log",
+   "name": "make_invalid_member_sha_bad",
+   "rc": 0,
+   "wall_s": 0.007398
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2"
+   ],
+   "log": "logs/172_inspect_invalid_member_sha_bad.log",
+   "name": "inspect_invalid_member_sha_bad",
+   "rc": 1,
+   "wall_s": 0.009317
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2",
+    "legacy_member_id16"
+   ],
+   "log": "logs/173_make_invalid_legacy_member_id16.log",
+   "name": "make_invalid_legacy_member_id16",
+   "rc": 0,
+   "wall_s": 0.019797
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2"
+   ],
+   "log": "logs/174_inspect_invalid_legacy_member_id16.log",
+   "name": "inspect_invalid_legacy_member_id16",
+   "rc": 1,
+   "wall_s": 0.00651
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2",
+    "shard_dir_magic"
+   ],
+   "log": "logs/175_make_invalid_shard_dir_magic.log",
+   "name": "make_invalid_shard_dir_magic",
+   "rc": 0,
+   "wall_s": 0.01874
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2"
+   ],
+   "log": "logs/176_inspect_invalid_shard_dir_magic.log",
+   "name": "inspect_invalid_shard_dir_magic",
+   "rc": 1,
+   "wall_s": 0.00674
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2",
+    "unknown_member6"
+   ],
+   "log": "logs/177_make_invalid_unknown_member6.log",
+   "name": "make_invalid_unknown_member6",
+   "rc": 0,
+   "wall_s": 0.018447
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2"
+   ],
+   "log": "logs/178_inspect_invalid_unknown_member6.log",
+   "name": "inspect_invalid_unknown_member6",
+   "rc": 1,
+   "wall_s": 0.006456
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2",
+    "codec2"
+   ],
+   "log": "logs/179_make_invalid_codec2.log",
+   "name": "make_invalid_codec2",
+   "rc": 0,
+   "wall_s": 0.018348
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2"
+   ],
+   "log": "logs/180_inspect_invalid_codec2.log",
+   "name": "inspect_invalid_codec2",
+   "rc": 1,
+   "wall_s": 0.005849
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2",
+    "term_count2"
+   ],
+   "log": "logs/181_make_invalid_term_count2.log",
+   "name": "make_invalid_term_count2",
+   "rc": 0,
+   "wall_s": 0.01894
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2"
+   ],
+   "log": "logs/182_inspect_invalid_term_count2.log",
+   "name": "inspect_invalid_term_count2",
+   "rc": 1,
+   "wall_s": 0.005474
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2",
+    "sep_count_bad"
+   ],
+   "log": "logs/183_make_invalid_sep_count_bad.log",
+   "name": "make_invalid_sep_count_bad",
+   "rc": 0,
+   "wall_s": 0.021033
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2"
+   ],
+   "log": "logs/184_inspect_invalid_sep_count_bad.log",
+   "name": "inspect_invalid_sep_count_bad",
+   "rc": 1,
+   "wall_s": 0.005427
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2",
+    "symbol_count_bad"
+   ],
+   "log": "logs/185_make_invalid_symbol_count_bad.log",
+   "name": "make_invalid_symbol_count_bad",
+   "rc": 0,
+   "wall_s": 0.018352
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2"
+   ],
+   "log": "logs/186_inspect_invalid_symbol_count_bad.log",
+   "name": "inspect_invalid_symbol_count_bad",
+   "rc": 1,
+   "wall_s": 0.005473
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2",
+    "docs_tiling_bad"
+   ],
+   "log": "logs/187_make_invalid_docs_tiling_bad.log",
+   "name": "make_invalid_docs_tiling_bad",
+   "rc": 0,
+   "wall_s": 0.019635
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2"
+   ],
+   "log": "logs/188_inspect_invalid_docs_tiling_bad.log",
+   "name": "inspect_invalid_docs_tiling_bad",
+   "rc": 1,
+   "wall_s": 0.010281
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2",
+    "token_starts_bad"
+   ],
+   "log": "logs/189_make_invalid_token_starts_bad.log",
+   "name": "make_invalid_token_starts_bad",
+   "rc": 0,
+   "wall_s": 0.01951
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2"
+   ],
+   "log": "logs/190_inspect_invalid_token_starts_bad.log",
+   "name": "inspect_invalid_token_starts_bad",
+   "rc": 1,
+   "wall_s": 0.009892
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2",
+    "range_dir_bad"
+   ],
+   "log": "logs/191_make_invalid_range_dir_bad.log",
+   "name": "make_invalid_range_dir_bad",
+   "rc": 0,
+   "wall_s": 0.01924
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2"
+   ],
+   "log": "logs/192_inspect_invalid_range_dir_bad.log",
+   "name": "inspect_invalid_range_dir_bad",
+   "rc": 1,
+   "wall_s": 0.030489
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2",
+    "sa_sample_bad"
+   ],
+   "log": "logs/193_make_invalid_sa_sample_bad.log",
+   "name": "make_invalid_sa_sample_bad",
+   "rc": 0,
+   "wall_s": 0.019773
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2"
+   ],
+   "log": "logs/194_inspect_invalid_sa_sample_bad.log",
+   "name": "inspect_invalid_sa_sample_bad",
+   "rc": 1,
+   "wall_s": 0.031356
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2",
+    "c_table_bad"
+   ],
+   "log": "logs/195_make_invalid_c_table_bad.log",
+   "name": "make_invalid_c_table_bad",
+   "rc": 0,
+   "wall_s": 0.019749
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2"
+   ],
+   "log": "logs/196_inspect_invalid_c_table_bad.log",
+   "name": "inspect_invalid_c_table_bad",
+   "rc": 1,
+   "wall_s": 0.02911
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2",
+    "wavelet_bad"
+   ],
+   "log": "logs/197_make_invalid_wavelet_bad.log",
+   "name": "make_invalid_wavelet_bad",
+   "rc": 0,
+   "wall_s": 0.018862
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2"
+   ],
+   "log": "logs/198_inspect_invalid_wavelet_bad.log",
+   "name": "inspect_invalid_wavelet_bad",
+   "rc": 1,
+   "wall_s": 0.020811
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2",
+    "manifest_identity_bad"
+   ],
+   "log": "logs/199_make_invalid_manifest_identity_bad.log",
+   "name": "make_invalid_manifest_identity_bad",
+   "rc": 0,
+   "wall_s": 0.021684
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2"
+   ],
+   "log": "logs/200_inspect_invalid_manifest_identity_bad.log",
+   "name": "inspect_invalid_manifest_identity_bad",
+   "rc": 1,
+   "wall_s": 0.032942
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2",
+    "manifest_shard_field"
+   ],
+   "log": "logs/201_make_invalid_manifest_shard_field.log",
+   "name": "make_invalid_manifest_shard_field",
+   "rc": 0,
+   "wall_s": 0.018778
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2"
+   ],
+   "log": "logs/202_inspect_invalid_manifest_shard_field.log",
+   "name": "inspect_invalid_manifest_shard_field",
+   "rc": 1,
+   "wall_s": 0.028527
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2",
+    "logical_digest_bad"
+   ],
+   "log": "logs/203_make_invalid_logical_digest_bad.log",
+   "name": "make_invalid_logical_digest_bad",
+   "rc": 0,
+   "wall_s": 0.018388
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2"
+   ],
+   "log": "logs/204_inspect_invalid_logical_digest_bad.log",
+   "name": "inspect_invalid_logical_digest_bad",
+   "rc": 1,
+   "wall_s": 0.029023
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/a3_k262144.xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2",
+    "span_short_bad"
+   ],
+   "log": "logs/205_make_invalid_span_short_bad.log",
+   "name": "make_invalid_span_short_bad",
+   "rc": 0,
+   "wall_s": 0.02125
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2"
+   ],
+   "log": "logs/206_inspect_invalid_span_short_bad.log",
+   "name": "inspect_invalid_span_short_bad",
+   "rc": 1,
+   "wall_s": 0.031218
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/a3/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/a3_queries/xstk1_query.jsonl"
+   ],
+   "log": "logs/207_query_refuse_xstk1.log",
+   "name": "query_refuse_xstk1",
+   "rc": 1,
+   "wall_s": 0.002949
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/token_space_global_lab",
+    "tape-schema",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "/tmp/w103-xstk2-final/slice_tape_schema.json"
+   ],
+   "log": "logs/208_slice_tape_schema.log",
+   "name": "slice_tape_schema",
+   "rc": 0,
+   "wall_s": 1.960642
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "0",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/209_slice_build_k0_direct.log",
+   "name": "slice_build_k0_direct",
+   "rc": 0,
+   "wall_s": 6.804036
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/slice_k0.inspect.json"
+   ],
+   "log": "logs/210_slice_inspect_k0_direct.log",
+   "name": "slice_inspect_k0_direct",
+   "rc": 0,
+   "wall_s": 0.44218
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "4194304",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/211_slice_build_k4194304_direct.log",
+   "name": "slice_build_k4194304_direct",
+   "rc": 0,
+   "wall_s": 6.945086
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/slice_k4194304.inspect.json"
+   ],
+   "log": "logs/212_slice_inspect_k4194304_direct.log",
+   "name": "slice_inspect_k4194304_direct",
+   "rc": 0,
+   "wall_s": 0.437281
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "4097",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/213_slice_build_k4097_direct.log",
+   "name": "slice_build_k4097_direct",
+   "rc": 0,
+   "wall_s": 6.868129
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/slice_k4097.inspect.json"
+   ],
+   "log": "logs/214_slice_inspect_k4097_direct.log",
+   "name": "slice_inspect_k4097_direct",
+   "rc": 0,
+   "wall_s": 0.439979
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32",
+    "/tmp/w103-xstk2-final/slice_rt_a.xstk2",
+    "4097",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/215_slice_build_roundtrip_4097.log",
+   "name": "slice_build_roundtrip_4097",
+   "rc": 0,
+   "wall_s": 6.825798
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/slice_rt_a.xstk2",
+    "--json",
+    "/tmp/w103-xstk2-final/slice_rt_a.inspect.json"
+   ],
+   "log": "logs/216_slice_inspect_roundtrip_4097.log",
+   "name": "slice_inspect_roundtrip_4097",
+   "rc": 0,
+   "wall_s": 0.427047
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/Q.sa.u32",
+    "/tmp/w103-xstk2-final/slice_rt_b.xstk2",
+    "4097",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "--span-policy",
+    "1",
+    "--input-mode",
+    "2",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--raw",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/217_slice_build_repeat.log",
+   "name": "slice_build_repeat",
+   "rc": 0,
+   "wall_s": 6.899853
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "rewrite-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w103-xstk2-final/slice_rewrite.xstk2"
+   ],
+   "log": "logs/218_slice_rewrite.log",
+   "name": "slice_rewrite",
+   "rc": 0,
+   "wall_s": 0.642642
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "extract-members",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w103-xstk2-final/slice_extract"
+   ],
+   "log": "logs/219_slice_extract_members.log",
+   "name": "slice_extract_members",
+   "rc": 0,
+   "wall_s": 0.516255
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/oracle_next-token.jsonl"
+   ],
+   "log": "logs/220_slice_oracle_next-token.log",
+   "name": "slice_oracle_next-token",
+   "rc": 0,
+   "wall_s": 1.374539
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k0_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/221_slice_query_k0_next-token.log",
+   "name": "slice_query_k0_next-token",
+   "rc": 0,
+   "wall_s": 0.438993
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4194304_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/222_slice_query_k4194304_next-token.log",
+   "name": "slice_query_k4194304_next-token",
+   "rc": 0,
+   "wall_s": 0.427012
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4097_next-token.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/223_slice_query_k4097_next-token.log",
+   "name": "slice_query_k4097_next-token",
+   "rc": 0,
+   "wall_s": 0.433105
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/oracle_count.jsonl"
+   ],
+   "log": "logs/224_slice_oracle_count.log",
+   "name": "slice_oracle_count",
+   "rc": 0,
+   "wall_s": 1.381186
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k0_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/225_slice_query_k0_count.log",
+   "name": "slice_query_k0_count",
+   "rc": 0,
+   "wall_s": 0.438378
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4194304_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/226_slice_query_k4194304_count.log",
+   "name": "slice_query_k4194304_count",
+   "rc": 0,
+   "wall_s": 0.428668
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "count",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4097_count.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/227_slice_query_k4097_count.log",
+   "name": "slice_query_k4097_count",
+   "rc": 0,
+   "wall_s": 0.434424
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/oracle_branch.jsonl"
+   ],
+   "log": "logs/228_slice_oracle_branch.log",
+   "name": "slice_oracle_branch",
+   "rc": 0,
+   "wall_s": 1.38592
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k0_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/229_slice_query_k0_branch.log",
+   "name": "slice_query_k0_branch",
+   "rc": 0,
+   "wall_s": 0.435857
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4194304_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/230_slice_query_k4194304_branch.log",
+   "name": "slice_query_k4194304_branch",
+   "rc": 0,
+   "wall_s": 0.43031
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "branch",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4097_branch.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/231_slice_query_k4097_branch.log",
+   "name": "slice_query_k4097_branch",
+   "rc": 0,
+   "wall_s": 0.427256
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/tmp/w100-token-space-global-final/inputs/slice/S.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/doc_counts.u32",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/oracle_query.jsonl"
+   ],
+   "log": "logs/232_slice_oracle_query.log",
+   "name": "slice_oracle_query",
+   "rc": 0,
+   "wall_s": 1.436784
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k0.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k0_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/233_slice_query_k0_query.log",
+   "name": "slice_query_k0_query",
+   "rc": 0,
+   "wall_s": 10.624388
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/slice_k4097.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "query",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/k4097_query.jsonl",
+    "--tokenizer",
+    "/tmp/w103-xstk2-final/bindings/tokenizer.json",
+    "--tokenizer-config",
+    "/tmp/w103-xstk2-final/bindings/config.json",
+    "--vocab",
+    "/tmp/w103-xstk2-final/bindings/vocab.json",
+    "--corpus",
+    "/tmp/w103-xstk2-final/bindings/slice_raw.u32"
+   ],
+   "log": "logs/234_slice_query_k4097_query.log",
+   "name": "slice_query_k4097_query",
+   "rc": 0,
+   "wall_s": 10.352293
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "xstk1_magic"
+   ],
+   "log": "logs/235_make_invalid_xstk1_magic.log",
+   "name": "make_invalid_xstk1_magic",
+   "rc": 0,
+   "wall_s": 0.00382
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2"
+   ],
+   "log": "logs/236_inspect_invalid_xstk1_magic.log",
+   "name": "inspect_invalid_xstk1_magic",
+   "rc": 1,
+   "wall_s": 0.00249
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2",
+    "sxi2_magic"
+   ],
+   "log": "logs/237_make_invalid_sxi2_magic.log",
+   "name": "make_invalid_sxi2_magic",
+   "rc": 0,
+   "wall_s": 0.001711
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2"
+   ],
+   "log": "logs/238_inspect_invalid_sxi2_magic.log",
+   "name": "inspect_invalid_sxi2_magic",
+   "rc": 1,
+   "wall_s": 0.002081
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2",
+    "version3"
+   ],
+   "log": "logs/239_make_invalid_version3.log",
+   "name": "make_invalid_version3",
+   "rc": 0,
+   "wall_s": 0.132063
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version3.xstk2"
+   ],
+   "log": "logs/240_inspect_invalid_version3.log",
+   "name": "inspect_invalid_version3",
+   "rc": 1,
+   "wall_s": 0.055155
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2",
+    "version1"
+   ],
+   "log": "logs/241_make_invalid_version1.log",
+   "name": "make_invalid_version1",
+   "rc": 0,
+   "wall_s": 0.128431
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/version1.xstk2"
+   ],
+   "log": "logs/242_inspect_invalid_version1.log",
+   "name": "inspect_invalid_version1",
+   "rc": 1,
+   "wall_s": 0.04551
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2",
+    "flags1"
+   ],
+   "log": "logs/243_make_invalid_flags1.log",
+   "name": "make_invalid_flags1",
+   "rc": 0,
+   "wall_s": 0.126483
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/flags1.xstk2"
+   ],
+   "log": "logs/244_inspect_invalid_flags1.log",
+   "name": "inspect_invalid_flags1",
+   "rc": 1,
+   "wall_s": 0.042841
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2",
+    "header_bytes_bad"
+   ],
+   "log": "logs/245_make_invalid_header_bytes_bad.log",
+   "name": "make_invalid_header_bytes_bad",
+   "rc": 0,
+   "wall_s": 0.12549
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/header_bytes_bad.xstk2"
+   ],
+   "log": "logs/246_inspect_invalid_header_bytes_bad.log",
+   "name": "inspect_invalid_header_bytes_bad",
+   "rc": 1,
+   "wall_s": 0.044328
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2",
+    "truncated_head"
+   ],
+   "log": "logs/247_make_invalid_truncated_head.log",
+   "name": "make_invalid_truncated_head",
+   "rc": 0,
+   "wall_s": 0.053364
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/truncated_head.xstk2"
+   ],
+   "log": "logs/248_inspect_invalid_truncated_head.log",
+   "name": "inspect_invalid_truncated_head",
+   "rc": 1,
+   "wall_s": 0.002929
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2",
+    "footer_checksum_bad"
+   ],
+   "log": "logs/249_make_invalid_footer_checksum_bad.log",
+   "name": "make_invalid_footer_checksum_bad",
+   "rc": 0,
+   "wall_s": 0.127499
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/footer_checksum_bad.xstk2"
+   ],
+   "log": "logs/250_inspect_invalid_footer_checksum_bad.log",
+   "name": "inspect_invalid_footer_checksum_bad",
+   "rc": 1,
+   "wall_s": 0.042949
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2",
+    "member_sha_bad"
+   ],
+   "log": "logs/251_make_invalid_member_sha_bad.log",
+   "name": "make_invalid_member_sha_bad",
+   "rc": 0,
+   "wall_s": 0.120222
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/member_sha_bad.xstk2"
+   ],
+   "log": "logs/252_inspect_invalid_member_sha_bad.log",
+   "name": "inspect_invalid_member_sha_bad",
+   "rc": 1,
+   "wall_s": 0.111912
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2",
+    "legacy_member_id16"
+   ],
+   "log": "logs/253_make_invalid_legacy_member_id16.log",
+   "name": "make_invalid_legacy_member_id16",
+   "rc": 0,
+   "wall_s": 0.373351
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/legacy_member_id16.xstk2"
+   ],
+   "log": "logs/254_inspect_invalid_legacy_member_id16.log",
+   "name": "inspect_invalid_legacy_member_id16",
+   "rc": 1,
+   "wall_s": 0.042262
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2",
+    "shard_dir_magic"
+   ],
+   "log": "logs/255_make_invalid_shard_dir_magic.log",
+   "name": "make_invalid_shard_dir_magic",
+   "rc": 0,
+   "wall_s": 0.344277
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/shard_dir_magic.xstk2"
+   ],
+   "log": "logs/256_inspect_invalid_shard_dir_magic.log",
+   "name": "inspect_invalid_shard_dir_magic",
+   "rc": 1,
+   "wall_s": 0.043312
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2",
+    "unknown_member6"
+   ],
+   "log": "logs/257_make_invalid_unknown_member6.log",
+   "name": "make_invalid_unknown_member6",
+   "rc": 0,
+   "wall_s": 0.333618
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/unknown_member6.xstk2"
+   ],
+   "log": "logs/258_inspect_invalid_unknown_member6.log",
+   "name": "inspect_invalid_unknown_member6",
+   "rc": 1,
+   "wall_s": 0.041706
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2",
+    "codec2"
+   ],
+   "log": "logs/259_make_invalid_codec2.log",
+   "name": "make_invalid_codec2",
+   "rc": 0,
+   "wall_s": 0.342018
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/codec2.xstk2"
+   ],
+   "log": "logs/260_inspect_invalid_codec2.log",
+   "name": "inspect_invalid_codec2",
+   "rc": 1,
+   "wall_s": 0.04217
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2",
+    "term_count2"
+   ],
+   "log": "logs/261_make_invalid_term_count2.log",
+   "name": "make_invalid_term_count2",
+   "rc": 0,
+   "wall_s": 0.33765
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/term_count2.xstk2"
+   ],
+   "log": "logs/262_inspect_invalid_term_count2.log",
+   "name": "inspect_invalid_term_count2",
+   "rc": 1,
+   "wall_s": 0.047417
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2",
+    "sep_count_bad"
+   ],
+   "log": "logs/263_make_invalid_sep_count_bad.log",
+   "name": "make_invalid_sep_count_bad",
+   "rc": 0,
+   "wall_s": 0.338675
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sep_count_bad.xstk2"
+   ],
+   "log": "logs/264_inspect_invalid_sep_count_bad.log",
+   "name": "inspect_invalid_sep_count_bad",
+   "rc": 1,
+   "wall_s": 0.040549
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2",
+    "symbol_count_bad"
+   ],
+   "log": "logs/265_make_invalid_symbol_count_bad.log",
+   "name": "make_invalid_symbol_count_bad",
+   "rc": 0,
+   "wall_s": 0.340154
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/symbol_count_bad.xstk2"
+   ],
+   "log": "logs/266_inspect_invalid_symbol_count_bad.log",
+   "name": "inspect_invalid_symbol_count_bad",
+   "rc": 1,
+   "wall_s": 0.044422
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2",
+    "docs_tiling_bad"
+   ],
+   "log": "logs/267_make_invalid_docs_tiling_bad.log",
+   "name": "make_invalid_docs_tiling_bad",
+   "rc": 0,
+   "wall_s": 0.343231
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/docs_tiling_bad.xstk2"
+   ],
+   "log": "logs/268_inspect_invalid_docs_tiling_bad.log",
+   "name": "inspect_invalid_docs_tiling_bad",
+   "rc": 1,
+   "wall_s": 0.114641
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2",
+    "token_starts_bad"
+   ],
+   "log": "logs/269_make_invalid_token_starts_bad.log",
+   "name": "make_invalid_token_starts_bad",
+   "rc": 0,
+   "wall_s": 0.343301
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/token_starts_bad.xstk2"
+   ],
+   "log": "logs/270_inspect_invalid_token_starts_bad.log",
+   "name": "inspect_invalid_token_starts_bad",
+   "rc": 1,
+   "wall_s": 0.117246
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2",
+    "range_dir_bad"
+   ],
+   "log": "logs/271_make_invalid_range_dir_bad.log",
+   "name": "make_invalid_range_dir_bad",
+   "rc": 0,
+   "wall_s": 0.341863
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2"
+   ],
+   "log": "logs/272_inspect_invalid_range_dir_bad.log",
+   "name": "inspect_invalid_range_dir_bad",
+   "rc": 1,
+   "wall_s": 0.412371
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2",
+    "sa_sample_bad"
+   ],
+   "log": "logs/273_make_invalid_sa_sample_bad.log",
+   "name": "make_invalid_sa_sample_bad",
+   "rc": 0,
+   "wall_s": 0.332853
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/sa_sample_bad.xstk2"
+   ],
+   "log": "logs/274_inspect_invalid_sa_sample_bad.log",
+   "name": "inspect_invalid_sa_sample_bad",
+   "rc": 1,
+   "wall_s": 0.410341
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2",
+    "c_table_bad"
+   ],
+   "log": "logs/275_make_invalid_c_table_bad.log",
+   "name": "make_invalid_c_table_bad",
+   "rc": 0,
+   "wall_s": 0.346895
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/c_table_bad.xstk2"
+   ],
+   "log": "logs/276_inspect_invalid_c_table_bad.log",
+   "name": "inspect_invalid_c_table_bad",
+   "rc": 1,
+   "wall_s": 0.409316
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2",
+    "wavelet_bad"
+   ],
+   "log": "logs/277_make_invalid_wavelet_bad.log",
+   "name": "make_invalid_wavelet_bad",
+   "rc": 0,
+   "wall_s": 0.341712
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/wavelet_bad.xstk2"
+   ],
+   "log": "logs/278_inspect_invalid_wavelet_bad.log",
+   "name": "inspect_invalid_wavelet_bad",
+   "rc": 1,
+   "wall_s": 0.392866
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2",
+    "manifest_identity_bad"
+   ],
+   "log": "logs/279_make_invalid_manifest_identity_bad.log",
+   "name": "make_invalid_manifest_identity_bad",
+   "rc": 0,
+   "wall_s": 0.341722
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_identity_bad.xstk2"
+   ],
+   "log": "logs/280_inspect_invalid_manifest_identity_bad.log",
+   "name": "inspect_invalid_manifest_identity_bad",
+   "rc": 1,
+   "wall_s": 0.411185
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2",
+    "manifest_shard_field"
+   ],
+   "log": "logs/281_make_invalid_manifest_shard_field.log",
+   "name": "make_invalid_manifest_shard_field",
+   "rc": 0,
+   "wall_s": 0.341514
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2"
+   ],
+   "log": "logs/282_inspect_invalid_manifest_shard_field.log",
+   "name": "inspect_invalid_manifest_shard_field",
+   "rc": 1,
+   "wall_s": 0.419103
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2",
+    "logical_digest_bad"
+   ],
+   "log": "logs/283_make_invalid_logical_digest_bad.log",
+   "name": "make_invalid_logical_digest_bad",
+   "rc": 0,
+   "wall_s": 0.347686
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/logical_digest_bad.xstk2"
+   ],
+   "log": "logs/284_inspect_invalid_logical_digest_bad.log",
+   "name": "inspect_invalid_logical_digest_bad",
+   "rc": 1,
+   "wall_s": 0.410661
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/tmp/w103-xstk2-final/slice_k4194304.xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2",
+    "span_short_bad"
+   ],
+   "log": "logs/285_make_invalid_span_short_bad.log",
+   "name": "make_invalid_span_short_bad",
+   "rc": 0,
+   "wall_s": 0.346658
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "inspect-xstk2",
+    "/tmp/w103-xstk2-final/invalid/span_short_bad.xstk2"
+   ],
+   "log": "logs/286_inspect_invalid_span_short_bad.log",
+   "name": "inspect_invalid_span_short_bad",
+   "rc": 1,
+   "wall_s": 0.417395
+  },
+  {
+   "cmd": [
+    "/tmp/w103-xstk2-final/bin/xstk2_container_lab",
+    "query-xstk2",
+    "/tmp/w103-xstk2-final/invalid/xstk1_magic.xstk2",
+    "/tmp/w100-token-space-global-final/inputs/slice/patterns.ids",
+    "next-token",
+    "4",
+    "100000",
+    "/tmp/w103-xstk2-final/slice_queries/xstk1_query.jsonl"
+   ],
+   "log": "logs/287_query_refuse_xstk1.log",
+   "name": "query_refuse_xstk1",
+   "rc": 1,
+   "wall_s": 0.00301
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/path_unification_guard.py",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/receipts/architecture-b/token-space-index/xstk2-container-w103/guard_report_product_baseline.json"
+   ],
+   "log": "logs/288_official_guard_report.log",
+   "name": "official_guard_report",
+   "rc": 0,
+   "wall_s": 2.546014
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/path_unification_guard.py",
+    "--self-test"
+   ],
+   "log": "logs/289_official_guard_self_test.log",
+   "name": "official_guard_self_test",
+   "rc": 0,
+   "wall_s": 0.053735
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7f9442c1-aacd-45f3-95b6-c72c3b86ed3a-s0-0/gates/receipts/architecture-b/token-space-index/xstk2-container-w103/design_confirmation.json"
+   ],
+   "log": "logs/290_official_guard_confirmation.log",
+   "name": "official_guard_confirmation",
+   "rc": 0,
+   "wall_s": 0.049434
+  }
+ ],
+ "created_unix": 1797795283,
+ "host": {
+  "affinity": "0-7",
+  "loadavg_end": [
+   6.25,
+   6.22,
+   6.12
+  ],
+  "loadavg_start": [
+   6.27,
+   6.15,
+   6.09
+  ],
+  "nproc": 256
+ },
+ "lab_sources": {
+  "gates/token_space_xstk2_w103.py": "41587a3d91a76b5d42a01ccc071f572f9d9d95e425ff5aaa785d894adc311362",
+  "gates/xstk2_container_lab.cpp": "1240e0eca6ccaef0cfcbacc668ecf42e72d77165b51c12806dca02f311ff7904"
+ },
+ "tools": {
+  "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "lab_binary_sha256": "069eb2f3b67692d6b6f313071b481f885ef7f9b3278ee5f05d6136b927c350a2",
+  "w100_lab_binary_sha256": "81d0fb12564e4b0cb6ecb7bf6acb1dd1ea775d47e4bb0d7a8523145e8cc4b739"
+ },
+ "w100_inputs_dir": "/tmp/w100-token-space-global-final/inputs",
+ "w100_runs_dir": "/tmp/w100-token-space-global-final/runs"
+}

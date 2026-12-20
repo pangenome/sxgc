@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/a3_sidecar_validated.xstk2 --json /tmp/w103-xstk2-final/a3_sidecar_validated.inspect.json
+rc=0 wall_s=0.028355
+--- stdout ---
+XSTK2_INSPECT file_bytes=2979944 docs=2209 tokens=833594 symbols=835804 ranges=0 codec=1 logical_sha256=f58adb001ba60de4c262d9f4227ee8995ee6e4e7ce11cf84ee0b14be3a3f0d0b logical_members_bytes=2975884

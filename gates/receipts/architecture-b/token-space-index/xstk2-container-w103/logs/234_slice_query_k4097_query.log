@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/slice_k4097.xstk2 /tmp/w100-token-space-global-final/inputs/slice/patterns.ids query 4 100000 /tmp/w103-xstk2-final/slice_queries/k4097_query.jsonl --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/slice_raw.u32
+rc=0 wall_s=10.352293
+--- stderr ---
+XSTK2_QUERY patterns=19 op=query global_index_queries=19 global_interval_rows=83300 wavelet_rank_steps=267854045 sa_samples_used=83300 lf_steps=5223275 max_lf_steps=640 range_dir_consulted=false global_search=true span_source=direct_tokenizer

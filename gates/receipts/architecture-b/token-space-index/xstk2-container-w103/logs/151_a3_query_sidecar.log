@@ -1,0 +1,27 @@
+$ /usr/bin/time -v /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/a3_k0.xstk2 /tmp/w100-token-space-global-final/inputs/a3/patterns.ids query 4 100000 /tmp/w103-xstk2-final/a3_queries/k0_query_sidecar.jsonl --tokenizer-sidecar /tmp/w103-xstk2-final/bindings/a3_sidecar.json
+rc=0 wall_s=0.398404
+--- stderr ---
+XSTK2_QUERY patterns=38 op=query global_index_queries=38 global_interval_rows=5284 wavelet_rank_steps=16862800 sa_samples_used=5284 lf_steps=328220 max_lf_steps=575 range_dir_consulted=false global_search=true span_source=tier1_sidecar
+	Command being timed: "/tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/a3_k0.xstk2 /tmp/w100-token-space-global-final/inputs/a3/patterns.ids query 4 100000 /tmp/w103-xstk2-final/a3_queries/k0_query_sidecar.jsonl --tokenizer-sidecar /tmp/w103-xstk2-final/bindings/a3_sidecar.json"
+	User time (seconds): 0.38
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17028
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4378
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

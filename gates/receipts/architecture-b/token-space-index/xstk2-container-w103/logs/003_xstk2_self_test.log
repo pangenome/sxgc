@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab self-test
+rc=0 wall_s=0.042848
+--- stdout ---
+XSTK2_SELF_TEST PASS

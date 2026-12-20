@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab extract-members /tmp/w103-xstk2-final/a3_k0.xstk2 /tmp/w103-xstk2-final/a3_extract
+rc=0 wall_s=0.033182
+--- stdout ---
+XSTK2_EXTRACT_MEMBERS count=7

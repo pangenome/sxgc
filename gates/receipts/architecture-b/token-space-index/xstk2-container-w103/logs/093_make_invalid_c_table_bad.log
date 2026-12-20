@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab make-invalid /tmp/w103-xstk2-final/fixture_k7.xstk2 /tmp/w103-xstk2-final/invalid/c_table_bad.xstk2 c_table_bad
+rc=0 wall_s=0.021934
+--- stdout ---
+MADE_INVALID kind=c_table_bad expect=TOKEN_INDEX_C_TABLE_MISMATCH

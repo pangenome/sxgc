@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab rewrite-xstk2 /tmp/w103-xstk2-final/slice_k0.xstk2 /tmp/w103-xstk2-final/slice_rewrite.xstk2
+rc=0 wall_s=0.642642
+--- stdout ---
+XSTK2_REWRITE bytes=64288544 logical_sha256=854d4bad07cc878997651ecca929ebfc98dbac6bb940369cf90ab0620eb1e9ac

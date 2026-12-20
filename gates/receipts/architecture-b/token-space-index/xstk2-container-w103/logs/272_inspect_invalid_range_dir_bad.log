@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/range_dir_bad.xstk2
+rc=1 wall_s=0.412371
+--- stderr ---
+TOKEN_INDEX_RANGE_DIR_INVALID: range row flags/reserved nonzero

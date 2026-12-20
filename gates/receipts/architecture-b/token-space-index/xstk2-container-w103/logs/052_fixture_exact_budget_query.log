@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab query-xstk2 /tmp/w103-xstk2-final/fixture_k0.xstk2 /tmp/w103-xstk2-final/fixture_queries/budget_pattern.ids query 4 100000 /tmp/w103-xstk2-final/fixture_queries/budget_q.jsonl --exact-budget 1 --tokenizer /tmp/w103-xstk2-final/bindings/tokenizer.json --tokenizer-config /tmp/w103-xstk2-final/bindings/config.json --vocab /tmp/w103-xstk2-final/bindings/vocab.json --corpus /tmp/w103-xstk2-final/bindings/fixture_raw.u32
+rc=1 wall_s=0.005068
+--- stderr ---
+EXACT_BUDGET_EXCEEDED: support=16 exact_budget=1

@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/sxi2_magic.xstk2
+rc=1 wall_s=0.002377
+--- stderr ---
+TOKEN_INDEX_FORMAT_REFUSED: SXI2 is a byte container, not an XSTK2 global token index

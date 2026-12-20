@@ -1,0 +1,4 @@
+$ /tmp/w103-xstk2-final/bin/xstk2_container_lab inspect-xstk2 /tmp/w103-xstk2-final/invalid/manifest_shard_field.xstk2
+rc=1 wall_s=0.028527
+--- stderr ---
+TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: forbidden sharded manifest field: shard_count
