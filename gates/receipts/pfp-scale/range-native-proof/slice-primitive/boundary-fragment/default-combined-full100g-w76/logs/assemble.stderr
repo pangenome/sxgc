@@ -1,0 +1,43 @@
+CONTAINER_STREAM mode=incremental member=m1 id=1 codec=116 off=64 count=0
+XSA_CHI_CHUNKS_LAYOUT fragments=512 raw=24185339204 fragment_unique_sum=24185339204 chunks=369287 chunk_bytes=38403890676 raw_bytes=193482713632 saved_bytes=155078822956
+XSA_CHI_CHUNK_MERGE fragments=512 chunks=369287 ranges=64 windows=32768 max_active=512 max_block_bytes=7680 cursor_buffer_credit_bytes=503316480 budget_bytes=1006632960 reader_files=512 reader_fds=64 fd_cache_max=64 fd_cache_opens=4163893 fd_cache_evictions=4163829 fd_cache_hits=1802129 fanin_limit=64 max_tree_fanin=64 max_tree_depth=2
+PILE_CONTAINER_BEGIN id=5 codec=105 count=24185339204 offset=29738280800
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=29738280800 count=24185339204
+XSA_CHI_UNION_EXTERNAL reason=auto_raw_exceeds_grant chunk_source=grant fragments=512 runs=512 ranges=64 raw=24185339204 distinct=24185339204 duplicates=0 chunk_values=7864320 generation_workers=1 generation_s=107.338219 count_s=60.630139 encode_s=115.323333 peak_rss_kb=592452
+XSA_CHI_UNION_STREAM reason=auto_raw_exceeds_grant fragments=512 runs=512 ranges=64 raw=24185339204 distinct=24185339204 duplicates=0 min_range=372504954 max_range=381246208 generation_s=107.338219 count_s=60.630139 encode_s=115.323333 seal_s=0.008721 external=1
+XSA_CHI_UNION_SORTED fragments=512 ranges=64 raw=24185339204 distinct=24185339204 duplicates=0 min_range=372504954 max_range=381246208 external=1
+BOUNDARY_FULL_M5 fragments=512 raw=24185339204 chi=24185339204 overlaps=0 bytes=12194502226 union=external_sorted
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=41932783032
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=41932783032 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=41932783048
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=41932783048 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=31381597694 offset=41932783304
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=41932783304 count=31381597694
+PILE_CONTAINER_BEGIN id=11 codec=111 count=490337464 offset=41932783304
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=41932783304 count=490337464
+PILE_CONTAINER_BEGIN id=12 codec=112 count=30646092 offset=45855483032
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=45855483032 count=30646092
+PILE_CONTAINER_BEGIN id=13 codec=115 count=862898581 offset=46104482600
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=46104482600 count=862898581
+PILE_CONTAINER_BEGIN id=20 codec=20 count=100000000000 offset=66841020352
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=66841020352 count=100000000000
+PILE_CONTAINER_BEGIN id=15 codec=15 count=16119767 offset=69110676424
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=69110676424 count=16119767
+SXI2_MEMBER id=1 codec=116 count=31381597694 bytes=29738280736
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=24185339204 bytes=12194502226
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=31381597694 bytes=0
+SXI2_MEMBER id=11 codec=111 count=490337464 bytes=3922699728
+SXI2_MEMBER id=12 codec=112 count=30646092 bytes=248999568
+SXI2_MEMBER id=13 codec=115 count=862898581 bytes=20736537752
+SXI2_MEMBER id=15 codec=15 count=16119767 bytes=36165080
+SXI2_MEMBER id=20 codec=20 count=100000000000 bytes=2269656072
+CONTAINER_PROFILE write_calls=22086 write_bytes=36242773284 pwrite_s=6.061575 crc_s=14.321439 fsync_s=9.201306 hash_s=0.000000 finish_s=9.201721
+SXI2_PASS bytes=69146841904 lite=1 members=10
+BOUNDARY_FULL_CONTAINER_WRITTEN path=/mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/index.tmp-range-fragment runs=31381597694 m20_bytes=2269656072 docs=16119767 m15_bytes=36165080
+BOUNDARY_CONCAT_PROFILE ingest_s=503.701891 drain_s=0.065719 finalize_s=0.281141 sample_s=210.283250 encode_sum_s=417.871565 wait_sum_s=128350.769426 blocks=30646092 lanes=256 queue=650 m1_direct_blocks=30645581 m1_seam_blocks=511
+BOUNDARY_ASSEMBLE_PROFILE total_s=811.642959 header_s=0.007927 ingest_s=503.701891 ingest_fill_s=7.046888 ingest_meta_s=8.662291 ingest_block_s=298.379342 ingest_m11_s=12.638628 ingest_m12_s=1.619706 ingest_m13_s=182.390884 encode_sum_s=417.871565 wait_sum_s=128350.769426 drain_s=0.065719 m1_dir_s=0.281141 chi_generate_s=107.338219 chi_count_s=60.630139 chi_encode_s=115.323333 m5_pwrite_s=4.946407 m5_crc_s=0.006997 m5_seal_s=0.008721 m11_s=7.565196 m12_s=0.556008 m13_header_s=0.039729 m13_entries_s=5.473099 m20_s=1.315015 m15_s=0.020974 finish_s=9.203630 payload_bytes=29247940928 directory_bytes=490337472 blocks=30646092 m11=490337464 m12=30646092 m13=862898581 chi_raw=24185339204 chi_distinct=24185339204 chi_overlaps=0 chi_runs=512 lanes=256
+RANGE_FRAG_ASSEMBLE_PHASES assemble_s=811.648540 ranges=512 bytes=69146841904
+RANGE_FRAG_ASSEMBLE ranges=512 bytes=69146841904
+RANGE_NATIVE_SELF wall_s=811.650760 user_s=10821.078847 sys_s=1663.712793 maxrss_kib=825264 read_bytes=471040 write_bytes=69642637312

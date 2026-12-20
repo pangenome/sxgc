@@ -1,0 +1,25 @@
+REFUSAL_PASS case=fd-cache-open message=chi chunk fd cache open /tmp/w76-artifacts/chi-evidence/missing-fd-cache.chi: No such file or directory
+REFUSAL_PASS case=merge-tree-fanin message=chi chunk merge tree fanin must be at least 2
+REFUSAL_PASS case=merge-duplicate-sealed message=chi chunk sealed fragment carries duplicate multiplicities and cannot be merged exactly (/tmp/w76-artifacts/chi-evidence/merge-dup.chi)
+REFUSAL_PASS case=merge-corrupt-sealed message=chi chunk checksum mismatch (chunk 0; /tmp/w76-artifacts/chi-evidence/merge-corrupt.chi)
+REFUSAL_PASS case=merge-extra-range message=chi chunk witness position out of corpus extent
+REFUSAL_PASS case=merge-same-path message=chi chunk merge output must differ from sealed input
+REFUSAL_PASS case=magic message=chi chunk magic mismatch (/tmp/w76-artifacts/chi-evidence/corrupt-magic.chi)
+REFUSAL_PASS case=version message=chi chunk version mismatch (got 2, expected 1; /tmp/w76-artifacts/chi-evidence/corrupt-version.chi)
+REFUSAL_PASS case=header-length message=chi chunk header length mismatch (/tmp/w76-artifacts/chi-evidence/corrupt-header-length.chi)
+REFUSAL_PASS case=header-checksum message=chi chunk header checksum mismatch (/tmp/w76-artifacts/chi-evidence/corrupt-header-checksum.chi)
+REFUSAL_PASS case=truncated-header message=chi chunk truncated header (/tmp/w76-artifacts/chi-evidence/corrupt-truncated-header.chi)
+REFUSAL_PASS case=truncated-tail message=chi chunk truncated (/tmp/w76-artifacts/chi-evidence/corrupt-truncated-tail.chi: 5260 < 5265)
+REFUSAL_PASS case=trailing message=chi chunk trailing bytes (/tmp/w76-artifacts/chi-evidence/corrupt-trailing.chi)
+REFUSAL_PASS case=index-checksum message=chi chunk index checksum mismatch (/tmp/w76-artifacts/chi-evidence/corrupt-index-checksum.chi)
+REFUSAL_PASS case=chunk-checksum message=chi chunk checksum mismatch (chunk 0; /tmp/w76-artifacts/chi-evidence/corrupt-chunk-checksum.chi)
+REFUSAL_PASS case=codec message=chi chunk codec unsupported (got 8; /tmp/w76-artifacts/chi-evidence/corrupt-codec.chi)
+REFUSAL_PASS case=zero-flag message=chi chunk zero-witness flag inconsistent (/tmp/w76-artifacts/chi-evidence/corrupt-zero-flag.chi)
+REFUSAL_PASS case=reserved message=chi chunk reserved header fields nonzero (/tmp/w76-artifacts/chi-evidence/corrupt-reserved.chi)
+REFUSAL_PASS case=cursor-block-credit-zero message=chi chunk cursor block bytes out of range
+REFUSAL_PASS case=cursor-block-credit-high message=chi chunk cursor block bytes out of range
+REFUSAL_PASS case=validate-chunk message=chi chunk checksum mismatch (chunk 0; /tmp/w76-artifacts/chi-evidence/corrupt-validate-chunk.chi)
+REFUSAL_PASS case=reader-credit-values message=chi chunk chunk value count exceeds reader bound (/tmp/w76-artifacts/chi-evidence/corrupt-good.chi)
+REFUSAL_PASS case=reader-credit-index message=chi chunk index exceeds reader bound (/tmp/w76-artifacts/chi-evidence/corrupt-good.chi)
+REFUSAL_PASS case=reader-credit-bytes message=chi chunk chunk data bytes exceed reader bound (/tmp/w76-artifacts/chi-evidence/credit-large-chunks.chi)
+CHI_CHUNKS_SELFTEST_PASS roundtrips=770 determinism=136 queries=2400 refusals=24 pool_fd_bound=3 zero_witness=1 union=1 cursor_windows=38025 cursor_merges=7060 append_merges=6 append_determinism=4 fanin_merges=3 fd_cache_peak=64 merge_tree_depth=4 synthetic512_windows=64
