@@ -872,3 +872,23 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   worthwhile for token space (one PFP machine after tokenization) or direct
   token kernel remains better. Lab/design only; no A10/100GB/flag/Tier1-Tier2
   mutation.
+
+- **W95 complete** — token-PFP / recursive-PFP census & bounded prototype (lab/
+  design only; baseline `0a4563fd`; receipt
+  `gates/receipts/architecture-b/token-pfp-census-w95/`). Exact generic symbol-
+  PFP rules over token-ID tapes (W=8 whole-token FNV-1a mod 31 trigger,
+  overlapping phrase reps, deterministic lexical IDs, exact-phrase successor
+  tie, unique shard TERM/SEP policy) verified for full-tape SEP-as-symbol and
+  strict doc-local no-cross-doc variants: fixture 13 docs/1,757 tokens, A3
+  N=835,804, and local ~100 MB tokenized slice N=25,018,352 from read-only A10
+  prefix; all-position order verification `rep_order_bad=0` and recursive lift
+  equal direct ranks on A3/slice. Census: L1 m=807,590/k=788,216/owned=98.77%
+  N on slice; L2 26,157/26,104/99.93%; L3 803/803/100% — length condenses ~31×
+  per level but owned≈n, so inherited `owned+m<n` lift criterion rejects
+  recursion at every level. PFP metadata 0.381 B/sym L1 (~16% of final core at
+  A10/Pile projection); final XSTK1 core unchanged (A3 2,834,128 B, A10
+  5,880,252,293 B, Pile ~769 GB). Recommendation: NO-GO for token-PFP in v1/
+  A10/Pile; keep W93 shared framework + two kernels (direct token SA/BWT/FM).
+  Core Lean invariants in `lean/TokenPfpOrder.lean`; no product flags/gates/
+  alternate builder, no A10/100GB/Pile run or claim, no Tier1/Tier2/container
+  mutation.

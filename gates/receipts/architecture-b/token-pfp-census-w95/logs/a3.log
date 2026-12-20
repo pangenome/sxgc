@@ -1,0 +1,200 @@
+$ /usr/bin/time -v /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/inputs/a3/S.ids /tmp/w95-token-pfp-census-final/runs/a3/full_l1 8 1073741824 4294967296
+rc=0 wall_s=0.021612
+--- stderr ---
+PFP_GATHER pages_touched=1619 page_faults_maj=16 text_accesses=1619 corpus_sweeps=3 tied_keys=2209 tied_occurrences=8100 tail_bytes=2461112 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=8100 gathered_bytes=6631424 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=1658880 corpus_bytes=6686432 amplification=0.000
+PFP_ID_PARSE symbols=835804 count_passes=1 trigger_scans=1 occurrences=26627 words=25511 owned_offsets=802680 naming=msd_radix record_bytes=1065080 target_records=417 max_residual=124 external_merge_passes=0 scan_s=0.002337 root_s=0.000536 radix_s=0.000726 gather_s=0.000510 name_s=0.000640 scratch_peak=1491216 scratch_final=366250 scratch_over=0 workers=8 root_workers=8
+	Command being timed: "/tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/inputs/a3/S.ids /tmp/w95-token-pfp-census-final/runs/a3/full_l1 8 1073741824 4294967296"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 322%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 16
+	Minor (reclaiming a frame) page faults: 2900
+	Voluntary context switches: 8
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3248
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+$ /tmp/w95-token-pfp-census-final/bin/token_pfp_lab full /tmp/w95-token-pfp-census-final/inputs/a3/S.u32 /tmp/w95-token-pfp-census-final/runs/a3/full_lab
+rc=0 wall_s=0.024570
+--- stdout ---
+mode=full N=835804 occurrences=26627 types=25511 owned_offsets=802680 expansion=31.3893 types_per_occ=0.958088 parse_bytes=53318 typemeta_bytes=153130 metadata_bytes=206488 sep_occ=2807 sep_types=2807 term_occ=1 prefix_bad=0 terminal_type=24549
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/full_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2 8 1073741824 4294967296
+rc=0 wall_s=0.003860
+--- stderr ---
+PFP_GATHER pages_touched=24 page_faults_maj=4 text_accesses=24 corpus_sweeps=3 tied_keys=5 tied_occurrences=41 tail_bytes=11776 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=41 gathered_bytes=98304 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=57344 corpus_bytes=213016 amplification=0.000
+PFP_ID_PARSE symbols=26627 count_passes=1 trigger_scans=1 occurrences=904 words=888 owned_offsets=26611 naming=msd_radix record_bytes=36160 target_records=24 max_residual=17 external_merge_passes=0 scan_s=0.000449 root_s=0.000305 radix_s=0.000024 gather_s=0.000051 name_s=0.000461 scratch_peak=50728 scratch_final=10952 scratch_over=0 workers=8 root_workers=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3 8 1073741824 4294967296
+rc=0 wall_s=0.002961
+--- stderr ---
+PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=7232 amplification=0.000
+PFP_ID_PARSE symbols=904 count_passes=1 trigger_scans=1 occurrences=26 words=26 owned_offsets=904 naming=msd_radix record_bytes=1040 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000179 root_s=0.000403 radix_s=0.000008 gather_s=0.000019 name_s=0.000367 scratch_peak=1560 scratch_final=454 scratch_over=0 workers=8 root_workers=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l4 8 1073741824 4294967296
+rc=0 wall_s=0.002604
+--- stderr ---
+PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=208 amplification=0.000
+PFP_ID_PARSE symbols=26 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=26 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000110 root_s=0.000384 radix_s=0.000008 gather_s=0.000018 name_s=0.000056 scratch_peak=218 scratch_final=178 scratch_over=0 workers=8 root_workers=8
+$ /usr/bin/time -v /tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/inputs/a3/S.ids /tmp/w95-token-pfp-census-final/runs/a3/S.inv 8 8589934592
+rc=0 wall_s=0.029048
+--- stdout ---
+HEAD rows=835804 tiles=220 distinct=33451 max_group=28906 unresolved=827465 radix_passes=3 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=583770 max_group=4047
+REFINE depth=4 unresolved=174977 max_group=244
+REFINE depth=8 unresolved=69916 max_group=66
+REFINE depth=16 unresolved=49674 max_group=66
+REFINE depth=32 unresolved=43320 max_group=40
+REFINE depth=64 unresolved=38321 max_group=33
+REFINE depth=128 unresolved=31025 max_group=33
+REFINE depth=256 unresolved=22245 max_group=33
+REFINE depth=512 unresolved=12867 max_group=17
+REFINE depth=1024 unresolved=4276 max_group=16
+REFINE depth=2048 unresolved=0 max_group=0
+--- stderr ---
+	Command being timed: "/tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/inputs/a3/S.ids /tmp/w95-token-pfp-census-final/runs/a3/S.inv 8 8589934592"
+	User time (seconds): 0.14
+	System time (seconds): 0.04
+	Percent of CPU this job got: 711%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 23276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 8
+	Minor (reclaiming a frame) page faults: 11309
+	Voluntary context switches: 25
+	Involuntary context switches: 12
+	Swaps: 0
+	File system inputs: 6536
+	File system outputs: 6536
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+$ /tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3/inverse 8 2147483648
+rc=0 wall_s=0.003618
+--- stdout ---
+HEAD rows=26 tiles=26 distinct=26 max_group=1 unresolved=0 radix_passes=1 keys_above_u32=0 requested=8 team=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_lift /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.003803
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=7232 grant=2147483648 reason=footprint_fits_grant margin=1488277504 sequential_footprint=8288 inverse_bytes=1872 sink_arrays=6416
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=56,56,56,56,56,56,56,56 slots=904 ranges=8 wave_units=448 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=56,56,56,56,56,56,56,56 slots=904 ranges=8 wave_units=448 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=3 requested=8 lanes=8 units=1,1,1,1,1,1,1,1 slots=904 ranges=1 wave_units=8 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=1 expand_team=1
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.001 sort=0.000 expand=0.000 finish=0.000 total=0.002 waves=3 team_sum=24 expand_team_sum=17 expand_lanes_max=8 ranges=17 slots=904 extent=904 workers=8
+PFP_LIFT lower=904 upper=26 words=26 ranges=17 slots=904 counted=904 routed=904 ordered=904 shared_groups=0 ranks=904 posting_bytes=14464 array_bound=33927240 lower_resident_bytes=1872 slab_pages=2 slab_pages_needed=2 slab_complete=1 slab_evictions=0 slab_reloads=0
+$ /tmp/w95-token-pfp-census-final/bin/pfp_lift /tmp/w95-token-pfp-census-final/runs/a3/full_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2 /tmp/w95-token-pfp-census-final/runs/a3/full_l1/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.006054
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=213016 grant=2147483648 reason=footprint_fits_grant margin=1488285696 sequential_footprint=258150 inverse_bytes=53318 sink_arrays=204832
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=1651,1653,1624,1606,1634,1608,1605,1622 slots=26611 ranges=8 wave_units=13003 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.001 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=1655,1603,1622,1654,1606,1625,1602,1623 slots=26611 ranges=8 wave_units=12990 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=3 requested=8 lanes=8 units=77,77,77,78,77,77,77,78 slots=26611 ranges=1 wave_units=618 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=1 expand_team=1
+PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.002 sort=0.001 expand=0.000 finish=0.000 total=0.004 waves=3 team_sum=24 expand_team_sum=17 expand_lanes_max=8 ranges=17 slots=26611 extent=26611 workers=8
+PFP_LIFT lower=26627 upper=904 words=888 ranges=17 slots=26611 counted=26611 routed=26611 ordered=26611 shared_groups=11 ranks=26627 posting_bytes=425776 array_bound=34839694 lower_resident_bytes=53318 slab_pages=53 slab_pages_needed=53 slab_complete=1 slab_evictions=0 slab_reloads=0
+$ /tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/runs/a3/full_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/full_l1/inverse_direct 8 2147483648
+rc=0 wall_s=0.002757
+--- stdout ---
+HEAD rows=26627 tiles=256 distinct=25511 max_group=33 unresolved=1242 radix_passes=2 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=1091 max_group=33
+REFINE depth=4 unresolved=946 max_group=33
+REFINE depth=8 unresolved=723 max_group=33
+REFINE depth=16 unresolved=430 max_group=17
+REFINE depth=32 unresolved=160 max_group=16
+REFINE depth=64 unresolved=0 max_group=0
+$ /tmp/w95-token-pfp-census-final/bin/token_pfp_order_verify /tmp/w95-token-pfp-census-final/inputs/a3/S.u32 /tmp/w95-token-pfp-census-final/runs/a3/full_l1 /tmp/w95-token-pfp-census-final/runs/a3/S.inv /tmp/w95-token-pfp-census-final/runs/a3/full_l1/inverse 8
+rc=0 wall_s=0.074270
+--- stdout ---
+N=835804 m=26627 k=25511 rep_order_bad=0 max_adj_lcp=1291 mean_adj_lcp=21.2265
+$ /usr/bin/time -v /tmp/w95-token-pfp-census-final/bin/token_pfp_lab doclocal /tmp/w95-token-pfp-census-final/inputs/a3/S.u32 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1
+rc=0 wall_s=0.028009
+--- stdout ---
+mode=doclocal N=835804 occurrences=28157 types=26991 owned_offsets=800966 expansion=29.6837 types_per_occ=0.958589 parse_bytes=56378 typemeta_bytes=162010 metadata_bytes=218428 sep_occ=2209 sep_types=2159 term_occ=1 prefix_bad=0 terminal_type=26990
+--- stderr ---
+	Command being timed: "/tmp/w95-token-pfp-census-final/bin/token_pfp_lab doclocal /tmp/w95-token-pfp-census-final/inputs/a3/S.u32 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6144
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2330
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 656
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2 8 1073741824 4294967296
+rc=0 wall_s=0.004519
+--- stderr ---
+PFP_GATHER pages_touched=5 page_faults_maj=4 text_accesses=5 corpus_sweeps=3 tied_keys=2 tied_occurrences=4 tail_bytes=1232 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=4 gathered_bytes=20480 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=57344 corpus_bytes=225256 amplification=0.000
+PFP_ID_PARSE symbols=28157 count_passes=1 trigger_scans=1 occurrences=882 words=882 owned_offsets=28157 naming=msd_radix record_bytes=35280 target_records=24 max_residual=2 external_merge_passes=0 scan_s=0.000473 root_s=0.000326 radix_s=0.000029 gather_s=0.000047 name_s=0.000424 scratch_peak=49496 scratch_final=10752 scratch_over=0 workers=8 root_workers=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3 8 1073741824 4294967296
+rc=0 wall_s=0.003161
+--- stderr ---
+PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=16384 corpus_bytes=7056 amplification=0.580
+PFP_ID_PARSE symbols=882 count_passes=1 trigger_scans=1 occurrences=22 words=22 owned_offsets=882 naming=msd_radix record_bytes=880 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000136 root_s=0.000494 radix_s=0.000008 gather_s=0.000020 name_s=0.000514 scratch_peak=1336 scratch_final=410 scratch_over=0 workers=8 root_workers=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_parse ids /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l4 8 1073741824 4294967296
+rc=0 wall_s=0.002743
+--- stderr ---
+PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=176 amplification=0.000
+PFP_ID_PARSE symbols=22 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=22 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000127 root_s=0.000393 radix_s=0.000008 gather_s=0.000017 name_s=0.000059 scratch_peak=218 scratch_final=178 scratch_over=0 workers=8 root_workers=8
+$ /tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3/inverse 8 2147483648
+rc=0 wall_s=0.002290
+--- stdout ---
+HEAD rows=22 tiles=22 distinct=22 max_group=1 unresolved=0 radix_passes=1 keys_above_u32=0 requested=8 team=8
+$ /tmp/w95-token-pfp-census-final/bin/pfp_lift /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.003071
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=7056 grant=2147483648 reason=footprint_fits_grant margin=1488277504 sequential_footprint=8244 inverse_bytes=1828 sink_arrays=6416
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=56,56,56,56,56,56,56,56 slots=882 ranges=8 wave_units=448 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=56,56,56,56,56,56,56,42 slots=882 ranges=8 wave_units=434 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.001 sort=0.000 expand=0.000 finish=0.000 total=0.001 waves=2 team_sum=16 expand_team_sum=16 expand_lanes_max=8 ranges=16 slots=882 extent=882 workers=8
+PFP_LIFT lower=882 upper=22 words=22 ranges=16 slots=882 counted=882 routed=882 ordered=882 shared_groups=0 ranks=882 posting_bytes=14112 array_bound=33926508 lower_resident_bytes=1828 slab_pages=2 slab_pages_needed=2 slab_complete=1 slab_evictions=0 slab_reloads=0
+$ /tmp/w95-token-pfp-census-final/bin/pfp_lift /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.006625
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=225256 grant=2147483648 reason=footprint_fits_grant margin=1488285696 sequential_footprint=261210 inverse_bytes=56378 sink_arrays=204832
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=1728,1699,1730,1705,1736,1698,1736,1719 slots=28157 ranges=8 wave_units=13751 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.001 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=1701,1750,1718,1735,1747,1726,1714,1753 slots=28157 ranges=8 wave_units=13844 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=3 requested=8 lanes=8 units=70,70,70,71,70,70,70,71 slots=28157 ranges=1 wave_units=562 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=1 expand_team=1
+PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.002 sort=0.001 expand=0.000 finish=0.000 total=0.005 waves=3 team_sum=24 expand_team_sum=17 expand_lanes_max=8 ranges=17 slots=28157 extent=28157 workers=8
+PFP_LIFT lower=28157 upper=882 words=882 ranges=17 slots=28157 counted=28157 routed=28157 ordered=28157 shared_groups=0 ranks=28157 posting_bytes=450512 array_bound=34887570 lower_resident_bytes=56378 slab_pages=55 slab_pages_needed=55 slab_complete=1 slab_evictions=0 slab_reloads=0
+$ /tmp/w95-token-pfp-census-final/bin/stream_rank inverse /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/parse.u64 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/inverse_direct 8 2147483648
+rc=0 wall_s=0.002835
+--- stdout ---
+HEAD rows=28157 tiles=256 distinct=26991 max_group=33 unresolved=1295 radix_passes=2 keys_above_u32=0 requested=8 team=8
+REFINE depth=2 unresolved=1143 max_group=33
+REFINE depth=4 unresolved=967 max_group=33
+REFINE depth=8 unresolved=744 max_group=33
+REFINE depth=16 unresolved=446 max_group=17
+REFINE depth=32 unresolved=176 max_group=16
+REFINE depth=64 unresolved=0 max_group=0
+$ /tmp/w95-token-pfp-census-final/bin/token_pfp_order_verify /tmp/w95-token-pfp-census-final/inputs/a3/S.u32 /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1 /tmp/w95-token-pfp-census-final/runs/a3/S.inv /tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1/inverse 8
+rc=0 wall_s=0.076206
+--- stdout ---
+N=835804 m=28157 k=26991 rep_order_bad=0 max_adj_lcp=1291 mean_adj_lcp=21.2265
