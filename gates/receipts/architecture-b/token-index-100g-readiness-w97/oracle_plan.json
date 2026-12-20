@@ -1,0 +1,94 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-oracle-plan-v1",
+  "baseline_main_commit": "bcc0fd7eb902e89cb98716cbd540dfd81fb77be8",
+  "generated_utc": "2026-12-20T17:17:24Z",
+  "status": "plan only; no oracle built/run in W97; no 100GB build",
+  "question": "Is an A100 token-index parity oracle needed, and how to produce/read it without Tier2 G4/serving/scale claim?",
+  "answer": "Yes: an independent exact parity oracle is required for acceptance of a 100GB direct-tokenizer XSTK1 index (except internal exactness checks/determinism alone). Use a sidecar-free independent streaming exact oracle over the raw100GB prefix + pilemap100 + bound tokenizer/config (python tokenizers 0.22.2), calibrated read-only against frozen A3/A10 Tier2 oracles. No 100GB Tier2 G4 oracle is authorized; do not build or mutate Tier2. No A100 Tier1 sidecar is required or present.",
+  "recommended_option": "option_1_independent_streaming_exact_oracle",
+  "options": [
+    {
+      "id": "option_1_independent_streaming_exact_oracle",
+      "recommended": true,
+      "scope": "Full 100GB prefix, predeclared deterministic pattern set, exact next-token/count/branch answers",
+      "inputs": [
+        "fresh raw100GB prefix /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt (sha de79fe96...)",
+        "pilemap100 seps.bin+meta.bin+MANIFEST.json",
+        "tokenizer.json + tokenizer_config.json (sha 18e309ad..., 61ee5d65...)",
+        "predeclared pattern list + version/hash"
+      ],
+      "implementation": "Separate oracle program (not xsa token-build/token_view, not PFP; e.g. Python tokenizers 0.22.2 + numpy/multiprocessing) streams documents in m15 ordinal order using meta.bin [offset, offset+length) and seps.bin starts; ignores framing 0x1e content bytes; tokenizes each doc with add_special_tokens=false; checks UTF-8, token IDs 0..100277, byte tiling/decode equality; tracks pattern occurrences with bounded suffix state (max depth D) and accumulates exact raw_support/content_support/sep_count/full next-symbol histogram including SEP and never TERM; emits expected JSONL answers and receipt hashes. No persistent token stream/index required.",
+      "oracle_exactness_checks": [
+        "token IDs in 0..100277; SEP/TERM never stored as content",
+        "no token crosses document boundary; SEP after every doc including empty; TERM virtual only per shard not needed for aggregate histogram",
+        "per-doc byte tiling/decode equality and framing byte validation against meta offsets (never scan 0x1e for boundaries)",
+        "accounting invariants raw_support=content_support+sep_count=sum(hist); sep_count=hist[100278] if present; status OFF_CORPUS/FORCED/FORK aggregate"
+      ],
+      "calibration": "Before 100GB use, run oracle implementation on A3 and A10 accepted frozen oracles read-only (A3 19+11+cv/framing/depth; A10 42+depth1..16/shallow-wide/SEP/doc probes) and require exact match; A10 is a 10GB corpus split at a partial-tail doc (manual note), so use full A10 raw/map for calibration, not as 100GB aggregate.",
+      "projected_cost": "One full tokenization pass over 100GB: Emender A10 reference builder 126.208s at 128 workers for 10GB/2.454B tokens => ~1,260s (~21min) aggregate throughput reference; oracle matching/serialization extra but bounded by K*D and output; memory O(workers*(max_doc_bytes + pattern state)) ~ few GiB; must be measured. Writes only its own local receipt/scratch; no Tier1/Tier2/container mutation.",
+      "reads": [
+        "raw100GB prefix",
+        "pilemap100",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ],
+      "does_not_read_or_require": [
+        "A100 Tier1 sidecar (absent/not required)",
+        "100GB Tier2 oracle (absent/unauthorized)",
+        "Tier2 G4/serving/scale assets"
+      ],
+      "authorization_status": "Proposal; pattern set and run authorization required from operator/Emender; do not run in W97."
+    },
+    {
+      "id": "option_2_bounded_subset_and_invariants",
+      "recommended": false,
+      "scope": "Deterministic doc subset + internal XSTK1 invariants + double-build determinism",
+      "description": "Use W78A internal checks (BWT inversion, C table/wavelet frequency consistency, rank block monotonicity, SA sample bounds, docs/shard tiling), build XSTK1 twice with -j 1 vs -j N for identical output SHA, and compare query answers on a bounded predeclared doc subset using independent tokenization. Fast pre-gate but not full-corpus aggregate parity; cannot substitute for option 1 at acceptance.",
+      "recommended_use": "pre-gate smoke/regression only, alongside option 1"
+    },
+    {
+      "id": "option_3_100gb_tier2_oracle",
+      "recommended": false,
+      "available": false,
+      "status": "absent/unauthorized: G4 100GB/Pile Tier2 is NOT authorized; do not build/read/mutate 100GB Tier2 or claim Tier2 G4/serving/scale.",
+      "description": "Frozen Tier2 A3/A10 references remain read-only calibration baselines only; A10 cannot answer 100GB aggregate queries."
+    },
+    {
+      "id": "option_4_emender_optional_independent_oracle",
+      "recommended": false,
+      "available": false,
+      "status": "optional future Emender-owned oracle if separately authorized; not a prerequisite and not produced in W97; no Tier1 sidecar dependency.",
+      "description": "If operator/Emender separately authorizes an Emender Tier2 or Tier1 oracle for 100GB, its expected answers could be read read-only; this is not required for W98 sidecar-free direct mode(a) and must not mutate Tier1/Tier2."
+    }
+  ],
+  "pattern_set_proposal": {
+    "status": "not yet pre-registered for 100GB",
+    "composition": [
+      "frozen A10 42-pattern oracle set patterns (token IDs, same tokenizer)",
+      "A10 predeclared depth 1..16 sample (39 patterns)",
+      "predeclared shallow-wide patterns (e.g. token id 0 and common ids) to prove no byte-width W dependence",
+      "SEP/doc-boundary probes: SEP-next, SEP-only/FORCED, doc-end, cross-doc non-match, empty docs",
+      "deterministic sampled content patterns from known doc ranges at predeclared positions, if operator approves"
+    ],
+    "requirements": [
+      "pre-register pattern list + sha256 before oracle/build/query run",
+      "no post-hoc pattern selection",
+      "max pattern depth D and count K recorded in receipt/caps",
+      "same schema v1 record fields/accounting as token-view next-token/count/branch"
+    ]
+  },
+  "gate_parity_requirements": [
+    "xsa token-view sidecar-free next-token/count/branch answers exact vs option 1 oracle for every predeclared pattern (status, raw_support, content_support, sep_count, full ascending histogram incl SEP, never TERM, vocab_size=100278, accounting invariants)",
+    "deterministic --repeat and -j invariance (output XSTK1 SHAs identical for -j 1 vs -j N if -j supported)",
+    "internal XSTK1 open validation and member SHA checks pass; shard plan exact/deterministic; docs/shard tiling; C/wavelet/SA samples invariants",
+    "no mutation stat snapshot of raw/map/container/tokenizer/config and all Tier1/Tier2/Emender acceptance assets; changed_paths=[]",
+    "no cross-machine transfer, no network fetch, no Tier1 sidecar dependency, no PFP-on-tokens path, no Tier2 G4/serving/scale claim",
+    "record build wall/CPU/RSS/scratch/disk/output bytes/query cold+warm latency/startup/open fds/loadavg honestly; no serving threshold claim"
+  ],
+  "open_questions": [
+    "Who pre-registers the 100GB oracle pattern set and approves it?",
+    "Does operator require full 100GB streaming oracle or a bounded predeclared subset? (W97 recommends full option 1.)",
+    "Run order: oracle before build (so expected answers exist before build) versus after build; W97 recommends pre-register pattern set, build oracle after W98 lands, run oracle before accepting build.",
+    "Caps/wall for oracle run (tokenization pass ~21min reference; no 100GB run yet)."
+  ]
+}

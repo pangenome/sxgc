@@ -1,0 +1,60 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-identity-v1",
+  "lane": "W97",
+  "title": "100GB tokenization/token-index readiness, raw prefix and asset audit",
+  "baseline_main_commit": "bcc0fd7eb902e89cb98716cbd540dfd81fb77be8",
+  "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-fe94e970-7ad0-4366-89b9-102783bbcd32-s0-0",
+  "generated_utc": "2026-12-20T17:17:04Z",
+  "deliverable_dir": "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+  "scope": "Readiness/prefix/asset audit and sidecar-free direct-tokenizer full-index gate definition only. No 100GB token build, no production code edits/flags, no Tier1/Tier2/container/Emender mutation, no A100 Tier1 sidecar creation, no push/merge.",
+  "steering_incorporated": [
+    "Operator correction: 100GB tests must NOT depend on an A100 Tier1 sidecar; build full token index directly from raw corpus + bound tokenizer/config (+ docs map / optional container binding) via local mode (a), streaming shards.",
+    "Operator decision: INFINIGRAM-STYLE full token index: token-order suffix array/FM over complete tokenized corpus, tokenization front-end only, NO PFP-on-tokens, NO Tier1 sidecar dependency. W98 is implementing streaming direct mode(a).",
+    "Operator law update: one code path after the symbol-alphabet front-end; only justified self-contained exceptions permitted and must be reviewed/approved. W97 includes path_unification exception audit; W99 is doing the unification audit; no 100GB build until path law resolved."
+  ],
+  "go_no_go": {
+    "prefix_assets_audit": "GO (verified)",
+    "100gb_token_build_now": "NO-GO",
+    "blockers": [
+      "W98 streaming direct mode(a) not landed: current main mode(a) buffers all shard sequences in Vec<Vec<u32>> (mode_a_sequences) and requires --validate-against-tier1 accepted local Tier1 manifest; it is not 100GB-safe.",
+      "W99 path-unification law/exception audit not resolved: separate direct token SA/BWT/FM kernel is not assumed acceptable as a permanent kernel; operator law requires one code path after symbol-alphabet front-end with only justified approved exceptions.",
+      "100GB storage/wall/RSS/query caps have not been accepted by operator/Emender; envelope in this receipt is a proposal only.",
+      "Independent exact 100GB oracle not yet built/pre-registered/run; no 100GB Tier2 G4 oracle exists/authorized.",
+      "Sidecar-free XSTK1 identity/query binding and input-mode/manifest fields are not yet defined for direct mode(a) (W98/open questions)."
+    ],
+    "explicitly_not_a_blocker": "Missing A100 Tier1 sidecar: no A100 Tier1 sidecar exists and none is required under the operator decision; not a blocker."
+  },
+  "source_hashes_at_baseline": {
+    "xsa/src/token_build.rs": "15a085174d3f18af0804833ae00ca94601217a40a1229b326e070615d01f4b1e",
+    "xsa/src/token_index.rs": "c94778a6169c9416a69a649107f31977560d1f9893b2382dbe6cc6e66f131e95",
+    "xsa/src/token_sa.rs": "a516e87aebe9b75dc16e53b6af1c2b3d9946f44dff8aa604d9c29e7ebd97ef0e",
+    "xsa/src/token_tokenizer.rs": "8467ff4763cf33b3c3b3422a3791cbc4b9f3328b1fbd96a0bd4833bc54eec888",
+    "xsa/src/token_view.rs": "096b9debd259b17ec4bb27a672f4cdec23d8fbdb321e9f205ab89e5d54a14482"
+  },
+  "external_artifacts_created": [
+    {
+      "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+      "kind": "fresh raw 100GB prefix",
+      "bytes": 100000000000,
+      "sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd"
+    },
+    {
+      "path": "/mnt/nvme1n1/erikg/w97/raw100g/copy.time.txt",
+      "kind": "GNU time log for prefix copy"
+    },
+    {
+      "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.sha256",
+      "kind": "prefix SHA-256 log"
+    }
+  ],
+  "no_mutation": {
+    "production_code_edits": false,
+    "flags_added": false,
+    "tier1_tier2_container_writes": false,
+    "emender_tree_edits": false,
+    "pile_txt_modified": false,
+    "fresh_prefix_only_new_blob_outside_repo": true,
+    "receipt_commit_only": true,
+    "push_merge": false
+  }
+}

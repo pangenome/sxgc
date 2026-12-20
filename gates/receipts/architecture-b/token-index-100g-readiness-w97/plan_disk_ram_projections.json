@@ -1,0 +1,396 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-projections-v1",
+  "baseline_main_commit": "bcc0fd7eb902e89cb98716cbd540dfd81fb77be8",
+  "generated_utc": "2026-12-20T17:17:04Z",
+  "shard_plan_projection": {
+    "doc_count": 16119767,
+    "corpus_bytes": 100000000000,
+    "content_bytes": 99983880234,
+    "framing_bytes": 16119766,
+    "zero_length_docs": 207,
+    "internal_0x1e_nonzero_rows": 268,
+    "max_doc_bytes": 47678952,
+    "projected_max_doc_tokens": 11702194,
+    "projection_assumption": "constant A10 measured token density 2,454,373,233 / 10,000,000,000 = 0.2454373233 tokens/byte; exact plan requires W98 measured per-doc token counts",
+    "design_projection_n_symbols": 24559798203,
+    "design_projection_shards": 23,
+    "projected_token_count": 24539759484,
+    "projected_n_symbols_including_docs_and_projected_shards": 24555879274,
+    "projected_shards": 23,
+    "projected_shard_rows": [
+      {
+        "shard_id": 0,
+        "doc_start": 0,
+        "doc_count": 708169,
+        "token_count": 1073032683,
+        "n_symbols": 1073740853,
+        "virtual_base": 0,
+        "separator_count": 708169,
+        "terminator_count": 1,
+        "token_start": 0
+      },
+      {
+        "shard_id": 1,
+        "doc_start": 708169,
+        "doc_count": 701553,
+        "token_count": 1072799215,
+        "n_symbols": 1073500769,
+        "virtual_base": 1073740853,
+        "separator_count": 701553,
+        "terminator_count": 1,
+        "token_start": 1073032683
+      },
+      {
+        "shard_id": 2,
+        "doc_start": 1409722,
+        "doc_count": 698501,
+        "token_count": 1073040502,
+        "n_symbols": 1073739004,
+        "virtual_base": 2147241622,
+        "separator_count": 698501,
+        "terminator_count": 1,
+        "token_start": 2145831898
+      },
+      {
+        "shard_id": 3,
+        "doc_start": 2108223,
+        "doc_count": 711677,
+        "token_count": 1073026282,
+        "n_symbols": 1073737960,
+        "virtual_base": 3220980626,
+        "separator_count": 711677,
+        "terminator_count": 1,
+        "token_start": 3218872400
+      },
+      {
+        "shard_id": 4,
+        "doc_start": 2819900,
+        "doc_count": 707003,
+        "token_count": 1073015745,
+        "n_symbols": 1073722749,
+        "virtual_base": 4294718586,
+        "separator_count": 707003,
+        "terminator_count": 1,
+        "token_start": 4291898682
+      },
+      {
+        "shard_id": 5,
+        "doc_start": 3526903,
+        "doc_count": 703100,
+        "token_count": 1072991331,
+        "n_symbols": 1073694432,
+        "virtual_base": 5368441335,
+        "separator_count": 703100,
+        "terminator_count": 1,
+        "token_start": 5364914427
+      },
+      {
+        "shard_id": 6,
+        "doc_start": 4230003,
+        "doc_count": 698727,
+        "token_count": 1073042489,
+        "n_symbols": 1073741217,
+        "virtual_base": 6442135767,
+        "separator_count": 698727,
+        "terminator_count": 1,
+        "token_start": 6437905758
+      },
+      {
+        "shard_id": 7,
+        "doc_start": 4928730,
+        "doc_count": 703902,
+        "token_count": 1073037485,
+        "n_symbols": 1073741388,
+        "virtual_base": 7515876984,
+        "separator_count": 703902,
+        "terminator_count": 1,
+        "token_start": 7510948247
+      },
+      {
+        "shard_id": 8,
+        "doc_start": 5632632,
+        "doc_count": 709995,
+        "token_count": 1072288238,
+        "n_symbols": 1072998234,
+        "virtual_base": 8589618372,
+        "separator_count": 709995,
+        "terminator_count": 1,
+        "token_start": 8583985732
+      },
+      {
+        "shard_id": 9,
+        "doc_start": 6342627,
+        "doc_count": 695838,
+        "token_count": 1073045380,
+        "n_symbols": 1073741219,
+        "virtual_base": 9662616606,
+        "separator_count": 695838,
+        "terminator_count": 1,
+        "token_start": 9656273970
+      },
+      {
+        "shard_id": 10,
+        "doc_start": 7038465,
+        "doc_count": 714821,
+        "token_count": 1073022495,
+        "n_symbols": 1073737317,
+        "virtual_base": 10736357825,
+        "separator_count": 714821,
+        "terminator_count": 1,
+        "token_start": 10729319350
+      },
+      {
+        "shard_id": 11,
+        "doc_start": 7753286,
+        "doc_count": 701618,
+        "token_count": 1073031712,
+        "n_symbols": 1073733331,
+        "virtual_base": 11810095142,
+        "separator_count": 701618,
+        "terminator_count": 1,
+        "token_start": 11802341845
+      },
+      {
+        "shard_id": 12,
+        "doc_start": 8454904,
+        "doc_count": 694650,
+        "token_count": 1073046859,
+        "n_symbols": 1073741510,
+        "virtual_base": 12883828473,
+        "separator_count": 694650,
+        "terminator_count": 1,
+        "token_start": 12875373557
+      },
+      {
+        "shard_id": 13,
+        "doc_start": 9149554,
+        "doc_count": 703017,
+        "token_count": 1073036508,
+        "n_symbols": 1073739526,
+        "virtual_base": 13957569983,
+        "separator_count": 703017,
+        "terminator_count": 1,
+        "token_start": 13948420416
+      },
+      {
+        "shard_id": 14,
+        "doc_start": 9852571,
+        "doc_count": 703082,
+        "token_count": 1073037976,
+        "n_symbols": 1073741059,
+        "virtual_base": 15031309509,
+        "separator_count": 703082,
+        "terminator_count": 1,
+        "token_start": 15021456924
+      },
+      {
+        "shard_id": 15,
+        "doc_start": 10555653,
+        "doc_count": 703570,
+        "token_count": 1073037424,
+        "n_symbols": 1073740995,
+        "virtual_base": 16105050568,
+        "separator_count": 703570,
+        "terminator_count": 1,
+        "token_start": 16094494900
+      },
+      {
+        "shard_id": 16,
+        "doc_start": 11259223,
+        "doc_count": 712865,
+        "token_count": 1073028928,
+        "n_symbols": 1073741794,
+        "virtual_base": 17178791563,
+        "separator_count": 712865,
+        "terminator_count": 1,
+        "token_start": 17167532324
+      },
+      {
+        "shard_id": 17,
+        "doc_start": 11972088,
+        "doc_count": 708379,
+        "token_count": 1073033307,
+        "n_symbols": 1073741687,
+        "virtual_base": 18252533357,
+        "separator_count": 708379,
+        "terminator_count": 1,
+        "token_start": 18240561252
+      },
+      {
+        "shard_id": 18,
+        "doc_start": 12680467,
+        "doc_count": 710480,
+        "token_count": 1072932761,
+        "n_symbols": 1073643242,
+        "virtual_base": 19326275044,
+        "separator_count": 710480,
+        "terminator_count": 1,
+        "token_start": 19313594559
+      },
+      {
+        "shard_id": 19,
+        "doc_start": 13390947,
+        "doc_count": 702036,
+        "token_count": 1073037626,
+        "n_symbols": 1073739663,
+        "virtual_base": 20399918286,
+        "separator_count": 702036,
+        "terminator_count": 1,
+        "token_start": 20386527320
+      },
+      {
+        "shard_id": 20,
+        "doc_start": 14092983,
+        "doc_count": 695074,
+        "token_count": 1073046533,
+        "n_symbols": 1073741608,
+        "virtual_base": 21473657949,
+        "separator_count": 695074,
+        "terminator_count": 1,
+        "token_start": 21459564946
+      },
+      {
+        "shard_id": 21,
+        "doc_start": 14788057,
+        "doc_count": 709295,
+        "token_count": 1073032019,
+        "n_symbols": 1073741315,
+        "virtual_base": 22547399557,
+        "separator_count": 709295,
+        "terminator_count": 1,
+        "token_start": 22532611479
+      },
+      {
+        "shard_id": 22,
+        "doc_start": 15497352,
+        "doc_count": 622415,
+        "token_count": 934115986,
+        "n_symbols": 934738402,
+        "virtual_base": 23621140872,
+        "separator_count": 622415,
+        "terminator_count": 1,
+        "token_start": 23605643498
+      }
+    ],
+    "shard_cap_symbols": 1073741824,
+    "max_projected_n_symbols": 1073741794,
+    "headroom_symbols": 30,
+    "max_projected_docs_per_shard": 714821,
+    "last_shard_n_symbols": 934738402,
+    "core_projection_bytes_2_383_per_symbol": 58516660310,
+    "core_projection_bytes_10x_a10_actual": 58802522930,
+    "a10_actual_core_bytes": 5880252293,
+    "a10_actual_gate": "W78A A3 only; A10 W96 pending; 5,880,252,293 B is design/W77 actual A10 core payload+docs/C",
+    "note": "All shard counts/rows are projections from A10 constant token density and are NOT a measured plan; W98 streaming direct mode(a) must compute exact per-doc token counts and plan."
+  },
+  "disk_ledger_bytes": {
+    "fresh_raw_prefix": 100000000000,
+    "pilemap100_required_subset": 614588010,
+    "pilemap100_full_dir": 1470600831,
+    "canonical_container_optional_binding": 69146841904,
+    "tokenizer_and_config": 7137890,
+    "output_xstk1_projection_design": 58802522930,
+    "output_xstk1_scaled_estimate_2_383": 58516660310,
+    "scratch_member_files_projection_if_retained_until_pack": 58802522930,
+    "partial_output_during_pack_projection": 58802522930,
+    "peak_disk_with_binding_and_retained_scratch_plus_partial_output": 287373613664,
+    "peak_disk_without_container_binding": 218226771760,
+    "peak_disk_if_members_packed_incrementally_no_retained_scratch": 228571090734,
+    "free_nvme1_after_prefix": 5394564960256,
+    "free_nvme2_after_prefix": 5195879841792
+  },
+  "ram_projection": {
+    "per_shard_cap_symbols": 1073741824,
+    "arrays": {
+      "S_s_R_s_Q_s_u32_each_at_cap_GiB": 4,
+      "SA_u32_at_cap_GiB": 4,
+      "wavelet_bytes_per_symbol": 2.2578,
+      "SA_samples_bytes_per_symbol": 0.125,
+      "C_table_bytes": 800000,
+      "docs_table_bytes": 257916272
+    },
+    "observed_A10_tier2_peak_rss_GiB_per_shard": 23.19,
+    "projected_target_peak_rss_GiB_per_shard": 24.0,
+    "hard_peak_rss_GiB_per_shard": 32.0,
+    "hard_total_rss_GiB": 512.0,
+    "current_main_mode_a_buffered_sequences_bytes": 98223517096,
+    "current_main_mode_a_note": "Current main token_build.rs stores let mut mode_a_sequences: Option<Vec<Vec<u32>>> and plans sequences for all shards before building; 24.56B symbols * 4 B = ~98.2 GB plus per-shard clone (~4.3 GiB) and SA/wavelet work => >100 GB, not 100GB-safe. W98 must stream one shard at a time.",
+    "host_mem_available_GiB_at_audit": 818
+  },
+  "time_projection": {
+    "prefix_copy_wall_sec": 82.87,
+    "w78b_a3_mode_a_validation": {
+      "tokens": 833594,
+      "wall_sec": 1.736,
+      "tokens_per_sec_approx": 480000,
+      "note": "small A3 single-process validation; not a 100GB measurement"
+    },
+    "emender_a10_reference_builder": {
+      "raw_bytes": 10000000000,
+      "tokens": 2454373233,
+      "workers": 128,
+      "elapsed_sec": 126.208,
+      "aggregate_tokens_per_sec": 19448800,
+      "note": "includes tokenization, decode/hash verification, and writing boundary/token/count/docs/content-hash files"
+    },
+    "projected_100gb_tokenization_frontend_sec_at_a10_aggregate": 1260,
+    "projected_100gb_core_wall_hours_range": [
+      2.8,
+      6.0
+    ],
+    "proposed_wall_target_hours": 8,
+    "proposed_wall_hard_hours": 24,
+    "proposed_tokenization_frontend_target_hours": 1,
+    "frozen_tier2_100gb_with_chi_baseline": {
+      "target_hours": 40,
+      "hard_hours": 120,
+      "note": "Tier2 with chi; XSTK1 v1 core omits chi; record only, not authorization"
+    },
+    "note": "No 100GB run or build performed; all wall numbers are projections/proposals pending W96/A10 measured and W98 streaming direct mode(a)."
+  },
+  "query_projection": {
+    "a3_w78a_measured": {
+      "shards": 1,
+      "patterns": 38,
+      "cold_mean_ms": 0.0458,
+      "warm_mean_ms": 0.0425,
+      "p95_ms": 0.147,
+      "startup_ms": 37.5,
+      "max_rss_kb": 13712,
+      "fds": 5
+    },
+    "a10_w96_status": "pending/not available in W97",
+    "projected_100gb_shards": 23,
+    "projected_rank_steps_depth16_per_33": 6256,
+    "index_open_validation_bytes": 58802522930,
+    "proposed_query_caps": {
+      "startup_cold_target_sec": 60,
+      "startup_cold_hard_sec": 180,
+      "warm_next_token_mean_target_ms": 10,
+      "warm_next_token_p95_target_ms": 50,
+      "query_peak_rss_target_MiB": 1024,
+      "open_fds_target": "<=32 or shard_count+8",
+      "serving_claim": false,
+      "note": "startup/open validation policy for sidecar-free direct index is open (whether raw/container hashes are revalidated at query); caps are proposals requiring operator/Emender acceptance."
+    }
+  },
+  "caps_proposal": {
+    "storage_target_bytes": 64000000000,
+    "storage_hard_bytes": 80000000000,
+    "storage_target_note": "~64GB target (~8.8% over 58.8GB projection); explicit amendment required if exceeded; >80GB hard NO-GO unless separately amended",
+    "wall_target_hours": 8,
+    "wall_hard_hours": 24,
+    "rss_target_GiB_per_shard": 24,
+    "rss_hard_GiB_per_shard": 32,
+    "rss_hard_total_GiB": 512,
+    "scratch_disk_min_free_preflight_formula": "free_bytes >= 2*projected_output + 32GiB + 10% margin (~161GB at 58.8GB output); refuse with numbers otherwise",
+    "query_caps": {
+      "startup_cold_target_sec": 60,
+      "startup_cold_hard_sec": 180,
+      "warm_next_token_mean_target_ms": 10,
+      "warm_next_token_p95_target_ms": 50,
+      "peak_rss_target_MiB": 1024
+    },
+    "authorization_status": "PROPOSAL ONLY; not approved; no 100GB build until operator/Emender accept caps and W98/W99 prerequisites land."
+  }
+}

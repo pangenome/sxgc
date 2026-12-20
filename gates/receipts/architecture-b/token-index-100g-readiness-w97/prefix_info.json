@@ -1,0 +1,121 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-prefix-info-v1",
+  "prefix": {
+    "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+    "bytes": 100000000000,
+    "sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+    "expected_sha256_from_W57_W92": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+    "match": true,
+    "source": "/mnt/nvme2n1/erikg/pile.txt",
+    "source_bytes": 1307910802540,
+    "creation_method": "head -c 100000000000 /mnt/nvme2n1/erikg/pile.txt > /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+    "explicit_byte_count": 100000000000,
+    "sequential_read": true,
+    "source_unchanged": true,
+    "source_mtime_utc": "2025-07-11T14:34:59Z",
+    "copy_time": {
+      "wall_sec": 82.87,
+      "user_sec": 4.07,
+      "sys_sec": 75.01,
+      "exit_status": 0,
+      "log": "raw_prefix_copy.time.txt"
+    },
+    "free_space_after_bytes": {
+      "nvme1": 5394564960256,
+      "nvme2": 5195879841792
+    },
+    "pre_existing_equivalent": "/mnt/nvme2n1/erikg/pile-head100.txt (100,000,000,000 B; W57/W92 journal records same de79fe96... SHA)"
+  },
+  "pilemap100_coverage_binding": {
+    "path": "/mnt/nvme2n1/erikg/pilemap100",
+    "manifest": {
+      "path": "MANIFEST.json",
+      "sha256": "65cce20598b1dacbe4a6301d390c323646391ca7e42c43d91b400364e341761e",
+      "manifest_version": 1,
+      "corpus_bytes": 100000000000,
+      "doc_count": 16119767,
+      "partial_tail": true,
+      "separator_byte": 30,
+      "documents_owning_separator": 16119766,
+      "content_digest_sha256_recorded": "2a6f07ba80a6930231ef921d2d2621bbd603bcd9bf80baae1f86f2ee4f94a45d"
+    },
+    "xsep_seps_bin": {
+      "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4",
+      "bytes": 66494092,
+      "magic": "XSEP",
+      "version": 1,
+      "flags": 1,
+      "stride": 64,
+      "doc_count": 16119767,
+      "corpus_bytes": 100000000000,
+      "anchor_count": 251872,
+      "base": 0,
+      "size_formula_ok": true
+    },
+    "xpm1_meta_bin": {
+      "sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135",
+      "bytes": 548073068,
+      "magic": "XPM1",
+      "version": 1,
+      "doc_count": 16119767,
+      "corpus_bytes": 100000000000,
+      "shard_count": 30,
+      "name_count": 22,
+      "row_bytes": 34,
+      "partial_tail": 1,
+      "rows_offset": 990,
+      "size_formula_ok": true
+    },
+    "coverage_checks": {
+      "doc_count_matches_seps_meta_manifest": true,
+      "corpus_bytes_matches_prefix": true,
+      "seps_starts_equal_meta_offsets": true,
+      "seps_anchors_251872_all_verified": true,
+      "meta_rows_tile_with_1byte_framing": true,
+      "first_doc": {
+        "offset": 0,
+        "length": 13424
+      },
+      "last_doc": {
+        "offset": 99999999398,
+        "length": 602,
+        "end": 100000000000,
+        "partial_tail": true
+      },
+      "content_bytes_sum": 99983880234,
+      "framing_bytes_doc_count_minus_1": 16119766,
+      "content_plus_framing_equals_corpus": true,
+      "zero_length_docs": 207,
+      "internal_0x1e_nonzero_rows_ignored": 268,
+      "max_doc_bytes": 47678952,
+      "sampled_non_last_framing_positions": 18,
+      "sampled_non_last_framing_bad": 0,
+      "last_raw_byte_hex": "6f",
+      "last_raw_byte_is_not_0x1e": true
+    },
+    "decision": "pilemap100 covers the full fresh raw100GB prefix exactly in bytes/doc-count/tiling; bind seps.bin + meta.bin + MANIFEST.json for direct mode(a); never infer boundaries from 0x1E content scans."
+  },
+  "canonical_container_binding": {
+    "preferred": "/mnt/nvme1n1/erikg/w92/100g-default/out/index",
+    "bytes": 69146841904,
+    "sha256": "312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542",
+    "available": true,
+    "reference": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/pile100-mw-040622/index.sxi2",
+    "reference_sha256": "312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542",
+    "reference_bytes": 69146841904,
+    "reference_available": true,
+    "SXI2_version": 10,
+    "flags": 825,
+    "directory_members": 10,
+    "m15": {
+      "bytes": 36165080,
+      "crc32": 3908939645,
+      "doc_count": 16119767,
+      "text_len": 100000000000,
+      "raw_member_sha256": "950ad605f563c6d450e2c8463cf27c11111d6fc0abcd38cae3b0d97507fd7efa",
+      "crc_ok": true,
+      "same_as_reference_m15": true
+    },
+    "decision": "W92 canonical index exists and SHA matches W57/W92 pin 312958d1...; reference has identical SHA/m15; bind W92 index as canonical container if direct mode(a) requires container binding; reference remains read-only fallback."
+  }
+}

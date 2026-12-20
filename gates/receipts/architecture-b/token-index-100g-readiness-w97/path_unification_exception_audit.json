@@ -1,0 +1,143 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-path-unification-exception-audit-v1",
+  "baseline_main_commit": "bcc0fd7eb902e89cb98716cbd540dfd81fb77be8",
+  "generated_utc": "2026-12-20T17:17:24Z",
+  "operator_law": "One code path after the symbol-alphabet front-end; only justified self-contained exceptions permitted and must be reviewed/approved. Do not assume separate direct token SA/BWT/FM is an acceptable permanent kernel; identify every byte/token algorithm/threshold/fallback and the generic symbol-engine requirements/gate. W99 is doing the unification audit; no 100GB build until path law resolved.",
+  "status": "W97 exception audit only; W99 path-unification audit decides; no exceptions approved by W97; no 100GB token build until path law resolved.",
+  "prior_design_context": {
+    "W93_design": "docs/unified-build-architecture.md: prior recommendation D1 shared framework + two narrow kernels (byte PFP/Route/Emit + token SA-IS/BWT/wavelet/FM), D2 one xsa binary, D3 distinct SXI2 v10/XSTK1 v1 artifacts, D4 minimal OrderKernel interface; D1 is now subject to operator law/W99 review and cannot be assumed approved.",
+    "W95_result": "token-PFP/recursive-PFP NO-GO as v1/A10/Pile engine; lab only, no product integration; operator decision now explicitly says NO PFP-on-tokens.",
+    "W98": "implementing streaming direct mode(a); must follow path law and not create an alternate builder/optimization track."
+  },
+  "current_byte_algorithm_thresholds_fallbacks": [
+    {
+      "component": "build dispatch / route selection",
+      "file": "xsa/src/build.rs",
+      "facts": "Default PFP route; --pfp compatibility alias; legacy chain only on explicit --tape/--bin/--selftest or old --input without -o; --agc/--dataset/--input adapters; --fasta/--fastq refuse; --text LEGACY_TEXT_REFUSED; raw fallback retired.",
+      "classification": "byte-kernel dispatch/legacy explicit-only fallback",
+      "review_requirement": "W99 must confirm explicit legacy adapters/aliases are justified reviewed exceptions or route through one generic front-end; no silent fallback."
+    },
+    {
+      "component": "byte PFP geometry/grant threshold",
+      "file": "xsa/src/build_pfp.rs",
+      "facts": "RANGE_FRAGMENT_BYTES_PER_GROUP=6_250_000; groups=clamp(n/6_250_000,1,512); workers=clamp(max(4,groups),1,min(affinity,256)); lanes=min(groups,workers,min(affinity,256)); target=clamp((n+1)/100,1_000_000,100_000_000); grant=min(-m/box,1GiB)/lane; pool bounded lanes*grant<=256GiB; W91 mixed retained/oversize direct m1; W48/W49/W79-W91 default options unconditional.",
+      "classification": "byte-kernel geometry/threshold",
+      "review_requirement": "W99 generic symbol-engine/plan envelope must either share geometry envelope or approve byte-specific thresholds as kernel exception."
+    },
+    {
+      "component": "byte PFP construction kernel",
+      "files": [
+        "xsa/src/build_pfp.rs",
+        "xsa/src/range_native.rs",
+        "xsa/src/range_fragment.rs",
+        "xsa/src/chain.rs",
+        "xsa/runtime/pfp/*"
+      ],
+      "facts": "PFP parse/rank/lift/range/Route/Emit/m1/chi byte construction; bundled C++ runtime; SXI2 v10 output; job_order_pipeline/route/range code.",
+      "classification": "byte order/construction algorithm",
+      "review_requirement": "Fundamentally different byte-string order; W99 generic symbol-engine requirements must state what can be shared and whether byte kernel remains approved exception."
+    },
+    {
+      "component": "byte query/locate threshold",
+      "files": [
+        "xsa/src/token_view.rs",
+        "xsa/src/qlite.rs"
+      ],
+      "facts": "PARALLEL_LOCATE_MIN=4096 for wide byte locate/filter; MAX_PATTERN_BYTES=65536; MAX_PATTERN_TOKENS=65536; EXACT_BUDGET_EXCEEDED byte_interval_width; byte query surfaces query/branches/matches/sess etc unchanged.",
+      "classification": "byte query threshold/refusal",
+      "review_requirement": "W99 shared query layer must preserve byte behavior/schema; thresholds centralized/documented."
+    }
+  ],
+  "current_token_algorithm_thresholds_fallbacks": [
+    {
+      "component": "token build input modes",
+      "file": "xsa/src/token_build.rs",
+      "facts": "Explicit --input-mode tier1-sidecar (mode b) or builtin-tokenizer (mode a); mode(a) currently requires --tokenizer, --tokenizer-config, --validate-against-tier1 accepted local Tier1 manifest; --emit-tier1/--refresh-tier1 refused TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED_W78A; -j parsed/recorded but token build is single-threaded; --container/--corpus/--docs-map are assertions/overrides only after Tier1 open.",
+      "classification": "token front-end modes + Tier1 dependency + deferred emit/refresh fallback",
+      "review_requirement": "W98 sidecar-free direct mode(a) must remove Tier1 dependency and define single direct input contract; no second builder; W99 must review mode split/front-end exception."
+    },
+    {
+      "component": "token mode(a) all-shard buffering",
+      "file": "xsa/src/token_build.rs",
+      "facts": "mode_a_sequences: Option<Vec<Vec<u32>>> preallocates one Vec per planned shard and fills all sequences during validate_against_tier1; then clone per shard during build. For 24.56B symbols this is ~98.2GB + clone, not 100GB-safe.",
+      "classification": "current scaling limitation / would force alternate code path if not unified",
+      "review_requirement": "W98 must implement streaming shard-by-shard direct mode(a) in the same token kernel/framework; no memory-buffered alternate path."
+    },
+    {
+      "component": "token shard plan/cap",
+      "file": "xsa/src/token_index.rs",
+      "facts": "SHARD_CAP=1<<30; plan_shards greedy doc-disjoint m15 order; single doc tokens+2>cap refuses TOKEN_INDEX_DOC_EXCEEDS_SHARD_CAP; 64-bit virtual_base; A3 exact virtual_bases 0; A10 0/1,073,661,780/2,147,331,505; -j independent.",
+      "classification": "token-specific shard geometry threshold",
+      "review_requirement": "W99 generic geometry envelope must either share this planning envelope or approve token shard-cap exception with deterministic plan digest/guards."
+    },
+    {
+      "component": "token SA/BWT/wavelet/FM kernel",
+      "files": [
+        "xsa/src/token_sa.rs",
+        "xsa/src/token_index.rs",
+        "xsa/src/token_build.rs"
+      ],
+      "facts": "32-bit SA-IS; cyclic BWT over reversed shard sequence R_s; SEP=100278 after every doc incl empty; TERM=100279 one per shard; orientation reversed_shard_sequence_R_shard; WAVELET_LEVELS=17; RANK_BLOCK_BITS=512; SA_STRIDE=64; ALPHABET=100280; C table; SA samples stride64; FM backward search; exact histogram/status; locate stride64+LF; XSTK1 v1 core excludes token-chi.",
+      "classification": "token order/construction algorithm (direct token SA/BWT/FM)",
+      "review_requirement": "Under operator law this is NOT assumed acceptable permanent kernel; W99 must compare generic symbol-engine vs approved self-contained exception; include exactness proof/gate, no PFP-on-tokens."
+    },
+    {
+      "component": "token format/identity constants",
+      "files": [
+        "xsa/src/token_index.rs",
+        "xsa/src/token_build.rs"
+      ],
+      "facts": "XSTK1 magic/version1/header520B/member entry72B/footer72B; policy_id 1=A3,2=A10; input_mode_id 1=tier1_sidecar_local,2=builtin_tokenizer_local_validated_against_tier1; header identity 10*32B incl tier1_manifest_sha256/container_sha256/m15/seps/meta/token_stream/docs/counts; open refuses unknown mode/version/member/flag; manifest local_pipeline tier1_origin accepted_local; mode_a_validation schema w78b; no fallback reader.",
+      "classification": "token artifact/identity contract",
+      "review_requirement": "W99/sidecar-free design must resolve direct-mode identity fields/input_mode without silently changing XSTK1 v1 schema; format change requires approval/version bump."
+    },
+    {
+      "component": "token query CLI/source selector",
+      "file": "xsa/src/token_view.rs",
+      "facts": "Exclusive --container or --token-index (both/neither refuse); token-index path currently requires --tokenizer-sidecar manifest and Tier1::open + TokenIndex::validate_identity(tier1); ops next-token/count/branch/query; --exact-budget support guard for query; --limit output cap; -k top-k branch; --repeat determinism; --patterns-format lines/jsonl; schema v1 field order; byte-path counters truthfully 0 for token index; --op query spans via Tier1 select1/rank1.",
+      "classification": "token query dependency + shared/wrapper path",
+      "review_requirement": "Sidecar-free direct index query must be defined (no Tier1 sidecar); W99 shared query layer must own schema/accounting/CLI once; byte/token source dispatch is an explicit reviewed exception if retained."
+    },
+    {
+      "component": "token tokenizer front-end",
+      "file": "xsa/src/token_tokenizer.rs",
+      "facts": "Pinned tokenizers 0.22.2 onig; BuiltinTokenizer; validate_against_tier1 requires accepted Tier1 reference; token-for-token/per-doc content hash/boundary/byte-roundtrip checks; valid UTF-8 required (invalid refuses TOKEN_INDEX_TOKENIZER_POLICY_REFUSED); max doc 47.7MB; source sha 8467ff47...; W78B edge suite 6 content cases/32 refusals; no runtime tokenizer choice/plugin/env gate.",
+      "classification": "tokenization symbol-alphabet front-end (may be permitted front-end exception; must be reviewed)",
+      "review_requirement": "Operator law allows differing symbol-alphabet front-end; W99 must define generic SymbolTape/front-end IR and confirm tokenizer front-end is the only token-specific pre-order step; no Tier1 dependency; no PFP-on-tokens."
+    },
+    {
+      "component": "token-PFP lab (NOT product)",
+      "files": [
+        "gates/token_pfp_lab.cpp",
+        "gates/token_pfp_order_verify.cpp",
+        "gates/token_pfp_census.py",
+        "lean/TokenPfpOrder.lean"
+      ],
+      "facts": "W95 generic symbol-PFP/recursive-PFP lab; NO-GO product; lab only; no product flags/integration.",
+      "classification": "forbidden alternate token path",
+      "review_requirement": "Keep out of product and future 100GB direct path; operator says NO PFP-on-tokens; W99 guard must prevent integration."
+    }
+  ],
+  "fallbacks_and_no_fallback_rules": [
+    "Byte build raw fallback retired; legacy chain explicit-only (--tape/--bin/--selftest; old --input without -o); --pfp compatibility alias; --agc/--dataset/--input adapters; --fasta/--fastq refuse; --text LEGACY_TEXT_REFUSED.",
+    "Token build has no silent fallback from mode(a) to mode(b) or from token index to byte query path; missing Tier1 sidecar currently refuses TOKEN_INDEX_TIER1_REFERENCE_REQUIRED (W98 sidecar-free direct mode changes this intentionally by explicit new direct contract, not a silent fallback).",
+    "Token query source selection explicit exclusive; token index never falls back to byte occurrence enumeration; byte path never uses token index.",
+    "No hidden flags/env gates for algorithm choice; --emit-tier1/--refresh-tier1 deferred/refused; unknown options refused.",
+    "W95 token-PFP lab must not be promoted into product or 100GB path."
+  ],
+  "generic_symbol_engine_requirements": [
+    "One explicit early symbol-alphabet front-end yields a SymbolTape: byte corpus front-end (raw + m15 + XSEP/XPM1 policy) or tokenized tape front-end (raw docs + bound tokenizer/config + SEP/TERM virtual policy); tokenization is front-end only, no PFP-on-tokens.",
+    "One BuildPlan/InputIR/DocumentTable/SepTermPolicy envelope shared by build routes; kernel geometry/shard rules may be kernel-owned exceptions only if approved.",
+    "One scratch/journal/resume/credits/disk-preflight/atomic-publish/hash/identity/pre-post/refusal-registry/worker-pool/IO-cache layer (W93 duplication inventory must be collapsed; duplicate-primitive allowlist shrinks).",
+    "One order-kernel contract (W93 OrderKernel or approved generic symbol engine) with exactness proof, deterministic plan digest, -j invariance, and no second optimization track.",
+    "One shared query record/schema/accounting/budget/repeat/stderr layer; byte and token query math may differ only as approved self-contained kernel exception.",
+    "Explicit reviewed exception inventory: each byte/token algorithm/threshold/fallback must be either unified or listed as a justified self-contained exception with approval, owner, guards and exact-pin gates.",
+    "No 100GB build until W98 streaming direct mode(a), W99 path law resolution, accepted caps, and independent oracle are ready; A3/A10 exact pins and no-mutation snapshots remain binding."
+  ],
+  "gate_requirements": [
+    "W99 should produce a path-unification decision: which generic symbol-engine pieces are shared, which byte/token algorithms/thresholds/fallbacks remain approved exceptions, and the exact migration/guard tests.",
+    "No new token-only optimization track; future shared optimizations apply once; byte SXI2 v10 pins unchanged.",
+    "If W99 decides direct token SA/BWT/FM is a permanent exception, approval must explicitly say so with exactness/gate evidence; otherwise 100GB build must wait for unification design/implementation.",
+    "100GB gate must include no-mutation snapshot, path/fallback audit, and confirm no PFP-on-tokens/no Tier1 dependency/no cross-machine transfer."
+  ]
+}
