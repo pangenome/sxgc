@@ -1,0 +1,81 @@
+# W70 exact commands (base main 2421daf3; isolated worktree)
+
+# Build base (before edits) and final; native stages rebuilt into the bundle.
+cd xsa
+CARGO_TARGET_DIR=/tmp/w70-target BUILD_JOBS=8 taskset -c 32-47 \
+  cargo build --release --locked -p xsa --bin xsa
+cp /tmp/w70-target/release/xsa /tmp/w70-xsa-base
+# ... apply W70 edits ...
+CARGO_TARGET_DIR=/tmp/w70-target BUILD_JOBS=8 taskset -c 32-47 \
+  cargo build --release --locked -p xsa --bin xsa
+cp /tmp/w70-target/release/xsa /tmp/w70-xsa-final
+
+# 100 MB compact columns (current main refuses the old pre-W60
+# /tmp/range-summary-100m/columns); bundled tools from the release bundle.
+B=/home/erikg/.cache/xsa/f3b0dbfb3dc17ea8e21e47df8cde7b94f9bba7664ce0536531e5b274cb76e9a4
+mkdir /tmp/w70-cols100-work
+taskset -c 32-47 $B/pfp_parse /tmp/raw100 /tmp/w70-cols100-work 16 1073741824 1073741824
+mkdir /tmp/w70-cols100 && cp /tmp/w70-cols100-work/* /tmp/w70-cols100/
+taskset -c 32-47 $B/stream_rank inverse /tmp/w70-cols100/parse.u64 /tmp/w70-cols100/inverse 16 1073741824
+taskset -c 32-47 $B/pfp_parse vocab /tmp/raw100 /tmp/w70-cols100 1073741824 16
+# 1 GB compact columns: /mnt/nvme2n1/erikg/w64/prep1g-base4/cols
+
+# Exact gates (timed with /usr/bin/time -v; taskset -c 32-63; load recorded in logs/)
+/usr/bin/time -v -o times/100m-base.time taskset -c 32-63 \
+  python3 xsa/tests/range_fragment.py /tmp/w70-xsa-base \
+  --columns /tmp/w70-cols100 --work /mnt/nvme1n1/erikg/w70-test/100m-base \
+  --groups 16 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824 --evidence /mnt/nvme1n1/erikg/w70-test/ev-100m-base
+
+/usr/bin/time -v -o times/100m-final.time taskset -c 32-63 \
+  python3 xsa/tests/range_fragment.py /tmp/w70-xsa-final \
+  --columns /tmp/w70-cols100 --work /mnt/nvme1n1/erikg/w70-test/100m-final \
+  --groups 16 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824 --evidence /mnt/nvme1n1/erikg/w70-test/ev-100m-final
+
+/usr/bin/time -v -o times/100m-g128-final.time taskset -c 32-63 \
+  python3 xsa/tests/range_fragment.py /tmp/w70-xsa-final \
+  --columns /tmp/w70-cols100 --work /mnt/nvme1n1/erikg/w70-test/100m-g128-final \
+  --groups 128 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824 --evidence /mnt/nvme1n1/erikg/w70-test/ev-100m-g128-final
+
+/usr/bin/time -v -o times/1g-base.time taskset -c 32-63 \
+  python3 xsa/tests/range_fragment.py /tmp/w70-xsa-base \
+  --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+  --columns /mnt/nvme2n1/erikg/w64/prep1g-base4/cols \
+  --work /mnt/nvme1n1/erikg/w70-test/1g-base \
+  --groups 142 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824 \
+  --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b \
+  --expected-size 846903896 --timeout 2400 --resume-timeout 900 \
+  --evidence /mnt/nvme1n1/erikg/w70-test/ev-1g-base
+
+/usr/bin/time -v -o times/1g-final.time taskset -c 32-63 \
+  python3 xsa/tests/range_fragment.py /tmp/w70-xsa-final \
+  --raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw \
+  --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map \
+  --columns /mnt/nvme2n1/erikg/w64/prep1g-base4/cols \
+  --work /mnt/nvme1n1/erikg/w70-test/1g-final \
+  --groups 142 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824 \
+  --expected-sha 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b \
+  --expected-size 846903896 --timeout 2400 --resume-timeout 900 \
+  --evidence /mnt/nvme1n1/erikg/w70-test/ev-1g-final
+
+# Unit / auxiliary gates
+taskset -c 32-47 /tmp/w70-range-fragment-fast selftest /tmp/w70-selftest-final
+taskset -c 32-63 python3 xsa/tests/one_expansion_m11_stride.py \
+  /tmp/w70-xsa-final /tmp/raw100 \
+  /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map \
+  /tmp/w70-cols100 /mnt/nvme1n1/erikg/w70-test/m11stride \
+  --strides 6 --groups 16 --workers 16 --lanes 16 --target 1000000 \
+  --grant 1073741824 --cap 1073741824
+python3 xsa/tests/default_fast_stack_guard.py
+
+# Note: an initial 1 GB run under the first version of the direct-block path
+# failed the pin because taking the lengths pointer after the heads pointer
+# could invalidate it across a FragReader fill. The fix copies both bitstreams
+# with FragReader::copy before consuming the next pointer; the final binary in
+# this receipt passes all three exact pins. The wrong-hash run is not kept as a
+# receipt log.

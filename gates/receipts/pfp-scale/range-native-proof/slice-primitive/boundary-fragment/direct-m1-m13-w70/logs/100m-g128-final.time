@@ -1,0 +1,23 @@
+	Command being timed: "taskset -c 32-63 python3 xsa/tests/range_fragment.py /tmp/w70-xsa-final --columns /tmp/w70-cols100 --work /mnt/nvme1n1/erikg/w70-test/100m-g128-final --groups 128 --workers 16 --lanes 16 --target 1000000 --grant 1073741824 --cap 1073741824 --evidence /mnt/nvme1n1/erikg/w70-test/ev-100m-g128-final"
+	User time (seconds): 246.60
+	System time (seconds): 16.29
+	Percent of CPU this job got: 788%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:33.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3104988
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 11095
+	Minor (reclaiming a frame) page faults: 1895097
+	Voluntary context switches: 198798
+	Involuntary context switches: 1836
+	Swaps: 0
+	File system inputs: 56
+	File system outputs: 1738368
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -98,10 +98,10 @@ static u64 fnv(const void* data, size_t n, u64 h = 1469598103934665603ULL) {
 }
 
 static constexpr char FRAG_MAGIC[8] = {'X','S','B','F','R','G','0','1'};
-// v2 stores the final-format m11 tail and m12 run-start row values only
-// (8 bytes/sample); the global run index is reconstructed from the header's
-// run_base/runs_closed and sa_stride on read.
-static constexpr u64 FRAG_VERSION = 2;
+// v3 stores the m11 tail, m12 run-start row and m13 directory entry in their
+// final-member value forms (8 B/sample and 24 B/entry); the global run indices
+// are reconstructed from the header's run_base/runs_closed and sa_stride.
+static constexpr u64 FRAG_VERSION = 3;
 #pragma pack(push,1)
 struct FragHeader {
     char magic[8];
@@ -121,8 +121,21 @@ struct BlockFragDisk {
 };
 struct M11Disk { u64 run, tail; };
 struct M12Disk { u64 run, row; };
-struct M13Disk { u64 run, cum, occ, code; };
+// Final-format m13 entry baked into the fragment: (cum, run, stride).  The
+// stride is patched when the next sample of the same code is appended; the
+// last entry of a range leaves stride 0 for assembly to patch at the next
+// same-code occurrence (or the final code run count).
+struct M13FinalDisk { u64 cum, run, stride; };
+// Per-fragment m13 staging directory: at most 256 per-code append streams,
+// each carrying its count and global sample occurrence bounds.
+struct M13StageDirDisk {
+    u64 count[256];
+    u64 first_occ[256];
+    u64 last_occ[256];
+};
 #pragma pack(pop)
+static_assert(sizeof(M13FinalDisk) == 24, "m13 final entry is 24 bytes");
+static_assert(sizeof(M13StageDirDisk) == 3 * 256 * 8, "m13 staging directory layout");
 
 struct BlockFrag {
     BlockFragDisk d{};
@@ -133,20 +146,30 @@ struct Frag {
     std::vector<BlockFrag> blocks;
     std::vector<M11Disk> m11;
     std::vector<M12Disk> m12;
-    std::vector<M13Disk> m13;
+    std::array<std::vector<M13FinalDisk>,256> m13;
+    std::array<u64,256> m13_first_occ{}, m13_last_occ{};
     // Test-only end state, not serialized.  It lets the oracle compare the
     // m12/m13-relevant carry and open-run state without a side channel.
     u64 end_idx_row = 0, end_h = 0, end_top = 0, end_interior = INF;
     std::array<u64,256> end_occ{}, end_cum{}, end_lastSample{}, end_lastSampleOcc{};
 
+    u64 m13_total() const {
+        u64 n = 0;
+        for (const auto& v : m13) n += v.size();
+        return n;
+    }
+
     void write(const std::string& path) const {
         FragHeader h = this->h;
         h.header_bytes = sizeof(h);
+        const u64 m13_entries = m13_total();
+        check(h.m13_count == m13_entries, "fragment m13 count disagrees with staging");
         size_t payload = blocks.size() * sizeof(BlockFragDisk);
         for (const auto& b : blocks) payload += b.heads.size() + b.lengths.size();
         // m11/m12 are staged in final-member value form: 8-byte tails and 8-byte
         // run-start rows; their run grid is reconstructed from run_base/runs_closed.
-        payload += m11.size() * 8 + m12.size() * 8 + m13.size() * sizeof(M13Disk);
+        payload += m11.size() * 8 + m12.size() * 8 +
+                   sizeof(M13StageDirDisk) + m13_entries * sizeof(M13FinalDisk);
         h.payload_bytes = payload;
         h.checksum = 0;
         std::vector<u8> out(sizeof(h) + payload);
@@ -161,7 +184,18 @@ struct Frag {
         }
         for (const auto& v : m11) { std::memcpy(out.data() + at, &v.tail, 8); at += 8; }
         for (const auto& v : m12) { std::memcpy(out.data() + at, &v.row, 8); at += 8; }
-        if (!m13.empty()) { std::memcpy(out.data() + at, m13.data(), m13.size() * sizeof(M13Disk)); at += m13.size() * sizeof(M13Disk); }
+        M13StageDirDisk dir{};
+        for (unsigned c = 0; c < 256; ++c) {
+            dir.count[c] = m13[c].size();
+            dir.first_occ[c] = m13_first_occ[c];
+            dir.last_occ[c] = m13_last_occ[c];
+        }
+        std::memcpy(out.data() + at, &dir, sizeof(dir)); at += sizeof(dir);
+        for (unsigned c = 0; c < 256; ++c) {
+            if (m13[c].empty()) continue;
+            const size_t bytes = m13[c].size() * sizeof(M13FinalDisk);
+            std::memcpy(out.data() + at, m13[c].data(), bytes); at += bytes;
+        }
         check(at == out.size(), "fragment serializer length");
         h.checksum = fnv(out.data(), out.size());
         std::memcpy(out.data(), &h, sizeof(h));
@@ -213,9 +247,10 @@ struct Frag {
         remaining -= size_t(f.h.m11_count) * 8;
         check(f.h.m12_count <= remaining / 8, path + ": m12 count exceeds payload");
         remaining -= size_t(f.h.m12_count) * 8;
-        check(f.h.m13_count <= remaining / sizeof(M13Disk), path + ": m13 count exceeds payload");
+        check(remaining >= sizeof(M13StageDirDisk), path + ": m13 directory overrun");
+        check(f.h.m13_count <= (remaining - sizeof(M13StageDirDisk)) / sizeof(M13FinalDisk),
+              path + ": m13 count exceeds payload");
         f.m11.resize(size_t(f.h.m11_count)); f.m12.resize(size_t(f.h.m12_count));
-        f.m13.resize(size_t(f.h.m13_count));
         const u64 run_end = f.h.run_base + f.h.runs_closed;
         check(run_end >= f.h.run_base, path + ": fragment run extent overflow");
         auto grid_first = [&](u64 step) -> u64 {
@@ -245,7 +280,42 @@ struct Frag {
             check(PF_RUNSTART_STRIDE <= ~m12_run, path + ": m12 run grid overflow");
             m12_run += PF_RUNSTART_STRIDE;
         }
-        if (!f.m13.empty()) { std::memcpy(f.m13.data(), file.data() + at, f.m13.size() * sizeof(M13Disk)); at += f.m13.size() * sizeof(M13Disk); }
+        {
+            M13StageDirDisk dir{};
+            check(file.size() - at >= sizeof(dir), path + ": m13 directory overrun");
+            std::memcpy(&dir, file.data() + at, sizeof(dir)); at += sizeof(dir);
+            u64 total = 0;
+            for (unsigned c = 0; c < 256; ++c) {
+                check(dir.count[c] <= f.h.m13_count, path + ": m13 directory count");
+                check(total + dir.count[c] >= total, path + ": m13 directory count overflow");
+                total += dir.count[c];
+            }
+            check(total == f.h.m13_count, path + ": m13 directory count");
+            for (unsigned c = 0; c < 256; ++c) {
+                const u64 cnt = dir.count[c];
+                f.m13_first_occ[c] = dir.first_occ[c];
+                f.m13_last_occ[c] = dir.last_occ[c];
+                if (cnt == 0) {
+                    check(dir.first_occ[c] == 0 && dir.last_occ[c] == 0,
+                          path + ": m13 empty directory state");
+                    continue;
+                }
+                check(dir.first_occ[c] <= dir.last_occ[c],
+                      path + ": m13 sample occ range");
+                f.m13[c].resize(size_t(cnt));
+                for (u64 j = 0; j < cnt; ++j) {
+                    M13FinalDisk e{};
+                    check(at + sizeof(e) <= file.size(), path + ": m13 entry overrun");
+                    std::memcpy(&e, file.data() + at, sizeof(e)); at += sizeof(e);
+                    if (j + 1 < cnt)
+                        check(e.stride > 0 && e.stride <= PF_RUNDIR_OCC,
+                              path + ": m13 staged stride");
+                    else
+                        check(e.stride == 0, path + ": m13 staged tail stride");
+                    f.m13[c][size_t(j)] = e;
+                }
+            }
+        }
         check(at == file.size(), path + ": trailing bytes inside fragment payload");
         return f;
     }
@@ -434,8 +504,18 @@ struct FragEncoder {
         ++cur_block_runs;
         if (k % PF_RUNSTART_STRIDE == 0) frag.m12.push_back({k, sample_row});
         if (occ[cur_c] % PF_RUNDIR_OCC == 0 || k - lastSample[cur_c] >= PF_RUNDIR_GAP) {
-            frag.m13.push_back({k, cum[cur_c], occ[cur_c], cur_c});
-            lastSample[cur_c] = k; lastSampleOcc[cur_c] = occ[cur_c];
+            const unsigned c = unsigned(cur_c);
+            auto& v = frag.m13[c];
+            if (v.empty()) {
+                frag.m13_first_occ[c] = occ[c];
+            } else {
+                const u64 gap = occ[c] - lastSampleOcc[c];
+                check(gap > 0 && gap <= PF_RUNDIR_OCC, "fragment m13 occurrence gap");
+                v.back().stride = gap;
+            }
+            v.push_back({cum[c], k, 0});
+            frag.m13_last_occ[c] = occ[c];
+            lastSample[c] = k; lastSampleOcc[c] = occ[c];
         }
         if (!(k & ((1ULL << sa_stride) - 1))) frag.m11.push_back({k, cur_t});
         sample_row += cur_len; cum[cur_c] += cur_len; ++occ[cur_c];
@@ -486,7 +566,7 @@ struct FragEncoder {
         frag.h.runs_closed = runs_closed;
         frag.h.block_count = frag.blocks.size();
         frag.h.m11_count = frag.m11.size(); frag.h.m12_count = frag.m12.size();
-        frag.h.m13_count = frag.m13.size();
+        frag.h.m13_count = frag.m13_total();
         frag.end_idx_row = sample_row; frag.end_h = cur_h;
         frag.end_top = cur_top; frag.end_interior = cur_interior;
         frag.end_occ = occ; frag.end_cum = cum;
@@ -750,7 +830,8 @@ static u64 canonical_frag_bytes(const Frag& f) {
     u64 n = sizeof(FragHeader);
     for (const auto& b : f.blocks)
         n += sizeof(BlockFragDisk) + b.heads.size() + b.lengths.size();
-    n += f.m11.size() * 8 + f.m12.size() * 8 + f.m13.size() * sizeof(M13Disk);
+    n += f.m11.size() * 8 + f.m12.size() * 8 +
+         sizeof(M13StageDirDisk) + f.m13_total() * sizeof(M13FinalDisk);
     return n;
 }
 
@@ -888,7 +969,17 @@ static std::vector<Frag> resolve(const std::vector<CFrag>& local,
                 if (k % PF_RUNSTART_STRIDE == 0) f.m12.push_back({k, sample_row});
                 if (occ[mcode] % PF_RUNDIR_OCC == 0 ||
                     k - lastSample[mcode] >= PF_RUNDIR_GAP) {
-                    f.m13.push_back({k, cum[mcode], occ[mcode], mcode});
+                    auto& v = f.m13[mcode];
+                    if (v.empty()) {
+                        f.m13_first_occ[mcode] = occ[mcode];
+                    } else {
+                        const u64 gap = occ[mcode] - lastSampleOcc[mcode];
+                        check(gap > 0 && gap <= PF_RUNDIR_OCC,
+                              "carry-free m13 occurrence gap at range " + num(g));
+                        v.back().stride = gap;
+                    }
+                    v.push_back({cum[mcode], k, 0});
+                    f.m13_last_occ[mcode] = occ[mcode];
                     lastSample[mcode] = k; lastSampleOcc[mcode] = occ[mcode];
                 }
                 if (block_index != k / BLOCK_RUNS) {
@@ -977,7 +1068,7 @@ static std::vector<Frag> resolve(const std::vector<CFrag>& local,
         f.h.block_count = f.blocks.size();
         f.h.m11_count = f.m11.size();
         f.h.m12_count = f.m12.size();
-        f.h.m13_count = f.m13.size();
+        f.h.m13_count = f.m13_total();
         st.local_bytes += cf.bytes();
         st.local_runs += cf.h.local_runs;
         st.all_tail_bytes += cf.h.local_runs * 8;
@@ -985,7 +1076,7 @@ static std::vector<Frag> resolve(const std::vector<CFrag>& local,
         st.runs += closed_g;
         st.m11 += f.m11.size();
         st.m12 += f.m12.size();
-        st.m13 += f.m13.size();
+        st.m13 += f.h.m13_count;
         st.blocks += f.blocks.size();
         out.push_back(std::move(f));
         run_cursor += closed_g;
@@ -1025,6 +1116,56 @@ struct AssemblyResult {
     double section_compare_s = 0, full_compare_s = 0;
 };
 
+static void m13_append_code_entries(AssemblyResult& a, unsigned c,
+                                    const std::vector<M13FinalDisk>& v,
+                                    u64 first_occ, u64 last_occ,
+                                    u64 run_at, u64 total_runs_c,
+                                    const std::string& ctx) {
+    if (v.empty()) return;
+    check(first_occ <= last_occ && last_occ < total_runs_c, ctx + " occ range");
+    u64 occ = first_occ;
+    for (size_t j = 0; j < v.size(); ++j) {
+        const M13FinalDisk& s = v[j];
+        check(s.run < run_at, ctx + " run range");
+        check(occ < total_runs_c, ctx + " occ range");
+        if (!a.dir_run[c].empty()) {
+            check(s.run > a.dir_run[c].back(), ctx + " order");
+            check(occ > a.last_sample_occ[c], ctx + " order");
+            check(occ - a.last_sample_occ[c] <= PF_RUNDIR_OCC, ctx + " occurrence gap");
+            a.dir_stride[c].back() = uint16_t(occ - a.last_sample_occ[c]);
+        } else {
+            check(occ <= PF_RUNDIR_OCC, ctx + " first occurrence gap");
+        }
+        a.dir_run[c].push_back(s.run);
+        a.dir_cum[c].push_back(s.cum);
+        a.dir_stride[c].push_back(0);
+        a.last_sample_occ[c] = occ;
+        if (j + 1 < v.size()) {
+            check(s.stride > 0 && s.stride <= PF_RUNDIR_OCC, ctx + " staged stride");
+            occ += s.stride;
+        } else {
+            check(s.stride == 0, ctx + " staged tail stride");
+            check(occ == last_occ, ctx + " staged tail occ");
+        }
+    }
+}
+
+static u64 m13_finish_assembly(AssemblyResult& a,
+                               const std::array<u64,256>& code_runs,
+                               const std::string& ctx) {
+    u64 total_entries = 0;
+    for (unsigned c = 0; c < 256; ++c) {
+        const u64 total = code_runs[c];
+        const bool have = !a.dir_run[c].empty();
+        check((total != 0) == have, ctx + " presence");
+        if (have) check(total - a.last_sample_occ[c] <= PF_RUNDIR_OCC, ctx + " final gap");
+        a.occ[c] = total;
+        if (!have) a.last_sample_occ[c] = 0;
+        total_entries += a.dir_run[c].size();
+    }
+    return total_entries;
+}
+
 static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
                                         u64 n, unsigned sa_stride) {
     check(!fragments.empty(), "no fragments");
@@ -1037,7 +1178,7 @@ static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
     u64 row_at = 0, run_at = 0;
     const Frag* prev = nullptr;
     std::vector<const BlockFrag*> block_refs;
-    std::vector<M11Disk> m11; std::vector<M12Disk> m12; std::vector<M13Disk> m13;
+    std::vector<M11Disk> m11; std::vector<M12Disk> m12;
     std::array<u64,256> code_runs{};
     for (size_t i = 0; i < fs.size(); ++i) {
         const Frag& f = *fs[i];
@@ -1071,7 +1212,6 @@ static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
         for (const auto& b : f.blocks) block_refs.push_back(&b);
         m11.insert(m11.end(), f.m11.begin(), f.m11.end());
         m12.insert(m12.end(), f.m12.begin(), f.m12.end());
-        m13.insert(m13.end(), f.m13.begin(), f.m13.end());
         prev = &f;
     }
     check(row_at == n, "fragments cover " + num(row_at) + " rows, expected " + num(n));
@@ -1124,41 +1264,19 @@ static AssemblyResult assemble_sections(const std::vector<Frag>& fragments,
         a.m12.push_back(m12[size_t(i)].row);
     }
 
-    // m13: per-symbol samples are already emitted in global run order by the
-    // ranges; group them and reconstruct the same strides production writes.
-    std::vector<std::vector<M13Disk>> per(256);
-    for (const auto& s : m13) {
-        check(s.code < 256 && s.run < run_at, "m13 sample code/run range");
-        per[s.code].push_back(s);
+    // m13: the fragments stage the final 24-byte per-code streams; patch each
+    // range's last stride at the next same-code occurrence and close the final
+    // occurrence against the code's total run count here.
+    u64 m13_records = 0;
+    for (const Frag* fp : fs) {
+        m13_records += fp->h.m13_count;
+        for (unsigned c = 0; c < 256; ++c)
+            m13_append_code_entries(a, c, fp->m13[c], fp->m13_first_occ[c],
+                                    fp->m13_last_occ[c], run_at, code_runs[c],
+                                    "m13 sample");
     }
-    u64 m13_total = 0;
-    for (unsigned c = 0; c < 256; ++c) {
-        auto& v = per[c];
-        // Fragments are ingested in range (global run) order, so each symbol's
-        // samples are already monotonic in run; the loop below asserts it.
-        const u64 total = code_runs[c];
-        check((total != 0) == !v.empty(), "m13 sample presence disagrees with code run count");
-        u64 prev_run = 0, prev_occ = 0;
-        for (size_t i = 0; i < v.size(); ++i) {
-            check(v[i].run < run_at && v[i].occ < total, "m13 sample run/occ range");
-            if (i) {
-                check(v[i].run > prev_run && v[i].occ > prev_occ, "m13 sample order");
-                check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "m13 sample occurrence gap");
-            }
-            check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "m13 first sample occurrence gap");
-            a.dir_run[c].push_back(v[i].run);
-            a.dir_cum[c].push_back(v[i].cum);
-            a.dir_stride[c].push_back(i + 1 < v.size()
-                ? uint16_t(v[i + 1].occ - v[i].occ) : 0);
-            prev_run = v[i].run; prev_occ = v[i].occ;
-        }
-        if (!v.empty())
-            check(total - prev_occ <= PF_RUNDIR_OCC, "m13 final occurrence gap");
-        a.occ[c] = total;
-        a.last_sample_occ[c] = v.empty() ? 0 : v.back().occ;
-        m13_total += v.size();
-    }
-    check(m13_total == m13.size(), "m13 grouping count");
+    u64 m13_total = m13_finish_assembly(a, code_runs, "m13 sample");
+    check(m13_total == m13_records, "m13 grouping count");
     return a;
 }
 
@@ -1167,6 +1285,11 @@ static double now_s();
 struct BlockTask {
     u64 block_index = 0, first_run = 0, run_count = 0;
     BitsOut heads, lengths;
+    // Complete canonical block already in final padded payload form: assembly
+    // copies it straight to the container without bit concatenation/re-encode.
+    bool finalized = false;
+    std::vector<u8> final_payload;
+    std::array<u64,2> final_directory{};
 };
 struct BlockResult {
     u64 block_index = ~0ull;
@@ -1274,7 +1397,11 @@ static AssemblyResult assemble_sections_stream(const std::vector<std::string>& p
     FragHeader prev{}; bool have_prev = false;
     std::array<u64,256> code_runs{};
     std::vector<M11Disk> m11; std::vector<M12Disk> m12;
-    std::array<std::vector<M13Disk>,256> per;
+    struct StagedM13Chunk {
+        std::vector<M13FinalDisk> entries;
+        u64 first_occ = 0, last_occ = 0;
+    };
+    std::array<std::vector<StagedM13Chunk>,256> per;
     u64 m13_records = 0;
     const u64 capacity = n / BLOCK_RUNS + 2;
     BlockEncoderPool pool(std::max(1, lanes), capacity);
@@ -1315,10 +1442,14 @@ static AssemblyResult assemble_sections_stream(const std::vector<std::string>& p
         for (unsigned c = 0; c < 256; ++c) code_runs[c] += f.h.code_runs[c];
         m11.insert(m11.end(), f.m11.begin(), f.m11.end());
         m12.insert(m12.end(), f.m12.begin(), f.m12.end());
-        m13_records += f.m13.size();
-        for (const auto& s : f.m13) {
-            check(s.code < 256, "stream m13 code");
-            per[s.code].push_back(s);
+        m13_records += f.h.m13_count;
+        for (unsigned c = 0; c < 256; ++c) {
+            if (f.m13[c].empty()) continue;
+            StagedM13Chunk chunk;
+            chunk.entries = std::move(f.m13[c]);
+            chunk.first_occ = f.m13_first_occ[c];
+            chunk.last_occ = f.m13_last_occ[c];
+            per[c].push_back(std::move(chunk));
         }
         for (const auto& b : f.blocks) {
             if (cur && cur->block_index != b.d.block_index) {
@@ -1391,32 +1522,12 @@ static AssemblyResult assemble_sections_stream(const std::vector<std::string>& p
         check(m12[size_t(i)].row < n, "stream m12 row range");
         a.m12.push_back(m12[size_t(i)].row);
     }
-    u64 m13_total = 0;
-    for (unsigned c = 0; c < 256; ++c) {
-        auto& v = per[c];
-        // Fragments are ingested in range (global run) order, so each symbol's
-        // samples are already monotonic in run; the loop below asserts it.
-        const u64 total = code_runs[c];
-        check((total != 0) == !v.empty(), "stream m13 presence");
-        u64 prev_run = 0, prev_occ = 0;
-        for (size_t i = 0; i < v.size(); ++i) {
-            check(v[i].run < run_at && v[i].occ < total, "stream m13 range");
-            if (i) {
-                check(v[i].run > prev_run && v[i].occ > prev_occ, "stream m13 order");
-                check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "stream m13 gap");
-            }
-            check(v[i].occ - prev_occ <= PF_RUNDIR_OCC, "stream m13 first gap");
-            a.dir_run[c].push_back(v[i].run);
-            a.dir_cum[c].push_back(v[i].cum);
-            a.dir_stride[c].push_back(i + 1 < v.size()
-                ? uint16_t(v[i + 1].occ - v[i].occ) : 0);
-            prev_run = v[i].run; prev_occ = v[i].occ;
-        }
-        if (!v.empty()) check(total - prev_occ <= PF_RUNDIR_OCC, "stream m13 final gap");
-        a.occ[c] = total;
-        a.last_sample_occ[c] = v.empty() ? 0 : v.back().occ;
-        m13_total += v.size();
-    }
+    for (unsigned c = 0; c < 256; ++c)
+        for (const auto& chunk : per[c])
+            m13_append_code_entries(a, c, chunk.entries, chunk.first_occ,
+                                    chunk.last_occ, run_at, code_runs[c],
+                                    "stream m13");
+    u64 m13_total = m13_finish_assembly(a, code_runs, "stream m13");
     check(m13_total == m13_records, "stream m13 count");
     a.concat_sample_s = now_s() - t_sample0;
     return a;
@@ -1478,6 +1589,7 @@ struct AssemblyProfile {
     u64 runs = 0, rows = 0, blocks = 0, max_queue = 0, lanes = 0;
     u64 payload_bytes = 0, directory_bytes = 0;
     u64 m11_count = 0, m12_count = 0, m13_count = 0;
+    u64 m1_direct_blocks = 0, m1_seam_blocks = 0;
     u64 chi_raw = 0, chi_distinct = 0, chi_overlaps = 0;
     u64 chi_runs = 0;
     double header_s = 0, ingest_s = 0, ingest_fill_s = 0;
@@ -1683,9 +1795,14 @@ private:
                 r.block_index = task->block_index;
                 r.payload.clear();
                 r.directory.clear();
-                u64 payload = 0;
-                Blocks::encode_block(task->heads, task->lengths, r.payload,
-                                     r.directory, payload);
+                if (task->finalized) {
+                    r.payload = std::move(task->final_payload);
+                    r.directory.push_back(task->final_directory);
+                } else {
+                    u64 payload = 0;
+                    Blocks::encode_block(task->heads, task->lengths, r.payload,
+                                         r.directory, payload);
+                }
                 check(r.directory.size() == 1, "block encoder directory shape");
                 task.reset();
                 blocks_.fetch_add(1, std::memory_order_relaxed);
@@ -2675,9 +2792,11 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     std::array<u64, 256> m13_seen{}, m13_prev_run{}, m13_prev_occ{};
     m13_seen.fill(0); m13_prev_run.fill(0); m13_prev_occ.fill(0);
     std::vector<std::array<u64, 256>> frag_m13_counts(nfrag), frag_m13_first_occ(nfrag);
+    std::vector<std::array<u64, 256>> frag_m13_last_occ(nfrag);
     for (size_t i = 0; i < nfrag; ++i) {
         frag_m13_counts[i].fill(0);
         frag_m13_first_occ[i].fill(0);
+        frag_m13_last_occ[i].fill(0);
     }
     std::array<std::vector<std::pair<u64, u64>>, 256> m13_l2;
     std::vector<u64> m12_l2;
@@ -2686,7 +2805,27 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     std::unique_ptr<BlockTask> cur;
     auto submit_current = [&] {
         if (!cur) return;
+        ++prof.m1_seam_blocks;
         pool.submit(std::move(cur));
+    };
+    auto submit_final_block = [&](FragReader& r, const BlockFragDisk& b) {
+        check(b.heads_nbits <= 65535 && b.lengths_nbits <= 65535,
+              "v10 block bit counts overflow");
+        check(b.heads_bytes == (b.heads_nbits + 7) / 8 &&
+              b.lengths_bytes == (b.lengths_nbits + 7) / 8,
+              "direct block bitstream shape");
+        auto task = std::make_unique<BlockTask>();
+        task->block_index = b.block_index;
+        task->first_run = b.first_run;
+        task->run_count = b.run_count;
+        const size_t bits_bytes = size_t(b.heads_bytes + b.lengths_bytes);
+        const size_t pad = (0 - bits_bytes) & 7;
+        task->final_payload.assign(bits_bytes + pad, 0);
+        r.copy(task->final_payload.data(), size_t(b.heads_bytes));
+        r.copy(task->final_payload.data() + b.heads_bytes, size_t(b.lengths_bytes));
+        task->final_directory = {0, b.heads_nbits | (b.lengths_nbits << 32)};
+        task->finalized = true;
+        pool.submit(std::move(task));
     };
 
     const double t_ing0 = now_s();
@@ -2729,9 +2868,11 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
               p + ": m12 count exceeds payload");
         off += h.m12_count * 8;
         meta[i].m13_off = off;
-        check(h.m13_count <= (meta[i].file_bytes - off) / sizeof(M13Disk),
+        check(meta[i].file_bytes >= off && meta[i].file_bytes - off >= sizeof(M13StageDirDisk),
+              p + ": m13 directory overrun");
+        check(h.m13_count <= (meta[i].file_bytes - off - sizeof(M13StageDirDisk)) / sizeof(M13FinalDisk),
               p + ": m13 count exceeds payload");
-        off += h.m13_count * sizeof(M13Disk);
+        off += sizeof(M13StageDirDisk) + h.m13_count * sizeof(M13FinalDisk);
         check(off == meta[i].file_bytes, p + ": trailing bytes inside fragment payload");
         prof.ingest_meta_s += now_s() - t_meta0;
 
@@ -2741,6 +2882,15 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
                 check(b.block_index > cur->block_index && cur->run_count == BLOCK_RUNS,
                       "stream partial block before next block");
                 submit_current();
+            }
+            if (!cur && b.block_index == b.first_run / BLOCK_RUNS &&
+                b.first_run % BLOCK_RUNS == 0 && b.run_count == BLOCK_RUNS) {
+                // A complete canonical block inside one range is already in
+                // final padded payload form: append it directly through the
+                // ordered sink, never bit-concatenating or re-encoding it.
+                submit_final_block(r, b);
+                ++prof.m1_direct_blocks;
+                continue;
             }
             if (!cur) {
                 cur = std::make_unique<BlockTask>();
@@ -2782,24 +2932,54 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         prof.ingest_m12_s += now_s() - t_m12_0;
 
         const double t_m13_0 = now_s();
-        for (u64 j = 0; j < h.m13_count; ++j) {
-            M13Disk s{};
-            r.copy(&s, sizeof(s));
-            check(s.code < 256 && s.run < run_at, "stream m13 range");
-            const unsigned c = unsigned(s.code);
-            check(s.occ < code_runs[c], "stream m13 occ range");
-            if (frag_m13_counts[i][c] == 0) frag_m13_first_occ[i][c] = s.occ;
-            ++frag_m13_counts[i][c];
-            const u64 gidx = m13_seen[c];
-            if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
-            if (gidx == 0) {
-                check(s.occ <= PF_RUNDIR_OCC, "stream m13 first gap");
-            } else {
-                check(s.run > m13_prev_run[c] && s.occ > m13_prev_occ[c], "stream m13 order");
-                check(s.occ - m13_prev_occ[c] <= PF_RUNDIR_OCC, "stream m13 gap");
+        M13StageDirDisk dir{};
+        r.copy(&dir, sizeof(dir));
+        u64 dir_total = 0;
+        for (unsigned c = 0; c < 256; ++c) {
+            const u64 cnt = dir.count[c];
+            check(cnt <= h.m13_count, p + ": m13 directory count");
+            check(dir_total + cnt >= dir_total, p + ": m13 directory count overflow");
+            dir_total += cnt;
+            frag_m13_counts[i][c] = cnt;
+            frag_m13_first_occ[i][c] = dir.first_occ[c];
+            frag_m13_last_occ[i][c] = dir.last_occ[c];
+        }
+        check(dir_total == h.m13_count, p + ": m13 directory count");
+        for (unsigned c = 0; c < 256; ++c) {
+            const u64 cnt = dir.count[c];
+            if (!cnt) {
+                check(dir.first_occ[c] == 0 && dir.last_occ[c] == 0,
+                      p + ": m13 empty directory state");
+                continue;
             }
-            m13_prev_run[c] = s.run; m13_prev_occ[c] = s.occ;
-            ++m13_seen[c]; ++m13_total;
+            check(dir.first_occ[c] <= dir.last_occ[c] && dir.last_occ[c] < code_runs[c],
+                  p + ": stream m13 occ range");
+            u64 occ = dir.first_occ[c];
+            for (u64 j = 0; j < cnt; ++j) {
+                M13FinalDisk s{};
+                r.copy(&s, sizeof(s));
+                check(s.run < run_at, p + ": stream m13 range");
+                check(occ < code_runs[c], p + ": stream m13 occ range");
+                const u64 gidx = m13_seen[c];
+                if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
+                if (gidx == 0) {
+                    check(occ <= PF_RUNDIR_OCC, p + ": stream m13 first gap");
+                } else {
+                    check(s.run > m13_prev_run[c] && occ > m13_prev_occ[c],
+                          p + ": stream m13 order");
+                    check(occ - m13_prev_occ[c] <= PF_RUNDIR_OCC, p + ": stream m13 gap");
+                }
+                m13_prev_run[c] = s.run; m13_prev_occ[c] = occ;
+                ++m13_seen[c]; ++m13_total;
+                if (j + 1 < cnt) {
+                    check(s.stride > 0 && s.stride <= PF_RUNDIR_OCC, p + ": stream m13 gap");
+                    occ += s.stride;
+                    check(occ < code_runs[c], p + ": stream m13 occ range");
+                } else {
+                    check(s.stride == 0, p + ": stream m13 staged tail stride");
+                    check(occ == dir.last_occ[c], p + ": stream m13 staged tail occ");
+                }
+            }
         }
         prof.ingest_m13_s += now_s() - t_m13_0;
         r.finish();
@@ -2817,6 +2997,8 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     for (double v : pool.wait_) prof.wait_s += v;
     prof.max_queue = pool.max_queue_;
     check(sink_blocks == block_count, "m1 sink block count");
+    check(prof.m1_direct_blocks + prof.m1_seam_blocks == block_count,
+          "m1 direct/seam block classification");
     if (!dir_buf.empty()) {
         pf_write_full(dir_fd, dir_buf.data(), dir_buf.size(), "m1 directory spill");
         dir_buf.clear();
@@ -2995,92 +3177,55 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     {
         const size_t workers_n = std::max<size_t>(1, std::min<size_t>(
             lanes > 0 ? size_t(lanes) : size_t(1), nfrag));
-        const size_t m13_buf_cap = 8192;
         std::atomic<size_t> next{0};
         std::mutex err_mu; std::exception_ptr first_error;
         auto worker = [&] {
-            struct OutBuf {
-                std::vector<u8> b;
-                u64 write_off = 0;
-                uint32_t crc = ~0u;
-                bool started = false;
-            };
-            std::array<OutBuf, 256> bufs;
-            std::array<M13Disk, 256> pend{};
-            std::array<u64, 256> pend_rel{}, local{};
-            std::array<bool, 256> has{};
             std::vector<u8> rbuf(1u << 20);
             try {
                 for (;;) {
                     const size_t i = next.fetch_add(1, std::memory_order_relaxed);
                     if (i >= nfrag) break;
-                    for (auto& b : bufs) { b.b.clear(); b.write_off = 0; b.crc = ~0u; b.started = false; }
-                    local.fill(0); has.fill(false);
-                    auto flush_buf = [&](OutBuf& ob) {
-                        if (ob.b.empty()) return;
-                        const u64 start_rel = ob.write_off - ob.b.size();
-                        pf_pwrite_full_or_seek(out.fd, ob.b.data(), ob.b.size(),
-                                               m13_member_off + start_rel);
-                        ob.crc = sxi::crc(ob.crc, ob.b.data(), ob.b.size());
-                        ob.b.clear();
-                    };
-                    auto emit_entry = [&](unsigned c, u64 rel, u64 cum, u64 run, u64 stride) {
-                        OutBuf& ob = bufs[c];
-                        if (!ob.started) { ob.started = true; ob.write_off = rel; ob.crc = ~0u; }
-                        check(rel == ob.write_off, "m13 entry output continuity");
-                        u8 rec[24];
-                        std::memcpy(rec, &cum, 8);
-                        std::memcpy(rec + 8, &run, 8);
-                        std::memcpy(rec + 16, &stride, 8);
-                        ob.b.insert(ob.b.end(), rec, rec + 24);
-                        ob.write_off += 24;
-                        if (ob.b.size() >= m13_buf_cap) flush_buf(ob);
-                    };
                     const std::string& p = fragment_paths[i];
                     int fd = ::open(p.c_str(), O_RDONLY | O_CLOEXEC);
                     check(fd >= 0, "open " + p);
-                    const u64 off = meta[i].m13_off;
-                    const u64 bytes = meta[i].h.m13_count * sizeof(M13Disk);
-                    for (u64 at = 0; at < bytes;) {
-                        size_t chunk = size_t(std::min<u64>(rbuf.size(), bytes - at));
-                        chunk = (chunk / sizeof(M13Disk)) * sizeof(M13Disk);
-                        check(chunk > 0, "m13 stream chunk");
-                        pf_pread_full(fd, rbuf.data(), chunk, off + at, "m13 entry stream");
-                        for (size_t q = 0; q < chunk; q += sizeof(M13Disk)) {
-                            M13Disk s{};
-                            std::memcpy(&s, rbuf.data() + q, sizeof(s));
-                            check(s.code < 256 && s.run < run_at, "m13 entry range");
-                            const unsigned c = unsigned(s.code);
-                            const u64 li = local[c]++;
-                            check(li < frag_m13_counts[i][c], "m13 fragment count overflow");
-                            const u64 rel = entoff +
-                                24 * (m13_symbol_off[c] + m13_base[i][c] + li);
-                            if (has[c]) {
-                                const u64 gap = s.occ - pend[c].occ;
-                                check(gap > 0 && gap <= PF_RUNDIR_OCC, "m13 entry stride");
-                                emit_entry(c, pend_rel[c], pend[c].cum, pend[c].run, gap);
+                    u64 src_off = meta[i].m13_off + sizeof(M13StageDirDisk);
+                    for (unsigned c = 0; c < 256; ++c) {
+                        const u64 cnt = frag_m13_counts[i][c];
+                        if (!cnt) continue;
+                        const u64 bytes = cnt * sizeof(M13FinalDisk);
+                        check(src_off <= meta[i].file_bytes &&
+                              bytes <= meta[i].file_bytes - src_off,
+                              "m13 fragment count overflow");
+                        const u64 last_occ = frag_m13_last_occ[i][c];
+                        const u64 next_occ = m13_next[i][c];
+                        check(next_occ > last_occ, "m13 final occ");
+                        const u64 gap = next_occ - last_occ;
+                        check(gap > 0 && gap <= PF_RUNDIR_OCC, "m13 final stride");
+                        const u64 dest_off = entoff +
+                            24 * (m13_symbol_off[c] + m13_base[i][c]);
+                        const u64 last_rel = (cnt - 1) * sizeof(M13FinalDisk);
+                        uint32_t crc = ~0u;
+                        for (u64 at = 0; at < bytes;) {
+                            size_t chunk = size_t(std::min<u64>(rbuf.size(), bytes - at));
+                            chunk = (chunk / sizeof(M13FinalDisk)) * sizeof(M13FinalDisk);
+                            check(chunk > 0, "m13 stream chunk");
+                            pf_pread_full(fd, rbuf.data(), chunk, src_off + at, "m13 entry stream");
+                            if (at <= last_rel && last_rel < at + chunk) {
+                                const size_t rel = size_t(last_rel - at) + 16;
+                                std::memcpy(rbuf.data() + rel, &gap, 8);
                             }
-                            pend[c] = s; pend_rel[c] = rel; has[c] = true;
+                            pf_pwrite_full_or_seek(out.fd, rbuf.data(), chunk,
+                                                   m13_member_off + dest_off + at);
+                            crc = sxi::crc(crc, rbuf.data(), chunk);
+                            at += chunk;
                         }
-                        at += chunk;
+                        chunk_info[i][c].crc = crc;
+                        src_off += bytes;
                     }
+                    check(src_off == meta[i].m13_off + sizeof(M13StageDirDisk) +
+                          meta[i].h.m13_count * sizeof(M13FinalDisk),
+                          "m13 fragment count mismatch");
                     check(::close(fd) == 0, "close " + p);
-                    for (unsigned c = 0; c < 256; ++c) {
-                        if (has[c]) {
-                            const u64 next_occ = m13_next[i][c];
-                            check(next_occ > pend[c].occ, "m13 final occ");
-                            const u64 gap = next_occ - pend[c].occ;
-                            check(gap > 0 && gap <= PF_RUNDIR_OCC, "m13 final stride");
-                            emit_entry(c, pend_rel[c], pend[c].cum, pend[c].run, gap);
-                        }
-                        check(local[c] == frag_m13_counts[i][c], "m13 fragment count mismatch");
-                    }
-                    for (unsigned c = 0; c < 256; ++c) {
-                        if (bufs[c].started) {
-                            flush_buf(bufs[c]);
-                            chunk_info[i][c].crc = bufs[c].crc;
-                        }
-                    }
                 }
             } catch (...) {
                 std::lock_guard<std::mutex> lock(err_mu);
@@ -3167,10 +3312,12 @@ static void print_assembly_profile(const AssemblyProfile& p) {
         p.m11_s + p.m12_s + p.m13_header_s + p.m13_entries_s;
     std::fprintf(stderr,
         "BOUNDARY_CONCAT_PROFILE ingest_s=%.6f drain_s=%.6f finalize_s=%.6f "
-        "sample_s=%.6f encode_sum_s=%.6f wait_sum_s=%.6f blocks=%llu lanes=%llu queue=%llu\n",
+        "sample_s=%.6f encode_sum_s=%.6f wait_sum_s=%.6f blocks=%llu lanes=%llu queue=%llu "
+        "m1_direct_blocks=%llu m1_seam_blocks=%llu\n",
         p.ingest_s, p.drain_s, p.m1_dir_s, sample_s, p.encode_s, p.wait_s,
         (unsigned long long)p.blocks, (unsigned long long)p.lanes,
-        (unsigned long long)p.max_queue);
+        (unsigned long long)p.max_queue, (unsigned long long)p.m1_direct_blocks,
+        (unsigned long long)p.m1_seam_blocks);
     std::fprintf(stderr,
         "BOUNDARY_ASSEMBLE_PROFILE total_s=%.6f header_s=%.6f ingest_s=%.6f "
         "ingest_fill_s=%.6f ingest_meta_s=%.6f ingest_block_s=%.6f "
