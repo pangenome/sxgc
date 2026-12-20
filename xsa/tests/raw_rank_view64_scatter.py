@@ -23,6 +23,11 @@ REFUSALS = {
     'eof-early': 'raw_rank_view64 refused: PFP text-order token or rank',
     'id-out-of-range': 'raw_rank_view64 refused: PFP text-order token or rank',
     'incomplete-tape': 'raw_rank_view64 refused: incomplete PFP tape',
+    'typemeta-zero-freq': 'raw_rank_view64 refused: PFP typemeta extent',
+    'typemeta-overflow': 'raw_rank_view64 refused: PFP typemeta extent',
+    'typemeta-terminal': 'raw_rank_view64 refused: nonunique terminal phrase',
+    'vocab-stride': 'raw_rank_view64 refused: vocab stride/overlap',
+    'dictionary-census': 'raw_rank_view64 refused: PFP dictionary census',
 }
 
 

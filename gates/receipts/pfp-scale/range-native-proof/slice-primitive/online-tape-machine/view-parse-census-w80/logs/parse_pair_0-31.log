@@ -1,0 +1,96 @@
+scale=100m tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=16 load_before=193.59 220.91 261.46 198/7877 2371066
+scale=100m tag=base rc=0 load_after=192.98 220.33 261.05 170/7874 2371125
+scale=100m tag=base parse.u64 12682188 3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba
+scale=100m tag=base typemeta 21515800 883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2
+scale=100m tag=base histogram 2048 a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+PFP_GATHER pages_touched=24407 page_faults_maj=3392 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=34357877440 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=199094272 corpus_bytes=100000503 amplification=0.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=1.571302 root_s=0.175706 radix_s=0.053482 gather_s=0.111188 name_s=0.079186 scratch_peak=177551848 scratch_final=46882160 scratch_over=0 workers=16
+--- 	User time (seconds): 16.71 	System time (seconds): 0.37 	Percent of CPU this job got: 832% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.05 	Maximum resident set size (kbytes): 249856 
+scale=100m tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=16 load_before=192.98 220.33 261.05 188/7875 2371151
+scale=100m tag=final rc=0 load_after=192.98 220.33 261.05 149/7872 2371214
+scale=100m tag=final parse.u64 12682188 3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba
+scale=100m tag=final typemeta 21515800 883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2
+scale=100m tag=final histogram 2048 a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+PFP_GATHER pages_touched=24407 page_faults_maj=1637 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=34357877440 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=100003840 bytes_written=199094272 corpus_bytes=100000503 amplification=1.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=2.119659 root_s=0.108149 radix_s=0.098933 gather_s=0.119118 name_s=0.092887 scratch_peak=177551848 scratch_final=46882160 scratch_over=0 workers=16 root_workers=8
+--- 	User time (seconds): 20.64 	System time (seconds): 0.37 	Percent of CPU this job got: 807% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.60 	Maximum resident set size (kbytes): 247816 
+scale=100m tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=16 load_before=192.98 220.33 261.05 205/7874 2371242
+scale=100m tag=final rc=0 load_after=192.42 219.76 260.65 171/7879 2371318
+scale=100m tag=final parse.u64 12682188 3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba
+scale=100m tag=final typemeta 21515800 883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2
+scale=100m tag=final histogram 2048 a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+PFP_GATHER pages_touched=24407 page_faults_maj=1386 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=34357877440 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=100003840 bytes_written=199094272 corpus_bytes=100000503 amplification=1.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=2.213424 root_s=0.125131 radix_s=0.080836 gather_s=0.109693 name_s=0.087760 scratch_peak=177551848 scratch_final=46882160 scratch_over=0 workers=16 root_workers=8
+--- 	User time (seconds): 21.93 	System time (seconds): 0.39 	Percent of CPU this job got: 835% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.67 	Maximum resident set size (kbytes): 245760 
+scale=100m tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=16 load_before=192.42 219.76 260.65 155/7881 2371346
+scale=100m tag=base rc=0 load_after=192.42 219.76 260.65 160/7879 2371411
+scale=100m tag=base parse.u64 12682188 3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba
+scale=100m tag=base typemeta 21515800 883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2
+scale=100m tag=base histogram 2048 a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+PFP_GATHER pages_touched=24407 page_faults_maj=4017 text_accesses=24407 corpus_sweeps=3 tied_keys=285194 tied_occurrences=1183645 tail_bytes=24826458 tail_budget=34357877440 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=769109 gathered_bytes=99967735 bytes_read_at_start=0 bytes_read_at_end=100003840 bytes_written=199094272 corpus_bytes=100000503 amplification=1.000
+PFP_PARSE bytes=100000503 count_passes=1 trigger_scans=1 occurrences=3170531 words=2689467 owned_offsets=95434516 naming=msd_radix record_bytes=126821240 target_records=24770 max_residual=3367 external_merge_passes=0 scan_s=1.936032 root_s=0.123819 radix_s=0.038726 gather_s=0.089120 name_s=0.065554 scratch_peak=177551848 scratch_final=46882160 scratch_over=0 workers=16
+--- 	User time (seconds): 20.90 	System time (seconds): 0.53 	Percent of CPU this job got: 930% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.30 	Maximum resident set size (kbytes): 225280 
+scale=1g tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=32 load_before=189.02 218.60 260.06 131/7857 2371565
+scale=1g tag=base rc=0 load_after=188.22 217.48 259.25 61/7842 2371733
+scale=1g tag=base parse.u64 127136168 6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7
+scale=1g tag=base typemeta 202693336 5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b
+scale=1g tag=base histogram 2048 8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4
+PFP_GATHER pages_touched=244015 page_faults_maj=296449 text_accesses=244015 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999484569 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=1982615552 corpus_bytes=1000000665 amplification=0.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=124157 max_residual=32183 external_merge_passes=0 scan_s=6.769787 root_s=0.907173 radix_s=0.242769 gather_s=0.515872 name_s=0.222485 scratch_peak=1779907568 scratch_final=456967656 scratch_over=0 workers=32
+--- 	User time (seconds): 185.16 	System time (seconds): 8.84 	Percent of CPU this job got: 2123% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.13 	Maximum resident set size (kbytes): 2758680 
+scale=1g tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=32 load_before=188.22 217.48 259.25 46/7842 2371761
+scale=1g tag=final rc=0 load_after=183.31 215.44 258.13 126/7815 2371923
+scale=1g tag=final parse.u64 127136168 6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7
+scale=1g tag=final typemeta 202693336 5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b
+scale=1g tag=final histogram 2048 8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4
+PFP_GATHER pages_touched=244015 page_faults_maj=62648 text_accesses=244015 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999484569 bytes_read_at_start=0 bytes_read_at_end=1000001536 bytes_written=1982615552 corpus_bytes=1000000665 amplification=1.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=124157 max_residual=32183 external_merge_passes=0 scan_s=5.306486 root_s=0.462698 radix_s=0.229620 gather_s=0.589203 name_s=0.310413 scratch_peak=1779907568 scratch_final=456967656 scratch_over=0 workers=32 root_workers=8
+--- 	User time (seconds): 154.48 	System time (seconds): 13.92 	Percent of CPU this job got: 2306% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.30 	Maximum resident set size (kbytes): 2762764 
+scale=1g tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=32 load_before=183.31 215.44 258.13 105/7813 2371959
+scale=1g tag=final rc=0 load_after=177.58 213.18 256.94 155/7807 2372178
+scale=1g tag=final parse.u64 127136168 6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7
+scale=1g tag=final typemeta 202693336 5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b
+scale=1g tag=final histogram 2048 8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4
+PFP_GATHER pages_touched=244015 page_faults_maj=65482 text_accesses=244015 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999484569 bytes_read_at_start=0 bytes_read_at_end=1000001536 bytes_written=1982615552 corpus_bytes=1000000665 amplification=1.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=124157 max_residual=32183 external_merge_passes=0 scan_s=7.264255 root_s=0.464155 radix_s=0.266413 gather_s=0.646049 name_s=0.307268 scratch_peak=1779907568 scratch_final=456967656 scratch_over=0 workers=32 root_workers=8
+--- 	User time (seconds): 214.53 	System time (seconds): 10.05 	Percent of CPU this job got: 2415% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.29 	Maximum resident set size (kbytes): 2758664 
+scale=1g tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=32 load_before=177.58 213.18 256.94 135/7816 2372222
+scale=1g tag=base rc=0 load_after=181.78 213.46 256.80 149/7826 2372471
+scale=1g tag=base parse.u64 127136168 6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7
+scale=1g tag=base typemeta 202693336 5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b
+scale=1g tag=base histogram 2048 8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4
+PFP_GATHER pages_touched=244015 page_faults_maj=305747 text_accesses=244015 corpus_sweeps=3 tied_keys=2962016 tied_occurrences=16139891 tail_bytes=352847881 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=11042905 gathered_bytes=999484569 bytes_read_at_start=0 bytes_read_at_end=1000001536 bytes_written=1982615552 corpus_bytes=1000000665 amplification=1.000
+PFP_PARSE bytes=1000000665 count_passes=1 trigger_scans=1 occurrences=31784026 words=25336659 owned_offsets=938179281 naming=msd_radix record_bytes=1271361040 target_records=124157 max_residual=32183 external_merge_passes=0 scan_s=4.918899 root_s=1.158603 radix_s=0.197814 gather_s=0.632283 name_s=0.334795 scratch_peak=1779907568 scratch_final=456967656 scratch_over=0 workers=32
+--- 	User time (seconds): 142.94 	System time (seconds): 21.33 	Percent of CPU this job got: 2115% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.76 	Maximum resident set size (kbytes): 2756608 
+scale=10g tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=32 load_before=180.03 212.57 256.28 126/7804 2372591
+scale=10g tag=base rc=0 load_after=178.58 205.35 250.59 36/7847 2374646
+scale=10g tag=base parse.u64 1272658016 99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121
+scale=10g tag=base typemeta 2110254571 17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac
+scale=10g tag=base histogram 2048 49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387
+PFP_GATHER pages_touched=2440015 page_faults_maj=3268999 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=19927490560 corpus_bytes=10000000000 amplification=0.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=44.474501 root_s=13.334357 radix_s=2.116133 gather_s=5.703960 name_s=2.810337 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32
+--- 	User time (seconds): 1437.55 	System time (seconds): 142.66 	Percent of CPU this job got: 2165% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:12.98 	Maximum resident set size (kbytes): 29188116 
+scale=10g tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=32 load_before=173.97 203.95 249.89 135/7862 2374848
+scale=10g tag=final rc=0 load_after=179.32 198.30 243.66 183/7884 2377478
+scale=10g tag=final parse.u64 1272658016 99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121
+scale=10g tag=final typemeta 2110254571 17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac
+scale=10g tag=final histogram 2048 49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387
+PFP_GATHER pages_touched=2440015 page_faults_maj=748014 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=10000007168 bytes_written=19927506944 corpus_bytes=10000000000 amplification=1.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=66.740127 root_s=4.319165 radix_s=2.079387 gather_s=6.700020 name_s=3.638372 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32 root_workers=8
+--- 	User time (seconds): 2027.77 	System time (seconds): 131.61 	Percent of CPU this job got: 2471% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:27.37 	Maximum resident set size (kbytes): 29186052 
+scale=10g tag=final bin=/tmp/w80/bin/pfp_parse_final sha=6c933f726d8a9a738a0a85f725678ef6426c78ae14820c2bc1525c9f0bf8ab27 workers=32 load_before=179.32 198.30 243.66 206/7889 2377562
+scale=10g tag=final rc=0 load_after=178.56 194.01 238.22 156/7875 2380891
+scale=10g tag=final parse.u64 1272658016 99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121
+scale=10g tag=final typemeta 2110254571 17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac
+scale=10g tag=final histogram 2048 49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387
+PFP_GATHER pages_touched=2440015 page_faults_maj=748608 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=10000003072 bytes_written=19927490560 corpus_bytes=10000000000 amplification=1.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=63.407264 root_s=3.971548 radix_s=2.495248 gather_s=7.918359 name_s=3.659443 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32 root_workers=8
+--- 	User time (seconds): 1928.98 	System time (seconds): 128.55 	Percent of CPU this job got: 2419% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:25.03 	Maximum resident set size (kbytes): 29184000 
+scale=10g tag=base bin=/tmp/w80/bin/pfp_parse_base sha=9beac7e21baadb47275b7e41cef4825dcd550b9b110d8fe0e2779d88011c7b12 workers=32 load_before=176.35 193.29 237.75 167/7892 2381072
+scale=10g tag=base rc=0 load_after=176.61 189.08 232.36 145/7881 2384523
+scale=10g tag=base parse.u64 1272658016 99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121
+scale=10g tag=base typemeta 2110254571 17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac
+scale=10g tag=base histogram 2048 49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387
+PFP_GATHER pages_touched=2440015 page_faults_maj=3440882 text_accesses=2440015 corpus_sweeps=3 tied_keys=27383178 tied_occurrences=206008805 tail_bytes=4671992734 tail_budget=34356030848 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=147033147 gathered_bytes=9994298368 bytes_read_at_start=0 bytes_read_at_end=10000003072 bytes_written=19927490560 corpus_bytes=10000000000 amplification=1.000
+PFP_PARSE bytes=10000000000 count_passes=1 trigger_scans=1 occurrences=318164488 words=234472723 owned_offsets=9129290112 naming=msd_radix record_bytes=12726579520 target_records=1242831 max_residual=375961 external_merge_passes=0 scan_s=49.399599 root_s=16.063285 radix_s=2.338421 gather_s=7.306605 name_s=2.569568 scratch_peak=17817213440 scratch_final=4655572587 scratch_over=0 workers=32
+--- 	User time (seconds): 1490.00 	System time (seconds): 181.07 	Percent of CPU this job got: 2009% 	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:23.16 	Maximum resident set size (kbytes): 29186052 
