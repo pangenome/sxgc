@@ -25,6 +25,48 @@ namespace route64 {
 struct Load {U d=0,rows=0;};
 // Process-wide CPU clock (all threads) for additive occupancy accounting.
 inline double process_cpu_seconds(){timespec t{};if(clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&t))return 0;return double(t.tv_sec)+double(t.tv_nsec)*1e-9;}
+// Exact first-divergence digit comparison for lookahead decode. `wb` holds the
+// witness's raw bytes at [previous, wlen); a digit is 1+byte, or 0 at/after
+// wlen. `common_digits` returns the first unequal byte below min(limit, avail,
+// wb_len); equal 8-byte blocks are skipped with one XOR/countr_zero.
+static inline U common_digits(const uint8_t* tp,U avail,const uint8_t* wb,U wb_len,U limit){
+ const U common=std::min(limit,std::min(avail,wb_len));
+ U k=0;
+ while(k+8<=common){U a,b;std::memcpy(&a,tp+k,8);std::memcpy(&b,wb+k,8);const U x=a^b;
+  if(x)return k+U(std::countr_zero(x))/8;k+=8;}
+ while(k<common && tp[k]==wb[k])++k;
+ return k;
+}
+// Result of classifying one posting against the lookahead witness: `divk` is
+// the divergence digit position (leff for a full match), `divx` the posting
+// digit there (0 on full match), `first` the posting's first digit, `added`
+// the exact count of examined non-END digits (the existing `bytes` counter).
+static inline void lookahead_main_digits(const uint8_t* tp,U avail,U leff,const uint8_t* wb,U wb_len,
+                                         U& divk,unsigned& divx,unsigned& first,U& added){
+ first=avail?1u+tp[0]:0u;
+ const U common=std::min(leff,std::min(avail,wb_len));
+ const U k=common_digits(tp,avail,wb,wb_len,leff);
+ if(k<common){divk=k;divx=1u+tp[k];added=k+1;return;}
+ if(leff<=common){divk=leff;divx=0;added=std::min(leff,wb_len);return;}
+ const unsigned dx=common<avail?1u+tp[common]:0u;
+ const unsigned dw=common<wb_len?1u+wb[common]:0u;
+ if(dx==dw){divk=leff;divx=0;added=std::min(leff,wb_len);return;}
+ divk=common;divx=dx;added=common+(dx?1u:0u);
+}
+// Result of the stopped-window extra decode: `m` is whether the posting matches
+// the witness for all k<kstop, `d` its digit at kstop when matched, `added` the
+// exact examined non-END digit count.
+static inline void lookahead_stop_digits(const uint8_t* tp,U avail,U kstop,const uint8_t* wb,U wb_len,
+                                         unsigned& m,unsigned& d,U& added){
+ const U common=std::min(kstop,std::min(avail,wb_len));
+ const U k=common_digits(tp,avail,wb,wb_len,kstop);
+ if(k<common){m=0;d=0;added=k+1;return;}
+ if(kstop<=common){m=1;d=kstop<avail?1u+tp[kstop]:0u;added=kstop+(d?1u:0u);return;}
+ const unsigned dx=common<avail?1u+tp[common]:0u;
+ const unsigned dw=common<wb_len?1u+wb[common]:0u;
+ if(dx!=dw){m=0;d=0;added=common+(dx?1u:0u);return;}
+ m=1;d=0;added=common;
+}
 // A tuple of seven-digit u64 words, most significant word first. All words
 // before the last are common: keep them by reference to one immutable
 // dictionary representative, not a variable-length key per posting. [lo,hi)
@@ -312,7 +354,16 @@ struct BasicRoute {
    }
   }
   auto unmap=[&](){if(mapped){need(!munmap(mapped,mapped_bytes),"unmap posting payload");mapped=nullptr;mapped_bytes=0;}};
+  // Keep a bounded resident window on very large mapped payloads: release the
+  // mapping's PTEs periodically while MAP_SHARED page-cache bytes stay intact.
+  static constexpr U PAYLOAD_MAP_RELEASE_BUDGET=U(2)<<30;
+  PayloadRelease release_state;
   PayloadSink sink{mapped,writer};
+  if(mapped && mapped_bytes>PAYLOAD_MAP_RELEASE_BUDGET){
+   release_state.base=mapped;release_state.bytes=mapped_bytes;
+   release_state.local_budget=std::max<U>(4096,PAYLOAD_MAP_RELEASE_BUDGET/U(team));
+   sink.release=&release_state;
+  }
   auto launch=[&]<unsigned N>()->bool{
    using E=PostingEncoder<N>;Big per=Big(ranges)*sizeof(E)+2*sizeof(InBuf);
    if(fixed+per>grant)return false;
@@ -320,7 +371,7 @@ struct BasicRoute {
    array_bound=std::max(array_bound,narrow(fixed+lanes*per));
    encode_lanes_last=lanes;encode_type_last=unsigned(N);encode_map_last=mapped?1u:0u;
 #pragma omp parallel for num_threads(lanes) schedule(dynamic,1)
-   for(int lane=0;lane<team;++lane){std::vector<E> enc(ranges);work(lane,enc,sink);}
+   for(int lane=0;lane<team;++lane){std::vector<E> enc(ranges);PayloadSink local=sink;work(lane,enc,local);}
    return true;
   };
   bool ran=false;
@@ -502,6 +553,16 @@ struct BasicRoute {
   std::array<U,REFINE_SPAN_BATCH> tokens;U used=0;
   MemBuf low(low_words,low_count),high(high_words,high_count);
   decode_with(s,universe,stop,low,high,[&](U rel){tokens[size_t(used++)]=rel;
+   if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
+  if(used)run(tokens.data(),used);
+ }
+ // Decode the same EF words directly from a MAP_SHARED payload mapping (main
+ // extent then tail fragment per Layout). Disjoint child destinations are
+ // written into the same mapping; no staged read arena or fd read is needed.
+ template<class Run>
+ void decode_span_batch_map(const U* base,const Layout& s,U universe,Run&& run)const{
+  std::array<U,REFINE_SPAN_BATCH> tokens;U used=0;
+  decode_mapped(base,s,universe,stop,[&](U rel){tokens[size_t(used++)]=rel;
    if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
   if(used)run(tokens.data(),used);
  }
@@ -1074,6 +1135,7 @@ struct BasicRoute {
      }
      std::vector<uint16_t> wdigits(static_cast<size_t>(leff));
      for(U k=0;k<leff;++k)wdigits[size_t(k)]=uint16_t(digit_suffix(text,wpos,wlen,previous+k));
+     const uint8_t* wb=text+wpos+previous;const U wb_len=wlen-previous;
      std::vector<LookLaneState> ls(static_cast<size_t>(team));
      DecodePlan main_plan;bool main_chunked=false;
      {
@@ -1110,14 +1172,9 @@ struct BasicRoute {
            const U pos=posb[i],xlen=xlenb[i];
            const U avail=xlen>previous?xlen-previous:0;
            const uint8_t* tp=text+pos+previous;
-           U dk=leff;unsigned dxo=0;
-           for(U k=0;k<leff;++k){
-            const unsigned dx=k<avail?1u+tp[k]:0u;
-            if(k==0)d1b[i]=dx;
-            if(dx)++h.bytes;
-            if(dx!=wdigits[size_t(k)]){dk=k;dxo=dx;break;}
-           }
-           divk[i]=dk;divxb_u[i]=dxo;
+           U dk=0,added=0;unsigned dxo=0,first=0;
+           lookahead_main_digits(tp,avail,leff,wb,wb_len,dk,dxo,first,added);
+           d1b[i]=first;h.bytes+=added;divk[i]=dk;divxb_u[i]=dxo;
           }
           for(U i=0;i<n;++i){
            const U pos=posb[i],freq=fb[i];
@@ -1160,14 +1217,9 @@ struct BasicRoute {
           const U pos=posb[i],xlen=xlenb[i];
           const U avail=xlen>previous?xlen-previous:0;
           const uint8_t* tp=text+pos+previous;
-          U dk=leff;unsigned dxo=0;
-          for(U k=0;k<leff;++k){
-           const unsigned dx=k<avail?1u+tp[k]:0u;
-           if(k==0)d1b[i]=dx;
-           if(dx)++h.bytes;
-           if(dx!=wdigits[size_t(k)]){dk=k;dxo=dx;break;}
-          }
-          divk[i]=dk;divxb_u[i]=dxo;
+          U dk=0,added=0;unsigned dxo=0,first=0;
+          lookahead_main_digits(tp,avail,leff,wb,wb_len,dk,dxo,first,added);
+          d1b[i]=first;h.bytes+=added;divk[i]=dk;divxb_u[i]=dxo;
          }
          for(U i=0;i<n;++i){
           const U pos=posb[i],freq=fb[i];
@@ -1257,13 +1309,9 @@ struct BasicRoute {
            const U pos=posb[i],xlen=xlenb[i];
            const U avail=xlen>previous?xlen-previous:0;
            const uint8_t* tp=text+pos+previous;
-           unsigned m=1,d=0;
-           for(U k=0;k<kstop;++k){
-            const unsigned dx=k<avail?1u+tp[k]:0u;if(dx)++bytes;
-            if(dx!=wdigits[size_t(k)]){m=0;break;}
-           }
-           if(m){d=kstop<avail?1u+tp[kstop]:0u;if(d)++bytes;}
-           matchb[i]=m;dash[i]=d;
+           unsigned m=0,d=0;U added=0;
+           lookahead_stop_digits(tp,avail,kstop,wb,wb_len,m,d,added);
+           bytes+=added;matchb[i]=m;dash[i]=d;
           }
           for(U i=0;i<n;++i)if(matchb[i]){auto& z=hh[dash[i]];++z.d;z.rows+=fb[i];}
          });
@@ -1288,13 +1336,9 @@ struct BasicRoute {
            const U pos=posb[i],xlen=xlenb[i];
            const U avail=xlen>previous?xlen-previous:0;
            const uint8_t* tp=text+pos+previous;
-           unsigned m=1,d=0;
-           for(U k=0;k<kstop;++k){
-            const unsigned dx=k<avail?1u+tp[k]:0u;if(dx)++bytes;
-            if(dx!=wdigits[size_t(k)]){m=0;break;}
-           }
-           if(m){d=kstop<avail?1u+tp[kstop]:0u;if(d)++bytes;}
-           matchb[i]=m;dash[i]=d;
+           unsigned m=0,d=0;U added=0;
+           lookahead_stop_digits(tp,avail,kstop,wb,wb_len,m,d,added);
+           bytes+=added;matchb[i]=m;dash[i]=d;
           }
           for(U i=0;i<n;++i)if(matchb[i]){auto& z=hh[dash[i]];++z.d;z.rows+=fb[i];}
          });
@@ -1466,7 +1510,7 @@ struct BasicRoute {
      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
      auto run=[&]<unsigned N>(){
       using E=PostingEncoder<N>;
-      std::vector<E> enc(static_cast<size_t>(sp.nchild));
+      std::unique_ptr<E[]> enc(new E[static_cast<size_t>(sp.nchild)]);
       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
       std::array<U,REFINE_SPAN_BATCH> rb,ob;
       std::array<unsigned,REFINE_SPAN_BATCH> jb;
@@ -1492,6 +1536,7 @@ struct BasicRoute {
         enc[size_t(j)].put_sink(sink,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
       };
       if(mem)decode_span_batch_mem(mem,src.fmt.low,mem+src.fmt.low,src.used_high,src,st.pages*PAGE,visit);
+      else if(map_base)decode_span_batch_map(map_base,src,st.pages*PAGE,visit);
       else decode_span_batch(writer,src,st.pages*PAGE,visit);
       for(U j=0;j<sp.nchild;++j)enc[size_t(j)].finish_sink(sink,sp.dest[size_t(j)*team+size_t(job.lane)]);
      };
@@ -1504,7 +1549,7 @@ struct BasicRoute {
      else run.template operator()<1>();
     };
     auto job_need=[&](const ParallelJob& jb)->Big{
-     return Big(splits[size_t(jb.split)].per)+Big(jb.words)*8;};
+     return Big(splits[size_t(jb.split)].per)+(map_base?Big(0):Big(jb.words)*8);};
     std::vector<Big> job_needs;job_needs.reserve(jobs.size());
     for(const auto& jb:jobs)job_needs.push_back(job_need(jb));
     U pos=0;
@@ -1541,30 +1586,32 @@ struct BasicRoute {
      for(U qi=0;qi<count;++qi){const ParallelJob& jb=jobs[size_t(pos+qi)];
       off[size_t(qi+1)]=off[size_t(qi)]+jb.words;total_out+=jb.out;}
      const U total_words=off[size_t(count)];
-     if(total_words>src_arena_cap){src_arena.reset(new U[static_cast<size_t>(total_words)]);src_arena_cap=total_words;}
-     if(!src_arena){src_arena.reset(new U[1]);src_arena_cap=1;}
-     U* arena=src_arena.get();
      ++c.encode_stage_batches;
+     U* arena=nullptr;
      if(map_base){
       ++c.encode_map_batches;
       c.encode_map_out_peak=std::max(c.encode_map_out_peak,total_out*8);
-     }
-     // Phase R: stage every job's exact source EF ranges from the payload into
-     // bounded memory. All threads only read the payload inode here.
+     }else{
+      if(total_words>src_arena_cap){src_arena.reset(new U[static_cast<size_t>(total_words)]);src_arena_cap=total_words;}
+      if(!src_arena){src_arena.reset(new U[1]);src_arena_cap=1;}
+      arena=src_arena.get();
+      // Phase R (unmapped fd fallback only): stage every job's exact source EF
+      // ranges from the payload into bounded memory; all threads only read here.
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
-     for(U qi=0;qi<count;++qi){
-      const ParallelJob job=jobs[size_t(pos+qi)];
-      const LSplit& sp=splits[size_t(job.split)];
-      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];
-      U roff[4],rw[4];const int rn=layout_read_ranges(src,roff,rw);
-      U* dst=arena+off[size_t(qi)];
-      for(int r=0;r<rn;++r)if(rw[r]){transfer(writer,false,roff[r],dst,rw[r]*8);dst+=rw[r];}
+      for(U qi=0;qi<count;++qi){
+       const ParallelJob job=jobs[size_t(pos+qi)];
+       const LSplit& sp=splits[size_t(job.split)];
+       const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];
+       U roff[4],rw[4];const int rn=layout_read_ranges(src,roff,rw);
+       U* dst=arena+off[size_t(qi)];
+       for(int r=0;r<rn;++r)if(rw[r]){transfer(writer,false,roff[r],dst,rw[r]*8);dst+=rw[r];}
+      }
      }
-     // Phase W: decode the staged words and write children directly into the
-     // mapped payload (or the fd fallback). All threads only write here, so the
-     // XFS inode lock is not held in conflicting read/write modes across the team.
+     // Phase W: decode the source EF words (from the MAP_SHARED payload when
+     // mapped, else the fd-staged arena) and write child streams into the same
+     // mapped payload or the exact fd fallback.
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
-     for(U qi=0;qi<count;++qi)encode_job(jobs[size_t(pos+qi)],arena+off[size_t(qi)],out_sink);
+     for(U qi=0;qi<count;++qi)encode_job(jobs[size_t(pos+qi)],map_base?nullptr:arena+off[size_t(qi)],out_sink);
      pos=end;
     }
     if(map_base){need(!munmap(map_base,map_bytes),"unmap refined posting payload");map_base=nullptr;map_bytes=0;}

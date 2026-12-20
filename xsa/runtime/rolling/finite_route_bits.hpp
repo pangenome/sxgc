@@ -2,6 +2,7 @@
 // Ephemeral monotone postings for DISTINCT word offsets. Disk offsets are bytes, bit order LE.
 #include "raw_rank_view64.hpp"
 #include <algorithm>
+#include <atomic>
 #include <utility>
 namespace route64 {
 using rawview::U; using rawview::Big; using rawview::need; using rawview::refuse; using rawview::divup;
@@ -38,14 +39,48 @@ struct MemSink {
  U* base;
  void write(U at,const U* p,U n){if(n)std::memcpy((char*)base+at,p,8*n);}
 };
+// Bounded resident window for a large shared payload mapping: when one lane's
+// sink copies exceed local_budget, one thread releases the mapping's page-table
+// entries with MADV_DONTNEED; MAP_SHARED dirty page-cache contents (the file
+// data) are preserved (write-fault PTEs are dirty, and zap marks the folio
+// dirty), and later writes fault the same pages back.
+struct PayloadRelease {
+ std::atomic<U> epoch{0};
+ std::atomic<unsigned> lock{0};
+ const void* base=nullptr;
+ U bytes=0,local_budget=UINT64_MAX;
+};
 // Runtime payload sink: writes into a shared payload mapping when present,
 // otherwise the exact fd path. Offsets are byte offsets in the payload file.
 struct PayloadSink {
  U* base=nullptr;int fd=-1;
+ PayloadRelease* release=nullptr;
+ mutable U pending=0,seen_epoch=0;
  void write(U at,const U* p,U n)const{
   if(!n)return;
-  if(base)std::memcpy((char*)base+at,p,8*n);
-  else transfer(fd,true,at,const_cast<U*>(p),8*n);
+  if(base){
+   std::memcpy((char*)base+at,p,8*n);
+   if(release){
+    pending+=8*n;
+    if(pending>=release->local_budget){
+     const U e=release->epoch.load(std::memory_order_relaxed);
+     if(e!=seen_epoch){pending=0;seen_epoch=e;}
+     else if(release->lock.exchange(1,std::memory_order_acquire)==0){
+      const U cur=release->epoch.load(std::memory_order_relaxed);
+      if(cur==seen_epoch){
+       (void)madvise(const_cast<void*>(release->base),size_t(release->bytes),MADV_DONTNEED);
+       const U ne=cur+1;
+       release->epoch.store(ne,std::memory_order_release);
+       release->lock.store(0,std::memory_order_release);
+       pending=0;seen_epoch=ne;
+      }else{
+       release->lock.store(0,std::memory_order_release);
+       pending=0;seen_epoch=cur;
+      }
+     }
+    }
+   }
+  }else transfer(fd,true,at,const_cast<U*>(p),8*n);
  }
 };
 template<unsigned N> struct PostingBuffer {
@@ -120,6 +155,23 @@ struct MemBuf {
  U get(){need(pos<end,"truncated posting bits");return words[pos++];}
  bool empty()const{return pos==end;}
 };
+// Mapped payload word source with InBuf's main-extent/tail-fragment split.
+// `main_at`/`tail_at` are the Layout's byte offsets in the payload file.
+struct MapBuf {
+ const U* base=nullptr;U main_at=0,main_words=0,tail_at=UINT64_MAX,tail_words=0,pos=0;
+ U get(){const U n=main_words+tail_words;need(pos<n,"truncated posting bits");
+  const U w=pos<main_words?base[main_at/8+pos]:base[tail_at/8+(pos-main_words)];++pos;return w;}
+ bool empty()const{return pos==main_words+tail_words;}
+};
+inline MapBuf layout_low_source(const U* base,const Layout& s){
+ const U full=s.low_tail==UINT64_MAX?s.fmt.low:(s.fmt.low/BUF)*BUF;
+ return MapBuf{base,s.low_at,full,s.low_tail,s.fmt.low-full};
+}
+inline MapBuf layout_high_source(const U* base,const Layout& s){
+ const U full=(s.fmt.high/BUF)*BUF;
+ const U main=s.high_tail==UINT64_MAX?s.used_high:std::min(s.used_high,full);
+ return MapBuf{base,s.high_at,main,s.high_tail,s.used_high-main};
+}
 // Exact byte ranges a Layout's two EF streams occupy: low main + low tail then
 // high main + high tail. InBuf reads the main extent up to a whole-BUF boundary
 // when a tail fragment is present; the remainder lives at the tail offset.
@@ -149,6 +201,10 @@ template<class LowS,class HighS,class Visit> void decode_with(const Layout& s,U 
 }
 template<class Visit> void decode(int fd,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
  InBuf low(fd,s.low_at,s.fmt.low,s.fmt.low,s.low_tail),high(fd,s.high_at,s.used_high,s.fmt.high,s.high_tail);
+ decode_with(s,universe,stop,low,high,visit);
+}
+template<class Visit> void decode_mapped(const U* base,const Layout& s,U universe,const rawview::Stop& stop,Visit visit){
+ MapBuf low=layout_low_source(base,s),high=layout_high_source(base,s);
  decode_with(s,universe,stop,low,high,visit);
 }
 // Exact subrange decode of a contiguous layout: postings [k0,k1) starting at

@@ -19,6 +19,8 @@
 #include <cstring>
 #include <fcntl.h>
 #include <string>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 using namespace route64;
@@ -186,6 +188,22 @@ static void roundtrip(const char* label, const std::vector<U>& toks, U universe,
  decode_with(s, universe, stop, low, high, [&](U rel) { from_mem.push_back(rel); });
  check(from_mem == toks, label);
  check(from_mem == from_fd, label);
+ // W85: decoding the same words straight from a read-only payload mapping
+ // yields the identical token stream (contiguous and tail-fragment layouts).
+ {
+  struct stat st{};
+  check(!fstat(fd, &st), "decode fstat payload");
+  if (st.st_size > 0) {
+   void* mp = mmap(nullptr, size_t(st.st_size), PROT_READ, MAP_SHARED, fd, 0);
+   check(mp != MAP_FAILED, "map decode payload");
+   if (mp != MAP_FAILED) {
+    std::vector<U> from_map;
+    decode_mapped(static_cast<const U*>(mp), s, universe, stop, [&](U rel) { from_map.push_back(rel); });
+    check(from_map == toks, "mapped decode exact");
+    check(!munmap(mp, size_t(st.st_size)), "unmap decode payload");
+   }
+  }
+ }
 
  if (tail_fragments && !toks.empty()) {
   const int ffd = ::open(fpath, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -230,6 +248,20 @@ static void roundtrip(const char* label, const std::vector<U>& toks, U universe,
   decode_with(t, universe, stop, flow, fhigh, [&](U rel) { frag_mem.push_back(rel); });
   check(frag_mem == toks, label);
   check(ftotal == t.fmt.low + t.used_high, "fragment staged words");
+  {
+   struct stat fst{};
+   check(!fstat(ffd, &fst), "fragment decode fstat");
+   if (fst.st_size > 0) {
+    void* mp = mmap(nullptr, size_t(fst.st_size), PROT_READ, MAP_SHARED, ffd, 0);
+    check(mp != MAP_FAILED, "map fragment decode");
+    if (mp != MAP_FAILED) {
+     std::vector<U> frag_map;
+     decode_mapped(static_cast<const U*>(mp), t, universe, stop, [&](U rel) { frag_map.push_back(rel); });
+     check(frag_map == toks, "fragment mapped decode exact");
+     check(!munmap(mp, size_t(fst.st_size)), "unmap fragment decode");
+    }
+   }
+  }
   ::close(ffd);
   ::unlink(fpath);
  }
@@ -251,6 +283,41 @@ static U stage_batch_end(U jobs_enc[], U jobs_src[], U jobs_out[], U n, U cap, b
   ++end;
  }
  return end;
+}
+
+static void digit_compare_checks() {
+ U rng = 0x9e3779b97f4a7c15ULL;
+ auto rnd = [&]() { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return U(rng); };
+ for (int iter = 0; iter < 20000; ++iter) {
+  const U avail = rnd() % 20, wb_len = rnd() % 20;
+  const U leff = std::max<U>(1, std::min<U>(16, (iter % 7 == 0) ? wb_len : wb_len + 1));
+  const U kstop = 1 + rnd() % std::max<U>(1, leff);
+  std::vector<uint8_t> tp(20), wb(20);
+  for (auto& c : tp) c = uint8_t(rnd() % 4);
+  for (auto& c : wb) c = uint8_t(rnd() % 4);
+  U ndk = leff; unsigned ndx = 0, nd1 = 0; U nadd = 0;
+  for (U k = 0; k < leff; ++k) {
+   const unsigned dx = k < avail ? 1u + tp[size_t(k)] : 0u;
+   if (k == 0) nd1 = dx;
+   if (dx) ++nadd;
+   const unsigned dw = k < wb_len ? 1u + wb[size_t(k)] : 0u;
+   if (dx != dw) { ndk = k; ndx = dx; break; }
+  }
+  U dk = 99; unsigned dxo = 7, first = 7; U add = 0;
+  route64::lookahead_main_digits(tp.data(), avail, leff, wb.data(), wb_len, dk, dxo, first, add);
+  check(dk == ndk && dxo == ndx && first == nd1 && add == nadd, "digit main exact");
+  unsigned nm = 1, nd = 0; U nsa = 0;
+  for (U k = 0; k < kstop; ++k) {
+   const unsigned dx = k < avail ? 1u + tp[size_t(k)] : 0u;
+   if (dx) ++nsa;
+   const unsigned dw = k < wb_len ? 1u + wb[size_t(k)] : 0u;
+   if (dx != dw) { nm = 0; break; }
+  }
+  if (nm) { nd = kstop < avail ? 1u + tp[size_t(kstop)] : 0u; if (nd) ++nsa; }
+  unsigned m = 7, d = 7; U sa = 0;
+  route64::lookahead_stop_digits(tp.data(), avail, kstop, wb.data(), wb_len, m, d, sa);
+  check(m == nm && d == nd && sa == nsa, "digit stop exact");
+ }
 }
 
 static void rung_choice_checks() {
@@ -322,6 +389,7 @@ static void batch_credit_checks() {
 }
 
 int main() {
+ digit_compare_checks();
  rung_choice_checks();
  batch_credit_checks();
  const struct { U universe, count; } cases[] = {
@@ -348,6 +416,6 @@ int main() {
  roundtrip<1>("dense-l0", dense, 1000, false);
  ++ci;
  if (failures) { std::fprintf(stderr, "ROUTE_STAGING_TEST_FAIL failures=%d\n", failures); return 1; }
- std::printf("ROUTE_STAGING_TEST_PASS cases=%d batch_credit=ok tails=ok failures=0\n", ci);
+ std::printf("ROUTE_STAGING_TEST_PASS cases=%d batch_credit=ok tails=ok mapped=ok digits=ok failures=0\n", ci);
  return 0;
 }
