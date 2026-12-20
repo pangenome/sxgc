@@ -1,0 +1,124 @@
+{
+ "corrected_target": {
+  "no_persisted_shared_store": {
+   "gap_100g": {
+    "bytes": 410103771226,
+    "excess_over_4_6x_bytes": -49896228774,
+    "excess_over_4_6x_ratio": -0.4989622877399995,
+    "excess_over_5_4x_bytes": -129896228774,
+    "excess_over_5_4x_ratio": -1.2989622877400002,
+    "headroom_to_8x_bytes": 389896228774,
+    "headroom_to_8x_ratio": 3.89896228774,
+    "ratio": 4.10103771226
+   },
+   "gap_pile": {
+    "bytes": 5271836185330,
+    "excess_over_4_6x_bytes": -744549814670,
+    "excess_over_4_6x_ratio": -0.5692668567944272,
+    "excess_over_5_4x_bytes": -1790877814670,
+    "excess_over_5_4x_ratio": -1.369266856794428,
+    "headroom_to_8x_bytes": 5191443814670,
+    "headroom_to_8x_ratio": 3.9692668567944276,
+    "ratio": 4.030733143205572
+   },
+   "union_100g_bytes": 410103771226,
+   "union_100g_ratio": 4.10103771226,
+   "union_pile_bytes": 5271836185330,
+   "union_pile_ratio": 4.030733143205572,
+   "verdict_100g": "below 4.6-5.4x target band (better); well below 8x",
+   "verdict_pile": "below 4.6-5.4x target band (better); well below 8x"
+  },
+  "with_shared_store_mixed_width": {
+   "gap_100g": {
+    "bytes": 572296652330,
+    "excess_over_4_6x_bytes": 112296652330,
+    "excess_over_4_6x_ratio": 1.1229665233000006,
+    "excess_over_5_4x_bytes": 32296652330,
+    "excess_over_5_4x_ratio": 0.32296652329999986,
+    "headroom_to_8x_bytes": 227703347670,
+    "headroom_to_8x_ratio": 2.2770334767,
+    "ratio": 5.7229665233
+   },
+   "gap_pile": {
+    "bytes": 8129763363378,
+    "excess_over_4_6x_bytes": 2113377363378,
+    "excess_over_4_6x_ratio": 1.615843111053513,
+    "excess_over_5_4x_bytes": 1067049363378,
+    "excess_over_5_4x_ratio": 0.8158431110535123,
+    "headroom_to_8x_bytes": 2333516636622,
+    "headroom_to_8x_ratio": 1.7841568889464874,
+    "ratio": 6.215843111053513
+   },
+   "union_100g_bytes": 572296652330,
+   "union_100g_ratio": 5.7229665233,
+   "union_pile_bytes": 8129763363378,
+   "union_pile_ratio": 6.215843111053513,
+   "verdict_100g": "EXCEEDS 5.4x target band; still < 8x hard bound",
+   "verdict_pile": "EXCEEDS 4.6-5.4x target band (Pile has no mixed-width saving); still < 8x"
+  },
+  "with_shared_store_uniform_fb8": {
+   "gap_100g": {
+    "bytes": 628552828458,
+    "excess_over_4_6x_bytes": 168552828458,
+    "excess_over_4_6x_ratio": 1.6855282845800001,
+    "excess_over_5_4x_bytes": 88552828458,
+    "excess_over_5_4x_ratio": 0.8855282845799994,
+    "headroom_to_8x_bytes": 171447171542,
+    "headroom_to_8x_ratio": 1.7144717154200002,
+    "ratio": 6.28552828458
+   },
+   "gap_pile": {
+    "bytes": 8129763363378,
+    "excess_over_4_6x_bytes": 2113377363378,
+    "excess_over_4_6x_ratio": 1.615843111053513,
+    "excess_over_5_4x_bytes": 1067049363378,
+    "excess_over_5_4x_ratio": 0.8158431110535123,
+    "headroom_to_8x_bytes": 2333516636622,
+    "headroom_to_8x_ratio": 1.7841568889464874,
+    "ratio": 6.215843111053513
+   },
+   "union_100g_bytes": 628552828458,
+   "union_100g_ratio": 6.28552828458,
+   "union_pile_bytes": 8129763363378,
+   "union_pile_ratio": 6.215843111053513,
+   "verdict_100g": "EXCEEDS 4.6-5.4x target band; still < 8x hard bound",
+   "verdict_pile": "EXCEEDS 4.6-5.4x target band; still < 8x hard bound"
+  }
+ },
+ "explicit_amendment": [
+  "W53 target 4.717x (100 GB) / 4.631x (Pile) is exceeded when the W61 corrected shared occurrence-rank store is persisted: 6.286x uniform / 5.723x mixed at 100 GB and 6.216x at Pile.",
+  "All persisted-store variants remain inside the <=8x hard bound (gap 1.72x uniform / 2.28x mixed at 100 GB; 1.78x at Pile) but exceed the 4.6-5.4x target band.",
+  "The W83 recommended target avoids persisting the full shared store: inline occurrence-stream routing to band-local postings with rank/position/successor/PLCP reconstructed from columns + bounded raw LCE gives 4.101x (100 GB) / 4.031x (Pile), below the 4.6-5.4x band (better than target).",
+  "If a persistent shared store is required, holding <=5.4x requires the store <= 129896228774 B (129.896 GB) at 100 GB and <= 1790877814670 B (1.791 TB) at Pile: a reduction of 88619743322 B (88.620 GB) vs uniform or 32363567194 B (32.364 GB) vs mixed at 100 GB, and 1067113934962 B (1.067 TB) vs Pile uniform."
+ ],
+ "w53_published": {
+  "note": "W53 target assumed a 3.755 GB per-band rank-cache window and old 218.371 GB columns.",
+  "target_union_100g_bytes": 471710920486,
+  "target_union_100g_ratio": 4.71710920486,
+  "target_union_pile_bytes": 6056638711716,
+  "target_union_pile_ratio": 4.630776362070785
+ },
+ "w59_w61_rank_store_correction": {
+  "note": "W61 field_bytes_for() selects 8 B when n/m/k >= 2^32; 100 GB n=1e11 requires 8 B fields; Pile requires 8 B for all fields. Per-band independent closure repeats the type universe (98-99% of types split across bands), so a shared store or inline stream is required.",
+  "paged_access_window": {
+   "cache_credit_bytes": 67108864,
+   "leaf_window_ram": 10485760,
+   "measured_bytes": 106496,
+   "measured_page_loads": 13,
+   "measured_window_ranks": 4096,
+   "rank_chunk_dir_100g": 194000,
+   "rank_chunk_dir_pile": 2537280
+  },
+  "per_band_closure_factor_vs_w53_window": 12.234548750598083,
+  "per_band_independent_closure_window_64_bands": 45939895783,
+  "shared_store_mixed_100g": 162259795968,
+  "shared_store_pile": 2857991749632,
+  "shared_store_uniform_100g": 218515972096
+ },
+ "what_must_change_to_reach_target_without_weakening_exactness": [
+  "Avoid materialising the full shared store: route the single sequential occurrence stream (type_id, rank, position) directly into the active-band postings ring (W59 \u00a74); compute PLCP inline with a bounded raw LCE page window (W61 64 MiB credit); derive successor/head groups from the exact frequency prefix sums and inverse/parse columns already in the compact columns.",
+  "If random-access rank persistence is required, store only irreducible deltas: ordinal/position are a permutation reconstructable from the packed inverse/parse columns (12.725 GB each at 100 GB) with one bounded pass; successor is derivable from rank group intervals (head..head+freq) and PLCP; compress PLCP (delta/varint) so the persisted store stays <= ~129.9 GB at 100 GB / <= ~1.79 TB at Pile.",
+  "Keep band-local postings (1.753 GB window) and View removal: W58 confirmed the global View is removable for key census (online vocab+typemeta census, 1.05 MB RAM) and band-local emission replaces global View RAM (53 B/row) and the 162.447 GB posting extent; W59 confirmed per-band independent closure is not viable (45.94 GB window, 23 passes at 1 GB), so postings must be fed from the shared occurrence stream, not per-band closure rebuild.",
+  "Do not replace the \u03c7 chunk merge with a random-RMW bitmap (MACHINE_LAW); keep W74 bounded fan-in <=64 and W73 bounded balanced fold."
+ ]
+}

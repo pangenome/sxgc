@@ -1,0 +1,12 @@
+measure	bytes_100g_saved	GB_100g	bytes_pile_saved	TB_pile	basis
+w70_m13_24B_plus_m12_final	7145211656	7.145212	93452937770	0.093453	W47 32 B m13 / 16 B m12 -> W76 24 B m13 + 6144 B/fragment dir / 8 B m12
+w72_carry_dedup	2236629952	2.236630	29253106805	0.029253	W47 full.g/chi-carry/writer-carry cumulative copies removed (compact 8,336 B/band only)
+w59_w60_columns_vs_w47	56389284587	56.389285	737521092042	0.737521	W60 compact columns vs W47 columns (already in the W76 baseline)
+target_remove_global_view	74363693677	74.363694	1183000000000	1.183000	global View scratch removed; band View is RAM (W58/W59)
+target_remove_global_posting_extent	160619609850	160.619610	2179172456122	2.179172	global posting extent removed; 64-band local postings + wires + bounded page window
+target_direct_final_m1_streaming	30856909557	30.856910	403580605787	0.403581	m1 complete-block staging (30.857 GB) streamed directly to container; directory/seam bounded
+target_remove_route_metadata	589045760	0.589046	7704188400	0.007704	paged Route directory + construction extent replaced by online census (RAM bucket)
+target_carry_band_state	-16580304	-0.016580	-216748511	-0.000217	one compact carry per band (2,501/32,698 bands)
+target_band_windows_added_cost	-5784939003	-5.784939	-5784939003	-0.005785	W59 corrected selection window 5.684 GB + per-band selection temp (100.6 MB); local postings/wires counted net above
+w53_target_census_dir_removed	2931647136	2.931647	38409220050	0.038409	W59 online census removes the W53 census-only plan directory (2.932 GB / 38.409 GB)
+w53_target_rank_cache_window_replaced	3754931769	3.754932	3754931769	0.003755	W53 per-band rank-cache window removed; replaced per variant (no-store inline vs shared store)

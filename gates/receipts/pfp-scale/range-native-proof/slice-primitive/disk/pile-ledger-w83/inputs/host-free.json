@@ -1,0 +1,18 @@
+{
+ "note": "W83 read-only host free-space snapshot (statvfs) taken during the W83 accounting lane; decimal bytes; /dev/nvme1n1 and /dev/nvme2n1. The W53 snapshot (nvme1 7,646,282,342,400 / nvme2 5,255,815,462,912) is preserved in pile-ledger-w53/inputs/host-free.json for comparison.",
+ "loadavg": "6.63 7.62 23.11 3/6197 2568499",
+ "nvme1n1": {
+  "path": "/mnt/nvme1n1",
+  "size_bytes": 15360854417408,
+  "available_bytes": 6281544056832,
+  "free_bytes": 6281544056832,
+  "frsize": 4096
+ },
+ "nvme2n1": {
+  "path": "/mnt/nvme2n1",
+  "size_bytes": 15360854417408,
+  "available_bytes": 5195935186944,
+  "free_bytes": 5195935186944,
+  "frsize": 4096
+ }
+}

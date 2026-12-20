@@ -1,0 +1,10 @@
+reconcile_step	bytes_100g_delta	GB_100g_delta	bytes_pile_delta	TB_pile_delta	basis
+inputs	0	0.000000	0	0.000000	unchanged read-only inputs
+view_scratch_to_band_ram	-74363693677	-74.363694	-1183000000000	-1.183000	global View scratch removed; band View is RAM
+posting_extent_to_local_postings	-160627278205	-160.627278	-2179180124477	-2.179180	global posting extent -> 64-band local postings + bounded page window
+route_metadata_to_online_census	-589045760	-0.589046	-7704188399	-0.007704	paged route directory + construction extent -> W59 online census (RAM bucket)
+fragments_to_final_format_staging	-30830436373	-30.830436	-403234360365	-0.403234	m1 streams directly; W76 already final-format m11/m12/m13
+carry_band_state	16580304	0.016580	216748511	0.000217	one compact carry per band at target band count
+wires_logs_root_to_band_local	-293991280	-0.293991	-3937768178	-0.003938	per-band ephemeral wires; global range logs/root files removed/absorbed
+new_band_windows	5784939003	5.784939	5784939003	0.005785	W59 corrected selection window + per-band selection temp
+unchanged_chi_tail_trailer_output	0	0.000000	0	0.000000	chi chunks, tail partials, trailer and canonical output unchanged

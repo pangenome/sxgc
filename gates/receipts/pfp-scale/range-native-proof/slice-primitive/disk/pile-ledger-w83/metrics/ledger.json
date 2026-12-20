@@ -1,0 +1,1502 @@
+{
+ "amendment": {
+  "corrected_target": {
+   "no_persisted_shared_store": {
+    "gap_100g": {
+     "bytes": 410103771226,
+     "excess_over_4_6x_bytes": -49896228774,
+     "excess_over_4_6x_ratio": -0.4989622877399995,
+     "excess_over_5_4x_bytes": -129896228774,
+     "excess_over_5_4x_ratio": -1.2989622877400002,
+     "headroom_to_8x_bytes": 389896228774,
+     "headroom_to_8x_ratio": 3.89896228774,
+     "ratio": 4.10103771226
+    },
+    "gap_pile": {
+     "bytes": 5271836185330,
+     "excess_over_4_6x_bytes": -744549814670,
+     "excess_over_4_6x_ratio": -0.5692668567944272,
+     "excess_over_5_4x_bytes": -1790877814670,
+     "excess_over_5_4x_ratio": -1.369266856794428,
+     "headroom_to_8x_bytes": 5191443814670,
+     "headroom_to_8x_ratio": 3.9692668567944276,
+     "ratio": 4.030733143205572
+    },
+    "union_100g_bytes": 410103771226,
+    "union_100g_ratio": 4.10103771226,
+    "union_pile_bytes": 5271836185330,
+    "union_pile_ratio": 4.030733143205572,
+    "verdict_100g": "below 4.6-5.4x target band (better); well below 8x",
+    "verdict_pile": "below 4.6-5.4x target band (better); well below 8x"
+   },
+   "with_shared_store_mixed_width": {
+    "gap_100g": {
+     "bytes": 572296652330,
+     "excess_over_4_6x_bytes": 112296652330,
+     "excess_over_4_6x_ratio": 1.1229665233000006,
+     "excess_over_5_4x_bytes": 32296652330,
+     "excess_over_5_4x_ratio": 0.32296652329999986,
+     "headroom_to_8x_bytes": 227703347670,
+     "headroom_to_8x_ratio": 2.2770334767,
+     "ratio": 5.7229665233
+    },
+    "gap_pile": {
+     "bytes": 8129763363378,
+     "excess_over_4_6x_bytes": 2113377363378,
+     "excess_over_4_6x_ratio": 1.615843111053513,
+     "excess_over_5_4x_bytes": 1067049363378,
+     "excess_over_5_4x_ratio": 0.8158431110535123,
+     "headroom_to_8x_bytes": 2333516636622,
+     "headroom_to_8x_ratio": 1.7841568889464874,
+     "ratio": 6.215843111053513
+    },
+    "union_100g_bytes": 572296652330,
+    "union_100g_ratio": 5.7229665233,
+    "union_pile_bytes": 8129763363378,
+    "union_pile_ratio": 6.215843111053513,
+    "verdict_100g": "EXCEEDS 5.4x target band; still < 8x hard bound",
+    "verdict_pile": "EXCEEDS 4.6-5.4x target band (Pile has no mixed-width saving); still < 8x"
+   },
+   "with_shared_store_uniform_fb8": {
+    "gap_100g": {
+     "bytes": 628552828458,
+     "excess_over_4_6x_bytes": 168552828458,
+     "excess_over_4_6x_ratio": 1.6855282845800001,
+     "excess_over_5_4x_bytes": 88552828458,
+     "excess_over_5_4x_ratio": 0.8855282845799994,
+     "headroom_to_8x_bytes": 171447171542,
+     "headroom_to_8x_ratio": 1.7144717154200002,
+     "ratio": 6.28552828458
+    },
+    "gap_pile": {
+     "bytes": 8129763363378,
+     "excess_over_4_6x_bytes": 2113377363378,
+     "excess_over_4_6x_ratio": 1.615843111053513,
+     "excess_over_5_4x_bytes": 1067049363378,
+     "excess_over_5_4x_ratio": 0.8158431110535123,
+     "headroom_to_8x_bytes": 2333516636622,
+     "headroom_to_8x_ratio": 1.7841568889464874,
+     "ratio": 6.215843111053513
+    },
+    "union_100g_bytes": 628552828458,
+    "union_100g_ratio": 6.28552828458,
+    "union_pile_bytes": 8129763363378,
+    "union_pile_ratio": 6.215843111053513,
+    "verdict_100g": "EXCEEDS 4.6-5.4x target band; still < 8x hard bound",
+    "verdict_pile": "EXCEEDS 4.6-5.4x target band; still < 8x hard bound"
+   }
+  },
+  "explicit_amendment": [
+   "W53 target 4.717x (100 GB) / 4.631x (Pile) is exceeded when the W61 corrected shared occurrence-rank store is persisted: 6.286x uniform / 5.723x mixed at 100 GB and 6.216x at Pile.",
+   "All persisted-store variants remain inside the <=8x hard bound (gap 1.72x uniform / 2.28x mixed at 100 GB; 1.78x at Pile) but exceed the 4.6-5.4x target band.",
+   "The W83 recommended target avoids persisting the full shared store: inline occurrence-stream routing to band-local postings with rank/position/successor/PLCP reconstructed from columns + bounded raw LCE gives 4.101x (100 GB) / 4.031x (Pile), below the 4.6-5.4x band (better than target).",
+   "If a persistent shared store is required, holding <=5.4x requires the store <= 129896228774 B (129.896 GB) at 100 GB and <= 1790877814670 B (1.791 TB) at Pile: a reduction of 88619743322 B (88.620 GB) vs uniform or 32363567194 B (32.364 GB) vs mixed at 100 GB, and 1067113934962 B (1.067 TB) vs Pile uniform."
+  ],
+  "w53_published": {
+   "note": "W53 target assumed a 3.755 GB per-band rank-cache window and old 218.371 GB columns.",
+   "target_union_100g_bytes": 471710920486,
+   "target_union_100g_ratio": 4.71710920486,
+   "target_union_pile_bytes": 6056638711716,
+   "target_union_pile_ratio": 4.630776362070785
+  },
+  "w59_w61_rank_store_correction": {
+   "note": "W61 field_bytes_for() selects 8 B when n/m/k >= 2^32; 100 GB n=1e11 requires 8 B fields; Pile requires 8 B for all fields. Per-band independent closure repeats the type universe (98-99% of types split across bands), so a shared store or inline stream is required.",
+   "paged_access_window": {
+    "cache_credit_bytes": 67108864,
+    "leaf_window_ram": 10485760,
+    "measured_bytes": 106496,
+    "measured_page_loads": 13,
+    "measured_window_ranks": 4096,
+    "rank_chunk_dir_100g": 194000,
+    "rank_chunk_dir_pile": 2537280
+   },
+   "per_band_closure_factor_vs_w53_window": 12.234548750598083,
+   "per_band_independent_closure_window_64_bands": 45939895783,
+   "shared_store_mixed_100g": 162259795968,
+   "shared_store_pile": 2857991749632,
+   "shared_store_uniform_100g": 218515972096
+  },
+  "what_must_change_to_reach_target_without_weakening_exactness": [
+   "Avoid materialising the full shared store: route the single sequential occurrence stream (type_id, rank, position) directly into the active-band postings ring (W59 \u00a74); compute PLCP inline with a bounded raw LCE page window (W61 64 MiB credit); derive successor/head groups from the exact frequency prefix sums and inverse/parse columns already in the compact columns.",
+   "If random-access rank persistence is required, store only irreducible deltas: ordinal/position are a permutation reconstructable from the packed inverse/parse columns (12.725 GB each at 100 GB) with one bounded pass; successor is derivable from rank group intervals (head..head+freq) and PLCP; compress PLCP (delta/varint) so the persisted store stays <= ~129.9 GB at 100 GB / <= ~1.79 TB at Pile.",
+   "Keep band-local postings (1.753 GB window) and View removal: W58 confirmed the global View is removable for key census (online vocab+typemeta census, 1.05 MB RAM) and band-local emission replaces global View RAM (53 B/row) and the 162.447 GB posting extent; W59 confirmed per-band independent closure is not viable (45.94 GB window, 23 passes at 1 GB), so postings must be fed from the shared occurrence stream, not per-band closure rebuild.",
+   "Do not replace the \u03c7 chunk merge with a random-RMW bitmap (MACHINE_LAW); keep W74 bounded fan-in <=64 and W73 bounded balanced fold."
+  ]
+ },
+ "baseline_100g": [
+  {
+   "basis": "W76 raw (W31 Pile input)",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W76 docs-map dir (seps + meta/names/titles/MANIFEST)",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W60 compact columns (XSCIDS01/XSCTYP01/XSCINV01/vocab); Pile linear projection; old-representation floor 2.861 TB",
+   "bytes_100g": 161981264102,
+   "bytes_pile": 2118569151316,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W76 PFP_VIEW_SCRATCH; Pile stocktake 1.183 TB",
+   "bytes_100g": 74363693677,
+   "bytes_pile": 1183000000000,
+   "category": "route",
+   "lifetime": "route",
+   "name": "view_scratch",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 peak posting extent; Pile stocktake 2.181 TB; W79 maps it MAP_SHARED (same extent)",
+   "bytes_100g": 162447153728,
+   "bytes_pile": 2181000000000,
+   "category": "route",
+   "lifetime": "route",
+   "name": "posting_extent",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 PFP_ROUTE_DIRECTORY file_bytes 209,059,840",
+   "bytes_100g": 209059840,
+   "bytes_pile": 2734314553,
+   "category": "route",
+   "lifetime": "route",
+   "name": "route_directory_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 PFP_ROUTE_CONSTRUCTION file_extent_bytes 379,985,920",
+   "bytes_100g": 379985920,
+   "bytes_pile": 4969873846,
+   "category": "route",
+   "lifetime": "route",
+   "name": "route_construction_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 56 B/block segment",
+   "bytes_100g": 1716209712,
+   "bytes_pile": 22446478444,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_records",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 fragment head bitstreams (final form)",
+   "bytes_100g": 21258325730,
+   "bytes_pile": 278039768055,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_heads",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 fragment length bitstreams (final form)",
+   "bytes_100g": 7882374115,
+   "bytes_pile": 103094359287,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_block_lengths",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 v3 2312 B/range",
+   "bytes_100g": 1183744,
+   "bytes_pile": 15482306,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_headers",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 W63 final 8 B/sample tails",
+   "bytes_100g": 3922699712,
+   "bytes_pile": 51305381803,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m11",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 W63 final 8 B/sample run-start rows",
+   "bytes_100g": 245168736,
+   "bytes_pile": 3206586415,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m12",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 W70 final 24 B/entry (cum,run,stride)",
+   "bytes_100g": 20709565944,
+   "bytes_pile": 270862483938,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m13",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 W70 6144 B/fragment m13 staging dir",
+   "bytes_100g": 3145728,
+   "bytes_pile": 41143291,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "fragment_m13_stage_dir",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 369,287 EF chunks; 5.038x smaller than raw chi",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 512 tail-v2 partials",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 m20 2,269,656,072 + m15 36,165,080 once (W73 fold)",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 W72 compact carry only (512 x 8,336 B); no cumulative copies",
+   "bytes_100g": 4268032,
+   "bytes_pile": 55822017,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_compact",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 local wires",
+   "bytes_100g": 299545120,
+   "bytes_pile": 3917780579,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "wires",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 per-range writer/context stderr",
+   "bytes_100g": 614052,
+   "bytes_pile": 8031248,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "full_range_logs",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 range-fragment logs (stages/fold/assemble)",
+   "bytes_100g": 600000,
+   "bytes_pile": 7847460,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "work_logs",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 journal/groups/range-plan/ranges",
+   "bytes_100g": 900463,
+   "bytes_pile": 11777246,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "work_root_files",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W76 canonical container pin 312958d1 (same members as W47)",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "checks": [
+  {
+   "detail": "parts=101008097212 total=101008097212",
+   "name": "w76_work_parts_sum",
+   "ok": true
+  },
+  {
+   "detail": "work_total=101008097212",
+   "name": "w76_work_total_matches_receipt",
+   "ok": true
+  },
+  {
+   "detail": "sum=55738673421 fragments=55738673421 versions=[3]",
+   "name": "w76_fragment_v3_sum",
+   "ok": true
+  },
+  {
+   "detail": "file=69146841904",
+   "name": "w76_container_member_sum_plus_trailing",
+   "ok": true
+  },
+  {
+   "detail": "output=69146841904",
+   "name": "w76_output_pin_matches",
+   "ok": true
+  },
+  {
+   "detail": "columns=161981264102",
+   "name": "w76_columns_compact_match",
+   "ok": true
+  },
+  {
+   "detail": "m1=29738280736 count=31381597694",
+   "name": "w76_m1_member",
+   "ok": true
+  },
+  {
+   "detail": "m5=12194502226 count=24185339204",
+   "name": "w76_m5_member",
+   "ok": true
+  },
+  {
+   "detail": "2336 + payload 29247940928 + dir 490337472",
+   "name": "w76_m1_directory_bytes",
+   "ok": true
+  },
+  {
+   "detail": "m1 fragment staging=30856909557",
+   "name": "w76_m1_fragment_staging",
+   "ok": true
+  },
+  {
+   "detail": "fragment rows sum",
+   "name": "baseline_fragment_rows_sum",
+   "ok": true
+  },
+  {
+   "detail": "work rows 101008097212 vs 101008097212",
+   "name": "baseline_work_rows_sum",
+   "ok": true
+  },
+  {
+   "detail": "baseline union=671006697214",
+   "name": "baseline_union_100g",
+   "ok": true
+  },
+  {
+   "detail": "no-store union=410103771226",
+   "name": "target_no_store_union",
+   "ok": true
+  },
+  {
+   "detail": "uniform union=628552828458",
+   "name": "target_shared_store_uniform_union",
+   "ok": true
+  },
+  {
+   "detail": "mixed union=572296652330",
+   "name": "target_shared_store_mixed_union",
+   "ok": true
+  },
+  {
+   "detail": "peak phase=route",
+   "name": "baseline_peak_is_route",
+   "ok": true
+  },
+  {
+   "detail": "peaks <= unions",
+   "name": "target_peak_le_union",
+   "ok": true
+  },
+  {
+   "detail": "reconciliation 100g=-260902925988 pile=-3771054753905 vs leftover 100g=-260902925988 pile=-3771054753905",
+   "name": "reconciliation_identity",
+   "ok": true
+  }
+ ],
+ "host": {
+  "loadavg": "6.63 7.62 23.11 3/6197 2568499",
+  "note": "W83 read-only host free-space snapshot (statvfs) taken during the W83 accounting lane; decimal bytes; /dev/nvme1n1 and /dev/nvme2n1. The W53 snapshot (nvme1 7,646,282,342,400 / nvme2 5,255,815,462,912) is preserved in pile-ledger-w53/inputs/host-free.json for comparison.",
+  "nvme1n1": {
+   "available_bytes": 6281544056832,
+   "free_bytes": 6281544056832,
+   "frsize": 4096,
+   "path": "/mnt/nvme1n1",
+   "size_bytes": 15360854417408
+  },
+  "nvme2n1": {
+   "available_bytes": 5195935186944,
+   "free_bytes": 5195935186944,
+   "frsize": 4096,
+   "path": "/mnt/nvme2n1",
+   "size_bytes": 15360854417408
+  }
+ },
+ "lifetimes": {
+  "baseline_100g": {
+   "assembly_final": 433606804049,
+   "fold": 364459962145,
+   "route": 500851758098,
+   "run_end": 362154140969
+  },
+  "baseline_pile_linear": {
+   "assembly_final": 5671186750836,
+   "fold": 4766808290889,
+   "route": 6817417475044,
+   "run_end": 4736650225146
+  },
+  "target_mixed_100g": {
+   "assembly_m5": 371023445131,
+   "band_emit": 530582269986,
+   "census": 263552455496,
+   "final": 332598706837,
+   "fold": 363082727177
+  },
+  "target_mixed_pile": {
+   "assembly_m5": 4852652634268.076,
+   "band_emit": 7584176785262,
+   "census": 3445813877208,
+   "final": 4350091746592,
+   "fold": 4748795190076
+  },
+  "target_no_store_100g": {
+   "assembly_m5": 371023445131,
+   "band_emit": 368389388882,
+   "census": 263552455496,
+   "final": 332598706837,
+   "fold": 363082727177
+  },
+  "target_no_store_pile": {
+   "assembly_m5": 4852652634268.076,
+   "band_emit": 4726249607214,
+   "census": 3445813877208,
+   "final": 4350091746592,
+   "fold": 4748795190076
+  },
+  "target_uniform_100g": {
+   "assembly_m5": 371023445131,
+   "band_emit": 586838446114,
+   "census": 263552455496,
+   "final": 332598706837,
+   "fold": 363082727177
+  },
+  "target_uniform_pile": {
+   "assembly_m5": 4852652634268.076,
+   "band_emit": 7584176785262,
+   "census": 3445813877208,
+   "final": 4350091746592,
+   "fold": 4748795190076
+  }
+ },
+ "model": {
+  "active_bands": 64,
+  "band_rows": 40000000,
+  "bands_100g": 2501,
+  "bands_pile": 32698,
+  "carry_per_band_bytes": 8336,
+  "pile_ratio_vs_100g": 13.0791,
+  "sources": {
+   "astra": "gates/receipts/.../astra-stocktake/04_pile_disk_occupancy.md",
+   "machine_law": "MACHINE_LAW.md",
+   "tape_vision": "TAPE_VISION.md",
+   "w53": "gates/receipts/.../disk/pile-ledger-w53/",
+   "w58": "gates/receipts/.../online-tape-machine/streaming-pfp-w58/",
+   "w59": "gates/receipts/.../boundary-fragment/online-tape-machine/radix-rank-w59/",
+   "w60": "gates/receipts/.../online-tape-machine/compact-parse-w60/",
+   "w61": "gates/receipts/.../boundary-fragment/online-tape-machine/streamed-rank-w61/",
+   "w70": "gates/receipts/.../boundary-fragment/direct-m1-m13-w70/",
+   "w72": "gates/receipts/.../boundary-fragment/compact-carry-default-w72/",
+   "w73": "gates/receipts/.../boundary-fragment/tail-fold-spill-w73/",
+   "w75": "gates/receipts/.../online-tape-machine/prep-root-regression-w75/",
+   "w76": "gates/receipts/.../boundary-fragment/default-combined-full100g-w76/",
+   "w77": "gates/receipts/.../architecture-b/token-index-design-w77/",
+   "w79": "gates/receipts/.../boundary-fragment/route-encode-w79/",
+   "w80": "gates/receipts/.../online-tape-machine/view-parse-census-w80/",
+   "w81": "gates/receipts/.../boundary-fragment/wires-run-overhead-w81/"
+  },
+  "w59_selection_temp_40m": 100590563,
+  "w59_selection_window": 5684348440,
+  "w61_paged_cache_credit": 67108864,
+  "w61_shared_store_mixed_100g": 162259795968,
+  "w61_shared_store_pile": 2857991749632,
+  "w61_shared_store_uniform_100g": 218515972096
+ },
+ "next_seam": {
+  "band_local_postings_view_reassessment": {
+   "verdict": "Band-local postings + View removal remain the right target direction and are already counted in the target rows; the open blocker is rank/position/successor/PLCP availability without a per-band universe rebuild or a 218.52 GB/2.858 TB persisted store. Inline occurrence-stream routing (recommended) keeps the 4.101x/4.031x target; persisting the full shared store moves the target to 6.286x/6.216x (uniform).",
+   "w58_finding": "online vocab+typemeta root census exact with 1.6 MiB anon and no View/postings; global View removable for key census; full refined posting partition (162.447 GB) not removed by census; row emission still needs positions/successor ranks.",
+   "w59_finding": "per-band independent rank closure repeats almost the whole type universe (98.30%/98.92% of types split across bands); 64-band minimal window ~45.94 GB (12.2x W53 3.755 GB) and 23 passes at 1 GB. Do not implement per-band closure without bounded sharing.",
+   "w61_finding": "shared minimal store is 218.52 GB uniform / 162.26 GB mixed at 100 GB and 2.858 TB at Pile; bounded paged access (8 pages/64 KiB credit, 13 page loads/106,496 B for a 4,096-rank window) and rank-chunk/64-bit addressing (194,000 B dir 100 GB / 2.537 MB Pile) replace dense m*4.",
+   "w77_w77c_finding": "Architecture B token-space index is a separate optional derived XSTK1 container built by an authorized same-machine local pipeline; modes (a)/(b) validated against accepted Tier1; it is not a substitute for the file-index disk target and no 100 GB/Pile build is authorized.",
+   "w79_finding": "Route root/refine encode uses mapped payload writes (MAP_SHARED) and adaptive rung: same 162.447 GB posting extent, syscalls 3.45M -> 120 at 10 GB, projected +110-120 GB mapped RSS at 100 GB. Disk unchanged; concurrency/placement must budget the mapped pages.",
+   "w80_w81_finding": "View compact-typemeta census parallelized (10 GB 5.14 -> 0.68 s) and parse root scatter capped at 8 lanes; W81 Wires+Run overhead reduced (tiles -81%, projected Wires+Run 3.4-4.6 ks at 100 GB). Neither changes disk component sizes; W81 does not remove the m1 staging or the rank store."
+  },
+  "implementation_order": [
+   "1. Ordered m1 emitter seam (W83 next): bounded reorder window + seam-block buffer + direct m1 payload append into the v7 container extent (first member at offset 64) with bounded m1 directory staging; exact 100 MB/1 GB pins and member byte identity; removes 30.857 GB at 100 GB / 403.6 GB at Pile and ~300 s of assembly read/copy.",
+   "2. Inline shared occurrence-stream routing into band-local postings (W59/W61 fold): emit (type_id, rank, position) events from the PFP rank/lift stage once, compute PLCP through a bounded raw LCE window, route to active-band postings; delete per-band scratch after emit; no persisted 218.52 GB/2.858 TB store; removes the global posting extent and global View.",
+   "3. Band-local View/Route/Emit with one compact carry chain (W53 S2 with W72/W73 defaults): per-active-band View RAM (53 B/row), local postings window, per-band Wires, W59 online census/selection into the band ring, compact carry per band; bound C=64/R_band=40M rows and refuse over metadata/credit budgets by number.",
+   "4. Bounded chi fan-in merge (W74 already default <=64) and bounded tail-v2 fold (W73 already default <=16 workers, list transport, spill credit); keep exact.",
+   "5. Placement/admission governor for Pile: inputs on nvme2 (raw+map+columns), all working/output on nvme1; count unlinked extents and the >=15% reserve before launch; validate 100 MB/1 GB/10 GB pins before any 100 GB/Pile launch."
+  ],
+  "ordered_emitter_design": {
+   "architecture_blockers": [
+    "Emission is cost-ordered and parallel (W62 job pipeline); direct canonical m1 append needs an ordered commit/reorder window rather than the current arbitrary range completion order.",
+    "The output container path is chosen only at assembly today; direct m1 streaming requires the container extent (or a growable m1 region + final redirect) to be open during emit.",
+    "The m1 directory (16 B/block, 490.3 MB at 100 GB) sits after the payload in the m1 member; its final offset depends on the final payload size, which is unknown until every seam block is complete. Resolve with bounded directory staging (490 MB) or an upper-bound payload preallocation + copy-down.",
+    "m5, m11/m12/m13 and the m20/m15 trailer append after m1 and depend on global distinct-\u03c7/counts produced after Run/fold; m1 streaming must not block their staging (m11/m12/m13 final-format staging remains 24.881/24.908 GB).",
+    "W79 maps the Route posting payload MAP_SHARED (same 162.447 GB extent, ~+110-120 GB projected mapped RSS at 100 GB): this is an RSS/placement concern, not extra disk bytes, but it must be in the concurrency budget when band-local Route replaces the global extent."
+   ],
+   "canonical_m1_first_in_v7": true,
+   "m1_member_layout": "64 B v7 reserve | 2336 B m1 member header | m1 payload | m1 directory (16 B/block) | m5 ...",
+   "m1_offset": 64,
+   "no_temp_row_spool": "m1 payload writes directly into the container extent; only bounded seam buffer (<= 1 block, <= ~3.1 KB) and bounded m1 directory staging (or in-place with upper-bound gap + copy-down) are transient; no row spool",
+   "ordered_commit": "emit bands in canonical lexical/run order; hold completed ahead-of-prefix band m1 pieces in a bounded reorder window (<= active_range_cap/lookahead); append contiguous prefix; at most one trailing seam block pending at the prefix boundary",
+   "output_extent": "open output once; write 64 B v7 header; append m1 member header (patched with final count/bytes/crc at end); append complete canonical blocks in run order with fallocate/fstat growth; append m1 directory after payload; then m5/m7/m11/m12/m13/m20/m15 and trailing directory; ftruncate to exact size; fsync",
+   "seam_block_avg_bytes": 950.862,
+   "seam_block_max_bytes_measured": 3117,
+   "seam_blocks_bound_100g": 2501,
+   "seam_blocks_bound_pile": 32698,
+   "seam_buffer_bound_100g": 7795617,
+   "seam_buffer_bound_pile": 101919666
+  },
+  "projected_bytes": {
+   "m1_removed_upper_bound_100g": 30856909557,
+   "m1_removed_upper_bound_pile": 403580605787,
+   "net_m1_removed_dir_staged_100g": 30366568968,
+   "net_m1_removed_dir_staged_pile": 397167392189,
+   "post_m1_and_band_local_windows_100g": 405656824719,
+   "post_m1_and_band_local_windows_100g_ratio": 4.05656824719,
+   "post_m1_and_band_local_windows_pile": 5283551090924,
+   "post_m1_and_band_local_windows_pile_ratio": 4.039690109352808,
+   "post_m1_union_100g": 640640128246,
+   "post_m1_union_100g_ratio": 6.40640128246,
+   "post_m1_union_pile_floor": 9388154395729,
+   "post_m1_union_pile_floor_ratio": 7.177981967971162,
+   "post_m1_union_pile_linear": 8645723547046,
+   "post_m1_union_pile_linear_ratio": 6.61033522722942
+  },
+  "projected_time": {
+   "direct_m1_absorbed_read_s": 298.66,
+   "note": "W70 removed bit-concatenation/re-encode for 30,645,581/30,646,092 blocks; the remaining staged m1 read/copy at assembly is ingest_block_s 298.379 s + m1_dir_s 0.281 s, plus the 30.857 GB fragment write + read round-trip. Moving m1 append to emit removes the assembly read and one staging write, projecting assembly ~300-420 s lower (assembly 811.6 s -> ~400-510 s); emission still writes ~29.7 GB to the container once. Shared-host W76 timings are directional.",
+   "w76_assembly_total_s": 811.643,
+   "w76_chi_count_s": 60.63,
+   "w76_chi_encode_s": 115.323,
+   "w76_encode_sum_s": 417.872,
+   "w76_ingest_block_s": 298.379,
+   "w76_m11_s": 7.565,
+   "w76_m12_s": 0.556,
+   "w76_m13_entries_s": 5.473,
+   "w76_m1_dir_s": 0.281
+  },
+  "small_prototype_test_plan": [
+   "scripts/m1_stream_prototype.py models the band/run/block geometry and verifies: canonical concatenation of direct + seam blocks equals the run-order block stream; seam block count <= bands; bounded reorder window and seam buffer; m1 directory placement after payload. Run on synthetic band geometries (512 ranges 100 GB-like counts and 2,501/32,698 band geometry) and assert.",
+   "C++ unit/integration (future authorized lane): synthetic 2-4 band fixture with a block straddling a boundary, ordered reorder window, and a growable container extent; assert byte-identical m1 member hash/directory vs the current assembly; assert no temp/row spool; exact 100 MB/128-band and 1 GB pins ee8d83b1/5aa10bac with cmp_rc=0.",
+   "No new product flag, compile gate or alternate builder; the seam is folded into the single default build."
+  ],
+  "w53_s3_remaining": {
+   "m1_block_heads": 21258325730,
+   "m1_block_lengths": 7882374115,
+   "m1_block_records": 1716209712,
+   "m1_blocks": 30646602,
+   "m1_directory_bytes": 490337472,
+   "m1_directory_pile": 6413172830,
+   "m1_fragment_staging_100g": 30856909557,
+   "m1_fragment_staging_pile": 403580605787,
+   "m1_member_header_bytes": 2336,
+   "m1_output_member_100g": 29738280736,
+   "m1_output_member_pile": 388949947574,
+   "m1_payload_bytes": 29247940928,
+   "m1_runs": 31381597694,
+   "remaining_fragments_after_m1_100g": 24881763864,
+   "w70_direct_blocks_measured": 30645581,
+   "w70_seam_blocks_measured": 511
+  }
+ },
+ "placement": [
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "W76 as run: columns generated in scratch on nvme1 (-T); raw+map on nvme2",
+   "nvme1_end_bytes": 332136203218,
+   "nvme1_free_after_bytes": 5882162899565,
+   "nvme1_peak_bytes": 399381157267,
+   "nvme1_peak_ratio": 0.06358009331043707,
+   "nvme1_reserve_ratio": 0.9364199066895629,
+   "nvme1_route_bytes": 399381157267,
+   "nvme2_free_after_bytes": 5094464586113,
+   "nvme2_peak_bytes": 101470600831,
+   "nvme2_peak_ratio": 0.01952884267801657,
+   "nvme2_reserve_ratio": 0.9804711573219834,
+   "scale": "100g",
+   "scenario": "w76_as_run_columns_nvme1",
+   "total_peak_bytes": 500851758098
+  },
+  {
+   "fits_with_15pct_reserve": false,
+   "note": "W76 as run extrapolated: columns+View+posting+route meta+work+output on nvme1 (linear W60 columns)",
+   "nvme1_end_bytes": 4344042615509,
+   "nvme1_free_after_bytes": 791270717116,
+   "nvme1_peak_bytes": 5490273339716,
+   "nvme1_peak_ratio": 0.8740324496720986,
+   "nvme1_reserve_ratio": 0.1259675503279014,
+   "nvme1_route_bytes": 5490273339716,
+   "nvme2_free_after_bytes": 3868791051615,
+   "nvme2_peak_bytes": 1327144135329,
+   "nvme2_peak_ratio": 0.2554196862700466,
+   "nvme2_reserve_ratio": 0.7445803137299534,
+   "scale": "pile_linear_columns",
+   "scenario": "w76_as_run_columns_nvme1",
+   "total_peak_bytes": 6817417475045
+  },
+  {
+   "fits_with_15pct_reserve": false,
+   "note": "W76 as run extrapolated: columns+View+posting+route meta+work+output on nvme1 (old 2.861 TB floor)",
+   "nvme1_end_bytes": 5086473464192,
+   "nvme1_free_after_bytes": 48839868432,
+   "nvme1_peak_bytes": 6232704188400,
+   "nvme1_peak_ratio": 0.9922248625512283,
+   "nvme1_reserve_ratio": 0.0077751374487717,
+   "nvme1_route_bytes": 6232704188400,
+   "nvme2_free_after_bytes": 3868791051615,
+   "nvme2_peak_bytes": 1327144135329,
+   "nvme2_peak_ratio": 0.2554196862700466,
+   "nvme2_reserve_ratio": 0.7445803137299534,
+   "scale": "pile_old_floor_columns",
+   "scenario": "w76_as_run_columns_nvme1",
+   "total_peak_bytes": 7559848323728
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "W53 placement rule: inputs (raw+map+columns) on nvme2; View+posting+route meta and work/output on nvme1",
+   "nvme1_end_bytes": 170154939116,
+   "nvme1_free_after_bytes": 6044144163667,
+   "nvme1_peak_bytes": 237399893165,
+   "nvme1_peak_ratio": 0.03779323857591934,
+   "nvme1_reserve_ratio": 0.9622067614240807,
+   "nvme1_route_bytes": 237399893165,
+   "nvme2_free_after_bytes": 4932483322011,
+   "nvme2_peak_bytes": 263451864933,
+   "nvme2_peak_ratio": 0.050703454807324064,
+   "nvme2_reserve_ratio": 0.9492965451926759,
+   "scale": "100g",
+   "scenario": "w76_basis_inputs_nvme2",
+   "total_peak_bytes": 500851758098
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "W53 placement rule extrapolated to Pile (linear W60 columns)",
+   "nvme1_end_bytes": 2225473464192,
+   "nvme1_free_after_bytes": 2909839868432,
+   "nvme1_peak_bytes": 3371704188400,
+   "nvme1_peak_ratio": 0.5367635979138676,
+   "nvme1_reserve_ratio": 0.4632364020861324,
+   "nvme1_route_bytes": 3371704188400,
+   "nvme2_free_after_bytes": 1750221900299,
+   "nvme2_peak_bytes": 3445713286645,
+   "nvme2_peak_ratio": 0.6631555557704721,
+   "nvme2_reserve_ratio": 0.3368444442295279,
+   "scale": "pile_linear_columns",
+   "scenario": "w76_basis_inputs_nvme2",
+   "total_peak_bytes": 6817417475045
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "W53 placement rule extrapolated to Pile (old 2.861 TB columns floor)",
+   "nvme1_end_bytes": 2225473464192,
+   "nvme1_free_after_bytes": 2909839868432,
+   "nvme1_peak_bytes": 3371704188400,
+   "nvme1_peak_ratio": 0.5367635979138676,
+   "nvme1_reserve_ratio": 0.4632364020861324,
+   "nvme1_route_bytes": 3371704188400,
+   "nvme2_free_after_bytes": 1007791051615,
+   "nvme2_peak_bytes": 4188144135329,
+   "nvme2_peak_ratio": 0.8060424128946839,
+   "nvme2_reserve_ratio": 0.19395758710531608,
+   "scale": "pile_old_floor_columns",
+   "scenario": "w76_basis_inputs_nvme2",
+   "total_peak_bytes": 7559848323728
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "no global View/posting; band windows + staging + output on nvme1 (lifetime phases minus inputs)",
+   "nvme1_end_bytes": 107571580198,
+   "nvme1_free_after_bytes": 6173972476634,
+   "nvme1_peak_bytes": 107571580198,
+   "nvme1_peak_ratio": 0.017125022004900507,
+   "nvme1_reserve_ratio": 0.9828749779950995,
+   "nvme1_route_bytes": 104937523949,
+   "nvme2_free_after_bytes": 4932483322011,
+   "nvme2_peak_bytes": 263451864933,
+   "nvme2_peak_ratio": 0.050703454807324064,
+   "nvme2_reserve_ratio": 0.9492965451926759,
+   "scale": "100g",
+   "scenario": "target_no_store",
+   "total_peak_bytes": 371023445131
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "no global View/posting; bounded band windows/staging/output on nvme1 (lifetime phases minus inputs)",
+   "nvme1_end_bytes": 1406939347623,
+   "nvme1_free_after_bytes": 4874604709209,
+   "nvme1_peak_bytes": 1406939347623,
+   "nvme1_peak_ratio": 0.2239798582790557,
+   "nvme1_reserve_ratio": 0.7760201417209442,
+   "nvme1_route_bytes": 1280536320569,
+   "nvme2_free_after_bytes": 1750221900299,
+   "nvme2_peak_bytes": 3445713286645,
+   "nvme2_peak_ratio": 0.6631555557704721,
+   "nvme2_reserve_ratio": 0.3368444442295279,
+   "scale": "pile",
+   "scenario": "target_no_store",
+   "total_peak_bytes": 4852652634268
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "shared rank store persisted on nvme1 (uniform 8 B); band_emit peak",
+   "nvme1_end_bytes": 107571580198,
+   "nvme1_free_after_bytes": 5958157475651,
+   "nvme1_peak_bytes": 323386581181,
+   "nvme1_peak_ratio": 0.05148202070305864,
+   "nvme1_reserve_ratio": 0.9485179792969414,
+   "nvme1_route_bytes": 323386581181,
+   "nvme2_free_after_bytes": 4932483322011,
+   "nvme2_peak_bytes": 263451864933,
+   "nvme2_peak_ratio": 0.050703454807324064,
+   "nvme2_reserve_ratio": 0.9492965451926759,
+   "scale": "100g",
+   "scenario": "target_shared_uniform",
+   "total_peak_bytes": 586838446114
+  },
+  {
+   "fits_with_15pct_reserve": true,
+   "note": "shared rank store persisted on nvme1 (Pile 2.858 TB); band_emit peak",
+   "nvme1_end_bytes": 1406939347623,
+   "nvme1_free_after_bytes": 2143080558215,
+   "nvme1_peak_bytes": 4138463498617,
+   "nvme1_peak_ratio": 0.658829017383979,
+   "nvme1_reserve_ratio": 0.34117098261602097,
+   "nvme1_route_bytes": 4138463498617,
+   "nvme2_free_after_bytes": 1750221900299,
+   "nvme2_peak_bytes": 3445713286645,
+   "nvme2_peak_ratio": 0.6631555557704721,
+   "nvme2_reserve_ratio": 0.3368444442295279,
+   "scale": "pile",
+   "scenario": "target_shared_uniform",
+   "total_peak_bytes": 7584176785262
+  }
+ ],
+ "reconciliation": [
+  {
+   "basis": "unchanged read-only inputs",
+   "bytes_100g_delta": 0,
+   "bytes_pile_delta": 0,
+   "name": "inputs"
+  },
+  {
+   "basis": "global View scratch removed; band View is RAM",
+   "bytes_100g_delta": -74363693677,
+   "bytes_pile_delta": -1183000000000,
+   "name": "view_scratch_to_band_ram"
+  },
+  {
+   "basis": "global posting extent -> 64-band local postings + bounded page window",
+   "bytes_100g_delta": -160627278205,
+   "bytes_pile_delta": -2179180124477,
+   "name": "posting_extent_to_local_postings"
+  },
+  {
+   "basis": "paged route directory + construction extent -> W59 online census (RAM bucket)",
+   "bytes_100g_delta": -589045760,
+   "bytes_pile_delta": -7704188399,
+   "name": "route_metadata_to_online_census"
+  },
+  {
+   "basis": "m1 streams directly; W76 already final-format m11/m12/m13",
+   "bytes_100g_delta": -30830436373,
+   "bytes_pile_delta": -403234360365,
+   "name": "fragments_to_final_format_staging"
+  },
+  {
+   "basis": "one compact carry per band at target band count",
+   "bytes_100g_delta": 16580304,
+   "bytes_pile_delta": 216748511,
+   "name": "carry_band_state"
+  },
+  {
+   "basis": "per-band ephemeral wires; global range logs/root files removed/absorbed",
+   "bytes_100g_delta": -293991280,
+   "bytes_pile_delta": -3937768178,
+   "name": "wires_logs_root_to_band_local"
+  },
+  {
+   "basis": "W59 corrected selection window + per-band selection temp",
+   "bytes_100g_delta": 5784939003,
+   "bytes_pile_delta": 5784939003,
+   "name": "new_band_windows"
+  },
+  {
+   "basis": "chi chunks, tail partials, trailer and canonical output unchanged",
+   "bytes_100g_delta": 0,
+   "bytes_pile_delta": 0,
+   "name": "unchanged_chi_tail_trailer_output"
+  }
+ ],
+ "savings": [
+  {
+   "basis": "W47 32 B m13 / 16 B m12 -> W76 24 B m13 + 6144 B/fragment dir / 8 B m12",
+   "bytes_100g_saved": 7145211656,
+   "bytes_pile_saved": 93452937770,
+   "name": "w70_m13_24B_plus_m12_final"
+  },
+  {
+   "basis": "W47 full.g/chi-carry/writer-carry cumulative copies removed (compact 8,336 B/band only)",
+   "bytes_100g_saved": 2236629952,
+   "bytes_pile_saved": 29253106805,
+   "name": "w72_carry_dedup"
+  },
+  {
+   "basis": "W60 compact columns vs W47 columns (already in the W76 baseline)",
+   "bytes_100g_saved": 56389284587,
+   "bytes_pile_saved": 737521092042,
+   "name": "w59_w60_columns_vs_w47"
+  },
+  {
+   "basis": "global View scratch removed; band View is RAM (W58/W59)",
+   "bytes_100g_saved": 74363693677,
+   "bytes_pile_saved": 1183000000000,
+   "name": "target_remove_global_view"
+  },
+  {
+   "basis": "global posting extent removed; 64-band local postings + wires + bounded page window",
+   "bytes_100g_saved": 160619609850,
+   "bytes_pile_saved": 2179172456122,
+   "name": "target_remove_global_posting_extent"
+  },
+  {
+   "basis": "m1 complete-block staging (30.857 GB) streamed directly to container; directory/seam bounded",
+   "bytes_100g_saved": 30856909557,
+   "bytes_pile_saved": 403580605787,
+   "name": "target_direct_final_m1_streaming"
+  },
+  {
+   "basis": "paged Route directory + construction extent replaced by online census (RAM bucket)",
+   "bytes_100g_saved": 589045760,
+   "bytes_pile_saved": 7704188400,
+   "name": "target_remove_route_metadata"
+  },
+  {
+   "basis": "one compact carry per band (2,501/32,698 bands)",
+   "bytes_100g_saved": -16580304,
+   "bytes_pile_saved": -216748511,
+   "name": "target_carry_band_state"
+  },
+  {
+   "basis": "W59 corrected selection window 5.684 GB + per-band selection temp (100.6 MB); local postings/wires counted net above",
+   "bytes_100g_saved": -5784939003,
+   "bytes_pile_saved": -5784939003,
+   "name": "target_band_windows_added_cost"
+  },
+  {
+   "basis": "W59 online census removes the W53 census-only plan directory (2.932 GB / 38.409 GB)",
+   "bytes_100g_saved": 2931647136,
+   "bytes_pile_saved": 38409220050,
+   "name": "w53_target_census_dir_removed"
+  },
+  {
+   "basis": "W53 per-band rank-cache window removed; replaced per variant (no-store inline vs shared store)",
+   "bytes_100g_saved": 3754931769,
+   "bytes_pile_saved": 3754931769,
+   "name": "w53_target_rank_cache_window_replaced"
+  }
+ ],
+ "target_mixed_100g": [
+  {
+   "basis": "unchanged",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "unchanged",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W60 compact columns; Pile linear projection",
+   "bytes_100g": 161981264102,
+   "bytes_pile": 2118569151316,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)",
+   "bytes_100g": 5684348440,
+   "bytes_pile": 5684348440,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound",
+   "bytes_100g": 100590563,
+   "bytes_pile": 100590563,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_temp",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x local postings (W53/W39 window)",
+   "bytes_100g": 1752766659,
+   "bytes_pile": 1752766659,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_postings_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W61 minimal shared occurrence-rank store (4 fields; field_bytes_for selects 8 B); bounded paged access",
+   "bytes_100g": 162259795968,
+   "bytes_pile": 2857991749632,
+   "category": "band_window",
+   "lifetime": "emit_to_assembly",
+   "name": "shared_rank_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W61 rank-chunk directory (262,144 ranks/chunk); replaces dense m*4 slot array",
+   "bytes_100g": 194000,
+   "bytes_pile": 2537280,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "rank_chunk_directory",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x W47 wires ratio",
+   "bytes_100g": 7668355,
+   "bytes_pile": 7668355,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_wires_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "counted inside output; direct canonical m1 payload+directory into container (not added to union)",
+   "bytes_100g": 29738280736,
+   "bytes_pile": 388949947574,
+   "category": "output_memo",
+   "lifetime": "emit_to_final",
+   "name": "m1_direct_stream",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 8 B/sample staging; W76 fragment m11 3,922,699,712",
+   "bytes_100g": 3922699728,
+   "bytes_pile": 51305382012,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m11_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final m12 rows staging; W76 fragment m12 245,168,736",
+   "bytes_100g": 248999568,
+   "bytes_pile": 3256690250,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m12_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir",
+   "bytes_100g": 20736537752,
+   "bytes_pile": 271215250912,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m13_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "unchanged EF chunks; bounded fan-in merge (W74)",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "tail-v2 partials; bounded balanced fold (W73)",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "m20+m15 once",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies",
+   "bytes_100g": 20848336,
+   "bytes_pile": 272570528,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_ledger",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "canonical output pin 312958d1 (m1 direct inside)",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "target_no_store_100g": [
+  {
+   "basis": "unchanged",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "unchanged",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W60 compact columns; Pile linear projection",
+   "bytes_100g": 161981264102,
+   "bytes_pile": 2118569151316,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)",
+   "bytes_100g": 5684348440,
+   "bytes_pile": 5684348440,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound",
+   "bytes_100g": 100590563,
+   "bytes_pile": 100590563,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_temp",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x local postings (W53/W39 window)",
+   "bytes_100g": 1752766659,
+   "bytes_pile": 1752766659,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_postings_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "no persisted shared store: inline occurrence-stream routing + bounded 64 MiB raw LCE page cache (W61)",
+   "bytes_100g": 67108864,
+   "bytes_pile": 67108864,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "rank_inline_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x W47 wires ratio",
+   "bytes_100g": 7668355,
+   "bytes_pile": 7668355,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_wires_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "counted inside output; direct canonical m1 payload+directory into container (not added to union)",
+   "bytes_100g": 29738280736,
+   "bytes_pile": 388949947574,
+   "category": "output_memo",
+   "lifetime": "emit_to_final",
+   "name": "m1_direct_stream",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 8 B/sample staging; W76 fragment m11 3,922,699,712",
+   "bytes_100g": 3922699728,
+   "bytes_pile": 51305382012,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m11_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final m12 rows staging; W76 fragment m12 245,168,736",
+   "bytes_100g": 248999568,
+   "bytes_pile": 3256690250,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m12_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir",
+   "bytes_100g": 20736537752,
+   "bytes_pile": 271215250912,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m13_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "unchanged EF chunks; bounded fan-in merge (W74)",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "tail-v2 partials; bounded balanced fold (W73)",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "m20+m15 once",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies",
+   "bytes_100g": 20848336,
+   "bytes_pile": 272570528,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_ledger",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "canonical output pin 312958d1 (m1 direct inside)",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "target_uniform_100g": [
+  {
+   "basis": "unchanged",
+   "bytes_100g": 100000000000,
+   "bytes_pile": 1307910000000,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "raw",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "unchanged",
+   "bytes_100g": 1470600831,
+   "bytes_pile": 19234135329,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "map_dir",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W60 compact columns; Pile linear projection",
+   "bytes_100g": 161981264102,
+   "bytes_pile": 2118569151316,
+   "category": "input",
+   "lifetime": "persistent",
+   "name": "columns",
+   "volume": "nvme2"
+  },
+  {
+   "basis": "W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)",
+   "bytes_100g": 5684348440,
+   "bytes_pile": 5684348440,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound",
+   "bytes_100g": 100590563,
+   "bytes_pile": 100590563,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "selection_temp",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x local postings (W53/W39 window)",
+   "bytes_100g": 1752766659,
+   "bytes_pile": 1752766659,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_postings_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W61 minimal shared occurrence-rank store (4 fields; field_bytes_for selects 8 B); bounded paged access",
+   "bytes_100g": 218515972096,
+   "bytes_pile": 2857991749632,
+   "category": "band_window",
+   "lifetime": "emit_to_assembly",
+   "name": "shared_rank_store",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W61 rank-chunk directory (262,144 ranks/chunk); replaces dense m*4 slot array",
+   "bytes_100g": 194000,
+   "bytes_pile": 2537280,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "rank_chunk_directory",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "64 active bands x W47 wires ratio",
+   "bytes_100g": 7668355,
+   "bytes_pile": 7668355,
+   "category": "band_window",
+   "lifetime": "band_window",
+   "name": "local_wires_window",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "counted inside output; direct canonical m1 payload+directory into container (not added to union)",
+   "bytes_100g": 29738280736,
+   "bytes_pile": 388949947574,
+   "category": "output_memo",
+   "lifetime": "emit_to_final",
+   "name": "m1_direct_stream",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 8 B/sample staging; W76 fragment m11 3,922,699,712",
+   "bytes_100g": 3922699728,
+   "bytes_pile": 51305382012,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m11_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final m12 rows staging; W76 fragment m12 245,168,736",
+   "bytes_100g": 248999568,
+   "bytes_pile": 3256690250,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m12_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir",
+   "bytes_100g": 20736537752,
+   "bytes_pile": 271215250912,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "m13_staging",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "unchanged EF chunks; bounded fan-in merge (W74)",
+   "bytes_100g": 38403890676,
+   "bytes_pile": 502288326540,
+   "category": "emit",
+   "lifetime": "emit_to_assembly",
+   "name": "chi_chunks",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "tail-v2 partials; bounded balanced fold (W73)",
+   "bytes_100g": 4253784272,
+   "bytes_pile": 55635669872,
+   "category": "emit",
+   "lifetime": "emit_to_fold",
+   "name": "tail_partials",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "m20+m15 once",
+   "bytes_100g": 2305821176,
+   "bytes_pile": 30158065743,
+   "category": "fold",
+   "lifetime": "fold_to_assembly",
+   "name": "trailer",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies",
+   "bytes_100g": 20848336,
+   "bytes_pile": 272570528,
+   "category": "emit",
+   "lifetime": "emit",
+   "name": "carry_ledger",
+   "volume": "nvme1"
+  },
+  {
+   "basis": "canonical output pin 312958d1 (m1 direct inside)",
+   "bytes_100g": 69146841904,
+   "bytes_pile": 904378459947,
+   "category": "output",
+   "lifetime": "assembly_to_final",
+   "name": "output",
+   "volume": "nvme1"
+  }
+ ],
+ "totals": {
+  "baseline_100g_full_union": 671006697214,
+  "baseline_100g_full_union_ratio": 6.71006697214,
+  "baseline_100g_gap": {
+   "bytes": 671006697214,
+   "excess_over_4_6x_bytes": 211006697214,
+   "excess_over_4_6x_ratio": 2.1100669721400003,
+   "excess_over_5_4x_bytes": 131006697214,
+   "excess_over_5_4x_ratio": 1.3100669721399996,
+   "headroom_to_8x_bytes": 128993302786,
+   "headroom_to_8x_ratio": 1.28993302786,
+   "ratio": 6.71006697214
+  },
+  "baseline_100g_lifetime_peak": 500851758098,
+  "baseline_100g_lifetime_peak_ratio": 5.00851758098,
+  "baseline_100g_m5_definition": 568947050623,
+  "baseline_100g_m5_definition_ratio": 5.68947050623,
+  "baseline_100g_work_plus_output": 170154939116,
+  "baseline_pile_floor_gap": {
+   "bytes": 9785321787919,
+   "excess_over_4_6x_bytes": 3768935787919,
+   "excess_over_4_6x_ratio": 2.881647657651162,
+   "excess_over_5_4x_bytes": 2722607787919,
+   "excess_over_5_4x_ratio": 2.0816476576511613,
+   "headroom_to_8x_bytes": 677958212081,
+   "headroom_to_8x_ratio": 0.5183523423488383,
+   "ratio": 7.481647657651162
+  },
+  "baseline_pile_full_union_linear_columns": 9042890939235,
+  "baseline_pile_full_union_linear_columns_ratio": 6.91400091690942,
+  "baseline_pile_full_union_old_floor_columns": 9785321787919,
+  "baseline_pile_full_union_old_floor_columns_ratio": 7.481647657651162,
+  "baseline_pile_lifetime_peak_linear": 6817417475044,
+  "baseline_pile_lifetime_peak_linear_ratio": 5.212451525750243,
+  "baseline_pile_lifetime_peak_old_floor": 7559848323728,
+  "baseline_pile_lifetime_peak_old_floor_ratio": 5.780098266491985,
+  "baseline_pile_linear_gap": {
+   "bytes": 9042890939235,
+   "excess_over_4_6x_bytes": 3026504939235,
+   "excess_over_4_6x_ratio": 2.3140009169094204,
+   "excess_over_5_4x_bytes": 1980176939235,
+   "excess_over_5_4x_ratio": 1.5140009169094197,
+   "headroom_to_8x_bytes": 1420389060765,
+   "headroom_to_8x_ratio": 1.08599908309058,
+   "ratio": 6.91400091690942
+  },
+  "baseline_pile_m5_definition": 7708042615508.075,
+  "baseline_pile_m5_definition_ratio": 5.893404451000508,
+  "delta_pile_baseline_floor_vs_w53": -174014020474,
+  "delta_pile_baseline_linear_vs_w53": -916444869158,
+  "target_mixed_100g_lifetime_peak": 530582269986,
+  "target_mixed_100g_lifetime_peak_ratio": 5.30582269986,
+  "target_mixed_100g_union": 572296652330,
+  "target_mixed_100g_union_ratio": 5.7229665233,
+  "target_mixed_pile_lifetime_peak": 7584176785262,
+  "target_mixed_pile_lifetime_peak_ratio": 5.798699287613062,
+  "target_mixed_pile_union": 8129763363378,
+  "target_mixed_pile_union_ratio": 6.215843111053513,
+  "target_no_store_100g_lifetime_peak": 371023445131,
+  "target_no_store_100g_lifetime_peak_ratio": 3.71023445131,
+  "target_no_store_100g_union": 410103771226,
+  "target_no_store_100g_union_ratio": 4.10103771226,
+  "target_no_store_net_saved_vs_baseline_100g": 260902925988,
+  "target_no_store_net_saved_vs_baseline_pile_linear": 3771054753905,
+  "target_no_store_pile_lifetime_peak": 4852652634268,
+  "target_no_store_pile_lifetime_peak_ratio": 3.710234369542305,
+  "target_no_store_pile_union": 5271836185330,
+  "target_no_store_pile_union_ratio": 4.030733143205572,
+  "target_uniform_100g_lifetime_peak": 586838446114,
+  "target_uniform_100g_lifetime_peak_ratio": 5.86838446114,
+  "target_uniform_100g_union": 628552828458,
+  "target_uniform_100g_union_ratio": 6.28552828458,
+  "target_uniform_pile_lifetime_peak": 7584176785262,
+  "target_uniform_pile_lifetime_peak_ratio": 5.798699287613062,
+  "target_uniform_pile_union": 8129763363378,
+  "target_uniform_pile_union_ratio": 6.215843111053513,
+  "w53_baseline_100g_union": 740700721460,
+  "w53_baseline_pile_ratio": 7.6146950542414995,
+  "w53_baseline_pile_union": 9959335808393,
+  "w53_target_100g_union": 471710920486,
+  "w53_target_pile_ratio": 4.630776362070785,
+  "w53_target_pile_union": 6056638711716
+ },
+ "units": "decimal bytes; GB=1e9; TB=1e12"
+}

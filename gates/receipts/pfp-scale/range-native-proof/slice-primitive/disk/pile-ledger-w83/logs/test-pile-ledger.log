@@ -1,0 +1,16 @@
+test_baseline_lifetime_peak (__main__.PileLedgerW83Test.test_baseline_lifetime_peak) ... ok
+test_baseline_reconciliation (__main__.PileLedgerW83Test.test_baseline_reconciliation) ... ok
+test_corrected_target_and_amendment (__main__.PileLedgerW83Test.test_corrected_target_and_amendment) ... ok
+test_next_seam_bytes (__main__.PileLedgerW83Test.test_next_seam_bytes) ... ok
+test_placement (__main__.PileLedgerW83Test.test_placement) ... ok
+test_prototype_matches_w76_assembly (__main__.PileLedgerW83Test.test_prototype_matches_w76_assembly) ... ok
+test_reconciliation_identity (__main__.PileLedgerW83Test.test_reconciliation_identity) ... ok
+test_target_peak_le_union (__main__.PileLedgerW83Test.test_target_peak_le_union) ... ok
+test_w53_comparison_and_gaps (__main__.PileLedgerW83Test.test_w53_comparison_and_gaps) ... ok
+test_w76_container_members (__main__.PileLedgerW83Test.test_w76_container_members) ... ok
+test_w76_measurement_reconciles (__main__.PileLedgerW83Test.test_w76_measurement_reconciles) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 43.340s
+
+OK

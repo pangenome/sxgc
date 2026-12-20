@@ -1,0 +1,78 @@
+scenario	name	category	lifetime	volume	bytes	GB	input_ratio	basis
+baseline_w76	raw	input	persistent	nvme2	1307910000000	1307.910000	1.000000	W76 raw (W31 Pile input)
+baseline_w76	map_dir	input	persistent	nvme2	19234135329	19.234135	0.014706	W76 docs-map dir (seps + meta/names/titles/MANIFEST)
+baseline_w76	columns	input	persistent	nvme2	2118569151316	2118.569151	1.619813	W60 compact columns (XSCIDS01/XSCTYP01/XSCINV01/vocab); Pile linear projection; old-representation floor 2.861 TB
+baseline_w76	view_scratch	route	route	nvme1	1183000000000	1183.000000	0.904496	W76 PFP_VIEW_SCRATCH; Pile stocktake 1.183 TB
+baseline_w76	posting_extent	route	route	nvme1	2181000000000	2181.000000	1.667546	W76 peak posting extent; Pile stocktake 2.181 TB; W79 maps it MAP_SHARED (same extent)
+baseline_w76	route_directory_store	route	route	nvme1	2734314553	2.734315	0.002091	W76 PFP_ROUTE_DIRECTORY file_bytes 209,059,840
+baseline_w76	route_construction_store	route	route	nvme1	4969873846	4.969874	0.003800	W76 PFP_ROUTE_CONSTRUCTION file_extent_bytes 379,985,920
+baseline_w76	fragment_block_records	emit	emit_to_assembly	nvme1	22446478444	22.446478	0.017162	W76 56 B/block segment
+baseline_w76	fragment_block_heads	emit	emit_to_assembly	nvme1	278039768055	278.039768	0.212583	W76 fragment head bitstreams (final form)
+baseline_w76	fragment_block_lengths	emit	emit_to_assembly	nvme1	103094359287	103.094359	0.078824	W76 fragment length bitstreams (final form)
+baseline_w76	fragment_headers	emit	emit_to_assembly	nvme1	15482306	0.015482	0.000012	W76 v3 2312 B/range
+baseline_w76	fragment_m11	emit	emit_to_assembly	nvme1	51305381803	51.305382	0.039227	W76 W63 final 8 B/sample tails
+baseline_w76	fragment_m12	emit	emit_to_assembly	nvme1	3206586415	3.206586	0.002452	W76 W63 final 8 B/sample run-start rows
+baseline_w76	fragment_m13	emit	emit_to_assembly	nvme1	270862483938	270.862484	0.207096	W76 W70 final 24 B/entry (cum,run,stride)
+baseline_w76	fragment_m13_stage_dir	emit	emit_to_assembly	nvme1	41143291	0.041143	0.000031	W76 W70 6144 B/fragment m13 staging dir
+baseline_w76	chi_chunks	emit	emit_to_assembly	nvme1	502288326540	502.288327	0.384039	W76 369,287 EF chunks; 5.038x smaller than raw chi
+baseline_w76	tail_partials	emit	emit_to_fold	nvme1	55635669872	55.635670	0.042538	W76 512 tail-v2 partials
+baseline_w76	trailer	fold	fold_to_assembly	nvme1	30158065743	30.158066	0.023058	W76 m20 2,269,656,072 + m15 36,165,080 once (W73 fold)
+baseline_w76	carry_compact	emit	emit	nvme1	55822017	0.055822	0.000043	W76 W72 compact carry only (512 x 8,336 B); no cumulative copies
+baseline_w76	wires	emit	emit	nvme1	3917780579	3.917781	0.002995	W76 local wires
+baseline_w76	full_range_logs	emit	emit	nvme1	8031248	0.008031	0.000006	W76 per-range writer/context stderr
+baseline_w76	work_logs	emit	emit	nvme1	7847460	0.007847	0.000006	W76 range-fragment logs (stages/fold/assemble)
+baseline_w76	work_root_files	emit	emit	nvme1	11777246	0.011777	0.000009	W76 journal/groups/range-plan/ranges
+baseline_w76	output	output	assembly_to_final	nvme1	904378459947	904.378460	0.691468	W76 canonical container pin 312958d1 (same members as W47)
+target_no_store	raw	input	persistent	nvme2	1307910000000	1307.910000	1.000000	unchanged
+target_no_store	map_dir	input	persistent	nvme2	19234135329	19.234135	0.014706	unchanged
+target_no_store	columns	input	persistent	nvme2	2118569151316	2118.569151	1.619813	W60 compact columns; Pile linear projection
+target_no_store	selection_window	band_window	band_window	nvme1	5684348440	5.684348	0.004346	W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)
+target_no_store	selection_temp	band_window	band_window	nvme1	100590563	0.100591	0.000077	W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound
+target_no_store	local_postings_window	band_window	band_window	nvme1	1752766659	1.752767	0.001340	64 active bands x local postings (W53/W39 window)
+target_no_store	rank_inline_window	band_window	band_window	nvme1	67108864	0.067109	0.000051	no persisted shared store: inline occurrence-stream routing + bounded 64 MiB raw LCE page cache (W61)
+target_no_store	local_wires_window	band_window	band_window	nvme1	7668355	0.007668	0.000006	64 active bands x W47 wires ratio
+target_no_store	m1_direct_stream	output_memo	emit_to_final	nvme1	388949947574	388.949948	0.297383	counted inside output; direct canonical m1 payload+directory into container (not added to union)
+target_no_store	m11_staging	emit	emit_to_assembly	nvme1	51305382012	51.305382	0.039227	final 8 B/sample staging; W76 fragment m11 3,922,699,712
+target_no_store	m12_staging	emit	emit_to_assembly	nvme1	3256690250	3.256690	0.002490	final m12 rows staging; W76 fragment m12 245,168,736
+target_no_store	m13_staging	emit	emit_to_assembly	nvme1	271215250912	271.215251	0.207365	final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir
+target_no_store	chi_chunks	emit	emit_to_assembly	nvme1	502288326540	502.288327	0.384039	unchanged EF chunks; bounded fan-in merge (W74)
+target_no_store	tail_partials	emit	emit_to_fold	nvme1	55635669872	55.635670	0.042538	tail-v2 partials; bounded balanced fold (W73)
+target_no_store	trailer	fold	fold_to_assembly	nvme1	30158065743	30.158066	0.023058	m20+m15 once
+target_no_store	carry_ledger	emit	emit	nvme1	272570528	0.272571	0.000208	W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies
+target_no_store	output	output	assembly_to_final	nvme1	904378459947	904.378460	0.691468	canonical output pin 312958d1 (m1 direct inside)
+target_uniform	raw	input	persistent	nvme2	1307910000000	1307.910000	1.000000	unchanged
+target_uniform	map_dir	input	persistent	nvme2	19234135329	19.234135	0.014706	unchanged
+target_uniform	columns	input	persistent	nvme2	2118569151316	2118.569151	1.619813	W60 compact columns; Pile linear projection
+target_uniform	selection_window	band_window	band_window	nvme1	5684348440	5.684348	0.004346	W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)
+target_uniform	selection_temp	band_window	band_window	nvme1	100590563	0.100591	0.000077	W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound
+target_uniform	local_postings_window	band_window	band_window	nvme1	1752766659	1.752767	0.001340	64 active bands x local postings (W53/W39 window)
+target_uniform	shared_rank_store	band_window	emit_to_assembly	nvme1	2857991749632	2857.991750	2.185159	W61 minimal shared occurrence-rank store (4 fields; field_bytes_for selects 8 B); bounded paged access
+target_uniform	rank_chunk_directory	band_window	band_window	nvme1	2537280	0.002537	0.000002	W61 rank-chunk directory (262,144 ranks/chunk); replaces dense m*4 slot array
+target_uniform	local_wires_window	band_window	band_window	nvme1	7668355	0.007668	0.000006	64 active bands x W47 wires ratio
+target_uniform	m1_direct_stream	output_memo	emit_to_final	nvme1	388949947574	388.949948	0.297383	counted inside output; direct canonical m1 payload+directory into container (not added to union)
+target_uniform	m11_staging	emit	emit_to_assembly	nvme1	51305382012	51.305382	0.039227	final 8 B/sample staging; W76 fragment m11 3,922,699,712
+target_uniform	m12_staging	emit	emit_to_assembly	nvme1	3256690250	3.256690	0.002490	final m12 rows staging; W76 fragment m12 245,168,736
+target_uniform	m13_staging	emit	emit_to_assembly	nvme1	271215250912	271.215251	0.207365	final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir
+target_uniform	chi_chunks	emit	emit_to_assembly	nvme1	502288326540	502.288327	0.384039	unchanged EF chunks; bounded fan-in merge (W74)
+target_uniform	tail_partials	emit	emit_to_fold	nvme1	55635669872	55.635670	0.042538	tail-v2 partials; bounded balanced fold (W73)
+target_uniform	trailer	fold	fold_to_assembly	nvme1	30158065743	30.158066	0.023058	m20+m15 once
+target_uniform	carry_ledger	emit	emit	nvme1	272570528	0.272571	0.000208	W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies
+target_uniform	output	output	assembly_to_final	nvme1	904378459947	904.378460	0.691468	canonical output pin 312958d1 (m1 direct inside)
+target_mixed	raw	input	persistent	nvme2	1307910000000	1307.910000	1.000000	unchanged
+target_mixed	map_dir	input	persistent	nvme2	19234135329	19.234135	0.014706	unchanged
+target_mixed	columns	input	persistent	nvme2	2118569151316	2118.569151	1.619813	W60 compact columns; Pile linear projection
+target_mixed	selection_window	band_window	band_window	nvme1	5684348440	5.684348	0.004346	W59 corrected 64-band x 40M-row compact XSBANDS2 window (5.684 GB; 1.53x W53 3.713 GB)
+target_mixed	selection_temp	band_window	band_window	nvme1	100590563	0.100591	0.000077	W59 online per-band selection temp scaled to 40M rows (100.6 MB); W53 uncompact temp 531.7 MB is the upper bound
+target_mixed	local_postings_window	band_window	band_window	nvme1	1752766659	1.752767	0.001340	64 active bands x local postings (W53/W39 window)
+target_mixed	shared_rank_store	band_window	emit_to_assembly	nvme1	2857991749632	2857.991750	2.185159	W61 minimal shared occurrence-rank store (4 fields; field_bytes_for selects 8 B); bounded paged access
+target_mixed	rank_chunk_directory	band_window	band_window	nvme1	2537280	0.002537	0.000002	W61 rank-chunk directory (262,144 ranks/chunk); replaces dense m*4 slot array
+target_mixed	local_wires_window	band_window	band_window	nvme1	7668355	0.007668	0.000006	64 active bands x W47 wires ratio
+target_mixed	m1_direct_stream	output_memo	emit_to_final	nvme1	388949947574	388.949948	0.297383	counted inside output; direct canonical m1 payload+directory into container (not added to union)
+target_mixed	m11_staging	emit	emit_to_assembly	nvme1	51305382012	51.305382	0.039227	final 8 B/sample staging; W76 fragment m11 3,922,699,712
+target_mixed	m12_staging	emit	emit_to_assembly	nvme1	3256690250	3.256690	0.002490	final m12 rows staging; W76 fragment m12 245,168,736
+target_mixed	m13_staging	emit	emit_to_assembly	nvme1	271215250912	271.215251	0.207365	final 24 B/entry staging; W76 fragment m13 20,709,565,944 + 3,145,728 dir
+target_mixed	chi_chunks	emit	emit_to_assembly	nvme1	502288326540	502.288327	0.384039	unchanged EF chunks; bounded fan-in merge (W74)
+target_mixed	tail_partials	emit	emit_to_fold	nvme1	55635669872	55.635670	0.042538	tail-v2 partials; bounded balanced fold (W73)
+target_mixed	trailer	fold	fold_to_assembly	nvme1	30158065743	30.158066	0.023058	m20+m15 once
+target_mixed	carry_ledger	emit	emit	nvme1	272570528	0.272571	0.000208	W72 one compact 8,336 B carry per band (2501/32698 bands); no cumulative copies
+target_mixed	output	output	assembly_to_final	nvme1	904378459947	904.378460	0.691468	canonical output pin 312958d1 (m1 direct inside)
