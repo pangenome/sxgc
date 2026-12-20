@@ -1,0 +1,8 @@
+$ /tmp/w95-token-pfp-census-final/bin/token_pfp_lab full /tmp/w95-token-pfp-census-final/fixture/S.u32 /tmp/w95-token-pfp-census-final/fixture/lab_full
+rc=0 wall_s=0.002909
+--- stdout ---
+mode=full N=1771 occurrences=78 types=63 owned_offsets=1658 expansion=22.7051 types_per_occ=0.807692 parse_bytes=142 typemeta_bytes=253 metadata_bytes=435 sep_occ=12 sep_types=11 term_occ=1 prefix_bad=0 terminal_type=22
+$ /tmp/w95-token-pfp-census-final/bin/token_pfp_lab doclocal /tmp/w95-token-pfp-census-final/fixture/S.u32 /tmp/w95-token-pfp-census-final/fixture/lab_doclocal
+rc=0 wall_s=0.002285
+--- stdout ---
+mode=doclocal N=1771 occurrences=84 types=66 owned_offsets=1637 expansion=21.0833 types_per_occ=0.785714 parse_bytes=148 typemeta_bytes=262 metadata_bytes=450 sep_occ=13 sep_types=9 term_occ=1 prefix_bad=0 terminal_type=65

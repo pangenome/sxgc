@@ -1,0 +1,962 @@
+{
+ "a3": {
+  "doclocal": {
+   "lab_stats": {
+    "N": 835804,
+    "expansion": 29.6837,
+    "metadata_bytes": 218428,
+    "mode": "doclocal",
+    "occurrences": 28157,
+    "owned_offsets": 800966,
+    "parse_bytes": 56378,
+    "prefix_bad": 0,
+    "sep_occ": 2209,
+    "sep_types": 2159,
+    "term_occ": 1,
+    "terminal_type": 26990,
+    "typemeta_bytes": 162010,
+    "types": 26991,
+    "types_per_occ": 0.958589
+   },
+   "level1": {
+    "dir": "/tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1",
+    "expansion_n_per_m": 29.6837020989452,
+    "k": 26991,
+    "level": 1,
+    "m": 28157,
+    "max_id": 100279,
+    "metadata_bytes": 218428,
+    "n": 835804,
+    "owned": 800966,
+    "owned_ratio": 0.9583179788562869,
+    "parse_bytes": 56378,
+    "typemeta_bytes": 162010,
+    "types_per_occurrence": 0.9585893383528075
+   },
+   "level1_measured": {
+    "max_rss_kb": 6144,
+    "sys_s": 0.0,
+    "user_s": 0.01,
+    "wall_s": 0.02
+   },
+   "levels": [
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/doclocal_l1",
+     "expansion_n_per_m": 29.6837020989452,
+     "k": 26991,
+     "level": 1,
+     "m": 28157,
+     "max_id": 100279,
+     "metadata_bytes": 218428,
+     "n": 835804,
+     "owned": 800966,
+     "owned_ratio": 0.9583179788562869,
+     "parse_bytes": 56378,
+     "typemeta_bytes": 162010,
+     "types_per_occurrence": 0.9585893383528075
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l2",
+     "expansion_n_per_m": 31.924036281179138,
+     "k": 882,
+     "level": 2,
+     "m": 882,
+     "max_id": 26990,
+     "metadata_bytes": 5460,
+     "n": 28157,
+     "owned": 28157,
+     "owned_ratio": 1.0,
+     "parse_bytes": 1828,
+     "typemeta_bytes": 3592,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l3",
+     "expansion_n_per_m": 40.09090909090909,
+     "k": 22,
+     "level": 3,
+     "m": 22,
+     "max_id": 881,
+     "metadata_bytes": 256,
+     "n": 882,
+     "owned": 882,
+     "owned_ratio": 1.0,
+     "parse_bytes": 86,
+     "typemeta_bytes": 130,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/doclocal_levels/l4",
+     "expansion_n_per_m": 22.0,
+     "k": 1,
+     "level": 4,
+     "m": 1,
+     "max_id": 21,
+     "metadata_bytes": 171,
+     "n": 22,
+     "owned": 22,
+     "owned_ratio": 1.0,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66,
+     "types_per_occurrence": 1.0
+    }
+   ],
+   "order_verify": {
+    "N": 835804,
+    "k": 26991,
+    "m": 28157,
+    "max_adj_lcp": 1291,
+    "mean_adj_lcp": 21.2265,
+    "raw_line": "N=835804 m=28157 k=26991 rep_order_bad=0 max_adj_lcp=1291 mean_adj_lcp=21.2265",
+    "rep_order_bad": 0
+   },
+   "recursive_lift": {
+    "l1_parse_bytes": 56378,
+    "leaf_level": 3,
+    "leaf_tape_length": 22,
+    "lifted_l1_inverse_equals_direct": true
+   }
+  },
+  "full": {
+   "direct_suffix_rank": {
+    "max_rss_kb": 23276,
+    "out_bytes": 3343280,
+    "sys_s": 0.04,
+    "user_s": 0.14,
+    "wall_s": 0.02
+   },
+   "lab_full_crosscheck": {
+    "lab_stats": {
+     "N": 835804,
+     "expansion": 31.3893,
+     "metadata_bytes": 206488,
+     "mode": "full",
+     "occurrences": 26627,
+     "owned_offsets": 802680,
+     "parse_bytes": 53318,
+     "prefix_bad": 0,
+     "sep_occ": 2807,
+     "sep_types": 2807,
+     "term_occ": 1,
+     "terminal_type": 24549,
+     "typemeta_bytes": 153130,
+     "types": 25511,
+     "types_per_occ": 0.958088
+    },
+    "parse_equal_pfp_parse": true,
+    "typemeta_equal_pfp_parse": true
+   },
+   "level1": {
+    "dir": "/tmp/w95-token-pfp-census-final/runs/a3/full_l1",
+    "expansion_n_per_m": 31.389341645697975,
+    "k": 25511,
+    "level": 1,
+    "m": 26627,
+    "max_id": 100279,
+    "metadata_bytes": 206488,
+    "n": 835804,
+    "owned": 802680,
+    "owned_ratio": 0.960368698881556,
+    "parse_bytes": 53318,
+    "typemeta_bytes": 153130,
+    "types_per_occurrence": 0.9580876553873887
+   },
+   "level1_measured": {
+    "max_rss_kb": 12288,
+    "parse_summary": {
+     "count_passes": 1,
+     "external_merge_passes": 0,
+     "gather_s": 0.00051,
+     "max_residual": 124,
+     "name_s": 0.00064,
+     "naming": "msd_radix",
+     "occurrences": 26627,
+     "owned_offsets": 802680,
+     "radix_s": 0.000726,
+     "record_bytes": 1065080,
+     "root_s": 0.000536,
+     "root_workers": 8,
+     "scan_s": 0.002337,
+     "scratch_final": 366250,
+     "scratch_over": 0,
+     "scratch_peak": 1491216,
+     "symbols": 835804,
+     "target_records": 417,
+     "trigger_scans": 1,
+     "words": 25511,
+     "workers": 8
+    },
+    "sys_s": 0.01,
+    "user_s": 0.04,
+    "wall_s": 0.01
+   },
+   "levels": [
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/full_l1",
+     "expansion_n_per_m": 31.389341645697975,
+     "k": 25511,
+     "level": 1,
+     "m": 26627,
+     "max_id": 100279,
+     "metadata_bytes": 206488,
+     "n": 835804,
+     "owned": 802680,
+     "owned_ratio": 0.960368698881556,
+     "parse_bytes": 53318,
+     "typemeta_bytes": 153130,
+     "types_per_occurrence": 0.9580876553873887
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/full_levels/l2",
+     "expansion_n_per_m": 29.454646017699115,
+     "k": 888,
+     "level": 2,
+     "m": 904,
+     "max_id": 25510,
+     "metadata_bytes": 5528,
+     "n": 26627,
+     "owned": 26611,
+     "owned_ratio": 0.9993991061704285,
+     "parse_bytes": 1872,
+     "typemeta_bytes": 3616,
+     "types_per_occurrence": 0.9823008849557522
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/full_levels/l3",
+     "expansion_n_per_m": 34.76923076923077,
+     "k": 26,
+     "level": 3,
+     "m": 26,
+     "max_id": 887,
+     "metadata_bytes": 272,
+     "n": 904,
+     "owned": 904,
+     "owned_ratio": 1.0,
+     "parse_bytes": 90,
+     "typemeta_bytes": 142,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/a3/full_levels/l4",
+     "expansion_n_per_m": 26.0,
+     "k": 1,
+     "level": 4,
+     "m": 1,
+     "max_id": 25,
+     "metadata_bytes": 171,
+     "n": 26,
+     "owned": 26,
+     "owned_ratio": 1.0,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66,
+     "types_per_occurrence": 1.0
+    }
+   ],
+   "order_verify": {
+    "N": 835804,
+    "k": 25511,
+    "m": 26627,
+    "max_adj_lcp": 1291,
+    "mean_adj_lcp": 21.2265,
+    "raw_line": "N=835804 m=26627 k=25511 rep_order_bad=0 max_adj_lcp=1291 mean_adj_lcp=21.2265",
+    "rep_order_bad": 0
+   },
+   "recursive_lift": {
+    "l1_parse_bytes": 53318,
+    "leaf_level": 3,
+    "leaf_tape_length": 26,
+    "lifted_l1_inverse_equals_direct": true
+   }
+  },
+  "tape_checks": {
+   "N": 835804,
+   "content_max": 100277,
+   "doclocal_sep_occ": 2209,
+   "doclocal_sep_occ_equals_docs": true,
+   "doclocal_sep_types": 2159,
+   "full_l1_sep_occ": 2807,
+   "full_l1_sep_types": 2807,
+   "sep_id": 100278,
+   "seps": 2209,
+   "term_id": 100279,
+   "terms": 1
+  }
+ },
+ "fixture": {
+  "doclocal": {
+   "checks": {
+    "lab_parse_equal_python": true,
+    "lab_rep_len_equal_python": true,
+    "lab_typemeta_equal_python": true,
+    "owned_order_equal_direct": true,
+    "prefix_free": true,
+    "recursive_levels_order_exact": true,
+    "sep_terms_no_cross_doc": true,
+    "starts_order_equal_direct": true
+   },
+   "lab_stats": {
+    "N": 1771,
+    "expansion": 21.0833,
+    "metadata_bytes": 450,
+    "mode": "doclocal",
+    "occurrences": 84,
+    "owned_offsets": 1637,
+    "parse_bytes": 148,
+    "prefix_bad": 0,
+    "sep_occ": 13,
+    "sep_types": 9,
+    "term_occ": 1,
+    "terminal_type": 65,
+    "typemeta_bytes": 262,
+    "types": 66,
+    "types_per_occ": 0.785714
+   },
+   "order": {
+    "max_adjacent_token_lcp": 120,
+    "mean_adjacent_token_lcp": 5.128248587570622,
+    "owned_order_equal": true,
+    "starts_order_equal": true
+   },
+   "python_stats": {
+    "k": 66,
+    "m": 84,
+    "metadata_bytes": 450,
+    "owned": 1637,
+    "parse_bytes": 148,
+    "prefix_bad": 0,
+    "sep_occ": 13,
+    "sep_types": 9,
+    "term_occ": 1,
+    "typemeta_bytes": 262
+   },
+   "recursive": [
+    {
+     "k": 5,
+     "level": 2,
+     "m": 5,
+     "n": 84,
+     "order": {
+      "max_adjacent_token_lcp": 14,
+      "mean_adjacent_token_lcp": 1.3132530120481927,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 84,
+     "parse_bytes": 69,
+     "typemeta_bytes": 74
+    },
+    {
+     "k": 1,
+     "level": 3,
+     "m": 1,
+     "n": 5,
+     "order": {
+      "max_adjacent_token_lcp": 0,
+      "mean_adjacent_token_lcp": 0.0,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 5,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66
+    }
+   ]
+  },
+  "full": {
+   "checks": {
+    "lab_parse_equal_python": true,
+    "lab_rep_len_equal_python": true,
+    "lab_typemeta_equal_python": true,
+    "owned_order_equal_direct": true,
+    "prefix_free": true,
+    "recursive_levels_order_exact": true,
+    "sep_terms_no_cross_doc": true,
+    "starts_order_equal_direct": true
+   },
+   "lab_stats": {
+    "N": 1771,
+    "expansion": 22.7051,
+    "metadata_bytes": 435,
+    "mode": "full",
+    "occurrences": 78,
+    "owned_offsets": 1658,
+    "parse_bytes": 142,
+    "prefix_bad": 0,
+    "sep_occ": 12,
+    "sep_types": 11,
+    "term_occ": 1,
+    "terminal_type": 22,
+    "typemeta_bytes": 253,
+    "types": 63,
+    "types_per_occ": 0.807692
+   },
+   "order": {
+    "max_adjacent_token_lcp": 120,
+    "mean_adjacent_token_lcp": 5.128248587570622,
+    "owned_order_equal": true,
+    "starts_order_equal": true
+   },
+   "python_stats": {
+    "k": 63,
+    "m": 78,
+    "metadata_bytes": 435,
+    "owned": 1658,
+    "parse_bytes": 142,
+    "prefix_bad": 0,
+    "sep_occ": 12,
+    "sep_types": 11,
+    "term_occ": 1,
+    "typemeta_bytes": 253
+   },
+   "recursive": [
+    {
+     "k": 2,
+     "level": 2,
+     "m": 2,
+     "n": 78,
+     "order": {
+      "max_adjacent_token_lcp": 14,
+      "mean_adjacent_token_lcp": 1.3766233766233766,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 78,
+     "parse_bytes": 66,
+     "typemeta_bytes": 68
+    },
+    {
+     "k": 1,
+     "level": 3,
+     "m": 1,
+     "n": 2,
+     "order": {
+      "max_adjacent_token_lcp": 0,
+      "mean_adjacent_token_lcp": 0.0,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 2,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66
+    }
+   ]
+  }
+ },
+ "lane": "W95",
+ "projections": {
+  "a10_projection": {
+   "all_levels_metadata_bytes": 957189991.5038263,
+   "l1_metadata_bytes": 936146885.4499359,
+   "l1_occurrences": 79278792.7694594,
+   "l1_owned_offsets": 2425832400.779493,
+   "l1_types": 77376902.78677572,
+   "l2_k": 2562554.769690026,
+   "l2_m": 2567757.627596614,
+   "l2_metadata_bytes": 20527335.951225966,
+   "l2_owned": 79226273.35474195,
+   "l3_m": 78828.20564132281,
+   "l3_metadata_bytes": 489461.31174051756,
+   "l4_metadata_bytes": 26308.790923878598,
+   "label": "A10 (read-only projection)",
+   "n_symbols": 2455979821,
+   "shards": 3
+  },
+  "direct_token_fm_baseline": {
+   "a10_core_build_hours": "0.3-0.6 (W77 projection)",
+   "a10_core_bytes": 5880252293,
+   "a10_projection_note": "W77 accepted projection: core payload 5,852,140,189 + docs/C 28,112,104 = 5,880,252,293 B; A10 read-only projection, no A10 run in W95.",
+   "a3_build_rss_kb": 48532,
+   "a3_build_wall_s": 0.339,
+   "a3_core_bytes": 2834128,
+   "a3_core_members_bytes": 2829587,
+   "core_bytes_per_symbol_projection": 2.383,
+   "pile_core_bytes": 769000000000,
+   "pile_projection_note": "W77 projection ~769 GB; Pile NOT AUTHORIZED and not run."
+  },
+  "lift_criterion_slice": {
+   "doclocal": [
+    {
+     "next_occurrences": 26401,
+     "next_owned": 819186,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 1,
+     "tape_symbols": 819683,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 836,
+     "next_owned": 26401,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 2,
+     "tape_symbols": 26401,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 28,
+     "next_owned": 836,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 3,
+     "tape_symbols": 836,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 2,
+     "next_owned": 28,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 4,
+     "tape_symbols": 28,
+     "two_m_le_n": true
+    }
+   ],
+   "full": [
+    {
+     "next_occurrences": 26157,
+     "next_owned": 807055,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 1,
+     "tape_symbols": 807590,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 803,
+     "next_owned": 26157,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 2,
+     "tape_symbols": 26157,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 25,
+     "next_owned": 803,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 3,
+     "tape_symbols": 803,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 1,
+     "next_owned": 25,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 4,
+     "tape_symbols": 25,
+     "two_m_le_n": true
+    }
+   ]
+  },
+  "pile_projection": {
+   "all_levels_metadata_bytes": 125191912961.39641,
+   "l1_metadata_bytes": 122439662389.49358,
+   "l1_occurrences": 10368958944.593258,
+   "l1_owned_offsets": 317277240122.6132,
+   "l1_types": 10120208699.304745,
+   "l2_k": 335159306.4422076,
+   "l2_m": 335839793.8480242,
+   "l2_metadata_bytes": 2684792443.0318823,
+   "l2_owned": 10362089873.610014,
+   "l3_m": 10310026.167372536,
+   "l3_metadata_bytes": 64017173.68682374,
+   "l4_metadata_bytes": 3440955.1841293145,
+   "label": "Pile full (NOT AUTHORIZED projection)",
+   "n_symbols": 321220253779,
+   "shards": 300
+  },
+  "slice_direct_token_fm_core_projection_bytes": 60693556,
+  "slice_per_symbol": {
+   "k_per_symbol": 0.031505512433432865,
+   "m_per_symbol": 0.0322799039680951,
+   "metadata_bytes_per_symbol": 0.3811704304104443,
+   "owned_per_symbol": 0.9877248909120793,
+   "parse_bytes_per_symbol": 0.12912217399451412,
+   "typemeta_bytes_per_symbol": 0.25204665758959666
+  }
+ },
+ "rules": {
+  "doclocal_variant": "strict no-cross-doc phrase variant: triggers only inside document content windows; doc-final phrase ends at SEP (rep includes SEP); TERM is own terminal phrase; no phrase contains content from two documents",
+  "full_variant": "standard generic symbol-PFP over full virtual tape S_s; SEP/TERM are ordinary tape symbols; content-only query patterns still cannot cross SEP; this matches existing pfp_parse ids",
+  "phrase_order": "distinct phrase rep sequences lexicographic numeric token order, shorter-is-smaller on prefixes; exact equality by terminal flag (false<true); equal phrase occurrences share ID",
+  "symbol_tape": "per shard: content tokens 0..100277, SEP=100278 after every doc incl empty, TERM=100279 at shard end; no content pattern can cross SEP",
+  "tie_break": "phrase-start suffix order = phrase rep content order then successor parse rank (END rank 0 on terminal); recursive lift induces lower ranks from upper ranks",
+  "trigger": "W=8 whole-token numeric IDs; FNV-1a h0=1469598103934665603; h=(h XOR token)*1099511628211 mod 2^64; trigger iff h mod 31 == 0; implicit start 0"
+ },
+ "slice": {
+  "doclocal": {
+   "lab_stats": {
+    "N": 25018352,
+    "expansion": 30.522,
+    "metadata_bytes": 9678652,
+    "mode": "doclocal",
+    "occurrences": 819683,
+    "owned_offsets": 24707564,
+    "parse_bytes": 3278796,
+    "prefix_bad": 0,
+    "sep_occ": 17036,
+    "sep_types": 16962,
+    "term_occ": 1,
+    "terminal_type": 799968,
+    "typemeta_bytes": 6399816,
+    "types": 799969,
+    "types_per_occ": 0.975949
+   },
+   "level1": {
+    "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_l1",
+    "expansion_n_per_m": 30.52198471848263,
+    "k": 799969,
+    "level": 1,
+    "m": 819683,
+    "max_id": 100279,
+    "metadata_bytes": 9678652,
+    "n": 25018352,
+    "owned": 24707564,
+    "owned_ratio": 0.9875775990360995,
+    "parse_bytes": 3278796,
+    "typemeta_bytes": 6399816,
+    "types_per_occurrence": 0.975949238913092
+   },
+   "level1_measured": {
+    "max_rss_kb": 146756,
+    "sys_s": 0.19,
+    "user_s": 0.76,
+    "wall_s": 0.95
+   },
+   "levels": [
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_l1",
+     "expansion_n_per_m": 30.52198471848263,
+     "k": 799969,
+     "level": 1,
+     "m": 819683,
+     "max_id": 100279,
+     "metadata_bytes": 9678652,
+     "n": 25018352,
+     "owned": 24707564,
+     "owned_ratio": 0.9875775990360995,
+     "parse_bytes": 3278796,
+     "typemeta_bytes": 6399816,
+     "types_per_occurrence": 0.975949238913092
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_levels/l2",
+     "expansion_n_per_m": 31.047422446119466,
+     "k": 26373,
+     "level": 2,
+     "m": 26401,
+     "max_id": 799968,
+     "metadata_bytes": 211208,
+     "n": 819683,
+     "owned": 819186,
+     "owned_ratio": 0.9993936680399618,
+     "parse_bytes": 52866,
+     "typemeta_bytes": 158302,
+     "types_per_occurrence": 0.9989394341123442
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_levels/l3",
+     "expansion_n_per_m": 31.580143540669855,
+     "k": 836,
+     "level": 3,
+     "m": 836,
+     "max_id": 26372,
+     "metadata_bytes": 5184,
+     "n": 26401,
+     "owned": 26401,
+     "owned_ratio": 1.0,
+     "parse_bytes": 1736,
+     "typemeta_bytes": 3408,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_levels/l4",
+     "expansion_n_per_m": 29.857142857142858,
+     "k": 28,
+     "level": 4,
+     "m": 28,
+     "max_id": 835,
+     "metadata_bytes": 280,
+     "n": 836,
+     "owned": 836,
+     "owned_ratio": 1.0,
+     "parse_bytes": 92,
+     "typemeta_bytes": 148,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/doclocal_levels/l5",
+     "expansion_n_per_m": 14.0,
+     "k": 2,
+     "level": 5,
+     "m": 2,
+     "max_id": 27,
+     "metadata_bytes": 174,
+     "n": 28,
+     "owned": 28,
+     "owned_ratio": 1.0,
+     "parse_bytes": 66,
+     "typemeta_bytes": 68,
+     "types_per_occurrence": 1.0
+    }
+   ],
+   "lift_census_criteria": [
+    {
+     "next_occurrences": 26401,
+     "next_owned": 819186,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 1,
+     "tape_symbols": 819683,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 836,
+     "next_owned": 26401,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 2,
+     "tape_symbols": 26401,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 28,
+     "next_owned": 836,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 3,
+     "tape_symbols": 836,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 2,
+     "next_owned": 28,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 4,
+     "tape_symbols": 28,
+     "two_m_le_n": true
+    }
+   ],
+   "order_verify": {
+    "N": 25018352,
+    "k": 799969,
+    "m": 819683,
+    "max_adj_lcp": 7423,
+    "mean_adj_lcp": 8.15979,
+    "raw_line": "N=25018352 m=819683 k=799969 rep_order_bad=0 max_adj_lcp=7423 mean_adj_lcp=8.15979",
+    "rep_order_bad": 0
+   },
+   "recursive_lift": {
+    "l1_parse_bytes": 3278796,
+    "leaf_level": 5,
+    "leaf_tape_length": 2,
+    "lifted_l1_inverse_equals_direct": true
+   }
+  },
+  "full": {
+   "direct_suffix_rank": {
+    "max_rss_kb": 860148,
+    "out_bytes": 100073472,
+    "sys_s": 1.03,
+    "user_s": 4.9,
+    "wall_s": 0.97
+   },
+   "lab_full_crosscheck": {
+    "lab_stats": {
+     "N": 25018352,
+     "expansion": 30.979,
+     "metadata_bytes": 9536256,
+     "mode": "full",
+     "occurrences": 807590,
+     "owned_offsets": 24711249,
+     "parse_bytes": 3230424,
+     "prefix_bad": 0,
+     "sep_occ": 21057,
+     "sep_types": 21048,
+     "term_occ": 1,
+     "terminal_type": 714245,
+     "typemeta_bytes": 6305792,
+     "types": 788216,
+     "types_per_occ": 0.97601
+    },
+    "parse_equal_pfp_parse": true,
+    "typemeta_equal_pfp_parse": true
+   },
+   "level1": {
+    "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_l1",
+    "expansion_n_per_m": 30.979026486212064,
+    "k": 788216,
+    "level": 1,
+    "m": 807590,
+    "max_id": 100279,
+    "metadata_bytes": 9536256,
+    "n": 25018352,
+    "owned": 24711249,
+    "owned_ratio": 0.9877248909120793,
+    "parse_bytes": 3230424,
+    "typemeta_bytes": 6305792,
+    "types_per_occurrence": 0.9760101041370002
+   },
+   "level1_measured": {
+    "max_rss_kb": 363820,
+    "parse_summary": {
+     "count_passes": 1,
+     "external_merge_passes": 0,
+     "gather_s": 0.022837,
+     "max_residual": 3349,
+     "name_s": 0.034321,
+     "naming": "msd_radix",
+     "occurrences": 807590,
+     "owned_offsets": 24711249,
+     "radix_s": 0.019284,
+     "record_bytes": 32303600,
+     "root_s": 0.011087,
+     "root_workers": 8,
+     "scan_s": 0.032618,
+     "scratch_final": 12766616,
+     "scratch_over": 0,
+     "scratch_peak": 45225144,
+     "symbols": 25018352,
+     "target_records": 12619,
+     "trigger_scans": 1,
+     "words": 788216,
+     "workers": 8
+    },
+    "sys_s": 0.44,
+    "user_s": 0.81,
+    "wall_s": 0.48
+   },
+   "levels": [
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_l1",
+     "expansion_n_per_m": 30.979026486212064,
+     "k": 788216,
+     "level": 1,
+     "m": 807590,
+     "max_id": 100279,
+     "metadata_bytes": 9536256,
+     "n": 25018352,
+     "owned": 24711249,
+     "owned_ratio": 0.9877248909120793,
+     "parse_bytes": 3230424,
+     "typemeta_bytes": 6305792,
+     "types_per_occurrence": 0.9760101041370002
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_levels/l2",
+     "expansion_n_per_m": 30.87471804870589,
+     "k": 26104,
+     "level": 2,
+     "m": 26157,
+     "max_id": 788215,
+     "metadata_bytes": 209106,
+     "n": 807590,
+     "owned": 807055,
+     "owned_ratio": 0.9993375351354029,
+     "parse_bytes": 52378,
+     "typemeta_bytes": 156688,
+     "types_per_occurrence": 0.9979737737508124
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_levels/l3",
+     "expansion_n_per_m": 32.57409713574097,
+     "k": 803,
+     "level": 3,
+     "m": 803,
+     "max_id": 26103,
+     "metadata_bytes": 4986,
+     "n": 26157,
+     "owned": 26157,
+     "owned_ratio": 1.0,
+     "parse_bytes": 1670,
+     "typemeta_bytes": 3276,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_levels/l4",
+     "expansion_n_per_m": 32.12,
+     "k": 25,
+     "level": 4,
+     "m": 25,
+     "max_id": 802,
+     "metadata_bytes": 268,
+     "n": 803,
+     "owned": 803,
+     "owned_ratio": 1.0,
+     "parse_bytes": 89,
+     "typemeta_bytes": 139,
+     "types_per_occurrence": 1.0
+    },
+    {
+     "dir": "/tmp/w95-token-pfp-census-final/runs/slice/full_levels/l5",
+     "expansion_n_per_m": 25.0,
+     "k": 1,
+     "level": 5,
+     "m": 1,
+     "max_id": 24,
+     "metadata_bytes": 171,
+     "n": 25,
+     "owned": 25,
+     "owned_ratio": 1.0,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66,
+     "types_per_occurrence": 1.0
+    }
+   ],
+   "lift_census_criteria": [
+    {
+     "next_occurrences": 26157,
+     "next_owned": 807055,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 1,
+     "tape_symbols": 807590,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 803,
+     "next_owned": 26157,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 2,
+     "tape_symbols": 26157,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 25,
+     "next_owned": 803,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 3,
+     "tape_symbols": 803,
+     "two_m_le_n": true
+    },
+    {
+     "next_occurrences": 1,
+     "next_owned": 25,
+     "owned_plus_m_lt_n": false,
+     "rank_level": 4,
+     "tape_symbols": 25,
+     "two_m_le_n": true
+    }
+   ],
+   "order_verify": {
+    "N": 25018352,
+    "k": 788216,
+    "m": 807590,
+    "max_adj_lcp": 7423,
+    "mean_adj_lcp": 8.15979,
+    "raw_line": "N=25018352 m=807590 k=788216 rep_order_bad=0 max_adj_lcp=7423 mean_adj_lcp=8.15979",
+    "rep_order_bad": 0
+   },
+   "recursive_lift": {
+    "l1_parse_bytes": 3230424,
+    "leaf_level": 4,
+    "leaf_tape_length": 25,
+    "lifted_l1_inverse_equals_direct": true
+   }
+  },
+  "tape_checks": {
+   "N": 25018352,
+   "content_max": 100277,
+   "doclocal_sep_occ": 17036,
+   "doclocal_sep_occ_equals_docs": true,
+   "doclocal_sep_types": 16962,
+   "full_l1_sep_occ": 21057,
+   "full_l1_sep_types": 21048,
+   "sep_id": 100278,
+   "seps": 17036,
+   "term_id": 100279,
+   "terms": 1
+  }
+ }
+}

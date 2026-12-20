@@ -1,0 +1,220 @@
+{
+ "a3": {
+  "doclocal_no_cross_doc_phrases": true,
+  "doclocal_order_bad": 0,
+  "doclocal_order_exact": true,
+  "doclocal_prefix_free": true,
+  "doclocal_recursive_lift_equal_direct": true,
+  "full_order_bad": 0,
+  "full_order_exact": true,
+  "full_parse_lab_equal_pfp": true,
+  "full_recursive_lift_equal_direct": true,
+  "full_typemeta_lab_equal_pfp": true,
+  "tape_checks": {
+   "N": 835804,
+   "content_max": 100277,
+   "doclocal_sep_occ": 2209,
+   "doclocal_sep_occ_equals_docs": true,
+   "doclocal_sep_types": 2159,
+   "full_l1_sep_occ": 2807,
+   "full_l1_sep_types": 2807,
+   "sep_id": 100278,
+   "seps": 2209,
+   "term_id": 100279,
+   "terms": 1
+  }
+ },
+ "bound_inputs_unchanged": {
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": true
+ },
+ "fixture": {
+  "doclocal": {
+   "checks": {
+    "lab_parse_equal_python": true,
+    "lab_rep_len_equal_python": true,
+    "lab_typemeta_equal_python": true,
+    "owned_order_equal_direct": true,
+    "prefix_free": true,
+    "recursive_levels_order_exact": true,
+    "sep_terms_no_cross_doc": true,
+    "starts_order_equal_direct": true
+   },
+   "lab_stats": {
+    "N": 1771,
+    "expansion": 21.0833,
+    "metadata_bytes": 450,
+    "mode": "doclocal",
+    "occurrences": 84,
+    "owned_offsets": 1637,
+    "parse_bytes": 148,
+    "prefix_bad": 0,
+    "sep_occ": 13,
+    "sep_types": 9,
+    "term_occ": 1,
+    "terminal_type": 65,
+    "typemeta_bytes": 262,
+    "types": 66,
+    "types_per_occ": 0.785714
+   },
+   "order": {
+    "max_adjacent_token_lcp": 120,
+    "mean_adjacent_token_lcp": 5.128248587570622,
+    "owned_order_equal": true,
+    "starts_order_equal": true
+   },
+   "python_stats": {
+    "k": 66,
+    "m": 84,
+    "metadata_bytes": 450,
+    "owned": 1637,
+    "parse_bytes": 148,
+    "prefix_bad": 0,
+    "sep_occ": 13,
+    "sep_types": 9,
+    "term_occ": 1,
+    "typemeta_bytes": 262
+   },
+   "recursive": [
+    {
+     "k": 5,
+     "level": 2,
+     "m": 5,
+     "n": 84,
+     "order": {
+      "max_adjacent_token_lcp": 14,
+      "mean_adjacent_token_lcp": 1.3132530120481927,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 84,
+     "parse_bytes": 69,
+     "typemeta_bytes": 74
+    },
+    {
+     "k": 1,
+     "level": 3,
+     "m": 1,
+     "n": 5,
+     "order": {
+      "max_adjacent_token_lcp": 0,
+      "mean_adjacent_token_lcp": 0.0,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 5,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66
+    }
+   ]
+  },
+  "full": {
+   "checks": {
+    "lab_parse_equal_python": true,
+    "lab_rep_len_equal_python": true,
+    "lab_typemeta_equal_python": true,
+    "owned_order_equal_direct": true,
+    "prefix_free": true,
+    "recursive_levels_order_exact": true,
+    "sep_terms_no_cross_doc": true,
+    "starts_order_equal_direct": true
+   },
+   "lab_stats": {
+    "N": 1771,
+    "expansion": 22.7051,
+    "metadata_bytes": 435,
+    "mode": "full",
+    "occurrences": 78,
+    "owned_offsets": 1658,
+    "parse_bytes": 142,
+    "prefix_bad": 0,
+    "sep_occ": 12,
+    "sep_types": 11,
+    "term_occ": 1,
+    "terminal_type": 22,
+    "typemeta_bytes": 253,
+    "types": 63,
+    "types_per_occ": 0.807692
+   },
+   "order": {
+    "max_adjacent_token_lcp": 120,
+    "mean_adjacent_token_lcp": 5.128248587570622,
+    "owned_order_equal": true,
+    "starts_order_equal": true
+   },
+   "python_stats": {
+    "k": 63,
+    "m": 78,
+    "metadata_bytes": 435,
+    "owned": 1658,
+    "parse_bytes": 142,
+    "prefix_bad": 0,
+    "sep_occ": 12,
+    "sep_types": 11,
+    "term_occ": 1,
+    "typemeta_bytes": 253
+   },
+   "recursive": [
+    {
+     "k": 2,
+     "level": 2,
+     "m": 2,
+     "n": 78,
+     "order": {
+      "max_adjacent_token_lcp": 14,
+      "mean_adjacent_token_lcp": 1.3766233766233766,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 78,
+     "parse_bytes": 66,
+     "typemeta_bytes": 68
+    },
+    {
+     "k": 1,
+     "level": 3,
+     "m": 1,
+     "n": 2,
+     "order": {
+      "max_adjacent_token_lcp": 0,
+      "mean_adjacent_token_lcp": 0.0,
+      "owned_order_equal": true,
+      "starts_order_equal": true
+     },
+     "owned": 2,
+     "parse_bytes": 65,
+     "typemeta_bytes": 66
+    }
+   ]
+  }
+ },
+ "slice": {
+  "doclocal_no_cross_doc_phrases": true,
+  "doclocal_order_bad": 0,
+  "doclocal_order_exact": true,
+  "doclocal_prefix_free": true,
+  "doclocal_recursive_lift_equal_direct": true,
+  "full_order_bad": 0,
+  "full_order_exact": true,
+  "full_parse_lab_equal_pfp": true,
+  "full_recursive_lift_equal_direct": true,
+  "full_typemeta_lab_equal_pfp": true,
+  "tape_checks": {
+   "N": 25018352,
+   "content_max": 100277,
+   "doclocal_sep_occ": 17036,
+   "doclocal_sep_occ_equals_docs": true,
+   "doclocal_sep_types": 16962,
+   "full_l1_sep_occ": 21057,
+   "full_l1_sep_types": 21048,
+   "sep_id": 100278,
+   "seps": 17036,
+   "term_id": 100279,
+   "terms": 1
+  }
+ }
+}

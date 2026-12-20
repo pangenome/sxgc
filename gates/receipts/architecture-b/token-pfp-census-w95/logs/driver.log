@@ -1,0 +1,7 @@
+[15:57:48] W95 lab start host={'nproc': 256, 'affinity': '0-7', 'model': 'AMD EPYC 7713 64-Core Processor', 'loadavg_start': [14.35, 91.51, 156.05]}
+[15:58:01] compiled lab tools
+[15:58:01] fixture checks complete
+[15:58:01] A3 tape ready
+[15:58:10] slice tape ready: 25018352 symbols, 100073408 bytes
+[15:58:10] A3 pipeline complete
+[15:58:20] slice pipeline complete
