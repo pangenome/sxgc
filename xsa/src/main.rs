@@ -37,6 +37,7 @@ mod corpusv2;
 mod docstarts;
 mod tier1;
 mod token_view;
+mod token_tokenizer;
 mod docnames;
 mod names;
 
