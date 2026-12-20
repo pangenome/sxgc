@@ -1,0 +1,564 @@
+{
+  "schema": "sxgc-arch-b-token-index-design-local-pipeline-w77b-v1",
+  "packet": "SXGC-ARCH-B-TOKEN-INDEX-DESIGN-W77B-LOCAL-PIPELINE-V1",
+  "created_unix": 1797739949,
+  "created_utc": "2026-12-20T04:12:29Z",
+  "workstream": "Lane W77b (DESIGN-ONLY revision): add the operator's same-machine local pipeline constraint to the Architecture B token-space index design (modes (a)/(b), same-pass streaming, ownership, updated requirements/gates/refusals), incorporating Emender's answers to W77 Q1-Q9.",
+  "design_status": "design_only_pending_operator_emender_confirmation",
+  "baseline": {
+    "sxgc_main_commit": "13222391bbe5e4a26f5c48eb9c88bb3dd89df72d",
+    "sxgc_main_commit_subject": "docs: record W77 token-space index design",
+    "tested_code": null,
+    "note": "W77b is design-only; no build, binary, prototype, xsa edit, or runtime gate was run or is claimed."
+  },
+  "prior_confirmation": {
+    "path": "gates/receipts/architecture-b/token-index-design-w77/design_confirmation.json",
+    "schema": "sxgc-arch-b-token-index-design-confirmation-w77-v1",
+    "packet": "SXGC-ARCH-B-TOKEN-INDEX-DESIGN-W77-V1",
+    "file_sha256": "0e07a93285e3ae1119b343e34132252163b60566ca30e2279815511f1f99a94e",
+    "canonical_confirmation_sha256": "1a6d5b4f76c39ff1af66098f9e7275cdb6d6062d1ca743d303efb5ba796848e7",
+    "design_sha256": "1a99bb0514c1392e6ff68952a1f52a72fbdcc6de790fcef7f89eefe1bac53444",
+    "canonical_hash_definition": "SHA-256 of canonical JSON (sorted keys, separators=(',',':'), UTF-8) of the confirmation object with confirmation_sha256 excluded.",
+    "verification": {
+      "method": "python3 json.load + json.dumps(sort_keys=True,separators=(',',':')) SHA-256 over design_confirmation.json without confirmation_sha256",
+      "recomputed_value": "1a6d5b4f76c39ff1af66098f9e7275cdb6d6062d1ca743d303efb5ba796848e7",
+      "matches": true
+    }
+  },
+  "authorization_boundary": {
+    "design_only": true,
+    "prototype": false,
+    "xsa_source_edit": false,
+    "xsa_build": false,
+    "runtime_gate": false,
+    "emender_tree_edits": false,
+    "tier1_tier2_container_manifest_shard_mutation": false,
+    "container_rebuild": false,
+    "push_or_merge": false,
+    "g4_100gb_pile_serving_scale_generation_task_claim": false,
+    "new_tokenizer_sidecar_v2_claim": false,
+    "cross_machine_transfer_or_shipped_sidecar_dependency": false,
+    "host_model_or_adapter_experiment": false,
+    "s3_pd_evaluation_reuse": false,
+    "comment": "W77b writes only docs/architecture-b-token-index-design.md and gates/receipts/architecture-b/token-index-design-w77/{README.md,design_confirmation_local_pipeline.json}. Prior design_confirmation.json is bound unchanged. No prototype, build, runtime gate, or source edit."
+  },
+  "deliverables": [
+    {
+      "path": "docs/architecture-b-token-index-design.md",
+      "sha256": "216ea93eff13d54a50fb1018eeed86026ed7e379b98615dc410c821e732f5c10",
+      "role": "revised design document (W77b local same-machine pipeline revision)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-design-w77/design_confirmation.json",
+      "sha256": "0e07a93285e3ae1119b343e34132252163b60566ca30e2279815511f1f99a94e",
+      "role": "prior W77 machine-readable confirmation, bound unchanged"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-design-w77/design_confirmation_local_pipeline.json",
+      "role": "W77b machine-readable confirmation (this file; file SHA-256 recorded in README)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-design-w77/README.md",
+      "role": "receipt and review ledger updated with W77b hashes, prior confirmation binding, Emender answers, local pipeline, gates"
+    }
+  ],
+  "operator_constraint_local_pipeline": {
+    "verbatim": "tokenizer/token-order build must be a same-machine local pipeline, not a sidecar/container shipped from elsewhere. Design xsa build to run on the node holding raw corpus and Tier1 sidecar: stream corpus/token stream locally -> token-order container, binding tokenizer/Tier1/corpus hashes in the same pass; optionally emit/refresh Tier1 artifacts locally. Support either (a) exact built-in tokenizer mode validated against Tier1 or (b) accepted locally built Tier1 sidecar; no cross-machine transfer dependency for 10GB/100GB scale path. Keep design-only until confirmation.",
+    "invariants": [
+      "All xsa token-build inputs, -T scratch, optional --emit-tier1/--refresh-tier1 dirs and -o output are local same-machine paths; no network I/O, no remote fetch, no shipped sidecar/container.",
+      "xsa builds on the node holding raw corpus and Tier-1 sidecar/tokenizer; it never requires a sidecar, token stream, boundary bits, container, or output shipped from another machine.",
+      "Same local streaming pass reads raw corpus (mode a) or local token stream (mode b), validates/binds tokenizer/Tier-1/corpus/m15/seps/meta hashes, and feeds the token-order build; no separate remote/staging verification pass.",
+      "No persistent duplicate corpus/token-stream spool and no cross-machine staging; only bounded transient per-shard scratch and explicit optional local Tier-1 emit.",
+      "Mode (a) exact built-in tokenizer is explicit, bound, hash-verified and validated token-for-token against accepted Tier-1 before publishing; no silent re-tokenization and no mode fallback.",
+      "Mode (b) consumes an accepted locally built Tier-1 sidecar read-only; optional local emit/refresh writes exact XST1M001 v1 files only to operator-owned local paths; no sidecar v2.",
+      "10 GB and projected 100 GB paths have no cross-machine transfer dependency; both remain separately gated; 100 GB/Pile NOT AUTHORIZED."
+    ]
+  },
+  "emender_review": {
+    "reviewed_packet": "SXGC-ARCH-B-TOKEN-INDEX-DESIGN-W77-V1",
+    "answers": [
+      {
+        "id": "Q1",
+        "question": "Does any consumer require per-shard token-chi or token suffixient positions? v1 core omits chi (A10 23.48 GB / ~3.07 TB Pile); if required, authorize v2 member and gate.",
+        "answer_verbatim": "No current Emender consumer requires per-shard token-chi or token suffixient positions; exact histogram/support/status/SEP sufficient; v1 core may omit token-chi; later chi/fork needs separate v2 member/gate.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §4.1, §4.3, §9.3", "confirmation requirements R5, resolved_questions Q1"]
+      },
+      {
+        "id": "Q2",
+        "question": "Confirm token-index query may emit the exact sxgc-arch-b-token-view-next-token-schema-v1 field set/order with byte-path counters truthfully 0 and index counters journaled on stderr, or specify a new schema id/fields (schema version bump).",
+        "answer_verbatim": "Confirm token-index query emits exact `sxgc-arch-b-token-view-next-token-schema-v1` field set/order; byte-path counters truthfully 0; index counters journaled stderr; no schema bump; status/support/content/sep/vocab/hist semantics identical.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §6.3, §9.3", "confirmation requirements R8, resolved_questions Q2"]
+      },
+      {
+        "id": "Q3",
+        "question": "Confirm the internal-shard TERM convention: one virtual TERM=100279 per document-disjoint shard, terminator_count=shard_count, N=tokens+docs+shard_count, no global merged TERM/BWT (matches frozen Tier2 A3/A10).",
+        "answer_verbatim": "Confirm one virtual TERM=100279 per document-disjoint shard; terminator_count=shard_count; N=tokens+docs+shard_count; no global merged TERM/BWT; SEP after every doc incl empty; SEP never redistributed; TERM never in content stream/pattern/hist.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §3.1-§3.2, §9.3", "confirmation requirements R3, resolved_questions Q3"]
+      },
+      {
+        "id": "Q4",
+        "question": "Confirm build surface: distinct xsa token-build subcommand (byte xsa build/SXI2 untouched, flags-free) versus requiring production through existing xsa build itself and how to avoid overloading SXI2 semantics.",
+        "answer_verbatim": "Accept distinct `xsa token-build` subcommand; byte `xsa build`/SXI2 untouched/flags-free; distinct container mode avoids overloading SXI2.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §6.1, §9.3", "confirmation requirements R7, resolved_questions Q4"]
+      },
+      {
+        "id": "Q5",
+        "question": "Confirm xsa never accepts tokenizer+corpus direct input for token index (no silent re-tokenization); Tier1 sidecar construction remains Emender-owned; no sidecar v2 expected.",
+        "answer_verbatim": "Operator direction supersedes 'never tokenizer+corpus': `xsa token-build` must support same-machine local tokenizer input as well as accepted local Tier1 sidecar. Direct tokenizer mode must use an exact bound tokenizer implementation validated token-for-token against Tier1 on A3/A10, never silently retokenize, bind tokenizer/Tier1/corpus hashes, optionally emit/refresh Tier1 artifacts locally. Tier1 sidecar creation may remain Emender-owned for first prototype; no sidecar v2 expected/out of scope. Design revision must include same-machine local pipeline.",
+        "status": "resolved_confirmed_constraint_supersedes_w77_input_boundary",
+        "incorporated_in": ["design §2.1, §2.2 items 9-11, §2.6, §6.1, §9.3", "confirmation requirements R1, R16, R17, R18, resolved_questions Q5"]
+      },
+      {
+        "id": "Q6",
+        "question": "Confirm frozen greedy document-disjoint 2^30 shard plan (A3 1, A10 3 shards, exact virtual_bases) is required/acceptable for payload-hash parity comparison.",
+        "answer_verbatim": "Confirm frozen greedy document-disjoint 2^30 shard plan (A3 1; A10 3; exact virtual_bases) required for payload-hash/query parity; any other plan prior agreement.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §3.2, §5.5, §7.1, §9.3", "confirmation requirements R6, resolved_questions Q6"]
+      },
+      {
+        "id": "Q7",
+        "question": "Confirm token-index query requires --tokenizer-sidecar and re-validates Tier1 fail-closed (~11 s A10 startup), with byte spans from Tier1 boundary select/rank and no tokenizer invocation.",
+        "answer_verbatim": "Confirm query revalidates bound Tier1 sidecar fail-closed at open (~11s A10; batch amortizes), byte spans via Tier1 boundary select/rank, no tokenizer invocation, no serving threshold.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §2.4, §6.4, §9.3", "confirmation requirements R8, resolved_questions Q7"]
+      },
+      {
+        "id": "Q8",
+        "question": "Confirm/accept optional-layer go/no-go envelope: exact parity, core A10 <=8 GB / <=4 h / <=32 GiB per shard, frozen hard bounds, explicit amendment if target exceeded, query latency recorded honestly with no serving threshold; or set thresholds before W78.",
+        "answer_verbatim": "Accept go/no-go envelope exact A3/A10 parity, core A10 <=8GB storage/<=4h wall/<=32GiB peak RSS per shard, frozen hard bounds unchanged, explicit storage amendment if target exceeded, latency recorded honestly; no claim until parity/no-mutation/cost accepted.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §8.3, §9.3", "confirmation requirements R11, resolved_questions Q8"]
+      },
+      {
+        "id": "Q9",
+        "question": "W78+ must remain isolated/no push-merge/no Emender-Tier1-Tier2-container edits/no G4-100GB-Pile-serving-scale claim/no prototype before design confirmation; frozen PREREG_TIER2 and Tier2 assets stay read-only.",
+        "answer_verbatim": "Confirm W78+ isolated; no Tier1/Tier2/container/Emender edits or frozen asset mutation; no G4/100GB/Pile/serving/scale/generation/task; no prototype/build before design confirmation; frozen PREREG_TIER2/Tier2 assets read-only.",
+        "status": "resolved_confirmed_constraint",
+        "incorporated_in": ["design §0, §9.3", "confirmation requirements R12, resolved_questions Q9"]
+      }
+    ]
+  },
+  "local_pipeline": {
+    "input_modes": {
+      "tier1_sidecar_local": {
+        "id": 1,
+        "flag": "--input-mode tier1-sidecar",
+        "description": "Mode (b): consume an accepted locally built Tier-1 sidecar package (tokenizer-sidecar-tier1-manifest-v1, XST1M001) read-only on the same node; stream local 17-bit token stream into token-order build; tokenizer hash-validated, never invoked for tokenization.",
+        "required_flags": ["--input-mode tier1-sidecar", "--tokenizer-sidecar LOCAL_MANIFEST", "-o OUT.xstk"],
+        "optional_flags": ["--container C", "--corpus RAW", "--docs-map DIR", "-T SCRATCH", "-j N", "--emit-tier1 DIR", "--refresh-tier1 DIR"],
+        "validation": "Tier1::open fail-closed: schema/magic/version, canonical files-receipts checksum, tokenizer/config/vocab hash and vocab_size, container/raw/m15/seps/meta bindings, explicit A3/A10 policy, 17-bit stream hash/token count, IDs 0..100277 never SEP/TERM, docs token counts tiling, content flags; pre/post hashes unchanged.",
+        "tokenizer_invocation_for_tokenization": false,
+        "local_only": true
+      },
+      "builtin_tokenizer_local_validated_against_tier1": {
+        "id": 2,
+        "flag": "--input-mode builtin-tokenizer",
+        "description": "Mode (a): explicit local tokenizer mode using xsa's single pinned exact built-in tokenizer implementation and hash-bound tokenizer.json/config, validating token-for-token against the accepted local Tier-1 manifest/token stream/docs/boundaries before publishing.",
+        "required_flags": ["--input-mode builtin-tokenizer", "--tokenizer TOKENIZER_JSON", "--tokenizer-config CONFIG_JSON", "--validate-against-tier1 LOCAL_MANIFEST", "-o OUT.xstk"],
+        "optional_flags": ["--container C", "--corpus RAW", "--docs-map DIR", "-T SCRATCH", "-j N", "--emit-tier1 DIR", "--refresh-tier1 DIR"],
+        "tokenizer_invocation_for_tokenization": "explicit_only",
+        "silent_retokenization": false,
+        "mode_fallback": false,
+        "implementation_identity": {
+          "built_in_single_pinned": true,
+          "no_runtime_choice_or_plugin_or_env_gate": true,
+          "implementation_fields_bound": ["implementation", "implementation_version", "implementation_sha256", "config_sha256", "vocab_sha256", "tokenizer_sha256"],
+          "accepted_reference_examples": {"a10_declared": "tokenizers 0.22.2; tokenizer.json sha256 18e309ad...; vocab_sha256 865b2fe9...", "a3_declared": "model identity 275m; tokenizer.json sha256 18e309ad..."},
+          "open_question": "Q10 exact implementation identity/hash rule"
+        },
+        "required_identity_and_policy": {
+          "tokenizer_json_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+          "vocab_sha256_where_declared": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+          "vocab_size": 100278,
+          "normalization": "none",
+          "add_special_tokens": false,
+          "byte_fallback": "exact byte-level decoder; tiling required/verified per document",
+          "eos_id": 100257,
+          "eos_ordinary_content": true,
+          "pad_id": 100277,
+          "pad_ordinary_content": true,
+          "boundary_id": 100278,
+          "guard_id": 100279,
+          "stored_in_stream": false,
+          "sep_after_every_doc_including_empty": true,
+          "term_per_document_disjoint_shard": 100279,
+          "no_cross_document_match": true,
+          "patterns": "nonempty content-token sequences only"
+        },
+        "validation_against_tier1_before_publish": [
+          "tokenizer.json/config/vocab/implementation/policy identity equals accepted Tier-1 manifest (hash/size/field equality).",
+          "Local tokenization of every raw document content interval (A3/A10 declared framing policy) produces token IDs identical at every global index to the accepted Tier-1 17-bit token stream slice.",
+          "Per-document token counts equal docs/token_counts; doc order m15 ordinal; boundary bitvector and byte spans select/rank equal accepted Tier-1 boundary bits/docs; content hashes match.",
+          "Every local token decode concatenates byte-exactly to document content bytes (byte-roundtrip tiling proof), no gaps/overlaps.",
+          "All IDs 0..100277, never stored SEP/TERM; EOS/PAD ordinary; no cross-doc match structurally possible.",
+          "Any single token/count/boundary/hash/policy/identity mismatch refuses by name and publishes nothing."
+        ],
+        "local_artifacts": ["raw corpus (local)", "canonical SXI2 v10 container + m15 + seps/meta (local)", "tokenizer.json + tokenizer config (vocab/merges/rules, local)", "pinned built-in implementation in xsa binary", "accepted local Tier-1 manifest/token stream/docs/boundaries validation reference"],
+        "validation_reference_required": true,
+        "missing_reference_refusal": "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED",
+        "open_question": "Q11 authority/acceptance of locally emitted Tier-1 reference at 100 GB path"
+      }
+    },
+    "ownership_boundary": {
+      "emender_owned_read_only_to_xsa": [
+        "Tier-1 contract/spec/schema (tokenizer-sidecar-tier1-manifest-v1, XST1M001)",
+        "reference reader emender_byte/tier1_sidecar_reader.py",
+        "accepted reference sidecars and receipts (e.g. A3/A10 under Emender paths)",
+        "frozen Tier-2 assets",
+        "Emender tree and canonical SXI2 byte containers"
+      ],
+      "xsa_local_operator_owned_writes": [
+        "-o OUT.xstk (atomic .partial publish)",
+        "-T local scratch and shard .partial members/journal",
+        "optional explicit --emit-tier1 DIR (exact XST1M001 v1 file set; local-only)",
+        "optional explicit --refresh-tier1 DIR (local-only, byte-identical publish or refuse)"
+      ],
+      "xsa_must_refuse": [
+        "writing into Emender-owned/canonical/frozen/bound-input paths or ancestors",
+        "non-local/remote/network paths or fetch/shipping",
+        "mutating accepted Tier-1 sidecar in place",
+        "auto-emitting/refreshing without explicit flag",
+        "sidecar v2/new fields"
+      ],
+      "first_prototype_default": "Tier-1 sidecar creation remains Emender-owned; xsa optional local emit/refresh is designed but only exercised if explicitly authorized in a gate; emitted artifacts are not claimed Emender-accepted unless Emender receipts them (Q11).",
+      "no_sidecar_v2": true,
+      "no_cross_machine_transfer": true
+    },
+    "local_tier1_emit_refresh": {
+      "interface": {
+        "flags": ["--emit-tier1 DIR", "--refresh-tier1 DIR"],
+        "mutually_exclusive": true,
+        "local_only": true,
+        "explicit_only": true,
+        "writes": "exact accepted XST1M001 v1 file set: manifest (files receipts + canonical checksum), 17-bit LSB-first token-ID stream, boundary bitvector V, per-policy documents table, token_counts.u32, content-hash file where policy/format has it",
+        "no_new_fields": true,
+        "no_sidecar_v2": true
+      },
+      "emit": "in same local streaming pass write .partial files into operator-supplied DIR, verify sizes/hashes/tiling, fsync, atomic publish; refuse existing output; no in-place append.",
+      "refresh": "require existing local Tier-1 artifact set; validate fail-closed against same tokenizer/corpus/container/policy; rebuild locally in same pass; publish only if recomputed files/hashes are byte-identical; mismatch refuses TOKEN_INDEX_TIER1_REFRESH_MISMATCH and leaves existing set untouched; never mutates Emender-owned sidecar.",
+      "refusals": ["TOKEN_INDEX_TIER1_EMIT_PATH_REFUSED", "TOKEN_INDEX_TIER1_REFRESH_MISMATCH", "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED"]
+    },
+    "same_pass_streaming": {
+      "diagram_ref": "design §2.6.1 dataflow diagram",
+      "steps": [
+        "P0 local path preflight; explicit mode selection; identity/hash/policy validation; deterministic greedy document-disjoint 2^30 shard plan (A3 1, A10 3).",
+        "Per shard s (m15 ordinal, sequential default): mode (b) stream local 17-bit token stream slice OR mode (a) stream local raw corpus document content intervals through exact built-in tokenizer.",
+        "In the same pass: validate/bind tokenizer/Tier-1/container/raw/m15/seps/meta hashes; mode (a) token-for-token + counts/boundaries/content/byte-roundtrip validation; insert SEP per doc and TERM per shard; validate IDs/policy/no-cross; optional local emit/refresh.",
+        "Fill bounded int32 S_s (N_s<=2^30, 4 B/symbol); SA-IS -> BWT -> 17-level wavelet/rank -> C table -> SA samples; verify BWT inversion; scratch .partial members.",
+        "Deterministic XSTK1 pack (.partial), verify, fsync, atomic rename OUT.xstk; delete scratch; no partial publish."
+      ],
+      "hashes_bound_in_same_pass": ["tokenizer_sha256", "tokenizer_config_sha256", "tokenizer_impl_sha256", "tokenizer_vocab_sha256", "tier1_manifest_sha256", "token_id_stream_sha256", "docs_sha256", "token_counts_sha256", "container_sha256", "raw_sha256", "m15_sha256", "seps_sha256", "meta_sha256"],
+      "no_duplicate_spool": true,
+      "no_cross_machine_staging": true,
+      "bounded_local_scratch": {"per_shard_working_set": "S_s/Q_s int32 4 B/sym, SA 4 B/sym, wavelet 2.2578 B/sym, SA samples 0.125 B/sym, C table (sigma+1)*8 B/shard, docs 16 B/doc", "observed_a10_peak": "~23.19 GiB/shard", "hard": "32 GiB/shard, 512 GiB total"},
+      "resume_journal": "local scratch JSONL + plan hash; planned->shard_written->shard_verified->container_packed->published; resume only verified local scratch with matching plan/SHA; never resumes transferred/foreign scratch; corrupt/partial deleted and rebuilt.",
+      "atomic_publish": ".partial members + OUT.xstk.partial verify + fsync + atomic rename; existing output refused; no partial container published; no silent reshard/overwrite.",
+      "deterministic_shard_plan": {"cap_symbols_per_shard": 1073741824, "greedy_doc_disjoint_m15_ordinal": true, "a3_shards": 1, "a10_shards": 3, "a10_virtual_bases": [0, 1073661780, 2147331505], "independent_of_j": true, "confirmed_q6": true}
+    },
+    "local_disk_accounting": {
+      "policy": "same node must hold inputs + output + bounded scratch; per-phase local disk/scratch credit preflight; refuse by name with numbers if insufficient; never stage on another machine or drop validity.",
+      "a3": {"raw": "3.96 MB", "container": "3.50 MB", "tier1_inputs": "boundary 0.49 MB + token stream 1.77 MB + docs/counts ~0.9 MB", "core_output": "~2.83 MB", "scratch_peak": "small (<~0.1 GB)", "cross_machine_transfer": "none"},
+      "a10_10gb": {"raw": "10.00 GB", "container": "7.78 GB", "tier1_inputs": "token stream 5.22 GB + boundary 1.25 GB + docs/content/counts ~0.11 GB", "core_output": "5.88 GB (5,880,252,293 B)", "scratch_peak": "~23.19 GiB/shard observed; hard 32 GiB/shard", "cross_machine_transfer": "none"},
+      "projected_100gb": {"raw": "~100 GB", "container": "~77.8 GB (recompute)", "tier1_inputs": "token stream ~52.2 GB + boundary ~12.5 GB + docs/content/counts ~1.1 GB", "core_output": "~58.8 GB", "scratch_peak": "<=~24 GiB/shard (cap-bound)", "cross_machine_transfer": "none", "status": "NOT AUTHORIZED (G4)"},
+      "projected_pile": {"status": "NOT AUTHORIZED; host free space below hard bound"},
+      "note": "Design projections scale A10 measured densities/units; recompute from actual Tier-1 manifest before any future build; not launch/serving authorization."
+    },
+    "scale_path": {
+      "10gb": "A10 local pipeline on same node; 3 shards; core ~5.88 GB; no cross-machine transfer; gated G3.",
+      "100gb": "Projected 23 shards; core ~58.8 GB; local node disk for raw+container+Tier-1+output+bounded scratch; no cross-machine transfer; NOT AUTHORIZED (G4).",
+      "pile": "NOT AUTHORIZED."
+    }
+  },
+  "recommended_design_update": {
+    "container": {
+      "magic_schema_version_unchanged": true,
+      "header_change": "u32 reserved1 becomes u32 input_mode_id (1=tier1_sidecar_local, 2=builtin_tokenizer_local_validated_against_tier1; other refused); flags v1 stays 0.",
+      "manifest_member_additions": ["input_mode", "local_pipeline provenance (same_machine=true, cross_machine_transfer=false, tier1_origin, validation_reference)", "tokenizer identity (implementation/version/implementation_sha256/config_sha256/vocab_sha256/special_token_policy)", "optional local_tier1_emit receipt"],
+      "no_new_members": true,
+      "no_sidecar_v2": true,
+      "offline_sxi2_untouched": true
+    },
+    "api": {
+      "build_modes": ["mode (b): --input-mode tier1-sidecar --tokenizer-sidecar LOCAL_MANIFEST", "mode (a): --input-mode builtin-tokenizer --tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON --validate-against-tier1 LOCAL_MANIFEST"],
+      "optional_local_tier1_flags": ["--emit-tier1 DIR", "--refresh-tier1 DIR"],
+      "query_unchanged": "xsa token-view --token-index OUT.xstk --tokenizer-sidecar MANIFEST ...; exact v1 schema; no schema bump (Q2 confirmed)",
+      "input_selection": "explicit exclusive input-mode; exactly one of mode a/b; no mode fallback; query source exclusive --container vs --token-index unchanged",
+      "local_paths_only": true,
+      "no_network_io": true
+    },
+    "gates": "G0 revised confirmation; G1 adds local mode/path/emit/refresh fixtures; G2/G3 run both modes on A3/A10 with exact parity, mode payload equality, local pipeline refusals and local disk/cost accounting; G4 optional-layer decision unchanged; 100 GB/Pile NOT AUTHORIZED.",
+    "refusals_added": ["TOKEN_INDEX_INPUT_MODE_REQUIRED", "TOKEN_INDEX_RETOKENIZATION_REFUSED (explicit mode a only; no silent/fallback re-tokenization)", "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH", "TOKEN_INDEX_TOKENIZER_IMPL_MISMATCH", "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED", "TOKEN_INDEX_TOKENIZER_MISMATCH", "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED", "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED", "TOKEN_INDEX_TIER1_EMIT_PATH_REFUSED", "TOKEN_INDEX_TIER1_REFRESH_MISMATCH"]
+  },
+  "requirements_matrix": [
+    {
+      "id": "R1",
+      "source": "W77 task 1 + parent steering 1 + W77b operator local pipeline + Emender Q5 (supersedes W77 sidecar-only input)",
+      "requirement": "Support same-machine local tokenizer input as well as accepted local Tier-1 sidecar; no silent re-tokenization; bind tokenizer/Tier-1/corpus hashes; validate manifest schema/checksum, tokenizer/config sha256, IDs 0..100277, docs/token counts, container/raw/m15/seps/meta bindings, explicit A3 xsep_v1_flags1_last_partial_tail vs A10 xpm1_pile_seps_meta_v1 policy.",
+      "design_response": "Explicit local modes (a) exact built-in tokenizer validated token-for-token against accepted local Tier-1 and (b) accepted locally built Tier-1 sidecar; mode selection exclusive; no silent/fallback re-tokenization; explicit mode (a) binds tokenizer implementation/config/vocab hashes and special-token policy and validates before publish; mode (b) Tier1::open fail-closed and tokenizer never invoked; policies explicit and cross-policy substitution refused; all bindings embedded in container and validated in same pass.",
+      "design_section": "§2.1-§2.6, §5.2-§5.3, §7.1",
+      "status": "addressed"
+    },
+    {
+      "id": "R2",
+      "source": "W77 task 1 + parent steering 1 + W77b local pipeline",
+      "requirement": "Token-space container binds tokenizer hash + Tier-1 manifest/hash + corpus/container + input mode/provenance; no byte-container mutation or overloaded SXI2 semantics.",
+      "design_response": "XSTK1 distinct magic/schema/version with fixed header identity block (10 SHA-256 bindings), input_mode_id, manifest local_pipeline/tokenizer identity fields, member-receipt checksum; SXI2 readers refuse it; canonical byte container read-only/never rebuilt; local pipeline provenance same_machine=true/cross_machine_transfer=false.",
+      "design_section": "§2.3-§2.5, §2.6, §5.1-§5.3, §5.8",
+      "status": "addressed"
+    },
+    {
+      "id": "R3",
+      "source": "W77 task 2 + parent steering 2 + Emender Q3",
+      "requirement": "Content IDs 0..100277 ordinary (EOS 100257/PAD 100277 ordinary, no stripping); SEP=100278 after every doc including empty docs; TERM=100279 virtual unique per shard/terminator; SEP/TERM never stored in content stream.",
+      "design_response": "Explicit symbol policy: alphabet 0..100277<SEP<TERM; S_s inserts SEP after every doc including empty; one TERM per document-disjoint shard at shard end, terminator_count=shard_count, N=tokens+docs+shard_count, no global merged TERM/BWT; SEP never redistributed; EOS/PAD ordinary; stored Tier-1 IDs <=100277 and never SEP/TERM. Q3 confirmed.",
+      "design_section": "§3.1-§3.2, §2.2 items 5-7, §9.3",
+      "status": "addressed_confirmed_q3"
+    },
+    {
+      "id": "R4",
+      "source": "W77 task 2 + parent steering 2",
+      "requirement": "Patterns nonempty content-token sequences only; no cross-doc matches; next-symbol histograms include SEP and never TERM; raw_support==content_support+sep_count==sum(hist); exact full histograms, no shortlist/sampling/enumeration fallback.",
+      "design_response": "Pattern validator refuses empty/SEP/TERM/out-of-vocab; SEP not in patterns and TERM follows only shard-final SEP, so no-cross-doc is structural; next-symbol histogram is exact BWT interval multiset including SEP, TERM asserted absent; accounting invariants enforced fail-closed; no sampled/shortlist/fallback path.",
+      "design_section": "§3.4, §4.1, §6.1-§6.3",
+      "status": "addressed"
+    },
+    {
+      "id": "R5",
+      "source": "W77 task 2 + parent steering 3 + Emender Q1",
+      "requirement": "Token-order suffixient/chi (or equivalent) over token IDs; token LCP/suffix-link/orientation invariants unambiguous; exact token-context intervals/next-token histograms at all depths 1..16 (and generality) without byte-occurrence enumeration.",
+      "design_response": "Token-order cyclic BWT/FM over R_s=reverse(S_s) with explicit orientation/FM search; token LCP and token suffix-link defined; token-order suffixient/chi defined; exact histograms/support/status via wavelet matrix O(d*log sigma) independent of byte W/support at any depth. v1 core omits token-chi; Emender Q1 confirms no current consumer requires it and later chi/fork needs separate v2 member/gate.",
+      "design_section": "§4.1-§4.3, §9.3",
+      "status": "addressed_confirmed_q1"
+    },
+    {
+      "id": "R6",
+      "source": "W77 task 2 + parent steering 3 + Emender Q6",
+      "requirement": "Document starts in token coordinates and 64-bit token offsets; if internal sharding/resumability is used, document-disjoint + explicit virtual_base/global 64-bit offsets and no global merged artifact unless explicitly designed.",
+      "design_response": "All token/doc/virtual/file offsets u64; docs table stores 64-bit token_first_global + u32 token_count; virtual doc starts derived with doc_id/shard index; shard_dir stores 64-bit virtual_base/doc/token ranges; frozen greedy document-disjoint cap 2^30 (A3 1, A10 3, exact virtual_bases) confirmed by Q6; no global merged BWT; scratch resume per shard only; no partial publish.",
+      "design_section": "§3.3, §5.4-§5.5, §5.7, §7.1, §9.3",
+      "status": "addressed_confirmed_q6"
+    },
+    {
+      "id": "R7",
+      "source": "W77 task 3 + parent steering 4 + Emender Q4",
+      "requirement": "Versioned separate token-space container format distinct from byte SXI2 semantics (magic/layout/headers/docs/separators/hash bindings/token index fields); token-query/build command/API; one product surface/optional derived layer.",
+      "design_response": "XSTK1 single-file container with fixed 512 B header, manifest/docs/shard_dir/c_table/wavelet/sa_samples members, 72 B directory entries, footer, checksums, versioning/corruption/refusals; distinct magics/layouts; distinct accepted xsa token-build subcommand keeps byte xsa build/SXI2 untouched and flags-free (Q4 confirmed); optional derived-layer policy; byte container canonical/shared.",
+      "design_section": "§5.1-§5.8, §6.1, §6.5, §9.3",
+      "status": "addressed_confirmed_q4"
+    },
+    {
+      "id": "R8",
+      "source": "W77 task 3 + parent steering 4 + Emender Q2/Q7",
+      "requirement": "Exact output compatible with sxgc-arch-b-token-view-next-token-schema-v1 (exact field set/order, status/support/content/sep/vocab/hist semantics, deterministic one object per input, JSONL batch, named refusals); byte<->token span mapping via Tier1 for span queries.",
+      "design_response": "Token-index query emits exact v1 field set/order/semantics; contract fields identical; byte-path counters truthfully 0 for index source; index counters journaled stderr; no schema bump (Q2 confirmed); JSONL batch startup-once fail-closed; query op returns v1 occurrence fields with byte spans via Tier1 boundary select/rank/docs, no tokenizer invocation; Q7 confirms startup revalidation (~11 s A10; batch amortizes).",
+      "design_section": "§2.4, §6.1-§6.4, §9.3",
+      "status": "addressed_confirmed_q2_q7"
+    },
+    {
+      "id": "R9",
+      "source": "W77 task 4 + W77b local pipeline gates",
+      "requirement": "A3 then A10 exact parity against frozen Tier2 oracle depths 1..16 (A3 19 report patterns + 11 canonical vectors + framing probe; A10 42-pattern oracle + 39 depth sample + shallow-wide; SEP/doc-boundary/refusals); fail-closed stage ordering.",
+      "design_response": "G0 revised confirmation; G1 synthetic brute-force fixtures plus local mode/path/emit/refresh/refusal fixtures; G2 A3 both local modes (a)/(b) with exact token-for-token validation, identical core payloads, exact parity vs frozen Tier2, payload hash compare, no mutation; G3 A10 both local modes 42+39+shallow-wide+SEP/doc/refusals, equal core payloads, local disk/cost accounting, no cross-machine staging; G4 optional-layer decision.",
+      "design_section": "§8.1-§8.4",
+      "status": "addressed"
+    },
+    {
+      "id": "R10",
+      "source": "W77 task 4 + Emender Q9",
+      "requirement": "No Tier2/Tier1/container/Emender manifest/shard mutation (22-path snapshot precedent).",
+      "design_response": "Gate snapshot covers 22 accepted paths before/after (size,mtime_ns; changed_paths==[]); no Tier2/Tier1/container writes or re-hash/rebuild/reshard; builder pre/post hashes of bindings and container read-only; local emit/refresh writes only operator-owned local dir and refuses bound/Emender paths; Q9 confirms frozen assets read-only.",
+      "design_section": "§2.2 item 8, §2.6.3, §8.1-§8.2, §9.3",
+      "status": "addressed_confirmed_q9"
+    },
+    {
+      "id": "R11",
+      "source": "W77 task 4 + Emender Q8",
+      "requirement": "Measure build wall/RSS/storage/query latency+fanout honestly against frozen A10 baseline (3 shards, N=2,455,979,821, tokens 2,454,373,233, docs 1,606,585, chi 733,665,882, storage 29,329,448,530 B, total build 3.71 h 16 threads/shard, peak 23.19 GiB; A3 8,723,133 B/chi 210,352/31.8 s); if storage target exceeded require explicit amendment like G3 rather than silent relaxation.",
+      "design_response": "Baselines/gates/measurement fields recorded incl. mode (a) tokenization time, mode (b) stream-read time, same-pass hash validation time, local scratch peak, emitted Tier-1 bytes/hashes; frozen A3/A10 target/hard bounds; informative core target <=8 GB / <=4 h / <=32 GiB per shard; explicit conditional/amendment rule if target exceeded; honest comparison; Q8 accepted envelope; both local modes must meet it.",
+      "design_section": "§1.4, §8.2-§8.4, §9.3",
+      "status": "addressed_confirmed_q8"
+    },
+    {
+      "id": "R12",
+      "source": "W77 task 4 + Emender Q9",
+      "requirement": "Optional derived per-tokenizer index, not replacement for canonical byte xsa; no Tier1/Tier2/container mutation; no G4/100GB/Pile/serving/scale/generation/task/new sidecar v2 claim; explicit phases/seams/flags-free single-build constraints and open risks/questions.",
+      "design_response": "Scope bounds restated incl. no cross-machine transfer/shipped sidecar; optional derived-layer policy; phases P0-P4 and proposed seams (token_index/token_build/builtin_tokenizer/token_sa/tier1/token_view/main) with untouched list; flags-free single-build/scheduling-only -j; risks and remaining Q10/Q11; Q9 confirmed.",
+      "design_section": "§0, §2.6, §6.5, §7.2-§7.3, §9.1-§9.3",
+      "status": "addressed_confirmed_q9"
+    },
+    {
+      "id": "R13",
+      "source": "W77 task 4 + W77b prior binding",
+      "requirement": "Frozen format references bound: PREREG_TIER2_TOKEN_BWT_CHI_GATE.{md,json} (013fa905.../af60cf89...), architecture_b packet, emender_byte/tier1_sidecar_reader.py, accepted Tier1/Tier2 manifests (db74eee6...,15cf7a5c...,9f36f27a...,1da7abfc...), canonical vectors a6d67953..., Tier2 receipts; no prototype/build until design confirmation; prior W77 confirmation hash binding preserved.",
+      "design_response": "All listed hashes bound in design §1, prior design_confirmation.json frozen_inputs_bound/frozen_baselines, and this file prior_confirmation; W77 confirmation file sha 0e07a932... and canonical sha 1a6d5b4f... bound and canonical verification recomputed true; no prototype/build/gate run.",
+      "design_section": "§1, §9.3, prior_confirmation",
+      "status": "addressed"
+    },
+    {
+      "id": "R14",
+      "source": "W77 task 4",
+      "requirement": "Evaluate alternatives adapted from xsa PFP/tape/range/chi machinery and compare to frozen Tier2; explain what xsa can reuse/improve.",
+      "design_response": "Alternatives A-G compared; RLBWT/xsa m1, token-suffixient sA, chi-only, context trie, radix/superband/tape/PFP, text copy assessed; reuse of bounded phases/journal/rank stores/merge-tree/external sort from W58-W75; xsa improvements = no chi core (~5x smaller A10), new container bindings, one binary/schema/local pipeline; honest limits stated.",
+      "design_section": "§1.5, §4.2-§4.3",
+      "status": "addressed"
+    },
+    {
+      "id": "R15",
+      "source": "W77 task 4",
+      "requirement": "Include data-size/algorithm/query/update/version/checksum/corruption/refusal details and resource/disk projections at A3/A10 plus clearly marked not-authorize 100GB/Pile.",
+      "design_response": "Container format, per-member checksums, corruption/refusal behavior, version/update rules, query complexity, A3/A10 estimates, local-node disk accounting (raw+container+Tier-1+output+bounded scratch), 100GB/Pile projections marked NOT AUTHORIZED; frozen target/hard bounds and storage-amendment rule.",
+      "design_section": "§5.6-§5.8, §8.3-§8.4",
+      "status": "addressed"
+    },
+    {
+      "id": "R16",
+      "source": "W77b task 1 + operator constraint",
+      "requirement": "Mode (a) exact built-in tokenizer mode: bit-identical tokenizer implementation/config/tokenizer.json hash, special-token policy, docs/SEP/TERM/no-cross; validation against accepted Tier-1 manifest/token stream/docs/boundaries before publishing; named refusal on any mismatch; no silent re-tokenization; local files/exactness check.",
+      "design_response": "Single pinned built-in implementation in xsa binary, no runtime choice; tokenizer.json/config/vocab/implementation hashes and special-token policy match accepted Tier-1; per-doc token-for-token, counts, boundaries/select-rank, content hashes and byte-roundtrip tiling validated in same pass before publish; named refusals TOKEN_INDEX_TOKENIZER_HASH_MISMATCH/_IMPL_MISMATCH/_POLICY_REFUSED/_MISMATCH, TOKEN_INDEX_TIER1_REFERENCE_REQUIRED; mode (a) never inferred/fallback; local artifacts and exactness checks specified in §2.6.2.",
+      "design_section": "§2.6.2, §2.2 items 2/9/10, §2.5, §6.1",
+      "status": "addressed_pending_q10_q11"
+    },
+    {
+      "id": "R17",
+      "source": "W77b task 2 + operator constraint + Emender Q5",
+      "requirement": "Mode (b) accepted locally built Tier-1 sidecar: local build/refresh ownership boundary with Emender; consume locally produced accepted sidecar, verify hashes/identity/policy; optionally trigger/emit/refresh Tier-1 artifacts locally; define exact interface/ownership/no sidecar v2/no cross-machine transfer; what xsa may write vs Emender-owned files.",
+      "design_response": "Mode (b) consumes local accepted XST1M001 read-only via Tier1::open fail-closed and streams local token stream; explicit Emender-owned read-only vs xsa/local operator-owned write paths; optional --emit-tier1/--refresh-tier1 exact XST1M001 v1 file set in operator-owned local dir, atomic, byte-identical refresh or refuse; refuses bound/Emender/nonlocal paths; no sidecar v2; no cross-machine transfer; first prototype Tier-1 creation Emender-owned.",
+      "design_section": "§2.6.3, §2.2 items 11, §2.5, §5.7, §6.1",
+      "status": "addressed_pending_q11"
+    },
+    {
+      "id": "R18",
+      "source": "W77b task 3 + operator constraint",
+      "requirement": "Same-pass streaming pipeline: raw corpus -> local token stream -> token-order shard/suffix/FM/wavelet build; bind tokenizer/Tier1/corpus/m15/seps/meta hashes in same pass; avoid cross-machine staging/large duplicate spools; bounded local scratch/resume/atomic publish; deterministic shard plan; local disk/space/accounting; 10GB/100GB scale path no cross-machine transfer dependency.",
+      "design_response": "One local streaming pass per shard for mode (a)/(b); hashes validated/bound in same pass; no duplicate corpus/token-stream spool or cross-machine staging; bounded per-shard scratch (~23.19 GiB A10 peak; hard 32 GiB/512 GiB), local journal/resume, atomic .partial publish; frozen deterministic shard plan; local-node disk accounting table for A3/A10/100GB; 10GB/100GB scale path same local pipeline with no cross-machine transfer; 100GB/Pile NOT AUTHORIZED.",
+      "design_section": "§2.6.1, §2.6.4, §5.7, §7.1-§7.3, §8.4",
+      "status": "addressed"
+    },
+    {
+      "id": "R19",
+      "source": "W77b task 4",
+      "requirement": "Update requirements matrix, dataflow diagram, CLI/API/input-selection modes, refusal semantics, gates (A3/A10 exact + resource/cost), remaining questions, scope boundaries; no conflict with canonical SXI2 or frozen Tier1/Tier2.",
+      "design_response": "Design §2.6.1 adds local-node dataflow diagram; §6.1 defines explicit input modes and flags; §2.5/§6.1 add named local-pipeline refusals; §8 updates G0-G4/measurements/go-no-go/resource tables; §9.3 records resolved Q1-Q9 and new Q10/Q11; canonical SXI2 untouched, frozen Tier1/Tier2 read-only; requirements matrix updated R1-R21.",
+      "design_section": "§2.5-§2.6, §6.1, §8, §9.3, §10",
+      "status": "addressed"
+    },
+    {
+      "id": "R20",
+      "source": "W77b task 4 + Emender Q8",
+      "requirement": "Gates A3/A10 exact + resource/cost updated for local pipeline modes; both local modes must satisfy exact parity/no-mutation/cost envelope.",
+      "design_response": "G2/G3 run both mode (a) and mode (b), assert equal core payload hashes and exact frozen-oracle parity, include local-pipeline refusal tests and mode (a) token-for-token validation; measurements add tokenization time/stream-read time/same-pass validation/local scratch/emitted Tier-1; go/no-go requires both modes <=8 GB A10 core, <=4 h wall, <=32 GiB/shard, no cross-machine dependency; explicit amendment if storage target exceeded.",
+      "design_section": "§8.1-§8.4",
+      "status": "addressed_confirmed_q8"
+    },
+    {
+      "id": "R21",
+      "source": "parent W77b steering + Emender review",
+      "requirement": "Incorporate Emender Q1-Q9 answers verbatim; update remaining questions (resolved -> constraints; new only if needed); bind prior W77 confirmation and verify canonical hash.",
+      "design_response": "Emender Q1-Q9 recorded verbatim in emender_review.answers and design §9.3 as resolved constraints; remaining questions only new Q10 (built-in tokenizer implementation identity) and Q11 (acceptance/authority of locally emitted Tier-1 artifacts); prior_confirmation binds file sha 0e07a932... and canonical sha 1a6d5b4f... with verification recomputed true; no old unresolved questions repeated.",
+      "design_section": "§9.3, emender_review, prior_confirmation",
+      "status": "addressed"
+    }
+  ],
+  "resolved_questions": [
+    {"id": "Q1", "status": "resolved_confirmed_constraint", "answer_verbatim": "No current Emender consumer requires per-shard token-chi or token suffixient positions; exact histogram/support/status/SEP sufficient; v1 core may omit token-chi; later chi/fork needs separate v2 member/gate."},
+    {"id": "Q2", "status": "resolved_confirmed_constraint", "answer_verbatim": "Confirm token-index query emits exact `sxgc-arch-b-token-view-next-token-schema-v1` field set/order; byte-path counters truthfully 0; index counters journaled stderr; no schema bump; status/support/content/sep/vocab/hist semantics identical."},
+    {"id": "Q3", "status": "resolved_confirmed_constraint", "answer_verbatim": "Confirm one virtual TERM=100279 per document-disjoint shard; terminator_count=shard_count; N=tokens+docs+shard_count; no global merged TERM/BWT; SEP after every doc incl empty; SEP never redistributed; TERM never in content stream/pattern/hist."},
+    {"id": "Q4", "status": "resolved_confirmed_constraint", "answer_verbatim": "Accept distinct `xsa token-build` subcommand; byte `xsa build`/SXI2 untouched/flags-free; distinct container mode avoids overloading SXI2."},
+    {"id": "Q5", "status": "resolved_confirmed_constraint_supersedes_w77_input_boundary", "answer_verbatim": "Operator direction supersedes 'never tokenizer+corpus': `xsa token-build` must support same-machine local tokenizer input as well as accepted local Tier1 sidecar. Direct tokenizer mode must use an exact bound tokenizer implementation validated token-for-token against Tier1 on A3/A10, never silently retokenize, bind tokenizer/Tier1/corpus hashes, optionally emit/refresh Tier1 artifacts locally. Tier1 sidecar creation may remain Emender-owned for first prototype; no sidecar v2 expected/out of scope. Design revision must include same-machine local pipeline."},
+    {"id": "Q6", "status": "resolved_confirmed_constraint", "answer_verbatim": "Confirm frozen greedy document-disjoint 2^30 shard plan (A3 1; A10 3; exact virtual_bases) required for payload-hash/query parity; any other plan prior agreement."},
+    {"id": "Q7", "status": "resolved_confirmed_constraint", "answer_verbatim": "Confirm query revalidates bound Tier1 sidecar fail-closed at open (~11s A10; batch amortizes), byte spans via Tier1 boundary select/rank, no tokenizer invocation, no serving threshold."},
+    {"id": "Q8", "status": "resolved_confirmed_constraint", "answer_verbatim": "Accept go/no-go envelope exact A3/A10 parity, core A10 <=8GB storage/<=4h wall/<=32GiB peak RSS per shard, frozen hard bounds unchanged, explicit storage amendment if target exceeded, latency recorded honestly; no claim until parity/no-mutation/cost accepted."},
+    {"id": "Q9", "status": "resolved_confirmed_constraint", "answer_verbatim": "Confirm W78+ isolated; no Tier1/Tier2/container/Emender edits or frozen asset mutation; no G4/100GB/Pile/serving/scale/generation/task; no prototype/build before design confirmation; frozen PREREG_TIER2/Tier2 assets read-only."}
+  ],
+  "remaining_questions": [
+    {
+      "id": "Q10",
+      "to": "Emender/operator",
+      "question": "Mode (a) requires one pinned, deterministic built-in tokenizer implementation of the bound tokenizer.json model, validated token-for-token against accepted A3/A10 Tier-1, with implementation/config/tokenizer.json hashes bound. Is a Rust-native built-in implementation acceptable if bit-identical on A3/A10 (plus gate refusals), or must mode (a) use a specific implementation/native binding (e.g. tokenizers 0.22.2) with its own implementation hash? Confirm the exact implementation identity/hash rule before P1/P2."
+    },
+    {
+      "id": "Q11",
+      "to": "Emender/operator",
+      "question": "Design allows explicit local --emit-tier1/--refresh-tier1 producing the exact XST1M001 v1 file set in an operator-owned local directory (no sidecar v2, no Emender-owned writes), and mode (a) validation against a local reference. Confirm whether locally emitted/refreshed Tier-1 artifacts are local-only until Emender receipts them, and whether mode (a) at the projected 100 GB path may validate against a locally emitted Tier-1 after A3/A10 gate authorization or requires a locally Emender-accepted sidecar."
+    }
+  ],
+  "gate_plan": {
+    "preconditions": [
+      "W77b revised design confirmation accepted/bound by operator/Emender before any W78 prototype.",
+      "No prototype, build, xsa edit, or runtime gate before confirmation."
+    ],
+    "stages": [
+      {"id": "G0", "name": "W77b revised design confirmation", "status": "this artifact", "exit": "revised design confirmed/bound incl. Emender Q1-Q9 and local pipeline; no prototype before."},
+      {"id": "G1", "name": "synthetic token-order and local-pipeline fixtures", "description": "brute-force token-order oracle on tiny virtual streams incl. empty docs/adjacent empty/duplicates/EOS/PAD/cross-doc/multi-shard/forced-fork/locate/refusals; mode (b) local sidecar; mode (a) fixture tokenizer exact + hash/impl/policy/token/count/boundary/content mismatches; ambiguous/nonlocal/missing mode; optional emit/refresh roundtrip + path/ownership/refresh-mismatch refusals; deterministic shard plan -j invariance.", "fail_closed": true},
+      {"id": "G2", "name": "A3 parity and cost", "modes": ["mode (b) accepted local A3 Tier-1", "mode (a) exact built-in tokenizer validated token-for-token against accepted local A3 Tier-1"], "patterns": "19 accepted A3 report patterns + 11 canonical vectors + framing probe [218] + optional predeclared A3 depth 1..16 sample", "refusals": "5 W67 refusals + token-index binding/corruption/version/ID/policy + local input-mode/tokenizer hash/impl/policy/mismatch/reference/nonlocal/emit-path/refresh-mismatch refusals", "no_mutation": "22-path stat snapshot; changed_paths==[]", "additional": "assert mode (a)/(b) equal core payload hashes; optional mode (b) emit assertions vs accepted A3 files/hashes; no Emender path writes; stop on mismatch."},
+      {"id": "G3", "name": "A10 parity and cost sample", "modes": ["mode (b) accepted local A10 Tier-1", "mode (a) exact built-in tokenizer validated token-for-token against accepted local A10 Tier-1"], "patterns": "42-pattern oracle set + 39 depth 1..16 sample + shallow-wide patterns + SEP/doc-boundary probes", "refusals": "wrong policy, missing map.meta, invalid SEP token, index corruption/version/binding + local tokenizer/mode/local-path/emit-path refusals", "additional": "assert equal core payload hashes; local disk/scratch/tokenization cost; no cross-machine staging; no mutation."},
+      {"id": "G4", "name": "optional-layer go/no-go", "description": "operator/Emender review of G2/G3 cost and parity; no automatic G4/100GB/Pile/serving/generation/task/adapter claim."}
+    ],
+    "cost_measurements": [
+      "build wall/CPU/occupancy/peak RSS/maxRSS/load avg/local scratch peak/output bytes/per-phase times",
+      "mode (a) built-in tokenization time vs mode (b) stream-read time; same-pass hash/validation time; emitted/refreshed local Tier-1 bytes/hashes if any",
+      "local input paths and explicit assertion of no network/cross-machine staging",
+      "query cold/warm latency mean/median/p95/max by depth 1..16 and support/histogram size; startup validation; RSS/fds/fanout/rank steps/rows located/exact-budget refusals",
+      "honest comparison to frozen Tier-2 and W67 byte-view baselines"
+    ],
+    "go_no_go": {
+      "go": ["exact A3/A10 parity in both local modes (a)/(b) incl. mode (a) token-for-token validation", "no accepted asset mutation", "A10 core storage <=8 GB, build <=4 h at <=32 GiB/shard with local disk/scratch accounting", "honest query latency recording; shallow-wide W independence", "no cross-machine transfer/shipped sidecar; no silent re-tokenization"],
+      "conditional_amend": ["storage between 8 GB and frozen hard bound", "build between 4 h and 12 h", "explicit operator/Emender amendment like G3 required; never silent relaxation"],
+      "no_go": ["any parity/refusal failure", "storage exceeds frozen hard bound 84,443,495,226 B", "build exceeds 12 h", "any shard exceeds 32 GiB or total exceeds 512 GiB", "local pipeline/cross-machine invariant or ownership boundary fails", "artifact cannot be bound/validated fail-closed"],
+      "chi_version_note": "future v2 chi/fork judged against frozen A10 29.33 GB / 3.71 h baseline with fresh amendment; not authorized."
+    },
+    "local_pipeline_gate_additions": ["G1/G2/G3 exercise modes (a)/(b) and local refusal matrix", "G2/G3 assert mode (a) and mode (b) identical core payload hashes", "G2/G3 assert no writes into Emender/canonical/frozen/bound paths", "G2/G3 measure local scratch/disk and tokenization cost; no remote staging", "100 GB/Pile path NOT AUTHORIZED"]
+  },
+  "cost_estimates": {
+    "a3": {"n_symbols": 835804, "shards": 1, "core_projection_bytes": 2829422, "with_chi_frozen_bytes": 8723133, "local_disk": "raw 3.96 MB + container 3.50 MB + Tier-1 ~3.15 MB + output ~2.83 MB + small scratch; no cross-machine transfer", "note": "Design projection; no build in W77/W77b."},
+    "a10": {"n_symbols": 2455979821, "tokens": 2454373233, "docs": 1606585, "shards": 3, "core_total_projection_bytes": 5880252293, "with_chi_frozen_bytes": 29329448530, "frozen_baseline_build_wall_hours": 3.7108516666666667, "frozen_baseline_peak_rss_gib_per_shard": 23.19, "core_build_wall_projection_hours": "0.3-0.6 (projected; must be measured; both local modes)", "local_disk": "raw 10.00 GB + container 7.78 GB + Tier-1 token stream 5.22 GB + boundary 1.25 GB + docs/content/counts ~0.11 GB + output 5.88 GB + scratch peak ~23.19 GiB/shard; no cross-machine transfer", "note": "Design projection; no build in W77/W77b."},
+    "projections_not_authorized": {
+      "100gb_projected": {"n_symbols": 24559798203, "shards": 23, "core_projection": "~58.8 GB", "with_chi_frozen_target": "260,333,860,952 B", "local_disk": "raw ~100 GB + container ~77.8 GB + Tier-1 token stream ~52.2 GB + boundary ~12.5 GB + docs/content/counts ~1.1 GB + output ~58.8 GB + scratch <=~24 GiB/shard; no cross-machine transfer", "status": "NOT AUTHORIZED (G4)"},
+      "pile_full_projected": {"n_symbols": 321220253779, "shards": 300, "core_projection": "~769 GB", "with_chi_projection": "~3.84 TB", "status": "NOT AUTHORIZED; host free space below hard bound"}
+    },
+    "limits": [
+      "Core FM index storage still >=2.383 B/sym; optional per-tokenizer artifact size non-trivial; Pile not deployable/authorized.",
+      "Core build time/RSS projected not measured; mode (a) local tokenization adds CPU; both modes must meet bounds.",
+      "Startup fail-closed validation re-hashes ~14 GB at A10 (~11 s W67); batch amortizes; no serving claim.",
+      "Local disk must hold raw+container+Tier-1+output+bounded scratch; insufficient space refuses with numbers; no remote staging.",
+      "Mode (a) built-in tokenizer implementation identity/hash rule is Q10; locally emitted Tier-1 acceptance/authority is Q11.",
+      "No 100 GB/Pile/G4/serving/scale/generation/task/sidecar v2 claim."
+    ]
+  },
+  "constraints_for_emender_parent": [
+    "W77b is design-only: no prototype, no xsa edit, no build, no runtime gate; only docs/architecture-b-token-index-design.md and gates/receipts/architecture-b/token-index-design-w77/{README.md,design_confirmation_local_pipeline.json} were written; prior design_confirmation.json unchanged.",
+    "Prior W77 confirmation bound: design_confirmation.json file sha 0e07a93285e3ae1119b343e34132252163b60566ca30e2279815511f1f99a94e, canonical confirmation_sha256 1a6d5b4f76c39ff1af66098f9e7275cdb6d6062d1ca743d303efb5ba796848e7 (recomputed true); prior design sha 1a99bb05...",
+    "Canonical byte SXI2 v10 container remains shared immutable; XSTK1 optional derived per-tokenizer layer; no per-tokenizer byte container or corpus copy.",
+    "Same-machine local pipeline: xsa token-build runs on node holding raw corpus and Tier-1 sidecar/tokenizer; no sidecar/container shipped from elsewhere; no cross-machine transfer dependency for 10GB/100GB path.",
+    "Mode (a) exact built-in tokenizer: single pinned implementation, bit-identical tokenizer/config/tokenizer.json hash, special-token policy/docs/SEP/TERM/no-cross, token-for-token validation against accepted Tier-1 manifest/token stream/docs/boundaries before publish; named refusal on any mismatch; no silent re-tokenization.",
+    "Mode (b) accepted locally built Tier-1 sidecar read-only; Emender owns Tier-1 contract/accepted sidecars/Emender tree; xsa may write only -o/-T/optional explicit local --emit-tier1/--refresh-tier1 XST1M001 v1 files; no sidecar v2; no in-place mutation.",
+    "SEP=100278 after every doc incl. empty; one virtual TERM=100279 per document-disjoint shard; no SEP/TERM in stored content stream; EOS 100257/PAD 100277 ordinary; exact full histograms incl. SEP never TERM; raw_support==content_support+sep_count==sum(hist); no sampling/shortlist/enumeration fallback (Q1/Q3 confirmed).",
+    "Exact v1 schema query output with byte-path counters truthfully 0 and index counters on stderr; query revalidates Tier-1 fail-closed; byte spans via Tier-1 boundary select/rank, no tokenizer invocation (Q2/Q7 confirmed).",
+    "No Tier1/Tier2/container/manifest/shard mutation, no Tier2 rebuild/reshard, no Emender tree edits; 22-path stat snapshot precedent; frozen PREREG_TIER2/Tier2 read-only (Q9 confirmed).",
+    "No G4/100GB/Pile/serving/scale/generation/task/host-model/adapter claim; no tokenizer-sidecar v2 claim; no S3-PD reuse; both local modes must meet A10 core <=8 GB / <=4 h / <=32 GiB per shard, frozen hard bounds, explicit amendment if target exceeded (Q8 confirmed).",
+    "Remaining new questions Q10 (built-in tokenizer implementation identity/hash rule) and Q11 (authority/acceptance of locally emitted/refreshed Tier-1 artifacts and mode (a) 100 GB validation reference); Q1-Q9 resolved."
+  ],
+  "change_summary_from_w77": [
+    "Superseded W77 'Tier-1 sidecar only/no tokenizer+corpus' input rule per operator direction and Emender Q5 with explicit local modes (a)/(b), no silent re-tokenization.",
+    "Added §2.6 same-machine local pipeline: operator constraint, local-node dataflow diagram, mode (a) exact built-in tokenizer requirements/exactness checks, mode (b) ownership boundary and optional local emit/refresh, same-pass streaming/hash binding/no cross-machine staging/bounded local scratch/resume/atomic publish/deterministic plan/local disk accounting/10GB-100GB path.",
+    "Updated container header/manifest: input_mode_id and local_pipeline/tokenizer identity provenance; no new members; no sidecar v2; canonical SXI2 untouched.",
+    "Updated CLI/API: explicit --input-mode, mode (a) flags, optional --emit-tier1/--refresh-tier1; query unchanged.",
+    "Updated refusal semantics with named local-pipeline refusals; updated gates G0-G4 (both modes, token-for-token validation, local-pipeline refusals, disk/cost) and resource tables.",
+    "Incorporated Emender Q1-Q9 verbatim as resolved confirmed constraints; added Q10/Q11 only; bound prior confirmation and verified canonical hash."
+  ],
+  "inputs_read": [
+    "docs/architecture-b-token-index-design.md (W77)",
+    "gates/receipts/architecture-b/token-index-design-w77/README.md and design_confirmation.json (prior)",
+    "gates/receipts/architecture-b/design_confirmation_w67.json/.md",
+    "Emender Architecture B packet: Tier1_sidecar_contract_v1.md, A3_A10_sidecar_shape_boundary_policy_v1.md, Token_space_adapter_features_v1.md, Parity_eval_design_v1.md, canonical_oracle_vectors_v1.json, SPEC_TOKENIZER_SIDECAR_TIER1.md (read-only)",
+    "accepted A3/A10 Tier-1 manifests (local read-only)",
+    "xsa/src/tier1.rs, xsa/src/token_view.rs (read-only, no edit)",
+    "parent W77b steering containing Emender Q1-Q9 answers"
+  ],
+  "confirmation_hash_definition": "SHA-256 of canonical JSON (sorted keys, separators=(',',':'), UTF-8) of this object with the confirmation_sha256 field excluded.",
+  "confirmation_sha256": "32a80daab935ee15660b2423cee9fd669ca71e30267303dd1f0ccb7ea70422f9"
+}
