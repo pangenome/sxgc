@@ -1,0 +1,5 @@
+columns/parse.u64	1272658016	magic=XSCIDS01 m=318164488 k=234472723 width=4
+columns/typemeta	2110254571	magic=XSCTYP01 k=234472723 m=318164488 n=10000000000 terminal_id=137375041 freq_width=4 stride_width=5
+columns/inverse	1272658016	magic=XSCINV01 m=318164488 width=4
+columns/vocab	12880853680
+columns/histogram	2048
