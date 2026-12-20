@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-oracle /tmp/w102-final-work/inputs/token_a3_root/a3/S.u32 /tmp/w102-final-work/inputs/token_a3_root/a3/alphabet.json /tmp/w102-final-work/inputs/token_a3_root/a3/doc_counts.u32 /tmp/w102-final-work/inputs/token_a3_root/a3/patterns.ids branch 4 100000 /tmp/w102-final-work/runs/token_a3/queries/oracle_branch.jsonl
+rc=0 wall_s=0.097795
+--- stderr ---
+TOKEN_SPACE_GLOBAL_ORACLE mode=direct_scan alphabet=token100280 patterns=38 op=branch

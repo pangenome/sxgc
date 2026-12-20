@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/token_a3/idx_1000 /tmp/w102-final-work/inputs/token_a3_root/a3/patterns.ids query 4 100000 /tmp/w102-final-work/runs/token_a3/queries/idx_1000_query.jsonl
+rc=0 wall_s=0.719353
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=token100280 patterns=38 op=query global_search=true range_aggregation=false range_dir_consulted=false

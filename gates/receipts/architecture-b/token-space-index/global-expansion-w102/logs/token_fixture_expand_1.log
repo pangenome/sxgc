@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/token_space_expand_lab expand-order /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/alphabet.json /tmp/w102-final-work/runs/token_fixture/pfp_q/l1 /tmp/w102-final-work/runs/token_fixture/pfp_q/l1/inverse /tmp/w102-final-work/runs/token_fixture/expand_1.sa /tmp/w102-final-work/runs/token_fixture/expand_1.json --symbol-slice-width 1 --slices-out /tmp/w102-final-work/runs/token_fixture/expand_1_slices.json
+rc=0 wall_s=0.023266
+--- stdout ---
+EXPAND_ORDER N=1771 m=70 k=57 owned=1771 owned_distinct=1667 slice_width=1 slices=100280 cmp_calls=10561 equal_window_ties=554 succ_rank_ties=554
+--- stderr ---
+	Command being timed: "/tmp/w102-final-work/bin/token_space_expand_lab expand-order /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/alphabet.json /tmp/w102-final-work/runs/token_fixture/pfp_q/l1 /tmp/w102-final-work/runs/token_fixture/pfp_q/l1/inverse /tmp/w102-final-work/runs/token_fixture/expand_1.sa /tmp/w102-final-work/runs/token_fixture/expand_1.json --symbol-slice-width 1 --slices-out /tmp/w102-final-work/runs/token_fixture/expand_1_slices.json"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4807
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 72
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,77 @@
+{
+ "baseline_main": "3d4284297f4bb61ebfdb772c11756521d7d5f3a8",
+ "current_product_seams": {
+  "byte_full_order_expansion": {
+   "line_evidence": [
+    "xsa/runtime/pfp/rows.cpp:1-22 row producer; ordered (position, adjacent LCP, predecessor) rows",
+    "xsa/runtime/pfp/range_fragment.cpp: byte-specific 9-bit/256-symbol digit/range/\u03c7/emit stack",
+    "docs/build-pfp.md Data path steps 1-4: pfp_parse -> stream_rank/pfp_lift -> pfp_rows -> range fragments -> SXI2 v10"
+   ],
+   "path": "xsa/runtime/pfp/rows.cpp + xsa/runtime/pfp/range_fragment.cpp + xsa/src/build_pfp.rs",
+   "status": "byte artifact path; SXI2 v10 canonical bytes immutable"
+  },
+  "generic_parse_rank_lift": {
+   "line_evidence": [
+    "xsa/runtime/pfp/parse.cpp: whole-integer-symbol PFP parse (ids mode, fixed 8-symbol trigger)",
+    "xsa/src/build_pfp.rs:1524 rank_tape: recursive id parse -> stream_rank leaf -> pfp_lift; alphabet/`n>=16` census branch at 1572-1576",
+    "xsa/runtime/pfp/lift.cpp: owned-dictionary-offset lift by (finite window, successor upper rank)"
+   ],
+   "path": "xsa/runtime/pfp/parse.cpp (pfp_parse ids) + xsa/src/build_pfp.rs::rank_tape + xsa/runtime/pfp/lift.cpp",
+   "status": "already generic over integer symbols and measured read-only in W102"
+  },
+  "token_direct_sharded_path": {
+   "line_evidence": [
+    "xsa/src/token_build.rs:547 build_shard_sequence, 610 build_shard_from_sequence, 730-838 shard plan/builder, 1663-1774 shard_dir",
+    "xsa/src/token_sa.rs:15 suffix_array_u32 (direct SA-IS over token IDs)",
+    "xsa/src/token_index.rs:226 plan_shards, 226-259 SHARD_CAP/document-disjoint plan, 1303 write_container, 2021 search, 2165 locate_occurrences"
+   ],
+   "path": "xsa/src/token_build.rs + xsa/src/token_sa.rs + xsa/src/token_index.rs",
+   "status": "deprecated as architecture by charter/deprecation W101; product code unchanged and must be refused/replaced, not branched"
+  },
+  "w102_empty_generic_expansion_seam": {
+   "description": "Generic integer-symbol owned-offset expansion consuming P1 parse.u64 + typemeta + inverse (phrase-boundary suffix ranks from generic parse recursion/lift) and emitting the full global owned-offset suffix permutation in declared lexical symbol slices with global rank bases/carry; generic global BWT/wavelet/FM/C/SA/docs index and exact global query.",
+   "evidence": "W102 lab on byte fixture, byte docs, token fixture, token A3 and ~100MB A10 prefix; expansion permutation equals independent direct suffix oracle on all N positions for both alphabets; global index bytes equal W100 direct-order index bytes for token datasets.",
+   "path": "gates/token_space_expand_lab.cpp::cmd_expand_order and build/query modes"
+  }
+ },
+ "governing_charter": "docs/token-space-index-charter.md",
+ "lane": "W102",
+ "not_done_in_w102": [
+  "no xsa product source/default/flag/format edit",
+  "no XSTK2 reader/writer/global query product implementation",
+  "no removal/refusal edit of token_build direct SA sharded path",
+  "no A10/10GB/100GB/Pile build or gate",
+  "no Emender/Tier-1/Tier-2/container mutation"
+ ],
+ "production_path_options": [
+  {
+   "cons": "Broad product change across range_fragment/finish/writers and requires operator authorization, accepted byte pin preservation and A3/A10/100MB/1GB/10GB/100GB gates; not authorized in W102.",
+   "id": "OPT-W102-A-ONE-GENERIC-SYMBOL-ENGINE",
+   "pros": "Strictly one ordering algorithm path; only word width/range, boundary policy and artifact/query adapters differ.",
+   "recommended": false,
+   "scope": "Charter target. Requires generalizing xsa/runtime/pfp/rows.cpp + range_fragment.cpp byte-specific 9-bit/256-symbol digit/range/\u03c7/emit stack to generic alphabet ranges, plus XSTK2 reader/writer/global query (W101 contract) and removal/refusal of token_build direct-SA sharded path.",
+   "status": "charter target; too broad for this lab lane",
+   "summary": "Generalize the one PFP build path to SymbolTape{Alphabet,DocumentTable,SepTermPolicy} for both alphabets; share pfp_parse/pfp_lift + generic owned-offset expansion; keep SXI2 v10 and new XSTK2 as thin artifact/query adapters."
+  },
+  {
+   "cons": "Still requires XSTK2 product format/reader/writer/query implementation (W101), A3 global gate with frozen Tier-2 read-only parity, product guard forbidden=0, and operator authorization; byte range/\u03c7 stack remains artifact-specific unless also generalized.",
+   "id": "OPT-W102-B-SHARED-GENERIC-EXPANSION-MODULE",
+   "pros": "Smaller, testable seam; removes the ordering-algorithm fork (token_sa.rs direct SA) first; W102 already proves exactness/range invariance/cost for both alphabets in lab.",
+   "recommended": true,
+   "scope": "New shared Rust module (e.g. xsa/src/symbol_expansion.rs) or reusable pfp stage (xsa/runtime/pfp expand mode) taking SymbolTape + DocumentTable + generic PFP parse/typemeta/inverse and emitting the global suffix order in lexical slices; XSTK2 writer/reader/query adapter per W101; byte path's existing row stream can also consume the same expansion order rather than owning an ordering algorithm.",
+   "status": "recommended bounded next product step after operator authorization",
+   "summary": "Factor one generic symbol expansion + global wavelet/FM module (the W102 lab seam) used by both paths: byte path keeps its existing SXI2 v10 row/\u03c7 emitter, token path uses the generic expansion -> global XSTK2 BWT/wavelet/FM/C/SA/docs instead of token_sa/token_index sharded direct SA."
+  },
+  {
+   "cons": "Does not by itself implement token XSTK2 or close the chunk of DEPRECATED token_build; must be paired with OPT-B for the token path.",
+   "id": "OPT-W102-C-BYTES-FIRST-GENERALIZATION",
+   "pros": "Lowest-risk burn-down of W101 guard class-iii EX-F3 together with the expansion module.",
+   "recommended": true,
+   "scope": "Incremental: fix xsa/src/build_pfp.rs rank_tape threshold first (forced-census parity), then add generic expansion stage. Token XSTK2 follows W101 format/gate.",
+   "status": "compatible with OPT-B",
+   "summary": "First remove the build_pfp alphabet/n>=16 census branch (EX-F3) by making recursive PFP/lift purely data/census driven for both alphabets, then reuse the same generic expansion for token XSTK2."
+  }
+ ],
+ "recommended_seam": "OPT-W102-B + OPT-W102-C: a shared generic symbol owned-offset expansion consuming the existing generic pfp_parse/pfp_lift columns, invoked by a new global XSTK2 builder/global query adapter, with token_build direct-SA sharded path refused; byte SXI2 v10 untouched and the existing build_pfp threshold branch removed by forced-census parity.",
+ "schema": "sxgc-token-space-global-expansion-production-seam-w102-v1"
+}

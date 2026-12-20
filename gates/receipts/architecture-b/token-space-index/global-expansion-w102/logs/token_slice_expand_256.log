@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/token_space_expand_lab expand-order /tmp/w102-final-work/inputs/token_slice_root/slice/Q.u32 /tmp/w102-final-work/inputs/token_slice_root/slice/alphabet.json /tmp/w102-final-work/runs/token_slice/pfp_q/l1 /tmp/w102-final-work/runs/token_slice/pfp_q/l1/inverse /tmp/w102-final-work/runs/token_slice/expand_256.sa /tmp/w102-final-work/runs/token_slice/expand_256.json --symbol-slice-width 256 --slices-out /tmp/w102-final-work/runs/token_slice/expand_256_slices.json
+rc=0 wall_s=24.253954
+--- stdout ---
+EXPAND_ORDER N=25018352 m=808919 k=788422 owned=25018352 owned_distinct=24711691 slice_width=256 slices=392 cmp_calls=410527273 equal_window_ties=2101919 succ_rank_ties=2101919
+--- stderr ---
+	Command being timed: "/tmp/w102-final-work/bin/token_space_expand_lab expand-order /tmp/w102-final-work/inputs/token_slice_root/slice/Q.u32 /tmp/w102-final-work/inputs/token_slice_root/slice/alphabet.json /tmp/w102-final-work/runs/token_slice/pfp_q/l1 /tmp/w102-final-work/runs/token_slice/pfp_q/l1/inverse /tmp/w102-final-work/runs/token_slice/expand_256.sa /tmp/w102-final-work/runs/token_slice/expand_256.json --symbol-slice-width 256 --slices-out /tmp/w102-final-work/runs/token_slice/expand_256_slices.json"
+	User time (seconds): 23.93
+	System time (seconds): 0.31
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 354912
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 115472
+	Voluntary context switches: 1
+	Involuntary context switches: 129
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 195656
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

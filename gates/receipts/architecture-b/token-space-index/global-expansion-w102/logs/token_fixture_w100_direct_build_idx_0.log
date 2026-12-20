@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/token_space_global_lab build-index /tmp/w102-final-work/inputs/token_fixture_root/fixture/S.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.sa.oracle.u32 /tmp/w102-final-work/runs/token_fixture/w100_direct_idx_0 0 /tmp/w102-final-work/inputs/token_fixture_root/fixture/doc_counts.u32
+rc=0 wall_s=0.006008
+--- stdout ---
+BUILD_GLOBAL_INDEX N=1771 docs=13 tokens=1757 seps=13 terms=1 range_ranks=0 ranges=1 wavelet_chunks=17 carry_checksum=15889118768603344208
+--- stderr ---
+	Command being timed: "/tmp/w102-final-work/bin/token_space_global_lab build-index /tmp/w102-final-work/inputs/token_fixture_root/fixture/S.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.sa.oracle.u32 /tmp/w102-final-work/runs/token_fixture/w100_direct_idx_0 0 /tmp/w102-final-work/inputs/token_fixture_root/fixture/doc_counts.u32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 940
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1632
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

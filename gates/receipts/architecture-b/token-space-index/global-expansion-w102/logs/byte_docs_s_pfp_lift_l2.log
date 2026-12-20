@@ -1,0 +1,31 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/byte_docs/pfp_s/l2/parse.u64 /tmp/w102-final-work/runs/byte_docs/pfp_s/l3 /tmp/w102-final-work/runs/byte_docs/pfp_s/l2/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.004432
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=672 grant=2147483648 reason=footprint_fits_grant margin=1480392704 sequential_footprint=1764 inverse_bytes=148 sink_arrays=1616
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=6,6,6,5,6,6,6,6 slots=84 ranges=8 wave_units=47 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=3,3,6,6,6,6,6,1 slots=84 ranges=7 wave_units=37 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=7 expand_team=7
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.001 sort=0.000 expand=0.000 finish=0.000 total=0.002 waves=2 team_sum=16 expand_team_sum=15 expand_lanes_max=8 ranges=15 slots=84 extent=84 workers=8
+PFP_LIFT lower=84 upper=2 words=2 ranges=15 slots=84 counted=84 routed=84 ordered=84 shared_groups=0 ranks=84 posting_bytes=1344 array_bound=8627428 lower_resident_bytes=148 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+	Command being timed: "/tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/byte_docs/pfp_s/l2/parse.u64 /tmp/w102-final-work/runs/byte_docs/pfp_s/l3 /tmp/w102-final-work/runs/byte_docs/pfp_s/l2/inverse 8 2147483648 2147483648"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 443
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

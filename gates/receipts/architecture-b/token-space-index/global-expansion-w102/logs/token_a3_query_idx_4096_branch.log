@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/token_a3/idx_4096 /tmp/w102-final-work/inputs/token_a3_root/a3/patterns.ids branch 4 100000 /tmp/w102-final-work/runs/token_a3/queries/idx_4096_branch.jsonl
+rc=0 wall_s=0.009226
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=token100280 patterns=38 op=branch global_search=true range_aggregation=false range_dir_consulted=false

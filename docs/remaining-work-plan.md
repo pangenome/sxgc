@@ -1115,3 +1115,31 @@ format/guard/deprecation) are the active correction lanes.
   PFP-to-BWT expansion + A3 global gate + guard forbidden=0). No A10/100GB/
   Pile/serving/scale authorization. W102 prototype lane launched for generic
   PFP-to-BWT full owned-offset expansion on both alphabets.
+
+- **W102 complete (bounded lab/prototype evidence only; baseline `3d428429`)** —
+  generic symbol-PFP -> full global owned-offset suffix-order expansion for
+  BOTH byte and token integer alphabets through one SymbolTape/DocumentTable/
+  uniform boundary-policy code (`gates/token_space_expand_lab.cpp`). Builder
+  uses generic PFP parse recursion to `m=1` (no leaf suffix sort) + generic
+  `pfp_lift` + owned-offset expansion (window then successor phrase rank, in
+  declared lexical symbol slices with global rank bases/carry; no direct
+  suffix oracle in builder). Exact on all N positions vs independent direct
+  suffix oracle for byte_fixture/byte_docs/token_fixture/token_a3/token_100MB;
+  one global BWT/wavelet/FM/C/SA/docs index with range-size invariance
+  (logical members/debug BWT/query identical across 4-5 range policies and
+  without range dir); exact next-token/count/branch/query/SEP/no-TERM/
+  accounting vs direct scan oracle; A3 38/38 vs frozen Tier-2 read-only positive
+  control; W100 direct-order/index member bytes equal for token datasets.
+  About 100MB: expansion 24.88s/354,912KB RSS vs direct oracle 18.39s/587,412KB;
+  PFP all-levels metadata 9,758,001B; global core index 64,557,030B (2.5804B/
+  sym) + 135B shared alphabet policy; index build 7.81s/688,636KB; next-token
+  0.08s/123MB vs oracle 2.41s/197MB. Lab static guard forbidden=0; shared
+  `path_unification`; Lean `TokenSpaceExpansion.lean` compiles no-sorry; W101
+  confirmation validator VALID. Production seam options OPT-W102-A/B/C in
+  `production_seam.json` (recommended shared generic expansion module + remove
+  build_pfp census threshold). Blockers: XSTK2 product implementation/removal of
+  deprecated token direct-SA sharded path not authorized; expansion is an exact
+  full-window sort prototype without production radix/streaming refinement;
+  product guard baseline remains 560 class-iii hits unchanged. No A10/10GB/
+  100GB/Pile run, no Emender/Tier-1/Tier-2/container mutation, no product
+  source/default/flag edit.

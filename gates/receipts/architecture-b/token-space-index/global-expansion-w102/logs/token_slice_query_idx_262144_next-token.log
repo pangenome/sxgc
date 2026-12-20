@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/token_slice/idx_262144 /tmp/w102-final-work/inputs/token_slice_root/slice/patterns.ids next-token 4 100000 /tmp/w102-final-work/runs/token_slice/queries/idx_262144_next-token.jsonl
+rc=0 wall_s=0.090874
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=token100280 patterns=19 op=next-token global_search=true range_aggregation=false range_dir_consulted=false

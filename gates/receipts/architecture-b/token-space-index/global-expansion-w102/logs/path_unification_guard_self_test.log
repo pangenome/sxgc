@@ -1,0 +1,4 @@
+$ /usr/bin/python3 /home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/path_unification_guard.py --self-test
+rc=0 wall_s=0.057263
+--- stdout ---
+SELF_TEST PASS: detection, allowlist, extra-register merge, forbidden/unregistered failure, path-unification and token-index confirmation validators

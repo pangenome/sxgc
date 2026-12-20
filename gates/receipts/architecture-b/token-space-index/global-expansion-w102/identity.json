@@ -1,0 +1,283 @@
+{
+ "baseline_main": "3d4284297f4bb61ebfdb772c11756521d7d5f3a8",
+ "bound_inputs_snapshot_post": {
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/README.md": {
+   "mtime_ns": 1797794546122407683,
+   "size": 28885
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/metrics.json": {
+   "mtime_ns": 1797794546123407679,
+   "size": 24464
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json": {
+   "mtime_ns": 1797794546123407679,
+   "size": 21399
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/README.md": {
+   "mtime_ns": 1797794546125407670,
+   "size": 19104
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/metrics.json": {
+   "mtime_ns": 1797794546138407616,
+   "size": 119914
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/token_space_global_lab.cpp": {
+   "mtime_ns": 1797794547324402659,
+   "size": 58531
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": {
+   "mtime_ns": 1797352956439752573,
+   "size": 6426340
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": {
+   "mtime_ns": 1797352956439752573,
+   "size": 5215543121
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": {
+   "mtime_ns": 1797352956501752339,
+   "size": 11791
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+   "mtime_ns": 1797351369357766063,
+   "size": 6152
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": {
+   "mtime_ns": 1797351369344766112,
+   "size": 816492
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": {
+   "mtime_ns": 1797351369219766584,
+   "size": 1771388
+  }
+ },
+ "bound_inputs_snapshot_pre": {
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/README.md": {
+   "mtime_ns": 1797794546122407683,
+   "size": 28885
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/metrics.json": {
+   "mtime_ns": 1797794546123407679,
+   "size": 24464
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json": {
+   "mtime_ns": 1797794546123407679,
+   "size": 21399
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/README.md": {
+   "mtime_ns": 1797794546125407670,
+   "size": 19104
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/metrics.json": {
+   "mtime_ns": 1797794546138407616,
+   "size": 119914
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/token_space_global_lab.cpp": {
+   "mtime_ns": 1797794547324402659,
+   "size": 58531
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": {
+   "mtime_ns": 1797352956439752573,
+   "size": 6426340
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": {
+   "mtime_ns": 1797352956439752573,
+   "size": 5215543121
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": {
+   "mtime_ns": 1797352956501752339,
+   "size": 11791
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+   "mtime_ns": 1797351369357766063,
+   "size": 6152
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": {
+   "mtime_ns": 1797351369344766112,
+   "size": 816492
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": {
+   "mtime_ns": 1797351369219766584,
+   "size": 1771388
+  }
+ },
+ "bound_inputs_unchanged": {
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/README.md": true,
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-pfp-census-w95/metrics.json": true,
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json": true,
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/README.md": true,
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/receipts/architecture-b/token-space-index/global-index-w100/metrics.json": true,
+  "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0/gates/token_space_global_lab.cpp": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": true,
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": true
+ },
+ "created_unix": 1797795608,
+ "host": {
+  "affinity": "0-7",
+  "loadavg_end": [
+   5.9,
+   6.15,
+   6.12
+  ],
+  "loadavg_start": [
+   5.37,
+   5.99,
+   6.04
+  ],
+  "nproc": 256
+ },
+ "input_hashes": {
+  "byte_docs": {
+   "S_u32_sha256": "d292c57976f6221f9610fb3bff9e554bc10e082cd7accadb58781bf9f9f1f322",
+   "alphabet": {
+    "content_max": 253,
+    "levels": 8,
+    "name": "byte256",
+    "sep": 254,
+    "sigma": 256,
+    "term": 255,
+    "word_bits": 8
+   },
+   "docs": 10,
+   "empty_docs": 3,
+   "seps": 10,
+   "sources_sha256": [
+    "ae29fb31d1ec3fca0d480705cd8a87e34e96020ddababfb93a299ab1108f2a9c",
+    "b5bf0b6eda0a6b865af9dfa17762baf4642232270a5facd99c4c9173050c2c06",
+    "8b467cb00ab51a4524931790ca315b259aad8b4620fe9e9f40dc414c03ee54d2",
+    "4a1e8e98de78ce68abb029d29511e2c1f8c4b6bc469090ca4d22ddb82cc4aa9b",
+    "7eff22ec6eacbefff13e485724665b653b0bc930282c672d4cb89eb99bdf3f08",
+    "bb8e7a3bffcfc0ae70ae79a1c9d06ddc9856cf5b7c1647f51f72bacbe3002055"
+   ],
+   "terms": 1,
+   "tokens": 91927,
+   "virtual_symbols": 91938
+  },
+  "byte_fixture": {
+   "S_u32_sha256": "12bf9d3848de274355fd068d125c56e64e92b9b19b393d5fdfa52331ac8f1eaa",
+   "alphabet": {
+    "content_max": 253,
+    "levels": 8,
+    "name": "byte256",
+    "sep": 254,
+    "sigma": 256,
+    "term": 255,
+    "word_bits": 8
+   },
+   "docs": 12,
+   "empty_docs": 3,
+   "seps": 12,
+   "terms": 1,
+   "tokens": 1615,
+   "virtual_symbols": 1628
+  },
+  "token_a3": {
+   "S_ids_sha256": "8c7a3abc475d5085e283969aad5aa5b9c2da0f5fa556ed8582eaa0db54edbae7",
+   "S_u32_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+   "alphabet": {
+    "content_max": 100277,
+    "levels": 17,
+    "name": "token100280",
+    "sep": 100278,
+    "sigma": 100280,
+    "term": 100279,
+    "word_bits": 17
+   },
+   "docs": 2209,
+   "docs_sha256": "81c715137f24f42fce95029b87bdcea5b6d3d8cfb867c54ed188cc5215f3f0f1",
+   "empty_docs": 0,
+   "manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+   "seps": 2209,
+   "terms": 1,
+   "token_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+   "tokens": 833594,
+   "virtual_symbols": 835804
+  },
+  "token_fixture": {
+   "S_u32_sha256": "d2829817ae4c31f9fb0f4b631da4b4903a19616d169c0b561edbaf5c6febdfc2",
+   "alphabet": {
+    "content_max": 100277,
+    "levels": 17,
+    "name": "token100280",
+    "sep": 100278,
+    "sigma": 100280,
+    "term": 100279,
+    "word_bits": 17
+   },
+   "docs": 13,
+   "empty_docs": 3,
+   "seps": 13,
+   "terms": 1,
+   "tokens": 1757,
+   "virtual_symbols": 1771
+  },
+  "token_slice": {
+   "S_ids_sha256": "574dbf00a97d737a32e6100e9fb7c6b81508f2021cc479fa141ae54f8a9671d2",
+   "S_u32_sha256": "fc27409b52ce643c3360abf6aca0c559581200acc0aa8a6a71beae0f7fb1f263",
+   "alphabet": {
+    "content_max": 100277,
+    "levels": 17,
+    "name": "token100280",
+    "sep": 100278,
+    "sigma": 100280,
+    "term": 100279,
+    "word_bits": 17
+   },
+   "decoded_content_tokens_sha256": "78d52e1871283ba0473b67a37b89a87a239e87f2c71408c7158ec57cd14e9142",
+   "docs": 17036,
+   "empty_docs": 0,
+   "seps": 17036,
+   "source_doc_counts_sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1",
+   "source_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "source_stream_manifest_sha256": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+   "terms": 1,
+   "tokens": 25001315,
+   "virtual_symbols": 25018352
+  }
+ },
+ "lane": "W102",
+ "not_run_or_claimed": [
+  "no 10GB/100GB/Pile build or gate",
+  "no A10 index build/parity claim",
+  "no Emender/Tier-1/Tier-2/container mutation",
+  "no xsa product source/default/flag edit",
+  "no push/merge",
+  "Tier-2 used only as frozen read-only A3 positive control"
+ ],
+ "schema": "sxgc-token-space-global-expansion-w102-identity-v1",
+ "source_hashes": {
+  "gates/token_space_expand_lab.cpp": "7946241cf0026ade2a1f66839680266201933fa6bf09ec18f8a343a4ab4bbd34",
+  "gates/token_space_global_lab.cpp": "c79cc46548dd1cf32c31f343128c5610695221e4103a0d6fe06dd696108f77dc",
+  "gates/token_space_global_w102.py": "ec6f349044ec664b5dd4b72e0dbe50fc92d632f15bbb4dc21e4860127d62813c",
+  "xsa/runtime/pfp/lift.cpp": "68fd7d16edeafdf9c28cd54f9202ddd8467d35617c581f2b16a7ecea17335fae",
+  "xsa/runtime/pfp/parse.cpp": "40d3d9591f5dfb47e8e1c995fd37e9904dff62d64b370234da9bd8b602d27069"
+ },
+ "tools": {
+  "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "pfp_lift": {
+   "bytes": 120488,
+   "path": "/tmp/w102-final-work/bin/pfp_lift",
+   "sha256": "c64a039496379d41d0cf1763de6310a2c88e2cfe1a401d305a5cd2c67cacf11d"
+  },
+  "pfp_parse": {
+   "bytes": 190096,
+   "path": "/tmp/w102-final-work/bin/pfp_parse",
+   "sha256": "6f8d1bfdb95e1fcd4c759ca2e233d9145320acff0e8d6dd774446deff2a8e29f"
+  },
+  "token_space_expand_lab": {
+   "bytes": 168848,
+   "path": "/tmp/w102-final-work/bin/token_space_expand_lab",
+   "sha256": "674222e4b24889cb904131cbda612f1d18a354ecb82e92fac8d4de0cf9221be0"
+  },
+  "token_space_global_lab": {
+   "bytes": 158056,
+   "path": "/tmp/w102-final-work/bin/token_space_global_lab",
+   "sha256": "81d0fb12564e4b0cb6ecb7bf6acb1dd1ea775d47e4bb0d7a8523145e8cc4b739"
+  }
+ },
+ "work_dir": "/tmp/w102-final-work",
+ "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-1e132225-ef73-47a6-b58d-73246a4524f8-s0-0"
+}

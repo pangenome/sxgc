@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/token_fixture/idx_0 /tmp/w102-final-work/inputs/token_fixture_root/fixture/patterns.ids branch 4 100000 /tmp/w102-final-work/runs/token_fixture/queries/idx_0_branch.jsonl
+rc=0 wall_s=0.005265
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=token100280 patterns=33 op=branch global_search=true range_aggregation=false range_dir_consulted=false

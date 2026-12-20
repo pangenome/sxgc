@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab self-test
+rc=0 wall_s=0.044910
+--- stdout ---
+SELF_TEST PASS

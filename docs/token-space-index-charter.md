@@ -207,16 +207,44 @@ Every token-index design receipt/confirmation must include:
     i=130/ii=147/iii=560, unregistered=0, forbidden=560 expected baseline
     violations pending W100/implementation; accepted lanes must show
     forbidden=0.
-- **W100 open/pending (global token-space index prototype):** bounded prototype
-  of the generic symbol-PFP/recursive/lift + lexical-range/global order
-  construction for token IDs with one global TERM, no `2^30` semantic shards,
-  range-size invariance, and exact order/query vs an independent token oracle;
-  must produce a W101-compliant receipt (`index_object_model`,
-  `range_invariance`, `global_order_oracle`, `tier2_role=oracle_only`,
-  deprecation refs, `path_unification`) and select/justify one global suffix
-  codec for XSTK2 v1. No product default change or A10/100GB run until proven.
+- **W100 complete (bounded lab/prototype evidence only; not acceptance):**
+  global token-space index prototype (one SymbolTape/DocumentTable, SEP per
+  doc incl empty, ONE global TERM, generic symbol-PFP/recursive/lift, one
+  global order verified position-wise vs independent direct suffix oracle,
+  global BWT/wavelet/FM + C/SA/docs, range-size invariance, exact query/SEP/
+  no-TERM accounting, A3 38/38 frozen Tier-2 positive control). Production
+  generic PFP-to-BWT full owned-offset suffix-order expansion was the explicit
+  blocker; W101 contract confirmed with OQ-W101-1..7 resolved and product
+  XSTK2 blocked pending that expansion on both alphabets + A3 global gate +
+  guard forbidden=0.
+- **W102 complete (bounded lab/prototype evidence only; not acceptance; baseline
+  `3d428429`):** `docs/token-space-index-global-expansion-w102.md` + receipt
+  `gates/receipts/architecture-b/token-space-index/global-expansion-w102/`.
+  One generic integer SymbolTape/DocumentTable/uniform boundary policy
+  parameterized only by word width/range, tested through the same code for
+  BOTH byte and token alphabets (`gates/token_space_expand_lab.cpp`). Generic
+  PFP parse recursion to `m=1` (no leaf suffix sort) + generic `pfp_lift` +
+  owned-offset expansion (window + successor phrase rank, declared lexical
+  symbol slices with global rank bases/carry) emits the full global suffix
+  permutation with **no direct suffix oracle in the builder**; exact on all N
+  positions vs the independent direct oracle for byte fixture/byte docs/token
+  fixture/A3/~100 MB A10 prefix; one global BWT/wavelet/FM/C/SA/docs index with
+  range-size invariance (logical members/BWT/query identical across 4–5 range
+  policies and when range metadata is absent); exact next-token/count/branch/
+  query/SEP/no-TERM/accounting vs direct scan oracle; A3 38/38 vs frozen
+  Tier-2 read-only positive control; W100 direct-order/index member bytes equal
+  for token datasets. Lab static guard forbidden=0; shared `path_unification`
+  section; core `lean/TokenSpaceExpansion.lean` compiles no-sorry; production
+  seam options OPT-W102-A/B/C documented in `production_seam.json` (recommended
+  shared generic expansion module + remove `build_pfp` census threshold).
+  Blockers: XSTK2 product implementation/deprecated token path removal not
+  authorized; expansion is an exact full-window sort prototype (24.9 s/355 MB
+  at ~100 MB Q vs direct oracle 18.4 s/587 MB) with no production radix/
+  streaming refinement; product guard baseline remains 560 class-iii hits
+  unchanged (no product edit). No A10/10 GB/100 GB/Pile run, no Emender/
+  Tier-1/Tier-2/container mutation, no product source/default/flag edit.
 
-## 7. Emender review status (W100/W101)
+## 7. Emender review status (W100/W101/W102)
 
 - W100 accepted as **bounded lab/prototype evidence only** (one global order oracle
   exact, range-size invariance, A3 38/38 vs frozen Tier-2 positive control,
@@ -229,4 +257,8 @@ Every token-index design receipt/confirmation must include:
   product XSTK2 implementation blocked until W100 production generic
   PFP-to-BWT full-order expansion is proven on both symbol alphabets + A3
   global gate + guard forbidden=0. No product/A10/100 GB/Pile/serving/scale
-  authorization.
+  authorization. W102 supplies the bounded lab proof of that generic expansion
+  on both alphabets (byte fixture/byte docs; token fixture/A3/~100 MB prefix)
+  with exact all-position oracle equality, range-size invariance, W100 index
+  parity, static guard and Lean invariant; product XSTK2/guard clean and A3
+  global gate remain pending separate authorization.
