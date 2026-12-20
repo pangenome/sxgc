@@ -1,0 +1,19 @@
+# final vs pre-W81 current-main baselines (exact 82/802/2562 files + trailer)
+PASS /tmp/w81/clean/final-100m-pipe16/work/range-fragment vs /tmp/w81/clean/base-100m-pipe16/work/range-fragment files=82 identical=82 diff=0 missing=0
+PASS /tmp/w81/clean/final-1g-pipe160/work/range-fragment vs /tmp/w81/clean/base-1g-pipe160/work/range-fragment files=802 identical=802 diff=0 missing=0
+PASS /tmp/w81/clean/final-1g-pipe256/work/range-fragment vs /tmp/w81/clean/base-1g-pipe256/work/range-fragment files=2562 identical=2562 diff=0 missing=0
+PASS /tmp/w81/clean/final-1g-ret160/work/range-fragment vs /tmp/w81/base/1g-ret160/work/range-fragment files=802 identical=802 diff=0 missing=0
+# retained / pipeline artifacts vs W70 fixtures (fragment v3, 5 per-range files + plan/ranges)
+PASS /tmp/w81/clean/final-100m-ret16/work/range-fragment vs /mnt/nvme1n1/erikg/w70-test/100m-final/range-fragment files=82 identical=82 diff=0 missing=0
+PASS /tmp/w81/clean/final-100m-ret128/work/range-fragment vs /mnt/nvme1n1/erikg/w70-test/100m-g128-final/range-fragment files=642 identical=642 diff=0 missing=0
+PASS /tmp/w81/clean/final-1g-ret142/work/range-fragment vs /mnt/nvme1n1/erikg/w70-test/1g-final/range-fragment files=712 identical=712 diff=0 missing=0
+# pipeline100m vs retained W70: per-range artifacts 80/80 identical; plan/ranges differ because small grant clamps target
+FAIL /tmp/w81/clean/final-100m-pipe16/work/range-fragment vs /mnt/nvme1n1/erikg/w70-test/100m-final/range-fragment files=82 identical=80 diff=2 missing=0
+DIFF ['range-plan.txt', 'ranges.txt']
+# trailers (cmp)
+TRAILER_IDENTICAL base-100m-pipe16 6717488
+TRAILER_IDENTICAL base-1g-pipe160 53306768
+TRAILER_IDENTICAL base-1g-pipe256 53306768
+TRAILER_IDENTICAL final-100m-ret16 6717488
+TRAILER_IDENTICAL final-100m-ret128 6717488
+TRAILER_IDENTICAL final-1g-ret142 53306768
