@@ -481,3 +481,15 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   member m1/m13 hashes identical; m13 fragment bytes -9.92MB 100MB/-88.4MB
   1GB; projections -6.888GB 100GB/-90.09GB Pile; full emitter-to-container m1
   streaming still pending architecture/order.
+
+- **W69 complete (`7279bce8`, merged HEAD)** — fresh ordinary-default full100GB
+  exact gate on main5ee3889a: rc0, pin312958d1/69,146,841,904B, cmp0, plan/ranges/
+  trailer/all512 chi identical W57/W47; contexts512/512 zero, journal v4/
+  chi-only/tail-v2, no spool. Wall3:45:16(13,517s)=0.857xW57(-2,256s)=2.046x
+  one-day; prep3,704s(parse556,id/lift1492,vocab1462,finalize194); range9,812s
+  (View199,Route2,124,Wires+Run5,752,fold275,assemble1,394,post-tail1,854);
+  CPU873,283s/64.61avgcores,RSS450.7GB,PSS451.1GB,work110.1GB. W68 lift slab
+  complete evictions0 waves1,348s; W62 order once/Wires+Run0.755x; W65 Route
+  0.769x; W63 assembly regressed1.634x(XSA_CHI_UNION_EXTERNAL count382s/encode
+  283s); W64 vocab regressed1.482x; W65 encode occupancy75cores. Followups
+  W74/W75; W70-73 merged after W69 binary so another full gate later.
