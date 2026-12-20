@@ -67,8 +67,7 @@
     "member_id": 5,
     "name": "span_binding",
     "required": false,
-    "scope": "binding metadata only; no ordering/codec logic; excluded from logical_index_sha256 and query input",
-    "short_form_216_refused_by_name": "TOKEN_INDEX_SPAN_BINDING_HEADER_INVALID"
+    "scope": "binding metadata only; no ordering/codec logic; excluded from logical_index_sha256 and query input"
   },
   "created_utc": "2026-12-20T19:36:11.926117+00:00",
   "erroneous_field": {
@@ -81,10 +80,11 @@
   "invariants": [
     "no in-place reinterpretation of historical W101 receipt/schema",
     "product XSTK2 implements/validates exactly 248B",
-    "216B/any other header length refused by name",
+    "216B/any other header length refused by name (lab: TOKEN_INDEX_UNSUPPORTED_MEMBER; final code in product review)",
     "historical W101 schema/receipt hashes preserved unchanged"
   ],
   "schema": "sxgc-xstk2-span-binding-schema-erratum-v1",
+  "short_form_216_refusal": "refused by name as unsupported member extent; W103 lab currently returns TOKEN_INDEX_UNSUPPORTED_MEMBER (span_binding member too short / extent requires 248 B); final dedicated refusal-code naming to be fixed in product schema review",
   "status": "confirmed_by_emender_review_w103",
   "validation_receipt": "gates/receipts/architecture-b/token-space-index/xstk2-container-w103/"
 }

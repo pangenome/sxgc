@@ -4,8 +4,9 @@
 
 Fixed `span_binding` header is **248 B**: magic[8] + u32 version + u32
 span_policy_id + u64 doc_count + six 32 B binding hashes + zero-allowed 32 B
-`tier1_manifest_sha256`. The 216 B short form is refused by name
-(`TOKEN_INDEX_SPAN_BINDING_HEADER_INVALID`). Historical W101 schema/receipt
+`tier1_manifest_sha256`. The 216 B short form is refused by name (W103 lab returns
+`TOKEN_INDEX_UNSUPPORTED_MEMBER` for the short span-binding member extent;
+final dedicated refusal-code naming fixed in product schema review). Historical W101 schema/receipt
 files and hashes remain unchanged; the follow-up receipt is
 `gates/receipts/architecture-b/token-space-index/format-guard-w101-erratum-248b/`
 and acceptance binding is `emender_review_w103.json`. Product XSTK2 must
