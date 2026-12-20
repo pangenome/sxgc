@@ -760,3 +760,12 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
 - **W90 — prep compute reduction after W82.** W82 prep1,953s (parse553,lift683,
   vocab631,finalize203); optimize remaining parse/naming/lift route-sort-count/
   vocab PhaseA-C floors; exact100MB/1GB/10GB plan; no100GB.
+
+- **W85 complete (`4720b4ab`, merged HEAD)** — bounded mapped Route payload
+  release window(2GiB MADV_DONTNEED PTE window), mapped refine source decode,
+  word-at-a-time digit compare, uninitialized encoder arrays. Exact100MB/1GB pins
+  &10GB plans a25d7b66/d126dae1. Paired10GB a25 Route80.78->79.24s(-1.9%),
+  refine encode25.96->24.19s(-6.8%), credit_peak762.4->438.4MB(-42.5%), syscr
+  -2.4%, Route RSS35.05->26.49GB(-24.4%)/PSS34.92->26.68GB(-23.6%);
+  100GB projection RouteRSS335.9->~222-226GB, encode917->~760-880s, Route
+  2019->~1840-1990s. Root encode wall+2.8% refault/CPU+21%; fallocate rejected.
