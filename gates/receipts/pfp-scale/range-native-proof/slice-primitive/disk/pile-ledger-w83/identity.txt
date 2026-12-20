@@ -1,0 +1,16 @@
+lane: W83 (build/disk efficiency, small-scale/design)
+base_main: f49b99069190f1aff8d24f473813d314173eff3d ("docs: dispatch W83 updated disk ledger/direct-m1 lane")
+worktree: pi-worktree-dd57e0ff-39d6-4bb7-9b69-06f5e4678756-s0-0
+isolation: isolated worktree; one writer; no push/merge
+constraints: no Emender/Tier1/Tier2 edits; no 100GB/Tier1-Tier2 mutation; no new flags/gates; no heavy runs
+accepted_arm_read_only: /mnt/nvme1n1/erikg/w76/100g-default (W76 ordinary-default full 100GB, main 69887343)
+w76_output_pin: 312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542
+w76_output_bytes: 69146841904
+w76_work_bytes: 101008097212
+w76_columns_bytes: 161981264102
+w76_view_scratch_bytes: 74363693677
+w76_posting_extent_bytes: 162447153728
+host_free_snapshot: nvme1 6281544056832 B (6.282 TB), nvme2 5195935186944 B (5.196 TB)
+host_loadavg: 6.63 7.62 23.11 (shared host, read-only lane)
+utc: 2026-12-20T08:01:35Z
+no_100g_or_pile_claim: true

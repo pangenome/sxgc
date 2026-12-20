@@ -1,0 +1,12 @@
+# W83 reproduction commands (run from gates/receipts/.../disk/pile-ledger-w83/)
+python3 scripts/measure_w76_components.py --out inputs/w76-components.json
+python3 scripts/pile_ledger_w83.py
+python3 scripts/m1_stream_prototype.py
+python3 scripts/test_pile_ledger_w83.py
+
+# read-only accepted-arm sources (not modified)
+#   arm:     /mnt/nvme1n1/erikg/w76/100g-default
+#   raw:     /mnt/nvme2n1/erikg/pile-head100.txt
+#   map:     /mnt/nvme2n1/erikg/pilemap100
+#   columns: mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns
+# host free snapshot: statvfs /mnt/nvme1n1 and /mnt/nvme2n1 (read-only)

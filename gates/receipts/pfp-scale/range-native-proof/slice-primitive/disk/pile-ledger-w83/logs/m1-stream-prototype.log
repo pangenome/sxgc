@@ -1,0 +1,24 @@
+M1_STREAM_PROTOTYPE_PASS checks=19
+CASE tiny_4band_crossing_1500runs bands=4 runs=6000 blocks=6 direct=2 seam=4 max_seam_buffer=2064 reorder_bound=9056 reorder_bound_real=4280 avg_band_m1=3018
+CASE w76_measured_512bands bands=512 runs=31381597694 blocks=30646092 direct=30645581 seam=511 max_seam_buffer=2072 reorder_bound=16813667160 reorder_bound_real=7779505539 avg_band_m1=123010014
+CASE target_100g_2501bands bands=2501 runs=31381597694 blocks=30646092 direct=30643596 seam=2496 max_seam_buffer=2072 reorder_bound=1768848704 reorder_bound_real=818427343 avg_band_m1=25182384
+CASE target_pile_32698bands bands=32698 runs=410443054400 blocks=400823296 direct=400790634 seam=32662 max_seam_buffer=2072 reorder_bound=1777123336 reorder_bound_real=822255914 avg_band_m1=25192264
+CHECK tiny_4band_crossing_1500runs_order_canonical ok=1 appended order == canonical block order
+CHECK tiny_4band_crossing_1500runs_seam_le_bands ok=1 seam=4 bands=4
+CHECK tiny_4band_crossing_1500runs_seam_buffer_bounded ok=1 max_seam_buffer=2064 <= 3117
+CHECK tiny_4band_crossing_1500runs_m1_member_identity ok=1 2336 + payload + 16*nblocks
+CHECK w76_measured_512bands_order_canonical ok=1 appended order == canonical block order
+CHECK w76_measured_512bands_seam_le_bands ok=1 seam=511 bands=512
+CHECK w76_measured_512bands_seam_buffer_bounded ok=1 max_seam_buffer=2072 <= 3117
+CHECK w76_measured_512bands_m1_member_identity ok=1 2336 + payload + 16*nblocks
+CHECK target_100g_2501bands_order_canonical ok=1 appended order == canonical block order
+CHECK target_100g_2501bands_seam_le_bands ok=1 seam=2496 bands=2501
+CHECK target_100g_2501bands_seam_buffer_bounded ok=1 max_seam_buffer=2072 <= 3117
+CHECK target_100g_2501bands_m1_member_identity ok=1 2336 + payload + 16*nblocks
+CHECK target_pile_32698bands_order_canonical ok=1 appended order == canonical block order
+CHECK target_pile_32698bands_seam_le_bands ok=1 seam=32662 bands=32698
+CHECK target_pile_32698bands_seam_buffer_bounded ok=1 max_seam_buffer=2072 <= 3117
+CHECK target_pile_32698bands_m1_member_identity ok=1 2336 + payload + 16*nblocks
+CHECK w76_direct_matches_assembly ok=1 30645581 == 30645581
+CHECK w76_seam_matches_assembly ok=1 511 == 511
+CHECK w76_blocks_matches_assembly ok=1 30646092 == 30646092

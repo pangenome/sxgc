@@ -1,0 +1,50 @@
+{
+ "note": "W83 read-only evidence inputs; accepted W76 arm measured read-only by scripts/measure_w76_components.py (inputs/w76-components.json).",
+ "accepted_arm_measured": "inputs/w76-components.json (read-only stat + v3 fragment header/block-record + container directory reads of /mnt/nvme1n1/erikg/w76/100g-default)",
+ "receipts_read": {
+  "W53": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/disk/pile-ledger-w53/README.md",
+  "W76": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/default-combined-full100g-w76/README.md",
+  "W70": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/direct-m1-m13-w70/README.md",
+  "W72": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/compact-carry-default-w72/README.md",
+  "W73": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/tail-fold-spill-w73/README.md",
+  "W75": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/prep-root-regression-w75/README.md",
+  "W79": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/route-encode-w79/README.md",
+  "W60": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/compact-parse-w60/README.md",
+  "W58": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/streaming-pfp-w58/README.md",
+  "W59": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/online-tape-machine/radix-rank-w59/README.md",
+  "W61": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/online-tape-machine/streamed-rank-w61/README.md",
+  "W77": "gates/receipts/architecture-b/token-index-design-w77/README.md",
+  "W80": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/view-parse-census-w80/README.md",
+  "W81": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/wires-run-overhead-w81/README.md",
+  "remaining_plan": "docs/remaining-work-plan.md",
+  "laws": [
+   "MACHINE_LAW.md",
+   "TAPE_VISION.md"
+  ]
+ },
+ "measured_100g_w76": {
+  "raw": 100000000000,
+  "map_dir": 1470600831,
+  "columns": 161981264102,
+  "view_scratch": 74363693677,
+  "posting_extent": 162447153728,
+  "route_directory_bytes": 209059840,
+  "route_construction_extent": 379985920,
+  "work_total": 101008097212,
+  "fragments": 55738673421,
+  "output": 69146841904
+ },
+ "measured_100g_w53_w47_reference": {
+  "work_total": 114312836871,
+  "columns": 218370548689,
+  "fragments": 66806580693,
+  "baseline_union": 740700721460,
+  "baseline_union_ratio": 7.407,
+  "pile_baseline_union": 9959335808393,
+  "pile_baseline_union_ratio": 7.615,
+  "target_union": 471710920486,
+  "target_union_ratio": 4.717,
+  "pile_target_union": 6056638711716,
+  "pile_target_union_ratio": 4.631
+ }
+}

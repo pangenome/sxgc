@@ -1,0 +1,27 @@
+W83_PILE_LEDGER_PASS checks=19
+baseline_w76_100g work+output=170.154939 GB m5_def=568.947051 GB (5.6895x) full_union=671.006697 GB (6.7101x) lifetime_peak=500.851758 GB (5.0085x)
+baseline_w76_pile m5_def=7.708043 TB (5.8934x) full_union_linear=9.042891 TB (6.9140x) full_union_old_floor=9.785322 TB (7.4816x) lifetime_peak_linear=6.817417 TB (5.2125x) lifetime_peak_old_floor=7.559848 TB (5.7801x)
+w53_ref baseline_pile=9.959336 TB (7.6147x) target_100g=471.710920 GB (4.7171x) target_pile=6.056639 TB (4.6308x)
+target_no_store_100g=410.103771 GB (4.1010x) pile=5.271836 TB (4.0307x) peak_100g=371.023445 GB (3.7102x)
+target_uniform_100g=628.552828 GB (6.2855x) pile=8.129763 TB (6.2158x)
+target_mixed_100g=572.296652 GB (5.7230x) pile=8.129763 TB (6.2158x)
+next_seam m1_removed_dir_staged_100g=30.366569 GB pile=0.397167 TB post_m1_union_100g=6.4064x post_m1_pile_floor=7.1780x
+CHECK w76_work_parts_sum ok=1 parts=101008097212 total=101008097212
+CHECK w76_work_total_matches_receipt ok=1 work_total=101008097212
+CHECK w76_fragment_v3_sum ok=1 sum=55738673421 fragments=55738673421 versions=[3]
+CHECK w76_container_member_sum_plus_trailing ok=1 file=69146841904
+CHECK w76_output_pin_matches ok=1 output=69146841904
+CHECK w76_columns_compact_match ok=1 columns=161981264102
+CHECK w76_m1_member ok=1 m1=29738280736 count=31381597694
+CHECK w76_m5_member ok=1 m5=12194502226 count=24185339204
+CHECK w76_m1_directory_bytes ok=1 2336 + payload 29247940928 + dir 490337472
+CHECK w76_m1_fragment_staging ok=1 m1 fragment staging=30856909557
+CHECK baseline_fragment_rows_sum ok=1 fragment rows sum
+CHECK baseline_work_rows_sum ok=1 work rows 101008097212 vs 101008097212
+CHECK baseline_union_100g ok=1 baseline union=671006697214
+CHECK target_no_store_union ok=1 no-store union=410103771226
+CHECK target_shared_store_uniform_union ok=1 uniform union=628552828458
+CHECK target_shared_store_mixed_union ok=1 mixed union=572296652330
+CHECK baseline_peak_is_route ok=1 peak phase=route
+CHECK target_peak_le_union ok=1 peaks <= unions
+CHECK reconciliation_identity ok=1 reconciliation 100g=-260902925988 pile=-3771054753905 vs leftover 100g=-260902925988 pile=-3771054753905

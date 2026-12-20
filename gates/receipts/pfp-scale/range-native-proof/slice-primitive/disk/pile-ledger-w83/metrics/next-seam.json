@@ -1,0 +1,91 @@
+{
+ "band_local_postings_view_reassessment": {
+  "verdict": "Band-local postings + View removal remain the right target direction and are already counted in the target rows; the open blocker is rank/position/successor/PLCP availability without a per-band universe rebuild or a 218.52 GB/2.858 TB persisted store. Inline occurrence-stream routing (recommended) keeps the 4.101x/4.031x target; persisting the full shared store moves the target to 6.286x/6.216x (uniform).",
+  "w58_finding": "online vocab+typemeta root census exact with 1.6 MiB anon and no View/postings; global View removable for key census; full refined posting partition (162.447 GB) not removed by census; row emission still needs positions/successor ranks.",
+  "w59_finding": "per-band independent rank closure repeats almost the whole type universe (98.30%/98.92% of types split across bands); 64-band minimal window ~45.94 GB (12.2x W53 3.755 GB) and 23 passes at 1 GB. Do not implement per-band closure without bounded sharing.",
+  "w61_finding": "shared minimal store is 218.52 GB uniform / 162.26 GB mixed at 100 GB and 2.858 TB at Pile; bounded paged access (8 pages/64 KiB credit, 13 page loads/106,496 B for a 4,096-rank window) and rank-chunk/64-bit addressing (194,000 B dir 100 GB / 2.537 MB Pile) replace dense m*4.",
+  "w77_w77c_finding": "Architecture B token-space index is a separate optional derived XSTK1 container built by an authorized same-machine local pipeline; modes (a)/(b) validated against accepted Tier1; it is not a substitute for the file-index disk target and no 100 GB/Pile build is authorized.",
+  "w79_finding": "Route root/refine encode uses mapped payload writes (MAP_SHARED) and adaptive rung: same 162.447 GB posting extent, syscalls 3.45M -> 120 at 10 GB, projected +110-120 GB mapped RSS at 100 GB. Disk unchanged; concurrency/placement must budget the mapped pages.",
+  "w80_w81_finding": "View compact-typemeta census parallelized (10 GB 5.14 -> 0.68 s) and parse root scatter capped at 8 lanes; W81 Wires+Run overhead reduced (tiles -81%, projected Wires+Run 3.4-4.6 ks at 100 GB). Neither changes disk component sizes; W81 does not remove the m1 staging or the rank store."
+ },
+ "implementation_order": [
+  "1. Ordered m1 emitter seam (W83 next): bounded reorder window + seam-block buffer + direct m1 payload append into the v7 container extent (first member at offset 64) with bounded m1 directory staging; exact 100 MB/1 GB pins and member byte identity; removes 30.857 GB at 100 GB / 403.6 GB at Pile and ~300 s of assembly read/copy.",
+  "2. Inline shared occurrence-stream routing into band-local postings (W59/W61 fold): emit (type_id, rank, position) events from the PFP rank/lift stage once, compute PLCP through a bounded raw LCE window, route to active-band postings; delete per-band scratch after emit; no persisted 218.52 GB/2.858 TB store; removes the global posting extent and global View.",
+  "3. Band-local View/Route/Emit with one compact carry chain (W53 S2 with W72/W73 defaults): per-active-band View RAM (53 B/row), local postings window, per-band Wires, W59 online census/selection into the band ring, compact carry per band; bound C=64/R_band=40M rows and refuse over metadata/credit budgets by number.",
+  "4. Bounded chi fan-in merge (W74 already default <=64) and bounded tail-v2 fold (W73 already default <=16 workers, list transport, spill credit); keep exact.",
+  "5. Placement/admission governor for Pile: inputs on nvme2 (raw+map+columns), all working/output on nvme1; count unlinked extents and the >=15% reserve before launch; validate 100 MB/1 GB/10 GB pins before any 100 GB/Pile launch."
+ ],
+ "ordered_emitter_design": {
+  "architecture_blockers": [
+   "Emission is cost-ordered and parallel (W62 job pipeline); direct canonical m1 append needs an ordered commit/reorder window rather than the current arbitrary range completion order.",
+   "The output container path is chosen only at assembly today; direct m1 streaming requires the container extent (or a growable m1 region + final redirect) to be open during emit.",
+   "The m1 directory (16 B/block, 490.3 MB at 100 GB) sits after the payload in the m1 member; its final offset depends on the final payload size, which is unknown until every seam block is complete. Resolve with bounded directory staging (490 MB) or an upper-bound payload preallocation + copy-down.",
+   "m5, m11/m12/m13 and the m20/m15 trailer append after m1 and depend on global distinct-\u03c7/counts produced after Run/fold; m1 streaming must not block their staging (m11/m12/m13 final-format staging remains 24.881/24.908 GB).",
+   "W79 maps the Route posting payload MAP_SHARED (same 162.447 GB extent, ~+110-120 GB projected mapped RSS at 100 GB): this is an RSS/placement concern, not extra disk bytes, but it must be in the concurrency budget when band-local Route replaces the global extent."
+  ],
+  "canonical_m1_first_in_v7": true,
+  "m1_member_layout": "64 B v7 reserve | 2336 B m1 member header | m1 payload | m1 directory (16 B/block) | m5 ...",
+  "m1_offset": 64,
+  "no_temp_row_spool": "m1 payload writes directly into the container extent; only bounded seam buffer (<= 1 block, <= ~3.1 KB) and bounded m1 directory staging (or in-place with upper-bound gap + copy-down) are transient; no row spool",
+  "ordered_commit": "emit bands in canonical lexical/run order; hold completed ahead-of-prefix band m1 pieces in a bounded reorder window (<= active_range_cap/lookahead); append contiguous prefix; at most one trailing seam block pending at the prefix boundary",
+  "output_extent": "open output once; write 64 B v7 header; append m1 member header (patched with final count/bytes/crc at end); append complete canonical blocks in run order with fallocate/fstat growth; append m1 directory after payload; then m5/m7/m11/m12/m13/m20/m15 and trailing directory; ftruncate to exact size; fsync",
+  "seam_block_avg_bytes": 950.862,
+  "seam_block_max_bytes_measured": 3117,
+  "seam_blocks_bound_100g": 2501,
+  "seam_blocks_bound_pile": 32698,
+  "seam_buffer_bound_100g": 7795617,
+  "seam_buffer_bound_pile": 101919666
+ },
+ "projected_bytes": {
+  "m1_removed_upper_bound_100g": 30856909557,
+  "m1_removed_upper_bound_pile": 403580605787,
+  "net_m1_removed_dir_staged_100g": 30366568968,
+  "net_m1_removed_dir_staged_pile": 397167392189,
+  "post_m1_and_band_local_windows_100g": 405656824719,
+  "post_m1_and_band_local_windows_100g_ratio": 4.05656824719,
+  "post_m1_and_band_local_windows_pile": 5283551090924,
+  "post_m1_and_band_local_windows_pile_ratio": 4.039690109352808,
+  "post_m1_union_100g": 640640128246,
+  "post_m1_union_100g_ratio": 6.40640128246,
+  "post_m1_union_pile_floor": 9388154395729,
+  "post_m1_union_pile_floor_ratio": 7.177981967971162,
+  "post_m1_union_pile_linear": 8645723547046,
+  "post_m1_union_pile_linear_ratio": 6.61033522722942
+ },
+ "projected_time": {
+  "direct_m1_absorbed_read_s": 298.66,
+  "note": "W70 removed bit-concatenation/re-encode for 30,645,581/30,646,092 blocks; the remaining staged m1 read/copy at assembly is ingest_block_s 298.379 s + m1_dir_s 0.281 s, plus the 30.857 GB fragment write + read round-trip. Moving m1 append to emit removes the assembly read and one staging write, projecting assembly ~300-420 s lower (assembly 811.6 s -> ~400-510 s); emission still writes ~29.7 GB to the container once. Shared-host W76 timings are directional.",
+  "w76_assembly_total_s": 811.643,
+  "w76_chi_count_s": 60.63,
+  "w76_chi_encode_s": 115.323,
+  "w76_encode_sum_s": 417.872,
+  "w76_ingest_block_s": 298.379,
+  "w76_m11_s": 7.565,
+  "w76_m12_s": 0.556,
+  "w76_m13_entries_s": 5.473,
+  "w76_m1_dir_s": 0.281
+ },
+ "small_prototype_test_plan": [
+  "scripts/m1_stream_prototype.py models the band/run/block geometry and verifies: canonical concatenation of direct + seam blocks equals the run-order block stream; seam block count <= bands; bounded reorder window and seam buffer; m1 directory placement after payload. Run on synthetic band geometries (512 ranges 100 GB-like counts and 2,501/32,698 band geometry) and assert.",
+  "C++ unit/integration (future authorized lane): synthetic 2-4 band fixture with a block straddling a boundary, ordered reorder window, and a growable container extent; assert byte-identical m1 member hash/directory vs the current assembly; assert no temp/row spool; exact 100 MB/128-band and 1 GB pins ee8d83b1/5aa10bac with cmp_rc=0.",
+  "No new product flag, compile gate or alternate builder; the seam is folded into the single default build."
+ ],
+ "w53_s3_remaining": {
+  "m1_block_heads": 21258325730,
+  "m1_block_lengths": 7882374115,
+  "m1_block_records": 1716209712,
+  "m1_blocks": 30646602,
+  "m1_directory_bytes": 490337472,
+  "m1_directory_pile": 6413172830,
+  "m1_fragment_staging_100g": 30856909557,
+  "m1_fragment_staging_pile": 403580605787,
+  "m1_member_header_bytes": 2336,
+  "m1_output_member_100g": 29738280736,
+  "m1_output_member_pile": 388949947574,
+  "m1_payload_bytes": 29247940928,
+  "m1_runs": 31381597694,
+  "remaining_fragments_after_m1_100g": 24881763864,
+  "w70_direct_blocks_measured": 30645581,
+  "w70_seam_blocks_measured": 511
+ }
+}
