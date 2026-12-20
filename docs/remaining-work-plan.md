@@ -958,3 +958,20 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
 - **W99** — 100GB raw prefix + local direct tokenizer -> full token index
   shard build/gate with independent exact oracle/cost/disk caps; no A100
   Tier1 sidecar, no Tier1/Tier2 mutation, no G4/serving/scale claim.
+
+## Operator law: one code path after the alphabet front-end (W99)
+
+Operator ruling: after the front-end, there must be exactly one build code path;
+the only orthogonal input element may be the symbol alphabet (plus clearly
+justified, self-contained edge adapters). No hacky alphabet-size thresholds,
+alternate ordering algorithms, scale-based build systems, or hidden fallbacks.
+Every exception must be named and approved in review/acceptance.
+
+- **W99 — path-unification audit, exception register, and generic symbol-engine
+  feasibility.** Audit byte vs token build cores and byte-internal branches;
+  list every alternate algorithm/threshold/fallback/artifact/query adapter;
+  design the single generic SymbolTape -> symbol-PFP/recursive/range/chi engine
+  for both byte and token alphabets (or identify why an explicit operator
+  exception is mathematically unavoidable); add mandatory receipt/design
+  `path_unification` review section and guard; re-evaluate W95 token-PFP NO-GO
+  under this law. No product edits/A10/100GB; design + bounded census.
