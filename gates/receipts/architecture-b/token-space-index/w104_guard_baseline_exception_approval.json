@@ -1,0 +1,33 @@
+{
+  "approval_reference": "operator authorization in chat, session turn after W104 guard explanation",
+  "approval_statement": "I authorize it",
+  "approved": true,
+  "approved_by": "operator",
+  "authorized_scope": {
+    "a3_mechanical_evidence": true,
+    "all_370_residual_hits_exact_pre_existing_w101_baseline_matches": true,
+    "effective_forbidden_after_exception": 0,
+    "new_w104_modules_class_iii_required": 0,
+    "no_a10_10gb_100gb_pile_serving_scale_authorization": true,
+    "not_a_blanket_waiver": true,
+    "not_a_byte_path_cleanup": true,
+    "raw_report_must_remain_unchanged": true,
+    "unmatched_or_new_class_iii_allowed": 0,
+    "w104_branch_commit": "78fb570a",
+    "w104_merge_still_requires_emender_review_final_acceptance": true
+  },
+  "base_report_sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+  "conditions": [
+    "Only exact file+pattern+text matches to W101 baseline are excepted; any new/unmatched class-iii fails closed.",
+    "Raw guard report stays forbidden=370; effective zero is scoped to held W104 A3 acceptance only.",
+    "Separate byte-path guard-cleanup lane remains future work if literal raw zero is required.",
+    "Historical W95/W100/W101/W103 receipts unchanged."
+  ],
+  "created_utc": "2026-12-20T21:54:13.351090+00:00",
+  "expected_raw_forbidden": 370,
+  "proposal_path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_proposal.json",
+  "proposal_sha256": "69a9962a70484485ed7a1191cf6edefdc69f5f67e665547b3a0d72aaae8cbb1d",
+  "raw_report_sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9",
+  "schema": "sxgc-w104-guard-baseline-exception-approval-v1",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver"
+}
