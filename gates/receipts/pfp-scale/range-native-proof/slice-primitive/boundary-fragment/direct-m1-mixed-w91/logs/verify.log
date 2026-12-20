@@ -1,0 +1,13 @@
+OK 100m-final members=10 artifacts=67 direct=direct
+OK 100m-g128-final members=10 artifacts=515 direct=direct
+OK 1g-final members=10 artifacts=571 direct=direct
+OK 100m-mixed-gap0 mixed direct=37742 blocks deferred=6 net_removed=36739845
+OK 100m-mixed-gap9 mixed direct=37742 blocks deferred=1 net_removed=36739845
+OK 100m-mixed-gap0-lanes2 lanes=2 mixed direct exact (67 artifacts)
+OK 100m-mixed-gap0-midresume cross-session direct adoption exact (67 artifacts)
+OK 100m-mixed-gap9-incomplete-resume incomplete direct state cross-session rebuild exact (67 artifacts)
+OK refuse-ckpt refused by name: direct m1 checkpoint checksum
+OK refuse-dir refused by name: direct m1 directory stage missing or wrong length
+OK refuse-partial refused by name: direct m1 container partial length differs from checkpoint
+OK 10g-default pin exact block_count=0 blocks=3393442 net_removed=3324466301
+W91_VERIFY_PASS
