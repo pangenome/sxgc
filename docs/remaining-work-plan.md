@@ -829,3 +829,20 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   3,324,466,301B (workdir11.72->8.39GB,scratch37.03->33.71GB); assembly
   98.0->52.1s; wall20:32.86 vs24:26.75; peak reorder2.748GB<=4GiB/455ranges;
   38 refusals/resume/adopt/rebuild exact. No100GB.
+
+## Unified single-build architecture + W87 producer (W93/W94)
+
+- **W93 — design-only unified build/codebase architecture.** One xsa codebase
+  and build orchestrator: early front-end yields a shared document/symbol tape
+  (byte-PFP or Tier1/tokenizer token IDs); shared planning/sharding/credits/
+  journal/resume/atomic/IO/cache/hash/refusal/query-schema layers; one narrow
+  ordering-kernel interface with byte-PFP/Route/Emit vs token SA/BWT/FM(kernel
+  differs because orders differ), no duplicated token-build path or separate
+  optimization tracks. Audit current byte/token modules, propose module map and
+  migration stages/tests; design-only, no A10/100GB.
+- **W94 — production inline rank-ordered PFP event producer for W87.**
+  Eliminate W87 lab per-chunk column rescans (26 scans/1.319GB at100MB) by
+  emitting exact rank-ordered (type_id,ordinal,position,succ,pred_rank,
+  pred_type) events inline from PFP rank/lift (2 shared passes/101MB projected)
+  and folding into chunked masks/local-postings ring; exact100MB/1GB vs W59/
+  W33 oracle, no flags/no100GB.
