@@ -649,3 +649,14 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   a25, compact column hashes equal; View census10GB5.137->0.681s(0.133x; plans
   d1260.639/a25 0.267s), parse root10GB14.70->4.15s(0.282x;1GB1.033->0.463s);
   prefault rejected; 100GB projection~3-8s census/~50-75s parse root. No100GB.
+
+- **W81 complete (merged HEAD)** — W62 single-order overhead reductions: tile
+  grain1536->8192 (tiles-81%), Q4/K4096 pipe with lock-release/bulk sink,
+  split cvs/notify_one, direct DerivedWires merge, adaptive expand team up to
+  256; fixed latent slot-reuse race with generation barrier/copied locals.
+  Exact100MB16/128,1GB142/160/256 pins and W62 baseline artifact parity
+  82/82,802/802,2562/2562; verify-wires/units/journal/refusals pass. 100MB
+  stream wall-6.9%;1GB pipeline160 CPU-10.3/-12.7%, stream wall-12.1/-14.0%;
+  wide256 avgcores+29.3%, stream wall-4.0%; RSS+0.2-0.8%; pipe bound<=92.3MB
+  at256. 100GB projection Wires+Run3.4-4.6k(0.59-0.79x W69), full11.2-12.3k
+  (1.69-1.86x budget); no100GB.
