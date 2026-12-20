@@ -1,0 +1,338 @@
+{
+  "a3": {
+    "direct": {
+      "direct_binding_tokenizer": {
+        "config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+        "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+        "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+        "vocab_size": 100278
+      },
+      "header_identity": {
+        "container_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "docs_sha256": "4ff69b1cfbd82062af1a1b8d2f456733cbaf5b65dd340afc869461481343d647",
+        "m15_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "meta_sha256": null,
+        "raw_sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7",
+        "seps_sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be",
+        "tier1_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+        "token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+        "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+      },
+      "out_bytes": 2837144,
+      "out_bytes_manifest_direct_binding": true,
+      "out_sha256": "49d740b7f62d995be5227829812a873f5c75c1db7e7d2395cfdc9c0530c4fe39",
+      "peak_rss_kb": 133120,
+      "wall_s": 1.696
+    },
+    "direct_validated": {
+      "mode_a_validation_boundary_rank_checks": 838011,
+      "mode_a_validation_content_hashes_verified": 2209,
+      "out_bytes": 2839384,
+      "out_sha256": "582fb17086e5129746f5992bfd943b77e7bdc829af0f9dc2296604908d4a43e4",
+      "peak_rss_kb": 133120,
+      "wall_s": 1.841
+    },
+    "mode_b_peak_rss_kb": 48576,
+    "mode_b_wall_s": 0.246,
+    "query_latency_ms": {
+      "cold": {
+        "max": 0.678,
+        "mean": 0.03623684210526316,
+        "median": 0.011,
+        "n": 38,
+        "p95": 0.109
+      },
+      "warm": {
+        "max": 0.66,
+        "mean": 0.03515789473684211,
+        "median": 0.011,
+        "n": 38,
+        "p95": 0.115
+      }
+    }
+  },
+  "created_unix": 1797791583,
+  "path_unification": {
+    "acceptance_claimed": false,
+    "new_exceptions_added_by_w98": [],
+    "operator_law": "After the front-end there must be exactly one build code path; only the symbol alphabet may be orthogonal; any exception must be named/approved in review.",
+    "unapproved_exceptions": [
+      {
+        "description": "byte PFP/Route/Emit vs token direct SA/BWT/FM",
+        "id": "UNIFIED-PATH-EXC-TOKEN-ORDER-KERNEL",
+        "status": "unapproved exception (current architecture; W93/W99 audit)",
+        "w98_note": "W98 only makes the token front-end direct and streaming per 2^30 shard; it does not add an ordering algorithm, threshold, fallback, or alternate builder."
+      }
+    ],
+    "w98_scope": "token front-end (raw + docs map -> built-in tokenizer -> token-order shard core); direct sidecar-free mode is an input-front-end variant of the existing token-order SA/BWT/FM core, optional --validate-against-tier1 is verification-only, no fallback"
+  },
+  "schema": "sxgc-arch-b-token-index-direct-w98-metrics-v1",
+  "slices": [
+    {
+      "build": {
+        "loadavg": "8.65,8.83,8.26",
+        "max_shard_symbols": 24270242,
+        "out_bytes": 58906696,
+        "out_sha256": "4a2ecdfff3eda5e17056f9a936f13cdc748656e165952240910497bab95981f7",
+        "peak_rss_kb": 1133836,
+        "scratch_peak_bytes": 58898988,
+        "shards": 1,
+        "stage_wall_s": 49.53619146347046,
+        "streaming_per_shard": "true",
+        "wall_s": 44.703
+      },
+      "exact_vs_a10_tier1_prefix": {
+        "doc_count": 16556,
+        "docs_table_rows_exact": true,
+        "sidecar_dependency_used_by_direct_build": false,
+        "token_count": 24253685,
+        "token_counts_sha256": "fc7703e4ea86b0031fdb3cba3ba9a1d1362361d436910081f7efe308942929a5",
+        "token_id_stream_sha256": "bad23b936e9304fef46e2eeef8cf163b8f177c8e92374c93f54b77d83d614152",
+        "token_stream_prefix_bytes": 51539081,
+        "verified_against": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json"
+      },
+      "name": "100m",
+      "query_exact_vs_independent_stream_oracle": [
+        {
+          "content_support": 2,
+          "histogram": {
+            "11": 1,
+            "1359": 1
+          },
+          "pattern": [
+            2181,
+            374,
+            2884
+          ],
+          "queried": {
+            "content_support": 2,
+            "raw_support": 2,
+            "sep_count": 0,
+            "status": "FORK"
+          },
+          "raw_support": 2,
+          "sep_count": 0,
+          "status": "FORK"
+        },
+        {
+          "content_support": 1,
+          "histogram": {
+            "14976": 1
+          },
+          "pattern": [
+            2181,
+            374,
+            2884,
+            11,
+            323
+          ],
+          "queried": {
+            "content_support": 1,
+            "raw_support": 1,
+            "sep_count": 0,
+            "status": "FORCED"
+          },
+          "raw_support": 1,
+          "sep_count": 0,
+          "status": "FORCED"
+        }
+      ],
+      "query_latency_ms": {
+        "cold": {
+          "max": 0.028,
+          "mean": 0.021,
+          "median": 0.028,
+          "n": 2,
+          "p95": 0.028
+        },
+        "warm": {
+          "max": 0.008,
+          "mean": 0.007,
+          "median": 0.008,
+          "n": 2,
+          "p95": 0.008
+        }
+      },
+      "query_op_span_evidence": {
+        "sidecar_rank_calls": 0,
+        "sidecar_token_reads": 0,
+        "taken": [
+          2,
+          1
+        ],
+        "truncated": [
+          false,
+          false
+        ]
+      },
+      "slice": {
+        "cut_bytes": 100000502,
+        "doc_count": 16556,
+        "last_doc_index": 16555,
+        "map_dir": "/tmp/w98-direct-gate-0_g22oz7/inputs_100m/map",
+        "meta_sha256": "32a552d2a961b0dd0d8e2e39545e2c92474ff395903a3e2dca56cf067c850e76",
+        "name": "100m",
+        "raw": "/tmp/w98-direct-gate-0_g22oz7/inputs_100m/raw.bin",
+        "raw_sha256": "443a1725bc1ff15c31c058348d9656db2a800dfc117d25df3390d090dd16dbd6",
+        "seps_sha256": "8234497e358bb81d801337090cc8e502b25c6e2913ff3ded4814016845e345ba"
+      }
+    },
+    {
+      "build": {
+        "loadavg": "16.46,12.79,10.13",
+        "max_shard_symbols": 244030038,
+        "out_bytes": 584938264,
+        "out_sha256": "ad075ab4a75b7a1f71a47be0824bd8d0045711ae2cc392bca999230e865a26e2",
+        "peak_rss_kb": 10460560,
+        "scratch_peak_bytes": 584930534,
+        "shards": 1,
+        "stage_wall_s": 482.247008562088,
+        "streaming_per_shard": "true",
+        "wall_s": 464.987
+      },
+      "exact_vs_a10_tier1_prefix": {
+        "doc_count": 165626,
+        "docs_table_rows_exact": true,
+        "sidecar_dependency_used_by_direct_build": false,
+        "token_count": 243864411,
+        "token_counts_sha256": "8eff3717f856046f74b1c911e57a686519762fbe46117b23f4ff0e8933f62958",
+        "token_id_stream_sha256": "21341700c169280a5fbd798e9a74507b9a0e4d614f6a947e41999511d2b36254",
+        "token_stream_prefix_bytes": 518211874,
+        "verified_against": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json"
+      },
+      "name": "1g",
+      "query_exact_vs_independent_stream_oracle": [
+        {
+          "content_support": 11,
+          "histogram": {
+            "0": 1,
+            "11": 1,
+            "13": 2,
+            "26": 1,
+            "555": 1,
+            "1210": 2,
+            "1359": 1,
+            "1457": 1,
+            "1475": 1
+          },
+          "pattern": [
+            2181,
+            374,
+            2884
+          ],
+          "queried": {
+            "content_support": 11,
+            "raw_support": 11,
+            "sep_count": 0,
+            "status": "FORK"
+          },
+          "raw_support": 11,
+          "sep_count": 0,
+          "status": "FORK"
+        },
+        {
+          "content_support": 1,
+          "histogram": {
+            "14976": 1
+          },
+          "pattern": [
+            2181,
+            374,
+            2884,
+            11,
+            323
+          ],
+          "queried": {
+            "content_support": 1,
+            "raw_support": 1,
+            "sep_count": 0,
+            "status": "FORCED"
+          },
+          "raw_support": 1,
+          "sep_count": 0,
+          "status": "FORCED"
+        }
+      ],
+      "query_latency_ms": {
+        "cold": {
+          "max": 0.046,
+          "mean": 0.0305,
+          "median": 0.046,
+          "n": 2,
+          "p95": 0.046
+        },
+        "warm": {
+          "max": 0.011,
+          "mean": 0.0095,
+          "median": 0.011,
+          "n": 2,
+          "p95": 0.011
+        }
+      },
+      "query_op_span_evidence": {
+        "sidecar_rank_calls": 0,
+        "sidecar_token_reads": 0,
+        "taken": [
+          5,
+          1
+        ],
+        "truncated": [
+          true,
+          false
+        ]
+      },
+      "slice": {
+        "cut_bytes": 1000000664,
+        "doc_count": 165626,
+        "last_doc_index": 165625,
+        "map_dir": "/tmp/w98-direct-gate-0_g22oz7/inputs_1g/map",
+        "meta_sha256": "cb86daae932e15cfc7244211db6f8950cc769e6e2232224c9847d70e22b4aa58",
+        "name": "1g",
+        "raw": "/tmp/w98-direct-gate-0_g22oz7/inputs_1g/raw.bin",
+        "raw_sha256": "2fdd73449d20444442341b49192147a87cd1daca9e422c2fbbc8f4e34e9ede87",
+        "seps_sha256": "91fbab3ed49b580492455843bc815034af8b2b2f987125dea85da75b6d7e5bc3"
+      }
+    }
+  ],
+  "streaming_memory": {
+    "a3_peak_rss_kb": 133120,
+    "design": "DirectShardStreamer greedily fills one document-disjoint 2^30 shard and builds/drops it before the next shard; only one S_s (4 B/symbol) is retained; no Vec<Vec<u32>> all-shard sequence retention.",
+    "slice_1g_present": true,
+    "slice_metrics": [
+      {
+        "name": "100m",
+        "out_bytes": 58906696,
+        "peak_rss_kb": 1133836,
+        "wall_s": 44.703
+      },
+      {
+        "name": "1g",
+        "out_bytes": 584938264,
+        "peak_rss_kb": 10460560,
+        "wall_s": 464.987
+      }
+    ],
+    "source_mode_a_sequences_removed": true
+  },
+  "w99_remaining": {
+    "gate": "W99 100GB raw prefix + local direct tokenizer full token-index shard build/gate",
+    "independent_oracle_required": "local direct tokenizer exactness must be checked against an independent oracle (e.g. locally emitted/accepted Tier1 or independent tokenizer/stream digest); no Tier1/Tier2 mutation",
+    "no_a100_tier1_sidecar": true,
+    "not_claimed": [
+      "no G4/serving/scale claim",
+      "no 100GB run in W98",
+      "no Emender/Tier1/Tier2/container mutation"
+    ],
+    "projected_caps_from_design": {
+      "core_output": "~58.8 GB projection (A10 core 5.88 GB)",
+      "disk": "raw ~100GB + docs map + output ~59GB + bounded scratch on same node",
+      "docs": "~16-17M",
+      "scratch_per_shard": "<= ~24 GiB projection; hard 32 GiB/shard, 512 GiB total",
+      "shards": "~23-27 (2^30 symbol cap)",
+      "tokens": "~24.5B (10x A10 measured 2.45B)",
+      "wall_target": "<= 4 h target (projection; must measure locally), hard 12 h per design"
+    },
+    "raw_input": "/mnt/nvme2n1/erikg/pile.txt first 100GB prefix (hash to verify); local docs map must cover the 100GB prefix exactly"
+  }
+}

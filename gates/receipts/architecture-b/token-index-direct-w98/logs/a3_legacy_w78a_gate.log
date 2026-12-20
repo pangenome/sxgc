@@ -1,0 +1,8 @@
+rc=0
+--- stderr ---
+
+--- stdout ---
+token-index W78A gate PASS
+A3 parity: 38/38 patterns exact; refusals 33/33
+XSTK1 2834152 B; mode-b wall 0.248s RSS 50148 KB; mode-a wall 1.838s RSS 133120 KB
+query cold mean 0.0362 ms, warm mean 0.0348 ms

@@ -203,6 +203,61 @@ def main() -> int:
             for mid in (2, 3, 16, 17, 18):
                 assert sha_bytes(parsed["members"][mid]) == sha_bytes(pa["members"][mid])
 
+        # Sidecar-free direct builtin-tokenizer build (raw corpus + docs map).
+        direct = td / "a3_direct.xstk"
+        sc_direct = td / "scratch_direct"
+        a3_raw = Path(a3m["raw_corpus"]["path"])
+        a3_map_dir = Path(a3m["map"]["path"]).parent
+        r = run(["token-build", "--input-mode", "builtin-tokenizer",
+                 "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
+                 "--corpus", a3_raw, "--docs-map", a3_map_dir,
+                 "-o", direct, "-T", sc_direct, "-j", "1"], timeout=600)
+        assert r.returncode == 0, r.stderr[-3000:]
+        assert "TOKEN_BUILD_MODE_A_EVIDENCE" not in r.stderr
+        pd = parse_container(direct)
+        assert pd["manifest"]["input_mode"] == "builtin_tokenizer_local_direct"
+        db = pd["manifest"]["direct_binding"]
+        assert db["schema"] == "sxgc-arch-b-token-index-direct-binding-v1"
+        assert db["raw_corpus"]["sha256"] == sha(a3_raw)
+        assert db["token_id_stream_sha256_recomputed"] == (
+            "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672")
+        assert db["token_counts_sha256_recomputed"] == (
+            "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff")
+        assert pd["manifest"]["header_identity"]["tier1_manifest_sha256"] == "0" * 64
+        for mid in (2, 3, 16, 17, 18):
+            assert sha_bytes(parsed["members"][mid]) == sha_bytes(pd["members"][mid])
+        # Sidecar-free histogram query and direct byte-span query.
+        pf_d = td / "direct_patterns.ids"
+        pats = [list(p) for p in patterns[:3]]
+        pf_d.write_text("".join(" ".join(map(str, p)) + "\n" for p in pats))
+        r = run(["token-view", "--token-index", direct, "--patterns", pf_d,
+                 "--op", "next-token"])
+        assert r.returncode == 0, r.stderr[-2000:]
+        recs_d = [json.loads(l) for l in r.stdout.splitlines() if l.strip()]
+        for pid, (rec, pat) in enumerate(zip(recs_d, pats)):
+            check_schema(rec, pid, pat, f"direct pid {pid}")
+            e = expected[tuple(pat)]
+            hist = {str(k): int(v) for k, v in sorted(
+                (int(k), int(v)) for k, v in rec["next_symbol_histogram"].items())}
+            assert (rec["status"], rec["raw_support"], rec["sep_count"],
+                    rec["content_support"], hist) == (
+                e["status"], e["support"], e["sep"], e["content"], e["hist"])
+        r = run(["token-view", "--token-index", direct, "--patterns", pf_d,
+                 "--op", "query"])
+        assert r.returncode == 0, r.stderr[-2000:]
+        recs_dq = [json.loads(l) for l in r.stdout.splitlines() if l.strip()]
+        assert all(rec["sidecar_rank_calls"] == 0 and rec["sidecar_token_reads"] == 0
+                   for rec in recs_dq)
+        assert all(len(rec["occurrences"]) == rec["raw_support"] for rec in recs_dq)
+        # Direct index can still be queried with an optional sidecar, same answers.
+        r = run(["token-view", "--token-index", direct,
+                 "--tokenizer-sidecar", A3_MANIFEST, "--patterns", pf_d,
+                 "--op", "next-token"])
+        assert r.returncode == 0, r.stderr[-2000:]
+        recs_ds = [json.loads(l) for l in r.stdout.splitlines() if l.strip()]
+        for a, b in zip(recs_d, recs_ds):
+            assert answer(a) == answer(b)
+
         # Exact A3 parity on report + canonical + framing probes.
         pf = td / "patterns.ids"
         pf.write_text("".join(" ".join(map(str, p)) + "\n" for p in patterns))
@@ -373,6 +428,17 @@ def main() -> int:
                  "--tokenizer-sidecar", A3_MANIFEST, "--emit-tier1", td,
                  "-o", td / "x3.xstk"])
         assert r.returncode != 0 and "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED_W78A" in r.stderr
+        r = run(["token-build", "--input-mode", "builtin-tokenizer",
+                 "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
+                 "--docs-map", a3_map_dir, "-o", td / "no_raw.xstk"])
+        assert r.returncode != 0 and "TOKEN_INDEX_RAW_CORPUS_REQUIRED" in r.stderr
+        r = run(["token-build", "--input-mode", "builtin-tokenizer",
+                 "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
+                 "--corpus", a3_raw, "-o", td / "no_map.xstk"])
+        assert r.returncode != 0 and "TOKEN_INDEX_DOCS_MAP_REQUIRED" in r.stderr
+        r = run(["token-view", "--token-index", out_b, "--patterns", one,
+                 "--op", "query"])
+        assert r.returncode != 0 and "TOKEN_INDEX_SPAN_SOURCE_REQUIRED" in r.stderr
         # resume from verified scratch (reconstructed from the container), and
         # corrupt scratch rebuild.
         parsed = parse_container(out_b)

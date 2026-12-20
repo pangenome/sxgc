@@ -1,0 +1,20 @@
+{
+  "created_unix": 1797791659,
+  "frozen_inputs_pre_post_equal": true,
+  "frozen_inputs_sha256": {
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460",
+    "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_documents.bin": "5329494db949dd9ce20d6b539c078bcad15529aa00e3c193b0ae76535806a250",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d"
+  },
+  "schema": "sxgc-arch-b-token-index-direct-w98-frozen-post-check-v1"
+}

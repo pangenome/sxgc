@@ -1,0 +1,66 @@
+{
+  "a3": {
+    "core_members_equal": true,
+    "direct_no_sidecar_patterns_exact": 38,
+    "direct_refusals": 6,
+    "legacy_patterns": 38,
+    "legacy_refusals": 33
+  },
+  "acceptance_claimed": false,
+  "created_unix": 1797791583,
+  "gate_wall_sec": 553.3116698265076,
+  "host_loadavg_end": [
+    14.58,
+    12.56,
+    10.09
+  ],
+  "host_loadavg_start": [
+    10.9,
+    9.13,
+    8.31
+  ],
+  "lane": "W98",
+  "new_exceptions_added": 0,
+  "no_100gb_10gb_full_run": true,
+  "no_tier1_tier2_container_mutation": true,
+  "path_unification_unapproved_exception_registered": true,
+  "result": "PASS (prototype evidence only; acceptance NOT claimed)",
+  "schema": "sxgc-arch-b-token-index-direct-w98-gate-v1",
+  "slices": [
+    {
+      "build": {
+        "loadavg": "8.65,8.83,8.26",
+        "max_shard_symbols": 24270242,
+        "out_bytes": 58906696,
+        "out_sha256": "4a2ecdfff3eda5e17056f9a936f13cdc748656e165952240910497bab95981f7",
+        "peak_rss_kb": 1133836,
+        "scratch_peak_bytes": 58898988,
+        "shards": 1,
+        "stage_wall_s": 49.53619146347046,
+        "streaming_per_shard": "true",
+        "wall_s": 44.703
+      },
+      "exact": true,
+      "name": "100m",
+      "skipped": false
+    },
+    {
+      "build": {
+        "loadavg": "16.46,12.79,10.13",
+        "max_shard_symbols": 244030038,
+        "out_bytes": 584938264,
+        "out_sha256": "ad075ab4a75b7a1f71a47be0824bd8d0045711ae2cc392bca999230e865a26e2",
+        "peak_rss_kb": 10460560,
+        "scratch_peak_bytes": 584930534,
+        "shards": 1,
+        "stage_wall_s": 482.247008562088,
+        "streaming_per_shard": "true",
+        "wall_s": 464.987
+      },
+      "exact": true,
+      "name": "1g",
+      "skipped": false
+    }
+  ],
+  "taskset": "taskset -c 0-7"
+}

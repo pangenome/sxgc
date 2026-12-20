@@ -549,6 +549,8 @@ def main() -> int:
     ap.add_argument("xsa", type=Path)
     ap.add_argument("--out", type=Path, default=DEFAULT_RECEIPT)
     ap.add_argument("--skip-byte-pins", action="store_true")
+    ap.add_argument("--byte-baseline", default="38cbc6a5adfd3d08d2309b05b345df6236452cd2",
+                    help="git revision the byte SXI2 stack sources must be unchanged from")
     args = ap.parse_args()
     xsa = args.xsa.resolve()
     if not xsa.exists():
@@ -1304,7 +1306,7 @@ def main() -> int:
         "xsa/src/build.rs", "xsa/src/build_pfp.rs", "xsa/src/docstarts.rs",
     ]
     diff_proc = run_cmd(["git", "-C", str(REPO), "diff", "--name-only",
-                         "38cbc6a5adfd3d08d2309b05b345df6236452cd2", "--",
+                         args.byte_baseline, "--",
                          *byte_stack_files], timeout=60)
     touched_byte_stack = [x for x in diff_proc.stdout.splitlines() if x.strip()]
     if diff_proc.returncode != 0:

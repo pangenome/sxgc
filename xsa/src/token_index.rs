@@ -514,6 +514,196 @@ fn parse_header(o: &[u8]) -> Result<XstkHeader> {
     Ok(header)
 }
 
+fn require_hex32(v: &Value, what: &str) -> Result<String> {
+    let s = v
+        .as_str()
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: {what} missing/not string"))?;
+    let _ = hex_to_bytes32(s, what)?;
+    Ok(s.to_string())
+}
+
+/// Fail-closed validation of the direct sidecar-free binding block whenever a
+/// manifest carries one. The direct binding is bound into the header through
+/// `manifest_member_sha256` and must agree field-for-field with the binary
+/// identity and counts; config/vocab hashes are bound here (and transitively
+/// by the header manifest hash).
+fn validate_direct_binding(manifest: &Value, header: &XstkHeader, shard_dir: &[ShardDirRow]) -> Result<()> {
+    let Some(db) = manifest.get("direct_binding") else {
+        let im = manifest.get("input_mode").and_then(Value::as_str).unwrap_or("");
+        if im == "builtin_tokenizer_local_direct" {
+            bail!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct input_mode manifest is missing direct_binding");
+        }
+        return Ok(());
+    };
+    if db.is_null() {
+        let im = manifest.get("input_mode").and_then(Value::as_str).unwrap_or("");
+        if im == "builtin_tokenizer_local_direct" {
+            bail!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct input_mode manifest has null direct_binding");
+        }
+        return Ok(());
+    }
+    let obj = db
+        .as_object()
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct_binding must be an object"))?;
+    ensure!(
+        obj.get("schema").and_then(Value::as_str) == Some("sxgc-arch-b-token-index-direct-binding-v1"),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct_binding schema mismatch"
+    );
+    let raw = obj
+        .get("raw_corpus")
+        .and_then(Value::as_object)
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus missing"))?;
+    let raw_path = raw.get("path").and_then(Value::as_str).unwrap_or("");
+    ensure!(
+        !raw_path.is_empty(),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.path missing"
+    );
+    let raw_bytes = raw
+        .get("bytes")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.bytes missing"))?;
+    let raw_sha = require_hex32(
+        raw.get("sha256").unwrap_or(&Value::Null),
+        "raw_corpus.sha256",
+    )?;
+    ensure!(
+        raw_sha == bytes32_to_hex(&header.identity.raw_sha256),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.sha256 disagrees with header"
+    );
+
+    let dm = obj
+        .get("docs_map")
+        .and_then(Value::as_object)
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map missing"))?;
+    let seps_path = dm.get("seps_path").and_then(Value::as_str).unwrap_or("");
+    ensure!(
+        !seps_path.is_empty(),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map.seps_path missing"
+    );
+    let seps_sha = require_hex32(
+        dm.get("seps_sha256").unwrap_or(&Value::Null),
+        "docs_map.seps_sha256",
+    )?;
+    ensure!(
+        seps_sha == bytes32_to_hex(&header.identity.seps_sha256),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map.seps_sha256 disagrees with header"
+    );
+    let meta_hex = bytes32_to_hex(&header.identity.meta_sha256);
+    match dm.get("meta_sha256") {
+        None | Some(Value::Null) => ensure!(
+            header.identity.meta_sha256 == [0u8; 32],
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map meta null but header nonzero"
+        ),
+        Some(v) => {
+            let s = require_hex32(v, "docs_map.meta_sha256")?;
+            ensure!(
+                s == meta_hex,
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map.meta_sha256 disagrees with header"
+            );
+        }
+    }
+    ensure!(
+        dm.get("doc_count").and_then(Value::as_u64) == Some(header.doc_count)
+            && dm.get("corpus_bytes").and_then(Value::as_u64) == Some(raw_bytes),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map counts disagree with header/raw"
+    );
+    ensure!(
+        dm.get("policy_id").and_then(Value::as_u64) == Some(header.policy_id as u64)
+            && dm.get("policy").and_then(Value::as_str)
+                == manifest.get("policy").and_then(Value::as_str),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map policy disagrees with manifest/header"
+    );
+    let tok = obj
+        .get("tokenizer")
+        .and_then(Value::as_object)
+        .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer missing"))?;
+    let tokenizer_sha = require_hex32(
+        tok.get("sha256").unwrap_or(&Value::Null),
+        "tokenizer.sha256",
+    )?;
+    let config_sha = require_hex32(
+        tok.get("config_sha256").unwrap_or(&Value::Null),
+        "tokenizer.config_sha256",
+    )?;
+    let vocab_sha = require_hex32(
+        tok.get("vocab_sha256").unwrap_or(&Value::Null),
+        "tokenizer.vocab_sha256",
+    )?;
+    ensure!(
+        tokenizer_sha == bytes32_to_hex(&header.identity.tokenizer_sha256)
+            && tok.get("vocab_size").and_then(Value::as_u64) == Some(u64::from(VOCAB_SIZE)),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer binding disagrees with header"
+    );
+    for key in ["path", "config_path", "implementation", "implementation_version"] {
+        ensure!(
+            tok.get(key).and_then(Value::as_str).map_or(false, |s| !s.is_empty()),
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer.{key} missing"
+        );
+    }
+    if let Some(mt) = manifest.get("tokenizer").and_then(Value::as_object) {
+        ensure!(
+            mt.get("sha256").and_then(Value::as_str) == Some(tokenizer_sha.as_str())
+                && mt.get("config_sha256").and_then(Value::as_str) == Some(config_sha.as_str())
+                && mt.get("vocab_sha256").and_then(Value::as_str) == Some(vocab_sha.as_str()),
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: manifest tokenizer block disagrees with direct_binding"
+        );
+    }
+
+    match obj.get("container") {
+        None | Some(Value::Null) => ensure!(
+            header.identity.container_sha256 == [0u8; 32],
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: container null but header nonzero"
+        ),
+        Some(c) => {
+            let co = c
+                .as_object()
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: container must be object/null"))?;
+            let sha = require_hex32(co.get("sha256").unwrap_or(&Value::Null), "container.sha256")?;
+            ensure!(
+                !co.get("path").and_then(Value::as_str).unwrap_or("").is_empty()
+                    && sha == bytes32_to_hex(&header.identity.container_sha256),
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: container binding disagrees with header"
+            );
+        }
+    }
+    let docs_sha = require_hex32(obj.get("docs_sha256").unwrap_or(&Value::Null), "docs_sha256")?;
+    ensure!(
+        docs_sha == bytes32_to_hex(&header.identity.docs_sha256),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_sha256 disagrees with header"
+    );
+    let stream_sha = require_hex32(
+        obj.get("token_id_stream_sha256_recomputed").unwrap_or(&Value::Null),
+        "token_id_stream_sha256_recomputed",
+    )?;
+    ensure!(
+        stream_sha == bytes32_to_hex(&header.identity.token_id_stream_sha256),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: token_id_stream_sha256 disagrees with header"
+    );
+    let counts_sha = require_hex32(
+        obj.get("token_counts_sha256_recomputed").unwrap_or(&Value::Null),
+        "token_counts_sha256_recomputed",
+    )?;
+    ensure!(
+        counts_sha == bytes32_to_hex(&header.identity.token_counts_sha256),
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: token_counts_sha256 disagrees with header"
+    );
+    if let Some(dp) = obj.get("docs_policy").and_then(Value::as_object) {
+        ensure!(
+            dp.get("doc_count").and_then(Value::as_u64) == Some(header.doc_count)
+                && dp.get("token_count").and_then(Value::as_u64) == Some(header.token_count)
+                && dp.get("separator_count").and_then(Value::as_u64) == Some(header.separator_count)
+                && dp.get("terminator_count").and_then(Value::as_u64) == Some(header.terminator_count)
+                && dp.get("policy_id").and_then(Value::as_u64) == Some(header.policy_id as u64),
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_policy disagrees with header"
+        );
+    }
+    ensure!(
+        shard_dir.len() as u64 == header.shard_count,
+        "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: shard count disagrees with header"
+    );
+    Ok(())
+}
+
 // ----------------------------------------------------------- member directory
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1596,6 +1786,7 @@ impl TokenIndex {
         );
         validate_shard_plan(&shard_dir, &docs, &header)?;
         validate_manifest_shard_plan(&manifest, &shard_dir)?;
+        validate_direct_binding(&manifest, &header, &shard_dir)?;
 
         // Per-shard core members.
         let mut shards = Vec::with_capacity(shard_dir.len());
@@ -1648,6 +1839,77 @@ impl TokenIndex {
 
     pub fn shard_count(&self) -> u64 {
         self.shards.len() as u64
+    }
+
+    pub(crate) fn vocab_size(&self) -> u64 {
+        u64::from(self.header.vocab_size)
+    }
+
+    pub(crate) fn doc_row(&self, doc_id: u64) -> Result<DocRow> {
+        self.docs
+            .get(doc_id as usize)
+            .cloned()
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc_id {doc_id} outside docs table"))
+    }
+
+    pub(crate) fn is_direct_binding(&self) -> bool {
+        self.header.identity.tier1_manifest_sha256 == [0u8; 32]
+            && self.manifest.get("direct_binding").is_some_and(|v| !v.is_null())
+    }
+
+    /// Validate the index against an optional Tier-1 sidecar supplied for
+    /// byte-span mapping/verification. Direct-built indexes (zero
+    /// tier1_manifest identity) compare only the common content bindings.
+    pub fn validate_sidecar_compat(&self, tier1: &Tier1) -> Result<()> {
+        let h = &self.header.identity;
+        if h.tier1_manifest_sha256 != [0u8; 32] {
+            return self.validate_identity(tier1);
+        }
+        let cmp = |field: &str, got: [u8; 32], want: &str| -> Result<()> {
+            let got_hex = bytes32_to_hex(&got);
+            ensure!(
+                got_hex == want,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: {field} index {got_hex} != tier1 {want}"
+            );
+            Ok(())
+        };
+        cmp("tokenizer_sha256", h.tokenizer_sha256, tier1.tokenizer_sha256())?;
+        if h.container_sha256 != [0u8; 32] {
+            cmp("container_sha256", h.container_sha256, tier1.container_sha256())?;
+        }
+        cmp("raw_sha256", h.raw_sha256, tier1.raw_sha256())?;
+        cmp("seps_sha256", h.seps_sha256, tier1.seps_sha256())?;
+        match tier1.meta_sha256() {
+            None => ensure!(
+                h.meta_sha256 == [0u8; 32],
+                "TOKEN_INDEX_IDENTITY_MISMATCH: index metasha nonzero but tier1 meta null"
+            ),
+            Some(s) => cmp("meta_sha256", h.meta_sha256, s)?,
+        }
+        cmp(
+            "token_id_stream_sha256",
+            h.token_id_stream_sha256,
+            tier1.token_id_stream_sha256(),
+        )?;
+        cmp(
+            "token_counts_sha256",
+            h.token_counts_sha256,
+            tier1.token_counts_sha256(),
+        )?;
+        let want_policy_id = match tier1.policy_name() {
+            POLICY_A3 => POLICY_ID_A3,
+            POLICY_A10 => POLICY_ID_A10,
+            other => bail!("TOKEN_INDEX_IDENTITY_MISMATCH: tier1 policy {other:?} unknown"),
+        };
+        ensure!(
+            self.header.policy_id == want_policy_id
+                && self.manifest.get("policy").and_then(Value::as_str) == Some(tier1.policy_name())
+                && self.header.vocab_size as u64 == tier1.vocab_size()
+                && self.header.doc_count == tier1.n_docs()
+                && self.header.token_count == tier1.total_tokens(),
+            "TOKEN_INDEX_IDENTITY_MISMATCH: direct index binding disagrees with optional Tier-1 sidecar"
+        );
+        Ok(())
     }
 
     pub fn member_bytes(&self, id: u32) -> Option<&[u8]> {
