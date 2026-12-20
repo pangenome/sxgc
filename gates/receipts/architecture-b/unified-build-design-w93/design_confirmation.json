@@ -1,0 +1,729 @@
+{
+  "schema": "sxgc-unified-build-design-confirmation-w93-v1",
+  "packet": "SXGC-UNIFIED-BUILD-ARCHITECTURE-W93-V1",
+  "created_unix": 1797781237,
+  "created_utc": "2026-12-20T15:40:37Z",
+  "workstream": "Lane W93 (DESIGN-ONLY): unified single-build codebase architecture for the byte PFP build and the Architecture B token-order index",
+  "design_status": "design_only_pending_operator_confirmation",
+  "baseline": {
+    "sxgc_main_commit": "af03b0c9516379a39cd1e35906e6055ba4384cd2",
+    "sxgc_main_commit_subject": "docs: dispatch W93 unified architecture and W94 inline rank-event producer",
+    "tested_code": null,
+    "note": "W93 is design-only; no build, binary, prototype, xsa edit, or runtime gate was run or is claimed. Source hashes/sizes are the read-only audit baseline."
+  },
+  "authorization_boundary": {
+    "design_only": true,
+    "prototype": false,
+    "xsa_source_edit": false,
+    "xsa_build": false,
+    "runtime_gate": false,
+    "emender_tree_edits": false,
+    "tier1_tier2_container_manifest_shard_mutation": false,
+    "container_rebuild": false,
+    "push_or_merge": false,
+    "a10_100gb_pile_serving_scale_generation_task_claim": false,
+    "new_product_flags_or_alternate_builder": false,
+    "token_chi_or_tokenizer_sidecar_v2_claim": false,
+    "one_writer_isolated_worktree": true,
+    "comment": "W93 writes only docs/unified-build-architecture.md and gates/receipts/architecture-b/unified-build-design-w93/{README.md,design_confirmation.json,requirements_matrix.json}. No prototype, no build, no runtime gate, no production/source edit, no Emender/Tier-1/Tier-2 edit or frozen asset mutation. Accepted W67/W77/W77b/W77c/W78A/W78B artifacts are bound read-only and unchanged."
+  },
+  "deliverables": [
+    {
+      "path": "docs/unified-build-architecture.md",
+      "sha256": "9700ac3a7b8e9386831646e8c4972c0b6312f1abb4bf04906ee6f11a1a9da9d5",
+      "role": "unified single-build architecture design document (W93)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/unified-build-design-w93/requirements_matrix.json",
+      "sha256": "3754b5adf0a3acd0645b3913e9267b8408ce4184e749f9bb16d137c1aa1d527a",
+      "role": "machine-readable requirements matrix (R1-R18)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/unified-build-design-w93/design_confirmation.json",
+      "role": "W93 machine-readable design confirmation (this file; file SHA-256 and confirmation_sha256 recorded in README.md)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/unified-build-design-w93/README.md",
+      "role": "W93 receipt and review ledger with hashes, decisions, open questions and validation"
+    }
+  ],
+  "operator_concern": {
+    "verbatim_summary": "The token index must not be a second semi-independent build path with separate optimizations; one codebase and one build approach, with an early front-end giving a tokenized corpus or taking a byte-level corpus and everything after sharing code as much as possible.",
+    "requirements": [
+      "1) State honestly what cannot be identical: token suffix order vs byte/PFP suffix order; token-space XSTK1 vs canonical SXI2; ordering kernels necessarily differ; define minimal OrderKernel interface and what belongs inside vs shared.",
+      "2) State what must be unified: shared BuildPlan/InputIR/SymbolTape/DocumentTable/SEP-TERM policy; Tier1/tokenizer validation/front-end modes; sharding/geometry/credits/scratch/journal/resume/atomic publish/IO/mmap/cache/hash/identity/refusal registry/worker pools/query schema+CLI output; one xsa binary/codebase, no duplicate token-build container/query/pipeline plumbing or separate optimization tracks; optional derived token index, distinct artifact type.",
+      "3) Audit current duplication; propose concrete module/directory map, ownership/seams/interfaces, migration/refactor stages preserving exact byte and token A3 pins, tests/guards preventing divergence, and how future optimizations apply once; discuss radical alternative (generic suffix/range/chi engine over both) vs shared framework+two kernels with cost/complexity/risk and recommend one; no A10/100GB or expanded scope."
+    ]
+  },
+  "what_cannot_be_identical": {
+    "mathematical_orders": {
+      "byte_pfp_order": "Lexicographic byte-string order over the raw corpus with document boundaries; production route orders an overlapping prefix-free parse (PFP) dictionary/phrase sequence recursively (pfp_parse, stream_rank, pfp_lift), decomposes keys into digit-prefix ranges (range_fragment/range_native, Route), and emits ordered (position, adjacent byte-LCP, predecessor) rows for the m1 BWT/m5 chi/m15/m20 writer. Alphabet 0..255 plus reserved END.",
+      "token_order": "Lexicographic token-ID suffix order over the reversed per-shard virtual sequence R_s = reverse(content IDs + SEP after every document + one TERM). Cyclic BWT with unique minimal TERM, 17-level wavelet matrix over alphabet 100280 (0..100277, SEP=100278, TERM=100279), C table, stride-64 SA samples; queries are FM backward search plus exact wavelet next-symbol histograms. Document boundaries and no-cross-document are structural (SEP/TERM).",
+      "conclusion": "Different objects, alphabets, boundary models and query objects. Order definition, construction algorithm and query math must live in separate kernels; attempting to share them requires a generic engine with mode branches that reintroduces both kernels inside one shell."
+    },
+    "distinct_artifacts": {
+      "byte_artifact": "Canonical SXI2 v10 (.sxi2, magic SXI2, members m1/m5/m11/m12/m13/m14/m15/m16/m20, flags 825). Shared immutable byte container; sole byte occurrence/span authority; reader refuses other shapes by name.",
+      "token_artifact": "Optional derived XSTK1 v1 (.xstk, magic XSTK1, members manifest/docs/shard_dir + per-shard c_table/wavelet/sa_samples, input_mode_id, Tier-1/tokenizer/container/raw binding). Never an SXI2 member, never accepted by the SXI2 reader, never replaces SXI2; bound to exactly one tokenizer + Tier-1 + container + raw triple.",
+      "shared_in_format": "Only generic atomic-publish, member-receipt checksum and post-pack validate-before-publish flow may be shared. Format header/directory/member layouts and open validation stay kernel-owned. SXI2 bytes must never change to accommodate a shared helper."
+    },
+    "ordering_kernels_differ": {
+      "byte_kernel": [
+        "PFP trigger parse and dictionary naming",
+        "rank/lift recursive levels",
+        "range decomposition/Route refine",
+        "Emit ordered row stream (position, adjacent byte-LCP, predecessor)",
+        "m1 run-block BWT / m5 chi / m15 / m20 / context writer",
+        "bundled C++ runtime stages under xsa/runtime/pfp, bit6, rolling, session"
+      ],
+      "token_kernel": [
+        "virtual S_s per document-disjoint shard (content IDs + SEP per doc + TERM per shard)",
+        "bounded 32-bit SA-IS",
+        "cyclic BWT and BWT inversion proof",
+        "17-level wavelet matrix with 512-bit rank checkpoints",
+        "C table and stride-64 SA samples",
+        "FM backward search, exact next-symbol histogram/status, LF locate"
+      ],
+      "shared_between_kernels": [
+        "no order computation; only framework services: planning envelope, tape/document-table contract, scratch/journal/resume/credits, hashing/identity, atomic publish, IO/page cache, refusal registry, worker pool, query CLI/schema"
+      ]
+    },
+    "minimal_order_kernel_interface": {
+      "operations": [
+        "plan(tape, GeometryRequest) -> BuildPlan<PlanMeta>",
+        "build_unit(unit, tape, BuildCtx) -> Vec<MemberReceipt>",
+        "verify_unit(unit, receipts) -> Result",
+        "pack(plan, units, tape, AtomicTarget, BuildCtx) -> ArtifactReceipt",
+        "open_query(artifact, QueryBinding) -> Query"
+      ],
+      "supporting_types": [
+        "BuildPlan<M>/PlanUnit<M> (deterministic unit list + plan_sha256)",
+        "SymbolTape (document_table, policy, input_mode, read_unit)",
+        "DocumentTable",
+        "SepTermPolicy",
+        "BuildCtx (ScratchDir, Journal, HashCache, CreditLedger, WorkerPool, RefusalRegistry, PageCache, TraceSink)",
+        "MemberReceipt / ArtifactReceipt / AtomicTarget",
+        "PatternQuery"
+      ],
+      "deliberately_not_in_interface": [
+        "CLI parsing/usage",
+        "path preflight and bound-path refusal",
+        "input-mode selection",
+        "Tier-1/tokenizer validation orchestration",
+        "scratch credit/disk preflight",
+        "journal state machine and resume policy",
+        "hashing",
+        "worker scheduling",
+        "refusal formatting",
+        "atomic publish/fsync",
+        "query JSONL schema/field order/accounting/--repeat/--exact-budget/--limit",
+        "stderr journal formats"
+      ],
+      "note": "This is an ownership/contract seam, not a performance abstraction; byte kernel may continue to drive bundled native helper sessions, token kernel may run in-process Rust."
+    },
+    "inside_vs_shared": {
+      "shared_framework": [
+        "InputIR/FrontEnd dispatch and mutual-exclusion refusals",
+        "SymbolTape/DocumentTable/SepTermPolicy contracts and tiling validation",
+        "BuildPlan envelope, determinism/-j invariance, plan_sha256",
+        "sharding/geometry envelope (kernel closure supplies rule)",
+        "credits/disk accounting and preflight refusals",
+        "scratch directory/lock/.partial staging/scratchgov integration",
+        "journal state machine and resume/corrupt-rebuild/foreign-plan refusal",
+        "atomic no-replace publish/fsync/existing-output and bound-path refusal",
+        "IO/mmap/page cache/fd budget",
+        "hashing/canonical JSON/identity/pre-post bound-input check",
+        "refusal registry",
+        "bounded worker pool; -j scheduling only",
+        "query CLI/pattern validation/JSONL v1 emitter/accounting/budgets/repeat/stderr"
+      ],
+      "byte_kernel_only": [
+        "raw corpus + m15 + XSEP/XPM1 content-interval policy",
+        "PFP parse/dictionary naming",
+        "rank/lift levels",
+        "range decomposition and Route refine",
+        "Emit row stream",
+        "m1/m5/m11/m15/m20 writer and SXI2 format layout",
+        "byte query math over qlite"
+      ],
+      "token_kernel_only": [
+        "Tier-1 sidecar or builtin tokenizer mode front-end evidence (mode a tokenizer component stays single)",
+        "virtual S_s sequence with SEP/TERM",
+        "SA-IS, cyclic BWT, wavelet matrix, C table, SA samples, BWT inversion",
+        "XSTK1 format layout",
+        "FM/histogram/status/locate query math"
+      ],
+      "kernel_owned_format_payload": "SXI2 v10 for byte; XSTK1 v1 for token"
+    }
+  },
+  "what_must_be_unified": [
+    "BuildPlan/InputIR/SymbolTape/DocumentTable/SEP-TERM policy contract",
+    "Tier-1/tokenizer validation and explicit front-end modes (a) and (b); single pinned builtin tokenizer component; one Tier1 binding",
+    "sharding/geometry envelope and deterministic plan digest",
+    "credit/disk accounting and scratch governor",
+    "scratch directory/lock/.partial staging/cleanup",
+    "journal/resume state machine with foreign-plan refusal and corrupt-unit rebuild",
+    "atomic no-replace publish/fsync and existing-output/bound-path refusal",
+    "IO/mmap/bounded page cache/fd budget",
+    "hash/canonical JSON/identity/pre-post bound-input mutation check with hash reuse",
+    "named refusal registry (codes byte-identical)",
+    "bounded worker pools with -j scheduling-only invariance",
+    "query schema/CLI output/pattern validation/accounting/budgets/repeat/stderr (sxgc-arch-b-token-view-next-token-schema-v1; byte xsa query/branches unchanged)",
+    "one xsa binary and codebase with one build orchestrator and two kernels; xsa build and xsa token-build as thin adapters (W77 Q4 compatible); no duplicate token-build plumbing and no separate optimization tracks",
+    "optional derived token index as distinct artifact type bound per tokenizer/Tier-1/container"
+  ],
+  "duplication_audit": {
+    "baseline_commit": "af03b0c9516379a39cd1e35906e6055ba4384cd2",
+    "byte_stack_modules": {
+      "xsa/src/build.rs": "route selector; PFP default; legacy chain explicit-only",
+      "xsa/src/build_pfp.rs": "byte orchestrator: options, geometry, scratch dir/lock, stage spawning, journal/receipts, resume, helper sessions, sha256_file, atomic publish hard_link, verification",
+      "xsa/src/range_native.rs": "range-native helper/session: config/layout, write_atomic, input_identity, journal validation, SlotPool/GroupWorker, child mux/stream",
+      "xsa/src/range_fragment.rs": "range-fragment helper/session: verified inputs, layout/journal, group batches, parallel_map/bounded_workers, atomic write",
+      "xsa/src/chain.rs": "legacy explicit-only construction chain; plan/scratchgov/recovery user; third lock_scratch",
+      "xsa/src/plan.rs": "byte geometry/disk models/survey/scratch budgets",
+      "xsa/src/scratchgov.rs": "scratch classification/sample/budget/ceiling/fs_space (byte-only today)",
+      "xsa/src/recovery.rs": "signals/kill/checkpoint/recovery (legacy-chain user)",
+      "xsa/src/identity.rs": "version/install/Launch::check (build_pfp/chain only)",
+      "xsa/src/qlite.rs": "SXI2 reader/FM/context/query commands",
+      "xsa/runtime/pfp/*": "C++ byte construction kernel (parse.cpp 628, rows.cpp 2481, range_native.cpp 4035, range_fragment.cpp 10663 lines) plus headers"
+    },
+    "token_stack_modules": {
+      "xsa/src/token_build.rs": "token-build CLI/builder with own args, path checks, manifest helpers, Scratch, atomic_write_file, append_journal, sha256 helpers, resume, shard loop, manifest, write_container, validate, identity_tuple, hard_link publish, stats",
+      "xsa/src/token_index.rs": "XSTK1 format/kernel: shard plan, header/dir/footer, docs/shard_dir/c_table/wavelet/sa_samples, cyclic BWT/inversion, TokenIndex open/validate/search/locate, verify_scratch_shard_files, canonical_json/sha helpers",
+      "xsa/src/token_sa.rs": "bounded 32-bit SA-IS",
+      "xsa/src/token_tokenizer.rs": "mode (a) pinned tokenizers 0.22.2 component, validation/evidence, own canonical_json/sha/file-hash/rusage",
+      "xsa/src/token_view.rs": "query CLI with --container/--token-index selector, shared emit_record, own sha256_hex/proc_status_kb/next_arg, rayon pool",
+      "xsa/src/tier1.rs": "Tier-1 fail-closed binding and read-only accessors; own canonical_json/sha256_hex"
+    },
+    "duplicate_concerns": [
+      {
+        "concern": "file sha256",
+        "implementations": [
+          "range_native.rs:233",
+          "range_fragment.rs:217",
+          "build_pfp.rs:458",
+          "chain.rs:934",
+          "token_build.rs:404",
+          "token_tokenizer.rs:106",
+          "token_index.rs:1085"
+        ],
+        "note": "four different return shapes"
+      },
+      {
+        "concern": "hex/bytes sha256",
+        "implementations": [
+          "token_tokenizer.rs:100",
+          "tier1.rs:533",
+          "token_index.rs:94",
+          "token_view.rs:86"
+        ]
+      },
+      {
+        "concern": "canonical_json",
+        "implementations": [
+          "token_tokenizer.rs:191",
+          "tier1.rs:501",
+          "token_index.rs:133"
+        ]
+      },
+      {
+        "concern": "atomic write",
+        "implementations": [
+          "token_build.rs:314 atomic_write_file",
+          "range_native.rs:277 write_atomic",
+          "range_fragment.rs:284 write_atomic",
+          "build_pfp.rs staged publish/hard_link:4615"
+        ]
+      },
+      {
+        "concern": "journal/resume",
+        "implementations": [
+          "token_build.rs:328 append_journal + parse_journal/resume_candidates",
+          "range_fragment.rs:299 write_journal/validate_or_init/append_group_records",
+          "range_native.rs:292 write_journal/validate_or_initialize_journal",
+          "build_pfp.rs Journal/Receipt",
+          "chain.rs journal",
+          "recovery.rs checkpoint"
+        ]
+      },
+      {
+        "concern": "scratch",
+        "implementations": [
+          "token_build.rs:338 Scratch (no lock/credit/disk preflight/scratchgov)",
+          "build_pfp.rs:831 scratch_dir/843 lock_scratch",
+          "chain.rs:1650 lock_scratch/1603 ScratchOutcome",
+          "scratchgov.rs unused by token"
+        ]
+      },
+      {
+        "concern": "bound-input identity",
+        "implementations": [
+          "token_build.rs:577 identity_tuple + full second open_tier1",
+          "range_fragment.rs:365 VerifiedInputs",
+          "range_native.rs:358 input_identity",
+          "build_pfp.rs receipt hashes"
+        ]
+      },
+      {
+        "concern": "sys diag",
+        "implementations": [
+          "token_build.rs:290 proc_status_kb",
+          "token_view.rs:871 proc_status_kb",
+          "VmHWM readers in ctx/consult/seeds/pilemap/corpusv2/stateless",
+          "loadavg only token_build.rs:306"
+        ]
+      },
+      {
+        "concern": "cli helper",
+        "implementations": [
+          "token_build.rs:71 next_arg",
+          "token_view.rs:212 next_arg"
+        ]
+      },
+      {
+        "concern": "worker/parallelism",
+        "implementations": [
+          "build_pfp.rs:1290 pipeline/1315 spawn_stages/1454 spawn_stage/1396 Phases",
+          "range_fragment.rs:741 bounded_workers/745 parallel_map",
+          "range_native.rs:646 SlotPool/491 GroupWorker",
+          "token build single-threaded (-j recorded only)",
+          "token_view/qlite rayon pools"
+        ]
+      },
+      {
+        "concern": "geometry/plan types",
+        "implementations": [
+          "build_pfp.rs:364-411 RangeFragmentGeometry",
+          "plan.rs models",
+          "token_index.rs:226 plan_shards/279 plan_sha256",
+          "no shared BuildPlan type"
+        ]
+      },
+      {
+        "concern": "refusal codes",
+        "implementations": [
+          "scattered TOKEN_INDEX_* and PFP_*/RANGE_*/EXACT_BUDGET_EXCEEDED literals",
+          "no central registry"
+        ]
+      },
+      {
+        "concern": "query emitter",
+        "implementations": [
+          "token_view.rs:795 emit_record is already shared between byte and token sources; TokenStats shared; byte qlite query surfaces remain separate by design"
+        ]
+      }
+    ],
+    "already_shared_or_correctly_distinct": [
+      "one xsa binary/dispatch",
+      "tier1.rs binder",
+      "docstarts.rs m15",
+      "token-view v1 schema",
+      "SXI2<->XSTK1 mutual format refusal",
+      "byte PFP/Route/Emit construction vs token SA-IS/BWT/wavelet kernels (distinct by design)"
+    ]
+  },
+  "module_map": {
+    "framework": [
+      "framework/mod.rs",
+      "framework/build.rs (shared orchestrator)",
+      "framework/input.rs (BuildPlan/PlanUnit/InputMode/FrontEnd)",
+      "framework/tape.rs (SymbolTape/DocumentTable/SepTermPolicy/validation)",
+      "framework/geometry.rs",
+      "framework/scratch.rs (lock/partial/scratchgov/disk preflight)",
+      "framework/journal.rs (state machine/resume/foreign-plan/corrupt rebuild)",
+      "framework/publish.rs (AtomicTarget/no-replace/fsync/refusals)",
+      "framework/hash.rs (sha256/canonical JSON/identity/hash cache)",
+      "framework/refuse.rs (refusal registry)",
+      "framework/workers.rs (bounded pool/parallel_map/-j invariance)",
+      "framework/io.rs (mmap/page cache/fd budget)",
+      "framework/diag.rs (proc/loadavg/fd/trace)",
+      "framework/query.rs (pattern validation/JSONL v1/accounting/budgets/repeat)"
+    ],
+    "kernel_byte": [
+      "kernel/byte/mod.rs (ByteOrderKernel + ByteQueryKernel)",
+      "kernel/byte/build_pfp.rs (byte-specific orchestration)",
+      "kernel/byte/range_native.rs",
+      "kernel/byte/range_fragment.rs",
+      "kernel/byte/chain.rs",
+      "kernel/byte/qlite/ sxi/ sxi2/ (SXI2 format/read/query)",
+      "xsa/runtime/* (C++ runtime stages, byte kernel only)"
+    ],
+    "kernel_token": [
+      "kernel/token/mod.rs (TokenOrderKernel + TokenIndexQuery)",
+      "kernel/token/sa.rs (from token_sa.rs)",
+      "kernel/token/index.rs (from token_index.rs: XSTK1 format + kernel/query)",
+      "kernel/token/build.rs (token shard sequence/member steps)",
+      "kernel/token/tokenizer.rs (from token_tokenizer.rs: mode a component)",
+      "kernel/token/view.rs (token query adapter)"
+    ],
+    "shared_adjacent": [
+      "shared/tier1.rs",
+      "shared/docstarts.rs",
+      "shared/identity.rs",
+      "shared/recovery.rs",
+      "shared/scratchgov.rs",
+      "plan.rs/plan models split or byte-owned",
+      "existing query/corpus/names/session modules unchanged"
+    ],
+    "ownership_rules": [
+      "framework depends on neither kernel",
+      "kernel/byte and kernel/token never import each other",
+      "kernels import framework; allowed product-level token-view --container dispatch to byte query kernel",
+      "shared primitives defined once; kernels call them",
+      "xsa/runtime C++ stages remain byte-kernel and untouched"
+    ],
+    "product_entries": [
+      "xsa build -> build.rs -> framework::run(ByteFrontEnd, ByteOrderKernel) -> SXI2 v10",
+      "xsa token-build -> framework::run(TokenFrontEnd, TokenOrderKernel) -> XSTK1 v1",
+      "xsa token-view (--container | --token-index) -> shared query layer -> ByteQueryKernel | TokenQueryKernel"
+    ]
+  },
+  "radical_alternative": {
+    "option_a_recommended": "shared framework + two narrow ordering kernels",
+    "option_b_radical": "one generic suffix/range/chi engine parameterized over byte and token symbol sources with format adapters and one query engine",
+    "comparison_criteria": [
+      "correctness of orders",
+      "byte pin risk",
+      "token A3 pin risk",
+      "shared code achieved",
+      "complexity",
+      "performance risk",
+      "time to land",
+      "optimization isolation"
+    ],
+    "why_not_generic_now": [
+      "orders differ mathematically (PFP dictionary/range vs reversed-shard token suffix order)",
+      "artifacts and query math differ (SXI2 m1/chi/m20/context vs XSTK1 wavelet/C/samples/FM histograms)",
+      "extreme pin risk to accepted byte 100MB/1GB/10GB/100GB and token A3 references",
+      "complexity increases via parameterization and branches",
+      "optimization isolation worsens; token and byte changes touch shared hot code"
+    ],
+    "future_variant_recorded": "If a separately authorized token scale path (W77 section 4.2 option F) needs out-of-core token suffix sorting, it may reuse bounded shared construction patterns (external sort/merge, page cache, credits/spill, rank-store discipline); order/artifact/query kernels remain distinct. Not part of this design or any authorized lane.",
+    "recommendation": "Option A (Decision D1)"
+  },
+  "migration_stages": [
+    {
+      "stage": "P0/W93",
+      "name": "Design",
+      "scope": "this document + W93 receipt only",
+      "byte_pins": [
+        "read-only baseline binding"
+      ],
+      "token_pins": [
+        "read-only baseline binding"
+      ],
+      "authorization": "this lane"
+    },
+    {
+      "stage": "P1",
+      "name": "Shared utility extraction (token-first, passive)",
+      "scope": "create framework hash/diag/refuse/publish/scratch/journal/workers; re-point token_build/token_view; remove token duplicates; do not touch byte modules/C++/SXI2",
+      "byte_pins": [
+        "xsa/tests/build_pfp.py",
+        "build_pfp_resume.py",
+        "default_fast_stack_guard.py unchanged",
+        "A3 canonical container 253a4e9f readable"
+      ],
+      "token_pins": [
+        "mode (b) 7461284b",
+        "mode (a) b855ba7a",
+        "core members identical across modes",
+        "38/38 parity",
+        "33/33 refusals",
+        "no-mutation"
+      ]
+    },
+    {
+      "stage": "P2",
+      "name": "Shared query layer (token-view v1, passive)",
+      "scope": "extract pattern validation/JSONL v1 emitter/accounting/repeat/budget/limit/stderr to framework/query.rs; keep both query kernels filling TokenStats; byte qlite query unchanged",
+      "byte_pins": [
+        "byte query tests unchanged",
+        "token-view --container A3 20/20 + 5/5"
+      ],
+      "token_pins": [
+        "schema field order freeze",
+        "38/38 parity",
+        "--op query span equality vs byte path",
+        "A3 pins"
+      ]
+    },
+    {
+      "stage": "P3",
+      "name": "OrderKernel seam + TokenOrderKernel adapter",
+      "scope": "framework input/tape/geometry + OrderKernel interface; adapt token modules to TokenOrderKernel; token-build thin adapter; resume/refusal behavior identical",
+      "byte_pins": [
+        "unchanged"
+      ],
+      "token_pins": [
+        "full W78A A3 surface: exact SHAs, 33 refusals, resume/-j invariance, schema",
+        "cargo test token_"
+      ]
+    },
+    {
+      "stage": "P4",
+      "name": "Byte orchestration adapter (narrow, last, highest caution)",
+      "scope": "point byte outer orchestration at shared hash/refusal/journal/diag/scratch primitives; optionally framework::run(ByteFrontEnd, ByteOrderKernel) driving existing helper sessions; do not rewrite xsa/runtime/*/Route/Emit/m1/SXI2 layout; split into small sub-steps",
+      "byte_pins": [
+        "A3 canonical container 253a4e9f readable",
+        "existing byte tests",
+        "highest authorized exact byte pin per sub-step; 10GB/100GB only if separately authorized",
+        "qlite schemas unchanged"
+      ],
+      "token_pins": [
+        "unchanged"
+      ]
+    },
+    {
+      "stage": "P5",
+      "name": "Token kernel improvements inside shared framework (optional/later)",
+      "scope": "wire token -j to shared worker pool with invariance; mode (a) streaming-shard redesign (W78A residual); deferred --emit-tier1/--refresh-tier1 only if separately authorized; no second pipeline",
+      "byte_pins": [
+        "unchanged"
+      ],
+      "token_pins": [
+        "A3 pins unchanged; any A10/other scale requires separate authorization"
+      ]
+    }
+  ],
+  "guards": [
+    "duplicate-primitive guard (token/byte kernel private copies of shared helpers fail; migration allowlist shrinks monotonically)",
+    "single-binary/single-builder guard (build and token-build resolve to same framework::run; no alternate builder/flag/env; no SXI2 token member)",
+    "cross-import boundary guard (framework imports neither kernel; byte/token kernels do not import each other except token-view --container product dispatch)",
+    "exact byte pin gate (A3 canonical container 253a4e9f + existing byte tests + authorized pins)",
+    "exact token pin gate (A3 mode b/a SHAs, payload parity, 38/38 parity, 33/33 refusals, resume/-j)",
+    "query schema freeze (sxgc-arch-b-token-view-next-token-schema-v1 exact field order/accounting/zero byte counters/byte-answer equality)",
+    "refusal registry test (every code defined once and covered; existing byte/token codes byte-identical)",
+    "artifact-type separation test (XSTK1 refuses SXI2 and vice versa; SXI2 untouched by token-build)",
+    "determinism/-j invariance test",
+    "no-mutation snapshot over bound Tier-1/Tier-2/container/tokenizer/Emender assets"
+  ],
+  "optimizations_once_policy": {
+    "framework_level": "implement once in framework/* and inherit in both kernels (page cache/mmap, fd cache, worker scheduling, credits/spill, journal/resume, verified-input hash reuse, merge-tree/FD windows, atomic publish, diag/trace)",
+    "kernel_level": "inside that kernel's build_unit/pack/open_query only; no flag/alternate builder; kernel's pins gated; other kernel code untouched except shared changes gated on both",
+    "no_separate_token_optimization_track": true,
+    "w94_classification": "byte-kernel optimization (inline rank-ordered PFP event producer for W87 fold); not a token-kernel or shared-framework change",
+    "token_path_rule": "no token-only fork of scratch/journal/hash/publish/workers/query; improvement is framework change or token-kernel change under the interface",
+    "byte_path_rule": "byte optimization may not alter XSTK1/token behavior; shared changes pass token pins too",
+    "scale_path": "no 100GB/Pile/scale claim; future authorized token scale path may reuse bounded shared construction patterns once and remains its own kernel"
+  },
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Adopt shared framework + two narrow ordering kernels; reject generic suffix/range/chi engine for this scope."
+    },
+    {
+      "id": "D2",
+      "decision": "One xsa binary; xsa build and xsa token-build remain thin product adapters over one shared orchestrator; flags-free byte routes and CLI unchanged; no alternate builder/flag."
+    },
+    {
+      "id": "D3",
+      "decision": "Distinct artifact types: canonical SXI2 v10 for bytes and optional derived XSTK1 v1 for token space; token index optional per tokenizer/Tier-1/container."
+    },
+    {
+      "id": "D4",
+      "decision": "Minimal OrderKernel interface (plan/build_unit/verify_unit/pack/open_query) over shared BuildPlan/SymbolTape/DocumentTable/SepTermPolicy/BuildCtx; orchestration/IO/publish/hash/scratch/journal/credits/workers/refusals/query-record shared."
+    },
+    {
+      "id": "D5",
+      "decision": "Migration token-first passive extraction, then query layer, then OrderKernel seam/token adapter, then narrow byte orchestration adapter last; byte C++ runtime and SXI2 writer/reader untouched."
+    },
+    {
+      "id": "D6",
+      "decision": "Optimizations apply once; framework-wide or inside one kernel; no token-only plumbing fork or optimization track; W94 is byte-kernel."
+    },
+    {
+      "id": "D7",
+      "decision": "W93 is design-only; only this design doc and W93 receipt files; no code/build/gate/asset mutation."
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "OQ1",
+      "to": "operator/parent",
+      "question": "Are the target module names/paths (framework/*, kernel/byte, kernel/token) and the OrderKernel trait shape acceptable?",
+      "recommendation": "Use as target; finalize names in Stage 1/3 design.",
+      "blocks": "P1/P3"
+    },
+    {
+      "id": "OQ2",
+      "to": "operator/parent",
+      "question": "Which exact byte pins gate the Stage 4 byte orchestration adapter (A3 canonical container + A3 tests only, or also 100MB/1GB/10GB pins)?",
+      "recommendation": "A3 reader/container + existing byte tests first; 10GB/100GB re-runs require separate explicit authorization; W93 authorizes none.",
+      "blocks": "P4"
+    },
+    {
+      "id": "OQ3",
+      "to": "operator/parent",
+      "question": "How far to share SXI2 format helper code: only new XSTK1 uses shared helpers (byte untouched) vs extracting/refactoring SXI2 writer/reader helpers?",
+      "recommendation": "Keep SXI2 writer/reader untouched initially; only share helpers proven byte-identical on full pins.",
+      "blocks": "P4"
+    },
+    {
+      "id": "OQ4",
+      "to": "operator",
+      "question": "Should token-build adopt identity::Launch::check/binary-provenance checks like byte builds (currently token-build does not call it)?",
+      "recommendation": "Requires explicit decision because it adds a refusal path; keep current build_tool manifest unless requested.",
+      "blocks": "P1/P3"
+    },
+    {
+      "id": "OQ5",
+      "to": "operator/parent",
+      "question": "Should deferred --emit-tier1/--refresh-tier1 and the W78A mode (a) streaming-shard redesign be in the same future lane as the shared front-end or separate?",
+      "recommendation": "Map them to the shared front-end design but authorize separately; not needed for deduplication.",
+      "blocks": "P5"
+    },
+    {
+      "id": "OQ6",
+      "to": "operator/parent",
+      "question": "Should token-build -j be wired to the shared worker pool (currently recorded only), and is in-process parallel SA/wavelet acceptable with exact pins?",
+      "recommendation": "Yes, scheduling-only with -j invariance gate, after the seam exists.",
+      "blocks": "P3/P5"
+    },
+    {
+      "id": "OQ7",
+      "to": "operator/parent",
+      "question": "Confirm the refusal registry only centralizes existing codes and never renames/adds codes without separate approval.",
+      "recommendation": "Yes; keep every existing code string byte-identical.",
+      "blocks": "P1"
+    },
+    {
+      "id": "OQ8",
+      "to": "operator/Emender",
+      "question": "Does the architecture refactor require new Emender acceptance, or is W93 an internal sxgc design confirmation with existing W77/W78 acceptances unchanged?",
+      "recommendation": "Internal sxgc design confirmation; existing Emender-bound hashes/acceptances unchanged.",
+      "blocks": "all later stages"
+    },
+    {
+      "id": "OQ9",
+      "to": "operator/parent",
+      "question": "Confirm W93 does not authorize A10/10GB/100GB/Pile, new product flags, token-chi, sidecar v2, or any production edit.",
+      "recommendation": "Confirmed as stated in design section 0.",
+      "blocks": "none"
+    }
+  ],
+  "pinned_references": {
+    "byte_a3_canonical_container": {
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+      "bytes": 3504368,
+      "flags": 825,
+      "sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+      "note": "Frozen read-only reference; not re-hashed or rebuilt in W93."
+    },
+    "token_a3_pins": {
+      "mode_b_out_bytes": 2834128,
+      "mode_b_out_sha256": "7461284b7413ab51b64a067a137df3017c944f2c0764bbf7240e6293665cc30b",
+      "mode_a_out_bytes": 2836640,
+      "mode_a_out_sha256": "b855ba7aafc1b293fe403f06a06fbd78bcc938381709fa068bb00a8b624f212d",
+      "wavelet_payload_prefix": "061d80b2",
+      "sa_samples_payload_prefix": "2526e332",
+      "parity": "38/38 exact vs frozen A3 Tier-2 oracle",
+      "refusals": "33/33 named fail-closed",
+      "w67_token_view": "A3 20/20 + 5/5 refusals"
+    },
+    "accepted_byte_product_pins_read_only": {
+      "100MB": "ee8d83b1... (91,598,584 B)",
+      "1GB": "5aa10bac... (846,903,896 B)",
+      "10GB": "5f133df3... (7,780,454,408 B)",
+      "100GB": "312958d1... (69,146,841,904 B)",
+      "note": "Recorded for migration gate selection; only pins explicitly authorized in a future lane may be re-run. W93 runs none."
+    }
+  },
+  "bound_inputs": {
+    "architecture_b_design_docs": {
+      "docs/architecture-b-token-index-design.md": "216ea93eff13d54a50fb1018eeed86026ed7e379b98615dc410c821e732f5c10",
+      "docs/architecture-b-token-index-design-w77c-addendum.md": "916ca2e8f0910f04b41fe1bcfb191a9c3309c76556b507b6101128f27b91ca3f",
+      "docs/architecture-b-token-view-design.md": "8f3e585f56cb7995236437f57585b67f472acdcc6d7f4cb7288f214eabb99eb6"
+    },
+    "architecture_b_receipts": {
+      "gates/receipts/architecture-b/token-index-design-w77/README.md": "54a60613a33dc71a614e4067af2122459bdc46c84f1e3f407d2919994f9f1620",
+      "gates/receipts/architecture-b/token-index-design-w77/design_confirmation.json": "0e07a93285e3ae1119b343e34132252163b60566ca30e2279815511f1f99a94e",
+      "gates/receipts/architecture-b/token-index-design-w77/design_confirmation_local_pipeline.json": "5ec67693070bdfac32c1c3779781628d34108131fa6145fa21a6c0dd163544d0",
+      "gates/receipts/architecture-b/token-index-design-w77/design_confirmation_w77c_addendum.json": "fa5519d57c3078e7268948f8dc646158eae518ed2f6edcdb783e8e5e576380e4",
+      "gates/receipts/architecture-b/token-index-prototype-w78a/README.md": "3a20f1a56961d45eb08ab6c8018bfe81b39222ae5d25576599528c3ce34575e3",
+      "gates/receipts/architecture-b/token-index-prototype-w78a/gate_summary.json": "625017cecbdcc267fb623c94aa343d41eda97fd67cec2ab217c670a4bc8685c5",
+      "gates/receipts/architecture-b/token-index-prototype-w78a/emender_acceptance_a3.json": "01cc4cc4486dd6e0e0d4c702b8c2a07c07da0d09fdf5a8327f3e40af29b0eaba",
+      "gates/receipts/architecture-b/token-index-prototype-w78b/README.md": "46ecc35a299cce3b9a17a5fdb9207b57425e81f6729bb97a4533b08847087ca5",
+      "gates/receipts/architecture-b/token-index-prototype-w78b/gate_summary.json": "fa8e9efb9a6d9c30358bd41b9a51293832dff9a04ca5b8b55991cddbfa8bdd4d",
+      "gates/receipts/architecture-b/token-index-prototype-w78b/implementation_identity.json": "54a18a8b555dea7c3436a6a3b976ea8589f48f5e3e82b6006f5aabdd5e362b45",
+      "gates/receipts/architecture-b/design_confirmation_w67.json": "0528ce593beef1b751f54f50cc200845611afe7aea41f35345f77ed78afeb96f"
+    },
+    "byte_build_docs_and_receipts": {
+      "docs/build-pfp.md": "b5bf0b6eda0a6b865af9dfa17762baf4642232270a5facd99c4c9173050c2c06",
+      "docs/range-fragment.md": "bb8e7a3bffcfc0ae70ae79a1c9d06ddc9856cf5b7c1647f51f72bacbe3002055",
+      "docs/pfp-component-inventory.md": "0832ad49edf731f2bf5eb11d8f51dd502d7c6490689320307f58cfa6dd707dd0",
+      "docs/remaining-work-plan.md": "33e02d085e41ff65c77f09127cb7bdca4655c14c0390b5797e67facafd9b8072",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/default-combined-full100g-w82/README.md": "4416263a6c29e8e8441a4b0240859673f7b2e22a6fcff045b2b43677dbfee79b",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/disk/pile-ledger-w83/README.md": "fcb805f65975bedd64d64f6dcd20938f21449e41149ddb98e348218f0c9dad37",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/band-local-core-w87/README.md": "05e523732e03965a31f37796c6160bc9895c5f71e2f4dc090cea26afdfcaf4c1",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/wires-run-compute-w89/README.md": "0f3c43b68b1528527d6e63fb962586d13147efed3df35b9e5eeb76ad67758eed",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/online-tape-machine/prep-compute-w90/README.md": "365286773583c4a4c1b07aca7254bd2632c0b58a53f9ac440608b33844a4581d",
+      "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/direct-m1-mixed-w91/README.md": "3e05f93658d7d93662c722e2b8580c2669ce40df18acab719d32c6e391e16c1f"
+    }
+  },
+  "source_files_audited": {
+    "hashes": {
+      "xsa/src/token_build.rs": "15a085174d3f18af0804833ae00ca94601217a40a1229b326e070615d01f4b1e",
+      "xsa/src/token_index.rs": "c94778a6169c9416a69a649107f31977560d1f9893b2382dbe6cc6e66f131e95",
+      "xsa/src/token_sa.rs": "a516e87aebe9b75dc16e53b6af1c2b3d9946f44dff8aa604d9c29e7ebd97ef0e",
+      "xsa/src/token_tokenizer.rs": "8467ff4763cf33b3c3b3422a3791cbc4b9f3328b1fbd96a0bd4833bc54eec888",
+      "xsa/src/token_view.rs": "096b9debd259b17ec4bb27a672f4cdec23d8fbdb321e9f205ab89e5d54a14482",
+      "xsa/src/build.rs": "d6176063ffad3f0d58973cdb14c2c913cd7f7f7f4a396590e3952c898d7316ce",
+      "xsa/src/build_pfp.rs": "488080183248b31e1e3a6a0829f7e47ab074f34e91670e26238ebeb2f11fd0cb",
+      "xsa/src/range_native.rs": "066d4e271cc7c299f5ba3f368c9bc1745c168414aba5cf03574f4fb21650574a",
+      "xsa/src/range_fragment.rs": "8d8d334f75e3d0b6ddab257ed535fdbe55aaf7016e1c0d895fd8655900b8541a",
+      "xsa/src/qlite.rs": "5584b46dc03cbe6a8e859057882b94ecbb3fd781f52ee34c9b413be2c64a2e19",
+      "xsa/src/sxi.rs": "e7f6461c960eb9ef5b0488be038cb1d45152ad4feab8ab8f305aa1ad4652e60f",
+      "xsa/src/sxi2.rs": "231fe4634c467e8ab168a7ca56348fd4895d80786a625233dd52cf9dc2f09dda",
+      "xsa/src/tier1.rs": "d0d5e5d0b259d2702b49ad131097d274ed5383af6a4e3849952cac08aedd399b",
+      "xsa/src/plan.rs": "66ad25aee8087141e7a678a15cd832fa4caeac4044a623892cc2716ab81616c8",
+      "xsa/src/scratchgov.rs": "7090126b83e5279495639b7bc10e5e9e0c6f7005b02b5410b0cc01e2b9104f3f",
+      "xsa/src/identity.rs": "a3dced9686d72cc7d4887b6b50d8e2147e8200f649378490c24dd754a11b0a69",
+      "xsa/src/recovery.rs": "33dd3e4dfd2d032997d1cde28ce76edfdb9e72a036e7ad892e5b4b7943b04469",
+      "xsa/src/main.rs": "59faf8b47fb597e184caf13110742f250ca25ce71c9dca5b2f5965d0ccf11790",
+      "xsa/src/docstarts.rs": "55e3e2d7b467bac2052200a0499615b19e4b0337daa67a2b38cacd9be8cdae56"
+    },
+    "line_counts": {
+      "xsa/src/token_build.rs": 1599,
+      "xsa/src/token_index.rs": 2596,
+      "xsa/src/token_sa.rs": 274,
+      "xsa/src/token_tokenizer.rs": 3120,
+      "xsa/src/token_view.rs": 1491,
+      "xsa/src/build.rs": 95,
+      "xsa/src/build_pfp.rs": 5340,
+      "xsa/src/range_native.rs": 1296,
+      "xsa/src/range_fragment.rs": 1210,
+      "xsa/src/qlite.rs": 4095,
+      "xsa/src/sxi.rs": 347,
+      "xsa/src/sxi2.rs": 63,
+      "xsa/src/tier1.rs": 2543,
+      "xsa/src/plan.rs": 2074,
+      "xsa/src/scratchgov.rs": 611,
+      "xsa/src/identity.rs": 203,
+      "xsa/src/recovery.rs": 1043,
+      "xsa/src/main.rs": 601,
+      "xsa/src/docstarts.rs": 1597
+    },
+    "note": "Read-only audit at baseline; no source file modified."
+  },
+  "requirements_matrix_path": "gates/receipts/architecture-b/unified-build-design-w93/requirements_matrix.json",
+  "requirements_matrix_sha256": "3754b5adf0a3acd0645b3913e9267b8408ce4184e749f9bb16d137c1aa1d527a",
+  "confirmation_hash_definition": "SHA-256 of canonical JSON (sorted keys, separators=(',',':'), UTF-8) of this object with the confirmation_sha256 field excluded.",
+  "validation": {
+    "design_only": true,
+    "production_files_edited": [],
+    "files_added": [
+      "docs/unified-build-architecture.md",
+      "gates/receipts/architecture-b/unified-build-design-w93/requirements_matrix.json",
+      "gates/receipts/architecture-b/unified-build-design-w93/design_confirmation.json",
+      "gates/receipts/architecture-b/unified-build-design-w93/README.md"
+    ],
+    "checks": [
+      "git baseline commit and subject recorded",
+      "read-only inspection of token and byte modules with line counts and duplication evidence",
+      "pinned input/source hashes computed read-only",
+      "W77/W77b canonical confirmation hash convention verified (json.dumps sort_keys/separators -> sha256 matches stored values)",
+      "scope check: only W93 docs/receipt files added; no build/test run; no push/merge"
+    ]
+  },
+  "confirmation_sha256": "465f63dc6e02282cffaa20f5722184776c646cdb96f0291c53ea96591f67bd16"
+}
