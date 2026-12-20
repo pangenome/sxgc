@@ -504,3 +504,11 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   W69 vocab1,462s vs W57986 (W64 projected550); root census39s vs15.
   Reproduce 100MB/1GB/10GB prep/plan under recorded load, isolate contention
   vs real regression, fix bounded exact default path; no100GB.
+
+- **W74 complete (`825fd5b6`, merged HEAD)** — fix W63 bounded chi-union
+  regression: indexed FdCache stable path ids/O(1) LRU/syscalls outside lock,
+  flat bounded MergeTreeCursor/hole heap, cursor block credit half allowance
+  capped8KB; exact100MB16/128 &1GB142 pins, 68/68 &572/572 artifact parity,
+  all members equal, 39 refusals/resume; synthetic512-leaf/64-window exact
+  profile173.2->44.7s (3.88x) with FDpeak64; 100GB assembly projection
+  1,394->~900s (band850-950s) vs W57853 (+5%); no100GB rerun.
