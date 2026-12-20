@@ -987,3 +987,12 @@ Every exception must be named and approved in review/acceptance.
   exact oracle ready. Recommended oracle sidecar-free streaming exact over raw+
   map+tokenizer calibrated vs frozen A3/A10 oracles; no Tier2 G4 oracle.
   Path-unification audit lists exceptions; no exception approved.
+
+- **W96 blocked receipt (`986f60df`, merged HEAD)** — A10 mode(b) token index
+  stopped at169.104s inside shard0: peak RSS33,665,260kB=32.1057GiB vs32GiB
+  limit (+108.23MiB,0.330%); rc-15, no XSTK1 output, scratch journal only;
+  parity/query/refusals NOT RUN. Bound assets/hashes/no-mutation22 path pass;
+  byte/token tests pass. Named stop `W96_ENVELOPE_PEAK_RSS_PER_SHARD_EXCEEDED`;
+  no silent amendment; requires explicit envelope decision or bounded memory
+  reduction before rerun. Mode(b) baseline only; W98 direct sidecar-free and
+  W99 path law active.
