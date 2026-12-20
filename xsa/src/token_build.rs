@@ -20,11 +20,15 @@ use crate::token_index::{
     verify_bwt_inversion, verify_scratch_shard_files, write_container, DocRow, HeaderCore,
     MemberSource, ShardDirRow, ShardPlan, WriteMember, XstkIdentity, CODEC_C_TABLE,
     CODEC_DOCS16, CODEC_MANIFEST_JSON, CODEC_SA_SAMPLES, CODEC_SHARD_DIR80, CODEC_WAVELET,
-    HEADER_BYTES, INPUT_MODE_TIER1, INPUT_MODE_TIER1_SIDECAR, MEMBER_ID_DOCS,
+    HEADER_BYTES, INPUT_MODE_BUILTIN, INPUT_MODE_BUILTIN_TOKENIZER, INPUT_MODE_TIER1,
+    INPUT_MODE_TIER1_SIDECAR, MEMBER_ID_DOCS,
     MEMBER_ID_MANIFEST, MEMBER_ID_SHARD_DIR, POLICY_A10, POLICY_A3, POLICY_ID_A10, POLICY_ID_A3,
     SA_STRIDE, SEP_ID, TERM_ID, VOCAB_SIZE, WAVELET_LEVELS, ALPHABET,
 };
 use crate::token_index::{MANIFEST_SCHEMA, TokenIndex};
+use crate::token_tokenizer::{
+    BuiltinTokenizer, ModeAValidationEvidence, ShardDocRange,
+};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -40,7 +44,14 @@ const LANE: &str = "W78A";
 
 // ------------------------------------------------------------------- args
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InputKind {
+    Tier1Sidecar,
+    BuiltinTokenizer,
+}
+
 struct Args {
+    mode: InputKind,
     input_mode: Option<String>,
     input_mode_count: u32,
     manifest: Option<String>,
@@ -66,6 +77,7 @@ fn next_arg(args: &[String], i: &mut usize, what: &str) -> Result<String> {
 
 fn parse_args(args: &[String]) -> Result<Option<Args>> {
     let mut a = Args {
+        mode: InputKind::Tier1Sidecar,
         input_mode: None,
         input_mode_count: 0,
         manifest: None,
@@ -146,29 +158,39 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         bail!("TOKEN_INDEX_INPUT_MODE_REQUIRED: exactly one --input-mode is required");
     }
     let mode = a.input_mode.clone().unwrap();
-    if mode != "tier1-sidecar" {
-        if matches!(
-            mode.as_str(),
-            "builtin-tokenizer"
-                | "builtin_tokenizer_local_validated_against_tier1"
-                | "builtin_tokenizer_local"
-        ) {
-            bail!(
-                "TOKEN_INDEX_BUILTIN_TOKENIZER_UNAVAILABLE: --input-mode builtin-tokenizer is the W78B integration seam (not implemented in W78A)"
-            );
+    match mode.as_str() {
+        "tier1-sidecar" => {
+            if a.tokenizer_json.is_some()
+                || a.tokenizer_config.is_some()
+                || a.validate_against_tier1.is_some()
+            {
+                bail!(
+                    "TOKEN_INDEX_INPUT_MODE_REQUIRED: mode tier1-sidecar refuses --tokenizer/--tokenizer-config/--validate-against-tier1"
+                );
+            }
+            if a.manifest.is_none() {
+                bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode tier1-sidecar needs --tokenizer-sidecar LOCAL_MANIFEST");
+            }
+            a.mode = InputKind::Tier1Sidecar;
         }
-        bail!("TOKEN_INDEX_INPUT_MODE_REQUIRED: unknown --input-mode {mode:?}");
-    }
-    if a.tokenizer_json.is_some()
-        || a.tokenizer_config.is_some()
-        || a.validate_against_tier1.is_some()
-    {
-        bail!(
-            "TOKEN_INDEX_INPUT_MODE_REQUIRED: mode tier1-sidecar refuses --tokenizer/--tokenizer-config/--validate-against-tier1"
-        );
-    }
-    if a.manifest.is_none() {
-        bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode tier1-sidecar needs --tokenizer-sidecar LOCAL_MANIFEST");
+        "builtin-tokenizer" | "builtin_tokenizer_local_validated_against_tier1" => {
+            if a.manifest.is_some() {
+                bail!(
+                    "TOKEN_INDEX_INPUT_MODE_REQUIRED: mode builtin-tokenizer refuses --tokenizer-sidecar/--tier1-manifest; use --validate-against-tier1"
+                );
+            }
+            if a.tokenizer_json.is_none() {
+                bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode builtin-tokenizer needs --tokenizer TOKENIZER_JSON");
+            }
+            if a.tokenizer_config.is_none() {
+                bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode builtin-tokenizer needs --tokenizer-config CONFIG_JSON");
+            }
+            if a.validate_against_tier1.is_none() {
+                bail!("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode builtin-tokenizer needs --validate-against-tier1 LOCAL_MANIFEST");
+            }
+            a.mode = InputKind::BuiltinTokenizer;
+        }
+        other => bail!("TOKEN_INDEX_INPUT_MODE_REQUIRED: unknown --input-mode {other:?}"),
     }
     if a.out.is_none() {
         bail!("token-build: -o/--out is required; {USAGE}");
@@ -396,6 +418,23 @@ fn sha256_file(path: &Path) -> Result<(u64, [u8; 32])> {
     Ok((total, h.finalize().into()))
 }
 
+fn sha256_u32le(ids: &[u32]) -> String {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    for &id in ids {
+        h.update(id.to_le_bytes());
+    }
+    let digest: [u8; 32] = h.finalize().into();
+    bytes32_to_hex(&digest)
+}
+
+fn basename(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string())
+}
+
 fn resume_candidates(
     journal: &Option<Vec<Value>>,
     plan_hash: &str,
@@ -580,10 +619,36 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         Some(a) => a,
         None => return Ok(()),
     };
-    let manifest_path = a.manifest.clone().unwrap();
+    let manifest_path = match a.mode {
+        InputKind::Tier1Sidecar => a.manifest.clone().unwrap(),
+        InputKind::BuiltinTokenizer => a.validate_against_tier1.clone().unwrap(),
+    };
     let out_path_str = a.out.clone().unwrap();
-    ensure_local_path(&manifest_path, "--tokenizer-sidecar")?;
+    let (mode_label, input_mode_id, input_mode_str, validation_reference) = match a.mode {
+        InputKind::Tier1Sidecar => (
+            INPUT_MODE_TIER1,
+            INPUT_MODE_TIER1_SIDECAR,
+            INPUT_MODE_TIER1,
+            "tier1_sidecar_local:Tier1::open",
+        ),
+        InputKind::BuiltinTokenizer => (
+            INPUT_MODE_BUILTIN,
+            INPUT_MODE_BUILTIN_TOKENIZER,
+            INPUT_MODE_BUILTIN,
+            "builtin_tokenizer_local_validated_against_tier1:validate_against_tier1",
+        ),
+    };
+    let manifest_arg_label = if a.mode == InputKind::BuiltinTokenizer {
+        "--validate-against-tier1"
+    } else {
+        "--tokenizer-sidecar"
+    };
+    ensure_local_path(&manifest_path, manifest_arg_label)?;
     ensure_local_path(&out_path_str, "-o output")?;
+    if a.mode == InputKind::BuiltinTokenizer {
+        ensure_local_path(a.tokenizer_json.as_deref().unwrap(), "--tokenizer")?;
+        ensure_local_path(a.tokenizer_config.as_deref().unwrap(), "--tokenizer-config")?;
+    }
     if a.scratch.is_some() {
         ensure_local_path(a.scratch.as_deref().unwrap(), "-T scratch")?;
     }
@@ -595,7 +660,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     }
     ensure!(
         Path::new(&manifest_path).is_file(),
-        "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: --tokenizer-sidecar {manifest_path} does not exist"
+        "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: {manifest_arg_label} {manifest_path} does not exist"
     );
     let manifest_json = load_manifest_json(&manifest_path)?;
     let container_from_manifest =
@@ -604,7 +669,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let container_path = match &a.container {
         Some(c) => {
             ensure_local_path(c, "--container")?;
-            c.clone()
+            let c_canon = std::fs::canonicalize(c).unwrap_or_else(|_| PathBuf::from(c));
+            let m_canon = std::fs::canonicalize(&container_from_manifest)
+                .unwrap_or_else(|_| PathBuf::from(&container_from_manifest));
+            ensure!(
+                c_canon == m_canon,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with Tier-1 manifest container {container_from_manifest}"
+            );
+            container_from_manifest
         }
         None => container_from_manifest,
     };
@@ -621,7 +693,8 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     }
     let out_parent = out_path
         .parent()
-        .ok_or_else(|| anyhow!("TOKEN_INDEX_OUTPUT_PATH_REFUSED: {out_path_str} has no parent"))?;
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     ensure!(
         out_parent.is_dir(),
         "token-build: output directory {} does not exist",
@@ -631,6 +704,12 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     collect_bound_paths(&manifest_json, &mut bound_paths);
     bound_paths.push(manifest_path.clone());
     bound_paths.push(container_path.clone());
+    if let Some(t) = &a.tokenizer_json {
+        bound_paths.push(t.clone());
+    }
+    if let Some(t) = &a.tokenizer_config {
+        bound_paths.push(t.clone());
+    }
     check_write_not_in_bound(&out_path, &bound_paths, "output")?;
     if let Some(s) = &a.scratch {
         let sp = PathBuf::from(s);
@@ -724,9 +803,10 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         .collect();
 
     eprintln!(
-        "TOKEN_BUILD_OPEN source=tier1_sidecar_local manifest={} container={} policy={} \
+        "TOKEN_BUILD_OPEN source={} manifest={} container={} policy={} \
          tier1_manifest_sha256={} tokenizer_sha256={} docs={} tokens={} \
          tier1_open_ms={tier1_open_ms:.1}",
+        mode_label,
         manifest_path,
         container_path,
         tier1.policy_name(),
@@ -748,6 +828,145 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             .join(",")
     );
 
+    // Mode (a): exact built-in tokenizer, validated token-for-token against
+    // the accepted local Tier-1 reference before any token-order member exists.
+    let mut mode_a_evidence: Option<ModeAValidationEvidence> = None;
+    let mut mode_a_sequences: Option<Vec<Vec<u32>>> = None;
+    if a.mode == InputKind::BuiltinTokenizer {
+        let tok_json = a.tokenizer_json.as_deref().unwrap();
+        let tok_cfg = a.tokenizer_config.as_deref().unwrap();
+        let builtin = BuiltinTokenizer::open(Path::new(tok_json), Path::new(tok_cfg))?;
+        let ranges: Vec<ShardDocRange> = plan
+            .iter()
+            .map(|s| ShardDocRange {
+                doc_start: s.doc_start,
+                doc_count: s.doc_count,
+            })
+            .collect();
+        let mut sequences: Vec<Vec<u32>> = plan
+            .iter()
+            .map(|s| Vec::with_capacity(s.n_symbols as usize))
+            .collect();
+        let mut shard_idx = 0usize;
+        let mut docs_in_shard = 0u64;
+        let ev = builtin.validate_against_tier1(
+            Path::new(&manifest_path),
+            Some(Path::new(&raw_for_open)),
+            &tier1,
+            &ranges,
+            |out| {
+                while shard_idx < plan.len()
+                    && out.doc_id >= plan[shard_idx].doc_start + plan[shard_idx].doc_count
+                {
+                    ensure!(
+                        docs_in_shard == plan[shard_idx].doc_count,
+                        "TOKEN_INDEX_TOKENIZER_MISMATCH: shard {shard_idx} saw {docs_in_shard} docs, expected {}",
+                        plan[shard_idx].doc_count
+                    );
+                    shard_idx += 1;
+                    docs_in_shard = 0;
+                }
+                ensure!(
+                    shard_idx < plan.len(),
+                    "TOKEN_INDEX_TOKENIZER_MISMATCH: doc {} outside planned shards",
+                    out.doc_id
+                );
+                ensure!(
+                    out.doc_id >= plan[shard_idx].doc_start,
+                    "TOKEN_INDEX_TOKENIZER_MISMATCH: doc {} below shard {shard_idx} start",
+                    out.doc_id
+                );
+                let seq = &mut sequences[shard_idx];
+                for &id in out.ids {
+                    ensure!(
+                        id < VOCAB_SIZE,
+                        "TOKEN_INDEX_INVALID_TOKEN_ID: mode (a) produced token id {id} at doc {}",
+                        out.doc_id
+                    );
+                    seq.push(id);
+                }
+                seq.push(SEP_ID);
+                docs_in_shard += 1;
+                Ok(())
+            },
+        )?;
+        for (s, seq) in plan.iter().zip(sequences.iter_mut()) {
+            seq.push(TERM_ID);
+            ensure!(
+                seq.len() as u64 == s.n_symbols,
+                "TOKEN_INDEX_TOKENIZER_MISMATCH: shard {} sequence length {} != planned {}",
+                s.shard_id,
+                seq.len(),
+                s.n_symbols
+            );
+        }
+        ensure!(
+            ev.identity.tokenizer_sha256 == tier1.tokenizer_sha256(),
+            "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH: evidence tokenizer sha {} != Tier-1 {}",
+            ev.identity.tokenizer_sha256,
+            tier1.tokenizer_sha256()
+        );
+        ensure!(
+            ev.tier1_manifest_sha256 == tier1.manifest_sha256()
+                && ev.token_id_stream_sha256_recomputed == tier1.token_id_stream_sha256()
+                && ev.token_counts_sha256_recomputed == tier1.token_counts_sha256()
+                && ev.boundary_bitvector_sha256_recomputed
+                    == ev.boundary_bitvector_sha256_manifest,
+            "TOKEN_INDEX_TOKENIZER_MISMATCH: mode (a) evidence hashes disagree with Tier-1"
+        );
+        ensure!(
+            ev.doc_count == n_docs
+                && ev.token_count == token_count
+                && ev.n_symbols_total == n_symbols_total
+                && ev.separator_count == n_docs
+                && ev.terminator_count == shard_count
+                && ev.shards.len() == plan.len(),
+            "TOKEN_INDEX_TOKENIZER_MISMATCH: mode (a) evidence totals disagree"
+        );
+        for (sidx, ((s, sh), seq)) in plan
+            .iter()
+            .zip(ev.shards.iter())
+            .zip(sequences.iter())
+            .enumerate()
+        {
+            ensure!(
+                sh.shard_id == sidx as u64
+                    && sh.doc_count == s.doc_count
+                    && sh.token_count == s.token_count
+                    && sh.separator_count == s.separator_count
+                    && sh.terminator_count == s.terminator_count
+                    && sh.n_symbols == s.n_symbols,
+                "TOKEN_INDEX_TOKENIZER_MISMATCH: shard {sidx} evidence counts disagree"
+            );
+            ensure!(
+                sha256_u32le(seq) == sh.sequence_sha256,
+                "TOKEN_INDEX_TOKENIZER_MISMATCH: shard {sidx} virtual sequence digest disagrees with ShardSequenceBuilder"
+            );
+        }
+        eprintln!(
+            "TOKEN_BUILD_MODE_A tokenizer_sha256={} config_sha256={} vocab_sha256={} \
+             implementation={} implementation_version={} implementation_sha256={} \
+             validation_wall_sec={:.3} content_hashes_verified={} boundary_rank_checks={} \
+             byte_roundtrip_docs={}",
+            ev.identity.tokenizer_sha256,
+            ev.identity.config_sha256,
+            ev.identity.vocab_sha256,
+            ev.identity.implementation,
+            ev.identity.implementation_version,
+            ev.identity.implementation_sha256,
+            ev.wall_sec,
+            ev.content_hashes_verified,
+            ev.boundary_rank_checks,
+            ev.byte_roundtrip_docs
+        );
+        eprintln!(
+            "TOKEN_BUILD_MODE_A_EVIDENCE {}",
+            serde_json::to_string(&ev.to_json())?
+        );
+        mode_a_evidence = Some(ev);
+        mode_a_sequences = Some(sequences);
+    }
+
     // Resume: journal must exist with matching plan (foreign plan refuses).
     let journal = parse_journal(&journal_path)?;
     let resume = resume_candidates(&journal, &plan_hash, &shard_dir_rows, &scratch)?;
@@ -759,7 +978,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "plan_sha256": plan_hash,
                 "shard_count": shard_count,
                 "n_symbols_total": n_symbols_total,
-                "input_mode_id": INPUT_MODE_TIER1_SIDECAR,
+                "input_mode_id": input_mode_id,
                 "policy": tier1.policy_name(),
                 "threads": a.threads,
             }),
@@ -767,7 +986,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     }
 
     let mut scratch_shards: Vec<ScratchShard> = Vec::with_capacity(plan.len());
-    let mut build_phases: Vec<(u32, String, f64, f64, f64, f64)> = Vec::new();
     for (sid, shard_plan) in plan.iter().enumerate() {
         let c_name = format!("shard_{sid:05}.c_table.bin");
         let w_name = format!("shard_{sid:05}.wavelet.bin");
@@ -800,11 +1018,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 w.1,
                 sa.1
             );
-            build_phases.push((sid as u32, "resume".to_string(), 0.0, 0.0, 0.0, 0.0));
             continue;
         }
         let t_seq = Instant::now();
-        let s = build_shard_sequence(&tier1, shard_plan)?;
+        let s = if let Some(seqs) = &mode_a_sequences {
+            seqs[sid].clone()
+        } else {
+            build_shard_sequence(&tier1, shard_plan)?
+        };
         let seq_ms = t_seq.elapsed().as_secs_f64() * 1e3;
         let t_sa = Instant::now();
         let r: Vec<u32> = s.iter().rev().copied().collect();
@@ -871,7 +1092,6 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             shard_plan.token_count,
             shard_plan.n_symbols,
         );
-        build_phases.push((sid as u32, "built".to_string(), seq_ms, sa_ms, core_ms, 0.0));
         scratch_shards.push(ScratchShard {
             c_path,
             w_path,
@@ -984,30 +1204,28 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let receipts_value = Value::Object(receipts);
     let checksum = sha256_hex(canonical_json(&receipts_value).as_bytes());
 
-    let tokenizer_basename = Path::new(tier1.tokenizer_path())
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "tokenizer.json".to_string());
-    let manifest_value = json!({
-        "schema": MANIFEST_SCHEMA,
-        "format_version": 1,
-        "header_bytes": HEADER_BYTES,
-        "build_tool": {
-            "name": "xsa token-build",
-            "package_version": env!("CARGO_PKG_VERSION"),
-            "lane": LANE,
-        },
-        "input_mode": INPUT_MODE_TIER1,
-        "input_mode_id": INPUT_MODE_TIER1_SIDECAR,
-        "local_pipeline": {
-            "same_machine": true,
-            "cross_machine_transfer": false,
-            "tier1_origin": "accepted_local",
-            "validation_reference": "tier1_sidecar_local:Tier1::open",
-        },
-        "tokenizer": {
-            "path_basename": tokenizer_basename,
-            "sha256": tokenizer_hex,
+    let tokenizer_block = if let Some(ev) = &mode_a_evidence {
+        let tid = &ev.identity;
+        json!({
+            "path_basename": basename(&tid.tokenizer_json_path),
+            "config_basename": basename(&tid.tokenizer_config_path),
+            "sha256": tid.tokenizer_sha256,
+            "vocab_sha256": tid.vocab_sha256,
+            "vocab_size": tid.vocab_size,
+            "config_sha256": tid.config_sha256,
+            "implementation": tid.implementation,
+            "implementation_version": tid.implementation_version,
+            "implementation_features": tid.implementation_features,
+            "implementation_kind": tid.implementation_kind,
+            "implementation_sha256": tid.implementation_sha256,
+            "model_type": tid.model_type,
+            "model_size": tier1.tokenizer_model_size(),
+            "special_token_policy": tid.special_token_policy.to_json(),
+        })
+    } else {
+        json!({
+            "path_basename": basename(tier1.tokenizer_path()),
+            "sha256": tokenizer_hex.clone(),
             "vocab_sha256": tier1.tokenizer_vocab_sha256(),
             "vocab_size": tier1.vocab_size(),
             "config_sha256": Value::Null,
@@ -1027,8 +1245,67 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "eos_ordinary_content": true,
                 "pad_ordinary_content": true,
             },
+        })
+    };
+    let mode_a_validation = match &mode_a_evidence {
+        None => Value::Null,
+        Some(ev) => {
+            let tid = &ev.identity;
+            json!({
+                "schema": "sxgc-arch-b-token-index-mode-a-validation-v1",
+                "implementation_identity": {
+                    "implementation": tid.implementation,
+                    "implementation_version": tid.implementation_version,
+                    "implementation_features": tid.implementation_features,
+                    "implementation_kind": tid.implementation_kind,
+                    "implementation_sha256": tid.implementation_sha256,
+                    "source_file_sha256": tid.source_file_sha256,
+                    "source_git_commit": tid.source_git_commit,
+                    "compiled_artifact_sha256": tid.compiled_artifact_sha256,
+                    "compiled_artifact_bytes": tid.compiled_artifact_bytes,
+                },
+                "tokenizer_sha256": ev.identity.tokenizer_sha256,
+                "config_sha256": ev.identity.config_sha256,
+                "vocab_sha256": ev.identity.vocab_sha256,
+                "vocab_size": ev.identity.vocab_size,
+                "model_type": ev.identity.model_type,
+                "special_token_policy": ev.identity.special_token_policy.to_json(),
+                "framing_policy": ev.framing_policy,
+                "token_id_stream_sha256_recomputed": ev.token_id_stream_sha256_recomputed,
+                "boundary_bitvector_sha256_recomputed": ev.boundary_bitvector_sha256_recomputed,
+                "token_counts_sha256_recomputed": ev.token_counts_sha256_recomputed,
+                "content_hashes_verified": ev.content_hashes_verified,
+                "boundary_rank_checks": ev.boundary_rank_checks,
+                "byte_roundtrip_docs": ev.byte_roundtrip_docs,
+                "no_cross_document_token": ev.no_cross_document_token,
+                "shards": ev.shards.iter().map(|s| s.to_json()).collect::<Vec<_>>(),
+                "n_symbols_total": ev.n_symbols_total,
+                "separator_count": ev.separator_count,
+                "terminator_count": ev.terminator_count,
+                "sequence_sha256": ev.sequence_sha256,
+            })
+        }
+    };
+    let manifest_value = json!({
+        "schema": MANIFEST_SCHEMA,
+        "format_version": 1,
+        "header_bytes": HEADER_BYTES,
+        "build_tool": {
+            "name": "xsa token-build",
+            "package_version": env!("CARGO_PKG_VERSION"),
+            "lane": LANE,
         },
+        "input_mode": input_mode_str,
+        "input_mode_id": input_mode_id,
+        "local_pipeline": {
+            "same_machine": true,
+            "cross_machine_transfer": false,
+            "tier1_origin": "accepted_local",
+            "validation_reference": validation_reference,
+        },
+        "tokenizer": tokenizer_block,
         "local_tier1_emit": Value::Null,
+        "mode_a_validation": mode_a_validation,
         "policy": policy_name,
         "policy_id": policy_id,
         "symbol_policy": {
@@ -1079,7 +1356,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let partial_path = PathBuf::from(format!("{out_path_str}.partial"));
     let core = HeaderCore {
         policy_id,
-        input_mode_id: INPUT_MODE_TIER1_SIDECAR,
+        input_mode_id,
         doc_count: n_docs,
         token_count,
         shard_count,
@@ -1216,7 +1493,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         token_count,
         n_symbols_total,
         loadavg(),
-        INPUT_MODE_TIER1,
+        input_mode_str,
         tier1.policy_name(),
     );
     println!(
@@ -1243,7 +1520,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_args_requires_exactly_one_mode_and_refuses_builtin() {
+    fn parse_args_modes_and_cross_mode_flags() {
         let base = vec![
             "--input-mode".to_string(),
             "tier1-sidecar".to_string(),
@@ -1256,14 +1533,28 @@ mod tests {
         let missing = vec!["-o".to_string(), "/tmp/o.xstk".to_string()];
         let e = parse_args(&missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
-        let builtin = vec![
+        let builtin_ok = vec![
+            "--input-mode".to_string(),
+            "builtin-tokenizer".to_string(),
+            "--tokenizer".to_string(),
+            "/tmp/t.json".to_string(),
+            "--tokenizer-config".to_string(),
+            "/tmp/c.json".to_string(),
+            "--validate-against-tier1".to_string(),
+            "/tmp/m.json".to_string(),
+            "-o".to_string(),
+            "/tmp/o.xstk".to_string(),
+        ];
+        let parsed = parse_args(&builtin_ok).unwrap().unwrap();
+        assert_eq!(parsed.mode, InputKind::BuiltinTokenizer);
+        let builtin_missing = vec![
             "--input-mode".to_string(),
             "builtin-tokenizer".to_string(),
             "-o".to_string(),
             "/tmp/o.xstk".to_string(),
         ];
-        let e = parse_args(&builtin).err().unwrap().to_string();
-        assert!(e.contains("TOKEN_INDEX_BUILTIN_TOKENIZER_UNAVAILABLE"), "{e}");
+        let e = parse_args(&builtin_missing).err().unwrap().to_string();
+        assert!(e.contains("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED"), "{e}");
         let both = vec![
             "--input-mode".to_string(),
             "tier1-sidecar".to_string(),
@@ -1287,6 +1578,22 @@ mod tests {
             "/tmp/o.xstk".to_string(),
         ];
         let e = parse_args(&cross).err().unwrap().to_string();
+        assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
+        let cross_a = vec![
+            "--input-mode".to_string(),
+            "builtin-tokenizer".to_string(),
+            "--tokenizer-sidecar".to_string(),
+            "/tmp/m.json".to_string(),
+            "--tokenizer".to_string(),
+            "/tmp/t.json".to_string(),
+            "--tokenizer-config".to_string(),
+            "/tmp/c.json".to_string(),
+            "--validate-against-tier1".to_string(),
+            "/tmp/m.json".to_string(),
+            "-o".to_string(),
+            "/tmp/o.xstk".to_string(),
+        ];
+        let e = parse_args(&cross_a).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
     }
 }
