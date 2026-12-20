@@ -1,0 +1,12 @@
+$ python3 gates/path_unification_guard.py --self-test
+SELF_TEST PASS: detection, allowlist, extra-register merge, forbidden/unregistered failure, path-unification and token-index confirmation validators
+
+$ python3 gates/path_unification_guard.py --check-confirmation gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json
+TOKEN_SPACE_INDEX_CONFIRMATION_VALID
+
+$ python3 gates/path_unification_guard.py --report --extra-register gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json --json gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json
+{"by_class": {"i": 130, "ii": 147, "iii": 560, "unregistered": 0}, "forbidden_count": 560, "hits_total": 837, "scanned_files": 191, "schema": "sxgc-path-unification-guard-w101-v1", "unregistered_count": 0}
+
+$ python3 gates/path_unification_guard.py --check --extra-register gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json  # expected baseline nonzero
+PATH_UNIFICATION_GUARD_FAIL: class-iii (forbidden) hits: 560
+rc=1

@@ -1,0 +1,265 @@
+{
+  "schema": "sxgc-xstk2-format-schema-w101-v1",
+  "lane": "W101",
+  "format": "XSTK2",
+  "status": "design_only_pending_operator_emender_confirmation",
+  "container_schema": "xsa-token-space-index-container-v2",
+  "manifest_schema": "xsa-token-space-index-manifest-v2",
+  "file_extension": ".xstk2",
+  "magic": "XSTK2\\0\\0\\0",
+  "header_version": 2,
+  "endianness": "little",
+  "offset_width_bits": 64,
+  "hash": "sha256",
+  "header_bytes": 560,
+  "member_entry_bytes": 72,
+  "footer_bytes": 72,
+  "orientation_ids": {
+    "1": "global_reversed_complete_corpus_cyclic_bwt",
+    "2": "global_symbol_range_order"
+  },
+  "input_mode_ids": {
+    "1": "tier1_sidecar_local",
+    "2": "builtin_tokenizer_local_direct_sidecar_free",
+    "3": "builtin_tokenizer_local_direct_validated_against_tier1"
+  },
+  "policy_ids": {
+    "1": "xsep_v1_flags1_last_partial_tail",
+    "2": "xpm1_pile_seps_meta_v1"
+  },
+  "global_suffix_codec_ids": {
+    "1": "global_bwt_wavelet_fm_v1",
+    "2": "global_pfp_range_suffix_v1_candidate_pending_W100"
+  },
+  "header_fields": [
+    {"name": "magic", "type": "bytes[8]", "bytes": 8, "value": "XSTK2\\0\\0\\0", "invariant": "exact; XSTK1 magic refused by name"},
+    {"name": "format_version", "type": "u32", "bytes": 4, "value": 2, "invariant": "any other refused"},
+    {"name": "flags", "type": "u32", "bytes": 4, "value": 0, "invariant": "nonzero refused"},
+    {"name": "header_bytes", "type": "u32", "bytes": 4, "value": 560, "invariant": "fixed; mismatch refused"},
+    {"name": "member_entry_bytes", "type": "u32", "bytes": 4, "value": 72, "invariant": "fixed; mismatch refused"},
+    {"name": "file_bytes", "type": "u64", "bytes": 8, "invariant": "equals actual file size and footer file_bytes"},
+    {"name": "member_directory_offset", "type": "u64", "bytes": 8, "invariant": "equals footer directory_offset"},
+    {"name": "member_count", "type": "u32", "bytes": 4, "invariant": "equals footer member_count and directory entry count"},
+    {"name": "reserved0", "type": "u32", "bytes": 4, "value": 0, "invariant": "must be 0"},
+    {"name": "vocab_size", "type": "u32", "bytes": 4, "value": 100278, "invariant": "fixed"},
+    {"name": "content_min", "type": "u32", "bytes": 4, "value": 0, "invariant": "fixed"},
+    {"name": "content_max", "type": "u32", "bytes": 4, "value": 100277, "invariant": "fixed"},
+    {"name": "sep_id", "type": "u32", "bytes": 4, "value": 100278, "invariant": "fixed"},
+    {"name": "term_id", "type": "u32", "bytes": 4, "value": 100279, "invariant": "fixed"},
+    {"name": "alphabet", "type": "u32", "bytes": 4, "value": 100280, "invariant": "fixed"},
+    {"name": "wavelet_levels", "type": "u32", "bytes": 4, "value": 17, "invariant": "fixed for codec 1"},
+    {"name": "rank_block_bits", "type": "u32", "bytes": 4, "value": 512, "invariant": "fixed for codec 1"},
+    {"name": "sa_stride", "type": "u32", "bytes": 4, "value": 64, "invariant": "fixed for codec 1; no env override"},
+    {"name": "policy_id", "type": "u32", "bytes": 4, "invariant": "1 or 2; other refused"},
+    {"name": "orientation_id", "type": "u32", "bytes": 4, "invariant": "must match global_suffix_codec_id"},
+    {"name": "hash_id", "type": "u32", "bytes": 4, "value": 1, "invariant": "sha256 only"},
+    {"name": "input_mode_id", "type": "u32", "bytes": 4, "invariant": "1,2,3; other refused; mode 2 requires no Tier-1 sidecar"},
+    {"name": "doc_count", "type": "u64", "bytes": 8, "invariant": "D; equals docs/token_starts rows"},
+    {"name": "token_count", "type": "u64", "bytes": 8, "invariant": "T; equals sum docs token_count"},
+    {"name": "symbol_count", "type": "u64", "bytes": 8, "invariant": "N = T + D + 1 exact"},
+    {"name": "separator_count", "type": "u64", "bytes": 8, "invariant": "equals D (SEP after every document including empty)"},
+    {"name": "global_terminator_count", "type": "u64", "bytes": 8, "value": 1, "invariant": "exactly one global TERM at complete-corpus end; any other refused"},
+    {"name": "execution_range_count", "type": "u64", "bytes": 8, "invariant": "0 if exec_range_dir absent; else equals directory rows; execution-only resource metadata, never an index boundary"},
+    {"name": "identity_hashes", "type": "bytes[11][32]", "bytes": 352, "invariant": "tier1_manifest_sha256(optional zero), tokenizer_sha256, container_sha256(optional zero), raw_sha256, m15_sha256(optional zero), seps_sha256, meta_sha256(zero if absent), token_id_stream_sha256, docs_sha256, token_counts_sha256, logical_index_sha256"},
+    {"name": "manifest_member_offset", "type": "u64", "bytes": 8, "invariant": "member 1 offset"},
+    {"name": "manifest_member_bytes", "type": "u64", "bytes": 8, "invariant": "member 1 bytes"},
+    {"name": "manifest_member_sha256", "type": "bytes[32]", "bytes": 32, "invariant": "member 1 sha256"},
+    {"name": "reserved2", "type": "u32", "bytes": 4, "value": 0, "invariant": "must be 0"},
+    {"name": "global_suffix_codec_id", "type": "u32", "bytes": 4, "invariant": "1 or 2; exactly one global codec; other refused"},
+    {"name": "reserved3", "type": "u32", "bytes": 4, "value": 0, "invariant": "must be 0"}
+  ],
+  "identity_hashes": [
+    {"name": "tier1_manifest_sha256", "optional_zero": true, "note": "no mandatory Tier-1 sidecar"},
+    {"name": "tokenizer_sha256", "optional_zero": false},
+    {"name": "container_sha256", "optional_zero": true},
+    {"name": "raw_sha256", "optional_zero": false},
+    {"name": "m15_sha256", "optional_zero": true},
+    {"name": "seps_sha256", "optional_zero": false},
+    {"name": "meta_sha256", "optional_zero": true},
+    {"name": "token_id_stream_sha256", "optional_zero": false},
+    {"name": "docs_sha256", "optional_zero": false},
+    {"name": "token_counts_sha256", "optional_zero": false},
+    {"name": "logical_index_sha256", "optional_zero": false, "scope": "canonical logical members; excludes manifest, exec_range_dir, span_binding; invariant to execution range size"}
+  ],
+  "members": [
+    {
+      "member_id": 1,
+      "name": "manifest",
+      "required": true,
+      "magic": null,
+      "codec": 1,
+      "format": "canonical JSON xsa-token-space-index-manifest-v2",
+      "invariants": [
+        "agrees field-for-field with header/directory",
+        "no shard plan rows, no shard_count, no virtual_base, no per-shard terminator_count, no 2^30 cap field",
+        "declares global_suffix_codec_id, global counts, logical_index_sha256, execution_range_policy (if directory present), span_source_policy, optional validation reference (never required)",
+        "canonical member receipts map and payload checksum"
+      ]
+    },
+    {
+      "member_id": 2,
+      "name": "docs",
+      "required": true,
+      "magic": "XSTD2\\0\\0\\0",
+      "codec": 2,
+      "header_bytes": 32,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 row_bytes=16", "u64 doc_count", "u64 token_count"],
+      "row_bytes": 16,
+      "row_fields": [{"name": "token_first_global", "type": "u64", "bytes": 8}, {"name": "token_count", "type": "u32", "bytes": 4}, {"name": "flags", "type": "u32", "bytes": 4, "bits": "bit0 empty doc; other bits 0"}],
+      "invariants": ["global document token-start table", "token_first_global starts 0 and tiles [0, token_count)", "sum token_count == header token_count", "empty flag iff token_count == 0", "hash-bound to token_counts_sha256"]
+    },
+    {
+      "member_id": 3,
+      "name": "token_starts",
+      "required": true,
+      "magic": "XSTT2\\0\\0\\0",
+      "codec": 3,
+      "header_bytes": 32,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 row_bytes=16", "u64 doc_count", "u64 token_count"],
+      "row_bytes": 16,
+      "row_fields": [{"name": "token_first_global", "type": "u64", "bytes": 8}, {"name": "virtual_start_global", "type": "u64", "bytes": 8}],
+      "invariants": ["global virtual-start table", "virtual_start_global == token_first_global + doc_id", "rows tile [0, symbol_count) with one SEP gap between documents and final TERM at symbol_count-1"]
+    },
+    {
+      "member_id": 4,
+      "name": "exec_range_dir",
+      "required": false,
+      "present_iff": "execution_range_count > 0",
+      "magic": "XSRD2\\0\\0\\0",
+      "codec": 4,
+      "header_bytes": 32,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 row_bytes=88", "u64 range_count", "u64 symbol_count"],
+      "row_bytes": 88,
+      "row_fields": [
+        {"name": "range_index", "type": "u64", "bytes": 8},
+        {"name": "global_row_start", "type": "u64", "bytes": 8},
+        {"name": "global_row_end", "type": "u64", "bytes": 8},
+        {"name": "global_base", "type": "u64", "bytes": 8},
+        {"name": "global_run_base", "type": "u64", "bytes": 8},
+        {"name": "reserved0", "type": "u64", "bytes": 8, "value": 0},
+        {"name": "carry_sha256", "type": "bytes[32]", "bytes": 32},
+        {"name": "flags", "type": "u32", "bytes": 4, "value": 0},
+        {"name": "reserved1", "type": "u32", "bytes": 4, "value": 0}
+      ],
+      "invariants": [
+        "global base/carry metadata only; execution-only provenance",
+        "rows cover contiguous lexical intervals of the one global order; no member ids, no per-range index, no SEP/TERM counts",
+        "never used for query answers; excluded from logical_index_sha256",
+        "must satisfy range-size invariance: different range sizes yield identical logical index and query answers"
+      ]
+    },
+    {
+      "member_id": 5,
+      "name": "span_binding",
+      "required": false,
+      "magic": "XSPB2\\0\\0\\0",
+      "codec": 5,
+      "header_bytes": 216,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 span_policy_id (1=direct_tokenizer,2=optional_tier1_sidecar,3=none)", "u64 doc_count", "6 x bytes[32] binding hashes", "bytes[32] optional tier1_manifest_sha256"],
+      "row_bytes": 0,
+      "invariants": ["optional direct tokenizer span mapping binding only; no per-token spans stored", "Tier-1 sidecar never mandatory", "exact spans computed at query on touched docs via bound tokenizer/config/vocab+raw+docs map or optional sidecar", "no silent fallback/re-tokenization"]
+    },
+    {
+      "member_id": 32,
+      "name": "global_c_table",
+      "required_iff_codec": 1,
+      "magic": "XGTC2\\0\\0\\0",
+      "codec": 6,
+      "header_bytes": 24,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 sigma=100280", "u64 symbol_count"],
+      "row_bytes": 8,
+      "row_count": 100281,
+      "row_fields": [{"name": "C[s]", "type": "u64", "bytes": 8}],
+      "invariants": ["one global C table", "C[0]=0, monotone, C[sigma]=N", "freq(TERM)=1, freq(SEP)=doc_count, sum content freq=token_count", "matches global BWT symbol frequencies"]
+    },
+    {
+      "member_id": 33,
+      "name": "global_wavelet",
+      "required_iff_codec": 1,
+      "magic": "XGWV2\\0\\0\\0",
+      "codec": 7,
+      "header_bytes": 168,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 levels=17", "u32 sigma=100280", "u32 rank_block_bits=512", "u64 symbol_count", "17 x u64 level_zero_counts"],
+      "body": "17 levels MSB->LSB stable partition: LSB-first bitvector ceil(N/8) bytes + ceil(N/512) u64 cumulative rank blocks",
+      "invariants": ["one global rank structure over [0,N)", "no shard id or per-shard offset", "zero bit padding; monotone u64 rank blocks; zero totals consistent", "global rank/run bases only"]
+    },
+    {
+      "member_id": 34,
+      "name": "global_sa_samples",
+      "required_iff_codec": 1,
+      "magic": "XGSA2\\0\\0\\0",
+      "codec": 8,
+      "header_bytes": 32,
+      "header_fields": ["magic[8]", "u32 version=2", "u32 stride=64", "u64 symbol_count", "u64 count"],
+      "row_bytes": 8,
+      "row_count": "ceil(N/64)",
+      "row_fields": [{"name": "SA_R[64*k]", "type": "u64", "bytes": 8}],
+      "invariants": ["global coordinates [0,N)", "count=ceil(N/64)", "every value < N", "deterministic from global order; no per-shard sample set"]
+    },
+    {
+      "member_id": 35,
+      "name": "global_pfp_range_suffix",
+      "required_iff_codec": 2,
+      "magic": "XGPR2\\0\\0\\0",
+      "codec": 9,
+      "status": "candidate_pending_W100_codec_schema_and_operator_approval",
+      "header_fields": ["magic[8]", "u32 version=2", "u32 codec_subid", "u64 symbol_count", "u64 range_count"],
+      "invariants": [
+        "one global suffix order over S with global rank/run bases and exact carry/stitch",
+        "global 64-bit SA/range metadata",
+        "same exact global query algebra (hist/status/support/SEP/no TERM)",
+        "no independent per-range BWT/C/TERM/SA index",
+        "range-size invariant",
+        "exact body finalized by W100 codec schema; requires operator approval before v1 adoption"
+      ]
+    }
+  ],
+  "forbidden_members_and_fields": [
+    "shard_dir / XSHD1",
+    "shard_count",
+    "virtual_base",
+    "per-shard terminator_count / terminator_count == shard_count",
+    "legacy shard member ids 16..31 (16+8*s layout)",
+    "independent per-shard BWT/C/wavelet/SA members",
+    "2^30 semantic shard cap or index boundary or algorithm selector",
+    "query-time shard aggregation / per_shard / shards_queried / ShardHit",
+    "alternative ordering thresholds in logical/index/format layer",
+    "token-chi v1 member (still omitted)",
+    "XSTK1 magic/version as target (refused by name)"
+  ],
+  "member_directory": {
+    "entry_bytes": 72,
+    "fields": ["u32 member_id", "u32 codec", "u32 flags", "u32 reserved", "u64 offset", "u64 bytes", "u64 count", "u8 sha256[32]"],
+    "invariants": ["sorted ascending member_id", "offsets 8-byte aligned, non-overlapping, within file, no unlisted trailing bytes", "per-member sha256"]
+  },
+  "footer": {
+    "bytes": 72,
+    "fields": ["magic[8]=XSTK2\\0\\0\\0", "u64 directory_offset", "u64 directory_bytes", "u32 member_count", "u32 reserved", "u8 payload_checksum[32]", "u64 file_bytes"],
+    "invariants": ["agrees with header/directory", "payload checksum over sorted canonical member receipts"]
+  },
+  "invariants": [
+    "S = tokens(doc_0) SEP tokens(doc_1) SEP ... tokens(doc_{D-1}) SEP TERM",
+    "N = token_count + doc_count + 1",
+    "separator_count = doc_count",
+    "global_terminator_count = 1",
+    "one global token suffix order over the complete tokenized corpus",
+    "one global suffix structure; exactly one codec per file",
+    "global docs/token-start tables",
+    "logical_index_sha256 invariant to execution range size",
+    "range-size invariance: identical logical index and query answers across execution range sizes",
+    "XSTK1 sharded format refused by name; no in-place reinterpretation",
+    "SXI2 byte container unchanged and mutually refused"
+  ],
+  "version_refusal": {
+    "xstk1_magic": "XSTK1\\0\\0\\0",
+    "xstk1_header_version": 1,
+    "refusal_codes": ["TOKEN_INDEX_SHARDED_XSTK1_REFUSED", "TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN", "TOKEN_INDEX_VERSION_UNSUPPORTED"],
+    "note": "fail-closed by name; no read/migration/fallback path; XSTK1 files are historical/oracle evidence only"
+  },
+  "logical_index_sha256": {
+    "covers": ["global docs member", "global token_starts member", "selected global suffix structure member(s)", "symbol policy/alphabet/orientation/global counts"],
+    "excludes": ["manifest member", "exec_range_dir member", "span_binding member", "member directory/footer packaging"],
+    "invariant": "equal across all execution range sizes for the same corpus+tokenizer/config+docs policy"
+  },
+  "tier2_role": "oracle_only"
+}
