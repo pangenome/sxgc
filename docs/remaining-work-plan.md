@@ -521,3 +521,25 @@ alternate default builder, no new product gate/flags, no 100 GB runs.
   0.594x W64 pre-fix); root census10GB 2.898->0.799s(0.276x; 0.59x W57;
   0.206x View census); 100GB vocab projection~870s(0.59x W69), root~8-15s.
   View serial census~35-39s remains; no100GB.
+
+## Architecture B token-space index design (W77)
+
+Operator direction: explore a token-order index built directly from an accepted
+Tier-1 tokenizer sidecar/tokenizer+corpus, so exact token-space histograms can
+be queried at all depths without byte-occurrence enumeration. Design-only first;
+no prototype/build/xsa edit until design confirmation. Requirements:
+- input binds accepted Tier-1 sidecar/tokenizer hash, 17-bit token IDs, doc
+  table/boundaries; no silent re-tokenization; canonical byte container and
+  token-space container remain separate artifacts.
+- token alphabet 0..100277, SEP=100278/TERM=100279, explicit doc/no-cross;
+  token-order suffixient/χ/suffix-link/LCP structure, 64-bit token offsets/doc
+  token starts, tokenizer/corpus hash binding; exact full histograms/support at
+  all depths, no sample/shortlist/enumeration fallback.
+- versioned token-space container format not overloading SXI2; token queries
+  compatible with `sxgc-arch-b-token-view-next-token-schema-v1`; byte↔token via
+  Tier-1.
+- A3-first then A10 parity gates at depths1..16; full hist/support/status/SEP/
+  doc boundaries; build time/peak RSS/storage and query latency/RSS; honest
+  comparison vs frozen 29GB/3.7h A10 Tier2 baseline; optional derived index.
+- no Tier1/Tier2/container mutation, no G4/100GB/Pile/serving/scale claim; report
+  honestly if xsa token build is not fast/compact enough.
