@@ -1,0 +1,202 @@
+{
+  "schema": "sxgc-arch-b-token-index-100g-readiness-w97-asset-audit-v1",
+  "baseline_main_commit": "bcc0fd7eb902e89cb98716cbd540dfd81fb77be8",
+  "generated_utc": "2026-12-20T17:17:04Z",
+  "free_space_bytes": {
+    "before_prefix_creation": {
+      "nvme1": 5494564974592,
+      "nvme2": 5195880030208
+    },
+    "after_prefix_creation": {
+      "nvme1": 5394564960256,
+      "nvme2": 5195879841792
+    }
+  },
+  "assets": [
+    {
+      "role": "fresh raw100GB prefix (bound raw input)",
+      "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+      "exists": true,
+      "bytes": 100000000000,
+      "sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+      "sha256_verified": true,
+      "read_only": false,
+      "binding": "raw_corpus input for direct mode(a) build; expected W57/W92 raw SHA de79fe96... matched"
+    },
+    {
+      "role": "source full Pile file (read-only source of prefix)",
+      "path": "/mnt/nvme2n1/erikg/pile.txt",
+      "exists": true,
+      "bytes": 1307910802540,
+      "mtime_utc": "2025-07-11T14:34:59Z",
+      "sha256": null,
+      "read_only": true,
+      "binding": "only first 100,000,000,000 bytes read sequentially; source not modified"
+    },
+    {
+      "role": "pre-existing W57/W92 raw prefix (reference availability)",
+      "path": "/mnt/nvme2n1/erikg/pile-head100.txt",
+      "exists": true,
+      "bytes": 100000000000,
+      "mtime_utc": "2026-11-10T16:30:55Z",
+      "sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+      "sha256_verified": false,
+      "sha256_note": "W57/W92 journal records de79fe96...; fresh prefix copy matched expected hash; not re-hashed in W97",
+      "read_only": true
+    },
+    {
+      "role": "docs map directory (pilemap100)",
+      "path": "/mnt/nvme2n1/erikg/pilemap100",
+      "exists": true,
+      "bytes_total": 1470600831,
+      "required_bytes": 614588010,
+      "files": {
+        "MANIFEST.json": {
+          "bytes": 20850,
+          "sha256": "65cce20598b1dacbe4a6301d390c323646391ca7e42c43d91b400364e341761e"
+        },
+        "meta.bin": {
+          "bytes": 548073068,
+          "sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135"
+        },
+        "seps.bin": {
+          "bytes": 66494092,
+          "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+        },
+        "names.bin": {
+          "bytes": 578428935,
+          "sha256": "0103df9970060cd2683b2ada0f51f88630f366d80daf7b6d026810949d05018e",
+          "note": "external docid names; not required for token-index content interval binding"
+        },
+        "titles.bin": {
+          "bytes": 277583886,
+          "sha256": "b86d12a62cc9b8d481c372a64bdecab25ed3124e88c66775a8b7c325c6b96bac",
+          "note": "pile_set_name titles; not required for token-index content interval binding"
+        }
+      },
+      "read_only": true,
+      "binding": "XSEP v1 seps.bin + XPM1 v1 meta.bin + MANIFEST.json for m15 ordinal document content intervals [offset, offset+length); required map subset is 614,588,010 B"
+    },
+    {
+      "role": "canonical SXI2 v10 container (W92 ordinary-default full100GB)",
+      "path": "/mnt/nvme1n1/erikg/w92/100g-default/out/index",
+      "exists": true,
+      "bytes": 69146841904,
+      "sha256": "312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "canonical byte container to bind (W92 output); size 69,146,841,904 B; SXI2 v10 flags 825; 10 directory members; m15 raw_member_sha256 950ad605f563c6d450e2c8463cf27c11111d6fc0abcd38cae3b0d97507fd7efa, bytes 36,165,080, crc32 3908939645, doc_count 16,119,767, text_len 100,000,000,000; same m15 as reference"
+    },
+    {
+      "role": "reference SXI2 v10 container (TAPEREADER sandbox)",
+      "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/pile100-mw-040622/index.sxi2",
+      "exists": true,
+      "bytes": 69146841904,
+      "sha256": "312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "read-only reference; SHA-256 identical to W92 canonical index; W92 receipt records cmp_rc=0 from canonical output to this reference; not modified"
+    },
+    {
+      "role": "tokenizer.json (bound tokenizer front-end identity)",
+      "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+      "exists": true,
+      "bytes": 7137558,
+      "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "required direct mode(a) tokenizer input; expected OLMo 275M tokenizer sha 18e309ad..."
+    },
+    {
+      "role": "tokenizer_config.json (bound tokenizer config identity)",
+      "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+      "exists": true,
+      "bytes": 332,
+      "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "required direct mode(a) config input; normalization none/no special insertion policy validated by W78B component"
+    },
+    {
+      "role": "tokenizer vocabulary canonical hash",
+      "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+      "vocab_size": 100278,
+      "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+      "sha256_verified": true,
+      "binding": "canonical JSON sorted/no spaces vocab hash matches A10 Tier1 manifest 865b2fe9..."
+    },
+    {
+      "role": "tokenizers Python library (oracle/reference implementation)",
+      "path": "/home/erikg/emender/.venv/bin/python",
+      "version": "tokenizers 0.22.2",
+      "exists": true,
+      "binding": "available for independent exact oracle calibration; not a build dependency for xsa (Rust crate pinned tokenizers=0.22.2 onig)"
+    },
+    {
+      "role": "A10 raw prefix (calibration/reference only)",
+      "path": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+      "exists": true,
+      "bytes": 10000000000,
+      "sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "byte-identical to first 10,000,000,000 bytes of fresh raw prefix (cmp rc=0); not an A100 input"
+    },
+    {
+      "role": "A10 docs map (calibration/reference only)",
+      "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+      "exists": true,
+      "doc_count": 1606585,
+      "corpus_bytes": 10000000000,
+      "read_only": true,
+      "files": {
+        "MANIFEST.json": {
+          "sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7"
+        },
+        "meta.bin": {
+          "sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed"
+        },
+        "seps.bin": {
+          "sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58"
+        }
+      },
+      "binding": "read-only calibration; first 1,606,584 docs equal pilemap100 docs 0..1,606,583; A10 doc 1,606,584 is truncated 49,887/67,144 B at 10GB partial tail; A10 next doc start folded 10,000,017,258 vs A10 raw end 10,000,000,000"
+    },
+    {
+      "role": "A10 Tier1 sidecar manifest (historical reference only; NOT dependency)",
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+      "exists": true,
+      "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "read-only A10 reference; not required or used by sidecar-free direct mode(a); no mutation"
+    },
+    {
+      "role": "A10 Tier2 frozen oracle manifest (read-only calibration)",
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+      "exists": true,
+      "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "frozen A10 Tier2 oracle/baseline only; must not be rebuilt/written; cannot serve as 100GB aggregate oracle"
+    },
+    {
+      "role": "A10 pattern oracle JSONL (read-only calibration)",
+      "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+      "exists": true,
+      "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0",
+      "sha256_verified": true,
+      "read_only": true,
+      "binding": "frozen A10 oracle outputs; read-only calibration for independent oracle implementation; not 100GB expected answers"
+    },
+    {
+      "role": "A100 Tier1 sidecar",
+      "path": "none",
+      "exists": false,
+      "sha256": null,
+      "binding": "no tokenizer_sidecar_a100 located; NOT required under operator sidecar-free direct mode(a) decision; missing A100 Tier1 sidecar is not a blocker"
+    }
+  ],
+  "a100_tier1_absence_audit": "Search for tokenizer_sidecar_a100/*a100* under /mnt/nvme1n1/erikg and /mnt/nvme2n1/erikg (maxdepth 5) found no A100 Tier1 sidecar; operator decision removes Tier1 sidecar dependency.",
+  "a10_vs_a100_prefix_binding": "A10 raw 178f411b... is byte-identical to first 10,000,000,000 B of fresh raw100GB prefix; pilemap10 docs 0..1,606,583 match pilemap100 offsets/lengths exactly; doc 1,606,584 is partial-tail truncated in A10 (49,887 B) versus full 67,144 B in pilemap100; first 100GB map has 16,119,767 docs and partial_tail=true with last doc 602 B ending at 100,000,000,000 B."
+}
