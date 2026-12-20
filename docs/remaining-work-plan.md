@@ -568,3 +568,15 @@ no prototype/build/xsa edit until design confirmation. Requirements:
   (built-in tokenizer impl identity/hash rule) and Q11 (local Tier1 artifact
   acceptance/validation authority). Design doc216ea93e, confirmation
   local_pipeline file5ec67693/canonical32a80daa; prior W77 bound unchanged.
+
+## Token-space index prototype authorized (W78A/W78B)
+
+Operator authorized a bounded A3-first prototype after W77b/W77c design
+confirmation (Q1-Q11 resolved). W78A: XSTK1 container + token-order
+BWT/FM/wavelet core + `xsa token-build` mode (b) accepted local Tier1 sidecar
++ `xsa token-view --token-index`, exact A3 parity/refusals/cost/queries, no
+SXI2 change/flags; W78B: mode (a) exact built-in tokenizer component with
+explicit implementation identity/hash binding (prefer pinned tokenizers0.22.2
+or Q10-compliant native), token-for-token A3 Tier1 validation and frozen
+edge-case/refusal fixtures. No A10 run yet, no Tier1/Tier2/container mutation,
+no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
