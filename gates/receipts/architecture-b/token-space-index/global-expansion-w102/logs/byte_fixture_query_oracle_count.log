@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-oracle /tmp/w102-final-work/inputs/byte_fixture/S.u32 /tmp/w102-final-work/inputs/byte_fixture/alphabet.json /tmp/w102-final-work/inputs/byte_fixture/doc_counts.u32 /tmp/w102-final-work/inputs/byte_fixture/patterns.ids count 4 100000 /tmp/w102-final-work/runs/byte_fixture/queries/oracle_count.jsonl
+rc=0 wall_s=0.001724
+--- stderr ---
+TOKEN_SPACE_GLOBAL_ORACLE mode=direct_scan alphabet=byte256 patterns=38 op=count

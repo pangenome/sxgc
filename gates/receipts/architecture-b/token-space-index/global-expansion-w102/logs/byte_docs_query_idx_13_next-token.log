@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/byte_docs/idx_13 /tmp/w102-final-work/inputs/byte_docs/patterns.ids next-token 4 100000 /tmp/w102-final-work/runs/byte_docs/queries/idx_13_next-token.jsonl
+rc=0 wall_s=0.001889
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=byte256 patterns=13 op=next-token global_search=true range_aggregation=false range_dir_consulted=false

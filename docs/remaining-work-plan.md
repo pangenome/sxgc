@@ -1141,3 +1141,19 @@ format/guard/deprecation) are the active correction lanes.
   XSTK2 + A3 global gate (accepted Tier1 span equality, independent order oracle,
   range invariance, frozen Tier2 read-only oracle, refusals/no-mutation/guard0);
   locate cost risk recorded; no product/A10/100GB/Pile/serving/scale.
+
+- **W102 complete (bounded lab/prototype only; merged main)** — one generic
+  SymbolTape/DocumentTable/uniform boundary policy for both byte and token
+  alphabets; generic PFP parse to m=1 + pfp_lift + owned-offset expansion emits
+  full global order with no direct suffix oracle in builder; exact all-N vs
+  direct oracle on byte fixture/byte docs/token fixture/A3/~100MB; one global
+  BWT/wavelet/FM/C/SA/docs index; range invariance; exact query/SEP/no-TERM;
+  A3 38/38 frozen Tier2 read-only; W100 member-byte parity; expansion 24.88
+  s/354,912 KB RSS at ~100MB vs direct oracle 18.39s/587,412KB; global core
+  index 64,557,030B; PFP metadata 9,758,001B; lab guard forbidden=0; Lean
+  TokenSpaceExpansion; production seam OPT-W102-A/B/C recommended shared
+  generic expansion + remove build_pfp census threshold. Blockers: XSTK2
+  product reader/writer/query and removal/refusal deprecated token direct-SA
+  sharded path not implemented/authorized; expansion exact full-window sort
+  prototype lacks production radix/streaming refinement; product guard baseline
+  still 560; no A10/10GB/100GB/Pile/product edits.

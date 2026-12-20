@@ -1,0 +1,30 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/byte_docs/pfp_q/l3/parse.u64 /tmp/w102-final-work/runs/byte_docs/pfp_q/l4 /tmp/w102-final-work/runs/byte_docs/pfp_q/l3/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.003722
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=16 grant=2147483648 reason=footprint_fits_grant margin=1477808128 sequential_footprint=108 inverse_bytes=66 sink_arrays=42
+PFP_LIFT_LANES wave=1 requested=8 lanes=2 units=1,1 slots=2 ranges=2 wave_units=2 nonempty_lanes=2 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=2 expand_team=2
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.000 sort=0.000 expand=0.000 finish=0.000 total=0.001 waves=1 team_sum=2 expand_team_sum=2 expand_lanes_max=2 ranges=2 slots=2 extent=2 workers=8
+PFP_LIFT lower=2 upper=1 words=1 ranges=2 slots=2 counted=2 routed=2 ordered=2 shared_groups=0 ranks=2 posting_bytes=32 array_bound=332522 lower_resident_bytes=66 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+	Command being timed: "/tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/byte_docs/pfp_q/l3/parse.u64 /tmp/w102-final-work/runs/byte_docs/pfp_q/l4 /tmp/w102-final-work/runs/byte_docs/pfp_q/l3/inverse 8 2147483648 2147483648"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 250%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 229
+	Voluntary context switches: 7
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,9 @@
+'TokenSpaceExpansion.boundary_content_ne_sep' does not depend on any axioms
+'TokenSpaceExpansion.byte_content_excludes_boundaries' does not depend on any axioms
+'TokenSpaceExpansion.token_content_excludes_boundaries' does not depend on any axioms
+'TokenSpaceExpansion.keyLt_irrefl' does not depend on any axioms
+'TokenSpaceExpansion.slice_below_of_leading_lt' does not depend on any axioms
+'TokenSpaceExpansion.expansion_is_suffix_order' depends on axioms: [propext]
+'TokenSpaceExpansion.slice_concat_sorted' depends on axioms: [propext, Quot.sound]
+'TokenSpaceExpansion.slice_rank_base_stitch' depends on axioms: [propext]
+'TokenSpaceExpansion.slice_rank_base_split' depends on axioms: [propext]

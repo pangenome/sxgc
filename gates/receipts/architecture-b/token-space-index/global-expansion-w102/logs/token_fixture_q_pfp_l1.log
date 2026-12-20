@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/pfp_parse ids /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.ids /tmp/w102-final-work/runs/token_fixture/pfp_q/l1 8 1073741824 4294967296
+rc=0 wall_s=0.004640
+--- stderr ---
+PFP_GATHER pages_touched=3 page_faults_maj=0 text_accesses=3 corpus_sweeps=3 tied_keys=2 tied_occurrences=17 tail_bytes=2032 tail_budget=535932512 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=17 gathered_bytes=5640 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=14168 amplification=0.000
+PFP_ID_PARSE symbols=1771 count_passes=1 trigger_scans=1 occurrences=70 words=57 owned_offsets=1667 naming=msd_radix record_bytes=2800 target_records=24 max_residual=15 external_merge_passes=0 scan_s=0.000149 root_s=0.000400 radix_s=0.000036 gather_s=0.000058 name_s=0.000438 scratch_peak=4024 scratch_final=899 scratch_over=0 workers=8 root_workers=8
+	Command being timed: "/tmp/w102-final-work/bin/pfp_parse ids /tmp/w102-final-work/inputs/token_fixture_root/fixture/Q.ids /tmp/w102-final-work/runs/token_fixture/pfp_q/l1 8 1073741824 4294967296"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 266%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 258
+	Voluntary context switches: 20
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

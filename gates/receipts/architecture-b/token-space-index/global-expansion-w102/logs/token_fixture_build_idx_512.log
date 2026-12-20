@@ -1,0 +1,28 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/token_space_expand_lab build-index /tmp/w102-final-work/inputs/token_fixture_root/fixture/S.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/alphabet.json /tmp/w102-final-work/runs/token_fixture/expand_0.sa /tmp/w102-final-work/runs/token_fixture/idx_512 512 /tmp/w102-final-work/inputs/token_fixture_root/fixture/doc_counts.u32
+rc=0 wall_s=0.005691
+--- stdout ---
+BUILD_GLOBAL_INDEX alphabet=token100280 N=1771 docs=13 symbols=1757 seps=13 terms=1 range_ranks=512 ranges=4 wavelet_chunks=68 carry_checksum=4305803095254281707
+--- stderr ---
+	Command being timed: "/tmp/w102-final-work/bin/token_space_expand_lab build-index /tmp/w102-final-work/inputs/token_fixture_root/fixture/S.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/alphabet.json /tmp/w102-final-work/runs/token_fixture/expand_0.sa /tmp/w102-final-work/runs/token_fixture/idx_512 512 /tmp/w102-final-work/inputs/token_fixture_root/fixture/doc_counts.u32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 939
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1640
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

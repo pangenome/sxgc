@@ -1,0 +1,32 @@
+$ /usr/bin/time -v /tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/token_a3/pfp_q/l2/parse.u64 /tmp/w102-final-work/runs/token_a3/pfp_q/l3 /tmp/w102-final-work/runs/token_a3/pfp_q/l2/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.004119
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=6680 grant=2147483648 reason=footprint_fits_grant margin=1488277504 sequential_footprint=8150 inverse_bytes=1734 sink_arrays=6416
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=52,52,52,52,52,52,52,52 slots=835 ranges=8 wave_units=416 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=52,52,52,52,52,52,52,52 slots=835 ranges=8 wave_units=416 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=3 requested=8 lanes=3 units=1,1,1 slots=835 ranges=1 wave_units=3 nonempty_lanes=3 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=1 expand_team=1
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.001 sort=0.000 expand=0.000 finish=0.000 total=0.001 waves=3 team_sum=19 expand_team_sum=17 expand_lanes_max=8 ranges=17 slots=835 extent=835 workers=8
+PFP_LIFT lower=835 upper=34 words=34 ranges=17 slots=835 counted=835 routed=835 ordered=835 shared_groups=0 ranks=835 posting_bytes=13360 array_bound=33925766 lower_resident_bytes=1734 slab_pages=2 slab_pages_needed=2 slab_complete=1 slab_evictions=0 slab_reloads=0
+	Command being timed: "/tmp/w102-final-work/bin/pfp_lift /tmp/w102-final-work/runs/token_a3/pfp_q/l2/parse.u64 /tmp/w102-final-work/runs/token_a3/pfp_q/l3 /tmp/w102-final-work/runs/token_a3/pfp_q/l2/inverse 8 2147483648 2147483648"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 450%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 485
+	Voluntary context switches: 4
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

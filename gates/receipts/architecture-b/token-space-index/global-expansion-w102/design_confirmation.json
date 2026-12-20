@@ -1,0 +1,356 @@
+{
+ "authorization_boundary": {
+  "a10_10gb_100gb_pile_run_or_claim": false,
+  "emender_tier1_tier2_container_mutation": false,
+  "lab_prototype_only": true,
+  "new_product_flags_or_alternate_builder": false,
+  "one_writer_isolated_worktree": true,
+  "product_gate_run": false,
+  "product_source_edit": false,
+  "push_or_merge": false,
+  "runtime_gate": false,
+  "xsa_build": false
+ },
+ "baseline": {
+  "note": "Lab/prototype only; no product source/default/flag edit, no XSTK2 product implementation, no Tier-1/Tier-2/container/Emender mutation, no A10/10GB/100GB/Pile run.",
+  "sxgc_main_commit": "3d4284297f4bb61ebfdb772c11756521d7d5f3a8",
+  "sxgc_main_commit_subject": "receipt: bind Emender W100 bounded acceptance and W101 XSTK2 global contract confirmation"
+ },
+ "confirmation_sha256": "8cbc79560b9e3d43b6f6ee99f17e23a1677280bf5556fe9bb2c7a7edd629c55d",
+ "created_unix": 1797795607,
+ "deprecation": {
+  "accepted_receipt_hash_edits": [],
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "docs_banners": [
+   "docs/architecture-b-token-index-design.md",
+   "docs/unified-build-architecture.md",
+   "docs/symbol-tape-path-unification.md",
+   "docs/architecture-b-token-index-design-w77c-addendum.md"
+  ],
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token_index",
+ "design_status": "lab_prototype_evidence_w102",
+ "expansion_builder": {
+  "algorithm": "sort all owned offsets by finite PFP representative window then successor phrase rank, in declared lexical symbol slices with global rank bases/carry; emit full global suffix permutation; no direct suffix oracle called by builder",
+  "input": "generic SymbolTape integer vector + DocumentTable + uniform boundary policy (content range, SEP, TERM, one global TERM); generic PFP parse.u64 + typemeta + inverse (phrase-boundary suffix ranks from parse recursion to m=1 + generic pfp_lift)",
+  "no_direct_suffix_oracle_in_builder": true,
+  "static_guard": {
+   "builder_expand_calls_direct_suffix_oracle": false,
+   "builder_expand_mentions_byte_or_token_branch": false,
+   "comment_mentions_are_negative_requirement_statements": 53,
+   "execution_range_metadata_allowed_only_in_build": true,
+   "forbidden_code_hits": [],
+   "forbidden_code_hits_count": 0,
+   "query_function_mentions_semantic_shard": false,
+   "query_function_reads_range_directory": false,
+   "single_codec_no_alphabet_or_byte_vs_token_branch_hits": 0
+  }
+ },
+ "global_order_oracle": {
+  "evidence": {
+   "byte_docs": {
+    "N": 91938,
+    "alphabet": "byte256",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "229a30d86a58bd962eaa6fe7dc960ebe206d3122983ba788c5eadc28a7e17f9a",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "byte_fixture": {
+    "N": 1628,
+    "alphabet": "byte256",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "3422e07f683a7ee928868ba801afeac94f5a7055eb362341f5ead3a790d58809",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_a3": {
+    "N": 835804,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_fixture": {
+    "N": 1771,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "b20f63e9b7274ccedb48ff49b7d2444920576676145cc127db1adade785571fa",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_slice": {
+    "N": 25018352,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "407768e8c570b2ae5b9a8c75b9177a0e4865f9c816f79160a5bd40f9bcf2f193",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   }
+  },
+  "exact_equality_required": true,
+  "independent_oracle": "independent direct suffix-array oracle (W100 committed gates/token_space_global_lab.cpp direct-sa, prefix-doubling radix) compared on all N positions; independent direct-scan query oracle; frozen Tier-2 A3 38-pattern read-only positive control",
+  "status": "verified_in_W102_lab_for_byte_and_token_alphabets",
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> content_start, content_end, sep_pos, token_first, token_count, empty",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global rank/run bases and exact carry/stitch only; global C table, wavelet stable partitions and 512-bit rank blocks, global SA samples with global row bases; no per-shard bases",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "logical_index_sha256": "canonical logical members only (docs, C, wavelet, SA samples, shared alphabet/boundary policy); excludes range metadata; invariant to execution range size",
+  "schema": "sxgc-token-space-index-object-model-w102-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id",
+   "codecs": [
+    "1=global_bwt_wavelet_fm_v1 (built in W102 prototype from generic owned-offset expansion order)"
+   ],
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "global virtual starts tile [0,N); virtual_start = token_first + doc_id; one SEP after every document including empty",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = symbols(doc_0) SEP symbols(doc_1) SEP ... symbols(doc_{D-1}) SEP TERM; N = symbol_count + doc_count + 1; byte and token alphabets are the same integer SymbolTape, differing only in word width/range and boundary symbol values"
+ },
+ "open_questions": [
+  {
+   "blocks": [
+    "product implementation",
+    "A3 global gate"
+   ],
+   "id": "OQ-W102-1",
+   "question": "authorize OPT-W102-B+C production seam (shared generic expansion module + remove build_pfp census threshold) and XSTK2 writer/reader/global query implementation"
+  },
+  {
+   "blocks": [
+    "cost acceptance"
+   ],
+   "id": "OQ-W102-2",
+   "question": "confirm W102 expansion prototype cost (simple full-window sort; 34.0s/353MB at ~100MB vs W100 direct suffix oracle 20.1s/587MB) is acceptable as the lab baseline before production optimization (rows.cpp-style prefix/radix range refinement)"
+  },
+  {
+   "blocks": [
+    "XSTK2 range metadata contract"
+   ],
+   "id": "OQ-W102-3",
+   "question": "confirm W102 lab lexical symbol-slice grouping and rank-range credit are execution-only (no persisted format field required; W101 optional global-only exec_range_dir governs)"
+  }
+ ],
+ "packet": "SXGC-TOKEN-SPACE-INDEX-GLOBAL-EXPANSION-W102-V1",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 253; token 100277",
+   "digit_bits": "byte 8; token 17 (declared word width parameter)",
+   "end_code": "byte TERM=255; token TERM=100279 (one global TERM at corpus end)",
+   "orientation": "global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte 254; token 100278",
+   "sep_term_policy": "shared: SEP after every document including empty; ONE global TERM at complete-corpus end; uniform for both alphabets",
+   "sigma": "byte 256; token 100280 (word width/range parameter)",
+   "term_id": "byte 255; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container + qlite query",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "A3 253a4e9f...; 10GB 5f133df3...; 100GB 312958d1...",
+    "role": "byte artifact/query adapter unchanged; canonical byte pins untouched",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container + global token_view query",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W101-TOKEN-XSTK2",
+    "pin": "W101 format contract; W102 lab prototype evidence only (no product artifact)",
+    "role": "thin token artifact/query adapter for one global order; XSTK1 sharded refused by name; exact v1 schema; no mandatory Tier-1 sidecar",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape{Alphabet(word width/range,boundary symbols),DocumentTable,SepTermPolicy} -> generic symbol-PFP parse recursion + generic lift -> generic owned-offset expansion -> one global BWT/wavelet/FM/C/SA/docs index -> thin artifact/query adapters (SXI2 v10 byte | XSTK2 global token). No second ordering kernel; no alphabet/scale threshold; execution slices/ranges carry global bases/carry only.",
+  "guard": {
+   "extra_register": "gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+   "forbidden": 0,
+   "lab_source_guard": {
+    "builder_expand_calls_direct_suffix_oracle": false,
+    "builder_expand_mentions_byte_or_token_branch": false,
+    "comment_mentions_are_negative_requirement_statements": 53,
+    "execution_range_metadata_allowed_only_in_build": true,
+    "forbidden_code_hits": [],
+    "forbidden_code_hits_count": 0,
+    "query_function_mentions_semantic_shard": false,
+    "query_function_reads_range_directory": false,
+    "single_codec_no_alphabet_or_byte_vs_token_branch_hits": 0
+   },
+   "note": "W102 lab source static guard forbidden=0 (expansion builder never calls the direct suffix oracle; query never reads range metadata; no alphabet/codec branch). Read-only product baseline scan remains at the unchanged W101 baseline because W102 made no product source edit.",
+   "registered": 837,
+   "report": "gates/receipts/architecture-b/token-space-index/global-expansion-w102/guard_baseline.json",
+   "status": "w102_lab_source_clean; product_baseline_unchanged_pending_product_integration",
+   "unregistered": 0
+  },
+  "proof_output_invariance": [
+   "expansion permutation byte-identical across declared lexical slice widths for every dataset and both alphabets",
+   "logical index members and debug BWT byte-identical across >=2 execution rank sizes on every dataset; query JSONL identical across range sizes and when range directory is absent",
+   "expansion permutation equals independent direct suffix oracle on all N positions for both alphabets (byte_fixture, byte_docs, token_fixture, token_a3, token_100MB)",
+   "for token datasets, W102 expansion-derived global index member bytes equal W100 direct-oracle-order index member bytes",
+   "no semantic shards / no per-shard TERM / no shard_dir / no virtual_base / no shard aggregation / no alphabet-order branch in lab index/query/expansion code"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "execution-only grouping of contiguous lexical symbol slices or contiguous global rank intervals; output-invariant",
+    "id": "EX-W102-EXECUTION-LEXICAL-SLICE-OR-RANK-RANGE",
+    "output_invariant": true,
+    "parity_test": "W102 lab: byte_fixture/byte_docs/token_fixture/token_a3/token_100MB",
+    "proof": "identical expansion permutation across multiple lexical slice widths; identical logical index members/debug BWT/query JSONL across multiple rank-range sizes",
+    "where": "W102 lab expansion lexical symbol-slice grouping and global index rank-range credit; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "range_invariance": {
+  "allowed_differences": [
+   "optional execution range/slice directory provenance",
+   "build/cost/timing metadata"
+  ],
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "whole_corpus (range_ranks=0)",
+   "declared multiple non-trivial rank-credit sizes including odd/non-divisible",
+   "declared lexical symbol slice widths (multiple groupings)"
+  ],
+  "evidence": {
+   "byte_docs": {
+    "N": 91938,
+    "alphabet": "byte256",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "229a30d86a58bd962eaa6fe7dc960ebe206d3122983ba788c5eadc28a7e17f9a",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "byte_fixture": {
+    "N": 1628,
+    "alphabet": "byte256",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "3422e07f683a7ee928868ba801afeac94f5a7055eb362341f5ead3a790d58809",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_a3": {
+    "N": 835804,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_fixture": {
+    "N": 1771,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "b20f63e9b7274ccedb48ff49b7d2444920576676145cc127db1adade785571fa",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   },
+   "token_slice": {
+    "N": 25018352,
+    "alphabet": "token100280",
+    "mismatches": 0,
+    "oracle_exact_all_positions": true,
+    "order_sha256": "407768e8c570b2ae5b9a8c75b9177a0e4865f9c816f79160a5bd40f9bcf2f193",
+    "query_range_invariance": true,
+    "range_size_invariance_bwt": true,
+    "range_size_invariance_logical": true,
+    "slice_widths_same_order": true
+   }
+  },
+  "logical_index_equality": "required_exact",
+  "query_jsonl_equality": "required_exact",
+  "required": true,
+  "status": "verified_in_W102_lab_on_byte_fixture_byte_docs_token_fixture_token_A3_token_100MB",
+  "status_histogram_support_sep_equality": "required_exact"
+ },
+ "schema": "sxgc-token-space-index-global-expansion-design-confirmation-w102-v1",
+ "tier2_role": "oracle_only",
+ "validation": {},
+ "workstream": "Lane W102 (lab/prototype): generic symbol-PFP -> full global owned-offset suffix-order / global BWT-w8/wavelet-FM expansion for byte and token alphabets, closing the W100 production PFP-to-BWT expansion blocker"
+}

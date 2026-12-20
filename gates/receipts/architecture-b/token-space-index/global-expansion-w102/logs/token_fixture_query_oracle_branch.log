@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-oracle /tmp/w102-final-work/inputs/token_fixture_root/fixture/S.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/alphabet.json /tmp/w102-final-work/inputs/token_fixture_root/fixture/doc_counts.u32 /tmp/w102-final-work/inputs/token_fixture_root/fixture/patterns.ids branch 4 100000 /tmp/w102-final-work/runs/token_fixture/queries/oracle_branch.jsonl
+rc=0 wall_s=0.001745
+--- stderr ---
+TOKEN_SPACE_GLOBAL_ORACLE mode=direct_scan alphabet=token100280 patterns=33 op=branch

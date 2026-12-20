@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-oracle /tmp/w102-final-work/inputs/token_slice_root/slice/S.u32 /tmp/w102-final-work/inputs/token_slice_root/slice/alphabet.json /tmp/w102-final-work/inputs/token_slice_root/slice/doc_counts.u32 /tmp/w102-final-work/inputs/token_slice_root/slice/patterns.ids count 4 100000 /tmp/w102-final-work/runs/token_slice/queries/oracle_count.jsonl
+rc=0 wall_s=2.308731
+--- stderr ---
+TOKEN_SPACE_GLOBAL_ORACLE mode=direct_scan alphabet=token100280 patterns=19 op=count

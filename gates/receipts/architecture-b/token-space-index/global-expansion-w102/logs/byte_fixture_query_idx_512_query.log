@@ -1,0 +1,4 @@
+$ /tmp/w102-final-work/bin/token_space_expand_lab query-index /tmp/w102-final-work/runs/byte_fixture/idx_512 /tmp/w102-final-work/inputs/byte_fixture/patterns.ids query 4 100000 /tmp/w102-final-work/runs/byte_fixture/queries/idx_512_query.jsonl
+rc=0 wall_s=0.010365
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY alphabet=byte256 patterns=38 op=query global_search=true range_aggregation=false range_dir_consulted=false

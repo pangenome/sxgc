@@ -259,3 +259,24 @@ Every token-index design receipt/confirmation must include:
   refusal/no-mutation/guard0. No product/A10/100 GB/Pile/serving/scale
   authorization. Prototype locate cost slower than direct scan is recorded as a
   risk/no serving claim.
+
+## 9. W102 lab expansion (bounded evidence only)
+
+W102 (`27a3f705`, receipt `gates/receipts/architecture-b/token-space-index/global-expansion-w102/`)
+closes the W100 generic PFP-to-BWT full owned-offset expansion blocker in bounded
+lab form for BOTH byte and token integer alphabets through one SymbolTape +
+DocumentTable + uniform boundary policy code parameterized only by word
+width/range. Generic PFP parse recursion to `m=1` (no leaf suffix sort) +
+generic `pfp_lift` + owned-offset expansion (window then successor phrase rank
+in declared lexical symbol slices with global rank bases/carry; no direct suffix
+oracle in builder) equals the independent direct suffix oracle on all N
+positions for byte fixture/byte docs/token fixture/A3/~100 MB A10 prefix. One
+global BWT/wavelet/FM/C/SA/docs index has range-size invariance, exact
+next-token/count/branch/query/SEP/no-TERM/accounting vs direct scan, A3 38/38
+vs frozen Tier-2 read-only positive control, and W100 member-byte parity for
+tokens. Lab guard forbidden=0; Lean `TokenSpaceExpansion` compiles no-sorry.
+Production seam options OPT-W102-A/B/C in `production_seam.json` (recommended
+shared generic expansion module + remove `build_pfp` census threshold). W102
+is lab evidence only; XSTK2 product reader/writer/query, removal/refusal of the
+deprecated token direct-SA sharded path, and A3 global gate remain pending
+separate authorization. No product/A10/10 GB/100 GB/Pile/serving/scale claim.
