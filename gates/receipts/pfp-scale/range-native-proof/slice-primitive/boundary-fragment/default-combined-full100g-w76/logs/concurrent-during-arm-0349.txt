@@ -1,0 +1,25 @@
+    PID    PPID COMMAND             ELAPSED %CPU   RSS COMMAND
+2158511 2118495 range_fragment        03:45 8666 219501420 /home/erikg/.cache/xsa/e83dcd1978237676cb7f7ef9646ea1e1e6222d6bd6de23febf016f5c51e8c04a/range_fragment run-native /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns /mnt/nvme2n1/erikg/pilemap100 256 1073741824 1073741824 256 /mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/range-fragment-work/range-fragment/range-plan.txt /mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/range-fragment-work/range-fragment/ranges.txt /mnt/nvme1n1/erikg/w76/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/range-fragment-work/range-fragment /home/erikg/.cache/xsa/e83dcd1978237676cb7f7ef9646ea1e1e6222d6bd6de23febf016f5c51e8c04a/xsa_finish /tmp/w76-target-default/release/xsa
+2162737 2109022 bash                  00:00 33.3  3784 /bin/bash -c W=/mnt/nvme1n1/erikg/w76/100g-default; D=$W/scratch/.xsa-pfp-9664dd677c7f5b31; date -u; ps -eo pid,ppid,comm,etime,%cpu,rss,args --sort=-%cpu | head -25 > $W/logs/concurrent-during-arm-0349.txt; head -20 $W/logs/concurrent-during-arm-0349.txt; echo ---; ls -la $D/range-fragment-work/range-fragment/logs 2>/dev/null; tail -5 $D/errors.log; cat $D/checkpoint.journal | tail -6
+2118495 2118494 xsa                   38:15 19.3 66144 /tmp/w76-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w76/100g-default/scratch -o /mnt/nvme1n1/erikg/w76/100g-default/out/index
+ 437443       1 mfsmount        59-08:07:19  9.9 6892432 mfsmount (mounted on: /moosefs)
+1085614 1084907 pi               8-23:17:34  8.5 2138532 pi
+2279804 1989708 pi               5-01:06:49  7.6 2020920 pi
+   1581       2 kcompactd1      90-07:56:34  6.2     0 [kcompactd1]
+   1580       2 kcompactd0      90-07:56:34  5.4     0 [kcompactd0]
+3858371 3857838 pi               3-06:07:12  4.9 1827128 pi
+2887450 2484520 pi               5-03:42:44  4.9 1724160 pi
+3681639       1 python           6-21:29:48  4.9 586120 /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3160772 3158939 pi               4-08:36:28  4.0 859092 pi
+1831028       2 kworker/u519:1-    04:11:46  3.4     0 [kworker/u519:1-flush-259:0]
+3048668 3048066 pi              10-08:21:44  3.3 786428 pi
+3438789 3891681 pi               1-11:42:29  3.2 762128 pi
+2109022 2279804 node-MainThread       43:49  3.0 682696 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-41da22df-2e9b-43de-89fb-97eef05ac7c3.json
+2031486       2 kworker/u525:0+    01:30:57  3.0     0 [kworker/u525:0+flush-259:5]
+3274660 3992440 pi               1-23:16:00  2.8 788440 pi
+3788705 3777582 pi               1-06:24:43  2.8 685252 pi
+3800854 3800018 pi               1-06:09:36  2.7 547632 pi
+3279571  884358 pi               1-23:14:01  2.5 492976 pi
+2844983       1 tailscaled       5-05:06:23  1.4 84304 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+2087999       2 kworker/u527:3-       56:21  1.3     0 [kworker/u527:3-events_unbound]
+2031866       2 kworker/u527:1-    01:30:33  1.2     0 [kworker/u527:1-events_unbound]

@@ -1,0 +1,25 @@
+    PID    PPID COMMAND             ELAPSED %CPU   RSS COMMAND
+2118461 2118452 ps                    00:00  900  5724 ps -eo pid,ppid,comm,etime,%cpu,rss,args --sort=-%cpu
+2118452 2109022 bash                  00:00 50.0  3668 /bin/bash -c W=/mnt/nvme1n1/erikg/w76/100g-default date -u +%Y-%m-%dT%H:%M:%SZ | tee $W/logs/host-before-utc.txt cat /proc/loadavg | tee $W/logs/loadavg-before.txt free -m | tee $W/logs/mem-before-arm.txt df -B1 /mnt/nvme1n1 /mnt/nvme2n1 | tee $W/logs/free-before-arm.txt ps -eo pid,ppid,comm,etime,%cpu,rss,args --sort=-%cpu | head -25 > $W/logs/concurrent-before-arm.txt cd /home/erikg/worktrees/sxgc/pi-worktree-41da22df-2e9b-43de-89fb-97eef05ac7c3-s0-0 && git rev-parse HEAD > /tmp/w76-staging/identity/git-head.txt && git status --porcelain > /tmp/w76-staging/identity/git-status-before.txt ls -la $W/scratch $W/out setsid nohup $W/logs/command.sh > $W/logs/wrapper.out 2> $W/logs/wrapper.err < /dev/null & echo $! > $W/logs/setsid.pid sleep 2 setsid nohup $W/logs/sampler.sh > $W/logs/sampler.out 2> $W/logs/sampler.err < /dev/null & echo $! > $W/logs/sampler.pid setsid nohup $W/logs/pss_sampler.sh > $W/logs/pss_sampler.out 2> $W/logs/pss_sampler.err < /dev/null & echo $! > $W/logs/pss-sampler.pid setsid nohup $W/logs/waiter.sh > $W/logs/waiter.out 2> $W/logs/waiter.err < /dev/null & echo $! > $W/logs/waiter.pid sleep 3 cat $W/logs/wrapper.pid $W/logs/time-taskset.pid $W/logs/sampler.pid $W/logs/pss-sampler.pid $W/logs/waiter.pid > $W/logs/pids-captured.txt 2>/dev/null echo "pids:"; cat $W/logs/pids-captured.txt ps -eo pid,ppid,comm,etime,rss,args | grep -E 'w76/100g-default|w76-target-default' | grep -v grep echo start: $(cat $W/logs/start-utc-arm.txt) epoch $(cat $W/logs/start-epoch.txt) head -3 $W/logs/arm-stderr.log 2>/dev/null; cat $W/logs/wrapper.err 2>/dev/null
+2109022 2279804 node-MainThread       05:34 10.8 691364 /home/erikg/.nvm/versions/node/v26.13.1/bin/node --import file:///home/erikg/.pi/agent/npm/node_modules/pi-subagents/runner-peer-preload.mjs /home/erikg/.pi/agent/npm/node_modules/pi-subagents/src/runs/background/subagent-runner-bootstrap.js /tmp/pi-subagents-uid-1001/async-cfg-41da22df-2e9b-43de-89fb-97eef05ac7c3.json
+ 437443       1 mfsmount        59-07:29:03  9.9 6892432 mfsmount (mounted on: /moosefs)
+1085614 1084907 pi               8-22:39:18  8.5 2077424 pi
+2279804 1989708 pi               5-00:28:33  7.6 2051372 pi
+   1581       2 kcompactd1      90-07:18:18  6.2     0 [kcompactd1]
+   1580       2 kcompactd0      90-07:18:18  5.4     0 [kcompactd0]
+3681639       1 python           6-20:51:32  4.9 586136 /home/erikg/emender/.venv/bin/python /mnt/nvme2n1/erikg/e97_systematic_posttraining/e97-lake-expansion-v1/scripts/standing_supply.py daemon
+3858371 3857838 pi               3-05:28:56  4.9 1784200 pi
+2887450 2484520 pi               5-03:04:28  4.9 1681836 pi
+2087999       2 kworker/u527:3-       18:05  4.2     0 [kworker/u527:3-events_unbound]
+3160772 3158939 pi               4-07:58:13  4.0 799496 pi
+3048668 3048066 pi              10-07:43:28  3.3 724316 pi
+3438789 3891681 pi               1-11:04:13  3.2 788352 pi
+3274660 3992440 pi               1-22:37:45  2.8 725164 pi
+3788705 3777582 pi               1-05:46:28  2.8 680468 pi
+3800854 3800018 pi               1-05:31:20  2.7 568912 pi
+3279571  884358 pi               1-22:35:46  2.5 495920 pi
+2844983       1 tailscaled       5-04:28:07  1.4 85516 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+2042796       2 kworker/u527:0-       43:52  1.2     0 [kworker/u527:0-events_unbound]
+   1638       2 kswapd0         90-07:18:09  1.1     0 [kswapd0]
+ 502577  501515 claude          19-11:33:28  0.9 473328 claude
+   1639       2 kswapd1         90-07:18:09  0.9     0 [kswapd1]
