@@ -1012,3 +1012,15 @@ Every exception must be named and approved in review/acceptance.
   revisit triggers) + approved threshold/adapter exceptions; law-strict
   generic token-PFP would need end-to-end parity/cost proof. OQ1-OQ7 open for
   operator; no production edits.
+
+- **W98 complete (`a58207ed`, merged HEAD)** — direct built-in tokenizer
+  sidecar-free streaming mode(a): DirectShardStreamer one 2^30 shard at a time,
+  no mode_a_sequences all-shard buffer; binds raw/tokenizer/config/vocab/docs
+  map/optional container; query hist sidecar-free, ~op query direct spans via
+  tokenizer or optional sidecar; exact A3 38/38/33 refusals/core member
+  identity/spans, 100MB/1GB slices exact per-doc counts/docs/stream/counts vs
+  accepted A10 prefix + independent query oracle. 1GB:244M symbols, XSTK1
+  584.9MB, wall465s, RSS10.46GiB; 100MB XSTK1 58.9MB wall44.7s RSS1.13GB;
+  A3 direct build1.70s/RSS133MB/query0.036ms. Path-unification register records
+  UNIFIED-PATH-EXC-TOKEN-ORDER-KERNEL as unapproved exception; no acceptance
+  claim; W99 path law pending; no10GB/100GB run.
