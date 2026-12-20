@@ -916,3 +916,17 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   retains rank-indexed columns projected41.36GB/57.66GB peak100GB; production
   lift must emit event fields+pred_rank inline into band ring; Marks O(m) ties;
   no100GB.
+
+- **W92 complete (`8696df78`, merged HEAD)** — fresh ordinary-default full100GB
+  exact gate final stack: rc0 pin312958d1/69,146,841,904B cmp0; plan/ranges/
+  trailer/all512 chi/columns identical W82/W57; contexts512 zero/journal v4/
+  chi-only/tail-v2/no spool; direct m1 mode=direct 512/512 block_count0,
+  30,646,092 blocks(30,645,581 direct+511 seam), directory490.34MB, peak reorder
+  1.83GB<=4GiB. Wall2:22:29(8,549s)=0.770xW82(-2,553s)/0.671xW76/0.633xW69=
+  1.2941x one-day (gap1,943s); CPU854,093s/99.91avgcores,RSS470GB,PSS470GB.
+  Prep1,633s(0.836xW82): parse400,lift385,vocab662,finalize93; range6,916s:
+  View193,Route1,730(0.857x;RSS228GB=0.679xW82),Wires+Run4,272(0.734x;stream
+  4,122,lane_occ0.984),fold286,assembly361(0.500x),post-tail815. Work disk70.64GB
+  (-30.37GB); output+work139.8GB. Remaining one-day gap~1,943s (Route/Wires+Run).
+  W85 CPU+18%; vocab+5.1%/groups7->6 due box grant, bytes exact; W91 mixed path
+  not triggered at100GB all-oversize; no100GB further scope.
