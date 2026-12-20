@@ -1,0 +1,5 @@
+2026-12-20T02:56:05+00:00 load=18.87 tag=old threads=64 passes=2 cpus=96-159
+old rc=0 SYNTH512_RUN fragments=512 windows=64 threads=64 passes=2 distinct=94502912 block_bytes=31 wall=173.236852 	User time (seconds): 98.49 	System time (seconds): 217.95 	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:53.24 	Maximum resident set size (kbytes): 24576 
+2026-12-20T02:58:58+00:00 load=35.41 tag=new threads=64 passes=2 cpus=96-159
+new rc=0 SYNTH512_RUN fragments=512 windows=64 threads=64 passes=2 distinct=94502912 block_bytes=31 wall=44.656322 fd_open_peak=64 fd_opens=8448999 fd_evictions=8448935 fd_hits=3503385 fd_misses=8448999 	User time (seconds): 62.86 	System time (seconds): 2457.88 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:44.66 	Maximum resident set size (kbytes): 34816 
+load_after=59.85

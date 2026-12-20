@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w74-rf-base assemble-native /tmp/w70-cols100 1073741824 64 /mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/range-plan.txt /mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment /tmp/w74-prof/asm/100m128-l64-base.sxi /mnt/nvme1n1/erikg/w74-test/100m-g128-final/range-fragment/trailer"
+	User time (seconds): 17.90
+	System time (seconds): 11.43
+	Percent of CPU this job got: 1783%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.64
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 150376
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 66285
+	Voluntary context switches: 177700
+	Involuntary context switches: 487
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 180104
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
