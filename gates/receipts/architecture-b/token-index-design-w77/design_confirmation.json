@@ -1,0 +1,754 @@
+{
+ "schema": "sxgc-arch-b-token-index-design-confirmation-w77-v1",
+ "packet": "SXGC-ARCH-B-TOKEN-INDEX-DESIGN-W77-V1",
+ "created_unix": 1797739664,
+ "created_utc": "2026-12-20T04:07:44Z",
+ "workstream": "Lane W77 (DESIGN-ONLY): Architecture B token-order index design driver from an accepted Tier-1 tokenizer sidecar",
+ "design_status": "design_only_pending_operator_emender_confirmation",
+ "baseline": {
+  "sxgc_main_commit": "c2a60a2da88d14d8971053b43a6665c599c375bb",
+  "sxgc_main_commit_subject": "docs: open W77 token-space index design lane",
+  "tested_code": null,
+  "note": "Design-only lane; no build, binary, or runtime gate was run or is claimed."
+ },
+ "authorization_boundary": {
+  "design_only": true,
+  "prototype": false,
+  "xsa_source_edit": false,
+  "xsa_build": false,
+  "runtime_gate": false,
+  "emender_tree_edits": false,
+  "tier1_tier2_container_manifest_shard_mutation": false,
+  "container_rebuild": false,
+  "push_or_merge": false,
+  "g4_100gb_pile_serving_scale_generation_task_claim": false,
+  "new_tokenizer_sidecar_v2_claim": false,
+  "host_model_or_adapter_experiment": false,
+  "s3_pd_evaluation_reuse": false,
+  "comment": "W77 writes only docs/architecture-b-token-index-design.md and gates/receipts/architecture-b/token-index-design-w77/{README.md,design_confirmation.json}. No code, build, or run gate."
+ },
+ "deliverables": [
+  {
+   "path": "docs/architecture-b-token-index-design.md",
+   "sha256": "1a99bb0514c1392e6ff68952a1f52a72fbdcc6de790fcef7f89eefe1bac53444",
+   "role": "design document"
+  },
+  {
+   "path": "gates/receipts/architecture-b/token-index-design-w77/README.md",
+   "role": "receipt and review ledger (hash recorded below after write)"
+  },
+  {
+   "path": "gates/receipts/architecture-b/token-index-design-w77/design_confirmation.json",
+   "role": "machine-readable design confirmation (this file; file sha256 recorded in README)"
+  }
+ ],
+ "inputs_read": {
+  "sxgc": [
+   "docs/remaining-work-plan.md (W77 section and W58/W59/W61/W68/W70-75 findings)",
+   "docs/architecture-b-token-view-design.md",
+   "gates/receipts/architecture-b/design_confirmation_w67.md",
+   "gates/receipts/architecture-b/design_confirmation_w67.json",
+   "gates/receipts/architecture-b/README.md",
+   "gates/token_view_parity.py",
+   "xsa/src/tier1.rs",
+   "xsa/src/token_view.rs",
+   "xsa/src/qlite.rs",
+   "xsa/src/main.rs",
+   "ARCHITECTURE.md",
+   "TAPE_VISION.md",
+   "docs/range-fragment.md",
+   "docs/pfp-component-inventory.md",
+   "lean/Sxgc.lean (chi/suffixient definitions)"
+  ],
+  "emender_read_only": [
+   "/home/erikg/emender/docs/paper/architecture_b/*",
+   "/home/erikg/emender/docs/paper/PREREG_TIER2_TOKEN_BWT_CHI_GATE.{md,json}",
+   "/home/erikg/emender/docs/paper/RESULT_TIER2_TOKEN_BWT_CHI_G1.md",
+   "/home/erikg/emender/docs/paper/RESULT_TIER2_QUERY_EVAL.md",
+   "/home/erikg/emender/docs/paper/G2_SCALE_PRICING_SHARDING_A10.md",
+   "/home/erikg/emender/docs/paper/G3_BOUNDED_BUILDER_DESIGN.md",
+   "/home/erikg/emender/docs/paper/G3_STORAGE_AMENDMENT.md",
+   "/home/erikg/emender/docs/paper/G3_CHI_OPTIMIZATION.md",
+   "/home/erikg/emender/docs/paper/SPEC_TOKENIZER_SIDECAR_TIER1.md",
+   "frozen A3/A10 Tier-1 and Tier-2 manifests, canonical oracle vectors, query eval report, A10 oracle JSONL (read-only)"
+  ]
+ },
+ "frozen_inputs_bound": {
+  "sxgc_architecture_b": {
+   "docs/architecture-b-token-view-design.md": "8f3e585f56cb7995236437f57585b67f472acdcc6d7f4cb7288f214eabb99eb6",
+   "gates/receipts/architecture-b/design_confirmation_w67.json": "0528ce593beef1b751f54f50cc200845611afe7aea41f35345f77ed78afeb96f",
+   "gates/receipts/architecture-b/design_confirmation_w67.md": "1e7d2019e0dc9607b37d6113e646b74b6ad98120103ac605396d525420d85659",
+   "gates/receipts/architecture-b/emender_acceptance_v2.json": "f60622b89366de64f2464d3a248ea86356ddfd2ff7ed8d495f9ac560ab33a9e5",
+   "w67_confirmation_canonical_sha256": "5309dfd207a3303ecdb701f5a94bf50e4256d3c913c6472ef6bdfc50ddddc7fd"
+  },
+  "emender_architecture_b_packet": {
+   "README.md": "95c6e73d9425392bcc4d3869bde703f93685321b940ade0a1eddf3ea7c2b4dbe",
+   "Tier1_sidecar_contract_v1.md": "6f44f6948683af86b7a35629147e3c2cb28439c1fd14114318fca247dba5b9b4",
+   "Token_space_adapter_features_v1.md": "d9add8965897690a61103d967de313f68dcf6a5db8245624956e7ba34a24549d",
+   "A3_A10_sidecar_shape_boundary_policy_v1.md": "50810ea1988d6869cc17869a297b4a17be6cac93b6af75f97287d4f1d6a80e30",
+   "Parity_eval_design_v1.md": "987254116564ad53a93675e6f9e071437f049a32cbae6879d15b195399052d1e",
+   "canonical_oracle_vectors_v1.json": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460",
+   "EMENDER_DELIVERABLES_RECEIPT.json": "e20aded38892eedfb634cf063306f67196cbe9e8c1c7cfe8d7ed4e4140d7dcec",
+   "STATUS_ACCEPTANCE_V1.md": "e18781a048294aa2efd7284afd028c9ce1be8b2b10950df00cd98fde8fcdd988",
+   "STATUS_ACCEPTANCE_RECEIPT.json": "52a5fdc09d6d84ac2d348c8f89f988ae9568b2e54c870381aa0cfd8c32e67e3d",
+   "STATUS_ACCEPTANCE_V2.md": "215c491130ce6f8e8cc88ae7915a0117468ff9cae184bc4541e70cbe21963c04",
+   "STATUS_ACCEPTANCE_RECEIPT_V2.json": "24886d42942a38807bb2c7b5669211cdb69870df0abdf811a1e07db75bef1295"
+  },
+  "emender_tier2_design_and_receipts": {
+   "PREREG_TIER2_TOKEN_BWT_CHI_GATE.md": "013fa905eb5b2c73850f487459fd1623b9f543fd7994ac3116cca06e226277f3",
+   "PREREG_TIER2_TOKEN_BWT_CHI_GATE.json": "af60cf89912226443044161e6b68cda49be919300d321295c0272e1af280a676",
+   "RESULT_TIER2_TOKEN_BWT_CHI_G1.md": "edf1a419e25860740b8198a03f20b9903199358ed8e4d51d9e6d7920537cec8c",
+   "RESULT_TIER2_QUERY_EVAL.md": "c56c46298ee289714c95c50e7126e47ed69e9ef10e6dcd95cf7153e1a9b65cb4",
+   "G2_SCALE_PRICING_SHARDING_A10.md": "e990347e2e93a74a8fe25727b23ccdb495a7901102a05fd5ff403f75c7563760",
+   "G3_BOUNDED_BUILDER_DESIGN.md": "7367a344326c367b2aa03e896d87c55215077ae44c7d1b9c37f82a2c9ff6daba",
+   "G3_STORAGE_AMENDMENT.md": "0b245ed31167b9b5a9914c339019a6486af6810cd6d6ff069bc62ea264a3c358",
+   "G3_CHI_OPTIMIZATION.md": "c09b690861df54618810ade00f75805eb0147005efeb17e29c06de8eff2a3ce5",
+   "SPEC_TOKENIZER_SIDECAR_TIER1.md": "3d2ec931e31d5c22fd7db62c9c386995a68efd2cb42f4b7cec180462546f422e"
+  },
+  "frozen_data_assets": {
+   "a3_tier1_manifest": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+   "a10_tier1_manifest": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "a3_tier2_manifest": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+   "a10_tier2_manifest": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+   "tier2_query_eval_report": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884",
+   "a10_pattern_oracle_jsonl": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0",
+   "tokenizer_json": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+   "a3_container": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+   "a10_container": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+   "a3_tier1_token_stream": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+   "a10_tier1_token_stream": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb"
+  },
+  "emender_reader_and_reference": {
+   "emender_byte/tier1_sidecar_reader.py": "539cd9b647b3b01bdccf52a06d89024ba6eee68cc10c4211a8c67c4a9531f443",
+   "note": "Existing read-only Tier-1 reader referenced by the Architecture B packet; not modified or executed by W77."
+  }
+ },
+ "frozen_baselines": {
+  "a3_tier2_reference": {
+   "shards": 1,
+   "tokens": 833594,
+   "docs": 2209,
+   "sep_count": 2209,
+   "term_count": 1,
+   "n_symbols": 835804,
+   "token_chi_entries": 210352,
+   "artifact_bytes": 8723133,
+   "files": {
+    "bwt_wavelet_bytes": 1887311,
+    "bwt_wavelet_sha256": "d6edc0436912cf5b8e97b5c23d40fdef5d3e2546ad0214adcc4d297892e4fd27",
+    "sa_samples_bytes": 104519,
+    "sa_samples_sha256": "f6080ef77ec34bd064276262474931a3d48c25db0ac29a30af68a01d3747871f",
+    "token_chi_bytes": 6731303,
+    "token_chi_sha256": "7d5fc01da65369b535a4c36a81d7e051ea9eee6cb8845eec6f56d292efcf7969"
+   },
+   "build_sec_g1": 31.827,
+   "peak_rss_kb_g1": 242560,
+   "compiled_builder_wall_sec": 0.3,
+   "compiled_builder_peak_rss_kb": 22748,
+   "frozen_gates": {
+    "storage_target_bytes": 8859523,
+    "storage_hard_bytes": 28737805,
+    "time_target_sec": 60,
+    "time_hard_sec": 300,
+    "ram_hard_gib": 1
+   }
+  },
+  "a10_tier2_reference": {
+   "shards": 3,
+   "tokens": 2454373233,
+   "docs": 1606585,
+   "sep_count": 1606585,
+   "term_count": 3,
+   "n_symbols": 2455979821,
+   "token_chi_entries": 733665882,
+   "token_chi_density_per_symbol": 0.29872634771945056,
+   "artifact_bytes": 29329448530,
+   "files": {
+    "bwt_wavelet_bytes": 5545142584,
+    "sa_samples_bytes": 306997605,
+    "token_chi_bytes": 23477308341
+   },
+   "shard_plan": [
+    {
+     "shard_id": 0,
+     "doc_start": 0,
+     "doc_count": 708630,
+     "token_start": 0,
+     "token_count": 1072953149,
+     "n_symbols": 1073661780,
+     "virtual_base": 0,
+     "chi_entries": 321066367,
+     "wall_sec": 8090.728,
+     "gnu_maxrss_kb": 24315896
+    },
+    {
+     "shard_id": 1,
+     "doc_start": 708630,
+     "doc_count": 702042,
+     "token_start": 1072953149,
+     "token_count": 1072967682,
+     "n_symbols": 1073669725,
+     "virtual_base": 1073661780,
+     "chi_entries": 320818957,
+     "wall_sec": 4658.024,
+     "gnu_maxrss_kb": 24313596
+    },
+    {
+     "shard_id": 2,
+     "doc_start": 1410672,
+     "doc_count": 195913,
+     "token_start": 2145920831,
+     "token_count": 308452402,
+     "n_symbols": 308648316,
+     "virtual_base": 2147331505,
+     "chi_entries": 91780558,
+     "wall_sec": 610.314,
+     "gnu_maxrss_kb": 7747936
+    }
+   ],
+   "total_build_wall_hours": 3.7108516666666667,
+   "threads_per_shard": 16,
+   "builder_processes_concurrent": 1,
+   "peak_rss_gib_per_shard": 23.19,
+   "storage_target_exceedance": {
+    "frozen_target_bytes": 26033386103,
+    "frozen_hard_bytes": 84443495226,
+    "excess_over_target_bytes": 3296062427,
+    "excess_fraction": 0.1266,
+    "exception_status": "accepted_by_SXGC_G3_G3_STORAGE_AMENDMENT",
+    "hard_bound_unchanged": true
+   },
+   "frozen_gates": {
+    "storage_target_bytes": 26033386103,
+    "storage_hard_bytes": 84443495226,
+    "time_target_hours": 4,
+    "time_hard_hours": 12,
+    "ram_hard_gib_per_shard": 32,
+    "ram_hard_gib_total": 512
+   }
+  },
+  "tier2_query_eval_baseline": {
+   "report_sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884",
+   "a3_mean_ms": 1.21,
+   "a3_lazy_load_sec": 0.0003,
+   "a10_mean_ms": 2.33,
+   "a10_lazy_load_sec": 0.0005,
+   "note": "Frozen Tier-2 lazy reader reference baseline; not a serving claim."
+  },
+  "w67_xsa_byte_token_view_baseline": {
+   "confirmation_json_sha256": "0528ce593beef1b751f54f50cc200845611afe7aea41f35345f77ed78afeb96f",
+   "a3_patterns_exact": "20/20",
+   "a3_refusals": "5/5",
+   "a3_wall_sec": 0.72,
+   "a3_startup_ms": 138,
+   "a3_peak_rss_mb": 57.8,
+   "a10_patterns_exact": "81/81",
+   "a10_refusals": "3/3",
+   "a10_startup_ms": 11100,
+   "a10_cold_latency_mean_sec": 1.957,
+   "a10_peak_rss_mb": 1002.248,
+   "a10_shallow_wide_example": {
+    "token_id": 0,
+    "byte_interval_width": 2851843,
+    "note": "Cost class W77 removes via token-order FM."
+   },
+   "schema": "sxgc-arch-b-token-view-next-token-schema-v1"
+  }
+ },
+ "recommended_design": {
+  "short_name": "xsa token-space index (optional derived per-tokenizer layer)",
+  "container": {
+   "name": "xsa token-space index container v1",
+   "schema": "xsa-token-space-index-container-v1",
+   "manifest_schema": "xsa-token-space-index-manifest-v1",
+   "magic": "XSTK1\\0\\0\\0",
+   "extension": ".xstk",
+   "distinct_from_sxi2": true,
+   "single_file": true,
+   "all_offsets_bits": 64,
+   "members_v1_fixed": [
+    "manifest",
+    "docs",
+    "shard_dir",
+    "c_table[shard]",
+    "wavelet[shard]",
+    "sa_samples[shard]"
+   ],
+   "optional_token_chi_in_v1": false,
+   "future_extension": "token_chi member and/or any new member requires a format version increment and a new design confirmation/gate",
+   "checksum": "per-member sha256 + canonical member-receipts checksum + identity block; fail-closed open validation",
+   "publish": "write .xstk.partial + scratch shard .partial members, verify, fsync, atomic rename; existing output refused; no append"
+  },
+  "algorithm": {
+   "index": "token-order cyclic BWT/FM over R_s = reverse(S_s), 17-level wavelet matrix with 512-bit rank checkpoints, per-shard C table, SA samples stride 64 in shard-local R_s coordinates, 16-byte doc token-start table",
+   "orientation": "reversed_shard_sequence_R_shard; forward pattern P searched as reverse(P) by FM backward search processing P left-to-right; BWT symbols in interval are forward next symbols",
+   "sharding": "document-disjoint in m15 ordinal order, greedy cap N_s <= 2^30 symbols, single doc >cap refused, 64-bit global virtual_base; A3 1 shard, A10 3 shards matching frozen plan; no global merged BWT/artifact",
+   "construction": "per-shard 32-bit SA-IS over Q_s = rotate_left(R_s,1) + BWT + wavelet + SA samples + C table + docs; deterministic independent of -j; no token-\u03c7 in v1 core; no spool/second corpus copy",
+   "query": "next-token/count/branch exact via FM interval + wavelet next_symbol_histogram, O(d*log(sigma)) per shard independent of byte width W and support; query op locate output-proportional via sampled SA/LF walk; aggregate shards then classification",
+   "suffixient_chi": {
+    "defined": true,
+    "stored_v1": false,
+    "definition": "token-order right-maximal content forks; minimum token-coordinate suffixient set covers every (P,c) requirement; when materialized follows frozen Tier-2 32-byte entry semantics keyed (bwt_lo,bwt_hi,context_len)",
+    "why_omitted": "exact histograms/support/status need only FM wavelet; A10 chi is 23,477,308,341 B (~80% of 29.33 GB) and dominates build time"
+   },
+   "token_lcp_and_suffix_links": {
+    "defined": true,
+    "stored_v1": false,
+    "token_lcp": "number of leading equal token symbols between R_s rotations; token-BWT interval = shared token prefix; context_len = prefix depth",
+    "token_suffix_link": "token suffix tree node for aX links to node for X (depth-1); construction/derivation only, needed only if token-chi built"
+   }
+  },
+  "symbol_policy": {
+   "alphabet_order": "0 < ... < 100277 < SEP(100278) < TERM(100279)",
+   "sigma": 100280,
+   "vocab_size": 100278,
+   "content_range": [
+    0,
+    100277
+   ],
+   "sep_id": 100278,
+   "term_id": 100279,
+   "sep_after_every_doc_including_empty": true,
+   "empty_doc_contributes_one_sep": true,
+   "term_definition_internal_shards": "one virtual TERM=100279 per document-disjoint shard (terminator/container unit) at end of S_s after shard-final SEP; total terminator_count=shard_count; no global TERM; N_symbols_total = token_count + doc_count + shard_count",
+   "sep_term_never_stored_in_content_stream": true,
+   "eos_100257_ordinary_content": true,
+   "pad_100277_ordinary_content": true,
+   "no_eos_pad_stripping": true,
+   "patterns": "nonempty content-token sequences only; empty/SEP/TERM/out-of-vocab refused INVALID_PATTERN",
+   "no_cross_doc": "structural: SEP not in patterns and separates docs; TERM follows only shard-final SEP",
+   "next_symbol_histogram": "exact full histogram; includes SEP=100278; never TERM=100279; ascending numeric keys",
+   "accounting": "raw_support == content_support + sep_count == sum(histogram); sep_count == histogram[100278]; content_support = sum(0..100277)",
+   "status": "OFF_CORPUS / FORCED / FORK over aggregate container (sum over shards)",
+   "exactness": "no sampling, shortlist, truncation, or occurrence-enumeration fallback for histograms/support/status"
+  },
+  "input_contract": {
+   "build_input": "accepted Tier-1 sidecar manifest (XST1M001) only; tokenizer file hash-validated; canonical byte container bound through manifest; never re-tokenize/re-derive IDs",
+   "tokenizer_plus_corpus_direct_input": "refused TOKEN_INDEX_RETOKENIZATION_REFUSED",
+   "policies": {
+    "a3": "xsep_v1_flags1_last_partial_tail",
+    "a10": "xpm1_pile_seps_meta_v1"
+   },
+   "container_binding_fields": [
+    "tier1_manifest_sha256",
+    "tokenizer_sha256",
+    "vocab_size",
+    "container_sha256",
+    "raw_sha256",
+    "m15_sha256",
+    "seps_sha256",
+    "meta_sha256",
+    "token_id_stream_sha256",
+    "docs_table_sha256",
+    "token_counts_sha256",
+    "policy_id",
+    "symbol_policy",
+    "counts",
+    "shard_plan"
+   ],
+   "query_time_binding": "requires --tokenizer-sidecar; re-validates Tier-1 fail-closed and matches embedded hashes; token container members sha-verified at open",
+   "byte_to_token_span_mapping": "Tier-1 boundary select1/rank1 + docs content intervals; no tokenizer invocation, no re-tokenization"
+  },
+  "api": {
+   "binary": "one existing xsa binary; byte behavior unchanged",
+   "build_command": "xsa token-build --tokenizer-sidecar MANIFEST [--container C] -o OUT.xstk [-T SCRATCH] [-j N]",
+   "query_command": "xsa token-view --token-index OUT.xstk --tokenizer-sidecar MANIFEST --patterns FILE [--op next-token|count|branch|query] [--patterns-format lines|jsonl] [--jsonl] [--limit N] [-k N] [--repeat N] [-j N] [--exact-budget N]",
+   "existing_byte_query_command": "xsa token-view --container C --tokenizer-sidecar MANIFEST ... (unchanged)",
+   "source_selection": "exactly one of --container or --token-index; never fallback between them",
+   "ops": [
+    "next-token",
+    "count",
+    "branch",
+    "query"
+   ],
+   "schema": "sxgc-arch-b-token-view-next-token-schema-v1",
+   "schema_compatibility": "exact v1 field set/order/semantics; contract fields identical; byte-path counters truthfully 0 for token-index source; index-specific counters journaled on stderr; no field added/renamed/reordered; a field addition requires schema version bump",
+   "batch": "JSONL batch validates patterns and binding once per process; deterministic one object per input in input order; invalid line refuses whole batch INVALID_PATTERN with no output",
+   "refusals": "named fail-closed refusals; nonzero exit; no output record",
+   "exact_budget": "byte path bounds byte interval width; token-index path bounds locate/enumeration support for --op query; never sampling"
+  },
+  "optional_layer_policy": "canonical SXI2 byte container remains shared and canonical; token-space container is optional derived per-tokenizer layer; never auto-built; byte queries never require it; no serving/scale claim; one product surface",
+  "flags_free_constraints": "one fixed build algorithm and shard policy; no env gates/legacy flags/alternate builder; -j/-T scheduling only with output-invariant SHAs; no silent reshard/overwrite; atomic publish; bounded workspace/scratch; no spool"
+ },
+ "alternatives": [
+  {
+   "id": "A",
+   "name": "token-order BWT/FM + wavelet matrix + SA samples (+C table, docs); optional chi future",
+   "selected": true,
+   "storage": "2.3828125 B/sym payload; A10 core projected ~5.88 GB (payload 5,852,140,189 + docs/C 28,112,104); A3 core ~2.83 MB",
+   "query": "O(d*log sigma) per shard for exact hist/support/status, independent of W/support; locate output-proportional",
+   "assessment": "Exact at all depths, predictable storage, frozen-oracle-proven; directly removes W67 shallow-context byte enumeration cost."
+  },
+  {
+   "id": "B",
+   "name": "token-order RLBWT / xsa m1-style run-block BWT + rank dirs adapted from qlite",
+   "selected": false,
+   "storage": "run-dependent; token alphabet 17-bit heads needs new codec; unmeasured token run density",
+   "query": "similar FM rank; could reuse block-cached kernel",
+   "assessment": "No evidence it beats predictable 2.38 B/sym wavelet; retain only if a future token run census proves a win."
+  },
+  {
+   "id": "C",
+   "name": "token suffix array + LCP + token suffixient sA + text oracle (sxgc sA-style)",
+   "selected": false,
+   "storage": "4 B/sym SA + LCP/samples + 8 B*|Suf| chi",
+   "query": "exact next-symbol histogram requires scanning all rows in interval (occurrence enumeration)",
+   "assessment": "Rejected as sole index: histograms need BWT/wavelet anyway; chi minimal positions carry no counts."
+  },
+  {
+   "id": "D",
+   "name": "token-chi table alone (+BWT symbols)",
+   "selected": false,
+   "storage": "32 B/fork entry; A10 23.48 GB, A3 6.73 MB",
+   "query": "chi stores no full histograms; local chi cannot enumerate globally FORK contexts (Tier2 v1 limit)",
+   "assessment": "Not sufficient as core; optional future v2 member only."
+  },
+  {
+   "id": "E",
+   "name": "token context trie / truncated n-gram table depth<=16",
+   "selected": false,
+   "storage": "O(distinct contexts) up to N per depth, large per-node overhead",
+   "query": "fast at indexed depths",
+   "assessment": "Rejected: storage explosion, no depth generality, rebuild per tokenizer."
+  },
+  {
+   "id": "F",
+   "name": "radix/superband/tape/PFP construction adapted from W58/W59/W61/W63/W73/W74",
+   "selected": false,
+   "storage": "band/rank metadata + per-band histogram structure",
+   "query": "fanout over bands",
+   "assessment": "Possible future out-of-core construction backend for Pile; not needed for A3/A10 SA-IS bounds and needs new trigger/prefix-free proof and scale gates."
+  },
+  {
+   "id": "G",
+   "name": "full token text copy / suffix automaton",
+   "selected": false,
+   "storage": "duplicates token stream/corpus; O(N) large constants",
+   "query": "fast local counts",
+   "assessment": "Rejected: violates one-canonical-container/no-corpus-copy succinctness."
+  }
+ ],
+ "requirements_matrix": [
+  {
+   "id": "R1",
+   "source": "W77 task 1 + parent steering 1 (+ Tier1_sidecar_contract_v1, A3_A10_sidecar_shape_boundary_policy_v1)",
+   "requirement": "Consume accepted Tier-1 sidecar/token stream directly; never silently re-tokenize or re-derive IDs; validate manifest schema/checksum, tokenizer/config sha256, IDs 0..100277, docs/token counts, container/raw/m15/seps/meta bindings, explicit A3 xsep_v1_flags1_last_partial_tail vs A10 xpm1_pile_seps_meta_v1 policy.",
+   "design_response": "Build input is only the accepted Tier-1 sidecar; Tier1::open fail-closed binding plus token-order checks; tokenizer+corpus direct input refused TOKEN_INDEX_RETOKENIZATION_REFUSED; tokenizer hash-validated only, never invoked to derive IDs; policy enum explicit and cross-policy substitution refused; all listed bindings validated and embedded in container.",
+   "design_section": "\u00a72.1\u2013\u00a72.5, \u00a75.2\u2013\u00a75.3, \u00a77.1",
+   "status": "addressed"
+  },
+  {
+   "id": "R2",
+   "source": "W77 task 1 + parent steering 1",
+   "requirement": "Token-space container binds tokenizer hash + Tier-1 manifest/hash + corpus/container; no byte-container mutation or overloaded SXI2 semantics.",
+   "design_response": "XSTK1 is a distinct magic/schema/version with fixed header identity block (10 SHA-256 bindings), manifest member and member-receipt checksum; SXI2 readers refuse it and token reader refuses SXI2; canonical byte container is read-only and never rebuilt/modified.",
+   "design_section": "\u00a72.3\u2013\u00a72.5, \u00a75.1\u2013\u00a75.3, \u00a75.8",
+   "status": "addressed"
+  },
+  {
+   "id": "R3",
+   "source": "W77 task 2 + parent steering 2 (Tier1_sidecar_contract_v1, Token_space_adapter_features_v1, PREREG_TIER2)",
+   "requirement": "Content IDs 0..100277 ordinary (EOS 100257/PAD 100277 ordinary, no stripping); SEP=100278 after every doc including empty docs; TERM=100279 virtual unique per container/terminator defined exactly if internal shards exist; SEP/TERM never stored in content stream.",
+   "design_response": "Symbol policy explicit: alphabet 0..100277<SEP<TERM; S_s inserts SEP after every doc including empty docs; one TERM per document-disjoint shard at shard end, terminator_count=shard_count, N=tokens+docs+shard_count, matching frozen Tier-2; EOS/PAD ordinary; every stored Tier-1 ID must be <=100277 and never SEP/TERM.",
+   "design_section": "\u00a73.1\u2013\u00a73.2, \u00a72.2 item 5\u20137",
+   "status": "addressed_with_open_question_on_TERM_convention"
+  },
+  {
+   "id": "R4",
+   "source": "W77 task 2 + parent steering 2",
+   "requirement": "Patterns nonempty content-token sequences only; no cross-doc matches; next-symbol histograms include SEP and never TERM; raw_support==content_support+sep_count==sum(hist); exact full histograms, no shortlist/sampling/enumeration fallback.",
+   "design_response": "Pattern validator refuses empty/SEP/TERM/out-of-vocab; SEP not in patterns and TERM follows only shard-final SEP, so no-cross-doc is structural; next-symbol histogram is exact BWT interval multiset including SEP, TERM asserted absent; accounting invariants enforced fail-closed; no sampled/shortlist/fallback path; byte view quoted separately.",
+   "design_section": "\u00a73.4, \u00a74.1, \u00a76.2\u2013\u00a76.3, \u00a76.1",
+   "status": "addressed"
+  },
+  {
+   "id": "R5",
+   "source": "W77 task 2 + parent steering 3",
+   "requirement": "Token-order suffixient/chi (or equivalent) over token IDs; token LCP/suffix-link/orientation invariants unambiguous; exact token-context intervals/next-token histograms at all depths 1..16 (and generality) without byte-occurrence enumeration.",
+   "design_response": "Recommended token-order cyclic BWT/FM over R_s=reverse(S_s) with explicit orientation and FM search; token LCP and token suffix-link defined; token-order suffixient/chi defined with Lean-adapted covering/minimality and frozen entry semantics; exact histograms/support/status via wavelet matrix O(d*log sigma) independent of byte W and support at any depth; chi omitted from v1 core with cost rationale and open question.",
+   "design_section": "\u00a74.1, \u00a74.2, \u00a74.3",
+   "status": "addressed_with_open_question_on_chi"
+  },
+  {
+   "id": "R6",
+   "source": "W77 task 2 + parent steering 3",
+   "requirement": "Document starts in token coordinates and 64-bit token offsets; if internal sharding/resumability is used, document-disjoint + explicit virtual_base/global 64-bit offsets and no global merged artifact unless explicitly designed.",
+   "design_response": "All token/doc/virtual/file offsets u64; docs table stores 64-bit token_first_global plus u32 token_count; virtual doc starts derived with doc_id and shard index; shard_dir stores 64-bit virtual_base/doc/token ranges; document-disjoint greedy cap 2^30; no global merged BWT; query fans out shards and aggregates; build scratch resume per shard only, no partial publish.",
+   "design_section": "\u00a73.3, \u00a75.4\u2013\u00a75.5, \u00a75.6, \u00a75.7, \u00a77.1",
+   "status": "addressed"
+  },
+  {
+   "id": "R7",
+   "source": "W77 task 3 + parent steering 4",
+   "requirement": "Versioned separate token-space container format distinct from byte SXI2 semantics (magic/layout/headers/docs/separators/hash bindings/token index fields); token-query command/API; one product surface/optional derived layer.",
+   "design_response": "XSTK1 single-file container with fixed 512 B header, manifest/docs/shard_dir/c_table/wavelet/sa_samples members, 72 B directory entries, footer, checksums, versioning/corruption/refusals; distinct magics and layouts; new optional derived-layer policy; byte container remains canonical/shared.",
+   "design_section": "\u00a75.1\u2013\u00a75.8, \u00a76.1, \u00a76.5",
+   "status": "addressed"
+  },
+  {
+   "id": "R8",
+   "source": "W77 task 3 + parent steering 4",
+   "requirement": "Exact output compatible with sxgc-arch-b-token-view-next-token-schema-v1 (type/op/pattern_id/pattern/status/raw_support/content_support/sep_count/vocab_size/full ascending histogram, deterministic one object per input, JSONL batch, named refusals); byte<->token span mapping via Tier1 for span queries.",
+   "design_response": "Token-index query emits the exact v1 field set/order/semantics; contract fields identical; byte-path instrumentation truthfully zero for index source; index counters journaled on stderr; JSONL batch startup-once and fail-closed; query op returns v1 occurrence fields with byte spans via Tier1 boundary select1/rank1/docs, no tokenizer invocation; no schema field added.",
+   "design_section": "\u00a76.1\u2013\u00a76.4",
+   "status": "addressed_with_open_question_on_index_instrumentation"
+  },
+  {
+   "id": "R9",
+   "source": "W77 task 4 + parent steering 5",
+   "requirement": "A3 then A10 exact parity against frozen Tier2 oracle depths 1..16 (A3 canonical/report 19 patterns + canonical vectors; A10 42-pattern oracle + depth sample; SEP/doc-boundary/refusals); fail-closed stage ordering.",
+   "design_response": "Gate plan G0 design, G1 synthetic brute-force fixtures, G2 A3 19+11 canonical+framing probe+5 refusals (+optional A3 depth header), G3 A10 42+39 depth 1..16 + shallow-wide + SEP/doc-boundary + refusals; exact status/support/full histogram/SEP/TERM/accounting; optional payload hash comparison vs frozen Tier2; stop on first mismatch.",
+   "design_section": "\u00a78.1, \u00a78.2",
+   "status": "addressed"
+  },
+  {
+   "id": "R10",
+   "source": "W77 task 4 + parent steering 5",
+   "requirement": "No Tier2/Tier1/container mutation (22-path snapshot precedent).",
+   "design_response": "Gate snapshot_paths precedent covers 22 accepted paths with before/after (size,mtime_ns) and changed_paths==[]; no Tier2/Tier1/container writes or re-hash/rebuild/reshard; builder pre/post hashes of bindings and container read-only.",
+   "design_section": "\u00a72.2 item 8, \u00a78.1, \u00a78.2",
+   "status": "addressed"
+  },
+  {
+   "id": "R11",
+   "source": "W77 task 4 + parent steering 5",
+   "requirement": "Measure build wall/RSS/storage/query latency+fanout honestly against frozen A10 baseline (3 shards, N=2,455,979,821, tokens 2,454,373,233, docs 1,606,585, chi 733,665,882, storage 29,329,448,530 B, total build 3.71 h 16 threads/shard, peak 23.19 GiB; A3 8,723,133 B/chi 210,352/31.8 s); if storage target exceeded require explicit amendment like G3 rather than silent relaxation.",
+   "design_response": "Baselines, gates and measurement fields recorded; frozen A3/A10 target/hard bounds; informative core target <=8 GB / <=4 h / <=32 GiB per shard; explicit conditional/amendment rule if target exceeded; honest comparison required; no serving claim.",
+   "design_section": "\u00a71.4, \u00a78.2\u2013\u00a78.4",
+   "status": "addressed"
+  },
+  {
+   "id": "R12",
+   "source": "W77 task 5 + parent steering 6",
+   "requirement": "Optional derived per-tokenizer index, not replacement for canonical byte xsa; no Tier1/Tier2/container mutation; no G4/100GB/Pile/serving/scale/generation/task/new sidecar v2 claim; explicit phases/seams/flags-free single-build constraints and open risks/questions.",
+   "design_response": "Scope bounds restated; optional derived-layer policy; implementation phases P0\u2013P4 and proposed file seams with untouched list; flags-free single-build/scheduling-only -j/no legacy/no fallback; risks and explicit Emender/parent questions.",
+   "design_section": "\u00a70, \u00a76.5, \u00a77.2\u2013\u00a77.3, \u00a79.1\u2013\u00a79.3",
+   "status": "addressed"
+  },
+  {
+   "id": "R13",
+   "source": "parent steering 6",
+   "requirement": "Frozen format references bound: PREREG_TIER2_TOKEN_BWT_CHI_GATE.{md,json} (013fa905.../af60cf89...), architecture_b packet, emender_byte/tier1_sidecar_reader.py, accepted Tier1/Tier2 manifests (db74eee6...,15cf7a5c...,9f36f27a...,1da7abfc...), canonical vectors a6d67953..., Tier2 receipts; no prototype/build until W77 confirmation.",
+   "design_response": "All listed hashes bound in design document \u00a71 and this JSON frozen_inputs_bound/frozen_baselines; tier1_sidecar_reader.py referenced as existing reader in packet; no prototype/build/gate run in W77.",
+   "design_section": "\u00a71.1\u2013\u00a71.5, \u00a70",
+   "status": "addressed"
+  },
+  {
+   "id": "R14",
+   "source": "W77 task 1/2 (W58/W59/W61/W68/W70-75 findings)",
+   "requirement": "Evaluate alternatives adapted from xsa PFP/tape/range/chi machinery and compare to frozen Tier2; explain what xsa can reuse/improve.",
+   "design_response": "Alternatives A\u2013G compared; RLBWT/xsa m1, token-suffixient sA, chi-only, context trie, radix/superband/tape/PFP, text copy assessed; reuse of bounded phases/journal/rank stores/merge-tree/external sort cited from W58\u2013W75; xsa improvements = no chi core (5x smaller A10), new container bindings, one binary/schema; honest limits stated.",
+   "design_section": "\u00a71.5, \u00a74.2\u2013\u00a74.3",
+   "status": "addressed"
+  },
+  {
+   "id": "R15",
+   "source": "W77 task 2/4 (data-size/algorithm/query/update/version/checksum/corruption/refusal details)",
+   "requirement": "Include data-size/algorithm/query/update/version/checksum/corruption/refusal details and resource/disk projections at A3/A10 plus clearly marked not-authorize Pile.",
+   "design_response": "Container format, per-member checksums, corruption/refusal behavior, version/update rules, query complexity, A3/A10 estimates and 100GB/Pile projections marked NOT AUTHORIZED; frozen target/hard bounds and storage-amendment rule.",
+   "design_section": "\u00a75.6\u2013\u00a75.8, \u00a78.3\u2013\u00a78.4",
+   "status": "addressed"
+  }
+ ],
+ "gate_plan": {
+  "preconditions": [
+   "W77 design confirmation accepted/bound by operator/Emender before any W78 prototype/build/xsa edit"
+  ],
+  "stages": [
+   {
+    "id": "G0",
+    "name": "W77 design confirmation",
+    "status": "this artifact",
+    "exit": "design confirmed/bound; no prototype before"
+   },
+   {
+    "id": "G1",
+    "name": "synthetic token-order fixtures",
+    "description": "brute-force exact oracle on tiny virtual streams incl empty docs/adjacent empty/EOS ordinary/PAD ordinary/cross-doc no-match/multi-shard virtual_base/FORK-global from FORCED-per-shard/L>1 locate/refusals; compare SA/BWT/wavelet/C/SA samples/answers",
+    "fail_closed": true
+   },
+   {
+    "id": "G2",
+    "name": "A3 parity and cost",
+    "patterns": "19 accepted A3 report patterns + 11 canonical vectors + framing probe [218] + optional predeclared A3 depth 1..16 sample; exact status/raw_support/content_support/sep_count/full histogram/no TERM/accounting; compare wavelet/SA-sample payload hashes to frozen A3 Tier2 where applicable",
+    "refusals": "5 W67 refusals + token-index binding/corruption/version/ID/policy refusals",
+    "no_mutation": "22-path stat snapshot; changed_paths==[]",
+    "stop_if_mismatch": true
+   },
+   {
+    "id": "G3",
+    "name": "A10 parity and cost",
+    "patterns": "accepted 42-pattern A10 oracle set + predeclared depth 1..16 sample (39) + predeclared shallow-wide patterns (e.g. token id 0) + SEP/doc-boundary probes; exact aggregate parity vs frozen multi-shard oracle; compare per-shard payload hashes to frozen A10 Tier2 where same shard plan",
+    "refusals": "3 W67 A10 refusals + token-index refusals",
+    "no_mutation": "22-path snapshot",
+    "stop_if_mismatch": true
+   },
+   {
+    "id": "G4",
+    "name": "optional-layer go/no-go",
+    "exit": "operator/Emender review; no automatic G4 100GB/Pile/serving/scale/generation/task/adapter claim"
+   }
+  ],
+  "cost_measurements": [
+   "build wall/CPU/occupancy/peak RSS/maxRSS/load avg/scratch/output bytes/per-phase times",
+   "query cold/warm latency mean/median/p95/max by depth 1..16 and support/histogram size",
+   "startup validation time; RSS start/end/peak; open fds; shards_queried; rank_steps; distinct histogram symbols; query locate rows/lf_steps",
+   "exact-budget refusals",
+   "honest comparison vs frozen Tier2 29.33 GB/3.71 h/23.19 GiB and W67 byte-view latency/RSS"
+  ],
+  "go_no_go": {
+   "go": [
+    "A3 and A10 exact parity on all accepted patterns/depths 1..16/SEP/doc/accounting/refusals",
+    "no accepted asset mutation",
+    "A10 core storage <= 8 GB and build <= 4 h at <= 32 GiB/shard (measured)",
+    "query next-token latency recorded honestly; shallow-wide no W dependence"
+   ],
+   "conditional_amend": [
+    "storage between 8 GB and frozen hard 84,443,495,226 B",
+    "build wall between 4 h and frozen hard 12 h",
+    "explicit operator/Emender amendment required like G3; never silent relaxation"
+   ],
+   "no_go": [
+    "any parity/refusal failure",
+    "storage exceeds frozen hard bound",
+    "build exceeds 12 h",
+    "any shard > 32 GiB or total > 512 GiB",
+    "fail-closed binding/validation cannot be achieved"
+   ],
+   "chi_version_note": "If a future v2 adds token-chi, judge against frozen A10 29.33 GB/3.71 h baseline with fresh amendment."
+  }
+ },
+ "cost_estimates": {
+  "a3": {
+   "n_symbols": 835804,
+   "shards": 1,
+   "core_projection_bytes": 2829422,
+   "core_projection_breakdown": {
+    "wavelet": 1887311,
+    "sa_samples": 104519,
+    "docs_16B": 35344,
+    "c_table": 802248
+   },
+   "with_chi_frozen_bytes": 8723133,
+   "frozen_gates": {
+    "storage_target_bytes": 8859523,
+    "storage_hard_bytes": 28737805,
+    "time_target_sec": 60,
+    "time_hard_sec": 300,
+    "ram_hard_gib": 1
+   },
+   "note": "Design projection; no build in W77."
+  },
+  "a10": {
+   "n_symbols": 2455979821,
+   "tokens": 2454373233,
+   "docs": 1606585,
+   "shards": 3,
+   "core_payload_bytes": 5852140189,
+   "core_docs_bytes": 25705360,
+   "core_c_table_bytes": 2406744,
+   "core_total_projection_bytes": 5880252293,
+   "with_chi_frozen_bytes": 29329448530,
+   "frozen_baseline_build_wall_hours": 3.7108516666666667,
+   "frozen_baseline_peak_rss_gib_per_shard": 23.19,
+   "core_build_wall_projection_hours": "0.3-0.6 (projected from measured phase split: chi traversal dominates shard wall; must be measured)",
+   "frozen_gates": {
+    "storage_target_bytes": 26033386103,
+    "storage_hard_bytes": 84443495226,
+    "time_target_hours": 4,
+    "time_hard_hours": 12,
+    "ram_hard_gib_per_shard": 32,
+    "ram_hard_gib_total": 512
+   },
+   "note": "Design projection; no build in W77."
+  },
+  "projections_not_authorized": {
+   "100gb_projected": {
+    "n_symbols": 24559798203,
+    "shards": 23,
+    "core_bytes": 58796899460,
+    "with_chi_bytes": 293569981633,
+    "frozen_storage_target_bytes": 260333860952,
+    "frozen_storage_hard_bytes": 844434948428,
+    "authorized": false
+   },
+   "pile_full_projected": {
+    "n_symbols": 321220253779,
+    "shards": 300,
+    "core_bytes": 769010342166,
+    "with_chi_bytes": 3839632845363,
+    "frozen_storage_target_bytes": 3404934690057,
+    "frozen_storage_hard_bytes": 11044455910486,
+    "authorized": false,
+    "note": "Host free space below hard bound; G4/separate storage/serving authorization required; projections must be recomputed from actual Tier1 manifest before any build."
+   }
+  },
+  "limits": [
+   "Core FM index storage still >=2.383 B/sym; optional per-tokenizer artifact size ~5.88 GB at A10 is material",
+   "Build time/RSS for core without chi is projected, not measured",
+   "Startup fail-closed validation re-hashes ~14 GB at A10 (~11 s observed in W67); batch amortizes",
+   "Occurrence locate (--op query) is output/support-proportional; histogram/status/count ops are not",
+   "Pile/100GB not authorized; no serving/scale claim",
+   "No token-chi in v1 core; adding it changes storage/build and requires v2 confirmation"
+  ]
+ },
+ "remaining_questions": [
+  {
+   "id": "Q1",
+   "to": "Emender/operator",
+   "question": "Does any consumer require per-shard token-chi or token suffixient positions? v1 core omits chi (A10 23.48 GB / ~3.07 TB Pile); if required, authorize v2 member and gate."
+  },
+  {
+   "id": "Q2",
+   "to": "Emender",
+   "question": "Confirm token-index query may emit the exact sxgc-arch-b-token-view-next-token-schema-v1 field set/order with byte-path counters truthfully 0 and index counters journaled on stderr, or specify a new schema id/fields (schema version bump)."
+  },
+  {
+   "id": "Q3",
+   "to": "Emender",
+   "question": "Confirm the internal-shard TERM convention: one virtual TERM=100279 per document-disjoint shard, terminator_count=shard_count, N=tokens+docs+shard_count, no global merged TERM/BWT (matches frozen Tier2 A3/A10)."
+  },
+  {
+   "id": "Q4",
+   "to": "operator/parent",
+   "question": "Confirm build surface: distinct xsa token-build subcommand (byte xsa build/SXI2 untouched, flags-free) versus requiring production through existing xsa build itself and how to avoid overloading SXI2 semantics."
+  },
+  {
+   "id": "Q5",
+   "to": "Emender",
+   "question": "Confirm xsa never accepts tokenizer+corpus direct input for token index (no silent re-tokenization); Tier1 sidecar construction remains Emender-owned; no sidecar v2 expected."
+  },
+  {
+   "id": "Q6",
+   "to": "Emender",
+   "question": "Confirm frozen greedy document-disjoint 2^30 shard plan (A3 1, A10 3 shards, exact virtual_bases) is required/acceptable for payload-hash parity comparison."
+  },
+  {
+   "id": "Q7",
+   "to": "Emender",
+   "question": "Confirm token-index query requires --tokenizer-sidecar and re-validates Tier1 fail-closed (~11 s A10 startup), with byte spans from Tier1 boundary select/rank and no tokenizer invocation."
+  },
+  {
+   "id": "Q8",
+   "to": "operator/Emender",
+   "question": "Confirm/accept optional-layer go/no-go envelope: exact parity, core A10 <=8 GB / <=4 h / <=32 GiB per shard, frozen hard bounds, explicit amendment if target exceeded, query latency recorded honestly with no serving threshold; or set thresholds before W78."
+  },
+  {
+   "id": "Q9",
+   "to": "parent",
+   "question": "W78+ must remain isolated/no push-merge/no Emender-Tier1-Tier2-container edits/no G4-100GB-Pile-serving-scale claim/no prototype before design confirmation; frozen PREREG_TIER2 and Tier2 assets stay read-only."
+  }
+ ],
+ "constraints_for_emender_parent": [
+  "W77 is design-only: no prototype, no xsa edit, no build, no runtime gate; only docs/architecture-b-token-index-design.md and gates/receipts/architecture-b/token-index-design-w77/{README.md,design_confirmation.json} were written.",
+  "Canonical byte SXI2 v10 container remains the shared immutable container; token-space container XSTK1 is an optional derived per-tokenizer layer; no per-tokenizer byte container or corpus copy.",
+  "No silent re-tokenization/re-derivation of IDs; accepted Tier1 sidecar is the only token build input; tokenizer hash validated, not invoked for tokenization.",
+  "SEP=100278 after every doc incl. empty; one virtual TERM=100279 per shard/terminator unit; no SEP/TERM in stored content stream; EOS 100257/PAD 100277 ordinary; exact full histograms incl. SEP never TERM; raw_support==content_support+sep_count==sum(hist); no sampling/shortlist/enumeration fallback.",
+  "No Tier1/Tier2/container/manifest/shard mutation, no Tier2 rebuild/reshard, no Emender tree edits; 22-path stat snapshot precedent in gates.",
+  "No G4/100GB/Pile/serving/scale/generation/task/host-model/adapter claim; no tokenizer-sidecar v2 claim; no S3-PD reuse.",
+  "Frozen format references and hashes bound: PREREG_TIER2_TOKEN_BWT_CHI_GATE md 013fa905.../json af60cf89..., canonical vectors a6d67953..., Tier1 manifests db74eee6.../15cf7a5c..., Tier2 manifests 9f36f27a.../1da7abfc..., STATUS_ACCEPTANCE_V2 215c4911..., W67 confirmation 0528ce59.../5309dfd2....",
+  "No prototype or build until W77 design confirmation is accepted/bound; if storage target exceeded in a later build, explicit amendment like G3 is required, never silent relaxation."
+ ],
+ "confirmation_hash_definition": "SHA-256 of canonical JSON (sorted keys, no spaces, UTF-8) of this object with the confirmation_sha256 field excluded.",
+ "confirmation_sha256": "1a6d5b4f76c39ff1af66098f9e7275cdb6d6062d1ca743d303efb5ba796848e7"
+}
