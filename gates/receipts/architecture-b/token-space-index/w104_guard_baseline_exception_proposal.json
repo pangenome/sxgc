@@ -1,0 +1,449 @@
+{
+  "approved": false,
+  "baseline_report": {
+    "by_class": {
+      "i": 130,
+      "ii": 147,
+      "iii": 560,
+      "unregistered": 0
+    },
+    "forbidden_count": 560,
+    "hits_total": 837,
+    "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+    "scanned_files": 191,
+    "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+  },
+  "criterion_i_note": "Every residual W104 class-iii hit has an exact baseline file/pattern/text match with zero unmatched; zero new hits in W104 new/modified files (except pre-existing tokenizer test env hits included above, also baseline-matched). Requires operator approval before an approved-exception guard rerun can show effective forbidden=0; raw guard remains forbidden=370 until then.",
+  "criterion_i_proven": true,
+  "exact_baseline_match_proof": {
+    "baseline_class_iii": 560,
+    "removed_class_iii_count": 190,
+    "removed_hit_set_sha256": "eea33829227622cf1a729afe282e333c9d4fabec2a354e50738bb6a61847930d",
+    "residual_hit_set_sha256": "f53c4a4e797525c9c6335e791c53d518ba93763c38874cf900119bc84f582250",
+    "unmatched_hits": [],
+    "w104_class_iii": 370,
+    "w104_hits_with_exact_baseline_file_pattern_text_match": 370,
+    "w104_hits_without_exact_baseline_match": 0
+  },
+  "explicit_classifications": {
+    "bit6_crc_false_positive": {
+      "classification": "pre-existing slice-by-16 CRC byte loop; non-ordering byte-format code; exact W101 baseline hit; not an algorithm/scale selector",
+      "file": "xsa/runtime/bit6/sxi_format.hpp",
+      "line": 26,
+      "pattern": "tape_size_threshold",
+      "text": "while(n>=16){"
+    },
+    "new_xstk2_modules": {
+      "class_i_registered_refusal_adapters": 82,
+      "class_iii": [],
+      "unregistered": []
+    },
+    "tokenizer_test_harness_env_toggles": {
+      "classification": "pre-existing test-only env reads, identical text in W101 baseline; not product XSTK2 controls",
+      "count": 4,
+      "file": "xsa/src/token_tokenizer.rs",
+      "lines": [
+        2852,
+        2855,
+        2866,
+        3326
+      ]
+    }
+  },
+  "modified_new_deleted_files": {
+    "deleted_files": [
+      "xsa/src/token_index.rs",
+      "xsa/src/token_sa.rs"
+    ],
+    "modified_files": [
+      {
+        "baseline_class_iii": 87,
+        "exact_baseline_matches": 84,
+        "file": "xsa/src/build_pfp.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 84
+      },
+      {
+        "baseline_class_iii": 1,
+        "exact_baseline_matches": 1,
+        "file": "xsa/src/main.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 1
+      },
+      {
+        "baseline_class_iii": 44,
+        "exact_baseline_matches": 0,
+        "file": "xsa/src/token_build.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 0
+      },
+      {
+        "baseline_class_iii": 17,
+        "exact_baseline_matches": 4,
+        "file": "xsa/src/token_tokenizer.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 4
+      },
+      {
+        "baseline_class_iii": 5,
+        "exact_baseline_matches": 0,
+        "file": "xsa/src/token_view.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 0
+      }
+    ],
+    "new_files": [
+      {
+        "baseline_class_iii": 0,
+        "exact_baseline_matches": 0,
+        "file": "xsa/src/symbol_expansion.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 0
+      },
+      {
+        "baseline_class_iii": 0,
+        "exact_baseline_matches": 0,
+        "file": "xsa/src/xstk2.rs",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 0
+      },
+      {
+        "baseline_class_iii": 0,
+        "exact_baseline_matches": 0,
+        "file": "gates/token_space_xstk2_w104.py",
+        "new_hits_not_in_baseline": 0,
+        "w104_class_iii": 0
+      }
+    ]
+  },
+  "operator_approval_required": true,
+  "operator_decision_required": "Approve narrow baseline exception (option i) or authorize separate byte-path guard-cleanup lane (option ii).",
+  "residual_by_file": {
+    "xsa/runtime/agc2flat/src/main.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/bit6/binbwt_slice.h": {
+      "baseline_class_iii": 5,
+      "w104_class_iii": 5,
+      "w104_exact_baseline_matches": 5
+    },
+    "xsa/runtime/bit6/chi_witness_chunks.hpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/runtime/bit6/cross_lcp_merge.cpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/bit6/durable_piece.h": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/bit6/finish_spool.h": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/bit6/one_expansion_capsule.hpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/bit6/repair_ledger.hpp": {
+      "baseline_class_iii": 12,
+      "w104_class_iii": 12,
+      "w104_exact_baseline_matches": 12
+    },
+    "xsa/runtime/bit6/stream_finish.hpp": {
+      "baseline_class_iii": 8,
+      "w104_class_iii": 8,
+      "w104_exact_baseline_matches": 8
+    },
+    "xsa/runtime/bit6/sxi_format.hpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/runtime/bit6/xsa_finish.cpp": {
+      "baseline_class_iii": 17,
+      "w104_class_iii": 17,
+      "w104_exact_baseline_matches": 17
+    },
+    "xsa/runtime/pfp/columns.hpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/runtime/pfp/job_order_pipeline.hpp": {
+      "baseline_class_iii": 8,
+      "w104_class_iii": 8,
+      "w104_exact_baseline_matches": 8
+    },
+    "xsa/runtime/pfp/lift.cpp": {
+      "baseline_class_iii": 3,
+      "w104_class_iii": 3,
+      "w104_exact_baseline_matches": 3
+    },
+    "xsa/runtime/pfp/parse.cpp": {
+      "baseline_class_iii": 3,
+      "w104_class_iii": 3,
+      "w104_exact_baseline_matches": 3
+    },
+    "xsa/runtime/pfp/range_fragment.cpp": {
+      "baseline_class_iii": 84,
+      "w104_class_iii": 84,
+      "w104_exact_baseline_matches": 84
+    },
+    "xsa/runtime/pfp/range_native.cpp": {
+      "baseline_class_iii": 14,
+      "w104_class_iii": 14,
+      "w104_exact_baseline_matches": 14
+    },
+    "xsa/runtime/pfp/rows.cpp": {
+      "baseline_class_iii": 15,
+      "w104_class_iii": 15,
+      "w104_exact_baseline_matches": 15
+    },
+    "xsa/runtime/pfp/typed/typed_tape.cpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/rolling/finite_emit64.hpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/rolling/finite_route64.hpp": {
+      "baseline_class_iii": 7,
+      "w104_class_iii": 7,
+      "w104_exact_baseline_matches": 7
+    },
+    "xsa/runtime/rolling/lexical_superband.hpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/runtime/rolling/paged_construction_route.hpp": {
+      "baseline_class_iii": 4,
+      "w104_class_iii": 4,
+      "w104_exact_baseline_matches": 4
+    },
+    "xsa/runtime/rolling/paged_route_directory.hpp": {
+      "baseline_class_iii": 4,
+      "w104_class_iii": 4,
+      "w104_exact_baseline_matches": 4
+    },
+    "xsa/runtime/rolling/parse64.cpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/rolling/raw_rank_view64.hpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/runtime/rolling/wide_lane_accounting.hpp": {
+      "baseline_class_iii": 5,
+      "w104_class_iii": 5,
+      "w104_exact_baseline_matches": 5
+    },
+    "xsa/runtime/shape_residency.hpp": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/runtime/tools/binbwt/pfp_sort.cpp": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/branches.inc.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/build_pfp.rs": {
+      "baseline_class_iii": 87,
+      "w104_class_iii": 84,
+      "w104_exact_baseline_matches": 84
+    },
+    "xsa/src/build_pfp/columns.rs": {
+      "baseline_class_iii": 5,
+      "w104_class_iii": 5,
+      "w104_exact_baseline_matches": 5
+    },
+    "xsa/src/build_pfp/forward.rs": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/build_pfp/m20.rs": {
+      "baseline_class_iii": 5,
+      "w104_class_iii": 5,
+      "w104_exact_baseline_matches": 5
+    },
+    "xsa/src/bundle.rs": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/chain.rs": {
+      "baseline_class_iii": 20,
+      "w104_class_iii": 20,
+      "w104_exact_baseline_matches": 20
+    },
+    "xsa/src/consult.inc.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/corpus.rs": {
+      "baseline_class_iii": 5,
+      "w104_class_iii": 5,
+      "w104_exact_baseline_matches": 5
+    },
+    "xsa/src/corpusv2.rs": {
+      "baseline_class_iii": 9,
+      "w104_class_iii": 9,
+      "w104_exact_baseline_matches": 9
+    },
+    "xsa/src/ctx.rs": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/docstarts.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/lcpruns.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/main.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/pilemap.rs": {
+      "baseline_class_iii": 10,
+      "w104_class_iii": 10,
+      "w104_exact_baseline_matches": 10
+    },
+    "xsa/src/plan.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/qlite.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/range_fragment.rs": {
+      "baseline_class_iii": 1,
+      "w104_class_iii": 1,
+      "w104_exact_baseline_matches": 1
+    },
+    "xsa/src/range_native.rs": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/recovery.rs": {
+      "baseline_class_iii": 2,
+      "w104_class_iii": 2,
+      "w104_exact_baseline_matches": 2
+    },
+    "xsa/src/token_tokenizer.rs": {
+      "baseline_class_iii": 17,
+      "w104_class_iii": 4,
+      "w104_exact_baseline_matches": 4
+    }
+  },
+  "schema": "sxgc-w104-guard-baseline-exception-proposal-v1",
+  "scope": "narrow baseline-exception verification for held W104 A3 mechanical gate only; no blanket waiver; no byte runtime edits; token/XSTK2 path remains forbidden=0",
+  "status": "PROPOSAL_ONLY_OPERATOR_APPROVAL_REQUIRED",
+  "w104_report": {
+    "by_class": {
+      "i": 126,
+      "ii": 146,
+      "iii": 370,
+      "unregistered": 0
+    },
+    "forbidden_count": 370,
+    "hits_total": 642,
+    "path": "/home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/guard_report.json",
+    "scanned_files": 191,
+    "sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9"
+  },
+  "w104_xstk2_path_guard": {
+    "blocker": "whole-product path-unification guard forbidden_count > 0 due to pre-existing non-XSTK2 byte-path/legacy/env/CRC hits; no broad byte change is authorized in W104; XSTK2 new modules have no class-iii hits beyond declared literal refusal adapters, and this receipt does NOT claim accepted",
+    "build_pfp_target_census_threshold": {
+      "note": "build_pfp.rs rank_tape alphabet/n>=16 threshold removed; residual product tape_size_threshold hits are pre-existing non-ordering byte-format/env exceptions (including xsa/runtime/bit6/sxi_format.hpp CRC byte loop) and remain blockers",
+      "remaining_alphabet_or_n16_hits": [],
+      "remaining_tape_size_threshold_hits_product_wide": [
+        {
+          "classification": "ii",
+          "env_name": null,
+          "file": "xsa/src/build_pfp.rs",
+          "line": 4304,
+          "pattern": "tape_size_threshold",
+          "register_id": "EX-T3-VOCAB-BUCKETS",
+          "text": "let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));"
+        },
+        {
+          "classification": "ii",
+          "env_name": null,
+          "file": "xsa/src/build_pfp.rs",
+          "line": 4310,
+          "pattern": "tape_size_threshold",
+          "register_id": "EX-T3-VOCAB-BUCKETS",
+          "text": "} else if !a.bucket_vocab && n >= (8u64 << 30) {"
+        },
+        {
+          "classification": "ii",
+          "env_name": null,
+          "file": "xsa/src/scratchgov.rs",
+          "line": 333,
+          "pattern": "tape_size_threshold",
+          "register_id": "EX-T3-VOCAB-BUCKETS",
+          "text": "std::cmp::max(8u64 << 30, knob_arm / 20)"
+        },
+        {
+          "classification": "iii",
+          "env_name": null,
+          "file": "xsa/runtime/bit6/sxi_format.hpp",
+          "line": 26,
+          "pattern": "tape_size_threshold",
+          "register_id": "EX-F3-ALPHABET-BRANCH",
+          "text": "while(n>=16){"
+        }
+      ],
+      "removed": true
+    },
+    "new_xstk2_modules": {
+      "classification_i_refusal_adapters": 82,
+      "classification_iii": [],
+      "files": [
+        "xsa/src/xstk2.rs",
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/token_build.rs",
+        "xsa/src/token_view.rs"
+      ],
+      "hits_total": 82,
+      "unregistered": []
+    },
+    "path": "/home/erikg/worktrees/sxgc/pi-worktree-bed800e8-df63-4156-8d55-136791f84934-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/guard_report_xstk2_path.json",
+    "sha256": "9926aba688e83a07ec518c1c32e46f15e3a197f4646a35872c6b46a82f7498e2"
+  }
+}
