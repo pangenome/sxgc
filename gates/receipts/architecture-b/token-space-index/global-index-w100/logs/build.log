@@ -1,0 +1,14 @@
+$ g++ -O3 -std=c++20 -fopenmp xsa/runtime/pfp/parse.cpp -o /tmp/w100-token-space-global-final/bin/pfp_parse
+rc=0 wall_s=4.017542
+$ g++ -O3 -std=c++20 -fopenmp xsa/runtime/pfp/lift.cpp -o /tmp/w100-token-space-global-final/bin/pfp_lift
+rc=0 wall_s=3.295515
+$ g++ -O3 -std=c++20 -Wall -Wextra gates/token_space_global_lab.cpp -o /tmp/w100-token-space-global-final/bin/token_space_global_lab
+rc=0 wall_s=3.992591
+$ g++ --version
+rc=0 wall_s=0.002339
+--- stdout ---
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+

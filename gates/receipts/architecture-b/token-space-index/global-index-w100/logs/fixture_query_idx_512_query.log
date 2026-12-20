@@ -1,0 +1,4 @@
+$ /tmp/w100-token-space-global-final/bin/token_space_global_lab query-index /tmp/w100-token-space-global-final/runs/fixture/idx_512 /tmp/w100-token-space-global-final/inputs/fixture/patterns.ids query 4 100000 /tmp/w100-token-space-global-final/runs/fixture/queries/idx_512_query.jsonl
+rc=0 wall_s=0.023463
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY patterns=33 op=query global_search=true range_aggregation=false range_dir_consulted=false

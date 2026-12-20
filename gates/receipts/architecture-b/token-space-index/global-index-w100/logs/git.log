@@ -1,0 +1,8 @@
+$ git rev-parse HEAD
+rc=0 wall_s=0.003073
+--- stdout ---
+bc278f0a17633877bb4e785173c917f4fd644cde
+$ git rev-parse HEAD
+rc=0 wall_s=0.001924
+--- stdout ---
+bc278f0a17633877bb4e785173c917f4fd644cde

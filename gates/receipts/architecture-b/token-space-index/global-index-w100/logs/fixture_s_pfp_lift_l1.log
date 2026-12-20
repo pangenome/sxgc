@@ -1,0 +1,31 @@
+$ /usr/bin/time -v /tmp/w100-token-space-global-final/bin/pfp_lift /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l1/parse.u64 /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l2 /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l1/inverse 8 2147483648 2147483648
+rc=0 wall_s=0.004485
+--- stderr ---
+XSA_SHAPE site=lift choice=resident footprint=624 grant=2147483648 reason=footprint_fits_grant margin=1479081984 sequential_footprint=1758 inverse_bytes=142 sink_arrays=1616
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=3,15,5,5,5,5,5,5 slots=78 ranges=8 wave_units=48 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_LANES wave=2 requested=8 lanes=8 units=2,3,2,3,5,5,5,5 slots=78 ranges=6 wave_units=30 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=6 expand_team=6
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.001 sort=0.000 expand=0.000 finish=0.000 total=0.001 waves=2 team_sum=16 expand_team_sum=14 expand_lanes_max=8 ranges=14 slots=78 extent=78 workers=8
+PFP_LIFT lower=78 upper=2 words=2 ranges=14 slots=78 counted=78 routed=78 ordered=78 shared_groups=0 ranks=78 posting_bytes=1248 array_bound=4415054 lower_resident_bytes=142 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+	Command being timed: "/tmp/w100-token-space-global-final/bin/pfp_lift /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l1/parse.u64 /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l2 /tmp/w100-token-space-global-final/runs/fixture/pfp_s/l1/inverse 8 2147483648 2147483648"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 427
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

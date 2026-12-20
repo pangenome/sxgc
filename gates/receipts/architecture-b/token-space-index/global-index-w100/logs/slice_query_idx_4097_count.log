@@ -1,0 +1,4 @@
+$ /tmp/w100-token-space-global-final/bin/token_space_global_lab query-index /tmp/w100-token-space-global-final/runs/slice/idx_4097 /tmp/w100-token-space-global-final/inputs/slice/patterns.ids count 4 100000 /tmp/w100-token-space-global-final/runs/slice/queries/idx_4097_count.jsonl
+rc=0 wall_s=0.088565
+--- stderr ---
+TOKEN_SPACE_GLOBAL_QUERY patterns=19 op=count global_search=true range_aggregation=false range_dir_consulted=false
