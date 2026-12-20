@@ -1,0 +1,89 @@
+{
+  "schema": "sxgc-token-space-index-deprecation-pointer-w101-v1",
+  "lane": "W101",
+  "baseline": {
+    "sxgc_main_commit": "bc278f0a17633877bb4e785173c917f4fd644cde",
+    "sxgc_main_commit_subject": "docs: deprecate sharded 2^30 token index; charter global symbol-PFP token-space index"
+  },
+  "charter_ref": "docs/token-space-index-charter.md",
+  "operator_ruling_date": "2026-12-20",
+  "deprecated_as_architecture": [
+    "2^30_semantic_shards",
+    "per_shard_term",
+    "shard_dir",
+    "virtual_base",
+    "shard_aggregation",
+    "XSTK1_sharded_target",
+    "independent_per_shard_bwt_fm_wavelet",
+    "query_time_shard_histogram_support_aggregation"
+  ],
+  "xstk1_historical_only": true,
+  "xstk1_fail_closed_refusal": true,
+  "xstk2_global_format": "gates/receipts/architecture-b/token-space-index/format-guard-w101/xstk2_format_schema.json",
+  "w101_confirmation": "gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json",
+  "accepted_receipt_hash_edits": [],
+  "accepted_receipt_hashes_unchanged": true,
+  "historical_receipts": [
+    {
+      "path": "gates/receipts/architecture-b/token-index-design-w77",
+      "status": "historical_sharded_xstk1_design_not_acceptance",
+      "pointer": "gates/receipts/architecture-b/token-index-design-w77/DEPRECATED.md",
+      "note": "W77/W77b/W77c sharded design + Emender Q3/Q6 confirmed constraints; deprecated as architecture; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-prototype-w78a",
+      "status": "historical_xstk1_a3_prototype_not_acceptance",
+      "pointer": "gates/receipts/architecture-b/token-index-prototype-w78a/DEPRECATED.md",
+      "note": "W78A XSTK1 A3 prototype evidence and Emender A3 acceptance reopened as historical evidence only; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-prototype-w78b",
+      "status": "historical_xstk1_mode_a_component_evidence",
+      "pointer": "gates/receipts/architecture-b/token-index-prototype-w78b/DEPRECATED.md",
+      "note": "W78B mode(a) component evidence retained historical; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/unified-build-design-w93",
+      "status": "superseded_unified_design_two_kernels_and_xstk1_adapter",
+      "pointer": "gates/receipts/architecture-b/unified-build-design-w93/DEPRECATED.md",
+      "note": "W93 two-kernel/direct-token-SA/2^30-shard recommendation superseded by charter; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-a10-w96",
+      "status": "historical_xstk1_a10_gate_evidence",
+      "pointer": "gates/receipts/architecture-b/token-index-a10-w96/DEPRECATED.md",
+      "note": "W96 A10 XSTK1 gate evidence historical; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+      "status": "historical_100gb_sharded_readiness_audit",
+      "pointer": "gates/receipts/architecture-b/token-index-100g-readiness-w97/DEPRECATED.md",
+      "note": "W97 sharded readiness/audit historical; 100GB global gate prerequisites in W101 emender_handshake.json; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-index-direct-w98",
+      "status": "historical_xstk1_direct_sidecar_free_evidence",
+      "pointer": "gates/receipts/architecture-b/token-index-direct-w98/DEPRECATED.md",
+      "note": "W98 direct sidecar-free front-end/tokenizer/span evidence historical; reusable front-end assets only; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-pfp-census-w95",
+      "status": "historical_census_evidence",
+      "pointer": "gates/receipts/architecture-b/token-pfp-census-w95/DEPRECATED.md",
+      "note": "W95 token-PFP order-exactness/cost census retained as read-only evidence; no architecture acceptance; accepted receipt files/hashes untouched"
+    },
+    {
+      "path": "gates/receipts/architecture-b/path-unification-w99",
+      "status": "historical_audit_recommendation_withdrawn",
+      "pointer": null,
+      "note": "W99 audit/exception register stays historical; its direct-token-SA + 2^30 shard recommendation is withdrawn/rejected by operator charter; W99 guard/register files were not edited (accepted hashes untouched); W101 uses an extra register"
+    }
+  ],
+  "docs_deprecation_banners": [
+    "docs/architecture-b-token-index-design.md (banner present at bc278f0a)",
+    "docs/unified-build-architecture.md (banner present at bc278f0a)",
+    "docs/symbol-tape-path-unification.md (banner present at bc278f0a)",
+    "docs/architecture-b-token-index-design-w77c-addendum.md (banner added by W101)"
+  ],
+  "no_accepted_receipt_hash_edits_note": "W101 adds only new pointer/receipt/design/guard files; it does not modify any accepted W77/W78/W93/W95/W96/W97/W98/W99 receipt JSON/MD content or recorded hashes."
+}

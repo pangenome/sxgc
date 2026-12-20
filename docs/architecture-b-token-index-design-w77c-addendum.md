@@ -1,3 +1,13 @@
+> **DEPRECATED AS ARCHITECTURE (2026-12-20, operator ruling).** The `2^30`
+> document-sharded token-index design, per-shard `TERM`, independent per-shard
+> BWT/FM, and query aggregation are rejected. Tier-2 is retained only as a
+> frozen positive-control/oracle. The governing work charter is
+> [`docs/token-space-index-charter.md`](token-space-index-charter.md): one
+> global token suffix order, one global terminator, generic symbol-PFP/range
+> engine shared with bytes, execution ranges only as lexical partitions.
+> W101 global XSTK2 format/query contract:
+> [`docs/xstk2-token-space-index-format-w101.md`](xstk2-token-space-index-format-w101.md).
+
 # Architecture B token-index design — W77c addendum (Q10/Q11 resolved)
 
 Design-only addendum. Baseline sxgc main recorded in

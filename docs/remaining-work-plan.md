@@ -1034,3 +1034,42 @@ generic symbol-PFP/range machine. Governing charter:
 control only. W77/W77b/W93/W96/W97/W98/W99 sharded recommendations are
 deprecated as architecture; W100 (global token prototype) and W101 (XSTK2
 format/guard/deprecation) are the active correction lanes.
+
+- **W101 complete (design/format/acceptance correction, baseline `bc278f0a`,
+  design-only) —** XSTK2 v2 global format/query contract + guard/deprecation
+  update; no product source/default edit, build, A10/100GB/Pile run, or
+  Emender/Tier-1/Tier-2/container mutation; no accepted receipt hash edits.
+  Defined one global token suffix order, one global `TERM` at complete-corpus
+  end (`N=tokens+docs+1`), `SEP` after every document including empty, global
+  docs/token-start tables, one global suffix structure (global BWT/wavelet/FM
+  codec 1 or W100-selected global PFP/range suffix codec 2), optional
+  `exec_range_dir` with global base/carry only (no `shard_dir`/
+  `virtual_base`/per-shard TERM/independent per-shard index/aggregation),
+  optional direct tokenizer span mapping (no mandatory Tier-1 sidecar),
+  explicit fail-closed refusal of sharded `XSTK1`, and exact unchanged v1
+  JSONL query schema/status/SEP/support/batch/refusal contract with
+  range-size invariance. Extended `gates/path_unification_guard.py` to reject
+  `2^30` semantic shards/`shard_dir`/per-shard TERM/`virtual_base`/shard
+  aggregation/alternative logical-layer ordering thresholds and to require
+  `index_object_model`, `range_invariance`, `global_order_oracle`,
+  `tier2_role=oracle_only`, mandatory deprecation references. Added additive
+  deprecation pointers under W77/W78A/W78B/W93/W95/W96/W97/W98 receipts
+  (hashes untouched). Design: `docs/xstk2-token-space-index-format-w101.md`;
+  receipt: `gates/receipts/architecture-b/token-space-index/format-guard-w101/`
+  (`design_confirmation.json`, `xstk2_format_schema.json`,
+  `query_contract.json`, `emender_handshake.json`, `deprecation_pointer.json`,
+  `format_rules_register.json`, `guard_report.json`, `README.md`). Emender
+  handshake reopens/supersedes W77b Q3/Q6 and W78A A3 prototype acceptance as
+  historical evidence pending a new XSTK2 A3 global gate; A3/A10/100GB gate
+  prerequisites and production order after W100 recorded. Baseline guard
+  (read-only): 191 files, 837 hits, i130/ii147/iii560, unregistered0,
+  forbidden560 expected baseline violations; accepted lanes require
+  forbidden=0.
+- **W100 open/pending —** bounded global token-space index prototype
+  (generic symbol-PFP/recursive/lift + lexical-range/global order construction
+  for token IDs; one global TERM; no `2^30` semantic shards; range-size
+  invariance; exact order/query vs independent token oracle on
+  fixture/A3/100MB); must produce a W101-compliant receipt and select/justify
+  one global suffix codec for XSTK2 v1. No product default change or
+  A10/100GB run until proven; separate operator authorization for subsequent
+  A3/A10/100MB/1GB/10GB/100GB global gates and product integration.

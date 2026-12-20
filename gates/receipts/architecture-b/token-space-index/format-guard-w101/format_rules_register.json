@@ -1,0 +1,128 @@
+{
+  "schema": "sxgc-path-unification-token-index-format-register-w101-v1",
+  "lane": "W101",
+  "baseline": {
+    "sxgc_main_commit": "bc278f0a17633877bb4e785173c917f4fd644cde",
+    "sxgc_main_commit_subject": "docs: deprecate sharded 2^30 token index; charter global symbol-PFP token-space index",
+    "note": "Read-only baseline scan over xsa/src and xsa/runtime at bc278f0a. This register classifies the W101 token-index logical/index/format-layer patterns so that the lab guard reports zero unregistered hits while the expected baseline violations remain explicit (class iii). No product source, build, container, Tier-1/Tier-2 or Emender asset was modified."
+  },
+  "charter_ref": "docs/token-space-index-charter.md",
+  "law": "One global token suffix order, one global TERM at complete-corpus end, SEP after every document including empty, global docs/token-start tables, global suffix structure with global rank/run bases, optional execution-range directory carrying global base/carry only, no semantic shards, no per-shard TERM, no shard_dir, no virtual_base, no query-time shard aggregation, no alternative ordering thresholds in logical/index/format layers, and exact range-size invariance.",
+  "entries": [
+    {
+      "id": "EX-W101-SEMANTIC-2-30-SHARD-CAP",
+      "category": "token_index_format_forbidden_semantic_shard_boundary",
+      "classification": "iii",
+      "status": "baseline_violation_pending_W100_implementation",
+      "summary": "2^30 or SHARD_CAP used as a semantic token-index boundary/format field/query boundary/algorithm selector, or an alphabet/scale ordering threshold selecting a token index path.",
+      "guard_patterns": [
+        "semantic_shard_cap",
+        "logical_ordering_threshold"
+      ],
+      "source_evidence": [
+        "xsa/src/token_index.rs:48 SHARD_CAP = 1 << 30 (sharded XSTK1; historical target)",
+        "xsa/src/token_build.rs:26,754,761,795 SHARD_CAP greedy document-disjoint 2^30 shard plan",
+        "xsa/src/build_pfp.rs:1576 n >= 16 && (!kernel_fits || alphabet < n) ordering threshold"
+      ],
+      "action": "Reject in the logical/index/format/query layers. 2^30 may exist only as an explicitly declared build-time execution resource unit, never as an index boundary, terminator, format field, query boundary or algorithm selector. XSTK2 stores no 2^30 cap field and is range-size invariant.",
+      "output_invariance": "Not an output-invariant policy: semantic shards change the index object model and query aggregation. XSTK2 must be identical in logical index and query answers across execution range sizes.",
+      "operator_approval_required": true,
+      "notes": "Execution-only range policy, if declared for a build, must satisfy range_invariance and is not a shard/format rule."
+    },
+    {
+      "id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+      "category": "token_index_format_forbidden_per_shard_directory",
+      "classification": "iii",
+      "status": "baseline_violation_pending_W100_implementation",
+      "summary": "shard_dir/shard plan/virtual_base/per-shard member layout in the logical/index/format layer.",
+      "guard_patterns": [
+        "shard_dir_virtual_base"
+      ],
+      "source_evidence": [
+        "xsa/src/token_index.rs:58-59 SHARD_MEMBER_BASE/SHARD_MEMBER_STRIDE; :219 virtual_base; :838-901 shard_dir member",
+        "xsa/src/token_index.rs:829-901 build/parse shard_dir member with virtual_base/terminator_count",
+        "xsa/src/token_build.rs:807-814 virtual_base accumulation across shards"
+      ],
+      "action": "Reject in the logical/index/format layer. XSTK2 has no shard_dir, no shard_count, no virtual_base and no per-shard member ids (legacy shard member id range 16..31 is forbidden and refused by name). Optional execution_range_dir may carry global base/carry only and never member ids or per-range indexes.",
+      "output_invariance": "Not applicable: shard_dir is a sharded index object model, not an execution detail.",
+      "operator_approval_required": true,
+      "notes": "Baseline violations are the historical sharded XSTK1 implementation; W100 replaces it with the global XSTK2 path."
+    },
+    {
+      "id": "EX-W101-PER-SHARD-TERM",
+      "category": "token_index_format_forbidden_per_shard_terminator",
+      "classification": "iii",
+      "status": "baseline_violation_pending_W100_implementation",
+      "summary": "Per-shard or per-range TERM/terminator_count in the logical/index/format layer (XSTK1 terminator_count=shard_count and N=tokens+docs+shards).",
+      "guard_patterns": [
+        "per_shard_term"
+      ],
+      "source_evidence": [
+        "xsa/src/token_index.rs:221,255,342,378,460,840,901,1271,1367,1737,2004 terminator_count per shard / header == shard_count",
+        "xsa/src/token_index.rs:2356,2394,2402 per-shard terminator_count validation",
+        "xsa/src/token_build.rs:678,809,1184,1654,1804,1898,1973,2002,2058,2081 terminator_count=1 per shard / == shard_count",
+        "xsa/src/token_tokenizer.rs:1372,1439,2056,2854-2863,3317,3395 per-shard TERM accounting"
+      ],
+      "action": "Reject in the logical/index/format layer. XSTK2 has exactly one global TERM at the complete-corpus end (global_terminator_count=1, term_id=100279, N=tokens+docs+1, SEP after every document including empty). Any shard/range terminator_count or terminator_count != 1 refuses by name.",
+      "output_invariance": "Not output-invariant: per-shard TERM changes the virtual sequence, global suffix order, BWT and query intervals.",
+      "operator_approval_required": true,
+      "notes": "Supersedes Emender W77b Q3 (one TERM per document-disjoint shard; terminator_count=shard_count; no global merged TERM/BWT), which is reopened/superseded by the charter."
+    },
+    {
+      "id": "EX-W101-SHARD-AGGREGATION",
+      "category": "token_index_query_forbidden_shard_aggregation",
+      "classification": "iii",
+      "status": "baseline_violation_pending_W100_implementation",
+      "summary": "Query-time iteration/aggregation over independent per-shard BWT/FM/wavelet indexes (per_shard ShardHit, shards_queried, shard_hist, iq.per_shard).",
+      "guard_patterns": [
+        "shard_aggregation"
+      ],
+      "source_evidence": [
+        "xsa/src/token_index.rs:2020-2108 search() loops over self.shards and aggregates histogram/raw_support",
+        "xsa/src/token_index.rs:2177-2262 locate_occurrences() iterates iq.per_shard and ShardHit",
+        "xsa/src/token_view.rs:463-464,1304-1312,1562-1588 shards_queried/per_shard journal fields"
+      ],
+      "action": "Reject in the query/logical layer. XSTK2 query operates on exactly one global index/interval; no shard loop, no shard-local histogram, no shard aggregation. Journal uses global counters only (no shards_queried/per_shard).",
+      "output_invariance": "Not applicable: shard aggregation is the deprecated query model; global query semantics must match the independent full-corpus oracle exactly.",
+      "operator_approval_required": true,
+      "notes": "Retained as historical prototype evidence only."
+    },
+    {
+      "id": "EX-W101-SHARDED-XSTK1-TARGET",
+      "category": "token_index_format_forbidden_legacy_sharded_format",
+      "classification": "iii",
+      "status": "baseline_violation_pending_W100_implementation",
+      "summary": "Sharded XSTK1 format magic/codecs (XSTK1, XSTW1, XSTS1, XSTC1, XSTD1, XSHD1) used as the target token index instead of the versioned global XSTK2 format.",
+      "guard_patterns": [
+        "legacy_sharded_xstk1"
+      ],
+      "source_evidence": [
+        "xsa/src/token_index.rs:35,61-65 XSTK1/XSTW1/XSTS1/XSTC1/XSTD1/XSHD1 magics",
+        "xsa/src/token_index.rs:351,408,1470,1552 XSTK1 header/footer write/validation"
+      ],
+      "action": "Reject as target. XSTK2 uses new magics (XSTK2/XSTD2/XSTT2/XSRD2/XGTC2/XGWV2/XGSA2/XSPB2) and version 2. The XSTK2 reader refuses XSTK1 magic/header_version 1/shard fields by name (TOKEN_INDEX_SHARDED_XSTK1_REFUSED), with no in-place reinterpretation or fallback. XSTK1 receipts remain historical/oracle evidence only.",
+      "output_invariance": "Not applicable: format replacement with explicit fail-closed refusal of the historical sharded format.",
+      "operator_approval_required": true,
+      "notes": "Refusal/deprecation code paths that name XSTK1 to refuse it are class (i) adapters (see EX-W101-XSTK1-REFUSAL) and are allowed."
+    },
+    {
+      "id": "EX-W101-XSTK1-REFUSAL",
+      "category": "token_index_format_required_refusal_adapter",
+      "classification": "i",
+      "status": "required_adapter_pending_W100_implementation",
+      "summary": "Explicit fail-closed refusal/deprecation references that name XSTK1/XSTW1/XSTS1/XSTC1/XSTD1/XSHD1 in order to reject the historical sharded format.",
+      "guard_patterns": [
+        "legacy_sharded_xstk1"
+      ],
+      "match": "(?i)refus|deprecat|historical",
+      "source_evidence": [
+        "docs/token-space-index-charter.md: explicit fail-closed refusal of old sharded XSTK1 by name",
+        "Future XSTK2 reader refusal path (TOKEN_INDEX_SHARDED_XSTK1_REFUSED)"
+      ],
+      "action": "Keep as a thin refusal/deprecation adapter with no ordering algorithm and no thresholds; no XSTK1 parsing/reinterpretation.",
+      "output_invariance": "Refused path; produces no index and no query answer.",
+      "operator_approval_required": true,
+      "notes": "Specific match entries win over the class-iii general XSTK1 target entry."
+    }
+  ]
+}

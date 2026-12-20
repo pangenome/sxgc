@@ -1,0 +1,120 @@
+{
+  "schema": "sxgc-token-space-index-emender-handshake-w101-v1",
+  "lane": "W101",
+  "status": "design_only_pending_operator_emender_confirmation",
+  "baseline": {
+    "sxgc_main_commit": "bc278f0a17633877bb4e785173c917f4fd644cde",
+    "sxgc_main_commit_subject": "docs: deprecate sharded 2^30 token index; charter global symbol-PFP token-space index"
+  },
+  "emender_tree_edited": false,
+  "tier1_tier2_container_mutated": false,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "tier2_role": "oracle_only",
+  "no_g4_pile_serving_scale_claim": true,
+  "superseded_or_reopened": [
+    {
+      "id": "EMENDER-W77B-Q3",
+      "item": "TERM convention: one virtual TERM=100279 per document-disjoint shard; terminator_count=shard_count; N=tokens+docs+shard_count; no global merged TERM/BWT",
+      "where_recorded": [
+        "docs/architecture-b-token-index-design.md sec 9.3 item 3",
+        "gates/receipts/architecture-b/token-index-design-w77/README.md Q3",
+        "gates/receipts/architecture-b/token-index-design-w77/design_confirmation_local_pipeline.json Q3"
+      ],
+      "disposition": "superseded/reopened by operator charter; requires new Emender confirmation",
+      "replacement": "one global TERM=100279 at complete-corpus end; global_terminator_count=1; N=tokens+docs+1; SEP after every document including empty; one global suffix order/BWT; no per-shard TERM/BWT"
+    },
+    {
+      "id": "EMENDER-W77B-Q6",
+      "item": "frozen greedy document-disjoint 2^30 shard plan required for payload-hash/query parity",
+      "where_recorded": [
+        "docs/architecture-b-token-index-design.md sec 9.3 item 6",
+        "gates/receipts/architecture-b/token-index-design-w77/design_confirmation_local_pipeline.json Q6"
+      ],
+      "disposition": "superseded/reopened by operator charter; no semantic shards",
+      "replacement": "execution ranges are lexical partitions of the one global order with global base/carry only; range-size invariance required; 2^30 allowed only as explicitly declared build-time execution resource unit, never an index boundary/format field/query boundary/algorithm selector"
+    },
+    {
+      "id": "EMENDER-W78A-A3-PROTOTYPE-ACCEPTANCE",
+      "item": "accepted_bounded_a3_first_prototype_only for XSTK1 v1 (2,834,128 B, mode(a)/(b) core identity, 38/38 parity vs frozen A3 Tier-2 oracle)",
+      "where_recorded": [
+        "gates/receipts/architecture-b/token-index-prototype-w78a/emender_acceptance_a3.json",
+        "gates/receipts/architecture-b/token-index-prototype-w78a/README.md"
+      ],
+      "disposition": "reopened as historical evidence only; NOT acceptance of the token-space index architecture",
+      "replacement": "new XSTK2 global prototype and A3 global gate with range-size invariance, global order oracle, one global TERM, no shard_dir/virtual_base/per-shard TERM/aggregation, exact v1 schema/SEP/status/support; frozen Tier-2 oracle read-only",
+      "historical_hashes_unchanged": [
+        "w78a_gate_summary_sha256=625017cecbdcc267fb623c94aa343d41eda97fd67cec2ab217c670a4bc8685c5",
+        "w78a_identity_sha256=cec7f737c6ad54bc11bb0f7709033a0f3424f500f4bb842dff1c8c7be74b9eb1",
+        "w78a_parity_sha256=5cf8f7a7c1599fb4f34470c63e1bf10753cc34d116ec53fa091fa008985b8f9d",
+        "w78a_readme_sha256=bacfc83c28bf1a21763d4a239a8d6633bb286e02ea798e8de636b7eeb04d006a",
+        "w78b_readme_sha256=46ecc35a299cce3b9a17a5fdb9207b57425e81f6729bb97a4533b08847087ca5"
+      ]
+    },
+    {
+      "id": "W77-W77B-W77C-W78A-W78B-W93-W95-W96-W97-W98-W99-ARCHITECTURE",
+      "item": "sharded 2^30 token-index design/recommendations/evidence as acceptance path",
+      "disposition": "deprecated as architecture / historical evidence only",
+      "replacement": "docs/token-space-index-charter.md and W101 XSTK2 global format/query contract"
+    },
+    {
+      "id": "EMENDER-W77B-Q7",
+      "item": "byte spans via Tier-1 boundary select/rank, fail-closed sidecar revalidation",
+      "disposition": "operationally superseded; exact span semantics preserved",
+      "replacement": "sidecar-free direct bound tokenizer/config/vocab + raw corpus + docs map is the default span source; optional read-only Tier-1 sidecar remains supported, never mandatory; no silent tokenizer invocation/re-tokenization"
+    }
+  ],
+  "preserved": [
+    {"id": "EMENDER-W77B-Q1", "item": "token-chi omission in v1", "note": "no token-chi v1 member; any chi/fork requires separate v2 design/gate"},
+    {"id": "EMENDER-W77B-Q2", "item": "exact sxgc-arch-b-token-view-next-token-schema-v1 field set/order, byte-path counters 0, index counters stderr, no schema bump", "note": "unchanged by W101; global metadata stays on stderr"},
+    {"id": "EMENDER-W77B-Q4", "item": "distinct xsa token-build subcommand; byte xsa build/SXI2 untouched", "note": "unchanged"},
+    {"id": "EMENDER-W77B-Q5", "item": "same-machine local tokenizer input + optional accepted local Tier-1 sidecar; no cross-machine transfer/silent re-tokenize", "note": "direct sidecar-free mode is the W101/W100 default; Tier-1 sidecar optional verification"},
+    {"id": "EMENDER-W77B-Q8", "item": "exact parity/no-mutation/cost envelope intent", "note": "envelope recomputed for global index; no shard-cap semantics; honest latency/cost recording"},
+    {"id": "EMENDER-W77B-Q9", "item": "isolated lanes; no Tier1/Tier2/container/Emender edits or frozen asset mutation; no G4/100GB/Pile/serving/scale/generation/task", "note": "unchanged; Tier-2 frozen read-only oracle"}
+  ],
+  "new_gate_prerequisites": {
+    "A3_global_gate": [
+      "XSTK2 global index built from A3 raw/docs map + bound local tokenizer, sidecar-free; optional read-only Tier-1 validation",
+      "one global TERM at complete-corpus end; SEP after every doc incl empty; global docs/token_starts; one global suffix structure; no shard_dir/virtual_base/per-shard TERM/aggregation; XSTK1 refused by name",
+      "exact query semantics vs frozen A3 Tier-2 oracle (38/38 incl depth 1..16, SEP/doc probes, canonical vectors, framing) and independent full global suffix/query oracle",
+      "exact v1 JSONL schema/status/SEP/support/no TERM; deterministic batch/refusals",
+      "range-size invariance: >=2 execution range sizes with identical logical_index_sha256, query JSONL, byte spans",
+      "byte spans via direct tokenizer and optional sidecar equality; named refusals; 22-path no-mutation; byte SXI2 pins unchanged",
+      "path_unification + W101 token-index contract + guard evidence in receipt"
+    ],
+    "A10_global_gate": [
+      "after A3 global acceptance; same global/range-invariance/global-oracle prerequisites on A10",
+      "exact parity vs frozen A10 Tier-2 oracle (42 patterns + depth 1..16 + SEP/doc + refusals)",
+      "direct sidecar-free + optional validation; no A100 Tier-1 sidecar requirement",
+      "honest cost envelope recomputed for global index; no 2^30 shard semantics; 22-path no-mutation",
+      "no G4/Pile/serving/scale claim"
+    ],
+    "100GB_global_gate": [
+      "after A10 global acceptance + production implementation path",
+      "independent exact global oracle (not Tier-2 G4; calibrated against frozen A3/A10 oracles)",
+      "Tier-2 read-only positive control/oracle only; no Tier-1/Tier-2 mutation; no A100 sidecar required",
+      "one global XSTK2 index; range-size invariance; global base/carry only",
+      "honest disk/RAM/time caps; separate operator authorization before any 100 GB run",
+      "no G4/Pile/serving/scale claim"
+    ]
+  },
+  "production_implementation_order_after_W100": [
+    "1. W100 bounded global token-space index prototype (fixture/A3/100MB; one global TERM; range invariance; exact order/query vs independent oracle); select one global suffix codec for XSTK2 v1",
+    "2. W101 acceptance: operator/Emender confirm XSTK2 format/query contract, reopen/supersede Q3/Q6/W78A A3 acceptance, accept guard/deprecation apparatus",
+    "3. XSTK2 reader/writer + global query/span adapter implementation; XSTK1 target paths fail-closed refused; no product default change until A3 global gate",
+    "4. A3 global gate (exact vs frozen A3 Tier-2 oracle + global oracle + range invariance + spans + refusals + no-mutation)",
+    "5. A10 global gate (exact vs frozen A10 Tier-2 oracle + range invariance + envelope/no-mutation)",
+    "6. 100MB -> 1GB -> 10GB -> 100GB global gates with independent exact oracle and caps; separate authorization",
+    "7. production integration into one build path (generic symbol engine shared with byte PFP/range; SXI2 v10 untouched); W101 contract + path-unification law enforced"
+  ],
+  "open_questions": [
+    {"id": "OQ-W101-1", "question": "canonical global suffix codec for XSTK2 v1: codec 1 global BWT/wavelet/FM or W100-proposed codec 2 global PFP/range suffix?", "recommendation": "W100 may prototype both on fixture/A3; approve exactly one codec for v1; no runtime threshold selection", "blocks": ["XSTK2 product implementation", "W100 acceptance"]},
+    {"id": "OQ-W101-2", "question": "confirm fail-closed XSTK1 refusal with no read/migration path and W77/W78/W93/W96/W97/W98/W99 historical-only status", "recommendation": "yes; keep accepted receipt files/hashes untouched", "blocks": ["versioning contract"]},
+    {"id": "OQ-W101-3", "question": "store optional exec_range_dir (global base/carry only) in XSTK2 v1 or omit for canonical determinism; confirm range-invariance matrix and 2^30 execution resource unit policy", "recommendation": "optional directory; required matrix >=2 sizes; 2^30 only explicit build-time resource declaration, never index boundary", "blocks": ["W100 prototype layout"]},
+    {"id": "OQ-W101-4", "question": "confirm sidecar-free direct tokenizer span mapping as default and optional Tier-1 sidecar verification-only", "recommendation": "yes; no mandatory sidecar/A100 sidecar", "blocks": ["query span contract"]},
+    {"id": "OQ-W101-5", "question": "confirm Emender Q3/Q6 and W78A A3 acceptance reopened/superseded pending XSTK2 A3 global gate", "recommendation": "yes", "blocks": ["Emender handshake"]},
+    {"id": "OQ-W101-6", "question": "confirm Tier-2 read-only oracle_only and new 100GB oracle not a Tier-2 G4 oracle", "recommendation": "yes", "blocks": ["A10/100GB gate design"]},
+    {"id": "OQ-W101-7", "question": "authorization/timing for product XSTK2 implementation and burn-down of W101 baseline class-iii hits", "recommendation": "only after W100 prototype/acceptance; accepted lanes require guard forbidden=0", "blocks": ["product edits", "guard clean"]}
+  ],
+  "no_product_edits_in_w101": true,
+  "no_A10_100GB_run_in_w101": true
+}

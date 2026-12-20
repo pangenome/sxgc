@@ -1,0 +1,152 @@
+{
+  "schema": "sxgc-token-space-index-query-contract-w101-v1",
+  "lane": "W101",
+  "status": "design_only_pending_operator_emender_confirmation",
+  "baseline": {
+    "sxgc_main_commit": "bc278f0a17633877bb4e785173c917f4fd644cde"
+  },
+  "charter_ref": "docs/token-space-index-charter.md",
+  "index_object_model": {
+    "one_global_index": true,
+    "one_global_token_suffix_order": true,
+    "one_global_terminator": true,
+    "sep_after_every_document_including_empty": true,
+    "no_semantic_shards": true,
+    "no_shard_aggregation": true,
+    "global_docs_and_token_start_tables": true,
+    "one_global_suffix_structure": true,
+    "global_bases_and_carry": true,
+    "execution_ranges_global_base_carry_only": true,
+    "tier2_role": "oracle_only"
+  },
+  "cli": {
+    "command": "xsa token-view --token-index OUT.xstk2 --patterns FILE [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] [--limit N] [-k N] [--exact-budget N] [--repeat N] [-j N] [--docs-map DIR] [--corpus FILE] [--tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON] [--tokenizer-sidecar MANIFEST]",
+    "source_selector": {
+      "exactly_one_of": ["--token-index", "--container"],
+      "both_refusal": "TOKEN_VIEW_SOURCE_CONFLICT",
+      "neither_refusal": "TOKEN_VIEW_SOURCE_REQUIRED",
+      "token_index_accepts": "XSTK2 global index only; XSTK1/sharded refused by name",
+      "byte_container_unchanged": "SXI2 v10 path unchanged"
+    },
+    "ops": ["next-token", "count", "query", "branch"],
+    "no_shard_selection_flag": true,
+    "no_shard_aggregation": true
+  },
+  "exact_v1_schema": {
+    "id": "sxgc-arch-b-token-view-next-token-schema-v1",
+    "status": "frozen unchanged by W101",
+    "jsonl_fields_in_order": [
+      "type",
+      "op",
+      "pattern_id",
+      "pattern",
+      "status",
+      "raw_support",
+      "content_support",
+      "sep_count",
+      "vocab_size",
+      "byte_interval_width",
+      "byte_spelling_len",
+      "rows_located",
+      "lf_steps",
+      "max_lf_steps",
+      "rejected_start",
+      "rejected_end",
+      "rejected_token_mismatch",
+      "rejected_cross_doc",
+      "rejected_out_of_range",
+      "sidecar_rank_calls",
+      "sidecar_token_reads",
+      "query_us_cold",
+      "query_us_warm",
+      "next_symbol_histogram"
+    ],
+    "histogram_key_order": "ascending numeric token id (JSON string keys)",
+    "invariants": [
+      "one JSON object per input pattern, input order, pattern_id == input index",
+      "pattern array preserved verbatim",
+      "full exact next_symbol_histogram including SEP=100278; no truncation/shortlist in next-token",
+      "TERM=100279 never appears in pattern or histogram",
+      "raw_support == content_support + sep_count == sum(next_symbol_histogram.values())",
+      "sep_count == histogram['100278'] when present",
+      "vocab_size == 100278",
+      "status in {OFF_CORPUS, FORCED, FORK} over the aggregate canonical corpus",
+      "only query_us_cold/query_us_warm vary between identical runs",
+      "no new/renamed/reordered fields under v1; global index metadata on stderr only"
+    ],
+    "batch_behavior": {
+      "patterns_format": "jsonl",
+      "input_forms": ["bare token-id array", "{\"pattern\": [token ids]}"],
+      "startup_validation": "once per batch process; invalid pattern in any line refuses whole batch before output",
+      "determinism": "one object per input; pattern_id == input index; deterministic across repeats except timing fields",
+      "fail_closed": true
+    }
+  },
+  "global_query_semantics": {
+    "search": "one global FM/range backward search over the single global suffix structure yields one global interval [lo,hi) and one global next-symbol histogram",
+    "status_rule": "OFF_CORPUS if raw_support==0; FORCED if histogram has one distinct symbol; FORK otherwise",
+    "sep_policy": "SEP=100278 after every document including empty; SEP is an ordinary next symbol counted in sep_count; pattern tokens are content IDs 0..100277 only",
+    "term_policy": "one global TERM=100279 at complete-corpus end; never in content stream/pattern/histogram; TERM leak is TOKEN_INDEX_QUERY_INCONSISTENT",
+    "no_cross_document": "structural via SEP after every document",
+    "locate": "global 64-bit SA samples/LF; map to (doc_id, local_offset, global_token_index) via global token_starts/docs; verify document boundary",
+    "counters": ["global_index_queries", "global_interval_rows", "wavelet_rank_steps", "sa_samples_used", "lf_steps"],
+    "forbidden_counters": ["shards_queried", "per_shard"],
+    "api": {
+      "open": "Xstk2Index::open(path) -> Result<Xstk2Index> fail-closed global validation",
+      "search": "Xstk2Index::search(pattern) -> Result<GlobalQuery> (one global interval/histogram; no ShardHit)",
+      "locate": "Xstk2Index::locate_occurrences(pattern, iq, limit) -> Result<LocateResult> (global GlobalOccurrence; no shard fields)",
+      "span": "Xstk2Index::span_source/ensure_span_binding for direct tokenizer or optional sidecar"
+    }
+  },
+  "byte_spans": {
+    "default": "sidecar-free direct bound tokenizer/config/vocab + raw corpus + docs map",
+    "sources": {
+      "direct_tokenizer": {
+        "requires": ["bound local tokenizer/config/vocab", "raw corpus", "docs map"],
+        "sidecar_rank_calls": 0,
+        "sidecar_token_reads": 0,
+        "silent_retokenize": false,
+        "verification": "touched documents re-tokenized; doc token counts/pattern IDs/next symbol/span verified"
+      },
+      "tier1_sidecar": {
+        "requires": ["optional accepted local Tier-1 sidecar supplied explicitly"],
+        "mandatory": false,
+        "read_only": true
+      },
+      "none": "refuses TOKEN_INDEX_SPAN_SOURCE_REQUIRED; no fallback between sources"
+    },
+    "exact": true,
+    "range_size_invariant": true
+  },
+  "refusals": [
+    {"code": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED", "when": "XSTK1 magic or header_version 1 or legacy sharded structure opened as XSTK2"},
+    {"code": "TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN", "when": "shard_dir/virtual_base/per-shard member id 16..31/per-shard terminator present"},
+    {"code": "TOKEN_INDEX_VERSION_UNSUPPORTED", "when": "unknown magic/version/flags"},
+    {"code": "TOKEN_INDEX_UNSUPPORTED_MEMBER", "when": "unknown/missing/extra member or codec mismatch"},
+    {"code": "TOKEN_INDEX_TERM_POLICY_INVALID", "when": "global_terminator_count != 1 or per-shard/per-range terminator or TERM count mismatch"},
+    {"code": "TOKEN_INDEX_SEP_POLICY_INVALID", "when": "separator_count != doc_count or SEP not after every document including empty"},
+    {"code": "TOKEN_INDEX_GLOBAL_TABLE_INVALID", "when": "docs/token_starts tiling or virtual_start formula mismatch"},
+    {"code": "TOKEN_INDEX_RANGE_DIR_INVALID", "when": "exec_range_dir not global base/carry only, has member ids/per-range index/terminator, or non-contiguous intervals"},
+    {"code": "TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH", "when": "logical_index_sha256 does not match canonical logical members"},
+    {"code": "TOKEN_INDEX_QUERY_INCONSISTENT", "when": "TERM leaked, interval/accounting inconsistency, doc/SEP mismatch"},
+    {"code": "TOKEN_INDEX_SPAN_SOURCE_REQUIRED", "when": "--op query without bound direct tokenizer or optional sidecar"},
+    {"code": "TOKEN_VIEW_SOURCE_REQUIRED", "when": "no --token-index/--container source"},
+    {"code": "TOKEN_VIEW_SOURCE_CONFLICT", "when": "both --token-index and --container"},
+    {"code": "INVALID_PATTERN", "when": "empty/out-of-vocab/SEP/TERM or malformed pattern"},
+    {"code": "EXACT_BUDGET_EXCEEDED", "when": "explicit --exact-budget fail-closed cost guard exceeded"}
+  ],
+  "range_size_invariance": {
+    "required": true,
+    "definition": "changing execution range size (e.g. 1-doc range vs a declared execution resource unit vs whole corpus; 2^30-symbol unit allowed only as explicit build-time execution resource unit, never an index boundary) must not change the logical index or any query answer",
+    "checks": {
+      "logical_index_sha256_equality": "required_exact",
+      "query_jsonl_equality": "required_exact (all fields except query_us_cold/query_us_warm)",
+      "byte_span_equality": "required_exact",
+      "status_histogram_support_sep_equality": "required_exact"
+    },
+    "allowed_differences": ["optional exec_range_dir provenance", "build journal/cost/timing"],
+    "acceptance_failure": "any logical-index or query-answer difference across range sizes"
+  },
+  "tier2_role": "oracle_only",
+  "no_serving_scale_claim": true
+}

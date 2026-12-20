@@ -1,0 +1,438 @@
+{
+  "schema": "sxgc-token-space-index-format-guard-design-confirmation-w101-v1",
+  "packet": "SXGC-TOKEN-SPACE-INDEX-FORMAT-GUARD-W101-V1",
+  "created_unix": 1797793447,
+  "created_utc": "2026-12-20T19:04:07Z",
+  "workstream": "Lane W101 (design/format/acceptance correction): XSTK2 global token-space index format/query contract, path-unification guard/deprecation update, Emender/migration handshake",
+  "design_status": "design_only_pending_operator_emender_confirmation",
+  "design_profile": "token_index",
+  "baseline": {
+    "sxgc_main_commit": "bc278f0a17633877bb4e785173c917f4fd644cde",
+    "sxgc_main_commit_subject": "docs: deprecate sharded 2^30 token index; charter global symbol-PFP token-space index",
+    "tested_code": null,
+    "note": "Design + lab guard/schema + docs/receipt only; no product source edit, build, runtime gate, or A10/10GB/100GB/Pile run. Source scan is read-only at bc278f0a."
+  },
+  "authorization_boundary": {
+    "design_only": true,
+    "lab_guard_update": true,
+    "lab_schema_update": true,
+    "read_only_baseline_scan": true,
+    "product_source_edit": false,
+    "xsa_build": false,
+    "runtime_gate": false,
+    "product_gate_run": false,
+    "a10_10gb_100gb_pile_run_or_claim": false,
+    "emender_tier1_tier2_container_mutation": false,
+    "new_product_flags_or_alternate_builder": false,
+    "push_or_merge": false,
+    "one_writer_isolated_worktree": true,
+    "comment": "W101 writes only docs/xstk2-token-space-index-format-w101.md, docs/token-space-index-charter.md status, docs/remaining-work-plan.md status, gates/path_unification_guard.py lab extension, gates/receipts/architecture-b/token-space-index/format-guard-w101/*, deprecation pointer files in historical receipt dirs, and a deprecation banner in docs/architecture-b-token-index-design-w77c-addendum.md. No xsa/src, xsa/runtime, SXI2/XSTK1 accepted receipts, Tier-1/Tier-2, container, or Emender asset was modified."
+  },
+  "deliverables": [
+    {
+      "path": "docs/xstk2-token-space-index-format-w101.md",
+      "sha256": "930ac22e42b509de73ff32bd85aba338d22e400bc38fd037e7d93586e5f38f0e",
+      "role": "W101 XSTK2 global format/query/acceptance/migration design document"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/xstk2_format_schema.json",
+      "sha256": "8b294a05918365e9319372ec3007642c8cd5e121a57b52681625e560ab4b0a6f",
+      "role": "machine-readable XSTK2 v2 global format schema"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/query_contract.json",
+      "sha256": "2deafc67b74fed233490274b936b43f7a392e98214dc3c85a303923087882c41",
+      "role": "machine-readable global query/API/refusal/range-invariance contract"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/emender_handshake.json",
+      "sha256": "a932d933006cdeea40329eca8187c04837c2b6afc5729b2be6d1ac2375787d3f",
+      "role": "Emender/operator handshake: superseded/reopened items, new A3/A10/100GB prerequisites, production order, open questions"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+      "sha256": "d423996425873208570505f36c5a0f755644ccc2f223ed7b673ecc2f6c0c270a",
+      "role": "machine-readable deprecation pointer (no accepted receipt hash edits)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+      "sha256": "3b189df040cfa30dfa0e47bc9d2b46a7c2db28a8619bc00185e7ed518e127c26",
+      "role": "W101 extra guard register classifying token-index forbidden patterns (class iii) and XSTK1 refusal adapter (class i)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+      "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+      "role": "W101 baseline static guard scan report (read-only)"
+    },
+    {
+      "path": "gates/path_unification_guard.py",
+      "sha256": "2596411069767a95d9104935e27d9b17ec872c7f8bb840a816d093d022445ea1",
+      "role": "extended lab guard/validator (W101 token-index patterns + confirmation contract)"
+    },
+    {
+      "path": "docs/token-space-index-charter.md",
+      "role": "updated charter with W100/W101 status"
+    },
+    {
+      "path": "docs/remaining-work-plan.md",
+      "role": "updated work plan with W100/W101 status"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json",
+      "role": "W101 machine-readable confirmation (this file; file SHA and canonical confirmation_sha256 recorded in README.md)"
+    },
+    {
+      "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/README.md",
+      "role": "W101 receipt/review ledger (not self-referential; hashes recorded after)"
+    }
+  ],
+  "index_object_model": {
+    "schema": "sxgc-token-space-index-object-model-w101-v1",
+    "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+    "virtual_sequence": "S = tokens(doc_0) SEP tokens(doc_1) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1",
+    "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+    "sep_policy": "SEP_after_every_document_including_empty",
+    "docs_table": {
+      "scope": "global",
+      "rows": "doc_id -> token_first_global, token_count, flags(empty)"
+    },
+    "token_start_table": {
+      "scope": "global",
+      "rows": "doc_id -> token_first_global, virtual_start_global; virtual_start = token_first + doc_id; tiles [0,N)"
+    },
+    "suffix_structure": {
+      "scope": "global",
+      "codec_slot": "single global_suffix_codec_id",
+      "codecs": [
+        "1=global_bwt_wavelet_fm_v1",
+        "2=global_pfp_range_suffix_v1_candidate_pending_W100"
+      ],
+      "per_range_independent_index": false
+    },
+    "global_bases_and_carry": "global rank/run bases and exact carry/stitch only; 64-bit global coordinates; no per-shard bases",
+    "execution_range_policy": {
+      "semantic_shards": false,
+      "per_range_independent_index": false,
+      "per_range_terminator": false,
+      "shard_dir": false,
+      "virtual_base": false,
+      "shard_aggregation": false,
+      "no_2_30_index_boundary": false,
+      "execution_only": true,
+      "declared_at_build_time_only": true,
+      "range_size_invariance_required": true,
+      "optional_directory_global_base_carry_only": true
+    },
+    "forbidden_semantic_shards": {
+      "semantic_2_30_shards": false,
+      "per_shard_term": false,
+      "shard_dir": false,
+      "virtual_base": false,
+      "query_time_shard_aggregation": false,
+      "alternative_ordering_thresholds_in_logical_index_format": false
+    },
+    "logical_index_sha256": "canonical logical members only; excludes manifest/exec_range_dir/span_binding; invariant to execution range size"
+  },
+  "range_invariance": {
+    "required": true,
+    "compared_range_sizes": [
+      "one_document_per_range",
+      "declared_execution_resource_unit",
+      "whole_corpus"
+    ],
+    "logical_index_equality": "required_exact",
+    "query_jsonl_equality": "required_exact",
+    "byte_span_equality": "required_exact",
+    "status_histogram_support_sep_equality": "required_exact",
+    "allowed_differences": [
+      "optional exec_range_dir provenance",
+      "build journal/cost/timing"
+    ],
+    "status": "planned_for_W100_A3_A10_100MB_100GB_gates",
+    "evidence": [
+      "docs/xstk2-token-space-index-format-w101.md \u00a72, \u00a73.6, \u00a74.6",
+      "query_contract.json range_size_invariance",
+      "No XSTK2/range-invariance run in W101 (design-only; no build/A10/100GB)"
+    ]
+  },
+  "global_order_oracle": {
+    "independent_oracle": "independent full global suffix-order/query oracle (brute-force full SA/query on fixtures/A3; independent exact global oracle for A10/100GB calibrated against frozen A3/A10 Tier-2 oracle)",
+    "exact_equality_required": true,
+    "tier2_reuse": "read_only_oracle_only",
+    "status": "planned_for_W100_A3_A10_100GB_gates",
+    "evidence": [
+      "docs/token-space-index-charter.md \u00a75",
+      "emender_handshake.json new_gate_prerequisites",
+      "Tier-2 frozen read-only positive control/oracle only; no rebuild/reshard/mutation/format reuse"
+    ]
+  },
+  "tier2_role": "oracle_only",
+  "deprecation": {
+    "charter_ref": "docs/token-space-index-charter.md",
+    "deprecated_architecture": [
+      "2^30_semantic_shards",
+      "shard_dir",
+      "per_shard_term",
+      "virtual_base",
+      "shard_aggregation",
+      "XSTK1_sharded_target",
+      "independent_per_shard_bwt_fm_wavelet",
+      "query_time_shard_histogram_support_aggregation"
+    ],
+    "historical_receipts": [
+      "gates/receipts/architecture-b/token-index-design-w77",
+      "gates/receipts/architecture-b/token-index-prototype-w78a",
+      "gates/receipts/architecture-b/token-index-prototype-w78b",
+      "gates/receipts/architecture-b/unified-build-design-w93",
+      "gates/receipts/architecture-b/token-pfp-census-w95",
+      "gates/receipts/architecture-b/token-index-a10-w96",
+      "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+      "gates/receipts/architecture-b/token-index-direct-w98",
+      "gates/receipts/architecture-b/path-unification-w99"
+    ],
+    "xstk1_historical_only": true,
+    "xstk1_fail_closed_refusal": true,
+    "accepted_receipt_hashes_unchanged": true,
+    "accepted_receipt_hash_edits": [],
+    "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+    "docs_banners": [
+      "docs/architecture-b-token-index-design.md",
+      "docs/unified-build-architecture.md",
+      "docs/symbol-tape-path-unification.md",
+      "docs/architecture-b-token-index-design-w77c-addendum.md"
+    ]
+  },
+  "xstk2_format": {
+    "schema_file": "gates/receipts/architecture-b/token-space-index/format-guard-w101/xstk2_format_schema.json",
+    "magic": "XSTK2\\0\\0\\0",
+    "header_version": 2,
+    "container_schema": "xsa-token-space-index-container-v2",
+    "manifest_schema": "xsa-token-space-index-manifest-v2",
+    "header_bytes": 560,
+    "global_members": [
+      "docs",
+      "token_starts",
+      "global_c_table/global_wavelet/global_sa_samples (codec 1) or global_pfp_range_suffix (codec 2 candidate)"
+    ],
+    "optional_members": [
+      "exec_range_dir (global base/carry only)",
+      "span_binding (direct tokenizer span mapping; optional sidecar)"
+    ],
+    "forbidden": [
+      "shard_dir",
+      "shard_count",
+      "virtual_base",
+      "per-shard terminator_count",
+      "legacy shard member ids 16..31",
+      "per-shard independent BWT/C/wavelet/SA",
+      "2^30 semantic shard cap/boundary",
+      "query-time shard aggregation"
+    ],
+    "xstk1_refusal": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED / TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN; no read/migration/fallback",
+    "no_mandatory_tier1_sidecar": true,
+    "optional_direct_tokenizer_span_mapping": true
+  },
+  "query_contract": {
+    "schema_file": "gates/receipts/architecture-b/token-space-index/format-guard-w101/query_contract.json",
+    "one_global_index": true,
+    "no_shard_aggregation": true,
+    "exact_v1_schema": "sxgc-arch-b-token-view-next-token-schema-v1 unchanged (fields/order/histogram ascending/SEP present/TERM absent/accounting/batch determinism)",
+    "ops": [
+      "next-token",
+      "count",
+      "query",
+      "branch"
+    ],
+    "named_refusals": true,
+    "byte_spans": "direct bound tokenizer/config/vocab+raw+docs map sidecar-free default; optional read-only Tier-1 sidecar; no fallback/re-tokenization",
+    "global_terminator_policy": "one_global_TERM_at_complete_corpus_end",
+    "range_size_invariance": "required exact"
+  },
+  "emender_handshake": {
+    "schema_file": "gates/receipts/architecture-b/token-space-index/format-guard-w101/emender_handshake.json",
+    "superseded_or_reopened": [
+      "W77b Q3 (per-shard TERM/shard plan)",
+      "W77b Q6 (frozen 2^30 shard plan)",
+      "W78A A3 prototype acceptance (historical evidence only)",
+      "W77/W93/W95/W96/W97/W98/W99 sharded architecture/acceptance path",
+      "W77b Q7 operational span source"
+    ],
+    "preserved": [
+      "W77b Q1 token-chi omission",
+      "W77b Q2 v1 JSONL schema",
+      "W77b Q4 distinct build surface",
+      "W77b Q5 local same-machine tokenizer front-end",
+      "W77b Q8 parity/no-mutation/cost intent",
+      "W77b Q9 scope/no G4/Pile/serving"
+    ],
+    "new_gate_prerequisites": [
+      "A3 global",
+      "A10 global",
+      "100GB global"
+    ],
+    "production_order_after_W100": "see emender_handshake.json production_implementation_order_after_W100",
+    "emender_tree_edited": false,
+    "no_g4_pile_serving_scale_claim": true
+  },
+  "acceptance_apparatus": {
+    "guard_path": "gates/path_unification_guard.py",
+    "guard_schema": "sxgc-path-unification-guard-w101-v1",
+    "new_patterns": [
+      "semantic_shard_cap",
+      "shard_dir_virtual_base",
+      "per_shard_term",
+      "shard_aggregation",
+      "logical_ordering_threshold",
+      "legacy_sharded_xstk1"
+    ],
+    "token_index_required_fields": [
+      "index_object_model",
+      "range_invariance",
+      "global_order_oracle",
+      "tier2_role=oracle_only",
+      "deprecation"
+    ],
+    "extra_register": "gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "baseline_guard": {
+      "scanned_files": 191,
+      "hits_total": 837,
+      "by_class": {
+        "i": 130,
+        "ii": 147,
+        "iii": 560
+      },
+      "unregistered": 0,
+      "forbidden": 560,
+      "status": "baseline_violations_pending_W100_implementation",
+      "note": "Read-only baseline at bc278f0a with W99 register + W101 extra register; accepted lanes must show forbidden=0 after XSTK2 implementation."
+    },
+    "validator_command": "python3 gates/path_unification_guard.py --check-confirmation gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json"
+  },
+  "path_unification": {
+    "engine_path": "front-end (raw+docs map+bound local tokenizer/config/vocab | optional accepted local Tier-1 sidecar) -> SymbolTape{Alphabet,DocumentTable,SepTermPolicy,global order} -> ONE generic symbol-PFP/recursive-PFP/lift/lexical-range engine -> thin artifact/query adapter (SXI2 v10 byte | XSTK2 global token). No second ordering kernel; execution ranges are lexical partitions with global base/carry only.",
+    "alphabet_params": {
+      "sigma": "byte <=256; token 100280",
+      "content_max": "byte 255; token 100277",
+      "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+      "term_id": "byte reserved unused byte END code; token 100279",
+      "end_code": "byte unused byte value; token TERM/END sentinel",
+      "digit_bits": "byte 9; token 17",
+      "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+      "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt (or approved global symbol range order)"
+    },
+    "thresholds": [
+      {
+        "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+        "where": "XSTK2 build-time execution_range_policy; never a format field/index boundary/query boundary/algorithm selector",
+        "condition": "optional build-time execution range/resource unit (may be declared; 2^30 allowed only as explicit execution resource unit)",
+        "classification": "ii",
+        "output_invariant": true,
+        "proof": "required logical_index_sha256 and query JSONL/byte-span equality across >=2 execution range sizes (range_invariance)",
+        "parity_test": "pending W100/A3/A10/100MB/100GB range-invariance gates"
+      }
+    ],
+    "alternate_algorithms": [],
+    "artifact_query_adapters": [
+      {
+        "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+        "artifact": "SXI2 v10 byte container + qlite query",
+        "role": "byte artifact/query adapter unchanged; canonical byte pins untouched",
+        "contains_ordering_algorithm": false,
+        "thresholds": [],
+        "pin": "A3 253a4e9f...; 10GB 5f133df3...; 100GB 312958d1..."
+      },
+      {
+        "id": "EX-W101-TOKEN-XSTK2",
+        "artifact": "XSTK2 v2 global token container + global token_view query",
+        "role": "thin token artifact/query adapter for one global order; XSTK1 sharded refused by name; exact v1 schema; no mandatory Tier-1 sidecar",
+        "contains_ordering_algorithm": false,
+        "thresholds": [],
+        "pin": "pending W100 prototype (no XSTK2 artifact in W101)"
+      }
+    ],
+    "proof_output_invariance": [
+      "range-size invariance requirement: identical logical_index_sha256 + query JSONL + byte spans across execution range sizes (planned W100/A3/A10/100MB/100GB)",
+      "global order oracle: exact equality to independent full suffix/query oracle (planned W100/A3/A10/100GB)",
+      "no semantic shards / no per-shard TERM / no shard_dir / no virtual_base / no shard aggregation in logical/index/format/query layers",
+      "lean/SymbolTapePath.lean + lean/TokenPfpOrder.lean alphabet/order invariants remain historical proof of generic engine order",
+      "byte SXI2 v10 pins unchanged"
+    ],
+    "guard": {
+      "registered": 837,
+      "unregistered": 0,
+      "forbidden": 560,
+      "status": "baseline_violations_pending_operator_decision",
+      "report": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+      "extra_register": "gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+      "note": "Design-only W101 baseline is intentionally non-clean: legacy XSTK1 sharded code remains at bc278f0a and is enumerated as class-iii baseline violations; accepted lanes must show forbidden=0."
+    }
+  },
+  "validation": {
+    "guard_self_test": "python3 gates/path_unification_guard.py --self-test -> SELF_TEST PASS",
+    "guard_report": "python3 gates/path_unification_guard.py --report --extra-register gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json --json gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json -> scanned_files=191 hits=837 i=130 ii=147 iii=560 unregistered=0 forbidden=560",
+    "confirmation_validator": "python3 gates/path_unification_guard.py --check-confirmation gates/receipts/architecture-b/token-space-index/format-guard-w101/design_confirmation.json -> TOKEN_SPACE_INDEX_CONFIRMATION_VALID",
+    "guard_check_expected_baseline_fail": "python3 gates/path_unification_guard.py --check --extra-register gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json -> rc=1, PATH_UNIFICATION_GUARD_FAIL: class-iii (forbidden) hits: 560 (expected baseline; accepted lanes require forbidden=0)",
+    "scope": "git status shows only W101 docs/receipt/guard/deprecation-pointer files; no xsa product source/build/container/Tier-1/Tier-2/Emender mutation; no A10/100GB/Pile run"
+  },
+  "open_questions": [
+    {
+      "id": "OQ-W101-1",
+      "question": "canonical global suffix codec for XSTK2 v1: codec 1 global BWT/wavelet/FM vs W100-proposed codec 2 global PFP/range suffix",
+      "recommendation": "W100 prototype may compare both; approve one codec for v1; no runtime threshold selection",
+      "blocks": [
+        "XSTK2 product implementation",
+        "W100 acceptance"
+      ]
+    },
+    {
+      "id": "OQ-W101-2",
+      "question": "confirm fail-closed XSTK1 refusal with no read/migration path and historical-only W77/W78/W93/W95/W96/W97/W98/W99 status",
+      "recommendation": "yes; accepted receipt files/hashes untouched",
+      "blocks": [
+        "versioning contract"
+      ]
+    },
+    {
+      "id": "OQ-W101-3",
+      "question": "store optional exec_range_dir (global base/carry only) in XSTK2 v1 or omit; confirm range-invariance matrix and 2^30 execution resource unit policy",
+      "recommendation": "optional directory; >=2 range sizes; 2^30 only explicit build-time resource declaration",
+      "blocks": [
+        "W100 prototype layout"
+      ]
+    },
+    {
+      "id": "OQ-W101-4",
+      "question": "confirm sidecar-free direct tokenizer span mapping default and optional Tier-1 sidecar verification-only",
+      "recommendation": "yes; no mandatory sidecar/A100 sidecar",
+      "blocks": [
+        "query span contract"
+      ]
+    },
+    {
+      "id": "OQ-W101-5",
+      "question": "confirm Emender Q3/Q6 and W78A A3 acceptance reopened/superseded pending XSTK2 A3 global gate",
+      "recommendation": "yes",
+      "blocks": [
+        "Emender handshake"
+      ]
+    },
+    {
+      "id": "OQ-W101-6",
+      "question": "confirm Tier-2 read-only oracle_only and new 100GB oracle not a Tier-2 G4 oracle",
+      "recommendation": "yes",
+      "blocks": [
+        "A10/100GB gate design"
+      ]
+    },
+    {
+      "id": "OQ-W101-7",
+      "question": "authorization/timing for product XSTK2 implementation and burn-down of W101 baseline class-iii hits",
+      "recommendation": "only after W100 prototype/acceptance; accepted lanes require guard forbidden=0",
+      "blocks": [
+        "product edits",
+        "guard clean"
+      ]
+    }
+  ],
+  "confirmation_sha256": "26c08d4897aeff42a6297a51f3083517e07ffac980281a7af84223d187cf95de"
+}

@@ -133,7 +133,8 @@ Every token-index design receipt/confirmation must include:
 
 ## 6. Document disposition
 
-- `docs/architecture-b-token-index-design.md` (W77/W77b): **deprecated as
+- `docs/architecture-b-token-index-design.md` (W77/W77b) and
+  `docs/architecture-b-token-index-design-w77c-addendum.md`: **deprecated as
   architecture** (sharded/`2^30`/per-shard TERM design); retained historical.
 - `docs/unified-build-architecture.md` (W93): **superseded** where it proposes
   two ordering kernels/direct-token-SA exception + `2^30` shards; generic
@@ -141,6 +142,53 @@ Every token-index design receipt/confirmation must include:
 - `docs/symbol-tape-path-unification.md` (W99): audit/exception register stays
   as historical audit; its recommendation of direct-token-SA + `2^30` shard
   exception is **withdrawn/rejected** by operator; this charter governs.
-- W96/W97/W98 receipts and Tier-2/token-index prototypes: historical evidence
-  only; not acceptance of the token-space index architecture.
+- W96/W97/W98 receipts, W95 census, and Tier-2/token-index prototypes:
+  historical evidence only; not acceptance of the token-space index
+  architecture.
 - Byte canonical SXI2/range build docs remain valid; no byte behavior change.
+
+## 7. Lane status (2026-12-20)
+
+- **W101 complete (design/format/acceptance correction; baseline `bc278f0a`):**
+  design-only + lab guard/schema/docs/receipt. No product source/default edit,
+  no build, no A10/100GB/Pile run, no Emender/Tier-1/Tier-2/container mutation,
+  no accepted receipt hash edits. Deliverables:
+  - `docs/xstk2-token-space-index-format-w101.md` — XSTK2 v2 global format
+    (560 B header, global docs/token-start tables, one global TERM, global
+    suffix structure, optional execution-range directory with global base/carry
+    only, optional direct tokenizer span mapping, fail-closed XSTK1 refusal),
+    exact v1 global query/API/refusal contract, range-size invariance, and
+    Emender/migration handshake.
+  - `gates/receipts/architecture-b/token-space-index/format-guard-w101/` —
+    machine-readable `design_confirmation.json` (includes `index_object_model`,
+    `range_invariance`, `global_order_oracle`, `tier2_role=oracle_only`,
+    `deprecation`, `path_unification`), `xstk2_format_schema.json`,
+    `query_contract.json`, `emender_handshake.json`, `deprecation_pointer.json`,
+    `format_rules_register.json`, `guard_report.json`, `README.md`.
+  - `gates/path_unification_guard.py` — extended lab guard/validator: new
+    logical/index/format/query patterns (`semantic_shard_cap`,
+    `shard_dir_virtual_base`, `per_shard_term`, `shard_aggregation`,
+    `logical_ordering_threshold`, `legacy_sharded_xstk1`), `--extra-register`,
+    and token-index confirmation validation requiring `index_object_model`,
+    `range_invariance`, `global_order_oracle`, `tier2_role=oracle_only`,
+    mandatory deprecation references, and no numeric `shard_cap`.
+  - Deprecation pointers added additively under old XSTK1 design/prototype/gate
+    receipts (W77/W78A/W78B/W93/W95/W96/W97/W98) without modifying any accepted
+    receipt file or recorded hash; W77c addendum banner added.
+  - Emender handshake records that W77b Q3 (per-shard TERM/shard plan), Q6
+    (frozen 2^30 shard plan) and W78A A3 prototype acceptance are
+    superseded/reopened as historical evidence pending a new XSTK2 A3 global
+    gate; new A3/A10/100GB prerequisites and production order after W100 are
+    specified.
+  - Baseline guard (read-only, W99+W101 registers): 191 files, 837 hits,
+    i=130/ii=147/iii=560, unregistered=0, forbidden=560 expected baseline
+    violations pending W100/implementation; accepted lanes must show
+    forbidden=0.
+- **W100 open/pending (global token-space index prototype):** bounded prototype
+  of the generic symbol-PFP/recursive/lift + lexical-range/global order
+  construction for token IDs with one global TERM, no `2^30` semantic shards,
+  range-size invariance, and exact order/query vs an independent token oracle;
+  must produce a W101-compliant receipt (`index_object_model`,
+  `range_invariance`, `global_order_oracle`, `tier2_role=oracle_only`,
+  deprecation refs, `path_unification`) and select/justify one global suffix
+  codec for XSTK2 v1. No product default change or A10/100GB run until proven.
