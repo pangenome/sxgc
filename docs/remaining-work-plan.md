@@ -704,3 +704,19 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   128;RSS+116.3GB); Wires+Run5,821s(0.8603xW76;tiles-80.7%,expand256); assembly
   723s(0.89xW76? vs812); post-tail1,179s. W80 View census0.731s(0.021xW76),
   parse root44.4s(0.255x); one-day gap4,496s. W83 disk/next seam merged.
+
+## W82 follow-up lanes (W84-W86)
+
+- **W84 — direct final m1 emitter-to-container streaming (W83 next seam).**
+  Implement/prototype bounded ordered commit/reorder window C=64, seam-block
+  buffering ≤1 block, growable container extent/preallocation, m1 directory
+  staging; remove m1 fragment staging (~30.9GB 100GB) in supported path; exact
+  members/pins100MB/1GB/128/142/10GB plan; no flags/no100GB.
+- **W85 — Route occupancy/work after W79.** W82 Route2,019s: root encode437s/
+  RSS+116GB, refine decode445, refine encode917; optimize mapped payload/
+  occupancy/rung/memory without losing exact plans; small gates/10GB plan.
+- **W86 — band-local View/postings + inline occurrence-rank routing prototype.**
+  W83 no-store target4.10x/4.03x requires avoiding full shared rank store and
+  global View/postings; prototype/design exact per-band occurrence routing,
+  band-local postings and compact rank/LCP reconstruction vs oracle at
+  100MB/1GB; no production flags/no100GB.
