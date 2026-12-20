@@ -1,0 +1,34 @@
+{
+  "build_binary_sha256": "2712be8d13729f50971def0932db582f8c3dc02347a331e098b450e7ee76a650",
+  "byte_pin_100m": {
+    "bytes": 91598584,
+    "max_rss_kb": 2927636,
+    "wall_s": 29.59
+  },
+  "byte_pin_1g": {
+    "bytes": 846903896,
+    "max_rss_kb": 26629484,
+    "wall_s": 138.26
+  },
+  "cargo_test": {
+    "failed_preexisting": 5,
+    "ignored": 2,
+    "passed": 145
+  },
+  "guard": {
+    "effective_forbidden": 0,
+    "new_w104_module_class_iii": 0,
+    "raw_forbidden": 370,
+    "unmatched": 0
+  },
+  "merge_commit": "e7039141f9c9ef83d346048f1e015fa73d42e60f",
+  "not_run": [
+    "A10",
+    "10GB token",
+    "100GB",
+    "Pile",
+    "serving",
+    "scale"
+  ],
+  "schema": "sxgc-w104-merged-main-metrics-v1"
+}

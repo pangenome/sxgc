@@ -1,0 +1,48 @@
+{
+  "acceptance_scope": "W104 A3 product gate only, held pending Emender review/final merge decision; not a blanket waiver; not a byte-path cleanup; no A10/10GB/100GB/Pile/serving/scale authorization",
+  "baseline_exception_verification": {
+    "baseline_class_iii_unmatched": 172,
+    "exact_pre_existing_baseline_matches": 370,
+    "new_w104_module_class_iii": 0,
+    "raw_class_iii": 370,
+    "raw_report_preserved_unchanged": true,
+    "unmatched_new_or_changed_class_iii": 0
+  },
+  "baseline_report": {
+    "class_iii": 560,
+    "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+    "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+  },
+  "effective_forbidden": 0,
+  "operator_approval": {
+    "approval_reference": "operator authorization in chat, session turn after W104 guard explanation",
+    "approval_statement": "I authorize it",
+    "approved": true,
+    "operator_approval_required": true,
+    "path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+    "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+    "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+  },
+  "raw_guard_report": {
+    "by_class": {
+      "i": 126,
+      "ii": 146,
+      "iii": 370,
+      "unregistered": 0
+    },
+    "hits_total": 642,
+    "path": "gates/receipts/architecture-b/token-space-index/merged-main-w104/logs/guard_raw.json",
+    "raw_forbidden": 370,
+    "scanned_files": 191,
+    "sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9",
+    "unregistered": 0
+  },
+  "requirements": [
+    "raw guard report remains unchanged and honestly shows 370 pre-existing class-iii hits",
+    "only exact file+pattern+text matches to the W101 baseline are excepted",
+    "any unmatched/new class-iii hit or any hit in new W104 modules fails closed",
+    "token/XSTK2 new modules remain class-iii=0; 82 declared literal refusal adapters classified i"
+  ],
+  "schema": "sxgc-w104-guard-effective-rerun-v1",
+  "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_BASELINE_EXCEPTION"
+}

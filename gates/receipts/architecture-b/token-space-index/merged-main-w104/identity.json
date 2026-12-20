@@ -1,0 +1,21 @@
+{
+  "binary_path": "xsa/target/release/xsa",
+  "binary_sha256": "2712be8d13729f50971def0932db582f8c3dc02347a331e098b450e7ee76a650",
+  "created_utc": "2026-12-20T22:03:19.830338+00:00",
+  "historical_receipts_unchanged": {
+    "W100": "gates/receipts/architecture-b/token-space-index/global-index-w100/",
+    "W101": "gates/receipts/architecture-b/token-space-index/format-guard-w101/",
+    "W103": "gates/receipts/architecture-b/token-space-index/xstk2-container-w103/",
+    "W95": "gates/receipts/architecture-b/token-pfp-census-w95/"
+  },
+  "merge_commit": "e7039141f9c9ef83d346048f1e015fa73d42e60f",
+  "merge_commit_short": "e7039141",
+  "schema": "sxgc-w104-merged-main-identity-v1",
+  "source_git_clean": true,
+  "w104_acceptance_binding": "gates/receipts/architecture-b/token-space-index/emender_review_w104.json",
+  "w104_approval": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "w104_approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+  "w104_branch_commit": "78fb570a",
+  "w104_effective_approval_sha256": "5e754e7a00f97f73ac8c2c650771e631680b1794c53c6c4f24db70c6c1ee92df",
+  "w104_receipt": "gates/receipts/architecture-b/token-space-index/product-xstk2-w104/"
+}

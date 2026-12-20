@@ -1,0 +1,9 @@
+{
+  "out": "gates/receipts/architecture-b/token-space-index/merged-main-w104/logs/guard_effective.json",
+  "raw_forbidden": 370,
+  "exact_baseline_matches": 370,
+  "unmatched": 0,
+  "new_w104_module_class_iii": 0,
+  "effective_forbidden": 0,
+  "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_BASELINE_EXCEPTION"
+}

@@ -1,0 +1,71 @@
+{
+  "acceptance_scope": "W104 A3 global gate only (Emender accepted); no A10/10GB/100GB/Pile/serving/scale; raw byte-path guard cleanup separate future lane.",
+  "build": {
+    "binary_sha256": "2712be8d13729f50971def0932db582f8c3dc02347a331e098b450e7ee76a650",
+    "cargo_build_rc": 0
+  },
+  "build_pfp_test": {
+    "log": "logs/build_pfp.log",
+    "rc": 0,
+    "result": "PASS"
+  },
+  "byte_pins": {
+    "100GB_not_run_unauthorized": true,
+    "100MB": {
+      "bytes": 91598584,
+      "exact_match": true,
+      "log": "logs/byte_pin_100m.time",
+      "max_rss_kb": 2927636,
+      "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "wall_s": 29.59
+    },
+    "1GB": {
+      "bytes": 846903896,
+      "exact_match": true,
+      "log": "logs/byte_pin_1g.time",
+      "max_rss_kb": 26629484,
+      "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "wall_s": 138.26
+    }
+  },
+  "cargo_test": {
+    "expected_pre_existing_failures": [
+      "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+      "chain::tests::finish_as_gb_parses_and_defaults",
+      "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+      "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+      "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+    ],
+    "failed": 5,
+    "ignored": 2,
+    "new_failures": 0,
+    "passed": 145,
+    "rc": 101,
+    "same_baseline_failures": true
+  },
+  "guard_effective": {
+    "approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+    "effective_forbidden": 0,
+    "effective_report": "logs/guard_effective.json",
+    "effective_report_sha256": "7313a06d1553c1953d29d2623fbcfbb167e6419be3872ea7459bb41ad05151b0",
+    "exact_baseline_matches": 370,
+    "new_w104_module_class_iii": 0,
+    "raw_by_class": {
+      "i": 126,
+      "ii": 146,
+      "iii": 370,
+      "unregistered": 0
+    },
+    "raw_forbidden": 370,
+    "raw_report": "logs/guard_raw.json",
+    "raw_report_sha256": "d7b7bcac1ab9b463ef5c5b709531646a6b07b6bd358faa8e43574237ba2052a9",
+    "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_BASELINE_EXCEPTION",
+    "unmatched_new_or_changed_class_iii": 0
+  },
+  "historical_receipts_unchanged": true,
+  "merge_commit": "e7039141f9c9ef83d346048f1e015fa73d42e60f",
+  "merge_commit_short": "e7039141",
+  "schema": "sxgc-w104-merged-main-checks-v1",
+  "source_clean_before_receipt_commit": true,
+  "w104_branch_commit": "78fb570a"
+}
