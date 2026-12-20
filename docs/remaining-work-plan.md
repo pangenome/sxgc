@@ -944,3 +944,17 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   missing A100 Tier1 sidecar, exact Emender local Tier1 build request and
   100GB gate/oracle/disk/RAM/time envelope; no100GB build until accepted local
   Tier1 sidecar exists; no cross-machine transfer/no Tier1-Tier2 mutation.
+
+## Operator decision: infinigram-style full token index (W98/W99)
+
+- Full token index is token-order suffix-array/FM/wavelet (infinigram style)
+  over the complete tokenized corpus, tokenization as front-end only; no
+  PFP-on-tokens (W95 NO-GO), no Tier1 sidecar dependency, no byte-occurrence
+  enumeration. W78A/W78B token-order core is the base.
+- **W98 active** — make direct tokenizer mode (a) streaming per 2^30 shard and
+  sidecar-free: raw corpus + docs map + bound tokenizer/config/vocab -> token
+  order shards -> XSTK1; optional Tier1 validation only for verification;
+  exact query/schema/SEP/TERM/refusals; A3/100MB/1GB exact gates; no100GB.
+- **W99** — 100GB raw prefix + local direct tokenizer -> full token index
+  shard build/gate with independent exact oracle/cost/disk caps; no A100
+  Tier1 sidecar, no Tier1/Tier2 mutation, no G4/serving/scale claim.
