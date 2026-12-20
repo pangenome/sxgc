@@ -732,3 +732,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   Prototype still holds per-band closure vector RAM (1.43GB/12bands+need_rank);
   production must fuse pass2 direct into local postings ring/chunked masks.
   Ledger85checks/Lean BandLocalCore axiom-free main lemmas; no100GB.
+
+- **W84 complete (`e633e6ca`, merged HEAD)** — direct final m1 emitter-to-
+  container streaming in default supported paths: canonical blocks append
+  directly to output partial m1 payload, seam block buffered, reorder window
+  C64/4GiB credit, directory stage16B/block, no m1 fragment staging or
+  assembly ingest/re-encode; unsupported shapes fallback exact. Exact pins
+  100MB16/128/job-pipeline ee8d83b1 and1GB142 5aa10bac, 10/10 container members
+  identical, 67/67 &571/571 artifact parity,38 refusals/resume, no spool.
+  Fragment m1 staging removed net36.74MB100MB/350.52MB1GB; 100GB projection
+  net30.367GB/Pile397.17GB; assembly100MB1.35->0.986s/1GB13.509->9.786s(-27%).
+  Fragment v3 bytes change in direct path (block_count0) requiring fresh
+  baseline for old parity gates; commit mutex serialization not100GB-measured.
