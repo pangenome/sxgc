@@ -904,3 +904,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   as Architecture B v1/A10/Pile engine**; keep W93 shared framework + two
   kernels (byte PFP vs direct token SA/BWT/FM). Revisit only if future shard cap
   >2^30/direct SA-IS memory cliff after full parity/net-win proof.
+
+- **W94 complete (`45aa707a`, merged HEAD)** — rank-ordered PFP event producer
+  over existing View/rank stage + chunked masks/pred reuse/sampled type index
+  for W87 fold: 2 shared passes vs26 rescans; 100MB events3,170,531/3,170,531
+  exact, W59 12/12 bands & rows/group/chi/carry/chunks/tail exact; stream
+  1.319GB->152.2MB(8.67x), pred probes135.0M->67.5M(2.0x), route fold
+  42.27->14.06s, emit fold13.35/14.06/10.02->4.36/4.34/3.88s; 1GB band0 events
+  31,784,026 exact, closure/2passes60.98s/128MiB inverse; no closure vectors/
+  masks/spool; Lean InlineRankEvents credit/closure. Blockers: lab still
+  retains rank-indexed columns projected41.36GB/57.66GB peak100GB; production
+  lift must emit event fields+pred_rank inline into band ring; Marks O(m) ties;
+  no100GB.
