@@ -892,3 +892,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   Core Lean invariants in `lean/TokenPfpOrder.lean`; no product flags/gates/
   alternate builder, no A10/100GB/Pile run or claim, no Tier1/Tier2/container
   mutation.
+
+- **W95 complete (`adec925e`, merged HEAD)** — token-PFP/recursive-PFP exact
+  census/prototype: generic symbol-PFP over tokens is order-exact vs direct
+  suffix order on fixture/A3/25M-token slice; prefix-free/SEP/TERM/doc policy
+  exact; recursive lift equals direct. But token phrase dictionaries near-unique
+  (slice L1 owned/N0.9877, L2 0.9993, L3 1.0); recursive levels condense length
+  ~31x but don't reduce owned/N; inherited lift criterion false every level;
+  add ~0.381B/sym PFP metadata (~16% A10 core) with final XSTK1 storage
+  unchanged (A3 2,834,128B/A10 5,880,252,293B/Pile~769GB). **NO-GO token-PFP
+  as Architecture B v1/A10/Pile engine**; keep W93 shared framework + two
+  kernels (byte PFP vs direct token SA/BWT/FM). Revisit only if future shard cap
+  >2^30/direct SA-IS memory cliff after full parity/net-win proof.
