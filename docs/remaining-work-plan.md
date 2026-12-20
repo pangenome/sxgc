@@ -930,3 +930,17 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   (-30.37GB); output+work139.8GB. Remaining one-day gap~1,943s (Route/Wires+Run).
   W85 CPU+18%; vocab+5.1%/groups7->6 due box grant, bytes exact; W91 mixed path
   not triggered at100GB all-oversize; no100GB further scope.
+
+## A10/100GB token-index gates (operator-authorized tests; W96/W97)
+
+- **W96 — A10 mode-(b) token-index gate.** Build fresh default xsa from main;
+  run `xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar A10`
+  (streaming per document-disjoint shard); verify exact parity vs frozen A10
+  Tier2 oracle (42-pattern+depth1..16/SEP/doc/refusals), schema v1, 22-path
+  no-mutation, envelope <=8GB core storage/<=4h wall/<=32GiB peak RSS/shard;
+  query/build costs. Mode(a) A10 NOT run (buffers all shards).
+- **W97 — 100GB token-index readiness/prefix/asset audit.** Verify raw prefix
+  from first100GB of pile.txt (expected hash), existing map/container choices,
+  missing A100 Tier1 sidecar, exact Emender local Tier1 build request and
+  100GB gate/oracle/disk/RAM/time envelope; no100GB build until accepted local
+  Tier1 sidecar exists; no cross-machine transfer/no Tier1-Tier2 mutation.
