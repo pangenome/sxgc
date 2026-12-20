@@ -632,3 +632,13 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   mean0.0458ms/warm0.0425ms/startup37.5ms/RSS13.7MB; byte SXI2 unchanged.
   Mode(a) currently buffers shard sequences (streaming needed for A10); emit/
   refresh-tier1 deferred; no A10/100GB run/gate; A10 requires separate auth.
+
+- **W79 complete (`80d3fb96`, merged HEAD)** — Route encode mapped
+  MAP_SHARED payload writes + adaptive encoder rung (100GB root89->256 lanes/
+  rung512->128/array1.063->0.796GB); refine encode removes W65 output arena/
+  reused source arena; exact pins100MB/1GB/10GB plans. Paired10GB plan Route
+  174.75->139.19s(0.797x), root encode68.75->51.76s(0.753x), refine encode
+  36.82->28.73s(0.780x), syscw3.446M->120, wchar22.66GB->60.5MB, minflt-31.6%,
+  credit_peak-21.4%; RSS23.86->35.13GB(+11.27GB; 100GB projection+110-120GB);
+  128CPU reduced arm oversubscription/regression noted; 100GB Route projection
+  ~1700-1950s vs2124s; no100GB.
