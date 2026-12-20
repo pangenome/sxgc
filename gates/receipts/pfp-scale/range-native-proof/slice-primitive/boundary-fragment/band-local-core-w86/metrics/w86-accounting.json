@@ -1,0 +1,243 @@
+{
+ "comparison": {
+  "band0_local_posting": 6587064,
+  "band0_local_view_bytes": 496209800,
+  "band0_posting_ratio_vs_global_posting": 0.057093219745481295,
+  "band0_view_ratio_vs_global_view": 8.517377080043328,
+  "closure_min_bytes_band0": 93431956,
+  "closure_min_bytes_total_100m": 1069697416,
+  "fanout_records_per_event": 5.647885322679387,
+  "fanout_records_per_occurrence": 11.295770645358774,
+  "global_posting_100m_oracle": 115373840,
+  "global_view_100m_oracle": 58258522,
+  "lce_credit_bytes": 67108864,
+  "lce_page_bytes": 33982097532,
+  "lce_page_loads": 8296492,
+  "lce_plcp_s": 16.715178,
+  "local_posting_per_40m_row_band_measured": 26701858.025082964,
+  "local_posting_per_40m_row_band_target": 27386979.046875,
+  "local_posting_ratio_vs_target": 0.9749836949661591,
+  "occurrence_events": 3170531,
+  "pass_reduction_factor": 6.0,
+  "per_band_independent_events_w59": 38046372,
+  "per_band_independent_passes_w59": 12,
+  "per_band_independent_stream_bytes_w59": 608741952,
+  "route_probes_per_occurrence": 12.0,
+  "route_removes_global_100g": {
+   "band_windows_added": 5784939003,
+   "no_store_union_bytes": 410103771226,
+   "no_store_union_ratio": 4.10103771226,
+   "posting_net": 160619609850,
+   "view": 74363693677
+  },
+  "route_removes_global_pile": {
+   "band_windows_added": 5784939003,
+   "no_store_union_bytes": 5271836185330,
+   "no_store_union_ratio": 4.030733143205572,
+   "posting_net": 2179172456122,
+   "view": 1183000000000
+  },
+  "route_replaces_shared_store": {
+   "avoided_mixed_100g": 162259795968,
+   "avoided_pile": 2857991749632,
+   "avoided_uniform_100g": 218515972096
+  },
+  "shared_events": 6341062,
+  "shared_passes": 2,
+  "shared_stream_bytes": 101456992,
+  "stream_reduction_factor": 6.0,
+  "view_64_band_window_ram_measured": 128734488132.54402,
+  "view_64_band_window_ram_w53_reference": 135680000000.0,
+  "view_bytes_per_row_measured": 50.28690942677501,
+  "view_bytes_per_row_w53_reference": 53.0,
+  "view_per_40m_row_band_measured": 2011476377.0710003,
+  "view_per_40m_row_band_w53_reference": 2120000000.0,
+  "w59_closure_total_s": 2.664
+ },
+ "lane": "W86 band-local execution core accounting",
+ "prototype_100m": {
+  "emit_band0": {
+   "arena_bytes": 449704368,
+   "baseline_emit_lce_calls": 3025951,
+   "baseline_local_view_bytes": 512876768,
+   "baseline_view_s": 3.858813,
+   "descriptors": 9368841,
+   "emit_lce_calls": 736087,
+   "emit_total_s": 34.801086,
+   "inline_route_s": 2.444741,
+   "local_view_bytes": 496209800,
+   "local_view_bytes_per_row": 50.28690942677501,
+   "marks_bytes": 402632,
+   "pin_equal": true,
+   "posting_extent": 6587064,
+   "posting_per_40m_row_band": 26701858.025082964,
+   "row_sha256": "b9715e7e835550f692f430e9d541c528d448bfcfb230990b63bddb62965a9be5",
+   "rows": 9867574,
+   "target_local_posting_per_40m_row_band": 27386979.046875,
+   "view_s": 0.576933
+  },
+  "emit_band1": {
+   "emit_total_s": 32.574663,
+   "inline_route_s": 2.280917,
+   "local_view_bytes": 510075744,
+   "pin_equal": true,
+   "posting_extent": 6721328,
+   "row_base": 9867574,
+   "row_sha256": "771dcd345177169485e4c842920d4cb71ba8590e98d4df93e3ec3ddf1cd65e9c",
+   "rows": 9918952,
+   "run_base": 5021219
+  },
+  "fixture_route_exact": true,
+  "fixture_row_sha_equal": true,
+  "product_tree_diff": [],
+  "refusals": 7,
+  "route_12_bands": {
+   "base_bits_bytes": 4755936,
+   "base_ranks": 30018513,
+   "events": 6341062,
+   "extra_only": 5795078,
+   "group_bytes_min": 496679960,
+   "groups": 23735396,
+   "need_bits_bytes": 4755936,
+   "need_rank_bytes": 286508728,
+   "oracle_all_exact": true,
+   "pass1_s": 0.436469,
+   "pass2_s": 1.336334,
+   "passes": 2,
+   "plcp_s": 16.715178,
+   "raw_cache_credit_bytes": 67108864,
+   "raw_lce_bytes": 1386455368,
+   "raw_lce_calls": 34850722,
+   "raw_page_bytes": 33982097532,
+   "raw_page_loads": 8296492,
+   "record_bytes_cols": 1432543640,
+   "record_bytes_min": 573017456,
+   "records": 35813591,
+   "rmq_values": 52963802,
+   "route_hits": 35813591,
+   "route_probes": 38046372,
+   "rss_bytes": 6234365952,
+   "selected_ranks": 25862317,
+   "sort_s": 3.157198,
+   "stream_bytes": 101456992,
+   "total_s": 22.638682,
+   "type_mask_bytes": 21515736,
+   "w59_band_counts_equal": true
+  },
+  "selection_compact_bytes": 145032347,
+  "selection_files": 12,
+  "writer_band0": {
+   "artifacts_equal_baseline": true,
+   "carry_bytes": 16552,
+   "carry_run_base": 5021219,
+   "chi_chunks_bytes": 3284127,
+   "chi_chunks_equal_convert": true,
+   "chi_raw_bytes": 31983544,
+   "group_bytes": 10887768,
+   "tail_bytes": 1037656
+  },
+  "writer_band1": {
+   "carry_bytes": 21800,
+   "carry_fixes": 164,
+   "carry_run_base": 11966874,
+   "chi_raw_bytes": 44340944,
+   "group_bytes": 13463424
+  }
+ },
+ "residual_ram_and_blockers": {
+  "local_view_ram_64x40m_measured_bytes": 128734488132.54402,
+  "local_view_ram_64x40m_w53_reference_bytes": 135680000000.0,
+  "marks_bytes_100m_band0": 402632,
+  "marks_full_universe_bytes_at_100g_projection": 397250000,
+  "notes": [
+   "local View rank metadata is RAM (53 B/row reference; measured 50.29 B/row), not a disk store",
+   "per-band need/base bitsets and the global type_mask are O(m) / O(k) in the prototype; production must chunk them per W61 rank-chunk or route from the rank/lift stage",
+   "finiteemit Marks is O(m) for full-universe tie batches unless the exact rank window is used; measured band-0 marks_bytes=402632 at 100 MB (m=3170531)",
+   "bounded raw LCE page cache costs 8296492 page loads / 33.98 GB copied / 16.72 s for 12 bands at 100 MB vs 2.66 s mapped-raw W59 closure; keep a raw window or lift-stream LCE in production"
+  ],
+  "per_band_bitsets_bytes_100m": 9511872,
+  "per_band_type_mask_bytes_100m": 21515736
+ },
+ "units": "decimal bytes; GB=1e9; TB=1e12; projections are W83 ledger values",
+ "w83_target": {
+  "band_window_sum_100g": 7612482881,
+  "band_window_sum_pile": 7612482881,
+  "band_windows": {
+   "local_postings_window": {
+    "100g": 1752766659,
+    "pile": 1752766659
+   },
+   "local_wires_window": {
+    "100g": 7668355,
+    "pile": 7668355
+   },
+   "rank_inline_window": {
+    "100g": 67108864,
+    "pile": 67108864
+   },
+   "selection_temp": {
+    "100g": 100590563,
+    "pile": 100590563
+   },
+   "selection_window": {
+    "100g": 5684348440,
+    "pile": 5684348440
+   }
+  },
+  "band_windows_added_cost_100g": 5784939003,
+  "band_windows_added_cost_pile": 5784939003,
+  "model": {
+   "active_bands": 64,
+   "band_rows": 40000000,
+   "bands_100g": 2501,
+   "bands_pile": 32698,
+   "carry_per_band_bytes": 8336,
+   "pile_ratio_vs_100g": 13.0791,
+   "sources": {
+    "astra": "gates/receipts/.../astra-stocktake/04_pile_disk_occupancy.md",
+    "machine_law": "MACHINE_LAW.md",
+    "tape_vision": "TAPE_VISION.md",
+    "w53": "gates/receipts/.../disk/pile-ledger-w53/",
+    "w58": "gates/receipts/.../online-tape-machine/streaming-pfp-w58/",
+    "w59": "gates/receipts/.../boundary-fragment/online-tape-machine/radix-rank-w59/",
+    "w60": "gates/receipts/.../online-tape-machine/compact-parse-w60/",
+    "w61": "gates/receipts/.../boundary-fragment/online-tape-machine/streamed-rank-w61/",
+    "w70": "gates/receipts/.../boundary-fragment/direct-m1-m13-w70/",
+    "w72": "gates/receipts/.../boundary-fragment/compact-carry-default-w72/",
+    "w73": "gates/receipts/.../boundary-fragment/tail-fold-spill-w73/",
+    "w75": "gates/receipts/.../online-tape-machine/prep-root-regression-w75/",
+    "w76": "gates/receipts/.../boundary-fragment/default-combined-full100g-w76/",
+    "w77": "gates/receipts/.../architecture-b/token-index-design-w77/",
+    "w79": "gates/receipts/.../boundary-fragment/route-encode-w79/",
+    "w80": "gates/receipts/.../online-tape-machine/view-parse-census-w80/",
+    "w81": "gates/receipts/.../boundary-fragment/wires-run-overhead-w81/"
+   },
+   "w59_selection_temp_40m": 100590563,
+   "w59_selection_window": 5684348440,
+   "w61_paged_cache_credit": 67108864,
+   "w61_shared_store_mixed_100g": 162259795968,
+   "w61_shared_store_pile": 2857991749632,
+   "w61_shared_store_uniform_100g": 218515972096
+  },
+  "no_store_union_100g_bytes": 410103771226,
+  "no_store_union_100g_ratio": 4.10103771226,
+  "no_store_union_pile_bytes": 5271836185330,
+  "no_store_union_pile_ratio": 4.030733143205572,
+  "rank_cache_window_replaced_100g": 3754931769,
+  "removed_global_posting_net_100g": 160619609850,
+  "removed_global_posting_net_pile": 2179172456122,
+  "removed_global_view_100g": 74363693677,
+  "removed_global_view_pile": 1183000000000,
+  "shared_mixed_100g_bytes": 572296652330,
+  "shared_mixed_100g_ratio": 5.7229665233,
+  "shared_pile_bytes": 8129763363378,
+  "shared_pile_ratio": 6.215843111053513,
+  "shared_uniform_100g_bytes": 628552828458,
+  "shared_uniform_100g_ratio": 6.28552828458,
+  "w61_shared_store": {
+   "mixed_100g": 162259795968,
+   "pile": 2857991749632,
+   "uniform_100g": 218515972096
+  }
+ }
+}

@@ -1,0 +1,26 @@
+lane=W86 band-local View/postings + inline occurrence-rank routing prototype/design
+base_commit=a062e1131256203bf591003b6ea3142328192c40 (docs: dispatch W84-W86 post-W82 lanes)
+worktree=/home/erikg/worktrees/sxgc/pi-worktree-e7ede4b1-cadd-4039-9261-f18d6e904521-s0-0
+date_utc=2026-12-20T11:20:33Z
+host=Linux lambda01 6.8.0-139-generic x86_64; nproc=256
+workers=8 taskset=0-7 grant=4294967296
+loadavg_before=211.06,157.30,108.81
+loadavg_after=73.39,138.88,112.98
+raw_100m=/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw
+raw_100m_bytes=100000503
+raw_100m_sha256=3c965f581b46ba72abfd7fee7a0ce2efac5a61cd4dc5725e9253dcebcccc2383
+columns_100m=/tmp/range-summary-100m/columns (read-only)
+columns_100m_sha256:
+  histogram=a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff
+  vocab=4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19
+  phrases.ref=0cf9e7a604dbd066e187181fa445c6874d2d7cac7594f34c18773b4021fd72fc
+  parse.u64=b4bcc90bfd6be0d4101e0229642c629f0bbccd254b02a71b402fac3383ed6c9e
+  inverse=afc938c0a1e96a62a2a6159fa119546a919b3042f8820847c207890bc9cafe67
+xsa_binary=/tmp/w27-target-opt/release/xsa sha256=1d04aa3f7094dd343175360a1d785dbc34e2df666b28aac5f2082459dd406b05
+xsa_finish=/home/erikg/.cache/xsa/247450338ea4e8071eaf4e7623d7ffd9036d0481eab3f72abcbffeb2ab8e4a9d/xsa_finish sha256=488b81bbf0aa8f465218a94d7b26302dad018347a3e84a7f4103d13804b44149
+w83_ledger=gates/receipts/pfp-scale/range-native-proof/slice-primitive/disk/pile-ledger-w83/metrics/ledger.json sha256=aa373137ebd52b8b7e9f324dcded1377df371fe5a2bfc3e955bcf328b27300f4
+w33_summary=gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/lexical-superband-full-w34-w35-integration/w33-full-100m/summary.json sha256=0863c4edffec8419d0ad8645a8748f16873d63c65405cc51381101b9afec112c
+w59_band_evidence=gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/online-tape-machine/radix-rank-w59/evidence/100m/rank-band-counts.stderr sha256=9d9412d9cfb75cc2724d0a0cac5921d3e4d0ad4fbdd0dc567a199ee240c188aa
+fixture_raw_sha256=2e6648ff9856064f63ecf33ce1a8c118d4c4edbad968238d660d21ad3ca59a93 (376 bytes; fixture/raw)
+product_tree_diff=a062e113..HEAD -- xsa bit6 = empty (no product sources changed)
+private_lab=receipt scripts/band_local_core_lab.cpp; macros PFP_LEXICAL_SUPERBAND + PFP_RANK_METADATA_CACHE + PFP_ONLINE_RADIX_RANK; runtime env gates; lab-only, not in product build

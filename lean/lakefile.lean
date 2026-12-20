@@ -80,6 +80,9 @@ lean_lib LexicalSuperbandMultiband
 -- Private W35 occurrence-rank metadata cache page/credit invariants.
 lean_lib SuperbandRankCache
 
+-- Private W86 band-local inline occurrence-routing closure/window invariants.
+lean_lib BandLocalCore
+
 -- Private W46 wide-lane credit invariants.
 lean_lib WideLaneAccounting
 
