@@ -17,13 +17,15 @@ use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
 use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path};
-use crate::token_index::TokenIndex;
+use crate::token_index::{IndexOccurrence, TokenIndex};
+use crate::token_tokenizer::{validate_content_token_ids, BuiltinTokenizer, DirectDocsMap, TokenizedDocument};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::FileExt;
 use std::time::Instant;
 
 pub(crate) const SEP_TOKEN: u32 = 100_278;
@@ -37,7 +39,7 @@ const MAX_PATTERN_TOKENS: usize = 65_536;
 /// intervals use the parallel locate kernel with identical row-order results.
 const PARALLEL_LOCATE_MIN: u64 = 4096;
 
-const USAGE: &str = "xsa token-view (--container C | --token-index OUT.xstk) --tokenizer-sidecar MANIFEST --patterns FILE \
+const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk [--tokenizer-sidecar MANIFEST]) --patterns FILE \
 [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] \
 [--limit N] [-k N] [--exact-budget N] [--repeat N] [-j N] [--docs-map DIR] [--corpus FILE]";
 
@@ -92,6 +94,25 @@ fn sha256_hex(bytes: &[u8]) -> String {
         out.push_str(&format!("{b:02x}"));
     }
     out
+}
+
+fn sha256_file_hex(path: &std::path::Path) -> Result<String> {
+    let mut f = File::open(path).with_context(|| format!("token-view: open {}", path.display()))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = std::io::Read::read(&mut f, &mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    let digest = h.finalize();
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        out.push_str(&format!("{b:02x}"));
+    }
+    Ok(out)
 }
 
 struct TokenizerVocab {
@@ -196,7 +217,7 @@ impl TokenizerVocab {
 struct Args {
     container: Option<String>,
     token_index: Option<String>,
-    manifest: String,
+    manifest: Option<String>,
     patterns: String,
     patterns_format: String,
     op: String,
@@ -315,7 +336,9 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
     if container.is_none() && token_index.is_none() {
         bail!("TOKEN_VIEW_SOURCE_REQUIRED: exactly one source selector is required (--container or --token-index), got neither");
     }
-    let manifest = manifest.context("--tokenizer-sidecar is required")?;
+    if container.is_some() && manifest.is_none() {
+        bail!("TOKEN_VIEW_MANIFEST_REQUIRED: byte --container view needs --tokenizer-sidecar MANIFEST");
+    }
     let patterns = patterns.context("--patterns is required")?;
     Ok(Some(Args {
         container,
@@ -894,9 +917,284 @@ fn open_fd_count() -> u64 {
 
 // ------------------------------------------------------- token-index source
 
+struct DirectSpanMapper {
+    raw_file: File,
+    raw_path: String,
+    docs_map: DirectDocsMap,
+    tokenizer: BuiltinTokenizer,
+    cache: Option<(u64, TokenizedDocument)>,
+    docs_tokenized: u64,
+    tokens_read: u64,
+}
+
+impl DirectSpanMapper {
+    fn open(
+        index: &TokenIndex,
+        corpus_assert: Option<&str>,
+        docs_map_assert: Option<&str>,
+    ) -> Result<Self> {
+        let db = index
+            .manifest()
+            .get("direct_binding")
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: index manifest has no direct_binding")
+            })?;
+        let raw_obj = db
+            .get("raw_corpus")
+            .and_then(Value::as_object)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus missing"))?;
+        let bound_raw = raw_obj
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.path missing"))?;
+        if let Some(c) = corpus_assert {
+            ensure_local_path(c, "--corpus")?;
+            let c_canon = std::fs::canonicalize(c).unwrap_or_else(|_| std::path::PathBuf::from(c));
+            let r_canon = std::fs::canonicalize(bound_raw)
+                .unwrap_or_else(|_| std::path::PathBuf::from(bound_raw));
+            ensure!(
+                c_canon == r_canon,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: --corpus assertion {c} disagrees with direct binding raw corpus {bound_raw}"
+            );
+        }
+        ensure_local_path(bound_raw, "raw corpus")?;
+        let raw_canon = std::fs::canonicalize(bound_raw)
+            .with_context(|| format!("token-view: canonicalize raw corpus {bound_raw}"))?;
+        ensure!(
+            raw_canon.is_file(),
+            "TOKEN_INDEX_RAW_CORPUS_REQUIRED: raw corpus {} is not a regular file",
+            raw_canon.display()
+        );
+        let raw_meta = std::fs::metadata(&raw_canon)?;
+        let raw_bytes = raw_meta.len();
+        let raw_sha = sha256_file_hex(&raw_canon)?;
+        let want_raw_sha = raw_obj
+            .get("sha256")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.sha256 missing"))?;
+        ensure!(
+            raw_sha == want_raw_sha
+                && raw_obj.get("bytes").and_then(Value::as_u64) == Some(raw_bytes),
+            "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes/sha disagrees with direct binding",
+            raw_canon.display()
+        );
+
+        let dm_obj = db
+            .get("docs_map")
+            .and_then(Value::as_object)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map missing"))?;
+        let seps_path = dm_obj
+            .get("seps_path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map.seps_path missing"))?;
+        let meta_path = dm_obj.get("meta_path").and_then(Value::as_str);
+        let docs_map = if let Some(d) = docs_map_assert {
+            ensure_local_path(d, "--docs-map")?;
+            let d_canon = std::fs::canonicalize(d).unwrap_or_else(|_| std::path::PathBuf::from(d));
+            let seps_canon = std::fs::canonicalize(seps_path)
+                .unwrap_or_else(|_| std::path::PathBuf::from(seps_path));
+            ensure!(
+                d_canon.join("seps.bin") == seps_canon,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: --docs-map assertion {d} disagrees with direct binding docs map {seps_path}"
+            );
+            DirectDocsMap::open(&raw_canon, &d_canon)?
+        } else {
+            let meta_p = meta_path.map(std::path::PathBuf::from);
+            DirectDocsMap::open_paths(&raw_canon, std::path::Path::new(seps_path), meta_p.as_deref())?
+        };
+        let want_seps = dm_obj.get("seps_sha256").and_then(Value::as_str).unwrap_or("");
+        let want_meta = dm_obj.get("meta_sha256").and_then(Value::as_str);
+        ensure!(
+            docs_map.seps_sha256 == want_seps
+                && docs_map.meta_sha256.as_deref() == want_meta
+                && docs_map.doc_count == index.header().doc_count
+                && docs_map.text_len == raw_bytes
+                && docs_map.policy == index.manifest().get("policy").and_then(Value::as_str).unwrap_or(""),
+            "TOKEN_INDEX_IDENTITY_MISMATCH: docs map hashes/counts/disagree with direct binding or index"
+        );
+
+        let tok = db
+            .get("tokenizer")
+            .and_then(Value::as_object)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer missing"))?;
+        let tok_path = tok
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer.path missing"))?;
+        let cfg_path = tok
+            .get("config_path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: tokenizer.config_path missing"))?;
+        ensure_local_path(tok_path, "tokenizer")?;
+        ensure_local_path(cfg_path, "tokenizer config")?;
+        let tokenizer = BuiltinTokenizer::open(std::path::Path::new(tok_path), std::path::Path::new(cfg_path))?;
+        let tid = tokenizer.identity();
+        ensure!(
+            tid.tokenizer_sha256 == tok.get("sha256").and_then(Value::as_str).unwrap_or("")
+                && tid.config_sha256 == tok.get("config_sha256").and_then(Value::as_str).unwrap_or("")
+                && tid.vocab_sha256 == tok.get("vocab_sha256").and_then(Value::as_str).unwrap_or("")
+                && tid.vocab_size == index.header().vocab_size
+                && tid.source_file_sha256 == tok.get("source_file_sha256").and_then(Value::as_str).unwrap_or(""),
+            "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH: bound tokenizer/config/vocab disagrees with direct binding"
+        );
+        ensure!(
+            tid.implementation == tok.get("implementation").and_then(Value::as_str).unwrap_or("")
+                && tid.implementation_version
+                    == tok.get("implementation_version").and_then(Value::as_str).unwrap_or("")
+                && tid.implementation_features
+                    == tok.get("implementation_features").and_then(Value::as_str).unwrap_or(""),
+            "TOKEN_INDEX_TOKENIZER_IMPL_MISMATCH: bound tokenizer implementation disagrees with direct binding"
+        );
+        let raw_file = File::open(&raw_canon)
+            .with_context(|| format!("token-view: open raw corpus {}", raw_canon.display()))?;
+        Ok(Self {
+            raw_file,
+            raw_path: raw_canon.to_string_lossy().into_owned(),
+            docs_map,
+            tokenizer,
+            cache: None,
+            docs_tokenized: 0,
+            tokens_read: 0,
+        })
+    }
+
+    fn read_doc_bytes(&self, start: u64, end: u64) -> Result<Vec<u8>> {
+        ensure!(end >= start, "TOKEN_INDEX_QUERY_INCONSISTENT: reversed doc interval");
+        let len = (end - start) as usize;
+        let mut buf = vec![0u8; len];
+        let mut off = start;
+        let mut done = 0usize;
+        while done < len {
+            let n = self
+                .raw_file
+                .read_at(&mut buf[done..], off)
+                .with_context(|| format!("token-view: read raw corpus at {off}"))?;
+            if n == 0 {
+                bail!(
+                    "TOKEN_INDEX_QUERY_INCONSISTENT: raw corpus short read at {off} in {}",
+                    self.raw_path
+                );
+            }
+            done += n;
+            off += n as u64;
+        }
+        Ok(buf)
+    }
+
+    fn map_occurrence(
+        &mut self,
+        index: &TokenIndex,
+        pattern: &[u32],
+        occ: &IndexOccurrence,
+    ) -> Result<(u64, u64)> {
+        let doc_row = index.doc_row(occ.doc_id)?;
+        let di = occ.doc_id as usize;
+        let doc_start = *self
+            .docs_map
+            .content_start
+            .get(di)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", occ.doc_id))?;
+        let doc_end = *self
+            .docs_map
+            .content_end
+            .get(di)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", occ.doc_id))?;
+        if self.cache.as_ref().map(|(d, _)| *d) != Some(occ.doc_id) {
+            let buf = self.read_doc_bytes(doc_start, doc_end)?;
+            let tok = self.tokenizer.tokenize_bytes(&buf)?;
+            validate_content_token_ids(&tok.ids)?;
+            ensure!(
+                tok.ids.len() as u64 == u64::from(doc_row.token_count),
+                "TOKEN_INDEX_DIRECT_SPAN_MISMATCH: doc {} tokenizer produced {} tokens, docs table says {}",
+                occ.doc_id,
+                tok.ids.len(),
+                doc_row.token_count
+            );
+            self.docs_tokenized += 1;
+            self.tokens_read += tok.ids.len() as u64;
+            self.cache = Some((occ.doc_id, tok));
+        }
+        let (_, tok) = self.cache.as_ref().expect("cached doc");
+        let depth = pattern.len() as u64;
+        ensure!(
+            occ.token_index_local < u64::from(doc_row.token_count)
+                && occ.token_index_local + depth <= u64::from(doc_row.token_count)
+                && occ.token_global_index == doc_row.token_first_global + occ.token_index_local,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence local/global offset disagrees with docs table"
+        );
+        let lo = occ.token_index_local as usize;
+        let hi = lo + pattern.len();
+        ensure!(
+            tok.ids[lo..hi] == *pattern,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: direct tokenizer ids at global {} disagree with pattern",
+            occ.token_global_index
+        );
+        let expected_next = if occ.end_is_doc_end {
+            ensure!(
+                hi == tok.ids.len(),
+                "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence marked doc-end before last token"
+            );
+            SEP_TOKEN
+        } else {
+            ensure!(
+                hi < tok.ids.len(),
+                "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence next token missing at doc end"
+            );
+            tok.ids[hi]
+        };
+        ensure!(
+            occ.next_symbol != TERM_TOKEN
+                && occ.next_symbol == expected_next
+                && (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with direct tokenization"
+        );
+        let span_start = tok.byte_spans[lo].start;
+        let span_end = tok.byte_spans[hi - 1].end;
+        let pos = doc_start
+            .checked_add(span_start)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: byte start overflow"))?;
+        let end = doc_start
+            .checked_add(span_end)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: byte end overflow"))?;
+        ensure!(
+            pos < end && end <= doc_end,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: direct byte span [{pos},{end}) outside doc content_end {doc_end}"
+        );
+        if occ.end_is_doc_end {
+            ensure!(
+                end == doc_end,
+                "TOKEN_INDEX_QUERY_INCONSISTENT: doc-end occurrence byte end {end} != content_end {doc_end}"
+            );
+        }
+        Ok((pos, end))
+    }
+}
+
+enum SpanSource {
+    Tier1(Tier1),
+    Direct(DirectSpanMapper),
+}
+
+impl SpanSource {
+    fn label(&self) -> &'static str {
+        match self {
+            SpanSource::Tier1(_) => "tier1_sidecar",
+            SpanSource::Direct(_) => "direct_tokenizer",
+        }
+    }
+
+    fn direct_stats(&self) -> (u64, u64) {
+        match self {
+            SpanSource::Direct(d) => (d.docs_tokenized, d.tokens_read),
+            SpanSource::Tier1(_) => (0, 0),
+        }
+    }
+}
+
 fn query_token_pattern_index(
     index: &TokenIndex,
-    tier1: &Tier1,
+    span_source: Option<&mut SpanSource>,
     pattern: &[u32],
     op: &str,
     exact_budget: u64,
@@ -921,6 +1219,8 @@ fn query_token_pattern_index(
     let mut max_token_lf_steps = 0u64;
     let mut wavelet_rank_steps = iq.wavelet_rank_steps;
     if op == "query" {
+        let mut span_source = span_source
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs byte-span mapping"))?;
         let lim = collect_limit.unwrap_or(u64::MAX);
         let loc = index.locate_occurrences(pattern, &iq, lim)?;
         rows_located = loc.rows_located;
@@ -929,53 +1229,6 @@ fn query_token_pattern_index(
         max_token_lf_steps = loc.max_token_lf_steps;
         wavelet_rank_steps += loc.wavelet_rank_steps;
         for occ in &loc.occurrences {
-            let info = tier1.doc_info(occ.doc_id)?;
-            ensure!(
-                occ.token_index_local < u64::from(info.token_count)
-                    && occ.token_index_local + depth <= u64::from(info.token_count),
-                "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence local offset out of document"
-            );
-            let g = occ.token_global_index;
-            ensure!(
-                g >= info.token_first && g - info.token_first == occ.token_index_local,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: token_global_index disagrees with Tier-1 doc table"
-            );
-            let pos = tier1.select1(g)?;
-            sidecar_rank_calls += 1;
-            ensure!(
-                tier1.bit_at(pos)?,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: select1({g})={pos} is not a boundary bit"
-            );
-            let rank = tier1.rank1(pos)?;
-            sidecar_rank_calls += 1;
-            ensure!(
-                rank == g,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: rank1(select1({g})={pos})={rank}"
-            );
-            ensure!(
-                pos >= info.content_start && pos < info.content_end,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: byte start {pos} outside doc content [{},{})",
-                info.content_start,
-                info.content_end
-            );
-            let end = if occ.end_is_doc_end {
-                info.content_end
-            } else {
-                let e = tier1.select1(g + depth)?;
-                sidecar_rank_calls += 1;
-                e
-            };
-            ensure!(
-                pos < end && end <= info.content_end,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: byte span [{pos},{end}) outside doc content_end {}",
-                info.content_end
-            );
-            let ids = tier1.token_ids_at_global(g, pattern.len())?;
-            sidecar_token_reads += pattern.len() as u64;
-            ensure!(
-                ids.as_slice() == pattern,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: Tier-1 token ids at global {g} disagree with pattern"
-            );
             ensure!(
                 occ.next_symbol != TERM_TOKEN,
                 "TOKEN_INDEX_QUERY_INCONSISTENT: TERM next symbol in occurrence"
@@ -984,11 +1237,64 @@ fn query_token_pattern_index(
                 (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
                 "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with end_is_doc_end"
             );
+            let (pos, end) = match &mut *span_source {
+                SpanSource::Tier1(tier1) => {
+                    let info = tier1.doc_info(occ.doc_id)?;
+                    ensure!(
+                        occ.token_index_local < u64::from(info.token_count)
+                            && occ.token_index_local + depth <= u64::from(info.token_count),
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: occurrence local offset out of document"
+                    );
+                    let g = occ.token_global_index;
+                    ensure!(
+                        g >= info.token_first && g - info.token_first == occ.token_index_local,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: token_global_index disagrees with Tier-1 doc table"
+                    );
+                    let pos = tier1.select1(g)?;
+                    sidecar_rank_calls += 1;
+                    ensure!(
+                        tier1.bit_at(pos)?,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: select1({g})={pos} is not a boundary bit"
+                    );
+                    let rank = tier1.rank1(pos)?;
+                    sidecar_rank_calls += 1;
+                    ensure!(
+                        rank == g,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: rank1(select1({g})={pos})={rank}"
+                    );
+                    ensure!(
+                        pos >= info.content_start && pos < info.content_end,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: byte start {pos} outside doc content [{},{})",
+                        info.content_start,
+                        info.content_end
+                    );
+                    let end = if occ.end_is_doc_end {
+                        info.content_end
+                    } else {
+                        let e = tier1.select1(g + depth)?;
+                        sidecar_rank_calls += 1;
+                        e
+                    };
+                    ensure!(
+                        pos < end && end <= info.content_end,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: byte span [{pos},{end}) outside doc content_end {}",
+                        info.content_end
+                    );
+                    let ids = tier1.token_ids_at_global(g, pattern.len())?;
+                    sidecar_token_reads += pattern.len() as u64;
+                    ensure!(
+                        ids.as_slice() == pattern,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: Tier-1 token ids at global {g} disagree with pattern"
+                    );
+                    (pos, end)
+                }
+                SpanSource::Direct(direct) => direct.map_occurrence(index, pattern, occ)?,
+            };
             occurrences.push(Occurrence {
                 pos,
                 end,
                 doc_id: occ.doc_id,
-                token_global_index: g,
+                token_global_index: occ.token_global_index,
                 token_index_local: occ.token_index_local,
                 next_symbol: occ.next_symbol,
                 end_is_doc_end: occ.end_is_doc_end,
@@ -1016,7 +1322,7 @@ fn query_token_pattern_index(
         content_support: iq.content_support,
         sep_count: iq.sep_count,
         histogram: iq.histogram,
-        vocab_size: tier1.vocab_size(),
+        vocab_size: index.vocab_size(),
         byte_interval_width: 0,
         byte_spelling_len: 0,
         rows_located,
@@ -1043,7 +1349,6 @@ fn command_token_index(
     rss_start_kb: u64,
 ) -> Result<()> {
     let t0 = Instant::now();
-    ensure_local_path(&a.manifest, "--tokenizer-sidecar")?;
     ensure_local_path(token_index_path, "--token-index")?;
     if let Some(c) = &a.corpus {
         ensure_local_path(c, "--corpus")?;
@@ -1051,75 +1356,148 @@ fn command_token_index(
     if let Some(d) = &a.docs_map {
         ensure_local_path(d, "--docs-map")?;
     }
-    let manifest_json = load_manifest_json(&a.manifest)?;
-    let container_from_manifest =
-        manifest_bound_path(&manifest_json, "/container/path", "container.path")?;
-    let container_path = match &a.container {
-        Some(c) => {
-            ensure_local_path(c, "--container")?;
-            let c_canon = std::fs::canonicalize(c).unwrap_or_else(|_| std::path::PathBuf::from(c));
-            let m_canon = std::fs::canonicalize(&container_from_manifest)
-                .unwrap_or_else(|_| std::path::PathBuf::from(&container_from_manifest));
-            ensure!(
-                c_canon == m_canon,
-                "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with Tier-1 manifest container {container_from_manifest}"
-            );
-            c.clone()
-        }
-        None => container_from_manifest,
-    };
-    let reader = Reader::open(&container_path).map_err(anyhow::Error::msg)?;
-    ensure!(
-        reader.members.iter().any(|m| m.id == M15),
-        "--tokenizer-sidecar requires embedded m15 document starts in the container"
-    );
-    let doc_starts = DocStarts::from_container(&reader);
-    let corpus_len = match &a.corpus {
-        Some(path) => Some(
-            std::fs::metadata(path)
-                .with_context(|| format!("token-view: stat --corpus {path}"))?
-                .len(),
-        ),
-        None => None,
-    };
-    let tier1 = Tier1::open(
-        &a.manifest,
-        &container_path,
-        &reader,
-        &doc_starts,
-        a.docs_map.as_deref().map(std::path::Path::new),
-        a.corpus.as_deref(),
-        corpus_len,
-    )?;
-    let validation_ms = t0.elapsed().as_secs_f64() * 1e3;
-    for (pid, pattern) in patterns.iter().enumerate() {
-        validate_pattern(pattern, tier1.vocab_size())
-            .with_context(|| format!("token-view: pattern_id {pid}"))?;
-    }
     let t_idx = Instant::now();
     let index = TokenIndex::open(token_index_path)?;
-    index.validate_identity(&tier1)?;
-    let index_validation_ms = t_idx.elapsed().as_secs_f64() * 1e3;
-    let startup_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let index_open_validation_ms = t_idx.elapsed().as_secs_f64() * 1e3;
+    let vocab_size = index.vocab_size();
+    for (pid, pattern) in patterns.iter().enumerate() {
+        validate_pattern(pattern, vocab_size)
+            .with_context(|| format!("token-view: pattern_id {pid}"))?;
+    }
+
+    let mut tier1_opt: Option<Tier1> = None;
+    let mut sidecar_validation_ms = 0.0f64;
+    if let Some(mpath) = a.manifest.as_deref() {
+        ensure_local_path(mpath, "--tokenizer-sidecar")?;
+        let manifest_json = load_manifest_json(mpath)?;
+        let container_from_manifest =
+            manifest_bound_path(&manifest_json, "/container/path", "container.path")?;
+        let container_path = match &a.container {
+            Some(c) => {
+                ensure_local_path(c, "--container")?;
+                let c_canon =
+                    std::fs::canonicalize(c).unwrap_or_else(|_| std::path::PathBuf::from(c));
+                let m_canon = std::fs::canonicalize(&container_from_manifest)
+                    .unwrap_or_else(|_| std::path::PathBuf::from(&container_from_manifest));
+                ensure!(
+                    c_canon == m_canon,
+                    "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with Tier-1 manifest container {container_from_manifest}"
+                );
+                c.clone()
+            }
+            None => container_from_manifest,
+        };
+        let reader = Reader::open(&container_path).map_err(anyhow::Error::msg)?;
+        ensure!(
+            reader.members.iter().any(|m| m.id == M15),
+            "--tokenizer-sidecar requires embedded m15 document starts in the container"
+        );
+        let doc_starts = DocStarts::from_container(&reader);
+        let corpus_len = match &a.corpus {
+            Some(path) => Some(
+                std::fs::metadata(path)
+                    .with_context(|| format!("token-view: stat --corpus {path}"))?
+                    .len(),
+            ),
+            None => None,
+        };
+        let tier1 = Tier1::open(
+            mpath,
+            &container_path,
+            &reader,
+            &doc_starts,
+            a.docs_map.as_deref().map(std::path::Path::new),
+            a.corpus.as_deref(),
+            corpus_len,
+        )?;
+        sidecar_validation_ms = t0.elapsed().as_secs_f64() * 1e3;
+        index.validate_sidecar_compat(&tier1)?;
+        tier1_opt = Some(tier1);
+    } else if let Some(c) = &a.container {
+        ensure_local_path(c, "--container")?;
+        let bound_container = index
+            .manifest()
+            .get("direct_binding")
+            .and_then(|d| d.get("container"))
+            .and_then(|c| c.get("path"))
+            .and_then(Value::as_str);
+        match bound_container {
+            Some(p) => {
+                let c_canon =
+                    std::fs::canonicalize(c).unwrap_or_else(|_| std::path::PathBuf::from(c));
+                let p_canon =
+                    std::fs::canonicalize(p).unwrap_or_else(|_| std::path::PathBuf::from(p));
+                ensure!(
+                    c_canon == p_canon,
+                    "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} disagrees with direct binding container {p}"
+                );
+            }
+            None => bail!(
+                "TOKEN_INDEX_IDENTITY_MISMATCH: --container assertion {c} supplied but the direct index binds no container"
+            ),
+        }
+    }
+
+    let tier1_manifest_str = tier1_opt
+        .as_ref()
+        .map(|t| t.manifest_sha256().to_string())
+        .unwrap_or_else(|| "none".to_string());
+    let tokenizer_str = tier1_opt
+        .as_ref()
+        .map(|t| t.tokenizer_sha256().to_string())
+        .unwrap_or_else(|| {
+            index
+                .manifest()
+                .get("header_identity")
+                .and_then(|h| h.get("tokenizer_sha256"))
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string()
+        });
+
+    let mut span_source: Option<SpanSource> = if a.op == "query" {
+        if let Some(tier1) = tier1_opt.take() {
+            Some(SpanSource::Tier1(tier1))
+        } else if index.is_direct_binding() {
+            Some(SpanSource::Direct(DirectSpanMapper::open(
+                &index,
+                a.corpus.as_deref(),
+                a.docs_map.as_deref(),
+            )?))
+        } else {
+            bail!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK1 index");
+        }
+    } else {
+        drop(tier1_opt.take());
+        None
+    };
+    let span_source_label = span_source
+        .as_ref()
+        .map(SpanSource::label)
+        .unwrap_or("none");
+
     if a.threads > 1 {
         let _ = rayon::ThreadPoolBuilder::new()
             .num_threads(a.threads)
             .build_global();
     }
+    let startup_ms = t0.elapsed().as_secs_f64() * 1e3;
     eprintln!(
         "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk1 header_version={} \
          header_bytes={} shards={} docs={} tokens={} tier1_manifest_sha256={} tokenizer_sha256={} \
-         vocab_size={} sidecar_validation_ms={validation_ms:.1} \
-         index_open_validation_ms={index_validation_ms:.1} startup_ms={startup_ms:.1}",
+         vocab_size={} sidecar_validation_ms={sidecar_validation_ms:.1} \
+         index_open_validation_ms={index_open_validation_ms:.1} startup_ms={startup_ms:.1} \
+         direct_binding={} span_source={span_source_label}",
         token_index_path,
         index.header().header_version,
         index.header().header_bytes,
         index.shard_count(),
         index.header().doc_count,
         index.header().token_count,
-        tier1.manifest_sha256(),
-        tier1.tokenizer_sha256(),
-        tier1.vocab_size()
+        tier1_manifest_str,
+        tokenizer_str,
+        vocab_size,
+        index.is_direct_binding(),
     );
     let collect_limit = if a.op == "query" { a.limit } else { None };
     let mut results: Vec<Option<TokenStats>> = (0..patterns.len()).map(|_| None).collect();
@@ -1130,7 +1508,7 @@ fn command_token_index(
         for (pid, pattern) in patterns.iter().enumerate() {
             let stats = query_token_pattern_index(
                 &index,
-                &tier1,
+                span_source.as_mut(),
                 pattern,
                 &a.op,
                 a.exact_budget,
@@ -1184,7 +1562,7 @@ fn command_token_index(
                 "TOKEN_VIEW_INDEX_QUERY pattern_id={pid} op={} shards_queried={} per_shard={} \
                  distinct_symbols={} wavelet_rank_steps={} token_lf_steps={} \
                  max_token_lf_steps={} rows_located={} support={} sidecar_rank_calls={} \
-                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm}",
+                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm} span_source={span_source_label}",
                 a.op,
                 info.shards_queried,
                 info.per_shard,
@@ -1237,13 +1615,18 @@ fn command_token_index(
         .filter_map(|s| s.as_ref())
         .map(|s| s.sidecar_token_reads)
         .sum();
+    let (direct_docs, direct_tokens) = span_source
+        .as_ref()
+        .map(|s| s.direct_stats())
+        .unwrap_or((0, 0));
     eprintln!(
         "TOKEN_VIEW_STATS source=token_index patterns={} repeat={} query_total_ms={total_query_ms:.2} \
          shards_queried_sum={shards_queried_sum} wavelet_rank_steps_sum={rank_steps_sum} \
          token_lf_steps_sum={token_lf_sum} histogram_symbols_sum={hist_symbols_sum} \
          rows_located_sum={rows_located_sum} sidecar_rank_calls_sum={sidecar_rank_sum} \
-         sidecar_token_reads_sum={sidecar_reads_sum} index_open_validation_ms={index_validation_ms:.1} \
-         rss_start_kb={rss_start_kb} max_rss_kb={} rss_end_kb={} open_fds={}",
+         sidecar_token_reads_sum={sidecar_reads_sum} index_open_validation_ms={index_open_validation_ms:.1} \
+         rss_start_kb={rss_start_kb} max_rss_kb={} rss_end_kb={} open_fds={} span_source={span_source_label} \
+         direct_docs_tokenized={direct_docs} direct_tokens_read={direct_tokens}",
         patterns.len(),
         a.repeat,
         proc_status_kb("VmHWM:"),
@@ -1289,8 +1672,9 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         ),
         None => None,
     };
+    let manifest_path = a.manifest.as_deref().expect("byte path requires manifest");
     let tier1 = Tier1::open(
-        &a.manifest,
+        manifest_path,
         &container,
         &reader,
         &doc_starts,

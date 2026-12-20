@@ -76,6 +76,8 @@ pub const REFUSAL_TOKENIZER_MISMATCH: &str = "TOKEN_INDEX_TOKENIZER_MISMATCH";
 pub const REFUSAL_INVALID_TOKEN_ID: &str = "TOKEN_INDEX_INVALID_TOKEN_ID";
 pub const REFUSAL_TIER1_REFERENCE_REQUIRED: &str = "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED";
 pub const REFUSAL_NONLOCAL_INPUT_REFUSED: &str = "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED";
+pub const REFUSAL_RAW_CORPUS_REQUIRED: &str = "TOKEN_INDEX_RAW_CORPUS_REQUIRED";
+pub const REFUSAL_DOCS_MAP_REQUIRED: &str = "TOKEN_INDEX_DOCS_MAP_REQUIRED";
 
 const SOURCE_TEXT: &str = include_str!("token_tokenizer.rs");
 const SCHEMA_EVIDENCE: &str = "w78b-builtin-tokenizer-mode-a-evidence-v1";
@@ -1441,11 +1443,369 @@ impl ShardSequenceBuilder {
     }
 }
 
+// ------------------------------------------------------------- direct docs map
+
+/// Direct (sidecar-free) document map parsed from an XSEP v1 `seps.bin` plus
+/// optional XPM1 `meta.bin` under the declared A3/A10 framing policy. Doc
+/// intervals come only from the declared map; framing bytes are validated at
+/// every non-last content end and never inferred from content bytes.
+pub struct DirectDocsMap {
+    pub seps_path: String,
+    pub seps_bytes: u64,
+    pub seps_sha256: String,
+    pub meta_path: Option<String>,
+    pub meta_bytes: Option<u64>,
+    pub meta_sha256: Option<String>,
+    pub policy: String,
+    pub doc_count: u64,
+    pub text_len: u64,
+    pub content_start: Vec<u64>,
+    pub content_end: Vec<u64>,
+    pub separator_count: u64,
+    pub last_partial_tail: bool,
+}
+
+fn xsep_u32(b: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes(b[o..o + 4].try_into().unwrap())
+}
+fn xsep_u64(b: &[u8], o: usize) -> u64 {
+    u64::from_le_bytes(b[o..o + 8].try_into().unwrap())
+}
+
+impl DirectDocsMap {
+    /// Open a `--docs-map DIR` (must contain `seps.bin`; optional `meta.bin`
+    /// selects the A10 XPM1 policy, its absence selects the A3 policy).
+    pub fn open(raw_path: &Path, docs_map_dir: &Path) -> Result<Self> {
+        let dir_meta = std::fs::metadata(docs_map_dir)
+            .with_context(|| format!("docs-map: stat {}", docs_map_dir.display()))?;
+        if !dir_meta.is_dir() {
+            return Err(refuse(
+                REFUSAL_DOCS_MAP_REQUIRED,
+                format!("docs-map {} is not a directory", docs_map_dir.display()),
+            ));
+        }
+        let seps = docs_map_dir.join("seps.bin");
+        let meta = docs_map_dir.join("meta.bin");
+        let meta_opt = if meta.exists() { Some(meta) } else { None };
+        Self::open_paths(raw_path, &seps, meta_opt.as_deref())
+    }
+
+    pub fn open_paths(raw_path: &Path, seps_path: &Path, meta_path: Option<&Path>) -> Result<Self> {
+        let raw_path = local_regular_file(raw_path, "raw corpus", REFUSAL_RAW_CORPUS_REQUIRED)?;
+        let seps_path = local_regular_file(seps_path, "docs map seps.bin", REFUSAL_DOCS_MAP_REQUIRED)?;
+        let seps_bytes = std::fs::read(&seps_path)
+            .with_context(|| format!("docs-map: read seps {}", seps_path.display()))?;
+        let raw_len = std::fs::metadata(&raw_path)
+            .with_context(|| format!("raw corpus: stat {}", raw_path.display()))?
+            .len();
+        let seps_sha256 = sha256_hex(&seps_bytes);
+        let seps_bytes_len = seps_bytes.len() as u64;
+
+        // ---- XSEP v1 header/shape --------------------------------------
+        const XSEP_HEADER: usize = 48;
+        if seps_bytes.len() < XSEP_HEADER || &seps_bytes[..4] != b"XSEP" {
+            return Err(refuse(
+                REFUSAL_DOCS_MAP_REQUIRED,
+                format!("docs-map seps.bin {} is not an XSEP v1 file", seps_path.display()),
+            ));
+        }
+        let version = xsep_u32(&seps_bytes, 4);
+        let flags = xsep_u32(&seps_bytes, 8);
+        let stride = u64::from(xsep_u32(&seps_bytes, 12));
+        let doc_count = xsep_u64(&seps_bytes, 16);
+        let corpus_bytes = xsep_u64(&seps_bytes, 24);
+        let anchor_count = xsep_u64(&seps_bytes, 32);
+        let base = xsep_u64(&seps_bytes, 40);
+        ensure!(
+            version == 1,
+            "{}: unsupported XSEP version {version}",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            flags == 1,
+            "{}: XSEP flags={flags} (accepted policy requires flags=1)",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            stride == 64,
+            "{}: XSEP stride={stride} (accepted policy requires stride=64)",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            doc_count > 0,
+            "{}: XSEP doc_count=0",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            anchor_count == doc_count.div_ceil(stride),
+            "{}: XSEP anchor_count {anchor_count} != ceil({doc_count}/{stride})",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        let need = (XSEP_HEADER as u64)
+            .checked_add(4u64.checked_mul(doc_count).ok_or_else(|| anyhow!("XSEP size overflow"))?)
+            .and_then(|x| x.checked_add(8u64.checked_mul(anchor_count)?))
+            .ok_or_else(|| anyhow!("XSEP size overflow"))?;
+        ensure!(
+            seps_bytes_len == need,
+            "{}: XSEP length {seps_bytes_len} != {need}",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            corpus_bytes == raw_len,
+            "{}: docs-map corpus_bytes {corpus_bytes} != raw corpus bytes {raw_len}",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        ensure!(
+            base == 0,
+            "{}: XSEP base={base} (first document must start at offset 0)",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+
+        let n = usize::try_from(doc_count)
+            .map_err(|_| refuse(REFUSAL_DOCS_MAP_REQUIRED, "doc_count does not fit usize"))?;
+        let mut starts: Vec<u64> = Vec::with_capacity(n);
+        let mut cur = base;
+        let mut prev: Option<u64> = None;
+        for i in 0..n {
+            let delta = u64::from(xsep_u32(&seps_bytes, XSEP_HEADER + 4 * i));
+            if i > 0 {
+                ensure!(
+                    delta > 0,
+                    "{}: XSEP doc {i} has zero delta",
+                    REFUSAL_DOCS_MAP_REQUIRED
+                );
+            }
+            cur = cur
+                .checked_add(delta)
+                .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XSEP start overflow"))?;
+            let last = i + 1 == n;
+            ensure!(
+                cur < raw_len || (last && cur == raw_len),
+                "{}: XSEP doc {i} start {cur} outside raw corpus {raw_len}",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            if let Some(p) = prev {
+                ensure!(
+                    cur > p,
+                    "{}: XSEP doc {i} start not strictly increasing",
+                    REFUSAL_DOCS_MAP_REQUIRED
+                );
+            }
+            prev = Some(cur);
+            starts.push(cur);
+        }
+        let anchors_off = XSEP_HEADER + 4 * n;
+        for j in 0..anchor_count as usize {
+            let anchor = xsep_u64(&seps_bytes, anchors_off + 8 * j);
+            ensure!(
+                anchor == starts[j * stride as usize],
+                "{}: XSEP anchor {j} says {anchor}, delta stream {}",
+                REFUSAL_DOCS_MAP_REQUIRED,
+                starts[j * stride as usize]
+            );
+        }
+
+        let raw_file = File::open(&raw_path)
+            .with_context(|| format!("raw corpus: open {}", raw_path.display()))?;
+        let mut content_end: Vec<u64> = Vec::with_capacity(n);
+        let meta_opt: Option<(String, u64, String)>;
+        let policy: String;
+        let separator_count: u64;
+        let last_partial_tail = true;
+
+        if let Some(meta_path_in) = meta_path {
+            let meta_path_str = local_regular_file(meta_path_in, "docs map meta.bin", REFUSAL_DOCS_MAP_REQUIRED)?;
+            let meta_bytes_vec = std::fs::read(&meta_path_str)
+                .with_context(|| format!("docs-map: read meta {}", meta_path_str.display()))?;
+            const XPM1_HEADER: usize = 68;
+            const XPM1_ROW: usize = 34;
+            if meta_bytes_vec.len() < XPM1_HEADER || &meta_bytes_vec[..4] != b"XPM1" {
+                return Err(refuse(
+                    REFUSAL_DOCS_MAP_REQUIRED,
+                    format!("docs-map meta.bin {} is not an XPM1 v1 file", meta_path_str.display()),
+                ));
+            }
+            let m_ver = xsep_u32(&meta_bytes_vec, 4);
+            let m_docs = xsep_u64(&meta_bytes_vec, 8);
+            let m_corpus = xsep_u64(&meta_bytes_vec, 16);
+            let m_shards = xsep_u64(&meta_bytes_vec, 24);
+            let m_names = xsep_u64(&meta_bytes_vec, 32);
+            let name_payload = xsep_u64(&meta_bytes_vec, 40);
+            let shard_payload = xsep_u64(&meta_bytes_vec, 48);
+            let row_bytes = xsep_u32(&meta_bytes_vec, 56);
+            let partial_tail = xsep_u64(&meta_bytes_vec, 60) != 0;
+            ensure!(
+                m_ver == 1,
+                "{}: unsupported XPM1 version {m_ver}",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            ensure!(
+                m_docs == doc_count,
+                "{}: XPM1 doc_count {m_docs} != XSEP {doc_count}",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            ensure!(
+                m_corpus == raw_len && m_corpus == corpus_bytes,
+                "{}: XPM1 corpus_bytes {m_corpus} != raw {raw_len}",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            ensure!(
+                row_bytes as usize == XPM1_ROW,
+                "{}: XPM1 row_bytes {row_bytes} != {XPM1_ROW}",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            ensure!(
+                partial_tail,
+                "{}: XPM1 partial_tail must be true for the A10 policy",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            let rows_off = (XPM1_HEADER as u64)
+                .checked_add(name_payload)
+                .and_then(|x| x.checked_add(6u64.checked_mul(m_names)?))
+                .and_then(|x| x.checked_add(shard_payload))
+                .and_then(|x| x.checked_add(6u64.checked_mul(m_shards)?))
+                .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 offset overflow"))?;
+            let expect_len = rows_off
+                .checked_add((XPM1_ROW as u64).checked_mul(m_docs).ok_or_else(|| anyhow!("XPM1 size overflow"))?)
+                .ok_or_else(|| anyhow!("XPM1 size overflow"))?;
+            ensure!(
+                meta_bytes_vec.len() as u64 == expect_len,
+                "{}: XPM1 length {} != {expect_len}",
+                REFUSAL_DOCS_MAP_REQUIRED,
+                meta_bytes_vec.len()
+            );
+            for i in 0..n {
+                let row = rows_off as usize + XPM1_ROW * i;
+                let off = xsep_u64(&meta_bytes_vec, row);
+                let len = xsep_u64(&meta_bytes_vec, row + 8);
+                ensure!(
+                    off == starts[i],
+                    "{}: XPM1 row {i} offset {off} != XSEP start {}",
+                    REFUSAL_DOCS_MAP_REQUIRED,
+                    starts[i]
+                );
+                let end = off
+                    .checked_add(len)
+                    .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 content_end overflow"))?;
+                if i + 1 < n {
+                    ensure!(
+                        end
+                            .checked_add(1)
+                            .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 framing overflow"))?
+                            == starts[i + 1],
+                        "{}: XPM1 doc {i} end {end} + 1 != next start {}",
+                        REFUSAL_DOCS_MAP_REQUIRED,
+                        starts[i + 1]
+                    );
+                } else {
+                    ensure!(
+                        end == raw_len,
+                        "{}: XPM1 last doc end {end} != raw corpus bytes {raw_len}",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
+                }
+                content_end.push(end);
+            }
+            policy = A10_POLICY.to_string();
+            separator_count = doc_count - 1;
+            meta_opt = Some((
+                meta_path_str.to_string_lossy().into_owned(),
+                meta_bytes_vec.len() as u64,
+                sha256_hex(&meta_bytes_vec),
+            ));
+        } else {
+            for i in 0..n {
+                let end = if i + 1 < n {
+                    starts[i + 1] - 1
+                } else {
+                    raw_len
+                };
+                ensure!(
+                    end >= starts[i],
+                    "{}: A3 doc {i} content_end {end} < start {}",
+                    REFUSAL_DOCS_MAP_REQUIRED,
+                    starts[i]
+                );
+                if i + 1 < n {
+                    ensure!(
+                        end + 1 == starts[i + 1],
+                        "{}: A3 doc {i} tiling mismatch",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
+                } else {
+                    ensure!(
+                        end == raw_len,
+                        "{}: A3 last doc end {end} != raw corpus bytes {raw_len}",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
+                }
+                content_end.push(end);
+            }
+            policy = A3_POLICY.to_string();
+            separator_count = doc_count - 1;
+            meta_opt = None;
+        }
+
+        // Validate declared framing bytes at every non-last content end.
+        let mut one = [0u8; 1];
+        for i in 0..n {
+            if i + 1 < n {
+                read_exact_at(
+                    &raw_file,
+                    &mut one,
+                    content_end[i],
+                    "raw doc framing byte",
+                )?;
+                ensure!(
+                    one[0] == SEPARATOR_BYTE,
+                    "{}: doc {i} declared framing byte at {} is {:#04x}, expected 0x1e (never inferred from content)",
+                    REFUSAL_TOKENIZER_POLICY_REFUSED,
+                    content_end[i],
+                    one[0]
+                );
+            }
+        }
+
+        let (meta_path, meta_bytes, meta_sha256) = match meta_opt {
+            Some((p, b, s)) => (Some(p), Some(b), Some(s)),
+            None => (None, None, None),
+        };
+        Ok(Self {
+            seps_path: seps_path.to_string_lossy().into_owned(),
+            seps_bytes: seps_bytes_len,
+            seps_sha256,
+            meta_path,
+            meta_bytes,
+            meta_sha256,
+            policy,
+            doc_count,
+            text_len: raw_len,
+            content_start: starts,
+            content_end,
+            separator_count,
+            last_partial_tail,
+        })
+    }
+
+    /// A3 policy has no XPM1 meta; A10 policy has both seps.bin and meta.bin.
+    pub fn has_meta(&self) -> bool {
+        self.meta_path.is_some()
+    }
+
+    pub fn policy_id(&self) -> u32 {
+        if self.policy == A10_POLICY {
+            crate::token_index::POLICY_ID_A10
+        } else {
+            crate::token_index::POLICY_ID_A3
+        }
+    }
+}
+
 // ---------------------------------------------------------------- streaming
 
 /// Incremental 17-bit LSB-first packed token-ID stream hasher matching the
 /// Tier-1 `token_id_stream` encoding exactly (17*k bit offset, LSB-first).
-struct Packed17BitHasher {
+pub(crate) struct Packed17BitHasher {
     hasher: Sha256,
     acc: u64,
     bits_in_acc: u32,
@@ -1453,7 +1813,7 @@ struct Packed17BitHasher {
 }
 
 impl Packed17BitHasher {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             hasher: Sha256::new(),
             acc: 0,
@@ -1462,7 +1822,7 @@ impl Packed17BitHasher {
         }
     }
 
-    fn push(&mut self, id: u32) -> Result<()> {
+    pub(crate) fn push(&mut self, id: u32) -> Result<()> {
         if id > CONTENT_MAX_ID {
             return Err(refuse(
                 REFUSAL_INVALID_TOKEN_ID,
@@ -1480,7 +1840,7 @@ impl Packed17BitHasher {
         Ok(())
     }
 
-    fn finish(mut self) -> String {
+    pub(crate) fn finish(mut self) -> String {
         if self.bits_in_acc > 0 {
             self.hasher.update([(self.acc & 0xff) as u8]);
             self.bytes_flushed += 1;

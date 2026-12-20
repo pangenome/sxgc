@@ -1,0 +1,171 @@
+{
+  "core_members_equal_mode_b_direct_direct_validated": {
+    "16": {
+      "direct": "249837b49a4ec07e4295494a738052185318bafd5104a34396b359b1d4b9a2fe",
+      "direct_validated": "249837b49a4ec07e4295494a738052185318bafd5104a34396b359b1d4b9a2fe",
+      "mode_b": "249837b49a4ec07e4295494a738052185318bafd5104a34396b359b1d4b9a2fe"
+    },
+    "17": {
+      "direct": "3b5cbbefc8dd5e9ceeaecb8b03394ae18578e9ba53d2044ce1bcfc60e47e9287",
+      "direct_validated": "3b5cbbefc8dd5e9ceeaecb8b03394ae18578e9ba53d2044ce1bcfc60e47e9287",
+      "mode_b": "3b5cbbefc8dd5e9ceeaecb8b03394ae18578e9ba53d2044ce1bcfc60e47e9287"
+    },
+    "18": {
+      "direct": "48510bcfd06211ac4f8a0d8d9257c884fbaedfbc754cd284a7c0ddbb7869a207",
+      "direct_validated": "48510bcfd06211ac4f8a0d8d9257c884fbaedfbc754cd284a7c0ddbb7869a207",
+      "mode_b": "48510bcfd06211ac4f8a0d8d9257c884fbaedfbc754cd284a7c0ddbb7869a207"
+    },
+    "2": {
+      "direct": "4ff69b1cfbd82062af1a1b8d2f456733cbaf5b65dd340afc869461481343d647",
+      "direct_validated": "4ff69b1cfbd82062af1a1b8d2f456733cbaf5b65dd340afc869461481343d647",
+      "mode_b": "4ff69b1cfbd82062af1a1b8d2f456733cbaf5b65dd340afc869461481343d647"
+    },
+    "3": {
+      "direct": "56406ee6f7fa92d42102e402499ded97ec86eafc39aa94539d66980c86a5d50c",
+      "direct_validated": "56406ee6f7fa92d42102e402499ded97ec86eafc39aa94539d66980c86a5d50c",
+      "mode_b": "56406ee6f7fa92d42102e402499ded97ec86eafc39aa94539d66980c86a5d50c"
+    }
+  },
+  "depth_coverage": true,
+  "direct_build_no_sidecar": {
+    "direct_binding_tokenizer": {
+      "config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+      "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+      "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+      "vocab_size": 100278
+    },
+    "header_identity": {
+      "container_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "docs_sha256": "4ff69b1cfbd82062af1a1b8d2f456733cbaf5b65dd340afc869461481343d647",
+      "m15_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "meta_sha256": null,
+      "raw_sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7",
+      "seps_sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be",
+      "tier1_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+      "token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+      "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+    },
+    "out_bytes": 2837144,
+    "out_bytes_manifest_direct_binding": true,
+    "out_sha256": "49d740b7f62d995be5227829812a873f5c75c1db7e7d2395cfdc9c0530c4fe39",
+    "peak_rss_kb": 133120,
+    "wall_s": 1.696
+  },
+  "direct_build_optional_validation": {
+    "mode_a_validation_boundary_rank_checks": 838011,
+    "mode_a_validation_content_hashes_verified": 2209,
+    "out_bytes": 2839384,
+    "out_sha256": "582fb17086e5129746f5992bfd943b77e7bdc829af0f9dc2296604908d4a43e4",
+    "peak_rss_kb": 133120,
+    "wall_s": 1.841
+  },
+  "direct_query_byte_spans_equal_optional_sidecar": true,
+  "direct_refusals": [
+    {
+      "code": "TOKEN_INDEX_RAW_CORPUS_REQUIRED",
+      "label": "direct_missing_corpus",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_RAW_CORPUS_REQUIRED: mode builtin-tokenizer direct build needs --corpus RAW\n"
+    },
+    {
+      "code": "TOKEN_INDEX_DOCS_MAP_REQUIRED",
+      "label": "direct_missing_docs_map",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_DOCS_MAP_REQUIRED: mode builtin-tokenizer direct build needs --docs-map DIR\n"
+    },
+    {
+      "code": "TOKEN_INDEX_SPAN_SOURCE_REQUIRED",
+      "label": "query_span_source_required_mode_b",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK1 index\n"
+    },
+    {
+      "code": "TOKEN_INDEX_IDENTITY_MISMATCH",
+      "label": "direct_span_corpus_assertion_mismatch",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: --corpus assertion /tmp/w98-direct-gate-0_g22oz7/wrong_raw.bin disagrees with direct binding raw corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin\n"
+    },
+    {
+      "code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "label": "validated_tokenizer_hash_mismatch",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_TOKENIZER_HASH_MISMATCH: manifest tokenizer.sha256 18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 != local tokenizer.json 8c22f728b8ffa471aa7369411d091e69bfb688ed26c288855be9d52d9608c96f\n"
+    },
+    {
+      "code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "label": "direct_config_policy_refused",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_TOKENIZER_POLICY_REFUSED: tokenizer_config.json.add_prefix_space must be false, got true\n"
+    }
+  ],
+  "direct_sidecar_free_query_exact_38": true,
+  "expected_notes": {
+    "existing_patterns": 20
+  },
+  "legacy_w78a_gate": {
+    "all_match": true,
+    "byte_sxi2_unchanged": {
+      "byte_stack_sources_diff_vs_baseline": [],
+      "checks": {},
+      "logs": {},
+      "note": "xsa/tests/build_pfp.py asserts the SXI2 v10 shape, exact member layout, deterministic bytes and resume adoption; token_view.py and tier1_sidecar.py cover byte token-view and Tier-1 sample-rows paths. sxi2.rs/sxi.rs/qlite.rs/build*.rs/docstarts.rs are byte-identical to baseline 38cbc6a5.",
+      "sxi2_writer_and_reader_source_untouched": true
+    },
+    "no_mutation": {
+      "changed_paths": [],
+      "checked_paths": 22,
+      "passed": true,
+      "paths": [
+        "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+      ]
+    },
+    "patterns": 38,
+    "refusals_pass": 33,
+    "refusals_total": 33
+  },
+  "query_latency_ms": {
+    "cold": {
+      "max": 0.678,
+      "mean": 0.03623684210526316,
+      "median": 0.011,
+      "n": 38,
+      "p95": 0.109
+    },
+    "warm": {
+      "max": 0.66,
+      "mean": 0.03515789473684211,
+      "median": 0.011,
+      "n": 38,
+      "p95": 0.115
+    }
+  },
+  "schema": "sxgc-arch-b-token-index-direct-w98-a3-v1"
+}

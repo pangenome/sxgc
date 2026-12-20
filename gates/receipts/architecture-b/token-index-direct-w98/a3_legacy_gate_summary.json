@@ -1,0 +1,92 @@
+{
+  "a10_or_100gb_claim": false,
+  "a3_patterns": 38,
+  "a3_patterns_match": true,
+  "all_pass": true,
+  "build_peak_rss_kb_mode_a": 133120,
+  "build_peak_rss_kb_mode_b": 50148,
+  "build_wall_s_mode_a": 1.838,
+  "build_wall_s_mode_b": 0.248,
+  "byte_sxi2_unchanged": {
+    "byte_stack_sources_diff_vs_baseline": [],
+    "checks": {},
+    "logs": {},
+    "note": "xsa/tests/build_pfp.py asserts the SXI2 v10 shape, exact member layout, deterministic bytes and resume adoption; token_view.py and tier1_sidecar.py cover byte token-view and Tier-1 sample-rows paths. sxi2.rs/sxi.rs/qlite.rs/build*.rs/docstarts.rs are byte-identical to baseline 38cbc6a5.",
+    "sxi2_writer_and_reader_source_untouched": true
+  },
+  "created_unix": 1797791046,
+  "gate_wall_sec": 4.122417449951172,
+  "host_loadavg_end": [
+    "10.22",
+    "9.07",
+    "8.31"
+  ],
+  "host_loadavg_start": [
+    "9.81",
+    "8.97",
+    "8.27"
+  ],
+  "loadavg": [
+    "9.81",
+    "8.97",
+    "8.27"
+  ],
+  "mode_a_b_core_identical": true,
+  "no_mutation": {
+    "changed_paths": [],
+    "checked_paths": 22,
+    "passed": true,
+    "paths": [
+      "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+      "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+      "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+      "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+      "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+    ]
+  },
+  "payload_parity_with_frozen_tier2_a3": {
+    "frozen_sa_samples_file_sha256": "f6080ef77ec34bd064276262474931a3d48c25db0ac29a30af68a01d3747871f",
+    "frozen_wavelet_file_sha256": "d6edc0436912cf5b8e97b5c23d40fdef5d3e2546ad0214adcc4d297892e4fd27",
+    "sa_header_magic": "XSTS1\u0000\u0000",
+    "sa_samples_payload_equal_to_frozen_tier2_a3": true,
+    "sa_samples_payload_sha256": "2526e332e6a7b59d3376d39a03aa191efffcaec68aef464e9dfbce9d0e33c556",
+    "wavelet_header_magic": "XSTW1\u0000\u0000",
+    "wavelet_payload_equal_to_frozen_tier2_a3": true,
+    "wavelet_payload_sha256": "061d80b2ee2f5a7d3a31954b0bb6d45a1429ff32e64160503637a79914d7cd12"
+  },
+  "query_latency_cold_us": {
+    "max": 674.0,
+    "mean": 36.21052631578947,
+    "median": 11.0,
+    "n": 38,
+    "p95": 111.0
+  },
+  "query_latency_warm_us": {
+    "max": 656.0,
+    "mean": 34.78947368421053,
+    "median": 10.0,
+    "n": 38,
+    "p95": 108.0
+  },
+  "refusals_passed": 33,
+  "refusals_total": 33,
+  "schema": "sxgc-arch-b-token-index-prototype-w78a-summary-v1",
+  "xstk1_bytes": 2834152
+}

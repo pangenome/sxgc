@@ -1,0 +1,692 @@
+{
+  "created_unix": 1797791046,
+  "passed": 33,
+  "refusals": [
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/bad_sep.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_invalid_pattern_sep_token",
+      "must_contain": "INVALID_PATTERN",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 100278 is not a content token (content ids are 0..100277)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/empty.jsonl",
+        "--patterns-format",
+        "jsonl",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_invalid_pattern_empty",
+      "must_contain": "INVALID_PATTERN",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: token-view: INVALID_PATTERN: /tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/empty.jsonl:1 is an empty token pattern\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/oor.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_invalid_pattern_out_of_vocab",
+      "must_contain": "INVALID_PATTERN",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 1000000 is not a content token (content ids are 0..100277)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_stale_container.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_stale_container_sha",
+      "must_contain": "sha256 mismatch",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: tier1: container /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 sha256 mismatch (got 253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b, manifest 0000000000000000000000000000000000000000000000000000000000000000)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_wrong_a10_container.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_wrong_a3_a10_pairing",
+      "must_contain": "m15 bytes",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: tier1: m15 bytes 3604040 != manifest m15.bytes 4888\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--container",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_source_conflict",
+      "must_contain": "TOKEN_VIEW_SOURCE_CONFLICT",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_VIEW_SOURCE_CONFLICT: exactly one source selector is required (--container or --token-index), got both\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_source_required",
+      "must_contain": "TOKEN_VIEW_SOURCE_REQUIRED",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_VIEW_SOURCE_REQUIRED: exactly one source selector is required (--container or --token-index), got neither\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_xstk_reader_refuses_sxi2",
+      "must_contain": "TOKEN_INDEX_FORMAT_REFUSED",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_FORMAT_REFUSED: /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 is an SXI2 byte container, not an XSTK1 token index\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--container",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_sxi2_reader_refuses_xstk1",
+      "must_contain": "not a container|unsupported|SXI2",
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: /tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk: unrecognised file (magic 5853544b)\n  this build serves exactly ONE container format: SXI2 v10 with m15 (document starts) and m20 (context trie)\n  rebuild with `xsa build`.\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/member_sha_flip.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_member_sha_flip",
+      "must_contain": "TOKEN_INDEX_MEMBER_SHA_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_MEMBER_SHA_MISMATCH: member 1 (manifest) sha256 mismatch\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/bad_magic.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_bad_magic",
+      "must_contain": "TOKEN_INDEX_HEADER_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_HEADER_MISMATCH: bad XSTK1 magic\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/bad_version.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_bad_version",
+      "must_contain": "TOKEN_INDEX_UNSUPPORTED_VERSION",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_VERSION: header_version=2 (want 1)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/truncated.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_truncated",
+      "must_contain": "TOKEN_INDEX_TRUNCATED",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_TRUNCATED: /tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/truncated.xstk is 100 bytes\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/header_identity_flip.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_header_identity_flip",
+      "must_contain": "TOKEN_INDEX_MANIFEST_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_MANIFEST_MISMATCH: manifest identity disagrees with header\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/docs_gap.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_docs_gap",
+      "must_contain": "TOKEN_INDEX_DOCS_INVALID",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_DOCS_INVALID: doc 5 token_first_global 1693 != 1692\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/shard_dir_virtual_base.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_shard_dir_virtual_base",
+      "must_contain": "TOKEN_INDEX_SHARD_DIR_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARD_DIR_MISMATCH: shard 0 virtual_base 1 != 0\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/c_table_term_freq.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_c_table_term_freq",
+      "must_contain": "TOKEN_INDEX_C_TABLE_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_C_TABLE_MISMATCH: TERM freq 0 != 1\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/wavelet_rank_block.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_wavelet_rank_block",
+      "must_contain": "TOKEN_INDEX_WAVELET_INVALID",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_WAVELET_INVALID: level 0 rank block 1 is 4294967295, expected 50\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/sa_sample_out_of_range.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "container_sa_sample_out_of_range",
+      "must_contain": "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: sample 0 value 836804 >= N 835804\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_mod_tokenizer.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/ok.ids",
+        "--op",
+        "next-token"
+      ],
+      "label": "query_identity_mismatch_manifest_sha",
+      "must_contain": "TOKEN_INDEX_IDENTITY_MISMATCH",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: tier1_manifest_sha256 index db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec != tier1 4af3fa0d5f77c12ca2b5b2b98ab1367a0e906801f4d3fbeea8dbe4b5e4877d1f\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_missing_input_mode",
+      "must_contain": "TOKEN_INDEX_INPUT_MODE_REQUIRED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_INPUT_MODE_REQUIRED: exactly one --input-mode is required\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "weird-mode",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_unknown_input_mode",
+      "must_contain": "TOKEN_INDEX_INPUT_MODE_REQUIRED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_INPUT_MODE_REQUIRED: unknown --input-mode \"weird-mode\"\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--input-mode",
+        "builtin-tokenizer",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_both_input_modes",
+      "must_contain": "TOKEN_INDEX_INPUT_MODE_REQUIRED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_INPUT_MODE_REQUIRED: exactly one --input-mode is required\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--tokenizer",
+        "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_cross_mode_flags_b",
+      "must_contain": "TOKEN_INDEX_INPUT_MODE_REQUIRED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_INPUT_MODE_REQUIRED: mode tier1-sidecar refuses --tokenizer/--tokenizer-config/--validate-against-tier1\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "builtin-tokenizer",
+        "--tokenizer",
+        "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+        "--validate-against-tier1",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_mode_a_missing_config",
+      "must_contain": "TOKEN_INDEX_TIER1_REFERENCE_REQUIRED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_TIER1_REFERENCE_REQUIRED: mode builtin-tokenizer needs --tokenizer-config CONFIG_JSON\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--emit-tier1",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_emit_tier1_deferred",
+      "must_contain": "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED_W78A",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED_W78A: --emit-tier1/--refresh-tier1 are deferred to W78B\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "s3://bucket/a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist.xstk"
+      ],
+      "label": "build_nonlocal_manifest",
+      "must_contain": "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_NONLOCAL_INPUT_REFUSED: --tokenizer-sidecar \"s3://bucket/a3/manifest.json\" is not a local same-machine path\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/exists.xstk"
+      ],
+      "label": "build_output_exists",
+      "must_contain": "TOKEN_INDEX_OUTPUT_EXISTS",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_OUTPUT_EXISTS: /tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/exists.xstk already exists\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_bound_dir.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/inside_bound.xstk"
+      ],
+      "label": "build_output_inside_bound_input_dir",
+      "must_contain": "TOKEN_INDEX_OUTPUT_PATH_REFUSED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_OUTPUT_PATH_REFUSED: output \"/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/inside_bound.xstk\" is inside bound input directory /tmp/xstk-w78a-gate-8c26hp23/refusal_inputs\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_invalid_stored_id.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist_invalid_id.xstk"
+      ],
+      "label": "build_stored_token_id_ge_100278",
+      "must_contain": "TOKEN_INDEX_INVALID_TOKEN_ID",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "mp/xstk-w78a-gate-8c26hp23/refusal_inputs/a3_manifest_invalid_stored_id.json container=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 policy=xsep_v1_flags1_last_partial_tail tier1_manifest_sha256=6cfe418b48c6938e0256c483be5b72ebee06a379999584e91be9fe4764c5290b tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 docs=2209 tokens=833594 tier1_open_ms=20.4\nTOKEN_BUILD_PLAN shards=1 docs=2209 tokens=833594 n_symbols_total=835804 plan_sha256=49a6f1f6781a8679dd5c9ef34c88014198a897619800e9c84dda8718bac74799 virtual_bases=0:0\nxsa: error: token-build: TOKEN_INDEX_INVALID_TOKEN_ID: stored token id 100278 at global index 100 is not a content token (0..100277)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "builtin-tokenizer",
+        "--tokenizer",
+        "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+        "--tokenizer-config",
+        "/tmp/xstk-w78a-gate-8c26hp23/refusal_inputs/bad_config.json",
+        "--validate-against-tier1",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/should_not_exist_modea_badcfg.xstk"
+      ],
+      "label": "build_mode_a_bad_config_policy",
+      "must_contain": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "xsa: error: token-build: TOKEN_INDEX_TOKENIZER_POLICY_REFUSED: tokenizer_config.json is not valid JSON: key must be a string at line 1 column 2\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-view",
+        "--token-index",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "--patterns",
+        "/tmp/xstk-w78a-gate-8c26hp23/one.ids",
+        "--op",
+        "query",
+        "--exact-budget",
+        "1"
+      ],
+      "label": "query_exact_budget_refusal",
+      "must_contain": "EXACT_BUDGET_EXCEEDED",
+      "no_output_created": null,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "TOKEN_VIEW_OPEN source=token_index token_index=/tmp/xstk-w78a-gate-8c26hp23/a3_mode_b.xstk format=xstk1 header_version=1 header_bytes=520 shards=1 docs=2209 tokens=833594 tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 vocab_size=100278 sidecar_validation_ms=30.8 index_open_validation_ms=14.2 startup_ms=30.8 direct_binding=false span_source=tier1_sidecar\nxsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED support=7 exact_budget=1 (raise --exact-budget; exact token-index query never silently samples)\n",
+      "stdout_len": 0
+    },
+    {
+      "command": [
+        "/home/erikg/worktrees/sxgc/pi-worktree-7cd2ea70-3012-4496-96bb-9d717fec2c62-s0-0/xsa/target/release/xsa",
+        "token-build",
+        "--input-mode",
+        "tier1-sidecar",
+        "--tokenizer-sidecar",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+        "-o",
+        "/tmp/xstk-w78a-gate-8c26hp23/a3_foreign_scratch.xstk",
+        "-T",
+        "/tmp/xstk-w78a-gate-8c26hp23/foreign_scratch"
+      ],
+      "label": "build_foreign_scratch_plan_refusal",
+      "must_contain": "TOKEN_INDEX_SCRATCH_PLAN_MISMATCH",
+      "no_output_created": true,
+      "passed": true,
+      "returncode": 1,
+      "stderr_tail": "ikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json container=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2 policy=xsep_v1_flags1_last_partial_tail tier1_manifest_sha256=db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 docs=2209 tokens=833594 tier1_open_ms=21.0\nTOKEN_BUILD_PLAN shards=1 docs=2209 tokens=833594 n_symbols_total=835804 plan_sha256=49a6f1f6781a8679dd5c9ef34c88014198a897619800e9c84dda8718bac74799 virtual_bases=0:0\nxsa: error: token-build: TOKEN_INDEX_SCRATCH_PLAN_MISMATCH: scratch journal plan digest disagrees with the current shard plan\n",
+      "stdout_len": 0
+    }
+  ],
+  "schema": "sxgc-arch-b-token-index-prototype-w78a-refusals-v1",
+  "total": 33
+}
