@@ -818,3 +818,14 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   100GB projection Wires+Run~3.6-4.9ks(0.62-0.85xW82), full~8.9-10.2ks
   (1.34-1.55x budget); no100GB. Risks fastkey fallback untested prod, word_span
   invariant, slot32/pipe16+threads, order/sink/child consumers remain.
+
+- **W91 complete (`b0ac50ab`, merged HEAD)** — mixed retained/oversize direct
+  m1 streaming across Wires/Run: session-scoped DirectM1Stream deferred mask,
+  separate C64 skew frontiers, 4GiB credit/hold, lexical Run dispatch,
+  credit-overflow fallback/rebuild; exact100MB16/128,1GB142,mixed fixtures and
+  fresh ordinary-default full10GB pin5f133df3/cmp0. Mixed active 117 deferred,
+  512/512 fragments block_count0, 3,393,442 blocks (3,392,930 direct+512 seam),
+  dir54.30MB; 10/10 members &2051/2051 artifacts identical W88; disk removed
+  3,324,466,301B (workdir11.72->8.39GB,scratch37.03->33.71GB); assembly
+  98.0->52.1s; wall20:32.86 vs24:26.75; peak reorder2.748GB<=4GiB/455ranges;
+  38 refusals/resume/adopt/rebuild exact. No100GB.
