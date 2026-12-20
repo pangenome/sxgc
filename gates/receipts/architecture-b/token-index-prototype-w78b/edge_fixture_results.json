@@ -1,0 +1,301 @@
+{
+  "all_exact_match": true,
+  "content_case_count": 6,
+  "content_cases": [
+    {
+      "doc_count": 6,
+      "exact_ids_and_spans": true,
+      "n_symbols": 9,
+      "name": "empty_docs",
+      "separator_count": 6,
+      "sequence_sha256": "7cc5c5e29c8b08e52655c478da5513fd031a670d410823968335a70cb5a4da2b",
+      "terminator_count": 1,
+      "token_count": 2
+    },
+    {
+      "doc_count": 6,
+      "exact_ids_and_spans": true,
+      "n_symbols": 36,
+      "name": "whitespace_punctuation",
+      "separator_count": 6,
+      "sequence_sha256": "a92c135111aa21d9847b0a8a404f7866be23c67937c72dc603659cc9c029d570",
+      "terminator_count": 1,
+      "token_count": 29
+    },
+    {
+      "doc_count": 10,
+      "exact_ids_and_spans": true,
+      "n_symbols": 87,
+      "name": "unicode_utf8_edges",
+      "separator_count": 10,
+      "sequence_sha256": "b4f5abadafc1c8b9b8a0d67c4ed09d883ece519209dfccd5765b97e9158bb85d",
+      "terminator_count": 1,
+      "token_count": 76
+    },
+    {
+      "doc_count": 10,
+      "exact_ids_and_spans": true,
+      "n_symbols": 41,
+      "name": "special_token_looking_text",
+      "separator_count": 10,
+      "sequence_sha256": "d078bd0c03c8c0e51aeaf65dac8e1b53679585fbbdfcf17170ef7a8e8e461902",
+      "terminator_count": 1,
+      "token_count": 30
+    },
+    {
+      "doc_count": 3,
+      "exact_ids_and_spans": true,
+      "n_symbols": 9555,
+      "name": "long_doc_boundary",
+      "separator_count": 3,
+      "sequence_sha256": "096d952a977403771fe33e768824b35d72adb823128d558a13ec22a6099bd931",
+      "terminator_count": 1,
+      "token_count": 9551
+    },
+    {
+      "doc_count": 9,
+      "exact_ids_and_spans": true,
+      "n_symbols": 22,
+      "name": "prefix_tail",
+      "separator_count": 9,
+      "sequence_sha256": "d97cb89f961ba0c4af7473ed400ee791ce87f2689544d029c990faeff44a0252",
+      "terminator_count": 1,
+      "token_count": 12
+    }
+  ],
+  "fixture_path": "xsa/tests/fixtures/w78b_tokenizer_edge_fixtures_v1.json",
+  "fixture_sha256": "71d3a8febdbbff1f238ee5ea8ba2d67d2663f598aab47faa6a771ad9704d896f",
+  "generated_utc": "2026-12-20T05:03:21.502308+00:00",
+  "reference_implementation": "tokenizers 0.22.2 (python) with accepted OLMo 275M tokenizer.json/config",
+  "refusal_case_count": 32,
+  "schema": "w78b-builtin-tokenizer-edge-fixture-results-v1",
+  "tokenize_refusal_cases": [
+    {
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "got_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "tokenize",
+      "name": "invalid_utf8_ff",
+      "refused": true
+    },
+    {
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "got_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "tokenize",
+      "name": "invalid_utf8_a_truncated",
+      "refused": true
+    },
+    {
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "got_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "tokenize",
+      "name": "invalid_utf8_surrogate",
+      "refused": true
+    },
+    {
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "got_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "tokenize",
+      "name": "invalid_utf8_overlong",
+      "refused": true
+    },
+    {
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "got_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "tokenize",
+      "name": "invalid_utf8_lone_continuation",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_config_pointer",
+      "name": "config_add_prefix_space_true",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_config_pointer",
+      "name": "config_bos_nonnull",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_config_pointer",
+      "name": "config_eos_wrong",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_config_pointer",
+      "name": "config_pad_wrong",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_config_pointer",
+      "name": "config_cleanup_true",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_tokenizer_pointer",
+      "name": "tokenizer_normalizer_nonnull",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_tokenizer_pointer",
+      "name": "tokenizer_post_processor_adds_special",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_tokenizer_pointer",
+      "name": "tokenizer_model_type_wrong",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_tokenizer_pointer",
+      "name": "tokenizer_merges_empty",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "mutate_tokenizer_pointer",
+      "name": "tokenizer_decoder_wrong",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "corrupt_tokenizer_json",
+      "name": "corrupt_tokenizer_json",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "corrupt_config_json",
+      "name": "corrupt_config_json",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "tokenizer_hash_mismatch",
+      "name": "tokenizer_file_hash_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "config_hash_mismatch",
+      "name": "config_file_hash_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "manifest_pointer",
+      "name": "manifest_tokenizer_sha_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "manifest_pointer",
+      "name": "manifest_vocab_sha_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "manifest_pointer",
+      "name": "manifest_config_sha_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_IMPL_MISMATCH",
+      "kind": "manifest_pointer",
+      "name": "manifest_impl_name_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_IMPL_MISMATCH",
+      "kind": "manifest_pointer",
+      "name": "manifest_impl_version_mismatch",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_add_special_tokens_true",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_stored_in_stream_true",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_normalization_non_none",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_eos_id_wrong",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_framing_policy_unknown",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_POLICY_REFUSED",
+      "kind": "manifest_pointer",
+      "name": "manifest_last_partial_tail_false",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED",
+      "kind": "nonlocal_path",
+      "name": "nonlocal_tokenizer_path",
+      "refused": true
+    },
+    {
+      "exact_code_match": true,
+      "expected_code": "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH",
+      "kind": "missing_tokenizer",
+      "name": "missing_tokenizer_file",
+      "refused": true
+    }
+  ],
+  "total_docs": 44,
+  "total_tokens": 9700,
+  "workstream": "Lane W78B frozen edge-case/refusal fixture suite"
+}

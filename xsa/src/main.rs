@@ -40,6 +40,7 @@ mod token_sa;
 mod token_index;
 mod token_build;
 mod token_view;
+mod token_tokenizer;
 mod docnames;
 mod names;
 
