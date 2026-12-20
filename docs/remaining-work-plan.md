@@ -620,3 +620,15 @@ no G4/100GB/Pile/serving/scale/generation/task; design boundaries retained.
   patterns, loadavg ~161/182/227 recorded). Receipt
   `gates/receipts/architecture-b/token-index-prototype-w78a/`. No A10/100GB
   run; emit/refresh-tier1 deferred; no Tier1/Tier2/container mutation.
+
+- **W78A complete (`44b36fbd`/receipt commit, merged HEAD)** — A3 token-space
+  prototype: XSTK1 container2,834,128B vs frozen A3 8,723,133B (χ0), both
+  local modes (b) tier1-sidecar and (a) builtin-tokenizer integrating W78B;
+  token-order cyclic BWT/FM/wavelet17/rank512/SA64, shard2^30, docs u64;
+  `xsa token-build` + `xsa token-view --token-index`; exact v1 schema/SEP/TERM;
+  38/38 A3 patterns exact incl depths1..16, 33/33 refusals, 22-path no mutation,
+  XSTW1/XSTS1 payloads byte-equal frozen A3, both modes core members identical;
+  mode(b) build0.339-0.391s/48.5MB, mode(a)2.737-2.745s/129-131MB; query cold
+  mean0.0458ms/warm0.0425ms/startup37.5ms/RSS13.7MB; byte SXI2 unchanged.
+  Mode(a) currently buffers shard sequences (streaming needed for A10); emit/
+  refresh-tier1 deferred; no A10/100GB run/gate; A10 requires separate auth.
