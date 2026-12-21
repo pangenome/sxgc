@@ -1,0 +1,42 @@
+RANGE_FRAG_M1_ADOPT mode=direct path=/mnt/nvme1n1/erikg/w108/cand-100m/scratch/.xsa-pfp-09e4e778c8b3b753/index.tmp-range-fragment ranges=16 runs=38647521 blocks=37742 direct_blocks=37726 seam_blocks=16 payload_bytes=35361496 directory_bytes=603872 m1_crc=215363801 directory_fnv=8515798857472401633
+XSA_CHI_CHUNKS_LAYOUT fragments=16 raw=29716347 fragment_unique_sum=29716347 chunks=462 chunk_bytes=28103334 raw_bytes=237730776 saved_bytes=209627442
+XSA_CHI_CHUNK_MERGE fragments=16 chunks=462 ranges=64 windows=1024 max_active=16 max_block_bytes=8192 cursor_buffer_credit_bytes=16777216 budget_bytes=1006632960 reader_files=16 reader_fds=16 fd_cache_max=64 fd_cache_opens=16 fd_cache_evictions=0 fd_cache_hits=8713 fanin_limit=64 max_tree_fanin=16 max_tree_depth=1
+PILE_CONTAINER_BEGIN id=5 codec=105 count=29716347 offset=35967768
+CONTAINER_STREAM mode=incremental member=m5 id=5 codec=105 off=35967768 count=29716347
+XSA_CHI_UNION_STREAM reason=forced fragments=16 runs=16 ranges=64 raw=29716347 distinct=29716347 duplicates=0 min_range=380795 max_range=533111 generation_s=0.010810 count_s=0.132126 encode_s=0.173931 seal_s=0.003953 external=0
+XSA_CHI_UNION_SORTED fragments=16 ranges=64 raw=29716347 distinct=29716347 duplicates=0 min_range=380795 max_range=533111 external=0
+BOUNDARY_FULL_M5 fragments=16 raw=29716347 chi=29716347 overlaps=0 bytes=13679143 union=sorted
+PILE_CONTAINER_BEGIN id=4 codec=4 count=0 offset=49646912
+CONTAINER_STREAM mode=incremental member=m4 id=4 codec=4 off=49646912 count=0
+PILE_CONTAINER_BEGIN id=7 codec=7 count=256 offset=49646928
+CONTAINER_STREAM mode=incremental member=m7 id=7 codec=7 off=49646928 count=256
+PILE_CONTAINER_BEGIN id=10 codec=110 count=38647521 offset=49647184
+CONTAINER_STREAM mode=incremental member=m10 id=10 codec=110 off=49647184 count=38647521
+PILE_CONTAINER_BEGIN id=11 codec=111 count=603868 offset=49647184
+CONTAINER_STREAM mode=incremental member=m11 id=11 codec=111 off=49647184 count=603868
+PILE_CONTAINER_BEGIN id=12 codec=112 count=37742 offset=54478144
+CONTAINER_STREAM mode=incremental member=m12 id=12 codec=112 off=54478144 count=37742
+PILE_CONTAINER_BEGIN id=13 codec=115 count=1252110 offset=54784864
+CONTAINER_STREAM mode=incremental member=m13 id=13 codec=115 off=54784864 count=1252110
+PILE_CONTAINER_BEGIN id=20 codec=20 count=100000503 offset=84880720
+CONTAINER_STREAM mode=incremental member=m20 id=20 codec=20 off=84880720 count=100000503
+PILE_CONTAINER_BEGIN id=15 codec=15 count=16556 offset=91560992
+CONTAINER_STREAM mode=incremental member=m15 id=15 codec=15 off=91560992 count=16556
+SXI2_MEMBER id=1 codec=116 count=38647521 bytes=35967704
+SXI2_MEMBER id=4 codec=4 count=0 bytes=12
+SXI2_MEMBER id=5 codec=105 count=29716347 bytes=13679143
+SXI2_MEMBER id=7 codec=7 count=256 bytes=256
+SXI2_MEMBER id=10 codec=110 count=38647521 bytes=0
+SXI2_MEMBER id=11 codec=111 count=603868 bytes=4830960
+SXI2_MEMBER id=12 codec=112 count=37742 bytes=306720
+SXI2_MEMBER id=13 codec=115 count=1252110 bytes=30095856
+SXI2_MEMBER id=15 codec=15 count=16556 bytes=37192
+SXI2_MEMBER id=20 codec=20 count=100000503 bytes=6680272
+CONTAINER_PROFILE write_calls=65 write_bytes=12504524 pwrite_s=0.002507 crc_s=0.006221 fsync_s=0.018024 hash_s=0.000000 finish_s=0.018331
+SXI2_PASS bytes=91598584 lite=1 members=10
+BOUNDARY_FULL_CONTAINER_WRITTEN path=/mnt/nvme1n1/erikg/w108/cand-100m/scratch/.xsa-pfp-09e4e778c8b3b753/index.tmp-range-fragment runs=38647521 m20_bytes=6680272 docs=16556 m15_bytes=37192
+BOUNDARY_CONCAT_PROFILE ingest_s=0.034923 drain_s=0.000145 finalize_s=0.001506 sample_s=0.085814 encode_sum_s=0.000000 wait_sum_s=0.034986 blocks=37742 lanes=16 queue=0 m1_direct_blocks=37726 m1_seam_blocks=16
+BOUNDARY_ASSEMBLE_PROFILE total_s=0.454461 header_s=0.000248 ingest_s=0.034923 ingest_fill_s=0.006267 ingest_meta_s=0.008689 ingest_block_s=0.000001 ingest_m11_s=0.006019 ingest_m12_s=0.000068 ingest_m13_s=0.008370 encode_sum_s=0.000000 wait_sum_s=0.034986 drain_s=0.000145 m1_dir_s=0.001506 chi_generate_s=0.010810 chi_count_s=0.132126 chi_encode_s=0.173931 m5_pwrite_s=0.005918 m5_crc_s=0.003353 m5_seal_s=0.003953 m11_s=0.009046 m12_s=0.000900 m13_header_s=0.000144 m13_entries_s=0.061268 m20_s=0.003967 m15_s=0.000066 finish_s=0.019977 payload_bytes=35361496 directory_bytes=603872 blocks=37742 m11=603868 m12=37742 m13=1252110 chi_raw=29716347 chi_distinct=29716347 chi_overlaps=0 chi_runs=16 lanes=16
+RANGE_FRAG_ASSEMBLE_PHASES assemble_s=0.454565 ranges=16 bytes=91598584
+RANGE_FRAG_ASSEMBLE ranges=16 bytes=91598584
+RANGE_NATIVE_SELF wall_s=0.454921 user_s=4.647594 sys_s=0.623543 maxrss_kib=32320 read_bytes=0 write_bytes=56250368

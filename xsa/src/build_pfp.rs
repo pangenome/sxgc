@@ -511,6 +511,20 @@ impl Receipt {
             params,
         })
     }
+    /// Build a receipt for the single output whose exact digest the invoking
+    /// producer just computed and whose metadata still names those bytes.
+    fn build_verified_single_output(name: &str, outputs: &[PathBuf], inputs: &[(PathBuf, String)],
+                                    params: Vec<(String, String)>, sha: &str, bytes: u64) -> Result<Receipt, Fail> {
+        let path_text = |p: &Path| p.to_str().map(str::to_owned).ok_or_else(|| format!("{name}: non-UTF-8 receipt path: {p:?}"));
+        let entries = outputs.iter().map(|path| Ok((path_text(path)?, sha.to_string(), bytes)))
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Receipt {
+            name: name.to_string(),
+            inputs: inputs.iter().map(|(p, s)| Ok((path_text(p)?, s.clone()))).collect::<Result<_, String>>()?,
+            outputs: entries,
+            params,
+        })
+    }
     fn line(&self) -> String {
         // The sixth column distinguishes encoded fields from literal legacy '%'.
         let enc = |v: &str| {
@@ -1951,7 +1965,9 @@ fn balanced_fold(
     bands: usize,
     tail_of: &dyn Fn(usize) -> PathBuf,
     credit: u64,
-) -> Result<(), Fail> {
+    durable_acc: bool,
+    trailer_out: Option<&Path>,
+) -> Result<BalancedFoldResult, Fail> {
     if bands == 0 {
         return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
     }
@@ -1985,7 +2001,7 @@ fn balanced_fold(
         level.push(engine.leaf_slot(band, payload, rows)?);
     }
     let docs = docs.expect("a balanced fold has a document map");
-    finish_balanced_fold(tmp, engine, level, meta, &docs).map(|_| ())
+    finish_balanced_fold(tmp, engine, level, meta, &docs, durable_acc, trailer_out)
 }
 
 /// The declared accumulator credit of a fold when the caller did not pass one.
@@ -2424,13 +2440,20 @@ fn merge_pair(
 
 /// Fold validated partials as a bounded balanced tree, then write the
 /// accumulator, the one document-map block and the ledger.
+struct BalancedFoldResult {
+    stats: FoldStats,
+    acc: ctx::FoldAcc,
+}
+
 fn finish_balanced_fold(
     tmp: &Path,
     mut engine: BoundedFold,
     level: Vec<FoldSlot>,
     meta: Vec<(u64, String, String)>,
     docs: &[u8],
-) -> Result<FoldStats, Fail> {
+    durable_acc: bool,
+    trailer_out: Option<&Path>,
+) -> Result<BalancedFoldResult, Fail> {
     let bands = level.len();
     if bands == 0 {
         return Err(Fail::Run(format!("{} reason=no_shards", engine.refuse)));
@@ -2480,12 +2503,44 @@ fn finish_balanced_fold(
             engine.stats.spill_files_deleted
         )));
     }
-    let acc_bytes = acc.encode();
-    let acc_heap = acc.heap_bytes();
-    let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
+    // A standalone range-fold emits its member bytes from this same
+    // accumulator. Both the partial serialization and the member emission only
+    // read the tree, so they run concurrently; a durable band fold keeps the
+    // sequential accumulator-first order for its later trailer stage.
+    let emit_trailer = if durable_acc { None } else { trailer_out };
+    let (acc_bytes, acc_len, acc_sha, acc_heap) = if let Some(out) = emit_trailer {
+        let acc_ref = &acc;
+        let refuse = engine.refuse;
+        std::thread::scope(|scope| -> Result<(Vec<u8>, u64, String, u64), Fail> {
+            let handle = scope.spawn(move || -> Result<(), Fail> {
+                let merged = acc_ref.finish_ref();
+                write_trailer_bytes(&merged, docs, out)
+            });
+            let acc_bytes = acc.encode();
+            let acc_len = acc_bytes.len() as u64;
+            let acc_heap = acc.heap_bytes();
+            let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
+            handle
+                .join()
+                .map_err(|_| Fail::Run(format!("{refuse} reason=trailer_thread_panicked")))??;
+            Ok((acc_bytes, acc_len, acc_sha, acc_heap))
+        })?
+    } else {
+        let acc_bytes = acc.encode();
+        let acc_len = acc_bytes.len() as u64;
+        let acc_heap = acc.heap_bytes();
+        let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
+        (acc_bytes, acc_len, acc_sha, acc_heap)
+    };
     let acc_name = format!("{BALANCED_FOLD_ACC_PREFIX}{acc_sha}.acc");
     let acc_path = tmp.join(&acc_name);
-    write_durable(&acc_path, &acc_bytes)?;
+    // A persistent band fold publishes the content-addressed accumulator for a
+    // later trailer stage; the standalone range-fold commands consume the same
+    // final FoldAcc in memory and must not write and re-read it from the
+    // ephemeral temp directory.
+    if durable_acc {
+        write_durable(&acc_path, &acc_bytes)?;
+    }
     write_durable(&tmp.join(FOLD_DOCS), docs)?;
 
     let mut cumulative = 0u64;
@@ -2500,7 +2555,7 @@ fn finish_balanced_fold(
             tail_sha256: tail_sha.clone(),
             payload_sha256: payload_sha.clone(),
             acc_file: acc_name.clone(),
-            acc_bytes: acc_bytes.len() as u64,
+            acc_bytes: acc_len,
             acc_sha256: acc_sha.clone(),
             acc_rows: cumulative,
         }
@@ -2518,7 +2573,7 @@ fn finish_balanced_fold(
          resident_peak_bytes={} spill_files={} spill_files_deleted={} spill_bytes={} spill_bytes_read={} \
          spill_peak_bytes={}",
         engine.stats.merges,
-        acc_bytes.len(),
+        acc_len,
         engine.stats.max_workers_used,
         engine.stats.credit,
         engine.stats.max_resident_heap,
@@ -2528,7 +2583,8 @@ fn finish_balanced_fold(
         engine.stats.spill_bytes_read,
         engine.stats.spill_peak_bytes,
     );
-    Ok(engine.stats)
+    drop(acc_bytes);
+    Ok(BalancedFoldResult { stats: engine.stats, acc })
 }
 
 /// One line of the fold ledger: which band went in, the bytes it contributed, and
@@ -2851,19 +2907,27 @@ fn write_durable(at: &Path, bytes: &[u8]) -> Result<(), Fail> {
 /// accumulator is a PARTIAL (it has to be, to be foldable again), so the member is
 /// emitted once here by `FoldAcc::finish` - the same single emission the K = 1
 /// route performs, which is why the bytes are identical.
+fn write_trailer_bytes(merged: &[u8], map: &[u8], out: &Path) -> Result<(), Fail> {
+    let mut f = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(&(merged.len() as u64).to_le_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(merged).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.write_all(map).map_err(|e| format!("{}: {e}", out.display()))?;
+    f.sync_data().map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(())
+}
+
+fn write_trailer(merged: &[u8], docs: &Path, out: &Path) -> Result<(), Fail> {
+    let map = fs::read(docs).map_err(|e| format!("{}: {e}", docs.display()))?;
+    write_trailer_bytes(merged, &map, out)
+}
+
 fn assemble_trailer(acc: &Path, docs: &Path, out: &Path) -> Result<(), Fail> {
     let bytes = fs::read(acc).map_err(|e| format!("{}: {e}", acc.display()))?;
     let folded = ctx::FoldAcc::resume(&bytes)
         .ok_or_else(|| Fail::Run(format!("FOLD_LEDGER_REFUSED reason=accumulator_unreadable path={}", acc.display())))?;
     drop(bytes);
     let merged = folded.finish();
-    let map = fs::read(docs).map_err(|e| format!("{}: {e}", docs.display()))?;
-    let mut f = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    f.write_all(&(merged.len() as u64).to_le_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
-    f.write_all(&merged).map_err(|e| format!("{}: {e}", out.display()))?;
-    f.write_all(&map).map_err(|e| format!("{}: {e}", out.display()))?;
-    f.sync_data().map_err(|e| format!("{}: {e}", out.display()))?;
-    Ok(())
+    write_trailer(&merged, docs, out)
 }
 
 /// THE SHARD TREE'S DIRECTORY NAME. The split was called a "band" until this
@@ -3764,7 +3828,7 @@ fn summary_band_driver(
         let fold_started = Instant::now();
         let tmp = fold.tmp.clone();
         let mut balanced_ok = true;
-        if let Err(fail) = balanced_fold(&tmp, bands, tail_of, total_grant) {
+        if let Err(fail) = balanced_fold(&tmp, bands, tail_of, total_grant, true, None) {
             failure = Some(fail);
             balanced_ok = false;
         }
@@ -4413,6 +4477,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         resume_note(&format!("RESUME_UNIT stage=emit unit={unit}"));
     }
     let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
+    let mut published_product: Option<crate::range_fragment::PublishedProduct> = None;
     if !emit_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, vocab_bytes)?; }
         if use_range_fragments {
@@ -4453,7 +4518,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
                     (file_len(&hist)?, hist_sha.clone()),
                 ],
             };
-            crate::range_fragment::internal_build_command_verified(&rf, verified)
+            published_product = crate::range_fragment::internal_build_command_verified(&rf, verified)
                 .map_err(|e| Fail::Run(format!("range-fragment: {e}")))?;
         } else {
         if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }
@@ -4585,7 +4650,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             phases.note(&format!("DOCNAMES member=16 count={} bytes={}", tsv.count, tsv.member_bytes()));
 
         }
-        journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
+        let verified_emit = match published_product.as_ref() {
+            Some(p) if emit_out.len() == 1 => p.verified_sha(&emit_out[0]),
+            _ => None,
+        };
+        let emit_receipt = match verified_emit {
+            Some((sha, bytes)) => Receipt::build_verified_single_output(emit_name, &emit_out, &emit_ins, emit_params.clone(), sha, bytes)?,
+            None => Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?,
+        };
+        journal.append(emit_receipt)?;
         // The mid-stage record is a position, not a product: once the receipt names
         // the container it has no further use beyond reporting how far emit got.
         if fused {
@@ -4594,8 +4667,13 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     }
     if a.scanners.is_some() && range_dir.exists() { fs::remove_dir_all(&range_dir).map_err(|e| e.to_string())?; }
     drop(phases);
-    // The product this plan builds, by its own bytes.
-    let product = sha256_file(&index)?;
+    // The product this plan builds, by its own bytes. The range-fragment
+    // producer already hashed the container it published here; reuse that
+    // digest only while this inode/size/mtime/ctime still names those bytes.
+    let product = match published_product.as_ref().and_then(|p| p.verified_sha(&index)) {
+        Some((sha, _)) => sha.to_string(),
+        None => sha256_file(&index)?,
+    };
     match product_at_output {
         Some(have) if have == product => {
             resume_note(&format!("BUILD_ALREADY_DONE container={product} path={}", a.output.display()));
@@ -4992,13 +5070,7 @@ fn fold_fail_text(f: Fail) -> String {
 
 fn fold_legacy(out: &Path, tails: &[PathBuf], credit: u64) -> io::Result<()> {
     let tmp = tempfile::tempdir().map_err(io::Error::other)?;
-    balanced_fold(tmp.path(), tails.len(), &|band| tails[band].clone(), credit)
-        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
-    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
-    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
-        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
-    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
-    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
+    let _folded = balanced_fold(tmp.path(), tails.len(), &|band| tails[band].clone(), credit, false, Some(out))
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
     eprintln!("RANGE_FOLD tails={} out={} bytes={} credit_bytes={credit}", tails.len(), out.display(),
               fs::metadata(out).map(|m| m.len()).unwrap_or(0));
@@ -5040,14 +5112,9 @@ fn fold_range_tail_v2(
     docs_block.extend_from_slice(&m15.docs.to_le_bytes());
     docs_block.extend_from_slice(&(m15.bytes.len() as u64).to_le_bytes());
     docs_block.extend_from_slice(&m15.bytes);
-    let stats = finish_balanced_fold(tmp.path(), engine, level, meta, &docs_block)
+    let folded = finish_balanced_fold(tmp.path(), engine, level, meta, &docs_block, false, Some(out))
         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
-    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
-    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
-        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
-    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
-    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
-        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+    let stats = folded.stats;
     eprintln!(
         "RANGE_FOLD tails={} out={} bytes={} contract={TAIL_CONTRACT_V2} credit_bytes={} \
          workers_used={} spill_files={} spill_files_deleted={} spill_bytes={} spill_peak_bytes={}",

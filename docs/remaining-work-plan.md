@@ -1207,3 +1207,27 @@ format/guard/deprecation) are the active correction lanes.
   1GB 5aa10bac.../128.94s. Projected 100GB full ~7.84-8.04ks (1.19-1.22x
   one-day budget; remaining gap ~1.2-1.4ks). Next target: prep/vocab 1,633s
   at100GB (vocab662, parse400, lift385, finalize93) + Route/tail/sink chain.
+
+- **W108 receipt ready (tail/assembly/post-tail + Wires sink/child chain,
+  2026-12-21):** base `main a96b70e3`; receipt
+  `gates/receipts/pfp-scale/tail-sink-opt-w108/`. Bounded default-path changes:
+  parallel bounded fragment checksum pre-pass + bulk m11/m12/m13 ingest and
+  lazy m13 error messages (10GB ingest 19.07→0.97s, m13 17.01→0.62s),
+  parallel bounded chi chunk body validation (9.99→0.24s), metadata-stamped
+  reuse of the producer's container SHA-256 (removes two full rehashes),
+  concurrent in-memory fold encode/trailer emission and no ephemeral accumulator
+  rewrite (isolated 10GB fold 52.97→32.94s, 0.622x; 1GB 7.40→4.96s, 0.669x;
+  trailer SHA exact), and existing 512KiB row pipes in the job-pipeline emitter
+  (1GB arm pipe_block 1042.7→510.2, sink 407.1→397.1, stream wall 19.31→19.15s
+  under load 30–116). Ordinary default pins exact 100MB `ee8d83b1…`/91,598,584B,
+  1GB `5aa10bac…`/846,903,896B, 10GB `5f133df3…`/7,780,454,408B, cmp0; plans
+  identical; artifact parity 84/84, 714/714, 2564/2564 default + 2564/2564
+  1GB job-pipeline arm; BALANCED_FOLD deterministic fields/acc_sha identical;
+  gates guard/selftest/fold-bounded/range-fragment/W62 pass; cargo test same
+  145 passed/5 pre-existing failures/2 ignored. 10GB default assembly
+  44.21→15.20s (0.344x), fold 48.21→32.79s (0.680x), post-helper tail
+  98.73→54.37s (0.551x), wall 914.52→864.03s (0.945x), CPU 0.977x; 1GB wall
+  75.09→68.01s (0.906x). Honest 100GB projection (no 100GB run): post-helper tail
+  815→≈372–389s (save ≈426–443s); full W92+W108 ~8.11ks; composed with
+  W105/W106/W107 leaves ≈0.65–0.87ks gap. GridAccum unchanged (needs
+  cross-stage marker or approved credit design). W109 combined 100GB gate next.

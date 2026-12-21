@@ -1619,7 +1619,7 @@ fn merge_tree_into(a: &[Retained], a_docs: &DocStore, a_rows: u64, b: &Slice) ->
 /// Emit a member payload from a retained tree, applying `min_support` as one pass
 /// does: a node below it keeps its edge (and count) but gets no record, so its
 /// subtree is unreachable, and the root is always emitted with the range's rows.
-fn emit_tree(par: &Slice, nodes: Vec<Retained>, docs: &DocStore, rows: u64) -> Vec<u8> {
+fn emit_tree(par: &Slice, nodes: &[Retained], docs: &DocStore, rows: u64) -> Vec<u8> {
     let mut e = Builder::new(par.depth, par.min_support, par.docs_min_support);
     e.source = par.source;
     e.source_mem = par.source_mem;
@@ -1930,10 +1930,14 @@ impl FoldAcc {
 
     /// The member payload of every band accumulated so far: emitted ONCE, here, which
     /// is why the bytes are the K = 1 member and not a rearrangement of it.
-    pub fn finish(mut self) -> Vec<u8> {
-        let rows = self.par.rows;
-        let nodes = std::mem::take(&mut self.par.nodes);
-        emit_tree(&self.par, nodes, &self.par.dstore, rows)
+    pub fn finish(self) -> Vec<u8> {
+        self.finish_ref()
+    }
+
+    /// Emit the same member bytes while borrowing the accumulator, so the
+    /// caller can serialize the partial on another thread concurrently.
+    pub fn finish_ref(&self) -> Vec<u8> {
+        emit_tree(&self.par, &self.par.nodes, &self.par.dstore, self.par.rows)
     }
 }
 

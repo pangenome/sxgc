@@ -1,0 +1,26 @@
+RANGE_FOLD_TRANSPORT tails=142 source=list argv_tail_paths=0 argv_bytes=186 credit_bytes=645684670464
+build --pfp: BALANCED_FOLD shards=142 merges=141 rows=1000000666 acc_bytes=100925264 acc_sha256=2fc7bf2d19a21e8104e51baa3d83e08cd4a763f0fbe95baefb2f9383253a47cd workers_cap=16 workers_used=16 acc_heap_bytes=407519856 credit_bytes=645684670464 resident_peak_bytes=457860432 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_bytes_read=0 spill_peak_bytes=0
+RANGE_FOLD tails=142 out=/tmp/w108-prof/tr1g-cand-1 bytes=53306768 contract=xsa-range-tail-v2 credit_bytes=645684670464 workers_used=16 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_peak_bytes=0
+	Command being timed: "/tmp/w108-target-cand/release/xsa range-fold --map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map --text-len 1000000665 --credit 645684670464 --tail-list /tmp/w108-prof/tails1g.list /tmp/w108-prof/tr1g-cand-1"
+	User time (seconds): 5.75
+	System time (seconds): 6.25
+	Percent of CPU this job got: 252%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1476820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 747140
+	Voluntary context switches: 62778
+	Involuntary context switches: 67
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 104952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
