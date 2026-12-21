@@ -1,0 +1,234 @@
+{
+  "base_main": "bf730027815649061da47563b5e54abb0794d927",
+  "columns_produced": {
+    "all_five_bytes_exact": true,
+    "check": [
+      "column=parse.u64 bytes=12725338016 expected_bytes=12725338016 w113_sha256=0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74 checkpoint_sha256=0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74 bytes_exact=1 sha_recorded_in_checkpoint=1 w113_match=1",
+      "column=typemeta bytes=18563165389 expected_bytes=18563165389 w113_sha256=6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da checkpoint_sha256=6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da bytes_exact=1 sha_recorded_in_checkpoint=1 w113_match=1",
+      "column=inverse bytes=12725338016 expected_bytes=12725338016 w113_sha256=30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880 checkpoint_sha256=30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880 bytes_exact=1 sha_recorded_in_checkpoint=1 w113_match=1",
+      "column=histogram bytes=2048 expected_bytes=2048 w113_sha256=d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9 checkpoint_sha256=d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9 bytes_exact=1 sha_recorded_in_checkpoint=1 w113_match=1",
+      "column=vocab bytes=117967420633 expected_bytes=117967420633 w113_sha256=64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b checkpoint_sha256=64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b bytes_exact=1 sha_recorded_in_checkpoint=1 w113_match=1"
+    ]
+  },
+  "command": {
+    "docs_map": true,
+    "env_i_path_usrs": true,
+    "fresh_scratch_out_nvme1": true,
+    "no_private_env_names": true,
+    "ordinary_default_no_flags": true,
+    "raw_input": true,
+    "single_run": true,
+    "taskset_0_255": true,
+    "usr_bin_time_v": true
+  },
+  "disk": {
+    "carries": 0,
+    "columns_total": 161981264102,
+    "fragments": 0,
+    "full": 0,
+    "logs": 3049,
+    "output": 0,
+    "retained_work_plus_output": 3049,
+    "scratch_total": 161981278358,
+    "state": 0,
+    "trailer": 0,
+    "wires": 0,
+    "work_total": 3049
+  },
+  "failure": {
+    "arrays": 1073741824,
+    "budget": 1017719312,
+    "fixed": 56022512,
+    "look_stop": 6840320,
+    "max_single_parent_postings_fitting_budget": 505439496,
+    "postings_over_budget_cap": 1298903807,
+    "refusal_kind": "tag_credit",
+    "refusal_line": "PFP_ROUTE_REFINE_REFUSED kind=tag_credit required=3615526926 budget=1017719312 fixed=56022512 arrays=1073741824 team=256 tag=3608686606 look_stop=6840320 window=1",
+    "relaxation": "none",
+    "required": 3615526926,
+    "required_over_budget_bytes": 2597807614,
+    "single_parent_postings": 1804343303,
+    "tag": 3608686606,
+    "tag_over_384MiB_bytes": 3206033422,
+    "tag_window_budget_constant": 402653184,
+    "team": 256,
+    "window": 1
+  },
+  "gap_note": "no completed gate wall; exact budget gap not measurable. Exact credit gap: required 3615526926 vs budget 1017719312 = 2597807614 B over; single parent 1804343303 postings vs 505439496 fit cap = 1298903807 over (3.5699x).",
+  "gate": "W116 combined ordinary-default full 100GB byte build (after W114/W115)",
+  "gate_status": "FAILED",
+  "identity": {
+    "binary_sha256": "f316be77ec8e10be1874bbd56edcdfe086e9fc4a4ed600d79d5a14066ab0f318",
+    "build_exit_status_zero": true,
+    "build_rc": 0,
+    "bundle": "03d778df6076b5cca036f7debcf67278b67a4c4c9968fdd6698ae1d9cac04954",
+    "bundle_files_checked": 49,
+    "bundle_verified": true,
+    "git_dirty": false,
+    "git_sha": "bf730027815649061da47563b5e54abb0794d927",
+    "guard_pass": true,
+    "source_sha256": "c1908f6422ad96474e3ad2193a3668b79b4936dca8eb2444a67655a2364b1db5"
+  },
+  "merged_lanes": [
+    "W114",
+    "W115"
+  ],
+  "next_recommendation": "Operator decision required on the W114 Route routing side array for very large single parents (measured 1,804,343,303 postings -> 3,608,686,606 B at 2 B/posting, 8.96x the 384 MiB window and 3.57x the 505,439,496-posting credit fit cap). Current approved design hard-refuses kind=tag_credit, so the 100 GB ordinary-default gate cannot complete. Options needing approval: (a) per-parent exact fallback to the pre-W114 resolve_spans/witness route when a single-parent tag arena exceeds the credit share (keeps no overrun and completes), (b) a bounded/dynamic tag encoding for oversized parents, or (c) raise the Route credit (2 GiB was explicitly not approved). No relaxation was applied in W116; W115 marker peak remains unmeasured at 100 GB until Route passes.",
+  "no_claim": true,
+  "one_day_budget_s": 6606,
+  "one_day_claimed": false,
+  "one_day_gap_s": null,
+  "output_artifacts": {
+    "absence_inventory": [
+      "out/index exists=0 bytes=0",
+      "journal.json exists=0 bytes=0",
+      "groups.ndjson exists=0 bytes=0",
+      "range-plan.txt exists=0 bytes=0",
+      "ranges.txt exists=0 bytes=0",
+      "trailer exists=0 bytes=0",
+      "state/m1-direct.ckpt exists=0 bytes=0",
+      "state/m1-direct.dir exists=0 bytes=0",
+      "range-fragment/full files=0",
+      "range-fragment/fragments files=0",
+      "range-fragment/carries files=0",
+      "range-fragment/wires files=0",
+      "chi_files=0",
+      "fragment_files=0",
+      "context_files=0"
+    ],
+    "assembly": null,
+    "chi_files": 0,
+    "cmp_rc": null,
+    "contexts_text_at_calls_zero": "0/512 (not produced)",
+    "fold": null,
+    "fragment_block_count": null,
+    "grid": null,
+    "groups": null,
+    "journal": null,
+    "m1_direct": null,
+    "output_bytes": 0,
+    "output_index_exists": false,
+    "pin": null,
+    "plan": null,
+    "ranges": null,
+    "trailer": null,
+    "w115_marker": null,
+    "wires_run": null
+  },
+  "passed": false,
+  "run": {
+    "arm_rc": 1,
+    "avg_cores": 32.86873342175066,
+    "cpu_total_s": 49566.05,
+    "free_nvme1n1_first_min_last": [
+      3574418821120,
+      3217286762496,
+      3412702916608
+    ],
+    "gnu_exit_status": 1,
+    "gnu_nonzero_status_line": true,
+    "helper_exit_status": 75,
+    "load_first_peak_last": [
+      78.27,
+      321.11,
+      107.15
+    ],
+    "maxrss_kib": 303150324,
+    "monitor": {
+      "first_pss_utc": "2026-12-21T22:25:01Z",
+      "first_sample_utc": "2026-12-21T22:07:27Z",
+      "last_pss_utc": "2026-12-21T22:31:40Z",
+      "last_sample_utc": "2026-12-21T22:33:33Z",
+      "pss_samples": 11,
+      "samples": 27
+    },
+    "prep_child_rss_peak_by_comm": {
+      "pfp_lift": 113242212,
+      "pfp_parse": 290155932
+    },
+    "prep_child_rss_peak_kib": 290155932,
+    "pss_peak_kib": 222024206,
+    "pss_vmhwm_peak_kib": 223518312,
+    "range_fragment_rss_peak_kib": 221916304,
+    "wall_epoch_s": 1508,
+    "wall_gnu_s": 1507.63,
+    "xsa_error": "xsa: error: build --pfp: range-fragment: range-fragment plan failed: helper session ended before plan stage (exit status: 75): PFP_VIEW_SCRATCH scratch_bytes=74363693677 peak_bytes=74363693677 ordinal_bytes=12725337952 starts_bytes=15906672445 position_bytes=15906672440 psi_bytes=12725337952 heads_bytes=397666816 stride_bytes=0 aligned_bytes=15906672440 rmq_bytes=795333632 input_parse_bytes=12725338016 input_vocab_bytes=117967420633"
+  },
+  "schema": "sxgc-w116-one-day-combined-100g-failure-v1",
+  "timings": {
+    "helper_exit_lag_s": 42,
+    "prep_breakdown_s": {
+      "id_lift_inverse": 185,
+      "parse_columns": 460,
+      "post_vocab_finalize": 103,
+      "vocab": 288
+    },
+    "prep_internal_s": {
+      "PFP_ID_PARSE_phase_sums": [
+        8.937041,
+        0.21523
+      ],
+      "PFP_ID_PARSE_workers": [
+        32,
+        32
+      ],
+      "PFP_LIFT_TIME": {
+        "count": 10.401,
+        "expand": 27.816,
+        "finish": 6.204,
+        "plan": 0.0,
+        "route": 17.213,
+        "sort": 60.636,
+        "total": 131.449,
+        "view": 9.179
+      },
+      "PFP_LIFT_time_expand_lanes_max": 32,
+      "PFP_LIFT_time_expand_team_sum": 32,
+      "PFP_LIFT_time_waves": 1,
+      "PFP_LIFT_time_workers": 32,
+      "PFP_PARSE_phase_sum": 452.572886,
+      "PFP_PARSE_root_workers": 8,
+      "PFP_PARSE_workers": 32,
+      "PFP_VOCAB_BUCKETS_groups": 32,
+      "PFP_VOCAB_BUCKETS_payload_spool": 0,
+      "PFP_VOCAB_BUCKETS_source_ranges": 32,
+      "PFP_VOCAB_BUCKETS_target_ranges": 1,
+      "PFP_VOCAB_BUCKETS_workers": 32
+    },
+    "prep_wall_s": 1036,
+    "range_fragment_portion_wall_s": 472,
+    "route_until_refusal_s": 286.6963939666748,
+    "view_phases": {
+      "census_s": 0.785318,
+      "plcp_s": 88.235697,
+      "rmq_s": 1.94452,
+      "scatter_s": 52.337282,
+      "total_s": 143.303606
+    },
+    "view_total_s": 143.303606
+  },
+  "verification_line": "W116_DEFAULT_FULL_100G_GATE_FAILED_TAG_CREDIT_REFUSAL identity=gitbf730027+dirtyfalse+bundle03d778df+binf316be77 command=ordinary_default_no_private_env_flags single_run=1 relaxation=none build_rc=0 guard=PASS run_rc=1 gnu_exit_status=1 helper_exit_status=75 refusal_kind=tag_credit required=3615526926 budget=1017719312 tag=3608686606 look_stop=6840320 window=1 single_parent_postings=1804343303 max_postings_fitting_budget=505439496 over_budget_bytes=2597807614 stop_hist_unit=3158016 stop_hist_unit_ok=1 stop_hist_credit_refused=0 credit_budget_le_approved=1 output_produced=0 pin=NONE cmp=NONE contexts=0/512 not_produced journal=absent m1=absent wires_run=not_reached w115_marker=not_reached(peak=None) partial_wall_s=1508 prep_s=1036 view_s=143.304 route_until_refusal_s=286.696 cpu_total_s=49566.05 avg_cores=32.87 maxrss_kib=303150324 pss_peak_kib=222024206 load_first_peak_last=78.27/321.11/107.15 one_day_claimed=0 one_day_gap_s=NA gate=FAILED no_claim",
+  "w114_credit_validation": {
+    "actual_over_predicted": 4.6384146606683805,
+    "actual_over_refusal_threshold": 3.5701375177715096,
+    "actual_single_parent_postings": 1804343303,
+    "approved_minus_budget": 185664,
+    "credit_budget": 1017719312,
+    "credit_budget_le_approved_1017904976": true,
+    "stop_hist_credit_refused": false,
+    "stop_hist_unit": 3158016,
+    "stop_hist_unit_cap": 3158016,
+    "stop_hist_unit_ok": true,
+    "tag_credit_refused": true,
+    "w113_prediction_invalidated": true,
+    "w114_predicted_largest_parent_postings": 389000000
+  },
+  "w115_marker_validation": {
+    "key_group_marker_refused": false,
+    "marker_cap_bytes": 707355168,
+    "marker_lines": 0,
+    "marker_peak_bytes": null,
+    "reached": false,
+    "status": "NOT MEASURED (run aborted at W114 Route refine before Wires+Run)"
+  }
+}
