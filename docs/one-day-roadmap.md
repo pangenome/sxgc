@@ -10,7 +10,7 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | Milestone | 100 GB wall | vs 6,606 s budget | State |
 |---|---:|---:|---|
 | W92 ordinary-default baseline | **8,549 s (2:22:29)** | **1.294×**, gap ~1,943 s | measured |
-| W105 Wires+Run optimization | projected **7.84–8.04 ks** | **1.19–1.22×**, gap ~1.2–1.4 ks | merged, 10 GB paired + exact pins; projection only until next 100 GB gate |
+| W105–W108 merged optimizations | measured together in W109: **7,839 s** | **1.1866×**, gap **1,233 s** | W105/W106/W107/W108 merged; exact W109 pin/cmp |
 | W106 prep/vocab | prep 10GB 148.3→82.2 s; projected 100GB prep ~1.32–1.48 ks | save ~150–315 s | merged; exact pins |
 | W107 Route | 10GB refine 34.39→31.95 s (0.929×); projected Route ~1.60–1.635 ks | save ~95–130 s | merged; exact pins |
 | W108 tail/sink | 10GB assembly 44.2→15.2 s, fold 48.2→32.8 s, post-tail 98.7→54.4 s | projected post-tail ~372–389 s; save ~426–443 s | merged; exact pins |
