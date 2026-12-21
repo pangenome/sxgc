@@ -1,0 +1,48 @@
+W84/W91 direct m1 emitter file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=RANGE_FRAG_M1_DIRECT,DirectM1Stream,release_deferred,DIRECT_M1_REORDER_CREDIT
+W85 Route release window file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=PAYLOAD_MAP_RELEASE_BUDGET,decode_span_batch_map
+W85 release MADV_DONTNEED file=xsa/runtime/rolling/finite_route_bits.hpp present=1 markers=MADV_DONTNEED
+W89 fastkey metadata file=xsa/runtime/rolling/finite_emit64.hpp present=1 markers=KEY_META_MAX_PAYLOAD = 50,slot_cmp_known,slot_seam_known
+W89 word_for_span file=xsa/runtime/rolling/raw_rank_view64.hpp present=1 markers=word_for_span
+W89 occupancy slot32 file=xsa/runtime/pfp/job_order_pipeline.hpp present=1 markers=std::min<U>(std::min<U>(nlanes, K), 32)
+W89 child pipe file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=grow_row_pipe,F_SETPIPE_SZ
+W90 packed rewrite file=xsa/runtime/pfp/parse.cpp present=1 markers=pack_resolved_tape
+W90 lift count/route/finish file=xsa/runtime/pfp/lift.cpp present=1 markers=offsets_range
+W90 batched finish file=xsa/runtime/pfp/pages.hpp present=1 markers=finish
+W90 vocab raw-fd buffer file=xsa/runtime/pfp/vocab_buckets.hpp present=1 markers=VocabBucket
+W90 hash fusion file=xsa/src/build_pfp.rs present=1 markers=receipt_output_sha,VerifiedInputs
+W105 batched span lookup file=xsa/runtime/rolling/raw_rank_view64.hpp present=1 markers=span_batch_offsets
+W105 batched planner visit file=xsa/runtime/rolling/finite_emit_refine.hpp present=1 markers=span_batch,visit_batched
+W105 k2-first exact cached ties file=xsa/runtime/rolling/finite_emit64.hpp present=1 markers=exact_sort_k12,EXACT_CACHE_MAX = 8192,exact_tie_sort
+W105 lazy singleton sideband file=xsa/runtime/rolling/finite_emit64.hpp present=1 markers=key_ready
+W105 batched order_cached file=xsa/runtime/bit6/one_expansion_grid.hpp present=1 markers=visit_batched
+W106 relaxed first-claim vocab file=xsa/runtime/pfp/parse.cpp present=1 markers=claim_bit,popcount_bits
+W106 fixed-width load/store file=xsa/runtime/pfp/columns.hpp present=1 markers=case 4: { uint32_t
+W106 worker-sized vocab sources file=xsa/runtime/pfp/vocab_buckets.hpp present=1 markers=max_sources,base_sources
+W107 resolve memo file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=struct SpanMemo,memo.page
+W107 deterministic encode jobs file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=std::stable_sort(jobs.begin(),jobs.end()
+W108 fragment checksum pre-pass file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=next_fnv,verify_fnv
+W108 bulk m11/m12/m13 ingest file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=m11_buf,m13_buf
+W108 parallel chi validation file=xsa/runtime/pfp/range_fragment.cpp present=1 markers=next_validate,workers_n = std::max<size_t>(1, std::min<size_t>(want, std::min<size_t>(nfrag, 64))
+W108 producer digest stamp reuse file=xsa/src/build_pfp.rs present=1 markers=build_verified_single_output,published_product
+W108 producer verified sha file=xsa/src/range_fragment.rs present=1 markers=PublishedProduct,struct FileStamp,verified_sha
+W108 concurrent in-memory fold/trailer file=xsa/src/build_pfp.rs present=1 markers=finish_ref,write_trailer_bytes,durable_acc
+W108 concurrent fold borrow file=xsa/src/ctx.rs present=1 markers=finish_ref
+W108 job-pipeline 512 KiB pipes file=xsa/runtime/pfp/job_order_pipeline.hpp present=1 markers=grow_row_pipe(chi_writer.in),grow_row_pipe(ctx.in)
+W110 GridAccum deferred witness file=xsa/runtime/bit6/one_expansion_grid.hpp present=1 markers=defer_witness,WitnessRef,sweep_.s.rr_pos
+W110 cross-group span carry file=xsa/runtime/bit6/one_expansion_grid.hpp present=1 markers=carry_next,next_key,known + 16
+W110 GridAccum tie scratch file=xsa/runtime/bit6/one_expansion_grid.hpp present=1 markers=struct TieStream,struct Entry,homog_tie_block
+W110 deeper worker row pipe file=xsa/runtime/pfp/job_order_pipeline.hpp present=1 markers=static constexpr U Q = 8,W110 raised Q 4 -> 8
+W110 fixed-width column loads file=xsa/runtime/rolling/raw_rank_view64.hpp present=1 markers=W110: fixed-width column loads
+W110 group key span carry emit file=xsa/runtime/rolling/finite_emit64.hpp present=1 markers=W110: keep the group key span
+W110 ctx inline sideband carry file=xsa/src/ctx.rs present=1 markers=W110: the previous row,W110: `lcp_hint`,W110: caller already computed
+W110 m20 row frame lcp hint file=xsa/src/build_pfp/m20.rs present=1 markers=W110: one bounded 1 MiB read buffer,W110: the row frame
+W111 dense next-page resolve file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=const bool dense=pages.base_ranks.empty(),pages.extra_page(stripe_base+page)
+W111 reusable lookahead scratch pools file=xsa/runtime/rolling/finite_route64.hpp present=1 markers=void reset(U leff),look_lane_pool,look_task_pool,Reusable bounded lookahead scratch
+W111 extra_page bit flag file=xsa/runtime/rolling/finite_route_bits.hpp present=1 markers=bool extra_page(U page)
+W112 vocab parallel Phase A file=xsa/runtime/pfp/vocab_buckets.hpp present=1 markers=chunk_occ,chunk_payload,source_counts(chunks*sources,0),first_at(chunks*sources
+W112 lift parallel route/balanced waves file=xsa/runtime/pfp/lift.cpp present=1 markers=U route_buf=std::min<U>(64<<20,memory/16),view.offsets_range,const U per_wave=ceildiv(nonzero,U(workers))
+W112 lift default-init slab file=xsa/runtime/pfp/pages.hpp present=1 markers=std::unique_ptr<IdPage[]> pages,never zero-filled
+W112 parallel ID packed decode file=xsa/runtime/pfp/parse.cpp present=1 markers=std::make_unique_for_overwrite<U[]>(n),materialize_vocab
+W112 raw digest overlap file=xsa/src/build_pfp.rs present=1 markers=raw_hash = Some(std::thread::spawn,corpus_sha_pre,parse_inputs[0].1 = sha
+W112 fresh receipt digest reuse file=xsa/src/build_pfp.rs present=1 markers=fresh=rank_tape,journal.adopt(&leaf,journal.adopt(&lift,Receipt::build_verified_single_output
+W87 band-local fold lab file=lean/BandLocalFold.lean present=1 markers=BandLocalFold

@@ -1374,3 +1374,64 @@ format/guard/deprecation) are the active correction lanes.
   ~665–760 s; one-day NOT claimed. Residuals: parse gather/name/root/radix,
   vocab starts pass, single-stream typemeta/vocab digests, lift view/finish.
   No token/XSTK2/A10/Pile/serving/scale edit or claim.
+
+- **W113 complete/full 100 GB gate measured (`be7c7b37` base, 2026-12-21):**
+  `one-day-combined-100g-w113` — fresh clean release build
+  `env -i ... cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa`
+  (wall 5:30.28, exit 0; binary `7bdb2990…`, bundle `e30cfff5…`/49 files
+  verified, guard PASS, git `be7c7b37` dirty=false, source
+  `5206f0b0…`) then one ordinary-default unflagged full 100 GB byte run
+  (`env -i`, `taskset -c 0-255`, no private env/flags; start
+  `2026-12-21T17:23:18Z`, end `19:32:39Z`; no kill). Exact result: rc=0, pin
+  `312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542` /
+  **69,146,841,904 B**, external `cmp_rc=0` vs W109 and W92 references
+  (reference SHA `312958d1…`); plan `d2c1b61d…`/50,180 B, ranges
+  `ff8135c1…`/58,852 B, trailer `ad23d48b…`/2,305,821,176 B and all 512/512
+  per-range chi SHA-256 identical to W92 (and W109); all five columns
+  byte-identical (parse `0c8ee022…`, typemeta `6858f628…`, inverse
+  `30ae91c2…`, histogram `d8bd9ad3…`, vocab `64bfd881…`); 512/512 contexts
+  `SIDEBAND_TIME`/`text_at_calls=0`; journal v4/complete/chi-only/tail-v2/512
+  groups, no spool/temp/group/leftovers, state only `m1-direct.{ckpt,dir}`;
+  direct m1 active (`mode=direct`, `deferred_ranges=0`), 512/512 fragments
+  `block_count=0`, 30,645,581 direct + 511 seam = 30,646,092 blocks, dir
+  490,337,472 B, peak reorder 1,536,455,148 B (≤ 4 GiB), m1_crc 3,141,219,059
+  / directory_fnv 13,180,333,119,927,279,906; work disk 70,641,529,706 B,
+  output 69,146,841,904 B, scratch 301,769,648,139 B. GNU wall **7,761 s
+  (2:09:20; epoch 7,761/GNU 7,760)** vs W109 7,839 s (0.9900×, −78 s), W92
+  8,549 s (0.9078×, −788 s), W82 11,102 s (0.6991×), W76 (0.6088×), W69
+  (0.5742×), **1.1748× the 6,606 s one-day budget, gap 1,155 s (19:15);
+  one-day NOT met/claimed**. CPU 617,632.71 s / avg 79.58 cores, max RSS
+  463,329,628 KiB, PSS peak 463,658,367 KiB, load1 first/peak/last
+  42.25/303.38/89.22 (W109 11.16/357.14/20.33). Stage deltas vs W109: prep
+  1,379.624→988.663 s (0.7166×, −391.0 s; parse 391.574→353.937, id/lift/
+  inverse 364.261→201.380 with lift 293.005→145.789 at 32 ranges/1 wave,
+  team_sum 96→32; vocab 518.304→336.476; finalize 105.485→96.870), View
+  149.976→155.672 s, Route 1,836.175→1,631.501 s (0.8885×, −204.7 s; refine
+  decode 548.480→504.295, refine encode 826.161→667.791, root encode
+  243.680→260.804, Route CPU 254,994.6→189,202.8 s −25.8%), plan
+  52.172→42.746 s, Wires+Run 4,123.393→4,619.210 s (1.1202×; stream
+  3,980.341→4,495.681; CPU 450,800.8→398,794.1 s −11.5%; grid_s
+  217,417.2→163,244.8, pipe_block_s 264,372.3→242,203.0,
+  `ONE_EXPANSION_GRID.run_position_reads` 32,176,741,158→57,488 with
+  sweep_witness_raises=32,176,699,981 exact, closed_runs
+  31,381,597,694 and local_runs 31,381,597,779 exact; occupancy 0.876→0.760,
+  avg cores 113.26→88.71), fold 193.805→192.267 s, assembly 115.166→153.074 s,
+  hash 51.176→55.970 s, group_journal 0.002 s, finish 0.006 s, post-tail
+  384.319→424.723 s. 364 deterministic fields checked vs W92 and W109;
+  `unexpected_differences=[]` both (`metrics/compare-w92.json`,
+  `metrics/compare-w109.json`). Expected/dynamic only: W106/W112 vocab
+  source_ranges/groups 6→32 and source_pages/bytes accounting
+  (23,775,538/97,384,601,600→23,775,534/97,384,585,216; output/hash exact),
+  W112 lift ranges 67→32 / waves 3→1 / team_sum 96→32 / expand_team_sum
+  67→32 / one lane line and `array_bound` 116,072,376,880→116,139,485,744,
+  W110 `run_position_reads`/timings, host-derived grants/credits
+  (fold credit 651,335,801,856 vs W109 652,733,819,904), path-length
+  arguments, scheduling peaks and timing. W113 confirms W112 prep and W111
+  Route wins but Wires+Run wall (+495.8 s) did not convert W110's 11.5% CPU
+  reduction under shared-host occupancy; honest shared-host caveat recorded
+  in the receipt. No token/XSTK2/A10/A10-plan/100 GB token, Pile, serving or
+  scale claim; no push/merge; no accepted artifact modified/deleted; no PID
+  kill. **Next recommendation:** fresh optimization lanes must target
+  measured wall under shared-host occupancy — Wires+Run seam/floors and the
+  documented bounded Route credit designs (routing side array / stop
+  histograms) — then a fresh combined gate; current gap 1,155 s.

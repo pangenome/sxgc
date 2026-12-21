@@ -1,0 +1,19 @@
+Filesystem           Size  Used Avail Use% Mounted on
+tmpfs                101G   60M  101G   1% /run
+efivarfs             128K   47K   77K  39% /sys/firmware/efi/efivars
+/dev/nvme0n1p2        14T   13T  1.2T  92% /
+tmpfs                504G  149G  356G  30% /dev/shm
+tmpfs                5.0M     0  5.0M   0% /run/lock
+/dev/nvme0n1p1       511M  6.2M  505M   2% /boot/efi
+/dev/nvme2n1          14T  9.3T  4.8T  67% /mnt/nvme2n1
+/dev/nvme1n1          14T   11T  3.7T  74% /mnt/nvme1n1
+/dev/nvme3n1          14T   13T  1.8T  88% /mnt/nvme3n1
+tmpfs                101G   84K  101G   1% /run/user/1001
+tmpfs                101G   20K  101G   1% /run/user/1015
+tmpfs                101G   16K  101G   1% /run/user/1000
+tmpfs                101G   16K  101G   1% /run/user/1021
+octopus01:/export     14T  404G   13T   4% /export
+octopus01:/gnu       2.2T  1.2T  872G  59% /gnu
+octopus01:/var/guix   63G   52G  8.1G  87% /var/guix
+mfs#octopus04:9521   209T  144T   65T  69% /moosefs
+tmpfs                101G   16K  101G   1% /run/user/1004

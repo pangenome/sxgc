@@ -1,6 +1,6 @@
 # One-day roadmap tracker (live punch list)
 
-**Status date:** 2026-12-21, after W109 combined full 100 GB gate (base `main 2afa6a89`).
+**Status date:** 2026-12-21, after W113 combined full 100 GB gate (base `main be7c7b37`).
 **Target:** full ordinary-default 100 GB byte `xsa build` ≤ **6,606 s (1:50:06)**.  
 **Rules:** ordinary default path only; no hidden flags/fallbacks; exact pins are binding;
 record loadavg/contention; no 100 GB token build; no serving/scale claim from small runs.
@@ -17,28 +17,46 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
 | W108 tail/assembly/post-tail + sink | 10 GB wall 914.5→864.0 s (0.945×); post-helper tail 98.7→54.4 s (0.551×); projected 100 GB tail save ~426–443 s | **projected gap ~0.65–0.87 ks** after W105/W106/W107 | receipt `tail-sink-opt-w108`; exact pins/plans/artifacts |
 | **W109 combined 100 GB gate** | **7,839 s (2:10:39)** | **1.187×**, gap **1,233 s (20:33)** | **measured**, exact pin/cmp; one-day **NOT met**; receipt `one-day-combined-100g-w109` |
-| W110 Wires+Run GridAccum/sink/pipe | 10 GB Wires+Run 0.935× (658.5→616.0 s); 1 GB job-pipeline arm CPU 0.944–0.959×, `grid_s` 0.86×, `pipe_block` 0.35–0.44× | projected 100 GB Wires+Run CPU 0.951× (−22 k CPU-s), stream ~3,786 s; full ~7.64–7.74 ks, gap ~1.04–1.14 ks | receipt `wires-run-grid-opt-w110`; exact pins/plans/artifacts; pending merge |
-| W111 Route refine scratch/dense-page | 1 GB pinned pairs decode 0.914× wall/0.943× CPU, refine 0.944×; 10 GB Route-only pairs decode CPU 0.943×, encode CPU 0.927×, refine CPU 0.936× | projected 100 GB Route 1,700–1,760 s (0.926–0.958×, −75–135 s); full ~7.70–7.75 ks, gap ~1.09–1.15 ks | receipt `route-refine-opt-w111`; exact pins/plans/artifacts; pending merge; side-array/stop-hist credit design documented |
-| W112 prep residual Phase A/writeback/parse/lift/finalize | prep 10 GB 78.481→**56.793 s** (0.724×, −27.6%); 1 GB 6.793→5.187 s (0.764×); 100 MB 0.793→0.621 s (0.783×); 10 GB stage benches id-parse 0.453×, vocab 0.460× (occupancy 7.3→19.5 cores), lift 0.517× (route 0.250×, waves 3→1) | projected 100 GB prep **~951–996 s** (0.689–0.722×, −384 to −429 s); full **~7,271–7,366 s**, gap ~665–760 s | receipt `prep-residual-opt-w112`; exact pins/plans/columns; pending merge |
-| Next optimization gate | pending | must be ≤6,606 s | residual gap ~665–760 s after W112 projection (not measured); needs fresh combined 100 GB gate |
+| W110 Wires+Run GridAccum/sink/pipe | 10 GB Wires+Run 0.935× (658.5→616.0 s); 1 GB job-pipeline arm CPU 0.944–0.959×, `grid_s` 0.86×, `pipe_block` 0.35–0.44× | measured in W113: Wires+Run CPU 450.8→398.8 k (−11.5%), `grid_s` 217.4→163.2 k, `run_position_reads` 32.18 B→57,488; wall +495.8 s under lower occupancy | merged `707d555f`; receipt `wires-run-grid-opt-w110`; measured together in W113 |
+| W111 Route refine scratch/dense-page | 1 GB pinned pairs decode 0.914× wall/0.943× CPU, refine 0.944×; 10 GB Route-only pairs decode CPU 0.943×, encode CPU 0.927×, refine CPU 0.936× | measured in W113: Route build 1,836.2→1,631.5 s (0.8885×, −204.7 s), Route CPU −25.8%; all refine counters exact | merged `26e3659a`; receipt `route-refine-opt-w111`; measured together in W113; side-array/stop-hist credit design documented |
+| W112 prep residual Phase A/writeback/parse/lift/finalize | prep 10 GB 78.481→**56.793 s** (0.724×, −27.6%); 1 GB 6.793→5.187 s (0.764×); 100 MB 0.793→0.621 s (0.783×); 10 GB stage benches id-parse 0.453×, vocab 0.460× (occupancy 7.3→19.5 cores), lift 0.517× (route 0.250×, waves 3→1) | measured in W113: prep **1,379.6→988.7 s (0.7166×, −391.0 s)**, lift internal 293.0→145.8 s, vocab 518.3→336.5 s | merged `1359fa0a`; receipt `prep-residual-opt-w112`; measured together in W113 |
+| **W113 combined 100 GB gate** | **7,761 s (2:09:20)** | **1.1748×**, gap **1,155 s (19:15)** | **measured**, exact pin/cmp; one-day **NOT met**; receipt `one-day-combined-100g-w113` |
+| Next optimization gate | pending | must be ≤6,606 s | residual gap **1,155 s** after W113 measured; needs measured reductions at shared-host occupancy |
 
-## Stage ledger (W92 baseline / W109 measured 100 GB)
+## Stage ledger (W92 baseline / W109 / W113 measured 100 GB)
 
-| Stage | W92 time | W109 measured | Status / next seam |
-|---|---:|---:|---|
-| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | **1,380 s** (parse 392, lift 293, vocab 518, finalize 105) | W106 merged; 0.845× W92; save 253 s |
-| View | 193 s | 150 s | W105/W80; low priority |
-| Route | **1,730 s** | **1,836 s** (+106 s) | W107 merged; slower under shared-host load; refine decode/encode + root census are open seams |
-| **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | **4,123 s** (stream 3,980 s, 0.876 occupancy) | W105 merged; CPU -23.4% but shared-host avg cores 94.08; GridAccum/seam/sink remain |
-| Fold | 286 s | **194 s** | W108 merged; 0.677× |
-| Assembly | 361 s | **115 s** | W108 merged; 0.319×; chi validate 1.97 s |
-| Post-tail | **815 s** | **384 s** | W108 merged; 0.472×; rehashes collapsed to 0.009 s |
+| Stage | W92 time | W109 measured | W113 measured | Status / next seam |
+|---|---:|---:|---:|---|
+| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | **1,380 s** (parse 392, lift 293, vocab 518, finalize 105) | **989 s** (parse 354, lift internal 146, vocab 336, finalize 97) | W106/W112 merged; 0.717× W109, 0.606× W92; save 391 s vs W109 |
+| View | 193 s | 150 s | 156 s | W105/W80; low priority |
+| Route | **1,730 s** | **1,836 s** (+106 s) | **1,632 s** | W107/W111 merged; 0.889× W109 (−205 s); refine/root encode remain seams |
+| **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | **4,123 s** (stream 3,980 s, 0.876 occupancy) | **4,619 s** (stream 4,496 s, 0.760 occupancy) | W105/W110 merged; CPU −11.5% but shared-host avg cores 88.71; GridAccum/seam/sink remain |
+| Fold | 286 s | **194 s** | **192 s** | W108 merged; 0.992× W109 |
+| Assembly | 361 s | **115 s** | **153 s** | W108 merged; 1.329× W109 under load |
+| Post-tail | **815 s** | **384 s** | **425 s** | W108 merged; 1.105× W109 |
 
-The combined W109 gate measured all stages together: **7,839 s**, 1,187× the
-6,606 s one-day budget, **remaining gap 1,233 s (20:33)**. No stage projection
+The combined W113 gate measured all stages together: **7,761 s**, 1.1748× the
+6,606 s one-day budget, **remaining gap 1,155 s (19:15)**. W113 vs W109 7,839 s
+= 0.9900× (−78 s) and vs W92 8,549 s = 0.9078× (−788 s). No stage projection
 replaces a combined gate; one-day is **not** claimed.
 
 ## Active and queued lanes
+
+**W113 combined gate measured (base `main be7c7b37`):** receipt
+`gates/receipts/pfp-scale/one-day-combined-100g-w113/`. Exact pin
+`312958d1…`/69,146,841,904 B, `cmp_rc=0` vs W109 and W92, plan/ranges/trailer/
+512 chi hashes/columns identical to W92/W109, 512/512 contexts
+`text_at_calls=0`, direct m1 active, 512/512 `block_count=0`, journal
+v4/chi-only/tail-v2/512 groups, no spool; wall **7,761 s (2:09:20)** vs W109
+7,839 s (0.9900×, −78 s) and W92 8,549 s (0.9078×), **1.1748×** the 6,606 s
+budget (**gap 1,155 s / 19:15**). Merged-lane wins measured: prep
+1,379.6→988.7 s (W112, −391.0 s), Route 1,836.2→1,631.5 s (W111, −204.7 s),
+Wires+Run CPU 450.8→398.8 k (W110, −11.5%; `run_position_reads` 32.18 B→57,488)
+but Wires+Run wall +495.8 s under lower occupancy (load first/peak/last
+42.25/303.38/89.22, avg cores 79.58 vs 94.08, occupancy 0.760 vs 0.876).
+Remaining work must close **1,155 s** by measured changes at realistic
+shared-host occupancy: Wires+Run seam/floors and the documented bounded Route
+credit designs, not projections. One-day is **not** claimed.
 
 **W109 combined gate measured (base `main 2afa6a89`):** receipt
 `gates/receipts/pfp-scale/one-day-combined-100g-w109/`. Exact pin
@@ -101,3 +119,4 @@ remaining prep/tail are active targets. One-day is **not** claimed.
 
 
 - **W112 merged (`1359fa0a`, 2026-12-21):** prep residual parallel Phase A/digest overlap/lift route+range; 10GB `raw-to-prepared` 78.5->56.8 s (0.724x), vocab 31.0->14.3 s, lift 23.9->12.3 s; exact pins/columns/plans; merged-main pins exact 100MB 20.70 s, 1GB 92.58 s. Projected full ~7,271–7,366 s (gap ~665–760 s) before next combined gate. W113 fresh combined 100 GB gate active.
+- **W113 combined full 100 GB gate measured (`be7c7b37`, 2026-12-21):** `one-day-combined-100g-w113`: ordinary default `xsa build RAW --docs-map MAP -T SCRATCH -o OUT` (no flags/env) rc=0, pin `312958d1…`/69,146,841,904 B, external `cmp_rc=0` vs W109 and W92; plan `d2c1b61d…`/50,180 B, ranges `ff8135c1…`/58,852 B, trailer `ad23d48b…`/2,305,821,176 B and 512/512 chi SHA-256 identical to W92/W109; columns identical; 512/512 contexts `text_at_calls=0`; journal v4/chi-only/tail-v2/512 groups, no spool; direct m1 active `mode=direct` (`deferred_ranges=0`), 512/512 fragments `block_count=0`, 30,645,581 direct + 511 seam = 30,646,092 blocks, dir 490,337,472 B, peak reorder 1,536,455,148 B; work disk 70,641,529,706 B, output 69,146,841,904 B; GNU wall **7,761 s (2:09:20)** vs W109 7,839 s (0.9900×, −78 s), **1.1748×** one-day budget (**gap 1,155 s / 19:15**), **one-day NOT claimed**; max RSS 463,329,628 KiB, PSS peak 463,658,367 KiB, CPU 617,632.71 s / avg 79.58 cores, load1 first/peak/last 42.25/303.38/89.22. Stage deltas vs W109: prep 1,379.624→988.663 s (0.7166×; parse 353.9, id/lift/inverse 201.4 with lift 145.789 at 32 ranges/1 wave, vocab 336.5, finalize 96.9), View 149.976→155.672 s, Route 1,836.175→1,631.501 s (0.8885×; refine decode 504.3, refine encode 667.8, CPU 189,202.8 vs 254,994.6), plan 52.172→42.746 s, Wires+Run 4,123.393→4,619.209 s (1.1202×; CPU 398,794.1 vs 450,800.8 −11.5%, grid_s 163,244.8 vs 217,417.2, pipeline `run_position_reads` 32,176,741,158→57,488, occupancy 0.760 vs 0.876), fold 193.805→192.267 s, assembly 115.166→153.074 s, post-tail 384.319→424.723 s. 364 deterministic fields checked vs W92 and W109, unexpected diffs=[]. Expected/dynamic only: W106/W112 vocab source geometry, W112 lift ranges/waves/array_bound, W110 run_position_reads, host grants/credits, path-length argv, scheduling peaks, timing. No token/XSTK2/A10/100 GB token/Pile/serving/scale claim; no kill issued.
