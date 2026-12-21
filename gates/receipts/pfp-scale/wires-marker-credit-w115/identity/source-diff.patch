@@ -1,0 +1,1326 @@
+diff --git a/xsa/runtime/bit6/one_expansion_grid.hpp b/xsa/runtime/bit6/one_expansion_grid.hpp
+index 8e8be96e..69f0cb01 100644
+--- a/xsa/runtime/bit6/one_expansion_grid.hpp
++++ b/xsa/runtime/bit6/one_expansion_grid.hpp
+@@ -289,7 +289,8 @@ inline Cert build_cert_parallel(const rawview::View& view,
+ inline void order_cached(const finiteemit::Emit& emit, U job_index,
+                          const finiteemit::Job& j, finiteemit::Slot* a,
+                          finiteemit::Slot* tmp, finiteemit::Counts& c,
+-                         bool cache_ok, OrderCacheStats& os) {
++                         bool cache_ok, OrderCacheStats& os,
++                         const finiteemit::GroupMarker* marker = nullptr) {
+     const U known = std::max<U>(emit.skip(j.band), j.depth);
+     if (j.exact) {
+         if (known && job_index < emit.job_prefix.size()) {
+@@ -325,7 +326,7 @@ inline void order_cached(const finiteemit::Emit& emit, U job_index,
+         ++c.loaded;
+     });
+     rawview::need(i == d, "sort arena underflow");
+-    emit.sort_slots(a, d, tmp, c, known, false, nullptr, nullptr);
++    emit.sort_slots(a, d, tmp, c, known, false, nullptr, nullptr, marker);
+     for (U k = 1; k < d; ++k) {
+         ++os.monotonic_checks;
+         rawview::need(a[k - 1].k1 < a[k].k1 ||
+@@ -361,7 +362,8 @@ public:
+     }
+ 
+     void process_job(const finiteemit::Job& job, const finiteemit::Slot* a, U d,
+-                     U known, finiteemit::Span job_prev) {
++                     U known, finiteemit::Span job_prev,
++                     const finiteemit::GroupMarker* marker = nullptr) {
+         if (job.exact) {
+             out_.supported = false;
+             ++c_.exact_jobs;
+@@ -379,6 +381,9 @@ public:
+         // or seam fallback (no counter, artifact or decision changes).
+         finiteemit::Span key{};
+         bool key_valid = false;
++        const bool use_marker = marker && marker->enabled();
++        if (use_marker) marker->check();
++        U marker_groups = 0, boundary_steps = 0, seam_fast = 0;
+         while (i < d) {
+             auto load_key = [&]() {
+                 if (!key_valid) { key = emit_.span(a[i]); key_valid = true; }
+@@ -387,6 +392,25 @@ public:
+             U j2 = i + 1;
+             bool carry_next = false;
+             finiteemit::Span next_key{};
++            if (use_marker) {
++                // W115: the charged exact key-group marker replaces the
++                // duplicated equal-(k1,k2) boundary comparison.  Keep the
++                // W62 logical span/group-suffix counter semantics: every
++                // same-(k1,k2) successor the comparison path would examine
++                // counts as one logical step.
++                j2 = marker->next_start(i + 1);
++                const U same_group = j2 - i - 1;
++                c_.span_calls += same_group;
++                c_.group_suffix_calls += same_group;
++                U extra = 0;
++                if (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
++                    ++c_.span_calls;
++                    ++c_.group_suffix_calls;
++                    extra = 1;
++                }
++                ++marker_groups;
++                boundary_steps += same_group + extra;
++            } else {
+             while (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
+                 ++c_.span_calls;
+                 ++c_.group_suffix_calls;
+@@ -402,6 +426,7 @@ public:
+                 if (!emit_.suffix_less(key, sj, skip)) ++j2;
+                 else { next_key = sj; carry_next = true; break; }
+             }
++            }
+             U h0 = 0;
+             bool seam_done = false;
+             if (prev_slot && key_meta_)
+@@ -411,8 +436,10 @@ public:
+                 load_key();
+                 const finiteemit::Span pv = prev_span_valid ? prev_key
+                                                             : emit_.span(*prev_slot);
+-                h0 = prev_slot ? seam_cached(*prev_slot, a[i], pv, key, known)
++                bool sf = false;
++                h0 = prev_slot ? emit_.seam_slots(prev_slot, a[i], pv, key, known, &sf)
+                                : emit_.seam(prev_key, key);
++                if (sf) ++seam_fast;
+             }
+             ++c_.run_seam_calls;
+             if (prev_slot) ++c_.run_seam_slot_cached;
+@@ -611,6 +638,9 @@ public:
+             if (carry_next) { key = next_key; key_valid = true; }
+             else { key = finiteemit::Span{}; key_valid = false; }
+         }
++        if (marker_groups)
++            finiteemit::MarkerCredit::note_boundary(marker_groups, boundary_steps);
++        if (seam_fast) finiteemit::MarkerCredit::note_seam_fast(seam_fast);
+     }
+ 
+     void finish() {
+@@ -979,27 +1009,7 @@ private:
+ 
+     U seam_cached(const finiteemit::Slot& pa, const finiteemit::Slot& pb,
+                   const finiteemit::Span& a, const finiteemit::Span& b, U known) {
+-        rawview::need(known <= a.len && known <= b.len, "cached seam prefix extent");
+-        const U lim = std::min(a.len, b.len) - known;
+-        const U take = std::min<U>(lim, 16);
+-        for (U i = 0; i < take; ++i) {
+-            const uint8_t x = finiteemit::Emit::slot_byte(pa, i);
+-            const uint8_t y = finiteemit::Emit::slot_byte(pb, i);
+-            if (x != y) {
+-                rawview::need(x < y, "unordered/split finite key seam");
+-                return known + i;
+-            }
+-        }
+-        if (lim <= 16) {
+-            const U h = known + lim;
+-            rawview::need(h == a.len && a.terminal && h < b.len,
+-                          "unordered/split finite key seam");
+-            return h;
+-        }
+-        const U start = known + 16;
+-        const finiteemit::Span a2{a.p + start, a.len - start, a.terminal};
+-        const finiteemit::Span b2{b.p + start, b.len - start, b.terminal};
+-        return start + emit_.seam(a2, b2);
++        return emit_.seam_slots(&pa, pb, a, b, known);
+     }
+ 
+     void append_block(uint16_t sym, U mass, const BlockMeta& b) {
+diff --git a/xsa/runtime/pfp/job_order_pipeline.hpp b/xsa/runtime/pfp/job_order_pipeline.hpp
+index ad6360cc..155f44f4 100644
+--- a/xsa/runtime/pfp/job_order_pipeline.hpp
++++ b/xsa/runtime/pfp/job_order_pipeline.hpp
+@@ -688,6 +688,7 @@ struct PipelineCounters {
+     u64 pool_cap = 0, peak_retained_slots = 0;
+     u64 boundary_probes = 0, boundary_desc = 0;
+     u64 phase_jobs = 0, phase_m11 = 0;
++    u64 marker_pool_bytes = 0, marker_peak_bytes = 0;
+ };
+ 
+ struct JobGridResult {
+@@ -714,6 +715,7 @@ struct PipeTile {
+     const finiteemit::Slot* arena = nullptr;
+     u64 job = 0;
+     u64 job_rows = 0;
++    u64 marker_base = 0;
+ };
+ 
+ struct RangeRunStat {
+@@ -755,6 +757,8 @@ struct JobOrderPipeline {
+ 
+     finiteemit::SlotArena pool;
+     U pool_cap = 0;
++    finiteemit::MarkerBuffer pool_marker;
++    U pool_marker_bytes = 0;
+     std::map<U, U> free_blocks;
+     std::vector<U> job_slot_off, job_slot_len;
+ 
+@@ -877,6 +881,17 @@ struct JobOrderPipeline {
+         check(pool_cap >= max_job_d && pool_cap >= max_range_load,
+               "job pipeline slot pool capacity");
+         pool.resize(pool_cap);
++        // W115: charged 1-bit-per-pooled-slot key-group marker (whole-pool cap
++        // 707,355,168 B); over-cap geometries refuse in MarkerBuffer.
++        pool_marker.allocate_pool(pool_cap);
++        pool_marker_bytes = finiteemit::group_marker_bytes_pool(pool_cap);
++        std::fprintf(stderr,
++            "KEY_GROUP_MARKER path=pool slots=%llu bytes=%llu cap_bytes=%llu "
++            "cap_slots=%llu per_lane_cap_bytes=%llu credit=charged_pool\n",
++            (unsigned long long)pool_cap, (unsigned long long)pool_marker_bytes,
++            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_POOL,
++            (unsigned long long)finiteemit::GROUP_MARKER_MAX_SLOTS_POOL,
++            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE);
+         free_blocks[0] = pool_cap;
+         job_slot_off.assign(size_t(J), ~0ull);
+         job_slot_len.assign(size_t(J), 0);
+@@ -1073,11 +1088,13 @@ struct JobOrderPipeline {
+                 }
+                 const auto job = le.emit->plan.jobs[j];
+                 finiteemit::Slot* arena = pool.data() + off;
++                finiteemit::GroupMarker job_marker = pool_marker.view(off, job.d);
+                 finiteemit::Counts c;
+                 one_expansion::OrderCacheStats ord_job;
+                 const double ord0 = now_s();
+                 one_expansion::order_cached(*le.emit, j, job, arena,
+-                                            le.sort_tmp.data(), c, cache_avail, ord_job);
++                                            le.sort_tmp.data(), c, cache_avail, ord_job,
++                                            &job_marker);
+                 c.sort = now_s() - ord0;
+                 {
+                     std::lock_guard<std::mutex> lk(mu);
+@@ -1115,13 +1132,13 @@ struct JobOrderPipeline {
+                 }
+                 const U known = std::max<U>(le.emit->skip(job.band), job.depth);
+                 const double g0 = now_s();
+-                acc.process_job(job, arena, job.d, known, prev);
++                acc.process_job(job, arena, job.d, known, prev, &job_marker);
+                 const double g1 = now_s();
+                 acc.finish();
+                 const double tp0 = now_s();
+                 one_expansion::DerivedWires dd = std::move(acc.derived());
+                 finiteemit::Emit::DirectTilePlan plan =
+-                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena, TILE_GRAIN);
++                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena, TILE_GRAIN, &job_marker);
+                 const double tp1 = now_s();
+                 auto res = std::make_unique<JobGridResult>();
+                 res->d = std::move(dd);
+@@ -1192,16 +1209,20 @@ struct JobOrderPipeline {
+                         slot.tile_cv.notify_one();
+                     }
+                     const auto job = em.plan.jobs[pj];
++                    finiteemit::GroupMarker tile_marker =
++                        pool_marker.view(pt.marker_base + pstart, plen);
+                     finiteemit::Counts c;
+                     const double t0 = now_s();
+                     if (row_sideband_enabled())
+                         em.template expand<0>(pj, job, pbase + pstart,
+                                               pprev, marks, pipe, c, plen, cache_avail,
+-                                              finiteemit::key_meta_available(em.payload));
++                                              finiteemit::key_meta_available(em.payload),
++                                              &tile_marker);
+                     else
+                         em.template expand<1>(pj, job, pbase + pstart,
+                                               pprev, marks, pipe, c, plen, cache_avail,
+-                                              finiteemit::key_meta_available(em.payload));
++                                              finiteemit::key_meta_available(em.payload),
++                                              &tile_marker);
+                     const double t1 = now_s();
+                     {
+                         std::lock_guard<std::mutex> lk2(mu);
+@@ -1494,6 +1515,7 @@ struct JobOrderPipeline {
+                             pt.arena = job_arena[size_t(j)];
+                             pt.job = j;
+                             pt.job_rows = e.emit->plan.jobs[j].rows;
++                            pt.marker_base = job_slot_off[size_t(j)];
+                             tiles.push_back(std::move(pt));
+                             ++ntiles;
+                         }
+@@ -1636,6 +1658,9 @@ struct JobOrderPipeline {
+         pc.scan_window = scan_window;
+         pc.pool_cap = pool_cap;
+         pc.peak_retained_slots = peak_retained_slots;
++        pc.marker_pool_bytes = pool_marker_bytes;
++        pc.marker_peak_bytes = finiteemit::MarkerCredit::peak_bytes.load(std::memory_order_relaxed);
++        finiteemit::MarkerCredit::report("job_pipeline");
+         pc.boundary_probes = boundary_probes;
+         pc.boundary_desc = boundary_desc;
+         pc.phase_jobs = phase_jobs;
+diff --git a/xsa/runtime/pfp/range_fragment.cpp b/xsa/runtime/pfp/range_fragment.cpp
+index 249abf80..b05d7389 100644
+--- a/xsa/runtime/pfp/range_fragment.cpp
++++ b/xsa/runtime/pfp/range_fragment.cpp
+@@ -4920,7 +4920,14 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
+     check(lo < hi && hi <= job.rows, "job interval bounds");
+     if (lo == 0 && hi == job.rows) {
+         finiteemit::Counts c;
+-        eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c);
++        finiteemit::GroupMarker job_marker{};
++        const finiteemit::GroupMarker* marker_ptr = nullptr;
++        if (!job.exact) {
++            job_marker = eng.marker_view(0, job.d);
++            marker_ptr = &job_marker;
++        }
++        eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c,
++                        false, nullptr, nullptr, marker_ptr);
+         if (work) {
+             ++work->order_calls; work->order_desc += c.loaded;
+             work->order_s += c.sort;
+@@ -4928,10 +4935,12 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
+         ForwardRows<Consumer> sink{consumer};
+         if (sideband)
+             eng.emit->template expand<0>(j, job, eng.arena.data(), job_prev,
+-                                eng.marks.at(0), sink, c, job.d);
++                                eng.marks.at(0), sink, c, job.d, false, false,
++                                marker_ptr);
+         else
+             eng.emit->template expand<1>(j, job, eng.arena.data(), job_prev,
+-                                eng.marks.at(0), sink, c, job.d);
++                                eng.marks.at(0), sink, c, job.d, false, false,
++                                marker_ptr);
+         if (work) { work->expand_rows += c.rows; work->expand_s += c.produce; }
+         return;
+     }
+@@ -6093,14 +6102,16 @@ static LocalWireSummary scan_local_lane_oversize(rn::LaneEngine& le, u64 n,
+     u64 rows = rp.row_base == 0 ? 1 : 0;
+     for (u64 j = rp.j0; j < rp.j1; ++j) {
+         const auto job = le.emit->plan.jobs[j];
++        finiteemit::GroupMarker job_marker = le.marker_view(0, job.d);
+         finiteemit::Counts c;
+         const double oe_ord0 = now_s();
+         one_expansion::order_cached(*le.emit, j, job, le.arena.data(),
+-                                    le.sort_tmp.data(), c, oe_cache_available, oe_order);
++                                    le.sort_tmp.data(), c, oe_cache_available, oe_order,
++                                    &job_marker);
+         c.sort = now_s() - oe_ord0;
+         const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
+         const double oe_g0 = now_s();
+-        oe_acc.process_job(job, le.arena.data(), job.d, known, prev);
++        oe_acc.process_job(job, le.arena.data(), job.d, known, prev, &job_marker);
+         oe_grid.grid_cpu += now_s() - oe_g0;
+         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
+         rows += job.rows;
+@@ -6204,25 +6215,30 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
+         check(job.d <= le.sort_tmp.size(), "retained job exceeds sort scratch");
+         check(used_slots <= arena_slots && job.d <= arena_slots - used_slots,
+               "range ordered slots exceed lane arena");
++        finiteemit::GroupMarker job_marker = le.marker_view(used_slots, job.d);
+         finiteemit::Counts c;
+ #ifdef ONE_EXPANSION_PROTOTYPE
+         if (oe_enabled) {
+             const double oe_ord0 = now_s();
+             one_expansion::order_cached(*le.emit, j, job, le.arena.data() + used_slots,
+-                                        le.sort_tmp.data(), c, oe_cache_available, oe_order);
++                                        le.sort_tmp.data(), c, oe_cache_available, oe_order,
++                                        &job_marker);
+             c.sort = now_s() - oe_ord0;
+             const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
+             const double oe_g0 = now_s();
+-            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known, prev);
++            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known, prev,
++                                &job_marker);
+             oe_grid.grid_cpu += now_s() - oe_g0;
+         } else
+ #endif
+-        le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c);
++        le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c,
++                       false, nullptr, nullptr, &job_marker);
+         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
+         if (wires_expand) {
+             ForwardRows<LocalCollector> sink{collector};
+             le.emit->template expand<1>(j, job, le.arena.data() + used_slots, prev,
+-                                        le.marks.at(0), sink, c, job.d);
++                                        le.marks.at(0), sink, c, job.d, false, false,
++                                        &job_marker);
+             work.expand_rows += c.rows; work.expand_s += c.produce;
+         }
+         offsets[size_t(j - rp.j0)] = used_slots;
+@@ -6313,13 +6329,21 @@ static u64 scan_range_rows_slots_lane(rn::LaneEngine& le, u64 n, rawview::View&
+         check(off <= le.arena.size() && job.d <= le.arena.size() - off,
+               "retained slot offset bounds");
+         finiteemit::Counts c;
++        finiteemit::GroupMarker job_marker{};
++        const finiteemit::GroupMarker* marker_ptr = nullptr;
++        if (!job.exact && le.marker_ready()) {
++            job_marker = le.marker_view(off, job.d);
++            marker_ptr = &job_marker;
++        }
+         ForwardRows<Consumer> sink{consumer};
+         if (sideband)
+             le.emit->template expand<0>(j, job, le.arena.data() + off, prev,
+-                                        le.marks.at(0), sink, c, job.d);
++                                        le.marks.at(0), sink, c, job.d, false, false,
++                                        marker_ptr);
+         else
+             le.emit->template expand<1>(j, job, le.arena.data() + off, prev,
+-                                        le.marks.at(0), sink, c, job.d);
++                                        le.marks.at(0), sink, c, job.d, false, false,
++                                        marker_ptr);
+         if (work) {
+             work->expand_rows += c.rows;
+             work->expand_s += c.produce;
+@@ -6363,6 +6387,8 @@ static std::vector<LocalWireSummary> scan_local_wires(
+     std::atomic<u64> next{0};
+     std::vector<double> prep(lanes, 0.0), cpu(lanes, 0.0);
+     std::vector<std::exception_ptr> errors(lanes);
++    auto shared_markers = std::make_shared<finiteemit::MarkerPool>(
++        std::min<u64>(base.plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), u64(lanes));
+     std::vector<std::thread> pool;
+     for (int t = 0; t < lanes; ++t) {
+         pool.emplace_back([&, t] {
+@@ -6370,7 +6396,7 @@ static std::vector<LocalWireSummary> scan_local_wires(
+             try {
+                 const double p0 = now_s();
+                 rn::LaneEngine le(*base.ix, *base.view, workers, grant,
+-                                  base.plan_slots, base.posting_ram);
++                                  base.plan_slots, base.posting_ram, shared_markers, u64(t));
+                 prep[t] = now_s() - p0;
+                 for (;;) {
+                     const u64 i = next.fetch_add(1, std::memory_order_relaxed);
+@@ -8923,11 +8949,14 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
+     std::mutex err_mu, stats_mu;
+     SliceWork totals;
+     u64 total_rows = 0;
++    auto shared_markers = std::make_shared<finiteemit::MarkerPool>(
++        std::min<u64>(e.plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), nlanes);
+     auto work = [&](size_t lane) {
+         SliceWork lane_work;
+         u64 lane_rows = 0;
+         try {
+-            rn::LaneEngine le(*e.ix, *e.view, workers, grant, e.plan_slots, e.posting_ram);
++            rn::LaneEngine le(*e.ix, *e.view, workers, grant, e.plan_slots, e.posting_ram,
++                              shared_markers, u64(lane));
+             while (!failed.load(std::memory_order_relaxed)) {
+                 size_t i = next.fetch_add(1, std::memory_order_relaxed);
+                 if (i >= order.size()) break;
+@@ -9161,12 +9190,30 @@ static std::vector<bool> wires_and_replay_with_engine(
+     {
+         const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<u64>(e.m, slot_cap)));
+         const U per_lane_arena = slot_cap * 2 * sizeof(finiteemit::Slot);
++        // W115: the bounded 1-bit key-group marker is charged explicitly; the
++        // per-lane worst case (min(slot_cap, 22,104,849) bits = 2,763,107 B)
++        // must fit the declared 8 MiB LANE_MARGIN and the whole-pool cap.
++        const U marker_lane_b = finiteemit::group_marker_bytes_lane(slot_cap);
++        check(marker_lane_b <= finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE,
++              "key-group marker per-lane cap");
++        // Shared bit-addressed per-lane slices: lane_bits x nlanes bits must
++        // fit the whole-pool 5,658,841,344-slot / 707,355,168 B cap exactly
++        // (256 x 22,104,849 bits = 707,355,168 B; no per-lane byte rounding).
++        const U marker_lane_bits = std::min<U>(slot_cap, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE);
++        check(marker_lane_bits > 0 && nlanes <= finiteemit::GROUP_MARKER_MAX_SLOTS_POOL / marker_lane_bits,
++              "key-group marker whole-pool cap");
++        const U marker_pool_bytes = (nlanes * marker_lane_bits + 7) / 8;
++        check(marker_pool_bytes <= finiteemit::GROUP_MARKER_MAX_BYTES_POOL,
++              "key-group marker whole-pool cap");
+         std::fprintf(stderr,
+             "RANGE_NATIVE_POOL lanes=%llu slot_cap=%llu total_slot_capacity=%llu "
+             "arena_bytes_per_lane=%llu total_arena_bytes=%llu "
+             "marks_window_bytes_per_lane=%llu total_marks_window_bytes=%llu "
+             "margin_bytes_per_lane=%llu total_margin_bytes=%llu posting_extent=%llu "
+-            "posting_ram=%llu grant_per_lane=%llu workers=%llu\n",
++            "posting_ram=%llu grant_per_lane=%llu workers=%llu "
++            "key_group_marker_bytes_per_lane=%llu total_key_group_marker_bytes=%llu "
++            "key_group_marker_lane_slots=%llu "
++            "key_group_marker_cap_bytes_per_lane=%llu key_group_marker_cap_bytes_pool=%llu\n",
+             (unsigned long long)nlanes, (unsigned long long)slot_cap,
+             (unsigned long long)(nlanes * slot_cap),
+             (unsigned long long)per_lane_arena,
+@@ -9176,8 +9223,15 @@ static std::vector<bool> wires_and_replay_with_engine(
+             (unsigned long long)finiteemit::Emit::LANE_MARGIN,
+             (unsigned long long)(nlanes * finiteemit::Emit::LANE_MARGIN),
+             (unsigned long long)e.ix->wire, (unsigned long long)e.posting_ram,
+-            (unsigned long long)grant, (unsigned long long)workers);
+-    }
++            (unsigned long long)grant, (unsigned long long)workers,
++            (unsigned long long)marker_lane_b,
++            (unsigned long long)marker_pool_bytes,
++            (unsigned long long)marker_lane_bits,
++            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE,
++            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_POOL);
++    }
++    auto lane_marker_pool = std::make_shared<finiteemit::MarkerPool>(
++        std::min<U>(slot_cap, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), nlanes);
+     std::vector<std::unique_ptr<rn::LaneEngine>> lane(nlanes);
+     {
+         const double t_prep = now_s();
+@@ -9187,7 +9241,8 @@ static std::vector<bool> wires_and_replay_with_engine(
+             lpool.emplace_back([&, t] {
+                 try {
+                     lane[t] = std::make_unique<rn::LaneEngine>(*e.ix, *e.view, workers, grant,
+-                                                               e.plan_slots, e.posting_ram);
++                                                               e.plan_slots, e.posting_ram,
++                                                               lane_marker_pool, t);
+                 } catch (...) { lerr[t] = std::current_exception(); }
+             });
+         }
+@@ -9270,7 +9325,8 @@ static std::vector<bool> wires_and_replay_with_engine(
+                 "scan_wall_sum=%.6f emit_wall_sum=%.6f pool_cap=%llu "
+                 "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu "
+                 "phase_jobs=%llu phase_m11=%llu pipe_block_s=%.6f cat_wait_s=%.6f "
+-                "drain_wait_s=%.6f merge_s=%.6f\n",
++                "drain_wait_s=%.6f merge_s=%.6f key_group_marker_pool_bytes=%llu "
++                "key_group_marker_peak_bytes=%llu\n",
+                 (unsigned long long)pc.jobs, (unsigned long long)pc.ranges,
+                 (unsigned long long)pc.order_calls, (unsigned long long)pc.order_desc,
+                 (unsigned long long)pc.expand_rows, (unsigned long long)pc.rows,
+@@ -9282,7 +9338,9 @@ static std::vector<bool> wires_and_replay_with_engine(
+                 (unsigned long long)pc.boundary_desc,
+                 (unsigned long long)pc.phase_jobs,
+                 (unsigned long long)pc.phase_m11,
+-                pc.pipe_block_s, pc.cat_wait_s, pc.drain_wait_s, pc.merge_s);
++                pc.pipe_block_s, pc.cat_wait_s, pc.drain_wait_s, pc.merge_s,
++                (unsigned long long)pc.marker_pool_bytes,
++                (unsigned long long)pc.marker_peak_bytes);
+             std::fprintf(stderr,
+                 "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu "
+                 "rows=%llu order_calls=0 order_desc=0 expand_rows=%llu "
+@@ -10074,6 +10132,7 @@ static std::vector<bool> wires_and_replay_with_engine(
+                         std::memmove(lane[t]->arena.data(),
+                                      lane[t]->arena.data() + base,
+                                      size_t(load[size_t(g)]) * sizeof(finiteemit::Slot));
++                        lane[t]->marker_move_down(base, load[size_t(g)]);
+                         for (u64& off : range_offsets[size_t(g)]) {
+                             check(off >= base, "held range slot base");
+                             off -= base;
+@@ -10308,6 +10367,7 @@ static std::vector<bool> wires_and_replay_with_engine(
+         replay_work.expand_s);
+     std::vector<bool> produced(static_cast<size_t>(K), false);
+     for (u64 g = 0; g < K; ++g) produced[size_t(g)] = prod[size_t(g)] != 0;
++    finiteemit::MarkerCredit::report("wires_run");
+     return produced;
+ }
+ 
+diff --git a/xsa/runtime/pfp/range_native.cpp b/xsa/runtime/pfp/range_native.cpp
+index a0dcbc94..af281703 100644
+--- a/xsa/runtime/pfp/range_native.cpp
++++ b/xsa/runtime/pfp/range_native.cpp
+@@ -478,9 +478,16 @@ struct Engine {
+     std::unique_ptr<route64::Route> ix;
+     std::unique_ptr<finiteemit::Emit> emit;
+     finiteemit::SlotArena arena, sort_tmp;
++    finiteemit::MarkerBuffer marker;
+     std::vector<finiteemit::Marks> marks;
+     U posting_ram = 0;
+     U plan_slots = 0;
++    bool marker_ready() const { return marker.ready(); }
++    finiteemit::GroupMarker marker_view(U slot_off, U len) {
++        marker.allocate_lane(arena.size());
++        return marker.view(slot_off, len);
++    }
++    void marker_move_down(U, U) {}
+     // Exact Engine phase split: View subphases are emitted by from_parse
+     // (PFP_VIEW_PHASES), Route subphases live in ix, planner fit-only time in
+     // emit->plan.seconds.
+@@ -592,16 +599,20 @@ struct Engine {
+         {
+             const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<U>(m, plan_slots)));
+             const U arena_bytes = plan_slots * 2 * sizeof(finiteemit::Slot);
++            const U marker_b = finiteemit::group_marker_bytes_lane(plan_slots);
+             std::fprintf(stderr,
+                 "RANGE_NATIVE_CAPACITY slots=%llu slot_bytes=%zu arena_bytes=%llu "
+                 "marks_window_bytes=%llu margin_bytes=%llu budget_bytes=%llu "
+-                "posting_ram=%llu posting_extent=%llu grant=%llu workers=%llu\n",
++                "posting_ram=%llu posting_extent=%llu grant=%llu workers=%llu "
++                "key_group_marker_bytes=%llu key_group_marker_slots=%llu\n",
+                 (unsigned long long)plan_slots, sizeof(finiteemit::Slot),
+                 (unsigned long long)arena_bytes, (unsigned long long)marks_win,
+                 (unsigned long long)finiteemit::Emit::LANE_MARGIN,
+                 (unsigned long long)emit->arrays, (unsigned long long)posting_ram,
+                 (unsigned long long)ix->wire, (unsigned long long)grant,
+-                (unsigned long long)workers);
++                (unsigned long long)workers,
++                (unsigned long long)marker_b,
++                (unsigned long long)std::min<U>(plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE));
+             std::fprintf(stderr,
+                 "RANGE_NATIVE_PLAN_REFINE jobs=%zu scans=%llu exact=%llu decodes=%llu seconds=%.6f local_passes=%d target=%llu slots=%llu\n",
+                 emit->plan.jobs.size(), (unsigned long long)emit->plan.scans,
+@@ -664,9 +675,16 @@ struct Engine {
+ struct LaneEngine {
+     std::unique_ptr<finiteemit::Emit> emit;
+     finiteemit::SlotArena arena, sort_tmp;
++    finiteemit::MarkerBuffer marker;
++    std::shared_ptr<finiteemit::MarkerPool> marker_pool;
++    U marker_lane = 0;
++    bool marker_used = false;
+     std::vector<finiteemit::Marks> marks;
+     LaneEngine(route64::Route& ix, rawview::View& view, U workers, U grant,
+-               U plan_slots, U posting_ram) {
++               U plan_slots, U posting_ram,
++               std::shared_ptr<finiteemit::MarkerPool> pool = nullptr,
++               U lane_index = 0)
++        : marker_pool(std::move(pool)), marker_lane(lane_index) {
+         emit = std::make_unique<finiteemit::Emit>(ix);
+         emit->plan.local_passes = true;
+         emit->wide_lane = route64::wide_lane_decl(workers);
+@@ -677,6 +695,20 @@ struct LaneEngine {
+         marks.reserve(1);
+         marks.emplace_back(ix.m, view.scratch_dir);
+     }
++    bool marker_ready() const { return marker_used || marker.ready(); }
++    finiteemit::GroupMarker marker_view(U slot_off, U len) {
++        if (marker_pool) {
++            marker_used = true;
++            return marker_pool->view(marker_lane, slot_off, len);
++        }
++        marker.allocate_lane(arena.size());
++        return marker.view(slot_off, len);
++    }
++    void marker_move_down(U base, U len) {
++        if (!base || !len) return;
++        if (marker_pool) marker_pool->move_lane_bits_down(marker_lane, base, len);
++        else marker.move_bits_down(base, len);
++    }
+ };
+ 
+ static void verify_jobs(const Plan& p, const Engine& e) {
+diff --git a/xsa/runtime/rolling/finite_emit64.hpp b/xsa/runtime/rolling/finite_emit64.hpp
+index acdc4034..cca43090 100644
+--- a/xsa/runtime/rolling/finite_emit64.hpp
++++ b/xsa/runtime/rolling/finite_emit64.hpp
+@@ -8,6 +8,7 @@
+ #include <bit>
+ #include <functional>
+ #include <memory>
++#include <mutex>
+ namespace finiteemit {
+ // One arena record: the representative's first bytes past the band's known
+ // prefix (big-endian, zero-padded) and the packed dictionary code. Sixteen
+@@ -74,6 +75,226 @@ struct SlotArena {
+  Slot& operator[](U i){return p[i];}
+  const Slot& operator[](U i)const{return p[i];}
+ };
++// W115: operator-approved bounded 1-bit-per-slot exact key-group marker
++// (gates/receipts/pfp-scale/bounded_credit_approval_w114.json).  Bit i of a
++// marker view is 1 iff sorted slot i begins a new exact key group (its key
++// differs from slot i-1, or it is the first slot of the job/tile).  The array
++// is indexed by the same slot offset as the slot array it describes and is
++// charged as its own unit: 1 bit per pooled slot, whole-pool cap 707,355,168 B
++// (5,658,841,344 slots) and per-lane cap 2,763,107 B (22,104,849 slots, inside
++// the declared 8 MiB LANE_MARGIN).  Exceeding either cap refuses by name.
++static constexpr U GROUP_MARKER_BITS_PER_SLOT=1;
++static constexpr U GROUP_MARKER_MAX_SLOTS_PER_LANE=22104849ULL;
++static constexpr U GROUP_MARKER_MAX_BYTES_PER_LANE=2763107ULL;
++static constexpr U GROUP_MARKER_MAX_SLOTS_POOL=5658841344ULL;
++static constexpr U GROUP_MARKER_MAX_BYTES_POOL=707355168ULL;
++static_assert((GROUP_MARKER_MAX_SLOTS_PER_LANE+7)/8==GROUP_MARKER_MAX_BYTES_PER_LANE,"key-group marker per-lane cap");
++static_assert(GROUP_MARKER_MAX_SLOTS_POOL/8==GROUP_MARKER_MAX_BYTES_POOL,"key-group marker pool cap");
++static_assert(GROUP_MARKER_MAX_SLOTS_POOL==256ULL*GROUP_MARKER_MAX_SLOTS_PER_LANE,"key-group marker cap ratio");
++static_assert(GROUP_MARKER_MAX_BYTES_PER_LANE<=(8u<<20),"key-group marker fits the declared 8 MiB lane margin");
++static inline U group_marker_bytes_lane(U slots){return (std::min<U>(slots,GROUP_MARKER_MAX_SLOTS_PER_LANE)+7)/8;}
++static inline U group_marker_bytes_pool(U slots){return (slots+7)/8;}
++[[noreturn]] inline void marker_refuse(const char* term,U want,U cap){
++ std::fprintf(stderr,"KEY_GROUP_MARKER_REFUSED term=%s want=%" PRIu64 " cap=%" PRIu64 "\n",term,want,cap);
++ rawview::refuse("key-group marker credit cap");}
++struct MarkerCredit {
++ inline static std::atomic<U> live_bytes{0};
++ inline static std::atomic<U> peak_bytes{0};
++ inline static std::atomic<U> lane_buffers{0};
++ inline static std::atomic<U> pool_buffers{0};
++ inline static std::atomic<U> alloc_calls{0};
++ inline static std::atomic<U> marker_groups{0};
++ inline static std::atomic<U> boundary_steps_replaced{0};
++ inline static std::atomic<U> seam_fast_jumps{0};
++ static void note_boundary(U groups,U steps){marker_groups.fetch_add(groups,std::memory_order_relaxed);
++  boundary_steps_replaced.fetch_add(steps,std::memory_order_relaxed);}
++ static void note_seam_fast(U n){seam_fast_jumps.fetch_add(n,std::memory_order_relaxed);}
++ static void acquire(U bytes,bool pool){
++  const U live=live_bytes.fetch_add(bytes,std::memory_order_relaxed)+bytes;
++  if(live>GROUP_MARKER_MAX_BYTES_POOL){live_bytes.fetch_sub(bytes,std::memory_order_relaxed);
++   marker_refuse("whole_pool_bytes",live,GROUP_MARKER_MAX_BYTES_POOL);}
++  alloc_calls.fetch_add(1,std::memory_order_relaxed);
++  U peak=peak_bytes.load(std::memory_order_relaxed);
++  while(live>peak && !peak_bytes.compare_exchange_weak(peak,live,std::memory_order_relaxed)){}
++  (pool?pool_buffers:lane_buffers).fetch_add(1,std::memory_order_relaxed);}
++ static void release(U bytes,bool pool){
++  live_bytes.fetch_sub(bytes,std::memory_order_relaxed);
++  (pool?pool_buffers:lane_buffers).fetch_sub(1,std::memory_order_relaxed);}
++ static void report(const char* tag){
++  std::fprintf(stderr,"KEY_GROUP_MARKER tag=%s lane_buffers=%llu pool_buffers=%llu live_bytes=%llu peak_bytes=%llu alloc_calls=%llu marker_groups=%llu boundary_steps_replaced=%llu seam_fast_jumps=%llu cap_per_lane_bytes=%llu cap_pool_bytes=%llu cap_per_lane_slots=%llu cap_pool_slots=%llu bits_per_slot=%llu\n",
++   tag,(unsigned long long)lane_buffers.load(std::memory_order_relaxed),
++   (unsigned long long)pool_buffers.load(std::memory_order_relaxed),
++   (unsigned long long)live_bytes.load(std::memory_order_relaxed),
++   (unsigned long long)peak_bytes.load(std::memory_order_relaxed),
++   (unsigned long long)alloc_calls.load(std::memory_order_relaxed),
++   (unsigned long long)marker_groups.load(std::memory_order_relaxed),
++   (unsigned long long)boundary_steps_replaced.load(std::memory_order_relaxed),
++   (unsigned long long)seam_fast_jumps.load(std::memory_order_relaxed),
++   (unsigned long long)GROUP_MARKER_MAX_BYTES_PER_LANE,
++   (unsigned long long)GROUP_MARKER_MAX_BYTES_POOL,
++   (unsigned long long)GROUP_MARKER_MAX_SLOTS_PER_LANE,
++   (unsigned long long)GROUP_MARKER_MAX_SLOTS_POOL,
++   (unsigned long long)GROUP_MARKER_BITS_PER_SLOT);}
++};
++struct GroupMarker {
++ uint8_t* bits=nullptr;U bit_base=0,bit_len=0,cap_bits=0;
++ bool enabled()const{return bits!=nullptr;}
++ void check()const{rawview::need(bits!=nullptr && bit_base<=cap_bits && bit_len<=cap_bits-bit_base,"key-group marker slot extent");}
++ static uint8_t span_mask(unsigned lo,unsigned hi){return uint8_t(((1u<<(hi-lo))-1u)<<lo);}
++ // Clear every bit of this view.  Whole bytes owned by the view are written
++ // directly; edge bytes that can be shared with an adjacent job block use
++ // atomic masked RMW because ordering lanes hold adjacent pool blocks.
++ void clear()const{
++  check();if(!bit_len)return;
++  const U lo=bit_base,hi=bit_base+bit_len;
++  const U b0=lo>>3,b1=(hi-1)>>3;
++  auto edge=[&](U b,uint8_t mask){uint8_t* p=bits+b;
++   uint8_t old=__atomic_load_n(p,__ATOMIC_RELAXED),want;
++   do{want=uint8_t(old&~mask);}while(!__atomic_compare_exchange_n(p,&old,want,true,__ATOMIC_RELAXED,__ATOMIC_RELAXED));};
++  if(b0==b1){const unsigned lob=unsigned(lo&7),hib=unsigned((hi-1)&7)+1;const uint8_t m=span_mask(lob,hib);
++   if(lob==0&&hib==8)bits[b0]=0;else edge(b0,m);return;}
++  if((lo&7)==0)bits[b0]=0;else edge(b0,span_mask(unsigned(lo&7),8));
++  if(b0+1<b1)std::memset(bits+b0+1,0,size_t(b1-b0-1));
++  const unsigned hb=unsigned(hi&7);
++  if(hb==0)bits[b1]=0;else edge(b1,span_mask(0,hb));}
++ void set_start(U i)const{
++  rawview::need(i<bit_len,"key-group marker start extent");
++  const U bit=bit_base+i,b=bit>>3;const uint8_t m=uint8_t(1u<<(bit&7));
++  if((b<<3)>=bit_base && ((b+1)<<3)<=bit_base+bit_len)bits[b]|=m;
++  else __atomic_fetch_or(bits+b,m,__ATOMIC_RELAXED);}
++ bool group_start(U i)const{
++  rawview::need(i<bit_len,"key-group marker read extent");
++  const U bit=bit_base+i;return (bits[bit>>3]>>(bit&7))&1u;}
++ // First group start in [from,bit_len), or bit_len when the suffix is one group.
++ U next_start(U from)const{
++  rawview::need(from<=bit_len,"key-group marker scan extent");
++  const U lo=bit_base+from,hi=bit_base+bit_len;
++  if(lo>=hi)return bit_len;
++  U b=lo>>3,last=(hi-1)>>3;
++  uint8_t v=uint8_t(bits[b]&uint8_t(0xFFu<<(lo&7)));
++  if(b==last){const unsigned hb=unsigned(hi&7);if(hb)v&=uint8_t((1u<<hb)-1u);
++   return v?((b<<3)+unsigned(std::countr_zero(unsigned(v)))-bit_base):bit_len;}
++  if(v)return (b<<3)+unsigned(std::countr_zero(unsigned(v)))-bit_base;
++  for(++b;b<last;++b){v=bits[b];if(v)return (b<<3)+unsigned(std::countr_zero(unsigned(v)))-bit_base;}
++  v=bits[last];const unsigned hb=unsigned(hi&7);if(hb)v&=uint8_t((1u<<hb)-1u);
++  return v?((last<<3)+unsigned(std::countr_zero(unsigned(v)))-bit_base):bit_len;}
++};
++struct MarkerBuffer {
++ std::unique_ptr<uint8_t[]> data;U cap_bits=0,alloc_bytes=0;bool pool_credit=false;
++ MarkerBuffer()=default;
++ MarkerBuffer(const MarkerBuffer&)=delete;
++ MarkerBuffer& operator=(const MarkerBuffer&)=delete;
++ MarkerBuffer(MarkerBuffer&& o)noexcept:data(std::move(o.data)),cap_bits(o.cap_bits),alloc_bytes(o.alloc_bytes),pool_credit(o.pool_credit){o.cap_bits=0;o.alloc_bytes=0;o.pool_credit=false;}
++ MarkerBuffer& operator=(MarkerBuffer&& o)noexcept{if(this!=&o){release();data=std::move(o.data);cap_bits=o.cap_bits;alloc_bytes=o.alloc_bytes;pool_credit=o.pool_credit;o.cap_bits=0;o.alloc_bytes=0;o.pool_credit=false;}return *this;}
++ ~MarkerBuffer(){release();}
++ bool ready()const{return data!=nullptr;}
++ void release(){if(alloc_bytes){MarkerCredit::release(alloc_bytes,pool_credit);data.reset();cap_bits=0;alloc_bytes=0;pool_credit=false;}}
++ // Per-lane marker: at most the approved 2,763,107 B/22,104,849 bits inside
++ // the declared 8 MiB LANE_MARGIN; a slot offset beyond the cap refuses.
++ void allocate_lane(U slots){
++  if(data)return;
++  const U bits=std::min<U>(slots,GROUP_MARKER_MAX_SLOTS_PER_LANE);
++  rawview::need(bits>0,"key-group marker lane extent");
++  const U bytes=(bits+7)/8;
++  if(bytes>GROUP_MARKER_MAX_BYTES_PER_LANE)marker_refuse("per_lane_bytes",bytes,GROUP_MARKER_MAX_BYTES_PER_LANE);
++  if(bytes>(8u<<20))marker_refuse("lane_margin_bytes",bytes,8u<<20);
++  const U live=MarkerCredit::live_bytes.load(std::memory_order_relaxed);
++  if(live>GROUP_MARKER_MAX_BYTES_POOL-bytes)marker_refuse("whole_pool_bytes",live+bytes,GROUP_MARKER_MAX_BYTES_POOL);
++  data=std::make_unique_for_overwrite<uint8_t[]>(size_t(bytes));
++  cap_bits=bits;alloc_bytes=bytes;pool_credit=false;
++  MarkerCredit::acquire(bytes,false);}
++ // Shared job-pipeline pool marker: exactly 1 bit per pooled slot.
++ void allocate_pool(U slots){
++  if(data)return;
++  if(!slots || slots>GROUP_MARKER_MAX_SLOTS_POOL)marker_refuse("pool_slots",slots,GROUP_MARKER_MAX_SLOTS_POOL);
++  const U bytes=(slots+7)/8;
++  if(bytes>GROUP_MARKER_MAX_BYTES_POOL)marker_refuse("pool_bytes",bytes,GROUP_MARKER_MAX_BYTES_POOL);
++  const U live=MarkerCredit::live_bytes.load(std::memory_order_relaxed);
++  if(live>GROUP_MARKER_MAX_BYTES_POOL-bytes)marker_refuse("whole_pool_bytes",live+bytes,GROUP_MARKER_MAX_BYTES_POOL);
++  data=std::make_unique_for_overwrite<uint8_t[]>(size_t(bytes));
++  cap_bits=slots;alloc_bytes=bytes;pool_credit=true;
++  MarkerCredit::acquire(bytes,true);}
++ GroupMarker view(U bit_base,U bit_len)const{
++  rawview::need(data!=nullptr && bit_base<=cap_bits && bit_len<=cap_bits-bit_base,"key-group marker view extent");
++  return GroupMarker{data.get(),bit_base,bit_len,cap_bits};}
++ // Move a held retained range's marker bits down with its slot arena.
++ void move_bits_down(U base,U len){
++  if(!data||!len||!base)return;
++  rawview::need(base<=cap_bits && len<=cap_bits-base,"key-group marker move extent");
++  static constexpr U CHUNK_BITS=1u<<16;
++  std::vector<uint8_t> tmp(size_t(CHUNK_BITS/8)+2);
++  const U alloc=(cap_bits+7)/8;
++  for(U off=0;off<len;off+=CHUNK_BITS){
++   const U n=std::min<U>(CHUNK_BITS,len-off);
++   const U src_bit=base+off,sb=src_bit>>3;const unsigned sh=unsigned(src_bit&7);
++   const U nbytes=(n+7)>>3,need_sbytes=((sh+n-1)>>3)+1;
++   rawview::need(sb+need_sbytes<=alloc,"key-group marker move source extent");
++   std::memcpy(tmp.data(),data.get()+sb,size_t(need_sbytes));
++   if(sh && need_sbytes<nbytes+1)tmp[size_t(need_sbytes)]=0;
++   uint8_t* dst=data.get()+(off>>3);
++   if(!sh)std::memcpy(dst,tmp.data(),size_t(nbytes));
++   else for(U i=0;i<nbytes;++i){const uint8_t hi=(i+1<need_sbytes)?tmp[size_t(i+1)]:uint8_t(0);dst[i]=uint8_t((tmp[size_t(i)]>>sh)|(hi<<(8-sh)));}
++   if(n&7)dst[nbytes-1]&=uint8_t((1u<<(n&7))-1u);}}
++};
++// W115: bit-addressed shared per-lane marker pool.  Lanes get an exact
++// lane_bits slice at bit offset lane*lane_bits, so 256 x 22,104,849 bits fit
++// the 707,355,168 B whole-pool cap exactly (per-lane byte rounding would add
++// 224 B).  Allocated lazily on first use; the job-pipeline pool marker is a
++// separate allocation and never coexists with a used lane pool.
++struct MarkerPool {
++ std::mutex mu;
++ std::unique_ptr<uint8_t[]> data;
++ U lane_bits=0,nlanes=0,cap_bits=0,alloc_bytes=0;
++ bool credited=false;
++ MarkerPool(U lane_bits_,U nlanes_):lane_bits(lane_bits_),nlanes(nlanes_){}
++ MarkerPool(const MarkerPool&)=delete;
++ MarkerPool& operator=(const MarkerPool&)=delete;
++ ~MarkerPool(){release();}
++ void release(){if(credited){MarkerCredit::release(alloc_bytes,false);credited=false;}data.reset();cap_bits=0;alloc_bytes=0;}
++ void ensure(){
++  if(data)return;
++  if(lane_bits>GROUP_MARKER_MAX_SLOTS_PER_LANE)marker_refuse("per_lane_slots",lane_bits,GROUP_MARKER_MAX_SLOTS_PER_LANE);
++  const U lane_bytes=(lane_bits+7)/8;
++  if(lane_bytes>GROUP_MARKER_MAX_BYTES_PER_LANE)marker_refuse("per_lane_bytes",lane_bytes,GROUP_MARKER_MAX_BYTES_PER_LANE);
++  if(!nlanes || nlanes>GROUP_MARKER_MAX_SLOTS_POOL/lane_bits)marker_refuse("pool_slots",nlanes*lane_bits,GROUP_MARKER_MAX_SLOTS_POOL);
++  const U bits=nlanes*lane_bits;
++  const U bytes=(bits+7)/8;
++  if(bytes>GROUP_MARKER_MAX_BYTES_POOL)marker_refuse("pool_bytes",bytes,GROUP_MARKER_MAX_BYTES_POOL);
++  data=std::make_unique_for_overwrite<uint8_t[]>(size_t(bytes));
++  cap_bits=bits;alloc_bytes=bytes;credited=true;
++  MarkerCredit::acquire(bytes,false);}
++ GroupMarker view(U lane,U slot_off,U len){
++  std::lock_guard<std::mutex> lk(mu);
++  ensure();
++  rawview::need(lane<nlanes && slot_off<=lane_bits && len<=lane_bits-slot_off,"key-group marker lane view extent");
++  const U lane_base=lane*lane_bits;
++  return GroupMarker{data.get(),lane_base+slot_off,len,lane_base+lane_bits};}
++ // Shift a held range's bits down with its slot arena (base>0); destination
++ // bytes shared with a neighbouring lane slice are updated with masked RMW.
++ void move_lane_bits_down(U lane,U base,U len){
++  if(!data||!len||!base)return;
++  rawview::need(lane<nlanes && base<=lane_bits && len<=lane_bits-base,"key-group marker move extent");
++  const U dst_start=lane*lane_bits,src_start=dst_start+base;
++  const U first_byte=dst_start>>3,last_byte=(dst_start+len-1)>>3;
++  for(U b=first_byte;b<=last_byte;++b){
++   const U bit0=b<<3;
++   const unsigned lo=bit0<dst_start?unsigned(dst_start-bit0):0;
++   const unsigned hi=(bit0+8>dst_start+len)?unsigned(dst_start+len-bit0):8;
++   if(lo>=hi)continue;
++   const uint8_t mask=GroupMarker::span_mask(lo,hi);
++   // Source bit for absolute destination bit bit0 is bit0+base (same lane
++   // base cancels); read its 8-bit aligned window before writing this byte.
++   const U src_bit=bit0+base,sb=src_bit>>3;const unsigned sh=unsigned(src_bit&7);
++   const uint32_t w=uint32_t(data[sb])|
++    (uint32_t(sb+1<alloc_bytes?data[sb+1]:0)<<8)|
++    (uint32_t(sb+2<alloc_bytes?data[sb+2]:0)<<16);
++   const uint8_t cand=uint8_t((w>>sh)&0xFFu);
++   uint8_t* p=data.get()+b;
++   if(mask==0xFF)*p=cand;
++   else{uint8_t old=__atomic_load_n(p,__ATOMIC_RELAXED),want;
++    do{want=uint8_t((old&~mask)|(cand&mask));}while(!__atomic_compare_exchange_n(p,&old,want,true,__ATOMIC_RELAXED,__ATOMIC_RELAXED));}}
++ }
++};
+ struct Counts {U rows=0,groups=0,multi=0,bitmaps=0,max_tie=0,max_mass=0,loaded=0,keycmp=0,textcmp=0;
+  // LCP sideband byte provenance. slot = already materialized in the sort key;
+  // common = the job's one shared prefix; key = an additional vocab-key byte.
+@@ -365,13 +586,50 @@ struct EmitT {
+   while(h<len && text[a.p+h]==text[b.p+h])++h;
+   // Proper-prefix exhaustion between DIFFERENT finite keys can only be the EOF suffix.
+   need((h==a.len && a.terminal && h<b.len) || (h<len && text[a.p+h]<text[b.p+h]),"unordered/split finite key seam");return h;}
++ // W115: exact seam between two consecutive sorted distinct keys, using the
++ // order slot's stored 16 key bytes past `known` as the seam prefix proof.
++ // When both spans extend past known+16 and the stored words match, the seam
++ // starts at known+16 instead of re-scanning the shared prefix; otherwise the
++ // exact full seam runs unchanged (including its ordered-key assertion).
++ U seam_slots(const Slot* pa,const Slot& pb,Span a,Span b,U known,bool* fast=nullptr)const{
++  if(!pa)return seam(a,b);
++  need(known<=a.len && known<=b.len,"cached seam prefix extent");
++   const U lim=std::min(a.len,b.len)-known;
++   if(pa->k1==pb.k1 && pa->k2==pb.k2 && lim>16){
++    if(fast)*fast=true;
++    const U start=known+16;
++    const Span a2{a.p+start,a.len-start,a.terminal},b2{b.p+start,b.len-start,b.terminal};
++    return start+seam(a2,b2);}
++   const U take=std::min<U>(lim,16);
++   for(U i=0;i<take;++i){
++    const uint8_t x=slot_byte(*pa,i),y=slot_byte(pb,i);
++    if(x!=y){need(x<y,"unordered/split finite key seam");return known+i;}}
++   if(lim<=16){const U h=known+lim;need(h==a.len && a.terminal && h<b.len,"unordered/split finite key seam");return h;}
++   const U start=known+16;
++   const Span a2{a.p+start,a.len-start,a.terminal},b2{b.p+start,b.len-start,b.terminal};
++   return start+seam(a2,b2);
++ }
+  U skip(U b)const{if(learned)return learned->at(b);return ix.band(b).depth;}
+  // Rank by the 8-byte slot key with a counting sort (four 16-bit digits,
+  // LSD), then break the remaining equal-key runs with the exact comparator.
+  // The direct path claims those runs in contiguous batches on one dynamic
+  // order work queue instead of serializing a whole job's ties in one lane.
++ bool spans_equal_from(Span a,Span b,U known)const{
++  U skip=known;if(known+16<=a.len && known+16<=b.len)skip=known+16;
++  return cmp_from(a,b,skip)==0;}
++ bool adjacent_new_group(const Slot& x,const Slot& y,U known)const{
++  if(x.k1!=y.k1 || x.k2!=y.k2)return true;
++  return !spans_equal_from(span(x),span(y),known);}
++ // W115: fallback marker fill for the small-job and dynamic-tie sorts (the
++ // radix path writes run boundaries directly inside exact_sort_k12).
++ void mark_sorted_runs(const Slot* a,U d,U known,const GroupMarker* marker)const{
++  if(!marker||!marker->enabled())return;
++  marker->clear();if(!d)return;
++  marker->set_start(0);
++  for(U i=1;i<d;++i)if(adjacent_new_group(a[i-1],a[i],known))marker->set_start(i);}
+  static constexpr U LANE_MARGIN=8u<<20; // explicit fixed per-lane reserve for allocator/pipe/control slack
+- void exact_tie_sort(Slot* a,U d,U known,std::atomic<U>& keycmp,std::atomic<U>& textcmp)const{
++ void exact_tie_sort(Slot* a,U d,U known,std::atomic<U>& keycmp,std::atomic<U>& textcmp,
++                     const GroupMarker* marker=nullptr,U base_pos=0)const{
+   Counts c;
+   auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;
+    Span sx=span(x),sy=span(y);U skip=known;
+@@ -379,15 +637,21 @@ struct EmitT {
+    if(known+16<=sx.len && known+16<=sy.len)skip=known+16;
+    return text_less(sx,sy,skip,c);};
+   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+-   if(j-i>1)std::sort(a+i,a+j,exact);i=j;}
++   if(j-i>1)std::sort(a+i,a+j,exact);
++   if(marker&&marker->enabled()){
++    marker->set_start(base_pos+i);
++    for(U k=i+1;k<j;++k)if(adjacent_new_group(a[k-1],a[k],known))marker->set_start(base_pos+k);
++   }
++   i=j;}
+   keycmp.fetch_add(c.keycmp,std::memory_order_relaxed);
+   textcmp.fetch_add(c.textcmp,std::memory_order_relaxed);
+  }
+  // One batch starts and ends on equal-key run boundaries.  The task scans its
+  // own runs, so no per-run metadata is allocated or shared.
+- void claim_tie_batch(Slot* a,U len,U known,std::atomic<U>* keycmp,std::atomic<U>* textcmp)const{
+-#pragma omp task firstprivate(a,len,known,keycmp,textcmp)
+-  { exact_tie_sort(a,len,known,*keycmp,*textcmp); }
++ void claim_tie_batch(Slot* a,U len,U known,std::atomic<U>* keycmp,std::atomic<U>* textcmp,
++                      const GroupMarker* marker=nullptr,U base_pos=0)const{
++#pragma omp task firstprivate(a,len,known,keycmp,textcmp,marker,base_pos)
++  { exact_tie_sort(a,len,known,*keycmp,*textcmp,marker,base_pos); }
+  }
+  // W105: exact sort of an equal-(k1,k2) run.  The run shares the 16 stored
+  // key bytes past `known`, so one batched span load per descriptor plus a
+@@ -395,8 +659,10 @@ struct EmitT {
+  // per comparison.  A bounded per-lane cache covers ordinary runs; larger
+  // runs use the live-span comparator unchanged.
+  static constexpr U EXACT_CACHE_MAX = 8192;
+- void exact_sort_k12(Slot* base,U n,U known,Slot* tmp,Counts& c)const{
++ void exact_sort_k12(Slot* base,U n,U known,Slot* tmp,Counts& c,
++                      const GroupMarker* marker=nullptr,U run_pos=0)const{
+   need(n>1 && tmp,"exact sort run extent");
++  const bool mk=marker&&marker->enabled();
+   auto live=[&](const Slot& x,const Slot& y){++c.keycmp;++c.textcmp;
+    Span a=span(x),b=span(y);U skip=known;
+    if(known+16<=a.len && known+16<=b.len)skip=known+16;
+@@ -405,9 +671,27 @@ struct EmitT {
+    ++c.keycmp;++c.textcmp;Span a=span(base[0]),b=span(base[1]);U skip=known;
+    if(known+16<=a.len && known+16<=b.len)skip=known+16;
+    if(cmp_from(a,b,skip)>0)std::swap(base[0],base[1]);
++   if(mk && !spans_equal_from(a,b,known))marker->set_start(run_pos+1);
++   return;
++  }
++  if(n>EXACT_CACHE_MAX){
++   std::sort(base,base+n,live);
++   if(mk){
++    // Bounded batched span cache for the adjacent equality proof over a run
++    // larger than the per-lane cache cap (64 descriptors at a time).
++    U ranks[64],offs[64];Span sp[64],prev{};bool have_prev=false;
++    for(U i=0;i<n;){
++     const U m=std::min<U>(64,n-i);
++     for(U k=0;k<m;++k){auto [r,off]=unpack(base[i+k]);ranks[k]=r;offs[k]=off;}
++     plan.span_batch(ranks,offs,m,sp);
++     for(U k=0;k<m;++k){
++      if(k==0&&!have_prev){prev=sp[0];have_prev=true;continue;}
++      if(!spans_equal_from(prev,sp[k],known))marker->set_start(run_pos+i+k);
++      prev=sp[k];}
++     i+=m;}
++   }
+    return;
+   }
+-  if(n>EXACT_CACHE_MAX){std::sort(base,base+n,live);return;}
+   struct Cached{U p,len_term;};
+   static thread_local std::vector<Cached> cache;
+   static thread_local std::vector<uint32_t> ord;
+@@ -430,12 +714,23 @@ struct EmitT {
+   std::sort(ord.begin(),ord.begin()+size_t(n),less);
+   for(U i=0;i<n;++i)tmp[i]=base[ord[size_t(i)]];
+   for(U i=0;i<n;++i)base[i]=tmp[i];
++  if(mk){
++   // W115: the cached spans prove the adjacent sorted key equalities for the
++   // exact key-group marker without re-resolving any span.
++   for(U k=1;k<n;++k){
++    const Cached& cx=cache[ord[size_t(k-1)]];const Cached& cy=cache[ord[size_t(k)]];
++    const Span a{cx.p,cx.len_term&~(U(1)<<63),(cx.len_term>>63)!=0};
++    const Span b{cy.p,cy.len_term&~(U(1)<<63),(cy.len_term>>63)!=0};
++    if(!spans_equal_from(a,b,known))marker->set_start(run_pos+k);}
++  }
+  }
+  void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known,bool dynamic_ties=false,
+-                 std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr)const{
++                 std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr,
++                 const GroupMarker* marker=nullptr)const{
+   need(!cached,"slot arena has no cached-order path");
+   auto exact=[&](const Slot& x,const Slot& y){++c.keycmp;if(x.k1!=y.k1)return x.k1<y.k1;if(x.k2!=y.k2)return x.k2<y.k2;return text_less(span(x),span(y),known,c);};
+-  if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});return;}
++  const bool mk=marker&&marker->enabled();
++  if(d<2048 || !tmp){U compares=0;std::sort(a,a+d,[&](const Slot& x,const Slot& y){if(!(++compares%32768))stop.check();return exact(x,y);});if(mk)mark_sorted_runs(a,d,known,marker);return;}
+   static thread_local std::vector<U> cnt;cnt.assign(65536,0);
+   Slot* src=a;Slot* dst=tmp;
+   for(unsigned pass=0;pass<4;++pass){const unsigned shift=16*pass;
+@@ -445,6 +740,7 @@ struct EmitT {
+    for(U i=0;i<d;++i) dst[cnt[(src[i].k1>>shift)&0xFFFFu]++]=src[i];
+    std::swap(src,dst);}
+   need(src==a,"radix pass parity");
++  if(mk)marker->clear();
+   if(!dynamic_ties){
+    for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+     if(j-i>1){
+@@ -454,9 +750,10 @@ struct EmitT {
+      std::sort(a+i,a+j,[](const Slot& x,const Slot& y){return x.k2<y.k2;});
+      U m=i;
+      while(m<j){U e=m+1;while(e<j && a[e].k2==a[m].k2)++e;
+-      if(e-m>1)exact_sort_k12(a+m,e-m,known,tmp,c);
++      if(mk)marker->set_start(m);
++      if(e-m>1)exact_sort_k12(a+m,e-m,known,tmp,c,mk?marker:nullptr,m);
+       m=e;}
+-    }
++    } else if(mk) marker->set_start(i);
+     i=j;}
+    return;
+   }
+@@ -467,12 +764,14 @@ struct EmitT {
+   U batch_begin=0,batch_elems=0;
+   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+    if(j-i>1){if(!batch_elems)batch_begin=i;batch_elems+=j-i;
+-    if(batch_elems>=TIE_BATCH){claim_tie_batch(a+batch_begin,j-batch_begin,known,tie_keycmp,tie_textcmp);batch_elems=0;}}
++    if(batch_elems>=TIE_BATCH){claim_tie_batch(a+batch_begin,j-batch_begin,known,tie_keycmp,tie_textcmp,mk?marker:nullptr,batch_begin);batch_elems=0;}}
++   else if(mk) marker->set_start(i);
+    i=j;}
+-  if(batch_elems)claim_tie_batch(a+batch_begin,d-batch_begin,known,tie_keycmp,tie_textcmp);
++  if(batch_elems)claim_tie_batch(a+batch_begin,d-batch_begin,known,tie_keycmp,tie_textcmp,mk?marker:nullptr,batch_begin);
+  }
+  void order(U job_index,const Job& j,Slot* a,Slot* tmp,Counts& c,bool dynamic_ties=false,
+-            std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr)const{
++            std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr,
++            const GroupMarker* marker=nullptr)const{
+   const U known=std::max<U>(skip(j.band),j.depth);
+   if(j.exact){if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+j.anchor.p,take);job_common_len[job_index]=uint8_t(take);}return;}
+   double ts=omp_get_wtime();const U d=j.d;U i=0;bool first=true;
+@@ -482,7 +781,7 @@ struct EmitT {
+     if(!seen)first_span=s;else need(!known || !std::memcmp(text+first_span.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
+   plan.visit_batched(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
+     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
+-  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known,dynamic_ties,tie_keycmp,tie_textcmp);c.sort=omp_get_wtime()-ts;}
++  c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known,dynamic_ties,tie_keycmp,tie_textcmp,marker);c.sort=omp_get_wtime()-ts;}
+  template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
+   (void)marks;
+   need(!key.terminal && key.len>8,"shared EOF/short ordinary key");++c.multi;
+@@ -564,7 +863,7 @@ struct EmitT {
+   c.loaded+=job.d;++c.multi;++c.bitmaps;
+   if constexpr(MODE!=2)std::fprintf(stderr,"PFP_EQUALITY_SPLIT band=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 " slots=%" PRIu64 " rank_passes=%" PRIu64 " max_pass_rows=%" PRIu64 "\n",job.band,job.d,c.rows,slots,passes,peak);
+  }
+- template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count,bool slot_symbols=false,bool slot_meta=false)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
++ template<int MODE=0,class Out>void expand(U job_index,const Job& job,const Slot* a,Span prev,Marks& marks,Out& out,Counts& c,U count,bool slot_symbols=false,bool slot_meta=false,const GroupMarker* marker=nullptr)const{double start=omp_get_wtime();U d=count;need(d && d<=job.d && (!job.exact || d==job.d),"invalid expansion subrange");
+   const U known=std::max<U>(skip(job.band),job.depth);
+   if(job.exact){auto key=job.anchor;
+    if(plan.local_passes)exact_windows<MODE>(job_index,job,known,prev,marks,out,c);
+@@ -575,17 +874,28 @@ struct EmitT {
+   // W110: keep the group key span across boundaries; a fallback boundary
+   // comparison resolved the next group's first slot span, so carry it instead
+   // of resolving it again in the next group's boundary or seam step.
++  // W115: when the charged exact key-group marker is present, the sorted slot
++  // group boundary comes from the marker bit instead of re-comparing keys.
+   finiteemit::Span key{};bool key_valid=false;
++  const bool use_marker=marker&&marker->enabled();
++  U marker_groups=0, boundary_steps=0, seam_fast=0;
+   for(U i=0,j=0;i<d;i=j){
+    auto ensure_key=[&]()->finiteemit::Span&{if(!key_valid){key=span(a[i]);key_valid=true;}return key;};
+    U h0=0;
+    if constexpr(MODE!=2){
+     bool seam_done=false;
+     if(slot_meta&&prev_slot)seam_done=slot_seam_known(*prev_slot,a[i],known,payload,h0);
+-    if(!seam_done){auto& k=ensure_key();Span pv=prev_span_valid?prev_span:span(*prev_slot);h0=seam(pv,k);}
++    if(!seam_done){auto& k=ensure_key();Span pv=prev_span_valid?prev_span:span(*prev_slot);bool sf=false;h0=seam_slots(prev_slot,a[i],pv,k,known,&sf);if(sf)++seam_fast;}
+    }
+    j=i+1;
+    bool carry_next=false;finiteemit::Span next_key{};
++   if(use_marker){
++    marker->check();
++    j=marker->next_start(i+1);
++    ++marker_groups;
++    boundary_steps+=j-i-1;
++    if(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2)++boundary_steps;
++   } else {
+    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2){
+     const int rel=slot_meta?slot_cmp_known(a[i],a[j],payload):2;
+     if(rel==0){if(!(j%16384))stop.check();++j;continue;}
+@@ -596,6 +906,7 @@ struct EmitT {
+     const U skip=slot_meta?known+16:known;
+     if(!suffix_less(k,sj,skip)){if(!(j%16384))stop.check();++j;}else{next_key=sj;carry_next=true;break;}
+    }
++   }
+    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
+    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
+     // W89: an offset descriptor's predecessor byte is inside the word type, so
+@@ -621,6 +932,8 @@ struct EmitT {
+    prev_slot=&a[i];
+    if(carry_next){key=next_key;key_valid=true;}else{key=finiteemit::Span{};key_valid=false;}
+   }
++  if(marker_groups)MarkerCredit::note_boundary(marker_groups,boundary_steps);
++  if(seam_fast)MarkerCredit::note_seam_fast(seam_fast);
+   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
+  }
+  // Exact row-addressable slice lab API (definitions in finite_slice64.hpp).
+@@ -782,7 +1095,7 @@ struct EmitT {
+   std::vector<DirectTile> tiles;
+   Span out_prev{};bool out_valid=false;U extended=0;
+  };
+- DirectTilePlan plan_direct_tiles(U job_index,const Job& job,U begin,U end,const Slot* arena,U grain=GRAIN)const{
++ DirectTilePlan plan_direct_tiles(U job_index,const Job& job,U begin,U end,const Slot* arena,U grain=GRAIN,const GroupMarker* marker=nullptr)const{
+   DirectTilePlan plan;
+   need(grain,"empty tile grain");
+   if(job.exact){DirectTile t;t.job=job_index;t.start=begin;t.len=job.d;t.last=true;
+@@ -790,8 +1103,12 @@ struct EmitT {
+   if(begin==end)return plan;
+   const U known=std::max<U>(skip(job.band),job.depth);Span prev{};
+   plan.tiles.reserve(divup(end-begin,grain)+1);
++  const bool use_marker=marker&&marker->enabled() && end==marker->bit_len;
+   for(U a=begin;a<end;){stop.check();U b=a+std::min(grain,end-a),wanted=b;Span last=span(arena[b-1]);
+-   while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
++   // W115: exact key-group marker proves the equal-key extension without a
++   // duplicate suffix comparison; otherwise the exact probe runs unchanged.
++   if(use_marker) b=marker->next_start(b);
++   else while(b<end && arena[b].k1==arena[b-1].k1 && arena[b].k2==arena[b-1].k2 && !suffix_less(last,span(arena[b]),known)){++b;if(!(b%16384))stop.check();}
+    DirectTile t;t.job=job_index;t.start=a;t.len=b-a;t.prev=prev;t.last=(b==end);
+    plan.extended+=b-wanted;plan.tiles.push_back(std::move(t));prev=last;a=b;}
+   plan.out_prev=prev;plan.out_valid=true;return plan;
+@@ -922,11 +1239,18 @@ struct EmitT {
+   if(v.scratch_dir){
+    const U marks_b=narrow(rows.marks(slots,team));
+    const U fixed_b=rows.fixed(),tile_b=rows.tile_controls_charged(slots,team),arena_b=narrow(2*sizeof(Slot)*Big(slots));
++   // W115: the bounded 1-bit key-group marker is charged explicitly within
++   // the declared 8 MiB LANE_MARGIN (per-lane worst case 2,763,107 B).
++   const U marker_b=group_marker_bytes_lane(slots);
++   if(marker_b>GROUP_MARKER_MAX_BYTES_PER_LANE)marker_refuse("per_lane_bytes",marker_b,GROUP_MARKER_MAX_BYTES_PER_LANE);
++   if(marker_b>U(LANE_MARGIN))marker_refuse("lane_margin_bytes",marker_b,U(LANE_MARGIN));
+    char wl[256];wl[0]=0;
+    if(rows.wide_lane)std::snprintf(wl,sizeof wl," wide_lane=1 wide_lane_threads=%" PRIu64 " wide_lane_pool=%" PRIu64 " shared_once_bytes=%" PRIu64 " shared_lane_bytes=%" PRIu64,
+     rows.wide_lane_threads,rows.wide_lane_pool,rows.shared_once,rows.shared_lane);
+-   std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " team=%llu%s\n",
+-    slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,(unsigned long long)team,wl);
++   std::fprintf(stderr,"RANGE_NATIVE_LANE_BUDGET phase=prepare slots=%" PRIu64 " arena_bytes=%" PRIu64 " marks_window_bytes=%" PRIu64 " fixed_bytes=%" PRIu64 " margin_bytes=%" PRIu64 " tile_bytes=%" PRIu64 " total_bytes=%" PRIu64 " grant=%" PRIu64 " key_group_marker_bytes=%" PRIu64 " key_group_marker_margin_slack=%" PRIu64 " key_group_marker_slots=%" PRIu64 " team=%llu%s\n",
++    slots,arena_b,marks_b,fixed_b,U(LANE_MARGIN),tile_b,narrow(want),grant,
++    marker_b,U(LANE_MARGIN)-marker_b,
++    std::min<U>(slots,GROUP_MARKER_MAX_SLOTS_PER_LANE),(unsigned long long)team,wl);
+   }
+ #ifdef PFP_PAGED_ROUTE_DIRECTORY
+   if(ix.shared_plan){
+diff --git a/xsa/tests/key_group_marker_test.cpp b/xsa/tests/key_group_marker_test.cpp
+new file mode 100644
+index 00000000..46935e42
+--- /dev/null
++++ b/xsa/tests/key_group_marker_test.cpp
+@@ -0,0 +1,214 @@
++// W115 bounded 1-bit-per-slot exact key-group marker unit test.
++// Compile with:
++//   g++ -O2 -std=c++20 -fopenmp -Ixsa/runtime xsa/tests/key_group_marker_test.cpp
++#include "rolling/finite_emit64.hpp"
++
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <fstream>
++#include <functional>
++#include <iterator>
++#include <string>
++#include <sys/wait.h>
++#include <unistd.h>
++#include <vector>
++
++using finiteemit::GroupMarker;
++using finiteemit::MarkerBuffer;
++using finiteemit::MarkerCredit;
++using U = uint64_t;
++
++static int failures = 0;
++static void check(bool ok, const char* what) {
++    if (!ok) { std::fprintf(stderr, "KEY_GROUP_MARKER_TEST_FAIL %s\n", what); ++failures; }
++}
++
++static std::string read_file(const std::string& p) {
++    std::ifstream f(p, std::ios::binary);
++    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
++}
++
++static void expect_refusal(const char* label, const std::string& token, const std::function<void()>& fn) {
++    const std::string log = std::string("/tmp/w115-marker-refuse-") + label + ".log";
++    pid_t pid = ::fork();
++    if (pid == 0) {
++        int fd = ::open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
++        if (fd >= 0) { ::dup2(fd, STDERR_FILENO); ::close(fd); }
++        fn();
++        std::_Exit(0);
++    }
++    int status = 0;
++    ::waitpid(pid, &status, 0);
++    const bool exited75 = WIFEXITED(status) && WEXITSTATUS(status) == 75;
++    const std::string err = read_file(log);
++    if (!exited75 || err.find(token) == std::string::npos) {
++        std::fprintf(stderr, "KEY_GROUP_MARKER_TEST_FAIL refusal %s rc=%d token=%s stderr=%s\n",
++                     label, WIFEXITED(status) ? WEXITSTATUS(status) : -1,
++                     token.c_str(), err.c_str());
++        ++failures;
++    }
++    ::unlink(log.c_str());
++}
++
++static bool bit_of(const uint8_t* p, U b) { return (p[b >> 3] >> (b & 7)) & 1u; }
++
++static void test_caps() {
++    check(finiteemit::GROUP_MARKER_BITS_PER_SLOT == 1, "bits per slot");
++    check(finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE == 22104849ULL, "per-lane slot cap");
++    check(finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE == 2763107ULL, "per-lane byte cap");
++    check(finiteemit::GROUP_MARKER_MAX_SLOTS_POOL == 5658841344ULL, "pool slot cap");
++    check(finiteemit::GROUP_MARKER_MAX_BYTES_POOL == 707355168ULL, "pool byte cap");
++    check(finiteemit::GROUP_MARKER_MAX_SLOTS_POOL == 256ULL * finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE,
++          "pool/lane cap ratio");
++    check(finiteemit::group_marker_bytes_lane(22104849) == 2763107ULL, "lane byte rounding");
++    check(finiteemit::group_marker_bytes_pool(5658841344ULL) == 707355168ULL, "pool byte rounding");
++    // Per-lane allocation is clamped to the approved cap; offsets beyond it refuse.
++    {
++        MarkerBuffer mb;
++        mb.allocate_lane(finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE + 1000);
++        check(mb.ready() && mb.cap_bits == finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE,
++              "lane allocation clamps to slot cap");
++        check(mb.alloc_bytes == finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE, "lane bytes at cap");
++        const GroupMarker gm = mb.view(0, 64);
++        check(gm.enabled() && gm.bit_len == 64, "lane view inside cap");
++    }
++}
++
++static void test_marker_bits_unaligned() {
++    uint8_t raw[64];
++    std::memset(raw, 0xFF, sizeof(raw));
++    GroupMarker gm{raw, 3, 20, 512};
++    gm.check();
++    gm.clear();
++    // Bits outside [3,23) stay untouched, inside are zero.
++    for (U b = 0; b < 512; ++b) {
++        if (b >= 3 && b < 23) check(!bit_of(raw, b), "clear clears inside");
++        else check(bit_of(raw, b), "clear preserves outside");
++    }
++    gm.set_start(0);
++    gm.set_start(5);
++    gm.set_start(19);
++    check(gm.group_start(0) && !gm.group_start(1) && gm.group_start(5) && !gm.group_start(18) &&
++          gm.group_start(19), "set/get group start");
++    check(gm.next_start(0) == 0 && gm.next_start(1) == 5 && gm.next_start(6) == 19 &&
++          gm.next_start(20) == 20, "next_start within view");
++    // Shared-byte jobs: two views in the same byte must preserve each other.
++    std::memset(raw, 0xA5, sizeof(raw));
++    GroupMarker ga{raw, 1, 6, 512};
++    GroupMarker gb{raw, 7, 6, 512};
++    ga.clear();
++    gb.clear();
++    ga.set_start(0);
++    ga.set_start(4);
++    gb.set_start(1);
++    gb.set_start(5);
++    check(ga.group_start(0) && !ga.group_start(1) && ga.group_start(4) && !ga.group_start(5),
++          "shared byte job A pattern");
++    check(gb.group_start(0) == false && gb.group_start(1) && !gb.group_start(4) &&
++          gb.group_start(5), "shared byte job B pattern");
++    for (U b = 0; b < 512; ++b)
++        if (b < 1 || b >= 13) check(bit_of(raw, b) == (((0xA5u >> (b & 7)) & 1u) != 0),
++                                    "outside shared views preserved");
++    // Long view spanning several bytes.
++    uint8_t big[64];
++    std::memset(big, 0, sizeof(big));
++    GroupMarker gbig{big, 0, 300, 512};
++    gbig.check();
++    gbig.clear();
++    gbig.set_start(0);
++    gbig.set_start(64);
++    gbig.set_start(200);
++    gbig.set_start(299);
++    check(gbig.next_start(1) == 64 && gbig.next_start(65) == 200 &&
++          gbig.next_start(201) == 299 && gbig.next_start(300) == 300,
++          "next_start across bytes");
++}
++
++static void test_move_bits_down() {
++    MarkerBuffer mb;
++    mb.allocate_lane(4096);
++    GroupMarker src = mb.view(37, 1000);
++    src.clear();
++    for (U i = 0; i < 1000; i += 7) src.set_start(i);
++    src.set_start(999);
++    std::vector<uint8_t> before(1000);
++    for (U i = 0; i < 1000; ++i) before[size_t(i)] = src.group_start(i) ? 1 : 0;
++    mb.move_bits_down(37, 1000);
++    GroupMarker dst = mb.view(0, 1000);
++    bool same = true;
++    for (U i = 0; i < 1000; ++i)
++        if ((dst.group_start(i) ? 1 : 0) != before[size_t(i)]) same = false;
++    check(same, "move_bits_down preserves held range pattern");
++    // Non-multiple-of-8 shift.
++    GroupMarker s2 = mb.view(13, 777);
++    s2.clear();
++    for (U i = 0; i < 777; i += 5) s2.set_start(i);
++    s2.set_start(776);
++    std::vector<uint8_t> before2(777);
++    for (U i = 0; i < 777; ++i) before2[size_t(i)] = s2.group_start(i) ? 1 : 0;
++    mb.move_bits_down(13, 777);
++    GroupMarker d2 = mb.view(0, 777);
++    bool same2 = true;
++    for (U i = 0; i < 777; ++i)
++        if ((d2.group_start(i) ? 1 : 0) != before2[size_t(i)]) same2 = false;
++    check(same2, "move_bits_down unaligned preserves pattern");
++}
++
++static void test_refusals() {
++    expect_refusal("pool-slots", "KEY_GROUP_MARKER_REFUSED term=pool_slots",
++                   [] { MarkerBuffer mb; mb.allocate_pool(finiteemit::GROUP_MARKER_MAX_SLOTS_POOL + 1); });
++    expect_refusal("whole-pool", "KEY_GROUP_MARKER_REFUSED term=whole_pool_bytes", [] {
++        MarkerCredit::live_bytes.store(finiteemit::GROUP_MARKER_MAX_BYTES_POOL - 10);
++        MarkerBuffer mb;
++        mb.allocate_lane(1000);
++    });
++    expect_refusal("view-extent", "key-group marker view extent", [] {
++        MarkerBuffer mb;
++        mb.allocate_lane(64);
++        (void)mb.view(64, 1);
++    });
++    expect_refusal("marker-extent", "key-group marker start extent", [] {
++        MarkerBuffer mb;
++        mb.allocate_lane(64);
++        mb.view(0, 64).set_start(64);
++    });
++}
++
++int main(int argc, char** argv) {
++    if (argc > 1) {
++        const std::string mode = argv[1];
++        if (mode == "refuse-pool-slots") {
++            MarkerBuffer mb;
++            mb.allocate_pool(finiteemit::GROUP_MARKER_MAX_SLOTS_POOL + 1);
++            return 0;
++        }
++        if (mode == "refuse-whole-pool") {
++            MarkerCredit::live_bytes.store(finiteemit::GROUP_MARKER_MAX_BYTES_POOL - 10);
++            MarkerBuffer mb;
++            mb.allocate_lane(1000);
++            return 0;
++        }
++    }
++    try {
++        test_caps();
++        test_marker_bits_unaligned();
++        test_move_bits_down();
++        test_refusals();
++    } catch (const std::exception& e) {
++        std::fprintf(stderr, "KEY_GROUP_MARKER_TEST_FAIL exception %s\n", e.what());
++        return 1;
++    }
++    if (failures) {
++        std::fprintf(stderr, "KEY_GROUP_MARKER_TEST_FAIL failures=%d\n", failures);
++        return 1;
++    }
++    std::printf("KEY_GROUP_MARKER_TEST_PASS cases=4 refusals=4 failures=0 "
++                "bits_per_slot=%llu cap_per_lane_bytes=%llu cap_pool_bytes=%llu\n",
++                (unsigned long long)finiteemit::GROUP_MARKER_BITS_PER_SLOT,
++                (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE,
++                (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_POOL);
++    return 0;
++}

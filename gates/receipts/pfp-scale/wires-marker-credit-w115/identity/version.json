@@ -1,0 +1,41 @@
+{
+  "approval": "gates/receipts/pfp-scale/bounded_credit_approval_w114.json",
+  "base": {
+    "binary_sha256": "528ee7c6ae7a831e8a5b507d24b0fc274169cec278908d34675460ddf8fbca3f",
+    "version": {
+      "bundle": "1f9bc84af4cee47d5699bb3c5e041bdd91780159d135ca715e723005574de2ca",
+      "features": "consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present",
+      "git": "unknown",
+      "raw": "xsa version=0.1.0 git=unknown source_sha256=5206f0b0d5d4f18a862fbd1649b7d792213ef7ba6ddd2cac72655e9e7493ad62 bundle=1f9bc84af4cee47d5699bb3c5e041bdd91780159d135ca715e723005574de2ca features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present stage_hash_count=12",
+      "source_sha256": "5206f0b0d5d4f18a862fbd1649b7d792213ef7ba6ddd2cac72655e9e7493ad62",
+      "stage_hash_count": "12",
+      "version": "0.1.0"
+    }
+  },
+  "base_binary": {
+    "sha256": "528ee7c6ae7a831e8a5b507d24b0fc274169cec278908d34675460ddf8fbca3f",
+    "version": null
+  },
+  "base_main": "f1da5b0c055a7de061b2822e73ec78a6d0afd140",
+  "bundle_path": "/tmp/w115-target-cand/release/build/xsa-2dfcfb6cbbc0de33/out/stages-ifegnboi/bundle",
+  "candidate": {
+    "binary_sha256": "fde4fa15739c4a61e2df92485927f3c96af8334e4efaee60dcce56410bf82b8d",
+    "version": {
+      "bundle": "afc72d095796bad5a453e45c2a129eb298c9e1df5a5e75e776899a5f4ba20ea2",
+      "features": "consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present",
+      "git": "f1da5b0c055a7de061b2822e73ec78a6d0afd140-dirty",
+      "raw": "xsa version=0.1.0 git=f1da5b0c055a7de061b2822e73ec78a6d0afd140-dirty source_sha256=530d18ab070d214b867d678c34b097aa1c8bee8c1f1da5ed8495e283c3295bb9 bundle=afc72d095796bad5a453e45c2a129eb298c9e1df5a5e75e776899a5f4ba20ea2 features=consumers:present,naming:msd_radix,plans:present,resume:present,rows:file_backed,session:present,shards:present,typed_naming:present,vocab:present stage_hash_count=12",
+      "source_sha256": "530d18ab070d214b867d678c34b097aa1c8bee8c1f1da5ed8495e283c3295bb9",
+      "stage_hash_count": "12",
+      "version": "0.1.0"
+    }
+  },
+  "marker_caps": {
+    "bits_per_slot": 1,
+    "max_bytes_per_lane_worst": 2763107,
+    "max_slots_per_lane": 22104849,
+    "max_slots_pool": 5658841344,
+    "max_total_bytes_pool": 707355168
+  },
+  "schema": "sxgc-wires-marker-credit-w115-v1"
+}

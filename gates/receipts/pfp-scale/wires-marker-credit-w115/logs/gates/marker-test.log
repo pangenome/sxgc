@@ -1,0 +1,2 @@
+KEY_GROUP_MARKER_TEST_PASS cases=4 refusals=4 failures=0 bits_per_slot=1 cap_per_lane_bytes=2763107 cap_pool_bytes=707355168
+MARKER_RC=0

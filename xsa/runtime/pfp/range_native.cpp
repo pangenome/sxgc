@@ -478,9 +478,16 @@ struct Engine {
     std::unique_ptr<route64::Route> ix;
     std::unique_ptr<finiteemit::Emit> emit;
     finiteemit::SlotArena arena, sort_tmp;
+    finiteemit::MarkerBuffer marker;
     std::vector<finiteemit::Marks> marks;
     U posting_ram = 0;
     U plan_slots = 0;
+    bool marker_ready() const { return marker.ready(); }
+    finiteemit::GroupMarker marker_view(U slot_off, U len) {
+        marker.allocate_lane(arena.size());
+        return marker.view(slot_off, len);
+    }
+    void marker_move_down(U, U) {}
     // Exact Engine phase split: View subphases are emitted by from_parse
     // (PFP_VIEW_PHASES), Route subphases live in ix, planner fit-only time in
     // emit->plan.seconds.
@@ -592,16 +599,20 @@ struct Engine {
         {
             const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<U>(m, plan_slots)));
             const U arena_bytes = plan_slots * 2 * sizeof(finiteemit::Slot);
+            const U marker_b = finiteemit::group_marker_bytes_lane(plan_slots);
             std::fprintf(stderr,
                 "RANGE_NATIVE_CAPACITY slots=%llu slot_bytes=%zu arena_bytes=%llu "
                 "marks_window_bytes=%llu margin_bytes=%llu budget_bytes=%llu "
-                "posting_ram=%llu posting_extent=%llu grant=%llu workers=%llu\n",
+                "posting_ram=%llu posting_extent=%llu grant=%llu workers=%llu "
+                "key_group_marker_bytes=%llu key_group_marker_slots=%llu\n",
                 (unsigned long long)plan_slots, sizeof(finiteemit::Slot),
                 (unsigned long long)arena_bytes, (unsigned long long)marks_win,
                 (unsigned long long)finiteemit::Emit::LANE_MARGIN,
                 (unsigned long long)emit->arrays, (unsigned long long)posting_ram,
                 (unsigned long long)ix->wire, (unsigned long long)grant,
-                (unsigned long long)workers);
+                (unsigned long long)workers,
+                (unsigned long long)marker_b,
+                (unsigned long long)std::min<U>(plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE));
             std::fprintf(stderr,
                 "RANGE_NATIVE_PLAN_REFINE jobs=%zu scans=%llu exact=%llu decodes=%llu seconds=%.6f local_passes=%d target=%llu slots=%llu\n",
                 emit->plan.jobs.size(), (unsigned long long)emit->plan.scans,
@@ -664,9 +675,16 @@ struct Engine {
 struct LaneEngine {
     std::unique_ptr<finiteemit::Emit> emit;
     finiteemit::SlotArena arena, sort_tmp;
+    finiteemit::MarkerBuffer marker;
+    std::shared_ptr<finiteemit::MarkerPool> marker_pool;
+    U marker_lane = 0;
+    bool marker_used = false;
     std::vector<finiteemit::Marks> marks;
     LaneEngine(route64::Route& ix, rawview::View& view, U workers, U grant,
-               U plan_slots, U posting_ram) {
+               U plan_slots, U posting_ram,
+               std::shared_ptr<finiteemit::MarkerPool> pool = nullptr,
+               U lane_index = 0)
+        : marker_pool(std::move(pool)), marker_lane(lane_index) {
         emit = std::make_unique<finiteemit::Emit>(ix);
         emit->plan.local_passes = true;
         emit->wide_lane = route64::wide_lane_decl(workers);
@@ -676,6 +694,20 @@ struct LaneEngine {
         sort_tmp.resize(emit->slots);
         marks.reserve(1);
         marks.emplace_back(ix.m, view.scratch_dir);
+    }
+    bool marker_ready() const { return marker_used || marker.ready(); }
+    finiteemit::GroupMarker marker_view(U slot_off, U len) {
+        if (marker_pool) {
+            marker_used = true;
+            return marker_pool->view(marker_lane, slot_off, len);
+        }
+        marker.allocate_lane(arena.size());
+        return marker.view(slot_off, len);
+    }
+    void marker_move_down(U base, U len) {
+        if (!base || !len) return;
+        if (marker_pool) marker_pool->move_lane_bits_down(marker_lane, base, len);
+        else marker.move_bits_down(base, len);
     }
 };
 

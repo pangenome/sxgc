@@ -688,6 +688,7 @@ struct PipelineCounters {
     u64 pool_cap = 0, peak_retained_slots = 0;
     u64 boundary_probes = 0, boundary_desc = 0;
     u64 phase_jobs = 0, phase_m11 = 0;
+    u64 marker_pool_bytes = 0, marker_peak_bytes = 0;
 };
 
 struct JobGridResult {
@@ -714,6 +715,7 @@ struct PipeTile {
     const finiteemit::Slot* arena = nullptr;
     u64 job = 0;
     u64 job_rows = 0;
+    u64 marker_base = 0;
 };
 
 struct RangeRunStat {
@@ -755,6 +757,8 @@ struct JobOrderPipeline {
 
     finiteemit::SlotArena pool;
     U pool_cap = 0;
+    finiteemit::MarkerBuffer pool_marker;
+    U pool_marker_bytes = 0;
     std::map<U, U> free_blocks;
     std::vector<U> job_slot_off, job_slot_len;
 
@@ -877,6 +881,17 @@ struct JobOrderPipeline {
         check(pool_cap >= max_job_d && pool_cap >= max_range_load,
               "job pipeline slot pool capacity");
         pool.resize(pool_cap);
+        // W115: charged 1-bit-per-pooled-slot key-group marker (whole-pool cap
+        // 707,355,168 B); over-cap geometries refuse in MarkerBuffer.
+        pool_marker.allocate_pool(pool_cap);
+        pool_marker_bytes = finiteemit::group_marker_bytes_pool(pool_cap);
+        std::fprintf(stderr,
+            "KEY_GROUP_MARKER path=pool slots=%llu bytes=%llu cap_bytes=%llu "
+            "cap_slots=%llu per_lane_cap_bytes=%llu credit=charged_pool\n",
+            (unsigned long long)pool_cap, (unsigned long long)pool_marker_bytes,
+            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_POOL,
+            (unsigned long long)finiteemit::GROUP_MARKER_MAX_SLOTS_POOL,
+            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE);
         free_blocks[0] = pool_cap;
         job_slot_off.assign(size_t(J), ~0ull);
         job_slot_len.assign(size_t(J), 0);
@@ -1073,11 +1088,13 @@ struct JobOrderPipeline {
                 }
                 const auto job = le.emit->plan.jobs[j];
                 finiteemit::Slot* arena = pool.data() + off;
+                finiteemit::GroupMarker job_marker = pool_marker.view(off, job.d);
                 finiteemit::Counts c;
                 one_expansion::OrderCacheStats ord_job;
                 const double ord0 = now_s();
                 one_expansion::order_cached(*le.emit, j, job, arena,
-                                            le.sort_tmp.data(), c, cache_avail, ord_job);
+                                            le.sort_tmp.data(), c, cache_avail, ord_job,
+                                            &job_marker);
                 c.sort = now_s() - ord0;
                 {
                     std::lock_guard<std::mutex> lk(mu);
@@ -1115,13 +1132,13 @@ struct JobOrderPipeline {
                 }
                 const U known = std::max<U>(le.emit->skip(job.band), job.depth);
                 const double g0 = now_s();
-                acc.process_job(job, arena, job.d, known, prev);
+                acc.process_job(job, arena, job.d, known, prev, &job_marker);
                 const double g1 = now_s();
                 acc.finish();
                 const double tp0 = now_s();
                 one_expansion::DerivedWires dd = std::move(acc.derived());
                 finiteemit::Emit::DirectTilePlan plan =
-                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena, TILE_GRAIN);
+                    le.emit->plan_direct_tiles(j, job, 0, job.d, arena, TILE_GRAIN, &job_marker);
                 const double tp1 = now_s();
                 auto res = std::make_unique<JobGridResult>();
                 res->d = std::move(dd);
@@ -1192,16 +1209,20 @@ struct JobOrderPipeline {
                         slot.tile_cv.notify_one();
                     }
                     const auto job = em.plan.jobs[pj];
+                    finiteemit::GroupMarker tile_marker =
+                        pool_marker.view(pt.marker_base + pstart, plen);
                     finiteemit::Counts c;
                     const double t0 = now_s();
                     if (row_sideband_enabled())
                         em.template expand<0>(pj, job, pbase + pstart,
                                               pprev, marks, pipe, c, plen, cache_avail,
-                                              finiteemit::key_meta_available(em.payload));
+                                              finiteemit::key_meta_available(em.payload),
+                                              &tile_marker);
                     else
                         em.template expand<1>(pj, job, pbase + pstart,
                                               pprev, marks, pipe, c, plen, cache_avail,
-                                              finiteemit::key_meta_available(em.payload));
+                                              finiteemit::key_meta_available(em.payload),
+                                              &tile_marker);
                     const double t1 = now_s();
                     {
                         std::lock_guard<std::mutex> lk2(mu);
@@ -1494,6 +1515,7 @@ struct JobOrderPipeline {
                             pt.arena = job_arena[size_t(j)];
                             pt.job = j;
                             pt.job_rows = e.emit->plan.jobs[j].rows;
+                            pt.marker_base = job_slot_off[size_t(j)];
                             tiles.push_back(std::move(pt));
                             ++ntiles;
                         }
@@ -1636,6 +1658,9 @@ struct JobOrderPipeline {
         pc.scan_window = scan_window;
         pc.pool_cap = pool_cap;
         pc.peak_retained_slots = peak_retained_slots;
+        pc.marker_pool_bytes = pool_marker_bytes;
+        pc.marker_peak_bytes = finiteemit::MarkerCredit::peak_bytes.load(std::memory_order_relaxed);
+        finiteemit::MarkerCredit::report("job_pipeline");
         pc.boundary_probes = boundary_probes;
         pc.boundary_desc = boundary_desc;
         pc.phase_jobs = phase_jobs;
