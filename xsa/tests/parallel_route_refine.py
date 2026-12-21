@@ -210,8 +210,9 @@ def main():
                                   "radix": logical_radix(run)}
         results["checks"].append({"check": f"determinism-{label}", "ok": True})
 
-    # Budget arm: bounded byte credit smaller than default but enough for the work.
-    configured = 262_144
+    # Budget arm: bounded byte credit smaller than default but enough for the work
+    # plus the W114 charged stop-histogram unit and routing side array.
+    configured = 64 << 20
     run = plan_arm(xsa, a, root / "budget",
                    {POOL_ENV: "8", CREDIT_ENV: str(configured)},
                    a.credit_grant)
@@ -239,6 +240,8 @@ def main():
     for label, env_extra, token in (
         ("refuse-parallel-disable", {PARALLEL_ENV: "0"}, "kind=gate"),
         ("refuse-credit", {CREDIT_ENV: "1024"}, "kind=lookahead_credit"),
+        ("refuse-stop-hist-credit", {CREDIT_ENV: "300000"}, "kind=stop_hist_credit"),
+        ("refuse-tag-credit", {CREDIT_ENV: "1048576"}, "kind=tag_credit"),
         ("refuse-pool", {POOL_ENV: "0"}, "kind=pool"),
         ("refuse-credit-invalid", {CREDIT_ENV: "abc"}, "kind=credit"),
         ("refuse-extent-credit", {EXTENT_CREDIT_ENV: "1024"}, "kind=extent_credit"),

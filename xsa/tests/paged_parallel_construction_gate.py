@@ -299,8 +299,8 @@ def main():
          None, 256),
         ("pool-1", {PAR_ENV: "1", POOL_ENV: "1", LOOK_ENV: "128", GATE_ENV: "1"}, None, None),
         ("pool-16", {PAR_ENV: "1", POOL_ENV: "16", LOOK_ENV: "128", GATE_ENV: "1"}, None, None),
-        ("credit-256k", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
-                         CREDIT_ENV: "262144"}, None, None),
+        ("credit-64m", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
+                         CREDIT_ENV: "67108864"}, None, None),
         ("extent-1g", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
                        EXTENT_ENV: str(1 << 30)}, None, None),
     ):
@@ -313,9 +313,9 @@ def main():
         assert p2["digest"] == base_dir_digest, (label, "directory digest changed")
         if pages == 1:
             assert int(c2["page_loads"]) >= int(cons["page_loads"]), (label, "tiny window must not load fewer pages")
-        if label == "credit-256k":
+        if label == "credit-64m":
             par = line(run["stages"], "PFP_ROUTE_PARALLEL")
-            assert int(par["credit_peak"]) <= 262144, (label, par)
+            assert int(par["credit_peak"]) <= 67108864, (label, par)
         if label == "extent-1g":
             par = line(run["stages"], "PFP_ROUTE_PARALLEL")
             assert int(par["extent_reserve_peak"]) <= 1 << 30, (label, par)
@@ -357,6 +357,12 @@ def main():
          "PFP_ROUTE_REFINE_REFUSED kind=pool"),
         ("refuse-credit-invalid", {LOOK_ENV: "128", CREDIT_ENV: "abc"},
          "PFP_ROUTE_REFINE_REFUSED kind=credit"),
+        ("refuse-stop-hist-credit", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
+                                      CREDIT_ENV: "300000"},
+         "PFP_ROUTE_REFINE_REFUSED kind=stop_hist_credit"),
+        ("refuse-tag-credit", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
+                                CREDIT_ENV: "1048576"},
+         "PFP_ROUTE_REFINE_REFUSED kind=tag_credit"),
         ("refuse-lookahead", {LOOK_ENV: "257"},
          "PFP_ROUTE_REFINE_REFUSED kind=lookahead"),
         ("refuse-extent-credit", {LOOK_ENV: "128", EXTENT_ENV: "1024"},
