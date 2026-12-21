@@ -388,10 +388,88 @@ static void batch_credit_checks() {
  check(encoded_end(3, 1000, 10, 100) == 1, "batch: oversize direct job");
 }
 
+// Minimal View surface used only to exercise BasicRoute::resolve_spans and
+// its bounded per-stream SpanMemo against the live lookup sequence.
+struct MemoView {
+ U span_p[8] = {}, span_len[8] = {}, span_rows[8] = {};
+ void spans(const U* ranks, rawview::WordSpan* out, U n) const {
+  for (U i = 0; i < n; ++i) {
+   check(ranks[i] >= 1 && ranks[i] <= 7, "memo: fake span rank");
+   out[i] = rawview::WordSpan{span_p[ranks[i]], span_len[ranks[i]]};
+  }
+ }
+ void after_heads(const U* ranks, U* out, U n) const {
+  for (U i = 0; i < n; ++i) {
+   check(ranks[i] >= 1 && ranks[i] <= 7, "memo: fake head rank");
+   out[i] = span_rows[ranks[i]];
+  }
+ }
+};
+
+static void resolve_memo_checks() {
+ // Seven ranks of owned width 40 each own one base page plus one extra page:
+ // page 2*(r-1) is the base of rank r and a token is 32*base_page + offset.
+ using MemoRoute = BasicRoute<MemoView>;
+ MemoView view;
+ for (U r = 1; r <= 7; ++r) {
+  view.span_p[r] = 1000 * r + 7;
+  view.span_len[r] = 40 + 8 - r;
+  view.span_rows[r] = 3 + r;
+ }
+ rawview::Stop stop{nullptr, 0};
+ MemoRoute route(view, nullptr, 0, 7, 1, stop);
+ route.pages.allocate(14, nullptr);
+ for (U r = 1; r <= 7; ++r) route.pages.extras(2 * (r - 1) + 1, 1, stop);
+ route.pages.finish(7, stop);
+ // Increasing tokens: consecutive offsets, a page/rank crossing inside a rank
+ // (offset 31 -> 33 spans both pages of the same occurrence) and rank changes.
+ std::vector<U> toks;
+ for (U r = 1; r <= 7; ++r) {
+  for (U off : {U(0), U(1), U(2), U(30), U(31), U(32), U(33), U(39)}) {
+   toks.push_back(64 * (r - 1) + off);
+  }
+ }
+ const U n = U(toks.size());
+ auto check_batch = [&](const char* label, U step) {
+  std::vector<U> ranks(n), offs(n), rows(n);
+  std::vector<rawview::WordSpan> spans(n);
+  MemoRoute::SpanMemo memo;
+  for (U at = 0; at < n; at += step) {
+   const U len = std::min<U>(step, n - at);
+   route.resolve_spans(0, toks.data() + at, len, ranks.data() + at, offs.data() + at,
+                       spans.data() + at, rows.data() + at, memo);
+  }
+  for (U i = 0; i < n; ++i) {
+   const U tok = toks[i];
+   auto [rank, off] = route.pages.locate(tok);
+   check(ranks[i] == rank && offs[i] == off, label);
+   check(spans[i].p == view.span_p[rank] && spans[i].len == view.span_len[rank], label);
+   check(rows[i] == view.span_rows[rank], label);
+  }
+  // Same tokens with no rows buffer (the encode path) are identical.
+  std::vector<rawview::WordSpan> enc_spans(n);
+  std::vector<U> enc_ranks(n), enc_offs(n);
+  MemoRoute::SpanMemo encode_memo;
+  for (U at = 0; at < n; at += step) {
+   const U len = std::min<U>(step, n - at);
+   route.resolve_spans(0, toks.data() + at, len, enc_ranks.data() + at, enc_offs.data() + at,
+                       enc_spans.data() + at, nullptr, encode_memo);
+  }
+  for (U i = 0; i < n; ++i) {
+   check(enc_ranks[i] == ranks[i] && enc_offs[i] == offs[i], label);
+   check(enc_spans[i].p == spans[i].p && enc_spans[i].len == spans[i].len, label);
+  }
+ };
+ check_batch("memo: full batch", 32);
+ check_batch("memo: crowded boundaries", 7);
+ check_batch("memo: single-token stream", 1);
+}
+
 int main() {
  digit_compare_checks();
  rung_choice_checks();
  batch_credit_checks();
+ resolve_memo_checks();
  const struct { U universe, count; } cases[] = {
   {1, 0}, {2, 1}, {257, 1}, {1000, 7}, {1u << 12, 100}, {1u << 20, 1000}, {1u << 24, 5000},
  };
@@ -416,6 +494,6 @@ int main() {
  roundtrip<1>("dense-l0", dense, 1000, false);
  ++ci;
  if (failures) { std::fprintf(stderr, "ROUTE_STAGING_TEST_FAIL failures=%d\n", failures); return 1; }
- std::printf("ROUTE_STAGING_TEST_PASS cases=%d batch_credit=ok tails=ok mapped=ok digits=ok failures=0\n", ci);
+ std::printf("ROUTE_STAGING_TEST_PASS cases=%d batch_credit=ok tails=ok mapped=ok digits=ok memo=ok failures=0\n", ci);
  return 0;
 }

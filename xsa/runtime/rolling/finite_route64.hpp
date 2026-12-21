@@ -511,7 +511,7 @@ struct BasicRoute {
  struct ParallelEvent {U lo=0,hi=0,bucket=0,target=0,max_child=0;unsigned w=0,word=0,next_word=0;size_t children=0;bool note=false,equal=false;};
  struct ParallelPlan {enum Kind:unsigned char{Keep,Unary,Split};Kind kind=Keep;Band band;std::vector<Band> children;U split=UINT64_MAX;};
  struct ParallelSplit {U node=0;std::array<unsigned,DIGITS> child{};U nchild=0;std::vector<Layout> dest;unsigned enc_type=0;U per=0;};
- struct ParallelJob {unsigned split;int lane;U words=0,out=0;};
+ struct ParallelJob {unsigned split;int lane;U words=0,out=0,src=0;};
  // Bounded first-divergence lookahead constants and controls (W14). The
  // lookahead length, lookahead generations per descriptor and per-parent bin
  // fan-out are hard-capped here; over-cap runtime controls refuse explicitly.
@@ -566,11 +566,45 @@ struct BasicRoute {
    if(used==REFINE_SPAN_BATCH){run(tokens.data(),used);used=0;}});
   if(used)run(tokens.data(),used);
  }
+ // Bounded per-stream resolve memo for resolve_spans. Posting tokens inside a
+ // lane/task are strictly increasing, and pages.locate is a pure function of
+ // token/PAGE, so a repeated page reuses the previous (rank, offsets base) and
+ // a repeated rank (the next page of the same phrase occurrence) reuses the
+ // previous span/frequency. Only the immediately preceding page/rank is held
+ // (O(1) per lane/task); every other token runs the unchanged live lookup.
+ struct SpanMemo {U page=UINT64_MAX,rank=0,base=0,p=0,len=0,rows=0;};
  void resolve_spans(U stripe_base,const U* tokens,U n,U* ranks,U* offs,
-                    rawview::WordSpan* spans,U* rows)const{
-  for(U i=0;i<n;++i){auto [rank,off]=pages.locate(stripe_base*PAGE+tokens[i]);ranks[i]=rank;offs[i]=off;}
-  v.spans(ranks,spans,n);
-  if(rows)v.after_heads(ranks,rows,n);
+                    rawview::WordSpan* spans,U* rows,SpanMemo& memo)const{
+  need(n<=REFINE_SPAN_BATCH,"resolve batch too large");
+  if(!n)return;
+  const U first_rank=memo.rank;
+  U cur_rank=first_rank,cur_page=memo.page,cur_base=memo.base;
+  U miss_rank[REFINE_SPAN_BATCH];U nm=0;
+  for(U i=0;i<n;++i){
+   const U tok=tokens[i],page=tok/PAGE;
+   if(page==cur_page){ranks[i]=cur_rank;offs[i]=PAGE*(page-cur_base)+(tok%PAGE);}
+   else{
+    auto [rank,off]=pages.locate(stripe_base*PAGE+tok);
+    ranks[i]=rank;offs[i]=off;
+    cur_page=page;cur_base=page-off/PAGE;cur_rank=rank;
+   }
+   if(ranks[i]!=(i?ranks[i-1]:first_rank))miss_rank[nm++]=ranks[i];
+  }
+  if(nm){
+   rawview::WordSpan ms[REFINE_SPAN_BATCH];U mf[REFINE_SPAN_BATCH];
+   v.spans(miss_rank,ms,nm);
+   if(rows)v.after_heads(miss_rank,mf,nm);
+   U k=0;
+   for(U i=0;i<n;++i){
+    if(ranks[i]!=(i?ranks[i-1]:first_rank)){spans[i]=ms[k];if(rows)rows[i]=mf[k];++k;}
+    else{spans[i]=i?spans[i-1]:rawview::WordSpan{memo.p,memo.len};
+     if(rows)rows[i]=i?rows[i-1]:memo.rows;}
+   }
+   memo.p=spans[n-1].p;memo.len=spans[n-1].len;if(rows)memo.rows=rows[n-1];
+  }else{
+   for(U i=0;i<n;++i){spans[i]=rawview::WordSpan{memo.p,memo.len};if(rows)rows[i]=memo.rows;}
+  }
+  memo.page=cur_page;memo.rank=cur_rank;memo.base=cur_base;
  }
  static U first_posting_rel(int fd,const Layout& s,const rawview::Stop& stop){
   need(s.count,"lookahead witness on empty posting stream");
@@ -950,8 +984,9 @@ struct BasicRoute {
         std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
         std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
         std::array<unsigned,REFINE_SPAN_BATCH> db;
+        SpanMemo memo;
         decode_chunk_batch<REFINE_SPAN_BATCH>(writer,src,plan.bounds[size_t(tk.lane)][tk.ci],tk.k0,tk.k1,st.pages*PAGE,stop,[&](const U* rels,U n){
-         resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+         resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
          for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];db[i]=digit_suffix(text,posb[i],xlenb[i],digit_pos);}
          for(U i=0;i<n;++i){const U pos=posb[i];if(pos<mn)mn=pos;
           const unsigned d=db[i];auto& z=hh[d];++z.d;z.rows+=fb[i];if(d)++bytes;}
@@ -972,8 +1007,9 @@ struct BasicRoute {
        std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
        std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
        std::array<unsigned,REFINE_SPAN_BATCH> db;
+       SpanMemo memo;
        decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
         for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];db[i]=digit_suffix(text,posb[i],xlenb[i],digit_pos);}
         for(U i=0;i<n;++i){const U pos=posb[i];if(pos<mn)mn=pos;
          const unsigned d=db[i];auto& z=hh[d];++z.d;z.rows+=fb[i];if(d)++bytes;}
@@ -1165,8 +1201,9 @@ struct BasicRoute {
          std::array<unsigned,REFINE_SPAN_BATCH> d1b;
          std::array<U,REFINE_SPAN_BATCH> divk;
          std::array<unsigned,REFINE_SPAN_BATCH> divxb_u;
+         SpanMemo memo;
          decode_chunk_batch<REFINE_SPAN_BATCH>(writer,src,main_plan.bounds[size_t(tk.lane)][tk.ci],tk.k0,tk.k1,st.pages*PAGE,stop,[&](const U* rels,U n){
-          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
           for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
           for(U i=0;i<n;++i){
            const U pos=posb[i],xlen=xlenb[i];
@@ -1210,8 +1247,9 @@ struct BasicRoute {
         std::array<unsigned,REFINE_SPAN_BATCH> d1b;
         std::array<U,REFINE_SPAN_BATCH> divk;
         std::array<unsigned,REFINE_SPAN_BATCH> divxb_u;
+        SpanMemo memo;
         decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-         resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+         resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
          for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
          for(U i=0;i<n;++i){
           const U pos=posb[i],xlen=xlenb[i];
@@ -1302,8 +1340,9 @@ struct BasicRoute {
          std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
          std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
          std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;
+         SpanMemo memo;
          decode_chunk_batch<REFINE_SPAN_BATCH>(writer,src,main_plan.bounds[size_t(tk.lane)][tk.ci],tk.k0,tk.k1,st.pages*PAGE,stop,[&](const U* rels,U n){
-          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
           for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
           for(U i=0;i<n;++i){
            const U pos=posb[i],xlen=xlenb[i];
@@ -1329,8 +1368,9 @@ struct BasicRoute {
          std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
          std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
          std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;
+         SpanMemo memo;
          decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
           for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
           for(U i=0;i<n;++i){
            const U pos=posb[i],xlen=xlenb[i];
@@ -1483,8 +1523,16 @@ struct BasicRoute {
      for(U j=0;j<sp0.nchild;++j){const Layout& d=sp0.dest[size_t(j)*team+size_t(lane)];
       out+=d.fmt.low+d.fmt.high;}
      job.out=narrow(out);
+     job.src=win_layouts[size_t(sp0.node-w0)*size_t(team)+size_t(lane)].count;
      jobs.push_back(job);
     }
+    // Largest source posting counts first: every job is one (split, lane)
+    // stream whose cost scales with its source count, and the dynamic schedule
+    // then starts the heavy streams before the small tail, instead of leaving
+    // one long stripe as the last batch straggler. Equal work keeps the
+    // deterministic split-major order (stable sort), so the job sequence is
+    // independent of pool, credit and window geometry.
+    std::stable_sort(jobs.begin(),jobs.end(),[](const ParallelJob& a,const ParallelJob& b){return a.src>b.src;});
     jobs_total+=jobs.size();
     const double tenc=omp_get_wtime();
     const double cpuc_enc=process_cpu_seconds();
@@ -1508,6 +1556,7 @@ struct BasicRoute {
      const Band& parent=win_bands[size_t(sp.node-w0)];
      const unsigned previous=parent.width;
      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
+     SpanMemo memo;
      auto run=[&]<unsigned N>(){
       using E=PostingEncoder<N>;
       std::unique_ptr<E[]> enc(new E[static_cast<size_t>(sp.nchild)]);
@@ -1515,7 +1564,7 @@ struct BasicRoute {
       std::array<U,REFINE_SPAN_BATCH> rb,ob;
       std::array<unsigned,REFINE_SPAN_BATCH> jb;
       auto visit=[&](const U* rels,U n){
-       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
+       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr,memo);
        for(U i=0;i<n;++i){
         const U dpos=spb[i].p+ob[i],xlen=spb[i].len-ob[i];
         const U avail=xlen>previous?xlen-previous:0;
@@ -1749,8 +1798,9 @@ struct BasicRoute {
       std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
       std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb;
       std::array<unsigned,REFINE_SPAN_BATCH> db;
+      SpanMemo memo;
       decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data());
+       resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
        for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];db[i]=digit(text+spb[i].p,spb[i].len,ob[i],previous);}
        for(U i=0;i<n;++i){
         const unsigned d=db[i];auto& z=h[d];++z.d;z.rows+=fb[i];
@@ -1887,6 +1937,7 @@ struct BasicRoute {
       const unsigned previous=parent.width;
       const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];
       auto& st=stripe[job.lane];
+      SpanMemo memo;
       auto run=[&]<unsigned N>(){
        using E=PostingEncoder<N>;
        std::vector<E> enc(static_cast<size_t>(sp.nchild));
@@ -1894,7 +1945,7 @@ struct BasicRoute {
        std::array<U,REFINE_SPAN_BATCH> rb,ob;
        std::array<unsigned,REFINE_SPAN_BATCH> jb;
        decode_span_batch(writer,src,st.pages*PAGE,[&](const U* rels,U n){
-        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr);
+        resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),nullptr,memo);
         for(U i=0;i<n;++i){const unsigned d=digit(text+spb[i].p,spb[i].len,ob[i],previous);jb[i]=unsigned(sp.child[d]);}
         for(U i=0;i<n;++i){const U j=jb[i];
          enc[size_t(j)].put(writer,sp.dest[size_t(j)*team+size_t(job.lane)],st.pages*PAGE,rels[i],stop);}
