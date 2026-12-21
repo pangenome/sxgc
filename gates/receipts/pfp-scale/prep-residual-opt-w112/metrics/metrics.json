@@ -1,0 +1,1952 @@
+{
+  "default_arms": {
+    "100m": {
+      "base": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff",
+          "inverse": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+          "parse.u64": "3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba",
+          "typemeta": "883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2",
+          "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+        },
+        "index_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+        "load": {
+          "after": "130.87, 133.34, 148.38",
+          "before": "132.98, 133.84, 148.79"
+        },
+        "plan_sha256": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "164569976",
+              "free": "153300908",
+              "level": "1",
+              "lift_scratch": "64904300",
+              "lower": "3170531",
+              "owned": "3162140",
+              "upper": "101950",
+              "words": "101505"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "11.808",
+              "cpu_s": "2.872274",
+              "peak_rss_kib": "215048",
+              "pipeline_elapsed_s": "0.243253",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "6.301",
+              "cpu_s": "1.203035",
+              "peak_rss_kib": "256060",
+              "pipeline_elapsed_s": "0.190925",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.002146",
+              "max_residual": "29",
+              "name_s": "0.001863",
+              "naming": "msd_radix",
+              "occurrences": "101950",
+              "owned_offsets": "3162140",
+              "radix_s": "0.002560",
+              "record_bytes": "4078000",
+              "root_s": "0.001685",
+              "root_workers": "8",
+              "scan_s": "0.005598",
+              "scratch_final": "1627808",
+              "scratch_over": "0",
+              "scratch_peak": "5709304",
+              "symbols": "3170531",
+              "target_records": "797",
+              "trigger_scans": "1",
+              "words": "101505",
+              "workers": "16"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "2689467",
+              "array_bound": "164569976",
+              "level": "1",
+              "symbols": "3170531"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "100000503",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.039096",
+              "max_residual": "3367",
+              "name_s": "0.022829",
+              "naming": "msd_radix",
+              "occurrences": "3170531",
+              "owned_offsets": "95434516",
+              "radix_s": "0.026721",
+              "record_bytes": "126821240",
+              "root_s": "0.043176",
+              "root_workers": "8",
+              "scan_s": "0.077534",
+              "scratch_final": "46882160",
+              "scratch_over": "0",
+              "scratch_peak": "177551848",
+              "target_records": "24770",
+              "trigger_scans": "1",
+              "words": "2689467",
+              "workers": "16"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "138465988",
+              "k": "2689467",
+              "sha": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+            }
+          ],
+          "PFP_VOCAB_GATHER": [
+            {
+              "bytes": "138465988",
+              "k": "2689467",
+              "pages": "24632",
+              "source_bytes": "100889335",
+              "workers": "16"
+            }
+          ],
+          "phases": {
+            "parse": 0.243,
+            "parse P1": 0.05,
+            "rank P1": 0.056,
+            "vocab": 0.191
+          },
+          "raw_to_prepared_s": 0.793
+        },
+        "ranges_sha256": "9d77507dc2f8d95ef854148f66dac785b01efbe9ae5434c3b328f6f930e32152",
+        "rc": "rc=0",
+        "scratch_bytes": 368111488,
+        "size": 91598584,
+        "time": {
+          "avg_cores": 11.725,
+          "cpu_s": 148.55,
+          "fs_in_blocks": 241320,
+          "fs_out_blocks": 1773856,
+          "majflt": 13134,
+          "max_rss_kib": 3276204,
+          "minflt": 1212755,
+          "sys_s": 8.23,
+          "user_s": 140.32,
+          "wall_s": 12.67
+        },
+        "trailer_sha256": "20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334"
+      },
+      "cand": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "a514dc3a9b3d03fdd677dde3c932c4a56d175ad249dcbeb87d82f89703edacff",
+          "inverse": "c39cba9b2f3290493004e26dca1bc1be01a4eb444037488879e21ca98c2ecfbd",
+          "parse.u64": "3df1eb19472b7a6c10c04f86bea90bd14ab43257616f69b2069babdb1b6b02ba",
+          "typemeta": "883a2394022cf9b0237a7fc8ed9900ae1562517299902211a103e468b4e295c2",
+          "vocab": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+        },
+        "index_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+        "load": {
+          "after": "131.13, 133.31, 148.14",
+          "before": "130.87, 133.34, 148.38"
+        },
+        "plan_sha256": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "164569976",
+              "free": "153300908",
+              "level": "1",
+              "lift_scratch": "64904300",
+              "lower": "3170531",
+              "owned": "3162140",
+              "upper": "101950",
+              "words": "101505"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "11.712",
+              "cpu_s": "2.801573",
+              "peak_rss_kib": "217100",
+              "pipeline_elapsed_s": "0.239205",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "7.504",
+              "cpu_s": "1.127993",
+              "peak_rss_kib": "256032",
+              "pipeline_elapsed_s": "0.150315",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.002272",
+              "max_residual": "29",
+              "name_s": "0.001816",
+              "naming": "msd_radix",
+              "occurrences": "101950",
+              "owned_offsets": "3162140",
+              "radix_s": "0.002569",
+              "record_bytes": "4078000",
+              "root_s": "0.001984",
+              "root_workers": "8",
+              "scan_s": "0.004025",
+              "scratch_final": "1627808",
+              "scratch_over": "0",
+              "scratch_peak": "5709304",
+              "symbols": "3170531",
+              "target_records": "797",
+              "trigger_scans": "1",
+              "words": "101505",
+              "workers": "16"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "2689467",
+              "array_bound": "164569976",
+              "level": "1",
+              "symbols": "3170531"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "100000503",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.040637",
+              "max_residual": "3367",
+              "name_s": "0.023557",
+              "naming": "msd_radix",
+              "occurrences": "3170531",
+              "owned_offsets": "95434516",
+              "radix_s": "0.019623",
+              "record_bytes": "126821240",
+              "root_s": "0.045150",
+              "root_workers": "8",
+              "scan_s": "0.077305",
+              "scratch_final": "46882160",
+              "scratch_over": "0",
+              "scratch_peak": "177551848",
+              "target_records": "24770",
+              "trigger_scans": "1",
+              "words": "2689467",
+              "workers": "16"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "138465988",
+              "k": "2689467",
+              "sha": "4c1799b57441ca9e9c81a7375238d7caeabee9ed26a1d6e79e4a2411630abb19"
+            }
+          ],
+          "PFP_VOCAB_GATHER": [
+            {
+              "bytes": "138465988",
+              "k": "2689467",
+              "pages": "24632",
+              "source_bytes": "100889335",
+              "workers": "16"
+            }
+          ],
+          "phases": {
+            "parse": 0.239,
+            "parse P1": 0.025,
+            "rank P1": 0.051,
+            "vocab": 0.15
+          },
+          "raw_to_prepared_s": 0.621
+        },
+        "ranges_sha256": "9d77507dc2f8d95ef854148f66dac785b01efbe9ae5434c3b328f6f930e32152",
+        "rc": "rc=0",
+        "scratch_bytes": 368111493,
+        "size": 91598584,
+        "time": {
+          "avg_cores": 11.816,
+          "cpu_s": 148.41,
+          "fs_in_blocks": 220112,
+          "fs_out_blocks": 1749256,
+          "majflt": 13172,
+          "max_rss_kib": 3266616,
+          "minflt": 1205380,
+          "sys_s": 7.77,
+          "user_s": 140.64,
+          "wall_s": 12.56
+        },
+        "trailer_sha256": "20bef2bebcf4e64ec36db4613ed15b9c0c2ccc400ac4a96fb75ad635d3fd1334"
+      }
+    },
+    "10g": {
+      "base": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387",
+          "inverse": "861d6002eb8e7040e2da5ee8912933b66e75c3e49fba6b75b8dffe3285fc6e00",
+          "parse.u64": "99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121",
+          "typemeta": "17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac",
+          "vocab": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+        },
+        "index_sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+        "load": {
+          "after": "161.34, 226.93, 206.63",
+          "before": "143.02, 137.12, 147.50"
+        },
+        "plan_sha256": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "12797882688",
+              "free": "15367085365",
+              "level": "1",
+              "lift_scratch": "6490152688",
+              "lower": "318164488",
+              "owned": "315892924",
+              "upper": "10261682",
+              "words": "10139275"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "17.467",
+              "cpu_s": "364.483643",
+              "peak_rss_kib": "29112380",
+              "pipeline_elapsed_s": "20.866849",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "7.611",
+              "cpu_s": "226.819583",
+              "peak_rss_kib": "29847508",
+              "pipeline_elapsed_s": "29.802700",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.043754",
+              "max_residual": "19780",
+              "name_s": "0.059856",
+              "naming": "msd_radix",
+              "occurrences": "10261682",
+              "owned_offsets": "315892924",
+              "radix_s": "0.165340",
+              "record_bytes": "410467280",
+              "root_s": "0.104855",
+              "root_workers": "8",
+              "scan_s": "0.263470",
+              "scratch_final": "163207824",
+              "scratch_over": "0",
+              "scratch_peak": "574654296",
+              "symbols": "318164488",
+              "target_records": "40085",
+              "trigger_scans": "1",
+              "words": "10139275",
+              "workers": "32"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "234472723",
+              "array_bound": "12797882688",
+              "level": "1",
+              "symbols": "318164488"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "10000000000",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "5.373302",
+              "max_residual": "375961",
+              "name_s": "2.293480",
+              "naming": "msd_radix",
+              "occurrences": "318164488",
+              "owned_offsets": "9129290112",
+              "radix_s": "1.478777",
+              "record_bytes": "12726579520",
+              "root_s": "3.313763",
+              "root_workers": "8",
+              "scan_s": "6.025836",
+              "scratch_final": "4655572587",
+              "scratch_over": "0",
+              "scratch_peak": "17817213440",
+              "target_records": "1242831",
+              "trigger_scans": "1",
+              "words": "234472723",
+              "workers": "32"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "12880853680",
+              "k": "234472723",
+              "sha": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+            }
+          ],
+          "PFP_VOCAB_BUCKETS": [
+            {
+              "block": "1048576",
+              "bytes": "12880853680",
+              "fragments": "234472723",
+              "groups": "32",
+              "k": "234472723",
+              "payload_spool": "0",
+              "request_spool": "5627345352",
+              "source_bytes": "9951896576",
+              "source_pages": "2429663",
+              "source_ranges": "32",
+              "target_ranges": "1",
+              "workers": "32"
+            }
+          ],
+          "phases": {
+            "parse": 20.867,
+            "parse P1": 3.892,
+            "rank P1": 4.059,
+            "vocab": 29.803
+          },
+          "raw_to_prepared_s": 78.481
+        },
+        "ranges_sha256": "795a3681fa2f304497707cbb3ee806bbddab79a977510e128a67f3d984b2ceac",
+        "rc": "rc=0",
+        "scratch_bytes": 33710046745,
+        "size": 7780454408,
+        "time": {
+          "avg_cores": 85.019,
+          "cpu_s": 76033.86,
+          "fs_in_blocks": 22016808,
+          "fs_out_blocks": 242966000,
+          "majflt": 5076519,
+          "max_rss_kib": 232977076,
+          "minflt": 240308574,
+          "sys_s": 2697.05,
+          "user_s": 73336.81,
+          "wall_s": 894.32
+        },
+        "trailer_sha256": "7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7"
+      },
+      "cand": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "49a0c7edf9d46e3e105acb76c938bcbc13db4d1c24d1895318d974198e0d1387",
+          "inverse": "861d6002eb8e7040e2da5ee8912933b66e75c3e49fba6b75b8dffe3285fc6e00",
+          "parse.u64": "99a670291e833b6825bc8ffb3200d00b1429a9605556ec68d1a8e5e392584121",
+          "typemeta": "17781cbf8a625e8a94f970fbeba0ddcb19908b34a1da0ac5d379cbfc3a87adac",
+          "vocab": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+        },
+        "index_sha256": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+        "load": {
+          "after": "85.29, 175.12, 201.35",
+          "before": "151.87, 222.75, 205.49"
+        },
+        "plan_sha256": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "12797882688",
+              "free": "15367085365",
+              "level": "1",
+              "lift_scratch": "6490152688",
+              "lower": "318164488",
+              "owned": "315892924",
+              "upper": "10261682",
+              "words": "10139275"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "17.516",
+              "cpu_s": "349.874152",
+              "peak_rss_kib": "29110284",
+              "pipeline_elapsed_s": "19.974206",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "13.199",
+              "cpu_s": "249.289106",
+              "peak_rss_kib": "30789276",
+              "pipeline_elapsed_s": "18.887187",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.041686",
+              "max_residual": "19780",
+              "name_s": "0.056390",
+              "naming": "msd_radix",
+              "occurrences": "10261682",
+              "owned_offsets": "315892924",
+              "radix_s": "0.162016",
+              "record_bytes": "410467280",
+              "root_s": "0.105469",
+              "root_workers": "8",
+              "scan_s": "0.246823",
+              "scratch_final": "163207824",
+              "scratch_over": "0",
+              "scratch_peak": "574654296",
+              "symbols": "318164488",
+              "target_records": "40085",
+              "trigger_scans": "1",
+              "words": "10139275",
+              "workers": "32"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "234472723",
+              "array_bound": "12797882688",
+              "level": "1",
+              "symbols": "318164488"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "10000000000",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "5.067094",
+              "max_residual": "375961",
+              "name_s": "2.245203",
+              "naming": "msd_radix",
+              "occurrences": "318164488",
+              "owned_offsets": "9129290112",
+              "radix_s": "1.448769",
+              "record_bytes": "12726579520",
+              "root_s": "3.135662",
+              "root_workers": "8",
+              "scan_s": "5.620788",
+              "scratch_final": "4655572587",
+              "scratch_over": "0",
+              "scratch_peak": "17817213440",
+              "target_records": "1242831",
+              "trigger_scans": "1",
+              "words": "234472723",
+              "workers": "32"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "12880853680",
+              "k": "234472723",
+              "sha": "1d3727513a3567527ea3909b52eb9850d9597cf1d5486395720999d7fb50336b"
+            }
+          ],
+          "PFP_VOCAB_BUCKETS": [
+            {
+              "block": "1048576",
+              "bytes": "12880853680",
+              "fragments": "234472723",
+              "groups": "32",
+              "k": "234472723",
+              "payload_spool": "0",
+              "request_spool": "5627345352",
+              "source_bytes": "9951872000",
+              "source_pages": "2429657",
+              "source_ranges": "32",
+              "target_ranges": "1",
+              "workers": "32"
+            }
+          ],
+          "phases": {
+            "parse": 19.974,
+            "parse P1": 1.326,
+            "rank P1": 4.04,
+            "vocab": 18.887
+          },
+          "raw_to_prepared_s": 56.793
+        },
+        "ranges_sha256": "795a3681fa2f304497707cbb3ee806bbddab79a977510e128a67f3d984b2ceac",
+        "rc": "rc=0",
+        "scratch_bytes": 33710046647,
+        "size": 7780454408,
+        "time": {
+          "avg_cores": 89.966,
+          "cpu_s": 75032.02,
+          "fs_in_blocks": 22017096,
+          "fs_out_blocks": 243410280,
+          "majflt": 5075052,
+          "max_rss_kib": 232558184,
+          "minflt": 248256818,
+          "sys_s": 2736.73,
+          "user_s": 72295.29,
+          "wall_s": 834.0
+        },
+        "trailer_sha256": "7039b9f57c24cc47d99f0b134b9be24763fec633adc8e20d8df3f1a080fcb4b7"
+      }
+    },
+    "1g": {
+      "base": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+          "inverse": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe",
+          "parse.u64": "6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7",
+          "typemeta": "5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b",
+          "vocab": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+        },
+        "index_sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+        "load": {
+          "after": "135.45, 134.22, 147.45",
+          "before": "131.13, 133.31, 148.14"
+        },
+        "plan_sha256": "2cafff0fb902cac74e8c72f444650a99aed8c1bc3c37ad960f64c6146a0877f8",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "1342664208",
+              "free": "1545169695",
+              "level": "1",
+              "lift_scratch": "650543160",
+              "lower": "31784026",
+              "owned": "31691760",
+              "upper": "1023982",
+              "words": "1018343"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "18.093",
+              "cpu_s": "35.399676",
+              "peak_rss_kib": "2715648",
+              "pipeline_elapsed_s": "1.956591",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "11.261",
+              "cpu_s": "18.927513",
+              "peak_rss_kib": "2584608",
+              "pipeline_elapsed_s": "1.680771",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.004026",
+              "max_residual": "422",
+              "name_s": "0.007150",
+              "naming": "msd_radix",
+              "occurrences": "1023982",
+              "owned_offsets": "31691760",
+              "radix_s": "0.023433",
+              "record_bytes": "40959280",
+              "root_s": "0.010844",
+              "root_workers": "8",
+              "scan_s": "0.028656",
+              "scratch_final": "16338768",
+              "scratch_over": "0",
+              "scratch_peak": "57343096",
+              "symbols": "31784026",
+              "target_records": "4000",
+              "trigger_scans": "1",
+              "words": "1018343",
+              "workers": "32"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "25336659",
+              "array_bound": "1342664208",
+              "level": "1",
+              "symbols": "31784026"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "1000000665",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.432973",
+              "max_residual": "32183",
+              "name_s": "0.183747",
+              "naming": "msd_radix",
+              "occurrences": "31784026",
+              "owned_offsets": "938179281",
+              "radix_s": "0.129568",
+              "record_bytes": "1271361040",
+              "root_s": "0.352728",
+              "root_workers": "8",
+              "scan_s": "0.591177",
+              "scratch_final": "456967656",
+              "scratch_over": "0",
+              "scratch_peak": "1779907568",
+              "target_records": "124157",
+              "trigger_scans": "1",
+              "words": "25336659",
+              "workers": "32"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "1343565825",
+              "k": "25336659",
+              "sha": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+            }
+          ],
+          "PFP_VOCAB_GATHER": [
+            {
+              "bytes": "1343565825",
+              "k": "25336659",
+              "pages": "244236",
+              "source_bytes": "1000389785",
+              "workers": "32"
+            }
+          ],
+          "phases": {
+            "parse": 1.957,
+            "parse P1": 0.423,
+            "rank P1": 0.417,
+            "vocab": 1.681
+          },
+          "raw_to_prepared_s": 6.793
+        },
+        "ranges_sha256": "47f56579130bf9c8dab115fd6854627c25f70893513bb8b4b86ca8336b846113",
+        "rc": "rc=0",
+        "scratch_bytes": 3549281623,
+        "size": 846903896,
+        "time": {
+          "avg_cores": 52.915,
+          "cpu_s": 3553.21,
+          "fs_in_blocks": 2237704,
+          "fs_out_blocks": 21001120,
+          "majflt": 192400,
+          "max_rss_kib": 50118852,
+          "minflt": 15794333,
+          "sys_s": 244.24,
+          "user_s": 3308.97,
+          "wall_s": 67.15
+        },
+        "trailer_sha256": "20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6"
+      },
+      "cand": {
+        "cmp_rc": 0,
+        "columns_sha256": {
+          "histogram": "8c4c96e74b25ee8564648fa27789f53221576db0569f03b5acd08b92798035a4",
+          "inverse": "3fef67bdcf43c4c3eb6431c1110c4cf75c0b1accc47379f5d16ef0ce5ff74cbe",
+          "parse.u64": "6d4b3e6eef9e3f8752fa804112b1d43c35f0ea562a76e06822d925c294a9b2c7",
+          "typemeta": "5263070baf2ef202f9d24216f3e1fd37ff6440a4ec5a4267a0c39dfb4102028b",
+          "vocab": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+        },
+        "index_sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+        "load": {
+          "after": "145.29, 137.46, 147.67",
+          "before": "135.45, 134.22, 147.45"
+        },
+        "plan_sha256": "2cafff0fb902cac74e8c72f444650a99aed8c1bc3c37ad960f64c6146a0877f8",
+        "prep": {
+          "PFP_CENSUS": [
+            {
+              "descend": "0",
+              "direct_bytes": "1342664208",
+              "free": "1545169695",
+              "level": "1",
+              "lift_scratch": "650543160",
+              "lower": "31784026",
+              "owned": "31691760",
+              "upper": "1023982",
+              "words": "1018343"
+            }
+          ],
+          "PFP_CHILD_USAGE": [
+            {
+              "cores": "17.608",
+              "cpu_s": "34.198970",
+              "peak_rss_kib": "2713600",
+              "pipeline_elapsed_s": "1.942216",
+              "stage": "pfp_parse"
+            },
+            {
+              "cores": "14.071",
+              "cpu_s": "18.445462",
+              "peak_rss_kib": "2574360",
+              "pipeline_elapsed_s": "1.310860",
+              "stage": "pfp_parse"
+            }
+          ],
+          "PFP_ID_PARSE": [
+            {
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.005006",
+              "max_residual": "422",
+              "name_s": "0.006996",
+              "naming": "msd_radix",
+              "occurrences": "1023982",
+              "owned_offsets": "31691760",
+              "radix_s": "0.023624",
+              "record_bytes": "40959280",
+              "root_s": "0.011102",
+              "root_workers": "8",
+              "scan_s": "0.028238",
+              "scratch_final": "16338768",
+              "scratch_over": "0",
+              "scratch_peak": "57343096",
+              "symbols": "31784026",
+              "target_records": "4000",
+              "trigger_scans": "1",
+              "words": "1018343",
+              "workers": "32"
+            }
+          ],
+          "PFP_LEAF": [
+            {
+              "alphabet": "25336659",
+              "array_bound": "1342664208",
+              "level": "1",
+              "symbols": "31784026"
+            }
+          ],
+          "PFP_PARSE": [
+            {
+              "bytes": "1000000665",
+              "count_passes": "1",
+              "external_merge_passes": "0",
+              "gather_s": "0.441306",
+              "max_residual": "32183",
+              "name_s": "0.199882",
+              "naming": "msd_radix",
+              "occurrences": "31784026",
+              "owned_offsets": "938179281",
+              "radix_s": "0.137328",
+              "record_bytes": "1271361040",
+              "root_s": "0.347068",
+              "root_workers": "8",
+              "scan_s": "0.547977",
+              "scratch_final": "456967656",
+              "scratch_over": "0",
+              "scratch_peak": "1779907568",
+              "target_records": "124157",
+              "trigger_scans": "1",
+              "words": "25336659",
+              "workers": "32"
+            }
+          ],
+          "PFP_VOCAB": [
+            {
+              "bytes": "1343565825",
+              "k": "25336659",
+              "sha": "12ed89a24687c061426db5eda8655e92513955fb299bba110608272a8178b815"
+            }
+          ],
+          "PFP_VOCAB_GATHER": [
+            {
+              "bytes": "1343565825",
+              "k": "25336659",
+              "pages": "244236",
+              "source_bytes": "1000389785",
+              "workers": "32"
+            }
+          ],
+          "phases": {
+            "parse": 1.942,
+            "parse P1": 0.19,
+            "rank P1": 0.417,
+            "vocab": 1.311
+          },
+          "raw_to_prepared_s": 5.187
+        },
+        "ranges_sha256": "47f56579130bf9c8dab115fd6854627c25f70893513bb8b4b86ca8336b846113",
+        "rc": "rc=0",
+        "scratch_bytes": 3549281664,
+        "size": 846903896,
+        "time": {
+          "avg_cores": 55.974,
+          "cpu_s": 3709.95,
+          "fs_in_blocks": 2201536,
+          "fs_out_blocks": 21001152,
+          "majflt": 195148,
+          "max_rss_kib": 50071108,
+          "minflt": 15801545,
+          "sys_s": 239.53,
+          "user_s": 3470.42,
+          "wall_s": 66.28
+        },
+        "trailer_sha256": "20b8b5ec3feb3e75a7db2fd4851debde39a9bffced02715f7d2b6119f95daee6"
+      }
+    }
+  },
+  "design": {},
+  "pins": {
+    "100m": {
+      "base_exact": true,
+      "cand_exact": true,
+      "columns_identical": true,
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "plan": "84dab417549563c19de0e092610574844dfdb29040c5bfdeb778d8c8a28931a2",
+      "plan_identical": true,
+      "prep_ratio": 0.7831,
+      "prep_saved_s": 0.172,
+      "ranges_identical": true,
+      "size": 91598584,
+      "trailer_identical": true
+    },
+    "10g": {
+      "base_exact": true,
+      "cand_exact": true,
+      "columns_identical": true,
+      "pin": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+      "plan": "a25d7b66de28f100faea8f56d4de5f35128f4c4ca4f354732f99e2a812c750dd",
+      "plan_identical": true,
+      "prep_ratio": 0.7237,
+      "prep_saved_s": 21.688,
+      "ranges_identical": true,
+      "size": 7780454408,
+      "trailer_identical": true
+    },
+    "1g": {
+      "base_exact": true,
+      "cand_exact": true,
+      "columns_identical": true,
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "plan": "2cafff0fb902cac74e8c72f444650a99aed8c1bc3c37ad960f64c6146a0877f8",
+      "plan_identical": true,
+      "prep_ratio": 0.7636,
+      "prep_saved_s": 1.606,
+      "ranges_identical": true,
+      "size": 846903896,
+      "trailer_identical": true
+    }
+  },
+  "projection_100g": {
+    "candidate_prep_s": [
+      950.7,
+      995.7
+    ],
+    "full_100g_proj_s": [
+      7271,
+      7366
+    ],
+    "gap_to_one_day_s": [
+      665,
+      760
+    ],
+    "one_day_budget_s": 6606,
+    "one_day_claimed": false,
+    "prep_ratio": [
+      0.689,
+      0.722
+    ],
+    "prep_saved_s": [
+      383.9,
+      428.9
+    ],
+    "w109_prep_s": 1379.624,
+    "w111_full_100g_proj_s": [
+      7700,
+      7750
+    ]
+  },
+  "schema": "sxgc-w112-prep-residual-opt-v1",
+  "stage10g": {
+    "idparse": {
+      "base": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "0",
+            "bytes_read_at_start": "0",
+            "bytes_written": "655781888",
+            "corpus_bytes": "2545315904",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "1077571584",
+            "occurrences_gathered": "607630",
+            "page_faults_maj": "477",
+            "pages_touched": "263079",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "174436696",
+            "tail_spill_bytes": "0",
+            "text_accesses": "263079",
+            "tied_keys": "183068",
+            "tied_occurrences": "607630"
+          }
+        ],
+        "PFP_ID_PARSE": [
+          {
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.040978",
+            "max_residual": "19780",
+            "name_s": "0.056428",
+            "naming": "msd_radix",
+            "occurrences": "10261682",
+            "owned_offsets": "315892924",
+            "radix_s": "0.163460",
+            "record_bytes": "410467280",
+            "root_s": "0.104023",
+            "root_workers": "8",
+            "scan_s": "0.267112",
+            "scratch_final": "163207824",
+            "scratch_over": "0",
+            "scratch_peak": "574654296",
+            "symbols": "318164488",
+            "target_records": "40085",
+            "trigger_scans": "1",
+            "words": "10139275",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "76.79 121.76 174.78 54/8004 2434625",
+          "before": "75.38 122.25 175.22 60/8012 2427494 cmd=/tmp/w112/bundle-base-clean/pfp_parse ids /mnt/nvme1n1/erikg/w112/stage10g/base/parse.u64 /mnt/nvme1n1/erikg/w112/stage10g/base/level-1 32 650000000000 15367085365"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 4.024,
+          "cpu_s": 16.62,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 1280832,
+          "majflt": 477,
+          "max_rss_kib": 3729416,
+          "minflt": 814216,
+          "sys_s": 7.34,
+          "user_s": 9.28,
+          "wall_s": 4.13
+        }
+      },
+      "cand": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "0",
+            "bytes_read_at_start": "0",
+            "bytes_written": "655781888",
+            "corpus_bytes": "2545315904",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "1077571584",
+            "occurrences_gathered": "607630",
+            "page_faults_maj": "464",
+            "pages_touched": "263079",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "174436696",
+            "tail_spill_bytes": "0",
+            "text_accesses": "263079",
+            "tied_keys": "183068",
+            "tied_occurrences": "607630"
+          }
+        ],
+        "PFP_ID_PARSE": [
+          {
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.042774",
+            "max_residual": "19780",
+            "name_s": "0.058773",
+            "naming": "msd_radix",
+            "occurrences": "10261682",
+            "owned_offsets": "315892924",
+            "radix_s": "0.157414",
+            "record_bytes": "410467280",
+            "root_s": "0.139582",
+            "root_workers": "8",
+            "scan_s": "0.249505",
+            "scratch_final": "163207824",
+            "scratch_over": "0",
+            "scratch_peak": "574654296",
+            "symbols": "318164488",
+            "target_records": "40085",
+            "trigger_scans": "1",
+            "words": "10139275",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "72.14 108.15 165.02 48/7985 2622872",
+          "before": "72.33 108.79 165.54 51/7980 2619270 cmd=/tmp/w112/bundle-cand/pfp_parse ids /mnt/nvme1n1/erikg/w112/stage10g/cand/parse.u64 /mnt/nvme1n1/erikg/w112/stage10g/cand/level-1 32 650000000000 15367085365"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 9.267,
+          "cpu_s": 17.33,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 1280832,
+          "majflt": 464,
+          "max_rss_kib": 3612672,
+          "minflt": 855500,
+          "sys_s": 8.36,
+          "user_s": 8.97,
+          "wall_s": 1.87
+        }
+      },
+      "wall_ratio": 0.4528
+    },
+    "lift": {
+      "base": {
+        "PFP_LIFT": [
+          {
+            "array_bound": "11880484224",
+            "counted": "315892924",
+            "lower": "318164488",
+            "lower_resident_bytes": "1272658016",
+            "ordered": "315892924",
+            "posting_bytes": "5054286784",
+            "ranges": "67",
+            "ranks": "318164488",
+            "routed": "315892924",
+            "shared_groups": "608619",
+            "slab_complete": "1",
+            "slab_evictions": "0",
+            "slab_pages": "621416",
+            "slab_pages_needed": "621416",
+            "slab_reloads": "0",
+            "slots": "315892924",
+            "upper": "10261682",
+            "words": "10139275"
+          }
+        ],
+        "PFP_LIFT_LANES": [
+          {
+            "expand_lanes": "32",
+            "expand_team": "32",
+            "expand_wall": "1.146",
+            "lane_wall_max": "1.707",
+            "lane_wall_mean": "1.405",
+            "lanes": "32",
+            "nonempty_lanes": "32",
+            "ranges": "32",
+            "requested": "32",
+            "slots": "315892924",
+            "sort_wall": "6.918",
+            "units": "4759225,4871888,4837576,4910641,4747416,4651285,4687776,4625567,4654568,4681098,4819602,4831865,4677658,4502424,4634302,4814894,4739325,4924432,4857797,4896212,4822354,4877509,4886736,4913823,4570384,4882467,4692812,4795142,4727352,4657596,4786633,4886555",
+            "wave": "1",
+            "wave_units": "152624914"
+          },
+          {
+            "expand_lanes": "32",
+            "expand_team": "32",
+            "expand_wall": "1.192",
+            "lane_wall_max": "1.622",
+            "lane_wall_mean": "1.332",
+            "lanes": "32",
+            "nonempty_lanes": "32",
+            "ranges": "32",
+            "requested": "32",
+            "slots": "315892924",
+            "sort_wall": "1.623",
+            "units": "4617906,4634821,4695615,4894491,4849181,4827645,4920537,4883397,4807173,4889745,4786148,4785595,4833883,4637122,4825395,4933809,4669768,4901555,4890091,4822823,4824575,4793027,4670752,4732990,4665459,4907546,4711143,4924742,4748425,4804793,4877169,4595244",
+            "wave": "2",
+            "wave_units": "153362565"
+          },
+          {
+            "expand_lanes": "3",
+            "expand_team": "3",
+            "expand_wall": "1.962",
+            "lane_wall_max": "0.066",
+            "lane_wall_mean": "0.054",
+            "lanes": "32",
+            "nonempty_lanes": "32",
+            "ranges": "3",
+            "requested": "32",
+            "slots": "315892924",
+            "sort_wall": "0.066",
+            "units": "324594,324594,324594,324595,324594,324594,324594,324595,324594,324594,324594,324595,324594,324594,324595,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,306494,132627",
+            "wave": "3",
+            "wave_units": "9905445"
+          }
+        ],
+        "PFP_LIFT_TIME": [
+          {
+            "count": "1.021",
+            "expand": "4.300",
+            "expand_lanes_max": "32",
+            "expand_team_sum": "67",
+            "extent": "315892924",
+            "finish": "0.628",
+            "plan": "0.000",
+            "ranges": "67",
+            "route": "6.918",
+            "slots": "315892924",
+            "sort": "8.607",
+            "team_sum": "96",
+            "total": "22.366",
+            "view": "0.892",
+            "waves": "3",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "resident",
+            "footprint": "2545315904",
+            "grant": "68719476736",
+            "inverse_bytes": "1272658016",
+            "margin": "47434997760",
+            "reason": "footprint_fits_grant",
+            "sequential_footprint": "1301004768",
+            "sink_arrays": "28346752",
+            "site": "lift"
+          }
+        ],
+        "load": {
+          "after": "68.93 112.20 168.47 59/7928 2546586",
+          "before": "74.37 116.89 171.47 67/7877 2500544 cmd=/tmp/w112/bundle-base-clean/pfp_lift /mnt/nvme1n1/erikg/w112/stage10g/base/parse.u64 /mnt/nvme1n1/erikg/w112/stage10g/base/level-1 /mnt/nvme1n1/erikg/w112/stage10g/base/lift-inverse 32 68719476736 15203877477"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 7.329,
+          "cpu_s": 175.08,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 12357344,
+          "majflt": 0,
+          "max_rss_kib": 11622012,
+          "minflt": 4552784,
+          "sys_s": 23.7,
+          "user_s": 151.38,
+          "wall_s": 23.89
+        }
+      },
+      "cand": {
+        "PFP_LIFT": [
+          {
+            "array_bound": "11947593088",
+            "counted": "315892924",
+            "lower": "318164488",
+            "lower_resident_bytes": "1272658016",
+            "ordered": "315892924",
+            "posting_bytes": "5054286784",
+            "ranges": "32",
+            "ranks": "318164488",
+            "routed": "315892924",
+            "shared_groups": "608619",
+            "slab_complete": "1",
+            "slab_evictions": "0",
+            "slab_pages": "621416",
+            "slab_pages_needed": "621416",
+            "slab_reloads": "0",
+            "slots": "315892924",
+            "upper": "10261682",
+            "words": "10139275"
+          }
+        ],
+        "PFP_LIFT_LANES": [
+          {
+            "expand_lanes": "32",
+            "expand_team": "32",
+            "expand_wall": "2.136",
+            "lane_wall_max": "3.225",
+            "lane_wall_mean": "2.791",
+            "lanes": "32",
+            "nonempty_lanes": "32",
+            "ranges": "32",
+            "requested": "32",
+            "slots": "315892924",
+            "sort_wall": "4.461",
+            "units": "9969430,10110416,10114701,10058115,10063862,9995143,9969674,10165769,10118584,10133383,10037563,10208951,9988736,10210384,10107228,9960824,9917420,10014390,10149139,10006332,9924457,10216728,10140931,9900257,10203414,10261039,10157560,9932676,10011507,10040897,10142984,3660430",
+            "wave": "1",
+            "wave_units": "315892924"
+          }
+        ],
+        "PFP_LIFT_TIME": [
+          {
+            "count": "1.009",
+            "expand": "2.136",
+            "expand_lanes_max": "32",
+            "expand_team_sum": "32",
+            "extent": "315892924",
+            "finish": "0.603",
+            "plan": "0.000",
+            "ranges": "32",
+            "route": "1.729",
+            "slots": "315892924",
+            "sort": "4.461",
+            "team_sum": "32",
+            "total": "10.846",
+            "view": "0.908",
+            "waves": "1",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "resident",
+            "footprint": "2545315904",
+            "grant": "68719476736",
+            "inverse_bytes": "1272658016",
+            "margin": "47455928320",
+            "reason": "footprint_fits_grant",
+            "sequential_footprint": "1301004768",
+            "sink_arrays": "28346752",
+            "site": "lift"
+          }
+        ],
+        "load": {
+          "after": "74.58 105.98 162.80 56/8069 2685561",
+          "before": "77.44 107.60 163.94 52/7998 2654353 cmd=/tmp/w112/bundle-cand/pfp_lift /mnt/nvme1n1/erikg/w112/stage10g/cand/parse.u64 /mnt/nvme1n1/erikg/w112/stage10g/cand/level-1 /mnt/nvme1n1/erikg/w112/stage10g/cand/lift-inverse 32 68719476736 15203877477"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 17.461,
+          "cpu_s": 215.47,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 12357344,
+          "majflt": 0,
+          "max_rss_kib": 11495368,
+          "minflt": 3546878,
+          "sys_s": 64.1,
+          "user_s": 151.37,
+          "wall_s": 12.34
+        }
+      },
+      "expand_ratio": 0.4967,
+      "internal_ratio": 0.4849,
+      "route_ratio": 0.2499,
+      "wall_ratio": 0.5165
+    },
+    "parse": {
+      "base": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.001",
+            "bytes_read_at_end": "5791744",
+            "bytes_read_at_start": "0",
+            "bytes_written": "21551124480",
+            "corpus_bytes": "10000000000",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "9994298368",
+            "occurrences_gathered": "147033147",
+            "page_faults_maj": "616418",
+            "pages_touched": "2440015",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "4671992734",
+            "tail_spill_bytes": "0",
+            "text_accesses": "2440015",
+            "tied_keys": "27383178",
+            "tied_occurrences": "206008805"
+          }
+        ],
+        "PFP_PARSE": [
+          {
+            "bytes": "10000000000",
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "5.359533",
+            "max_residual": "375961",
+            "name_s": "3.053345",
+            "naming": "msd_radix",
+            "occurrences": "318164488",
+            "owned_offsets": "9129290112",
+            "radix_s": "1.544166",
+            "record_bytes": "12726579520",
+            "root_s": "3.207168",
+            "root_workers": "8",
+            "scan_s": "5.453283",
+            "scratch_final": "4655572587",
+            "scratch_over": "0",
+            "scratch_peak": "17817213440",
+            "target_records": "1242831",
+            "trigger_scans": "1",
+            "words": "234472723",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "75.38 122.25 175.22 64/8011 2427481",
+          "before": "69.49 125.36 177.64 60/8031 2380373 cmd=/tmp/w112/bundle-base-clean/pfp_parse /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w112/stage10g/base/parse-work 32 650000000000 20000000000"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 16.671,
+          "cpu_s": 358.27,
+          "fs_in_blocks": 11312,
+          "fs_out_blocks": 42092048,
+          "majflt": 616418,
+          "max_rss_kib": 29153284,
+          "minflt": 4855521,
+          "sys_s": 147.84,
+          "user_s": 210.43,
+          "wall_s": 21.49
+        }
+      },
+      "cand": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.001",
+            "bytes_read_at_end": "5746688",
+            "bytes_read_at_start": "0",
+            "bytes_written": "19927486464",
+            "corpus_bytes": "10000000000",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "9994298368",
+            "occurrences_gathered": "147033147",
+            "page_faults_maj": "614474",
+            "pages_touched": "2440015",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "4671992734",
+            "tail_spill_bytes": "0",
+            "text_accesses": "2440015",
+            "tied_keys": "27383178",
+            "tied_occurrences": "206008805"
+          }
+        ],
+        "PFP_PARSE": [
+          {
+            "bytes": "10000000000",
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "4.572638",
+            "max_residual": "375961",
+            "name_s": "2.301484",
+            "naming": "msd_radix",
+            "occurrences": "318164488",
+            "owned_offsets": "9129290112",
+            "radix_s": "1.491051",
+            "record_bytes": "12726579520",
+            "root_s": "3.321502",
+            "root_workers": "8",
+            "scan_s": "5.496473",
+            "scratch_final": "4655572587",
+            "scratch_over": "0",
+            "scratch_peak": "17817213440",
+            "target_records": "1242831",
+            "trigger_scans": "1",
+            "words": "234472723",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "72.33 108.79 165.54 48/7975 2619254",
+          "before": "68.22 110.62 167.35 66/7927 2577655 cmd=/tmp/w112/bundle-cand/pfp_parse /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w112/stage10g/cand/parse-work 32 650000000000 20000000000"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 17.872,
+          "cpu_s": 352.25,
+          "fs_in_blocks": 11224,
+          "fs_out_blocks": 38920872,
+          "majflt": 614474,
+          "max_rss_kib": 29161544,
+          "minflt": 4461073,
+          "sys_s": 151.31,
+          "user_s": 200.94,
+          "wall_s": 19.71
+        }
+      }
+    },
+    "vocab": {
+      "base": {
+        "PFP_VOCAB_BUCKETS": [
+          {
+            "block": "1048576",
+            "bytes": "12880853680",
+            "fragments": "234472723",
+            "groups": "32",
+            "k": "234472723",
+            "payload_spool": "0",
+            "request_spool": "5627345352",
+            "source_bytes": "9951876096",
+            "source_pages": "2429658",
+            "source_ranges": "32",
+            "target_ranges": "1",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "buckets",
+            "footprint": "14991108251",
+            "grant": "650000000000",
+            "margin": "40625000000",
+            "reason": "forced_buckets",
+            "request_bytes": "5627345352",
+            "sequential_footprint": "20383980808",
+            "site": "vocab",
+            "tagged_payload_min": "14756635456"
+          }
+        ],
+        "load": {
+          "after": "74.37 116.89 171.47 60/7877 2500539",
+          "before": "76.79 121.76 174.78 47/8004 2434671 cmd=/tmp/w112/bundle-base-clean/pfp_parse vocab-buckets /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w112/stage10g/base 650000000000 32"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 7.342,
+          "cpu_s": 227.54,
+          "fs_in_blocks": 22005696,
+          "fs_out_blocks": 38438728,
+          "majflt": 2981989,
+          "max_rss_kib": 29855164,
+          "minflt": 2034024,
+          "sys_s": 139.65,
+          "user_s": 87.89,
+          "wall_s": 30.99
+        }
+      },
+      "cand": {
+        "PFP_VOCAB_BUCKETS": [
+          {
+            "block": "1048576",
+            "bytes": "12880853680",
+            "fragments": "234472723",
+            "groups": "32",
+            "k": "234472723",
+            "payload_spool": "0",
+            "request_spool": "5627345352",
+            "source_bytes": "9951876096",
+            "source_pages": "2429658",
+            "source_ranges": "32",
+            "target_ranges": "1",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "buckets",
+            "footprint": "14991108251",
+            "grant": "650000000000",
+            "margin": "40625000000",
+            "reason": "forced_buckets",
+            "request_bytes": "5627345352",
+            "sequential_footprint": "20383980808",
+            "site": "vocab",
+            "tagged_payload_min": "14756635456"
+          }
+        ],
+        "load": {
+          "after": "77.44 107.60 163.94 50/7998 2654348",
+          "before": "72.14 108.15 165.02 35/7969 2622918 cmd=/tmp/w112/bundle-cand/pfp_parse vocab-buckets /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w112/stage10g/cand 650000000000 32"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 19.459,
+          "cpu_s": 277.49,
+          "fs_in_blocks": 22005600,
+          "fs_out_blocks": 38442728,
+          "majflt": 2982566,
+          "max_rss_kib": 30980652,
+          "minflt": 2684234,
+          "sys_s": 187.02,
+          "user_s": 90.47,
+          "wall_s": 14.26
+        }
+      },
+      "wall_ratio": 0.4601
+    }
+  },
+  "stage1g": {
+    "idparse": {
+      "base": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "0",
+            "bytes_read_at_start": "0",
+            "bytes_written": "65499136",
+            "corpus_bytes": "254272208",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "68177920",
+            "occurrences_gathered": "35359",
+            "page_faults_maj": "93",
+            "pages_touched": "16645",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "10106096",
+            "tail_spill_bytes": "0",
+            "text_accesses": "16645",
+            "tied_keys": "11804",
+            "tied_occurrences": "35359"
+          }
+        ],
+        "PFP_ID_PARSE": [
+          {
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.003884",
+            "max_residual": "422",
+            "name_s": "0.006790",
+            "naming": "msd_radix",
+            "occurrences": "1023982",
+            "owned_offsets": "31691760",
+            "radix_s": "0.024363",
+            "record_bytes": "40959280",
+            "root_s": "0.011293",
+            "root_workers": "8",
+            "scan_s": "0.028500",
+            "scratch_final": "16338768",
+            "scratch_over": "0",
+            "scratch_peak": "57343096",
+            "symbols": "31784026",
+            "target_records": "4000",
+            "trigger_scans": "1",
+            "words": "1018343",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "69.56 128.23 179.40 80/7968 2349021",
+          "before": "69.56 128.23 179.40 74/7992 2348838 cmd=/tmp/w112/bundle-base-clean/pfp_parse ids /mnt/nvme1n1/erikg/w112/stage1g/base/parse.u64 /mnt/nvme1n1/erikg/w112/stage1g/base/level-1 32 650000000000 1545169695"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 5.463,
+          "cpu_s": 2.24,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 127936,
+          "majflt": 93,
+          "max_rss_kib": 374788,
+          "minflt": 79765,
+          "sys_s": 0.81,
+          "user_s": 1.43,
+          "wall_s": 0.41
+        }
+      },
+      "cand": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "0",
+            "bytes_read_at_start": "0",
+            "bytes_written": "65499136",
+            "corpus_bytes": "254272208",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "68177920",
+            "occurrences_gathered": "35359",
+            "page_faults_maj": "99",
+            "pages_touched": "16645",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "10106096",
+            "tail_spill_bytes": "0",
+            "text_accesses": "16645",
+            "tied_keys": "11804",
+            "tied_occurrences": "35359"
+          }
+        ],
+        "PFP_ID_PARSE": [
+          {
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.004400",
+            "max_residual": "422",
+            "name_s": "0.007278",
+            "naming": "msd_radix",
+            "occurrences": "1023982",
+            "owned_offsets": "31691760",
+            "radix_s": "0.025822",
+            "record_bytes": "40959280",
+            "root_s": "0.011412",
+            "root_workers": "8",
+            "scan_s": "0.029473",
+            "scratch_final": "16338768",
+            "scratch_over": "0",
+            "scratch_peak": "57343096",
+            "symbols": "31784026",
+            "target_records": "4000",
+            "trigger_scans": "1",
+            "words": "1018343",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "69.52 127.25 178.81 67/7963 2357810",
+          "before": "69.52 127.25 178.81 136/7974 2356914 cmd=/tmp/w112/bundle-cand/pfp_parse ids /mnt/nvme1n1/erikg/w112/stage1g/cand/parse.u64 /mnt/nvme1n1/erikg/w112/stage1g/cand/level-1 32 650000000000 1545169695"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 13.789,
+          "cpu_s": 2.62,
+          "fs_in_blocks": 0,
+          "fs_out_blocks": 127936,
+          "majflt": 99,
+          "max_rss_kib": 266240,
+          "minflt": 79760,
+          "sys_s": 1.11,
+          "user_s": 1.51,
+          "wall_s": 0.19
+        }
+      }
+    },
+    "parse": {
+      "base": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "73728",
+            "bytes_read_at_start": "0",
+            "bytes_written": "1982615552",
+            "corpus_bytes": "1000000665",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "999484569",
+            "occurrences_gathered": "11042905",
+            "page_faults_maj": "49625",
+            "pages_touched": "244015",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "352847881",
+            "tail_spill_bytes": "0",
+            "text_accesses": "244015",
+            "tied_keys": "2962016",
+            "tied_occurrences": "16139891"
+          }
+        ],
+        "PFP_PARSE": [
+          {
+            "bytes": "1000000665",
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.421707",
+            "max_residual": "32183",
+            "name_s": "0.176822",
+            "naming": "msd_radix",
+            "occurrences": "31784026",
+            "owned_offsets": "938179281",
+            "radix_s": "0.140086",
+            "record_bytes": "1271361040",
+            "root_s": "0.346660",
+            "root_workers": "8",
+            "scan_s": "0.542996",
+            "scratch_final": "456967656",
+            "scratch_over": "0",
+            "scratch_peak": "1779907568",
+            "target_records": "124157",
+            "trigger_scans": "1",
+            "words": "25336659",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "69.56 128.23 179.40 84/7992 2348827",
+          "before": "66.13 128.56 179.78 77/7996 2346244 cmd=/tmp/w112/bundle-base-clean/pfp_parse /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w112/stage1g/base/parse-work 32 650000000000 2000001330"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 17.841,
+          "cpu_s": 33.72,
+          "fs_in_blocks": 144,
+          "fs_out_blocks": 3872296,
+          "majflt": 49625,
+          "max_rss_kib": 2738176,
+          "minflt": 451484,
+          "sys_s": 14.76,
+          "user_s": 18.96,
+          "wall_s": 1.89
+        }
+      },
+      "cand": {
+        "PFP_GATHER": [
+          {
+            "amplification": "0.000",
+            "bytes_read_at_end": "77824",
+            "bytes_read_at_start": "4096",
+            "bytes_written": "1982615552",
+            "corpus_bytes": "1000000665",
+            "corpus_sweeps": "3",
+            "gathered_bytes": "999484569",
+            "occurrences_gathered": "11042905",
+            "page_faults_maj": "51490",
+            "pages_touched": "244015",
+            "spill_operand_accesses": "0",
+            "spill_operand_bytes": "0",
+            "tail_budget": "324996292480",
+            "tail_bytes": "352847881",
+            "tail_spill_bytes": "0",
+            "text_accesses": "244015",
+            "tied_keys": "2962016",
+            "tied_occurrences": "16139891"
+          }
+        ],
+        "PFP_PARSE": [
+          {
+            "bytes": "1000000665",
+            "count_passes": "1",
+            "external_merge_passes": "0",
+            "gather_s": "0.428800",
+            "max_residual": "32183",
+            "name_s": "0.183898",
+            "naming": "msd_radix",
+            "occurrences": "31784026",
+            "owned_offsets": "938179281",
+            "radix_s": "0.134515",
+            "record_bytes": "1271361040",
+            "root_s": "0.351619",
+            "root_workers": "8",
+            "scan_s": "0.551961",
+            "scratch_final": "456967656",
+            "scratch_over": "0",
+            "scratch_peak": "1779907568",
+            "target_records": "124157",
+            "trigger_scans": "1",
+            "words": "25336659",
+            "workers": "32"
+          }
+        ],
+        "load": {
+          "after": "69.52 127.25 178.81 56/7965 2356870",
+          "before": "69.52 127.25 178.81 74/7974 2356208 cmd=/tmp/w112/bundle-cand/pfp_parse /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w112/stage1g/cand/parse-work 32 650000000000 2000001330"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 17.733,
+          "cpu_s": 33.87,
+          "fs_in_blocks": 152,
+          "fs_out_blocks": 3872296,
+          "majflt": 51490,
+          "max_rss_kib": 2732032,
+          "minflt": 449558,
+          "sys_s": 15.0,
+          "user_s": 18.87,
+          "wall_s": 1.91
+        }
+      }
+    },
+    "rank": {
+      "base": {
+        "load": {
+          "after": "69.56 128.23 179.40 89/7980 2349596",
+          "before": "69.56 128.23 179.40 93/7968 2349027 cmd=/tmp/w112/bundle-base-clean/stream_rank inverse /mnt/nvme1n1/erikg/w112/stage1g/base/parse.u64 /mnt/nvme1n1/erikg/w112/stage1g/base/inverse 32 650000000000"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 16.171,
+          "cpu_s": 6.63,
+          "fs_in_blocks": 248320,
+          "fs_out_blocks": 248320,
+          "majflt": 56,
+          "max_rss_kib": 1052712,
+          "minflt": 375326,
+          "sys_s": 1.96,
+          "user_s": 4.67,
+          "wall_s": 0.41
+        }
+      },
+      "cand": {
+        "load": {
+          "after": "69.52 127.25 178.81 77/7983 2359490",
+          "before": "69.52 127.25 178.81 68/7966 2357879 cmd=/tmp/w112/bundle-cand/stream_rank inverse /mnt/nvme1n1/erikg/w112/stage1g/cand/parse.u64 /mnt/nvme1n1/erikg/w112/stage1g/cand/inverse 32 650000000000"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 15.854,
+          "cpu_s": 6.5,
+          "fs_in_blocks": 248320,
+          "fs_out_blocks": 248320,
+          "majflt": 56,
+          "max_rss_kib": 1052724,
+          "minflt": 375321,
+          "sys_s": 1.82,
+          "user_s": 4.68,
+          "wall_s": 0.41
+        }
+      }
+    },
+    "vocab": {
+      "base": {
+        "PFP_VOCAB_GATHER": [
+          {
+            "bytes": "1343565825",
+            "k": "25336659",
+            "pages": "244237",
+            "source_bytes": "1000393881",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "resident",
+            "footprint": "1546259161",
+            "grant": "650000000000",
+            "margin": "40625000000",
+            "reason": "footprint_fits_grant",
+            "request_bytes": "608079816",
+            "sequential_footprint": "2154338905",
+            "site": "vocab",
+            "tagged_payload_min": "1546259089"
+          }
+        ],
+        "load": {
+          "after": "69.56 128.23 179.40 77/7979 2352672",
+          "before": "69.56 128.23 179.40 89/7971 2349642 cmd=/tmp/w112/bundle-base-clean/pfp_parse vocab /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w112/stage1g/base 650000000000 32"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 10.882,
+          "cpu_s": 18.5,
+          "fs_in_blocks": 1952984,
+          "fs_out_blocks": 2624168,
+          "majflt": 9851,
+          "max_rss_kib": 2574392,
+          "minflt": 297868,
+          "sys_s": 13.24,
+          "user_s": 5.26,
+          "wall_s": 1.7
+        }
+      },
+      "cand": {
+        "PFP_VOCAB_GATHER": [
+          {
+            "bytes": "1343565825",
+            "k": "25336659",
+            "pages": "244236",
+            "source_bytes": "1000389785",
+            "workers": "32"
+          }
+        ],
+        "XSA_SHAPE": [
+          {
+            "choice": "resident",
+            "footprint": "1546259161",
+            "grant": "650000000000",
+            "margin": "40625000000",
+            "reason": "footprint_fits_grant",
+            "request_bytes": "608079816",
+            "sequential_footprint": "2154338905",
+            "site": "vocab",
+            "tagged_payload_min": "1546259089"
+          }
+        ],
+        "load": {
+          "after": "69.52 127.25 178.81 85/8029 2360649",
+          "before": "69.52 127.25 178.81 73/7976 2359532 cmd=/tmp/w112/bundle-cand/pfp_parse vocab /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w112/stage1g/cand 650000000000 32"
+        },
+        "rc": 0,
+        "time": {
+          "avg_cores": 13.829,
+          "cpu_s": 17.84,
+          "fs_in_blocks": 1952984,
+          "fs_out_blocks": 2624168,
+          "majflt": 9850,
+          "max_rss_kib": 2576460,
+          "minflt": 297860,
+          "sys_s": 12.66,
+          "user_s": 5.18,
+          "wall_s": 1.29
+        }
+      }
+    }
+  }
+}

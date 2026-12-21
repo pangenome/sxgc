@@ -1547,7 +1547,9 @@ fn rank_tape(
     memory: u64,
     free: u64,
     level: u32,
-) -> Result<(), Fail> {
+) -> Result<Option<(String, u64)>, Fail> {
+    // A fresh level receipt already proved the composite output digest for
+    // this exact file; the caller reuses it instead of hashing it again.
     let tape_h = columns::read_ids(tape).map_err(|e| format!("{}: {e}", tape.display()))?;
     let size = file_len(tape)?;
     let n = tape_h.m;
@@ -1566,7 +1568,7 @@ fn rank_tape(
     let ins = [(tape.to_owned(), tape_sha.to_owned())];
     let out = [inverse.to_owned()];
     let leaf = format!("leaf.{level}");
-    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(()); }
+    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(None); }
     let ranker = tools.join("stream_rank");
     let plan = Process::new(&ranker)
         .arg("plan")
@@ -1646,8 +1648,12 @@ fn rank_tape(
         if use_lift || descended {
             let child_inputs = [(q.clone(), q_sha.clone())];
             if journal.last(&child_rank).is_none() || !journal.adopt(&child_rank,&child_inputs,std::slice::from_ref(&qi),&params)? {
-                rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
-                journal.append(Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?)?;
+                let fresh=rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
+                let receipt=match fresh {
+                    Some((sha,bytes))=>Receipt::build_verified_single_output(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone(),&sha,bytes)?,
+                    None=>Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?,
+                };
+                journal.append(receipt)?;
             }
             let qi_sha = receipt_output_sha(journal, &child_rank, &qi)?;
             let subtree = dir.join(format!("level-{}",level+1));
@@ -1657,7 +1663,7 @@ fn rank_tape(
             lift_inputs.push((qmeta.clone(), qmeta_sha.clone()));
             lift_inputs.push((columns[2].clone(), census_sha.clone()));
             lift_inputs.push((qi.clone(), qi_sha));
-            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(()); }
+            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(None); }
             phases.run(
                 &format!("lift P{}->P{level}", level + 1),
                 &[vec![
@@ -1670,8 +1676,10 @@ fn rank_tape(
                     (free - child_bytes - child_inv_size).to_string().into(),
                 ]],
             )?;
-            journal.append(Receipt::build(&lift,&out,&lift_inputs,params.clone())?)?;
-            return Ok(());
+            let receipt=Receipt::build(&lift,&out,&lift_inputs,params.clone())?;
+            let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
+            journal.append(receipt)?;
+            return Ok(fresh);
         }
         if !kernel_fits {
             return Err(Fail::Run(format!(
@@ -1686,7 +1694,7 @@ fn rank_tape(
     if !kernel_fits {
         return Err(Fail::Run(format!("P{level} direct rank needs {required} array bytes, grant {memory}")));
     }
-    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(()); }
+    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(None); }
     phases.note(&format!("PFP_LEAF level={level} symbols={n} alphabet={alphabet} array_bound={required}"));
     phases.run(
         &format!("rank P{level}"),
@@ -1699,7 +1707,10 @@ fn rank_tape(
             memory.to_string().into(),
         ]],
     )?;
-    journal.append(Receipt::build(&leaf,&out,&ins,params)?)
+    let receipt=Receipt::build(&leaf,&out,&ins,params)?;
+    let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
+    journal.append(receipt)?;
+    Ok(fresh)
 }
 
 /// `stream_rank plan` prints exactly one decimal line and nothing else.
@@ -4289,11 +4300,26 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     // A fresh typed scanner hashes exactly the bytes it sees. On reissue RAW
     // must be authenticated independently before any typed receipt is adopted.
     let mut parse_inputs = Vec::new();
-    if !typed || journal.last("parse").is_some() {
-        let sha = match corpus_sha_pre { Some(sha) => sha, None => sha256_file(&raw)? };
-        parse_inputs.push((raw.clone(), sha));
+    // An ordinary fresh parse has no receipt to validate, so its raw-input
+    // digest is computed on a private thread while the parse stage runs; the
+    // receipt is built only after both finish, from the same bytes.
+    let mut raw_hash: Option<std::thread::JoinHandle<Result<String, Fail>>> = None;
+    let parse_stored = journal.last("parse").is_some();
+    if !typed || parse_stored {
+        match &corpus_sha_pre {
+            Some(sha) => parse_inputs.push((raw.clone(), sha.clone())),
+            None if !typed && !parse_stored => {
+                let source = raw.clone();
+                raw_hash = Some(std::thread::spawn(move || sha256_file(&source)));
+                parse_inputs.push((raw.clone(), String::new()));
+            }
+            None => parse_inputs.push((raw.clone(), sha256_file(&raw)?)),
+        }
     }
-    if !journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
+    let parse_stage = (|| -> Result<bool, Fail> {
+        if journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
+            return Ok(false);
+        }
         let parse_dir = tmp.join("parse-work");
         if parse_dir.exists() { return Err(format!("RESUME_REUSE_REFUSED stage=parse field=incomplete_workspace path={}", parse_dir.display()).into()); }
         fs::create_dir(&parse_dir).map_err(|e| e.to_string())?;
@@ -4317,6 +4343,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
         }
         if typed { File::open(&cols).and_then(|d| d.sync_all()).map_err(|e| e.to_string())?; }
         fs::remove_dir_all(parse_dir).map_err(|e| e.to_string())?;
+        Ok(true)
+    })();
+    let hashed = if parse_stage.is_ok() {
+        match raw_hash.take() {
+            Some(h) => Some(h.join().map_err(|_| Fail::Run("parse: input hash thread panicked".into()))??),
+            None => None,
+        }
+    } else {
+        None
+    };
+    if parse_stage? {
+        if let Some(sha) = hashed { parse_inputs[0].1 = sha; }
         journal.append(Receipt::build("parse", &parse_out, &parse_inputs, parse_params.clone())?)?;
     }
     let raw_id = &parse_inputs[0].1;
@@ -4349,8 +4387,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
     if !rank_ok {
         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, file_len(&vocab)?)?; }
         let free = budget - reserve - tape_len - typemeta_len - file_len(&hist)?;
-        rank_tape(&mut phases, &mut journal, &tools, &tape, &tape_sha, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
-        journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
+        let fresh = rank_tape(&mut phases, &mut journal, &tools, &tape, &tape_sha, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
+        let receipt = match fresh {
+            Some((sha, bytes)) => Receipt::build_verified_single_output("rank", &rank_out, &rank_inputs, rank_params, &sha, bytes)?,
+            None => Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?,
+        };
+        journal.append(receipt)?;
     }
     // The composite receipt is now durable: it subsumes the recursive tree.
     let inv_sha = receipt_output_sha(&journal, "rank", &inv)?;
@@ -4402,7 +4444,24 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
             cmd.push(workers.clone().into());
             phases.run("vocab", &[cmd])?;
         }
+        // The ordinary writer leaves its bytes dirty in the page cache; sync
+        // the file while the receipt digest is computed from those same bytes,
+        // and append the receipt only after both have finished.
+        let vocab_sync = !typed;
+        let vocab_for_sync = vocab.clone();
+        let synced = if vocab_sync {
+            Some(std::thread::spawn(move || -> Result<(), Fail> {
+                let f = File::open(&vocab_for_sync).map_err(|e| format!("{}: {e}", vocab_for_sync.display()))?;
+                f.sync_data().map_err(|e| format!("sync {}: {e}", vocab_for_sync.display()))?;
+                Ok(())
+            }))
+        } else {
+            None
+        };
         let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
+        if let Some(h) = synced {
+            h.join().map_err(|_| Fail::Run("vocab: sync thread panicked".into()))??;
+        }
         let (_, sha, bytes) = &receipt.outputs[0];
         let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
         phases.note(&note);

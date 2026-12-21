@@ -1,0 +1,26 @@
+In file included from /usr/include/string.h:548,
+                 from /usr/include/c++/13/cstring:42,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/rolling/view64_proof.hpp:9,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/rolling/raw_rank_view64.hpp:4,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:5:
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::inv_header(uint8_t*, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/rolling/../pfp/columns.hpp:104:16,
+    inlined from ‘std::vector<unsigned char> {anonymous}::pack_inv_for(const Fixture&)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:160:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘std::vector<unsigned char> {anonymous}::pack_inv_for(const Fixture&)’:
+cc1plus: note: destination object is likely at address zero
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::ids_header(uint8_t*, U, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/rolling/../pfp/columns.hpp:81:16,
+    inlined from ‘std::vector<unsigned char> {anonymous}::pack_ids_for(const Fixture&)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/raw_rank_view64_scatter_test.cpp:125:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘std::vector<unsigned char> {anonymous}::pack_ids_for(const Fixture&)’:
+cc1plus: note: destination object is likely at address zero
+PASS parallel View::from_parse scatter: exhaustive fixtures + 11 refusals

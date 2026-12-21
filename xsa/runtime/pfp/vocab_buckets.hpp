@@ -114,31 +114,108 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
     const U max_groups = max_targets && max_streams > sources ? (max_streams - sources)/max_targets : 1;
     U groups = std::min({workers, sources, std::max<U>(1, max_groups)});
     if (groups < 1) groups = 1;
-    const U block=std::min<U>(1<<20,memory/4/(sources+groups*max_targets));
-    std::vector<VocabBucket> requests(sources);
     const U header=8*(k+1);
-    Writer<U,8192> offsets{out,{}};
-    U payload=0,occurrences=0,owned=0,terminal_count=0;
     const U stride_base=xsacol::type_stride_offset(k,fw);
-    std::vector<U> first_pos(sources,UINT64_MAX),last_pos(sources,UINT64_MAX),last_end(sources,0);
-    for(U id=0;id<k;++id) {
-        U p=xsacol::load(starts+id*U(start_w),start_w);
-        U width=xsacol::load(meta+stride_base+id*U(sw),sw);
-        U count=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
-        check(p<n && width && width<=n-p && count && count<=m-occurrences && width<=(n-owned)/count,"vocab reference");
-        U overlap=id==terminal?0:xsa_pfp::width;
-        check(overlap<=n-p-width,"vocab word extent");
-        occurrences+=count; owned+=width*count; if(id==terminal) terminal_count+=count;
-        offsets.put(header+payload);
-        VocabRequest request{p,width,payload};
-        U si=p/source_span;
-        auto& dst=requests[si]; if(!dst.is_open()) dst.open(dir,block);
-        dst.put(&request,sizeof request);
-        if(first_pos[si]==UINT64_MAX || p<first_pos[si]) first_pos[si]=p;
-        if(last_pos[si]==UINT64_MAX || p>=last_pos[si]) {last_pos[si]=p;last_end[si]=p+width;}
-        payload+=width+overlap;
+    // Phase A (type offsets + request spool) is a per-type prefix scan. Split
+    // the type IDs into contiguous chunks so it runs on the team: chunk totals
+    // give the exact global offset prefix, and each chunk writes its own
+    // disjoint offsets slice and its own per-source request runs.
+    const U reserve_streams=std::min<U>(max_streams,U(groups)*max_targets);
+    const U room_streams=max_streams>reserve_streams?max_streams-reserve_streams:0;
+    const U parts=std::max<U>(1,std::min({workers,k,room_streams/sources}));
+    const U step=ceildiv(k,parts);
+    const U chunks=ceildiv(k,step);
+    std::vector<U> chunk_occ(chunks),chunk_owned(chunks),chunk_term(chunks),chunk_payload(chunks);
+    std::vector<U> source_counts(chunks*sources,0);
+    #pragma omp parallel for schedule(static) num_threads(chunks) if(chunks>1)
+    for(U c=0;c<chunks;++c) {
+        U lo=c*step,hi=std::min(k,lo+step),occ=0,owned=0,term=0,added=0;
+        U* counts_row=source_counts.data()+c*sources;
+        for(U id=lo;id<hi;++id) {
+            U p=xsacol::load(starts+id*U(start_w),start_w);
+            U width=xsacol::load(meta+stride_base+id*U(sw),sw);
+            U count=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
+            check(p<n && width && width<=n-p && count && count<=m-occ && width<=(n-owned)/count,"vocab reference");
+            U overlap=id==terminal?0:xsa_pfp::width;
+            check(overlap<=n-p-width,"vocab word extent");
+            if(id==terminal) term+=count;
+            occ+=count; owned+=width*count; added+=width+overlap;
+            ++counts_row[p/source_span];
+        }
+        chunk_occ[c]=occ; chunk_owned[c]=owned; chunk_term[c]=term; chunk_payload[c]=added;
+    }
+    U occurrences=0,owned=0,terminal_count=0;
+    std::vector<U> prefix(chunks+1,0);
+    for(U c=0;c<chunks;++c) {
+        check(chunk_occ[c]<=m-occurrences && chunk_owned[c]<=n-owned && chunk_payload[c]<=UINT64_MAX-prefix[c],"incomplete vocab references");
+        occurrences+=chunk_occ[c]; owned+=chunk_owned[c]; terminal_count+=chunk_term[c];
+        prefix[c+1]=prefix[c]+chunk_payload[c];
     }
     check(occurrences==m && owned==n && terminal_count==1,"incomplete vocab references");
+    const U payload=prefix[chunks];
+    // A worker group holds one sorted request run at a time; cap the group
+    // count so all concurrent runs stay inside a quarter of the grant.
+    {
+        U max_run=0;
+        for(U s=0;s<sources;++s) {
+            U total=0;
+            for(U c=0;c<chunks;++c) total+=source_counts[c*sources+s]*sizeof(VocabRequest);
+            max_run=std::max(max_run,total);
+        }
+        if(max_run) groups=std::min(groups,std::max<U>(1,(memory/4)/max_run));
+    }
+    journal_vocab_shape(k,payload,memory,true,xsacol::type_size(k,fw,sw));
+    check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
+
+    const U targets=ceildiv(payload,window);
+    // One target window holds the whole payload: write each gathered word into
+    // the reserved output mapping instead of spooling and copying it again.
+    const bool direct=targets==1 && header+payload<=memory;
+    const U streams=chunks*sources+(direct?0:groups*targets);
+    check(streams+16<=fd_cap,"bucket vocab fanout exceeds descriptor limit; increase workspace");
+    check(streams<=mem_cap,"bucket vocab fanout exceeds workspace; increase workspace");
+    const U block=std::min<U>(1<<20,memory/4/std::max<U>(1,streams));
+    std::vector<VocabBucket> requests(chunks*sources);
+    std::vector<U> first_at(chunks*sources,UINT64_MAX),last_at(chunks*sources,UINT64_MAX),lastend_at(chunks*sources,0);
+    #pragma omp parallel num_threads(chunks) if(chunks>1)
+    {
+        std::vector<U> offbuf;
+        #pragma omp for schedule(static)
+        for(U c=0;c<chunks;++c) {
+            U lo=c*step,hi=std::min(k,lo+step),at=prefix[c];
+            offbuf.resize(hi>lo?hi-lo:0);
+            for(U id=lo;id<hi;++id) {
+                U p=xsacol::load(starts+id*U(start_w),start_w);
+                U width=xsacol::load(meta+stride_base+id*U(sw),sw);
+                U overlap=id==terminal?0:xsa_pfp::width;
+                offbuf[id-lo]=header+at;
+                VocabRequest request{p,width,at};
+                U si=p/source_span,slot=c*sources+si;
+                auto& dst=requests[slot];
+                if(!dst.is_open()) dst.open(dir,block);
+                dst.put(&request,sizeof request);
+                if(first_at[slot]==UINT64_MAX || p<first_at[slot]) first_at[slot]=p;
+                if(last_at[slot]==UINT64_MAX || p>=last_at[slot]) {last_at[slot]=p;lastend_at[slot]=p+width;}
+                at+=width+overlap;
+            }
+            check(at==prefix[c+1],"incomplete vocab references");
+            if(hi>lo) out.write(8*lo,offbuf.data(),8*(hi-lo));
+        }
+    }
+    {
+        U sentinel=header+payload;
+        out.write(8*k,&sentinel,8);
+    }
+    std::vector<U> first_pos(sources,UINT64_MAX),last_pos(sources,UINT64_MAX),last_end(sources,0);
+    for(U s=0;s<sources;++s) {
+        U fp=UINT64_MAX,lp=UINT64_MAX,le=0;
+        for(U c=0;c<chunks;++c) {
+            U cf=first_at[c*sources+s],cl=last_at[c*sources+s],ce=lastend_at[c*sources+s];
+            if(cf!=UINT64_MAX && cf<fp) fp=cf;
+            if(cl!=UINT64_MAX && (lp==UINT64_MAX || cl>=lp)) {lp=cl;le=ce;}
+        }
+        first_pos[s]=fp;last_pos[s]=lp;last_end[s]=le;
+    }
     // Source ranges partition representative starts, so their sorted
     // concatenation is the global order. Validate the seam between ranges up
     // front: the worker groups below then only need the intra-range check.
@@ -149,21 +226,7 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
             end=last_end[s];
         }
     }
-    // A worker group holds one sorted request run at a time; cap the group
-    // count so all concurrent runs stay inside a quarter of the grant.
-    {
-        U max_run=0;
-        for(const auto& run:requests) max_run=std::max(max_run,run.bytes);
-        if(max_run) groups=std::min(groups,std::max<U>(1,(memory/4)/max_run));
-    }
-    journal_vocab_shape(k,payload,memory,true,xsacol::type_size(k,fw,sw));
-    offsets.put(header+payload); offsets.flush();
-    check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
 
-    const U targets=ceildiv(payload,window);
-    // One target window holds the whole payload: write each gathered word into
-    // the reserved output mapping instead of spooling and copying it again.
-    const bool direct=targets==1 && header+payload<=memory;
     std::vector<VocabBucket> buckets(direct?0:groups*targets);
     uint8_t* outmap=nullptr;
     if(direct){
@@ -179,13 +242,28 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         #pragma omp for schedule(dynamic,1)
         for(U g=0;g<groups;++g) {
             for(U s=g;s<sources;s+=groups) {
-                auto& run=requests[s];
-                if(!run.is_open()) continue;
+                // Each id chunk appended its own run for this source; their
+                // concatenation is the source's complete request set.
+                U run_bytes=0;
+                for(U c=0;c<chunks;++c) {
+                    auto& part=requests[c*sources+s];
+                    if(!part.is_open()) continue;
+                    check(part.bytes<=window-run_bytes,"too many representatives in vocab source range");
+                    run_bytes+=part.bytes;
+                }
+                if(!run_bytes) continue;
                 // Unique representative byte starts: even maximum trigger density
                 // in this range cannot exceed the priced resident sort window.
-                check(run.bytes<=window,"too many representatives in vocab source range");
-                std::vector<VocabRequest> sorted(run.bytes/sizeof(VocabRequest));
-                run.rewind(); run.get(sorted.data(),run.bytes); run.close();
+                check(run_bytes<=window,"too many representatives in vocab source range");
+                std::vector<VocabRequest> sorted(run_bytes/sizeof(VocabRequest));
+                U filled=0;
+                for(U c=0;c<chunks;++c) {
+                    auto& part=requests[c*sources+s];
+                    if(!part.is_open()) continue;
+                    part.rewind(); part.get(reinterpret_cast<uint8_t*>(sorted.data())+filled,part.bytes);
+                    filled+=part.bytes; part.close();
+                }
+                check(filled==run_bytes,"vocab request extent");
                 std::sort(sorted.begin(),sorted.end(),[](const auto& a,const auto& b){return a.pos<b.pos;});
                 U end=0;
                 for(auto [p,width,target]:sorted) {
@@ -243,7 +321,6 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         check(copied==length,"incomplete vocab target range");
         out.write(header+b*window,tile.data(),length);
     }
-    check(!fdatasync(out.fd),"sync vocab");
     std::fprintf(stderr,"PFP_VOCAB_BUCKETS k=%" PRIu64 " bytes=%" PRIu64 " source_ranges=%" PRIu64
         " target_ranges=%" PRIu64 " source_pages=%" PRIu64 " source_bytes=%" PRIu64 " fragments=%" PRIu64
         " request_spool=%" PRIu64 " payload_spool=%" PRIu64 " block=%" PRIu64 " workers=%" PRIu64

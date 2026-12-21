@@ -1,0 +1,2 @@
+ranges 2 -> 3; 8192 dictionary offsets each counted/routed/ordered once; 8193 exact rows
+PASS positions, adjacent byte LCPs across ranges, predecessor, shared representatives, final overlap, END

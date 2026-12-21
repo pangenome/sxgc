@@ -1333,3 +1333,44 @@ format/guard/deprecation) are the active correction lanes.
   array for per-child-group chunked jobs. Per-window `munmap` (1.8–2.6 s serial
   at 10 GB) and root encode (31% of Route, 1.7× lane skew, MADV_DONTNEED
   release) unchanged; persistent mapping rejected for RSS.
+
+- **W112 receipt ready (`f222a76e` base, 2026-12-21):** `prep-residual-opt-w112` —
+  ordinary default byte prep residual Phase A / writeback / parse / lift /
+  finalize. Base profile at 10 GB (temporary instrumented copies; not in diff):
+  bucket vocab Phase A serial 8.21 s of 31.0 s and child fdatasync 10.49 s; ID
+  packed decode 2.46 s of 3.71 s; lift zero-fill 4.97 s (vector value-init of
+  2.55 GB slab + 7.58 GB arena), serial route 6.37–6.92 s of 22.4 s internal,
+  and a 3-range last wave expanding on 3 lanes for 1.90 s; coordinator digests
+  raw input (~9.5 s at 10 GB, ~95 s at 100 GB) before parse, vocab 12.88 GB
+  (~11–12 s / ~105 s) after the child, and the inverse hashed twice by
+  level+composite rank receipts (~1.27 GB / ~12 s at 100 GB). Changes (5 files,
+  +283/−93, default path only): parallel chunked bucket Phase A with exact chunk
+  offset prefix, disjoint offset writes and per-chunk-per-source request runs
+  priced as `streams = chunks*sources + buckets` (block=1 MiB unchanged at
+  production; ≤992 MiB worker×source buffers; sources/groups selection
+  unchanged); raw digest thread overlapped with the parse child; vocab sync on
+  a coordinator thread concurrent with the vocab digest, both joined before the
+  receipt (children no longer fdatasync vocab); fresh `leaf`/`lift` digest
+  reused by the composite `rank`/`rank.N` receipt; parallel ID packed decode;
+  default-initialized lift slab/arena (write-before-read); parallel per-lane
+  disjoint-extent route with `route_buf = min(64 MiB, memory/16)` priced;
+  balanced lift ranges `ceildiv(owned, waves*workers)` capped at slots (67
+  ranges/3 waves → 32 ranges/1 wave at 10 GB). Paired ordinary-default pins
+  exact 100 MB `ee8d83b1…`, 1 GB `5aa10bac…`, 10 GB `5f133df3…` cmp 0, columns/
+  plan/ranges/trailer identical (`84dab417…`/`2cafff0f…`/`a25d7b66…`); prep
+  `raw-to-prepared` 100 MB 0.793→0.621 s (0.783×), 1 GB 6.793→5.187 s (0.764×),
+  10 GB 78.481→56.793 s (0.724×, −27.6%); 10 GB whole wall 894.32→834.00 s
+  (load 143→161 vs 152→85; deterministic evidence is prep). Paired 10 GB
+  fresh-column benches: id-parse 4.13→1.87 s (0.453×), vocab-buckets 30.99→
+  14.26 s (0.460×; occupancy 7.34→19.46 cores; CPU +22%), lift 23.89→12.34 s
+  (0.517×; internal 22.37→10.85 s, route 6.92→1.73 s, expand 4.30→2.14 s,
+  occupancy 7.33→17.46 cores; inverse `861d6002…`, `shared_groups` 608,619 and
+  all coverage counters identical); byte parse unchanged (21.49→19.71 s).
+  Rejected: progressive `sync_file_range(SYNC_FILE_RANGE_WRITE)` during the
+  scattered direct-target gather (partial-page write amplification; join 8.55 s
+  + residual sync 7.08 s vs 10.49 s alone). Gates/units pass; cargo 145
+  passed/5 failed same 5. Honest 100 GB projection (no 100 GB run): prep
+  ~951–996 s (0.689–0.722×, −384 to −429 s), full ~7,271–7,366 s, gap
+  ~665–760 s; one-day NOT claimed. Residuals: parse gather/name/root/radix,
+  vocab starts pass, single-stream typemeta/vocab digests, lift view/finish.
+  No token/XSTK2/A10/Pile/serving/scale edit or claim.
