@@ -1,0 +1,31 @@
+{
+  "approval_statement": "follow recommendation",
+  "approved": true,
+  "approved_items": {
+    "route_stop_divergence_histograms": {
+      "max_bytes_per_lane": 12336,
+      "max_total_bytes_256_lanes": 3158016,
+      "requirements": "K=3 Load table exact formula; separate charged stop-hist unit; hard refusal over cap; exact pins; no other credit expansion"
+    },
+    "wires_key_group_marker": {
+      "bits_per_slot": 1,
+      "max_bytes_per_lane_worst": 2763107,
+      "max_slots_pool_cap": 5658841344,
+      "max_total_bytes_pool": 707355168,
+      "requirements": "bounded 1-bit-per-slot marker charged within declared 8MiB lane margin/pool; hard refusal over total707355168B or per-lane cap; exact pins/artifact parity; no silent allocation"
+    }
+  },
+  "constraints": [
+    "ordinary default byte path only; no hidden flags/fallbacks; exact pins/columns/plans/artifacts",
+    "no token/XSTK2/A10/Pile/100GB token; no guard evasion",
+    "logs/load recorded; 100MB/1GB/10GB exact pins max in lanes",
+    "historical receipts unchanged"
+  ],
+  "created_utc": "2026-12-21T19:49:26.380656+00:00",
+  "route_side_array_trial": {
+    "approved": "try bounded-window subdivision or per-split streaming variant inside existing ~1GiB credit; no configured credit ceiling increase",
+    "not_approved": "raising Route lookahead/encode credit to 2GiB (requires later explicit approval if no-new-credit trial insufficient)"
+  },
+  "schema": "sxgc-bounded-credit-approval-w114-v1",
+  "scope": "operator-approved narrow bounded credits per recommendation; does NOT approve blanket or 2GiB Route credit"
+}
