@@ -1,0 +1,11 @@
+{
+  "schema": "sxgc-w110-merged-main-checks-v1",
+  "merge_commit": "707d555f",
+  "main_before_merge": "c5e6564e",
+  "binary_sha256": "e1f03f81908003f912939f6a808d3aa00c6c54e1dd5ce49bd7f511b0b2edba29",
+  "byte_pins": {
+    "100MB": {"sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c", "bytes": 91598584, "wall_s": 21.09, "max_rss_kb": 2921208, "exact_match": true},
+    "1GB": {"sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b", "bytes": 846903896, "wall_s": 100.75, "max_rss_kb": 26694420, "exact_match": true}
+  },
+  "no_100GB_run": true
+}
