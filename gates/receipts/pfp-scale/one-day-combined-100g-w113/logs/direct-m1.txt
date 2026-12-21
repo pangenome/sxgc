@@ -1,0 +1,2 @@
+direct_m1_ckpt bytes=96 magic=XSAM1DR1 version=1 range_count=512 runs_total=31381597694 block_count=30646092 payload_bytes=29247940928 directory_bytes=490337472 direct_blocks=30645581 seam_blocks=511 m1_crc=3141219059 directory_fnv=13180333119927279906 checksum_ok=1
+direct_m1_dir bytes=490337472 state_files=['m1-direct.ckpt', 'm1-direct.dir']

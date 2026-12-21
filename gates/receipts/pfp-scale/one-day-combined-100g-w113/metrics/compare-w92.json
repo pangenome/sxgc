@@ -1,0 +1,256 @@
+{
+  "all_differences": [
+    {
+      "path": "lift.ranges",
+      "w113": "32",
+      "w92": "67"
+    },
+    {
+      "path": "lift_time.waves",
+      "w113": "1",
+      "w92": "3"
+    },
+    {
+      "path": "lift_time.ranges",
+      "w113": "32",
+      "w92": "67"
+    },
+    {
+      "path": "lift_time.team_sum",
+      "w113": "32",
+      "w92": "96"
+    },
+    {
+      "path": "lift_time.expand_team_sum",
+      "w113": "32",
+      "w92": "67"
+    },
+    {
+      "path": "lift_shape.grant",
+      "w113": "650406663168",
+      "w92": "659826232320"
+    },
+    {
+      "path": "lift_shape.margin",
+      "w113": "448838632448",
+      "w92": "455299390464"
+    },
+    {
+      "path": "vocab_shape.grant",
+      "w113": "649295628288",
+      "w92": "660200862720"
+    },
+    {
+      "path": "vocab_shape.margin",
+      "w113": "40580976768",
+      "w92": "41262553920"
+    },
+    {
+      "path": "radix.root_census_s",
+      "w113": "5.086957",
+      "w92": "5.383206"
+    },
+    {
+      "path": "lift_lanes.len",
+      "w113": 1,
+      "w92": 3
+    },
+    {
+      "path": "columns.histogram",
+      "w113": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      },
+      "w92": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      }
+    },
+    {
+      "path": "columns.inverse",
+      "w113": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      },
+      "w92": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      }
+    },
+    {
+      "path": "columns.parse.u64",
+      "w113": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      },
+      "w92": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      }
+    },
+    {
+      "path": "columns.typemeta",
+      "w113": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      },
+      "w92": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      }
+    },
+    {
+      "path": "columns.vocab",
+      "w113": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      },
+      "w92": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      }
+    },
+    {
+      "path": "fold_transport.argv_bytes",
+      "w113": "331",
+      "w92": "329"
+    }
+  ],
+  "deterministic_fields_checked": 364,
+  "expected_changes": {
+    "lift.ranges": {
+      "reason": "W112 balanced lift ranges (67 -> 32; 1 wave instead of 3)",
+      "w113": 32,
+      "w92": 67
+    },
+    "lift_lanes.len": {
+      "reason": "W112 single lift wave (3 lane lines -> 1)",
+      "w113": 1,
+      "w92": 3
+    },
+    "lift_time.expand_team_sum": {
+      "reason": "W112 balanced lift expand team sum (67 -> 32)",
+      "w113": 32,
+      "w92": 67
+    },
+    "lift_time.ranges": {
+      "reason": "W112 balanced lift ranges (67 -> 32)",
+      "w113": 32,
+      "w92": 67
+    },
+    "lift_time.team_sum": {
+      "reason": "W112 balanced lift team sum (96 -> 32)",
+      "w113": 32,
+      "w92": 96
+    },
+    "lift_time.waves": {
+      "reason": "W112 balanced lift waves (3 -> 1)",
+      "w113": 1,
+      "w92": 3
+    },
+    "vocab_buckets.groups": {
+      "reason": "W106 worker-sized vocab groups follow source ranges (6 -> 32)",
+      "w113": 32,
+      "w92": 6
+    },
+    "vocab_buckets.source_ranges": {
+      "reason": "W106 worker-sized vocab source ranges (6 -> 32)",
+      "w113": 32,
+      "w92": 6
+    }
+  },
+  "known_dynamic_or_path_differences": {
+    "columns.histogram": "only scratch path differs; bytes/sha256 identical",
+    "columns.inverse": "only scratch path differs; bytes/sha256 identical",
+    "columns.parse.u64": "only scratch path differs; bytes/sha256 identical",
+    "columns.typemeta": "only scratch path differs; bytes/sha256 identical",
+    "columns.vocab": "only scratch path differs; bytes/sha256 identical",
+    "fold_transport.argv_bytes": "scratch path string length differs (w92 vs w113; same 512 tail list, argv_tail_paths=0)",
+    "lift_shape.grant": "host MemAvailable-derived grant",
+    "lift_shape.margin": "host MemAvailable-derived grant margin",
+    "radix.root_census_s": "timing (shared host observation)",
+    "vocab_shape.grant": "host MemAvailable-derived grant",
+    "vocab_shape.margin": "host MemAvailable-derived grant margin"
+  },
+  "merged_lane_counter_changes": {
+    "w110": {
+      "grid.run_position_reads": {
+        "w109": 32176741158,
+        "w113": 57488
+      },
+      "grid.sweep_witness_raises": {
+        "exact_vs_w109": true,
+        "w109": 32176699981,
+        "w113": 32176699981
+      },
+      "reason": "W110 deferred-witness sweep: GridAccum resolves only the surviving witness per code",
+      "row_pipe_q_packets": {
+        "w109": 4,
+        "w113": 8
+      }
+    },
+    "w111": {
+      "reason": "W111 reusable lookahead scratch pools + dense next-page resolve; route/refine semantic counters exact",
+      "route_occupancy.refine_decode_chunk_passes": {
+        "w113": 2790,
+        "w92": 2790
+      },
+      "route_occupancy.refine_decode_chunk_tasks": {
+        "w113": 3211566,
+        "w92": 3211566
+      },
+      "route_parallel.jobs": {
+        "w113": 592640,
+        "w92": 592640
+      },
+      "route_parallel.splits": {
+        "w113": 2315,
+        "w92": 2315
+      },
+      "route_phases.refine_parents": {
+        "w113": 2315,
+        "w92": 2315
+      }
+    },
+    "w112": {
+      "lift.array_bound": {
+        "w109": 116072376880,
+        "w113": 116139485744,
+        "w92": 116072376880
+      },
+      "lift.ranges": {
+        "w109": 67,
+        "w113": 32,
+        "w92": 67
+      },
+      "lift_time.waves": {
+        "w109": 3,
+        "w113": 1,
+        "w92": 3
+      },
+      "reason": "W112 prep residual: balanced lift ranges/waves, default-init slab, parallel route, Phase A, digest reuse",
+      "vocab_buckets.source_bytes": {
+        "w109": 97384601600,
+        "w113": 97384585216,
+        "w92": 97384556544
+      },
+      "vocab_buckets.source_pages": {
+        "w109": 23775538,
+        "w113": 23775534,
+        "w92": 23775527
+      }
+    }
+  },
+  "unexpected_differences": [],
+  "w92_receipt": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/default-combined-full100g-w92"
+}

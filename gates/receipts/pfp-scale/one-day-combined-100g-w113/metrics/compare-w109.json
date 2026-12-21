@@ -1,0 +1,246 @@
+{
+  "deterministic_fields_checked": 364,
+  "documented_counter_changes_vs_w109": {
+    "grid.run_position_reads": {
+      "reason": "W110 deferred-witness sweep resolves only the surviving witness per code",
+      "w109": 32176741158,
+      "w113": 57488
+    },
+    "grid.sweep_witness_raises": {
+      "reason": "W110 witness raise count unchanged",
+      "w109": 32176699981,
+      "w113": 32176699981
+    },
+    "lift.array_bound": {
+      "reason": "W112 lift route buffer allowance added to base memory formula",
+      "w109": 116072376880,
+      "w113": 116139485744
+    },
+    "lift_time.ranges": {
+      "reason": "W112 balanced lift ranges 67 -> 32",
+      "w109": 67,
+      "w113": 32
+    },
+    "lift_time.waves": {
+      "reason": "W112 balanced lift waves 3 -> 1",
+      "w109": 3,
+      "w113": 1
+    },
+    "row_pipe_q_packets": {
+      "reason": "W110 deeper worker row pipe Q 4 -> 8",
+      "w109": 4,
+      "w113": 8
+    },
+    "vocab_buckets.source_bytes": {
+      "reason": "W112 vocab Phase A source byte accounting",
+      "w109": 97384601600,
+      "w113": 97384585216
+    },
+    "vocab_buckets.source_pages": {
+      "reason": "W112 vocab Phase A source page accounting",
+      "w109": 23775538,
+      "w113": 23775534
+    }
+  },
+  "expected_changes_vs_w109": {
+    "lift.ranges": "W112 balanced lift ranges (67 -> 32)",
+    "lift_lanes.len": "W112 single lift wave (3 lane lines -> 1)",
+    "lift_time.expand_team_sum": "W112 balanced lift expand team sum (67 -> 32)",
+    "lift_time.ranges": "W112 balanced lift ranges (67 -> 32)",
+    "lift_time.team_sum": "W112 balanced lift team sum (96 -> 32)",
+    "lift_time.waves": "W112 balanced lift waves (3 -> 1)"
+  },
+  "known_dynamic_or_path_differences": {
+    "columns.histogram": "only scratch path differs; bytes/sha256 identical",
+    "columns.inverse": "only scratch path differs; bytes/sha256 identical",
+    "columns.parse.u64": "only scratch path differs; bytes/sha256 identical",
+    "columns.typemeta": "only scratch path differs; bytes/sha256 identical",
+    "columns.vocab": "only scratch path differs; bytes/sha256 identical",
+    "lift_shape.grant": "host MemAvailable-derived grant",
+    "lift_shape.margin": "host MemAvailable-derived grant margin",
+    "radix.root_census_s": "timing (shared host observation)",
+    "vocab_shape.grant": "host MemAvailable-derived grant",
+    "vocab_shape.margin": "host MemAvailable-derived grant margin"
+  },
+  "one_day_budget_s": 6606,
+  "timing": {
+    "assemble_s": {
+      "delta": 37.907888412475586,
+      "ratio": 1.329158619235421,
+      "w109": 115.16602087020874,
+      "w113": 153.07390928268433
+    },
+    "avg_cores": {
+      "delta": -14.495995162699572,
+      "ratio": 0.8459144616013513,
+      "w109": 94.07758387549433,
+      "w113": 79.58158871279475
+    },
+    "cpu_total_s": {
+      "delta": -119841.46999999997,
+      "ratio": 0.8374974022819348,
+      "w109": 737474.18,
+      "w113": 617632.7100000001
+    },
+    "finish_s": {
+      "delta": -0.0009999275207519531,
+      "ratio": 0.8571525885558583,
+      "w109": 0.006999969482421875,
+      "w113": 0.006000041961669922
+    },
+    "fold_s": {
+      "delta": -1.5382087230682373,
+      "ratio": 0.9920631157890102,
+      "w109": 193.8051106929779,
+      "w113": 192.26690196990967
+    },
+    "group_journal_s": {
+      "delta": 0.0,
+      "ratio": 1.0,
+      "w109": 0.0019998550415039062,
+      "w113": 0.0019998550415039062
+    },
+    "hash_s": {
+      "delta": 4.793963432312012,
+      "ratio": 1.0936760060815558,
+      "w109": 51.17600154876709,
+      "w113": 55.9699649810791
+    },
+    "helper_run_native_s": {
+      "delta": 272.55665900000076,
+      "ratio": 1.0448648738824204,
+      "w109": 6075.056841,
+      "w113": 6347.6135
+    },
+    "id_lift_inverse_s": {
+      "delta": -162.88072538375854,
+      "ratio": 0.5528460776511765,
+      "w109": 364.26097869873047,
+      "w113": 201.38025331497192
+    },
+    "load_first": {
+      "delta": 31.09,
+      "ratio": 3.78584229390681,
+      "w109": 11.16,
+      "w113": 42.25
+    },
+    "load_last": {
+      "delta": 68.89,
+      "ratio": 4.3885882931628135,
+      "w109": 20.33,
+      "w113": 89.22
+    },
+    "load_peak": {
+      "delta": -53.75999999999999,
+      "ratio": 0.8494707957663662,
+      "w109": 357.14,
+      "w113": 303.38
+    },
+    "maxrss_kib": {
+      "delta": -872596,
+      "ratio": 0.9981202244304629,
+      "w109": 464202224,
+      "w113": 463329628
+    },
+    "output_bytes": {
+      "delta": 0,
+      "ratio": 1.0,
+      "w109": 69146841904,
+      "w113": 69146841904
+    },
+    "overlap_stream_s": {
+      "delta": 515.3405890000004,
+      "ratio": 1.1294714727704398,
+      "w109": 3980.340827,
+      "w113": 4495.681416
+    },
+    "parse_columns_s": {
+      "delta": -37.636839151382446,
+      "ratio": 0.9038832325792708,
+      "w109": 391.57412552833557,
+      "w113": 353.9372863769531
+    },
+    "plan_s": {
+      "delta": -9.426171000000004,
+      "ratio": 0.8193249730832444,
+      "w109": 52.171964,
+      "w113": 42.745793
+    },
+    "post_helper_tail_s": {
+      "delta": 40.404356479644775,
+      "ratio": 1.1051323993526978,
+      "w109": 384.3187897205353,
+      "w113": 424.72314620018005
+    },
+    "post_vocab_finalize_s": {
+      "delta": -8.615201234817505,
+      "ratio": 0.9183277887720719,
+      "w109": 105.485098361969,
+      "w113": 96.86989712715149
+    },
+    "prep_wall_s": {
+      "delta": -390.96101570129395,
+      "ratio": 0.7166177806237354,
+      "w109": 1379.6243693828583,
+      "w113": 988.6633536815643
+    },
+    "pss_peak_kib": {
+      "delta": -693342,
+      "ratio": 0.9985068602385612,
+      "w109": 464351709,
+      "w113": 463658367
+    },
+    "range_fragment_portion_s": {
+      "delta": 312.96101570129395,
+      "ratio": 1.0484506604969486,
+      "w109": 6459.375630617142,
+      "w113": 6772.336646318436
+    },
+    "route_build_s": {
+      "delta": -204.67408799999998,
+      "ratio": 0.8885323552481319,
+      "w109": 1836.174869,
+      "w113": 1631.500781
+    },
+    "view_total_s": {
+      "delta": 5.696614000000011,
+      "ratio": 1.037983574434801,
+      "w109": 149.975722,
+      "w113": 155.672336
+    },
+    "vocab_s": {
+      "delta": -181.82824993133545,
+      "ratio": 0.6491862084456962,
+      "w109": 518.3041667938232,
+      "w113": 336.4759168624878
+    },
+    "wall_epoch_s": {
+      "delta": -78,
+      "ratio": 0.9900497512437811,
+      "w109": 7839,
+      "w113": 7761
+    },
+    "wall_gnu_s": {
+      "delta": -79,
+      "ratio": 0.9899221839520347,
+      "w109": 7839,
+      "w113": 7760
+    },
+    "wires_run_s": {
+      "delta": 495.8162770000008,
+      "ratio": 1.1202447176629642,
+      "w109": 4123.393415,
+      "w113": 4619.209692
+    },
+    "work_disk_bytes": {
+      "delta": 280,
+      "ratio": 1.000000003963674,
+      "w109": 70641529426,
+      "w113": 70641529706
+    }
+  },
+  "unexpected_differences": [],
+  "w109_receipt": "gates/receipts/pfp-scale/one-day-combined-100g-w109",
+  "w113_gap_vs_one_day_s": 1155,
+  "w113_vs_one_day_ratio": 1.1748410535876477
+}
