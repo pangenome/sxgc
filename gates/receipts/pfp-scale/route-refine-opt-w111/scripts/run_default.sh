@@ -1,0 +1,19 @@
+#!/bin/bash
+# usage: run_default.sh XSA WORKDIR RAW MAP REF
+set -u
+X=$1; W=$2; RAW=$3; MAP=$4; REF=$5
+rm -rf "$W"; mkdir -p "$W/out"
+uptime > "$W/load-before.txt"; free -m > "$W/free-before.txt"; df -B1 /mnt/nvme1n1 /mnt/nvme2n1 > "$W/df-before.txt"
+cd /tmp
+env -i PATH=/usr/bin:/bin HOME=/home/erikg taskset -c 0-255 nice -n 10 \
+  /usr/bin/time -v -o "$W/time.txt" \
+  "$X" build "$RAW" --docs-map "$MAP" -T "$W/scratch" -o "$W/out/index" \
+  > "$W/stdout.log" 2> "$W/stderr.log"
+echo "rc=$?" > "$W/rc.txt"
+uptime > "$W/load-after.txt"; free -m > "$W/free-after.txt"; df -B1 /mnt/nvme1n1 /mnt/nvme2n1 > "$W/df-after.txt"
+if [ -f "$W/out/index" ]; then
+  sha256sum "$W/out/index" > "$W/index.sha256"
+  stat -c %s "$W/out/index" > "$W/index-size.txt"
+  if [ -n "$REF" ] && [ -f "$REF" ]; then cmp "$W/out/index" "$REF" > "$W/cmp.txt" 2>&1; echo $? > "$W/cmp-rc.txt"; fi
+fi
+du -sb "$W/scratch" > "$W/scratch-bytes.txt" 2>/dev/null || true

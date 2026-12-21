@@ -1,0 +1,421 @@
+PFP_VIEW_SCRATCH scratch_bytes=7437094933 peak_bytes=7437094933 ordinal_bytes=1272657952 starts_bytes=1590822445 position_bytes=1590822440 psi_bytes=1272657952 heads_bytes=39770568 stride_bytes=0 aligned_bytes=1590822440 rmq_bytes=79541136 input_parse_bytes=1272658016 input_vocab_bytes=12880853680
+PFP_VIEW_PHASES vocab_open_s=0.000328 columns_open_s=0.000266 census_s=0.162130 scatter_s=5.753499 aligned_open_s=0.000299 plcp_s=6.275054 rmq_s=0.235569 total_s=12.427163 scratch_bytes=7437094933 scratch_peak_bytes=7437094933 rchar=2545338918 wchar=299 syscr=77868 syscw=3 read_bytes=0 write_bytes=8048840704 minflt=1167082 majflt=1414872 inblock=0 oublock=15720392 maxrss_kib=22938936 pss_anon_kib=133924 pss_file_kib=23146664 rss_kib=23285076 vm_hwm_kib=23285076
+RANGE_NATIVE_PLAN_CAPACITY workers=256 descriptors=9129290112 grant=1073741824 slots=22105725 requested_target=100000000 capacity_target=16579293 target=16579293 action=clamp
+PFP_WIDE_LANE_POLICY version=1 mode=one_thread_per_lane lane_threads=1 pool_lanes=256 shared_structures=charged_once_across_pool construction_credit=adaptive_root_team parallel_route_pool=team_unless_explicit_cap default_activation=ACTIVE
+PFP_POSTING_NOTE wire=12088868152 posting_cap=1073741824 over=11015126328
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=9 want=65536
+PFP_PAYLOAD path=/tmp/w111/prof10g4/plan.txt.postings fresh_name=0 extent=12088868152
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8138960 view_controls=28176 stripes=14336 bands=18912 layouts=8069120 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROUTE_CONSTRUCTION_POLICY version=1 wide_lane=1 root_bands=394 team=256 wave_mode=1 max_children=513 frontier_source=adaptive frontier_frames=2858 page_source=adaptive cache_pages=6 page_bytes=1314816 window_credit_bytes=7888896 work_required_bytes=47896800 frontier_root_mult=4 frontier_child_mult=2 frontier_team_mult=1 page_credit_cap_bytes=8388608
+W111_MPASS win=18446744073709551615 li=0 posts=30095644 active=256 tasks=1147 wall=0.1089 task_sum=15.918 task_max=0.0640 eff=0.571 plan=0.0004 alloc=0.0141 region=0.0944 post=0.0000
+W111_MPASS win=18446744073709551615 li=1 posts=194626305 active=256 tasks=1160 wall=0.2640 task_sum=55.796 task_max=0.1359 eff=0.825 plan=0.0001 alloc=0.0111 region=0.2528 post=0.0000
+W111_MPASS win=18446744073709551615 li=2 posts=125625968 active=256 tasks=1157 wall=0.2673 task_sum=57.330 task_max=0.1227 eff=0.838 plan=0.0001 alloc=0.0138 region=0.2534 post=0.0000
+W111_MPASS win=18446744073709551615 li=3 posts=42610911 active=256 tasks=1155 wall=0.1185 task_sum=21.594 task_max=0.0471 eff=0.712 plan=0.0002 alloc=0.0013 region=0.1170 post=0.0000
+W111_MPASS win=18446744073709551615 li=4 posts=55308324 active=256 tasks=1163 wall=0.1314 task_sum=26.835 task_max=0.0594 eff=0.798 plan=0.0001 alloc=0.0013 region=0.1300 post=0.0000
+W111_MPASS win=18446744073709551615 li=5 posts=38483139 active=256 tasks=1162 wall=0.1025 task_sum=19.326 task_max=0.0642 eff=0.736 plan=0.0001 alloc=0.0017 region=0.1007 post=0.0000
+W111_MPASS win=18446744073709551615 li=6 posts=28957472 active=256 tasks=1146 wall=0.0827 task_sum=14.503 task_max=0.0369 eff=0.685 plan=0.0001 alloc=0.0017 region=0.0809 post=0.0000
+W111_MPASS win=18446744073709551615 li=7 posts=44008589 active=256 tasks=1155 wall=0.1126 task_sum=21.416 task_max=0.0455 eff=0.743 plan=0.0002 alloc=0.0018 region=0.1106 post=0.0000
+W111_SPLIT win=0 li=0 posts=30095644 rows=31919780 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=852379 srcsum=30095644 top8=2747798
+W111_SPLIT win=0 li=1 posts=194626305 rows=227262853 mode=2 nchild=171 leff=128 kstop=84 lanes_nonempty=256 srcmax=15394081 srcsum=194626305 top8=48585014
+W111_SPLIT win=0 li=2 posts=125625968 rows=136047827 mode=2 nchild=8 leff=20 kstop=3 lanes_nonempty=256 srcmax=1452965 srcsum=125625968 top8=8319478
+W111_SPLIT win=0 li=3 posts=42610911 rows=46527935 mode=2 nchild=4 leff=8 kstop=1 lanes_nonempty=256 srcmax=861670 srcsum=42610911 top8=3539006
+W111_SPLIT win=0 li=4 posts=55308324 rows=60458561 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1015645 srcsum=55308324 top8=4028612
+W111_SPLIT win=0 li=5 posts=38483139 rows=41534543 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1065489 srcsum=38483139 top8=2861578
+W111_SPLIT win=0 li=6 posts=28957472 rows=31569135 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=800291 srcsum=28957472 top8=2283878
+W111_SPLIT win=0 li=7 posts=44008589 rows=47961366 mode=2 nchild=4 leff=9 kstop=1 lanes_nonempty=256 srcmax=1061266 srcsum=44008589 top8=3994306
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56889296 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=0 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=1 win=0 count=2048 threads=256 wall=1.990550 cpu_sum=302.923038 maxjob=1.990263 eff=0.594 srcsum=559716352 srcmax=15394081 srcmin=36782 top1src=15394081 nonempty=2048 alloc=4.7118 body=276.7527 finish=21.4538
+W111_WIN nwin=1 wave=1 winsize=8 splits=8 jobs_total=2048
+W111_MPASS win=0 li=0 posts=16763588 active=256 tasks=1154 wall=0.0655 task_sum=9.456 task_max=0.0314 eff=0.564 plan=0.0001 alloc=0.0017 region=0.0638 post=0.0000
+W111_MPASS win=0 li=1 posts=38113150 active=256 tasks=1149 wall=0.0925 task_sum=17.277 task_max=0.0735 eff=0.730 plan=0.0001 alloc=0.0017 region=0.0907 post=0.0000
+W111_MPASS win=0 li=2 posts=71832493 active=256 tasks=1155 wall=0.1605 task_sum=30.664 task_max=0.1273 eff=0.746 plan=0.0001 alloc=0.0018 region=0.1587 post=0.0000
+W111_MPASS win=0 li=3 posts=25284104 active=256 tasks=1152 wall=0.0782 task_sum=13.012 task_max=0.0420 eff=0.650 plan=0.0001 alloc=0.0013 region=0.0769 post=0.0000
+W111_MPASS win=0 li=4 posts=38093034 active=256 tasks=1149 wall=0.1014 task_sum=18.021 task_max=0.0542 eff=0.694 plan=0.0001 alloc=0.0018 region=0.0995 post=0.0000
+W111_MPASS win=0 li=5 posts=21662987 active=256 tasks=1149 wall=0.0787 task_sum=11.224 task_max=0.0405 eff=0.557 plan=0.0001 alloc=0.0017 region=0.0769 post=0.0000
+W111_MPASS win=0 li=6 posts=73434817 active=256 tasks=1149 wall=0.1678 task_sum=34.001 task_max=0.1077 eff=0.792 plan=0.0001 alloc=0.0020 region=0.1657 post=0.0000
+W111_MPASS win=0 li=7 posts=45989424 active=256 tasks=1156 wall=0.1345 task_sum=22.959 task_max=0.0669 eff=0.667 plan=0.0001 alloc=0.0013 region=0.1332 post=0.0000
+W111_SPLIT win=1 li=0 posts=16763588 rows=17894388 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=434811 srcsum=16763588 top8=1330356
+W111_SPLIT win=1 li=1 posts=38113150 rows=40619479 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=740627 srcsum=38113150 top8=3071971
+W111_SPLIT win=1 li=2 posts=71832493 rows=77965761 mode=2 nchild=6 leff=13 kstop=1 lanes_nonempty=256 srcmax=1163500 srcsum=71832493 top8=5743316
+W111_SPLIT win=1 li=3 posts=25284104 rows=27054587 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=527213 srcsum=25284104 top8=1751529
+W111_SPLIT win=1 li=4 posts=38093034 rows=41196607 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1018440 srcsum=38093034 top8=3212573
+W111_SPLIT win=1 li=5 posts=21662987 rows=23620180 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=660453 srcsum=21662987 top8=2109349
+W111_SPLIT win=1 li=6 posts=73434817 rows=80014094 mode=2 nchild=7 leff=8 kstop=2 lanes_nonempty=256 srcmax=1414840 srcsum=73434817 top8=5749006
+W111_SPLIT win=1 li=7 posts=45989424 rows=49803703 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=724744 srcsum=45989424 top8=3092051
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56889488 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=192 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=2 win=1 count=2048 threads=256 wall=0.636191 cpu_sum=158.916194 maxjob=0.598772 eff=0.976 srcsum=331173597 srcmax=1414840 srcmin=20317 top1src=1414840 nonempty=2048 alloc=0.0023 body=158.8378 finish=0.0712
+W111_WIN nwin=2 wave=1 winsize=8 splits=8 jobs_total=4096
+W111_MPASS win=1 li=0 posts=31072996 active=256 tasks=1149 wall=0.0911 task_sum=15.750 task_max=0.0650 eff=0.675 plan=0.0001 alloc=0.0013 region=0.0897 post=0.0000
+W111_MPASS win=1 li=1 posts=69938098 active=256 tasks=1156 wall=0.1661 task_sum=32.321 task_max=0.1268 eff=0.760 plan=0.0001 alloc=0.0014 region=0.1647 post=0.0000
+W111_MPASS win=1 li=2 posts=158543435 active=256 tasks=1148 wall=0.3150 task_sum=68.347 task_max=0.1847 eff=0.848 plan=0.0001 alloc=0.0016 region=0.3133 post=0.0000
+W111_MPASS win=1 li=3 posts=56497135 active=256 tasks=1148 wall=0.1428 task_sum=26.889 task_max=0.1056 eff=0.736 plan=0.0001 alloc=0.0012 region=0.1415 post=0.0000
+W111_MPASS win=1 li=4 posts=75877661 active=256 tasks=1145 wall=0.1798 task_sum=34.162 task_max=0.1394 eff=0.742 plan=0.0001 alloc=0.0016 region=0.1781 post=0.0000
+W111_MPASS win=1 li=5 posts=33352459 active=256 tasks=1152 wall=0.0790 task_sum=9.981 task_max=0.0269 eff=0.493 plan=0.0001 alloc=0.0015 region=0.0775 post=0.0000
+W111_MPASS win=1 li=6 posts=17390198 active=256 tasks=1153 wall=0.0676 task_sum=9.360 task_max=0.0430 eff=0.541 plan=0.0001 alloc=0.0025 region=0.0650 post=0.0000
+W111_MPASS win=1 li=7 posts=46819045 active=256 tasks=1142 wall=0.1250 task_sum=22.468 task_max=0.0955 eff=0.702 plan=0.0001 alloc=0.0019 region=0.1230 post=0.0000
+W111_SPLIT win=2 li=0 posts=31072996 rows=33838111 mode=2 nchild=4 leff=12 kstop=1 lanes_nonempty=256 srcmax=638009 srcsum=31072996 top8=2155901
+W111_SPLIT win=2 li=1 posts=69938098 rows=75299716 mode=0 nchild=6 leff=0 kstop=0 lanes_nonempty=256 srcmax=1152672 srcsum=69938098 top8=4985829
+W111_SPLIT win=2 li=2 posts=158543435 rows=172215884 mode=2 nchild=10 leff=10 kstop=3 lanes_nonempty=256 srcmax=1713920 srcsum=158543435 top8=10590201
+W111_SPLIT win=2 li=3 posts=56497135 rows=60937923 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1071040 srcsum=56497135 top8=4782440
+W111_SPLIT win=2 li=4 posts=75877661 rows=81777984 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1147396 srcsum=75877661 top8=5637122
+W111_SPLIT win=2 li=5 posts=33352459 rows=34804012 mode=2 nchild=40 leff=110 kstop=19 lanes_nonempty=256 srcmax=889702 srcsum=33352459 top8=5405072
+W111_SPLIT win=2 li=6 posts=17390198 rows=18242316 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=470114 srcsum=17390198 top8=1211897
+W111_SPLIT win=2 li=7 posts=46819045 rows=49481711 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=866048 srcsum=46819045 top8=3279970
+W111_BATCH nb=3 win=2 count=2048 threads=256 wall=1.004941 cpu_sum=250.317137 maxjob=1.003137 eff=0.973 srcsum=489491027 srcmax=1713920 srcmin=12764 top1src=1392788 nonempty=2048 alloc=0.0321 body=250.1060 finish=0.1747
+W111_WIN nwin=3 wave=1 winsize=8 splits=8 jobs_total=6144
+W111_MPASS win=2 li=0 posts=35888648 active=256 tasks=1144 wall=0.1140 task_sum=19.685 task_max=0.0455 eff=0.674 plan=0.0001 alloc=0.0013 region=0.1127 post=0.0000
+W111_MPASS win=2 li=1 posts=23287863 active=256 tasks=1145 wall=0.0850 task_sum=12.935 task_max=0.0439 eff=0.595 plan=0.0001 alloc=0.0013 region=0.0836 post=0.0000
+W111_MPASS win=2 li=2 posts=16833857 active=256 tasks=1145 wall=0.0837 task_sum=9.961 task_max=0.0316 eff=0.465 plan=0.0001 alloc=0.0014 region=0.0823 post=0.0000
+W111_MPASS win=2 li=3 posts=54262708 active=256 tasks=1145 wall=0.1455 task_sum=27.407 task_max=0.0605 eff=0.736 plan=0.0001 alloc=0.0016 region=0.1438 post=0.0000
+W111_MPASS win=2 li=4 posts=88959102 active=256 tasks=1152 wall=0.2216 task_sum=43.244 task_max=0.1251 eff=0.762 plan=0.0001 alloc=0.0013 region=0.2202 post=0.0000
+W111_MPASS win=2 li=5 posts=51786090 active=256 tasks=1141 wall=0.1550 task_sum=27.768 task_max=0.0695 eff=0.700 plan=0.0001 alloc=0.0010 region=0.1539 post=0.0000
+W111_MPASS win=2 li=6 posts=41919668 active=256 tasks=1139 wall=0.1224 task_sum=21.162 task_max=0.0704 eff=0.675 plan=0.0001 alloc=0.0012 region=0.1211 post=0.0000
+W111_MPASS win=2 li=7 posts=78145114 active=256 tasks=1148 wall=0.1814 task_sum=36.648 task_max=0.0667 eff=0.789 plan=0.0001 alloc=0.0013 region=0.1801 post=0.0000
+W111_SPLIT win=3 li=0 posts=35888648 rows=38554793 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=854124 srcsum=35888648 top8=2999540
+W111_SPLIT win=3 li=1 posts=23287863 rows=26088385 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=622836 srcsum=23287863 top8=2130600
+W111_SPLIT win=3 li=2 posts=16833857 rows=18166975 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=337515 srcsum=16833857 top8=1392314
+W111_SPLIT win=3 li=3 posts=54262708 rows=59501611 mode=2 nchild=4 leff=14 kstop=1 lanes_nonempty=256 srcmax=965360 srcsum=54262708 top8=4118776
+W111_SPLIT win=3 li=4 posts=88959102 rows=96565037 mode=2 nchild=7 leff=19 kstop=2 lanes_nonempty=256 srcmax=1319867 srcsum=88959102 top8=6861667
+W111_SPLIT win=3 li=5 posts=51786090 rows=56430445 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=971288 srcsum=51786090 top8=4340043
+W111_SPLIT win=3 li=6 posts=41919668 rows=45338997 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1023985 srcsum=41919668 top8=3490903
+W111_SPLIT win=3 li=7 posts=78145114 rows=85752410 mode=2 nchild=4 leff=15 kstop=1 lanes_nonempty=256 srcmax=1177665 srcsum=78145114 top8=6212564
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56889808 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=512 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=4 win=3 count=2048 threads=256 wall=0.806996 cpu_sum=202.435966 maxjob=0.735954 eff=0.980 srcsum=391083050 srcmax=1319867 srcmin=24341 top1src=1173896 nonempty=2048 alloc=0.0027 body=202.3789 finish=0.0490
+W111_WIN nwin=4 wave=1 winsize=8 splits=8 jobs_total=8192
+W111_MPASS win=3 li=0 posts=23764308 active=256 tasks=1161 wall=0.0825 task_sum=11.883 task_max=0.0463 eff=0.563 plan=0.0001 alloc=0.0011 region=0.0813 post=0.0000
+W111_MPASS win=3 li=1 posts=26016892 active=256 tasks=1150 wall=0.0760 task_sum=12.546 task_max=0.0549 eff=0.645 plan=0.0001 alloc=0.0017 region=0.0742 post=0.0000
+W111_MPASS win=3 li=2 posts=29775105 active=256 tasks=1150 wall=0.0856 task_sum=14.607 task_max=0.0599 eff=0.666 plan=0.0001 alloc=0.0017 region=0.0838 post=0.0000
+W111_MPASS win=3 li=3 posts=24283300 active=256 tasks=1140 wall=0.0780 task_sum=11.793 task_max=0.0456 eff=0.591 plan=0.0001 alloc=0.0015 region=0.0764 post=0.0000
+W111_MPASS win=3 li=4 posts=36280759 active=256 tasks=1142 wall=0.1125 task_sum=18.718 task_max=0.0537 eff=0.650 plan=0.0001 alloc=0.0020 region=0.1104 post=0.0000
+W111_MPASS win=3 li=5 posts=24438779 active=256 tasks=1153 wall=0.1052 task_sum=13.994 task_max=0.0345 eff=0.520 plan=0.0001 alloc=0.0014 region=0.1038 post=0.0000
+W111_MPASS win=3 li=6 posts=103973694 active=256 tasks=1146 wall=0.2567 task_sum=51.911 task_max=0.1304 eff=0.790 plan=0.0001 alloc=0.0014 region=0.2552 post=0.0000
+W111_MPASS win=3 li=7 posts=40415883 active=256 tasks=1149 wall=0.1308 task_sum=22.184 task_max=0.0534 eff=0.663 plan=0.0001 alloc=0.0014 region=0.1293 post=0.0000
+W111_SPLIT win=4 li=0 posts=23764308 rows=26467896 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=932900 srcsum=23764308 top8=3223270
+W111_SPLIT win=4 li=1 posts=26016892 rows=28624295 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=734033 srcsum=26016892 top8=2981871
+W111_SPLIT win=4 li=2 posts=29775105 rows=32691627 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=669730 srcsum=29775105 top8=2654955
+W111_SPLIT win=4 li=3 posts=24283300 rows=26374501 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=735803 srcsum=24283300 top8=2227488
+W111_SPLIT win=4 li=4 posts=36280759 rows=40478401 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1017748 srcsum=36280759 top8=3472769
+W111_SPLIT win=4 li=5 posts=24438779 rows=27335123 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=722219 srcsum=24438779 top8=3256242
+W111_SPLIT win=4 li=6 posts=103973694 rows=112280261 mode=0 nchild=8 leff=0 kstop=0 lanes_nonempty=256 srcmax=1386659 srcsum=103973694 top8=9362494
+W111_SPLIT win=4 li=7 posts=40415883 rows=44289707 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1097830 srcsum=40415883 top8=3194992
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56890128 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=832 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=5 win=4 count=2048 threads=256 wall=0.720789 cpu_sum=174.042980 maxjob=0.715158 eff=0.943 srcsum=308948720 srcmax=1386659 srcmin=20545 top1src=1386659 nonempty=2048 alloc=0.0017 body=174.0036 finish=0.0343
+W111_WIN nwin=5 wave=1 winsize=8 splits=8 jobs_total=10240
+W111_MPASS win=4 li=0 posts=24949875 active=256 tasks=1142 wall=0.0879 task_sum=13.750 task_max=0.0327 eff=0.611 plan=0.0001 alloc=0.0011 region=0.0868 post=0.0000
+W111_MPASS win=4 li=1 posts=212471462 active=256 tasks=1157 wall=0.3987 task_sum=88.866 task_max=0.1855 eff=0.871 plan=0.0001 alloc=0.0015 region=0.3971 post=0.0000
+W111_MPASS win=4 li=2 posts=32665718 active=256 tasks=1147 wall=0.0980 task_sum=16.831 task_max=0.0454 eff=0.671 plan=0.0001 alloc=0.0013 region=0.0966 post=0.0000
+W111_MPASS win=4 li=3 posts=24677132 active=256 tasks=1145 wall=0.0778 task_sum=12.392 task_max=0.0258 eff=0.622 plan=0.0001 alloc=0.0016 region=0.0761 post=0.0000
+W111_MPASS win=4 li=4 posts=56270119 active=256 tasks=1154 wall=0.1443 task_sum=27.263 task_max=0.0986 eff=0.738 plan=0.0001 alloc=0.0017 region=0.1426 post=0.0000
+W111_MPASS win=4 li=5 posts=16941511 active=256 tasks=1151 wall=0.0631 task_sum=9.206 task_max=0.0429 eff=0.570 plan=0.0001 alloc=0.0013 region=0.0617 post=0.0000
+W111_MPASS win=4 li=6 posts=29269797 active=256 tasks=1145 wall=0.0843 task_sum=14.065 task_max=0.0565 eff=0.652 plan=0.0001 alloc=0.0019 region=0.0824 post=0.0000
+W111_MPASS win=4 li=7 posts=17512515 active=256 tasks=1152 wall=0.0681 task_sum=8.925 task_max=0.0314 eff=0.512 plan=0.0001 alloc=0.0019 region=0.0661 post=0.0000
+W111_SPLIT win=5 li=0 posts=24949875 rows=27446745 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=655261 srcsum=24949875 top8=2088937
+W111_SPLIT win=5 li=1 posts=212471462 rows=231078052 mode=0 nchild=18 leff=0 kstop=0 lanes_nonempty=256 srcmax=1989014 srcsum=212471462 top8=13695288
+W111_SPLIT win=5 li=2 posts=32665718 rows=35217872 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=596982 srcsum=32665718 top8=2508262
+W111_SPLIT win=5 li=3 posts=24677132 rows=27619794 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=733073 srcsum=24677132 top8=2993541
+W111_SPLIT win=5 li=4 posts=56270119 rows=61143555 mode=2 nchild=5 leff=8 kstop=1 lanes_nonempty=256 srcmax=1085645 srcsum=56270119 top8=4420271
+W111_SPLIT win=5 li=5 posts=16941511 rows=18334278 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=557378 srcsum=16941511 top8=1656062
+W111_SPLIT win=5 li=6 posts=29269797 rows=31730425 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=753576 srcsum=29269797 top8=2218546
+W111_SPLIT win=5 li=7 posts=17512515 rows=19232226 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=522468 srcsum=17512515 top8=1638093
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56890576 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=1280 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=6 win=5 count=2048 threads=256 wall=0.818506 cpu_sum=204.417681 maxjob=0.814780 eff=0.976 srcsum=414758129 srcmax=1989014 srcmin=15373 top1src=1562972 nonempty=2048 alloc=0.1052 body=204.2014 finish=0.1060
+W111_WIN nwin=6 wave=1 winsize=8 splits=8 jobs_total=12288
+W111_MPASS win=5 li=0 posts=70913411 active=256 tasks=1145 wall=0.1633 task_sum=33.803 task_max=0.0669 eff=0.809 plan=0.0001 alloc=0.0012 region=0.1620 post=0.0000
+W111_MPASS win=5 li=1 posts=98849355 active=256 tasks=1153 wall=0.2095 task_sum=45.224 task_max=0.1004 eff=0.843 plan=0.0001 alloc=0.0018 region=0.2076 post=0.0000
+W111_MPASS win=5 li=2 posts=64459305 active=256 tasks=1148 wall=0.1536 task_sum=30.441 task_max=0.0735 eff=0.774 plan=0.0001 alloc=0.0017 region=0.1518 post=0.0000
+W111_MPASS win=5 li=3 posts=27367287 active=256 tasks=1158 wall=0.0857 task_sum=13.758 task_max=0.0435 eff=0.627 plan=0.0001 alloc=0.0015 region=0.0841 post=0.0000
+W111_MPASS win=5 li=4 posts=43224287 active=256 tasks=1159 wall=0.1207 task_sum=20.816 task_max=0.0742 eff=0.674 plan=0.0001 alloc=0.0016 region=0.1190 post=0.0000
+W111_MPASS win=5 li=5 posts=22597086 active=256 tasks=1150 wall=0.0773 task_sum=11.809 task_max=0.0444 eff=0.596 plan=0.0001 alloc=0.0018 region=0.0754 post=0.0000
+W111_MPASS win=5 li=6 posts=36084740 active=256 tasks=1140 wall=0.1005 task_sum=18.012 task_max=0.0754 eff=0.700 plan=0.0001 alloc=0.0015 region=0.0989 post=0.0000
+W111_MPASS win=5 li=7 posts=20759707 active=256 tasks=1154 wall=0.0699 task_sum=10.735 task_max=0.0439 eff=0.600 plan=0.0001 alloc=0.0016 region=0.0683 post=0.0000
+W111_SPLIT win=6 li=0 posts=70913411 rows=77629189 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1203749 srcsum=70913411 top8=5323708
+W111_SPLIT win=6 li=1 posts=98849355 rows=107773767 mode=0 nchild=7 leff=0 kstop=0 lanes_nonempty=256 srcmax=1346895 srcsum=98849355 top8=7585276
+W111_SPLIT win=6 li=2 posts=64459305 rows=69630030 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1138679 srcsum=64459305 top8=4130411
+W111_SPLIT win=6 li=3 posts=27367287 rows=30289179 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=956169 srcsum=27367287 top8=2416525
+W111_SPLIT win=6 li=4 posts=43224287 rows=47159626 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=931900 srcsum=43224287 top8=4989450
+W111_SPLIT win=6 li=5 posts=22597086 rows=25001540 mode=2 nchild=4 leff=8 kstop=1 lanes_nonempty=256 srcmax=510827 srcsum=22597086 top8=2439258
+W111_SPLIT win=6 li=6 posts=36084740 rows=39050713 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=907137 srcsum=36084740 top8=4203393
+W111_SPLIT win=6 li=7 posts=20759707 rows=22949661 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=618127 srcsum=20759707 top8=1936735
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56890896 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=1600 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=7 win=6 count=2048 threads=256 wall=0.794469 cpu_sum=197.059445 maxjob=0.779118 eff=0.969 srcsum=384255178 srcmax=1346895 srcmin=23160 top1src=337672 nonempty=2048 alloc=0.0024 body=196.9956 finish=0.0502
+W111_WIN nwin=7 wave=1 winsize=8 splits=8 jobs_total=14336
+W111_MPASS win=6 li=0 posts=27615862 active=256 tasks=1149 wall=0.0860 task_sum=14.199 task_max=0.0608 eff=0.645 plan=0.0001 alloc=0.0012 region=0.0847 post=0.0000
+W111_MPASS win=6 li=1 posts=42710197 active=256 tasks=1145 wall=0.1193 task_sum=20.421 task_max=0.0898 eff=0.668 plan=0.0001 alloc=0.0018 region=0.1175 post=0.0000
+W111_MPASS win=6 li=2 posts=120066894 active=256 tasks=1156 wall=0.2641 task_sum=54.210 task_max=0.1935 eff=0.802 plan=0.0001 alloc=0.0014 region=0.2626 post=0.0000
+W111_MPASS win=6 li=3 posts=30839233 active=256 tasks=1146 wall=0.0988 task_sum=16.094 task_max=0.0357 eff=0.637 plan=0.0001 alloc=0.0015 region=0.0972 post=0.0000
+W111_MPASS win=6 li=4 posts=20422294 active=256 tasks=1146 wall=0.0784 task_sum=11.869 task_max=0.0348 eff=0.591 plan=0.0001 alloc=0.0020 region=0.0764 post=0.0000
+W111_MPASS win=6 li=5 posts=33659217 active=256 tasks=1146 wall=0.1004 task_sum=16.866 task_max=0.0406 eff=0.656 plan=0.0001 alloc=0.0021 region=0.0982 post=0.0000
+W111_MPASS win=6 li=6 posts=17460257 active=256 tasks=1147 wall=0.0664 task_sum=9.314 task_max=0.0210 eff=0.548 plan=0.0001 alloc=0.0020 region=0.0644 post=0.0000
+W111_MPASS win=6 li=7 posts=18398186 active=256 tasks=1155 wall=0.0744 task_sum=10.009 task_max=0.0304 eff=0.526 plan=0.0002 alloc=0.0035 region=0.0707 post=0.0000
+W111_SPLIT win=7 li=0 posts=27615862 rows=29690738 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=818430 srcsum=27615862 top8=2982458
+W111_SPLIT win=7 li=1 posts=42710197 rows=45856051 mode=2 nchild=4 leff=16 kstop=1 lanes_nonempty=256 srcmax=1044578 srcsum=42710197 top8=3986142
+W111_SPLIT win=7 li=2 posts=120066894 rows=130517470 mode=2 nchild=8 leff=16 kstop=1 lanes_nonempty=256 srcmax=1465856 srcsum=120066894 top8=9534255
+W111_SPLIT win=7 li=3 posts=30839233 rows=33516179 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=842348 srcsum=30839233 top8=3565045
+W111_SPLIT win=7 li=4 posts=20422294 rows=22088573 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=686001 srcsum=20422294 top8=1765636
+W111_SPLIT win=7 li=5 posts=33659217 rows=37112434 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=843412 srcsum=33659217 top8=3107880
+W111_SPLIT win=7 li=6 posts=17460257 rows=19161022 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=545540 srcsum=17460257 top8=1390974
+W111_SPLIT win=7 li=7 posts=18398186 rows=19862957 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=408684 srcsum=18398186 top8=1632608
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56891216 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=1920 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=8 win=7 count=2048 threads=256 wall=0.692982 cpu_sum=169.725147 maxjob=0.686115 eff=0.957 srcsum=311172140 srcmax=1465856 srcmin=19271 top1src=1044578 nonempty=2048 alloc=0.0015 body=169.6534 finish=0.0639
+W111_WIN nwin=8 wave=1 winsize=8 splits=8 jobs_total=16384
+W111_MPASS win=7 li=0 posts=21496094 active=256 tasks=1149 wall=0.0889 task_sum=12.219 task_max=0.0333 eff=0.537 plan=0.0001 alloc=0.0018 region=0.0870 post=0.0000
+W111_MPASS win=7 li=1 posts=119270932 active=256 tasks=1152 wall=0.2685 task_sum=56.831 task_max=0.1200 eff=0.827 plan=0.0001 alloc=0.0049 region=0.2636 post=0.0000
+W111_MPASS win=7 li=2 posts=39412549 active=256 tasks=1145 wall=0.1085 task_sum=19.777 task_max=0.0562 eff=0.712 plan=0.0001 alloc=0.0017 region=0.1067 post=0.0000
+W111_MPASS win=7 li=3 posts=50903580 active=256 tasks=1143 wall=0.1305 task_sum=24.591 task_max=0.0754 eff=0.736 plan=0.0001 alloc=0.0017 region=0.1287 post=0.0000
+W111_MPASS win=7 li=4 posts=50349382 active=256 tasks=1144 wall=0.1326 task_sum=24.460 task_max=0.0779 eff=0.721 plan=0.0001 alloc=0.0015 region=0.1310 post=0.0000
+W111_MPASS win=7 li=5 posts=36403229 active=256 tasks=1152 wall=0.1011 task_sum=18.057 task_max=0.0707 eff=0.698 plan=0.0001 alloc=0.0017 region=0.0993 post=0.0000
+W111_MPASS win=7 li=6 posts=27831334 active=256 tasks=1145 wall=0.0930 task_sum=14.027 task_max=0.0424 eff=0.589 plan=0.0001 alloc=0.0016 region=0.0913 post=0.0000
+W111_MPASS win=7 li=7 posts=44563611 active=256 tasks=1154 wall=0.1097 task_sum=21.255 task_max=0.0543 eff=0.757 plan=0.0001 alloc=0.0017 region=0.1080 post=0.0000
+W111_SPLIT win=8 li=0 posts=21496094 rows=23971165 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=518764 srcsum=21496094 top8=2734516
+W111_SPLIT win=8 li=1 posts=119270932 rows=129969951 mode=2 nchild=6 leff=8 kstop=2 lanes_nonempty=256 srcmax=1438637 srcsum=119270932 top8=7909521
+W111_SPLIT win=8 li=2 posts=39412549 rows=44129896 mode=2 nchild=5 leff=8 kstop=1 lanes_nonempty=256 srcmax=799149 srcsum=39412549 top8=4025458
+W111_SPLIT win=8 li=3 posts=50903580 rows=55408439 mode=2 nchild=4 leff=14 kstop=1 lanes_nonempty=256 srcmax=958699 srcsum=50903580 top8=4227141
+W111_SPLIT win=8 li=4 posts=50349382 rows=55131729 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1075092 srcsum=50349382 top8=4630268
+W111_SPLIT win=8 li=5 posts=36403229 rows=39784106 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=777915 srcsum=36403229 top8=3520642
+W111_SPLIT win=8 li=6 posts=27831334 rows=30589394 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=529049 srcsum=27831334 top8=2345733
+W111_SPLIT win=8 li=7 posts=44563611 rows=48826156 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1136029 srcsum=44563611 top8=3397160
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56891536 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=2240 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=9 win=8 count=2048 threads=256 wall=0.795611 cpu_sum=195.701566 maxjob=0.786570 eff=0.961 srcsum=390230711 srcmax=1438637 srcmin=31331 top1src=633428 nonempty=2048 alloc=0.0023 body=195.6416 finish=0.0526
+W111_WIN nwin=9 wave=1 winsize=8 splits=8 jobs_total=18432
+W111_MPASS win=8 li=0 posts=30923175 active=256 tasks=1147 wall=0.0869 task_sum=15.563 task_max=0.0655 eff=0.700 plan=0.0001 alloc=0.0016 region=0.0852 post=0.0000
+W111_MPASS win=8 li=1 posts=30027784 active=256 tasks=1148 wall=0.0915 task_sum=14.952 task_max=0.0644 eff=0.638 plan=0.0001 alloc=0.0027 region=0.0888 post=0.0000
+W111_MPASS win=8 li=2 posts=19777388 active=256 tasks=1142 wall=0.0677 task_sum=10.123 task_max=0.0394 eff=0.584 plan=0.0001 alloc=0.0026 region=0.0651 post=0.0000
+W111_MPASS win=8 li=3 posts=19623022 active=256 tasks=1151 wall=0.0678 task_sum=10.159 task_max=0.0382 eff=0.585 plan=0.0001 alloc=0.0020 region=0.0657 post=0.0000
+W111_MPASS win=8 li=4 posts=17443717 active=256 tasks=1153 wall=0.0678 task_sum=8.911 task_max=0.0396 eff=0.513 plan=0.0001 alloc=0.0020 region=0.0657 post=0.0000
+W111_MPASS win=8 li=5 posts=27105266 active=256 tasks=1152 wall=0.0773 task_sum=13.194 task_max=0.0352 eff=0.667 plan=0.0001 alloc=0.0018 region=0.0754 post=0.0000
+W111_MPASS win=8 li=6 posts=39259354 active=256 tasks=1141 wall=0.1095 task_sum=18.675 task_max=0.0646 eff=0.666 plan=0.0001 alloc=0.0019 region=0.1075 post=0.0000
+W111_MPASS win=8 li=7 posts=96266538 active=256 tasks=1147 wall=0.2098 task_sum=43.554 task_max=0.1023 eff=0.811 plan=0.0001 alloc=0.0018 region=0.2079 post=0.0000
+W111_SPLIT win=9 li=0 posts=30923175 rows=34081877 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=844887 srcsum=30923175 top8=2768405
+W111_SPLIT win=9 li=1 posts=30027784 rows=32933019 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=927641 srcsum=30027784 top8=3190723
+W111_SPLIT win=9 li=2 posts=19777388 rows=21734432 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=766601 srcsum=19777388 top8=1934414
+W111_SPLIT win=9 li=3 posts=19623022 rows=21127636 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=533555 srcsum=19623022 top8=1771040
+W111_SPLIT win=9 li=4 posts=17443717 rows=18737518 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=543429 srcsum=17443717 top8=1996284
+W111_SPLIT win=9 li=5 posts=27105266 rows=30038206 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=534838 srcsum=27105266 top8=2542879
+W111_SPLIT win=9 li=6 posts=39259354 rows=42794071 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=696629 srcsum=39259354 top8=3109437
+W111_SPLIT win=9 li=7 posts=96266538 rows=104282699 mode=0 nchild=8 leff=0 kstop=0 lanes_nonempty=256 srcmax=1358550 srcsum=96266538 top8=7501327
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56891920 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=2624 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=10 win=9 count=2048 threads=256 wall=0.616337 cpu_sum=142.637089 maxjob=0.615867 eff=0.904 srcsum=280426244 srcmax=1358550 srcmin=15175 top1src=1358550 nonempty=2048 alloc=0.0016 body=142.5908 finish=0.0401
+W111_WIN nwin=10 wave=1 winsize=8 splits=8 jobs_total=20480
+W111_MPASS win=9 li=0 posts=17303419 active=256 tasks=1143 wall=0.0661 task_sum=8.872 task_max=0.0296 eff=0.525 plan=0.0001 alloc=0.0016 region=0.0644 post=0.0000
+W111_MPASS win=9 li=1 posts=19455011 active=256 tasks=1147 wall=0.0797 task_sum=11.037 task_max=0.0427 eff=0.541 plan=0.0001 alloc=0.0021 region=0.0775 post=0.0000
+W111_MPASS win=9 li=2 posts=60463512 active=256 tasks=1145 wall=0.1815 task_sum=33.505 task_max=0.1200 eff=0.721 plan=0.0001 alloc=0.0018 region=0.1797 post=0.0000
+W111_MPASS win=9 li=3 posts=34813536 active=256 tasks=1143 wall=0.1138 task_sum=18.745 task_max=0.0484 eff=0.643 plan=0.0001 alloc=0.0048 region=0.1090 post=0.0000
+W111_MPASS win=9 li=4 posts=49725387 active=256 tasks=1152 wall=0.1274 task_sum=24.565 task_max=0.0523 eff=0.753 plan=0.0001 alloc=0.0018 region=0.1255 post=0.0000
+W111_MPASS win=9 li=5 posts=19582066 active=256 tasks=1153 wall=0.0695 task_sum=10.385 task_max=0.0312 eff=0.584 plan=0.0001 alloc=0.0020 region=0.0674 post=0.0000
+W111_MPASS win=9 li=6 posts=24550198 active=256 tasks=1154 wall=0.0794 task_sum=12.118 task_max=0.0486 eff=0.596 plan=0.0001 alloc=0.0019 region=0.0774 post=0.0000
+W111_MPASS win=9 li=7 posts=53459402 active=256 tasks=1150 wall=0.1404 task_sum=25.469 task_max=0.0926 eff=0.709 plan=0.0001 alloc=0.0022 region=0.1382 post=0.0000
+W111_SPLIT win=10 li=0 posts=17303419 rows=19106139 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=364388 srcsum=17303419 top8=1532926
+W111_SPLIT win=10 li=1 posts=19455011 rows=21328133 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=589639 srcsum=19455011 top8=1795310
+W111_SPLIT win=10 li=2 posts=60463512 rows=65828893 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1118171 srcsum=60463512 top8=5695046
+W111_SPLIT win=10 li=3 posts=34813536 rows=37921226 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=609066 srcsum=34813536 top8=2896281
+W111_SPLIT win=10 li=4 posts=49725387 rows=54171620 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1125898 srcsum=49725387 top8=4587210
+W111_SPLIT win=10 li=5 posts=19582066 rows=21203173 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=581650 srcsum=19582066 top8=1799880
+W111_SPLIT win=10 li=6 posts=24550198 rows=27378628 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=704429 srcsum=24550198 top8=2909196
+W111_SPLIT win=10 li=7 posts=53459402 rows=59024697 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=980035 srcsum=53459402 top8=4620981
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56892432 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=3136 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=11 win=10 count=2048 threads=256 wall=0.624916 cpu_sum=143.333331 maxjob=0.624354 eff=0.896 srcsum=279352531 srcmax=1125898 srcmin=23895 top1src=1118171 nonempty=2048 alloc=0.0016 body=143.2901 finish=0.0372
+W111_WIN nwin=11 wave=1 winsize=8 splits=8 jobs_total=22528
+W111_MPASS win=10 li=0 posts=48956426 active=256 tasks=1155 wall=0.1285 task_sum=23.376 task_max=0.1001 eff=0.710 plan=0.0001 alloc=0.0016 region=0.1268 post=0.0000
+W111_MPASS win=10 li=1 posts=40742887 active=256 tasks=1152 wall=0.1153 task_sum=20.019 task_max=0.0826 eff=0.678 plan=0.0001 alloc=0.0030 region=0.1122 post=0.0000
+W111_MPASS win=10 li=2 posts=18454058 active=256 tasks=1142 wall=0.0722 task_sum=9.646 task_max=0.0359 eff=0.522 plan=0.0001 alloc=0.0016 region=0.0705 post=0.0000
+W111_MPASS win=10 li=3 posts=27217648 active=256 tasks=1142 wall=0.0938 task_sum=13.409 task_max=0.0449 eff=0.558 plan=0.0001 alloc=0.0019 region=0.0918 post=0.0000
+W111_MPASS win=10 li=4 posts=85321820 active=256 tasks=1149 wall=0.2376 task_sum=38.452 task_max=0.1561 eff=0.632 plan=0.0001 alloc=0.0028 region=0.2347 post=0.0000
+W111_MPASS win=10 li=5 posts=62392713 active=256 tasks=1146 wall=0.1548 task_sum=29.484 task_max=0.1278 eff=0.744 plan=0.0001 alloc=0.0015 region=0.1533 post=0.0000
+W111_MPASS win=10 li=6 posts=21229950 active=256 tasks=1144 wall=0.0809 task_sum=11.431 task_max=0.0517 eff=0.552 plan=0.0001 alloc=0.0015 region=0.0793 post=0.0000
+W111_MPASS win=10 li=7 posts=42614701 active=256 tasks=1146 wall=0.1250 task_sum=20.676 task_max=0.0841 eff=0.646 plan=0.0001 alloc=0.0019 region=0.1230 post=0.0000
+W111_SPLIT win=11 li=0 posts=48956426 rows=52800440 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1004701 srcsum=48956426 top8=4874731
+W111_SPLIT win=11 li=1 posts=40742887 rows=44562928 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1007458 srcsum=40742887 top8=4415612
+W111_SPLIT win=11 li=2 posts=18454058 rows=20433475 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=322430 srcsum=18454058 top8=1669829
+W111_SPLIT win=11 li=3 posts=27217648 rows=29635509 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=888156 srcsum=27217648 top8=2668710
+W111_SPLIT win=11 li=4 posts=85321820 rows=94197220 mode=0 nchild=7 leff=0 kstop=0 lanes_nonempty=256 srcmax=1276396 srcsum=85321820 top8=7823264
+W111_SPLIT win=11 li=5 posts=62392713 rows=68842544 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1235662 srcsum=62392713 top8=5311391
+W111_SPLIT win=11 li=6 posts=21229950 rows=23031789 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=634061 srcsum=21229950 top8=1921594
+W111_SPLIT win=11 li=7 posts=42614701 rows=46235256 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1100784 srcsum=42614701 top8=3480653
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56892752 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=3456 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=12 win=11 count=2048 threads=256 wall=0.767737 cpu_sum=187.753337 maxjob=0.753540 eff=0.955 srcsum=346930203 srcmax=1276396 srcmin=24958 top1src=690265 nonempty=2048 alloc=0.0019 body=187.6806 finish=0.0660
+W111_WIN nwin=12 wave=1 winsize=8 splits=8 jobs_total=24576
+W111_MPASS win=11 li=0 posts=16655192 active=256 tasks=1152 wall=0.0749 task_sum=9.185 task_max=0.0228 eff=0.479 plan=0.0001 alloc=0.0016 region=0.0732 post=0.0000
+W111_MPASS win=11 li=1 posts=23520194 active=256 tasks=1144 wall=0.0959 task_sum=13.085 task_max=0.0482 eff=0.533 plan=0.0001 alloc=0.0020 region=0.0938 post=0.0000
+W111_MPASS win=11 li=2 posts=16910092 active=256 tasks=1145 wall=0.0773 task_sum=9.268 task_max=0.0211 eff=0.468 plan=0.0001 alloc=0.0017 region=0.0755 post=0.0000
+W111_MPASS win=11 li=3 posts=21520312 active=256 tasks=1138 wall=0.0710 task_sum=11.461 task_max=0.0324 eff=0.631 plan=0.0001 alloc=0.0022 region=0.0687 post=0.0000
+W111_MPASS win=11 li=4 posts=62939679 active=256 tasks=1158 wall=0.1479 task_sum=30.072 task_max=0.0605 eff=0.794 plan=0.0001 alloc=0.0020 region=0.1457 post=0.0000
+W111_MPASS win=11 li=5 posts=35475068 active=256 tasks=1154 wall=0.0994 task_sum=17.093 task_max=0.0690 eff=0.672 plan=0.0001 alloc=0.0017 region=0.0976 post=0.0000
+W111_MPASS win=11 li=6 posts=90936964 active=256 tasks=1141 wall=0.1958 task_sum=40.948 task_max=0.1177 eff=0.817 plan=0.0001 alloc=0.0015 region=0.1942 post=0.0000
+W111_MPASS win=11 li=7 posts=35500602 active=256 tasks=1143 wall=0.1005 task_sum=17.335 task_max=0.0591 eff=0.674 plan=0.0001 alloc=0.0017 region=0.0988 post=0.0000
+W111_SPLIT win=12 li=0 posts=16655192 rows=17947202 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=615743 srcsum=16655192 top8=1802332
+W111_SPLIT win=12 li=1 posts=23520194 rows=25790176 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=558320 srcsum=23520194 top8=1682054
+W111_SPLIT win=12 li=2 posts=16910092 rows=18754189 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=463602 srcsum=16910092 top8=1873500
+W111_SPLIT win=12 li=3 posts=21520312 rows=23632039 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=370634 srcsum=21520312 top8=1878228
+W111_SPLIT win=12 li=4 posts=62939679 rows=68424462 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1222545 srcsum=62939679 top8=6172277
+W111_SPLIT win=12 li=5 posts=35475068 rows=38630441 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1016859 srcsum=35475068 top8=2723442
+W111_SPLIT win=12 li=6 posts=90936964 rows=99534172 mode=0 nchild=8 leff=0 kstop=0 lanes_nonempty=256 srcmax=1134649 srcsum=90936964 top8=6093633
+W111_SPLIT win=12 li=7 posts=35500602 rows=39045268 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=932045 srcsum=35500602 top8=2805895
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56893008 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=3712 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=13 win=12 count=2048 threads=256 wall=0.622698 cpu_sum=155.348953 maxjob=0.536072 eff=0.975 srcsum=303458103 srcmax=1222545 srcmin=15187 top1src=1222545 nonempty=2048 alloc=0.0017 body=155.3027 finish=0.0398
+W111_WIN nwin=13 wave=1 winsize=8 splits=8 jobs_total=26624
+W111_MPASS win=12 li=0 posts=37330129 active=256 tasks=1143 wall=0.1017 task_sum=18.342 task_max=0.0546 eff=0.704 plan=0.0001 alloc=0.0016 region=0.1000 post=0.0000
+W111_MPASS win=12 li=1 posts=18138899 active=256 tasks=1156 wall=0.0755 task_sum=9.479 task_max=0.0455 eff=0.490 plan=0.0001 alloc=0.0019 region=0.0736 post=0.0000
+W111_MPASS win=12 li=2 posts=18258113 active=256 tasks=1156 wall=0.0747 task_sum=9.194 task_max=0.0453 eff=0.481 plan=0.0001 alloc=0.0020 region=0.0726 post=0.0000
+W111_MPASS win=12 li=3 posts=131260809 active=256 tasks=1151 wall=0.2830 task_sum=59.360 task_max=0.1632 eff=0.819 plan=0.0001 alloc=0.0019 region=0.2810 post=0.0000
+W111_MPASS win=12 li=4 posts=46287732 active=256 tasks=1145 wall=0.1185 task_sum=21.872 task_max=0.0887 eff=0.721 plan=0.0001 alloc=0.0015 region=0.1170 post=0.0000
+W111_MPASS win=12 li=5 posts=28702343 active=256 tasks=1144 wall=0.0916 task_sum=14.041 task_max=0.0487 eff=0.599 plan=0.0001 alloc=0.0019 region=0.0896 post=0.0000
+W111_MPASS win=12 li=6 posts=17104120 active=256 tasks=1150 wall=0.0652 task_sum=8.874 task_max=0.0396 eff=0.531 plan=0.0001 alloc=0.0019 region=0.0633 post=0.0000
+W111_MPASS win=12 li=7 posts=19442654 active=256 tasks=1143 wall=0.0630 task_sum=9.834 task_max=0.0398 eff=0.610 plan=0.0001 alloc=0.0017 region=0.0612 post=0.0000
+W111_SPLIT win=13 li=0 posts=37330129 rows=40979342 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=632762 srcsum=37330129 top8=3293001
+W111_SPLIT win=13 li=1 posts=18138899 rows=19927202 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=602535 srcsum=18138899 top8=2320638
+W111_SPLIT win=13 li=2 posts=18258113 rows=20110626 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=554079 srcsum=18258113 top8=2041682
+W111_SPLIT win=13 li=3 posts=131260809 rows=141408456 mode=0 nchild=9 leff=0 kstop=0 lanes_nonempty=256 srcmax=1498744 srcsum=131260809 top8=9019090
+W111_SPLIT win=13 li=4 posts=46287732 rows=50701653 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=811690 srcsum=46287732 top8=3828069
+W111_SPLIT win=13 li=5 posts=28702343 rows=31573176 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=570014 srcsum=28702343 top8=2587268
+W111_SPLIT win=13 li=6 posts=17104120 rows=18383186 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=327564 srcsum=17104120 top8=1306848
+W111_SPLIT win=13 li=7 posts=19442654 rows=21390453 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=550540 srcsum=19442654 top8=1886730
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56893520 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=4224 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=14 win=13 count=2048 threads=256 wall=0.648365 cpu_sum=161.372754 maxjob=0.637227 eff=0.972 srcsum=316524799 srcmax=1498744 srcmin=15751 top1src=595786 nonempty=2048 alloc=0.0018 body=161.3020 finish=0.0645
+W111_WIN nwin=14 wave=1 winsize=8 splits=8 jobs_total=28672
+W111_MPASS win=13 li=0 posts=51147087 active=256 tasks=1140 wall=0.1521 task_sum=28.124 task_max=0.0711 eff=0.722 plan=0.0001 alloc=0.0016 region=0.1504 post=0.0000
+W111_MPASS win=13 li=1 posts=101086564 active=256 tasks=1153 wall=0.2242 task_sum=46.964 task_max=0.1031 eff=0.818 plan=0.0001 alloc=0.0018 region=0.2224 post=0.0000
+W111_MPASS win=13 li=2 posts=29886558 active=256 tasks=1151 wall=0.1009 task_sum=16.977 task_max=0.0434 eff=0.657 plan=0.0001 alloc=0.0033 region=0.0974 post=0.0000
+W111_MPASS win=13 li=3 posts=63647008 active=256 tasks=1140 wall=0.1588 task_sum=31.268 task_max=0.0784 eff=0.769 plan=0.0008 alloc=0.0018 region=0.1562 post=0.0000
+W111_MPASS win=13 li=4 posts=135798735 active=256 tasks=1146 wall=0.2903 task_sum=62.541 task_max=0.1656 eff=0.841 plan=0.0001 alloc=0.0019 region=0.2883 post=0.0000
+W111_MPASS win=13 li=5 posts=66350127 active=256 tasks=1150 wall=0.1540 task_sum=30.176 task_max=0.0883 eff=0.765 plan=0.0001 alloc=0.0016 region=0.1523 post=0.0000
+W111_MPASS win=13 li=6 posts=50105389 active=256 tasks=1147 wall=0.1293 task_sum=24.128 task_max=0.0628 eff=0.729 plan=0.0001 alloc=0.0018 region=0.1275 post=0.0000
+W111_MPASS win=13 li=7 posts=22898276 active=256 tasks=1149 wall=0.0821 task_sum=11.833 task_max=0.0513 eff=0.563 plan=0.0001 alloc=0.0016 region=0.0804 post=0.0000
+W111_SPLIT win=14 li=0 posts=51147087 rows=56294916 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1123687 srcsum=51147087 top8=4766574
+W111_SPLIT win=14 li=1 posts=101086564 rows=109068891 mode=0 nchild=8 leff=0 kstop=0 lanes_nonempty=256 srcmax=1407322 srcsum=101086564 top8=8225286
+W111_SPLIT win=14 li=2 posts=29886558 rows=33237996 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=871141 srcsum=29886558 top8=3298870
+W111_SPLIT win=14 li=3 posts=63647008 rows=69924579 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1205855 srcsum=63647008 top8=4997596
+W111_SPLIT win=14 li=4 posts=135798735 rows=147990312 mode=2 nchild=8 leff=9 kstop=2 lanes_nonempty=256 srcmax=1439632 srcsum=135798735 top8=9873558
+W111_SPLIT win=14 li=5 posts=66350127 rows=73728641 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1318815 srcsum=66350127 top8=5991535
+W111_SPLIT win=14 li=6 posts=50105389 rows=54532771 mode=2 nchild=4 leff=9 kstop=1 lanes_nonempty=256 srcmax=905550 srcsum=50105389 top8=4589424
+W111_SPLIT win=14 li=7 posts=22898276 rows=25578686 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=418509 srcsum=22898276 top8=2397160
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56893840 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=4544 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=15 win=14 count=2048 threads=256 wall=1.070124 cpu_sum=268.508130 maxjob=0.963360 eff=0.980 srcsum=520919744 srcmax=1439632 srcmin=30124 top1src=1439632 nonempty=2048 alloc=0.0019 body=268.4365 finish=0.0642
+W111_WIN nwin=15 wave=1 winsize=8 splits=8 jobs_total=30720
+W111_MPASS win=14 li=0 posts=16996411 active=256 tasks=1143 wall=0.0640 task_sum=9.019 task_max=0.0357 eff=0.551 plan=0.0001 alloc=0.0016 region=0.0623 post=0.0000
+W111_MPASS win=14 li=1 posts=18626918 active=256 tasks=1143 wall=0.0734 task_sum=9.641 task_max=0.0486 eff=0.513 plan=0.0001 alloc=0.0021 region=0.0713 post=0.0000
+W111_MPASS win=14 li=2 posts=26765045 active=256 tasks=1148 wall=0.0876 task_sum=13.841 task_max=0.0378 eff=0.617 plan=0.0001 alloc=0.0022 region=0.0853 post=0.0000
+W111_MPASS win=14 li=3 posts=21821939 active=256 tasks=1147 wall=0.0810 task_sum=12.059 task_max=0.0305 eff=0.582 plan=0.0001 alloc=0.0017 region=0.0792 post=0.0000
+W111_MPASS win=14 li=4 posts=20214003 active=256 tasks=1152 wall=0.0691 task_sum=10.174 task_max=0.0251 eff=0.575 plan=0.0001 alloc=0.0018 region=0.0672 post=0.0000
+W111_MPASS win=14 li=5 posts=39840856 active=256 tasks=1153 wall=0.0994 task_sum=19.069 task_max=0.0561 eff=0.749 plan=0.0001 alloc=0.0015 region=0.0979 post=0.0000
+W111_MPASS win=14 li=6 posts=17494201 active=256 tasks=1146 wall=0.0718 task_sum=9.234 task_max=0.0450 eff=0.502 plan=0.0001 alloc=0.0016 region=0.0702 post=0.0000
+W111_MPASS win=14 li=7 posts=56170145 active=256 tasks=1146 wall=0.1345 task_sum=26.338 task_max=0.0952 eff=0.765 plan=0.0001 alloc=0.0017 region=0.1328 post=0.0000
+W111_SPLIT win=15 li=0 posts=16996411 rows=18382768 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=414274 srcsum=16996411 top8=1261345
+W111_SPLIT win=15 li=1 posts=18626918 rows=20380551 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=563230 srcsum=18626918 top8=1850684
+W111_SPLIT win=15 li=2 posts=26765045 rows=29306770 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=742863 srcsum=26765045 top8=2467526
+W111_SPLIT win=15 li=3 posts=21821939 rows=24166034 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=721511 srcsum=21821939 top8=2624699
+W111_SPLIT win=15 li=4 posts=20214003 rows=22145882 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=545506 srcsum=20214003 top8=2028182
+W111_SPLIT win=15 li=5 posts=39840856 rows=43249599 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=992094 srcsum=39840856 top8=3776861
+W111_SPLIT win=15 li=6 posts=17494201 rows=19256729 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=592240 srcsum=17494201 top8=2062310
+W111_SPLIT win=15 li=7 posts=56170145 rows=60693183 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1194576 srcsum=56170145 top8=4429528
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56894224 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=4928 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=16 win=15 count=2048 threads=256 wall=0.501250 cpu_sum=115.023561 maxjob=0.500525 eff=0.896 srcsum=217929518 srcmax=1194576 srcmin=15589 top1src=992094 nonempty=2048 alloc=0.0020 body=114.9904 finish=0.0265
+W111_WIN nwin=16 wave=1 winsize=8 splits=8 jobs_total=32768
+W111_MPASS win=15 li=4 posts=25151457 active=256 tasks=1148 wall=0.0830 task_sum=12.592 task_max=0.0458 eff=0.593 plan=0.0001 alloc=0.0016 region=0.0812 post=0.0000
+W111_MPASS win=15 li=5 posts=21994744 active=256 tasks=1151 wall=0.0724 task_sum=11.347 task_max=0.0486 eff=0.612 plan=0.0001 alloc=0.0035 region=0.0688 post=0.0000
+W111_SPLIT win=16 li=0 posts=21214471 rows=25303437 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=1722546 srcsum=21214471 top8=5580247
+W111_SPLIT win=16 li=1 posts=51733391 rows=56125481 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=965893 srcsum=51733391 top8=3881086
+W111_SPLIT win=16 li=2 posts=32362551 rows=34929796 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=755857 srcsum=32362551 top8=2546945
+W111_SPLIT win=16 li=3 posts=21315119 rows=22803439 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=512127 srcsum=21315119 top8=1806717
+W111_SPLIT win=16 li=4 posts=25151457 rows=27999679 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=858205 srcsum=25151457 top8=2225032
+W111_SPLIT win=16 li=5 posts=21994744 rows=23550120 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=395431 srcsum=21994744 top8=1677030
+W111_SPLIT win=16 li=6 posts=24778940 rows=26823034 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=436343 srcsum=24778940 top8=2628343
+W111_SPLIT win=16 li=7 posts=31958936 rows=34758907 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=778863 srcsum=31958936 top8=2821091
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56894544 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=5248 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=17 win=16 count=2048 threads=256 wall=0.544430 cpu_sum=118.591992 maxjob=0.540765 eff=0.851 srcsum=230509609 srcmax=1722546 srcmin=13201 top1src=1722546 nonempty=2048 alloc=0.0019 body=118.5494 finish=0.0361
+W111_WIN nwin=17 wave=2 winsize=8 splits=8 jobs_total=34816
+W111_MPASS win=16 li=4 posts=19256658 active=256 tasks=1149 wall=0.0643 task_sum=9.666 task_max=0.0452 eff=0.587 plan=0.0001 alloc=0.0017 region=0.0624 post=0.0000
+W111_MPASS win=16 li=6 posts=17288668 active=256 tasks=1151 wall=0.0643 task_sum=9.753 task_max=0.0262 eff=0.593 plan=0.0001 alloc=0.0016 region=0.0626 post=0.0000
+W111_MPASS win=16 li=7 posts=17684001 active=256 tasks=1155 wall=0.0646 task_sum=9.590 task_max=0.0216 eff=0.580 plan=0.0001 alloc=0.0020 region=0.0625 post=0.0000
+W111_SPLIT win=17 li=0 posts=47732546 rows=51847874 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=832988 srcsum=47732546 top8=4189180
+W111_SPLIT win=17 li=1 posts=36426200 rows=39786078 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=906696 srcsum=36426200 top8=2863268
+W111_SPLIT win=17 li=2 posts=23534097 rows=25443946 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=628528 srcsum=23534097 top8=1897228
+W111_SPLIT win=17 li=3 posts=27190254 rows=29626217 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=870026 srcsum=27190254 top8=2466756
+W111_SPLIT win=17 li=4 posts=19256658 rows=20611030 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=414257 srcsum=19256658 top8=2105817
+W111_SPLIT win=17 li=5 posts=55842137 rows=61845628 mode=0 nchild=5 leff=0 kstop=0 lanes_nonempty=256 srcmax=1118266 srcsum=55842137 top8=4355382
+W111_SPLIT win=17 li=6 posts=17288668 rows=18717419 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=700012 srcsum=17288668 top8=2032368
+W111_SPLIT win=17 li=7 posts=17684001 rows=19382115 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=454831 srcsum=17684001 top8=1722179
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56894992 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=5696 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=18 win=17 count=2048 threads=256 wall=0.529218 cpu_sum=125.764990 maxjob=0.528984 eff=0.928 srcsum=244954561 srcmax=1118266 srcmin=7855 top1src=1118266 nonempty=2048 alloc=0.0017 body=125.7292 finish=0.0278
+W111_WIN nwin=18 wave=2 winsize=8 splits=8 jobs_total=36864
+W111_MPASS win=17 li=0 posts=21005056 active=256 tasks=1161 wall=0.0682 task_sum=10.830 task_max=0.0279 eff=0.621 plan=0.0001 alloc=0.0016 region=0.0665 post=0.0000
+W111_MPASS win=17 li=1 posts=26635241 active=256 tasks=1152 wall=0.0774 task_sum=13.135 task_max=0.0518 eff=0.663 plan=0.0001 alloc=0.0020 region=0.0753 post=0.0000
+W111_MPASS win=17 li=2 posts=27515346 active=256 tasks=1156 wall=0.0827 task_sum=13.533 task_max=0.0272 eff=0.640 plan=0.0001 alloc=0.0020 region=0.0806 post=0.0000
+W111_MPASS win=17 li=3 posts=22784317 active=256 tasks=1149 wall=0.0708 task_sum=11.412 task_max=0.0418 eff=0.630 plan=0.0001 alloc=0.0017 region=0.0690 post=0.0000
+W111_SPLIT win=18 li=0 posts=21005056 rows=22835185 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=532141 srcsum=21005056 top8=2156043
+W111_SPLIT win=18 li=1 posts=26635241 rows=29260378 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=601380 srcsum=26635241 top8=2299750
+W111_SPLIT win=18 li=2 posts=27515346 rows=29874306 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=843042 srcsum=27515346 top8=3171147
+W111_SPLIT win=18 li=3 posts=22784317 rows=24408046 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=530887 srcsum=22784317 top8=1704625
+W111_SPLIT win=18 li=4 posts=19929156 rows=21409416 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=462867 srcsum=19929156 top8=1828219
+W111_SPLIT win=18 li=5 posts=41945489 rows=45136085 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=909781 srcsum=41945489 top8=3742074
+W111_SPLIT win=18 li=6 posts=54338434 rows=58890660 mode=0 nchild=4 leff=0 kstop=0 lanes_nonempty=256 srcmax=1166667 srcsum=54338434 top8=4188906
+W111_SPLIT win=18 li=7 posts=24817820 rows=27380318 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=671765 srcsum=24817820 top8=2038908
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56895696 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=6400 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=19 win=18 count=2048 threads=256 wall=0.485888 cpu_sum=120.856542 maxjob=0.481501 eff=0.972 srcsum=238970859 srcmax=1166667 srcmin=14113 top1src=1166667 nonempty=2048 alloc=0.0019 body=120.8120 finish=0.0379
+W111_WIN nwin=19 wave=2 winsize=8 splits=8 jobs_total=38912
+W111_MPASS win=18 li=0 posts=17450595 active=256 tasks=1149 wall=0.0604 task_sum=8.805 task_max=0.0190 eff=0.570 plan=0.0001 alloc=0.0016 region=0.0587 post=0.0000
+W111_MPASS win=18 li=2 posts=17490892 active=256 tasks=1152 wall=0.0615 task_sum=8.872 task_max=0.0180 eff=0.564 plan=0.0001 alloc=0.0017 region=0.0597 post=0.0000
+W111_MPASS win=18 li=3 posts=39306039 active=256 tasks=1143 wall=0.1032 task_sum=18.999 task_max=0.0817 eff=0.719 plan=0.0001 alloc=0.0021 region=0.1010 post=0.0000
+W111_MPASS win=18 li=4 posts=34008203 active=256 tasks=1142 wall=0.1107 task_sum=18.956 task_max=0.0436 eff=0.669 plan=0.0001 alloc=0.0017 region=0.1089 post=0.0000
+W111_MPASS win=18 li=5 posts=36667004 active=256 tasks=1151 wall=0.1027 task_sum=17.674 task_max=0.0480 eff=0.672 plan=0.0002 alloc=0.0044 region=0.0982 post=0.0000
+W111_MPASS win=18 li=6 posts=29535018 active=256 tasks=1149 wall=0.0843 task_sum=14.443 task_max=0.0407 eff=0.669 plan=0.0001 alloc=0.0018 region=0.0824 post=0.0000
+W111_MPASS win=18 li=7 posts=21456352 active=256 tasks=1147 wall=0.0703 task_sum=10.859 task_max=0.0288 eff=0.604 plan=0.0001 alloc=0.0017 region=0.0685 post=0.0000
+W111_SPLIT win=19 li=0 posts=17450595 rows=19437539 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=363518 srcsum=17450595 top8=1977346
+W111_SPLIT win=19 li=1 posts=25092874 rows=27450111 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=541761 srcsum=25092874 top8=2037920
+W111_SPLIT win=19 li=2 posts=17490892 rows=19077072 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=271950 srcsum=17490892 top8=1868036
+W111_SPLIT win=19 li=3 posts=39306039 rows=42454363 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=1038614 srcsum=39306039 top8=4420398
+W111_SPLIT win=19 li=4 posts=34008203 rows=36936925 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=905920 srcsum=34008203 top8=3396117
+W111_SPLIT win=19 li=5 posts=36667004 rows=40042328 mode=0 nchild=3 leff=0 kstop=0 lanes_nonempty=256 srcmax=919727 srcsum=36667004 top8=4093017
+W111_SPLIT win=19 li=6 posts=29535018 rows=32339823 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=989911 srcsum=29535018 top8=3112973
+W111_SPLIT win=19 li=7 posts=21456352 rows=23399759 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=729642 srcsum=21456352 top8=2255880
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56896336 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=7040 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=20 win=19 count=2048 threads=256 wall=0.485802 cpu_sum=114.935303 maxjob=0.483768 eff=0.924 srcsum=221006977 srcmax=1038614 srcmin=10149 top1src=989911 nonempty=2048 alloc=0.0020 body=114.8854 finish=0.0433
+W111_WIN nwin=20 wave=2 winsize=8 splits=8 jobs_total=40960
+W111_MPASS win=19 li=0 posts=23409082 active=256 tasks=1148 wall=0.0744 task_sum=11.640 task_max=0.0337 eff=0.611 plan=0.0001 alloc=0.0016 region=0.0727 post=0.0000
+W111_MPASS win=19 li=1 posts=19710569 active=256 tasks=1147 wall=0.0655 task_sum=9.841 task_max=0.0273 eff=0.587 plan=0.0001 alloc=0.0021 region=0.0633 post=0.0000
+W111_MPASS win=19 li=2 posts=17239493 active=256 tasks=1142 wall=0.0596 task_sum=8.728 task_max=0.0384 eff=0.572 plan=0.0001 alloc=0.0021 region=0.0575 post=0.0000
+W111_MPASS win=19 li=6 posts=27732229 active=256 tasks=1155 wall=0.0817 task_sum=13.263 task_max=0.0347 eff=0.635 plan=0.0001 alloc=0.0017 region=0.0799 post=0.0000
+W111_SPLIT win=20 li=0 posts=23409082 rows=25374322 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=478808 srcsum=23409082 top8=2181679
+W111_SPLIT win=20 li=1 posts=19710569 rows=21369481 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=388325 srcsum=19710569 top8=1722466
+W111_SPLIT win=20 li=2 posts=17239493 rows=18894471 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=604791 srcsum=17239493 top8=1424390
+W111_SPLIT win=20 li=3 posts=32040808 rows=34566188 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=924534 srcsum=32040808 top8=3001935
+W111_SPLIT win=20 li=4 posts=19485257 rows=21042782 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=475735 srcsum=19485257 top8=2055712
+W111_SPLIT win=20 li=5 posts=19413524 rows=21396461 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=530171 srcsum=19413524 top8=1799984
+W111_SPLIT win=20 li=6 posts=27732229 rows=31295371 mode=2 nchild=4 leff=10 kstop=1 lanes_nonempty=256 srcmax=656434 srcsum=27732229 top8=3070685
+W111_SPLIT win=20 li=7 posts=17673983 rows=19318602 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=529818 srcsum=17673983 top8=1604256
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56897104 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=7808 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=21 win=20 count=2048 threads=256 wall=0.379371 cpu_sum=92.766610 maxjob=0.377588 eff=0.955 srcsum=176704945 srcmax=924534 srcmin=11039 top1src=656434 nonempty=2048 alloc=0.0018 body=92.7264 finish=0.0342
+W111_WIN nwin=21 wave=2 winsize=8 splits=8 jobs_total=43008
+W111_MPASS win=20 li=0 posts=24383276 active=256 tasks=1155 wall=0.0838 task_sum=12.189 task_max=0.0275 eff=0.568 plan=0.0001 alloc=0.0016 region=0.0821 post=0.0000
+W111_MPASS win=20 li=1 posts=34170202 active=256 tasks=1151 wall=0.0947 task_sum=16.996 task_max=0.0374 eff=0.701 plan=0.0001 alloc=0.0017 region=0.0929 post=0.0000
+W111_MPASS win=20 li=2 posts=17349401 active=256 tasks=1155 wall=0.0607 task_sum=9.126 task_max=0.0317 eff=0.587 plan=0.0001 alloc=0.0018 region=0.0588 post=0.0000
+W111_MPASS win=20 li=3 posts=19690273 active=256 tasks=1163 wall=0.0653 task_sum=9.767 task_max=0.0439 eff=0.584 plan=0.0001 alloc=0.0021 region=0.0631 post=0.0000
+W111_MPASS win=20 li=4 posts=27708455 active=256 tasks=1146 wall=0.0882 task_sum=13.492 task_max=0.0421 eff=0.598 plan=0.0001 alloc=0.0020 region=0.0860 post=0.0000
+W111_SPLIT win=21 li=0 posts=24383276 rows=26199859 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=531395 srcsum=24383276 top8=1861713
+W111_SPLIT win=21 li=1 posts=34170202 rows=37028499 mode=2 nchild=4 leff=9 kstop=1 lanes_nonempty=256 srcmax=678938 srcsum=34170202 top8=3075581
+W111_SPLIT win=21 li=2 posts=17349401 rows=19067042 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=450336 srcsum=17349401 top8=1525973
+W111_SPLIT win=21 li=3 posts=19690273 rows=21983803 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=478473 srcsum=19690273 top8=2236422
+W111_SPLIT win=21 li=4 posts=27708455 rows=29752599 mode=0 nchild=2 leff=0 kstop=0 lanes_nonempty=256 srcmax=550037 srcsum=27708455 top8=2331304
+PFP_ROWS_FLOOR phase=route anonymous_bytes=56897808 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=1052672 extent_map=8512 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+W111_BATCH nb=22 win=21 count=1280 threads=256 wall=0.272075 cpu_sum=63.808559 maxjob=0.268803 eff=0.916 srcsum=123301607 srcmax=678938 srcmin=16212 top1src=550037 nonempty=1280 alloc=0.0015 body=63.7859 finish=0.0180
+W111_WIN nwin=22 wave=3 winsize=5 splits=5 jobs_total=44288
+W111_PROF cls_s=1.6037 cls_posts=628825987 main_s=17.7315 main_posts=6452992617 main_passes=153 stop_s=4.8542 stop_posts=1695512809 stop_passes=23 enc_job_sum=3666.2403 enc_job_max=1.9903 enc_jobs=44288 nb=22
+W111_PHASE enc_res=113.227 enc_rt=47.277 enc_put=48.405 dec_res=98.967 dec_digits=54.701 dec_hist=9.731 stop_res=3.458 stop_dig=0.899 stop_hist=0.443
+W111_PROF2 mmap_s=0.0008 munmap_s=2.1425 alloc_s=4.8851 body_s=3638.6524 finish_s=22.5914 win_enc_s=17.9558
+W111_DEC main_chunks=153 main_tasks=175803 main_task_s=3097.804 main_task_max=0.1935 main_bounds_s=1.1673 stop_chunks=23 stop_tasks=26469 stop_task_s=1127.764 stop_task_max=0.3275 cls_chunks=20 cls_tasks=22964 cls_task_s=0.000 cls_task_max=0.0000
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=153 passes=153 stops=23 open_windows=0 gen_fallbacks=0 digit_fallbacks=130 extra_decodes=23 max_children=171 look_bytes=3682304
+PFP_ROUTE_PARALLEL mode=lookahead team=256 pool=256 credit_budget_min=1017905104 credit_configured=1017905104 credit_peak=438448128 waves=3 max_wave=128 window=8 windows=22 max_window=8 extent_reserve_peak=839751288 extent_credit=0 splits=173 jobs=44288 log_events=0 fallback=0
+PFP_POSTING_NOTE peak=14097974032 posting_cap=1073741824
+PFP_RADIX w=87 buckets=50277 ranges=993 max_bucket=16573608 depth_passes=86 grant=1073741824 dictionary=234472723 census_bytes=39746061935 census_s=25.343718 refined_offsets=7081818604 census_posting_bytes=10881195000 posting_extent=14097974032 posting_peak=14097974032 source=dictionary_typemeta root_offsets=9129290112 root_census_s=1.179243 census_unit=logical_key_bytes max_depth_used=87 multiword_buckets=0 target=16579293
+PFP_RADIX_PHASES root_census_s=1.179243 root_plan_s=0.360063 root_encode_s=17.817442 refine_s=43.236083 refine_decode_s=24.164475 refine_encode_s=17.955782 refine_space_s=0.094990 refine_parents=173 refine_steps=900 refine_splits=173 refine_unary=0 refine_keep=0 refine_write_offsets=7081818604 root_buckets=31355 final_bands=993 max_depth=87 refined_offsets=7081818604 root_offsets=9129290112 census_bytes=39746061935 posting_read_bytes=10881195000 posting_extent=14097974032 posting_peak=14097974032 rchar=16342946593 wchar=60554823 syscr=3634950 syscw=844 read_bytes=0 write_bytes=31295062016 minflt=8849897 majflt=4034837 inblock=0 oublock=61123168 maxrss_kib=26178544 pss_anon_kib=474676 pss_file_kib=23222262 rss_kib=23701424 vm_hwm_kib=26178544
+PFP_ROUTE_OCCUPANCY team=256 root_encode_lanes=256 root_encode_enc_type=512 root_encode_cpu_s=2827.530849 root_encode_wall_s=17.817442 root_encode_avg_cores=158.69 root_counted_lane_min=24997274 root_counted_lane_max=41882147 root_routed_lane_min=24997274 root_routed_lane_max=41882147 refine_decode_cpu_s=4674.151833 refine_decode_wall_s=24.164475 refine_decode_avg_cores=193.43 refine_encode_cpu_s=2961.924074 refine_encode_wall_s=17.955782 refine_encode_avg_cores=164.96 refine_witness_s=0.384242 refine_witness_cpu_s=65.534098 refine_encode_batches=22 refine_encode_threads_min=256 refine_waves_min=5 refine_waves_singletons=0 refine_encode_direct=0 refine_decode_chunk_passes=196 refine_decode_chunk_tasks=225236 refine_encode_stage_batches=22 refine_encode_stage_out_peak=0 root_encode_map=1 refine_encode_map_batches=22 refine_encode_map_out_peak=839751288
+PFP_ROUTE_CONSTRUCTION phase=final version=1 magic=XRCONS01 mode=wave bands_in=394 bands_out=993 team=256 page_bands=64 pages_in=7 pages_frontier=45 pages_out=16 page_bytes=1314816 payload_bytes=1313792 file_extent_bytes=89411584 touched_bytes=34189312 cache_pages=6 credit_bytes=7888896 window_credit_bytes=7888896 work_credit_bytes=47896800 work_required_bytes=47896800 frontier_reserved=2858 frontier_peak=129 wave_peak=129 lookups=7591 page_hits=7491 page_loads=81 evictions=94 page_read_bytes=106500096 page_write_bytes=60481536 pages_written=46 max_cached_pages=6 cached_peak_bytes=7888896 pinned_peak_bytes=0 fd_used=1 fd_peak=1 input_digest=6470f68dbb55f91a output_digest=f81e899e91779dd8 order_digest=d196aebcd4ad7d4e bounded_floor_bytes=56889296 lexical_order=1
+PFP_ROUTE_DIRECTORY phase=publish version=1 magic=XRPAGED1 bands=993 team=256 page_bands=64 pages=16 page_bytes=1314816 file_bytes=21041152 flat_band_bytes=47664 flat_layout_bytes=20336640 flat_metadata_bytes=20384304 cache_pages=8 credit_bytes=10518528 plan_cache_jobs=4096 fd_used=1 fd_peak=2 digest=8c1cb758466b2738 lexical_order=1 publish_s=0.102881 released_bytes=20384304
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=9038671 view_controls=28176 stripes=14336 bands=0 layouts=0 planner=2359296 pipes=73976 radix=524288 marks_window=8 margin=8388608 minimum_slots=48 tile_controls=120 grant=1073741824 bounded_capacity=1 directory_window_bytes=10518528 shared_plan_cache_bytes=294912 shared_plan_tail_bytes=72 wide_lane=1 wide_lane_threads=1 wide_lane_pool=256 shared_once_bytes=13215320 shared_lane_bytes=51623
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=22104849 arena_bytes=1061032752 marks_window_bytes=2806992 fixed_bytes=649887 margin_bytes=8388608 tile_bytes=863580 total_bytes=1073741819 grant=1073741824 team=256 wide_lane=1 wide_lane_threads=1 wide_lane_pool=256 shared_once_bytes=13215320 shared_lane_bytes=51623
+RANGE_NATIVE_CAPACITY slots=22104849 slot_bytes=24 arena_bytes=1061032752 marks_window_bytes=2806992 margin_bytes=8388608 budget_bytes=1073741819 posting_ram=0 posting_extent=14097974032 grant=1073741824 workers=256
+RANGE_NATIVE_PLAN_REFINE jobs=993 scans=0 exact=0 decodes=9129290112 seconds=0.050166 local_passes=1 target=16579293 slots=22104849
+RANGE_NATIVE_SHARED_PLAN mode=immutable source=fit_only_bands jobs=993 resident_bytes=0 plan_cache_jobs=4096 plan_cache_credit=294912 plan_tail_credit=72 plan_tail_bytes=0 slots=22104849 scans=0 exact=0 decodes=9129290112 publishes=1 publish_s=0.000001
+RANGE_FRAG_PLAN_PHASES plan_s=28.354001 edge_jobs=0 edge_rows=0 edge_peeks=511 slice_index_builds=0 slice_index_rows=0 slice_index_marks=0 slice_index_bytes=0 jobs=993 ranges=512 requested=512 target=100000000 parallel_workers=256 parallel_probes=511 max_in_flight=256
+RANGE_FRAG_PLAN n=10000000001 m=318164488 jobs=993 ranges=512 requested=512 target=100000000
+PFP_ROUTE_DIRECTORY phase=final version=1 bands=993 pages=16 page_bytes=1314816 file_bytes=21041152 flat_metadata_bytes=20384304 cache_pages=8 credit_bytes=10518528 lookups=4512 page_hits=4448 page_loads=64 evictions=56 page_read_bytes=84148224 max_cached_pages=8 pinned_peak_bytes=10518528 verify_pages=0 fd_used=1 fd_peak=2 plan_builds=1 plan_adopts=0 plan_jobs=993 plan_resident_bytes=0 plan_from_bands=1 digest=8c1cb758466b2738
+RANGE_NATIVE_SELF wall_s=112.087902 user_s=14732.006454 sys_s=2806.966139 maxrss_kib=26178544 read_bytes=0 write_bytes=31316168704

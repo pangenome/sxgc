@@ -1300,3 +1300,36 @@ format/guard/deprecation) are the active correction lanes.
   Next seam: cross-stage 1-bit key-group marker needs a bounded, currently
   uncharged marker budget (2.76 MB/lane worst case inside the 8 MiB margin, or
   707 MB at the 100 GB pool cap) — documented, not allocated.
+
+- **W111 complete (receipt `route-refine-opt-w111`, base `609e3a8f`)** — Route
+  refine decode/encode work and occupancy in the ordinary default byte path (no
+  flags/env/product path/credit/geometry change): reusable O(pool) lookahead
+  scratch pools (`LookLaneState` + `array<Load,DIGITS>` histograms) reset in
+  place inside the existing decode pass bounds/lane and task loops (removes
+  per-pass/per-parent fresh mapping/page-fault/munmap churn: 16.5 MB/pass,
+  225,236 tasks / 2,790 chunked passes ≈ 52 GB at 100 GB) and the dense
+  next-page fast path in `resolve_spans` (`Pages::extra_page` bit test instead
+  of the anchor popcount walk when `base_ranks` is empty and the token advances
+  exactly one page), plus a stripe-shifted `stripe_base=1` unit case. Paired
+  Route-only arms: 1 GB pinned 40-CPU decode wall 0.421→0.385 s (0.914×),
+  decode CPU 0.943×, encode CPU 0.964×, refine 0.919→0.867 s (0.944×), arm CPU
+  −2.9%; 10 GB (load 58–220) decode CPU 3,641→3,431 s (0.943×), encode CPU
+  2,483→2,301 s (0.927×), refine CPU −6.4%, arm CPU −2.5% (walls 0.99×/0.98×,
+  noise-limited; unchanged root encode ±6%). Exact pins 100 MB `ee8d83b1…`,
+  1 GB `5aa10bac…`, 10 GB `5f133df3…` cmp 0; plans `84dab417…`, `2cafff0f…`,
+  `a25d7b66…`, ranges/trailers/columns/chi/tail/fragments byte-identical
+  (16/16, 142/142, 512/512); credit_peak/windows/splits/jobs/batches/chunk
+  tasks identical. Gates/units pass; cargo 145 passed/5 failed same 5. Honest
+  100 GB projection (no 100 GB run): Route 1,836→~1,700–1,760 s (0.926–0.958×,
+  −75–135 s), full ~7.70–7.75 ks (gap ~1.09–1.15 ks); one-day NOT met.
+  Documented bounded-credit proposals (not allocated): per-window 2 B routing
+  side array (removes encode resolve+route and stop pass; max 10 GB window
+  559,716,352 postings → 1.12 GB > 1,017,905,104 B credit budget min; mean
+  322 M → 644 MB, 100 GB mean ~736 MB), and per-lane divergence-digit
+  histograms (86.6% of stop postings have kstop ≤ 3; 12,336 B/lane for K=3 vs
+  2,032 B/lane headroom in route_lookahead.py's `credit=262144` arm).
+  Encode occupancy on sparse/deep splits (100 GB `waves_singletons=204`,
+  10 GB window-0 15.4 M-posting job = 2.0 s of a 2.1 s batch) needs the side
+  array for per-child-group chunked jobs. Per-window `munmap` (1.8–2.6 s serial
+  at 10 GB) and root encode (31% of Route, 1.7× lane skew, MADV_DONTNEED
+  release) unchanged; persistent mapping rejected for RSS.

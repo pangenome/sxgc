@@ -391,16 +391,16 @@ static void batch_credit_checks() {
 // Minimal View surface used only to exercise BasicRoute::resolve_spans and
 // its bounded per-stream SpanMemo against the live lookup sequence.
 struct MemoView {
- U span_p[8] = {}, span_len[8] = {}, span_rows[8] = {};
+ U span_p[9] = {}, span_len[9] = {}, span_rows[9] = {};
  void spans(const U* ranks, rawview::WordSpan* out, U n) const {
   for (U i = 0; i < n; ++i) {
-   check(ranks[i] >= 1 && ranks[i] <= 7, "memo: fake span rank");
+   check(ranks[i] >= 1 && ranks[i] <= 8, "memo: fake span rank");
    out[i] = rawview::WordSpan{span_p[ranks[i]], span_len[ranks[i]]};
   }
  }
  void after_heads(const U* ranks, U* out, U n) const {
   for (U i = 0; i < n; ++i) {
-   check(ranks[i] >= 1 && ranks[i] <= 7, "memo: fake head rank");
+   check(ranks[i] >= 1 && ranks[i] <= 8, "memo: fake head rank");
    out[i] = span_rows[ranks[i]];
   }
  }
@@ -463,6 +463,43 @@ static void resolve_memo_checks() {
  check_batch("memo: full batch", 32);
  check_batch("memo: crowded boundaries", 7);
  check_batch("memo: single-token stream", 1);
+ // Non-zero stripe base: the same dense page map one page later (rank 1 owns
+ // the prefix base page; ranks 2..8 own a base page plus one extra page each),
+ // so every token's absolute page is stripe_base + local page. Checks the
+ // dense next-page path against pages.locate at the shifted coordinates.
+ {
+  const U STRIPE = 1;
+  MemoView sview;
+  for (U r = 2; r <= 8; ++r) {
+   sview.span_p[r] = 1000 * r + 7;
+   sview.span_len[r] = 40 + 8 - r;
+   sview.span_rows[r] = 3 + r;
+  }
+  MemoRoute sroute(sview, nullptr, 0, 8, 1, stop);
+  sroute.pages.allocate(15, nullptr);
+  for (U r = 2; r <= 8; ++r) sroute.pages.extras(STRIPE + 2 * (r - 2) + 1, 1, stop);
+  sroute.pages.finish(8, stop);
+  std::vector<U> stoks;
+  for (U r = 2; r <= 8; ++r) {
+   const U base = 32 * (2 * (r - 2));
+   for (U off : {U(0), U(1), U(30), U(31), U(32), U(33), U(39)}) stoks.push_back(base + off);
+  }
+  const U sn = U(stoks.size());
+  std::vector<U> sranks(sn), soffs(sn), srows(sn);
+  std::vector<rawview::WordSpan> sspans(sn);
+  MemoRoute::SpanMemo smemo;
+  for (U at = 0; at < sn; at += 7) {
+   const U len = std::min<U>(7, sn - at);
+   sroute.resolve_spans(STRIPE, stoks.data() + at, len, sranks.data() + at, soffs.data() + at,
+                        sspans.data() + at, srows.data() + at, smemo);
+  }
+  for (U i = 0; i < sn; ++i) {
+   auto [rank, off] = sroute.pages.locate(STRIPE * 32 + stoks[i]);
+   check(sranks[i] == rank && soffs[i] == off, "memo: stripe page/rank");
+   check(sspans[i].p == sview.span_p[rank] && sspans[i].len == sview.span_len[rank], "memo: stripe span");
+   check(srows[i] == sview.span_rows[rank], "memo: stripe rows");
+  }
+ }
 }
 
 int main() {
