@@ -373,14 +373,20 @@ public:
         const finiteemit::Slot* prev_slot = nullptr;
         bool prev_span_valid = true;
         U i = 0;
+        // W110: the group's key span lives across group boundaries.  A fallback
+        // boundary comparison resolves the next group's first slot span; keeping
+        // it avoids resolving that same span again in the next group's boundary
+        // or seam fallback (no counter, artifact or decision changes).
+        finiteemit::Span key{};
+        bool key_valid = false;
         while (i < d) {
-            finiteemit::Span key{};
-            bool key_valid = false;
             auto load_key = [&]() {
                 if (!key_valid) { key = emit_.span(a[i]); key_valid = true; }
             };
             ++c_.span_calls;
             U j2 = i + 1;
+            bool carry_next = false;
+            finiteemit::Span next_key{};
             while (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
                 ++c_.span_calls;
                 ++c_.group_suffix_calls;
@@ -390,8 +396,11 @@ public:
                 if (rel == -1) break;
                 load_key();
                 auto sj = emit_.span(a[j2]);
-                if (!emit_.suffix_less(key, sj, known)) ++j2;
-                else break;
+                // rel == 2 proved both keys carry 16 equal stored bytes past
+                // `known`, so the exact suffix comparison starts at known + 16.
+                const U skip = key_meta_ ? known + 16 : known;
+                if (!emit_.suffix_less(key, sj, skip)) ++j2;
+                else { next_key = sj; carry_next = true; break; }
             }
             U h0 = 0;
             bool seam_done = false;
@@ -466,27 +475,25 @@ public:
                 const U left = key.len - 8;
                 ++c_.ties;
                 c_.tie_desc += cnt;
-                struct Stream {
-                    U at = 0, end = 0;
-                    bool constant = false;
-                    uint16_t sym = 0;
-                };
-                std::vector<Stream> streams(cnt);
+                auto& streams = tie_streams_;
+                streams.resize(size_t(cnt));
                 U mass = 0;
                 for (U k = 0; k < cnt; ++k) {
                     auto [r, off] = emit_.unpack(a[i + k]);
-                    (void)off;
                     const U hi = view_.after_head(r);
                     ++c_.after_head_calls;
                     mass += hi - r;
                     streams[k].at = r;
                     streams[k].end = hi;
+                    streams[k].off = off;
+                    streams[k].constant = false;
+                    streams[k].sym = 0;
                 }
                 c_.tie_mass += mass;
                 uint16_t group_sym = 0;
                 bool all_const = true, any = false;
                 for (U k = 0; k < cnt; ++k) {
-                    auto [r, off] = emit_.unpack(a[i + k]);
+                    const U r = streams[k].at, off = streams[k].off;
                     if (off > 0) {
                         uint16_t sym;
                         if (cache_symbols_ && cache_available_) {
@@ -520,19 +527,23 @@ public:
                     append_block(group_sym, mass,
                                  homog_tie_block(streams, left, mass, h0));
                 } else {
-                    struct Entry { U succ, idx, z; };
                     struct Later {
                         bool operator()(const Entry& x, const Entry& y) const {
                             return x.succ > y.succ;
                         }
                     };
-                    std::priority_queue<Entry, std::vector<Entry>, Later> heap;
+                    auto& heap = tie_heap_;
+                    heap.clear();
+                    auto heap_push = [&](const Entry& e) {
+                        heap.push_back(e);
+                        std::push_heap(heap.begin(), heap.end(), Later{});
+                    };
                     auto push_stream = [&](U idx) {
                         auto& st = streams[idx];
                         if (st.at >= st.end) return;
                         const U s = view_.successor(st.at);
                         ++c_.successor_reads;
-                        heap.push(Entry{s, idx, st.at});
+                        heap_push(Entry{s, idx, st.at});
                         ++c_.heap_ops;
                     };
                     for (U k = 0; k < cnt; ++k) push_stream(k);
@@ -540,8 +551,9 @@ public:
                     uint16_t first_sym = 0;
                     bool any_sym = false, same_sym = true;
                     while (!heap.empty()) {
-                        const Entry e = heap.top();
-                        heap.pop();
+                        std::pop_heap(heap.begin(), heap.end(), Later{});
+                        const Entry e = heap.back();
+                        heap.pop_back();
                         ++c_.heap_ops;
                         const U s = e.succ;
                         rawview::need(s > previous && s <= m_rank_,
@@ -576,7 +588,7 @@ public:
                         if (st.at < st.end) {
                             const U ns = view_.successor(st.at);
                             ++c_.successor_reads;
-                            heap.push(Entry{ns, e.idx, st.at});
+                            heap_push(Entry{ns, e.idx, st.at});
                             ++c_.heap_ops;
                         }
                     }
@@ -592,10 +604,12 @@ public:
                     }
                 }
             }
-            prev_key = key;
+            prev_key = key_valid ? key : finiteemit::Span{};
             prev_span_valid = key_valid;
             prev_slot = &a[i];
             i = j2;
+            if (carry_next) { key = next_key; key_valid = true; }
+            else { key = finiteemit::Span{}; key_valid = false; }
         }
     }
 
@@ -614,6 +628,13 @@ public:
         d_.mid_last = mid_last_;
         d_.min_clamp = min_clamp_;
         d_.max_raise = max_raise_;
+        // W110: materialize the surviving deferred witness positions before
+        // the sweep state is published into the derived Wires summary.
+        for (unsigned cc = 0; cc < 256; ++cc) {
+            if (!rr_pending_[cc].valid) continue;
+            sweep_.s.rr_pos[cc] = sweep_.witness(resolve_ref(rr_pending_[cc].ref));
+            rr_pending_[cc].valid = false;
+        }
         // Canonicalize SweepState padding (same rule as rangesummary::Wire).
         std::memset(&d_.cold, 0, sizeof(d_.cold));
         d_.cold.rr_len = sweep_.s.rr_len;
@@ -647,6 +668,18 @@ private:
         uint8_t lh_kind = 0;
         U lh_val = 0, lh_a = 0, lh_b = 0, lh_c = 0;
     };
+    // W110: per-GridAccum scratch reused across tie groups (no per-tie heap
+    // allocation; capacity bounded by the largest tie group seen in this range
+    // or job, released with the accumulator).
+    struct TieStream {
+        U at = 0, end = 0, off = 0;
+        bool constant = false;
+        uint16_t sym = 0;
+    };
+    struct Entry { U succ, idx, z; };
+    std::vector<TieStream> tie_streams_;
+    std::vector<Entry> tie_heap_;
+    std::vector<U> homog_head_, homog_tail_;
     struct RunMeta {
         uint16_t code = 0;
         U len = 0;
@@ -690,10 +723,12 @@ private:
         return b;
     }
 
-    template <class Stream>
-    BlockMeta homog_tie_block(const std::vector<Stream>& streams, U left, U mass, U h0) {
+    BlockMeta homog_tie_block(const std::vector<TieStream>& streams, U left, U mass, U h0) {
         const U cnt = streams.size();
-        std::vector<U> head_s(cnt), tail_s(cnt);
+        auto& head_s = homog_head_;
+        auto& tail_s = homog_tail_;
+        head_s.resize(size_t(cnt));
+        tail_s.resize(size_t(cnt));
         U s_min = UINT64_MAX, s_max = 0;
         for (U k = 0; k < cnt; ++k) {
             const U r = streams[k].at, hi = streams[k].end;
@@ -834,13 +869,14 @@ private:
         }
     }
 
-    U sweep_last_tail() {
-        if (!last_tail_resolved_) {
-            last_tail_pos_ = resolve_ref(last_tail_ref_);
-            last_tail_resolved_ = true;
-        }
-        sweep_.s.p_sa_last = last_tail_pos_;
-        return last_tail_pos_;
+    // W110: witness positions are resolved lazily.  The sweep state keeps only
+    // the last rr_pos per code, so an overwritten raise never needs its
+    // position; each raise records its exact TailRef and finish() resolves the
+    // surviving <=256 refs once.  Sweep decisions (rr_len/heap) and the
+    // sweep_witness_raises counter are unchanged.
+    void defer_witness(unsigned code, const TailRef& ref) {
+        rr_pending_[code].ref = ref;
+        rr_pending_[code].valid = true;
     }
 
     void advance_mid(RunMeta& r) {
@@ -851,8 +887,6 @@ private:
             s.p = r.code; s.p_sa_last = t; s.previous_interior = r.interior;
             s.m = rangesummary::IINF; s.first = 0;
             last_tail_ref_ = r.tail_ref;
-            last_tail_resolved_ = true;
-            last_tail_pos_ = t;
             return;
         }
         const int64_t m2 = s.previous_interior == rangesummary::INF64
@@ -865,19 +899,22 @@ private:
             while (s.rr_len[sweep_.heap_[0]] > m3) {
                 const int cc = sweep_.heap_[0];
                 s.rr_len[cc] = m3;
-                if (cc) { s.rr_pos[cc] = 0; s.rr_act[cc] = 0; }
+                if (cc) {
+                    s.rr_pos[cc] = 0; s.rr_act[cc] = 0;
+                    rr_pending_[size_t(cc)].valid = false;
+                }
                 sweep_.down(0);
             }
             if (lcp_b > s.rr_len[s.p]) {
                 s.rr_len[s.p] = lcp_b;
-                s.rr_pos[s.p] = sweep_.witness(sweep_last_tail());
+                defer_witness(unsigned(s.p), last_tail_ref_);
                 s.rr_act[s.p] = 1;
                 sweep_.up(sweep_.hpos_[s.p]);
                 ++c_.sweep_witness_raises;
             }
             if (lcp_b > s.rr_len[r.code]) {
                 s.rr_len[r.code] = lcp_b;
-                s.rr_pos[r.code] = sweep_.witness(resolve_head(r));
+                defer_witness(unsigned(r.code), r.head_ref);
                 s.rr_act[r.code] = 1;
                 sweep_.up(sweep_.hpos_[r.code]);
                 ++c_.sweep_witness_raises;
@@ -888,8 +925,6 @@ private:
         }
         s.p = r.code;
         last_tail_ref_ = r.tail_ref;
-        last_tail_resolved_ = false;
-        last_tail_pos_ = 0;
     }
 
     void process_mid(U idx, RunMeta& r) {
@@ -1043,9 +1078,9 @@ private:
     U pending_idx_ = 0;
     RunMeta pending_{};
     RunMeta first_run_{}, last_run_{};
+    struct WitnessRef { TailRef ref{}; bool valid = false; };
+    std::array<WitnessRef, 256> rr_pending_{};
     TailRef last_tail_ref_{};
-    bool last_tail_resolved_ = false;
-    U last_tail_pos_ = 0;
     U mid_runs_ = 0;
     rangesummary::RunFields mid_first_{}, mid_last_{};
     RunMeta mid_last_meta_{};

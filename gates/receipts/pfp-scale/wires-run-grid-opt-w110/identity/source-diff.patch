@@ -1,0 +1,603 @@
+diff --git a/xsa/runtime/bit6/one_expansion_grid.hpp b/xsa/runtime/bit6/one_expansion_grid.hpp
+index 4da26e54..8e8be96e 100644
+--- a/xsa/runtime/bit6/one_expansion_grid.hpp
++++ b/xsa/runtime/bit6/one_expansion_grid.hpp
+@@ -373,14 +373,20 @@ public:
+         const finiteemit::Slot* prev_slot = nullptr;
+         bool prev_span_valid = true;
+         U i = 0;
++        // W110: the group's key span lives across group boundaries.  A fallback
++        // boundary comparison resolves the next group's first slot span; keeping
++        // it avoids resolving that same span again in the next group's boundary
++        // or seam fallback (no counter, artifact or decision changes).
++        finiteemit::Span key{};
++        bool key_valid = false;
+         while (i < d) {
+-            finiteemit::Span key{};
+-            bool key_valid = false;
+             auto load_key = [&]() {
+                 if (!key_valid) { key = emit_.span(a[i]); key_valid = true; }
+             };
+             ++c_.span_calls;
+             U j2 = i + 1;
++            bool carry_next = false;
++            finiteemit::Span next_key{};
+             while (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
+                 ++c_.span_calls;
+                 ++c_.group_suffix_calls;
+@@ -390,8 +396,11 @@ public:
+                 if (rel == -1) break;
+                 load_key();
+                 auto sj = emit_.span(a[j2]);
+-                if (!emit_.suffix_less(key, sj, known)) ++j2;
+-                else break;
++                // rel == 2 proved both keys carry 16 equal stored bytes past
++                // `known`, so the exact suffix comparison starts at known + 16.
++                const U skip = key_meta_ ? known + 16 : known;
++                if (!emit_.suffix_less(key, sj, skip)) ++j2;
++                else { next_key = sj; carry_next = true; break; }
+             }
+             U h0 = 0;
+             bool seam_done = false;
+@@ -466,27 +475,25 @@ public:
+                 const U left = key.len - 8;
+                 ++c_.ties;
+                 c_.tie_desc += cnt;
+-                struct Stream {
+-                    U at = 0, end = 0;
+-                    bool constant = false;
+-                    uint16_t sym = 0;
+-                };
+-                std::vector<Stream> streams(cnt);
++                auto& streams = tie_streams_;
++                streams.resize(size_t(cnt));
+                 U mass = 0;
+                 for (U k = 0; k < cnt; ++k) {
+                     auto [r, off] = emit_.unpack(a[i + k]);
+-                    (void)off;
+                     const U hi = view_.after_head(r);
+                     ++c_.after_head_calls;
+                     mass += hi - r;
+                     streams[k].at = r;
+                     streams[k].end = hi;
++                    streams[k].off = off;
++                    streams[k].constant = false;
++                    streams[k].sym = 0;
+                 }
+                 c_.tie_mass += mass;
+                 uint16_t group_sym = 0;
+                 bool all_const = true, any = false;
+                 for (U k = 0; k < cnt; ++k) {
+-                    auto [r, off] = emit_.unpack(a[i + k]);
++                    const U r = streams[k].at, off = streams[k].off;
+                     if (off > 0) {
+                         uint16_t sym;
+                         if (cache_symbols_ && cache_available_) {
+@@ -520,19 +527,23 @@ public:
+                     append_block(group_sym, mass,
+                                  homog_tie_block(streams, left, mass, h0));
+                 } else {
+-                    struct Entry { U succ, idx, z; };
+                     struct Later {
+                         bool operator()(const Entry& x, const Entry& y) const {
+                             return x.succ > y.succ;
+                         }
+                     };
+-                    std::priority_queue<Entry, std::vector<Entry>, Later> heap;
++                    auto& heap = tie_heap_;
++                    heap.clear();
++                    auto heap_push = [&](const Entry& e) {
++                        heap.push_back(e);
++                        std::push_heap(heap.begin(), heap.end(), Later{});
++                    };
+                     auto push_stream = [&](U idx) {
+                         auto& st = streams[idx];
+                         if (st.at >= st.end) return;
+                         const U s = view_.successor(st.at);
+                         ++c_.successor_reads;
+-                        heap.push(Entry{s, idx, st.at});
++                        heap_push(Entry{s, idx, st.at});
+                         ++c_.heap_ops;
+                     };
+                     for (U k = 0; k < cnt; ++k) push_stream(k);
+@@ -540,8 +551,9 @@ public:
+                     uint16_t first_sym = 0;
+                     bool any_sym = false, same_sym = true;
+                     while (!heap.empty()) {
+-                        const Entry e = heap.top();
+-                        heap.pop();
++                        std::pop_heap(heap.begin(), heap.end(), Later{});
++                        const Entry e = heap.back();
++                        heap.pop_back();
+                         ++c_.heap_ops;
+                         const U s = e.succ;
+                         rawview::need(s > previous && s <= m_rank_,
+@@ -576,7 +588,7 @@ public:
+                         if (st.at < st.end) {
+                             const U ns = view_.successor(st.at);
+                             ++c_.successor_reads;
+-                            heap.push(Entry{ns, e.idx, st.at});
++                            heap_push(Entry{ns, e.idx, st.at});
+                             ++c_.heap_ops;
+                         }
+                     }
+@@ -592,10 +604,12 @@ public:
+                     }
+                 }
+             }
+-            prev_key = key;
++            prev_key = key_valid ? key : finiteemit::Span{};
+             prev_span_valid = key_valid;
+             prev_slot = &a[i];
+             i = j2;
++            if (carry_next) { key = next_key; key_valid = true; }
++            else { key = finiteemit::Span{}; key_valid = false; }
+         }
+     }
+ 
+@@ -614,6 +628,13 @@ public:
+         d_.mid_last = mid_last_;
+         d_.min_clamp = min_clamp_;
+         d_.max_raise = max_raise_;
++        // W110: materialize the surviving deferred witness positions before
++        // the sweep state is published into the derived Wires summary.
++        for (unsigned cc = 0; cc < 256; ++cc) {
++            if (!rr_pending_[cc].valid) continue;
++            sweep_.s.rr_pos[cc] = sweep_.witness(resolve_ref(rr_pending_[cc].ref));
++            rr_pending_[cc].valid = false;
++        }
+         // Canonicalize SweepState padding (same rule as rangesummary::Wire).
+         std::memset(&d_.cold, 0, sizeof(d_.cold));
+         d_.cold.rr_len = sweep_.s.rr_len;
+@@ -647,6 +668,18 @@ private:
+         uint8_t lh_kind = 0;
+         U lh_val = 0, lh_a = 0, lh_b = 0, lh_c = 0;
+     };
++    // W110: per-GridAccum scratch reused across tie groups (no per-tie heap
++    // allocation; capacity bounded by the largest tie group seen in this range
++    // or job, released with the accumulator).
++    struct TieStream {
++        U at = 0, end = 0, off = 0;
++        bool constant = false;
++        uint16_t sym = 0;
++    };
++    struct Entry { U succ, idx, z; };
++    std::vector<TieStream> tie_streams_;
++    std::vector<Entry> tie_heap_;
++    std::vector<U> homog_head_, homog_tail_;
+     struct RunMeta {
+         uint16_t code = 0;
+         U len = 0;
+@@ -690,10 +723,12 @@ private:
+         return b;
+     }
+ 
+-    template <class Stream>
+-    BlockMeta homog_tie_block(const std::vector<Stream>& streams, U left, U mass, U h0) {
++    BlockMeta homog_tie_block(const std::vector<TieStream>& streams, U left, U mass, U h0) {
+         const U cnt = streams.size();
+-        std::vector<U> head_s(cnt), tail_s(cnt);
++        auto& head_s = homog_head_;
++        auto& tail_s = homog_tail_;
++        head_s.resize(size_t(cnt));
++        tail_s.resize(size_t(cnt));
+         U s_min = UINT64_MAX, s_max = 0;
+         for (U k = 0; k < cnt; ++k) {
+             const U r = streams[k].at, hi = streams[k].end;
+@@ -834,13 +869,14 @@ private:
+         }
+     }
+ 
+-    U sweep_last_tail() {
+-        if (!last_tail_resolved_) {
+-            last_tail_pos_ = resolve_ref(last_tail_ref_);
+-            last_tail_resolved_ = true;
+-        }
+-        sweep_.s.p_sa_last = last_tail_pos_;
+-        return last_tail_pos_;
++    // W110: witness positions are resolved lazily.  The sweep state keeps only
++    // the last rr_pos per code, so an overwritten raise never needs its
++    // position; each raise records its exact TailRef and finish() resolves the
++    // surviving <=256 refs once.  Sweep decisions (rr_len/heap) and the
++    // sweep_witness_raises counter are unchanged.
++    void defer_witness(unsigned code, const TailRef& ref) {
++        rr_pending_[code].ref = ref;
++        rr_pending_[code].valid = true;
+     }
+ 
+     void advance_mid(RunMeta& r) {
+@@ -851,8 +887,6 @@ private:
+             s.p = r.code; s.p_sa_last = t; s.previous_interior = r.interior;
+             s.m = rangesummary::IINF; s.first = 0;
+             last_tail_ref_ = r.tail_ref;
+-            last_tail_resolved_ = true;
+-            last_tail_pos_ = t;
+             return;
+         }
+         const int64_t m2 = s.previous_interior == rangesummary::INF64
+@@ -865,19 +899,22 @@ private:
+             while (s.rr_len[sweep_.heap_[0]] > m3) {
+                 const int cc = sweep_.heap_[0];
+                 s.rr_len[cc] = m3;
+-                if (cc) { s.rr_pos[cc] = 0; s.rr_act[cc] = 0; }
++                if (cc) {
++                    s.rr_pos[cc] = 0; s.rr_act[cc] = 0;
++                    rr_pending_[size_t(cc)].valid = false;
++                }
+                 sweep_.down(0);
+             }
+             if (lcp_b > s.rr_len[s.p]) {
+                 s.rr_len[s.p] = lcp_b;
+-                s.rr_pos[s.p] = sweep_.witness(sweep_last_tail());
++                defer_witness(unsigned(s.p), last_tail_ref_);
+                 s.rr_act[s.p] = 1;
+                 sweep_.up(sweep_.hpos_[s.p]);
+                 ++c_.sweep_witness_raises;
+             }
+             if (lcp_b > s.rr_len[r.code]) {
+                 s.rr_len[r.code] = lcp_b;
+-                s.rr_pos[r.code] = sweep_.witness(resolve_head(r));
++                defer_witness(unsigned(r.code), r.head_ref);
+                 s.rr_act[r.code] = 1;
+                 sweep_.up(sweep_.hpos_[r.code]);
+                 ++c_.sweep_witness_raises;
+@@ -888,8 +925,6 @@ private:
+         }
+         s.p = r.code;
+         last_tail_ref_ = r.tail_ref;
+-        last_tail_resolved_ = false;
+-        last_tail_pos_ = 0;
+     }
+ 
+     void process_mid(U idx, RunMeta& r) {
+@@ -1043,9 +1078,9 @@ private:
+     U pending_idx_ = 0;
+     RunMeta pending_{};
+     RunMeta first_run_{}, last_run_{};
++    struct WitnessRef { TailRef ref{}; bool valid = false; };
++    std::array<WitnessRef, 256> rr_pending_{};
+     TailRef last_tail_ref_{};
+-    bool last_tail_resolved_ = false;
+-    U last_tail_pos_ = 0;
+     U mid_runs_ = 0;
+     rangesummary::RunFields mid_first_{}, mid_last_{};
+     RunMeta mid_last_meta_{};
+diff --git a/xsa/runtime/pfp/job_order_pipeline.hpp b/xsa/runtime/pfp/job_order_pipeline.hpp
+index 88d3646f..ad6360cc 100644
+--- a/xsa/runtime/pfp/job_order_pipeline.hpp
++++ b/xsa/runtime/pfp/job_order_pipeline.hpp
+@@ -342,10 +342,12 @@ namespace job_pipeline {
+ // row leaves memory except through the existing range sink.
+ struct TeamRowPipe {
+     // A pipeline tile (~TILE_GRAIN descriptors) fits in Q packets for the
+-    // typical row density, so one worker can keep a complete tile buffered
+-    // while the coordinator drains the previous one.  Q*K rows per worker
+-    // bounds the total in-flight row memory (16 slots * team <= 256 workers).
+-    static constexpr U Q = 4, K = 4096, MAX_SIDE = 9;
++    // typical row density, so one worker can keep more than one tile buffered
++    // while the coordinator drains earlier tiles; W110 raised Q 4 -> 8 (two
++    // whole tiles per worker) to absorb tile-cost skew without changing the
++    // ordered drain contract.  Q*K rows per worker bounds in-flight row memory
++    // (8*4096*12 B + sideband/lens = ~720 KiB/lane; 256 lanes ~184 MiB fixed).
++    static constexpr U Q = 8, K = 4096, MAX_SIDE = 9;
+     struct Header { U tile = 0, size = 0; bool last = false; };
+     std::array<std::array<finiteemit::Row, K>, Q> data;
+     std::array<Header, Q> headers;
+diff --git a/xsa/runtime/rolling/finite_emit64.hpp b/xsa/runtime/rolling/finite_emit64.hpp
+index 85eade09..acdc4034 100644
+--- a/xsa/runtime/rolling/finite_emit64.hpp
++++ b/xsa/runtime/rolling/finite_emit64.hpp
+@@ -572,8 +572,11 @@ struct EmitT {
+    else union_group<MODE>(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
+    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
+   finiteemit::Span prev_span=prev;bool prev_span_valid=true;const Slot* prev_slot=nullptr;
++  // W110: keep the group key span across boundaries; a fallback boundary
++  // comparison resolved the next group's first slot span, so carry it instead
++  // of resolving it again in the next group's boundary or seam step.
++  finiteemit::Span key{};bool key_valid=false;
+   for(U i=0,j=0;i<d;i=j){
+-   finiteemit::Span key{};bool key_valid=false;
+    auto ensure_key=[&]()->finiteemit::Span&{if(!key_valid){key=span(a[i]);key_valid=true;}return key;};
+    U h0=0;
+    if constexpr(MODE!=2){
+@@ -582,12 +585,16 @@ struct EmitT {
+     if(!seam_done){auto& k=ensure_key();Span pv=prev_span_valid?prev_span:span(*prev_slot);h0=seam(pv,k);}
+    }
+    j=i+1;
++   bool carry_next=false;finiteemit::Span next_key{};
+    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2){
+     const int rel=slot_meta?slot_cmp_known(a[i],a[j],payload):2;
+     if(rel==0){if(!(j%16384))stop.check();++j;continue;}
+     if(rel==-1)break;
+     auto& k=ensure_key();
+-    if(!suffix_less(k,span(a[j]),known)){if(!(j%16384))stop.check();++j;}else break;
++    auto sj=span(a[j]);
++    // rel == 2 proved 16 equal stored bytes past `known` when slot_meta holds.
++    const U skip=slot_meta?known+16:known;
++    if(!suffix_less(k,sj,skip)){if(!(j%16384))stop.check();++j;}else{next_key=sj;carry_next=true;break;}
+    }
+    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
+    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
+@@ -612,6 +619,7 @@ struct EmitT {
+    c.max_mass=std::max(c.max_mass,c.rows-mass0);
+    if(key_valid){prev_span=key;prev_span_valid=true;}else prev_span_valid=false;
+    prev_slot=&a[i];
++   if(carry_next){key=next_key;key_valid=true;}else{key=finiteemit::Span{};key_valid=false;}
+   }
+   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
+  }
+diff --git a/xsa/runtime/rolling/raw_rank_view64.hpp b/xsa/runtime/rolling/raw_rank_view64.hpp
+index a8faaf87..a34a3db3 100644
+--- a/xsa/runtime/rolling/raw_rank_view64.hpp
++++ b/xsa/runtime/rolling/raw_rank_view64.hpp
+@@ -160,8 +160,11 @@ struct Input {
+ struct Column {
+  Mem mem;unsigned w=0;U limit=0;
+  void open(U n,U max,const char* dir=nullptr,const char* name=nullptr){w=width(max);limit=max;mem.work(Big(n)*w,dir,name,MADV_RANDOM);}
+- U get(U i)const{U v=0;std::memcpy(&v,mem.bytes()+i*w,w);return v;}
+- void set(U i,U v){need(v<=limit,"column value outside universe");std::memcpy((uint8_t*)mem.ptr+i*w,&v,w);}
++ // W110: fixed-width column loads/stores use the inline xsacol::load/store width
++ // switch (single inline load for the common 4/5-byte widths) instead of a
++ // runtime-length std::memcpy; identical little-endian bytes.
++ U get(U i)const{return xsacol::load(mem.bytes()+i*w,w);}
++ void set(U i,U v){need(v<=limit,"column value outside universe");xsacol::store((uint8_t*)mem.ptr+i*w,v,w);}
+ };
+ struct Reader {
+  int fd;U pos,end,cursor=0,len=0;std::array<U,8192> buf;
+diff --git a/xsa/src/build_pfp.rs b/xsa/src/build_pfp.rs
+index 687ab7ff..05adecae 100644
+--- a/xsa/src/build_pfp.rs
++++ b/xsa/src/build_pfp.rs
+@@ -4727,6 +4727,9 @@ impl Docs {
+         if starts.first() != Some(&0) {
+             die("document map must start at byte zero");
+         }
++        if starts.len() >= u32::MAX as usize {
++            die("document map has more documents than a u32 document id can address");
++        }
+         let mut pages = Vec::with_capacity(n.div_ceil(Self::PAGE) + 1);
+         let mut doc = 0;
+         for base in (0..n).step_by(Self::PAGE) {
+diff --git a/xsa/src/build_pfp/m20.rs b/xsa/src/build_pfp/m20.rs
+index 6701a061..2e612efe 100644
+--- a/xsa/src/build_pfp/m20.rs
++++ b/xsa/src/build_pfp/m20.rs
+@@ -494,9 +494,35 @@ pub(super) fn sideband(
+         }
+         None => File::open(path)?,
+     };
+-    let mut side = io::BufReader::with_capacity(1 << 20, side_file);
++    // W110: one bounded 1 MiB read buffer and an in-place carry prefix; the
++    // per-row loop copies only the missing payload bytes it actually needs
++    // instead of a zeroed 9-byte prefix plus a BufReader read_exact call.
++    let mut side_file = side_file;
++    let mut side_buf = vec![0u8; 1 << 20];
++    let mut side_at = 0usize;
++    let mut side_end = 0usize;
++    let mut fill_side = |need: usize, dst: &mut [u8], what: &str, done: u64| -> io::Result<()> {
++        let mut got = 0usize;
++        while got < need {
++            if side_at == side_end {
++                side_end = side_file.read(&mut side_buf)?;
++                side_at = 0;
++                if side_end == 0 {
++                    return Err(io::Error::new(
++                        io::ErrorKind::UnexpectedEof,
++                        format!("{what} at row {done}: failed to fill whole buffer"),
++                    ));
++                }
++            }
++            let take = (side_end - side_at).min(need - got);
++            dst[got..got + take].copy_from_slice(&side_buf[side_at..side_at + take]);
++            side_at += take;
++            got += take;
++        }
++        Ok(())
++    };
+     let mut header = [0u8; SIDEBAND_HEADER];
+-    side.read_exact(&mut header).map_err(|e| io::Error::new(e.kind(), format!("sideband: truncated header: {e}")))?;
++    fill_side(SIDEBAND_HEADER, &mut header, "sideband: truncated header", 0)?;
+     if &header[..8] != SIDEBAND_MAGIC {
+         return Err(io::Error::other("sideband: bad magic"));
+     }
+@@ -547,16 +573,19 @@ pub(super) fn sideband(
+             // document oracle. Such a sideband says so in header flag 1.
+             let elide = doc_elide && m == 9 && h < 9 && avail <= 8;
+             let missing = m - shared - usize::from(elide);
+-            let mut prefix = [0u8; 9];
+-            prefix[..shared].copy_from_slice(&carry[..shared]);
+             if missing > 0 {
+-                side.read_exact(&mut prefix[shared..shared + missing]).map_err(|e| {
+-                    io::Error::new(e.kind(), format!("sideband: truncated payload at row {done}: {e}"))
+-                })?;
++                fill_side(missing, &mut carry[shared..m], "sideband: truncated payload", done)?;
+                 answer_bytes += missing as u64;
+             }
+-            trie.feed(&prefix[..m], rem as u64, avail, doc);
+-            carry = prefix;
++            if elide {
++                carry[shared + missing] = 0;
++            }
++            if doc_elide {
++                trie.feed(&carry[..m], rem as u64, avail, doc);
++            } else {
++                // W110: the row frame's h is the exact LCP with the previous row.
++                trie.feed_with_lcp(&carry[..m], rem as u64, avail, doc, h as u64);
++            }
+             carry_len = m;
+             done += 1;
+         }
+@@ -568,8 +597,12 @@ pub(super) fn sideband(
+         }
+         left -= take;
+     }
++    drop(fill_side);
++    if side_at != side_end {
++        return Err(io::Error::other("sideband: unconsumed payload bytes"));
++    }
+     let mut extra = [0u8; 1];
+-    if side.read(&mut extra)? != 0 {
++    if side_file.read(&mut extra)? != 0 {
+         return Err(io::Error::other("sideband: unconsumed payload bytes"));
+     }
+     if done != rows as u64 {
+diff --git a/xsa/src/ctx.rs b/xsa/src/ctx.rs
+index 3d0eae0a..368e2f0a 100644
+--- a/xsa/src/ctx.rs
++++ b/xsa/src/ctx.rs
+@@ -554,28 +554,40 @@ struct DocAcc {
+ 
+ impl DocAcc {
+     fn new() -> Self {
+-        Self { small: [0; DOC_SMALL], n: 0, hll: Hll::new(), over: false }
++        // W110: unused slots hold u32::MAX (document ids are u32 and the count is
++        // checked < u32::MAX at load), so a fixed 8-slot compare is exact without
++        // a length-bounded branchy scan.
++        Self { small: [u32::MAX; DOC_SMALL], n: 0, hll: Hll::new(), over: false }
+     }
+     #[inline]
+     fn add(&mut self, doc: u32) {
++        let dh = doc_hash(doc as u64);
++        self.add_pre(doc, dh);
++    }
++    /// W110: caller already computed `dh = doc_hash(doc)` once for a whole row,
++    /// which shares its document across every context level.
++    #[inline]
++    fn add_pre(&mut self, doc: u32, dh: u64) {
+         // exact while the node holds <= DOC_SMALL distinct documents
+         if !self.over {
+-            if self.n < DOC_SMALL {
+-                if !self.small[..self.n].contains(&doc) {
+-                    self.small[self.n] = doc;
+-                    self.n += 1;
+-                }
++            let mut hit = false;
++            for i in 0..DOC_SMALL {
++                hit |= self.small[i] == doc;
++            }
++            if hit {
+                 return;
+             }
+-            if self.small[..self.n].contains(&doc) {
++            if self.n < DOC_SMALL {
++                self.small[self.n] = doc;
++                self.n += 1;
+                 return;
+             }
+-            for i in 0..self.n {
++            for i in 0..DOC_SMALL {
+                 self.hll.add_hash(doc_hash(self.small[i] as u64));
+             }
+             self.over = true;
+         }
+-        self.hll.add_hash(doc_hash(doc as u64));
++        self.hll.add_hash(dh);
+     }
+     /// THE MEMBER'S dtop COLUMN: the smallest document id of the node's EXACT set,
+     /// or 0 when the node has overflowed and therefore stores NO candidate.
+@@ -809,7 +821,10 @@ pub struct Builder {
+     root_docs: DocAcc,
+     stack: Vec<Level>,
+     row: u64,
+-    prev: Vec<u8>,
++    // W110: the previous row's prefix (<= depth+1 <= 65 bytes) inline; no Vec
++    // clear/extend per row.
++    prev: [u8; 65],
++    prev_len: usize,
+     nfixed: Vec<u8>,
+     nedge: Packed,
+     ncount: Packed,
+@@ -866,7 +881,8 @@ impl Builder {
+             root_docs: DocAcc::new(),
+             stack: Vec::new(),
+             row: 0,
+-            prev: Vec::new(),
++            prev: [0u8; 65],
++            prev_len: 0,
+             nfixed: Vec::new(),
+             nedge: Packed::new(),
+             ncount: Packed::new(),
+@@ -941,14 +957,28 @@ impl Builder {
+     /// the next document's first byte; at the corpus end (rem <= depth) it is the
+     /// one structural END.
+     pub fn feed(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32) {
++        self.feed_impl(p, rem, avail, doc, None);
++    }
++    /// W110: `lcp_hint` is the exact LCP of this suffix with the previous fed
++    /// suffix (the producer's row `h`); the prefix LCP is min(hint, cap).
++    pub fn feed_with_lcp(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32, lcp_hint: u64) {
++        self.feed_impl(p, rem, avail, doc, Some(lcp_hint));
++    }
++    fn feed_impl(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32, lcp_hint: Option<u64>) {
+         let m = (rem.min(self.depth as u64 + 1)) as usize;
+         need(p.len() >= m, "builder: prefix shorter than the suffix's own length");
+         need(avail >= 1 || rem == 0, "builder: avail is zero for a real suffix");
+-        let cap = m.min(self.prev.len());
+-        let mut lcp = 0usize;
+-        while lcp < cap && p[lcp] == self.prev[lcp] {
+-            lcp += 1;
+-        }
++        let cap = m.min(self.prev_len);
++        let lcp = match lcp_hint {
++            Some(h) => (h as usize).min(cap),
++            None => {
++                let mut l = 0usize;
++                while l < cap && p[l] == self.prev[l] {
++                    l += 1;
++                }
++                l
++            }
++        };
+         let keep = lcp.min(self.depth);
+         let top = m.min(self.depth);
+         need(keep <= top, "builder: keep above top");
+@@ -969,11 +999,12 @@ impl Builder {
+         // THE CUT DEPTH: the deepest context of this row that lies wholly inside
+         // its document. Every level up to here is a NON-CROSSING occurrence.
+         let bd = (top as u64).min(avail) as usize;
++        let dh = doc_hash(doc as u64);
+         for lv in self.stack.iter_mut().take(bd) {
+             lv.count += 1;
+-            lv.docs.add(doc);
++            lv.docs.add_pre(doc, dh);
+         }
+-        self.root_docs.add(doc);
++        self.root_docs.add_pre(doc, dh);
+         let parent = if bd == 0 { &mut self.root } else { &mut self.stack[bd - 1].children };
+         if top < m && (top as u64) < avail {
+             // an in-document continuation: the content byte at pos+top (inside
+@@ -999,8 +1030,8 @@ impl Builder {
+                 _ => parent.insert(0, Child { code: END, start: self.row, count: 1, node: NO_NODE }),
+             }
+         }
+-        self.prev.clear();
+-        self.prev.extend_from_slice(&p[..m]);
++        self.prev[..m].copy_from_slice(&p[..m]);
++        self.prev_len = m;
+         self.row += 1;
+     }
+ 
+@@ -1296,8 +1327,12 @@ fn encode_slice(par: &Slice) -> Vec<u8> {
+ fn encode_docacc(o: &mut Vec<u8>, a: &DocAcc) {
+     let at = o.len();
+     o.resize(at + DOCACC_BYTES, 0);
++    // W110: in-memory unused slots hold the u32::MAX sentinel; the partial record
++    // keeps the historical zero padding for slots past `n` so artifact bytes are
++    // unchanged (only slots < n are read back).
+     for i in 0..DOC_SMALL {
+-        put(&mut o[at + 4 * i..], a.small[i] as u64, 4);
++        let v = if i < a.n { a.small[i] } else { 0 };
++        put(&mut o[at + 4 * i..], v as u64, 4);
+     }
+     put(&mut o[at + 32..], a.n as u64, 4);
+     put(&mut o[at + 36..], a.over as u64, 4);
+@@ -1335,6 +1370,9 @@ fn merge_docs(a: &DocAcc, b: &DocAcc) -> DocAcc {
+     }
+     m.over = true;
+     m.n = DOC_SMALL;
++    // W110: a merged overflow accumulator carries no exact list; zero the slots
++    // so its partial record matches the historical encoding.
++    m.small = [0; DOC_SMALL];
+     // HLL: a register holds the best rank of its bucket, so the union of the two
+     // sides is the register-wise maximum; a side that is still exact contributes
+     // its list's hashes first, which is the same set one pass would have folded in.

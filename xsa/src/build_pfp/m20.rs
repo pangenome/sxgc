@@ -494,9 +494,35 @@ pub(super) fn sideband(
         }
         None => File::open(path)?,
     };
-    let mut side = io::BufReader::with_capacity(1 << 20, side_file);
+    // W110: one bounded 1 MiB read buffer and an in-place carry prefix; the
+    // per-row loop copies only the missing payload bytes it actually needs
+    // instead of a zeroed 9-byte prefix plus a BufReader read_exact call.
+    let mut side_file = side_file;
+    let mut side_buf = vec![0u8; 1 << 20];
+    let mut side_at = 0usize;
+    let mut side_end = 0usize;
+    let mut fill_side = |need: usize, dst: &mut [u8], what: &str, done: u64| -> io::Result<()> {
+        let mut got = 0usize;
+        while got < need {
+            if side_at == side_end {
+                side_end = side_file.read(&mut side_buf)?;
+                side_at = 0;
+                if side_end == 0 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        format!("{what} at row {done}: failed to fill whole buffer"),
+                    ));
+                }
+            }
+            let take = (side_end - side_at).min(need - got);
+            dst[got..got + take].copy_from_slice(&side_buf[side_at..side_at + take]);
+            side_at += take;
+            got += take;
+        }
+        Ok(())
+    };
     let mut header = [0u8; SIDEBAND_HEADER];
-    side.read_exact(&mut header).map_err(|e| io::Error::new(e.kind(), format!("sideband: truncated header: {e}")))?;
+    fill_side(SIDEBAND_HEADER, &mut header, "sideband: truncated header", 0)?;
     if &header[..8] != SIDEBAND_MAGIC {
         return Err(io::Error::other("sideband: bad magic"));
     }
@@ -547,16 +573,19 @@ pub(super) fn sideband(
             // document oracle. Such a sideband says so in header flag 1.
             let elide = doc_elide && m == 9 && h < 9 && avail <= 8;
             let missing = m - shared - usize::from(elide);
-            let mut prefix = [0u8; 9];
-            prefix[..shared].copy_from_slice(&carry[..shared]);
             if missing > 0 {
-                side.read_exact(&mut prefix[shared..shared + missing]).map_err(|e| {
-                    io::Error::new(e.kind(), format!("sideband: truncated payload at row {done}: {e}"))
-                })?;
+                fill_side(missing, &mut carry[shared..m], "sideband: truncated payload", done)?;
                 answer_bytes += missing as u64;
             }
-            trie.feed(&prefix[..m], rem as u64, avail, doc);
-            carry = prefix;
+            if elide {
+                carry[shared + missing] = 0;
+            }
+            if doc_elide {
+                trie.feed(&carry[..m], rem as u64, avail, doc);
+            } else {
+                // W110: the row frame's h is the exact LCP with the previous row.
+                trie.feed_with_lcp(&carry[..m], rem as u64, avail, doc, h as u64);
+            }
             carry_len = m;
             done += 1;
         }
@@ -568,8 +597,12 @@ pub(super) fn sideband(
         }
         left -= take;
     }
+    drop(fill_side);
+    if side_at != side_end {
+        return Err(io::Error::other("sideband: unconsumed payload bytes"));
+    }
     let mut extra = [0u8; 1];
-    if side.read(&mut extra)? != 0 {
+    if side_file.read(&mut extra)? != 0 {
         return Err(io::Error::other("sideband: unconsumed payload bytes"));
     }
     if done != rows as u64 {

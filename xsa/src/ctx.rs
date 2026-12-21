@@ -554,28 +554,40 @@ struct DocAcc {
 
 impl DocAcc {
     fn new() -> Self {
-        Self { small: [0; DOC_SMALL], n: 0, hll: Hll::new(), over: false }
+        // W110: unused slots hold u32::MAX (document ids are u32 and the count is
+        // checked < u32::MAX at load), so a fixed 8-slot compare is exact without
+        // a length-bounded branchy scan.
+        Self { small: [u32::MAX; DOC_SMALL], n: 0, hll: Hll::new(), over: false }
     }
     #[inline]
     fn add(&mut self, doc: u32) {
+        let dh = doc_hash(doc as u64);
+        self.add_pre(doc, dh);
+    }
+    /// W110: caller already computed `dh = doc_hash(doc)` once for a whole row,
+    /// which shares its document across every context level.
+    #[inline]
+    fn add_pre(&mut self, doc: u32, dh: u64) {
         // exact while the node holds <= DOC_SMALL distinct documents
         if !self.over {
+            let mut hit = false;
+            for i in 0..DOC_SMALL {
+                hit |= self.small[i] == doc;
+            }
+            if hit {
+                return;
+            }
             if self.n < DOC_SMALL {
-                if !self.small[..self.n].contains(&doc) {
-                    self.small[self.n] = doc;
-                    self.n += 1;
-                }
+                self.small[self.n] = doc;
+                self.n += 1;
                 return;
             }
-            if self.small[..self.n].contains(&doc) {
-                return;
-            }
-            for i in 0..self.n {
+            for i in 0..DOC_SMALL {
                 self.hll.add_hash(doc_hash(self.small[i] as u64));
             }
             self.over = true;
         }
-        self.hll.add_hash(doc_hash(doc as u64));
+        self.hll.add_hash(dh);
     }
     /// THE MEMBER'S dtop COLUMN: the smallest document id of the node's EXACT set,
     /// or 0 when the node has overflowed and therefore stores NO candidate.
@@ -809,7 +821,10 @@ pub struct Builder {
     root_docs: DocAcc,
     stack: Vec<Level>,
     row: u64,
-    prev: Vec<u8>,
+    // W110: the previous row's prefix (<= depth+1 <= 65 bytes) inline; no Vec
+    // clear/extend per row.
+    prev: [u8; 65],
+    prev_len: usize,
     nfixed: Vec<u8>,
     nedge: Packed,
     ncount: Packed,
@@ -866,7 +881,8 @@ impl Builder {
             root_docs: DocAcc::new(),
             stack: Vec::new(),
             row: 0,
-            prev: Vec::new(),
+            prev: [0u8; 65],
+            prev_len: 0,
             nfixed: Vec::new(),
             nedge: Packed::new(),
             ncount: Packed::new(),
@@ -941,14 +957,28 @@ impl Builder {
     /// the next document's first byte; at the corpus end (rem <= depth) it is the
     /// one structural END.
     pub fn feed(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32) {
+        self.feed_impl(p, rem, avail, doc, None);
+    }
+    /// W110: `lcp_hint` is the exact LCP of this suffix with the previous fed
+    /// suffix (the producer's row `h`); the prefix LCP is min(hint, cap).
+    pub fn feed_with_lcp(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32, lcp_hint: u64) {
+        self.feed_impl(p, rem, avail, doc, Some(lcp_hint));
+    }
+    fn feed_impl(&mut self, p: &[u8], rem: u64, avail: u64, doc: u32, lcp_hint: Option<u64>) {
         let m = (rem.min(self.depth as u64 + 1)) as usize;
         need(p.len() >= m, "builder: prefix shorter than the suffix's own length");
         need(avail >= 1 || rem == 0, "builder: avail is zero for a real suffix");
-        let cap = m.min(self.prev.len());
-        let mut lcp = 0usize;
-        while lcp < cap && p[lcp] == self.prev[lcp] {
-            lcp += 1;
-        }
+        let cap = m.min(self.prev_len);
+        let lcp = match lcp_hint {
+            Some(h) => (h as usize).min(cap),
+            None => {
+                let mut l = 0usize;
+                while l < cap && p[l] == self.prev[l] {
+                    l += 1;
+                }
+                l
+            }
+        };
         let keep = lcp.min(self.depth);
         let top = m.min(self.depth);
         need(keep <= top, "builder: keep above top");
@@ -969,11 +999,12 @@ impl Builder {
         // THE CUT DEPTH: the deepest context of this row that lies wholly inside
         // its document. Every level up to here is a NON-CROSSING occurrence.
         let bd = (top as u64).min(avail) as usize;
+        let dh = doc_hash(doc as u64);
         for lv in self.stack.iter_mut().take(bd) {
             lv.count += 1;
-            lv.docs.add(doc);
+            lv.docs.add_pre(doc, dh);
         }
-        self.root_docs.add(doc);
+        self.root_docs.add_pre(doc, dh);
         let parent = if bd == 0 { &mut self.root } else { &mut self.stack[bd - 1].children };
         if top < m && (top as u64) < avail {
             // an in-document continuation: the content byte at pos+top (inside
@@ -999,8 +1030,8 @@ impl Builder {
                 _ => parent.insert(0, Child { code: END, start: self.row, count: 1, node: NO_NODE }),
             }
         }
-        self.prev.clear();
-        self.prev.extend_from_slice(&p[..m]);
+        self.prev[..m].copy_from_slice(&p[..m]);
+        self.prev_len = m;
         self.row += 1;
     }
 
@@ -1296,8 +1327,12 @@ fn encode_slice(par: &Slice) -> Vec<u8> {
 fn encode_docacc(o: &mut Vec<u8>, a: &DocAcc) {
     let at = o.len();
     o.resize(at + DOCACC_BYTES, 0);
+    // W110: in-memory unused slots hold the u32::MAX sentinel; the partial record
+    // keeps the historical zero padding for slots past `n` so artifact bytes are
+    // unchanged (only slots < n are read back).
     for i in 0..DOC_SMALL {
-        put(&mut o[at + 4 * i..], a.small[i] as u64, 4);
+        let v = if i < a.n { a.small[i] } else { 0 };
+        put(&mut o[at + 4 * i..], v as u64, 4);
     }
     put(&mut o[at + 32..], a.n as u64, 4);
     put(&mut o[at + 36..], a.over as u64, 4);
@@ -1335,6 +1370,9 @@ fn merge_docs(a: &DocAcc, b: &DocAcc) -> DocAcc {
     }
     m.over = true;
     m.n = DOC_SMALL;
+    // W110: a merged overflow accumulator carries no exact list; zero the slots
+    // so its partial record matches the historical encoding.
+    m.small = [0; DOC_SMALL];
     // HLL: a register holds the best rank of its bucket, so the union of the two
     // sides is the register-wise maximum; a side that is still exact contributes
     // its list's hashes first, which is the same set one pass would have folded in.

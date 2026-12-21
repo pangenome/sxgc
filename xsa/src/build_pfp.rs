@@ -4727,6 +4727,9 @@ impl Docs {
         if starts.first() != Some(&0) {
             die("document map must start at byte zero");
         }
+        if starts.len() >= u32::MAX as usize {
+            die("document map has more documents than a u32 document id can address");
+        }
         let mut pages = Vec::with_capacity(n.div_ceil(Self::PAGE) + 1);
         let mut doc = 0;
         for base in (0..n).step_by(Self::PAGE) {

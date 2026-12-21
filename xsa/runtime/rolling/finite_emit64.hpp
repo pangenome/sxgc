@@ -572,8 +572,11 @@ struct EmitT {
    else union_group<MODE>(job_index,key,seam(prev,key),known,nullptr,marks,out,c,[&](auto add){plan.visit(job,[&](U r,U,U,Span s){need(!cmp(s,key),"nonuniform bypass class");add(r);});});
    c.groups=1;c.max_tie=d;c.max_mass=c.rows;d=0;}
   finiteemit::Span prev_span=prev;bool prev_span_valid=true;const Slot* prev_slot=nullptr;
+  // W110: keep the group key span across boundaries; a fallback boundary
+  // comparison resolved the next group's first slot span, so carry it instead
+  // of resolving it again in the next group's boundary or seam step.
+  finiteemit::Span key{};bool key_valid=false;
   for(U i=0,j=0;i<d;i=j){
-   finiteemit::Span key{};bool key_valid=false;
    auto ensure_key=[&]()->finiteemit::Span&{if(!key_valid){key=span(a[i]);key_valid=true;}return key;};
    U h0=0;
    if constexpr(MODE!=2){
@@ -582,12 +585,16 @@ struct EmitT {
     if(!seam_done){auto& k=ensure_key();Span pv=prev_span_valid?prev_span:span(*prev_slot);h0=seam(pv,k);}
    }
    j=i+1;
+   bool carry_next=false;finiteemit::Span next_key{};
    while(j<d && a[j].k1==a[i].k1 && a[j].k2==a[i].k2){
     const int rel=slot_meta?slot_cmp_known(a[i],a[j],payload):2;
     if(rel==0){if(!(j%16384))stop.check();++j;continue;}
     if(rel==-1)break;
     auto& k=ensure_key();
-    if(!suffix_less(k,span(a[j]),known)){if(!(j%16384))stop.check();++j;}else break;
+    auto sj=span(a[j]);
+    // rel == 2 proved 16 equal stored bytes past `known` when slot_meta holds.
+    const U skip=slot_meta?known+16:known;
+    if(!suffix_less(k,sj,skip)){if(!(j%16384))stop.check();++j;}else{next_key=sj;carry_next=true;break;}
    }
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
    if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
@@ -612,6 +619,7 @@ struct EmitT {
    c.max_mass=std::max(c.max_mass,c.rows-mass0);
    if(key_valid){prev_span=key;prev_span_valid=true;}else prev_span_valid=false;
    prev_slot=&a[i];
+   if(carry_next){key=next_key;key_valid=true;}else{key=finiteemit::Span{};key_valid=false;}
   }
   need(count==job.d?c.rows==job.rows:(c.rows>=count && c.rows<=job.rows),"range row coverage");out.finish();c.produce=omp_get_wtime()-start;
  }

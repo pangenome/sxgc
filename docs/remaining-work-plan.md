@@ -1270,3 +1270,33 @@ format/guard/deprecation) are the active correction lanes.
   gap (Route slower and Wires wall limited by lower shared-host avg cores).
   No token/XSTK2/A10/100 GB token/Pile/serving/scale claim; no input or
   reference mutation; no PID kill issued.
+
+- **W110 complete (receipt `wires-run-grid-opt-w110`, base `c5e6564e`)** — Wires+Run
+  GridAccum/seam/sink/occupancy reductions in the ordinary default byte path
+  (no flags/env/product path/credit/geometry change): deferred GridAccum sweep
+  witness positions (only the surviving <=256 refs resolve at finish; 1 GB arm
+  `run_position_reads` 375,191,956->21,245; 10 GB 3.55 B->2,762, with
+  `sweep_witness_raises` and every other grid semantic counter identical),
+  cross-group key-span carry + exact `known+16` suffix compare in GridAccum and
+  `expand`, reusable GridAccum tie stream/heap/homogeneous scratch (no per-tie
+  alloc, single unpack), fixed-width `xsacol` column loads, job-pipeline worker
+  row-pipe depth Q 4->8 (fixed 184 MiB in-flight rows, +92 MiB; `pipe_block_s`
+  0.35-0.44x, `drain_wait_s` 0.89-0.95x), and context-child in-place sideband
+  carry + row-LCP hint + one doc hash per row (partial padding canonicalised so
+  tails stay byte-identical). Matched 1 GB 512-range/256-lane job-pipeline arm:
+  Wires+Run total CPU 0.944x/0.959x, stream wall 0.966x/1.003x (2nd pair higher
+  load), `grid_s` 0.860x/0.859x, `sink_s` 0.934x/0.986x, `emit_wall` 0.956x/
+  0.995x; ordinary default 1 GB Wires+Run 43.22->40.38 s (0.934x), wall
+  66.36->62.77 s (0.946x), CPU 0.916x; 10 GB Wires+Run 658.51->615.96 s
+  (0.935x), wall 887.95->850.00 s (0.957x); 100 MB neutral (higher load).
+  Exact pins 100 MB `ee8d83b1`, 1 GB `5aa10bac`, 10 GB `5f133df3` cmp0;
+  artifact parity 84/84, 714/714, 2,564/2,564, 2,564/2,564 identical; W62
+  PASS `baseline_artifacts=identical`; guard/selftest/W49/one-expansion/journal
+  pass; cargo 145 passed/5 failed same 5. slot_count 64 (Q4 and Q8) measured
+  and rejected (stream 26.82/25.61 s, avg cores 90/88); active_range_cap stays
+  32. Honest 100 GB projection (no 100 GB run): Wires+Run CPU 450.8k->~428.7k
+  (-4.9%), stream ~3,786 s (0.951x; conservative emit-wall floor ~3,884 s),
+  full ~7,644-7,743 s (1.157-1.172x; gap ~1.04-1.14 ks); one-day NOT met.
+  Next seam: cross-stage 1-bit key-group marker needs a bounded, currently
+  uncharged marker budget (2.76 MB/lane worst case inside the 8 MiB margin, or
+  707 MB at the 100 GB pool cap) — documented, not allocated.
