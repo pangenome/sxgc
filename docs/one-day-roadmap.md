@@ -1,6 +1,6 @@
 # One-day roadmap tracker (live punch list)
 
-**Status date:** 2026-12-21, after W105 merge (`main 073c8eab`).  
+**Status date:** 2026-12-21, after W106 merge (`main 5b31c7e7`).  
 **Target:** full ordinary-default 100 GB byte `xsa build` ≤ **6,606 s (1:50:06)**.  
 **Rules:** ordinary default path only; no hidden flags/fallbacks; exact pins are binding;
 record loadavg/contention; no 100 GB token build; no serving/scale claim from small runs.
@@ -11,14 +11,14 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 |---|---:|---:|---|
 | W92 ordinary-default baseline | **8,549 s (2:22:29)** | **1.294×**, gap ~1,943 s | measured |
 | W105 Wires+Run optimization | projected **7.84–8.04 ks** | **1.19–1.22×**, gap ~1.2–1.4 ks | merged, 10 GB paired + exact pins; projection only until next 100 GB gate |
-| W106 prep/vocab | active | target ~250–350 s | lane running |
+| W106 prep/vocab | prep 10GB 148.3→82.2 s; projected 100GB prep ~1.32–1.48 ks | save ~150–315 s | merged; exact pins |
 | Next combined 100 GB gate | pending | must be ≤6,606 s | after safe wins |
 
 ## Stage ledger (W92 100 GB baseline)
 
 | Stage | W92 time | Current/planned action | Lane/status |
 |---|---:|---|---|
-| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | profile 1/10 GB; reduce vocab/root-census/writer + parse/lift/finalize; target ≥15–20% | **W106 active** |
+| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | W106 merged: 10GB prep 148.3→82.2 s, vocab 93.5→30.6 s, lift 0.668×; projected prep ~1.32–1.48 ks | W106 done |
 | View | 193 s | keep/fold into band-local work; low priority for one-day wall | later |
 | Route | **1,730 s** | profile/root-refine CPU and encoding work; target ~200–300 s | next after W106 |
 | **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | W105 merged: 10 GB pair Wires+Run 844.6→735.7 s (-12.9%), projected ~3.57–3.77 ks; next seams are GridAccum/seam work + sink/child-tee chain | W105 done; follow-up in tail/sink lane |
@@ -31,17 +31,14 @@ replacement for the combined gate.
 
 ## Active and queued lanes
 
-1. **W106 — prep/vocab optimization (active, worktree `28d00b8f…`)**  
-   Ordinary-default prep only. Profile 1 GB/10 GB, reduce vocab and residual
-   parse/lift/finalize work, exact 100 MB/1 GB/10 GB pins. No flags, no alternate paths.
-2. **W107 — Route optimization (queued)**  
+1. **W107 — Route optimization (active)**    
    Target Route 1,730 s / +18% CPU caveat from W92. Preserve exact range/fragment bytes,
    100 MB/1 GB/10 GB pins; no broad rewrite.
-3. **W108 — tail + sink/child-chain optimization (queued)**  
+2. **W108 — tail + sink/child-chain optimization (queued)**  
    Target fold 286 + assembly 361 + post-tail 815 s, plus W105's remaining Wires
    GridAccum/seam and per-range `FragRowSink`/child tee chain. Overlap where exact,
    remove redundant work; bounded credits.
-4. **W109 — fresh combined 100 GB ordinary-default gate (queued)**  
+3. **W109 — fresh combined 100 GB ordinary-default gate (queued)**  
    Required after safe wins. Verify all canonical pins, range/context invariants,
    direct m1, work/output disk, RSS, and load-adjusted timing. Stop/report NO-GO if
    above 6,606 s; do not relax gates or claim one-day from projections.
