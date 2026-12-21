@@ -289,7 +289,8 @@ inline Cert build_cert_parallel(const rawview::View& view,
 inline void order_cached(const finiteemit::Emit& emit, U job_index,
                          const finiteemit::Job& j, finiteemit::Slot* a,
                          finiteemit::Slot* tmp, finiteemit::Counts& c,
-                         bool cache_ok, OrderCacheStats& os) {
+                         bool cache_ok, OrderCacheStats& os,
+                         const finiteemit::GroupMarker* marker = nullptr) {
     const U known = std::max<U>(emit.skip(j.band), j.depth);
     if (j.exact) {
         if (known && job_index < emit.job_prefix.size()) {
@@ -325,7 +326,7 @@ inline void order_cached(const finiteemit::Emit& emit, U job_index,
         ++c.loaded;
     });
     rawview::need(i == d, "sort arena underflow");
-    emit.sort_slots(a, d, tmp, c, known, false, nullptr, nullptr);
+    emit.sort_slots(a, d, tmp, c, known, false, nullptr, nullptr, marker);
     for (U k = 1; k < d; ++k) {
         ++os.monotonic_checks;
         rawview::need(a[k - 1].k1 < a[k].k1 ||
@@ -361,7 +362,8 @@ public:
     }
 
     void process_job(const finiteemit::Job& job, const finiteemit::Slot* a, U d,
-                     U known, finiteemit::Span job_prev) {
+                     U known, finiteemit::Span job_prev,
+                     const finiteemit::GroupMarker* marker = nullptr) {
         if (job.exact) {
             out_.supported = false;
             ++c_.exact_jobs;
@@ -379,6 +381,9 @@ public:
         // or seam fallback (no counter, artifact or decision changes).
         finiteemit::Span key{};
         bool key_valid = false;
+        const bool use_marker = marker && marker->enabled();
+        if (use_marker) marker->check();
+        U marker_groups = 0, boundary_steps = 0, seam_fast = 0;
         while (i < d) {
             auto load_key = [&]() {
                 if (!key_valid) { key = emit_.span(a[i]); key_valid = true; }
@@ -387,6 +392,25 @@ public:
             U j2 = i + 1;
             bool carry_next = false;
             finiteemit::Span next_key{};
+            if (use_marker) {
+                // W115: the charged exact key-group marker replaces the
+                // duplicated equal-(k1,k2) boundary comparison.  Keep the
+                // W62 logical span/group-suffix counter semantics: every
+                // same-(k1,k2) successor the comparison path would examine
+                // counts as one logical step.
+                j2 = marker->next_start(i + 1);
+                const U same_group = j2 - i - 1;
+                c_.span_calls += same_group;
+                c_.group_suffix_calls += same_group;
+                U extra = 0;
+                if (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
+                    ++c_.span_calls;
+                    ++c_.group_suffix_calls;
+                    extra = 1;
+                }
+                ++marker_groups;
+                boundary_steps += same_group + extra;
+            } else {
             while (j2 < d && a[j2].k1 == a[i].k1 && a[j2].k2 == a[i].k2) {
                 ++c_.span_calls;
                 ++c_.group_suffix_calls;
@@ -402,6 +426,7 @@ public:
                 if (!emit_.suffix_less(key, sj, skip)) ++j2;
                 else { next_key = sj; carry_next = true; break; }
             }
+            }
             U h0 = 0;
             bool seam_done = false;
             if (prev_slot && key_meta_)
@@ -411,8 +436,10 @@ public:
                 load_key();
                 const finiteemit::Span pv = prev_span_valid ? prev_key
                                                             : emit_.span(*prev_slot);
-                h0 = prev_slot ? seam_cached(*prev_slot, a[i], pv, key, known)
+                bool sf = false;
+                h0 = prev_slot ? emit_.seam_slots(prev_slot, a[i], pv, key, known, &sf)
                                : emit_.seam(prev_key, key);
+                if (sf) ++seam_fast;
             }
             ++c_.run_seam_calls;
             if (prev_slot) ++c_.run_seam_slot_cached;
@@ -611,6 +638,9 @@ public:
             if (carry_next) { key = next_key; key_valid = true; }
             else { key = finiteemit::Span{}; key_valid = false; }
         }
+        if (marker_groups)
+            finiteemit::MarkerCredit::note_boundary(marker_groups, boundary_steps);
+        if (seam_fast) finiteemit::MarkerCredit::note_seam_fast(seam_fast);
     }
 
     void finish() {
@@ -979,27 +1009,7 @@ private:
 
     U seam_cached(const finiteemit::Slot& pa, const finiteemit::Slot& pb,
                   const finiteemit::Span& a, const finiteemit::Span& b, U known) {
-        rawview::need(known <= a.len && known <= b.len, "cached seam prefix extent");
-        const U lim = std::min(a.len, b.len) - known;
-        const U take = std::min<U>(lim, 16);
-        for (U i = 0; i < take; ++i) {
-            const uint8_t x = finiteemit::Emit::slot_byte(pa, i);
-            const uint8_t y = finiteemit::Emit::slot_byte(pb, i);
-            if (x != y) {
-                rawview::need(x < y, "unordered/split finite key seam");
-                return known + i;
-            }
-        }
-        if (lim <= 16) {
-            const U h = known + lim;
-            rawview::need(h == a.len && a.terminal && h < b.len,
-                          "unordered/split finite key seam");
-            return h;
-        }
-        const U start = known + 16;
-        const finiteemit::Span a2{a.p + start, a.len - start, a.terminal};
-        const finiteemit::Span b2{b.p + start, b.len - start, b.terminal};
-        return start + emit_.seam(a2, b2);
+        return emit_.seam_slots(&pa, pb, a, b, known);
     }
 
     void append_block(uint16_t sym, U mass, const BlockMeta& b) {

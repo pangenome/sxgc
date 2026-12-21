@@ -1,0 +1,772 @@
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/erikg/worktrees/sxgc/pi-worktree-ac1f9c1e-5808-464c-9655-4ce917ba9e77-s0-0/xsa/pfp/Cargo.toml
+workspace: /home/erikg/worktrees/sxgc/pi-worktree-ac1f9c1e-5808-464c-9655-4ce917ba9e77-s0-0/xsa/Cargo.toml
+   Compiling xsa v0.1.0 (/home/erikg/worktrees/sxgc/pi-worktree-ac1f9c1e-5808-464c-9655-4ce917ba9e77-s0-0/xsa)
+warning: unused import: `UnixStream`
+  --> src/range_native.rs:17:40
+   |
+17 | use std::os::unix::net::{UnixListener, UnixStream};
+   |                                        ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable expression
+   --> src/corpus.rs:103:9
+    |
+103 |         return pile_command(args);
+    |         ^^^^^^^------------------
+    |         |      |
+    |         |      any code following this expression is unreachable
+    |         unreachable expression
+    |
+    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable expression
+   --> src/corpus.rs:106:9
+    |
+106 |         return pile_verify_command(args);
+    |         ^^^^^^^-------------------------
+    |         |      |
+    |         |      any code following this expression is unreachable
+    |         unreachable expression
+
+warning: unused import: `Read`
+  --> src/consult.inc.rs:42:15
+   |
+42 | use std::io::{Read as _, Seek as _};
+   |               ^^^^
+
+warning: unused import: `Write`
+  --> src/search.inc.rs:31:29
+   |
+31 | use std::io::{BufRead as _, Write as _};
+   |                             ^^^^^
+
+warning: value assigned to `w` is never read
+   --> src/sxi.rs:299:19
+    |
+299 |         let mut w=0;
+    |                   ^ this value is reassigned later and never used
+...
+304 |             let bits = u64at(&hb, 0);w = hb[8] as u64;
+    |                                      ---------------- `w` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `base`
+   --> src/places.rs:489:33
+    |
+489 |                     let (docid, base) = resolved.unwrap();
+    |                                 ^^^^ help: if this is intentional, prefix it with an underscore: `_base`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `occ` is never read
+    --> src/ctx.rs:2707:23
+     |
+2707 |         let mut occ = self.occ[(b as usize + 1) * 256 + h];
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2710 |         occ = self.occ[b as usize * 256 + h];
+     |         ------------------------------------ `occ` is overwritten here before the previous value is read
+
+warning: value assigned to `pos` is never read
+    --> src/ctx.rs:2992:10
+     |
+2992 |     let (mut pos, mut got) = (0u64, 0u64);
+     |          ^^^^^^^ this value is reassigned later and never used
+...
+3009 |         pos = cx.sa_of(row);
+     |         ------------------- `pos` is overwritten here before the previous value is read
+
+warning: value assigned to `node` is never read
+    --> src/ctx.rs:4003:20
+     |
+4003 |     let mut node = trie.root();
+     |                    ^^^^^^^^^^^ this value is reassigned later and never used
+...
+4033 |                 node = n;
+     |                 -------- `node` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> src/build_pfp.rs:2795:17
+     |
+2795 |             let mut acc = match self.acc() {
+     |                 ----^^^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/build_pfp.rs:5273:10
+     |
+5273 |     let (mut read_s, mut feed_s, mut write_s) = if mode == m20::Mode::Carry {
+     |          ----^^^^^^
+     |          |
+     |          help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/build_pfp.rs:5273:34
+     |
+5273 |     let (mut read_s, mut feed_s, mut write_s) = if mode == m20::Mode::Carry {
+     |                                  ----^^^^^^^
+     |                                  |
+     |                                  help: remove this `mut`
+
+warning: value assigned to `left` is never read
+    --> src/build_pfp.rs:5314:9
+     |
+5314 |         left = 0;
+     |         ^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: value assigned to `left` is never read
+    --> src/build_pfp.rs:5288:9
+     |
+5288 |         left = 0;
+     |         ^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: value assigned to `control` is never read
+   --> src/range_native.rs:725:27
+    |
+725 |         let mut control = None;
+    |                           ^^^^ this value is reassigned later and never used
+...
+735 |                 Ok((stream, _)) => { control = Some(stream); break; }
+    |                                      ------- `control` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> src/chain.rs:3111:9
+     |
+3111 |     let mut flow = gov;
+     |         ----^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: value assigned to `docs_sha_identity` is never read
+    --> src/tier1.rs:1850:37
+     |
+1850 |         let mut docs_sha_identity = String::new();
+     |                                     ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1948 |             docs_sha_identity = docs_sha.clone();
+     |             ----------------- `docs_sha_identity` is overwritten here before the previous value is read
+
+warning: value assigned to `counts_sha_identity` is never read
+    --> src/tier1.rs:1851:39
+     |
+1851 |         let mut counts_sha_identity = String::new();
+     |                                       ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1949 |             counts_sha_identity = counts_sha.clone();
+     |             ------------------- `counts_sha_identity` is overwritten here before the previous value is read
+
+warning: unused variable: `sigma`
+   --> src/symbol_expansion.rs:590:67
+    |
+590 |     fn sort_slice(&mut self, slice: &mut [u64], ctx: &KeyCtx<'_>, sigma: u32) {
+    |                                                                   ^^^^^ help: if this is intentional, prefix it with an underscore: `_sigma`
+
+warning: variable does not need to be mutable
+   --> src/token_build.rs:666:9
+    |
+666 |     let mut input_mode_id: u32;
+    |         ----^^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/token_build.rs:667:9
+    |
+667 |     let mut input_mode_str: String;
+    |         ----^^^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/token_build.rs:668:9
+    |
+668 |     let mut policy_name: String;
+    |         ----^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/token_build.rs:669:9
+    |
+669 |     let mut validation_reference: String;
+    |         ----^^^^^^^^^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/token_build.rs:866:17
+    |
+866 |             let mut raw_file = File::open(&raw_canon)
+    |                 ----^^^^^^^^
+    |                 |
+    |                 help: remove this `mut`
+
+warning: unused variable: `tier1`
+    --> src/token_build.rs:1278:17
+     |
+1278 |     if let Some(tier1) = &tier1_opt {
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_tier1`
+
+warning: variable does not need to be mutable
+    --> src/token_view.rs:1225:13
+     |
+1225 |         let mut span_source = span_source
+     |             ----^^^^^^^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/names.rs:146:13
+    |
+146 |         let mut next = || {
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: field `flags` is never read
+  --> src/sxi.rs:60:9
+   |
+54 | pub struct Container {
+   |            --------- field in this struct
+...
+60 |     pub flags: u64,
+   |         ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `short_codes` is never read
+   --> src/qlite.rs:237:5
+    |
+231 | struct Huff {
+    |        ---- field in this struct
+...
+237 |     short_codes: u64,
+    |     ^^^^^^^^^^^
+
+warning: function `encode_consult_row` is never used
+    --> src/consult.inc.rs:1191:4
+     |
+1191 | fn encode_consult_row(
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `stateless_histogram` is never used
+   --> src/stateless.inc.rs:148:8
+    |
+148 | pub fn stateless_histogram(index: &Index, arena: &std::cell::RefCell<WorkerArena>,
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: fields `path` and `flags` are never read
+    --> src/qlite.rs:3869:9
+     |
+3868 | pub struct Partial {
+     |            ------- fields in this struct
+3869 |     pub path: String,
+     |         ^^^^
+3870 |     pub version: u32,
+3871 |     pub flags: u64,
+     |         ^^^^^
+
+warning: function `take_u64` is never used
+   --> src/places.rs:581:4
+    |
+581 | fn take_u64(buf: &[u8], at: &mut usize) -> Option<u64> {
+    |    ^^^^^^^^
+
+warning: method `bytes` is never used
+   --> src/ctx.rs:433:12
+    |
+407 | impl Packed {
+    | ----------- method in this implementation
+...
+433 |     pub fn bytes(&self) -> u64 {
+    |            ^^^^^
+
+warning: method `n_docs` is never used
+   --> src/ctx.rs:609:8
+    |
+555 | impl DocAcc {
+    | ----------- method in this implementation
+...
+609 |     fn n_docs(&self) -> u64 {
+    |        ^^^^^^
+
+warning: method `len` is never used
+   --> src/ctx.rs:695:8
+    |
+691 | impl DocStore {
+    | ------------- method in this implementation
+...
+695 |     fn len(&self) -> usize {
+    |        ^^^
+
+warning: methods `finish_slice` and `column_bytes` are never used
+    --> src/ctx.rs:1194:12
+     |
+ 872 | impl Builder {
+     | ------------ methods in this implementation
+...
+1194 |     pub fn finish_slice(self, n: u64, corpus_len: u64) -> Vec<u8> {
+     |            ^^^^^^^^^^^^
+...
+1226 |     pub fn column_bytes(&self) -> [u64; TRIE_SECTIONS] {
+     |            ^^^^^^^^^^^^
+
+warning: fields `docs_min_support`, `corpus_len`, `dfirst`, and `dids` are never read
+    --> src/ctx.rs:2067:9
+     |
+2063 | pub struct Trie<'a> {
+     |            ---- fields in this struct
+...
+2067 |     pub docs_min_support: u64,
+     |         ^^^^^^^^^^^^^^^^
+2068 |     pub n: u64,
+2069 |     pub corpus_len: u64,
+     |         ^^^^^^^^^^
+...
+2093 |     dfirst: PackedView<'a>,
+     |     ^^^^^^
+2094 |     dids: PackedView<'a>,
+     |     ^^^^
+
+warning: method `doc_ids` is never used
+    --> src/ctx.rs:2269:12
+     |
+2138 | impl<'a> Trie<'a> {
+     | ----------------- method in this implementation
+...
+2269 |     pub fn doc_ids(&self, node: u32) -> Vec<u32> {
+     |            ^^^^^^^
+
+warning: field `n` is never read
+    --> src/ctx.rs:2612:9
+     |
+2604 | pub struct Dense {
+     |            ----- field in this struct
+...
+2612 |     pub n: u64,
+     |         ^
+
+warning: function `sa_probe` is never used
+    --> src/ctx.rs:2989:4
+     |
+2989 | fn sa_probe(idx: &qlite::Index, steps: u64, stateless: bool) {
+     |    ^^^^^^^^
+
+warning: field `member_off` is never read
+  --> src/lcpruns.rs:92:9
+   |
+89 | pub struct LcpRuns<'a> {
+   |            ------- field in this struct
+...
+92 |     pub member_off: u64,
+   |         ^^^^^^^^^^
+
+warning: method `entry_of` is never used
+   --> src/lcpruns.rs:188:12
+    |
+108 | impl<'a> LcpRuns<'a> {
+    | -------------------- method in this implementation
+...
+188 |     pub fn entry_of(&self, run: u64) -> BlockEntry {
+    |            ^^^^^^^^
+
+warning: method `at` is never used
+   --> src/lcpruns.rs:361:12
+    |
+348 | impl Corpus {
+    | ----------- method in this implementation
+...
+361 |     pub fn at(&self, p: u64) -> Option<u8> {
+    |            ^^
+
+warning: function `pipeline` is never used
+    --> src/build_pfp.rs:1304:4
+     |
+1304 | fn pipeline(commands: &[Vec<OsString>], log: &Log) -> Result<(), Fail> {
+     |    ^^^^^^^^
+
+warning: method `rows` is never used
+    --> src/build_pfp.rs:2044:8
+     |
+2038 | impl FoldSlot {
+     | ------------- method in this implementation
+...
+2044 |     fn rows(&self) -> u64 {
+     |        ^^^^
+
+warning: field `acc` is never read
+    --> src/build_pfp.rs:2456:5
+     |
+2454 | struct BalancedFoldResult {
+     |        ------------------ field in this struct
+2455 |     stats: FoldStats,
+2456 |     acc: ctx::FoldAcc,
+     |     ^^^
+
+warning: fields `m` and `width` are never read
+  --> src/build_pfp/columns.rs:72:28
+   |
+72 | pub struct InvHeader { pub m: u64, pub width: u8 }
+   |            ---------       ^           ^^^^^
+   |            |
+   |            fields in this struct
+   |
+   = note: `InvHeader` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: field `allow_unpinned` is never read
+  --> src/range_fragment.rs:58:5
+   |
+43 | struct Config {
+   |        ------ field in this struct
+...
+58 |     allow_unpinned: bool,
+   |     ^^^^^^^^^^^^^^
+   |
+   = note: `Config` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: field `chi_union` is never read
+  --> src/range_fragment.rs:77:5
+   |
+64 | struct Layout {
+   |        ------ field in this struct
+...
+77 |     chi_union: PathBuf,
+   |     ^^^^^^^^^
+
+warning: constant `DISC_MAX_USED_PERCENT` is never used
+   --> src/chain.rs:214:7
+    |
+214 | const DISC_MAX_USED_PERCENT: u32 = 85;
+    |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `disc_allows_used_percent` is never used
+   --> src/chain.rs:956:4
+    |
+956 | fn disc_allows_used_percent(used: u32) -> bool {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `disc_used_bytes` is never used
+   --> src/chain.rs:991:4
+    |
+991 | fn disc_used_bytes(path: &Path) -> Result<u64, String> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: fields `budgets`, `container`, `fs_total`, and `reserve_clamped` are never read
+    --> src/chain.rs:1120:5
+     |
+1117 | struct Governor {
+     |        -------- fields in this struct
+...
+1120 |     budgets: scratchgov::Budgets,
+     |     ^^^^^^^
+...
+1125 |     container: PathBuf,
+     |     ^^^^^^^^^
+...
+1137 |     fs_total: u64,
+     |     ^^^^^^^^
+1138 |     reserve: u64,
+1139 |     reserve_clamped: u8,
+     |     ^^^^^^^^^^^^^^^
+
+warning: function `join_pipeline` is never used
+    --> src/chain.rs:1836:4
+     |
+1836 | fn join_pipeline(journal: &mut Journal, scratch: &Path,
+     |    ^^^^^^^^^^^^^
+
+warning: enum `Arm` is never used
+   --> src/scratchgov.rs:246:10
+    |
+246 | pub enum Arm {
+    |          ^^^
+
+warning: method `as_str` is never used
+   --> src/scratchgov.rs:254:12
+    |
+253 | impl Arm {
+    | -------- method in this implementation
+254 |     pub fn as_str(self) -> &'static str {
+    |            ^^^^^^
+
+warning: struct `Ceiling` is never constructed
+   --> src/scratchgov.rs:285:12
+    |
+285 | pub struct Ceiling {
+    |            ^^^^^^^
+
+warning: function `derive_ceiling` is never used
+   --> src/scratchgov.rs:305:8
+    |
+305 | pub fn derive_ceiling(free_at_start: u64, reserve: u64, budgets: &[u64; 6], measured_slack: u64) -> Ceiling {
+    |        ^^^^^^^^^^^^^^
+
+warning: struct `Rates` is never constructed
+  --> src/plan.rs:29:12
+   |
+29 | pub struct Rates {
+   |            ^^^^^
+
+warning: constant `RATES_V2` is never used
+  --> src/plan.rs:43:11
+   |
+43 | pub const RATES_V2: Rates = Rates {
+   |           ^^^^^^^^
+
+warning: constant `MERGE_SCRATCH_PER_CORPUS_MB` is never used
+  --> src/plan.rs:70:11
+   |
+70 | pub const MERGE_SCRATCH_PER_CORPUS_MB: f64 = 9.1; // 100MB flat v3+SXP4 measured delta (m2+hash+wm+bwt+outputs, persisted loads keep...
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `FINISH_ARTIFACTS_PER_CORPUS_MB` is never used
+  --> src/plan.rs:71:11
+   |
+71 | pub const FINISH_ARTIFACTS_PER_CORPUS_MB: f64 = 21.1; // 100MB dense finish footprint (agg 12n + ri4/head_sa/sA); the biggest disc t...
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `CHUNK_BUILD_RAM_PER_CHUNK_MB` is never used
+  --> src/plan.rs:72:11
+   |
+72 | pub const CHUNK_BUILD_RAM_PER_CHUNK_MB: f64 = 27.0; // libsais doubled SA + PLCP + text (measured peak/chunk at fragment)
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `MERGE_RSS_GB` is never used
+  --> src/plan.rs:73:11
+   |
+73 | pub const MERGE_RSS_GB: f64 = 4.0; // bounded design: pools + memory-aware side parallelism
+   |           ^^^^^^^^^^^^
+
+warning: constant `DISC_MAX_USED_PERCENT` is never used
+  --> src/plan.rs:74:11
+   |
+74 | pub const DISC_MAX_USED_PERCENT: u32 = 85;
+   |           ^^^^^^^^^^^^^^^^^^^^^
+
+warning: variants `ChunkMerge` and `Fanin` are never constructed
+   --> src/plan.rs:169:5
+    |
+166 | pub enum Shape {
+    |          ----- variants in this enum
+...
+169 |     ChunkMerge,
+    |     ^^^^^^^^^^
+170 |     Fanin,
+    |     ^^^^^
+    |
+    = note: `Shape` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `limit` is never read
+   --> src/plan.rs:649:9
+    |
+648 | pub struct BinCapTerms {
+    |            ----------- field in this struct
+649 |     pub limit: u64,   // --memory-gb in bytes (the phase's RLIMIT_AS)
+    |         ^^^^^
+
+warning: field `cap_rows` is never read
+   --> src/plan.rs:875:9
+    |
+867 | pub struct TapeBandPlan {
+    |            ------------ field in this struct
+...
+875 |     pub cap_rows: u64,
+    |         ^^^^^^^^
+    |
+    = note: `TapeBandPlan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: constant `BIN_TARGET_ROWS` is never used
+    --> src/plan.rs:1261:11
+     |
+1261 | pub const BIN_TARGET_ROWS: u64 = 1 << 20;
+     |           ^^^^^^^^^^^^^^^
+
+warning: variant `Buf` is never constructed
+  --> src/docstarts.rs:94:5
+   |
+92 | enum Backing {
+   |      ------- variant in this enum
+93 |     Map(Arc<memmap2::Mmap>),
+94 |     Buf(Arc<Vec<u8>>),
+   |     ^^^
+
+warning: variant `DocStartsFile` is never constructed
+   --> src/docstarts.rs:640:5
+    |
+636 | pub enum Source {
+    |          ------ variant in this enum
+...
+640 |     DocStartsFile(String),
+    |     ^^^^^^^^^^^^^
+
+warning: variant `NotStarted` is never constructed
+   --> src/docstarts.rs:668:5
+    |
+667 | enum SourceState {
+    |      ----------- variant in this enum
+668 |     NotStarted,
+    |     ^^^^^^^^^^
+
+warning: constant `BYTE_ALPHABET` is never used
+  --> src/symbol_expansion.rs:58:11
+   |
+58 | pub const BYTE_ALPHABET: Alphabet = Alphabet {
+   |           ^^^^^^^^^^^^^
+
+warning: field `tie_groups_resolved` is never read
+   --> src/symbol_expansion.rs:680:9
+    |
+673 | pub struct ExpansionStats {
+    |            -------------- field in this struct
+...
+680 |     pub tie_groups_resolved: u64,
+    |         ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `ExpansionStats` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: field `bwt_sha256` is never read
+    --> src/symbol_expansion.rs:1360:9
+     |
+1353 | pub struct GlobalIndexBuild {
+     |            ---------------- field in this struct
+...
+1360 |     pub bwt_sha256: [u8; 32],
+     |         ^^^^^^^^^^
+     |
+     = note: `GlobalIndexBuild` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `sha256_hex` is never used
+    --> src/symbol_expansion.rs:1536:8
+     |
+1536 | pub fn sha256_hex(bytes: &[u8]) -> String {
+     |        ^^^^^^^^^^
+
+warning: function `read_u32_le_tape` is never used
+    --> src/symbol_expansion.rs:1545:8
+     |
+1545 | pub fn read_u32_le_tape(path: &Path) -> Result<Vec<u32>> {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: function `write_u32_le_tape` is never used
+    --> src/symbol_expansion.rs:1562:8
+     |
+1562 | pub fn write_u32_le_tape(path: &Path, symbols: &[u32]) -> Result<()> {
+     |        ^^^^^^^^^^^^^^^^^
+
+warning: constant `MAGIC_WAVELET` is never used
+  --> src/xstk2.rs:68:11
+   |
+68 | pub const MAGIC_WAVELET: &[u8; 8] = b"XGWV2\0\0\0";
+   |           ^^^^^^^^^^^^^
+
+warning: constant `R_SPAN_SOURCE_REQUIRED` is never used
+  --> src/xstk2.rs:81:11
+   |
+81 | pub const R_SPAN_SOURCE_REQUIRED: &str = "TOKEN_INDEX_SPAN_SOURCE_REQUIRED";
+   |           ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `empty` is never read
+   --> src/xstk2.rs:463:9
+    |
+460 | pub struct Xstk2DocRow {
+    |            ----------- field in this struct
+...
+463 |     pub empty: bool,
+    |         ^^^^^
+    |
+    = note: `Xstk2DocRow` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: method `token_end` is never used
+   --> src/xstk2.rs:470:12
+    |
+469 | impl Xstk2DocRow {
+    | ---------------- method in this implementation
+470 |     pub fn token_end(&self) -> u64 {
+    |            ^^^^^^^^^
+
+warning: fields `member_count`, `docs_sha256`, `token_counts_sha256`, and `file_sha256` are never read
+   --> src/xstk2.rs:501:9
+    |
+499 | pub struct Xstk2WriteSummary {
+    |            ----------------- fields in this struct
+500 |     pub file_bytes: u64,
+501 |     pub member_count: u32,
+    |         ^^^^^^^^^^^^
+502 |     pub logical_index_sha256: [u8; 32],
+503 |     pub docs_sha256: [u8; 32],
+    |         ^^^^^^^^^^^
+504 |     pub token_counts_sha256: [u8; 32],
+    |         ^^^^^^^^^^^^^^^^^^^
+505 |     pub file_sha256: [u8; 32],
+    |         ^^^^^^^^^^^
+
+warning: fields `entries`, `span_policy`, `span_hashes`, `span_tier1`, and `open_ms` are never read
+   --> src/xstk2.rs:990:5
+    |
+987 | pub struct Xstk2Index {
+    |            ---------- fields in this struct
+...
+990 |     entries: Vec<DirEntry>,
+    |     ^^^^^^^
+...
+995 |     span_policy: u32,
+    |     ^^^^^^^^^^^
+996 |     span_hashes: Option<[[u8; 32]; 6]>,
+    |     ^^^^^^^^^^^
+997 |     span_tier1: [u8; 32],
+    |     ^^^^^^^^^^
+998 |     open_ms: f64,
+    |     ^^^^^^^
+
+warning: multiple methods are never used
+    --> src/xstk2.rs:1881:12
+     |
+1020 | impl Xstk2Index {
+     | --------------- methods in this implementation
+...
+1881 |     pub fn open_ms(&self) -> f64 {
+     |            ^^^^^^^
+...
+1889 |     pub fn doc_count(&self) -> u64 {
+     |            ^^^^^^^^^
+...
+1893 |     pub fn token_count(&self) -> u64 {
+     |            ^^^^^^^^^^^
+...
+1897 |     pub fn symbol_count(&self) -> u64 {
+     |            ^^^^^^^^^^^^
+...
+1901 |     pub fn span_policy(&self) -> u32 {
+     |            ^^^^^^^^^^^
+...
+1905 |     pub fn span_hashes(&self) -> Option<&[[u8; 32]; 6]> {
+     |            ^^^^^^^^^^^
+...
+1909 |     pub fn span_tier1_sha256(&self) -> [u8; 32] {
+     |            ^^^^^^^^^^^^^^^^^
+...
+1913 |     pub fn has_span_binding(&self) -> bool {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: field `truncated` is never read
+    --> src/xstk2.rs:2256:9
+     |
+2249 | pub struct LocateResult {
+     |            ------------ field in this struct
+...
+2256 |     pub truncated: bool,
+     |         ^^^^^^^^^
+
+warning: `xsa` (bin "xsa") generated 88 warnings (run `cargo fix --bin "xsa" -p xsa` to apply 15 suggestions)
+    Finished `release` profile [optimized] target(s) in 9m 21s
+CAND_BUILD_RC=0

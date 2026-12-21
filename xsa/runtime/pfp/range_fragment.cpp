@@ -4920,7 +4920,14 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
     check(lo < hi && hi <= job.rows, "job interval bounds");
     if (lo == 0 && hi == job.rows) {
         finiteemit::Counts c;
-        eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c);
+        finiteemit::GroupMarker job_marker{};
+        const finiteemit::GroupMarker* marker_ptr = nullptr;
+        if (!job.exact) {
+            job_marker = eng.marker_view(0, job.d);
+            marker_ptr = &job_marker;
+        }
+        eng.emit->order(j, job, eng.arena.data(), eng.sort_tmp.data(), c,
+                        false, nullptr, nullptr, marker_ptr);
         if (work) {
             ++work->order_calls; work->order_desc += c.loaded;
             work->order_s += c.sort;
@@ -4928,10 +4935,12 @@ static void emit_job_interval(E& eng, u64 j, const finiteemit::Job& job,
         ForwardRows<Consumer> sink{consumer};
         if (sideband)
             eng.emit->template expand<0>(j, job, eng.arena.data(), job_prev,
-                                eng.marks.at(0), sink, c, job.d);
+                                eng.marks.at(0), sink, c, job.d, false, false,
+                                marker_ptr);
         else
             eng.emit->template expand<1>(j, job, eng.arena.data(), job_prev,
-                                eng.marks.at(0), sink, c, job.d);
+                                eng.marks.at(0), sink, c, job.d, false, false,
+                                marker_ptr);
         if (work) { work->expand_rows += c.rows; work->expand_s += c.produce; }
         return;
     }
@@ -6093,14 +6102,16 @@ static LocalWireSummary scan_local_lane_oversize(rn::LaneEngine& le, u64 n,
     u64 rows = rp.row_base == 0 ? 1 : 0;
     for (u64 j = rp.j0; j < rp.j1; ++j) {
         const auto job = le.emit->plan.jobs[j];
+        finiteemit::GroupMarker job_marker = le.marker_view(0, job.d);
         finiteemit::Counts c;
         const double oe_ord0 = now_s();
         one_expansion::order_cached(*le.emit, j, job, le.arena.data(),
-                                    le.sort_tmp.data(), c, oe_cache_available, oe_order);
+                                    le.sort_tmp.data(), c, oe_cache_available, oe_order,
+                                    &job_marker);
         c.sort = now_s() - oe_ord0;
         const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
         const double oe_g0 = now_s();
-        oe_acc.process_job(job, le.arena.data(), job.d, known, prev);
+        oe_acc.process_job(job, le.arena.data(), job.d, known, prev, &job_marker);
         oe_grid.grid_cpu += now_s() - oe_g0;
         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
         rows += job.rows;
@@ -6204,25 +6215,30 @@ static LocalWireSummary scan_local_lane_retained(rn::LaneEngine& le, u64 n,
         check(job.d <= le.sort_tmp.size(), "retained job exceeds sort scratch");
         check(used_slots <= arena_slots && job.d <= arena_slots - used_slots,
               "range ordered slots exceed lane arena");
+        finiteemit::GroupMarker job_marker = le.marker_view(used_slots, job.d);
         finiteemit::Counts c;
 #ifdef ONE_EXPANSION_PROTOTYPE
         if (oe_enabled) {
             const double oe_ord0 = now_s();
             one_expansion::order_cached(*le.emit, j, job, le.arena.data() + used_slots,
-                                        le.sort_tmp.data(), c, oe_cache_available, oe_order);
+                                        le.sort_tmp.data(), c, oe_cache_available, oe_order,
+                                        &job_marker);
             c.sort = now_s() - oe_ord0;
             const u64 known = std::max<u64>(le.emit->skip(job.band), job.depth);
             const double oe_g0 = now_s();
-            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known, prev);
+            oe_acc->process_job(job, le.arena.data() + used_slots, job.d, known, prev,
+                                &job_marker);
             oe_grid.grid_cpu += now_s() - oe_g0;
         } else
 #endif
-        le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c);
+        le.emit->order(j, job, le.arena.data() + used_slots, le.sort_tmp.data(), c,
+                       false, nullptr, nullptr, &job_marker);
         work.order_calls += 1; work.order_desc += c.loaded; work.order_s += c.sort;
         if (wires_expand) {
             ForwardRows<LocalCollector> sink{collector};
             le.emit->template expand<1>(j, job, le.arena.data() + used_slots, prev,
-                                        le.marks.at(0), sink, c, job.d);
+                                        le.marks.at(0), sink, c, job.d, false, false,
+                                        &job_marker);
             work.expand_rows += c.rows; work.expand_s += c.produce;
         }
         offsets[size_t(j - rp.j0)] = used_slots;
@@ -6313,13 +6329,21 @@ static u64 scan_range_rows_slots_lane(rn::LaneEngine& le, u64 n, rawview::View& 
         check(off <= le.arena.size() && job.d <= le.arena.size() - off,
               "retained slot offset bounds");
         finiteemit::Counts c;
+        finiteemit::GroupMarker job_marker{};
+        const finiteemit::GroupMarker* marker_ptr = nullptr;
+        if (!job.exact && le.marker_ready()) {
+            job_marker = le.marker_view(off, job.d);
+            marker_ptr = &job_marker;
+        }
         ForwardRows<Consumer> sink{consumer};
         if (sideband)
             le.emit->template expand<0>(j, job, le.arena.data() + off, prev,
-                                        le.marks.at(0), sink, c, job.d);
+                                        le.marks.at(0), sink, c, job.d, false, false,
+                                        marker_ptr);
         else
             le.emit->template expand<1>(j, job, le.arena.data() + off, prev,
-                                        le.marks.at(0), sink, c, job.d);
+                                        le.marks.at(0), sink, c, job.d, false, false,
+                                        marker_ptr);
         if (work) {
             work->expand_rows += c.rows;
             work->expand_s += c.produce;
@@ -6363,6 +6387,8 @@ static std::vector<LocalWireSummary> scan_local_wires(
     std::atomic<u64> next{0};
     std::vector<double> prep(lanes, 0.0), cpu(lanes, 0.0);
     std::vector<std::exception_ptr> errors(lanes);
+    auto shared_markers = std::make_shared<finiteemit::MarkerPool>(
+        std::min<u64>(base.plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), u64(lanes));
     std::vector<std::thread> pool;
     for (int t = 0; t < lanes; ++t) {
         pool.emplace_back([&, t] {
@@ -6370,7 +6396,7 @@ static std::vector<LocalWireSummary> scan_local_wires(
             try {
                 const double p0 = now_s();
                 rn::LaneEngine le(*base.ix, *base.view, workers, grant,
-                                  base.plan_slots, base.posting_ram);
+                                  base.plan_slots, base.posting_ram, shared_markers, u64(t));
                 prep[t] = now_s() - p0;
                 for (;;) {
                     const u64 i = next.fetch_add(1, std::memory_order_relaxed);
@@ -8923,11 +8949,14 @@ static void emit_ranges_with_engine(rn::Engine& e, const std::string& raw,
     std::mutex err_mu, stats_mu;
     SliceWork totals;
     u64 total_rows = 0;
+    auto shared_markers = std::make_shared<finiteemit::MarkerPool>(
+        std::min<u64>(e.plan_slots, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), nlanes);
     auto work = [&](size_t lane) {
         SliceWork lane_work;
         u64 lane_rows = 0;
         try {
-            rn::LaneEngine le(*e.ix, *e.view, workers, grant, e.plan_slots, e.posting_ram);
+            rn::LaneEngine le(*e.ix, *e.view, workers, grant, e.plan_slots, e.posting_ram,
+                              shared_markers, u64(lane));
             while (!failed.load(std::memory_order_relaxed)) {
                 size_t i = next.fetch_add(1, std::memory_order_relaxed);
                 if (i >= order.size()) break;
@@ -9161,12 +9190,30 @@ static std::vector<bool> wires_and_replay_with_engine(
     {
         const U marks_win = route64::narrow(finiteemit::Marks::bytes(std::min<u64>(e.m, slot_cap)));
         const U per_lane_arena = slot_cap * 2 * sizeof(finiteemit::Slot);
+        // W115: the bounded 1-bit key-group marker is charged explicitly; the
+        // per-lane worst case (min(slot_cap, 22,104,849) bits = 2,763,107 B)
+        // must fit the declared 8 MiB LANE_MARGIN and the whole-pool cap.
+        const U marker_lane_b = finiteemit::group_marker_bytes_lane(slot_cap);
+        check(marker_lane_b <= finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE,
+              "key-group marker per-lane cap");
+        // Shared bit-addressed per-lane slices: lane_bits x nlanes bits must
+        // fit the whole-pool 5,658,841,344-slot / 707,355,168 B cap exactly
+        // (256 x 22,104,849 bits = 707,355,168 B; no per-lane byte rounding).
+        const U marker_lane_bits = std::min<U>(slot_cap, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE);
+        check(marker_lane_bits > 0 && nlanes <= finiteemit::GROUP_MARKER_MAX_SLOTS_POOL / marker_lane_bits,
+              "key-group marker whole-pool cap");
+        const U marker_pool_bytes = (nlanes * marker_lane_bits + 7) / 8;
+        check(marker_pool_bytes <= finiteemit::GROUP_MARKER_MAX_BYTES_POOL,
+              "key-group marker whole-pool cap");
         std::fprintf(stderr,
             "RANGE_NATIVE_POOL lanes=%llu slot_cap=%llu total_slot_capacity=%llu "
             "arena_bytes_per_lane=%llu total_arena_bytes=%llu "
             "marks_window_bytes_per_lane=%llu total_marks_window_bytes=%llu "
             "margin_bytes_per_lane=%llu total_margin_bytes=%llu posting_extent=%llu "
-            "posting_ram=%llu grant_per_lane=%llu workers=%llu\n",
+            "posting_ram=%llu grant_per_lane=%llu workers=%llu "
+            "key_group_marker_bytes_per_lane=%llu total_key_group_marker_bytes=%llu "
+            "key_group_marker_lane_slots=%llu "
+            "key_group_marker_cap_bytes_per_lane=%llu key_group_marker_cap_bytes_pool=%llu\n",
             (unsigned long long)nlanes, (unsigned long long)slot_cap,
             (unsigned long long)(nlanes * slot_cap),
             (unsigned long long)per_lane_arena,
@@ -9176,8 +9223,15 @@ static std::vector<bool> wires_and_replay_with_engine(
             (unsigned long long)finiteemit::Emit::LANE_MARGIN,
             (unsigned long long)(nlanes * finiteemit::Emit::LANE_MARGIN),
             (unsigned long long)e.ix->wire, (unsigned long long)e.posting_ram,
-            (unsigned long long)grant, (unsigned long long)workers);
+            (unsigned long long)grant, (unsigned long long)workers,
+            (unsigned long long)marker_lane_b,
+            (unsigned long long)marker_pool_bytes,
+            (unsigned long long)marker_lane_bits,
+            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_PER_LANE,
+            (unsigned long long)finiteemit::GROUP_MARKER_MAX_BYTES_POOL);
     }
+    auto lane_marker_pool = std::make_shared<finiteemit::MarkerPool>(
+        std::min<U>(slot_cap, finiteemit::GROUP_MARKER_MAX_SLOTS_PER_LANE), nlanes);
     std::vector<std::unique_ptr<rn::LaneEngine>> lane(nlanes);
     {
         const double t_prep = now_s();
@@ -9187,7 +9241,8 @@ static std::vector<bool> wires_and_replay_with_engine(
             lpool.emplace_back([&, t] {
                 try {
                     lane[t] = std::make_unique<rn::LaneEngine>(*e.ix, *e.view, workers, grant,
-                                                               e.plan_slots, e.posting_ram);
+                                                               e.plan_slots, e.posting_ram,
+                                                               lane_marker_pool, t);
                 } catch (...) { lerr[t] = std::current_exception(); }
             });
         }
@@ -9270,7 +9325,8 @@ static std::vector<bool> wires_and_replay_with_engine(
                 "scan_wall_sum=%.6f emit_wall_sum=%.6f pool_cap=%llu "
                 "peak_retained_slots=%llu boundary_probes=%llu boundary_desc=%llu "
                 "phase_jobs=%llu phase_m11=%llu pipe_block_s=%.6f cat_wait_s=%.6f "
-                "drain_wait_s=%.6f merge_s=%.6f\n",
+                "drain_wait_s=%.6f merge_s=%.6f key_group_marker_pool_bytes=%llu "
+                "key_group_marker_peak_bytes=%llu\n",
                 (unsigned long long)pc.jobs, (unsigned long long)pc.ranges,
                 (unsigned long long)pc.order_calls, (unsigned long long)pc.order_desc,
                 (unsigned long long)pc.expand_rows, (unsigned long long)pc.rows,
@@ -9282,7 +9338,9 @@ static std::vector<bool> wires_and_replay_with_engine(
                 (unsigned long long)pc.boundary_desc,
                 (unsigned long long)pc.phase_jobs,
                 (unsigned long long)pc.phase_m11,
-                pc.pipe_block_s, pc.cat_wait_s, pc.drain_wait_s, pc.merge_s);
+                pc.pipe_block_s, pc.cat_wait_s, pc.drain_wait_s, pc.merge_s,
+                (unsigned long long)pc.marker_pool_bytes,
+                (unsigned long long)pc.marker_peak_bytes);
             std::fprintf(stderr,
                 "RANGE_FRAG_OVERLAP ranges=%llu lanes=%llu scans=%llu emits=%llu "
                 "rows=%llu order_calls=0 order_desc=0 expand_rows=%llu "
@@ -10074,6 +10132,7 @@ static std::vector<bool> wires_and_replay_with_engine(
                         std::memmove(lane[t]->arena.data(),
                                      lane[t]->arena.data() + base,
                                      size_t(load[size_t(g)]) * sizeof(finiteemit::Slot));
+                        lane[t]->marker_move_down(base, load[size_t(g)]);
                         for (u64& off : range_offsets[size_t(g)]) {
                             check(off >= base, "held range slot base");
                             off -= base;
@@ -10308,6 +10367,7 @@ static std::vector<bool> wires_and_replay_with_engine(
         replay_work.expand_s);
     std::vector<bool> produced(static_cast<size_t>(K), false);
     for (u64 g = 0; g < K; ++g) produced[size_t(g)] = prod[size_t(g)] != 0;
+    finiteemit::MarkerCredit::report("wires_run");
     return produced;
 }
 
