@@ -168,3 +168,9 @@ Operator approved the recommendation: (1) Route stop divergence histograms up to
 
 - **W114 merged (`4bafa8f9`):** Route K=3 stop histograms 12,336 B/lane charged + 2B/posting routing side array via bounded-window subdivision `ROUTE_TAG_WINDOW_BYTES=384 MiB`, inside existing ~1GiB credit; no 2GiB increase. 10GB Route-only refine wall 65.53->43.58s (0.665x), encode CPU 2069->901s (0.435x); exact 100MB/1GB/10GB pins/plans/artifacts; Route projected ~1,190–1,340s (full ~7,320–7,470s, gap~715–865s before W115). 100GB largest-parent tag fit remains to be certified at next gate; hard refusal `tag_credit` if over.
 - **W115 merged (`7a483bf7`):** 1-bit key-group marker charged/refused at exact **707,355,168 B whole-pool** cap /2,763,107 B/lane; 10GB default CPU 77.6->69.7ks (0.898x), wall 1,352.6->962.1s (0.711x, load-confounded), grid_cpu0.810x, replay_expand0.444x; 1GB job-pipeline proxy CPU~0.990x (near neutral); exact pins/artifacts. Merged-main after both pins exact 100MB28.00s,1GB101.95s. Next W116 fresh combined 100GB gate.
+
+
+## W116 failure + fix plan (2026-12-21)
+
+- W116 clean 100GB gate failed closed by design at W114 `kind=tag_credit`: largest single parent 1,804,343,303 postings -> 3,608,686,606 B tags vs remaining credit 1,017,719,312 B; stop-hist credit passed; no output/pin; W115 marker not reached. Exact refusal receipt `one-day-combined-100g-w116/`.
+- Fix (no credit increase): use W114 tag side array only when it fits current credit; otherwise fall back to unchanged exact pre-W114 resolve/route encode path for that parent/window. Keep stop hist; hard credit bounds; test fallback with synthetic/reduced-credit exact gates; then new combined100GB gate certifies W115 marker too.
