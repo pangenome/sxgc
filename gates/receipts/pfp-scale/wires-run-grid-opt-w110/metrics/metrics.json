@@ -1,0 +1,2702 @@
+{
+  "pairs": {
+    "100m": {
+      "child.ctx_sum.bytes": {
+        "base": 80608129.0,
+        "cand": 80608129.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.feed": {
+        "base": 13.191,
+        "cand": 10.397,
+        "ratio": 0.7882
+      },
+      "child.ctx_sum.read": {
+        "base": 62.929,
+        "cand": 64.85,
+        "ratio": 1.0305
+      },
+      "child.ctx_sum.rows": {
+        "base": 100000504.0,
+        "cand": 100000504.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.write": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "child.writer_sum.chi": {
+        "base": 2.93,
+        "cand": 3.023,
+        "ratio": 1.0317
+      },
+      "child.writer_sum.read": {
+        "base": 66.295,
+        "cand": 66.743,
+        "ratio": 1.0068
+      },
+      "child.writer_sum.rows": {
+        "base": 10.032,
+        "cand": 8.769,
+        "ratio": 0.8741
+      },
+      "child.writer_sum.rows_n": {
+        "base": 1600008064.0,
+        "cand": 1600008064.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.runs": {
+        "base": 38647521.0,
+        "cand": 38647521.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.total": {
+        "base": 79.281,
+        "cand": 78.558,
+        "ratio": 0.9909
+      },
+      "elapsed_s": {
+        "base": 15.32,
+        "cand": 15.48,
+        "ratio": 1.0104
+      },
+      "maxrss_kib": {
+        "base": 3264644,
+        "cand": 3262152,
+        "ratio": 0.9992
+      },
+      "session.plan_s": {
+        "base": 0.128811,
+        "cand": 0.144258,
+        "ratio": 1.1199
+      },
+      "session.run_s": {
+        "base": 1.8e-05,
+        "cand": 1.9e-05,
+        "ratio": 1.0556
+      },
+      "session.session_wall_s": {
+        "base": 13.014369,
+        "cand": 13.124395,
+        "ratio": 1.0085
+      },
+      "session.wires_s": {
+        "base": 11.033557,
+        "cand": 11.075317,
+        "ratio": 1.0038
+      },
+      "total_cpu_s": {
+        "base": 182.2,
+        "cand": 178.06,
+        "ratio": 0.9773
+      },
+      "wires_phases.wires_s": {
+        "base": 10.700094,
+        "cand": 10.760002,
+        "ratio": 1.0056
+      }
+    },
+    "10g": {
+      "child.ctx_sum.bytes": {
+        "base": 2347930179.0,
+        "cand": 2347930179.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.feed": {
+        "base": 2760.906,
+        "cand": 2619.889,
+        "ratio": 0.9489
+      },
+      "child.ctx_sum.read": {
+        "base": 16919.118,
+        "cand": 16579.963,
+        "ratio": 0.98
+      },
+      "child.ctx_sum.rows": {
+        "base": 10000000001.0,
+        "cand": 10000000001.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.write": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "child.writer_sum.chi": {
+        "base": 273.161,
+        "cand": 279.292,
+        "ratio": 1.0224
+      },
+      "child.writer_sum.read": {
+        "base": 19789.529,
+        "cand": 19274.039,
+        "ratio": 0.974
+      },
+      "child.writer_sum.rows": {
+        "base": 925.325,
+        "cand": 937.773,
+        "ratio": 1.0135
+      },
+      "child.writer_sum.rows_n": {
+        "base": 5120000000512.0,
+        "cand": 5120000000512.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.runs": {
+        "base": 3474883891.0,
+        "cand": 3474883891.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.total": {
+        "base": 20989.944,
+        "cand": 20493.069,
+        "ratio": 0.9763
+      },
+      "elapsed_s": {
+        "base": 887.95,
+        "cand": 850.0,
+        "ratio": 0.9573
+      },
+      "maxrss_kib": {
+        "base": 232878380,
+        "cand": 232840600,
+        "ratio": 0.9998
+      },
+      "run.expand_s": {
+        "base": 5357.120631,
+        "cand": 5212.77527,
+        "ratio": 0.9731
+      },
+      "run.order_s": {
+        "base": 2244.231423,
+        "cand": 2119.350726,
+        "ratio": 0.9444
+      },
+      "session.plan_s": {
+        "base": 27.48506,
+        "cand": 26.878739,
+        "ratio": 0.9779
+      },
+      "session.run_s": {
+        "base": 276.902167,
+        "cand": 259.881064,
+        "ratio": 0.9385
+      },
+      "session.session_wall_s": {
+        "base": 745.461784,
+        "cand": 706.494449,
+        "ratio": 0.9477
+      },
+      "session.wires_s": {
+        "base": 381.60944,
+        "cand": 356.076379,
+        "ratio": 0.9331
+      },
+      "total_cpu_s": {
+        "base": 79661.14,
+        "cand": 79585.25,
+        "ratio": 0.999
+      },
+      "wires_phases.wires_s": {
+        "base": 365.491713,
+        "cand": 339.070391,
+        "ratio": 0.9277
+      }
+    },
+    "1g": {
+      "child.ctx_sum.bytes": {
+        "base": 446120370.0,
+        "cand": 446120370.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.feed": {
+        "base": 150.958,
+        "cand": 141.738,
+        "ratio": 0.9389
+      },
+      "child.ctx_sum.read": {
+        "base": 1112.475,
+        "cand": 1107.746,
+        "ratio": 0.9957
+      },
+      "child.ctx_sum.rows": {
+        "base": 1000000666.0,
+        "cand": 1000000666.0,
+        "ratio": 1.0
+      },
+      "child.ctx_sum.write": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "child.writer_sum.chi": {
+        "base": 28.381,
+        "cand": 28.588,
+        "ratio": 1.0073
+      },
+      "child.writer_sum.read": {
+        "base": 1180.736,
+        "cand": 1165.797,
+        "ratio": 0.9873
+      },
+      "child.writer_sum.rows": {
+        "base": 86.515,
+        "cand": 87.991,
+        "ratio": 1.0171
+      },
+      "child.writer_sum.rows_n": {
+        "base": 142000094572.0,
+        "cand": 142000094572.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.runs": {
+        "base": 368036627.0,
+        "cand": 368036627.0,
+        "ratio": 1.0
+      },
+      "child.writer_sum.total": {
+        "base": 1295.964,
+        "cand": 1282.704,
+        "ratio": 0.9898
+      },
+      "elapsed_s": {
+        "base": 66.36,
+        "cand": 62.77,
+        "ratio": 0.9459
+      },
+      "maxrss_kib": {
+        "base": 49977500,
+        "cand": 50000752,
+        "ratio": 1.0005
+      },
+      "session.plan_s": {
+        "base": 3.328579,
+        "cand": 2.976155,
+        "ratio": 0.8941
+      },
+      "session.run_s": {
+        "base": 1.8e-05,
+        "cand": 2.5e-05,
+        "ratio": 1.3889
+      },
+      "session.session_wall_s": {
+        "base": 50.04112,
+        "cand": 46.80196,
+        "ratio": 0.9353
+      },
+      "session.wires_s": {
+        "base": 43.216313,
+        "cand": 40.382097,
+        "ratio": 0.9344
+      },
+      "total_cpu_s": {
+        "base": 3548.04,
+        "cand": 3249.31,
+        "ratio": 0.9158
+      },
+      "wires_phases.wires_s": {
+        "base": 39.639296,
+        "cand": 36.074118,
+        "ratio": 0.9101
+      }
+    },
+    "wires-1g": {
+      "arm_elapsed_s": {
+        "base": 89.0,
+        "cand": 87.56,
+        "ratio": 0.9838
+      },
+      "arm_maxrss_kib": {
+        "base": 14534796,
+        "cand": 14649420,
+        "ratio": 1.0079
+      },
+      "arm_total_cpu_s": {
+        "base": 11311.26,
+        "cand": 11567.81,
+        "ratio": 1.0227
+      },
+      "grid.after_head": {
+        "base": 938179281.0,
+        "cand": 938179281.0,
+        "ratio": 1.0
+      },
+      "grid.cache_verify": {
+        "base": 109687.0,
+        "cand": 109687.0,
+        "ratio": 1.0
+      },
+      "grid.cache_verify_mismatches": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.checked": {
+        "base": 512.0,
+        "cand": 512.0,
+        "ratio": 1.0
+      },
+      "grid.closed_runs": {
+        "base": 368036627.0,
+        "cand": 368036627.0,
+        "ratio": 1.0
+      },
+      "grid.enabled": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "grid.exact_desc": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.exact_jobs": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.exact_mass": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.fallback": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.heap_ops": {
+        "base": 228638164.0,
+        "cand": 228638164.0,
+        "ratio": 1.0
+      },
+      "grid.homog_tie_endpoint_successor_probes": {
+        "base": 79101316.0,
+        "cand": 79101316.0,
+        "ratio": 1.0
+      },
+      "grid.homog_tie_second_tail_probes": {
+        "base": 1372480.0,
+        "cand": 1372480.0,
+        "ratio": 1.0
+      },
+      "grid.homog_ties": {
+        "base": 20920479.0,
+        "cand": 20920479.0,
+        "ratio": 1.0
+      },
+      "grid.local_runs": {
+        "base": 368036693.0,
+        "cand": 368036693.0,
+        "ratio": 1.0
+      },
+      "grid.m11_samples_seed": {
+        "base": 5750573.0,
+        "cand": 5750573.0,
+        "ratio": 1.0
+      },
+      "grid.mixed_ties": {
+        "base": 10554120.0,
+        "cand": 10554120.0,
+        "ratio": 1.0
+      },
+      "grid.order_cached": {
+        "base": 912842622.0,
+        "cand": 912842622.0,
+        "ratio": 1.0
+      },
+      "grid.order_monotonic_checks": {
+        "base": 938175456.0,
+        "cand": 938175456.0,
+        "ratio": 1.0
+      },
+      "grid.ownership": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "grid.pos_singletons": {
+        "base": 741837494.0,
+        "cand": 741837494.0,
+        "ratio": 1.0
+      },
+      "grid.position_reads": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.primary_wires": {
+        "base": 512.0,
+        "cand": 512.0,
+        "ratio": 1.0
+      },
+      "grid.run_lce_calls": {
+        "base": 86538313.0,
+        "cand": 86538313.0,
+        "ratio": 1.0
+      },
+      "grid.run_position_reads": {
+        "base": 375191956.0,
+        "cand": 21245.0,
+        "ratio": 0.0001
+      },
+      "grid.run_prev_lcp_calls": {
+        "base": 56604583.0,
+        "cand": 56604583.0,
+        "ratio": 1.0
+      },
+      "grid.run_seam_calls": {
+        "base": 798648752.0,
+        "cand": 798648752.0,
+        "ratio": 1.0
+      },
+      "grid.run_seam_slot_cached": {
+        "base": 798644927.0,
+        "cand": 798644927.0,
+        "ratio": 1.0
+      },
+      "grid.slot_cache_reads": {
+        "base": 912842622.0,
+        "cand": 912842622.0,
+        "ratio": 1.0
+      },
+      "grid.span": {
+        "base": 1066734474.0,
+        "cand": 1066734474.0,
+        "ratio": 1.0
+      },
+      "grid.successor_reads": {
+        "base": 194792878.0,
+        "cand": 194792878.0,
+        "ratio": 1.0
+      },
+      "grid.sweep_witness_raises": {
+        "base": 375176780.0,
+        "cand": 375176780.0,
+        "ratio": 1.0
+      },
+      "grid.ties": {
+        "base": 31474599.0,
+        "cand": 31474599.0,
+        "ratio": 1.0
+      },
+      "grid.view_ops": {
+        "base": 198688301.0,
+        "cand": 198688301.0,
+        "ratio": 1.0
+      },
+      "grid.zero_singletons": {
+        "base": 25336659.0,
+        "cand": 25336659.0,
+        "ratio": 1.0
+      },
+      "job_pipeline.cat_wait_s": {
+        "base": 27.654053,
+        "cand": 28.873196,
+        "ratio": 1.0441
+      },
+      "job_pipeline.drain_wait_s": {
+        "base": 144.452476,
+        "cand": 137.186915,
+        "ratio": 0.9497
+      },
+      "job_pipeline.emit_wall_sum": {
+        "base": 505.708918,
+        "cand": 483.457404,
+        "ratio": 0.956
+      },
+      "job_pipeline.expand_s": {
+        "base": 1527.213986,
+        "cand": 1181.38,
+        "ratio": 0.7736
+      },
+      "job_pipeline.grid_s": {
+        "base": 718.299783,
+        "cand": 617.513573,
+        "ratio": 0.8597
+      },
+      "job_pipeline.merge_s": {
+        "base": 1.828885,
+        "cand": 1.780243,
+        "ratio": 0.9734
+      },
+      "job_pipeline.order_s": {
+        "base": 919.673629,
+        "cand": 896.164555,
+        "ratio": 0.9744
+      },
+      "job_pipeline.peak_retained_slots": {
+        "base": 305427580.0,
+        "cand": 305866559.0,
+        "ratio": 1.0014
+      },
+      "job_pipeline.pipe_block_s": {
+        "base": 510.991304,
+        "cand": 178.048049,
+        "ratio": 0.3484
+      },
+      "job_pipeline.scan_wall_sum": {
+        "base": 527.815902,
+        "cand": 493.613472,
+        "ratio": 0.9352
+      },
+      "job_pipeline.sink_s": {
+        "base": 395.184796,
+        "cand": 368.974548,
+        "ratio": 0.9337
+      },
+      "job_pipeline.tile_plan_s": {
+        "base": 11.335031,
+        "cand": 10.139801,
+        "ratio": 0.8946
+      },
+      "overlap_phases.active_range_cap": {
+        "base": 32.0,
+        "cand": 32.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.avg_cores": {
+        "base": 164.923891,
+        "cand": 161.159672,
+        "ratio": 0.9772
+      },
+      "overlap_phases.child_cpu_s": {
+        "base": 356.48702,
+        "cand": 321.308545,
+        "ratio": 0.9013
+      },
+      "overlap_phases.credit_hits": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "overlap_phases.emit_before_all_scans": {
+        "base": 406.0,
+        "cand": 411.0,
+        "ratio": 1.0123
+      },
+      "overlap_phases.emit_wall_sum": {
+        "base": 505.708918,
+        "cand": 483.457404,
+        "ratio": 0.956
+      },
+      "overlap_phases.expand_threads": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.first_emit_start_s": {
+        "base": 0.435093,
+        "cand": 0.436142,
+        "ratio": 1.0024
+      },
+      "overlap_phases.job_pipeline": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.lane_occupancy": {
+        "base": 0.651415,
+        "cand": 0.574312,
+        "ratio": 0.8816
+      },
+      "overlap_phases.last_emit_end_s": {
+        "base": 18.989526,
+        "cand": 18.347592,
+        "ratio": 0.9662
+      },
+      "overlap_phases.last_scan_end_s": {
+        "base": 16.835811,
+        "cand": 16.345566,
+        "ratio": 0.9709
+      },
+      "overlap_phases.order_workers": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.overlap_s": {
+        "base": 16.400718,
+        "cand": 15.909425,
+        "ratio": 0.97
+      },
+      "overlap_phases.peak_retained_slots": {
+        "base": 305427580.0,
+        "cand": 305866559.0,
+        "ratio": 1.0014
+      },
+      "overlap_phases.pending_peak": {
+        "base": 165.0,
+        "cand": 166.0,
+        "ratio": 1.0061
+      },
+      "overlap_phases.proc_cpu_s": {
+        "base": 2785.018099,
+        "cand": 2643.984148,
+        "ratio": 0.9494
+      },
+      "overlap_phases.ready_credit": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.ready_queue_peak": {
+        "base": 133.0,
+        "cand": 136.0,
+        "ratio": 1.0226
+      },
+      "overlap_phases.scan_inflight_peak": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.scan_wall_sum": {
+        "base": 527.815902,
+        "cand": 493.613472,
+        "ratio": 0.9352
+      },
+      "overlap_phases.scan_window": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.stream_wall_s": {
+        "base": 19.048211,
+        "cand": 18.399719,
+        "ratio": 0.966
+      },
+      "overlap_phases.total_cpu_s": {
+        "base": 3141.505119,
+        "cand": 2965.292693,
+        "ratio": 0.9439
+      }
+    },
+    "wires-1g-b": {
+      "arm_elapsed_s": {
+        "base": 87.14,
+        "cand": 92.05,
+        "ratio": 1.0563
+      },
+      "arm_maxrss_kib": {
+        "base": 14461320,
+        "cand": 14605244,
+        "ratio": 1.01
+      },
+      "arm_total_cpu_s": {
+        "base": 11240.61,
+        "cand": 11763.31,
+        "ratio": 1.0465
+      },
+      "grid.after_head": {
+        "base": 938179281.0,
+        "cand": 938179281.0,
+        "ratio": 1.0
+      },
+      "grid.cache_verify": {
+        "base": 109687.0,
+        "cand": 109687.0,
+        "ratio": 1.0
+      },
+      "grid.cache_verify_mismatches": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.checked": {
+        "base": 512.0,
+        "cand": 512.0,
+        "ratio": 1.0
+      },
+      "grid.closed_runs": {
+        "base": 368036627.0,
+        "cand": 368036627.0,
+        "ratio": 1.0
+      },
+      "grid.enabled": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "grid.exact_desc": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.exact_jobs": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.exact_mass": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.fallback": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.heap_ops": {
+        "base": 228638164.0,
+        "cand": 228638164.0,
+        "ratio": 1.0
+      },
+      "grid.homog_tie_endpoint_successor_probes": {
+        "base": 79101316.0,
+        "cand": 79101316.0,
+        "ratio": 1.0
+      },
+      "grid.homog_tie_second_tail_probes": {
+        "base": 1372480.0,
+        "cand": 1372480.0,
+        "ratio": 1.0
+      },
+      "grid.homog_ties": {
+        "base": 20920479.0,
+        "cand": 20920479.0,
+        "ratio": 1.0
+      },
+      "grid.local_runs": {
+        "base": 368036693.0,
+        "cand": 368036693.0,
+        "ratio": 1.0
+      },
+      "grid.m11_samples_seed": {
+        "base": 5750573.0,
+        "cand": 5750573.0,
+        "ratio": 1.0
+      },
+      "grid.mixed_ties": {
+        "base": 10554120.0,
+        "cand": 10554120.0,
+        "ratio": 1.0
+      },
+      "grid.order_cached": {
+        "base": 912842622.0,
+        "cand": 912842622.0,
+        "ratio": 1.0
+      },
+      "grid.order_monotonic_checks": {
+        "base": 938175456.0,
+        "cand": 938175456.0,
+        "ratio": 1.0
+      },
+      "grid.ownership": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "grid.pos_singletons": {
+        "base": 741837494.0,
+        "cand": 741837494.0,
+        "ratio": 1.0
+      },
+      "grid.position_reads": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "grid.primary_wires": {
+        "base": 512.0,
+        "cand": 512.0,
+        "ratio": 1.0
+      },
+      "grid.run_lce_calls": {
+        "base": 86538313.0,
+        "cand": 86538313.0,
+        "ratio": 1.0
+      },
+      "grid.run_position_reads": {
+        "base": 375191956.0,
+        "cand": 21245.0,
+        "ratio": 0.0001
+      },
+      "grid.run_prev_lcp_calls": {
+        "base": 56604583.0,
+        "cand": 56604583.0,
+        "ratio": 1.0
+      },
+      "grid.run_seam_calls": {
+        "base": 798648752.0,
+        "cand": 798648752.0,
+        "ratio": 1.0
+      },
+      "grid.run_seam_slot_cached": {
+        "base": 798644927.0,
+        "cand": 798644927.0,
+        "ratio": 1.0
+      },
+      "grid.slot_cache_reads": {
+        "base": 912842622.0,
+        "cand": 912842622.0,
+        "ratio": 1.0
+      },
+      "grid.span": {
+        "base": 1066734474.0,
+        "cand": 1066734474.0,
+        "ratio": 1.0
+      },
+      "grid.successor_reads": {
+        "base": 194792878.0,
+        "cand": 194792878.0,
+        "ratio": 1.0
+      },
+      "grid.sweep_witness_raises": {
+        "base": 375176780.0,
+        "cand": 375176780.0,
+        "ratio": 1.0
+      },
+      "grid.ties": {
+        "base": 31474599.0,
+        "cand": 31474599.0,
+        "ratio": 1.0
+      },
+      "grid.view_ops": {
+        "base": 198688301.0,
+        "cand": 198688301.0,
+        "ratio": 1.0
+      },
+      "grid.zero_singletons": {
+        "base": 25336659.0,
+        "cand": 25336659.0,
+        "ratio": 1.0
+      },
+      "job_pipeline.cat_wait_s": {
+        "base": 25.755733,
+        "cand": 29.762344,
+        "ratio": 1.1556
+      },
+      "job_pipeline.drain_wait_s": {
+        "base": 154.573194,
+        "cand": 137.028795,
+        "ratio": 0.8865
+      },
+      "job_pipeline.emit_wall_sum": {
+        "base": 503.720231,
+        "cand": 501.365508,
+        "ratio": 0.9953
+      },
+      "job_pipeline.expand_s": {
+        "base": 1488.067708,
+        "cand": 1205.574388,
+        "ratio": 0.8102
+      },
+      "job_pipeline.grid_s": {
+        "base": 726.570784,
+        "cand": 624.092704,
+        "ratio": 0.859
+      },
+      "job_pipeline.merge_s": {
+        "base": 1.884786,
+        "cand": 1.885907,
+        "ratio": 1.0006
+      },
+      "job_pipeline.order_s": {
+        "base": 929.726914,
+        "cand": 925.664481,
+        "ratio": 0.9956
+      },
+      "job_pipeline.peak_retained_slots": {
+        "base": 304376693.0,
+        "cand": 305734706.0,
+        "ratio": 1.0045
+      },
+      "job_pipeline.pipe_block_s": {
+        "base": 459.591156,
+        "cand": 202.047898,
+        "ratio": 0.4396
+      },
+      "job_pipeline.scan_wall_sum": {
+        "base": 527.696851,
+        "cand": 514.207493,
+        "ratio": 0.9744
+      },
+      "job_pipeline.sink_s": {
+        "base": 392.020769,
+        "cand": 386.702133,
+        "ratio": 0.9864
+      },
+      "job_pipeline.tile_plan_s": {
+        "base": 10.781116,
+        "cand": 11.097498,
+        "ratio": 1.0293
+      },
+      "overlap_phases.active_range_cap": {
+        "base": 32.0,
+        "cand": 32.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.avg_cores": {
+        "base": 165.151028,
+        "cand": 157.896746,
+        "ratio": 0.9561
+      },
+      "overlap_phases.child_cpu_s": {
+        "base": 338.744953,
+        "cand": 340.828275,
+        "ratio": 1.0062
+      },
+      "overlap_phases.credit_hits": {
+        "base": 0.0,
+        "cand": 0.0,
+        "ratio": null
+      },
+      "overlap_phases.emit_before_all_scans": {
+        "base": 403.0,
+        "cand": 404.0,
+        "ratio": 1.0025
+      },
+      "overlap_phases.emit_wall_sum": {
+        "base": 503.720231,
+        "cand": 501.365508,
+        "ratio": 0.9953
+      },
+      "overlap_phases.expand_threads": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.first_emit_start_s": {
+        "base": 0.448973,
+        "cand": 0.409922,
+        "ratio": 0.913
+      },
+      "overlap_phases.job_pipeline": {
+        "base": 1.0,
+        "cand": 1.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.lane_occupancy": {
+        "base": 0.645768,
+        "cand": 0.564706,
+        "ratio": 0.8745
+      },
+      "overlap_phases.last_emit_end_s": {
+        "base": 19.028995,
+        "cand": 19.081801,
+        "ratio": 1.0028
+      },
+      "overlap_phases.last_scan_end_s": {
+        "base": 16.867719,
+        "cand": 17.0434,
+        "ratio": 1.0104
+      },
+      "overlap_phases.order_workers": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.overlap_s": {
+        "base": 16.418745,
+        "cand": 16.633478,
+        "ratio": 1.0131
+      },
+      "overlap_phases.peak_retained_slots": {
+        "base": 304376693.0,
+        "cand": 305734706.0,
+        "ratio": 1.0045
+      },
+      "overlap_phases.pending_peak": {
+        "base": 167.0,
+        "cand": 165.0,
+        "ratio": 0.988
+      },
+      "overlap_phases.proc_cpu_s": {
+        "base": 2813.2438,
+        "cand": 2680.726904,
+        "ratio": 0.9529
+      },
+      "overlap_phases.ready_credit": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.ready_queue_peak": {
+        "base": 138.0,
+        "cand": 142.0,
+        "ratio": 1.029
+      },
+      "overlap_phases.scan_inflight_peak": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.scan_wall_sum": {
+        "base": 527.696851,
+        "cand": 514.207493,
+        "ratio": 0.9744
+      },
+      "overlap_phases.scan_window": {
+        "base": 256.0,
+        "cand": 256.0,
+        "ratio": 1.0
+      },
+      "overlap_phases.stream_wall_s": {
+        "base": 19.085493,
+        "cand": 19.136273,
+        "ratio": 1.0027
+      },
+      "overlap_phases.total_cpu_s": {
+        "base": 3151.988753,
+        "cand": 3021.555179,
+        "ratio": 0.9586
+      }
+    }
+  },
+  "pins": {
+    "base-100m": {
+      "children": {
+        "ctx_ranges": 16,
+        "ctx_sum": {
+          "bytes": 80608129.0,
+          "feed": 13.191,
+          "read": 62.929,
+          "rows": 100000504.0,
+          "write": 0.0
+        },
+        "writer_ranges": 16,
+        "writer_sum": {
+          "chi": 2.93,
+          "read": 66.295,
+          "rows": 10.032,
+          "rows_n": 1600008064.0,
+          "runs": 38647521.0,
+          "total": 79.281
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/base-100m",
+      "family": "100m",
+      "grid": {
+        "after_head": "95434516",
+        "cache_verify": "11313",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "6341066",
+        "cert_cpu_s": "4.114846",
+        "cert_ops": "3004306",
+        "checked": "16",
+        "closed_runs": "38647521",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "22.198272",
+        "heap_ops": "14827180",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "homog_ties": "2110181",
+        "local_runs": "38647521",
+        "m11_samples_seed": "603868",
+        "mixed_ties": "992271",
+        "order_cached": "92745049",
+        "order_monotonic_checks": "95434379",
+        "ownership": "1",
+        "pos_singletons": "79315486",
+        "position_reads": "0",
+        "primary_wires": "16",
+        "ranges": "16",
+        "rows": "100000504",
+        "run_lce_calls": "5839526",
+        "run_position_reads": "39224830",
+        "run_prev_lcp_calls": "4438881",
+        "run_seam_calls": "85107405",
+        "run_seam_slot_cached": "85107268",
+        "slot_cache_reads": "92745049",
+        "span": "107241242",
+        "successor_reads": "14835432",
+        "sweep_witness_raises": "39224778",
+        "ties": "3102452",
+        "view_ops": "15093089",
+        "zero_singletons": "2689467"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "10.22, 26.81, 47.47",
+      "load_before": "7.03, 27.09, 47.90",
+      "overlap_phases": null,
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "16",
+        "nonretained_ranges": "0",
+        "oversize_batches": "0",
+        "ranges": "16",
+        "replay_expand_s": "75.985311",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "100000503",
+        "replayed": "16",
+        "retained_ranges": "16",
+        "slot_cap": "19788489",
+        "total_slot_capacity": "316615824"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/base-100m/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "19.515863",
+        "maxrss_kib": "307580",
+        "wall_s": "1.838908"
+      },
+      "run": {
+        "adopted_retained": "16",
+        "ranges": "0"
+      },
+      "scratch_bytes": 368110614,
+      "session": {
+        "plan_s": "0.128811",
+        "run_s": "0.000018",
+        "session_wall_s": "13.014369",
+        "wires_s": "11.033557"
+      },
+      "size": 91598584,
+      "time": {
+        "elapsed": "0:15.32",
+        "elapsed_s": 15.32,
+        "exit_status": 0,
+        "maxrss_kib": 3264644,
+        "sys_s": 9.53,
+        "user_s": 172.67
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "15",
+        "lane_prepare_s": "0.004101",
+        "open": "0",
+        "order_calls": "137",
+        "order_desc": "95434516",
+        "order_s": "26.259670",
+        "ranges": "16",
+        "runs": "38647521",
+        "wires_s": "10.700094"
+      },
+      "wires_phases": {
+        "compose_s": "0.004228",
+        "lane_prepare_s": "0.004101",
+        "lanes": "16",
+        "oversize_scan_s": "0.000000",
+        "ranges": "16",
+        "replay_s": "6.358035",
+        "retained_scan_s": "3.987256",
+        "save_s": "0.013229",
+        "wires_s": "10.700094"
+      }
+    },
+    "base-10g": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 2347930179.0,
+          "feed": 2760.906,
+          "read": 16919.118,
+          "rows": 10000000001.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 273.161,
+          "read": 19789.529,
+          "rows": 925.325,
+          "rows_n": 5120000000512.0,
+          "runs": 3474883891.0,
+          "total": 20989.944
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/base-10g",
+      "family": "10g",
+      "grid": {
+        "after_head": "9129290112",
+        "cache_verify": "1085542",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "636328980",
+        "cert_cpu_s": "604.054233",
+        "cert_ops": "275219929",
+        "checked": "512",
+        "closed_runs": "3474883891",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "9225.886661",
+        "heap_ops": "3210600904",
+        "homog_tie_endpoint_successor_probes": "825553394",
+        "homog_tie_second_tail_probes": "15093436",
+        "homog_ties": "202449263",
+        "local_runs": "3474883962",
+        "m11_samples_seed": "54295061",
+        "mixed_ties": "104879665",
+        "order_cached": "8894817389",
+        "order_monotonic_checks": "9129289119",
+        "ownership": "1",
+        "pos_singletons": "6843814446",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "10000000001",
+        "run_lce_calls": "1195460935",
+        "run_position_reads": "3552786462",
+        "run_prev_lcp_calls": "733488172",
+        "run_seam_calls": "7385616097",
+        "run_seam_slot_cached": "7385615104",
+        "slot_cache_reads": "8894817389",
+        "span": "11356205256",
+        "successor_reads": "2445947282",
+        "sweep_witness_raises": "3552784523",
+        "ties": "307328928",
+        "view_ops": "2499945124",
+        "zero_singletons": "234472723"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "52.22, 109.35, 103.64",
+      "load_before": "111.61, 107.56, 78.54",
+      "overlap_phases": null,
+      "pin": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "3",
+        "lanes": "256",
+        "nonretained_ranges": "117",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "13073.995050",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "6562509966",
+        "replayed": "395",
+        "retained_ranges": "395",
+        "slot_cap": "22104849",
+        "total_slot_capacity": "5658841344"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/base-10g/scratch/.xsa-pfp-d6838cbd65eff853/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "10283.637462",
+        "maxrss_kib": "26485852",
+        "wall_s": "58.346084"
+      },
+      "run": {
+        "expand_rows": "3437490034",
+        "expand_s": "5357.120631",
+        "lanes": "117",
+        "order_calls": "363",
+        "order_desc": "3144184996",
+        "order_s": "2244.231423",
+        "ranges": "117",
+        "rows": "3437490034",
+        "wall_s": "103.015078"
+      },
+      "scratch_bytes": 33710024925,
+      "session": {
+        "plan_s": "27.485060",
+        "run_s": "276.902167",
+        "session_wall_s": "745.461784",
+        "wires_s": "381.609440"
+      },
+      "size": 7780454408,
+      "time": {
+        "elapsed": "14:47.95",
+        "elapsed_s": 887.95,
+        "exit_status": 0,
+        "maxrss_kib": 232878380,
+        "sys_s": 4856.56,
+        "user_s": 74804.58
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "440",
+        "lane_prepare_s": "0.075400",
+        "open": "71",
+        "order_calls": "993",
+        "order_desc": "9129290112",
+        "order_s": "10243.014991",
+        "ranges": "512",
+        "runs": "3474883891",
+        "wires_s": "365.491713"
+      },
+      "wires_phases": {
+        "compose_s": "0.089796",
+        "lane_prepare_s": "0.075400",
+        "lanes": "256",
+        "oversize_scan_s": "76.586950",
+        "ranges": "512",
+        "replay_s": "124.166963",
+        "retained_scan_s": "158.752821",
+        "save_s": "0.340222",
+        "wires_s": "365.491713"
+      }
+    },
+    "base-1g": {
+      "children": {
+        "ctx_ranges": 142,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 150.958,
+          "read": 1112.475,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 142,
+        "writer_sum": {
+          "chi": 28.381,
+          "read": 1180.736,
+          "rows": 86.515,
+          "rows_n": 142000094572.0,
+          "runs": 368036627.0,
+          "total": 1295.964
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/base-1g",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "111363",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "30.567836",
+        "cert_ops": "28922510",
+        "checked": "142",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "475.031405",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036651",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938179139",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "142",
+        "ranges": "142",
+        "rows": "1000000666",
+        "run_lce_calls": "86538292",
+        "run_position_reads": "375182083",
+        "run_prev_lcp_calls": "56604527",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798648610",
+        "slot_cache_reads": "912842622",
+        "span": "1122167074",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375181549",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "43.40, 33.05, 47.82",
+      "load_before": "11.52, 26.03, 46.77",
+      "overlap_phases": null,
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "142",
+        "nonretained_ranges": "0",
+        "oversize_batches": "0",
+        "ranges": "142",
+        "replay_expand_s": "1261.934673",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "1000000665",
+        "replayed": "142",
+        "retained_ranges": "142",
+        "slot_cap": "22105252",
+        "total_slot_capacity": "3138945784"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/base-1g/scratch/.xsa-pfp-88afe00515761d2a/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "320.611024",
+        "maxrss_kib": "3142252",
+        "wall_s": "3.382148"
+      },
+      "run": {
+        "adopted_retained": "142",
+        "ranges": "0"
+      },
+      "scratch_bytes": 3549275428,
+      "session": {
+        "plan_s": "3.328579",
+        "run_s": "0.000018",
+        "session_wall_s": "50.041120",
+        "wires_s": "43.216313"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:06.36",
+        "elapsed_s": 66.36,
+        "exit_status": 0,
+        "maxrss_kib": 49977500,
+        "sys_s": 267.66,
+        "user_s": 3280.38
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "117",
+        "lane_prepare_s": "0.033643",
+        "open": "24",
+        "order_calls": "142",
+        "order_desc": "938179281",
+        "order_s": "848.012031",
+        "ranges": "142",
+        "runs": "368036627",
+        "wires_s": "39.639296"
+      },
+      "wires_phases": {
+        "compose_s": "0.017411",
+        "lane_prepare_s": "0.033643",
+        "lanes": "142",
+        "oversize_scan_s": "0.000000",
+        "ranges": "142",
+        "replay_s": "17.015099",
+        "retained_scan_s": "21.900819",
+        "save_s": "0.082871",
+        "wires_s": "39.639296"
+      }
+    },
+    "base-wires-1g": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 209.447,
+          "read": 192.628,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 41.573,
+          "read": 322.713,
+          "rows": 75.765,
+          "rows_n": 512000340992.0,
+          "runs": 368036627.0,
+          "total": 441.001
+        }
+      },
+      "dir": "/mnt/nvme1n1/erikg/w110/base-wires-1g",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "109687",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "27.317372",
+        "cert_ops": "28922510",
+        "checked": "512",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "718.299783",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036693",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938175456",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "1000000666",
+        "run_lce_calls": "86538313",
+        "run_position_reads": "375191956",
+        "run_prev_lcp_calls": "56604583",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798644927",
+        "slot_cache_reads": "912842622",
+        "span": "1066734474",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375176780",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": {
+        "boundary_desc": "153208853",
+        "boundary_probes": "511",
+        "cat_wait_s": "27.654053",
+        "drain_wait_s": "144.452476",
+        "emit_wall_sum": "505.708918",
+        "expand_rows": "1000000665",
+        "expand_s": "1527.213986",
+        "grid_s": "718.299783",
+        "jobs": "3825",
+        "merge_s": "1.828885",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "919.673629",
+        "peak_retained_slots": "305427580",
+        "phase_jobs": "3825",
+        "phase_m11": "5750573",
+        "pipe_block_s": "510.991304",
+        "pool_cap": "308640512",
+        "ranges": "512",
+        "rows": "1000000665",
+        "scan_wall_sum": "527.815902",
+        "sink_s": "395.184796",
+        "tile_plan_s": "11.335031",
+        "tiles": "116051"
+      },
+      "kind": "wires_arm",
+      "load_after": "107.50, 64.63, 57.35",
+      "load_before": "49.19, 37.27, 48.38",
+      "overlap_phases": {
+        "active_range_cap": "32",
+        "avg_cores": "164.923891",
+        "child_cpu_s": "356.487020",
+        "credit_hits": "0",
+        "emit_before_all_scans": "406",
+        "emit_wall_sum": "505.708918",
+        "expand_threads": "256",
+        "first_emit_start_s": "0.435093",
+        "job_pipeline": "1",
+        "lane_occupancy": "0.651415",
+        "last_emit_end_s": "18.989526",
+        "last_scan_end_s": "16.835811",
+        "order_workers": "256",
+        "overlap_s": "16.400718",
+        "peak_retained_slots": "305427580",
+        "pending_peak": "165",
+        "pool_cap": "308640512",
+        "proc_cpu_s": "2785.018099",
+        "ready_credit": "256",
+        "ready_queue_peak": "133",
+        "scan_inflight_peak": "256",
+        "scan_wall_sum": "527.815902",
+        "scan_window": "256",
+        "schedule": "lpt",
+        "stream_wall_s": "19.048211",
+        "total_cpu_s": "3141.505119"
+      },
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "256",
+        "nonretained_ranges": "512",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "0.000000",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "0",
+        "replayed": "0",
+        "retained_ranges": "0",
+        "slot_cap": "1205627",
+        "total_slot_capacity": "308640512"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/base-wires-1g/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "6383.699944",
+        "maxrss_kib": "3267776",
+        "wall_s": "33.199796"
+      },
+      "run": {
+        "expand_rows": "1000000665",
+        "expand_s": "1527.213986",
+        "lanes": "256",
+        "order_calls": "0",
+        "order_desc": "0",
+        "order_s": "0.000000",
+        "ranges": "512",
+        "rows": "1000000665",
+        "wall_s": "19.048211"
+      },
+      "scratch_bytes": 1927388602,
+      "session": {
+        "plan_s": "1.434659",
+        "run_s": "0.000034",
+        "session_wall_s": "57.833341",
+        "wires_s": "22.968296"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:29.00",
+        "elapsed_s": 89.0,
+        "exit_status": 0,
+        "maxrss_kib": 14534796,
+        "sys_s": 1582.48,
+        "user_s": 9728.78
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "445",
+        "lane_prepare_s": "0.059539",
+        "open": "66",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "919.673629",
+        "ranges": "512",
+        "runs": "368036627",
+        "wires_s": "22.616018"
+      },
+      "wires_phases": {
+        "compose_s": "0.099630",
+        "lane_prepare_s": "0.059539",
+        "lanes": "256",
+        "oversize_scan_s": "19.048211",
+        "ranges": "512",
+        "replay_s": "0.000000",
+        "retained_scan_s": "0.000000",
+        "save_s": "0.293551",
+        "wires_s": "22.616018"
+      }
+    },
+    "base-wires-1g-b": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 192.633,
+          "read": 205.45,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 41.758,
+          "read": 318.888,
+          "rows": 76.419,
+          "rows_n": 512000340992.0,
+          "runs": 368036627.0,
+          "total": 437.99
+        }
+      },
+      "dir": "/mnt/nvme1n1/erikg/w110/base-wires-1g-b",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "109687",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "26.948870",
+        "cert_ops": "28922510",
+        "checked": "512",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "726.570784",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036693",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938175456",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "1000000666",
+        "run_lce_calls": "86538313",
+        "run_position_reads": "375191956",
+        "run_prev_lcp_calls": "56604583",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798644927",
+        "slot_cache_reads": "912842622",
+        "span": "1066734474",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375176780",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": {
+        "boundary_desc": "153208853",
+        "boundary_probes": "511",
+        "cat_wait_s": "25.755733",
+        "drain_wait_s": "154.573194",
+        "emit_wall_sum": "503.720231",
+        "expand_rows": "1000000665",
+        "expand_s": "1488.067708",
+        "grid_s": "726.570784",
+        "jobs": "3825",
+        "merge_s": "1.884786",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "929.726914",
+        "peak_retained_slots": "304376693",
+        "phase_jobs": "3825",
+        "phase_m11": "5750573",
+        "pipe_block_s": "459.591156",
+        "pool_cap": "308640512",
+        "ranges": "512",
+        "rows": "1000000665",
+        "scan_wall_sum": "527.696851",
+        "sink_s": "392.020769",
+        "tile_plan_s": "10.781116",
+        "tiles": "116051"
+      },
+      "kind": "wires_arm",
+      "load_after": "119.22, 100.49, 73.25",
+      "load_before": "132.06, 88.17, 66.65",
+      "overlap_phases": {
+        "active_range_cap": "32",
+        "avg_cores": "165.151028",
+        "child_cpu_s": "338.744953",
+        "credit_hits": "0",
+        "emit_before_all_scans": "403",
+        "emit_wall_sum": "503.720231",
+        "expand_threads": "256",
+        "first_emit_start_s": "0.448973",
+        "job_pipeline": "1",
+        "lane_occupancy": "0.645768",
+        "last_emit_end_s": "19.028995",
+        "last_scan_end_s": "16.867719",
+        "order_workers": "256",
+        "overlap_s": "16.418745",
+        "peak_retained_slots": "304376693",
+        "pending_peak": "167",
+        "pool_cap": "308640512",
+        "proc_cpu_s": "2813.243800",
+        "ready_credit": "256",
+        "ready_queue_peak": "138",
+        "scan_inflight_peak": "256",
+        "scan_wall_sum": "527.696851",
+        "scan_window": "256",
+        "schedule": "lpt",
+        "stream_wall_s": "19.085493",
+        "total_cpu_s": "3151.988753"
+      },
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "256",
+        "nonretained_ranges": "512",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "0.000000",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "0",
+        "replayed": "0",
+        "retained_ranges": "0",
+        "slot_cap": "1205627",
+        "total_slot_capacity": "308640512"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/base-wires-1g-b/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "6401.605769",
+        "maxrss_kib": "3269716",
+        "wall_s": "33.043280"
+      },
+      "run": {
+        "expand_rows": "1000000665",
+        "expand_s": "1488.067708",
+        "lanes": "256",
+        "order_calls": "0",
+        "order_desc": "0",
+        "order_s": "0.000000",
+        "ranges": "512",
+        "rows": "1000000665",
+        "wall_s": "19.085493"
+      },
+      "scratch_bytes": 1927395786,
+      "session": {
+        "plan_s": "1.437484",
+        "run_s": "0.000055",
+        "session_wall_s": "57.961867",
+        "wires_s": "23.210424"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:27.14",
+        "elapsed_s": 87.14,
+        "exit_status": 0,
+        "maxrss_kib": 14461320,
+        "sys_s": 1441.94,
+        "user_s": 9798.67
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "445",
+        "lane_prepare_s": "0.064406",
+        "open": "66",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "929.726914",
+        "ranges": "512",
+        "runs": "368036627",
+        "wires_s": "22.834280"
+      },
+      "wires_phases": {
+        "compose_s": "0.104151",
+        "lane_prepare_s": "0.064406",
+        "lanes": "256",
+        "oversize_scan_s": "19.085493",
+        "ranges": "512",
+        "replay_s": "0.000000",
+        "retained_scan_s": "0.000000",
+        "save_s": "0.331249",
+        "wires_s": "22.834280"
+      }
+    },
+    "cand-100m": {
+      "children": {
+        "ctx_ranges": 16,
+        "ctx_sum": {
+          "bytes": 80608129.0,
+          "feed": 10.397,
+          "read": 64.85,
+          "rows": 100000504.0,
+          "write": 0.0
+        },
+        "writer_ranges": 16,
+        "writer_sum": {
+          "chi": 3.023,
+          "read": 66.743,
+          "rows": 8.769,
+          "rows_n": 1600008064.0,
+          "runs": 38647521.0,
+          "total": 78.558
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/cand-100m",
+      "family": "100m",
+      "grid": {
+        "after_head": "95434516",
+        "cache_verify": "11313",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "6341066",
+        "cert_cpu_s": "3.809559",
+        "cert_ops": "3004306",
+        "checked": "16",
+        "closed_runs": "38647521",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "19.113409",
+        "heap_ops": "14827180",
+        "homog_tie_endpoint_successor_probes": "7293509",
+        "homog_tie_second_tail_probes": "128333",
+        "homog_ties": "2110181",
+        "local_runs": "38647521",
+        "m11_samples_seed": "603868",
+        "mixed_ties": "992271",
+        "order_cached": "92745049",
+        "order_monotonic_checks": "95434379",
+        "ownership": "1",
+        "pos_singletons": "79315486",
+        "position_reads": "0",
+        "primary_wires": "16",
+        "ranges": "16",
+        "rows": "100000504",
+        "run_lce_calls": "5839526",
+        "run_position_reads": "77",
+        "run_prev_lcp_calls": "4438881",
+        "run_seam_calls": "85107405",
+        "run_seam_slot_cached": "85107268",
+        "slot_cache_reads": "92745049",
+        "span": "107241242",
+        "successor_reads": "14835432",
+        "sweep_witness_raises": "39224778",
+        "ties": "3102452",
+        "view_ops": "15093089",
+        "zero_singletons": "2689467"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "18.55, 28.05, 67.12",
+      "load_before": "16.02, 28.10, 67.77",
+      "overlap_phases": null,
+      "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "16",
+        "nonretained_ranges": "0",
+        "oversize_batches": "0",
+        "ranges": "16",
+        "replay_expand_s": "75.140080",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "100000503",
+        "replayed": "16",
+        "retained_ranges": "16",
+        "slot_cap": "19788489",
+        "total_slot_capacity": "316615824"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/cand-100m/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "19.590813",
+        "maxrss_kib": "311692",
+        "wall_s": "1.891061"
+      },
+      "run": {
+        "adopted_retained": "16",
+        "ranges": "0"
+      },
+      "scratch_bytes": 368110614,
+      "session": {
+        "plan_s": "0.144258",
+        "run_s": "0.000019",
+        "session_wall_s": "13.124395",
+        "wires_s": "11.075317"
+      },
+      "size": 91598584,
+      "time": {
+        "elapsed": "0:15.48",
+        "elapsed_s": 15.48,
+        "exit_status": 0,
+        "maxrss_kib": 3262152,
+        "sys_s": 9.63,
+        "user_s": 168.43
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "15",
+        "lane_prepare_s": "0.003921",
+        "open": "0",
+        "order_calls": "137",
+        "order_desc": "95434516",
+        "order_s": "27.347152",
+        "ranges": "16",
+        "runs": "38647521",
+        "wires_s": "10.760002"
+      },
+      "wires_phases": {
+        "compose_s": "0.003627",
+        "lane_prepare_s": "0.003921",
+        "lanes": "16",
+        "oversize_scan_s": "0.000000",
+        "ranges": "16",
+        "replay_s": "6.382724",
+        "retained_scan_s": "4.034745",
+        "save_s": "0.013636",
+        "wires_s": "10.760002"
+      }
+    },
+    "cand-10g": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 2347930179.0,
+          "feed": 2619.889,
+          "read": 16579.963,
+          "rows": 10000000001.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 279.292,
+          "read": 19274.039,
+          "rows": 937.773,
+          "rows_n": 5120000000512.0,
+          "runs": 3474883891.0,
+          "total": 20493.069
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/cand-10g",
+      "family": "10g",
+      "grid": {
+        "after_head": "9129290112",
+        "cache_verify": "1085542",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "636328980",
+        "cert_cpu_s": "260.788386",
+        "cert_ops": "275219929",
+        "checked": "512",
+        "closed_runs": "3474883891",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "7603.006372",
+        "heap_ops": "3210600904",
+        "homog_tie_endpoint_successor_probes": "825553394",
+        "homog_tie_second_tail_probes": "15093436",
+        "homog_ties": "202449263",
+        "local_runs": "3474883962",
+        "m11_samples_seed": "54295061",
+        "mixed_ties": "104879665",
+        "order_cached": "8894817389",
+        "order_monotonic_checks": "9129289119",
+        "ownership": "1",
+        "pos_singletons": "6843814446",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "10000000001",
+        "run_lce_calls": "1195460935",
+        "run_position_reads": "2762",
+        "run_prev_lcp_calls": "733488172",
+        "run_seam_calls": "7385616097",
+        "run_seam_slot_cached": "7385615104",
+        "slot_cache_reads": "8894817389",
+        "span": "11356205256",
+        "successor_reads": "2445947282",
+        "sweep_witness_raises": "3552784523",
+        "ties": "307328928",
+        "view_ops": "2499945124",
+        "zero_singletons": "234472723"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "50.70, 111.68, 105.60",
+      "load_before": "77.08, 80.02, 81.54",
+      "overlap_phases": null,
+      "pin": "5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "3",
+        "lanes": "256",
+        "nonretained_ranges": "117",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "12821.471865",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "6562509966",
+        "replayed": "395",
+        "retained_ranges": "395",
+        "slot_cap": "22104849",
+        "total_slot_capacity": "5658841344"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/cand-10g/scratch/.xsa-pfp-d6838cbd65eff853/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "10477.985725",
+        "maxrss_kib": "26520344",
+        "wall_s": "62.568177"
+      },
+      "run": {
+        "expand_rows": "3437490034",
+        "expand_s": "5212.775270",
+        "lanes": "117",
+        "order_calls": "363",
+        "order_desc": "3144184996",
+        "order_s": "2119.350726",
+        "ranges": "117",
+        "rows": "3437490034",
+        "wall_s": "96.197607"
+      },
+      "scratch_bytes": 33710024912,
+      "session": {
+        "plan_s": "26.878739",
+        "run_s": "259.881064",
+        "session_wall_s": "706.494449",
+        "wires_s": "356.076379"
+      },
+      "size": 7780454408,
+      "time": {
+        "elapsed": "14:10.00",
+        "elapsed_s": 850.0,
+        "exit_status": 0,
+        "maxrss_kib": 232840600,
+        "sys_s": 4545.36,
+        "user_s": 75039.89
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "440",
+        "lane_prepare_s": "0.059386",
+        "open": "71",
+        "order_calls": "993",
+        "order_desc": "9129290112",
+        "order_s": "10377.260535",
+        "ranges": "512",
+        "runs": "3474883891",
+        "wires_s": "339.070391"
+      },
+      "wires_phases": {
+        "compose_s": "0.082942",
+        "lane_prepare_s": "0.059386",
+        "lanes": "256",
+        "oversize_scan_s": "68.515766",
+        "ranges": "512",
+        "replay_s": "127.944784",
+        "retained_scan_s": "138.750408",
+        "save_s": "0.363706",
+        "wires_s": "339.070391"
+      }
+    },
+    "cand-1g": {
+      "children": {
+        "ctx_ranges": 142,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 141.738,
+          "read": 1107.746,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 142,
+        "writer_sum": {
+          "chi": 28.588,
+          "read": 1165.797,
+          "rows": 87.991,
+          "rows_n": 142000094572.0,
+          "runs": 368036627.0,
+          "total": 1282.704
+        }
+      },
+      "cmp_rc": 0,
+      "dir": "/mnt/nvme1n1/erikg/w110/cand-1g",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "111363",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "22.779084",
+        "cert_ops": "28922510",
+        "checked": "142",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "359.678673",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036651",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938179139",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "142",
+        "ranges": "142",
+        "rows": "1000000666",
+        "run_lce_calls": "86538292",
+        "run_position_reads": "759",
+        "run_prev_lcp_calls": "56604527",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798648610",
+        "slot_cache_reads": "912842622",
+        "span": "1122167074",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375181549",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": null,
+      "kind": "default",
+      "load_after": "82.83, 81.18, 81.92",
+      "load_before": "119.61, 84.43, 82.89",
+      "overlap_phases": null,
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "142",
+        "nonretained_ranges": "0",
+        "oversize_batches": "0",
+        "ranges": "142",
+        "replay_expand_s": "1248.088797",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "1000000665",
+        "replayed": "142",
+        "retained_ranges": "142",
+        "slot_cap": "22105252",
+        "total_slot_capacity": "3138945784"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/cand-1g/scratch/.xsa-pfp-88afe00515761d2a/range-fragment-work/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "320.372314",
+        "maxrss_kib": "3123672",
+        "wall_s": "3.325043"
+      },
+      "run": {
+        "adopted_retained": "142",
+        "ranges": "0"
+      },
+      "scratch_bytes": 3549275377,
+      "session": {
+        "plan_s": "2.976155",
+        "run_s": "0.000025",
+        "session_wall_s": "46.801960",
+        "wires_s": "40.382097"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:02.77",
+        "elapsed_s": 62.77,
+        "exit_status": 0,
+        "maxrss_kib": 50000752,
+        "sys_s": 261.07,
+        "user_s": 2988.24
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "117",
+        "lane_prepare_s": "0.033532",
+        "open": "24",
+        "order_calls": "142",
+        "order_desc": "938179281",
+        "order_s": "743.860455",
+        "ranges": "142",
+        "runs": "368036627",
+        "wires_s": "36.074118"
+      },
+      "wires_phases": {
+        "compose_s": "0.018901",
+        "lane_prepare_s": "0.033532",
+        "lanes": "142",
+        "oversize_scan_s": "0.000000",
+        "ranges": "142",
+        "replay_s": "17.274771",
+        "retained_scan_s": "18.161410",
+        "save_s": "0.091027",
+        "wires_s": "36.074118"
+      }
+    },
+    "cand-wires-1g": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 172.562,
+          "read": 202.481,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 42.714,
+          "read": 294.809,
+          "rows": 77.569,
+          "rows_n": 512000340992.0,
+          "runs": 368036627.0,
+          "total": 416.053
+        }
+      },
+      "dir": "/mnt/nvme1n1/erikg/w110/cand-wires-1g",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "109687",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "26.031030",
+        "cert_ops": "28922510",
+        "checked": "512",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "617.513573",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036693",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938175456",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "1000000666",
+        "run_lce_calls": "86538313",
+        "run_position_reads": "21245",
+        "run_prev_lcp_calls": "56604583",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798644927",
+        "slot_cache_reads": "912842622",
+        "span": "1066734474",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375176780",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": {
+        "boundary_desc": "153208853",
+        "boundary_probes": "511",
+        "cat_wait_s": "28.873196",
+        "drain_wait_s": "137.186915",
+        "emit_wall_sum": "483.457404",
+        "expand_rows": "1000000665",
+        "expand_s": "1181.380000",
+        "grid_s": "617.513573",
+        "jobs": "3825",
+        "merge_s": "1.780243",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "896.164555",
+        "peak_retained_slots": "305866559",
+        "phase_jobs": "3825",
+        "phase_m11": "5750573",
+        "pipe_block_s": "178.048049",
+        "pool_cap": "308640512",
+        "ranges": "512",
+        "rows": "1000000665",
+        "scan_wall_sum": "493.613472",
+        "sink_s": "368.974548",
+        "tile_plan_s": "10.139801",
+        "tiles": "116051"
+      },
+      "kind": "wires_arm",
+      "load_after": "107.09, 60.94, 75.53",
+      "load_before": "18.19, 27.81, 66.83",
+      "overlap_phases": {
+        "active_range_cap": "32",
+        "avg_cores": "161.159672",
+        "child_cpu_s": "321.308545",
+        "credit_hits": "0",
+        "emit_before_all_scans": "411",
+        "emit_wall_sum": "483.457404",
+        "expand_threads": "256",
+        "first_emit_start_s": "0.436142",
+        "job_pipeline": "1",
+        "lane_occupancy": "0.574312",
+        "last_emit_end_s": "18.347592",
+        "last_scan_end_s": "16.345566",
+        "order_workers": "256",
+        "overlap_s": "15.909425",
+        "peak_retained_slots": "305866559",
+        "pending_peak": "166",
+        "pool_cap": "308640512",
+        "proc_cpu_s": "2643.984148",
+        "ready_credit": "256",
+        "ready_queue_peak": "136",
+        "scan_inflight_peak": "256",
+        "scan_wall_sum": "493.613472",
+        "scan_window": "256",
+        "schedule": "lpt",
+        "stream_wall_s": "18.399719",
+        "total_cpu_s": "2965.292693"
+      },
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "256",
+        "nonretained_ranges": "512",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "0.000000",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "0",
+        "replayed": "0",
+        "retained_ranges": "0",
+        "slot_cap": "1205627",
+        "total_slot_capacity": "308640512"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/cand-wires-1g/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "7074.904708",
+        "maxrss_kib": "3265296",
+        "wall_s": "36.293407"
+      },
+      "run": {
+        "expand_rows": "1000000665",
+        "expand_s": "1181.380000",
+        "lanes": "256",
+        "order_calls": "0",
+        "order_desc": "0",
+        "order_s": "0.000000",
+        "ranges": "512",
+        "rows": "1000000665",
+        "wall_s": "18.399719"
+      },
+      "scratch_bytes": 1927388594,
+      "session": {
+        "plan_s": "1.395410",
+        "run_s": "0.000047",
+        "session_wall_s": "60.647209",
+        "wires_s": "22.714467"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:27.56",
+        "elapsed_s": 87.56,
+        "exit_status": 0,
+        "maxrss_kib": 14649420,
+        "sys_s": 1262.95,
+        "user_s": 10304.86
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "445",
+        "lane_prepare_s": "0.061288",
+        "open": "66",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "896.164555",
+        "ranges": "512",
+        "runs": "368036627",
+        "wires_s": "22.335740"
+      },
+      "wires_phases": {
+        "compose_s": "0.111421",
+        "lane_prepare_s": "0.061288",
+        "lanes": "256",
+        "oversize_scan_s": "18.399719",
+        "ranges": "512",
+        "replay_s": "0.000000",
+        "retained_scan_s": "0.000000",
+        "save_s": "0.305214",
+        "wires_s": "22.335740"
+      }
+    },
+    "cand-wires-1g-b": {
+      "children": {
+        "ctx_ranges": 512,
+        "ctx_sum": {
+          "bytes": 446120370.0,
+          "feed": 189.923,
+          "read": 203.241,
+          "rows": 1000000666.0,
+          "write": 0.0
+        },
+        "writer_ranges": 512,
+        "writer_sum": {
+          "chi": 42.965,
+          "read": 312.096,
+          "rows": 78.266,
+          "rows_n": 512000340992.0,
+          "runs": 368036627.0,
+          "total": 434.299
+        }
+      },
+      "dir": "/mnt/nvme1n1/erikg/w110/cand-wires-1g-b",
+      "family": "1g",
+      "grid": {
+        "after_head": "938179281",
+        "cache_verify": "109687",
+        "cache_verify_mismatches": "0",
+        "cert_bytes": "63568056",
+        "cert_cpu_s": "24.980168",
+        "cert_ops": "28922510",
+        "checked": "512",
+        "closed_runs": "368036627",
+        "enabled": "1",
+        "exact_desc": "0",
+        "exact_jobs": "0",
+        "exact_mass": "0",
+        "fallback": "0",
+        "grid_cpu_s": "624.092704",
+        "heap_ops": "228638164",
+        "homog_tie_endpoint_successor_probes": "79101316",
+        "homog_tie_second_tail_probes": "1372480",
+        "homog_ties": "20920479",
+        "local_runs": "368036693",
+        "m11_samples_seed": "5750573",
+        "mixed_ties": "10554120",
+        "order_cached": "912842622",
+        "order_monotonic_checks": "938175456",
+        "ownership": "1",
+        "pos_singletons": "741837494",
+        "position_reads": "0",
+        "primary_wires": "512",
+        "ranges": "512",
+        "rows": "1000000666",
+        "run_lce_calls": "86538313",
+        "run_position_reads": "21245",
+        "run_prev_lcp_calls": "56604583",
+        "run_seam_calls": "798648752",
+        "run_seam_slot_cached": "798644927",
+        "slot_cache_reads": "912842622",
+        "span": "1066734474",
+        "successor_reads": "194792878",
+        "sweep_witness_raises": "375176780",
+        "ties": "31474599",
+        "view_ops": "198688301",
+        "zero_singletons": "25336659"
+      },
+      "job_pipeline": {
+        "boundary_desc": "153208853",
+        "boundary_probes": "511",
+        "cat_wait_s": "29.762344",
+        "drain_wait_s": "137.028795",
+        "emit_wall_sum": "501.365508",
+        "expand_rows": "1000000665",
+        "expand_s": "1205.574388",
+        "grid_s": "624.092704",
+        "jobs": "3825",
+        "merge_s": "1.885907",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "925.664481",
+        "peak_retained_slots": "305734706",
+        "phase_jobs": "3825",
+        "phase_m11": "5750573",
+        "pipe_block_s": "202.047898",
+        "pool_cap": "308640512",
+        "ranges": "512",
+        "rows": "1000000665",
+        "scan_wall_sum": "514.207493",
+        "sink_s": "386.702133",
+        "tile_plan_s": "11.097498",
+        "tiles": "116051"
+      },
+      "kind": "wires_arm",
+      "load_after": "128.72, 85.60, 83.26",
+      "load_before": "107.09, 60.94, 75.53",
+      "overlap_phases": {
+        "active_range_cap": "32",
+        "avg_cores": "157.896746",
+        "child_cpu_s": "340.828275",
+        "credit_hits": "0",
+        "emit_before_all_scans": "404",
+        "emit_wall_sum": "501.365508",
+        "expand_threads": "256",
+        "first_emit_start_s": "0.409922",
+        "job_pipeline": "1",
+        "lane_occupancy": "0.564706",
+        "last_emit_end_s": "19.081801",
+        "last_scan_end_s": "17.043400",
+        "order_workers": "256",
+        "overlap_s": "16.633478",
+        "peak_retained_slots": "305734706",
+        "pending_peak": "165",
+        "pool_cap": "308640512",
+        "proc_cpu_s": "2680.726904",
+        "ready_credit": "256",
+        "ready_queue_peak": "142",
+        "scan_inflight_peak": "256",
+        "scan_wall_sum": "514.207493",
+        "scan_window": "256",
+        "schedule": "lpt",
+        "stream_wall_s": "19.136273",
+        "total_cpu_s": "3021.555179"
+      },
+      "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+      "rc": "rc=0",
+      "retain": {
+        "batches": "1",
+        "lanes": "256",
+        "nonretained_ranges": "512",
+        "oversize_batches": "1",
+        "ranges": "512",
+        "replay_expand_s": "0.000000",
+        "replay_order_calls": "0",
+        "replay_order_desc": "0",
+        "replay_rows": "0",
+        "replayed": "0",
+        "retained_ranges": "0",
+        "slot_cap": "1205627",
+        "total_slot_capacity": "308640512"
+      },
+      "rf_dir": "/mnt/nvme1n1/erikg/w110/cand-wires-1g-b/range-fragment",
+      "route_build": {
+        "builds": "1",
+        "cpu_s": "6984.509064",
+        "maxrss_kib": "3268404",
+        "wall_s": "35.748415"
+      },
+      "run": {
+        "expand_rows": "1000000665",
+        "expand_s": "1205.574388",
+        "lanes": "256",
+        "order_calls": "0",
+        "order_desc": "0",
+        "order_s": "0.000000",
+        "ranges": "512",
+        "rows": "1000000665",
+        "wall_s": "19.136273"
+      },
+      "scratch_bytes": 1927395792,
+      "session": {
+        "plan_s": "1.609191",
+        "run_s": "0.000030",
+        "session_wall_s": "60.937157",
+        "wires_s": "23.355656"
+      },
+      "size": 846903896,
+      "time": {
+        "elapsed": "1:32.05",
+        "elapsed_s": 92.05,
+        "exit_status": 0,
+        "maxrss_kib": 14605244,
+        "sys_s": 1518.36,
+        "user_s": 10244.95
+      },
+      "wires": {
+        "expand_rows": "0",
+        "expand_s": "0.000000",
+        "fresh": "445",
+        "lane_prepare_s": "0.064168",
+        "open": "66",
+        "order_calls": "3825",
+        "order_desc": "938179281",
+        "order_s": "925.664481",
+        "ranges": "512",
+        "runs": "368036627",
+        "wires_s": "22.965188"
+      },
+      "wires_phases": {
+        "compose_s": "0.102413",
+        "lane_prepare_s": "0.064168",
+        "lanes": "256",
+        "oversize_scan_s": "19.136273",
+        "ranges": "512",
+        "replay_s": "0.000000",
+        "retained_scan_s": "0.000000",
+        "save_s": "0.331484",
+        "wires_s": "22.965188"
+      }
+    }
+  },
+  "sizes": {
+    "100m": 91598584,
+    "10g": 7780454408,
+    "1g": 846903896
+  }
+}

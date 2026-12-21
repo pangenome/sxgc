@@ -342,10 +342,12 @@ namespace job_pipeline {
 // row leaves memory except through the existing range sink.
 struct TeamRowPipe {
     // A pipeline tile (~TILE_GRAIN descriptors) fits in Q packets for the
-    // typical row density, so one worker can keep a complete tile buffered
-    // while the coordinator drains the previous one.  Q*K rows per worker
-    // bounds the total in-flight row memory (16 slots * team <= 256 workers).
-    static constexpr U Q = 4, K = 4096, MAX_SIDE = 9;
+    // typical row density, so one worker can keep more than one tile buffered
+    // while the coordinator drains earlier tiles; W110 raised Q 4 -> 8 (two
+    // whole tiles per worker) to absorb tile-cost skew without changing the
+    // ordered drain contract.  Q*K rows per worker bounds in-flight row memory
+    // (8*4096*12 B + sideband/lens = ~720 KiB/lane; 256 lanes ~184 MiB fixed).
+    static constexpr U Q = 8, K = 4096, MAX_SIDE = 9;
     struct Header { U tile = 0, size = 0; bool last = false; };
     std::array<std::array<finiteemit::Row, K>, Q> data;
     std::array<Header, Q> headers;

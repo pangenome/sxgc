@@ -160,8 +160,11 @@ struct Input {
 struct Column {
  Mem mem;unsigned w=0;U limit=0;
  void open(U n,U max,const char* dir=nullptr,const char* name=nullptr){w=width(max);limit=max;mem.work(Big(n)*w,dir,name,MADV_RANDOM);}
- U get(U i)const{U v=0;std::memcpy(&v,mem.bytes()+i*w,w);return v;}
- void set(U i,U v){need(v<=limit,"column value outside universe");std::memcpy((uint8_t*)mem.ptr+i*w,&v,w);}
+ // W110: fixed-width column loads/stores use the inline xsacol::load/store width
+ // switch (single inline load for the common 4/5-byte widths) instead of a
+ // runtime-length std::memcpy; identical little-endian bytes.
+ U get(U i)const{return xsacol::load(mem.bytes()+i*w,w);}
+ void set(U i,U v){need(v<=limit,"column value outside universe");xsacol::store((uint8_t*)mem.ptr+i*w,v,w);}
 };
 struct Reader {
  int fd;U pos,end,cursor=0,len=0;std::array<U,8192> buf;

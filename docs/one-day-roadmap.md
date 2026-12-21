@@ -17,7 +17,8 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
 | W108 tail/assembly/post-tail + sink | 10 GB wall 914.5→864.0 s (0.945×); post-helper tail 98.7→54.4 s (0.551×); projected 100 GB tail save ~426–443 s | **projected gap ~0.65–0.87 ks** after W105/W106/W107 | receipt `tail-sink-opt-w108`; exact pins/plans/artifacts |
 | **W109 combined 100 GB gate** | **7,839 s (2:10:39)** | **1.187×**, gap **1,233 s (20:33)** | **measured**, exact pin/cmp; one-day **NOT met**; receipt `one-day-combined-100g-w109` |
-| Next optimization gate | pending | must be ≤6,606 s | residual gap 1,233 s after W109 |
+| W110 Wires+Run GridAccum/sink/pipe | 10 GB Wires+Run 0.935× (658.5→616.0 s); 1 GB job-pipeline arm CPU 0.944–0.959×, `grid_s` 0.86×, `pipe_block` 0.35–0.44× | projected 100 GB Wires+Run CPU 0.951× (−22 k CPU-s), stream ~3,786 s; full ~7.64–7.74 ks, gap ~1.04–1.14 ks | receipt `wires-run-grid-opt-w110`; exact pins/plans/artifacts; pending merge |
+| Next optimization gate | pending | must be ≤6,606 s | residual gap ~1.04–1.14 ks after W110 projection; needs measured combined gate |
 
 ## Stage ledger (W92 baseline / W109 measured 100 GB)
 

@@ -1,0 +1,42 @@
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-100m /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map /mnt/nvme1n1/erikg/w108/base-100m/out/index 0-255 10 -v 12:01:17
+tag=cand-100m lb=16.02, 28.10, 67.77 la=18.55, 28.05, 67.12
+rc=0
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w110/cand-100m/out/index
+91598584
+cmp_rc=0
+	User time (seconds): 168.43
+	System time (seconds): 9.63
+	Percent of CPU this job got: 1149%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.48
+	Maximum resident set size (kbytes): 3262152
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-wires-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 12:01:33
+tag=cand-wires-1g lb=18.19, 27.81, 66.83 la=107.09, 60.94, 75.53
+rc=0
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-wires-1g-b /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 12:03:01
+tag=cand-wires-1g-b lb=107.09, 60.94, 75.53 la=128.72, 85.60, 83.26
+rc=0
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map /mnt/nvme1n1/erikg/w108/base-1g/out/index 0-255 10 -v 12:04:33
+tag=cand-1g lb=119.61, 84.43, 82.89 la=82.83, 81.18, 81.92
+rc=0
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme1n1/erikg/w110/cand-1g/out/index
+846903896
+cmp_rc=0
+	User time (seconds): 2988.24
+	System time (seconds): 261.07
+	Percent of CPU this job got: 5176%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:02.77
+	Maximum resident set size (kbytes): 50000752
+=== python3 /home/erikg/worktrees/sxgc/pi-worktree-636e86c0-c17d-4ff6-a129-a62cee3e1d4b-s0-0/gates/receipts/pfp-scale/wires-run-grid-opt-w110/scripts/artifact_parity.py --base /mnt/nvme1n1/erikg/w110/base-100m/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment --cand /mnt/nvme1n1/erikg/w110/cand-100m/scratch/.xsa-pfp-09e4e778c8b3b753/range-fragment-work/range-fragment --ranges 16 12:05:37
+ARTIFACT_PARITY ranges=16 compared=84 mismatches=0
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-10g /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme2n1/erikg/pilemap100 /mnt/nvme1n1/erikg/w107/full/base-10g/out/index 0-255 10 -v 12:05:39
+tag=cand-10g lb=77.08, 80.02, 81.54 la=50.70, 111.68, 105.60
+rc=0
+5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7  /mnt/nvme1n1/erikg/w110/cand-10g/out/index
+7780454408
+cmp_rc=0
+	User time (seconds): 75039.89
+	System time (seconds): 4545.36
+	Percent of CPU this job got: 9362%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 14:10.00
+	Maximum resident set size (kbytes): 232840600
+FINALDONE

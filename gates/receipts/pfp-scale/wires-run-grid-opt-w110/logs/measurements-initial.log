@@ -1,0 +1,79 @@
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-base/release/xsa /mnt/nvme1n1/erikg/w110/base-100m /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map /mnt/nvme1n1/erikg/w108/base-100m/out/index 0-255 10 -v 11:15:17
+tag=base-100m lb=7.03, 27.09, 47.90 la=10.22, 26.81, 47.47
+rc=0
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w110/base-100m/out/index
+91598584
+cmp_rc=0
+	User time (seconds): 172.67
+	System time (seconds): 9.53
+	Percent of CPU this job got: 1188%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.32
+	Maximum resident set size (kbytes): 3264644
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-100m /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map /mnt/nvme1n1/erikg/w108/base-100m/out/index 0-255 10 -v 11:15:33
+tag=cand-100m lb=9.88, 26.46, 47.25 la=11.91, 26.35, 46.99
+rc=0
+ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c  /mnt/nvme1n1/erikg/w110/cand-100m/out/index
+91598584
+cmp_rc=0
+	User time (seconds): 165.23
+	System time (seconds): 9.79
+	Percent of CPU this job got: 1213%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.42
+	Maximum resident set size (kbytes): 3259160
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-base/release/xsa /mnt/nvme1n1/erikg/w110/base-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map /mnt/nvme1n1/erikg/w108/base-1g/out/index 0-255 10 -v 11:15:47
+tag=base-1g lb=11.52, 26.03, 46.77 la=43.40, 33.05, 47.82
+rc=0
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme1n1/erikg/w110/base-1g/out/index
+846903896
+cmp_rc=0
+	User time (seconds): 3280.38
+	System time (seconds): 267.66
+	Percent of CPU this job got: 5346%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:06.36
+	Maximum resident set size (kbytes): 49977500
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map /mnt/nvme1n1/erikg/w108/base-1g/out/index 0-255 10 -v 11:16:55
+tag=cand-1g lb=43.40, 33.05, 47.82 la=49.19, 37.27, 48.38
+rc=0
+5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b  /mnt/nvme1n1/erikg/w110/cand-1g/out/index
+846903896
+cmp_rc=0
+	User time (seconds): 3131.36
+	System time (seconds): 275.38
+	Percent of CPU this job got: 5560%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:01.27
+	Maximum resident set size (kbytes): 49958492
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-base/release/xsa /mnt/nvme1n1/erikg/w110/base-wires-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 11:17:57
+tag=base-wires-1g lb=49.19, 37.27, 48.38 la=107.50, 64.63, 57.35
+rc=0
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-wires-1g /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 11:19:27
+tag=cand-wires-1g lb=107.50, 64.63, 57.35 la=132.06, 88.17, 66.65
+rc=0
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-base/release/xsa /mnt/nvme1n1/erikg/w110/base-wires-1g-b /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 11:20:54
+tag=base-wires-1g-b lb=132.06, 88.17, 66.65 la=119.22, 100.49, 73.25
+rc=0
+=== /tmp/w110-prof/run_wires_arm.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-wires-1g-b /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w108/base-1g/scratch/.xsa-pfp-88afe00515761d2a/columns /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map 5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b 846903896 11:22:21
+tag=cand-wires-1g-b lb=119.22, 100.49, 73.25 la=111.61, 107.56, 78.54
+rc=0
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-base/release/xsa /mnt/nvme1n1/erikg/w110/base-10g /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme2n1/erikg/pilemap100 /mnt/nvme1n1/erikg/w107/full/base-10g/out/index 0-255 10 -v 11:23:48
+tag=base-10g lb=111.61, 107.56, 78.54 la=52.22, 109.35, 103.64
+rc=0
+5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7  /mnt/nvme1n1/erikg/w110/base-10g/out/index
+7780454408
+cmp_rc=0
+	User time (seconds): 74804.58
+	System time (seconds): 4856.56
+	Percent of CPU this job got: 8971%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 14:47.95
+	Maximum resident set size (kbytes): 232878380
+=== /tmp/w110-prof/run_default.sh /tmp/w110-target-final/release/xsa /mnt/nvme1n1/erikg/w110/cand-10g /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme2n1/erikg/pilemap100 /mnt/nvme1n1/erikg/w107/full/base-10g/out/index 0-255 10 -v 11:38:45
+tag=cand-10g lb=45.20, 105.96, 102.60 la=62.16, 113.14, 113.77
+rc=0
+5f133df37dd24cea64d410a66320b8c60831b1d565edf1df78e779e9eedaf9c7  /mnt/nvme1n1/erikg/w110/cand-10g/out/index
+7780454408
+cmp_rc=0
+	User time (seconds): 78446.75
+	System time (seconds): 4393.42
+	Percent of CPU this job got: 10399%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:16.60
+	Maximum resident set size (kbytes): 232678560
+ALLDONE
