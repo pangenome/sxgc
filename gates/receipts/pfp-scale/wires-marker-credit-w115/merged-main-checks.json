@@ -1,0 +1,9 @@
+{
+  "schema":"sxgc-w114-w115-merged-main-checks-v1",
+  "merge_w114_commit":"4bafa8f9",
+  "merge_w115_commit":"7a483bf7",
+  "main_after":"7a483bf7",
+  "binary_sha256":"baa2fb7fc396b0010616e221550377006e525b36db7e2b76fc5d77e8a6f74ace",
+  "pins":{"100MB":{"sha256":"ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c","bytes":91598584,"wall_s":28.00,"max_rss_kb":2943096},"1GB":{"sha256":"5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b","bytes":846903896,"wall_s":101.95,"max_rss_kb":26803324},"exact_match":true},
+  "note":"merged-main after W114+W115; no 100GB run yet"
+}
