@@ -1,5 +1,9 @@
 # THE ONE-DAY PLAN — a bounded, parallel, streaming machine
 
+> **Live execution tracker:** [`docs/one-day-roadmap.md`](docs/one-day-roadmap.md) tracks
+> the current scoreboard, active lane, and queued optimization order. This file is
+> the architecture/target document and historical append log.
+
 Working plan, 2026-12-12. This supersedes ad hoc tuning. It is a plan to
 prove or falsify a one-day 1.31 TB build; it is not a claim that the
 machine exists yet.

@@ -1,5 +1,9 @@
 # Remaining-work plan after W47
 
+> **Live one-day punch list:** see [`one-day-roadmap.md`](one-day-roadmap.md) for the
+> current scoreboard, active lane, and queued order. This file is the append-only
+> detailed history/receipts log.
+
 Status: working plan, 2026-12-19. Main baseline: `f972adf0` (W48 Route encode
 read staging, W50 carry-free prototype, W49 Wires|Run overlap merged on W47);
 W56 promotion lane promotes the W47/W48/W49 fast stack to the unconditional
