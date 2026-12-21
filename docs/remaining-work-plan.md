@@ -1231,3 +1231,42 @@ format/guard/deprecation) are the active correction lanes.
   815→≈372–389s (save ≈426–443s); full W92+W108 ~8.11ks; composed with
   W105/W106/W107 leaves ≈0.65–0.87ks gap. GridAccum unchanged (needs
   cross-stage marker or approved credit design). W109 combined 100GB gate next.
+
+- **W109 combined full 100 GB gate measured (2026-12-21):** base `main 2afa6a89`; receipt
+  `gates/receipts/pfp-scale/one-day-combined-100g-w109/`. Fresh clean release
+  (`git 2afa6a89 dirty=false source d617b2a8 bundle 928c7dc5 bin c6036f1e`),
+  ordinary default `xsa build RAW --docs-map MAP -T SCRATCH -o OUT` (`env -i`,
+  `taskset -c 0-255`, no flags/private env) rc=0. Exact pin
+  `312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542` /
+  69,146,841,904 B, external `cmp_rc=0` vs W92 reference; plan
+  `d2c1b61d…`/50,180 B, ranges `ff8135c1…`/58,852 B, trailer
+  `ad23d48b…`/2,305,821,176 B and 512/512 chi SHA-256 identical to W92;
+  columns identical; 512/512 contexts `text_at_calls=0`; journal v4/complete/
+  chi-only/tail-v2/512 groups, no spool, only `m1-direct.{ckpt,dir}` state;
+  W84/W91 direct m1 active `mode=direct` (`deferred_ranges=0`), 512/512
+  fragments `block_count=0`, 30,645,581 direct + 511 seam = 30,646,092
+  blocks, directory 490,337,472 B, peak reorder 1,813,584,633 B (≤4 GiB),
+  m1_crc/directory_fnv exact vs W92; work disk 70,641,529,426 B, output
+  69,146,841,904 B, scratch 301,769,648,840 B. GNU wall **7,839 s (2:10:39)**
+  vs W92 8,549 s (0.9169×, −710 s), **1.1866×** the 6,606 s one-day budget
+  (**remaining gap 1,233 s / 20:33**), **one-day NOT met and not claimed**;
+  max RSS 464,202,224 KiB, PSS peak 464,351,709 KiB, CPU 737,474.18 s /
+  avg cores 94.08, load1 first/peak/last 11.16/357.14/20.33 (W92 5.86/281.29/
+  17.28). Stage deltas: prep 1,632.807→1,379.624 s (0.845×; parse
+  400.173→391.574, lift 384.674→293.005, vocab 662.121→518.304 with W106
+  `source_ranges=32 groups=32` / `payload_spool=0`, finalize 93.255→105.485),
+  View 179.379→149.976 s, Route build 1,730.174→1,836.175 s (+106 s; root
+  encode 258.076→243.680, refine decode/encode slower under load), plan
+  38.886→52.172 s, Wires+Run 4,271.662→4,123.393 s (0.965×; CPU
+  588,691.8→450,800.8 s = −23.4%, avg cores 142.83→113.26, lane occupancy
+  0.9838→0.8763, pipe_block 360,119→264,372), fold 286.412→193.805 s,
+  assembly 361.139→115.166 s, post-helper tail 814.627→384.319 s (0.472×,
+  −430.3 s; chi generation 90.868→1.966 s; group_journal 47.715→0.002 s and
+  finish 49.862→0.007 s via W108 digest reuse). 368 deterministic fields
+  checked vs W92, `unexpected_differences=[]`; only expected/dynamic changes
+  (vocab source/groups 6→32, host grant/margin, path-length argv_bytes
+  329→331, dynamic peak retained slots, timing). W108 post-tail projection
+  (372–389 s) confirmed at 384.3 s; combined wall saved 710 s, leaving 1,233 s
+  gap (Route slower and Wires wall limited by lower shared-host avg cores).
+  No token/XSTK2/A10/100 GB token/Pile/serving/scale claim; no input or
+  reference mutation; no PID kill issued.

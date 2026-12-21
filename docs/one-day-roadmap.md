@@ -1,6 +1,6 @@
 # One-day roadmap tracker (live punch list)
 
-**Status date:** 2026-12-21, after W107 receipt (base `main 84297524`, pending merge).  
+**Status date:** 2026-12-21, after W109 combined full 100 GB gate (base `main 2afa6a89`).
 **Target:** full ordinary-default 100 GB byte `xsa build` ≤ **6,606 s (1:50:06)**.  
 **Rules:** ordinary default path only; no hidden flags/fallbacks; exact pins are binding;
 record loadavg/contention; no 100 GB token build; no serving/scale claim from small runs.
@@ -16,39 +16,50 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W108 tail/sink | 10GB assembly 44.2→15.2 s, fold 48.2→32.8 s, post-tail 98.7→54.4 s | projected post-tail ~372–389 s; save ~426–443 s | merged; exact pins |
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
 | W108 tail/assembly/post-tail + sink | 10 GB wall 914.5→864.0 s (0.945×); post-helper tail 98.7→54.4 s (0.551×); projected 100 GB tail save ~426–443 s | **projected gap ~0.65–0.87 ks** after W105/W106/W107 | receipt `tail-sink-opt-w108`; exact pins/plans/artifacts |
-| Next combined 100 GB gate | pending | must be ≤6,606 s | after safe wins |
+| **W109 combined 100 GB gate** | **7,839 s (2:10:39)** | **1.187×**, gap **1,233 s (20:33)** | **measured**, exact pin/cmp; one-day **NOT met**; receipt `one-day-combined-100g-w109` |
+| Next optimization gate | pending | must be ≤6,606 s | residual gap 1,233 s after W109 |
 
-## Stage ledger (W92 100 GB baseline)
+## Stage ledger (W92 baseline / W109 measured 100 GB)
 
-| Stage | W92 time | Current/planned action | Lane/status |
-|---|---:|---|---|
-| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | W106 merged: 10GB prep 148.3→82.2 s, vocab 93.5→30.6 s, lift 0.668×; projected prep ~1.32–1.48 ks | W106 done |
-| View | 193 s | keep/fold into band-local work; low priority for one-day wall | later |
-| Route | **1,730 s** | W107 receipt: bounded resolve memo (22.3% same-rank reuse) + encode LPT ordering; 10GB refine 0.929x, projected ~1.60–1.64 ks; remaining work is random column lookups + mapped sink writes | receipt ready; pending merge |
-| **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | W105 merged: 10 GB pair Wires+Run 844.6→735.7 s (-12.9%), projected ~3.57–3.77 ks; next seams are GridAccum/seam work + sink/child-tee chain | W105 done; follow-up in tail/sink lane |
-| Fold | 286 s | W108 merged: 10GB fold 48.2→32.8 s; projected ~178–195 s | W108 done |
-| Assembly | 361 s | W108 merged: 10GB assembly 44.2→15.2 s; projected ~124 s | W108 done |
-| Post-tail | **815 s** | W108 merged: 10GB post-tail 98.7→54.4 s; projected ~372–389 s | W108 done |
+| Stage | W92 time | W109 measured | Status / next seam |
+|---|---:|---:|---|
+| Prep | **1,633 s** (parse 400, lift 385, **vocab 662**, finalize 93) | **1,380 s** (parse 392, lift 293, vocab 518, finalize 105) | W106 merged; 0.845× W92; save 253 s |
+| View | 193 s | 150 s | W105/W80; low priority |
+| Route | **1,730 s** | **1,836 s** (+106 s) | W107 merged; slower under shared-host load; refine decode/encode + root census are open seams |
+| **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | **4,123 s** (stream 3,980 s, 0.876 occupancy) | W105 merged; CPU -23.4% but shared-host avg cores 94.08; GridAccum/seam/sink remain |
+| Fold | 286 s | **194 s** | W108 merged; 0.677× |
+| Assembly | 361 s | **115 s** | W108 merged; 0.319×; chi validate 1.97 s |
+| Post-tail | **815 s** | **384 s** | W108 merged; 0.472×; rehashes collapsed to 0.009 s |
 
-The next full 100 GB gate must measure all stages together; no stage projection is a
-replacement for the combined gate.
+The combined W109 gate measured all stages together: **7,839 s**, 1,187× the
+6,606 s one-day budget, **remaining gap 1,233 s (20:33)**. No stage projection
+replaces a combined gate; one-day is **not** claimed.
 
 ## Active and queued lanes
 
-1. **W107 — Route optimization (receipt ready, pending merge)**    
+**W109 combined gate measured (base `main 2afa6a89`):** receipt
+`gates/receipts/pfp-scale/one-day-combined-100g-w109/`. Exact pin
+`312958d1…`/69,146,841,904 B, `cmp_rc=0`, plan/ranges/trailer/512 chi hashes/
+columns identical to W92, 512/512 contexts `text_at_calls=0`, direct m1 active,
+512/512 `block_count=0`; wall **7,839 s (2:10:39)** vs W92 8,549 s (0.9169×,
+−710 s), **1.1866×** the 6,606 s one-day budget (**gap 1,233 s / 20:33**).
+Load peak 357.14 vs W92 281.29; avg cores 94.08 vs 99.91. Remaining work must
+close **1,233 s** by measured changes, not projections; Route/Wires floors and
+remaining prep/tail are active targets. One-day is **not** claimed.
+
+1. **W107 — Route optimization (merged)**
    Receipt `gates/receipts/pfp-scale/route-opt-w107/`: exact 100 MB/1 GB/10 GB pins,
-   plans and columns; paired 1 GB/10 GB Route-only arms (refine 0.889x/0.929x);
-   projected Route ~1.60–1.64 ks (save ~95–130 s). Residual Route cost is per-posting
-   random column lookups and mapped sink writes; removing the second encode resolve
-   pass needs an approved bounded routing-side-array credit design.
+   plans and columns; paired 1 GB/10 GB Route-only arms (refine 0.889x/0.929x).
+   Residual Route cost is per-posting random column lookups and mapped sink writes;
+   removing the second encode resolve pass needs an approved bounded
+   routing-side-array credit design.
   
-   Target fold 286 + assembly 361 + post-tail 815 s, plus W105's remaining Wires
-   GridAccum/seam and per-range `FragRowSink`/child tee chain. Overlap where exact,
-   remove redundant work; bounded credits.
+   Target remaining Wires GridAccum/seam, sink/child chain, and Route floors.
+   Overlap where exact, remove redundant work; bounded credits.
   
-   Required after safe wins. Verify all canonical pins, range/context invariants,
-   direct m1, work/output disk, RSS, and load-adjusted timing. Stop/report NO-GO if
-   above 6,606 s; do not relax gates or claim one-day from projections.
+   Verify all canonical pins, range/context invariants, direct m1, work/output
+   disk, RSS, and load-adjusted timing. Stop/report NO-GO if above 6,606 s; do not
+   relax gates or claim one-day from projections.
 
 ## Separate tracks (not part of the immediate one-day wall sequence)
 
@@ -73,3 +84,5 @@ replacement for the combined gate.
 
 - **W107 merged (`9feaec0a`, 2026-12-21):** Route resolve SpanMemo + deterministic source-count encode job ordering; 10GB Route refine 34.39→31.95 s (0.929×), decode/encode CPU -7.6%/-6.1%; exact 100MB/1GB/10GB pins and plan hashes; merged-main pins exact 100MB 28.19 s, 1GB 122.14 s. Gap after W105/W106/W107 ~0.9–1.1 ks. W108 tail/sink/child-chain active next.
 - **W108 receipt ready (`a96b70e3` base, 2026-12-21):** `tail-sink-opt-w108`: parallel fragment-checksum pre-pass + bulk m13/m11/m12 ingest (ingest 19.07→0.97 s at 10 GB), parallel bounded chi chunk body validation (9.99→0.24 s), metadata-stamped reuse of the producer container SHA-256 (removes two full rehashes), concurrent in-memory fold encode/trailer emission (isolated 10 GB 52.97→32.94 s, 0.622×), and existing 512 KiB row pipes in the job-pipeline emitter (`pipe_block_s` 1042.7→510.2 at 1 GB). Ordinary default exact pins 100 MB `ee8d83b1…`, 1 GB `5aa10bac…`, 10 GB `5f133df3…` (cmp 0); artifact parity 84/84, 714/714, 2564/2564, 2564/2564; 10 GB assembly 44.21→15.20 s, fold 48.21→32.79 s, post-helper tail 98.73→54.37 s, wall 914.52→864.03 s (0.945×); 1 GB wall 75.09→68.01 s (0.906×). Projected 100 GB post-helper tail 815→≈372–389 s (save ≈426–443 s); composed with W105/W106/W107 leaves ≈0.65–0.87 ks gap. W109 combined 100 GB gate next.
+
+- **W109 combined full 100 GB gate measured (`2afa6a89`, 2026-12-21):** `one-day-combined-100g-w109`: ordinary default `xsa build RAW --docs-map MAP -T SCRATCH -o OUT` (no flags/env) rc=0, pin `312958d1…`/69,146,841,904 B, external `cmp_rc=0`; plan `d2c1b61d…`/50,180 B, ranges `ff8135c1…`/58,852 B, trailer `ad23d48b…`/2,305,821,176 B and 512/512 chi SHA-256 identical to W92; columns identical; 512/512 contexts `text_at_calls=0`; journal v4/chi-only/tail-v2/512 groups, no spool; W84/W91 direct m1 active `mode=direct` (`deferred_ranges=0`), 512/512 fragments `block_count=0`, 30,645,581 direct + 511 seam = 30,646,092 blocks, dir 490,337,472 B, peak reorder 1,813,584,633 B; work disk 70,641,529,426 B, output 69,146,841,904 B; GNU wall **7,839 s (2:10:39)** vs W92 8,549 s (0.9169×, −710 s), **1.1866×** one-day budget (**gap 1,233 s / 20:33**), **one-day NOT claimed**; max RSS 464,202,224 KiB, PSS peak 464,351,709 KiB, CPU 737,474.18 s / avg 94.08 cores, load1 first/peak/last 11.16/357.14/20.33. Stage deltas: prep 1,632.807→1,379.624 s (0.845×; parse 391.6, lift 293.0, vocab 518.3 with W106 `source_ranges=32 groups=32`, finalize 105.5), View 179.379→149.976 s, Route 1,730.174→1,836.175 s (+106 s under host load), plan 38.886→52.172 s, Wires+Run 4,271.662→4,123.393 s (0.965×; CPU 588,692→450,801 s −23.4%, avg cores 142.83→113.26), fold 286.412→193.805 s, assembly 361.139→115.166 s, post-tail 814.627→384.319 s (0.472×; chi generation 90.868→1.966 s; group_journal+finish 97.577→0.009 s). 368 deterministic fields checked, unexpected diffs=[]; expected/dynamic only (vocab groups 6→32, host grant, path-length argv, timing). No token/XSTK2/A10/100 GB token/Pile/serving/scale claim; no kill issued.
