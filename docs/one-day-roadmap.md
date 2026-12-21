@@ -1,6 +1,6 @@
 # One-day roadmap tracker (live punch list)
 
-**Status date:** 2026-12-21, after W113 combined full 100 GB gate (base `main be7c7b37`).
+**Status date:** 2026-12-21, after W116 combined full 100 GB gate attempt (base `main bf730027`) — **FAILED at W114 `tag_credit` refusal (no relaxation)**.
 **Target:** full ordinary-default 100 GB byte `xsa build` ≤ **6,606 s (1:50:06)**.  
 **Rules:** ordinary default path only; no hidden flags/fallbacks; exact pins are binding;
 record loadavg/contention; no 100 GB token build; no serving/scale claim from small runs.
@@ -21,7 +21,8 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W111 Route refine scratch/dense-page | 1 GB pinned pairs decode 0.914× wall/0.943× CPU, refine 0.944×; 10 GB Route-only pairs decode CPU 0.943×, encode CPU 0.927×, refine CPU 0.936× | measured in W113: Route build 1,836.2→1,631.5 s (0.8885×, −204.7 s), Route CPU −25.8%; all refine counters exact | merged `26e3659a`; receipt `route-refine-opt-w111`; measured together in W113; side-array/stop-hist credit design documented |
 | W112 prep residual Phase A/writeback/parse/lift/finalize | prep 10 GB 78.481→**56.793 s** (0.724×, −27.6%); 1 GB 6.793→5.187 s (0.764×); 100 MB 0.793→0.621 s (0.783×); 10 GB stage benches id-parse 0.453×, vocab 0.460× (occupancy 7.3→19.5 cores), lift 0.517× (route 0.250×, waves 3→1) | measured in W113: prep **1,379.6→988.7 s (0.7166×, −391.0 s)**, lift internal 293.0→145.8 s, vocab 518.3→336.5 s | merged `1359fa0a`; receipt `prep-residual-opt-w112`; measured together in W113 |
 | **W113 combined 100 GB gate** | **7,761 s (2:09:20)** | **1.1748×**, gap **1,155 s (19:15)** | **measured**, exact pin/cmp; one-day **NOT met**; receipt `one-day-combined-100g-w113` |
-| Next optimization gate | pending | must be ≤6,606 s | residual gap **1,155 s** after W113 measured; needs measured reductions at shared-host occupancy |
+| W114/W115 merged bounded credits | **not completed at 100 GB** | not measurable | **W116 gate FAILED**: W114 `kind=tag_credit` hard refusal in Route refine on a **1,804,343,303-posting single parent** (tag 3,608,686,606 B vs 1,017,719,312 B budget); stop-hist unit 3,158,016 B passed; no output; W115 marker unmeasured; no claim; receipt `one-day-combined-100g-w116` |
+| Next optimization gate | pending | must be ≤6,606 s | W116 did not complete; operator decision needed on W114 Route side array for very large single parents (per-parent exact fallback recommended); W115 marker still unmeasured at 100 GB |
 
 ## Stage ledger (W92 baseline / W109 / W113 measured 100 GB)
 
@@ -41,6 +42,39 @@ The combined W113 gate measured all stages together: **7,761 s**, 1.1748× the
 replaces a combined gate; one-day is **not** claimed.
 
 ## Active and queued lanes
+
+**W116 combined gate FAILED (base `main bf730027`, 2026-12-21):** receipt
+`gates/receipts/pfp-scale/one-day-combined-100g-w116/`. Fresh clean default
+build succeeded (`bundle 03d778df…`, binary `f316be77…`, guard PASS, 5:45.58,
+exit 0). The single ordinary-default unflagged 100 GB attempt aborted during
+Route refine with the W114 approved hard refusal
+`PFP_ROUTE_REFINE_REFUSED kind=tag_credit required=3615526926
+budget=1017719312 fixed=56022512 arrays=1073741824 team=256 tag=3608686606
+look_stop=6840320 window=1` (helper exit 75, xsa exit 1, GNU wall 25:07.63 to
+abort). The refusing window is a single parent of **1,804,343,303 postings**
+(2 B/posting tag 3,608,686,606 B; 8.96× the 384 MiB window, 3.57× the
+505,439,496 postings fitting the remaining credit, 4.64× the W114-projected
+389 M largest parent, 24.09× the W113 mean split 74.9 M); required 3,615,526,926
+B vs budget 1,017,719,312 B (over 2,597,807,614 B) — no credit overrun because
+the refusal fired. Stop-hist credit validated (`stop_hist_unit = 3,158,016 B =
+256 × 12,336`; `look_stop = 6,840,320 = 3,682,304 + 3,158,016`; no
+`stop_hist_credit` refusal); configured budget ≤ approved 1,017,904,976 B. **No
+output produced** (pin/cmp/plan/ranges/trailer/512 chi/columns-journal/contexts/
+journal/m1/Wires+Run/fold/assembly absent); W115 marker not reached (0
+`KEY_GROUP_MARKER` lines, no `KEY_GROUP_MARKER_REFUSED`; 707,355,168 B cap
+uncertified at 100 GB). Prep completed with all five columns exact vs W113/W92
+(parse `0c8ee022…`, typemeta `6858f628…`, inverse `30ae91c2…`, histogram
+`d8bd9ad3…`, vocab `64bfd881…`); prep **1,036 s** (W113 988.663, 1.048× under
+load 78→321), View **143.304 s** (0.921×), Route aborted 286.696 s after View;
+partial elapsed 1,508 s, CPU 49,566.05 s / 32.87 avg cores, GNU max RSS
+303,150,324 KiB, PSS peak 222,024,206 KiB, scratch 161,981,278,358 B (columns
+161,981,264,102 B). W114's 100 GB projection is invalidated; **one-day not
+claimed**; no relaxation, no credit increase, no rerun, no kill. **Next
+recommendation:** operator approval for a per-parent exact fallback to the
+pre-W114 `resolve_spans`/witness route when a single-parent tag arena exceeds
+`cap − look_stop_unit` (keeps the no-overrun credit invariant, byte-exact
+output, and the bounded-window win for normal parents), then a fresh combined
+100 GB gate to certify Route completion and the W115 marker cap.
 
 **W113 combined gate measured (base `main be7c7b37`):** receipt
 `gates/receipts/pfp-scale/one-day-combined-100g-w113/`. Exact pin

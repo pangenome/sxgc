@@ -1437,3 +1437,54 @@ format/guard/deprecation) are the active correction lanes.
   histograms) — then a fresh combined gate; current gap 1,155 s.
 
 - **W114 receipt ready (`f1da5b0c` base, 2026-12-21):** `route-bounded-credit-w114`: implemented the operator-approved bounded Route credits inside the existing configured ≈1 GiB credit (no 2 GiB Route ceiling): K=3 stop divergence histograms (`12,336 B/lane`, separate charged `stop_unit=3,158,016` at 256 lanes; `kind=stop_hist_credit` hard refusal) reconstruct `level_hist` for `kstop ≤ 3` from the main decode (10 GB `stops=23 stop_hist_recon=21 extra_decodes=2`) and remove the second stop decode; a 2-byte per-posting routing side array bounded by fixed-constant window subdivision (`ROUTE_TAG_WINDOW_BYTES=384 MiB`; 10 GB `windows 22→43 max_window 8→7 tag_peak=424,942,924`) removes encode `resolve_spans`+witness compare+route loop; encoder share is `cap − look_unit − stop_unit − tag_bytes` (`credit_peak 438,448,128→581,031,426 ≤ 1,017,904,976`; hard refusal `kind=tag_credit`, 100 GB largest-parent cap 505,398,824 postings). Exact 100 MB/1 GB/10 GB ordinary-default pins `ee8d83b1…`/`5aa10bac…`/`5f133df3…` (`cmp_rc=0`), plans `84dab417…`/`2cafff0f…`/`a25d7b66…`, ranges/trailers/columns/artifact parity 16/16, 142/142, 512/512, refine counters identical; `census_bytes`/`posting_read_bytes` fall because skipped stop decodes no longer examine/read those bytes (expected); 10 GB scratch `PagedRouteDirectory`/construction digest change only from extent `low_at/high_at` placement (1 GB digest identical; logical bands/rows/plan/pins/artifacts exact). Paired Route-only arms: 1 GB pinned refine 0.908×, encode CPU 0.314×, decode CPU 1.053×; 10 GB (4 pairs, load 138–378) refine wall 0.665×, encode wall 0.472×, encode CPU 0.435×, decode CPU 0.951×, arm CPU 0.886×; matched-occupancy pair refine 0.723×, decode CPU 0.871×, encode CPU 0.392×. Gates updated only for the new charged-unit credit arms (256 KiB→64 MiB) plus two named refusal arms; all gates/units pass; cargo 145 passed/5 failed same 5. 100 GB projection (no 100 GB run): Route ~1,190–1,340 s, full ~7,320–7,470 s, gap ~715–865 s; one-day NOT claimed. Residual risk: 100 GB largest single parent unmeasured; the build hard-refuses `kind=tag_credit` rather than exceeding the ~1 GiB credit. No token/XSTK2/A10/100 GB token/Pile/serving/scale claim.
+
+- **W116 combined full 100 GB gate FAILED (`bf730027` base, 2026-12-21):**
+  `one-day-combined-100g-w116` — fresh clean default build exact (`git
+  bf730027` dirty=false, source `c1908f64…`, bundle `03d778df…`/49 files
+  verified, binary `f316be77…`, guard PASS, cargo 5:45.58 exit 0; inputs
+  unchanged). One ordinary-default `xsa build RAW --docs-map MAP -T SCRATCH -o
+  OUT` (`env -i`, `taskset -c 0-255`, `/usr/bin/time -v`, no flags/private env;
+  start `2026-12-21T22:07:26Z`, end `22:32:34Z`; no kill) **aborted in Route
+  refine** with the W114 approved hard refusal `PFP_ROUTE_REFINE_REFUSED
+  kind=tag_credit required=3615526926 budget=1017719312 fixed=56022512
+  arrays=1073741824 team=256 tag=3608686606 look_stop=6840320 window=1`
+  (helper exit **75**, xsa exit **1**, GNU "Command exited with non-zero status
+  1"/`Exit status: 1`, GNU wall **25:07.63** / epoch 1,508 s to abort). The
+  refusing window is a **single parent** (`window=1`) of **1,804,343,303
+  postings** -> 2 B/posting tag **3,608,686,606 B** (8.96× the fixed 384 MiB
+  window; single parents cannot be subdivided below their own size), required
+  **3,615,526,926 B** vs budget **1,017,719,312 B** = **2,597,807,614 B over**;
+  max postings fitting `budget-look_stop` = **505,439,496**, so the parent is
+  **1,298,903,807 postings over (3.5699×)**; actual is **4.638×** the
+  W114-projected 389 M largest parent, **24.09×** the W113 mean split 74.9 M
+  and **3.570×** the W114 pre-gate refusal threshold 505,398,824. No credit
+  overrun: the hard refusal fired as designed. **W114 validation:** stop-hist
+  approved credit **PASS** (`stop_hist_unit = 3,158,016 B = 256 × 12,336 <=
+  3,158,016`; `look_stop = 6,840,320 = look_unit 3,682,304 + stop_hist_unit
+  3,158,016`; no `kind=stop_hist_credit`); configured budget <= approved
+  **1,017,904,976 B** (-185,664); tag-array credit **REFUSED** (exact failure
+  recorded; `tag_peak`/window lines not printed). **No output produced**:
+  `out/index` absent (0 B) -> no pin/cmp, no plan/ranges/trailer, no 512 chi,
+  no contexts, no journal, no m1/direct, no carries/fold/assembly, no
+  Wires+Run/occupancy/grid/expand/sink/pipeblock. **W115 marker not reached**
+  (0 `KEY_GROUP_MARKER` lines, no `KEY_GROUP_MARKER_REFUSED`; 707,355,168 B cap
+  uncertified at 100 GB). Prep completed and all five columns exact vs
+  W113/W92 (`logs/columns-check.txt`; parse `0c8ee022…`, typemeta `6858f628…`,
+  inverse `30ae91c2…`, histogram `d8bd9ad3…`, vocab `64bfd881…`; checkpoint
+  journal exact); prep **1,036 s** vs W113 988.663 s (1.048×; parse 460 vs
+  353.9, id/lift/inverse 185 vs 201.4 with lift internal 131.449, vocab 288 vs
+  336.5, finalize 103 vs 96.9; host load 78→321), View **143.304 s** vs 155.672
+  (0.921×), Route aborted **286.696 s** after View, partial elapsed **1,508 s**,
+  CPU **49,566.05 s** / **32.87** avg cores, GNU max RSS **303,150,324 KiB**,
+  PSS peak **222,024,206 KiB**, scratch **161,981,278,358 B** (columns
+  161,981,264,102 B; range-fragment logs 3,049 B), output 0 B. **Gate FAILED;
+  one-day not claimed; no completed-gate gap measurable; no relaxation, no 2
+  GiB credit, no rerun, no kill.** W114 100 GB projection invalidated.
+  **Next recommendation:** operator approval for a **per-parent exact fallback**
+  to the pre-W114 `resolve_spans`+witness route when a single-parent tag arena
+  exceeds `cap-look_stop_unit` (charges the tag array only for parents that
+  fit; keeps the no-overrun credit invariant, byte-exact output and the W114
+  encode win for bounded-window parents), or another approved bounded encoding
+  (2 GiB credit was explicitly not approved); then a fresh combined 100 GB gate
+  to certify Route completion, the W115 marker cap and the full pipeline. No
+  token/XSTK2/A10/A10-plan, Pile/serving/scale or 100 GB token claim.

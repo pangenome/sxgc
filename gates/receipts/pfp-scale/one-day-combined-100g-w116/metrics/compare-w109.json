@@ -1,0 +1,107 @@
+{
+  "budget": {
+    "gap_note": "not measurable: no completed gate wall",
+    "one_day_budget_s": 6606,
+    "one_day_claimed": false,
+    "one_day_gap_s": null
+  },
+  "credit_analysis": {
+    "ref_prep_wall_s": 1379.6243693828583,
+    "ref_route_build_wall_s": 1836.174869,
+    "ref_view_total_s": 149.975722,
+    "ref_wall_epoch_s": 7839,
+    "w116_credit_budget_le_approved_1017904976": true,
+    "w116_look_unit": 3682304,
+    "w116_max_postings_fitting_budget": 505439496,
+    "w116_refusal_budget": 1017719312,
+    "w116_required": 3615526926,
+    "w116_required_over_budget_bytes": 2597807614,
+    "w116_single_parent_postings": 1804343303,
+    "w116_stop_hist_credit_refused": false,
+    "w116_stop_hist_unit": 3158016,
+    "w116_tag": 3608686606,
+    "w116_tag_credit_refused": true,
+    "w116_window": 1
+  },
+  "deterministic_artifacts": {
+    "comparable": false,
+    "deterministic_fields_checked": 0,
+    "reason": "run aborted before plan stage; no plan/ranges/trailer/chi/columns-journal/contexts/m1/output produced",
+    "unexpected_differences": null
+  },
+  "gate_completed": false,
+  "not_comparable": [
+    "full wall",
+    "route build/refine (aborted at refusal)",
+    "wires+run",
+    "fold",
+    "assembly",
+    "output pin/cmp",
+    "chi/contexts/journal/m1",
+    "W115 marker"
+  ],
+  "partial": {
+    "id_lift_inverse_s": {
+      "delta": -179.26097869873047,
+      "ratio": 0.5078776229638587,
+      "w109": 364.26097869873047,
+      "w116": 185
+    },
+    "parse_columns_s": {
+      "delta": 68.42587447166443,
+      "ratio": 1.174745648424395,
+      "w109": 391.57412552833557,
+      "w116": 460
+    },
+    "post_vocab_finalize_s": {
+      "delta": -2.485098361968994,
+      "ratio": 0.9764412376671304,
+      "w116": 103
+    },
+    "prep_wall_s": {
+      "delta": -343.6243693828583,
+      "ratio": 0.7509290376361137,
+      "w109": 1379.6243693828583,
+      "w116": 1036
+    },
+    "route_partial_until_refusal_s": {
+      "note": "W116 aborted inside Route refine; not comparable to a completed Route build",
+      "w109": 1836.174869,
+      "w116": 286.6963939666748
+    },
+    "total_elapsed_until_abort_s": {
+      "note": "W116 aborted early; not a completed-gate wall",
+      "w109": 7839,
+      "w116": 1508
+    },
+    "view_total_s": {
+      "delta": -6.672115999999988,
+      "ratio": 0.9555120261398042,
+      "w109": 149.975722,
+      "w116": 143.303606
+    },
+    "vocab_s": {
+      "delta": -230.30416679382324,
+      "ratio": 0.5556582764548058,
+      "w109": 518.3041667938232,
+      "w116": 288
+    }
+  },
+  "reference": "w109",
+  "reference_receipt": "gates/receipts/pfp-scale/one-day-combined-100g-w109",
+  "w114_projection": {
+    "actual_over_predicted": 4.6384146606683805,
+    "actual_over_threshold": 3.5701375177715096,
+    "actual_over_w113_mean_split": 24.092107504323362,
+    "actual_single_parent_postings": 1804343303,
+    "actual_tag_bytes": 3608686606,
+    "predicted_largest_parent_postings": 389000000,
+    "predicted_tag_bytes_at_2B": 778000000,
+    "status": "W114 100 GB projection invalidated by measured 1,804,343,303-posting parent; hard refusal triggered as designed; no relaxation",
+    "tag_over_384MiB": 3206033422,
+    "w113_mean_split_postings": 74893543.56717062,
+    "w114_refusal_threshold_postings": 505398824
+  },
+  "w116_failure": "PFP_ROUTE_REFINE_REFUSED kind=tag_credit required=3615526926 budget=1017719312 fixed=56022512 arrays=1073741824 team=256 tag=3608686606 look_stop=6840320 window=1",
+  "w116_status": "FAILED"
+}
