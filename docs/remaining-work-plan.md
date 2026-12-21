@@ -1171,3 +1171,26 @@ format/guard/deprecation) are the active correction lanes.
   d7b7bcac... effective0 under operator narrow baseline exception). Scope: A3
   only; no A10/10GB/100GB/Pile/serving/scale; raw byte-path guard cleanup
   separate future lane.
+
+## Wires+Run compute/occupancy optimization (W105)
+
+- **W105 complete** — default byte Wires+Run path: staged batched span lookup
+  (`View::span_batch_offsets` + `PlannerT::span_batch/visit_batched`) and
+  k2-first exact tie sort with a bounded per-lane cached-span comparator
+  (`EXACT_CACHE_MAX=8192`, exact live-span fallback above cap), plus lazy
+  singleton sideband key resolution in `side_for`/`expand` (no `ensure_key`
+  when slot/job-prefix bytes suffice). Exact100MB16/1GB160/256/10GB pins
+  `ee8d83b1…`/`5aa10bac…`/`5f133df3…`, W62 gates PASS baseline artifacts
+  identical, 10GB artifact parity 2,564/2,564, journals/refusals/guard/selftest/
+  W49/one-expansion tests pass; no flags/env opt-ins/alternate path, no
+  token/XSTK2/A10 edits. Matched 1GB job-pipeline 160 stream wall
+  27.28→22.77s (0.835x), CPU 4,339→3,152s (0.726x), order_s 0.597x; 256
+  stream 22.45→19.81s (0.882x), CPU 0.748x, order_s 0.551x; 10GB ordinary
+  default wall 18:37→16:59 (0.912x), Wires+Run session 844.6→735.7s (0.871x),
+  user+sys CPU 0.823x, RSS -0.1%, scratch bytes identical; 100MB default wall
+  17.90→16.93s, pins/cmp0; ordinary 1GB default helper Wires 47.76→43.88s
+  (whole wall 0.976x; prep/load variance). Honest 100GB projection Wires+Run
+  ~3.57–3.77ks (0.835–0.882x W92 4,271.7s), full ~7.84–8.04ks (1.19–1.22x
+  6,606s budget; gap ~1.2–1.4ks); grid (~161.6k thread-s, unchanged) and
+  sink/child chain are next seams. Receipt
+  `gates/receipts/pfp-scale/wires-run-opt-w105/`; no100GB/Pile.

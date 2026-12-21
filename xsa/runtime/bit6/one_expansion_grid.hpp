@@ -302,7 +302,7 @@ inline void order_cached(const finiteemit::Emit& emit, U job_index,
     const U d = j.d;
     U i = 0;
     bool first = true;
-    emit.plan.visit(j, [&](U r, U off, U tok, finiteemit::Span s) {
+    emit.plan.visit_batched(j, [&](U r, U off, U tok, finiteemit::Span s) {
         if (first) {
             first = false;
             if (known && job_index < emit.job_prefix.size()) {

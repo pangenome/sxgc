@@ -295,6 +295,27 @@ class View {
    return {vocab.offsets[id],vocab.offsets[id+1]-vocab.offsets[id],
            id==vocab.terminal?U(0):U(1)};}
   return word(r);}
+ // W105: staged batched span lookup for descriptor keys (rank, offset).  The
+ // independent ordinal, phrase-id and offset loads are grouped so one lane
+ // overlaps their latency instead of serializing four dependent reads per
+ // descriptor.  Exactly the word_for_span/plan.span fields and assertions.
+ void span_batch_offsets(const U* ranks,const U* offs,U* out_p,U* out_len,
+                         U* out_next,U n)const{
+  need(n<=64,"span batch too large");
+  if(vocab.offsets){
+   std::array<U,64> ids{};
+   for(U i=0;i<n;++i)ids[i]=vocab.ordinal.get(slot(ranks[i]));
+   for(U i=0;i<n;++i)ids[i]=vocab.id(ids[i]);
+   for(U i=0;i<n;++i){const U id=ids[i];const U p=vocab.offsets[id];
+    const U l=vocab.offsets[id+1]-p;const U nx=id==vocab.terminal?U(0):U(1);
+    need(offs[i]<l-(nx?8:0),"finite offset exceeds owned stride");
+    out_p[i]=p+offs[i];out_len[i]=l-offs[i];out_next[i]=nx;}
+   return;
+  }
+  for(U i=0;i<n;++i){Word w=word(ranks[i]);
+   need(offs[i]<w.len-(w.next?8:0),"finite offset exceeds owned stride");
+   out_p[i]=w.p+offs[i];out_len[i]=w.len-offs[i];out_next[i]=w.next;}
+ }
 #ifdef PFP_PARALLEL_ROUTE_REFINE
  // Span lookup without the successor column. Batched `spans` issues the
  // independent ordinal, phrase-id and offset loads in stages so a caller that

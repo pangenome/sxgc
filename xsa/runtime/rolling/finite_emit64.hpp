@@ -326,13 +326,16 @@ struct EmitT {
  // Exact missing suffix bytes for this row: the previous row's prefix supplies
  // min(h,m), so only p+shared..p+m is emitted. No raw-text access occurs here:
  // vocab-key spans are already live in the row producer.
- U side_for(U job,const Slot* slot,Span key,U known,U p,U h,uint8_t* out,Counts& c)const{
+ U side_for(U job,const Slot* slot,Span key,U known,U p,U h,uint8_t* out,Counts& c,
+            bool key_ready=true)const{
   need(p<=n,"sideband row position");U m=std::min<U>(n-p,9);if(h>=m)return 0;
   U at=h;c.side_rows+=1;c.side_bytes+=m-at;U common=std::min<U>(known,9);
+  Span ks=key;bool ready=key_ready;
   for(;at<m;++at){uint8_t b;
    if(slot && at>=known){b=slot_byte(*slot,at-known);++c.side_slot;}
    else if(at<common && job<job_prefix.size() && at<job_common_len[job]){b=job_prefix[job][at];++c.side_common;}
-   else {need(at<key.len,"sideband key underrun");b=text[key.p+at];++c.side_key;}
+   else {if(!ready){need(slot!=nullptr,"sideband key span without slot");auto [r,off]=unpack(*slot);ks=span(r,off);ready=true;}
+    need(at<ks.len,"sideband key underrun");b=text[ks.p+at];++c.side_key;}
    out[at-h]=b;}
   return m-h;
  }
@@ -386,6 +389,48 @@ struct EmitT {
 #pragma omp task firstprivate(a,len,known,keycmp,textcmp)
   { exact_tie_sort(a,len,known,*keycmp,*textcmp); }
  }
+ // W105: exact sort of an equal-(k1,k2) run.  The run shares the 16 stored
+ // key bytes past `known`, so one batched span load per descriptor plus a
+ // cached-span memcmp comparator replaces O(log n) live span re-resolutions
+ // per comparison.  A bounded per-lane cache covers ordinary runs; larger
+ // runs use the live-span comparator unchanged.
+ static constexpr U EXACT_CACHE_MAX = 8192;
+ void exact_sort_k12(Slot* base,U n,U known,Slot* tmp,Counts& c)const{
+  need(n>1 && tmp,"exact sort run extent");
+  auto live=[&](const Slot& x,const Slot& y){++c.keycmp;++c.textcmp;
+   Span a=span(x),b=span(y);U skip=known;
+   if(known+16<=a.len && known+16<=b.len)skip=known+16;
+   return cmp_from(a,b,skip)<0;};
+  if(n==2){
+   ++c.keycmp;++c.textcmp;Span a=span(base[0]),b=span(base[1]);U skip=known;
+   if(known+16<=a.len && known+16<=b.len)skip=known+16;
+   if(cmp_from(a,b,skip)>0)std::swap(base[0],base[1]);
+   return;
+  }
+  if(n>EXACT_CACHE_MAX){std::sort(base,base+n,live);return;}
+  struct Cached{U p,len_term;};
+  static thread_local std::vector<Cached> cache;
+  static thread_local std::vector<uint32_t> ord;
+  cache.resize(size_t(n));ord.resize(size_t(n));
+  U ranks[64],offs[64];Span sp[64];
+  for(U i=0;i<n;){
+   const U m=std::min<U>(64,n-i);
+   for(U k=0;k<m;++k){auto [r,off]=unpack(base[i+k]);ranks[k]=r;offs[k]=off;}
+   plan.span_batch(ranks,offs,m,sp);
+   for(U k=0;k<m;++k){const Span& s=sp[k];
+    cache[size_t(i+k)]={s.p,s.len|(s.terminal?(U(1)<<63):U(0))};ord[size_t(i+k)]=uint32_t(i+k);}
+   i+=m;
+  }
+  auto less=[&](uint32_t x,uint32_t y){++c.keycmp;++c.textcmp;
+   const Cached& cx=cache[x];const Cached& cy=cache[y];
+   const Span a{cx.p,cx.len_term&~(U(1)<<63),(cx.len_term>>63)!=0};
+   const Span b{cy.p,cy.len_term&~(U(1)<<63),(cy.len_term>>63)!=0};
+   U skip=known;if(known+16<=a.len && known+16<=b.len)skip=known+16;
+   return cmp_from(a,b,skip)<0;};
+  std::sort(ord.begin(),ord.begin()+size_t(n),less);
+  for(U i=0;i<n;++i)tmp[i]=base[ord[size_t(i)]];
+  for(U i=0;i<n;++i)base[i]=tmp[i];
+ }
  void sort_slots(Slot* a,U d,Slot* tmp,Counts& c,U known,bool dynamic_ties=false,
                  std::atomic<U>* tie_keycmp=nullptr,std::atomic<U>* tie_textcmp=nullptr)const{
   need(!cached,"slot arena has no cached-order path");
@@ -401,7 +446,18 @@ struct EmitT {
    std::swap(src,dst);}
   need(src==a,"radix pass parity");
   if(!dynamic_ties){
-   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;if(j-i>1)std::sort(a+i,a+j,exact);i=j;}
+   for(U i=0;i<d;){U j=i+1;while(j<d && a[j].k1==a[i].k1)++j;
+    if(j-i>1){
+     // k1 is already equal across this run: order the inline second word first
+     // (cheap slot-only compares), then sort the remaining equal-16 groups
+     // with exact cached spans.
+     std::sort(a+i,a+j,[](const Slot& x,const Slot& y){return x.k2<y.k2;});
+     U m=i;
+     while(m<j){U e=m+1;while(e<j && a[e].k2==a[m].k2)++e;
+      if(e-m>1)exact_sort_k12(a+m,e-m,known,tmp,c);
+      m=e;}
+    }
+    i=j;}
    return;
   }
   need(tie_keycmp && tie_textcmp,"direct tie counters");
@@ -424,7 +480,7 @@ struct EmitT {
   // `known` as a common prefix. Check the premise, not just the ordering.
   if(suffix_check()){Span first_span{};U seen=0;plan.visit(j,[&](U,U,U,Span s){need(s.len>=known,"job span shorter than known prefix");
     if(!seen)first_span=s;else need(!known || !std::memcmp(text+first_span.p,text+s.p,known),"job spans differ inside known prefix");++seen;});need(seen==d,"suffix check job coverage");}
-  plan.visit(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
+  plan.visit_batched(j,[&](U r,U off,U tok,Span s){if(first){first=false;if(known && job_index<job_prefix.size()){U take=std::min<U>(known,9);std::memcpy(job_prefix[job_index].data(),text+s.p,take);job_common_len[job_index]=uint8_t(take);}}
     need(i<d,"sort arena overrun");a[i++]=pack(r,off,tok,known,s);++c.loaded;});need(i==d,"sort arena underflow");
   c.gather=omp_get_wtime()-ts;sort_slots(a,d,tmp,c,known,dynamic_ties,tie_keycmp,tie_textcmp);c.sort=omp_get_wtime()-ts;}
  template<int MODE=0,class Out,class Feed>void union_group(U job_index,Span key,U h0,U known,const Slot* slot,Marks& marks,Out& out,Counts& c,Feed feed)const{
@@ -534,7 +590,7 @@ struct EmitT {
     if(!suffix_less(k,span(a[j]),known)){if(!(j%16384))stop.check();++j;}else break;
    }
    U mass0=c.rows;++c.groups;c.max_tie=std::max(c.max_tie,j-i);
-   if(j==i+1){if constexpr(MODE==0)(void)ensure_key();auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
+   if(j==i+1){auto [r,off]=unpack(a[i]);U hi=v.after_head(r);
     // W89: an offset descriptor's predecessor byte is inside the word type, so
     // every occurrence in the head interval has the same symbol.  Use the
     // order pass's cached top byte when present, else resolve it once here.
@@ -546,7 +602,7 @@ struct EmitT {
      if constexpr(MODE==2){out.put_byte(b);++c.rows;continue;}
      U h=h0;if(z>r){U aligned=v.previous_lcp(z);need(aligned>=off,"unmatched singleton prefix");h=aligned-off;}
      if constexpr(MODE==1){out.put(row(p,h,b),nullptr,0);++c.rows;continue;}
-     uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c);
+     uint8_t side[9];U len=side_for(job_index,&a[i],key,known,p,h,side,c,false);
      out.put(row(p,h,b),side,len);++c.rows;}}
    else{
     auto& k=ensure_key();
