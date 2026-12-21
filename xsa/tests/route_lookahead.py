@@ -262,7 +262,7 @@ def main():
         ("pool1", {POOL_ENV: "1", LOOK_ENV: "128"}),
         ("pool4", {POOL_ENV: "4", LOOK_ENV: "128"}),
         ("pool16", {POOL_ENV: "16", LOOK_ENV: "128"}),
-        ("credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "262144"}),
+        ("credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "67108864"}),
         ("gen1", {POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "1"}),
         ("gen2", {POOL_ENV: "8", LOOK_ENV: "128", GEN_ENV: "2"}),
         ("bins64", {POOL_ENV: "8", LOOK_ENV: "128", BIN_ENV: "64"}),
@@ -272,7 +272,7 @@ def main():
         assert_same_plan(serial, run, label)
         d, p = assert_lookahead_active(run, label)
         if label == "credit":
-            assert int(p["credit_peak"]) <= 262144, p
+            assert int(p["credit_peak"]) <= 67108864, p
         if label == "extent":
             assert int(p["extent_reserve_peak"]) <= 1 << 30, p
         if label.startswith("gen"):
@@ -296,6 +296,10 @@ def main():
          "kind=lookahead_bins required="),
         ("refuse-look-credit", {LOOK_ENV: "64", CREDIT_ENV: "1024"},
          "kind=lookahead_credit required="),
+        ("refuse-stop-hist-credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "300000"},
+         "kind=stop_hist_credit required="),
+        ("refuse-tag-credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "1048576"},
+         "kind=tag_credit required="),
         ("refuse-extent", {LOOK_ENV: "64", EXTENT_ENV: "1024"},
          "kind=extent_credit required="),
     ):
