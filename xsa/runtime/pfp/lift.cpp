@@ -99,9 +99,6 @@ struct View {
             for (U off=0;off<w.stride;++off) visit(Offset{id,off},ids.token(w.start+off),mass);
         }
     }
-    template<class Visit> void offsets(Cache& ids,Visit visit) const {
-        offsets_range(ids,0,c.k,visit);
-    }
     int compare(const Item& a,const Item& b,Cache& ids) const {
         if (a.first!=b.first) return a.first<b.first?-1:1;
         auto [i,x]=a.at; auto [j,y]=b.at; if (i==j && x==y) return 0;
@@ -187,8 +184,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     // the route batches), per-lane cell counts, caches and all sort slots
     // BEFORE allocating. This is the array dial, not an OS cache or OpenMP
     // stack limit.
+    // Per-lane posting buffers write each range's exact extent in large
+    // batches: one buffer set per lane inside a bounded fixed allowance.
+    U route_buf=std::min<U>(64<<20,memory/16);
     U base=(64<<10)+workers*(16<<10)+ncells*per_cell
-          +U(workers)*ncells*sizeof(Cell)
+          +U(workers)*ncells*sizeof(Cell)+std::max(route_buf,U(workers)*ncells*sizeof(Offset))
           +(c.k+1)*sizeof(Word)+c.m*sizeof(Aligned);
     fits(base,memory,"upper navigation + controls"); U room=memory-base;
     // Cache pages hold the packed lower tape (lw bytes per symbol); Scatter
@@ -205,7 +205,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     U resident_bytes=lower_bytes<=read_budget?lower_bytes:0;
     U fixed=base+(resident_bytes?resident_bytes:read_budget)+ip*sizeof(IdPage);
     fits(fixed+sizeof(Item),memory,"page caches + one slot");
-    U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
+    U slots=std::min(c.owned,(memory-fixed)/sizeof(Item));
     std::optional<Scatter> scatter;
     std::optional<LiftBuckets> buckets;
     // The resident Scatter slab needs one U per ordinal (8L bytes of payload)
@@ -228,12 +228,12 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     }
     std::vector<Cache> caches; caches.reserve(workers);
     for (U j=0;j<workers;++j) caches.push_back({lower,c.n,lw,xsacol::HEADER,std::vector<Page>(resident_bytes?0:cp),tape.get()});
-    std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
+    std::vector<Cell> cells(ncells),lane_cells(U(workers)*ncells); U counted=0,routed=0,loaded=0;
+    // Balanced word-ID cuts by owned offset mass, then per-lane cell sums.
+    // Integer count/mass addition is order-independent; the plan and every
+    // later route/sort order stay exactly the serial one.
+    std::vector<U> cuts(U(workers)+1,0);
     {
-        // Balanced word-ID cuts by owned offset mass, then per-lane cell sums.
-        // Integer count/mass addition is order-independent; the plan and every
-        // later route/sort order stay exactly the serial one.
-        std::vector<U> cuts(U(workers)+1,0);
         U cum=0,lane=1;
         for (U id=0;id<c.k && lane<U(workers);++id) {
             cum+=view.words[id].stride;
@@ -241,12 +241,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         }
         for (U j=lane;j<U(workers);++j) cuts[j]=c.k;
         cuts[U(workers)]=c.k;
-        std::vector<Cell> lane_cells(U(workers)*ncells);
         #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
         for (U j=0;j<U(workers);++j) {
             Cell* local=lane_cells.data()+j*ncells;
-            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset,U id,U f){
-                auto& cell=local[bin(id)];++cell.count;cell.mass+=f;
+            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset,U token,U f){
+                auto& cell=local[bin(token)];++cell.count;cell.mass+=f;
             });
         }
         for (U j=0;j<U(workers);++j) {
@@ -258,24 +257,70 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         }
     }
     t_count=clock.lap();
-    std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0;
-    for (auto& cell:cells) if (cell.count) {
-        fits(cell.count,slots,"largest ID cell (descriptor slots)");
-        if (ranges.empty() || ranges.back().count+cell.count>target) ranges.push_back({extent});
-        cell.range=ranges.size()-1; ranges.back().count+=cell.count; ranges.back().mass+=cell.mass;
-        extent+=cell.count; mass+=cell.mass;
+    // Ranges are contiguous cell groups that own at least a goal share of the
+    // posting extent and at most one wave's slots. A wave takes up to the full
+    // team of ranges, so every range expands on its own lane; the balanced goal
+    // keeps the last wave from collapsing to a single serial range.
+    std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0,nonzero=0;
+    for (const auto& cell:cells) if (cell.count) ++nonzero;
+    {
+        const U waves=ceildiv(c.owned,slots);
+        const U per_wave=ceildiv(nonzero,U(workers));
+        const U want=waves>=per_wave?nonzero:std::max<U>(1,waves*U(workers));
+        const U goal=std::max<U>(1,ceildiv(c.owned,want));
+        for (auto& cell:cells) if (cell.count) {
+            fits(cell.count,slots,"largest ID cell (descriptor slots)");
+            if (ranges.empty() || ranges.back().count>=goal || ranges.back().count+cell.count>slots)
+                ranges.push_back({extent});
+            cell.range=ranges.size()-1; ranges.back().count+=cell.count; ranges.back().mass+=cell.mass;
+            extent+=cell.count; mass+=cell.mass;
+        }
     }
     t_plan=clock.lap();
     check(extent==c.owned && counted==extent && mass==c.n,"ID range census");
+    // Every lane routes its contiguous ID slice straight into its own disjoint
+    // extent of each range; lane order is ID order, so the posting file bytes
+    // are the serial lane's exact order.
     File post(child/"lift.offsets",true);
     {
-        std::vector<Batch> batches(ranges.size());
-        for (auto& b:batches) b.data.resize(batch_items);
-        auto flush=[&](U i){auto& b=batches[i];auto r=ranges[i];check(b.sent+b.used<=r.count,"overfilled ID range");
-            post.write((r.start+b.sent)*sizeof(Offset),b.data.data(),b.used*sizeof(Offset));b.sent+=b.used;b.used=0;};
-        view.offsets(caches[0],[&](Offset x,U id,U){U i=cells[bin(id)].range;auto& b=batches[i];
-            b.data[b.used++]=x;if (b.used==b.data.size()) flush(i);++routed;});
-        for (U i=0;i<batches.size();++i) {flush(i);check(batches[i].sent==ranges[i].count,"short ID range");}
+        const U nr=ranges.size();
+        std::vector<U> lane_range(U(workers)*nr,0),lane_at(U(workers)*nr,0);
+        for (U j=0;j<U(workers);++j) {
+            const Cell* local=lane_cells.data()+j*ncells;
+            for (U c=0;c<ncells;++c) if (local[c].count)
+                lane_range[j*nr+cells[c].range]+=local[c].count;
+        }
+        for (U i=0;i<nr;++i) {
+            U acc=0;
+            for (U j=0;j<U(workers);++j) { lane_at[j*nr+i]=acc; acc+=lane_range[j*nr+i]; }
+            check(acc==ranges[i].count,"short ID range");
+        }
+        const U lane_buf=std::max<U>(1,route_buf/(U(workers)*nr*sizeof(Offset)));
+        std::vector<U> lane_routed(U(workers),0);
+        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
+        for (U j=0;j<U(workers);++j) {
+            std::vector<Offset> buf(nr*lane_buf);
+            std::vector<U> cursor(nr),used(nr,0);
+            for (U i=0;i<nr;++i) cursor[i]=lane_at[j*nr+i];
+            U seen=0;
+            auto flush=[&](U i){
+                if(used[i]) {
+                    post.write((ranges[i].start+cursor[i])*sizeof(Offset),buf.data()+i*lane_buf,used[i]*sizeof(Offset));
+                    cursor[i]+=used[i]; used[i]=0;
+                }
+            };
+            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset x,U token,U){
+                U i=cells[bin(token)].range; auto* b=buf.data()+i*lane_buf;
+                b[used[i]++]=x; ++seen;
+                if(used[i]==lane_buf) flush(i);
+            });
+            for (U i=0;i<nr;++i) {
+                flush(i);
+                check(cursor[i]==lane_at[j*nr+i]+lane_range[j*nr+i],"short ID range");
+            }
+            lane_routed[j]=seen;
+        }
+        for (U j=0;j<U(workers);++j) routed+=lane_routed[j];
     }
     t_route=clock.lap();
     check(routed==extent && post.size()==wire,"ID posting extent");
@@ -287,8 +332,13 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         check(xsacol::pwrite_all(inverse.fd,0,ih,xsacol::HEADER),"write inverse header");
     }
     if (shape.buckets) buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
-    else scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::vector<IdPage>(ip));
-    U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
+    else {
+        // The slab holds one value per ordinal and set() writes every one
+        // exactly once; default-initialized storage avoids zero-filling it.
+        std::unique_ptr<IdPage[]> slab(new IdPage[ip]);
+        scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::move(slab),ip);
+    }
+    U rank=0,shared=0; std::unique_ptr<Item[]> arena(new Item[slots]); omp_set_dynamic(0);
     std::vector<double> lane_wall(workers); U waves=0,team_seen=0,expand_team_seen=0; int expand_lanes_max=0;
     for (U lo=0,hi=lo;lo<ranges.size();lo=hi) {
         // Per-wave lane prefix: one scan, dynamic size = actual ranges this wave.
@@ -322,7 +372,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         for (int j=0;j<lanes;++j) {
             auto t0=std::chrono::steady_clock::now();
             auto [ri,from,take_all]=plan[j];
-            auto r=ranges[lo+ri];auto& cache=caches[j];auto* work=arena.data()+at[ri]+from;std::array<Offset,256> buf;
+            auto r=ranges[lo+ri];auto& cache=caches[j];auto* work=arena.get()+at[ri]+from;std::array<Offset,256> buf;
             for (U i=0;i<take_all;) {
                 U take=std::min<U>(buf.size(),take_all-i);post.read((r.start+from+i)*sizeof(Offset),buf.data(),take*sizeof(Offset));
                 for (U z=0;z<take;++z) {auto x=buf[z];work[i++]={x,cache.token(view.words[x.word].start+x.off)};}
@@ -344,7 +394,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
             for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
                 U mid=edge[k+step],end=edge[std::min<U>(k+2*step,per[i])];
                 if (edge[k]<mid && mid<end)
-                    std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
+                    std::inplace_merge(arena.get()+at[i]+edge[k],arena.get()+at[i]+mid,arena.get()+at[i]+end,cmp);
             }
         }
         // Single owner of destination ordering. Adjacent ranges never split a
@@ -355,7 +405,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         // the same sorted order and the same tie/merge semantics.
         int expand_lanes=1, expand_team=1;
         auto expand_one=[&](int i,auto& sink,U& local_rank,U& local_shared)->bool {
-            return view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],sink,local_rank,local_shared);
+            return view.expand(arena.get()+at[i],arena.get()+at[i+1],caches[i],sink,local_rank,local_shared);
         };
         if (buckets) {
             // Destination buckets own per-bucket cursors and write buffers; keep
@@ -420,7 +470,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         " slab_pages=%" PRIu64 " slab_pages_needed=%" PRIu64 " slab_complete=%u"
         " slab_evictions=%" PRIu64 " slab_reloads=%" PRIu64 "\n",
         c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes,
-        scatter?U(scatter->pages.size()):U(0),id_pages,unsigned(scatter&&scatter->complete),
+        scatter?scatter->page_count:U(0),id_pages,unsigned(scatter&&scatter->complete),
         scatter?scatter->evictions:U(0),scatter?scatter->reloads:U(0));
 }
 }

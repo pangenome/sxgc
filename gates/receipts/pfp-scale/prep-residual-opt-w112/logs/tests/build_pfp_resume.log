@@ -1,0 +1,2 @@
+pfp resume: delimiter path adopted without a second vocab invocation; missing proofs refused
+recursive resume: journaled inner lift and leaf retained; only outer lift executed on restart

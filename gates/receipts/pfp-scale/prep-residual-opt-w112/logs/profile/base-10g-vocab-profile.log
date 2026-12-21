@@ -1,0 +1,4 @@
+PFP_PROF_STARTS k=234472723 m=318164488 s=2.451010
+XSA_SHAPE site=vocab choice=buckets footprint=14991108251 grant=650000000000 reason=forced_buckets margin=40625000000 sequential_footprint=20383980808 request_bytes=5627345352 tagged_payload_min=14756635456
+PFP_PROF_VOCAB_BUCKETS phase_a_s=8.212738 phase_b_s=24.994592 post_b_s=0.857505 sync_s=10.486879
+PFP_VOCAB_BUCKETS k=234472723 bytes=12880853680 source_ranges=32 target_ranges=1 source_pages=2429657 source_bytes=9951872000 fragments=234472723 request_spool=5627345352 payload_spool=0 block=1048576 workers=32 groups=32

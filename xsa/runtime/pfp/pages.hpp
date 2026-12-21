@@ -1,6 +1,7 @@
 #pragma once
 #include "io.hpp"
 #include "columns.hpp"
+#include <memory>
 
 namespace pfp {
 constexpr U PAGE = 4096;
@@ -38,11 +39,14 @@ struct Cache {
 // write-back pages, including the short last page; no extra ordinal sort.
 struct IdPage { U key=UINT64_MAX; std::array<U,PAGE/8> ids; };
 struct Scatter {
-    const File& f; U m; unsigned w; U header; bool complete; std::vector<IdPage> pages;
+    const File& f; U m; unsigned w; U header; bool complete; std::unique_ptr<IdPage[]> pages; U page_count;
     U evictions=0, reloads=0; // diagnostics: replaced pages during set, old-page reads
-    Scatter(const File& file,U count,unsigned width,U hdr,std::vector<IdPage> slab)
+    // The caller hands over default-initialized storage: a complete slab writes
+    // every entry exactly once in set(), so only page keys need initial values
+    // and the corpus-sized value array is never zero-filled.
+    Scatter(const File& file,U count,unsigned width,U hdr,std::unique_ptr<IdPage[]> slab,U n_pages)
         :f(file),m(count),w(width),header(hdr),
-         complete(slab.size()>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)) {}
+         complete(n_pages>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)),page_count(n_pages) {}
     void flush_at(U key,const IdPage& b) const {
         U base=key*(PAGE/8), count=std::min<U>(PAGE/8,m-base);
         std::array<uint8_t,PAGE> out{};
@@ -55,7 +59,7 @@ struct Scatter {
     // page index is the key, so disjoint ordinals can be stored concurrently.
     void set(U i,U id) {
         if (complete) { pages[i/(PAGE/8)].ids[i%(PAGE/8)] = id; return; }
-        U key=i/(PAGE/8); IdPage& b=pages[key%pages.size()];
+        U key=i/(PAGE/8); IdPage& b=pages[key%page_count];
         if (b.key!=key) {
             if (b.key!=UINT64_MAX) ++evictions;
             flush(b); b.key=key; U base=key*(PAGE/8);
@@ -72,7 +76,7 @@ struct Scatter {
             // Consecutive pages cover consecutive ordinals. Pack a bounded
             // 64 KiB run of pages and issue one pwrite instead of 6M 2-4 KiB
             // pwrites; bytes at every offset are identical to flush_at.
-            const U count=std::min<U>(pages.size(),ceildiv(m,U(PAGE/8)));
+            const U count=std::min<U>(page_count,ceildiv(m,U(PAGE/8)));
             const U per_page=(PAGE/8)*U(w);
             const U batch_pages=std::max<U>(1,(64<<10)/per_page);
             std::vector<uint8_t> out;
@@ -90,7 +94,7 @@ struct Scatter {
             }
             return;
         }
-        for (auto& b:pages) flush(b);
+        for (U k=0;k<page_count;++k) flush(pages[k]);
     }
 };
 }

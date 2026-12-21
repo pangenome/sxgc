@@ -1,0 +1,653 @@
+diff --git a/xsa/runtime/pfp/lift.cpp b/xsa/runtime/pfp/lift.cpp
+index bb635bde..3419bc42 100644
+--- a/xsa/runtime/pfp/lift.cpp
++++ b/xsa/runtime/pfp/lift.cpp
+@@ -99,9 +99,6 @@ struct View {
+             for (U off=0;off<w.stride;++off) visit(Offset{id,off},ids.token(w.start+off),mass);
+         }
+     }
+-    template<class Visit> void offsets(Cache& ids,Visit visit) const {
+-        offsets_range(ids,0,c.k,visit);
+-    }
+     int compare(const Item& a,const Item& b,Cache& ids) const {
+         if (a.first!=b.first) return a.first<b.first?-1:1;
+         auto [i,x]=a.at; auto [j,y]=b.at; if (i==j && x==y) return 0;
+@@ -187,8 +184,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+     // the route batches), per-lane cell counts, caches and all sort slots
+     // BEFORE allocating. This is the array dial, not an OS cache or OpenMP
+     // stack limit.
++    // Per-lane posting buffers write each range's exact extent in large
++    // batches: one buffer set per lane inside a bounded fixed allowance.
++    U route_buf=std::min<U>(64<<20,memory/16);
+     U base=(64<<10)+workers*(16<<10)+ncells*per_cell
+-          +U(workers)*ncells*sizeof(Cell)
++          +U(workers)*ncells*sizeof(Cell)+std::max(route_buf,U(workers)*ncells*sizeof(Offset))
+           +(c.k+1)*sizeof(Word)+c.m*sizeof(Aligned);
+     fits(base,memory,"upper navigation + controls"); U room=memory-base;
+     // Cache pages hold the packed lower tape (lw bytes per symbol); Scatter
+@@ -205,7 +205,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+     U resident_bytes=lower_bytes<=read_budget?lower_bytes:0;
+     U fixed=base+(resident_bytes?resident_bytes:read_budget)+ip*sizeof(IdPage);
+     fits(fixed+sizeof(Item),memory,"page caches + one slot");
+-    U slots=std::min(c.owned,(memory-fixed)/sizeof(Item)),target=ceildiv(slots,2*workers);
++    U slots=std::min(c.owned,(memory-fixed)/sizeof(Item));
+     std::optional<Scatter> scatter;
+     std::optional<LiftBuckets> buckets;
+     // The resident Scatter slab needs one U per ordinal (8L bytes of payload)
+@@ -228,12 +228,12 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+     }
+     std::vector<Cache> caches; caches.reserve(workers);
+     for (U j=0;j<workers;++j) caches.push_back({lower,c.n,lw,xsacol::HEADER,std::vector<Page>(resident_bytes?0:cp),tape.get()});
+-    std::vector<Cell> cells(ncells); U counted=0,routed=0,loaded=0;
++    std::vector<Cell> cells(ncells),lane_cells(U(workers)*ncells); U counted=0,routed=0,loaded=0;
++    // Balanced word-ID cuts by owned offset mass, then per-lane cell sums.
++    // Integer count/mass addition is order-independent; the plan and every
++    // later route/sort order stay exactly the serial one.
++    std::vector<U> cuts(U(workers)+1,0);
+     {
+-        // Balanced word-ID cuts by owned offset mass, then per-lane cell sums.
+-        // Integer count/mass addition is order-independent; the plan and every
+-        // later route/sort order stay exactly the serial one.
+-        std::vector<U> cuts(U(workers)+1,0);
+         U cum=0,lane=1;
+         for (U id=0;id<c.k && lane<U(workers);++id) {
+             cum+=view.words[id].stride;
+@@ -241,12 +241,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         }
+         for (U j=lane;j<U(workers);++j) cuts[j]=c.k;
+         cuts[U(workers)]=c.k;
+-        std::vector<Cell> lane_cells(U(workers)*ncells);
+         #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
+         for (U j=0;j<U(workers);++j) {
+             Cell* local=lane_cells.data()+j*ncells;
+-            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset,U id,U f){
+-                auto& cell=local[bin(id)];++cell.count;cell.mass+=f;
++            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset,U token,U f){
++                auto& cell=local[bin(token)];++cell.count;cell.mass+=f;
+             });
+         }
+         for (U j=0;j<U(workers);++j) {
+@@ -258,24 +257,70 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         }
+     }
+     t_count=clock.lap();
+-    std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0;
+-    for (auto& cell:cells) if (cell.count) {
+-        fits(cell.count,slots,"largest ID cell (descriptor slots)");
+-        if (ranges.empty() || ranges.back().count+cell.count>target) ranges.push_back({extent});
+-        cell.range=ranges.size()-1; ranges.back().count+=cell.count; ranges.back().mass+=cell.mass;
+-        extent+=cell.count; mass+=cell.mass;
++    // Ranges are contiguous cell groups that own at least a goal share of the
++    // posting extent and at most one wave's slots. A wave takes up to the full
++    // team of ranges, so every range expands on its own lane; the balanced goal
++    // keeps the last wave from collapsing to a single serial range.
++    std::vector<Range> ranges; ranges.reserve(ncells); U extent=0,mass=0,nonzero=0;
++    for (const auto& cell:cells) if (cell.count) ++nonzero;
++    {
++        const U waves=ceildiv(c.owned,slots);
++        const U per_wave=ceildiv(nonzero,U(workers));
++        const U want=waves>=per_wave?nonzero:std::max<U>(1,waves*U(workers));
++        const U goal=std::max<U>(1,ceildiv(c.owned,want));
++        for (auto& cell:cells) if (cell.count) {
++            fits(cell.count,slots,"largest ID cell (descriptor slots)");
++            if (ranges.empty() || ranges.back().count>=goal || ranges.back().count+cell.count>slots)
++                ranges.push_back({extent});
++            cell.range=ranges.size()-1; ranges.back().count+=cell.count; ranges.back().mass+=cell.mass;
++            extent+=cell.count; mass+=cell.mass;
++        }
+     }
+     t_plan=clock.lap();
+     check(extent==c.owned && counted==extent && mass==c.n,"ID range census");
++    // Every lane routes its contiguous ID slice straight into its own disjoint
++    // extent of each range; lane order is ID order, so the posting file bytes
++    // are the serial lane's exact order.
+     File post(child/"lift.offsets",true);
+     {
+-        std::vector<Batch> batches(ranges.size());
+-        for (auto& b:batches) b.data.resize(batch_items);
+-        auto flush=[&](U i){auto& b=batches[i];auto r=ranges[i];check(b.sent+b.used<=r.count,"overfilled ID range");
+-            post.write((r.start+b.sent)*sizeof(Offset),b.data.data(),b.used*sizeof(Offset));b.sent+=b.used;b.used=0;};
+-        view.offsets(caches[0],[&](Offset x,U id,U){U i=cells[bin(id)].range;auto& b=batches[i];
+-            b.data[b.used++]=x;if (b.used==b.data.size()) flush(i);++routed;});
+-        for (U i=0;i<batches.size();++i) {flush(i);check(batches[i].sent==ranges[i].count,"short ID range");}
++        const U nr=ranges.size();
++        std::vector<U> lane_range(U(workers)*nr,0),lane_at(U(workers)*nr,0);
++        for (U j=0;j<U(workers);++j) {
++            const Cell* local=lane_cells.data()+j*ncells;
++            for (U c=0;c<ncells;++c) if (local[c].count)
++                lane_range[j*nr+cells[c].range]+=local[c].count;
++        }
++        for (U i=0;i<nr;++i) {
++            U acc=0;
++            for (U j=0;j<U(workers);++j) { lane_at[j*nr+i]=acc; acc+=lane_range[j*nr+i]; }
++            check(acc==ranges[i].count,"short ID range");
++        }
++        const U lane_buf=std::max<U>(1,route_buf/(U(workers)*nr*sizeof(Offset)));
++        std::vector<U> lane_routed(U(workers),0);
++        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
++        for (U j=0;j<U(workers);++j) {
++            std::vector<Offset> buf(nr*lane_buf);
++            std::vector<U> cursor(nr),used(nr,0);
++            for (U i=0;i<nr;++i) cursor[i]=lane_at[j*nr+i];
++            U seen=0;
++            auto flush=[&](U i){
++                if(used[i]) {
++                    post.write((ranges[i].start+cursor[i])*sizeof(Offset),buf.data()+i*lane_buf,used[i]*sizeof(Offset));
++                    cursor[i]+=used[i]; used[i]=0;
++                }
++            };
++            view.offsets_range(caches[j],cuts[j],cuts[j+1],[&](Offset x,U token,U){
++                U i=cells[bin(token)].range; auto* b=buf.data()+i*lane_buf;
++                b[used[i]++]=x; ++seen;
++                if(used[i]==lane_buf) flush(i);
++            });
++            for (U i=0;i<nr;++i) {
++                flush(i);
++                check(cursor[i]==lane_at[j*nr+i]+lane_range[j*nr+i],"short ID range");
++            }
++            lane_routed[j]=seen;
++        }
++        for (U j=0;j<U(workers);++j) routed+=lane_routed[j];
+     }
+     t_route=clock.lap();
+     check(routed==extent && post.size()==wire,"ID posting extent");
+@@ -287,8 +332,13 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         check(xsacol::pwrite_all(inverse.fd,0,ih,xsacol::HEADER),"write inverse header");
+     }
+     if (shape.buckets) buckets.emplace(inverse,c.n,sink,inv_w,xsacol::HEADER);
+-    else scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::vector<IdPage>(ip));
+-    U rank=0,shared=0; std::vector<Item> arena(slots); omp_set_dynamic(0);
++    else {
++        // The slab holds one value per ordinal and set() writes every one
++        // exactly once; default-initialized storage avoids zero-filling it.
++        std::unique_ptr<IdPage[]> slab(new IdPage[ip]);
++        scatter.emplace(inverse,c.n,inv_w,xsacol::HEADER,std::move(slab),ip);
++    }
++    U rank=0,shared=0; std::unique_ptr<Item[]> arena(new Item[slots]); omp_set_dynamic(0);
+     std::vector<double> lane_wall(workers); U waves=0,team_seen=0,expand_team_seen=0; int expand_lanes_max=0;
+     for (U lo=0,hi=lo;lo<ranges.size();lo=hi) {
+         // Per-wave lane prefix: one scan, dynamic size = actual ranges this wave.
+@@ -322,7 +372,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         for (int j=0;j<lanes;++j) {
+             auto t0=std::chrono::steady_clock::now();
+             auto [ri,from,take_all]=plan[j];
+-            auto r=ranges[lo+ri];auto& cache=caches[j];auto* work=arena.data()+at[ri]+from;std::array<Offset,256> buf;
++            auto r=ranges[lo+ri];auto& cache=caches[j];auto* work=arena.get()+at[ri]+from;std::array<Offset,256> buf;
+             for (U i=0;i<take_all;) {
+                 U take=std::min<U>(buf.size(),take_all-i);post.read((r.start+from+i)*sizeof(Offset),buf.data(),take*sizeof(Offset));
+                 for (U z=0;z<take;++z) {auto x=buf[z];work[i++]={x,cache.token(view.words[x.word].start+x.off)};}
+@@ -344,7 +394,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+             for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
+                 U mid=edge[k+step],end=edge[std::min<U>(k+2*step,per[i])];
+                 if (edge[k]<mid && mid<end)
+-                    std::inplace_merge(arena.data()+at[i]+edge[k],arena.data()+at[i]+mid,arena.data()+at[i]+end,cmp);
++                    std::inplace_merge(arena.get()+at[i]+edge[k],arena.get()+at[i]+mid,arena.get()+at[i]+end,cmp);
+             }
+         }
+         // Single owner of destination ordering. Adjacent ranges never split a
+@@ -355,7 +405,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         // the same sorted order and the same tie/merge semantics.
+         int expand_lanes=1, expand_team=1;
+         auto expand_one=[&](int i,auto& sink,U& local_rank,U& local_shared)->bool {
+-            return view.expand(arena.data()+at[i],arena.data()+at[i+1],caches[i],sink,local_rank,local_shared);
++            return view.expand(arena.get()+at[i],arena.get()+at[i+1],caches[i],sink,local_rank,local_shared);
+         };
+         if (buckets) {
+             // Destination buckets own per-bucket cursors and write buffers; keep
+@@ -420,7 +470,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
+         " slab_pages=%" PRIu64 " slab_pages_needed=%" PRIu64 " slab_complete=%u"
+         " slab_evictions=%" PRIu64 " slab_reloads=%" PRIu64 "\n",
+         c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes,
+-        scatter?U(scatter->pages.size()):U(0),id_pages,unsigned(scatter&&scatter->complete),
++        scatter?scatter->page_count:U(0),id_pages,unsigned(scatter&&scatter->complete),
+         scatter?scatter->evictions:U(0),scatter?scatter->reloads:U(0));
+ }
+ }
+diff --git a/xsa/runtime/pfp/pages.hpp b/xsa/runtime/pfp/pages.hpp
+index 2fab3820..e7990216 100644
+--- a/xsa/runtime/pfp/pages.hpp
++++ b/xsa/runtime/pfp/pages.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include "io.hpp"
+ #include "columns.hpp"
++#include <memory>
+ 
+ namespace pfp {
+ constexpr U PAGE = 4096;
+@@ -38,11 +39,14 @@ struct Cache {
+ // write-back pages, including the short last page; no extra ordinal sort.
+ struct IdPage { U key=UINT64_MAX; std::array<U,PAGE/8> ids; };
+ struct Scatter {
+-    const File& f; U m; unsigned w; U header; bool complete; std::vector<IdPage> pages;
++    const File& f; U m; unsigned w; U header; bool complete; std::unique_ptr<IdPage[]> pages; U page_count;
+     U evictions=0, reloads=0; // diagnostics: replaced pages during set, old-page reads
+-    Scatter(const File& file,U count,unsigned width,U hdr,std::vector<IdPage> slab)
++    // The caller hands over default-initialized storage: a complete slab writes
++    // every entry exactly once in set(), so only page keys need initial values
++    // and the corpus-sized value array is never zero-filled.
++    Scatter(const File& file,U count,unsigned width,U hdr,std::unique_ptr<IdPage[]> slab,U n_pages)
+         :f(file),m(count),w(width),header(hdr),
+-         complete(slab.size()>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)) {}
++         complete(n_pages>=ceildiv(count,U(PAGE/8))),pages(std::move(slab)),page_count(n_pages) {}
+     void flush_at(U key,const IdPage& b) const {
+         U base=key*(PAGE/8), count=std::min<U>(PAGE/8,m-base);
+         std::array<uint8_t,PAGE> out{};
+@@ -55,7 +59,7 @@ struct Scatter {
+     // page index is the key, so disjoint ordinals can be stored concurrently.
+     void set(U i,U id) {
+         if (complete) { pages[i/(PAGE/8)].ids[i%(PAGE/8)] = id; return; }
+-        U key=i/(PAGE/8); IdPage& b=pages[key%pages.size()];
++        U key=i/(PAGE/8); IdPage& b=pages[key%page_count];
+         if (b.key!=key) {
+             if (b.key!=UINT64_MAX) ++evictions;
+             flush(b); b.key=key; U base=key*(PAGE/8);
+@@ -72,7 +76,7 @@ struct Scatter {
+             // Consecutive pages cover consecutive ordinals. Pack a bounded
+             // 64 KiB run of pages and issue one pwrite instead of 6M 2-4 KiB
+             // pwrites; bytes at every offset are identical to flush_at.
+-            const U count=std::min<U>(pages.size(),ceildiv(m,U(PAGE/8)));
++            const U count=std::min<U>(page_count,ceildiv(m,U(PAGE/8)));
+             const U per_page=(PAGE/8)*U(w);
+             const U batch_pages=std::max<U>(1,(64<<10)/per_page);
+             std::vector<uint8_t> out;
+@@ -90,7 +94,7 @@ struct Scatter {
+             }
+             return;
+         }
+-        for (auto& b:pages) flush(b);
++        for (U k=0;k<page_count;++k) flush(pages[k]);
+     }
+ };
+ }
+diff --git a/xsa/runtime/pfp/parse.cpp b/xsa/runtime/pfp/parse.cpp
+index 90777c2f..19ef5f89 100644
+--- a/xsa/runtime/pfp/parse.cpp
++++ b/xsa/runtime/pfp/parse.cpp
+@@ -349,7 +349,6 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
+         }
+     }
+     check(pos==n && seen_count==k && gather.occurrences==k,"incomplete vocab gather");
+-    check(!fdatasync(out.fd),"sync vocab");
+     std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 " workers=%" PRIu64 "\n",
+         k,size,gather.pages,gather.bytes,workers);
+ }
+@@ -388,6 +387,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
+         Map packed;packed.open(raw,file_size);
+         const uint8_t* pdata=packed.bytes();
+         decoded=std::make_unique_for_overwrite<U[]>(n);
++        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
+         for(U i=0;i<n;++i) {
+             U v=xsacol::load(pdata+xsacol::HEADER+i*U(iw),iw);
+             check(v<ik,"packed lower ID outside alphabet");
+diff --git a/xsa/runtime/pfp/vocab_buckets.hpp b/xsa/runtime/pfp/vocab_buckets.hpp
+index d41583dd..05a6b8a4 100644
+--- a/xsa/runtime/pfp/vocab_buckets.hpp
++++ b/xsa/runtime/pfp/vocab_buckets.hpp
+@@ -114,56 +114,119 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
+     const U max_groups = max_targets && max_streams > sources ? (max_streams - sources)/max_targets : 1;
+     U groups = std::min({workers, sources, std::max<U>(1, max_groups)});
+     if (groups < 1) groups = 1;
+-    const U block=std::min<U>(1<<20,memory/4/(sources+groups*max_targets));
+-    std::vector<VocabBucket> requests(sources);
+     const U header=8*(k+1);
+-    Writer<U,8192> offsets{out,{}};
+-    U payload=0,occurrences=0,owned=0,terminal_count=0;
+     const U stride_base=xsacol::type_stride_offset(k,fw);
+-    std::vector<U> first_pos(sources,UINT64_MAX),last_pos(sources,UINT64_MAX),last_end(sources,0);
+-    for(U id=0;id<k;++id) {
+-        U p=xsacol::load(starts+id*U(start_w),start_w);
+-        U width=xsacol::load(meta+stride_base+id*U(sw),sw);
+-        U count=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
+-        check(p<n && width && width<=n-p && count && count<=m-occurrences && width<=(n-owned)/count,"vocab reference");
+-        U overlap=id==terminal?0:xsa_pfp::width;
+-        check(overlap<=n-p-width,"vocab word extent");
+-        occurrences+=count; owned+=width*count; if(id==terminal) terminal_count+=count;
+-        offsets.put(header+payload);
+-        VocabRequest request{p,width,payload};
+-        U si=p/source_span;
+-        auto& dst=requests[si]; if(!dst.is_open()) dst.open(dir,block);
+-        dst.put(&request,sizeof request);
+-        if(first_pos[si]==UINT64_MAX || p<first_pos[si]) first_pos[si]=p;
+-        if(last_pos[si]==UINT64_MAX || p>=last_pos[si]) {last_pos[si]=p;last_end[si]=p+width;}
+-        payload+=width+overlap;
+-    }
+-    check(occurrences==m && owned==n && terminal_count==1,"incomplete vocab references");
+-    // Source ranges partition representative starts, so their sorted
+-    // concatenation is the global order. Validate the seam between ranges up
+-    // front: the worker groups below then only need the intra-range check.
+-    {
+-        U end=0;
+-        for(U s=0;s<sources;++s) if(first_pos[s]!=UINT64_MAX) {
+-            check(first_pos[s]>=end,"overlapping vocab representatives");
+-            end=last_end[s];
++    // Phase A (type offsets + request spool) is a per-type prefix scan. Split
++    // the type IDs into contiguous chunks so it runs on the team: chunk totals
++    // give the exact global offset prefix, and each chunk writes its own
++    // disjoint offsets slice and its own per-source request runs.
++    const U reserve_streams=std::min<U>(max_streams,U(groups)*max_targets);
++    const U room_streams=max_streams>reserve_streams?max_streams-reserve_streams:0;
++    const U parts=std::max<U>(1,std::min({workers,k,room_streams/sources}));
++    const U step=ceildiv(k,parts);
++    const U chunks=ceildiv(k,step);
++    std::vector<U> chunk_occ(chunks),chunk_owned(chunks),chunk_term(chunks),chunk_payload(chunks);
++    std::vector<U> source_counts(chunks*sources,0);
++    #pragma omp parallel for schedule(static) num_threads(chunks) if(chunks>1)
++    for(U c=0;c<chunks;++c) {
++        U lo=c*step,hi=std::min(k,lo+step),occ=0,owned=0,term=0,added=0;
++        U* counts_row=source_counts.data()+c*sources;
++        for(U id=lo;id<hi;++id) {
++            U p=xsacol::load(starts+id*U(start_w),start_w);
++            U width=xsacol::load(meta+stride_base+id*U(sw),sw);
++            U count=xsacol::load(meta+xsacol::HEADER+id*U(fw),fw);
++            check(p<n && width && width<=n-p && count && count<=m-occ && width<=(n-owned)/count,"vocab reference");
++            U overlap=id==terminal?0:xsa_pfp::width;
++            check(overlap<=n-p-width,"vocab word extent");
++            if(id==terminal) term+=count;
++            occ+=count; owned+=width*count; added+=width+overlap;
++            ++counts_row[p/source_span];
+         }
++        chunk_occ[c]=occ; chunk_owned[c]=owned; chunk_term[c]=term; chunk_payload[c]=added;
++    }
++    U occurrences=0,owned=0,terminal_count=0;
++    std::vector<U> prefix(chunks+1,0);
++    for(U c=0;c<chunks;++c) {
++        check(chunk_occ[c]<=m-occurrences && chunk_owned[c]<=n-owned && chunk_payload[c]<=UINT64_MAX-prefix[c],"incomplete vocab references");
++        occurrences+=chunk_occ[c]; owned+=chunk_owned[c]; terminal_count+=chunk_term[c];
++        prefix[c+1]=prefix[c]+chunk_payload[c];
+     }
++    check(occurrences==m && owned==n && terminal_count==1,"incomplete vocab references");
++    const U payload=prefix[chunks];
+     // A worker group holds one sorted request run at a time; cap the group
+     // count so all concurrent runs stay inside a quarter of the grant.
+     {
+         U max_run=0;
+-        for(const auto& run:requests) max_run=std::max(max_run,run.bytes);
++        for(U s=0;s<sources;++s) {
++            U total=0;
++            for(U c=0;c<chunks;++c) total+=source_counts[c*sources+s]*sizeof(VocabRequest);
++            max_run=std::max(max_run,total);
++        }
+         if(max_run) groups=std::min(groups,std::max<U>(1,(memory/4)/max_run));
+     }
+     journal_vocab_shape(k,payload,memory,true,xsacol::type_size(k,fw,sw));
+-    offsets.put(header+payload); offsets.flush();
+     check(!posix_fallocate(out.fd,0,header+payload),"reserve vocab extent");
+ 
+     const U targets=ceildiv(payload,window);
+     // One target window holds the whole payload: write each gathered word into
+     // the reserved output mapping instead of spooling and copying it again.
+     const bool direct=targets==1 && header+payload<=memory;
++    const U streams=chunks*sources+(direct?0:groups*targets);
++    check(streams+16<=fd_cap,"bucket vocab fanout exceeds descriptor limit; increase workspace");
++    check(streams<=mem_cap,"bucket vocab fanout exceeds workspace; increase workspace");
++    const U block=std::min<U>(1<<20,memory/4/std::max<U>(1,streams));
++    std::vector<VocabBucket> requests(chunks*sources);
++    std::vector<U> first_at(chunks*sources,UINT64_MAX),last_at(chunks*sources,UINT64_MAX),lastend_at(chunks*sources,0);
++    #pragma omp parallel num_threads(chunks) if(chunks>1)
++    {
++        std::vector<U> offbuf;
++        #pragma omp for schedule(static)
++        for(U c=0;c<chunks;++c) {
++            U lo=c*step,hi=std::min(k,lo+step),at=prefix[c];
++            offbuf.resize(hi>lo?hi-lo:0);
++            for(U id=lo;id<hi;++id) {
++                U p=xsacol::load(starts+id*U(start_w),start_w);
++                U width=xsacol::load(meta+stride_base+id*U(sw),sw);
++                U overlap=id==terminal?0:xsa_pfp::width;
++                offbuf[id-lo]=header+at;
++                VocabRequest request{p,width,at};
++                U si=p/source_span,slot=c*sources+si;
++                auto& dst=requests[slot];
++                if(!dst.is_open()) dst.open(dir,block);
++                dst.put(&request,sizeof request);
++                if(first_at[slot]==UINT64_MAX || p<first_at[slot]) first_at[slot]=p;
++                if(last_at[slot]==UINT64_MAX || p>=last_at[slot]) {last_at[slot]=p;lastend_at[slot]=p+width;}
++                at+=width+overlap;
++            }
++            check(at==prefix[c+1],"incomplete vocab references");
++            if(hi>lo) out.write(8*lo,offbuf.data(),8*(hi-lo));
++        }
++    }
++    {
++        U sentinel=header+payload;
++        out.write(8*k,&sentinel,8);
++    }
++    std::vector<U> first_pos(sources,UINT64_MAX),last_pos(sources,UINT64_MAX),last_end(sources,0);
++    for(U s=0;s<sources;++s) {
++        U fp=UINT64_MAX,lp=UINT64_MAX,le=0;
++        for(U c=0;c<chunks;++c) {
++            U cf=first_at[c*sources+s],cl=last_at[c*sources+s],ce=lastend_at[c*sources+s];
++            if(cf!=UINT64_MAX && cf<fp) fp=cf;
++            if(cl!=UINT64_MAX && (lp==UINT64_MAX || cl>=lp)) {lp=cl;le=ce;}
++        }
++        first_pos[s]=fp;last_pos[s]=lp;last_end[s]=le;
++    }
++    // Source ranges partition representative starts, so their sorted
++    // concatenation is the global order. Validate the seam between ranges up
++    // front: the worker groups below then only need the intra-range check.
++    {
++        U end=0;
++        for(U s=0;s<sources;++s) if(first_pos[s]!=UINT64_MAX) {
++            check(first_pos[s]>=end,"overlapping vocab representatives");
++            end=last_end[s];
++        }
++    }
++
+     std::vector<VocabBucket> buckets(direct?0:groups*targets);
+     uint8_t* outmap=nullptr;
+     if(direct){
+@@ -179,13 +242,28 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
+         #pragma omp for schedule(dynamic,1)
+         for(U g=0;g<groups;++g) {
+             for(U s=g;s<sources;s+=groups) {
+-                auto& run=requests[s];
+-                if(!run.is_open()) continue;
++                // Each id chunk appended its own run for this source; their
++                // concatenation is the source's complete request set.
++                U run_bytes=0;
++                for(U c=0;c<chunks;++c) {
++                    auto& part=requests[c*sources+s];
++                    if(!part.is_open()) continue;
++                    check(part.bytes<=window-run_bytes,"too many representatives in vocab source range");
++                    run_bytes+=part.bytes;
++                }
++                if(!run_bytes) continue;
+                 // Unique representative byte starts: even maximum trigger density
+                 // in this range cannot exceed the priced resident sort window.
+-                check(run.bytes<=window,"too many representatives in vocab source range");
+-                std::vector<VocabRequest> sorted(run.bytes/sizeof(VocabRequest));
+-                run.rewind(); run.get(sorted.data(),run.bytes); run.close();
++                check(run_bytes<=window,"too many representatives in vocab source range");
++                std::vector<VocabRequest> sorted(run_bytes/sizeof(VocabRequest));
++                U filled=0;
++                for(U c=0;c<chunks;++c) {
++                    auto& part=requests[c*sources+s];
++                    if(!part.is_open()) continue;
++                    part.rewind(); part.get(reinterpret_cast<uint8_t*>(sorted.data())+filled,part.bytes);
++                    filled+=part.bytes; part.close();
++                }
++                check(filled==run_bytes,"vocab request extent");
+                 std::sort(sorted.begin(),sorted.end(),[](const auto& a,const auto& b){return a.pos<b.pos;});
+                 U end=0;
+                 for(auto [p,width,target]:sorted) {
+@@ -243,7 +321,6 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
+         check(copied==length,"incomplete vocab target range");
+         out.write(header+b*window,tile.data(),length);
+     }
+-    check(!fdatasync(out.fd),"sync vocab");
+     std::fprintf(stderr,"PFP_VOCAB_BUCKETS k=%" PRIu64 " bytes=%" PRIu64 " source_ranges=%" PRIu64
+         " target_ranges=%" PRIu64 " source_pages=%" PRIu64 " source_bytes=%" PRIu64 " fragments=%" PRIu64
+         " request_spool=%" PRIu64 " payload_spool=%" PRIu64 " block=%" PRIu64 " workers=%" PRIu64
+diff --git a/xsa/src/build_pfp.rs b/xsa/src/build_pfp.rs
+index 05adecae..50fb8c11 100644
+--- a/xsa/src/build_pfp.rs
++++ b/xsa/src/build_pfp.rs
+@@ -1547,7 +1547,9 @@ fn rank_tape(
+     memory: u64,
+     free: u64,
+     level: u32,
+-) -> Result<(), Fail> {
++) -> Result<Option<(String, u64)>, Fail> {
++    // A fresh level receipt already proved the composite output digest for
++    // this exact file; the caller reuses it instead of hashing it again.
+     let tape_h = columns::read_ids(tape).map_err(|e| format!("{}: {e}", tape.display()))?;
+     let size = file_len(tape)?;
+     let n = tape_h.m;
+@@ -1566,7 +1568,7 @@ fn rank_tape(
+     let ins = [(tape.to_owned(), tape_sha.to_owned())];
+     let out = [inverse.to_owned()];
+     let leaf = format!("leaf.{level}");
+-    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(()); }
++    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(None); }
+     let ranker = tools.join("stream_rank");
+     let plan = Process::new(&ranker)
+         .arg("plan")
+@@ -1646,8 +1648,12 @@ fn rank_tape(
+         if use_lift || descended {
+             let child_inputs = [(q.clone(), q_sha.clone())];
+             if journal.last(&child_rank).is_none() || !journal.adopt(&child_rank,&child_inputs,std::slice::from_ref(&qi),&params)? {
+-                rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
+-                journal.append(Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?)?;
++                let fresh=rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
++                let receipt=match fresh {
++                    Some((sha,bytes))=>Receipt::build_verified_single_output(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone(),&sha,bytes)?,
++                    None=>Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?,
++                };
++                journal.append(receipt)?;
+             }
+             let qi_sha = receipt_output_sha(journal, &child_rank, &qi)?;
+             let subtree = dir.join(format!("level-{}",level+1));
+@@ -1657,7 +1663,7 @@ fn rank_tape(
+             lift_inputs.push((qmeta.clone(), qmeta_sha.clone()));
+             lift_inputs.push((columns[2].clone(), census_sha.clone()));
+             lift_inputs.push((qi.clone(), qi_sha));
+-            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(()); }
++            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(None); }
+             phases.run(
+                 &format!("lift P{}->P{level}", level + 1),
+                 &[vec![
+@@ -1670,8 +1676,10 @@ fn rank_tape(
+                     (free - child_bytes - child_inv_size).to_string().into(),
+                 ]],
+             )?;
+-            journal.append(Receipt::build(&lift,&out,&lift_inputs,params.clone())?)?;
+-            return Ok(());
++            let receipt=Receipt::build(&lift,&out,&lift_inputs,params.clone())?;
++            let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
++            journal.append(receipt)?;
++            return Ok(fresh);
+         }
+         if !kernel_fits {
+             return Err(Fail::Run(format!(
+@@ -1686,7 +1694,7 @@ fn rank_tape(
+     if !kernel_fits {
+         return Err(Fail::Run(format!("P{level} direct rank needs {required} array bytes, grant {memory}")));
+     }
+-    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(()); }
++    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(None); }
+     phases.note(&format!("PFP_LEAF level={level} symbols={n} alphabet={alphabet} array_bound={required}"));
+     phases.run(
+         &format!("rank P{level}"),
+@@ -1699,7 +1707,10 @@ fn rank_tape(
+             memory.to_string().into(),
+         ]],
+     )?;
+-    journal.append(Receipt::build(&leaf,&out,&ins,params)?)
++    let receipt=Receipt::build(&leaf,&out,&ins,params)?;
++    let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
++    journal.append(receipt)?;
++    Ok(fresh)
+ }
+ 
+ /// `stream_rank plan` prints exactly one decimal line and nothing else.
+@@ -4289,11 +4300,26 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+     // A fresh typed scanner hashes exactly the bytes it sees. On reissue RAW
+     // must be authenticated independently before any typed receipt is adopted.
+     let mut parse_inputs = Vec::new();
+-    if !typed || journal.last("parse").is_some() {
+-        let sha = match corpus_sha_pre { Some(sha) => sha, None => sha256_file(&raw)? };
+-        parse_inputs.push((raw.clone(), sha));
++    // An ordinary fresh parse has no receipt to validate, so its raw-input
++    // digest is computed on a private thread while the parse stage runs; the
++    // receipt is built only after both finish, from the same bytes.
++    let mut raw_hash: Option<std::thread::JoinHandle<Result<String, Fail>>> = None;
++    let parse_stored = journal.last("parse").is_some();
++    if !typed || parse_stored {
++        match &corpus_sha_pre {
++            Some(sha) => parse_inputs.push((raw.clone(), sha.clone())),
++            None if !typed && !parse_stored => {
++                let source = raw.clone();
++                raw_hash = Some(std::thread::spawn(move || sha256_file(&source)));
++                parse_inputs.push((raw.clone(), String::new()));
++            }
++            None => parse_inputs.push((raw.clone(), sha256_file(&raw)?)),
++        }
+     }
+-    if !journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
++    let parse_stage = (|| -> Result<bool, Fail> {
++        if journal.adopt("parse", &parse_inputs, &parse_out, &parse_params)? {
++            return Ok(false);
++        }
+         let parse_dir = tmp.join("parse-work");
+         if parse_dir.exists() { return Err(format!("RESUME_REUSE_REFUSED stage=parse field=incomplete_workspace path={}", parse_dir.display()).into()); }
+         fs::create_dir(&parse_dir).map_err(|e| e.to_string())?;
+@@ -4317,6 +4343,18 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+         }
+         if typed { File::open(&cols).and_then(|d| d.sync_all()).map_err(|e| e.to_string())?; }
+         fs::remove_dir_all(parse_dir).map_err(|e| e.to_string())?;
++        Ok(true)
++    })();
++    let hashed = if parse_stage.is_ok() {
++        match raw_hash.take() {
++            Some(h) => Some(h.join().map_err(|_| Fail::Run("parse: input hash thread panicked".into()))??),
++            None => None,
++        }
++    } else {
++        None
++    };
++    if parse_stage? {
++        if let Some(sha) = hashed { parse_inputs[0].1 = sha; }
+         journal.append(Receipt::build("parse", &parse_out, &parse_inputs, parse_params.clone())?)?;
+     }
+     let raw_id = &parse_inputs[0].1;
+@@ -4349,8 +4387,12 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+     if !rank_ok {
+         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, file_len(&vocab)?)?; }
+         let free = budget - reserve - tape_len - typemeta_len - file_len(&hist)?;
+-        rank_tape(&mut phases, &mut journal, &tools, &tape, &tape_sha, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
+-        journal.append(Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?)?;
++        let fresh = rank_tape(&mut phases, &mut journal, &tools, &tape, &tape_sha, meta_h.k, &inv, &workers, grant.at("rank"), free, 1)?;
++        let receipt = match fresh {
++            Some((sha, bytes)) => Receipt::build_verified_single_output("rank", &rank_out, &rank_inputs, rank_params, &sha, bytes)?,
++            None => Receipt::build("rank", &rank_out, &rank_inputs, rank_params)?,
++        };
++        journal.append(receipt)?;
+     }
+     // The composite receipt is now durable: it subsumes the recursive tree.
+     let inv_sha = receipt_output_sha(&journal, "rank", &inv)?;
+@@ -4402,7 +4444,24 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+             cmd.push(workers.clone().into());
+             phases.run("vocab", &[cmd])?;
+         }
++        // The ordinary writer leaves its bytes dirty in the page cache; sync
++        // the file while the receipt digest is computed from those same bytes,
++        // and append the receipt only after both have finished.
++        let vocab_sync = !typed;
++        let vocab_for_sync = vocab.clone();
++        let synced = if vocab_sync {
++            Some(std::thread::spawn(move || -> Result<(), Fail> {
++                let f = File::open(&vocab_for_sync).map_err(|e| format!("{}: {e}", vocab_for_sync.display()))?;
++                f.sync_data().map_err(|e| format!("sync {}: {e}", vocab_for_sync.display()))?;
++                Ok(())
++            }))
++        } else {
++            None
++        };
+         let receipt = Receipt::build("vocab", std::slice::from_ref(&vocab), &inputs, vocab_params)?;
++        if let Some(h) = synced {
++            h.join().map_err(|_| Fail::Run("vocab: sync thread panicked".into()))??;
++        }
+         let (_, sha, bytes) = &receipt.outputs[0];
+         let note = format!("PFP_VOCAB k={k} bytes={bytes} sha={sha}");
+         phases.note(&note);

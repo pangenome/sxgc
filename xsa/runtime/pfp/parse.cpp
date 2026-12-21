@@ -349,7 +349,6 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
         }
     }
     check(pos==n && seen_count==k && gather.occurrences==k,"incomplete vocab gather");
-    check(!fdatasync(out.fd),"sync vocab");
     std::fprintf(stderr,"PFP_VOCAB_GATHER k=%" PRIu64 " bytes=%" PRIu64 " pages=%" PRIu64 " source_bytes=%" PRIu64 " workers=%" PRIu64 "\n",
         k,size,gather.pages,gather.bytes,workers);
 }
@@ -388,6 +387,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         Map packed;packed.open(raw,file_size);
         const uint8_t* pdata=packed.bytes();
         decoded=std::make_unique_for_overwrite<U[]>(n);
+        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
         for(U i=0;i<n;++i) {
             U v=xsacol::load(pdata+xsacol::HEADER+i*U(iw),iw);
             check(v<ik,"packed lower ID outside alphabet");

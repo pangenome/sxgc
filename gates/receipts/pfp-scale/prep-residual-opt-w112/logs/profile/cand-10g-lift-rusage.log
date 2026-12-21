@@ -1,0 +1,11 @@
+PFP_PROF_RUSAGE count utime=3.597 stime=0.955 minflt=410738 majflt=0
+PFP_PROF_RUSAGE plan utime=3.597 stime=0.955 minflt=410739 majflt=0
+PFP_PROF_RUSAGE route utime=9.454 stime=156.767 minflt=652936 majflt=0
+XSA_SHAPE site=lift choice=resident footprint=2545315904 grant=68719476736 reason=footprint_fits_grant margin=47437774848 sequential_footprint=1301004768 inverse_bytes=1272658016 sink_arrays=28346752
+PFP_PROF_RUSAGE pre_wave utime=9.754 stime=157.775 minflt=1274354 majflt=0
+PFP_PROF_RUSAGE wave_sort utime=85.812 stime=169.314 minflt=3403479 majflt=0
+PFP_LIFT_LANES wave=1 requested=32 lanes=32 units=9969430,10110416,10114701,10058115,10063862,9995143,9969674,10165769,10118584,10133383,10037563,10208951,9988736,10210384,10107228,9960824,9917420,10014390,10149139,10006332,9924457,10216728,10140931,9900257,10203414,10261039,10157560,9932676,10011507,10040897,10142984,3660430 slots=315892924 ranges=32 wave_units=315892924 nonempty_lanes=32 lane_wall_max=3.153 lane_wall_mean=2.731 sort_wall=4.249 expand_wall=2.122 expand_lanes=32 expand_team=32
+PFP_PROF_RUSAGE pre_finish utime=148.610 stime=169.616 minflt=3546715 majflt=0
+PFP_PROF_RUSAGE finish utime=149.024 stime=169.974 minflt=3546731 majflt=0
+PFP_LIFT_TIME view=0.856 count=0.832 plan=0.000 route=5.112 sort=4.249 expand=2.122 finish=0.566 total=13.737 waves=1 team_sum=32 expand_team_sum=32 expand_lanes_max=32 ranges=32 slots=315892924 extent=315892924 workers=32
+PFP_LIFT lower=318164488 upper=10261682 words=10139275 ranges=32 slots=315892924 counted=315892924 routed=315892924 ordered=315892924 shared_groups=608619 ranks=318164488 posting_bytes=5054286784 array_bound=11889397120 lower_resident_bytes=1272658016 slab_pages=621416 slab_pages_needed=621416 slab_complete=1 slab_evictions=0 slab_reloads=0

@@ -1,0 +1,1 @@
+PASS bad parse order refuses before any emitted row, with the exact END and PLCP slices

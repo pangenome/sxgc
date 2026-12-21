@@ -1,0 +1,13 @@
+tag=base-rank-edge load_before=76.79 121.76 174.78 55/8004 2434631 cmd=/tmp/w112/bundle-base-clean/stream_rank inverse /mnt/nvme1n1/erikg/w112/stage10g/base/level-1/parse.u64 /mnt/nvme1n1/erikg/w112/stage10g/base/level-1/inverse 32 650000000000
+HEAD rows=10261682 tiles=1023 distinct=10139275 max_group=18990 unresolved=194313 radix_passes=3 keys_above_u32=0 requested=32 team=32
+REFINE depth=2 unresolved=145214 max_group=18337
+REFINE depth=4 unresolved=107293 max_group=17060
+REFINE depth=8 unresolved=78298 max_group=14630
+REFINE depth=16 unresolved=53225 max_group=10304
+REFINE depth=32 unresolved=28890 max_group=3793
+REFINE depth=64 unresolved=12276 max_group=5
+REFINE depth=128 unresolved=6404 max_group=2
+REFINE depth=256 unresolved=3288 max_group=2
+REFINE depth=512 unresolved=844 max_group=2
+REFINE depth=1024 unresolved=0 max_group=0
+rc=0 load_after=76.79 121.76 174.78 41/8004 2434666

@@ -1,0 +1,19 @@
+In file included from /usr/include/string.h:548,
+                 from /usr/include/c++/13/cstring:42,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/pfp/io.hpp:11,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/pfp/hash_split_radix.hpp:2,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/pfp/hash_split.hpp:2,
+                 from /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/pfp_hash_split_forced.cpp:3:
+In function ‘void* memset(void*, int, size_t)’,
+    inlined from ‘void xsacol::ids_header(uint8_t*, U, U, unsigned int)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/../runtime/pfp/columns.hpp:81:16,
+    inlined from ‘int main(int, char**)’ at /home/erikg/worktrees/sxgc/pi-worktree-8f6d2ecb-8164-47df-b12a-6fe024f50d28-s0-0/xsa/tests/pfp_hash_split_forced.cpp:15:23:
+/usr/include/x86_64-linux-gnu/bits/string_fortified.h:59:33: warning: ‘void* __builtin_memset(void*, int, long unsigned int)’ writing 56 bytes into a region of size 0 overflows the destination [-Wstringop-overflow=]
+   59 |   return __builtin___memset_chk (__dest, __ch, __len,
+      |          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+   60 |                                  __glibc_objsize0 (__dest));
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘int main(int, char**)’:
+cc1plus: note: destination object is likely at address zero
+forced: PFP_HASH_SORT cells=75000 record_bytes=16 tile_bytes=393216 largest_root_bytes=1200000 spool_written=1200000 placement_read=1200000 placement_written=1200000 dfs_read=6897152 dfs_written=3448576
+forced: PFP_HASH_SPLIT types=4 colliding_groups=1 discovery_comparisons=149997 discovery_operand_bytes=11499720 tail_comparisons=2 tail_operand_bytes=128 merge_comparisons=150001 merge_operand_bytes=11500092 discovery_proc_read=0 lexical_proc_read=0 reunion_proc_read=0 sort_s=0.007892 discovery_s=0.001751 lexical_s=0.000061 reunion_s=0.001488
+PASS shipped columns/vocab; forced collisions, cross-chunk run, DFS overflow, resident-type refusal
