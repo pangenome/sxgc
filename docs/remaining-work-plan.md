@@ -1194,3 +1194,12 @@ format/guard/deprecation) are the active correction lanes.
   6,606s budget; gap ~1.2–1.4ks); grid (~161.6k thread-s, unchanged) and
   sink/child chain are next seams. Receipt
   `gates/receipts/pfp-scale/wires-run-opt-w105/`; no100GB/Pile.
+
+- **W105 merged (byte Wires+Run default-path win):** commit 015bdd23 merged as
+  2e158887; exact 100MB/1GB/10GB pins and artifact parity (2,564/2,564 at10GB);
+  10GB paired default 18:37.16 -> 16:58.71 (-8.8%), Wires+Run session
+  844.61 -> 735.65s (-12.9%), Wires stage 426.20 -> 341.94s (-19.8%),
+  user+sys CPU 0.823x; merged-main pins exact 100MB ee8d83b1.../28.76s,
+  1GB 5aa10bac.../128.94s. Projected 100GB full ~7.84-8.04ks (1.19-1.22x
+  one-day budget; remaining gap ~1.2-1.4ks). Next target: prep/vocab 1,633s
+  at100GB (vocab662, parse400, lift385, finalize93) + Route/tail/sink chain.
