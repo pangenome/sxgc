@@ -1,0 +1,1 @@
+33710043036	/mnt/nvme1n1/erikg/w106/full/base-10g/scratch

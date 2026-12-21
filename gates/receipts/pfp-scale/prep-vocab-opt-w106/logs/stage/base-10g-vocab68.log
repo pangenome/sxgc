@@ -1,0 +1,4 @@
+tag=base-10g-vocab68 load_before=19.55 23.26 22.24 3/6792 1353125 cmd=/tmp/w106-target-base/release/build/xsa-2dfcfb6cbbc0de33/out/stages-9kyzoer2/bundle/pfp_parse vocab-buckets /mnt/nvme2n1/erikg/pf-10gb.txt /mnt/nvme1n1/erikg/w106/stage/base-10g-68 68000000000 32
+XSA_SHAPE site=vocab choice=buckets footprint=14991108251 grant=68000000000 reason=forced_buckets margin=4250000000 sequential_footprint=20383980808 request_bytes=5627345352 tagged_payload_min=14756635456
+PFP_VOCAB_BUCKETS k=234472723 bytes=12880853680 source_ranges=6 target_ranges=1 source_pages=2429631 source_bytes=9951765504 fragments=234472723 request_spool=5627345352 payload_spool=0 block=1048576 workers=32 groups=6
+rc=0 load_after=19.90 23.16 22.29 11/6800 1354111

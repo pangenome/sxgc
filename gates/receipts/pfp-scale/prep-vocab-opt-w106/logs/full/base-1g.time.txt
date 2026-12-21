@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w106-target-base/release/xsa build /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw --docs-map /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map -T /mnt/nvme1n1/erikg/w106/full/base-1g/scratch -o /mnt/nvme1n1/erikg/w106/full/base-1g/out/index -v"
+	User time (seconds): 3447.44
+	System time (seconds): 242.18
+	Percent of CPU this job got: 4768%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:17.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 50038560
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 193649
+	Minor (reclaiming a frame) page faults: 15929104
+	Voluntary context switches: 2120553
+	Involuntary context switches: 37771
+	Swaps: 0
+	File system inputs: 2201480
+	File system outputs: 21198272
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
